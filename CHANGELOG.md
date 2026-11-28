@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.250
+
+- La ventana de estado de la extensión (el icono en la barra de Chrome) avisa cuando Eloísa muestra en el Resumen una sección que la extensión no conoce. Por ejemplo: «Eloísa mostró una sección que la extensión aún no conoce: `…EntrySection`. Vista por última vez el 28-11-2026». Esa sección queda como la dibuja Eloísa; el aviso sirve para saber que Eloísa cambió antes de que algo se vea mal. Se guarda solo el id de la sección, con el primer y el último día en que se vio, nunca su contenido, el paciente ni el episodio, y a lo más 40. Lo anota `ficha/hhr-ficha-section-report.js` comparando con el catálogo de secciones.
+
 ## 0.48.249
 
 - Sin cambios visibles. Las respuestas del worker al menú de recetas del Centro HHR pasan de `background.js` a `centro/prescription-print-runtime.js`: qué recetas tiene el episodio (una por prescriptor y las externas), el PDF de la elegida y el informe de indicaciones. Las opciones y la impresión ya no repiten los cuatro pasos que arman los grupos por prescriptor. `background.js` baja de 1.567 a 1.432 líneas. Siete pruebas nuevas ejercitan el módulo; entre ellas, que no imprime la receta de un prescriptor sin identidad verificada o sin una fecha atribuible con certeza.

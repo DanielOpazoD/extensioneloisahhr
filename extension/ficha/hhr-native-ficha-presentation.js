@@ -241,6 +241,8 @@
   const create = () => {
     const surfaces = globalThis.HhrFichaReadingSurfaces.create();
     const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.linkedIds());
+    // Sections of the Resumen the catalogue does not know, for the status window: ficha/hhr-ficha-section-report.js.
+    const sectionReport = globalThis.HhrFichaSectionReport.create();
     const labels = globalThis.HhrFichaReadingLabels.create();
     const round = globalThis.HhrFichaRoundLayout.create();
     const carePlan = globalThis.HhrFichaCarePlan.create();
@@ -531,6 +533,7 @@
       const isSummary = tab.id === 'encounter-event-tab-summary' || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? document.querySelector('main') : null;
       surfaces.refresh(main, theme === 'compact');
+      sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
       labels.refresh(compact, encounterId);
       const disclosure = compact?.querySelector('#evolution [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
