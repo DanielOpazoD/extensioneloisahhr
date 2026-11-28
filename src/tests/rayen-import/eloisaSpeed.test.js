@@ -63,7 +63,7 @@ describe('velocidad de Eloísa', () => {
       disconnect() { disconnected = true; }
     }
     const seen = [];
-    const stop = speed.watch(summary => seen.push(summary.level), {
+    const {stop} = speed.watch(summary => seen.push(summary.level), {
       Observer, performanceApi: {timeOrigin: 0}, now: () => now,
       setTimer: callback => { tick = callback; return 1; }, clearTimer: () => {},
     });
@@ -74,5 +74,66 @@ describe('velocidad de Eloísa', () => {
     stop();
     expect(seen).toEqual(['none', 'very-slow', 'fast', 'none']);
     expect(disconnected).toBe(true);
+  });
+
+  it('guarda la última hora por minuto, con su mediana, la más lenta y su color', () => {
+    const minute = 29000000;
+    const minutes = new Map([[minute - 2, [400, 600]], [minute, [3500, 4200, 3100]], [minute - 70, [9000]]]);
+    const bars = speed.hour(minutes, minute * 60000 + 30000);
+    expect(bars).toHaveLength(60);
+    expect(bars.at(-1)).toEqual({minute, count: 3, median: 3500, max: 4200, level: 'very-slow'});
+    expect(bars.at(-3)).toEqual({minute: minute - 2, count: 2, median: 500, max: 600, level: 'fast'});
+    expect(bars.filter(bar => bar.count)).toHaveLength(2);
+  });
+
+  it('resume la hora para el panel y para un reporte a Rayen', () => {
+    const minute = Date.UTC(2026, 10, 28, 15, 40) / 60000;
+    const bars = [
+      {minute: minute - 2, count: 4, median: 800, max: 1200, level: 'fast'},
+      {minute: minute - 1, count: 0, median: null, max: null, level: 'none'},
+      {minute, count: 3, median: 3500, max: 8200, level: 'very-slow'},
+    ];
+    // 15:40 UTC is 10:40 in Rapa Nui (UTC-5 in November).
+    expect(speed.hourReport(bars)).toEqual({
+      summary: 'Mediana por minuto: 2,1 s · 1 minuto sobre 3 s · La más lenta: 8,2 s a las 10:40.',
+      report: 'Velocidad de Eloísa medida en un equipo del hospital, 28-11-2026 10:38–10:40: mediana por minuto 2,1 s; ' +
+        '1 de 2 minutos con mediana sobre 3 s; respuesta más lenta 8,2 s a las 10:40.',
+    });
+    expect(speed.hourReport([{minute, count: 0}])).toEqual({summary: 'Sin consultas a Eloísa en la última hora.', report: ''});
+  });
+
+  it('dibuja una barra por minuto con el color de su mediana', () => {
+    const svg = speed.chart([{count: 0, level: 'none'}, {count: 2, median: 7000, level: 'very-slow'}, {count: 1, median: 500, level: 'fast'}]);
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect([...doc.querySelectorAll('rect')].map(rect => rect.getAttribute('data-level'))).toEqual(['none', 'very-slow', 'fast']);
+    expect(doc.querySelectorAll('rect')[1].getAttribute('y')).toBe('0.0');
+    expect(doc.querySelectorAll('line')).toHaveLength(2);
+  });
+
+  it('abre el panel de la última hora, copia el resumen y se cierra con Escape', async () => {
+    document.body.innerHTML = '<div id="bar"></div>';
+    const host = document.getElementById('bar'), root = host.attachShadow({mode: 'open'});
+    root.innerHTML = '<button class="speed" type="button"><span class="speed-dot"></span><span class="speed-value"></span></button>';
+    const pill = root.querySelector('.speed');
+    let deliver, copied = '';
+    class Observer { constructor(callback) { deliver = entries => callback({getEntries: () => entries}); } observe() {} disconnect() {} }
+    const now = Date.UTC(2026, 10, 28, 15, 40, 30);
+    const bar = speed.mount({root, host, pill, Observer, performanceApi: {timeOrigin: now - 1000}, now: () => now,
+      setTimer: () => 1, clearTimer: () => {}, copy: async text => { copied = text; }});
+    deliver([entry(4200, {end: 500})]);
+    expect(pill.querySelector('.speed-value').textContent).toBe('4,2 s');
+    pill.click();
+    const panel = root.querySelector('.speed-panel');
+    expect(panel.hidden).toBe(false);
+    expect(pill.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.querySelectorAll('rect[data-level="very-slow"]')).toHaveLength(1);
+    panel.querySelector('.speed-copy').click();
+    await Promise.resolve();
+    expect(copied).toMatch(/^Velocidad de Eloísa medida en un equipo del hospital, 28-11-2026 10:40–10:40:/);
+    expect(panel.querySelector('.speed-copied').textContent).toBe('Copiado. Puedes pegarlo en el reporte a Rayen.');
+    root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    expect(panel.hidden).toBe(true);
+    expect(pill.getAttribute('aria-expanded')).toBe('false');
+    bar.stop();
   });
 });

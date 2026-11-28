@@ -749,9 +749,9 @@
           </div>
         </div>
         <span class="divider" aria-hidden="true"></span>
-        <span class="speed hhr-ops-speed" role="status" tabindex="0" data-speed="none">
+        <button class="speed hhr-ops-speed" type="button" data-speed="none">
           <span class="speed-dot" aria-hidden="true"></span><span class="speed-value">—</span>
-        </span>
+        </button>
         <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
           <span class="avatar-wrap" aria-hidden="true">
             <span class="avatar hhr-ops-avatar">HHR</span>
@@ -784,9 +784,8 @@
       );
       ui.enableBarTooltips(shadow, bar);
       ui.enableRovingFocus(shadow);
-      // How fast Eloísa answers this page, with its colour: centro/hhr-eloisa-speed.js.
-      const speed = shadow.querySelector('.hhr-ops-speed');
-      globalThis.HhrEloisaSpeed.watch(summary => globalThis.HhrEloisaSpeed.render(speed, summary));
+      // How fast Eloísa answers this page, and its last hour: centro/hhr-eloisa-speed.js.
+      globalThis.HhrEloisaSpeed.mount({ root: shadow, host: bar, pill: shadow.querySelector('.hhr-ops-speed') });
       bar.__hhrUi = ui.createOperationsBarController({
         root: shadow, host: bar, storageArea: chrome.storage?.local,
         onOpenBrand: () => centerShellRuntime.openCenterModule(undefined, bar.dataset.encounterId, brandButton),
