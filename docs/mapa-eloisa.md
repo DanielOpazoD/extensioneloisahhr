@@ -100,6 +100,37 @@ cuenta.
 `activityProgrammed/list` (2,6 s). Cada consulta va precedida de un `OPTIONS` (CORS) de 0,06 a 0,13 s. En la peor,
 ese `OPTIONS` llegó a 13 s.
 
+## 6.2 Lo que se ve en pantalla (páginas guardadas)
+
+Leído el 28-11-2026 de cinco páginas que el responsable guardó desde Chrome: el Resumen con el formulario de
+alergias abierto, dos pasos del Alta y Ejecución de cuidados. Se leyó solo la estructura (etiquetas, ids, clases y
+rótulos de la interfaz), con un lector que enmascara todo otro texto. Ninguna página entra al repositorio.
+
+- **Ids de las secciones.** Cada sección del Resumen es un `section#<tipo>EntrySection`, y dentro tiene un
+  `div#<tipo>Entry`. Signos vitales y Examen físico repiten su id afuera (`section`) y adentro (`div`).
+  «Instrumentos de evaluación» es solo un `div#encounterFormEntry`, sin `section`. Todas las `section` de la ficha
+  leída están en el catálogo (`ficha/hhr-eloisa-sections.js`), así que el aviso de secciones nuevas no daría falsas
+  alarmas.
+- **Alergias, RAM y Eventos adversos**, vacías, se ven como las demás tarjetas sin datos. Se editan en un solo
+  diálogo, «Alergias, RAM y Eventos adversos», con tres pestañas. El de RAM tiene «Fármaco externo al hospital»,
+  Medicamento, Lote, Fecha inicio RAM, Fecha inicio tratamiento farmacológico, Tratamiento RAM, Resultado RAM,
+  Observación, «Activa» y «Agregar». Falta ver una ficha con registros.
+- **Alta.** Es un asistente de tres pasos: Destino, Tratamiento y Próximo control.
+  - Destino: Motivo de alta, Destino, «Traslado en ambulancia» y «Continuar».
+  - Tratamiento: Diagnóstico de ingreso (solo lectura), Diagnóstico de alta, «Descartar» y «Receta de Alta» con
+    «Generar receta de alta». Debajo repite las secciones del Resumen con los mismos ids: `#medicationEntrySection`
+    (con `#dilutionEntrySection`) y `#noPharmaEntrySection`. Lo que la extensión hace con esos ids en el Resumen
+    puede alcanzar al Alta; `data-hhr-ficha-view="discharge"` en `main` permite separarlos.
+- **Ejecución de cuidados** (`/dashboard/care-plan-execute`). A la izquierda, «Filtros»: «Ejecución SOS», Fecha
+  de envío, Fecha de término, Estación de enfermería, Departamento, «Buscar» y «Reiniciar». A la derecha, una
+  columna de bloques, uno por día y hora (18 en la lectura). Cada bloque tiene una tarjeta con la hora, un botón y
+  una tabla: casilla, «Ubicación» (sala y cama) y «Paciente». Fueron unas 230 filas en total, sin agrupar. Abajo a
+  la derecha hay un botón flotante con acciones.
+- **Un error de la extensión.** La página de Ejecución de cuidados guardada tenía `main[data-hhr-ficha-view="discharge"]`,
+  la marca del Alta, aunque no es una ficha. En una prueba con Chromium, cuando la extensión reinyecta sus scripts
+  en una pestaña abierta, quedan dos copias de la barra, y la vieja no borra sus marcas. Hay una tarea aparte para
+  corregirlo.
+
 ## 7. Lo que queda por transformar
 
 El orden sugerido pone primero lo que se usa a diario y lo que es barato porque se parece a lo ya hecho:
