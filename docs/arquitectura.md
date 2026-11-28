@@ -95,6 +95,10 @@ nada, y qué leyenda de la barra lleva a cada una) está en un solo archivo,
 [`ficha/hhr-eloisa-sections.js`](../extension/ficha/hhr-eloisa-sections.js). Su prueba
 (`eloisaSectionsCatalog.test.js`) falla si un archivo escribe un id de sección que el catálogo no tiene, o si una
 sección marcada `native` empieza a usarse sin cambiar su marca.
+Cuando Eloísa muestra en el Resumen una sección que el catálogo no tiene,
+[`ficha/hhr-ficha-section-report.js`](../extension/ficha/hhr-ficha-section-report.js) guarda su id (solo el id, con el
+primer y el último día) en `chrome.storage.local` (`hhr-eloisa-unknown-sections-v1`), y la ventana de estado lo
+muestra. Es la señal de que Eloísa cambió: se lee la sección y se agrega al catálogo.
 
 El CI corre en tres trabajos a la vez (unitarias y paquete, extensión en Chromium, capturas de las vistas) y
 `extension-ci`, la comprobación que piden `main` y la publicación, pasa solo si los tres pasaron.
