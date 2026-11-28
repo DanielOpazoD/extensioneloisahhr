@@ -26,7 +26,7 @@ export async function fichaAssets(revision) {
   return {
     source, version:manifest.version,
     styles:entry.css.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name))),
-    scripts:entry.js.filter(name => /^(hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation)\.js$|clinical-(assessment-clock|braden-notes|checklist-(falls|braden(?:-templates)?))\.js$)/
+    scripts:entry.js.filter(name => /^(hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(falls|braden(?:-templates)?))\.js$)/
       .test(fileName(name))),
   };
 }
