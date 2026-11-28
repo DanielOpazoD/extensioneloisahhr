@@ -44,7 +44,7 @@ Estados: **transformada** (la vista tiene un lector y su presentación propia), 
 
 ## 3. Secciones del Resumen
 
-El código de Eloísa define 35 tipos de sección (`<tipo>Entry` / `<tipo>EntrySection`). Esta tabla las ordena según lo que la extensión sabe de cada una.
+El código de Eloísa define 35 tipos de sección (`<tipo>Entry` / `<tipo>EntrySection`). Esta tabla las ordena según lo que la extensión sabe de cada una. La lista que usa el código, con el id de cada una, está en [`ficha/hhr-eloisa-sections.js`](../extension/ficha/hhr-eloisa-sections.js), y una prueba la mantiene igual a lo que el código toca.
 
 | Qué sabe la vista | Secciones |
 | --- | --- |

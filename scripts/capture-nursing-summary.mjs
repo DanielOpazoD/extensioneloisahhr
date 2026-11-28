@@ -20,9 +20,10 @@ try {
     const newer = await has('ficha/hhr-ficha-round-layout.js');
     const orders = await has('ficha/hhr-ficha-order-details.js');
     const plan = await has('ficha/hhr-ficha-care-plan.js');
+    const catalog = await has('ficha/hhr-eloisa-sections.js');
     const extra = [...(newer ? ['hhr-ficha-round-layout','hhr-ficha-reading-labels'] : []), ...(orders ? ['hhr-ficha-order-details'] : [])];
     for (const file of extra) await page.addStyleTag({content:await source('ficha/'+file+'.css')});
-    for (const name of [...extra,...(orders ? ['hhr-ficha-note-reader'] : []),...(plan ? ['hhr-ficha-care-plan'] : []),'hhr-ficha-reading-surfaces','hhr-ficha-vital-strip','hhr-ficha-summary-density','hhr-native-ficha-presentation']) {
+    for (const name of [...extra,...(orders ? ['hhr-ficha-note-reader'] : []),...(plan ? ['hhr-ficha-care-plan'] : []),'hhr-ficha-reading-surfaces','hhr-ficha-vital-strip','hhr-ficha-summary-density',...(catalog ? ['hhr-eloisa-sections'] : []),'hhr-native-ficha-presentation']) {
       await page.addScriptTag({content:await source('ficha/'+name+'.js')});
     }
     await page.evaluate(async theme => {

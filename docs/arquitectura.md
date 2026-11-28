@@ -85,6 +85,12 @@ dependencias corren primero en CI:
   caracteres y los archivos de más de 800 líneas pueden bajar, nunca subir, respecto de
   [la línea base](../scripts/code-shape-baseline.json). Al mejorar, `node scripts/check-code-shape.mjs --update`.
 
+Lo que la extensión sabe de las secciones del Resumen de Eloísa (su id, si tienen lectura propia, estilo común o
+nada, y qué leyenda de la barra lleva a cada una) está en un solo archivo,
+[`ficha/hhr-eloisa-sections.js`](../extension/ficha/hhr-eloisa-sections.js). Su prueba
+(`eloisaSectionsCatalog.test.js`) falla si un archivo escribe un id de sección que el catálogo no tiene, o si una
+sección marcada `native` empieza a usarse sin cambiar su marca.
+
 El CI corre en tres trabajos a la vez (unitarias y paquete, extensión en Chromium, capturas de las vistas) y
 `extension-ci`, la comprobación que piden `main` y la publicación, pasa solo si los tres pasaron.
 

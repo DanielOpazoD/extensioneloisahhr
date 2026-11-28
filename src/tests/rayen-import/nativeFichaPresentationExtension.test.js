@@ -9,6 +9,7 @@ import '../../../extension/ficha/hhr-ficha-reading-labels.js';
 import '../../../extension/ficha/hhr-ficha-round-layout.js';
 import '../../../extension/ficha/hhr-ficha-care-plan.js';
 import '../../../extension/ficha/hhr-ficha-note-reader.js';
+import '../../../extension/ficha/hhr-eloisa-sections.js';
 import '../../../extension/ficha/hhr-native-ficha-presentation.js';
 
 const event = (role, category, note = '') => `<div class="MuiCard-root">
