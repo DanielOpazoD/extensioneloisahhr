@@ -72,6 +72,19 @@ referencias a los nombres antiguos y puede volver a correrse sobre una rama que 
 | `vendor/` | Bibliotecas de terceros fijadas en `vendor-lock.json` (jsPDF, pdf-lib, xlsx, PDF.js). |
 | `icons/`, `forms/`, `installation/` | Imágenes y formularios oficiales. |
 
+## Consultas previas a la API de Rayen
+
+La API de Eloísa (`fichamedicoback.rayensalud.cl`) está en otro dominio que la página, y cada consulta lleva
+`Authorization`. Por eso Chrome pregunta antes con un `OPTIONS` (CORS). El servidor no dice cuánto recordar la
+respuesta, así que Chrome la olvida a los 5 s: en el HAR del 28-11-2026 fueron 92 de 195 consultas, y las dos
+peores esperas (13 s y 3,2 s) fueron ese `OPTIONS`, no los datos. La única regla de red de la extensión,
+[`salud/eloisa-preflight-rules.json`](../extension/salud/eloisa-preflight-rules.json), agrega
+`Access-Control-Max-Age: 600` a esas respuestas. Solo vale para `OPTIONS` hechas desde las páginas de Eloísa a
+las APIs de Rayen que la extensión ya alcanza (permiso `declarativeNetRequestWithHostAccess`, sin advertencia).
+No toca datos ni consultas. Chrome recuerda el permiso por dirección exacta: el sondeo de Eloísa cada 10 s y
+volver a abrir una ficha ya no repiten la pregunta. `eloisaPreflightRules.test.js` vigila que la regla siga así
+de acotada.
+
 ## Comprobaciones de estructura
 
 La extensión no tiene un sistema de módulos: cada archivo publica un objeto (`globalThis.HhrX`) y el

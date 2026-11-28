@@ -37,7 +37,9 @@ describe("extension distribution artifact", () => {
       const name = String(file).split(path.sep).join("/");
       if (
         fs.statSync(path.join(process.cwd(), "extension", name)).isFile() &&
-        name !== "README.md"
+        name !== "README.md" &&
+        // Chrome's own index of the network rules, written when it loads extension/ unpacked.
+        !name.startsWith("_metadata/")
       ) {
         expect(entries[name], name).toBeDefined();
         const source = fs.readFileSync(
