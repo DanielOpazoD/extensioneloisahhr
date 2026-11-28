@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.255
+
+- Eloísa responde más rápido en consultas repetidas. Antes de cada consulta a su API, Chrome hace una pregunta previa (`OPTIONS`, CORS) que el servidor no le deja recordar. En el HAR del 28-11-2026 fueron casi la mitad del tráfico (92 de 195), y las dos peores esperas (13 s y 3,2 s) fueron esa pregunta, no los datos. Una regla de la extensión le dice a Chrome que recuerde la respuesta por 10 minutos. El sondeo que Eloísa hace cada 10 s y volver a abrir una ficha ya no repiten la pregunta: en una prueba con la extensión real, 4 consultas iguales hicieron 1 pregunta previa en vez de 4. Solo se aplica a esas preguntas, desde las páginas de Eloísa a las APIs de Rayen, y no toca datos. Usa el permiso `declarativeNetRequestWithHostAccess`, que no muestra advertencia ni amplía los dominios de la extensión.
+
 ## 0.48.254
 
 - Interruptor discreto abajo a la izquierda en todas las páginas de Eloísa: «Vista HHR» (encendido) o «Eloísa original» (apagado). Apagado, la ficha, Ejecución de cuidados y las listas de trabajo se ven como las dibuja Eloísa, y queda así en ese perfil de Chrome hasta que alguien lo vuelva a encender. Es para quien todavía no confía en la extensión o se topa con un error. Al encenderlo vuelve la vista que había antes (Compacto si no había otra). La barra, el Centro HHR y sus módulos siguen disponibles, porque son herramientas aparte y el camino de vuelta. Las listas terminan de volver a su forma original al recargar la página: lo que las cambia corre antes que Eloísa y se decide al cargar. Es la misma opción que «Desactivado · Eloísa original» en Ajustes, que ahora también deja las listas como las dibuja Eloísa.
