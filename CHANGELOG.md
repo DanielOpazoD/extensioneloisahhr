@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.251
+
+- La barra de la extensión muestra cuánto tarda Eloísa en responder, con un número y un color: «● Eloísa 0,8 s». Verde si la mediana de las respuestas de los últimos 3 minutos baja de 1 s, ámbar hasta 3 s y rojo sobre 3 s; gris si no hubo consultas. Al pasar el mouse dice la mediana, la respuesta más lenta y que es lo que tardan los servidores de Eloísa y la red, no la extensión. Se mide con los tiempos que Chrome ya registra para cada consulta de la página a `*.rayensalud.cl` (Resource Timing). No envía nada, no cambia ninguna consulta y guarda solo duraciones, en memoria. Lo calcula `centro/hhr-eloisa-speed.js`.
+
 ## 0.48.250
 
 - La ventana de estado de la extensión (el icono en la barra de Chrome) avisa cuando Eloísa muestra en el Resumen una sección que la extensión no conoce. Por ejemplo: «Eloísa mostró una sección que la extensión aún no conoce: `…EntrySection`. Vista por última vez el 28-11-2026». Esa sección queda como la dibuja Eloísa; el aviso sirve para saber que Eloísa cambió antes de que algo se vea mal. Se guarda solo el id de la sección, con el primer y el último día en que se vio, nunca su contenido, el paciente ni el episodio, y a lo más 40. Lo anota `ficha/hhr-ficha-section-report.js` comparando con el catálogo de secciones.

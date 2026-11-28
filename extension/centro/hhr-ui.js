@@ -191,6 +191,18 @@
     .exam-item[aria-disabled="true"] {
       opacity:.42; cursor:not-allowed;
     }
+    .speed {
+      display:flex; align-items:center; gap:5px; height:24px; padding:0 8px 0 7px; border-radius:999px; background:#f3f6f5;
+      color:var(--hhr-ink-700); font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default;
+    }
+    .speed:focus-visible { outline:2px solid var(--hhr-teal-600, #0b6e66); outline-offset:1px; }
+    .speed-dot { width:8px; height:8px; border-radius:50%; background:#a9b3b1; }
+    .speed[data-speed="fast"] .speed-dot { background:var(--hhr-green-600); }
+    .speed[data-speed="slow"] { background:#fff8e6; color:var(--hhr-amber-ink); }
+    .speed[data-speed="slow"] .speed-dot { background:var(--hhr-amber-600); }
+    .speed[data-speed="very-slow"] { background:#fdecea; color:var(--hhr-red-ink); }
+    .speed[data-speed="very-slow"] .speed-dot { background:var(--hhr-red-600); }
+    :host(.is-collapsed) .speed { display:none; }
     .session {
       display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:9px; cursor:pointer; text-align:left;
       transition:background-color .16s ease;
