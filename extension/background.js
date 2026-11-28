@@ -4,7 +4,7 @@
 // MV3 requires initial imports. Excel/PDF stay here until their separate offscreen migrations.
 importScripts(
   'contratos/message-contract.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js', 'exalab/exalab-background.js',
-  'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
+  'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js', 'centro/prescription-print-runtime.js',
   'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js', 'listas/worklist-return-state.js',
   'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js', 'entrega-enfermeria/nursing-handoff-pilot.js',
   'listas/rapa-nui-weather.js', 'listas/hhr-daily-births.js', 'estado/extension-release-check.js', 'centro/hhr-request-forms.js',
@@ -559,44 +559,6 @@ const handleClinicalPanelRequest = async ({ encId, historyFrom, sender }) => {
       : { documentError: documents.error || 'No se pudieron leer los documentos.' }),
   };
 };
-const handlePrescriptionOptionsRequest = async ({ encId }) => {
-  const infoResult = await resolveFichaClinicalSession();
-  if (infoResult.error) return infoResult;
-  const [history, validationResult, currentMedicationResult, context] = await Promise.all([
-    fetchPrescriptionEvents(encId, infoResult.info),
-    fetchTreatmentValidation(encId, infoResult.info),
-    fetchCurrentMedicationEntries(encId, infoResult.info),
-    getClinicalReportContext(encId, infoResult.info),
-  ]);
-  if (history.error) return history;
-  const validation = validationResult.error ? null : validationResult.validation;
-  const reconciledEvents = self.HhrPrescriptionPrint.applyCurrentMedicationMetadata(
-    history.events,
-    currentMedicationResult.error ? [] : currentMedicationResult.entries
-  );
-  const groups = self.HhrPrescriptionPrint.applyProfessionalValidationDates(
-    self.HhrPrescriptionPrint.deriveProfessionalPrescriptionGroups(reconciledEvents),
-    reconciledEvents,
-    validation
-  );
-  const externalGroups = self.HhrPrescriptionPrint.deriveExternalPrescriptionGroups(groups);
-  return {
-    ok: true,
-    groups,
-    externalGroups,
-    patient: context.error ? null : context.patient,
-    patientWarning: context.error || '',
-    medicationMetadataWarning: currentMedicationResult.error || '',
-    validation: validation
-      ? {
-          professional: validation.healthCarePractitionerName || '',
-          date: self.HhrPrescriptionPrint.toIsoDate(validation.creationDatetime),
-          dateTime: self.HhrPrescriptionPrint.toDateTime(validation.creationDatetime),
-        }
-      : null,
-  };
-};
-
 const resolveFichaEncounterId = rawUrl => {
   try {
     const parsed = new URL(String(rawUrl || ''));
@@ -1056,110 +1018,15 @@ const {
   handleHospitalizedRegimenPrintRequest,
 } = clinicalBatchPrintRuntime;
 
-// Keep Eloisa's official Jasper prescription as the source of truth for the complete option and
-// for emission metadata. Every resulting PDF is opened with the standard /Print OpenAction.
-// The native report accepts encounter, practitioner and patient identifiers; it has no historical
-// date parameter, so the extension does not claim to produce past versions.
-const handlePrescriptionPrintRequest = async ({ encId, selectionKey, printFormat, preview = false, sender }) => {
-  self.HhrExtensionRuntime.ensurePdf();
-  const format = printFormat === 'compact' ? 'compact' : 'standard';
-  if (!selectionKey || selectionKey === 'complete') {
-    const complete = await createCompletePrescriptionPdf({ encId, printFormat: format });
-    if (complete.error) return complete;
-    return openPdfPrintDialog({
-      buffer: complete.buffer, preview, sender,
-      filename: complete.filename,
-    });
-  }
-  const infoResult = await getFichaFetchInfo();
-  if (infoResult.error) return infoResult;
-  const officialResult = await fetchPrescriptionReportBuffer({ encId, info: infoResult.info });
-  if (officialResult.error) return officialResult;
-  if (!/^(?:professional(?:-run)?:[a-z0-9-]+|external:\d+)$/.test(String(selectionKey))) {
-    return { error: 'La selección de receta no es válida.' };
-  }
-  const [history, validationResult, currentMedicationResult] = await Promise.all([
-    fetchPrescriptionEvents(encId, infoResult.info),
-    fetchTreatmentValidation(encId, infoResult.info),
-    fetchCurrentMedicationEntries(encId, infoResult.info),
-  ]);
-  if (history.error) return history;
-  const validation = validationResult.error ? null : validationResult.validation;
-  const reconciledEvents = self.HhrPrescriptionPrint.applyCurrentMedicationMetadata(
-    history.events,
-    currentMedicationResult.error ? [] : currentMedicationResult.entries
-  );
-  const groups = self.HhrPrescriptionPrint.applyProfessionalValidationDates(
-    self.HhrPrescriptionPrint.deriveProfessionalPrescriptionGroups(reconciledEvents),
-    reconciledEvents,
-    validation
-  );
-  const externalGroups = self.HhrPrescriptionPrint.deriveExternalPrescriptionGroups(groups);
-  const selectedGroup = [...groups, ...externalGroups].find(item => item.key === selectionKey);
-  if (!selectedGroup) {
-    return { error: 'No se encontraron fármacos activos para esa receta.' };
-  }
-  if (!selectedGroup.prescriberVerified || !selectedGroup.professionalRun) {
-    return { error: 'La identidad del prescriptor no pudo verificarse. Usa la receta completa oficial.' };
-  }
-  if (!(selectedGroup.printDateTime || selectedGroup.validationDateTime)) {
-    return { error: 'No se encontró una fecha atribuible con certeza a ese prescriptor. Usa la receta completa oficial.' };
-  }
-  let officialMetadata;
-  try {
-    officialMetadata = await self.HhrPrescriptionPrint.extractOfficialPrescriptionMetadata(
-      officialResult.buffer
-    );
-  } catch (error) {
-    return { error: 'No se pudieron conservar los datos de emisión de la receta oficial: ' + String((error && error.message) || error) };
-  }
-  const group = selectedGroup;
-  const groupDateTime = [group.printDateTime, group.validationDateTime].find(Boolean);
-  const emissionDateTime = self.HhrPrescriptionPrint.resolvePrescriptionEmissionDateTime(
-    group, officialMetadata.emissionDateTime
-  );
-  if (!emissionDateTime) return { error: 'La receta no informó su fecha y hora de emisión.' };
-  if (group.medications.length === 0) return { error: 'No se encontraron fármacos activos.' };
-  const context = await getClinicalReportContext(
-    encId,
-    infoResult.info,
-    groupDateTime
-  );
-  if (context.error) return context;
-  let buffer;
-  try {
-    buffer = self.HhrPrescriptionPdf.generateProfessionalPrescriptionPdf({
-      patient: context.patient,
-      professional: group.professional,
-      professionalRun: group.professionalRun,
-      medications: group.medications,
-      validationDate: group.printDate || group.validationDate,
-      validationDateTime: group.printDateTime || group.validationDateTime,
-      dateSource: group.printDateSource || 'validation',
-      emissionDateTime: self.HhrPrescriptionPrint.formatDateTimeLabel(emissionDateTime),
-      folio: '',
-      printFormat: format,
-      isExternalPrescription: Boolean(group.external),
-    });
-  } catch (error) {
-    return { error: 'No se pudo generar la receta: ' + String((error && error.message) || error) };
-  }
-  return openPdfPrintDialog({
-    buffer, preview, sender,
-    filename: self.HhrPrescriptionPrint.buildPrescriptionFilename(
-      encId,
-      group.external ? 'externa-' + group.medication + '-' + group.professional :
-        group.professional + '-' + emissionDateTime,
-      format
-    ),
-  });
-};
-
-const handleIndicationsPrintRequest = async ({ encId }) => {
-  const result = await fetchIndicationsReportBuffer({ encId });
-  if (result.error) return result;
-  return downloadPdfBuffer({ buffer: result.buffer, filename: `Indicaciones_${encId}.pdf` });
-};
+// The prescription menu of Centro HHR: centro/prescription-print-runtime.js.
+const prescriptionPrintRuntime = self.HhrPrescriptionPrintRuntime.create({
+  prescriptionPrint: self.HhrPrescriptionPrint, getPrescriptionPdf: () => self.HhrPrescriptionPdf,
+  ensurePdf: () => self.HhrExtensionRuntime.ensurePdf(), resolveSession: () => resolveFichaClinicalSession(),
+  getFichaFetchInfo: () => getFichaFetchInfo(), getClinicalReportContext, fetchPrescriptionEvents, fetchTreatmentValidation,
+  fetchCurrentMedicationEntries, fetchPrescriptionReportBuffer, fetchIndicationsReportBuffer, createCompletePrescriptionPdf,
+  openPdfPrintDialog, downloadPdfBuffer,
+});
+const { handlePrescriptionOptionsRequest, handlePrescriptionPrintRequest, handleIndicationsPrintRequest } = prescriptionPrintRuntime;
 const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
 const syslabRuntime = self.HhrSyslabPdfBundle.createRuntime({ chrome, downloadPdfBuffer, withTimeout, offscreenCoordinator });
 const clinicalAuthorizationKey = async sender => {

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.249
+
+- Sin cambios visibles. Las respuestas del worker al menú de recetas del Centro HHR pasan de `background.js` a `centro/prescription-print-runtime.js`: qué recetas tiene el episodio (una por prescriptor y las externas), el PDF de la elegida y el informe de indicaciones. Las opciones y la impresión ya no repiten los cuatro pasos que arman los grupos por prescriptor. `background.js` baja de 1.567 a 1.432 líneas. Siete pruebas nuevas ejercitan el módulo; entre ellas, que no imprime la receta de un prescriptor sin identidad verificada o sin una fecha atribuible con certeza.
+
 ## 0.48.248
 
 - Sin cambios visibles. La lectura de los PDF oficiales de Eloísa (la receta con sus fármacos, su folio y su prescriptor, y la receta de alta y el próximo control en la epicrisis) pasa de `centro/prescription-print.js` a su propio archivo, `centro/official-pdf-reading.js`. `prescription-print.js` baja de 1.550 a 979 líneas y sigue ofreciendo las mismas tres funciones. Las pruebas con PDF sintéticos (`officialPdfReading.test.js`) dan lo mismo antes y después.
