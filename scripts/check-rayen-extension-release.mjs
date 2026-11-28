@@ -244,6 +244,7 @@ validateFileReferences(
 const mandatoryStartupRuntimes = [
   "exalab/exalab-background.js",
   "salud/runtime-loader.js",
+  "centro/official-pdf-reading.js",
   "centro/prescription-print.js",
   "centro/prescription-pdf.js",
   "documentos/pdf-print.js",
