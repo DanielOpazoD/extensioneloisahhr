@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.254
+
+- Interruptor discreto abajo a la izquierda en todas las páginas de Eloísa: «Vista HHR» (encendido) o «Eloísa original» (apagado). Apagado, la ficha, Ejecución de cuidados y las listas de trabajo se ven como las dibuja Eloísa, y queda así en ese perfil de Chrome hasta que alguien lo vuelva a encender. Es para quien todavía no confía en la extensión o se topa con un error. Al encenderlo vuelve la vista que había antes (Compacto si no había otra). La barra, el Centro HHR y sus módulos siguen disponibles, porque son herramientas aparte y el camino de vuelta. Las listas terminan de volver a su forma original al recargar la página: lo que las cambia corre antes que Eloísa y se decide al cargar. Es la misma opción que «Desactivado · Eloísa original» en Ajustes, que ahora también deja las listas como las dibuja Eloísa.
+
 ## 0.48.253
 
 - Ejecución de cuidados se lee por hora, con la vista Compacta, tanto en la página del menú como en la pestaña de la ficha de Gestión de cuidados. Las horas, que Eloísa pone en una sola columna larga (unas 230 filas en la página leída), se ordenan en una grilla de tarjetas. Cada hora dice cuántos pacientes tiene. La hora en curso (±30 min) lleva «Ahora» y borde verde; si no hay ninguna en curso, la siguiente lleva «Próxima». Las pasadas solo cambian el fondo del encabezado, sin atenuarse, porque pueden tener cuidados no hechos. El botón «Ir a ahora · 17:00», abajo al centro, lleva a esa hora sin mover el foco a ningún control de Eloísa. Las casillas y los botones siguen siendo los de Eloísa. La página del menú también recibe ahora el estilo que antes solo tenía la pestaña de la ficha.
