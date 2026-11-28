@@ -1,0 +1,15 @@
+[
+ {
+  "id": 1,
+  "priority": 1,
+  "action": {
+   "type": "modifyHeaders",
+   "responseHeaders": [{"header": "Access-Control-Max-Age", "operation": "set", "value": "600"}]
+  },
+  "condition": {
+   "requestMethods": ["options"],
+   "requestDomains": ["fichamedicoback.rayensalud.cl", "saludteintegrachileapi.rayensalud.cl", "formulariosclinicosback.rayensalud.cl", "hospbackend.rayensalud.cl"],
+   "initiatorDomains": ["fichamedico.rayensalud.cl", "hospitalizado.rayensalud.cl"]
+  }
+ }
+]

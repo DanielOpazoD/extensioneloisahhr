@@ -6,3 +6,6 @@ playwright-report/
 .env*
 !.env.example
 .DS_Store
+
+# Chrome writes the compiled network rules here when it loads extension/ unpacked.
+extension/_metadata/

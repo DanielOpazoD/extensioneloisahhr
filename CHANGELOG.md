@@ -1,10 +1,14 @@
 # Cambios
 
-## 0.48.255
+## 0.48.256
 
-- Al instalar o actualizar la extensión con Eloísa abierta queda una sola barra de Centro HHR. Antes podían quedar dos: la extensión se carga en la pestaña dos veces (la carga de Chrome y la que el worker repite en las pestañas abiertas), y la copia anterior, ya retirada, volvía a poner su barra al llegarle la respuesta de «¿hay versión nueva?». Tras recargar la extensión, la copia nueva corre aparte y no ve a la anterior: ahora la anterior se retira sola cuando la nueva toma la página (`data-hhr-ui-active-instance`) y devuelve lo que marcó, sus estilos y enlaces, sin tocar lo de la nueva (tampoco el estilo del interruptor «Vista HHR», que la nueva reutiliza). Un Centro HHR con datos sin guardar sigue protegido: la copia nueva no toma la página hasta que se cierra. La barra que deja una copia de 0.48.254 o anterior también se quita.
+- Al instalar o actualizar la extensión con Eloísa abierta queda una sola barra de Centro HHR. Antes podían quedar dos: la extensión se carga en la pestaña dos veces (la carga de Chrome y la que el worker repite en las pestañas abiertas), y la copia anterior, ya retirada, volvía a poner su barra al llegarle la respuesta de «¿hay versión nueva?». Tras recargar la extensión, la copia nueva corre aparte y no ve a la anterior: ahora la anterior se retira sola cuando la nueva toma la página (`data-hhr-ui-active-instance`) y devuelve lo que marcó, sus estilos y enlaces, sin tocar lo de la nueva (tampoco el estilo del interruptor «Vista HHR», que la nueva reutiliza). Un Centro HHR con datos sin guardar sigue protegido: la copia nueva no toma la página hasta que se cierra. La barra que deja una copia de 0.48.255 o anterior también se quita.
 - Al volver de Alta al Resumen, `main` ya no conserva `data-hhr-ficha-view="discharge"`, y el nombre de vista que dejó otra copia se quita: el Resumen ya no se lee con el estilo de Alta hasta recargar la página.
 - El humo de la extensión empaquetada abre una ficha mientras la extensión se instala y otra vez tras recargarla, y exige una sola barra, la de la copia vigente.
+
+## 0.48.255
+
+- Eloísa responde más rápido en consultas repetidas. Antes de cada consulta a su API, Chrome hace una pregunta previa (`OPTIONS`, CORS) que el servidor no le deja recordar. En el HAR del 28-11-2026 fueron casi la mitad del tráfico (92 de 195), y las dos peores esperas (13 s y 3,2 s) fueron esa pregunta, no los datos. Una regla de la extensión le dice a Chrome que recuerde la respuesta por 10 minutos. El sondeo que Eloísa hace cada 10 s y volver a abrir una ficha ya no repiten la pregunta: en una prueba con la extensión real, 4 consultas iguales hicieron 1 pregunta previa en vez de 4. Solo se aplica a esas preguntas, desde las páginas de Eloísa a las APIs de Rayen, y no toca datos. Usa el permiso `declarativeNetRequestWithHostAccess`, que no muestra advertencia ni amplía los dominios de la extensión.
 
 ## 0.48.254
 

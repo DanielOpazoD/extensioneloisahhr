@@ -12,7 +12,8 @@
     "offscreen",
     "clipboardWrite",
     "alarms",
-    "scripting"
+    "scripting",
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "https://api.open-meteo.com/*",
@@ -73,6 +74,15 @@
     "https://hhr-entorno-prueba.netlify.app/*",
     "https://*.netlify.app/*"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "eloisa-preflight",
+        "enabled": true,
+        "path": "salud/eloisa-preflight-rules.json"
+      }
+    ]
+  },
   "background": {
     "service_worker": "background.js"
   },

@@ -30,6 +30,8 @@ export function packageRayenExtension(root) {
         /^(?:(?!\.)[\w-]+\/)*(?!\.)[\w.-]+\.(?:js|mjs|html|css)$/.test(name),
       ),
     ...manifest.web_accessible_resources.flatMap((group) => group.resources),
+    // The network rules the manifest declares (salud/eloisa-preflight-rules.json): Chrome refuses the package without them.
+    ...(manifest.declarative_net_request?.rule_resources || []).map((ruleset) => ruleset.path),
   ]);
   if (files.has("installation.html")) {
     files.add("installation/carpeta-extraida.png");
