@@ -96,6 +96,9 @@
     };
   }
 
+  // «Eloísa original» (the switch on the page, ficha/hhr-ficha-themes.js): the lists load as Eloísa draws them.
+  try { if (localStorage.getItem('hhr-eloisa-original') === '1') return; } catch (_error) { /* Install as usual. */ }
+
   // The initial script can load on the login screen or directly on a list.
   // Install before Next executes either route, including later SPA navigation.
   const chunks = self.webpackChunk_N_E ||= [];

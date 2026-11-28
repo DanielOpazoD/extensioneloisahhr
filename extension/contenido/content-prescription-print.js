@@ -65,14 +65,17 @@
   const nativePresentation = globalThis.HhrNativeFichaPresentation?.create();
   // Ejecución de cuidados read by hour: ficha/hhr-care-execution.js.
   const careExecution = globalThis.HhrCareExecution.create();
+  const viewSwitch = globalThis.HhrViewSwitch.mount();
   const patientSwitcher = globalThis.HhrFichaPatientSwitcher?.create({
     readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
   });
-  const worklistPresentation = globalThis.HhrNativeWorklistPresentation?.create({
+  // «Eloísa original» (the corner switch, centro/hhr-view-switch.js) leaves the lists as Eloísa draws them.
+  const createWorklistPresentation = () => globalThis.HhrNativeWorklistPresentation?.create({
     returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
     fetchWeather: () => chrome.runtime.sendMessage({ type: runtimeMessages.RAPA_NUI_WEATHER }),
     fetchDailyBirths: () => chrome.runtime.sendMessage({ type: runtimeMessages.DAILY_BIRTHS }),
   });
+  let worklistPresentation = createWorklistPresentation();
 
   const BUTTON_ID = 'hhr-prescription-print-button';
   const INDICATIONS_BUTTON_ID = 'hhr-indications-print-button';
@@ -919,6 +922,8 @@
 
   const stopTheme = globalThis.HhrFichaThemes.observe(theme => {
     fichaTheme = theme;
+    if (theme === 'off') { worklistPresentation?.dispose(); worklistPresentation = null; }
+    else worklistPresentation ||= createWorklistPresentation();
     const root = document.getElementById(MODAL_ID);
     if (root) {
       root.dataset.fichaTheme = theme;
@@ -948,7 +953,9 @@
       }
       if (record.type !== 'characterData') return true;
       const label = record.target.parentElement;
-      if (label?.closest('[data-hhr-ficha-summary-card],[data-hhr-reading],[data-hhr-update-label],[data-hhr-note-disclosure],[data-hhr-history-timeline] .MuiCardHeader-root')) return true;
+      const presented = '[data-hhr-ficha-summary-card],[data-hhr-reading],[data-hhr-update-label],[data-hhr-note-disclosure],' +
+        '[data-hhr-history-timeline] .MuiCardHeader-root';
+      if (label?.closest(presented)) return true;
       return label?.matches('.MuiChip-root > .MuiChip-label') &&
         (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
     })) scheduleEnsureButton();
@@ -997,6 +1004,7 @@
       patientSwitcher?.clear();
       historyNavigation?.dispose();
       stopTheme();
+      viewSwitch.dispose();
       nativePresentation?.dispose();
       careExecution.clear();
       worklistPresentation?.dispose();

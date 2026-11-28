@@ -9,6 +9,17 @@
     ['reading', 'Modo 3 · Lectura'],
   ]);
   const normalize = value => choices.has(value) ? value : 'compact';
+  // «Eloísa original» from the switch on the page (centro/hhr-view-switch.js): the view it leaves is kept here to
+  // come back to. The page's own localStorage says it too, for the script that runs in the page before Eloísa
+  // (listas/hhr-continuous-worklist-main.js), which cannot read the extension's storage.
+  const beforeKey = 'hhr-ficha-theme-before-original-v1';
+  const ORIGINAL_FLAG = 'hhr-eloisa-original';
+  const mirror = theme => {
+    try {
+      if (theme === 'off') globalThis.localStorage?.setItem(ORIGINAL_FLAG, '1');
+      else globalThis.localStorage?.removeItem(ORIGINAL_FLAG);
+    } catch (_error) { /* A page without storage keeps the lists as they load. */ }
+  };
 
   function observe(listener) {
     let revision = 0;
@@ -16,6 +27,7 @@
     const changed = (changes, area) => {
       if (area === 'local' && Object.hasOwn(changes, key)) {
         revision++;
+        mirror(normalize(changes[key].newValue));
         listener(normalize(changes[key].newValue));
       }
     };
@@ -23,6 +35,7 @@
     storage.onChanged.addListener(changed);
     const initial = revision;
     storage.local.get(key).then(result => {
+      mirror(normalize(result[key]));
       if (active && revision === initial) listener(normalize(result[key]));
     }).catch(() => { if (active && revision === initial) listener('off'); });
     return () => { active = false; storage.onChanged.removeListener(changed); };
@@ -40,8 +53,17 @@
       }
     }).catch(() => {});
   }
-  globalThis.HhrFichaThemes = Object.freeze({
-    choices: () => [...choices], observe,
-    save: value => chrome.storage.local.set({ [key]: normalize(value) }),
-  });
+  const save = value => chrome.storage.local.set({ [key]: normalize(value) });
+  /** On: Eloísa as Rayen draws it, remembering the view it leaves. Off: back to that view (Compacto if none). */
+  async function setOriginal(on) {
+    const stored = await chrome.storage.local.get([key, beforeKey]);
+    const current = normalize(stored[key]);
+    if (on) {
+      if (current !== 'off') await chrome.storage.local.set({ [beforeKey]: current });
+      return save('off');
+    }
+    const before = normalize(stored[beforeKey]);
+    return save(before === 'off' ? 'compact' : before);
+  }
+  globalThis.HhrFichaThemes = Object.freeze({ choices: () => [...choices], observe, save, setOriginal });
 })();
