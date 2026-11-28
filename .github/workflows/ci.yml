@@ -37,6 +37,8 @@ jobs:
         run: npm run check:load-order
       - name: Check no line or file grew harder to read
         run: npm run check:shape
+      - name: Check no test reads more words in the source
+        run: npm run check:source-tests
       - run: npm test
       - run: npm run check:release
       - run: npm run build

@@ -84,6 +84,11 @@ dependencias corren primero en CI:
 - `npm run check:shape` ([script](../scripts/check-code-shape.mjs)) es un trinquete: las líneas de más de 160
   caracteres y los archivos de más de 800 líneas pueden bajar, nunca subir, respecto de
   [la línea base](../scripts/code-shape-baseline.json). Al mejorar, `node scripts/check-code-shape.mjs --update`.
+- `npm run check:source-tests` ([script](../scripts/check-source-tests.mjs)) es otro trinquete, para las pruebas que
+  leen la fuente de `extension/` y buscan palabras en ella (`toContain('…')`, `toMatch(/…/)`): su número por
+  archivo de prueba puede bajar, nunca subir, y un archivo nuevo empieza en cero. Las guardias negativas
+  (`.not.toContain`) no cuentan. Una prueba nueva carga el módulo y prueba lo que hace. Al bajar,
+  `node scripts/check-source-tests.mjs --update`.
 
 Lo que la extensión sabe de las secciones del Resumen de Eloísa (su id, si tienen lectura propia, estilo común o
 nada, y qué leyenda de la barra lleva a cada una) está en un solo archivo,
