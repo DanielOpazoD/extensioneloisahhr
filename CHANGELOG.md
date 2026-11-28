@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.255
+
+- Al instalar o actualizar la extensión con Eloísa abierta queda una sola barra de Centro HHR. Antes podían quedar dos: la extensión se carga en la pestaña dos veces (la carga de Chrome y la que el worker repite en las pestañas abiertas), y la copia anterior, ya retirada, volvía a poner su barra al llegarle la respuesta de «¿hay versión nueva?». Tras recargar la extensión, la copia nueva corre aparte y no ve a la anterior: ahora la anterior se retira sola cuando la nueva toma la página (`data-hhr-ui-active-instance`) y devuelve lo que marcó, sus estilos y enlaces, sin tocar lo de la nueva (tampoco el estilo del interruptor «Vista HHR», que la nueva reutiliza). Un Centro HHR con datos sin guardar sigue protegido: la copia nueva no toma la página hasta que se cierra. La barra que deja una copia de 0.48.254 o anterior también se quita.
+- Al volver de Alta al Resumen, `main` ya no conserva `data-hhr-ficha-view="discharge"`, y el nombre de vista que dejó otra copia se quita: el Resumen ya no se lee con el estilo de Alta hasta recargar la página.
+- El humo de la extensión empaquetada abre una ficha mientras la extensión se instala y otra vez tras recargarla, y exige una sola barra, la de la copia vigente.
+
 ## 0.48.254
 
 - Interruptor discreto abajo a la izquierda en todas las páginas de Eloísa: «Vista HHR» (encendido) o «Eloísa original» (apagado). Apagado, la ficha, Ejecución de cuidados y las listas de trabajo se ven como las dibuja Eloísa, y queda así en ese perfil de Chrome hasta que alguien lo vuelva a encender. Es para quien todavía no confía en la extensión o se topa con un error. Al encenderlo vuelve la vista que había antes (Compacto si no había otra). La barra, el Centro HHR y sus módulos siguen disponibles, porque son herramientas aparte y el camino de vuelta. Las listas terminan de volver a su forma original al recargar la página: lo que las cambia corre antes que Eloísa y se decide al cargar. Es la misma opción que «Desactivado · Eloísa original» en Ajustes, que ahora también deja las listas como las dibuja Eloísa.

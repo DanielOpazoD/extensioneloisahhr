@@ -75,7 +75,12 @@
     const stop = themes.observe(next => { theme = next; render(); });
     return {
       button,
-      dispose() { stop(); button.remove(); documentRef.getElementById(STYLE_ID)?.remove(); },
+      // The style goes with the last switch: a newer copy of the extension that mounted its own switch before this one
+      // left (another isolated world, after a reload) kept the style it found.
+      dispose() {
+        stop(); button.remove();
+        if (!documentRef.querySelector('[data-hhr-view-switch]')) documentRef.getElementById(STYLE_ID)?.remove();
+      },
     };
   }
 
