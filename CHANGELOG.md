@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.248
+
+- Sin cambios visibles. La lectura de los PDF oficiales de Eloísa (la receta con sus fármacos, su folio y su prescriptor, y la receta de alta y el próximo control en la epicrisis) pasa de `centro/prescription-print.js` a su propio archivo, `centro/official-pdf-reading.js`. `prescription-print.js` baja de 1.550 a 979 líneas y sigue ofreciendo las mismas tres funciones. Las pruebas con PDF sintéticos (`officialPdfReading.test.js`) dan lo mismo antes y después.
+
 ## 0.48.247
 
 - Sin cambios visibles. Lo que la extensión sabe de las secciones del Resumen de Eloísa queda en un solo archivo, `ficha/hhr-eloisa-sections.js`: el id de cada una, si tiene lectura propia en la ronda, estilo común o nada, y qué leyenda de la barra lleva a ella. La presentación ya no tiene su propia lista. Una prueba falla si un archivo escribe un id de sección que el catálogo no tiene, o si se empieza a usar una sección marcada como no tocada sin cambiar su marca. Así, dar lugar a una sección nueva (Alergias, RAM) empieza por una línea del catálogo.

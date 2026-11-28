@@ -35,7 +35,7 @@ importScripts(
   'clinico/clinical-score-write-runtime.js', 'documentos/hospitalization-report-search-runtime.js', 'documentos/hospitalization-reports-runtime.js',
   'documentos/epicrisis-pdf-download.js', 'documentos/epicrisis-download-runtime.js', 'documentos/zip-store-writer.js',
   'documentos/audit-history-segments.js', 'documentos/audit-day-annex.js', 'documentos/audit-history-reconstruction.js',
-  'documentos/audit-documents-runtime.js', 'clinico/clinical-report-runtime.js', 'documentos/document-preview-jobs.js',
+  'documentos/audit-documents-runtime.js', 'clinico/clinical-report-runtime.js', 'documentos/document-preview-jobs.js', 'centro/official-pdf-reading.js',
   'clinico/clinical-batch-print-runtime.js', 'centro/prescription-print.js', 'syslab/lab-result-parser.js', 'syslab/lab-viewer.js',
   'contratos/offscreen-contract.js', 'syslab/offscreen-coordinator.js', 'syslab/syslab-login-window.js', 'syslab/syslab-session-transport.js',
   'syslab/syslab-pdf-filename.js', 'syslab/syslab-pdf-bundle.js', 'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'vendor/xlsx.full.min.js',

@@ -8,6 +8,7 @@ import { buildPdf } from '../support/syntheticPdf.js';
 const require = createRequire(import.meta.url);
 // The readers are shared with the worker, where they publish themselves on `self`.
 globalThis.self ??= globalThis;
+require('../../../extension/centro/official-pdf-reading.js');
 require('../../../extension/centro/prescription-print.js');
 require('../../../extension/centro/exam-request-print.js');
 const prescriptions = globalThis.HhrPrescriptionPrint;

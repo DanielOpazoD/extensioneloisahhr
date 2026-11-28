@@ -450,6 +450,7 @@ describe('Ficha Médico patient-context owner', () => {
       .mockResolvedValueOnce({ forms: [{ formCodigo: 'VITAL_SIGNS' }] })
       .mockResolvedValueOnce({ error: 'Lectura no disponible.' });
     const self: Record<string, any> = {};
+    runInNewContext(readFileSync('extension/centro/official-pdf-reading.js', 'utf8'), { self });
     runInNewContext(readFileSync('extension/centro/prescription-print.js', 'utf8'), { self });
     const { context } = createHarness({
       prescriptionPrint: self.HhrPrescriptionPrint,
@@ -490,6 +491,7 @@ describe('Ficha Médico patient-context owner', () => {
       hdeShortName: 'MED',
     };
     const self: Record<string, any> = {};
+    runInNewContext(readFileSync('extension/centro/official-pdf-reading.js', 'utf8'), { self });
     runInNewContext(readFileSync('extension/centro/prescription-print.js', 'utf8'), { self });
     const { context } = createHarness({
       prescriptionPrint: self.HhrPrescriptionPrint,
