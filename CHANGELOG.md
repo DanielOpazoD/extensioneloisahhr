@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.247
+
+- Sin cambios visibles. Lo que la extensión sabe de las secciones del Resumen de Eloísa queda en un solo archivo, `ficha/hhr-eloisa-sections.js`: el id de cada una, si tiene lectura propia en la ronda, estilo común o nada, y qué leyenda de la barra lleva a ella. La presentación ya no tiene su propia lista. Una prueba falla si un archivo escribe un id de sección que el catálogo no tiene, o si se empieza a usar una sección marcada como no tocada sin cambiar su marca. Así, dar lugar a una sección nueva (Alergias, RAM) empieza por una línea del catálogo.
+
 ## 0.48.246
 
 - Sin cambios visibles. El estilo calculado de cada elemento en las 40 capturas del CI es el mismo antes y después, y pasan las medidas que esas capturas verifican. El CSS de temas (`hhr-ficha-themes.css`) pasa de 274 a 180 `!important` (en total, de 576 a 482). Se quitó en las declaraciones que ganan en todos los nodos sin él, según DevTools. Para evitar que alguna pierda contra otra de la misma hoja, se buscó el conjunto que no cambia ningún ganador. Además, el selector de cada declaración que perdió su `!important` pesa más que cualquier regla de Eloísa: el `sx` más pesado de su código y de sus hojas pesa (0,3,0) o (0,3,1). Siguen con `!important` las que compiten con el CSS que escribe la presentación, con un estilo en línea o con otra hoja, y las que ninguna ficha de prueba alcanza o cuyo selector es liviano.

@@ -2,19 +2,8 @@
 (() => {
   'use strict';
   const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const SECTIONS = {
-    alertas: 'alertEntrySection', diagnostico: 'diagnosisEntrySection',
-    'solicitud de examen': 'diagnosisTestEntrySection',
-    'indicaciones (indicacion libre)': 'freeIndicationEntrySection',
-    'indicaciones (medicamento)': 'medicationEntrySection',
-    'indicaciones (regimen)': 'nutritionOrderEntrySection',
-    evolucion: 'observationEntrySection', 'examen fisico': 'physicalExaminationEntry',
-    procedimientos: 'procedureEntrySection', 'ordenes de atencion': 'procedureOrderEntrySection',
-    'dispositivos invasivos': 'invasiveDeviceEntry', 'solicitud de interconsulta': 'referralRequestEntrySection',
-    'solicitud interconsulta': 'referralRequestEntrySection', 'indicaciones (reposo)': 'restEntrySection',
-    'solicitudes de intervencion quirurgica': 'operationTheaterRequestEntrySection',
-    'signos vitales': 'vitalSignsEntry',
-  };
+  // Which caption of the section bar jumps to which section: ficha/hhr-eloisa-sections.js.
+  const SECTIONS = globalThis.HhrEloisaSections;
   const css = `
     [data-hhr-ficha-primary] {
       padding:2px 12px !important; min-height:40px !important; box-sizing:border-box; background:#fff; border-bottom:1px solid #dce5e2;
@@ -251,7 +240,7 @@
   `;
   const create = () => {
     const surfaces = globalThis.HhrFichaReadingSurfaces.create();
-    const summaryDensity = globalThis.HhrFichaSummaryDensity.create(Object.values(SECTIONS));
+    const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.linkedIds());
     const labels = globalThis.HhrFichaReadingLabels.create();
     const round = globalThis.HhrFichaRoundLayout.create();
     const carePlan = globalThis.HhrFichaCarePlan.create();
@@ -594,7 +583,7 @@
       mark(row, 'data-hhr-ficha-sections'); mark(slot, 'data-hhr-ficha-section-slot');
       [...links.entries()].filter(([element]) => !row.contains(element)).forEach(([element, item]) => removeLink(element, item));
       row.querySelectorAll('.MuiTypography-caption').forEach(element => {
-        const id = SECTIONS[normalize(element.textContent)];
+        const id = SECTIONS.linkTarget(normalize(element.textContent));
         const previous = links.get(element);
         if (previous && (previous.id !== id || !document.getElementById(id))) removeLink(element, previous);
         if (!id || links.has(element) || !document.getElementById(id)) return;
