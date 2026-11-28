@@ -4,7 +4,7 @@
   "priority": 1,
   "action": {
    "type": "modifyHeaders",
-   "responseHeaders": [{"header": "Access-Control-Max-Age", "operation": "set", "value": "600"}]
+   "responseHeaders": [{"header": "Access-Control-Max-Age", "operation": "set", "value": "7200"}]
   },
   "condition": {
    "requestMethods": ["options"],
