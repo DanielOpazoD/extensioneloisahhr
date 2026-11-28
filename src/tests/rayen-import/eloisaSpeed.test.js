@@ -37,12 +37,12 @@ describe('velocidad de Eloísa', () => {
   it('lo dice con números en la barra y con palabras al pasar el mouse', () => {
     const view = speed.describe({level: 'slow', count: 12, median: 2350, slowest: 12400});
     expect(view).toEqual({
-      text: 'Eloísa 2,4 s', title: 'Eloísa está lenta',
+      text: '2,4 s', title: 'Eloísa está lenta',
       note: 'Mediana de las últimas 12 respuestas (3 min): 2,4 s. La más lenta: 12 s. ' +
         'Es lo que tardan los servidores de Eloísa y la red en responder a esta página, no la extensión.',
       label: 'Eloísa está lenta: 2,4 s de mediana, lento.',
     });
-    expect(speed.describe({level: 'none', count: 0}).text).toBe('Eloísa —');
+    expect(speed.describe({level: 'none', count: 0}).text).toBe('—');
   });
 
   it('pone el color y el texto en la pastilla', () => {
@@ -50,7 +50,7 @@ describe('velocidad de Eloísa', () => {
     const element = document.querySelector('.speed');
     speed.render(element, {level: 'very-slow', count: 1, median: 4200, slowest: 4200});
     expect(element.dataset.speed).toBe('very-slow');
-    expect(element.querySelector('.speed-value').textContent).toBe('Eloísa 4,2 s');
+    expect(element.querySelector('.speed-value').textContent).toBe('4,2 s');
     expect(element.dataset.tip).toBe('Eloísa está muy lenta');
     expect(element.getAttribute('aria-label')).toBe('Eloísa está muy lenta: 4,2 s de mediana, muy lento.');
   });

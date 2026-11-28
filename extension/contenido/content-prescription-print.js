@@ -750,7 +750,7 @@
         </div>
         <span class="divider" aria-hidden="true"></span>
         <span class="speed hhr-ops-speed" role="status" tabindex="0" data-speed="none">
-          <span class="speed-dot" aria-hidden="true"></span><span class="speed-value">Eloísa —</span>
+          <span class="speed-dot" aria-hidden="true"></span><span class="speed-value">—</span>
         </span>
         <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
           <span class="avatar-wrap" aria-hidden="true">

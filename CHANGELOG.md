@@ -2,7 +2,7 @@
 
 ## 0.48.251
 
-- La barra de la extensión muestra cuánto tarda Eloísa en responder, con un número y un color: «● Eloísa 0,8 s». Verde si la mediana de las respuestas de los últimos 3 minutos baja de 1 s, ámbar hasta 3 s y rojo sobre 3 s; gris si no hubo consultas. Al pasar el mouse dice la mediana, la respuesta más lenta y que es lo que tardan los servidores de Eloísa y la red, no la extensión. Se mide con los tiempos que Chrome ya registra para cada consulta de la página a `*.rayensalud.cl` (Resource Timing). No envía nada, no cambia ninguna consulta y guarda solo duraciones, en memoria. Lo calcula `centro/hhr-eloisa-speed.js`.
+- La barra de la extensión muestra cuánto tarda Eloísa en responder, con un número y un color: «● 0,8 s». Mientras la barra ofrece una versión nueva, ese aviso ocupa su lugar. Verde si la mediana de las respuestas de los últimos 3 minutos baja de 1 s, ámbar hasta 3 s y rojo sobre 3 s; gris si no hubo consultas. Al pasar el mouse dice la mediana, la respuesta más lenta y que es lo que tardan los servidores de Eloísa y la red, no la extensión. Se mide con los tiempos que Chrome ya registra para cada consulta de la página a `*.rayensalud.cl` (Resource Timing). No envía nada, no cambia ninguna consulta y guarda solo duraciones, en memoria. Lo calcula `centro/hhr-eloisa-speed.js`.
 
 ## 0.48.250
 

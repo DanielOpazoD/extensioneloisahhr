@@ -1,6 +1,7 @@
 /**
  * How fast Eloísa answers this page, for the extension bar: a number and a colour, so the team can see when
- * Eloísa is slow and not blame the extension.
+ * Eloísa is slow and not blame the extension. The bar has room only for the dot and the seconds; the tooltip and
+ * the screen reader say it is Eloísa.
  *
  * It reads what Chrome already times for every request the page makes (Resource Timing): the requests to
  * Eloísa's servers (*.rayensalud.cl) made with fetch or XHR. It sends nothing, changes no request and keeps
@@ -49,13 +50,13 @@
   function describe(summary) {
     const level = LEVELS[summary.level];
     if (summary.level === 'none') {
-      return {text: 'Eloísa —', title: level.title, note: 'Sin consultas a Eloísa en los últimos 3 minutos.',
+      return {text: '—', title: level.title, note: 'Sin consultas a Eloísa en los últimos 3 minutos.',
         label: 'Velocidad de Eloísa: sin consultas en los últimos 3 minutos.'};
     }
     const answers = summary.count === 1 ? 'la última respuesta' : `las últimas ${summary.count} respuestas`;
     const note = `Mediana de ${answers} (3 min): ${seconds(summary.median)}. La más lenta: ${seconds(summary.slowest)}. ` +
       'Es lo que tardan los servidores de Eloísa y la red en responder a esta página, no la extensión.';
-    return {text: 'Eloísa ' + seconds(summary.median), title: level.title, note,
+    return {text: seconds(summary.median), title: level.title, note,
       label: `${level.title}: ${seconds(summary.median)} de mediana, ${level.word}.`};
   }
 
