@@ -1,0 +1,39 @@
+/* Ejecución de cuidados read by hour (ficha/hhr-care-execution.js marks the nodes). The blocks of day and hour
+   become a grid of cards; each hour says how many patients it lists; the hour of now and the next one are named.
+   Past hours keep their full colour: an hour already past may still hold care not given. */
+html:is([data-hhr-ficha-theme="compact"], :has(main[data-hhr-care-owns-view])) main[data-hhr-ficha-view="care-execution"] {
+  [data-hhr-care-slots] {
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items:start; gap:12px;
+  }
+  [data-hhr-care-slot] { min-inline-size:0; margin:0; scroll-margin-block-start:72px; }
+  [data-hhr-care-slot] > .MuiPaper-root {
+    overflow:hidden; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius, 10px);
+  }
+  [data-hhr-care-slot="now"] > .MuiPaper-root {
+    border-color:var(--hhr-ficha-action); box-shadow:0 0 0 2px color-mix(in srgb, var(--hhr-ficha-action) 22%, transparent);
+  }
+  [data-hhr-care-slot="past"] > .MuiPaper-root > .MuiStack-root:first-child { background:var(--hhr-ficha-band); }
+  [data-hhr-care-count] { display:flex; align-items:center; gap:8px; }
+  [data-hhr-care-count]::after {
+    content:attr(data-hhr-care-count); padding:1px 8px; border-radius:999px; background:var(--hhr-ficha-band);
+    color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.5 var(--hhr-ficha-sans);
+  }
+  :is([data-hhr-care-slot="now"], [data-hhr-care-slot="next"]) [data-hhr-care-count]::before {
+    order:-1; padding:1px 8px; border-radius:999px; color:#fff;
+    font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.5 var(--hhr-ficha-sans);
+  }
+  [data-hhr-care-slot="now"] [data-hhr-care-count]::before { content:"Ahora"; background:var(--hhr-ficha-action); }
+  [data-hhr-care-slot="next"] [data-hhr-care-count]::before { content:"Próxima"; background:var(--hhr-ficha-ink-soft); }
+}
+
+/* «Ir a ahora» floats over the page, outside Eloísa's tree, centred at the bottom away from its own button. */
+html:is([data-hhr-ficha-theme="compact"], :has(main[data-hhr-care-owns-view])) [data-hhr-care-jump] {
+  position:fixed; inset-block-end:20px; inset-inline-start:50%; z-index:30; transform:translateX(-50%);
+  padding:7px 14px; border:1px solid var(--hhr-ficha-action); border-radius:999px; background:#fff; color:var(--hhr-ficha-action);
+  box-shadow:0 8px 22px rgba(7, 27, 49, .16); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.2 var(--hhr-ficha-sans);
+  cursor:pointer;
+}
+html:is([data-hhr-ficha-theme="compact"], :has(main[data-hhr-care-owns-view])) [data-hhr-care-jump] {
+  &:hover { background:#e5f3ef; }
+  &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
+}

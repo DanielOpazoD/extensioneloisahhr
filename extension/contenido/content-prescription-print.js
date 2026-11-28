@@ -63,6 +63,8 @@
     readNotes: (encId, lookbackDays) => sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays }),
   });
   const nativePresentation = globalThis.HhrNativeFichaPresentation?.create();
+  // Ejecución de cuidados read by hour: ficha/hhr-care-execution.js.
+  const careExecution = globalThis.HhrCareExecution.create();
   const patientSwitcher = globalThis.HhrFichaPatientSwitcher?.create({
     readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
   });
@@ -805,7 +807,8 @@
       Boolean(latestHealthPushReport),
       latestHealthPushReport
     ).finally(() => {
-      bar.dataset.connectionState = ['ready', 'degraded', 'offline'].find(state => barPart(bar, '.hhr-ops-session')?.classList.contains('is-' + state)) || 'degraded';
+      const session = barPart(bar, '.hhr-ops-session');
+      bar.dataset.connectionState = ['ready', 'degraded', 'offline'].find(state => session?.classList.contains('is-' + state)) || 'degraded';
       bar.__hhrUi?.scheduleIdle();
     });
   };
@@ -843,6 +846,7 @@
     evolutionAuthors.refresh(fichaTheme === 'compact' ? encId : null);
     patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
     worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
+    careExecution.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
     resized = false;
   };
   const schedulePresentation = () => {
@@ -994,6 +998,7 @@
       historyNavigation?.dispose();
       stopTheme();
       nativePresentation?.dispose();
+      careExecution.clear();
       worklistPresentation?.dispose();
       modal?.__hhrDocumentPreview?.dispose();
       modal?.__hhrPanel?.dispose();
