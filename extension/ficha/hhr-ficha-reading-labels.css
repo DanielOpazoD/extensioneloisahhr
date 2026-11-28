@@ -113,8 +113,8 @@
       background:transparent; border-radius:0; box-shadow:inset 0 -2px #18796c;
     }
     /* The round starts right under the tabs. None of this waits for the line of section links to be
-       known: Eloísa draws it after the round is laid out. */
-    main:has(> .MuiStack-root:first-child > [data-hhr-round="frame"]) {
+       known: Eloísa draws it after the round is laid out. main is marked when the round opens it. */
+    main[data-hhr-round-page] {
       padding-block-start:2px !important;
     }
     [data-hhr-round="frame"][data-hhr-round] {

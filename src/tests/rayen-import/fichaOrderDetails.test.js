@@ -174,7 +174,11 @@ it('marca los días de tratamiento y distingue un solo día', () => {
   reader.refresh(main, true);
   expect([...main.querySelectorAll('tbody td:first-child > div')].map(marker => marker.getAttribute('data-hhr-reading')))
     .toEqual(['time-symbol', 'time-symbol-one', null, null, null, null]);
+  // The cell that holds the days is marked too: the sheet sizes it without a :has() of every first cell.
+  expect([...main.querySelectorAll('tbody td:first-child')].map(cell => cell.hasAttribute('data-hhr-time-cell')))
+    .toEqual([true, true, false, false, false, false]);
   reader.clear();
+  expect(main.querySelector('[data-hhr-time-cell]')).toBeNull();
   expect(main.querySelector('[data-hhr-reading]')).toBeNull();
 });
 

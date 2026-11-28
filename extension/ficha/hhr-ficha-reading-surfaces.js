@@ -225,7 +225,58 @@
   function create() {
     const orderDetails = globalThis.HhrFichaOrderDetails.create();
     let previous = new Map(), previousRequests = new Map(), previousLabels = new Map();
-    let previousShared = new Map(), previousActions = new Set(), previousFlagged = new Set();
+    let previousShared = new Map(), previousActions = new Set(), previousFlagged = new Set(), previousCells = new Map();
+    let previousNarrow = new Map();
+    // A table with a narrow column, «head» when its heading row has one (data-hhr-narrow-table). As a :has() of
+    // each table of the orders, Chrome looked through all its rows.
+    function narrowTables(next) {
+      const tables = new Map();
+      for (const [el, kind] of next) {
+        if (kind !== 'narrow') continue;
+        for (let table = el.parentElement?.closest('table'); table; table = table.parentElement?.closest('table')) {
+          if (!tables.has(table)) tables.set(table, '');
+        }
+      }
+      for (const table of tables.keys()) {
+        const heads = [...table.children].filter(el => el.matches('thead')).flatMap(head => [...head.children].filter(el => el.matches('tr')));
+        if (heads.some(row => [...row.children].some(cell => cell.matches('th') && next.get(cell) === 'narrow'))) tables.set(table, 'head');
+      }
+      return tables;
+    }
+    // The cells that hold the days of treatment (data-hhr-time-cell), which the sheet sizes: asked with :has()
+    // of the first cell of every row of Fármacos.
+    let previousTimeCells = new Set();
+    function timeCells(next) {
+      const cells = new Set();
+      for (const [el, kind] of next) {
+        if (!kind.startsWith('time-symbol')) continue;
+        for (let cell = el.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) cells.add(cell);
+      }
+      return cells;
+    }
+    // What the sheets ask of each measurement, said on it (data-hhr-vital-cell): label, a native name among its
+    // children; whole, every child read; inner, a shell inside; pam, a PAM within; pam-child, a PAM among its
+    // children. As :has() of every cell, one looked for a child without a mark, which Chrome checks on any change.
+    function vitalCells(next) {
+      const cells = new Map();
+      for (const [el, kind] of next) {
+        if (kind !== 'vital-tile' && kind !== 'vital-inner') continue;
+        const children = [...el.children], names = [];
+        if (children.some(child => next.get(child) === 'vital-label')) names.push('label');
+        if (children.every(child => next.has(child))) names.push('whole');
+        if (children.some(child => next.get(child) === 'vital-inner')) names.push('inner');
+        if (children.some(child => next.get(child) === 'vital-pam')) names.push('pam-child');
+        cells.set(el, names);
+      }
+      for (const [el, kind] of next) {
+        if (kind !== 'vital-pam') continue;
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          const names = cells.get(parent);
+          if (names && !names.includes('pam')) names.push('pam');
+        }
+      }
+      return new Map([...cells].filter(([, names]) => names.length).map(([el, names]) => [el, names.join(' ')]));
+    }
     function refresh(main, compact) {
       const next = new Map(), cards = new Map(), elapsed = new Map();
       const older = new Set(), sources = new Map(), requests = new Map(), labelsToShorten = new Map(), flagged = new Set();
@@ -347,6 +398,18 @@
       }
       for (const [el,text] of previousShared) if (shared.get(el) !== text) el.removeAttribute('data-hhr-vital-shared');
       for (const [el,text] of shared) if (previousShared.get(el) !== text) el.setAttribute('data-hhr-vital-shared', text);
+      const cells = vitalCells(next);
+      for (const el of previousCells.keys()) if (!cells.has(el)) el.removeAttribute('data-hhr-vital-cell');
+      for (const [el, names] of cells) if (el.getAttribute('data-hhr-vital-cell') !== names) el.setAttribute('data-hhr-vital-cell', names);
+      previousCells = cells;
+      const narrow = narrowTables(next);
+      for (const table of previousNarrow.keys()) if (!narrow.has(table)) table.removeAttribute('data-hhr-narrow-table');
+      for (const [table, head] of narrow) if (table.getAttribute('data-hhr-narrow-table') !== head) table.setAttribute('data-hhr-narrow-table', head);
+      previousNarrow = narrow;
+      const times = timeCells(next);
+      for (const cell of previousTimeCells) if (!times.has(cell)) cell.removeAttribute('data-hhr-time-cell');
+      for (const cell of times) if (!previousTimeCells.has(cell)) cell.setAttribute('data-hhr-time-cell', '');
+      previousTimeCells = times;
       for (const th of previousActions) if (!actions.has(th)) th.removeAttribute('data-hhr-actions-heading');
       for (const th of actions) if (!previousActions.has(th)) th.setAttribute('data-hhr-actions-heading', '');
       previousShared = shared; previousActions = actions;

@@ -134,7 +134,7 @@
         display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px;
         :is(.MuiCardHeader-root,.MuiCardContent-root) { margin:0 !important; padding-block:2px !important; }
       }
-      [data-hhr-reading="orders"] table:has([data-hhr-reading="narrow"]) {
+      [data-hhr-reading="orders"] table[data-hhr-narrow-table] {
         table-layout:auto !important; width:100%;
         [data-hhr-reading="narrow"] { width:1% !important; }
         th[data-hhr-reading="narrow"] { white-space:nowrap; }
@@ -176,8 +176,8 @@
         border-radius:4px !important; gap:1px !important;
         :is(p,h4,h5,h6,.MuiTypography-root) { margin-block:0 !important; line-height:1.23 !important; }
       }
-      [data-hhr-reading="vital-tile"]:has(> [data-hhr-reading="vital-inner"]) { padding:0 !important; }
-      :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):has(> [data-hhr-reading="vital-label"]) {
+      [data-hhr-reading="vital-tile"][data-hhr-vital-cell~="inner"] { padding:0 !important; }
+      :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"] {
         display:grid !important; grid-template-columns:minmax(0,1fr) auto; align-content:start; align-items:baseline;
         gap:2px 4px !important; padding:var(--hhr-ficha-tile-y,4px) 5px !important;
         > * { min-width:0; max-width:100%; grid-column:1 / -1; }
@@ -195,7 +195,7 @@
       [data-hhr-reading="vital-grid"] :is([data-hhr-reading="vital-pam"],[data-hhr-reading="vital-time"]) { font-size:.6875rem !important; }
       [data-hhr-reading="vital-pam"] :is(b,strong) { font-size:inherit !important; }
       @media(max-width:30rem) {
-        :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):has(> [data-hhr-reading="vital-label"]):not(:has(> [data-hhr-reading="vital-pam"])) {
+        :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"]:not([data-hhr-vital-cell~="pam-child"]) {
           display:flex !important; flex-flow:row wrap !important;
           > * { flex:1 1 100%; }
           > [data-hhr-reading="vital-label"] { flex:1 1 auto; }

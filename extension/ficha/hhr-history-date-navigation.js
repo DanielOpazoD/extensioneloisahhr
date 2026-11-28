@@ -74,6 +74,20 @@
     let rail = null;
     let horizontalScroll = null;
     let timelineRoot = null;
+    // The item of the timeline and the grid around it, which the sheet asks instead of a :has() of every grid.
+    let timelineGrid = null;
+    const markGrid = timeline => {
+      const item = timeline?.parentElement, grid = item?.parentElement;
+      const next = item?.matches('.MuiGrid-item') && grid?.matches('.MuiGrid-container') ? grid : null;
+      if (timelineGrid && timelineGrid !== next) {
+        timelineGrid.removeAttribute('data-hhr-history-grid');
+        timelineGrid.querySelectorAll(':scope > [data-hhr-history-item]').forEach(el => el.removeAttribute('data-hhr-history-item'));
+      }
+      timelineGrid = next;
+      if (!next) return;
+      next.toggleAttribute('data-hhr-history-grid', true);
+      for (const child of next.children) child.toggleAttribute('data-hhr-history-item', child === item);
+    };
     let newBadges = new Set();
     let inlineEvents = new Set(), names = new Map(), quietLines = new Map();
     // What Eloísa draws in its own grey or light weight is read once per node: the view's own style must not make it forget.
@@ -137,6 +151,7 @@
       timelineRoot?.style.removeProperty('--hhr-history-top');
       timelineRoot?.removeAttribute('data-hhr-history-timeline');
       timelineRoot = null;
+      markGrid(null);
       groups = [];
       selected = -1;
     };
@@ -390,6 +405,7 @@
       newBadges = nextBadges;
       const mounted = !host;
       if (mounted) mount(timeline, tabList);
+      markGrid(timeline);
       if (changed) {
         const select = host.shadowRoot.querySelector('select');
         select.replaceChildren(...groups.map((group, index) => {

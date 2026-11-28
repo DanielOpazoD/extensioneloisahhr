@@ -73,6 +73,7 @@
       if (main?.hasAttribute('data-hhr-care-owns-view')) {
         main.removeAttribute('data-hhr-ficha-view');
         main.removeAttribute('data-hhr-care-owns-view');
+        documentRef.documentElement.removeAttribute('data-hhr-care-owns-view');
       }
     };
     const clear = () => {
@@ -110,6 +111,8 @@
       if (onRoute && !page.hasAttribute('data-hhr-ficha-view')) {
         page.setAttribute('data-hhr-ficha-view', 'care-execution');
         page.setAttribute('data-hhr-care-owns-view', '');
+        // Said on the root as well, which the sheets ask instead of looking through the page for main.
+        documentRef.documentElement.setAttribute('data-hhr-care-owns-view', '');
       }
       const slots = readSlots(page);
       if (!slots.length) { clearMarks(); ensureJump(null); return; }
