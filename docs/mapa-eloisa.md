@@ -78,12 +78,34 @@ Centro HHR (barra y panel), Recetas e indicaciones, Laboratorio (Syslab y solici
 | Urgencia (`urgencia.saludenred.cl`) | Sin content script. HHR la abre y lee el DAU |
 | `exalab` | Opcional, mediante `exalab-connect.html` |
 
+## 6.1 Lo que Eloísa pide a su servidor
+
+Leído el 28-11-2026 de un HAR que el responsable grabó en su equipo. Recorrió la lista de enfermería, una ficha, su
+Resumen, el formulario de alergias, la pestaña Alta y Ejecución de cuidados. De ese archivo se tomaron solo las
+rutas (con los números cambiados por `N`), los nombres de los campos y los tiempos. Ningún valor. El HAR no se
+guarda en el repositorio. La API está en `fichamedicoback.rayensalud.cl`, que el monitor de velocidad de la barra
+cuenta.
+
+| Pantalla o proceso | Rutas | Qué trae |
+| --- | --- | --- |
+| Ejecución de cuidados | `POST /api/activityProgrammed/list` y `/listSOS`. Piden `facilityId`, `nurseStationId`, `roomId`, `dateTimeStart`, `dateTimeEnd`, `status`, `entryTypeId`, `findTo`, `encounterId` | Una fila por actividad programada de la estación (252 en la lectura): paciente y cama, `name`, `dose`, `instruction`, `scheduledDateTime`, `activityPerformed`, `couldNotBePerformed`, `notPerformedMotive`, `doNotExecute`, `suspended`, `finalized`, `isSoS`, `isAntimic`, `isTaco`, `hasInsulinSchema`, `nurseObservation`, `notes` |
+| Alergias, RAM, eventos adversos y GES | `GET /api/facility/N/patient/getPatientMedicalProblem?encId=` (los cuatro juntos), y `entrySummary/allergyEntry`, `ramEntry`, `adverseEventEntry` | `{rams, allergies, adverseEvents, ges}`. En la ficha leída venían vacíos: la forma de un registro sigue sin leerse |
+| Formulario de alergia | `GET /api/core/allergies`, `cgal_allergies`, `sgal_allergies`, `adverseReaction`, `severity`, `adverseEvent`, `virtualMedicalProduct` | Los catálogos del formulario |
+| Alta | `GET /api/encounter/N/encounterEvent/N/getFinishRegister` (bool), `GET /api/encounter/hospitalAdmissionOrder/getEstimatedDischarge/N` (la orden de ingreso con `expected_discharge_datetime`), `GET /api/encounter/discardHighPrescription/N` (bool), `DELETE /api/encounter/N/discardMedicalDischarge` (descarta un alta empezada) | Los pasos del asistente no se recorrieron hasta el final |
+| Resumen | `entrySummary/<tipo>Entry/…` por sección, `encounterFormEntry/…/DOC_GENERAL`, `DOC_SEGMENTARY`, `VITAL_SIGNS`, `GET /api/hydricbalance`, `GET /api/encounter/informedConsent/N`, `GET /api/encounter/validateTreatment/N` | Una consulta por sección, todas en paralelo |
+| Lista de enfermería | `incomeNurseList`, `noveltyNurseList`, `uneventfulNurseList`, `recoveredNurseList`, `bedManagement/nurseStation` | Las cuatro pestañas |
+
+**Tiempos.** Casi todas las consultas tardaron entre 0,1 y 0,4 s. Las lentas fueron `lastEncounterEvent` (mediana
+0,15 s, pero una de 13 s), `incomeNurseList` (3,7 s), `evolutionaryfileblob/getTotalUsed` (2,7 s) y
+`activityProgrammed/list` (2,6 s). Cada consulta va precedida de un `OPTIONS` (CORS) de 0,06 a 0,13 s. En la peor,
+ese `OPTIONS` llegó a 13 s.
+
 ## 7. Lo que queda por transformar
 
 El orden sugerido pone primero lo que se usa a diario y lo que es barato porque se parece a lo ya hecho:
 
 1. **Lista de otros profesionales**: tiene el mismo armazón que las otras dos listas (pestañas, filtro por nombre o RUN y por servicio). Falta leer sus columnas con un perfil que tenga pacientes asignados, y luego aplicarle la presentación de listas.
-2. **Ejecución de cuidados**: enfermería la usa a diario y hoy solo recibe CSS. Puede seguir el lenguaje del Plan (grilla de horas).
+2. **Ejecución de cuidados**: enfermería la usa a diario y hoy solo recibe CSS. Puede seguir el lenguaje del Plan (grilla de horas). Su consulta ya se conoce (6.1); falta leer su forma en pantalla.
 3. **Alta**: es un proceso de tres pasos y hoy solo recibe CSS. Primero hay que leer el asistente completo en la página.
 4. **Secciones con registros sin modelar** (Procedimientos, Interconsulta, Quirúrgica, Examen físico, Dispositivos, Balance): hay que leer su forma con registros y darles un lugar en la ronda.
 5. **Editores nativos** (Evolución, Alertas, Entrega, Diagnóstico): campos y botones con el lenguaje de la ventana de planificación.
