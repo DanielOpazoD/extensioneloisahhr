@@ -12,7 +12,7 @@
   const STYLE_ID = 'hhr-view-switch-style';
   const css = `
     [data-hhr-view-switch] {
-      position:fixed; inset-block-end:10px; inset-inline-start:10px; z-index:1200; display:inline-flex; align-items:center; gap:6px;
+      position:fixed; inset-block-end:10px; inset-inline-start:10px; z-index:20; display:inline-flex; align-items:center; gap:6px;
       block-size:26px; padding:0 9px 0 5px; border:1px solid #cedbd6; border-radius:999px; background:rgba(255,255,255,.92);
       color:#4a4a4a; font:600 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; cursor:pointer; opacity:.72;
       box-shadow:0 2px 8px rgba(7,27,49,.08); transition:opacity .15s ease;
@@ -28,6 +28,10 @@
     }
     [data-hhr-view-switch][aria-pressed="true"] .hhr-view-track { background:#285f59; }
     [data-hhr-view-switch][aria-pressed="true"] .hhr-view-knob { transform:translateX(10px); }
+    /* Under everything of Eloísa, and out of the way while a dialog or menu of hers is open. */
+    body:has(.MuiModal-root:not(.MuiModal-hidden), [role="dialog"], [role="presentation"] > .MuiPopover-paper) [data-hhr-view-switch] {
+      display:none;
+    }
     @media print { [data-hhr-view-switch] { display:none; } }
     @media (prefers-reduced-motion: reduce) { [data-hhr-view-switch], [data-hhr-view-switch] * { transition:none; } }
   `;
