@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.253
+
+- Ejecución de cuidados se lee por hora, con la vista Compacta, tanto en la página del menú como en la pestaña de la ficha de Gestión de cuidados. Las horas, que Eloísa pone en una sola columna larga (unas 230 filas en la página leída), se ordenan en una grilla de tarjetas. Cada hora dice cuántos pacientes tiene. La hora en curso (±30 min) lleva «Ahora» y borde verde; si no hay ninguna en curso, la siguiente lleva «Próxima». Las pasadas solo cambian el fondo del encabezado, sin atenuarse, porque pueden tener cuidados no hechos. El botón «Ir a ahora · 17:00», abajo al centro, lleva a esa hora sin mover el foco a ningún control de Eloísa. Las casillas y los botones siguen siendo los de Eloísa. La página del menú también recibe ahora el estilo que antes solo tenía la pestaña de la ficha.
+
 ## 0.48.252
 
 - Al pulsar la velocidad de Eloísa en la barra se abre la última hora: una barra por minuto, con su color (verde bajo 1 s, ámbar hasta 3 s, rojo sobre 3 s), y un resumen: mediana por minuto, cuántos minutos estuvo sobre 3 s y la respuesta más lenta con su hora. «Copiar resumen» deja en el portapapeles una frase para reportar a Rayen con datos. Ejemplo: «Velocidad de Eloísa medida en un equipo del hospital, 28-11-2026 10:05–11:05: mediana por minuto 1,2 s; 8 de 52 minutos con mediana sobre 3 s; respuesta más lenta 8,2 s a las 10:42». Es solo de esa pestaña y se borra al cerrarla. Se cierra con Escape o con un clic fuera.
