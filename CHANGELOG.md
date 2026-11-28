@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.252
+
+- Al pulsar la velocidad de Eloísa en la barra se abre la última hora: una barra por minuto, con su color (verde bajo 1 s, ámbar hasta 3 s, rojo sobre 3 s), y un resumen: mediana por minuto, cuántos minutos estuvo sobre 3 s y la respuesta más lenta con su hora. «Copiar resumen» deja en el portapapeles una frase para reportar a Rayen con datos. Ejemplo: «Velocidad de Eloísa medida en un equipo del hospital, 28-11-2026 10:05–11:05: mediana por minuto 1,2 s; 8 de 52 minutos con mediana sobre 3 s; respuesta más lenta 8,2 s a las 10:42». Es solo de esa pestaña y se borra al cerrarla. Se cierra con Escape o con un clic fuera.
+
 ## 0.48.251
 
 - La barra de la extensión muestra cuánto tarda Eloísa en responder, con un número y un color: «● 0,8 s». Mientras la barra ofrece una versión nueva, ese aviso ocupa su lugar. Verde si la mediana de las respuestas de los últimos 3 minutos baja de 1 s, ámbar hasta 3 s y rojo sobre 3 s; gris si no hubo consultas. Al pasar el mouse dice la mediana, la respuesta más lenta y que es lo que tardan los servidores de Eloísa y la red, no la extensión. Se mide con los tiempos que Chrome ya registra para cada consulta de la página a `*.rayensalud.cl` (Resource Timing). No envía nada, no cambia ninguna consulta y guarda solo duraciones, en memoria. Lo calcula `centro/hhr-eloisa-speed.js`.
