@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.270
+
+- **Diálogos de Eloísa con el lenguaje de la vista** (pedido del responsable), en la ficha médica y en la de Gestión de cuidados:
+  - **Formularios:** Evolución, Valoración, Alertas, Entrega, Alergias, Signos y los demás del botón de formularios.
+    - Encabezado limpio, con el paciente y la hora en que se abrió bajo el título, y las herramientas discretas.
+    - Campos con línea suave y el verde del foco.
+    - El texto a tamaño de lectura, con un contador discreto de caracteres.
+    - Un solo botón principal en verde; los demás en palabras, sin mayúsculas.
+    - Eloísa conserva sus campos, su orden, sus validaciones y sus botones.
+  - **Confirmaciones:** la acción que elimina o descarta va en rojo, y el foco queda en «Cancelar» o «No», para que Enter nunca borre por accidente.
+
 ## 0.48.269
 
 - **Plantillas de enfermería, más simples a la vista** (pedido del responsable): lo de todos los días se ve; lo avanzado aparece cuando se busca.

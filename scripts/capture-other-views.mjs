@@ -78,14 +78,29 @@ try {
     await mountFicha(page, assets, {});
     await page.evaluate(() => {
       const dialog = (id, body, actions) => `<div class="MuiDialog-root MuiModal-root" role="presentation" id="${id}"><div class="MuiBackdrop-root" style="position:fixed;inset:0;background:rgba(0,0,0,.5)"></div>
-        <div class="MuiDialog-container" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center"><div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="${id}-title"
-          style="max-width:600px;margin:32px;border-radius:16px;background:#fff;box-shadow:0 11px 15px rgba(0,0,0,.2)">
-          <h2 class="MuiTypography-root MuiDialogTitle-root" id="${id}-title" style="margin:0;padding:16px 24px;font:500 20px/1.6 Arial"><p class="MuiTypography-root" style="margin:0">Validar tratamiento</p></h2>
+        <div class="MuiDialog-container" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center"><div class="MuiPaper-root MuiDialog-paper fx-paper" role="dialog" aria-labelledby="${id}-title">
+          <h2 class="MuiTypography-root MuiDialogTitle-root fx-title" id="${id}-title"><p class="MuiTypography-root" style="margin:0">Validar tratamiento</p></h2>
           <div class="MuiDialogContent-root" style="padding:20px 24px">${body}</div>
           <div class="MuiDialogActions-root" style="display:flex;justify-content:flex-end;padding:8px">${actions}</div></div></div></div>`;
+      // MUI's look comes from its classes (emotion), not from style attributes: so here, for the view to meet it as on the page.
+      document.head.insertAdjacentHTML('beforeend', '<style>.fx-paper{max-width:600px;margin:32px;border-radius:16px;background:#fff;' +
+        'box-shadow:0 11px 15px rgba(0,0,0,.2)}.fx-title{margin:0;padding:16px 24px;font:500 20px/1.6 Arial}</style>');
       const button = (text, kind) => `<button type="${kind === 'contained' ? 'submit' : 'button'}" class="MuiButtonBase-root MuiButton-root MuiButton-${kind}" style="padding:6px 16px;border:0;border-radius:6px;font:500 14px Arial;${kind === 'contained' ? 'background:#3f9184;color:#fff' : 'background:none;color:#3f9184'}">${text}</button>`;
       document.body.insertAdjacentHTML('beforeend', dialog('confirm', '<p class="MuiTypography-root MuiDialogContentText-root" style="margin:0;font:16px/1.5 Arial;color:rgba(0,0,0,.6)">Declaro haber revisado el tratamiento de prueba.</p>',
         button('CONTINUAR', 'contained') + button('SALIR', 'text')) + dialog('form', '<label>Motivo <input type="text"></label>', button('GUARDAR', 'contained') + button('CANCELAR', 'text')));
+    });
+    await settle(page);
+    // A question that deletes: its action in red, and the focus on the way back.
+    await page.evaluate(() => {
+      const paper = document.querySelector('#confirm .MuiDialog-paper').cloneNode(true);
+      paper.querySelector('.MuiDialogTitle-root p').textContent = '¿Eliminar la indicación?';
+      paper.querySelector('.MuiDialogContentText-root').textContent = 'La indicación de prueba se eliminará.';
+      const [first, second] = paper.querySelectorAll('.MuiButton-root');
+      first.textContent = 'ELIMINAR'; second.textContent = 'CANCELAR';
+      const root = document.getElementById('confirm').cloneNode(false);
+      root.id = 'delete';
+      root.append(paper);
+      document.body.append(root);
     });
     await settle(page);
     const look = await page.evaluate(() => [...document.querySelectorAll('.MuiDialog-paper')].map(paper => {
@@ -98,7 +113,46 @@ try {
     assert.ok(confirm.width <= 480, 'y no ocupa más que su pregunta: ' + confirm.width);
     assert.deepEqual(confirm.buttons, ['lowercase | rgba(0, 0, 0, 0) | rgb(196, 216, 209) | rgb(40, 95, 89)', 'lowercase | rgba(0, 0, 0, 0) | rgba(0, 0, 0, 0) | rgb(74, 74, 74)'],
       'Lo que pide lleva una línea; volver, solo sus palabras; ninguna en mayúsculas: ' + JSON.stringify(confirm.buttons));
-    assert.deepEqual([form.corner, form.title], ['16px', '20px/500'], 'Un diálogo con un campo es un formulario y conserva su aspecto: ' + JSON.stringify(form));
+    // A form reads in the view's language (owner, 29-11-2026): its corner, its title, its buttons in words.
+    assert.deepEqual([form.corner, form.title], ['12px', '15px/600'], 'Un formulario de Eloísa toma el lenguaje de la vista: ' + JSON.stringify(form));
+    assert.deepEqual(form.buttons.map(button => button.split(' | ')[0]), ['none', 'none'], 'Sus botones, en palabras: ' + JSON.stringify(form.buttons));
+    const danger = await page.evaluate(() => {
+      const paper = document.querySelector('#delete .MuiDialog-paper'), [remove, cancel] = paper.querySelectorAll('.MuiButton-root');
+      return {marked:remove.dataset.hhrConfirm, ink:getComputedStyle(remove).color, focus:document.activeElement === cancel};
+    });
+    assert.deepEqual(danger, {marked:'danger', ink:'rgb(198, 40, 40)', focus:true}, 'Eliminar va en rojo y el foco queda en Cancelar: ' + JSON.stringify(danger));
+    await page.evaluate(() => document.getElementById('delete').remove());
+    // Eloísa's form, as saved pages draw it (29-11-2026): a heading stack with its title and three tools, a divider,
+    // the content with its field and its buttons.
+    await page.evaluate(() => {
+      document.getElementById('form').hidden = true;
+      const tool = name => `<button type="button" aria-label="${name}" class="MuiButtonBase-root MuiIconButton-root"><svg class="MuiSvgIcon-root" viewBox="0 0 24 24" width="24" height="24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor"/></svg></button>`;
+      document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root MuiModal-root" role="presentation" id="note">
+        <div class="MuiDialog-container" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4)">
+        <div class="MuiPaper-root MuiDialog-paper fx-paper" role="dialog" aria-labelledby="form-dialog-title" style="width:720px">
+          <div class="MuiStack-root" style="display:flex;justify-content:space-between"><h2 class="MuiTypography-root MuiDialogTitle-root fx-title" id="form-dialog-title">Evolución</h2>
+            <div class="MuiStack-root" style="display:flex">${tool('minimize-form')}${tool('maximize-form')}${tool('close-form')}</div></div>
+          <hr class="MuiDivider-root">
+          <div class="MuiDialogContent-root"><form class="MuiStack-root" style="display:grid;gap:12px">
+            <div class="MuiFormControl-root MuiTextField-root"><div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-multiline" style="position:relative;padding:12px">
+              <textarea class="MuiInputBase-input" rows="10" style="width:100%;border:0;resize:none"></textarea><fieldset class="MuiOutlinedInput-notchedOutline" style="position:absolute;inset:0;margin:0;border:1px solid #ccc"></fieldset></div></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-text">Cancelar</button>
+              <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained">Guardar</button></div></form></div></div></div></div>`);
+    });
+    await settle(page);
+    const note = page.locator('#note textarea');
+    await note.click();
+    await note.pressSequentially('Paciente estable.');
+    const heading = await page.evaluate(() => {
+      const title = document.getElementById('form-dialog-title'), counter = document.querySelector('#note [data-hhr-chars]');
+      return {context:title.dataset.hhrFormContext, after:getComputedStyle(title, '::after').content, chars:counter?.dataset.hhrChars,
+        save:getComputedStyle(document.querySelector('#note .MuiButton-contained')).backgroundColor};
+    });
+    assert.match(heading.context, /^\d{2}:\d{2}$/, 'El encabezado dice la hora en que se abrió (y el paciente, si la barra lo muestra): ' + JSON.stringify(heading));
+    assert.equal(heading.chars, '17 caracteres', 'El texto dice cuántos caracteres tiene: ' + JSON.stringify(heading));
+    assert.equal(heading.save, 'rgb(40, 95, 89)', 'Guardar es el único botón en verde');
+    await page.screenshot({path:path.join(directory, '1440-formulario.png')});
+    await page.evaluate(() => { document.getElementById('note').remove(); document.getElementById('form').hidden = false; });
     await assertQuality(page, 'Confirmación de Eloísa', assert, '#confirm .MuiDialog-paper');
     await page.evaluate(() => document.getElementById('form').remove());
     await page.screenshot({path:path.join(directory, '1440-confirmacion.png')});

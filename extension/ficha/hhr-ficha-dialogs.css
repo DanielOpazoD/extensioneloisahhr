@@ -1,0 +1,58 @@
+/* Eloísa's forms in the view's language (owner, 29-11-2026): a clean heading with the patient and the time, fields
+   with a soft line and the green of focus, the text at a comfortable size with its count, one main button in
+   green and the rest in words. Eloísa's fields, order, checks and buttons do not change; only their look.
+   Marked by ficha/hhr-ficha-dialogs.js. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-form-dialog]:not([data-hhr-plan-dialog]) {
+    border-radius:12px; box-shadow:0 18px 48px rgb(7 27 49 / 20%); color:var(--hhr-ficha-ink);
+    /* The heading: the title, under it the patient and the time, and quiet tools. */
+    > .MuiStack-root:first-child {
+      display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px; padding:14px 12px 8px 20px;
+      > .MuiStack-root { display:flex; flex-direction:row; align-items:center; gap:2px; }
+    }
+    [data-hhr-form-context] {
+      padding:0; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.3 var(--hhr-ficha-sans);
+      &::after {
+        content:attr(data-hhr-form-context); display:block; margin-block-start:2px;
+        color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+      }
+    }
+    > .MuiStack-root:first-child .MuiIconButton-root {
+      inline-size:30px; block-size:30px; padding:5px; color:var(--hhr-ficha-ink-soft); border-radius:var(--hhr-ficha-button-radius);
+      svg { inline-size:18px; block-size:18px; }
+      &:hover { background:var(--hhr-ficha-action-hover); }
+    }
+    > .MuiDivider-root { border-color:var(--hhr-ficha-line-soft); }
+    .MuiDialogContent-root { padding:14px 20px 18px; }
+    /* Fields: a soft line, the green of focus, their names in the ink of the labels. */
+    .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); border-radius:8px; }
+    .MuiInputBase-root { border-radius:8px; color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); }
+    .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }
+    .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-focus); }
+    .MuiInputLabel-root { color:var(--hhr-ficha-ink-soft); font-family:var(--hhr-ficha-sans); &.Mui-focused { color:var(--hhr-ficha-action); } }
+    .MuiTab-root { text-transform:none; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
+    .MuiTab-root.Mui-selected { color:var(--hhr-ficha-action); }
+    .MuiTabs-indicator { background-color:var(--hhr-ficha-action); }
+    /* The text: the round's reading size, room for the lines, and how many characters it has. */
+    textarea { font:400 .9rem/1.55 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink); }
+    [data-hhr-chars] { position:relative; }
+    [data-hhr-chars]::after {
+      content:attr(data-hhr-chars); display:block; margin-block-start:3px; text-align:end;
+      color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-tag)/1.3 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+    }
+    /* One main button in green; the others in words, without capitals. */
+    .MuiButton-root {
+      text-transform:none; box-shadow:none; border-radius:8px; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+    }
+    .MuiButton-contained { background-color:var(--hhr-ficha-action); color:#fff; &:hover { background-color:#1f4d48; box-shadow:none; } }
+    .MuiButton-contained.Mui-disabled { background-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); }
+    .MuiButton-text { color:var(--hhr-ficha-action); text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
+      &:hover { background:transparent; text-decoration-color:currentColor; } }
+    .MuiButton-outlined { border-color:var(--hhr-ficha-button-line); color:var(--hhr-ficha-action); }
+  }
+  /* A confirmation that deletes or discards says it in red; the way back keeps the focus. */
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper [data-hhr-confirm="danger"] {
+    --hhr-confirm-ink:var(--hhr-ficha-alarm); --hhr-confirm-line:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent);
+    --hhr-confirm-hover:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent);
+  }
+}
