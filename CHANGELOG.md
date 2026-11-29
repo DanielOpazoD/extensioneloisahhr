@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.283
+
+- **Órdenes de atención, en el ritmo de las demás tablas.** Eloísa le da 10 % a cada columna y solo 20 % a «Indicaciones». Por eso los valores cortos quedaban muy separados, las indicaciones se cortaban en muchas líneas y «Acciones» era el doble de ancha que en las otras tablas.
+  - Ahora Profesional, Estado, Fecha, Asignado y Motivo ocupan lo que necesitan.
+  - «Indicaciones» toma el resto: más del 40 % del ancho, desde 1280 px.
+  - Su texto termina donde termina «Solicitante» en Fármacos, y sus íconos caen en el mismo eje.
+- **Diagnóstico alinea sus íconos con las demás tablas.** Terminaba su fila 9 px más a la derecha.
+
 ## 0.48.282
 
 - **Plegar una tarjeta larga y que lo recuerde.** Con un clic (o Enter) en el título de una tarjeta con registros (Fármacos, Indicaciones libres, Órdenes de atención, Procedimientos, Solicitud de examen y otras), la tarjeta queda en una línea con su cantidad: «Indicaciones libres · 8 ▸». Otro clic la abre. Lo plegado queda guardado para quien lo pliega (según su sesión de Eloísa) y vale para todos los pacientes. «Fármacos (14)» ya dice su cantidad y no la repite.
