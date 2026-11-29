@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.282
+
+- **Plegar una tarjeta larga y que lo recuerde.** Con un clic (o Enter) en el título de una tarjeta con registros (Fármacos, Indicaciones libres, Órdenes de atención, Procedimientos, Solicitud de examen y otras), la tarjeta queda en una línea con su cantidad: «Indicaciones libres · 8 ▸». Otro clic la abre. Lo plegado queda guardado para quien lo pliega (según su sesión de Eloísa) y vale para todos los pacientes. «Fármacos (14)» ya dice su cantidad y no la repite.
+- **Corregido: «Tratamiento sin validar» se veía como una etiqueta vacía** desde la 0.48.278. Ahora se leen sus palabras.
+
 ## 0.48.281
 
 - **Recordatorios personales.** Desde el menú ⋮ de Evolución, «Recordatorio…» abre una ventana para escribir qué recordar («Revisar potasio») y cuándo: en 1, 2 o 4 horas, mañana a las 08:00 o a una hora. La misma ventana muestra los pendientes de ese paciente.

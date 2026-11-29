@@ -12,6 +12,7 @@
  * - Personal reminders (owner, 29-11-2026): a text, the bed and the time, for one patient. Any page of Eloísa asks
  *   which are due and says them inside the page; no notification of the system (no new permission). Forgotten when
  *   marked done, and a week after their time.
+ * - The cards folded in the summary (owner, 29-11-2026): which sections read as one line, for every patient.
  */
 (root => {
   'use strict';
@@ -21,7 +22,8 @@
   const REMINDER_MS = 7 * 864e5, REMINDER_AHEAD_MS = 14 * 864e5, MAX_REMINDERS = 100, SNOOZE_MS = 15 * 60000;
   const FICHA = /^https:\/\/fichamedico\.rayensalud\.cl\//;
   // Asked from any page of Eloísa: the reminders that are due, and marking one done or later.
-  const ANY_PAGE = new Set(['due', 'done', 'later']);
+  const ANY_PAGE = new Set(['due', 'done', 'later', 'folds', 'fold']);
+  const SECTION = /^[a-zA-Z]{3,48}EntrySection$/;
   const PRINT = /^[0-9a-z]{6,16}$/;
   const userError = message => Object.assign(new Error(message), { user: true });
 
@@ -98,6 +100,15 @@
         case 'due': return change(person, (entry, at) => ({ reminders: Object.entries(entry.reminders)
           .filter(([, item]) => item.at <= at).map(([id, item]) => view(id, item)) }));
         case 'done': return change(person, entry => { delete entry.reminders[String(message.id || '')]; return {}; });
+        case 'folds': return change(person, entry => ({ folds: entry.folds || [] }));
+        case 'fold': return change(person, entry => {
+          const section = String(message.id || '');
+          if (!SECTION.test(section)) throw userError('Sección desconocida.');
+          const folds = new Set(entry.folds || []);
+          if (message.text === 'folded') folds.add(section); else folds.delete(section);
+          entry.folds = [...folds].slice(0, 40);
+          return { folds: entry.folds };
+        });
         case 'later': return change(person, (entry, at) => {
           const item = entry.reminders[String(message.id || '')];
           if (item) item.at = at + SNOOZE_MS;

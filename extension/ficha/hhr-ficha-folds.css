@@ -1,0 +1,17 @@
+/* A long card folds from its title (ficha/hhr-ficha-folds.js, owner 29-11-2026): the title shows that it can be
+   pressed with a small arrow; folded, the card is its title and how many it holds, «Indicaciones libres · 8 ▸». */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] {
+    [data-hhr-fold-title] {
+      cursor:pointer; border-radius:4px;
+      &::after { content:'▾' / ''; margin-inline-start:6px; color:var(--hhr-ficha-muted); font-size:.75em; font-weight:400; opacity:.7; }
+      &:hover::after { opacity:1; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
+    }
+    [data-hhr-folded] {
+      [data-hhr-fold-title]::after { content:'▸' / ''; opacity:1; }
+      [data-hhr-fold-title][data-hhr-fold-count]::after { content:'· ' attr(data-hhr-fold-count) '  ▸' / ''; font-size:inherit; }
+      .MuiCard-root > :is(.MuiCardContent-root, .MuiCardActions-root), table { display:none; }
+    }
+  }
+}

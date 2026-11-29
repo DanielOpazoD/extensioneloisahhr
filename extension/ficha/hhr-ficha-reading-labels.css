@@ -279,7 +279,10 @@
     /* «Tratamiento sin validar» is a state waiting for its validation: the warm tag, not the line. */
     [data-hhr-reading="order-validator"][data-hhr-state="attention"] {
       display:block; padding:0; border-radius:0; background:none;
-      > .MuiTypography-root:first-child::after { display:inline-block; padding:1px 6px; border-radius:4px; font:inherit; }
+      /* Its own size: Eloísa's words before it are drawn at none. */
+      > .MuiTypography-root:first-child::after {
+        display:inline-block; padding:1px 6px; border-radius:4px; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/16px var(--hhr-ficha-sans);
+      }
     }
     /* The sections named, for the weight of Eloísa's own rules on the select. */
     :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [data-hhr-state-box] {

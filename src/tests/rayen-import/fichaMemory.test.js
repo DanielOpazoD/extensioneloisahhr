@@ -181,3 +181,41 @@ it('la página escribe el recordatorio desde su ventana y lo dice con la cama y 
   document.documentElement.removeAttribute('data-hhr-ficha-theme');
   window.history.replaceState(null, '', '/');
 });
+
+it('recuerda las tarjetas plegadas de cada persona y pliega desde el título, también con el teclado', async () => {
+  const { memory, as } = runtime();
+  const list = { tab: { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' } };
+  expect(await memory.handle({ action: 'fold', id: 'freeIndicationEntrySection', text: 'folded' }, list)).toEqual({ folds: ['freeIndicationEntrySection'] });
+  await expect(memory.handle({ action: 'fold', id: '<script>', text: 'folded' }, list)).rejects.toThrow('Sección desconocida.');
+  as('P2');
+  expect(await memory.handle({ action: 'folds' }, list)).toEqual({ folds: [] });
+  as('P1');
+  expect(await memory.handle({ action: 'folds' }, list)).toEqual({ folds: ['freeIndicationEntrySection'] });
+
+  const sent = [];
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
+    sent.push(message);
+    reply({ ok: true, folds: message.action === 'folds' ? ['freeIndicationEntrySection'] : [] });
+  } } });
+  await import('../../../extension/ficha/hhr-ficha-folds.js');
+  const folds = globalThis.HhrFichaFolds;
+  const card = (id, title, rows) => `<section id="${id}"><div class="MuiCard-root"><div class="MuiCardHeader-root"><span class="MuiCardHeader-title">${title}</span></div>` +
+    `<div class="MuiCardContent-root"><table><tbody>${'<tr><td>Fila</td></tr>'.repeat(rows)}</tbody></table></div></div></section>`;
+  document.body.innerHTML = '<main>' + card('medicationEntrySection', 'Fármacos (2)', 2) + card('freeIndicationEntrySection', 'Indicaciones libres', 3) +
+    card('procedureOrderEntrySection', 'Órdenes de atención', 0) + '</main>';
+  const main = document.querySelector('main');
+  folds.apply(main);
+  await vi.waitFor(() => expect(main.querySelector('#freeIndicationEntrySection').hasAttribute('data-hhr-folded')).toBe(true));
+  const titles = [...main.querySelectorAll('[data-hhr-fold-title]')];
+  // Only cards with records fold; «Fármacos (2)» already says how many.
+  expect(titles.map(title => [title.textContent, title.getAttribute('aria-expanded'), title.getAttribute('data-hhr-fold-count')]))
+    .toEqual([['Fármacos (2)', 'true', null], ['Indicaciones libres', 'false', '3']]);
+  titles[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(main.querySelector('#medicationEntrySection').hasAttribute('data-hhr-folded')).toBe(true);
+  expect(sent.at(-1)).toMatchObject({ action: 'fold', id: 'medicationEntrySection', text: 'folded' });
+  titles[1].click();
+  expect([main.querySelector('#freeIndicationEntrySection').hasAttribute('data-hhr-folded'), sent.at(-1).text]).toEqual([false, 'open']);
+  folds.clear();
+  expect(main.querySelector('[data-hhr-fold-title],[data-hhr-folded],[role]')).toBeNull();
+  folds.reset();
+});
