@@ -1,0 +1,26 @@
+/* The patient in Eloísa's green bar (owner, 29-11-2026; ficha/hhr-ficha-patient-bar.js): the name first, and under it,
+   smaller and in one line, the RUN, the bed and the admission. Eloísa's pairs keep their nodes and their words; only
+   their place and weight change. The RUN is copied with a click and says «Copiado». */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] {
+    display:grid; grid-auto-flow:column; grid-template-rows:auto auto; align-items:center; justify-content:start; gap:0 10px;
+    > .MuiStack-root:first-child { grid-row:1; grid-column:1 / span 5; }
+    > .MuiStack-root:first-child p.MuiTypography-root { font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-lead)/1.3 var(--hhr-ficha-sans); }
+    /* The stacks of pairs lend them to the second line; whatever else they hold stays on it too. */
+    > div.MuiStack-root:not(:first-child) { display:contents; }
+    > div.MuiStack-root:not(:first-child) > * { grid-row:2; }
+    > :is(button, form) { grid-row:1 / span 2; align-self:center; }
+    [data-hhr-bar-field] {
+      display:inline-flex; align-items:baseline; gap:0; margin:0;
+      > span { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap; }
+      > span:first-child { opacity:.78; }
+    }
+    [data-hhr-bar-field]:not([data-hhr-bar-field="run"])::before { content:'·' / ''; margin-inline-end:6px; opacity:.6; }
+    [data-hhr-copy-run] {
+      border-radius:3px; cursor:copy; text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px;
+      &:hover { text-decoration-style:solid; }
+      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+      &[data-hhr-copied]::after { content:' · Copiado' / ''; font-weight:var(--hhr-ficha-weight-strong); }
+    }
+  }
+}
