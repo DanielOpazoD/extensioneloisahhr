@@ -1,5 +1,5 @@
 /**
- * «Agregar evolución» from the worklists (owner, 28-11-2026; «Agregar valoración» in Gestión de cuidados). The row
+ * «Agregar evolución» from the worklists (owner, 28-11-2026; the same words in Gestión de cuidados since 29-11-2026). The row
  * opens the ficha with #hhr-agregar-evolucion (listas/hhr-worklist-print-column.js). Here the ficha forgets the hash
  * and presses the action «Evolución» of Eloísa's own button of forms (the SpeedDial «summary button form», read on
  * saved pages of both fichas, 28-11-2026), which opens her editor. Nothing is written or saved here: the editor,

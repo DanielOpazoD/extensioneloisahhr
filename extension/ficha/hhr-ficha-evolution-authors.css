@@ -115,6 +115,8 @@
             display:contents;
             > * { grid-row:1; order:4; }
             > .hhr-evo-entry { order:1; }
+            /* Eloísa's ⋮, which holds the card's other tools, on the card's right edge. */
+            > [data-hhr-evo-more-box] { grid-column:-2 / -1; justify-self:end; }
           }
         }
         > .MuiCardContent-root, > .MuiCardContent-root > .MuiStack-root { display:contents; }

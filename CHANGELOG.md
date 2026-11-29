@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.276
+
+- **El ⋮ de Evolución abre el menú con todas sus opciones.** Eloísa no indica qué menú abre ese botón, así que la extensión no encontraba dónde agregar las opciones. Ahora usa el menú que se abre con el clic: Enmendar, Ver enmendados e Imprimir evolución aparecen antes de las opciones de Eloísa («Agregar notas»).
+- **El ⋮ queda en el borde derecho de la tarjeta de Evolución**, al final de su primera línea.
+- **Enfermería: la tarjeta «Valoración» se titula «Evolución»**, como en la ficha médica. En la lista de Gestión de cuidados, la acción junto a la ficha dice «Agregar evolución». El lector de pantalla sigue leyendo el título de Eloísa.
+- **Signos vitales:** el título dice «· hace 4 h», sin «medidos».
+- **Historial:** desaparece la etiqueta «Original» de las notas que no fueron enmendadas. Las enmendadas conservan su etiqueta.
+- **La lista de pacientes de enfermería ya no muestra el botón «Entrega de turno».** La entrega queda apagada por defecto. Se puede activar en Centro HHR · Ajustes («Entrega de turno en Gestión de cuidados»).
+
 ## 0.48.275
 
 - **Corregido: «Médico validador» podía nombrar a una enfermera.**

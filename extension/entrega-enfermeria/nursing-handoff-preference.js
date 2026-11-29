@@ -1,4 +1,5 @@
 // Profile preference only. The page receives a display flag, never session or patient data.
+// Off unless turned on in Centro HHR · Ajustes: the list of patients does not show «Entrega de turno» (owner, 29-11-2026).
 (() => {
   'use strict';
   const key = 'hhr-nursing-handoff-enabled';
@@ -6,7 +7,7 @@
   let enabled = false;
   let revision = 0;
   const display = value => {
-    enabled = value !== false;
+    enabled = value === true;
     document.documentElement.toggleAttribute('data-hhr-handoff-enabled', enabled);
   };
   chrome.storage.onChanged.addListener((changes, area) => {
