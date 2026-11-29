@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.289
+
+- **Ficha clínica de HHR.** La ficha puede mostrar las evoluciones mientras el listado de documentos queda disponible al abrir su gestor. Las versiones anteriores de HHR conservan la lectura conjunta.
+
 ## 0.48.288
 
 - **Sin cambios visibles.** Es un cambio interno: tres partes del service worker pasan a archivos de su tema. Son la impresión combinada de solicitudes de examen, las marcas de tiempo de los registros clínicos y los permisos de la sesión de Ficha Médico.

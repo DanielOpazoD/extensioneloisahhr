@@ -191,5 +191,33 @@
     return { handleRequest };
   };
 
-  root.HhrClinicalPanelRuntime = { create };
+  const createRequestHandler = ({ readPanel, listDocuments, withTimeout }) => {
+    const readDocuments = async (encId, sender) => {
+      try {
+        const result = await withTimeout(
+          listDocuments({ encId, sender }),
+          5000,
+          'Tiempo de espera agotado consultando documentos.'
+        );
+        return result.ok
+          ? { documents: result.documents }
+          : { documentError: result.error || 'No se pudieron leer los documentos.' };
+      } catch (error) {
+        return { documentError: String(error?.message || error) };
+      }
+    };
+
+    return async ({ encId, historyFrom, section, sender }) => {
+      if (historyFrom !== undefined) return readPanel({ encId, historyFrom });
+      if (section === 'documents') return readDocuments(encId, sender);
+      if (section === 'clinical') {
+        return { ...await readPanel({ encId }), documentsDeferred: true };
+      }
+
+      const [panel, documents] = await Promise.all([readPanel({ encId }), readDocuments(encId, sender)]);
+      return { ...panel, ...documents };
+    };
+  };
+
+  root.HhrClinicalPanelRuntime = { create, createRequestHandler };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
