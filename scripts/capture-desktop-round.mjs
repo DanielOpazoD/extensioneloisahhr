@@ -438,19 +438,20 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
   if (verifyLayout) assert.ok(care.every(card => card.stampFits && (card.sharedBaseline ? card.horizontalGap >= 0 : card.below)),
     'Cada autoría debe poder leerse junto al valor de su propia indicación, o justo debajo');
   if (verifyLayout) {
-    // One age for the measurements taken together. The older one keeps its own, in bold.
+    // One age for the measurements taken together. The older one keeps its own, small and regular.
     const ages = await page.locator('section#vitalSignsEntry').evaluate(section => {
       const heading = section.querySelector('.MuiCardHeader-content');
       const times = [...section.querySelectorAll('[data-hhr-reading="vital-time"]')];
       const shown = el => { const {width,height} = el.getBoundingClientRect(); return width > 4 && height > 4; };
       return {heading:getComputedStyle(heading,'::after').content, native:times.map(el => el.textContent.trim()),
-        shown:times.filter(shown).map(el => [getComputedStyle(el,'::after').content, getComputedStyle(el).fontWeight]),
+        shown:times.filter(shown).map(el => [getComputedStyle(el,'::after').content, getComputedStyle(el).fontWeight, getComputedStyle(el,'::after').fontSize]),
         inHeading:heading.getBoundingClientRect().height < 30};
     });
     assert.match(ages.heading, /medidos hace 2 h/, 'La antigüedad común de las mediciones se lee una vez, junto al título de Signos vitales');
     assert.deepEqual(ages.shown.map(([label]) => label.split('"')[1]), ['4h'], 'Solo la medición anterior conserva su propia antigüedad');
-    // The view has two weights. The older age takes the strong one.
-    assert.ok(Number(ages.shown[0][1]) >= 600 && ages.inHeading, 'La medición anterior se lee en negrita: ' + ages.shown[0][1]);
+    // The older age is small and regular, under its value (owner, 28-11-2026).
+    assert.ok(Number(ages.shown[0][1]) < 600 && parseFloat(ages.shown[0][2]) <= 11 && ages.inHeading,
+      'La antigüedad de la medición anterior se lee pequeña y sin negrita: ' + ages.shown[0].slice(1).join(' '));
     assert.deepEqual(ages.native, ['2 horas','2 horas','2 horas','2 horas','2 horas','2 horas','2 horas','4 horas','2 horas'],
       'El texto nativo de cada antigüedad sigue en la página');
     // The care orders are signed like the prescription card above them.
@@ -534,6 +535,7 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
     await page.mouse.move(0,0);
     await (railShown ? rail.getByRole('link',{name:'Órdenes de atención'}) : page.locator('#evolution .hhr-evo-entry')).focus();
     assert.deepEqual(await paint(rows.last()),idleLast, 'Al salir el foco desaparece la guía de la segunda fila');
-    assert.ok(parseFloat(vitals.elapsedFont) >= 12 && parseFloat(vitals.pamFont) >= 12);
+    // The age of a measurement is small since 28-11-2026 (owner); 11 px is still legible.
+      assert.ok(parseFloat(vitals.elapsedFont) >= 11 && parseFloat(vitals.pamFont) >= 12);
   }
 }

@@ -19,7 +19,8 @@
     .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, entity => ENTITIES[entity])
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const roleOf = note => note.role || 'Sin profesión';
-  const flagsOf = note => [[note.crossedOut, 'Tachada'], [note.archived, 'Archivada'], [note.amended, 'Enmendada']];
+  // An archived note reads like any other: no tag, no paler text (owner, 28-11-2026). Crossed out still says so.
+  const flagsOf = note => [[note.crossedOut, 'Tachada'], [note.amended, 'Enmendada']];
   const views = ['Evoluciones', 'Scores'];
   const scoreColumns = ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración'];
   const asTime = ({date, time}) => {
@@ -119,7 +120,7 @@
       const shown = notes.filter(note => !selected || roleOf(note) === selected);
       feed.replaceChildren(...shown.map(note => {
         const item = el('article', 'hhr-evo-reader-note');
-        if (note.crossedOut || note.archived) item.dataset.state = 'void';
+        if (note.crossedOut) item.dataset.state = 'void';
         const head = el('header');
         head.append(el('strong', '', roleOf(note)));
         if (note.author) head.append(el('span', '', note.author));

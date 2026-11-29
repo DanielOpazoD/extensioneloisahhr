@@ -261,7 +261,7 @@
         font:600 .6875rem/1.6 var(--hhr-ficha-sans); }
       /* The text reads a step under the size of a title: a long note fits more lines without losing its reading. */
       p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:400 .875rem/1.55 var(--hhr-ficha-sans); }
-      /* A note its author crossed out, or archived, is still listed: it says so and steps back. */
+      /* A note its author crossed out is still listed: it says so and steps back. */
       &[data-state="void"] p { color:var(--hhr-ficha-muted); } }
     > footer { display:flex; align-items:center; gap:10px; flex:none; min-block-size:26px; padding:8px 24px 10px;
       border-block-start:1px solid var(--hhr-ficha-line-soft);

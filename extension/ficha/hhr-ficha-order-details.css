@@ -22,5 +22,20 @@
     }
     [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:#704200; --hhr-marker-surface:#fff4dd; }
     [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e8f5f1; }
+    /* «Antimic» reads «ATB», as the team writes it (owner, 28-11-2026); Eloísa's word stays for a screen reader. */
+    [data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
+      font-size:0;
+      &::after { content:'ATB' / ''; font-size:var(--hhr-ficha-text-tag, .6875rem); }
+    }
+  }
+}
+
+/* Solicitud de examen in the rhythm of the other tables (owner, 28-11-2026): the short columns (order, its state,
+   date, state, actions) take their content's width on one line, and the group, the exams and the observations share
+   the rest. Set on the headings, so a row whose cells Eloísa joins
+   (a second exam of the same order) keeps its columns. Order of Eloísa's columns read on the page 28-11-2026. */
+@media screen and (min-width:1100px) {
+  html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
+    th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(7), :nth-child(8)) { width:1%; white-space:nowrap; }
   }
 }

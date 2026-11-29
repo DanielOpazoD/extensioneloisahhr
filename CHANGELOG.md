@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.261
+
+- Ajustes de lectura pedidos por el responsable:
+  - El lector «Ver evoluciones» ya no marca las evoluciones archivadas con «Archivada» ni las muestra en texto más claro, ni en Evoluciones ni en Scores. Una evolución tachada sigue diciéndolo.
+  - La etiqueta «Antimic» de los fármacos se lee «ATB». El lector de pantalla sigue diciendo «Antimic».
+  - El ícono de archivar de Observaciones de entrega de turno mide 18 px, como el de Alertas.
+  - En Signos vitales, la antigüedad de una medición anterior («4h») se lee más pequeña (11 px) y sin negrita.
+  - En Solicitud de examen, las columnas cortas (Nro. orden, Estado orden, Fecha, Estado y Acciones) se ajustan a su contenido en una línea. El grupo, los exámenes y las observaciones se reparten el resto.
+
 ## 0.48.260
 
 - Menos ruido en el Resumen y en el Historial. Una tarjeta de recetas firmada igual que la de arriba ya no dice «↑ misma firma»: no dice nada, y la firma sigue apareciendo al pasar el mouse. En el Historial, la categoría que tienen casi todas las entradas (por ejemplo «Médica») deja de repetirse bajo cada una; solo se oculta si cubre al menos la mitad. Las entradas de otra categoría conservan su etiqueta, porque es la que informa.
