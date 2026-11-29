@@ -276,3 +276,13 @@
   }
 }
 @media print { .hhr-evo-entry,.hhr-evo-filters,dialog.hhr-evo-reader { display:none !important; } }
+
+/* The items the view adds to Eloísa's ⋮ of the evolution (amend, the amended ones, print): the card hides their
+   icons itself (ficha/hhr-ficha-evolution-authors.js). */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-evo-extra] {
+    display:flex; align-items:center; min-block-size:34px; padding:6px 16px; color:var(--hhr-ficha-ink); cursor:pointer;
+    font:400 .875rem/1.4 var(--hhr-ficha-sans);
+    &:is(:hover, :focus-visible) { background:var(--hhr-ficha-band); outline:none; }
+  }
+}

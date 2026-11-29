@@ -138,6 +138,7 @@
     let authorButtons = new Map();
     let toolbarCard = null;
     let toolMarks = new Map();
+    let hiddenTools = [];
     function releaseTool(button) {
       button.removeAttribute('data-hhr-evo-action');
       button.removeAttribute('data-hhr-evo-caption');
@@ -163,6 +164,15 @@
         }
       }
       toolMarks = actions;
+      // With Eloísa's ⋮ in its heading, the card's other tools live in that menu (owner, 28-11-2026): their icons
+      // are hidden in line, which wins over the sheet that draws them, and shown again when the menu goes.
+      const menu = Boolean(next) && [...actions.values()].some(action => action.kind === 'more');
+      if (next && menu !== next.hasAttribute('data-hhr-evo-menu')) next.toggleAttribute('data-hhr-evo-menu', menu);
+      if (toolbarCard && toolbarCard !== next) toolbarCard.removeAttribute('data-hhr-evo-menu');
+      const tucked = menu ? [...actions].filter(([, action]) => action.kind !== 'more').map(([tool]) => tool).concat(print) : [];
+      for (const tool of hiddenTools) if (!tucked.includes(tool)) tool.style.removeProperty('display');
+      for (const tool of tucked) if (tool.style.getPropertyValue('display') !== 'none') tool.style.setProperty('display', 'none');
+      hiddenTools = tucked;
       if (next === toolbarCard) return;
       toolbarCard?.removeAttribute('data-hhr-evo-toolbar');
       next?.setAttribute('data-hhr-evo-toolbar', '');
@@ -176,6 +186,35 @@
       group.replaceChildren();
       authorButtons.clear();
     }
+    // When Eloísa's ⋮ opens its menu, the card's hidden tools come first in it: amend, the amended ones and print.
+    // Each item presses the tool it stands for, so it does what the icon did.
+    const extras = () => [...toolMarks].filter(([, action]) => action.kind !== 'more').map(([tool, action]) => [action.name, tool])
+      .concat(dailyPrint() ? [['Imprimir evolución', print]] : []);
+    function fillMenu(opener, tries = 20) {
+      const id = opener.getAttribute('aria-controls'), root = id && document.getElementById(id);
+      const list = root && (root.matches('[role="menu"]') ? root : root.querySelector('[role="menu"]'));
+      if (!list) { if (tries > 0) requestAnimationFrame(() => fillMenu(opener, tries - 1)); return; }
+      if (list.querySelector('[data-hhr-evo-extra]')) return;
+      list.prepend(...extras().map(([name, tool]) => {
+        const item = document.createElement('li');
+        item.setAttribute('role', 'menuitem');
+        item.tabIndex = -1;
+        item.setAttribute('data-hhr-evo-extra', '');
+        item.textContent = name;
+        const choose = () => {
+          list.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+          setTimeout(() => tool.click(), 0);
+        };
+        item.addEventListener('click', choose);
+        item.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
+        return item;
+      }));
+    }
+    const onMore = event => {
+      const opener = event.target.closest?.('[data-hhr-evo-action="more"]');
+      if (opener && toolbarCard?.hasAttribute('data-hhr-evo-menu') && toolbarCard.contains(opener)) requestAnimationFrame(() => fillMenu(opener));
+    };
+    document.addEventListener('click', onMore, true);
     function clear() {
       notesReader?.close();
       markToolbar(null);

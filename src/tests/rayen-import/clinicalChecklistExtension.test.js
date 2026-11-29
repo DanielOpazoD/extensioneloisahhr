@@ -144,6 +144,30 @@ it('monta el disparador dentro de la tarjeta MUI de Evolución y abre el editor 
   expect(document.getElementById('rich-evo').textContent).toContain(record.code);
 });
 
+// With Eloísa's ⋮ on the card, the view hides its tools (owner, 28-11-2026): the launcher keeps their row, never
+// chases its own button, and Pautas still opens the editor with the hidden pencil.
+it('con las herramientas en el menú ⋮, el disparador conserva su fila y el lápiz oculto abre el editor', async () => {
+  document.body.innerHTML = `
+    <div id="observationEntrySection"><div class="MuiCard-root">
+      <div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Evolución</span>
+        <div class="MuiCardHeader-action"><button type="button" data-hhr-evo-action="more"><svg data-testid="MoreVertIcon"></svg></button></div></div>
+      <div class="MuiCardContent-root"><p>Nota</p>
+        <div class="evo-actions">
+          <button type="button" id="icon-write" data-hhr-evo-action="amend" style="display:none"><svg data-testid="EditNoteRoundedIcon"></svg></button>
+          <button type="button" id="icon-list" data-hhr-evo-action="amended" style="display:none"><svg></svg></button>
+          <span class="hhr-checklist-launcher"><button type="button" class="hhr-checklist-trigger" aria-label="Acciones de evolución"></button></span>
+        </div></div></div></div>`;
+  for (const id of ['icon-write', 'icon-list']) document.getElementById(id).getClientRects = () => [];
+  expect(globalThis.HhrChecklistEvolution.resolveTriggerHost(null)).toBe(document.querySelector('.evo-actions'));
+  let opened = 0;
+  document.getElementById('icon-write').addEventListener('click', () => {
+    opened++;
+    document.body.insertAdjacentHTML('beforeend', '<div class="MuiDrawer-paper"><h6>Evolución médica</h6><textarea id="evo-new"></textarea></div>');
+  });
+  expect(await globalThis.HhrChecklistEvolution.openEditor(() => true)).toBe(true);
+  expect(opened).toBe(1);
+});
+
 it('ignora Centro HHR abierto cuando busca el editor nativo de evolución', () => {
   document.body.innerHTML = `
     <div id="hhr-prescription-print-modal" role="dialog" aria-label="Centro HHR"><textarea></textarea></div>

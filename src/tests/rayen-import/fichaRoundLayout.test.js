@@ -563,3 +563,25 @@ it('arma la ronda de una ficha de cuidados sin Valoración, cuyo #evolution vien
   expect(main.querySelector('[data-hhr-round="note"] #evolution')).not.toBeNull();
   expect(main.querySelector('[data-hhr-round="handoff"] #shiftChangeEntrySection')).not.toBeNull();
 });
+
+// Asked by the owner (28-11-2026): signs without a measurement and Instrumentos de evaluación without records read
+// under «Sin datos», like any other empty section, even when Eloísa wraps the empty card once more.
+it('reads empty signs and a wrapped empty Instrumentos under «Sin datos»', () => {
+  const main = realSummary(), original = main.innerHTML;
+  document.getElementById('vitals').setAttribute('data-hhr-reading', 'status-card');
+  const instruments = document.getElementById('encounterFormEntrySection').parentElement;
+  instruments.outerHTML = '<div class="MuiGrid-item MuiGrid-grid-xs-12" id="wrapped">' +
+    realItem(realCard('encounterForm', 'Instrumentos de evaluación', '<p>No presentan instrumentos de evaluación registrados</p>')) + '</div>';
+  document.getElementById('encounterForm').setAttribute('data-hhr-reading', 'status-card');
+  const marked = main.innerHTML;
+  layout.refresh(main);
+  expect(main.querySelector('[data-hhr-round="vitals"]')).toBeNull();
+  expect(role('#vitals')).toBe('peer');
+  const wrapped = document.getElementById('wrapped');
+  expect(wrapped.dataset.hhrRound).toBe('peer');
+  expect(wrapped.firstElementChild.dataset.hhrRound).toBe('bridge');
+  expect(wrapped.matches('[data-hhr-round="peer"]:has(> [data-hhr-round="bridge"] > [data-hhr-reading="status-card"]:only-child)')).toBe(true);
+  layout.clear();
+  expect(main.innerHTML).toBe(marked);
+  expect(original).not.toBe(marked);
+});

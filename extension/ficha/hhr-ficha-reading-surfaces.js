@@ -8,6 +8,8 @@
   // Match each native message to its own heading before it can be folded.
   const optionalStates = new Map([
     ['instrumentos de evaluación', 'instrumentos de evaluación registrados'],
+    // A patient without signs reads with the empty sections too (owner, 28-11-2026).
+    ['signos vitales', 'signos vitales registrados'],
     // Without an order Eloísa draws Reposo as its card alone, with this sentence: it reads with the empty sections.
     ['reposo', 'un reposo registrado'],
     ['examen físico', 'exámenes físicos registrados'],
