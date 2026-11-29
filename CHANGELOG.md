@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.260
+
+- Menos ruido en el Resumen y en el Historial. Una tarjeta de recetas firmada igual que la de arriba ya no dice «↑ misma firma»: no dice nada, y la firma sigue apareciendo al pasar el mouse. En el Historial, la categoría que tienen casi todas las entradas (por ejemplo «Médica») deja de repetirse bajo cada una; solo se oculta si cubre al menos la mitad. Las entradas de otra categoría conservan su etiqueta, porque es la que informa.
+
 ## 0.48.259
 
 - Plan de tratamiento más simple. Las horas se leen en 24 h («20:00» en vez de «08:00 p. m.»), más cortas y sin ambigüedad, como se escribe en Chile. Cada hora ocupa 60 px en vez de 80, así que en 1280 px ya caben 14 horas. Las dos planificaciones quedan bajo un solo rótulo, «Planificar · Estándar · Única», en vez de dos botones largos repetidos en cada sección; al pasar el mouse conservan su nombre completo de Eloísa. El lector de pantalla sigue oyendo la hora como la escribe Eloísa.

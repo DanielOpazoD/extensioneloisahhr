@@ -458,7 +458,7 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
       const byline = document.querySelector(id + ' .MuiCardHeader-subheader');
       return [byline.getAttribute('data-hhr-update-repeat'), getComputedStyle(byline,'::after').content.split('"')[1], byline.title];
     }));
-    assert.deepEqual(repeats, [[null,'15-04-2026 · 09:12 · Tomás Ejemplo',''],['above','↑ misma firma','15-04-2026 · 09:12 · Tomás Ejemplo']]);
+    assert.deepEqual(repeats, [[null,'15-04-2026 · 09:12 · Tomás Ejemplo',''],['above',undefined,'15-04-2026 · 09:12 · Tomás Ejemplo']]);
   }
   console.log(JSON.stringify({width,nav,vitals,care}));
   if (railShown) assert.ok(nav.links >= 7 && nav.visible > 0);

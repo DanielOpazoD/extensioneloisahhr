@@ -670,8 +670,8 @@
       /* Its date and print action keep the trailing edge of the row. */
       & + * { margin-inline-start:auto; }
     }
-    /* A prescription card signed like the card above it. */
-    [data-hhr-update-repeat="above"]::after { content:'↑ misma firma' / ''; }
+    /* A prescription card signed like the card above it says nothing: its byline stays on hover (owner, 28-11-2026). */
+    [data-hhr-update-repeat="above"]::after { content:none; }
     /* One age for the measurements taken together. An older one keeps its own. */
     #vitalSignsEntry [data-hhr-vital-shared]:not([data-hhr-vital-shared=""])::after {
       content:'· medidos hace ' attr(data-hhr-vital-shared) / ''; color:var(--hhr-ficha-muted); font:normal .75rem/1.35 var(--hhr-ficha-sans);
