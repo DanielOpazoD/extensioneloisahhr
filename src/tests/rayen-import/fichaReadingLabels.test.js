@@ -25,6 +25,30 @@ it('dice el día en una palabra si es hoy o ayer en Isla de Pascua, y la antigü
   expect(['Sin registro', '12-04-2026', '2 semanas'].map(age)).toEqual([null, null, null]);
 });
 
+it('un estado es una etiqueta en toda tabla: palabra o selector, color solo para lo que pide atención', () => {
+  const select = word => '<div class="MuiFormControl-root"><div class="MuiInputBase-root"><div role="combobox"><span class="MuiTypography-caption">' + word +
+    '</span></div><svg class="MuiSelect-icon"></svg></div></div>';
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="procedureEntrySection"><table><thead><tr><th>Indicación</th><th><p>Estado</p></th><th>Fecha</th></tr></thead><tbody>' +
+    '<tr><td>Uno</td><td>' + select('Solicitada') + '</td><td>12-04-2026</td></tr>' +
+    '<tr><td>Dos</td><td><span class="MuiTypography-caption">Realizada</span></td><td>12-04-2026</td></tr>' +
+    '<tr><td>Tres</td><td><span>Suspendida</span></td><td>12-04-2026</td></tr>' +
+    '<tr><td>Cuatro</td><td><span>12-04-2026 08:00</span></td><td></td></tr></tbody></table></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    expect([...main.querySelectorAll('[data-hhr-state]')].map(el => [el.getAttribute('role') || el.tagName.toLowerCase(), el.textContent, el.getAttribute('data-hhr-state')]))
+      .toEqual([['combobox', 'Solicitada', 'quiet'], ['span', 'Realizada', 'quiet'], ['span', 'Suspendida', 'attention']]);
+    expect(main.querySelectorAll('[data-hhr-state-box]')).toHaveLength(1);
+    labels.clear();
+    expect(main.querySelector('[data-hhr-state],[data-hhr-state-box]')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});
+
 it('una alerta dice hace cuánto se escribió como el resto de la ficha, y su firma de hoy lleva la fecha al pasar el mouse', () => {
   vi.useFakeTimers({ now: Date.parse('2026-11-29T15:00:00Z'), toFake: ['Date'] });
   const main = document.createElement('main');

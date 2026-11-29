@@ -358,7 +358,7 @@
           /* Its cells keep the 7 px of the view; the tools step in to the reading edge the other tables give theirs. */
           :is(th,td):last-child { inline-size:5.5rem; text-align:end; > * { margin-inline-end:calc(var(--hhr-round-inset, 16px) - 7px); } }
           td .MuiFormControl-root, td .MuiInputBase-root { min-inline-size:0; }
-          td [role="combobox"] { min-inline-size:7.5rem; box-sizing:border-box; }
+          td [role="combobox"]:not([data-hhr-state]) { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
           thead th:nth-child(2) > * { font-size:0; }
           td > .MuiStack-root:has(> .MuiBox-root + .MuiTypography-root) { flex-flow:row wrap; align-items:baseline; gap:0 8px; }

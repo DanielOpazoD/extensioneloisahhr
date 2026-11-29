@@ -22,6 +22,8 @@
     if (day === dayOf(now)) return 'hoy';
     return day === dayOf(now - 864e5) ? 'ayer' : day;
   }
+  // States that ask for something: a suspended, cancelled or refused order, or one still waiting for its validation.
+  const STATE_ATTENTION = /^(?:suspendid|anulad|rechazad|cancelad|pendiente|sin validar)/i;
   // How long ago, as Eloísa writes it («2 horas», «1 hora», «35 minutos», «3 días», «4h»): «hace 2 h», «hace 35 min», «hace 3 d».
   const ageUnits = { min:'min', minuto:'min', minutos:'min', h:'h', hr:'h', hrs:'h', hora:'h', horas:'h', d:'d', 'día':'d', dia:'d', 'días':'d', dias:'d' };
   function age(text) {
@@ -376,6 +378,30 @@
           const day = dayWord(read.date);
           label(el, 'data-hhr-update-label', el.closest('#diagnosisEntrySection') ? day + ' · ' + read.author : day + ' · ' + read.time + ' · ' + read.author);
           if (day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
+        }
+        // A state reads as one tag in every table (owner, 29-11-2026): Eloísa writes it as a word in some columns and as
+        // a select in others (Diagnóstico, Procedimientos, Solicitud de examen, read on saved pages 29-11-2026). Only
+        // what asks for attention takes a colour. The select keeps its menu; the word, its node.
+        for (const table of main.querySelectorAll('[id$="EntrySection"] table')) {
+          if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
+          const columns = [...(table.tHead?.rows[0]?.cells || [])].flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
+          for (const row of table.tBodies[0]?.rows || []) for (const at of columns) {
+            const cell = row.cells[at];
+            const select = cell?.querySelector('[role="combobox"]');
+            let word = select || cell;
+            while (!select && word?.children.length === 1) word = word.firstElementChild;
+            // A select holds its word in a caption of its own (read on saved pages 29-11-2026); the tag is the select.
+            const said = word && (select || !word.children.length) && word.textContent.trim();
+            if (!said || said.length > 24 || /\d/.test(said)) continue;
+            label(word, 'data-hhr-state', STATE_ATTENTION.test(said) ? 'attention' : 'quiet');
+            // The box of a select keeps room for its arrow after the tag: pointed at, the arrow shows and the word stays.
+            if (select?.parentElement?.matches('.MuiInputBase-root')) label(select.parentElement, 'data-hhr-state-box', '');
+          }
+        }
+        // Fármacos without a validation says «Tratamiento sin validar» (hhr-ficha-themes.css): a state that asks for attention.
+        for (const line of main.querySelectorAll('[data-hhr-reading="order-validator"]')) {
+          const value = line.lastElementChild;
+          if (line.children.length > 1 && value && !value.textContent.trim()) label(line, 'data-hhr-state', 'attention');
         }
         // An alert says how long ago it was written in the words of every age of the ficha.
         for (const caption of main.querySelectorAll('#alertEntrySection .MuiCardContent-root .MuiStack-root > .MuiTypography-caption:first-child')) {
