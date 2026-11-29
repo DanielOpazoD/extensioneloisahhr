@@ -22,7 +22,7 @@ describe('regla de consultas previas', () => {
     const [rule] = rules;
     expect(rule.action.type).toBe('modifyHeaders');
     expect(rule.action.requestHeaders).toBeUndefined();
-    expect(rule.action.responseHeaders).toEqual([{header: 'Access-Control-Max-Age', operation: 'set', value: '600'}]);
+    expect(rule.action.responseHeaders).toEqual([{header: 'Access-Control-Max-Age', operation: 'set', value: '7200'}]);
     expect(Number(rule.action.responseHeaders[0].value)).toBeLessThanOrEqual(7200);
   });
 

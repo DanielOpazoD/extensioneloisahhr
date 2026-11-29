@@ -1,8 +1,17 @@
 # Cambios
 
-## 0.48.256
+## 0.48.257
 
 - Sin cambios visibles. Las hojas de la extensión usan menos `:has()`, el selector que Chrome vuelve a comprobar cada vez que la página cambia: de 285 a 231 (en las hojas CSS, de 212 a 177; contados sin comentarios). Se quitaron los que obligaban a Chrome a recorrer mucho de la página. `html:has(…)`, que miraba toda la página, ahora lee una marca en la raíz: `data-hhr-care-owns-view` (Ejecución de cuidados) y `data-hhr-worklist-page` (listas). La cuadrícula de la ronda, que contiene Fármacos y sus tablas, ya no pregunta qué tiene: la ronda lo escribe en `data-hhr-round-holds` al armarse. Las mediciones de Signos vitales (`data-hhr-vital-cell`), las tablas con columnas estrechas (`data-hhr-narrow-table`), las celdas de días de tratamiento (`data-hhr-time-cell`) y la cuadrícula del Historial (`data-hhr-history-grid`) también llevan su marca. Dos `:has()` de la hoja de las listas se aplicaban también en la ficha: `.MuiPaper-root:has(#search-encounter-list)` recorría cada tarjeta buscando el buscador de las listas, y `[role="tabpanel"] :has(+ * > …)` tenía como sujeto cada nodo del panel. Ahora son marcas que la vista de listas pone junto con las de sus tablas. Se mantienen, a propósito, los de la carga (`hhr-ficha-loading.css` y los márgenes de `main`), que deben funcionar antes de que corra la vista. El estilo calculado de cada elemento en las 40 capturas de la CI es idéntico antes y después. `npm run check:shape` cuenta ahora los `:has()` de cada hoja y del CSS que escriben los scripts, y no deja que suban.
+
+## 0.48.256
+
+- Más fluidez en Eloísa:
+  - Chrome recuerda por 2 horas (antes 10 minutos, y 2 horas es el máximo que admite) el permiso que pide antes de cada consulta a la API. Una ficha que se vuelve a abrir durante el turno ya no repite esa pregunta.
+  - El panel de velocidad de la barra dice también cuánto trabaja la extensión: «Extensión: 12 pasadas en el último minuto, 3,1 ms cada una (la más larga, 9,0 ms) · 0,06 % del tiempo». Se mide en cada pasada de la vista y en cada lectura de cambios de la página.
+  - La extensión ya no lee cada cambio de texto de toda la página, sino solo los del contenido principal (`main`), donde están los rótulos que presenta. Los relojes y contadores de Eloísa fuera de él ya no le cuestan nada.
+  - Con la pestaña oculta, el reloj y el clima del menú, el monitor de velocidad y Ejecución de cuidados no trabajan. Se ponen al día apenas la pestaña vuelve a verse.
+  - Las iniciales y el «Vence en…» de la conexión pasan a `salud/hhr-connection-labels.js`.
 
 ## 0.48.255
 

@@ -76,7 +76,9 @@
         documentRef.documentElement.removeAttribute('data-hhr-care-owns-view');
       }
     };
+    const seen = () => { if (lastArgs && !documentRef.hidden) refresh(...lastArgs); };
     const clear = () => {
+      documentRef.removeEventListener('visibilitychange', seen);
       releaseView();
       clearMarks();
       jump?.remove(); jump = null;
@@ -129,7 +131,11 @@
       });
       const target = slots.find((slot, index) => names[index] === 'now') || slots.find((slot, index) => names[index] === 'next');
       ensureJump(target, target ? `Ir a ${names[slots.indexOf(target)] === 'now' ? 'ahora' : 'la próxima'} · ${target.timeText}` : '');
-      if (timer === null) timer = setTimer(() => { if (lastArgs) refresh(...lastArgs); }, 60000);
+      // The hour of now moves on; a hidden tab catches up when it is seen again.
+      if (timer === null) {
+        timer = setTimer(() => { if (lastArgs && !documentRef.hidden) refresh(...lastArgs); }, 60000);
+        documentRef.addEventListener('visibilitychange', seen);
+      }
     }
 
     return {refresh, clear};

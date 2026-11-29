@@ -165,15 +165,19 @@
       observer = null;
     }
     update();
-    const timer = setTimer(() => add([]), 15000);
-    return {stop: () => { observer?.disconnect(); clearTimer(timer); }, hour: () => hour(minutes, now())};
+    // A hidden tab only ages its answers out when it is seen again.
+    const timer = setTimer(() => { if (!globalThis.document?.hidden) add([]); }, 15000);
+    const seen = () => { if (!globalThis.document?.hidden) add([]); };
+    globalThis.document?.addEventListener('visibilitychange', seen);
+    return {stop: () => { observer?.disconnect(); clearTimer(timer); globalThis.document?.removeEventListener('visibilitychange', seen); },
+      hour: () => hour(minutes, now())};
   }
 
   /**
    * The pill of the bar: its number and colour, and the panel of the last hour it opens. `root` is the bar's shadow
    * root, `host` the bar.
    */
-  function mount({root, host, pill, copy = text => navigator.clipboard.writeText(text), now = () => Date.now(), ...options}) {
+  function mount({root, host, pill, cost = null, copy = text => navigator.clipboard.writeText(text), now = () => Date.now(), ...options}) {
     if (!pill) return null;
     const timing = watch(summary => render(pill, summary), {now, ...options});
     const panel = document.createElement('div');
@@ -184,7 +188,7 @@
     panel.hidden = true;
     panel.innerHTML = '<strong>Velocidad de Eloísa · última hora</strong><div class="speed-chart"></div>' +
       '<div class="speed-axis"><span>hace 60 min</span><span>ahora</span></div><p class="speed-summary"></p>' +
-      '<button type="button" class="speed-copy">Copiar resumen</button><p class="speed-copied" role="status"></p>' +
+      '<p class="speed-own"></p><button type="button" class="speed-copy">Copiar resumen</button><p class="speed-copied" role="status"></p>' +
       '<small>Solo esta pestaña; se borra al cerrarla. Verde bajo 1 s, ámbar hasta 3 s, rojo sobre 3 s.</small>';
     pill.after(panel);
     pill.setAttribute('aria-controls', panel.id);
@@ -194,6 +198,8 @@
       const bars = timing.hour(), text = hourReport(bars);
       panel.querySelector('.speed-chart').innerHTML = chart(bars);
       panel.querySelector('.speed-summary').textContent = text.summary;
+      // What the extension itself took, measured on this page (centro/hhr-extension-cost.js).
+      panel.querySelector('.speed-own').textContent = cost ? cost.describe(cost.page.summary()) : '';
       panel.querySelector('.speed-copy').hidden = !text.report;
       panel.querySelector('.speed-copied').textContent = '';
       report = text.report;

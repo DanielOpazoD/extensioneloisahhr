@@ -79,7 +79,7 @@ La API de Eloísa (`fichamedicoback.rayensalud.cl`) está en otro dominio que la
 respuesta, así que Chrome la olvida a los 5 s: en el HAR del 28-11-2026 fueron 92 de 195 consultas, y las dos
 peores esperas (13 s y 3,2 s) fueron ese `OPTIONS`, no los datos. La única regla de red de la extensión,
 [`salud/eloisa-preflight-rules.json`](../extension/salud/eloisa-preflight-rules.json), agrega
-`Access-Control-Max-Age: 600` a esas respuestas. Solo vale para `OPTIONS` hechas desde las páginas de Eloísa a
+`Access-Control-Max-Age: 7200` (dos horas, el máximo que Chrome admite) a esas respuestas. Solo vale para `OPTIONS` hechas desde las páginas de Eloísa a
 las APIs de Rayen que la extensión ya alcanza (permiso `declarativeNetRequestWithHostAccess`, sin advertencia).
 No toca datos ni consultas. Chrome recuerda el permiso por dirección exacta: el sondeo de Eloísa cada 10 s y
 volver a abrir una ficha ya no repiten la pregunta. `eloisaPreflightRules.test.js` vigila que la regla siga así
@@ -99,7 +99,7 @@ dependencias corren primero en CI:
   que escriben los scripts pueden bajar, nunca subir, respecto de
   [la línea base](../scripts/code-shape-baseline.json). Al mejorar, `node scripts/check-code-shape.mjs --update`.
   Un `:has()` que Chrome tendría que comprobar en mucho de la página se reemplaza con una marca `data-hhr-*` que
-  pone la vista al marcar lo demás (0.48.256: `data-hhr-round-holds` en la ronda, `data-hhr-vital-cell` en cada
+  pone la vista al marcar lo demás (0.48.257: `data-hhr-round-holds` en la ronda, `data-hhr-vital-cell` en cada
   medición, marcas en la raíz para Ejecución de cuidados y las listas).
 - `npm run check:source-tests` ([script](../scripts/check-source-tests.mjs)) es otro trinquete, para las pruebas que
   leen la fuente de `extension/` y buscan palabras en ella (`toContain('…')`, `toMatch(/…/)`): su número por
@@ -131,6 +131,6 @@ caracteres, 495 `!important` en el CSS, 275 comprobaciones que buscan texto en e
 | 1 | Orden de carga y forma del código en CI; CI en paralelo; esperas por condición | Hecho en este cambio |
 | 2 | `background.js` legible: sin líneas anchas, la autorización por episodio con nombre; el presupuesto de líneas sube a 1.650 porque el ancho ya lo vigila `check:shape` | Hecho en 0.48.238 (25 → 0 líneas anchas) |
 | 3 | `extension/` por tema, en un solo cambio con un guion que mueve los archivos y reescribe manifiesto, `importScripts`, páginas, pruebas, guiones y documentación | Hecho en 0.48.243: 267 archivos en 18 carpetas; en la raíz quedan el manifiesto, el worker, `vendor-lock.json` y las páginas ([mapa](#carpetas-de-extension)) |
-| 4 | CSS: sin ids ficticios para ganar peso; cada `!important` que sobre, quitado con su medida antes y después | 0.48.239: ids ficticios de 10 a 4; el CI no deja sumar `!important` (745) ni ids ficticios. 0.48.242: Plan de tratamiento sin `!important` (745 → 645); 0.48.245: ronda 161 → 92 (645 → 576); 0.48.246: temas 274 → 180 (576 → 482); 0.48.256: `:has()` 285 → 231, con trinquete |
+| 4 | CSS: sin ids ficticios para ganar peso; cada `!important` que sobre, quitado con su medida antes y después | 0.48.239: ids ficticios de 10 a 4; el CI no deja sumar `!important` (745) ni ids ficticios. 0.48.242: Plan de tratamiento sin `!important` (745 → 645); 0.48.245: ronda 161 → 92 (645 → 576); 0.48.246: temas 274 → 180 (576 → 482); 0.48.257: `:has()` 285 → 231, con trinquete |
 | 5 | Las comprobaciones que leen el código fuente pasan a probar comportamiento | Ninguna prueba busca texto en el código |
 | 6 | Utilidades repetidas (`normalize`, `plain`, `el`) en un módulo común | Una sola definición de cada una |
