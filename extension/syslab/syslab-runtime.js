@@ -202,6 +202,7 @@
           patientName: exam.patientName,
           origin: exam.origin,
           exams: exam.exams,
+          ...(exam.validationSignature ? { validationSignature: exam.validationSignature } : {}),
           hasReport: true,
         })),
       };

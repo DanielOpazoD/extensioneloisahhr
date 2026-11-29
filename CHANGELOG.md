@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.290
+
+- **Informes de Syslab.** HHR recibe el estado de validación de cada orden y puede reutilizar los resultados ya leídos cuando Syslab mantiene ese estado.
+
 ## 0.48.289
 
 - **Corregido: en Gestión de cuidados, las «Observaciones de entrega de turno» no tenían el formato de las alertas.** Ahora cada observación se lee como una alerta:
