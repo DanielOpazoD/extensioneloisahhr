@@ -242,3 +242,34 @@ it('only presents the author choices once the native timeline has mounted', () =
   expect(actions()[0].textContent).toBe('Todos');
   expect(document.querySelector('#rx').hasAttribute('data-hhr-evolution-filtered')).toBe(true);
 });
+
+it('lleva enmendar, ver enmendados e imprimir al menú ⋮ de Eloísa, y cada opción pulsa su herramienta', async () => {
+  const card = document.querySelector('#evolution');
+  card.className = 'MuiCard-root';
+  card.innerHTML = '<div class="MuiCardHeader-root"><div class="MuiCardHeader-action"><div class="MuiStack-root">' +
+    '<button aria-controls="note-menu"><svg data-testid="MoreVertRoundedIcon"></svg></button></div></div></div>' +
+    '<div class="MuiCardContent-root"><div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root">' +
+    '<span class="MuiTypography-caption">Nota ficticia</span></div></div><div class="MuiStack-root"><div class="MuiStack-root">' +
+    '<button id="amend-tool"><svg data-testid="EditNoteRoundedIcon" aria-label="Enmendar"></svg></button>' +
+    '<button id="amended-tool"><svg data-testid="FormatListBulletedRoundedIcon" aria-label="Ver enmendados"></svg></button>' +
+    '</div></div></div></div>';
+  reader.refresh('1');
+  expect(card.hasAttribute('data-hhr-evo-menu')).toBe(true);
+  const amend = vi.fn();
+  document.getElementById('amend-tool').addEventListener('click', amend);
+  // Eloísa opens its own menu when its ⋮ is pressed.
+  const more = card.querySelector('[data-hhr-evo-action="more"]');
+  more.addEventListener('click', () => document.body.insertAdjacentHTML('beforeend',
+    '<div id="note-menu"><ul role="menu"><li role="menuitem">Agregar nota</li></ul></div>'));
+  more.click();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const items = [...document.querySelectorAll('#note-menu [role="menuitem"]')].map(item => item.textContent);
+  expect(items).toEqual(['Enmendar', 'Ver enmendados', 'Agregar nota']);
+  document.querySelector('#note-menu [data-hhr-evo-extra]').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(amend).toHaveBeenCalledTimes(1);
+  // Without Eloísa's ⋮ the card keeps its icons: nothing is hidden where there is no menu to hold it.
+  card.querySelector('[data-hhr-evo-action="more"]').remove();
+  reader.refresh('1');
+  expect(card.hasAttribute('data-hhr-evo-menu')).toBe(false);
+});

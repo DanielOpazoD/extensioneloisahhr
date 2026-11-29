@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.265
+
+- Más ajustes pedidos por el responsable, en la ficha médica y en la de Gestión de cuidados:
+  - En la tarjeta de Evolución y de Valoración, Enmendar, Ver enmendados e Imprimir evolución pasan al menú ⋮ de Eloísa, junto a sus propias opciones (como agregar notas). La tarjeta muestra solo «Ver evoluciones» y el ⋮. Cada opción del menú pulsa el botón de Eloísa de siempre.
+  - Signos vitales sin mediciones se leen bajo «Sin datos», como las demás secciones vacías.
+  - Instrumentos de evaluación sin registros también va a «Sin datos», aunque Eloísa envuelva su tarjeta una vez más.
+
 ## 0.48.264
 
 - Ajustes pedidos por el responsable, en la ficha médica y en la de Gestión de cuidados:

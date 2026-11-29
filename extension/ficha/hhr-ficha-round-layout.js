@@ -2,7 +2,16 @@
 (() => {
   'use strict';
   // A card Eloísa drew with nothing in it: its section holds only the status of the read.
-  const EMPTY_CARD = ':scope > section > [data-hhr-reading="status-card"]:only-child, :scope > [data-hhr-reading="status-card"]:only-child';
+  // An empty card Eloísa wraps once more (Instrumentos de evaluación, read 28-11-2026) loses that wrapper, a bridge.
+  const EMPTY_CARD = ':scope > section > [data-hhr-reading="status-card"]:only-child, :scope > [data-hhr-reading="status-card"]:only-child, ' +
+    ':scope > [data-hhr-round="bridge"] > [data-hhr-reading="status-card"]:only-child, ' +
+    ':scope > [data-hhr-round="bridge"] > section > [data-hhr-reading="status-card"]:only-child';
+  const wrappedEmpty = item => {
+    const wrapper = item.children.length === 1 ? item.firstElementChild : null;
+    if (!wrapper?.matches('.MuiGrid-item') || wrapper.children.length !== 1) return null;
+    const inner = wrapper.firstElementChild, card = inner.matches('section') && inner.children.length === 1 ? inner.firstElementChild : inner;
+    return card.matches('[data-hhr-reading="status-card"]') ? wrapper : null;
+  };
   const attribute = 'data-hhr-round';
   // What the sheet of the round asks about these marks, answered once per refresh on the frame itself. Asked
   // with :has() of the frame, Chrome looked through the whole round, Fármacos and its tables, each time the
@@ -226,7 +235,9 @@
     }
     marks.set(frame, 'frame');
     markSlot(left, 'note'); markSlot(right, 'handoff');
-    const signs = placement(vitals, frame, hidden), notices = placement(alerts, frame, hidden);
+    // Signs without a measurement are an empty section: they read under «Sin datos», not as the band of signs.
+    const signsEmpty = vitals?.matches('[data-hhr-reading="status-card"]') || vitals?.querySelector(':scope > [data-hhr-reading="status-card"]');
+    const signs = !signsEmpty && placement(vitals, frame, hidden), notices = placement(alerts, frame, hidden);
     if (signs) markSlot(signs, 'vitals');
     if (notices) markSlot(notices, 'alerts');
     // Reposo without an order says so in a sentence (marked a status card). It keeps its place in the block
@@ -281,7 +292,11 @@
           else if (role === 'note' || role === 'handoff') leading = false;
           // An empty card goes with the others under «Sin datos», wherever Eloísa draws it
           // (Instrumentos de evaluación comes before the note).
-          else if (!role) marks.set(child, leading && !child.querySelector(EMPTY_CARD) ? 'before' : 'peer');
+          else if (!role) {
+            const wrapper = wrappedEmpty(child);
+            if (wrapper) marks.set(wrapper, 'bridge');
+            marks.set(child, leading && !wrapper && !child.querySelector(EMPTY_CARD) ? 'before' : 'peer');
+          }
         }
       }
       markPeers(frame);

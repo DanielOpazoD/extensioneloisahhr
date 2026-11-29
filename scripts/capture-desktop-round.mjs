@@ -168,34 +168,20 @@ export async function captureDesktopRound(page, directory, width, verifyLayout, 
     }
   }
   if (verifyLayout) {
-    // The overflow menu has no name in Eloísa. The two tools take theirs from their icons.
-    const tools = [note.getByRole('button', {name:'Ver evoluciones', exact:true}), note.locator('.MuiCardHeader-action .MuiIconButton-root'),
-      note.getByRole('button', {name:'Enmendar', exact:true}), note.getByRole('button', {name:'Ver enmendados', exact:true})];
+    // The overflow menu has no name in Eloísa. With it on the card, amend, the amended ones and the print are
+    // items of that menu (owner, 28-11-2026): the card shows «Ver evoluciones» and the ⋮, on one line.
+    const tools = [note.getByRole('button', {name:'Ver evoluciones', exact:true}), note.locator('.MuiCardHeader-action [data-hhr-evo-action="more"]')];
     const boxes = await Promise.all(tools.map(tool => tool.boundingBox()));
-    assert.ok(boxes.every(box => box && Math.abs(box.y - boxes[0].y) < 2 && box.width >= 28 && box.height >= 28),
-      'Las acciones de la nota deben compartir una fila y tener al menos 28 px de área activa');
-    // Eloísa keeps its overflow menu in the card header, so Tab reaches it before the writing tools.
-    const [entryBox, moreBox, editBox, amendBox] = boxes;
-    assert.ok(entryBox.x + entryBox.width <= editBox.x + 1 && editBox.x + editBox.width <= amendBox.x + 1 &&
-      amendBox.x + amendBox.width <= moreBox.x + 1, 'La lectura va de las evoluciones a las herramientas y termina en el menú');
-    const captions = await Promise.all(tools.map(tool => tool.evaluate(el => ({
-      action:el.getAttribute('data-hhr-evo-action'),
-      icon:getComputedStyle(el,'::before').maskImage !== 'none', caption:getComputedStyle(el,'::after').content, hint:el.title,
-    }))));
-    assert.deepEqual(captions.map(tool => tool.action), [null,'more','amend','amended']);
-    assert.ok(captions.every(tool => tool.icon), 'Cada acción de la nota usa un icono de la misma familia');
-    // Only the actions that open something to read carry a word. A writing tool is its icon, with Eloísa's name for the pointer.
-    assert.deepEqual(captions.slice(2).map(tool => [tool.caption, tool.hint]), [['none', 'Enmendar'], ['none', 'Ver enmendados']],
-      'El lápiz y la lista de enmendadas son un icono cada uno, con el nombre que les da Eloísa');
-    assert.deepEqual(await Promise.all(tools.slice(1).map(tool => tool.getAttribute('title'))), ['Más opciones','Enmendar','Ver enmendados'],
-      'Con el cursor encima, cada botón muestra el nombre que Eloísa solo da a su icono');
-    // The print of the evolution rides beside «Ver evoluciones» (27-11-2026) and is the next stop of the keyboard.
-    const print = note.getByRole('button', {name:'Imprimir evolución', exact:true});
+    assert.ok(boxes.every(box => box && Math.abs(box.y + box.height / 2 - (boxes[0].y + boxes[0].height / 2)) < 3 && box.width >= 28 && box.height >= 28)
+      && boxes[0].x + boxes[0].width <= boxes[1].x + 1, 'Las evoluciones y el menú comparten una fila y tienen al menos 28 px de área activa');
+    assert.equal(await tools[1].getAttribute('title'), 'Más opciones', 'Con el cursor encima, el menú dice su nombre');
+    const tucked = await note.evaluate(card => ['Enmendar', 'Ver enmendados', 'Imprimir evolución'].map(name =>
+      [...card.querySelectorAll('button')].filter(button => button.getAttribute('aria-label') === name || button.title === name ||
+        button.querySelector(`svg[aria-label="${name}"]`)).map(button => button.getClientRects().length).join()));
+    assert.deepEqual(tucked, ['0', '0', '0'], 'Enmendar, Ver enmendados e Imprimir evolución van en el menú, no en la tarjeta: ' + tucked);
     await tools[0].focus();
-    for (const next of [print, ...tools.slice(1)]) {
-      await page.keyboard.press('Tab');
-      assert.ok(await next.evaluate(el => el === document.activeElement), 'El foco debe seguir la lectura de la nota');
-    }
+    await page.keyboard.press('Tab');
+    assert.ok(await tools[1].evaluate(el => el === document.activeElement), 'Desde las evoluciones, el teclado llega al menú');
     const alertRows = page.locator('#alertEntrySection .alert-row');
     for (const row of await alertRows.all()) {
       const [message, author, time] = await Promise.all([':scope > :first-child > :last-child',
