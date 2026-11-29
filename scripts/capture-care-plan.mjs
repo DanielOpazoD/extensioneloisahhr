@@ -67,7 +67,7 @@ async function verifyPlan(page, width, native) {
   // One row under what this machine measures (6 and 9 or 10): a wider font of another platform wraps one name more.
   assert.ok(shown.summary.visibleRows >= (width < 1400 ? 5 : 8), 'La primera pantalla muestra la mayoría de las indicaciones: ' + shown.summary.visibleRows);
 
-  // The hours are a narrow grid: 80 px each, their time on one line, each over its own box, the column of
+  // The hours are a narrow grid: 60 px each, «20:00» on one line, each over its own box, the column of
   // hours as wide as its hours; a scheduled hour reads in the band of the headings (27-11-2026).
   const grid = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-plan="card"]')].filter(card => card.querySelector('[data-hhr-plan-slot]')).map(card => {
     const at = el => el.getBoundingClientRect(), hours = [...card.querySelectorAll('[data-hhr-plan-hour]')], slots = [...card.querySelector('tbody tr').querySelectorAll('[data-hhr-plan-slot]')];
@@ -75,11 +75,13 @@ async function verifyPlan(page, width, native) {
     const column = at(card.querySelector('thead th:last-child'));
     return {widths:[...new Set(hours.map(hour => Math.round(at(hour).width)))], lines:[...new Set(hours.map(hour => Math.round(at(hour).height)))], column:Math.round(column.width), count:hours.length,
       padding:getComputedStyle(card).paddingLeft, aligned:hours.every((hour, i) => Math.abs(at(hour).left - at(slots[i]).left) <= 1 && Math.abs(at(hour).width - at(slots[i]).width) <= 1),
-      marks:[...new Set(marks)], days:[...card.querySelectorAll('[data-hhr-plan-day-label]')].map(label => getComputedStyle(label, '::after').content)};
+      marks:[...new Set(marks)], days:[...card.querySelectorAll('[data-hhr-plan-day-label]')].map(label => getComputedStyle(label, '::after').content),
+      clock:[...card.querySelectorAll('[data-hhr-plan-hour-24]')].map(label => getComputedStyle(label, '::after').content.split(' / ')[0])};
   }));
-  assert.ok(grid.length >= 3 && grid.every(card => card.widths.join() === '80' && card.lines.every(h => h <= 20) && Math.abs(card.column - card.count * 80) <= 2 &&
+  assert.ok(grid.length >= 3 && grid.every(card => card.widths.join() === '60' && card.lines.every(h => h <= 20) && Math.abs(card.column - card.count * 60) <= 2 &&
+    card.clock.length === card.count && card.clock.every(time => /^"([01]\d|2[0-3]):\d{2}"$/.test(time)) &&
     card.padding === '0px' && card.aligned && card.marks.join() === 'rgb(242, 246, 244)' && card.days.map(day => day.split(' / ')[0]).join() === '"Ayer 14/04","Hoy 15/04"'),
-    'Las horas son una grilla angosta (80 px, una línea), cada una sobre su casilla, y el día se lee «Hoy 15/04»: ' + JSON.stringify(grid));
+    'Las horas son una grilla angosta (60 px, «20:00», una línea), cada una sobre su casilla, y el día se lee «Hoy 15/04»: ' + JSON.stringify(grid));
   // A free indication that repeats its name on its second line reads it once.
   const repeat = await page.evaluate(() => { const again = document.querySelector('[data-hhr-plan-repeat]'); return again && [again.getClientRects().length, again.previousElementSibling.getClientRects().length]; });
   assert.deepEqual(repeat, [0, 1], 'El nombre repetido de una indicación libre se lee una vez');
@@ -99,7 +101,8 @@ async function verifyPlan(page, width, native) {
     assert.deepEqual(card.buttons.map(button => button.label), [null, null, null], 'El botón no recibe un nombre accesible que Eloísa no le dio');
     assert.deepEqual(card.buttons.map(button => button.title), ['Planificación estandar', 'Planificación única', 'Más opciones'], 'Cada herramienta dice su nombre al pasar el cursor');
     const captions = card.buttons.map(button => button.caption.split('"')[1] || '');
-    assert.deepEqual(captions, card.box.width >= 992 ? ['Planificación estandar', 'Planificación única', ''] : ['', '', ''], 'Con sitio, la herramienta muestra su nombre');
+    // With room, «Planificar» names both plannings and each says only which (owner, 28-11-2026).
+    assert.deepEqual(captions, card.box.width >= 992 ? ['Estándar', 'Única', ''] : ['', '', ''], 'Con sitio, la herramienta muestra su nombre corto');
     assert.ok(card.buttons.every((button, at) => !at || button.box.left >= card.buttons[at - 1].box.right), 'Las herramientas no se montan');
 
     // The table keeps its sticky heading, its hours and its page controls.
@@ -316,7 +319,7 @@ try {
         buttons:[...tools.querySelectorAll('button[data-hhr-plan-caption]')].map(button => button.getAttribute('data-hhr-plan-caption'))};
     });
     assert.ok(bar && bar.height <= 40 && bar.band === 'rgb(232, 242, 239)' && bar.count.join() === '13px,rgb(33, 33, 33)' && bar.cancel === 'none' && Math.abs(bar.width) <= 2 &&
-      bar.buttons.join() === 'Planificación estandar,Planificación única', 'La barra de una fila elegida es una banda sobria con sus botones con nombre: ' + JSON.stringify(bar));
+      bar.buttons.join() === 'Estándar,Única', 'La barra de una fila elegida es una banda sobria con sus botones con nombre: ' + JSON.stringify(bar));
     const dialog = await chosen.page.evaluate(() => {
       const paper = document.querySelector('[data-hhr-plan-dialog]'), title = paper?.querySelector('.MuiDialogTitle-root'), field = paper?.querySelector('.MuiInputBase-root');
       const label = paper?.querySelector('.MuiInputLabel-root'), done = paper?.querySelector('.MuiButton-contained');

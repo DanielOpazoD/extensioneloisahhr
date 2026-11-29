@@ -7,7 +7,8 @@
   const choices = Object.freeze(['auto', 7, 8, 9, 10, 11, 12, 13, 14]);
   const normalize = value => choices.includes(value) ? value : 'auto';
   /** The hours that fit a window of `width` CSS pixels. */
-  const fit = width => Math.max(7, Math.min(14, Math.floor((Number(width) - 440) / 80) || 7));
+  // An hour is 60 px since it reads «20:00» (it was 80 px for «08:00 p. m.»).
+  const fit = width => Math.max(7, Math.min(14, Math.floor((Number(width) - 440) / 60) || 7));
   const hoursFor = (choice, width) => choice === 'auto' ? fit(width) : choice;
 
   let choice = 'auto';
