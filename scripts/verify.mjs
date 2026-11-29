@@ -14,7 +14,7 @@ const flag = name => args.includes('--' + name);
 const base = args.find(arg => arg.startsWith('--base='))?.slice(7) || 'origin/main';
 const out = mkdtempSync(path.join(os.tmpdir(), 'hhr-verify-'));
 
-const checks = [['pruebas', 'npx', ['vitest', 'run']], ...['shape', 'load-order', 'source-tests', 'decisions', 'version', 'release']
+const checks = [['pruebas', 'npx', ['vitest', 'run']], ...['shape', 'load-order', 'source-tests', 'decisions', 'eloisa-map', 'version', 'release']
   .map(name => ['check:' + name, 'npm', ['run', '-s', 'check:' + name]])];
 const ficha = ['capture-summary', 'capture-history', 'capture-nursing-summary', 'capture-care-plan', 'capture-other-views',
   'capture-loading', 'capture-evolution-reader'].map(name => [name, [name]])

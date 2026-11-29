@@ -1,6 +1,6 @@
 {
   "name": "@hhr/eloisa-extension",
-  "version": "0.48.283",
+  "version": "0.48.284",
   "private": true,
   "type": "module",
   "description": "Extensión Eloísa HHR: código, pruebas y releases independientes.",
@@ -30,6 +30,7 @@
     "check:source-tests": "node scripts/check-source-tests.mjs",
     "check:version": "node scripts/check-extension-version-advance.mjs",
     "check:decisions": "node scripts/check-decisions.mjs",
+    "check:eloisa-map": "node scripts/check-eloisa-map.mjs",
     "release:prepare": "node scripts/next-version.mjs",
     "release:sync": "node scripts/release-sync.mjs",
     "test:runtime": "node scripts/smoke-rayen-extension-runtime.mjs && node scripts/smoke-exalab-connect-runtime.mjs",

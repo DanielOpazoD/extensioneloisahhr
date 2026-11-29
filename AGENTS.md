@@ -16,6 +16,7 @@
 - Antes de un PR: `npm run verify` corre las pruebas y todos los chequeos, y luego las capturas de lo que la rama toca (`--all` para todas, `--runtime` para sumar la prueba de runtime).
 - Versión: `npm run release:prepare` prepara la siguiente a la de `main` en los cuatro archivos y abre su sección en CHANGELOG.md. Si `main` avanzó, `npm run release:sync` la incorpora: resuelve solo los choques de versión y conserva las notas de la rama.
 - Decisiones del responsable: [docs/decisiones.md](docs/decisiones.md). La prueba que protege una decisión cita su ID (`DEC-nnn`); `npm run check:decisions` lo exige. Cambiar una decisión necesita su indicación expresa.
+- Dónde está algo en Eloísa (la ruta de una ficha, la barra verde, una tarjeta, una columna por su nombre): `extension/contratos/eloisa-map.js` (`HhrEloisaMap`). No se copia en un módulo: `npm run check:eloisa-map` lo impide.
 - Para medir la página antes y después de un cambio, y para leer páginas guardadas sin datos del paciente: [scripts/inspect/](scripts/inspect/README.md).
 
 ## Contrato clínico que acompaña al código
