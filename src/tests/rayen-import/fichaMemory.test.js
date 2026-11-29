@@ -1,0 +1,127 @@
+// What the ficha remembers for one professional on this computer: the last visit and the draft of an evolution.
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/ficha/ficha-memory-runtime.js';
+import '../../../extension/ficha/hhr-ficha-news.js';
+
+const tab = encId => ({ tab: { id: 1, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/' + encId } });
+function runtime({ person = 'P1', now = () => Date.parse('2026-11-29T15:00:00Z') } = {}) {
+  const saved = {};
+  const chrome = { storage: { local: { get: async key => ({ [key]: saved[key] }), set: async values => Object.assign(saved, values) } } };
+  let who = person;
+  const memory = globalThis.HhrFichaMemoryRuntime.create({ chrome, now, authorize: async (_sender, encId) => encId !== '999',
+    resolveSession: async () => (who ? { info: { practitionerId: who } } : { error: 'sin sesión' }) });
+  return { memory, saved, as: next => { who = next; } };
+}
+afterEach(() => { vi.unstubAllGlobals(); globalThis.HhrFichaNews.reset(); document.body.innerHTML = ''; });
+
+it('recuerda la última visita y el borrador solo para quien los dejó, y solo para la ficha abierta en esa pestaña', async () => {
+  const { memory, saved, as } = runtime();
+  expect(await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).toEqual({ previous: null });
+  await memory.handle({ action: 'seen', encId: '101', prints: ['abc123', 'def456', 'no válida', 'abc123'] }, tab('101'));
+  expect((await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).previous.prints).toEqual(['abc123', 'def456']);
+  await memory.handle({ action: 'keep', encId: '101', text: 'Paciente de prueba estable.' }, tab('101'));
+  expect((await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).draft.text).toBe('Paciente de prueba estable.');
+  // Another professional on the same computer: nothing of the first one.
+  as('P2');
+  expect(await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).toEqual({ previous: null });
+  expect(await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  // Without a session, or for a ficha the tab does not have open or may not read, nothing.
+  as('');
+  await expect(memory.handle({ action: 'draft', encId: '101' }, tab('101'))).rejects.toThrow('Sin sesión de Eloísa.');
+  as('P1');
+  await expect(memory.handle({ action: 'draft', encId: '102' }, tab('101'))).rejects.toThrow('no tiene abierta');
+  await expect(memory.handle({ action: 'draft', encId: '999' }, tab('999'))).rejects.toThrow('no tiene abierta');
+  // Saved or discarded, the draft goes. Only hashes of the person are kept, not the id.
+  await memory.handle({ action: 'forget', encId: '101' }, tab('101'));
+  expect(await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  expect(JSON.stringify(saved)).not.toMatch(/"P1"|"P2"/);
+});
+
+it('olvida un borrador al día y una visita al mes', async () => {
+  let at = Date.parse('2026-11-29T15:00:00Z');
+  const { memory } = runtime({ now: () => at });
+  await memory.handle({ action: 'keep', encId: '101', text: 'Texto de prueba.' }, tab('101'));
+  await memory.handle({ action: 'seen', encId: '101', prints: ['abc123'] }, tab('101'));
+  at += 25 * 3600e3;
+  expect(await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  expect((await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).previous).not.toBeNull();
+  at += 31 * 864e5;
+  expect(await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).toEqual({ previous: null });
+});
+
+it('marca lo nuevo desde la última visita, nada en la primera, y la marca se va al apuntarla', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  const news = globalThis.HhrFichaNews;
+  const row = (what, how, days) => `<tr><td>${days} d</td><td>${what}</td><td>${how}</td></tr>`;
+  document.body.innerHTML = '<main><section id="medicationEntrySection"><table><thead><tr><th>Tiempo</th><th>Indicación</th><th>Posología</th></tr></thead><tbody>' +
+    row('Preparación A', '1 cada 8 horas', 3) + row('Preparación B', '1 cada 12 horas', 1) + '</tbody></table></section></main>';
+  const main = document.querySelector('main');
+  // The last visit saw A only, two days ago: its days changed, it is the same prescription.
+  const before = news.items(main)[0][1];
+  let previous = { at: 1, prints: [before] };
+  const sent = [];
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
+    sent.push(message);
+    reply(message.action === 'peek' ? { ok: true, previous } : { ok: true });
+  } } });
+  main.querySelector('tbody tr td').textContent = '5 d';
+  news.read(main);
+  await vi.waitFor(() => expect(main.querySelectorAll('[data-hhr-new]')).toHaveLength(1));
+  const fresh = main.querySelectorAll('tbody tr')[1];
+  expect(fresh.hasAttribute('data-hhr-new')).toBe(true);
+  fresh.cells[1].dispatchEvent(new Event('pointerover', { bubbles: true }));
+  expect(main.querySelector('[data-hhr-new]')).toBeNull();
+  news.read(main);
+  expect(main.querySelector('[data-hhr-new]')).toBeNull();
+  // Another ficha: this visit is remembered, with what it showed.
+  window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+  previous = null;
+  news.read(main);
+  const seen = sent.find(message => message.action === 'seen');
+  expect([seen.encId, seen.prints.length]).toEqual(['101', 2]);
+  await vi.waitFor(() => expect(sent.filter(message => message.action === 'peek')).toHaveLength(2));
+  news.read(main);
+  expect(main.querySelector('[data-hhr-new]')).toBeNull();
+  window.history.replaceState(null, '', '/');
+});
+
+it('guarda lo que se escribe en Evolución, lo ofrece al reabrir la ventana y lo olvida al guardar', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  const store = {};
+  const sent = [];
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
+    sent.push(message.action);
+    if (message.action === 'keep') store[message.encId] = { at: Date.now() - 12 * 60000, text: message.text };
+    if (message.action === 'forget') delete store[message.encId];
+    reply({ ok: true, draft: store[message.encId] || null });
+  } } });
+  const paper = () => '<div class="MuiDialog-paper"><div class="MuiStack-root"><h2 id="form-dialog-title">Evolución</h2></div><hr class="MuiDivider-root">' +
+    '<div class="MuiDialogContent-root"><textarea></textarea></div><button>Guardar</button></div>';
+  await import('../../../extension/ficha/hhr-ficha-drafts.js');
+  const drafts = globalThis.HhrFichaDrafts;
+  document.body.innerHTML = paper();
+  drafts.scan();
+  const field = document.querySelector('textarea');
+  field.value = 'Paciente de prueba, sin cambios.';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  await vi.waitFor(() => expect(store['101']?.text).toBe('Paciente de prueba, sin cambios.'));
+  // The page reloads: the window opens empty and offers the draft.
+  document.body.innerHTML = '';
+  drafts.scan();
+  document.body.innerHTML = paper();
+  drafts.scan();
+  await vi.waitFor(() => expect(document.querySelector('.hhr-draft-offer')?.textContent).toMatch(/^Tienes un borrador sin guardar, hace 12 min\./));
+  expect(document.querySelector('.hhr-draft-offer').previousElementSibling.matches('hr')).toBe(true);
+  [...document.querySelectorAll('.hhr-draft-offer button')].find(button => button.textContent === 'Recuperar borrador').click();
+  expect(document.querySelector('textarea').value).toBe('Paciente de prueba, sin cambios.');
+  // Saved in Eloísa: the window goes and the draft with it.
+  document.querySelector('.MuiDialog-paper > button').click();
+  document.body.innerHTML = '';
+  drafts.scan();
+  await vi.waitFor(() => expect(store['101']).toBeUndefined());
+  expect(sent).toContain('forget');
+  document.documentElement.removeAttribute('data-hhr-ficha-theme');
+  window.history.replaceState(null, '', '/');
+});

@@ -50,6 +50,20 @@
       &:hover { background:transparent; text-decoration-color:currentColor; } }
     .MuiButton-outlined { border-color:var(--hhr-ficha-button-line); color:var(--hhr-ficha-action); }
   }
+  /* A draft kept on this computer (ficha/hhr-ficha-drafts.js): one line under the heading, its words and two actions
+     in words, the way of the summary. */
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper .hhr-draft-offer {
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:8px 20px 0; padding:6px 10px; border-radius:8px;
+    background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+    > span { flex:1 1 12rem; }
+    > button {
+      padding:2px 4px; border:0; border-radius:var(--hhr-ficha-button-radius); background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+      text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
+      &:hover { background:var(--hhr-ficha-action-hover); text-decoration-color:currentColor; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    }
+  }
   /* A confirmation that deletes or discards says it in red; the way back keeps the focus. */
   html[data-hhr-ficha-theme="compact"] .MuiDialog-paper [data-hhr-confirm="danger"] {
     --hhr-confirm-ink:var(--hhr-ficha-alarm); --hhr-confirm-line:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent);

@@ -330,3 +330,38 @@ it('marca «Nuevo» también en la lista médica, sea cual sea su tamaño, y sol
   expect(['small', undefined, 'medium'].map(size => marked('/dashboard/encounter-list', size))).toEqual([true, true, true]);
   expect(['small', 'medium'].map(size => marked(path, size))).toEqual([true, false]);
 });
+
+it('ordena una lista con Estadía por cama, como siempre, o por días de estadía al pulsar su encabezado, y lo recuerda', async () => {
+  const kept = new Map();
+  vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) });
+  Function(readFileSync('extension/listas/hhr-worklist-print-column.js', 'utf8'))();
+  const { adapt, sortedTable, order } = globalThis.HhrWorklistPrintColumn;
+  const jsx = runtime.jsx;
+  const row = (id, bed, stay) => jsx('tr', { children: [
+    jsx('td', { children: ['Servicio de prueba', jsx('br', {}), bed] }),
+    jsx('td', { children: jsx('a', { href: '/dashboard/encounter-list/' + id, children: 'Paciente ' + id }) }),
+    jsx('td', { children: 'GES' }),
+    jsx('td', { children: [stay, jsx('br', {}), '01-11-2026'] }),
+  ] }, id);
+  const props = adapt(jsx, { listLenght: 3, columns: ['location', 'patient', 'ges', 'stay'].map(id => ({ id, label: id === 'stay' ? 'Estadía' : id })),
+    children: [row('1', 'H1C1', '3 días'), row('2', 'H2C1', '12 días'), row('3', 'H3C1', '5 horas')] }, '/dashboard/encounter-list');
+  function Table({ columns, children }) {
+    return createElement('table', null, createElement('thead', null, createElement('tr', null, columns.map(column => createElement('th', { key: column.id }, column.label)))),
+      createElement('tbody', null, children));
+  }
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(jsx(sortedTable(React, jsx), { type: Table, props })));
+  const names = () => [...host.querySelectorAll('tbody a')].map(link => link.textContent);
+  expect(names()).toEqual(['Paciente 1', 'Paciente 2', 'Paciente 3']);
+  expect(host.querySelector('[data-hhr-sort="bed"]').getAttribute('aria-pressed')).toBe('true');
+  await act(async () => host.querySelector('[data-hhr-sort="stay"]').click());
+  expect(names()).toEqual(['Paciente 2', 'Paciente 1', 'Paciente 3']);
+  expect([order.get(), localStorage.getItem('hhr-worklist-order-v1')]).toEqual(['stay', 'stay']);
+  await act(async () => host.querySelector('[data-hhr-sort="bed"]').click());
+  expect(names()).toEqual(['Paciente 1', 'Paciente 2', 'Paciente 3']);
+  await act(async () => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
