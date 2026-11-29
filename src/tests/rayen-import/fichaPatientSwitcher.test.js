@@ -63,6 +63,9 @@ it('dice cuando la lista no está disponible y no toma el nombre fuera de una fi
   switcher.refresh('101', true);
   document.querySelector('[data-hhr-patient-switch]').click();
   await vi.waitFor(() => expect(document.querySelector('.hhr-switch-status').textContent).toBe('Sin sesión de Eloísa. Reintentar'));
+  // It reads as every notice of the extension: its reason in words, then «Reintentar».
+  expect([document.querySelector('.hhr-switch-status').hasAttribute('data-hhr-notice'),
+    document.querySelector('[data-hhr-switch-retry]').hasAttribute('data-hhr-notice-action')]).toEqual([true, true]);
   document.querySelector('[data-hhr-switch-retry]').click();
   await vi.waitFor(() => expect(document.querySelector('[data-hhr-switch-retry]')).not.toBeNull());
   expect(readRoster).toHaveBeenCalledTimes(2);

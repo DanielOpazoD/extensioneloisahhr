@@ -350,6 +350,7 @@
         "ficha/hhr-ficha-evolution-authors.css",
         "entrega-enfermeria/nursing-handoff-dialog.css",
         "clinico/clinical-checklist.css",
+        "ficha/hhr-ficha-notices.css",
         "ficha/hhr-ficha-transitions.css"
       ],
       "run_at": "document_idle"

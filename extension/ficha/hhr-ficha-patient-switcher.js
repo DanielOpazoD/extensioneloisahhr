@@ -98,8 +98,14 @@
         } catch (error) {
           if (popover !== shownFor) return;
           // A failed read is said, and can be asked again without closing.
-          const again = el('button', { type: 'button', class: 'hhr-switch-retry', 'data-hhr-switch-retry': '' }, 'Reintentar');
-          again.addEventListener('click', () => { status.textContent = 'Cargando pacientes hospitalizados…'; show(); });
+          // It reads as every notice of the extension (owner, 29-11-2026): the reason in words, then «Reintentar».
+          const again = el('button', { type: 'button', class: 'hhr-switch-retry', 'data-hhr-switch-retry': '', 'data-hhr-notice-action': '' }, 'Reintentar');
+          again.addEventListener('click', () => {
+            status.removeAttribute('data-hhr-notice');
+            status.textContent = 'Cargando pacientes hospitalizados…';
+            show();
+          });
+          status.setAttribute('data-hhr-notice', '');
           status.replaceChildren(String(error?.message || error) + ' ', again);
         }
       };

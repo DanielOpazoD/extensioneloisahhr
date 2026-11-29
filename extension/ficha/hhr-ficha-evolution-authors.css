@@ -205,7 +205,8 @@
     h2 { grid-area:1 / 1; margin:0; font:600 var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
     small { grid-area:2 / 1; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
     > header > button { grid-row:1 / span 2; }
-    > :is(header,footer) > button { min-height:var(--hhr-ficha-button); padding:0 12px; border:1px solid var(--hhr-ficha-button-line);
+    > :is(header,footer) > button:not([data-hhr-notice-action]) {
+      min-height:var(--hhr-ficha-button); padding:0 12px; border:1px solid var(--hhr-ficha-button-line);
       border-radius:var(--hhr-ficha-button-radius); background:transparent; color:var(--hhr-ficha-action);
       font:600 var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans); white-space:nowrap; cursor:pointer;
       &:hover { background:var(--hhr-ficha-action-hover); } }
@@ -268,6 +269,7 @@
     > footer { display:flex; align-items:center; gap:10px; flex:none; min-block-size:26px; padding:8px 24px 10px;
       border-block-start:1px solid var(--hhr-ficha-line-soft);
       > span { flex:1 1 auto; color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
+      > span[data-hhr-notice] { flex:0 1 auto; color:var(--hhr-ficha-attention-ink); }
       > [hidden] { display:none; } }
     /* Nothing to list yet: the message takes the place of the notes. */
     &:has(.hhr-evo-reader-feed[hidden]):has(.hhr-evo-reader-scores[hidden]) > footer {

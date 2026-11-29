@@ -1,0 +1,23 @@
+/* One notice for what the extension could not do (owner, 29-11-2026): the patients of the switcher, the evolutions
+   of the reader, a list of Gestión de cuidados. Each says it where it failed, in the same look: its words in the warm
+   ink of what asks for attention, after a small mark, and «Reintentar» as a word in the green of what can be pressed.
+   Marked with data-hhr-notice and data-hhr-notice-action by the modules that say them. */
+@media screen {
+  :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-owns-view]) {
+    [data-hhr-notice] {
+      color:var(--hhr-ficha-attention-ink); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+      &::before {
+        content:''; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px; border-radius:50%;
+        background:currentColor; vertical-align:middle;
+      }
+    }
+    [data-hhr-notice-action] {
+      margin-inline-start:2px; padding:2px 4px; min-block-size:24px; border:0; border-radius:var(--hhr-ficha-button-radius);
+      background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+      text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
+      &:hover { background:var(--hhr-ficha-action-hover); text-decoration-color:currentColor; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    }
+  }
+}
