@@ -212,7 +212,7 @@
     const button = event.target.closest?.('button[data-hhr-copy-run]');
     const run = button?.dataset.hhrCopyRun;
     if (!event.isTrusted || !uiLifecycle.owns() ||
-        !/^\/dashboard\/encounter-list(?:-nurse)?\/?$/.test(location.pathname) ||
+        !globalThis.HhrEloisaMap.isWorklist(location) ||
         !/^\d{1,9}-[\dK]$/.test(run) || !button.closest('table[data-hhr-compact-worklist]')) return;
     event.stopPropagation();
     try {
@@ -227,7 +227,7 @@
   const onWorklistPrint = async event => {
     const button = event.target.closest?.('button[data-hhr-print-document]');
     if (!event.isTrusted || !button || button.disabled || !uiLifecycle.owns() ||
-        !/^\/dashboard\/encounter-list(?:-nurse)?\/?$/.test(location.pathname) ||
+        !globalThis.HhrEloisaMap.isWorklist(location) ||
         !button.closest('table[data-hhr-compact-worklist]')) return;
     const cell = button.closest('td.hhr-worklist-documents');
     const encId = cell?.dataset.hhrWorklistEpisode;

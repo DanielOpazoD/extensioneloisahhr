@@ -23,6 +23,8 @@ try {
     const catalog = await has('ficha/hhr-eloisa-sections.js');
     const extra = [...(newer ? ['hhr-ficha-round-layout','hhr-ficha-reading-labels'] : []), ...(orders ? ['hhr-ficha-order-details'] : [])];
     for (const file of extra) await page.addStyleTag({content:await source('ficha/'+file+'.css')});
+    // What the manifest loads before these modules, when the revision has it: the map of Eloísa and the marks.
+    for (const base of ['contratos/eloisa-map.js', 'ficha/hhr-ficha-marks.js']) if (await has(base)) await page.addScriptTag({content:await source(base)});
     for (const name of [...extra,...(orders ? ['hhr-ficha-note-reader'] : []),...(plan ? ['hhr-ficha-care-plan'] : []),'hhr-ficha-reading-surfaces','hhr-ficha-vital-strip','hhr-ficha-summary-density',...(catalog ? ['hhr-eloisa-sections'] : []),...(await has('ficha/hhr-ficha-section-report.js') ? ['hhr-ficha-section-report'] : []),'hhr-native-ficha-presentation']) {
       await page.addScriptTag({content:await source('ficha/'+name+'.js')});
     }

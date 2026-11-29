@@ -7,12 +7,11 @@
   'use strict';
   if (globalThis.HhrPlanPageSize) return;
   const PATH = /^\/api\/carePlan(?:Medication|FreeIndication|AssignedCare|Procedure)\//;
-  const FICHA = /^\/dashboard\/encounter-list(?:-nurse)?\/\d+/;
 
   /** The hours the compact view asks for, or 0 to leave Eloísa's request alone. */
   function chosen(doc = globalThis.document, place = globalThis.location) {
     const root = doc?.documentElement;
-    if (!root || root.dataset.hhrFichaTheme !== 'compact' || !FICHA.test(place?.pathname || '')) return 0;
+    if (!root || root.dataset.hhrFichaTheme !== 'compact' || !globalThis.HhrEloisaMap.isFicha(place)) return 0;
     const hours = Number(root.dataset.hhrPlanHours);
     return Number.isInteger(hours) && hours > 7 && hours <= 14 ? hours : 0;
   }

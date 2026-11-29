@@ -1,7 +1,7 @@
 /** Restore a chart's originating list entry, including after a full document navigation. */
 (() => {
   'use strict';
-  const listPattern = /^\/dashboard\/encounter-list(?:-nurse)?$/;
+  const listPattern = { test: path => globalThis.HhrEloisaMap.isWorklist(path) };
   const pathOf = url => {
     if (!url) return '';
     const parsed = new URL(url, location.href);

@@ -67,7 +67,7 @@
       );
       if (!link) return '';
       const direct = String(link.getAttribute('href') || '').match(
-        /\/dashboard\/encounter-list(?:-nurse)?\/(\d+)(?:[/?#]|$)/
+        globalThis.HhrEloisaMap.EPISODE_PATH
       );
       return direct ? direct[1] : resolveEncounterId(link.href) || '';
     };

@@ -294,27 +294,18 @@
     // The alerts and handoffs this view opened, each with the text it had when it was opened. Without the
     // view, those still open are cut again, as Eloísa drew them.
     const opened = new Map();
-    let previous = new Map(), editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null;
+    let editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null;
+    // Its marks on Eloísa's nodes, given back as Eloísa had them when a pass no longer gives them (ficha/hhr-ficha-marks.js).
+    const marks = globalThis.HhrFichaMarks.owner('reading-labels');
     let openedAt = performance.now(), seenFields = new WeakSet();
     const observer = new MutationObserver(() => refresh(watchedMain, episode));
     const refresh = (main, encounter) => {
       observer.disconnect();
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
       const nextEditors = new Map();
-      const next = new Map();
       let nextFold = null;
-      const source = (element, name) => {
-        const current = element.getAttribute(name);
-        const prior = previous.get(element)?.get(name);
-        return prior && prior.value === current ? prior.original : current;
-      };
-      const label = (element, name, value) => {
-        if (!next.has(element)) next.set(element, new Map());
-        next.get(element).set(name, {original:source(element, name), value});
-        if (element.getAttribute(name) === value) return;
-        if (value === null) element.removeAttribute(name);
-        else element.setAttribute(name, value);
-      };
+      marks.begin();
+      const source = marks.original, label = marks.set;
       if (!main) {
         for (const button of opened.keys()) if (button.isConnected && !button.disabled && /^leer menos$/i.test(button.textContent.trim())) button.click();
       }
@@ -447,10 +438,10 @@
         // «Above» means painted above: a copy hidden by its own styles is not a card the reader can see.
         const shown = el => Boolean(el) && !el.closest('[hidden],main [aria-hidden=true],dialog,[role=dialog]') &&
           (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true}) : el.getClientRects().length > 0);
-        const daily = [...candidates].find(el => !el.matches('.MuiCardHeader-subheader') && next.get(el)?.has('data-hhr-update-label') &&
+        const daily = [...candidates].find(el => !el.matches('.MuiCardHeader-subheader') && marks.value(el, 'data-hhr-update-label') !== undefined &&
           el.parentElement.querySelector('form input'));
         const note = main.querySelector('#evolution > .MuiCardHeader-root .MuiCardHeader-subheader');
-        const labelOf = el => next.get(el)?.get('data-hhr-update-label')?.value;
+        const labelOf = el => marks.value(el, 'data-hhr-update-label');
         if (daily && shown(note) && labelOf(daily) && labelOf(daily) === labelOf(note)) label(daily, 'data-hhr-update-repeat', 'note');
         let above = null;
         for (const section of main.querySelectorAll('#medicationEntrySection,#freeIndicationEntrySection,#procedureOrderEntrySection')) {
@@ -499,14 +490,7 @@
           }
         }
       }
-      for (const [el, attrs] of previous) {
-        for (const [name, {original,value}] of attrs) {
-          if (next.get(el)?.has(name) || el.getAttribute(name) !== value) continue;
-          if (original === null) el.removeAttribute(name);
-          else el.setAttribute(name, original);
-        }
-      }
-      previous = next;
+      marks.end();
       if (fold && fold.stack !== nextFold?.stack) { fold.clear(); fold = null; }
       if (nextFold) { fold ||= createFold(nextFold.stack); fold.refresh(nextFold.sentence); }
       for (const [row, editor] of editors) {

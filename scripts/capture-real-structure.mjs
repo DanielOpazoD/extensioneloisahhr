@@ -15,7 +15,11 @@ const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-real-structure.mjs <ref|WORKTREE> <directorio>');
 await mkdir(directory, { recursive: true });
 const assets = await fichaAssets(revision);
-const structure = await readFile(new URL('./fixtures/eloisa/resumen-medico.html', import.meta.url), 'utf8');
+// The Resumen of a medical ficha and of a nursing one (Gestión de cuidados), each with the route Eloísa gives it.
+const pages = [
+  { name: 'medico', file: 'resumen-medico.html', path: '/dashboard/encounter-list/101' },
+  { name: 'enfermeria', file: 'resumen-enfermeria.html', path: '/dashboard/encounter-list-nurse/101', nurse: true },
+];
 const standIn = summaryPage().match(/<style>[\s\S]*?<\/style>/)[0];
 // MUI's own rules a saved page cannot keep (MUI injects them in memory) and that the stand-in only gives some sections:
 // a select hides its native input under its box, as MUI draws it on every page.
@@ -24,10 +28,12 @@ const muiEssentials = `<style>.MuiInputBase-root{position:relative;display:inlin
   .MuiSelect-icon{position:absolute;right:7px;top:calc(50% - .5em);pointer-events:none}</style>`;
 const browser = await chromium.launch();
 try {
+  for (const { name, file, path: route, nurse } of pages) {
+  const structure = await readFile(new URL('./fixtures/eloisa/' + file, import.meta.url), 'utf8');
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'es-CL', timezoneId: 'Pacific/Easter' });
-  await page.route('https://fichamedico.rayensalud.cl/dashboard/encounter-list/101', route =>
-    route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><meta charset="utf-8">${standIn}${muiEssentials}<body>${structure}</body></html>` }));
-  await page.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list/101');
+  await page.route('https://fichamedico.rayensalud.cl' + route, request =>
+    request.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><meta charset="utf-8">${standIn}${muiEssentials}<body>${structure}</body></html>` }));
+  await page.goto('https://fichamedico.rayensalud.cl' + route);
   await settle(page);
   await mountFicha(page, assets, { theme: 'compact' });
   for (let turn = 0; turn < 4; turn++) {
@@ -56,9 +62,10 @@ try {
       quietSelect: [...document.querySelectorAll('#procedureOrderEntrySection td [role="combobox"] ~ .MuiOutlinedInput-notchedOutline')]
         .map(line => getComputedStyle(line).borderTopColor),
       overflow: document.documentElement.scrollWidth - innerWidth,
+      noteTitle: document.querySelector('#evolution .MuiCardHeader-title')?.getAttribute('data-hhr-title-words') ?? null,
     };
   });
-  console.log(JSON.stringify(seen));
+  console.log(name + ' ' + JSON.stringify(seen));
   assert.ok(seen.frame, 'La vista reconoce el Resumen real y lo ordena en su ronda: ' + JSON.stringify(seen));
   assert.ok(seen.sections >= 15, 'Las secciones de Eloísa están: ' + seen.sections);
   assert.ok(seen.states.includes('Confirmado') && seen.states.includes('Solicitada'), 'Los estados reales son etiquetas (DEC-008): ' + JSON.stringify(seen.states));
@@ -72,8 +79,11 @@ try {
   assert.ok(seen.quietSelect.length > 0 && seen.quietSelect.every(color => color === 'rgba(0, 0, 0, 0)'),
     'El estado de una orden es una etiqueta, sin la caja del selector en reposo (DEC-008): ' + JSON.stringify(seen.quietSelect));
   assert.ok(seen.overflow <= 0, 'Nada sale por el costado: ' + seen.overflow);
-  await page.screenshot({ path: path.join(directory, '1440-resumen-real.png'), fullPage: true });
-  console.log('Estructura real de Eloísa ' + assets.version + ': verificada.');
+  if (nurse) assert.equal(seen.noteTitle, 'Evolución', 'En enfermería, la tarjeta «Valoración» se titula «Evolución» (DEC-009)');
+  await page.screenshot({ path: path.join(directory, '1440-resumen-real-' + name + '.png'), fullPage: true });
+  await page.close();
+  }
+  console.log('Estructura real de Eloísa ' + assets.version + ': verificada en ' + pages.map(item => item.name).join(' y ') + '.');
 } finally {
   await browser.close();
 }

@@ -43,7 +43,10 @@
   // A reload opens in the saved view: this file also runs before Eloísa draws anything, and names the
   // view on the page so that its first card is already drawn in it. The route is the one of a ficha;
   // the presentation, which starts later, keeps or removes the name from then on.
-  const ficha = /^\/dashboard\/encounter-list(?:-nurse)?\/\d+(?:\/.*)?$/;
+  // Read when the route is asked, from the map of Eloísa. A copy of this file can run where the map is not loaded
+  // (seen in smoke-rayen-extension-runtime, the cause still to find): then the view is not named early, and the
+  // presentation names it when it starts, as it always did.
+  const ficha = { test: path => Boolean(globalThis.HhrEloisaMap?.isFicha(path)) };
   const page = globalThis.document;
   if (page?.readyState === 'loading' && ficha.test(globalThis.location?.pathname || '')) {
     chrome.storage.local.get(key).then(result => {
