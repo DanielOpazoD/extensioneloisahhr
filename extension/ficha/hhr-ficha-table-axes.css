@@ -15,3 +15,11 @@
     inline-size:6.5rem; white-space:nowrap;
   }
 }
+
+/* One rhythm (owner, 29-11-2026): a card's title starts 8 px under its edge and its last line ends 8 px above it, in
+   Diagnóstico, Signos vitales, Fármacos, Indicaciones libres (hhr-ficha-themes.css), Balance hídrico and here, the care
+   orders with records, which had their title 2 px under the edge. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,#procedureEntrySection,#referralRequestEntrySection,
+      #diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) > .MuiCard-root { padding-block:6px; }
+}

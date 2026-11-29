@@ -332,6 +332,8 @@
       if (barDiagnosis && barDiagnosis !== next) barDiagnosis.removeAttribute('data-hhr-bar-diagnosis');
       barDiagnosis = next;
       if (next && !next.hasAttribute('data-hhr-bar-diagnosis')) next.setAttribute('data-hhr-bar-diagnosis', '');
+      // The rest of the bar reads the name first and the patient's data under it (ficha/hhr-ficha-patient-bar.js).
+      globalThis.HhrFichaPatientBar?.refresh(on);
     };
     const reset = () => {
       setView(null);

@@ -8,10 +8,10 @@
     [data-hhr-ficha-primary] [role="tab"] { min-height:28px !important; }
     [data-hhr-ficha-sections] { padding-block:1px !important; }
     :is([data-hhr-ficha-summary-card],[data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
-      margin-block:0 4px !important; border-radius:5px !important;
+      margin-block:0 4px !important; border-radius:var(--hhr-ficha-radius) !important;
     }
     :is([data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
-      padding:5px var(--hhr-ficha-inset) !important;
+      padding:6px var(--hhr-ficha-inset) !important;
       > :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root) { padding-inline:0 !important; }
       :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) {
         padding-block:1px !important;
@@ -564,7 +564,7 @@
      the name, as Eloísa draws it. */
   html[data-hhr-ficha-theme="compact"] #inputOutputHydricBalanceEntrySection:has(> .MuiCard-root:only-child > .MuiCardContent-root > [data-hhr-balance="empty"]) > .MuiCard-root {
     display:flex; flex-flow:row wrap; align-items:center; gap:6px 12px;
-    padding:9px var(--hhr-ficha-inset) 6px !important;
+    padding:5px var(--hhr-ficha-inset) 5px !important;
     > .MuiCardHeader-root, > .MuiCardContent-root { display:contents; }
     > .MuiCardHeader-root > .MuiCardHeader-content { order:1; flex:none; }
     > .MuiCardHeader-root > .MuiCardHeader-content > .MuiCardHeader-subheader:empty { display:none; }
