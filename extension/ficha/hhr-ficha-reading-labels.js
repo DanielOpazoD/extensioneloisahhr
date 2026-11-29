@@ -320,6 +320,8 @@
       }
       // What is new since your last visit marks itself (ficha/hhr-ficha-news.js); without the view, nothing is marked.
       if (main) globalThis.HhrFichaNews?.read(main); else globalThis.HhrFichaNews?.clear();
+      // A long card folds from its title and stays folded (ficha/hhr-ficha-folds.js).
+      if (main) globalThis.HhrFichaFolds?.apply(main); else globalThis.HhrFichaFolds?.clear();
       for (const button of opened.keys()) if (!button.isConnected || !main) opened.delete(button);
       if (main) {
         entryFields(main, label, source, desktop ? nextEditors : null);

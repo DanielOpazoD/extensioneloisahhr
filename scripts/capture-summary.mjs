@@ -263,6 +263,9 @@ async function verifySummary(page, width, native, off, sans) {
   // Waiting for its validation it is a state that asks for attention: the warm tag of the states (owner, 29-11-2026).
   assert.deepEqual([validator.says, validator.size, validator.colour], ['"Tratamiento sin validar" / "Tratamiento sin validar"', '11px', 'rgb(122, 69, 16)'],
     'Sin validar, la línea lo dice como la etiqueta cálida de un estado que pide atención, y también al lector de pantalla');
+  // Its words are drawn, not an empty tag: Eloísa's own words before it are at size 0 (seen 29-11-2026).
+  const unvalidated = await page.evaluate(() => Math.round(document.querySelector('[data-hhr-reading="order-validator"] > .MuiTypography-root').getBoundingClientRect().width));
+  assert.ok(unvalidated >= 100, 'La etiqueta «Tratamiento sin validar» se lee entera: ' + unvalidated);
   // Eloísa gives the empty alert field the focus when the summary opens. The form still folds, and the next key does not go into an alert.
   assert.deepEqual(alertForm, {folded:true, shown:false, focused:false, opener:true}, 'El formulario de alertas se pliega aunque Eloísa le dé el foco: ' + JSON.stringify(alertForm));
   assert.ok(free.disclosures === 0 && free.last.startsWith(summaryFree.at(-1)[0]) && free.widths[0] === Math.max(...free.widths),
@@ -492,6 +495,16 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(comfortableSize[0] >= compactSize[0] + 0.9 && comfortableSize[0] <= compactSize[0] + 1.3 && comfortableSize[2] > compactSize[2] &&
     comfortableSize[1] > compactSize[1], 'La letra cómoda sube un punto y da más aire a las filas: ' + JSON.stringify([compactSize, comfortableSize]));
   assert.deepEqual(await sizeOf(), compactSize, 'Y vuelve a la compacta sin dejar rastro');
+  // A long card folds to its title and how many it holds (owner, 29-11-2026), and opens again.
+  const folding = () => page.evaluate(() => { const section = document.querySelector('#freeIndicationEntrySection'), title = section.querySelector('[data-hhr-fold-title]');
+    return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role')]; });
+  const open = await folding();
+  await page.evaluate(() => document.querySelector('#freeIndicationEntrySection').toggleAttribute('data-hhr-folded', true));
+  const shut = await folding();
+  await page.evaluate(() => document.querySelector('#freeIndicationEntrySection').removeAttribute('data-hhr-folded'));
+  assert.ok(open[2] === 'button' && shut[0] <= 48 && shut[0] < open[0] / 2 && /^"· \d+  ▸" \/ ""$/.test(shut[1]),
+    'Plegada, una tarjeta es su título y cuántas tiene: ' + JSON.stringify([open, shut]));
+  assert.deepEqual(await folding(), open, 'Y se despliega como estaba');
   // Every age in the words of the ficha (owner, 29-11-2026): Eloísa's «2 horas» is not drawn beside it.
   const alertAges = await page.evaluate(() => [...document.querySelectorAll('#alertEntrySection [data-hhr-age]')].map(el =>
     [el.getAttribute('data-hhr-age'), getComputedStyle(el).fontSize, (() => { const range = new Range(); range.selectNodeContents(el);
@@ -580,8 +593,10 @@ async function verifySummary(page, width, native, off, sans) {
     order.push(await page.evaluate(() => [document.activeElement.querySelector('svg')?.getAttribute('aria-label') || document.activeElement.textContent.trim() || document.activeElement.type,
       getComputedStyle(document.activeElement).outlineStyle]));
   }
-  // After the group «Sin datos», which has no control of its own, the cards under the round.
-  assert.deepEqual(order.slice(0, 3).map(([name]) => name), ['Imprimir indicaciones', 'validar tratamiento', 'checkbox'], 'Tab sigue el orden en que se ven: ' + order.map(([name]) => name));
+  // After the group «Sin datos», which has no control of its own, the cards under the round. The title of Fármacos folds
+  // its card (owner, 29-11-2026): it is a stop of its own, where it is seen, after «Imprimir indicaciones».
+  assert.deepEqual(order.slice(0, 4).map(([name]) => name), ['Imprimir indicaciones', 'Fármacos', 'validar tratamiento', 'checkbox'],
+    'Tab sigue el orden en que se ven: ' + order.map(([name]) => name));
   assert.equal(order[0][1], 'solid', 'El botón muestra el foco del teclado');
   await page.locator('#fixture-print').press('Enter');
   assert.equal(await page.locator('#fixture-print').getAttribute('data-fixture-print'), 'clicked', 'El botón sigue imprimiendo');

@@ -291,6 +291,7 @@
         "ficha/hhr-ficha-summary-density.js",
         "ficha/hhr-ficha-professional-name.js",
         "ficha/hhr-ficha-news.js",
+        "ficha/hhr-ficha-folds.js",
         "ficha/hhr-ficha-reading-labels.js",
         "ficha/hhr-ficha-round-layout.js",
         "ficha/hhr-ficha-care-plan.js",
@@ -357,6 +358,7 @@
         "clinico/clinical-checklist.css",
         "ficha/hhr-ficha-notices.css",
         "ficha/hhr-ficha-reminders.css",
+        "ficha/hhr-ficha-folds.css",
         "ficha/hhr-ficha-transitions.css"
       ],
       "run_at": "document_idle"
