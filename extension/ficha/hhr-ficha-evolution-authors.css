@@ -72,7 +72,7 @@
       display:inline-flex; align-items:center; gap:6px; min-height:28px;
       padding:3px 8px; border:1px solid #c7dbd5; background:transparent; font-size:.75rem;
       &::before {
-        content:''; flex:none; inline-size:15px; block-size:15px; background:currentColor;
+        content:''; flex:none; inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word); background:currentColor;
         mask:var(--hhr-icon-notes) center / contain no-repeat;
       }
       &:hover { background:#edf5f2; border-color:#7da99e; }
@@ -171,7 +171,7 @@
             border:1px solid transparent; color:var(--hhr-ficha-action); font-size:0; white-space:nowrap;
             > :not(.MuiTouchRipple-root) { display:none; }
             &::before {
-              content:''; flex:none; inline-size:15px; block-size:15px; border-radius:0;
+              content:''; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); border-radius:0;
               box-shadow:none; background:currentColor; mask:var(--hhr-evo-icon) center / contain no-repeat;
             }
             &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }

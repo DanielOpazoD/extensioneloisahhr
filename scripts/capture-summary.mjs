@@ -36,7 +36,7 @@ const read = page => page.evaluate(() => {
       // How far the number reads from the line of the medication's name.
       line:(name => { const text = document.createRange(); text.selectNodeContents(name); const first = text.getClientRects()[0], number = box(marker.querySelector('span'));
         return Math.round(Math.abs((number.top + number.bottom) / 2 - scrollY - (first.top + first.bottom) / 2)); })(row.cells[1].querySelector('.MuiTypography-root'))}))(row.cells[0].firstElementChild),
-    actions:[...row.cells[5].querySelectorAll('button')].map(button => [button.querySelector('svg').getAttribute('aria-label'), Math.round(box(button).height), button.hasAttribute('aria-label') || button.hasAttribute('title')]),
+    actions:[...row.cells[5].querySelectorAll('button')].map(button => [button.querySelector('svg').getAttribute('aria-label'), Math.round(box(button).height), button.hasAttribute('aria-label') ? 'aria-label' : button.title]),
   }));
   const diagnoses = [...diagnosis.querySelectorAll('tbody tr')].map(row => ({...box(row), star:shown(row.cells[0].querySelector('svg') || row.cells[0]) && Boolean(row.cells[0].querySelector('svg')),
     state:box(row.querySelector('[role="combobox"]')).height, text:row.cells[1].textContent.replace(/\s+/g, ' ').trim(),
@@ -267,8 +267,9 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(free.disclosures === 0 && free.last.startsWith(summaryFree.at(-1)[0]) && free.widths[0] === Math.max(...free.widths),
     'Una indicación libre se lee entera, en la columna más ancha: ' + JSON.stringify(free));
   // Without records its filter for another period waits behind an icon, after «Sin registros». The icon opens it.
+  // A tool of a card heading: 28 px with its icon of 16 (one set of icons, owner 29-11-2026).
   assert.ok(balance.fold?.shown && balance.fold.expanded === 'false' && balance.fold.name === 'Filtrar otro periodo' && balance.fold.icon && balance.fold.controls &&
-    balance.fold.afterState && balance.fold.size.every(side => side === 26) && !balance.filter && balance.calendars === 0,
+    balance.fold.afterState && balance.fold.size.every(side => side === 28) && !balance.filter && balance.calendars === 0,
     'Balance Hídrico sin registros guarda su filtro tras un icono: ' + JSON.stringify(balance));
   await page.click('[data-hhr-balance-filter]');
   await page.waitForFunction(() => document.querySelector('[data-hhr-balance-filter]')?.getAttribute('aria-expanded') === 'true');
@@ -449,7 +450,7 @@ async function verifySummary(page, width, native, off, sans) {
   await page.mouse.move(0, 0);
   assert.ok(rest.every(([line, arrow, edge]) => line === 'rgba(0, 0, 0, 0)' && arrow === 'hidden' && Math.abs(edge) <= 1) && pointed[0][0] !== rest[0][0] && pointed[0][1] === 'visible' && pointed[0][2] === rest[0][2] &&
     pointed.slice(1).every(([line, arrow]) => line === 'rgba(0, 0, 0, 0)' && arrow === 'hidden'), 'El estado se lee como texto y muestra su caja y su flecha al apuntar su fila, sin moverse: ' + JSON.stringify([rest, pointed]));
-  assert.deepEqual(diagnosis.rows.map(row => row.icons), [['18×18', '24×24', '24×24'], ['24×24', '24×24']], 'La estrella y las notas de un diagnóstico miden lo que una línea');
+  assert.deepEqual(diagnosis.rows.map(row => row.icons), [['16×16', '24×24', '24×24'], ['24×24', '24×24']], 'La estrella y las notas de un diagnóstico miden lo que una línea');
   assert.deepEqual(diagnosis.rows.map(row => row.star), [true, false], 'La estrella marca el diagnóstico principal');
   assert.ok(diagnosis.title.right <= diagnosis.rows[0].left + 1 && near(diagnosis.byline.height, 16, 3), 'El nombre y la firma de la tarjeta ocupan su columna, la firma en una línea');
   assert.ok(diagnosis.rows[0].left - diagnosis.card.left <= diagnosis.byline.width + 2 * inset + 4, `La columna del nombre mide lo que su firma: ${diagnosis.rows[0].left - diagnosis.card.left} para ${diagnosis.byline.width}`);
@@ -476,7 +477,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(medication.validate.height <= 28 && medication.filter <= 30 && medication.head.height <= 36, 'La cabecera de Fármacos es una línea: ' + medication.head.height);
   assert.ok(shown.switches.every(height => height <= 30) && shown.switches.every((height, at) => height < native.switches[at]), 'Los interruptores miden lo que una línea');
   assert.equal(shown.tabs, 'none', 'Las pestañas se escriben como su nombre');
-  assert.ok(shown.archive.length === 3 && shown.archive.every(([icon, height, name]) => icon === 18 && height >= 24 && name === 'Archivar'), 'Archivar una alerta es un icono discreto y pulsable: ' + shown.archive);
+  assert.ok(shown.archive.length === 3 && shown.archive.every(([icon, height, name]) => icon === 16 && height >= 24 && name === 'Archivar'), 'Archivar una alerta es un icono discreto y pulsable: ' + shown.archive);
 
   // Each prescription: its requester on one line, its cut texts whole, its three actions with their names.
   assert.equal(medication.rows.length, summaryMedications.length);
@@ -491,7 +492,9 @@ async function verifySummary(page, width, native, off, sans) {
     assert.ok(row.requester <= 20, `El solicitante de la fila ${at} ocupa una línea: ${row.requester}`);
     assert.equal(row.posology, summaryMedications[at][3], 'La posología se lee entera');
     assert.equal(row.disclosures, 0, 'Con el texto entero, «Leer menos» no ocupa una línea');
-    assert.deepEqual(row.actions.map(([name, , named]) => [name, named]), [['Suspender', false], ['Ver notas', false], [null, false]], 'Las acciones conservan el nombre de su icono');
+    // The icon keeps its own name; the pointer reads it (one set of icons, owner 29-11-2026), «Más opciones» on the ⋮.
+    assert.deepEqual(row.actions.map(([name, , named]) => [name, named]), [['Suspender', 'Suspender'], ['Ver notas', 'Ver notas'], [null, 'Más opciones']],
+      'Las acciones conservan el nombre de su icono y lo dicen al pasar el mouse');
     // Two lines at most, or three when a marker that did not fit after the last word took a line of its own.
     assert.ok(row.actions.every(([, height]) => height >= 24) && row.height <= (row.markerBelow ? 68 : 48) && row.height < native.medication.rows[at].height,
       `La fila ${at} es más baja: ${native.medication.rows[at].height} → ${row.height}`);

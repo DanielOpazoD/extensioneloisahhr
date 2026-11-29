@@ -427,6 +427,27 @@ describe('acción breve de los formularios de escritorio', () => {
   });
 });
 
+it('cada ícono dice su nombre al pasar el mouse: el de Eloísa, «Más opciones» en su ⋮, y devuelve el botón al salir', () => {
+  const tool = (icon, name) => `<button class="MuiIconButton-root"><svg data-testid="${icon}"${name ? ` aria-label="${name}"` : ''}></svg></button>`;
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="medicationEntrySection"><table><tbody><tr><td>' + tool('CancelIcon', 'Suspender') + tool('MoreVertIcon') +
+    tool('SpeakerNotesIcon', 'Ver notas') + '<button class="MuiIconButton-root" title="Propio"><svg data-testid="CheckRoundedIcon" aria-label="Validar"></svg></button>' +
+    '<button class="MuiIconButton-root" aria-label="Archivar"><svg data-testid="ArchiveRoundedIcon"></svg></button>' + tool('AnnouncementIcon') +
+    '</td></tr></tbody></table></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    const titles = () => [...main.querySelectorAll('button')].map(button => button.getAttribute('title'));
+    expect(titles()).toEqual(['Suspender', 'Más opciones', 'Ver notas', 'Propio', null, null]);
+    labels.clear();
+    expect(titles()).toEqual([null, null, null, 'Propio', null, null]);
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});
+
 it('dice qué imprime el icono de la fila diaria y el del recetón, sin cambiar su nombre', () => {
   const printer = name => `<button class="MuiIconButton-root"><svg data-testid="LocalPrintshopRoundedIcon" aria-label="${name}"></svg></button>`;
   const main = document.createElement('main');
@@ -440,7 +461,8 @@ it('dice qué imprime el icono de la fila diaria y el del recetón, sin cambiar 
     labels.refresh(main);
     const buttons = [...main.querySelectorAll('.MuiIconButton-root')];
     expect(buttons.map(button => button.getAttribute('data-hhr-print-caption'))).toEqual(['Evolución', 'Imprimir recetón', null]);
-    expect(buttons.map(button => button.hasAttribute('aria-label') || button.hasAttribute('title'))).toEqual([false, false, false]);
+    // The two with their words keep no tooltip; the third, an icon alone, says its name on hover.
+    expect(buttons.map(button => button.hasAttribute('aria-label') || button.title)).toEqual(['', '', 'Imprimir recetón']);
     labels.clear();
     expect(main.querySelectorAll('[data-hhr-print-caption]')).toHaveLength(0);
   } finally {

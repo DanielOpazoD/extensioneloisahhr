@@ -95,7 +95,8 @@ async function verifyPlan(page, width, native) {
     assert.ok(card.filter.height < before.filter.height && card.filter.icon && card.filter.width <= 28 && card.filter.hint, 'El interruptor de la tarjeta es un icono con su nombre: ' + JSON.stringify(card.filter));
     assert.ok(card.toolsBox.top >= card.header.top - 1 && card.toolsBox.bottom <= card.header.bottom + 1 && card.toolsBox.left >= card.header.right - 1,
       'Las herramientas cierran la línea del título');
-    assert.ok(card.buttons.every(button => button.box.height === 28 && button.icon === 18 && button.box.right <= card.box.right), 'Las herramientas miden lo que un control de la ficha');
+    assert.ok(card.buttons.every(button => button.box.height === 28 && button.icon === 16 && button.box.right <= card.box.right),
+      'Las herramientas miden lo que un control de la ficha, con el ícono de 16 px de toda la ficha: ' + JSON.stringify(card.buttons));
     // Eloísa names the tools on their icons. The extension repeats that name, it does not invent one.
     assert.deepEqual(card.buttons.map(button => button.name), ['Planificación estandar', 'Planificación única', null], 'El nombre nativo sigue en el icono');
     assert.deepEqual(card.buttons.map(button => button.label), [null, null, null], 'El botón no recibe un nombre accesible que Eloísa no le dio');
