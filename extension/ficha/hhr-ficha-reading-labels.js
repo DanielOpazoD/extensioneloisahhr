@@ -406,6 +406,10 @@
         for (const title of main?.querySelectorAll('.MuiCardHeader-title') || []) {
           if (SENTENCE_TITLES.has(title.textContent.trim())) label(title, 'data-hhr-title-case', '');
         }
+        // Gestión de cuidados titles the nurse's note «Valoración»; it reads «Evolución», as in the medical ficha
+        // (owner, 29-11-2026). Only the card: Eloísa's word stays in the page for a screen reader.
+        const noteTitle = main?.querySelector('#evolution .MuiCardHeader-title');
+        if (noteTitle && /^valoraci[oó]n$/i.test(noteTitle.textContent.trim())) label(noteTitle, 'data-hhr-title-words', 'Evolución');
         // The editor of an evolution (Evolución, or Valoración in Gestión de cuidados) reads at the size of the ficha.
         for (const paper of document.querySelectorAll('.MuiDialog-paper')) {
           const title = paper.querySelector('.MuiDialogTitle-root, h2');

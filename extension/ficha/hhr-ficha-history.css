@@ -40,6 +40,8 @@
 
     /* The category nearly every event has is not repeated under each one; the exceptions keep theirs. */
     [data-hhr-history-inline] .MuiChip-root[data-hhr-history-usual] { display:none; }
+    /* «Original» on a note never amended (owner, 29-11-2026): the amended ones keep their own chip. */
+    .MuiChip-root[data-hhr-history-usual="original"] { display:none; }
     /* A recognized event: time in the margin, then category, role and name on one line. */
     [data-hhr-history-inline] {
       /* Wide enough for «00:00 hrs», the form Eloísa uses. */

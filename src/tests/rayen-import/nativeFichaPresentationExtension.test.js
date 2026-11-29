@@ -116,6 +116,17 @@ describe('Compact native history dates', () => {
     expect(document.querySelector('[data-hhr-history-grid],[data-hhr-history-item]')).toBeNull();
   });
 
+  it('hides «Original» on a note never amended, and gives the chip back on leaving history', () => {
+    const tag = label => '<div class="MuiChip-root"><span class="MuiChip-label">' + label + '</span></div>';
+    document.body.innerHTML = historyTab + '<div>' + group('Hoy', event('Médico', 'Evolución', tag('Original')) +
+      event('Médico', 'Evolución', tag('Enmendada'))) + '</div>';
+    history = globalThis.HhrHistoryDateNavigation.create(); history.refresh('1');
+    const marked = () => [...document.querySelectorAll('.MuiCard-root .MuiChip-root')].map(chip => chip.getAttribute('data-hhr-history-usual'));
+    expect(marked()).toEqual(['original', null]);
+    document.querySelector('[role="tab"]').setAttribute('aria-selected', 'false'); history.refresh('1');
+    expect(marked()).toEqual([null, null]);
+  });
+
   it('releases date navigation on leaving history', () => {
     document.body.innerHTML = historyTab + '<div>' + group('Hoy', event('Médico', 'Evolución')) + '</div>';
     history = globalThis.HhrHistoryDateNavigation.create(); history.refresh('1');

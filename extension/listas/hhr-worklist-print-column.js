@@ -125,7 +125,7 @@
     }, 'novelty');
   }
 
-  // Beside the ficha, «Agregar evolución» (Valoración in Gestión de cuidados) opens the same ficha with
+  // Beside the ficha, «Agregar evolución» (also in Gestión de cuidados, owner 29-11-2026) opens the same ficha with
   // ADD_EVOLUTION_HASH, and the ficha opens Eloísa's own editor (ficha/hhr-evolution-shortcut.js). Asked by the
   // owner on 28-11-2026.
   const ADD_EVOLUTION_HASH = '#hhr-agregar-evolucion';
@@ -134,7 +134,7 @@
     const destination = chartDestination(link?.props?.href);
     if (!link?.props?.LinkComponent || link.props.component === 'div' ||
         destination?.[1] !== route || destination[2] !== episode) return cell;
-    const label = route.endsWith('-nurse') ? 'Agregar valoración' : 'Agregar evolución';
+    const label = 'Agregar evolución';
     return withChildren(jsx, cell, [jsx(link.type, {
       ...link.props, href: link.props.href + ADD_EVOLUTION_HASH, 'aria-label': label, title: label, 'data-hhr-add-evolution': '',
       children: jsx('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,

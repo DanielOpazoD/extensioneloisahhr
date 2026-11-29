@@ -409,15 +409,19 @@
       });
       dayLabels = nextDays;
       inlineEvents = new Set(nextInline.keys());
-      const tags = boxes.flatMap(box => [...box.querySelectorAll(':scope > .MuiCard-root .MuiChip-root')])
+      const chips = boxes.flatMap(box => [...box.querySelectorAll(':scope > .MuiCard-root .MuiChip-root')])
         .filter(chip => !/^nuevo$/i.test(chip.textContent.trim()) && !chip.querySelector('[data-hhr-history-day]'));
+      // «Original», on a note that was never amended, says nothing an amended note would not say (owner, 29-11-2026).
+      const original = chip => /^original$/i.test(chip.textContent.trim());
+      const tags = chips.filter(chip => !original(chip));
       const counts = new Map();
       for (const chip of tags) counts.set(chip.textContent.trim(), (counts.get(chip.textContent.trim()) || 0) + 1);
       const [usual, many] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
-      const nextUsual = new Set(usual && many >= 2 && many * 2 >= tags.length ? tags.filter(chip => chip.textContent.trim() === usual) : []);
+      const nextUsual = new Map([...(usual && many >= 2 && many * 2 >= tags.length ? tags.filter(chip => chip.textContent.trim() === usual) : [])]
+        .map(chip => [chip, '']).concat(chips.filter(original).map(chip => [chip, 'original'])));
       usualChips.forEach(chip => { if (!nextUsual.has(chip)) chip.removeAttribute('data-hhr-history-usual'); });
-      nextUsual.forEach(chip => { if (!chip.hasAttribute('data-hhr-history-usual')) chip.setAttribute('data-hhr-history-usual', ''); });
-      usualChips = nextUsual;
+      nextUsual.forEach((look, chip) => { if (chip.getAttribute('data-hhr-history-usual') !== look) chip.setAttribute('data-hhr-history-usual', look); });
+      usualChips = new Set(nextUsual.keys());
       const nextBadges = new Set(boxes.flatMap(box =>
         [...box.querySelectorAll(':scope > .MuiCard-root .MuiChip-root > .MuiChip-label')]
           .filter(label => label.textContent.trim() === 'Nuevo').map(label => label.parentElement)));

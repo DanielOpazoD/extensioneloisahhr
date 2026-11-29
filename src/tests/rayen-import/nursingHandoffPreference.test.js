@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-it('guarda el ajuste desde Centro HHR y aplica cambios de otra pestaña aunque la primera lectura llegue tarde', async () => {
+it('llega apagado, guarda el ajuste desde Centro HHR y aplica cambios de otra pestaña aunque la primera lectura llegue tarde', async () => {
   const root = document.createElement('div');
   root.id = 'hhr-prescription-print-modal';
   root.innerHTML = '<main class="hhr-center-main"></main>';
@@ -20,15 +20,18 @@ it('guarda el ajuste desde Centro HHR y aplica cambios de otra pestaña aunque l
     }
     globalThis.HhrCenterSettings.render({ root });
     const input = root.querySelector('[data-setting="handoff"]');
-    await vi.waitFor(() => expect(input.checked).toBe(true));
+    // Off until it is turned on: the list does not show «Entrega de turno» (owner, 29-11-2026).
+    await vi.waitFor(() => expect(input.disabled).toBe(false));
+    expect(input.checked).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-handoff-enabled')).toBe(false);
     input.click();
     await vi.waitFor(() => expect(input.disabled).toBe(false));
-    expect(storage.set).toHaveBeenCalledWith({[key]:false});
+    expect(storage.set).toHaveBeenCalledWith({[key]:true});
     pending.resolve({});
     await Promise.resolve();
-    expect(globalThis.HhrNursingHandoffPreference.get()).toBe(false);
-    changed({[key]:{newValue:true}}, 'local');
-    await vi.waitFor(() => expect(input.checked).toBe(true));
+    expect(globalThis.HhrNursingHandoffPreference.get()).toBe(true);
+    changed({[key]:{newValue:false}}, 'local');
+    await vi.waitFor(() => expect(input.checked).toBe(false));
   } finally {
     root.remove();
     document.documentElement.removeAttribute('data-hhr-handoff-enabled');

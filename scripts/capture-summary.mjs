@@ -848,8 +848,15 @@ async function verifyShapes(browser, assets) {
   assert.deepEqual({...careNote, captions:null}, {...medicalNote, captions:null}, 'La nota de la ficha de Gestión de cuidados mide y se ordena como la de la ficha médica: ' + JSON.stringify([careNote, medicalNote]));
   assert.ok(careNote.toolbar && careNote.lines === 14 && careNote.entry && careNote.captions.length === 1 && medicalNote.captions.length === 2, 'con sus catorce líneas, «Ver evoluciones» y la herramienta que Eloísa le da: ' + JSON.stringify(careNote));
   const naming = await page.evaluate(() => { const label = document.querySelector('#evolution .MuiCardContent-root > p'), box = label.getBoundingClientRect();
-    return [Math.round(box.width), Math.round(box.height), label.textContent, document.querySelector('#evolution .MuiCardHeader-title').textContent]; });
-  assert.deepEqual(naming, [1, 1, 'Evolución:', 'Valoración'], 'El párrafo que repite el nombre de la nota queda solo para el lector de pantalla y la tarjeta conserva su título');
+    const title = document.querySelector('#evolution .MuiCardHeader-title');
+    return [Math.round(box.width), Math.round(box.height), label.textContent, title.textContent, title.getAttribute('data-hhr-title-words'),
+      getComputedStyle(title).webkitTextFillColor, getComputedStyle(title, '::after').webkitTextFillColor !== getComputedStyle(title).webkitTextFillColor]; });
+  // The card reads «Evolución», as the physician's (owner, 29-11-2026); Eloísa's «Valoración» stays for a screen reader.
+  assert.deepEqual(naming, [1, 1, 'Evolución:', 'Valoración', 'Evolución', 'rgba(0, 0, 0, 0)', true],
+    'El párrafo que repite el nombre de la nota queda solo para el lector de pantalla y la tarjeta se titula «Evolución»');
+  const menuEdge = await page.evaluate(() => { const card = document.querySelector('#evolution'), more = card.querySelector('[data-hhr-evo-more-box]');
+    return more && Math.round(card.getBoundingClientRect().right - more.getBoundingClientRect().right); });
+  assert.ok(menuEdge !== null && menuEdge <= 12, 'El ⋮ de la nota queda en el borde derecho de la tarjeta: ' + menuEdge);
   const devices = await page.evaluate(() => { const section = document.querySelector('#invasiveDeviceEntrySection'), box = el => el.getBoundingClientRect(), table = section.querySelector('table');
     const lines = el => { const range = new Range(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size; };
     return {rows:[...section.querySelectorAll('tbody tr')].map(row => Math.round(box(row).height)), orders:Math.round(box(document.querySelector('#medicationEntrySection tbody tr')).height), head:Math.round(box(section.querySelector('thead tr')).height),

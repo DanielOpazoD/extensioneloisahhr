@@ -433,7 +433,7 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
         shown:times.filter(shown).map(el => [getComputedStyle(el,'::after').content, getComputedStyle(el).fontWeight, getComputedStyle(el,'::after').fontSize]),
         inHeading:heading.getBoundingClientRect().height < 30};
     });
-    assert.match(ages.heading, /medidos hace 2 h/, 'La antigüedad común de las mediciones se lee una vez, junto al título de Signos vitales');
+    assert.match(ages.heading, /· hace 2 h/, 'La antigüedad común de las mediciones se lee una vez, junto al título de Signos vitales');
     assert.deepEqual(ages.shown.map(([label]) => label.split('"')[1]), ['4h'], 'Solo la medición anterior conserva su propia antigüedad');
     // The older age is small and regular, under its value (owner, 28-11-2026).
     assert.ok(Number(ages.shown[0][1]) < 600 && parseFloat(ages.shown[0][2]) <= 11 && ages.inHeading,

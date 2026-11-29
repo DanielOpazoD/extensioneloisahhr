@@ -404,8 +404,10 @@ async function verifyTableConnection(context, origin, worker) {
   const url = origin + '/dashboard/encounter-list-nurse?handoffConnectionFixture=1';
   await context.route(portalUrl, mockPortal);
   try {
+    // The handoff is off until a nurse turns it on in Centro HHR · Ajustes (owner, 29-11-2026): here it is on.
     await worker.evaluate(() => {
       self.__worklistHandoffFixture = { batches:[], singles:0, rejectSecond:'UNAVAILABLE', writes:[], saved:{} };
+      return chrome.storage.local.set({ 'hhr-nursing-handoff-enabled': true });
     });
     await page.route(url, route => route.fulfill({ contentType:'text/html', body:`<!doctype html>
       <meta charset="utf-8"><style>body{font:14px system-ui,sans-serif} th,td{padding:4px 8px;text-align:left}</style>
@@ -565,7 +567,7 @@ async function verifyTableConnection(context, origin, worker) {
     await page.close();
     await worker.evaluate(() => {
       delete self.__worklistHandoffFixture;
-      return chrome.storage.session.remove('hhr-nursing-handoff-connecting');
+      return Promise.all([chrome.storage.session.remove('hhr-nursing-handoff-connecting'), chrome.storage.local.remove('hhr-nursing-handoff-enabled')]);
     });
   }
   console.log('[entrega] 0 editores antes de validar el acceso, 1 aviso tras reinyección y 2 pacientes en una lectura inicial, guardado parcial y reintento del pendiente');

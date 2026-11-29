@@ -139,6 +139,7 @@
     let toolbarCard = null;
     let toolMarks = new Map();
     let hiddenTools = [];
+    let moreBox = null;
     function releaseTool(button) {
       button.removeAttribute('data-hhr-evo-action');
       button.removeAttribute('data-hhr-evo-caption');
@@ -173,6 +174,12 @@
       for (const tool of hiddenTools) if (!tucked.includes(tool)) tool.style.removeProperty('display');
       for (const tool of tucked) if (tool.style.getPropertyValue('display') !== 'none') tool.style.setProperty('display', 'none');
       hiddenTools = tucked;
+      // The ⋮ ends the card's first line, on its right edge (owner, 29-11-2026): its box is marked for the grid.
+      const more = menu ? [...actions].find(([, action]) => action.kind === 'more')[0] : null;
+      const box = more?.parentElement?.matches('.MuiCardHeader-action') ? more : more?.parentElement;
+      if (moreBox && moreBox !== box) moreBox.removeAttribute('data-hhr-evo-more-box');
+      if (box && !box.hasAttribute('data-hhr-evo-more-box')) box.setAttribute('data-hhr-evo-more-box', '');
+      moreBox = box || null;
       if (next === toolbarCard) return;
       toolbarCard?.removeAttribute('data-hhr-evo-toolbar');
       next?.setAttribute('data-hhr-evo-toolbar', '');
@@ -190,10 +197,14 @@
     // Each item presses the tool it stands for, so it does what the icon did.
     const extras = () => [...toolMarks].filter(([, action]) => action.kind !== 'more').map(([tool, action]) => [action.name, tool])
       .concat(dailyPrint() ? [['Imprimir evolución', print]] : []);
-    function fillMenu(opener, tries = 20) {
+    // Eloísa's ⋮ on the evolution card names no menu (no aria-controls, read on saved pages 29-11-2026): the menu
+    // is the one its click opened, a list that was not open before the click.
+    const openMenus = () => [...document.querySelectorAll('.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]')];
+    function fillMenu(opener, before, tries = 20) {
       const id = opener.getAttribute('aria-controls'), root = id && document.getElementById(id);
-      const list = root && (root.matches('[role="menu"]') ? root : root.querySelector('[role="menu"]'));
-      if (!list) { if (tries > 0) requestAnimationFrame(() => fillMenu(opener, tries - 1)); return; }
+      const list = root ? (root.matches('[role="menu"]') ? root : root.querySelector('[role="menu"]'))
+        : openMenus().filter(menu => !before.has(menu)).at(-1);
+      if (!list) { if (tries > 0) requestAnimationFrame(() => fillMenu(opener, before, tries - 1)); return; }
       if (list.querySelector('[data-hhr-evo-extra]')) return;
       list.prepend(...extras().map(([name, tool]) => {
         const item = document.createElement('li');
@@ -212,7 +223,10 @@
     }
     const onMore = event => {
       const opener = event.target.closest?.('[data-hhr-evo-action="more"]');
-      if (opener && toolbarCard?.hasAttribute('data-hhr-evo-menu') && toolbarCard.contains(opener)) requestAnimationFrame(() => fillMenu(opener));
+      if (!opener || !toolbarCard?.hasAttribute('data-hhr-evo-menu') || !toolbarCard.contains(opener)) return;
+      // Read in the capture phase, before Eloísa opens it: a menu open now is not the ⋮'s.
+      const before = new Set(openMenus());
+      requestAnimationFrame(() => fillMenu(opener, before));
     };
     document.addEventListener('click', onMore, true);
     function clear() {

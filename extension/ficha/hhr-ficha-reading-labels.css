@@ -261,6 +261,18 @@
   }
 }
 
+/* The nurse's note is titled «Evolución», as the physician's (owner, 29-11-2026). Eloísa's «Valoración», a word
+   longer, keeps its place and its size, unseen, for a screen reader. Marked in ficha/hhr-ficha-reading-labels.js. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-title-words] {
+    position:relative; -webkit-text-fill-color:transparent;
+    &::after {
+      content:attr(data-hhr-title-words) / ''; position:absolute; inset-block-start:0; inset-inline-start:0;
+      white-space:nowrap; -webkit-text-fill-color:var(--hhr-ficha-ink);
+    }
+  }
+}
+
 /* Eloísa's «Medico Validador:» names her last validation, whoever made it (owner, 29-11-2026: it named a nurse).
    When it was not a physician the line says «Última validación:» and the role after the name
    (ficha/hhr-ficha-validator.js). A physician's keeps «Médico validador:». */

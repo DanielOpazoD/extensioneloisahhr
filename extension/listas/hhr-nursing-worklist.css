@@ -207,7 +207,7 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
   color: #266b60 !important;
 }
 
-/* «Agregar evolución» / «Agregar valoración», beside the ficha: the same target, in the ink of the row's tools. */
+/* «Agregar evolución», beside the ficha: the same target, in the ink of the row's tools. */
 [data-hhr-add-evolution][data-hhr-add-evolution] {
   display:inline-flex; align-items:center; justify-content:center;
   min-inline-size:32px;

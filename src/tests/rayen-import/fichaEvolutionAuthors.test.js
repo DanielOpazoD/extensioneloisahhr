@@ -247,7 +247,7 @@ it('lleva enmendar, ver enmendados e imprimir al menú ⋮ de Eloísa, y cada op
   const card = document.querySelector('#evolution');
   card.className = 'MuiCard-root';
   card.innerHTML = '<div class="MuiCardHeader-root"><div class="MuiCardHeader-action"><div class="MuiStack-root">' +
-    '<button aria-controls="note-menu"><svg data-testid="MoreVertRoundedIcon"></svg></button></div></div></div>' +
+    '<button><svg data-testid="MoreVertRoundedIcon"></svg></button></div></div></div>' +
     '<div class="MuiCardContent-root"><div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root">' +
     '<span class="MuiTypography-caption">Nota ficticia</span></div></div><div class="MuiStack-root"><div class="MuiStack-root">' +
     '<button id="amend-tool"><svg data-testid="EditNoteRoundedIcon" aria-label="Enmendar"></svg></button>' +
@@ -255,16 +255,22 @@ it('lleva enmendar, ver enmendados e imprimir al menú ⋮ de Eloísa, y cada op
     '</div></div></div></div>';
   reader.refresh('1');
   expect(card.hasAttribute('data-hhr-evo-menu')).toBe(true);
+  // The ⋮'s box goes to the card's right edge.
+  expect(card.querySelector('[data-hhr-evo-action="more"]').parentElement.hasAttribute('data-hhr-evo-more-box')).toBe(true);
+  // A menu already open elsewhere is not the ⋮'s.
+  document.body.insertAdjacentHTML('beforeend', '<div class="MuiMenu-root" id="other-menu"><ul role="menu"><li role="menuitem">Otro</li></ul></div>');
   const amend = vi.fn();
   document.getElementById('amend-tool').addEventListener('click', amend);
-  // Eloísa opens its own menu when its ⋮ is pressed.
+  // Eloísa opens its own menu when its ⋮ is pressed; the ⋮ names no menu (no aria-controls), as on the page.
   const more = card.querySelector('[data-hhr-evo-action="more"]');
   more.addEventListener('click', () => document.body.insertAdjacentHTML('beforeend',
-    '<div id="note-menu"><ul role="menu"><li role="menuitem">Agregar nota</li></ul></div>'));
+    '<div class="MuiMenu-root" id="note-menu"><ul role="menu"><li role="menuitem">Agregar nota</li></ul></div>'));
   more.click();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const items = [...document.querySelectorAll('#note-menu [role="menuitem"]')].map(item => item.textContent);
   expect(items).toEqual(['Enmendar', 'Ver enmendados', 'Agregar nota']);
+  expect(document.querySelector('#other-menu [data-hhr-evo-extra]')).toBeNull();
+  document.getElementById('other-menu').remove();
   document.querySelector('#note-menu [data-hhr-evo-extra]').click();
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(amend).toHaveBeenCalledTimes(1);
@@ -272,4 +278,5 @@ it('lleva enmendar, ver enmendados e imprimir al menú ⋮ de Eloísa, y cada op
   card.querySelector('[data-hhr-evo-action="more"]').remove();
   reader.refresh('1');
   expect(card.hasAttribute('data-hhr-evo-menu')).toBe(false);
+  expect(card.querySelector('[data-hhr-evo-more-box]')).toBeNull();
 });
