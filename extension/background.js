@@ -29,6 +29,7 @@ importScripts(
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
   'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js', 'contratos/eloisa-map.js',
+  'centro/exam-request-combine-print.js', 'clinico/clinical-timestamps.js', 'fichamedico/fichamedico-claims.js',
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',
@@ -555,129 +556,6 @@ const handleClinicalPanelRequest = async ({ encId, historyFrom, sender }) => {
       : { documentError: documents.error || 'No se pudieron leer los documentos.' }),
   };
 };
-const resolveFichaEncounterId = rawUrl => {
-  try {
-    const parsed = new URL(String(rawUrl || ''));
-    if (parsed.hostname !== 'fichamedico.rayensalud.cl') return '';
-    const match = parsed.pathname.match(
-      /^\/dashboard\/encounter-list(?:-nurse)?\/(\d+)\/?$/
-    );
-    return match ? match[1] : '';
-  } catch (_error) {
-    return '';
-  }
-};
-
-const buildExamRequestReportUrl = ({ apiOrigin, encId, diteId }) => {
-  if (!/^\d+$/.test(String(encId || '')) || !/^\d+$/.test(String(diteId || ''))) return '';
-  try {
-    const url = new URL('/api/report/Orden_Examen_Hospitalario.pdf', apiOrigin);
-    if (url.hostname !== 'fichamedicoback.rayensalud.cl') return '';
-    url.searchParams.set('dite_id', String(diteId));
-    url.searchParams.set('enc_id', String(encId));
-    url.searchParams.set('userLocale', 'es');
-    return url.toString();
-  } catch (_error) {
-    return '';
-  }
-};
-
-const compactClinicalText = (value, maxLength = 140) => String(value || '')
-  .replace(/\s+/g, ' ')
-  .trim()
-  .slice(0, maxLength);
-
-const normalizedClinicalIdentity = value => compactClinicalText(value, 180)
-  .normalize('NFD')
-  .replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase()
-  .replace(/[^a-z0-9k]+/g, '');
-
-const handleExamRequestCombinePrint = async ({ encId, diteIds, requests, sender }) => {
-  self.HhrExtensionRuntime.ensurePdf();
-  const senderEncounterId = resolveFichaEncounterId(
-    sender && sender.tab && sender.tab.url || sender && sender.url
-  );
-  if (!senderEncounterId || senderEncounterId !== String(encId || '')) {
-    return { error: 'La selección no corresponde al episodio clínico abierto.' };
-  }
-  const selected = Array.from(new Set(Array.isArray(diteIds) ? diteIds.map(String) : []))
-    .filter(diteId => /^\d+$/.test(diteId));
-  if (selected.length < 2 || selected.length > 3) {
-    return { error: 'Selecciona entre 2 y 3 órdenes de laboratorio.' };
-  }
-  const visibleGroups = new Map(
-    (Array.isArray(requests) ? requests : [])
-      .filter(request => selected.includes(String(request && request.orderId || '')))
-      .map(request => [
-        String(request.orderId),
-        compactClinicalText(request.group, 100) || 'Solicitud de laboratorio',
-      ])
-  );
-
-  const response = await getFichaFetchInfo();
-  if (response.error) return response;
-  const token = response.info.token;
-  const [generated, clinicalContext] = await Promise.all([
-    mapWithConcurrency(selected, 2, async diteId => {
-      const url = buildExamRequestReportUrl({
-        apiOrigin: response.info.apiOrigin,
-        encId,
-        diteId,
-      });
-      if (!url) return { diteId, error: 'No se pudo construir el reporte oficial.' };
-      const result = await fetchOfficialPdf({
-        url,
-        token,
-        label: 'la orden ' + diteId,
-      });
-      return result.buffer ? { diteId, buffer: result.buffer } : { diteId, error: result.error };
-    }),
-    getClinicalReportContext(encId, response.info),
-  ]);
-  const failed = generated.filter(item => item.error);
-  if (failed.length) {
-    return {
-      error: 'No se abrió un PDF parcial. Falló la orden ' + failed[0].diteId + ': ' + failed[0].error,
-    };
-  }
-
-  if (clinicalContext.error) return clinicalContext;
-
-  let officialRequests;
-  try {
-    officialRequests = await Promise.all(generated.map(async item => {
-      const content = await self.HhrExamRequestPrintUi.extractOfficialExamRequestContent(item.buffer);
-      if (!content) throw new Error('La orden ' + item.diteId + ' no entregó todos sus campos oficiales.');
-      if (content.orderId !== item.diteId) {
-        throw new Error('El folio oficial no coincide con la orden ' + item.diteId + '.');
-      }
-      return { ...content, group: visibleGroups.get(item.diteId) || 'Solicitud de laboratorio' };
-    }));
-  } catch (error) {
-    return { error: 'No se pudieron integrar las solicitudes: ' + String((error && error.message) || error) };
-  }
-  const officialPatientRun = normalizedClinicalIdentity(officialRequests[0].patient.run);
-  const currentPatientRun = normalizedClinicalIdentity(clinicalContext.patient && clinicalContext.patient.run);
-  if (!officialPatientRun || officialPatientRun !== currentPatientRun) {
-    return { error: 'Las solicitudes oficiales no corresponden al paciente del episodio abierto.' };
-  }
-
-  let compactBuffer;
-  try {
-    compactBuffer = self.HhrExamRequestPdf.generateIntegratedExamRequestPdf({
-      requests: officialRequests,
-      encounterId: String(encId),
-    });
-  } catch (error) {
-    return { error: 'No se pudo generar la solicitud integrada: ' + String((error && error.message) || error) };
-  }
-  const opened = await openPdfPrintDialog({
-    buffer: compactBuffer,
-    filename: `Solicitud_Examenes_${encId}_${selected.join('-')}.pdf`,
-  });
-  return opened.error ? opened : { ...opened, count: selected.length };
-};
 
 const checkWorklistChartAccess = info => self.HhrWorklistPatientEditor.authorizeChart(fetchFichaClaims, info);
 const clinicalReportRuntime = self.HhrClinicalReportRuntime.create({
@@ -719,6 +597,9 @@ const {
   handleNursingMedicalEpicrisisPrintRequest,
   createCompletePrescriptionPdf,
 } = clinicalReportRuntime;
+// Built where everything it reads with exists (fetchOfficialPdf and openPdfPrintDialog come from the line above).
+const { handleExamRequestCombinePrint } = self.HhrExamRequestCombinePrint.create({ getFichaFetchInfo, mapWithConcurrency,
+  getClinicalReportContext, fetchOfficialPdf, openPdfPrintDialog });
 const documentPreviewJobs = self.HhrDocumentPreviewJobs.create({
   chromeApi: chrome, cryptoApi: crypto, bufferToBase64, base64ToArrayBuffer,
   openPdfPrintDialog, now: () => Date.now(),
@@ -749,68 +630,7 @@ const { read: handleStatisticalDischargeEvidenceRead } =
     authorizationReady: patientFlowRuntime.authorizationReady,
   });
 
-const parseClinicalTimestamp = value => {
-  const text = String(value || '').trim();
-  const match = text.match(
-    /^(\d{1,2})-(\d{1,2})-(\d{4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\s*(Z|[+-]\d{2}:?\d{2}))?)?$/
-  );
-  if (match) {
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-    const hour = Number(match[4] || 0);
-    const minute = Number(match[5] || 0);
-    const second = Number(match[6] || 0);
-    const maxDay = new Date(year, month, 0).getDate();
-    if (month < 1 || month > 12 || day < 1 || day > maxDay ||
-        hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return NaN;
-    const pad = part => String(part || 0).padStart(2, '0');
-    if (match[7]) {
-      const offset = match[7] === 'Z' ? 'Z' : match[7].replace(/^([+-]\d{2})(\d{2})$/, '$1:$2');
-      return Date.parse(
-        year + '-' + pad(month) + '-' + pad(day) + 'T' +
-        pad(hour) + ':' + pad(minute) + ':' + pad(second) + offset
-      );
-    }
-    return new Date(year, month - 1, day, hour, minute, second).getTime();
-  }
-  return Date.parse(text);
-};
-
-const collectClinicalTimestampBaseline = (records, getTimestamp) => {
-  const timestampTexts = new Set();
-  let latestAt = NaN;
-  for (const record of Array.isArray(records) ? records : []) {
-    const raw = String(getTimestamp(record) || '').trim();
-    if (!raw) continue;
-    timestampTexts.add(raw);
-    const parsed = parseClinicalTimestamp(raw);
-    if (Number.isFinite(parsed) && (!Number.isFinite(latestAt) || parsed > latestAt)) latestAt = parsed;
-  }
-  return { timestampTexts, latestAt };
-};
-
-const hasNewClinicalTimestamp = (value, baseline, startedAt) => {
-  const raw = String(value || '').trim();
-  const parsed = parseClinicalTimestamp(raw);
-  if (!raw || !Number.isFinite(parsed) || parsed < startedAt - 120000) return false;
-  if (baseline && Number.isFinite(baseline.latestAt) && parsed <= baseline.latestAt) return false;
-  return !(baseline && baseline.timestampTexts && baseline.timestampTexts.has(raw));
-};
-
-const clinicalRecordKey = (kind, record, timestamp, extraParts = []) => {
-  const row = record || {};
-  const id = String(row.id || '').trim();
-  if (id) return kind + ':id:' + id;
-  const guid = String(row.guid || '').trim();
-  if (guid) return kind + ':guid:' + guid;
-  return JSON.stringify([
-    kind,
-    String(row.encounterEventId || '').trim(),
-    String(timestamp || '').trim(),
-    ...extraParts.map(value => String(value == null ? '' : value).trim()),
-  ]);
-};
+const { collectClinicalTimestampBaseline, hasNewClinicalTimestamp, clinicalRecordKey } = self.HhrClinicalTimestamps;
 
 const authorizeClinicalWriteRecovery = async ({ kind, encId, requiredHandoffKind }) => {
   const infoResult = await getFichaFetchInfo();
@@ -858,41 +678,7 @@ const {
   withWriteLock: withClinicalWriteLock,
 } = clinicalWriteRuntime;
 
-const fetchFichaClaims = async info => {
-  if (!info || !info.practitionerId || !info.facId) return { claims: [] };
-  try {
-    const url = new URL('/api/login/claim/getAllInApp', info.apiOrigin);
-    url.searchParams.set('hcpId', info.practitionerId);
-    url.searchParams.set('facilityId', info.facId);
-    const response = await fetchWithTimeout(url.toString(), {
-      headers: { Authorization: info.token, Accept: 'application/json' },
-      credentials: 'omit',
-      cache: 'no-store',
-    });
-    if (!response.ok) return { error: 'Eloísa respondió HTTP ' + response.status + ' al consultar permisos.' };
-    const rows = await response.json();
-    return {
-      claims: (Array.isArray(rows) ? rows : [])
-        .map(row => ({
-          claim: String(row && (row.claim || row.name) || '').trim(),
-          moduleId: Number(row && row.moduleId),
-        }))
-        .filter(row => row.claim && Number.isFinite(row.moduleId)),
-    };
-  } catch (error) {
-    return { error: 'No se pudieron verificar los permisos: ' + String((error && error.message) || error) };
-  }
-};
-
-const hasFichaClaim = (claimResult, claimName, moduleId = 6) =>
-  Boolean(claimResult && Array.isArray(claimResult.claims) && claimResult.claims.some(item =>
-    item && item.claim === claimName && Number(item.moduleId) === Number(moduleId)
-  ));
-
-const resolveSessionHandoffKind = info => self.HhrPrescriptionPrint.resolveHandoffKind(
-  info && info.role,
-  info && info.practitionerRoleId
-);
+const { fetchFichaClaims, hasFichaClaim, resolveSessionHandoffKind } = self.HhrFichaMedicoClaims.create({ fetchWithTimeout });
 
 const clinicalHandoffRuntime = self.HhrClinicalHandoffRuntime.create({
   chrome,

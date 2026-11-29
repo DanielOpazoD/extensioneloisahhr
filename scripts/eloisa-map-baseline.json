@@ -1,5 +1,5 @@
 {
-  "extension/background.js": [
+  "extension/centro/exam-request-combine-print.js": [
     "la ruta de una ficha"
   ],
   "extension/centro/exam-request-print.js": [

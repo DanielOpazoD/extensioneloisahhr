@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.288
+
+- **Sin cambios visibles.** Es un cambio interno: tres partes del service worker pasan a archivos de su tema. Son la impresión combinada de solicitudes de examen, las marcas de tiempo de los registros clínicos y los permisos de la sesión de Ficha Médico.
+  - Cada una recibe con nombre lo que necesita.
+  - `background.js` baja de 1432 a 1217 líneas y queda solo con la composición y la tabla de rutas.
+
 ## 0.48.287
 
 - **Sin cambios visibles.** Es el cierre de la etapa 2, para mantener la extensión con más facilidad:
