@@ -121,9 +121,11 @@
 }
 
 /* The filters of Historial read as a card of the view: its title at the size of the others, controls at
-   the height of a line, «Filtrar» as the one button. Eloísa's controls keep their place and their words. */
+   the height of a line, «Filtrar» as the one button. Eloísa's controls keep their place and their words.
+   The view marks the grid of the timeline and its item; the mark written twice keeps the weight of the
+   :has() it replaced, which looked into every grid of the page. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] .MuiGrid-container:has(> .MuiGrid-item > [data-hhr-history-timeline]) > .MuiGrid-item:first-child:has(form) > .MuiPaper-root {
+  html[data-hhr-ficha-theme="compact"] .MuiGrid-container[data-hhr-history-grid][data-hhr-history-grid] > .MuiGrid-item:first-child:has(form) > .MuiPaper-root {
     border-radius:var(--hhr-ficha-radius) !important; box-shadow:none !important;
     > .MuiCardHeader-root { padding:8px var(--hhr-ficha-inset) 4px !important; }
     > .MuiCardHeader-root .MuiCardHeader-title { color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans) !important; }
@@ -161,9 +163,9 @@
 
 /* On a desktop window the native filters need less than their quarter of the line. */
 @media screen and (min-width:1100px) {
-  html[data-hhr-ficha-theme="compact"] .MuiGrid-container:has(> .MuiGrid-item > [data-hhr-history-timeline]) {
+  html[data-hhr-ficha-theme="compact"] .MuiGrid-container[data-hhr-history-grid][data-hhr-history-grid] {
     flex-wrap:nowrap;
     > .MuiGrid-item:first-child:has(form):not(:has([data-hhr-history-timeline])) { flex:0 0 17rem !important; max-width:17rem !important; }
-    > .MuiGrid-item:has(> [data-hhr-history-timeline]) { flex:1 1 0 !important; max-width:none !important; min-width:0; }
+    > .MuiGrid-item[data-hhr-history-item] { flex:1 1 0 !important; max-width:none !important; min-width:0; }
   }
 }

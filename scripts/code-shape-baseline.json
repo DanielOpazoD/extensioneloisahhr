@@ -19,7 +19,12 @@
   "wide": 1
  },
  "centro/hhr-center-styles.js": {
-  "wide": 4
+  "wide": 4,
+  "has": 10
+ },
+ "centro/hhr-center-workspace-styles.js": {
+  "wide": 0,
+  "has": 2
  },
  "centro/hhr-discharge-actions-runtime.js": {
   "wide": 1
@@ -40,7 +45,8 @@
   "wide": 3
  },
  "centro/hhr-lab-request-styles.js": {
-  "wide": 1
+  "wide": 1,
+  "has": 1
  },
  "centro/hhr-lab-selection-runtime.js": {
   "wide": 1
@@ -53,6 +59,10 @@
  },
  "centro/hhr-ui.js": {
   "wide": 8
+ },
+ "centro/hhr-view-switch.js": {
+  "wide": 0,
+  "has": 1
  },
  "centro/prescription-print.js": {
   "wide": 3,
@@ -76,7 +86,8 @@
   "wide": 1
  },
  "contenido/content-exam-request-print.js": {
-  "wide": 4
+  "wide": 4,
+  "has": 1
  },
  "contenido/content-hhr-patient-documents.js": {
   "wide": 5
@@ -107,6 +118,10 @@
  "entrega-enfermeria/nursing-handoff-dialog.js": {
   "wide": 1
  },
+ "entrega-enfermeria/nursing-handoff-editor.css": {
+  "wide": 0,
+  "has": 13
+ },
  "entrega-enfermeria/nursing-handoff-editor.js": {
   "wide": 1
  },
@@ -118,29 +133,34 @@
   "wide": 2
  },
  "ficha/hhr-ficha-care-plan.css": {
-  "wide": 2
+  "wide": 2,
+  "has": 6
  },
  "ficha/hhr-ficha-care-plan.js": {
   "wide": 4
  },
  "ficha/hhr-ficha-evolution-authors.css": {
   "wide": 3,
-  "important": 23
+  "important": 23,
+  "has": 15
  },
  "ficha/hhr-ficha-evolution-authors.js": {
   "wide": 1
  },
  "ficha/hhr-ficha-history.css": {
-  "wide": 7,
-  "important": 47
+  "wide": 6,
+  "important": 47,
+  "has": 15
  },
  "ficha/hhr-ficha-loading.css": {
   "wide": 3,
-  "important": 8
+  "important": 8,
+  "has": 11
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
-  "important": 19
+  "important": 19,
+  "has": 1
  },
  "ficha/hhr-ficha-patient-switcher.css": {
   "wide": 3
@@ -153,7 +173,12 @@
  },
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 6,
-  "important": 48
+  "important": 48,
+  "has": 23
+ },
+ "ficha/hhr-ficha-reading-labels.js": {
+  "wide": 0,
+  "has": 2
  },
  "ficha/hhr-ficha-reading-surfaces.js": {
   "wide": 5
@@ -161,7 +186,8 @@
  "ficha/hhr-ficha-round-layout.css": {
   "wide": 10,
   "important": 92,
-  "fakeIds": 4
+  "fakeIds": 4,
+  "has": 26
  },
  "ficha/hhr-ficha-round-layout.js": {
   "wide": 4
@@ -170,9 +196,10 @@
   "wide": 2
  },
  "ficha/hhr-ficha-themes.css": {
-  "wide": 33,
-  "lines": 901,
-  "important": 180
+  "wide": 32,
+  "lines": 902,
+  "important": 180,
+  "has": 58
  },
  "ficha/hhr-ficha-tokens.css": {
   "wide": 14
@@ -183,16 +210,19 @@
  },
  "ficha/hhr-ficha-views.css": {
   "wide": 3,
-  "important": 25
+  "important": 25,
+  "has": 3
  },
  "ficha/hhr-ficha-vital-strip.js": {
   "wide": 1
  },
  "ficha/hhr-history-date-navigation.js": {
-  "wide": 4
+  "wide": 4,
+  "has": 2
  },
  "ficha/hhr-native-ficha-presentation.js": {
-  "wide": 5
+  "wide": 4,
+  "has": 25
  },
  "fichamedico/fichamedico-census-runtime.js": {
   "wide": 1
@@ -216,14 +246,16 @@
   "wide": 2
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "wide": 4
+  "wide": 4,
+  "has": 10
  },
  "listas/hhr-nursing-novelty.js": {
   "wide": 1
  },
  "listas/hhr-nursing-worklist.css": {
   "wide": 2,
-  "important": 20
+  "important": 20,
+  "has": 6
  },
  "listas/hhr-nursing-worklist.js": {
   "wide": 1

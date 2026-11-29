@@ -103,6 +103,19 @@ describe('Compact native history dates', () => {
     expect(document.querySelector('#hhr-history-date-navigation')).toBeNull();
   });
 
+  it('marks the grid of the timeline and its item, and takes the marks back on leaving history', () => {
+    // The filters and the timeline, each in an item of Eloísa's grid.
+    document.body.innerHTML = historyTab + '<div class="MuiGrid-container"><div class="MuiGrid-item"><form></form></div>' +
+      '<div class="MuiGrid-item"><div>' + group('Hoy', event('Médico', 'Evolución')) + '</div></div></div>';
+    const grid = document.querySelector('.MuiGrid-container'), [filters, item] = grid.children;
+    history = globalThis.HhrHistoryDateNavigation.create(); history.refresh('1');
+    expect(item.firstElementChild.hasAttribute('data-hhr-history-timeline')).toBe(true);
+    expect([grid.hasAttribute('data-hhr-history-grid'), filters.hasAttribute('data-hhr-history-item'), item.hasAttribute('data-hhr-history-item')])
+      .toEqual([true, false, true]);
+    document.querySelector('[role="tab"]').setAttribute('aria-selected', 'false'); history.refresh('1');
+    expect(document.querySelector('[data-hhr-history-grid],[data-hhr-history-item]')).toBeNull();
+  });
+
   it('releases date navigation on leaving history', () => {
     document.body.innerHTML = historyTab + '<div>' + group('Hoy', event('Médico', 'Evolución')) + '</div>';
     history = globalThis.HhrHistoryDateNavigation.create(); history.refresh('1');

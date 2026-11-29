@@ -4,6 +4,27 @@
   // A card Eloísa drew with nothing in it: its section holds only the status of the read.
   const EMPTY_CARD = ':scope > section > [data-hhr-reading="status-card"]:only-child, :scope > [data-hhr-reading="status-card"]:only-child';
   const attribute = 'data-hhr-round';
+  // What the sheet of the round asks about these marks, answered once per refresh on the frame itself. Asked
+  // with :has() of the frame, Chrome looked through the whole round, Fármacos and its tables, each time the
+  // style of the frame changed, which the packing does on every resize. Each name stands for one :has().
+  const HOLDS = 'data-hhr-round-holds';
+  const CARE = ':is([data-hhr-round="care"],[data-hhr-round="care-card"])';
+  const LEAD = ':is([data-hhr-round="note"],[data-hhr-round="handoff"])';
+  const FRAME_HOLDS = [
+    ['care-item', ':scope > ' + CARE],
+    ['lead-first', ':scope > :first-child' + LEAD],
+    ['lead-second', ':scope > :first-child:not([data-hhr-round]) + ' + LEAD],
+    ['care-rows', ':scope > ' + CARE + ' :is([data-hhr-round="care-row"],[data-hhr-round="care-card"])'],
+    ['empty-peer', ':scope > [data-hhr-round="peer"] [data-hhr-reading="status-card"]'],
+    ['diagnosis', ':scope > [data-hhr-round="diagnosis"]'],
+    ['print', ':scope > [data-hhr-round="print"]'],
+  ];
+  // Marks the round reads anywhere inside it: every one of them is a mark of the layout, inside the frame.
+  const FRAME_ROLES = [['vitals', ['vitals']], ['alerts', ['alerts']], ['care', ['care', 'care-card']], ['empty-request', ['empty-request']]];
+  // The item right before the round that holds nothing but a grid: Eloísa's line of section links.
+  const RAIL = 'data-hhr-round-rail';
+  // main, when the round opens it: the frame in the first Stack of the page.
+  const PAGE = 'data-hhr-round-page';
   const isLayout = node => node.matches(':is(div,section):not(.MuiCard-root,.MuiPaper-root,[role],[tabindex],[contenteditable],[hidden],[aria-hidden],[aria-label],[aria-labelledby])');
   const hasOwnText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
   const controls = 'a,button,input,select,textarea,summary,[tabindex],[contenteditable],[onclick],[role=button],[role=link]';
@@ -417,6 +438,27 @@
     proxy.setAttribute('data-hhr-round-proxy', 'rest');
     proxy.setAttribute('aria-hidden', 'true');
     proxy.innerHTML = '<div data-hhr-reading="status-card"><span class="MuiCardHeader-title">Reposo</span><p data-hhr-reading="status-message"></p></div>';
+    let held = null, railed = null, paged = null;
+    function hold(next) {
+      const round = [...next].find(([, role]) => role === 'frame')?.[0] || null;
+      if (held && held !== round) held.removeAttribute(HOLDS);
+      held = round;
+      const stack = round?.parentElement;
+      const page = stack?.matches('.MuiStack-root:first-child') && stack.parentElement?.matches('main') ? stack.parentElement : null;
+      if (paged && paged !== page) paged.removeAttribute(PAGE);
+      if (page && page !== paged) page.setAttribute(PAGE, '');
+      paged = page;
+      const before = round?.previousElementSibling;
+      const rail = before?.matches('.MuiGrid-item') && before.childElementCount === 1 && before.firstElementChild.matches('.MuiGrid-container') ? before : null;
+      if (railed && railed !== rail) railed.removeAttribute(RAIL);
+      if (rail && rail !== railed) rail.setAttribute(RAIL, '');
+      railed = rail;
+      if (!round) return;
+      const roles = new Set(next.values());
+      const names = [...FRAME_HOLDS.filter(([, selector]) => round.querySelector(selector)),
+        ...FRAME_ROLES.filter(([, values]) => values.some(value => roles.has(value)))].map(([name]) => name).join(' ');
+      if (round.getAttribute(HOLDS) !== names) round.setAttribute(HOLDS, names);
+    }
     function refresh(main) {
       const next = layout(main);
       const empty = [...next].find(([, role]) => role === 'care-hidden')?.[0];
@@ -427,6 +469,7 @@
       } else proxy.remove();
       for (const el of previous.keys()) if (!next.has(el)) el.removeAttribute(attribute);
       for (const [el, value] of next) if (previous.get(el) !== value) el.setAttribute(attribute, value);
+      hold(next);
       const changed = previous.size !== next.size || [...next].some(([el, role]) => previous.get(el) !== role);
       previous = next;
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
