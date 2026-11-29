@@ -505,7 +505,8 @@ async function verifySummary(page, width, native, off, sans) {
     const head = (table, name) => [...table.tHead.rows[0].cells].find(cell => cell.textContent.trim() === name);
     const meds = document.querySelector('#medicationEntrySection table');
     const lastIcon = table => Math.round(Math.max(...[...table.querySelectorAll('tbody tr:first-child td:last-child :is(button,svg)')].map(el => box(el).right)));
-    return { actions: [Math.round(box(head(meds, 'Acciones')).left), Math.round(box(head(orders, 'Acciones')).left)],
+    // «Acciones» reads at the end of its cell: its right edge is where it is seen.
+    return { actions: [Math.round(box(head(meds, 'Acciones')).right), Math.round(box(head(orders, 'Acciones')).right)],
       share: box(head(orders, 'Indicaciones')).width / box(orders).width,
       icons: [lastIcon(meds), lastIcon(orders), lastIcon(document.querySelector('#diagnosisEntrySection table'))] };
   });

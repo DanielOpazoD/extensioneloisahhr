@@ -105,6 +105,8 @@ jobs:
         run: node scripts/capture-other-views.mjs WORKTREE "$RUNNER_TEMP/ficha-vistas"
       - name: Verify the compact summary on the shapes Eloísa draws
         run: node scripts/capture-summary.mjs WORKTREE "$RUNNER_TEMP/ficha-resumen"
+      - name: Verify the view over the structure of a real Resumen
+        run: node scripts/capture-real-structure.mjs WORKTREE "$RUNNER_TEMP/ficha-estructura-real"
       - name: Compare the captures with the base, for review
         if: github.event_name == 'pull_request'
         continue-on-error: true
