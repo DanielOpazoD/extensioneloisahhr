@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.279
+
+Tres ideas aceptadas por el responsable:
+
+- **Lo nuevo desde tu última visita.** Al abrir una ficha, un punto verde pequeño marca lo que no estaba la última vez que *tú* la abriste en este equipo: una fila de Fármacos o de Indicaciones libres, una alerta, la evolución. La marca se va al apuntarla o al llegar a ella con el teclado. La primera visita no marca nada.
+  - El equipo solo guarda huellas cortas de lo que se vio, nunca el texto, por profesional (según la sesión de Eloísa) y por 30 días. En un equipo compartido, cada uno ve solo lo suyo.
+- **El borrador de una evolución no se pierde.** Lo que se escribe en la ventana «Evolución» («Valoración» en Gestión de cuidados) queda guardado en este equipo, solo para quien lo escribe y solo para ese paciente.
+  - Si la ventana se cierra o la página se recarga antes de guardar, al abrirla de nuevo se ofrece «Recuperar borrador» o «Descartar».
+  - El borrador se borra al guardar la nota en Eloísa, al descartarlo o a las 24 horas.
+- **Las listas con «Estadía» se ordenan por cama o por días.** Basta un clic en el encabezado «Ubicación» o «Estadía». El orden elegido lleva su flecha y queda recordado en el equipo. Por días, primero la estadía más larga. La lista de enfermería no tiene «Estadía» y sigue ordenada por cama, como antes.
+
 ## 0.48.278
 
 Un mismo lenguaje en cuatro detalles (pedido del responsable):
