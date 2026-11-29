@@ -313,7 +313,11 @@
           const validator = compact && kind === 'orders' ? card.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child:not(:only-child)') : null;
           if (validator?.children.length === 2 && [...validator.children].every(el => el.matches('span.MuiTypography-caption') && !el.childElementCount) &&
               /^m[eé]dico validador:?$/i.test(validator.firstElementChild.textContent.trim()) &&
-              ![...validator.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) next.set(validator,'order-validator');
+              ![...validator.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) {
+            next.set(validator,'order-validator');
+            // Eloísa's last validation may not be a physician's: ficha/hhr-ficha-validator.js says so.
+            void globalThis.HhrFichaValidator?.check(validator);
+          }
           for (const table of card.querySelectorAll('table')) {
             if (table.tHead?.rows.length !== 1) continue;
             const head = [...table.tHead.rows[0].cells], rows = [...table.rows];

@@ -28,6 +28,7 @@ importScripts(
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
+  'fichamedico/treatment-validator-runtime.js',
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',
@@ -157,8 +158,7 @@ const withTimeout = (promise, timeoutMs, message) => new Promise((resolve, rejec
 });
 
 const fetchWithTimeout = async (
-  url,
-  options,
+  url, options,
   timeoutMs = BACKEND_REQUEST_TIMEOUT_MS,
   timeoutMessage = 'Tiempo de espera agotado consultando Eloísa. Reintenta la operación.'
 ) => {
@@ -185,9 +185,7 @@ const fichaMedicoTransportRuntime = self.HhrFichaMedicoTransportRuntime.create({
   recoverMissingReceiver: tabId => relayReinjectionRuntime?.repairActivatedTab(tabId),
 });
 const {
-  sendToMatchingTab,
-  handleSnapshotRequest,
-  handleOpenEncounter,
+  sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter,
   health: handleFichaMedicoHealth,
   getFetchInfo: getFichaFetchInfo,
 } = fichaMedicoTransportRuntime;
@@ -1084,6 +1082,8 @@ const runtimeMessageRoutes = Object.freeze({
   }), 'No se pudo leer la lista de hospitalizados.'),
   [RUNTIME_MESSAGES.EVOLUTION_NOTES_REQUEST]: runtimeRoute(evolutionNotes.handle, 'No se pudieron leer las evoluciones.'),
   [RUNTIME_MESSAGES.CLINICAL_CHECKLIST]: runtimeRoute(clinicalChecklists.handle, 'No se pudo conectar la pauta con HHR.'),
+  [RUNTIME_MESSAGES.TREATMENT_VALIDATION]: runtimeRoute(self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient,
+    authorize: authorizeEpisode }).handle, 'No se pudo leer la validación.'),
   [RUNTIME_MESSAGES.NURSE_TEMPLATES]: runtimeRoute(self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode), 'Sin plantillas.'),
   [RUNTIME_MESSAGES.RAPA_NUI_WEATHER]: runtimeRoute(self.HhrRapaNuiWeather.fetchForecast, 'Pronóstico no disponible.'),
   [RUNTIME_MESSAGES.DAILY_BIRTHS]: runtimeRoute(() => self.HhrDailyBirths.read(), 'Nacimientos no disponibles.'),

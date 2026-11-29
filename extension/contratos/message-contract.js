@@ -3,6 +3,7 @@
   const types = Object.freeze({
     CLINICAL_CHECKLIST: 'RAYEN_CLINICAL_CHECKLIST',
     NURSE_TEMPLATES: 'RAYEN_NURSE_TEMPLATES',
+    TREATMENT_VALIDATION: 'RAYEN_TREATMENT_VALIDATION',
     HHR_SESSION_CHANGED: 'RAYEN_HHR_SESSION_CHANGED', EXTENSION_HEALTH_REQUEST: 'RAYEN_EXTENSION_HEALTH_REQUEST',
     EXTENSION_RUNTIME_CONTEXT_REQUEST: 'RAYEN_EXTENSION_RUNTIME_CONTEXT_REQUEST',
     CONNECTION_REPAIR_REQUEST: 'RAYEN_CONNECTION_REPAIR_REQUEST',
@@ -80,6 +81,7 @@
   });
   const fieldRules = Object.freeze({
     [types.CLINICAL_CHECKLIST]: { encId: 'id', request: 'object', actor: 'string?', document: 'string?', hhrTabId: 'number?' },
+    [types.TREATMENT_VALIDATION]: { encId: 'id' },
     [types.NURSE_TEMPLATES]: {
       action: 'string', item: 'object?', id: 'string?', rut: 'string?', password: 'string?', encId: 'id?', field: 'string?', value: 'string?',
     },

@@ -697,6 +697,20 @@ async function verifyShapes(browser, assets) {
   assert.ok([aligned.procedureState, aligned.referralDate, aligned.surgeryDate].every(cells => cells.length && cells.every(value => value === 'center')) &&
     aligned.procedureName.every(value => value !== 'center') && aligned.surgeryHeadings === 1,
     'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea: ' + JSON.stringify(aligned));
+  // Eloísa's «Medico Validador:» is her last validation, whoever made it (owner, 29-11-2026: it named a nurse). With
+  // the role from the service worker, a validation that was not a physician's reads «Última validación» and its role.
+  const validator = await page.evaluate(async () => {
+    const row = document.querySelector('[data-hhr-reading="order-validator"]');
+    row.children[1].textContent = 'Enfermera Ejemplo - (28-11-2026)';
+    window.chrome = { runtime: { lastError: null, sendMessage: (_m, reply) => reply({ ok: true,
+      validation: { name: 'Enfermera Ejemplo Prueba', role: 'Enfermera(o)', physician: false } }) } };
+    globalThis.HhrFichaValidator.reset();
+    await globalThis.HhrFichaValidator.check(row, { location: { pathname: '/dashboard/encounter-list/501' } });
+    const after = (el, pseudo = '::after') => getComputedStyle(el, pseudo).content;
+    return [after(row.children[0]), after(row.children[1])];
+  });
+  assert.match(validator[0], /Última validación/, 'La línea dice «Última validación»: ' + JSON.stringify(validator));
+  assert.match(validator[1], /Enfermera\(o\)/, 'y el rol de quien validó: ' + JSON.stringify(validator));
   // One edge for the tools (owner, 29-11-2026): in every table of the summary the last icon of a row ends on one line.
   const edges = await page.evaluate(() => [...document.querySelectorAll('[id$="EntrySection"]')].flatMap(section => {
     const tools = [...section.querySelectorAll('tbody tr:first-child td:last-child button')].filter(button => button.getClientRects().length);
