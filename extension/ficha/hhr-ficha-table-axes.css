@@ -17,14 +17,15 @@
   /* Órdenes de atención in the rhythm of the other tables (owner, 29-11-2026). Eloísa gives each column 10 % and its
      long text, «Indicaciones», 20 % (read on saved pages: Profesional, Estado, Fecha solicitud, Asignado, Motivo,
      Indicaciones, Acciones): the short values stood far apart, the indications were cut in many lines and «Acciones»
-     was twice as wide as in the other tables. Here the short values take what they need, «Acciones» has the 5.5 rem of
-     every table, and «Indicaciones» all the rest: over 40 %, from 1280 px up. */
+     was twice as wide as in the other tables. Here the short values take what they need, «Indicaciones» 41 % and
+     «Acciones» the 5.5 rem of every table: 92.5 % and 5.5 rem fit from 1280 px up. Seen on the structure of a real
+     Resumen (scripts/capture-real-structure.mjs): an «auto» here undid the 40 % the view gives the instructions. */
   html[data-hhr-ficha-theme="compact"] #procedureOrderEntrySection table:not(:is(dialog, [role=dialog], table) *) > thead > tr {
     > :nth-child(1) { inline-size:14%; }
     > :is(:nth-child(2), :nth-child(5)) { inline-size:8.5%; }
     > :nth-child(3) { inline-size:10%; }
     > :nth-child(4) { inline-size:10.5%; }
-    > :nth-child(6) { inline-size:auto; }
+    > :nth-child(6) { inline-size:41%; }
   }
   /* Diagnóstico ends its row where every other table ends it: its tools on the same vertical line. Its cells keep the
      padding the view gives them; their content steps in. */

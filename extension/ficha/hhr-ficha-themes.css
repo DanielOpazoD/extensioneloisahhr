@@ -13,9 +13,7 @@
     :is([data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
       padding:6px var(--hhr-ficha-inset) !important;
       > :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root) { padding-inline:0 !important; }
-      :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) {
-        padding-block:1px !important;
-      }
+      :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) { padding-block:1px !important; }
     }
     [data-hhr-reading="vital-tile"] { border-radius:2px !important; }
     [data-hhr-reading="vitals"] .MuiCardContent-root > p { margin-block:3px !important; font-size:var(--hhr-ficha-text-body); line-height:1.4; }
@@ -61,8 +59,7 @@
     font-weight:400; font-variant-numeric:tabular-nums;
   }
   /* What each measurement holds is said on it by the view (data-hhr-vital-cell), not asked with :has(). */
-  html[data-hhr-ficha-theme="compact"] [data-hhr-reading="vitals"] {
-    --hhr-ficha-tile-y:1px;
+  html[data-hhr-ficha-theme="compact"] [data-hhr-reading="vitals"] { --hhr-ficha-tile-y:1px;
     > .MuiCardHeader-root > .MuiCardHeader-content {
       display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px;
     }
@@ -443,30 +440,33 @@
     }
     /* The state of a diagnosis, of a procedure or of an examination order is a native select. It keeps its
        arrow and its menu, at the height of a line of its table. */
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection) td .MuiInputBase-root:has([role="combobox"]) {
+    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td .MuiInputBase-root:has([role="combobox"]) {
       block-size:auto; min-block-size:26px; font-size:var(--hhr-ficha-text-body);
       [role="combobox"] { min-block-size:0; padding-block:3px; }
     }
     /* At rest it reads as the text of its column: no box and no arrow, its word on the reading edge of the cell.
        Pointed at, or with the keyboard on its row, it shows its box and its arrow again, in the same place: the
        word does not move. Open, it keeps them. Eloísa's select, its menu and what it writes do not change. */
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection) td .MuiInputBase-root:has([role="combobox"]):not([data-hhr-state-box]) {
+    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection)
+      td .MuiInputBase-root:has([role="combobox"]):not([data-hhr-state-box]) {
       margin-inline-start:-6px; background:transparent;
       [role="combobox"] { padding-inline-start:6px; color:var(--hhr-ficha-ink); }
     }
     /* Written from the select to its siblings, and the arrow shown with visibility: an opacity that follows the
        focus of the row changed the order Chrome gives the Tab key in the round (measured 27-11-2026). */
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection) td [role="combobox"] {
+    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [role="combobox"] {
       ~ .MuiOutlinedInput-notchedOutline { border-color:transparent; transition:none; }
       ~ .MuiSelect-icon { visibility:hidden; }
     }
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection) :is(tr:hover, tr:focus-within) td [role="combobox"],
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection) td [role="combobox"][aria-expanded="true"] {
+    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection)
+      :is(tr:hover, tr:focus-within) td [role="combobox"],
+    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [role="combobox"][aria-expanded="true"] {
       ~ .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line,#c4d8d1) !important; }
       ~ .MuiSelect-icon { visibility:visible; color:var(--hhr-ficha-action); }
     }
     @media (forced-colors:active) {
-      :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection) td [role="combobox"] ~ .MuiSelect-icon { visibility:visible; }
+      :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection)
+        td [role="combobox"] ~ .MuiSelect-icon { visibility:visible; }
     }
     /* In Procedimientos and Solicitud de examen it takes the width of its longest state, not a third of the table. */
     :is(#procedureEntrySection,#diagnosisTestEntrySection) td {

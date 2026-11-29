@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.285
+
+- **Corregido: en Órdenes de atención, el estado («Solicitada») mostraba la caja de su selector en reposo.** Ahora se lee como etiqueta, igual que en las demás tablas. La caja aparece al apuntar la fila.
+- **Corregido: en Órdenes de atención, «Indicaciones» volvía a quedar angosta.** En la página real, el ajuste de la 0.48.283 anulaba el 40 % que la vista ya le reservaba. Ahora tiene un 41 % explícito.
+- Ambos errores los encontró una prueba nueva que monta la vista sobre la estructura de un Resumen médico real con texto sintético. La genera `scripts/fixtures/from-saved.mjs` desde una página guardada, con una verificación de que no queda ningún dato del original.
+
 ## 0.48.284
 
 - **Sin cambios visibles.** Es un cambio interno para mantener la extensión con más facilidad:
