@@ -405,3 +405,28 @@ it('distingue un aviso de permiso de una sección vacía y vuelve al formato nat
   expect(document.querySelector('[data-hhr-ficha-theme],[data-hhr-reading],[data-hhr-ficha-primary]')).toBeNull();
   expect(document.querySelector('section p').textContent).toBe('No tiene permiso para visualizar');
 });
+
+it('nombra en main solo la vista a la vista: al volver al Resumen y ante el nombre que dejó otra copia', () => {
+  document.body.innerHTML = '<main><div class="MuiTabs-root">' +
+    '<button role="tab" id="encounter-event-tab-summary" aria-selected="false">Resumen</button>' +
+    '<button role="tab" id="encounter-event-tab-discharge" aria-selected="true">Alta</button></div></main>';
+  const main = document.querySelector('main');
+  const [summary, discharge] = document.querySelectorAll('[role="tab"]');
+  presentation = globalThis.HhrNativeFichaPresentation.create();
+  presentation.refresh('1', 'compact');
+  expect(main.getAttribute('data-hhr-ficha-view')).toBe('discharge');
+  discharge.setAttribute('aria-selected', 'false'); summary.setAttribute('aria-selected', 'true');
+  presentation.refresh('1', 'compact');
+  expect(main.hasAttribute('data-hhr-ficha-view')).toBe(false);
+  // A copy of the extension that left without cleaning up named the view; this one did not.
+  main.setAttribute('data-hhr-ficha-view', 'discharge');
+  presentation.refresh('1', 'compact');
+  expect(main.hasAttribute('data-hhr-ficha-view')).toBe(false);
+  main.setAttribute('data-hhr-ficha-view', 'discharge');
+  presentation.refresh('1', 'off');
+  expect(main.hasAttribute('data-hhr-ficha-view')).toBe(false);
+  summary.setAttribute('aria-selected', 'false'); discharge.setAttribute('aria-selected', 'true');
+  presentation.refresh('1', 'compact');
+  presentation.dispose(); presentation = null;
+  expect(main.hasAttribute('data-hhr-ficha-view')).toBe(false);
+});

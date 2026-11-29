@@ -604,7 +604,8 @@
   };
 
   const updateOperationsBarPosition = bar => {
-    if (!bar) return;
+    // An answer that arrives after this copy left must not put its bar back in the page.
+    if (!bar || !active) return;
     const worklistLayout = document.querySelector('[data-hhr-worklist-layout]');
     const waitingForWorklist = !worklistLayout && worklistPresentation?.isWorklist(window.location.pathname);
     bar.toggleAttribute('data-hhr-ops-awaiting-layout', Boolean(waitingForWorklist));
@@ -685,6 +686,7 @@
     if (Date.now() - (bar.__hhrReleaseAskedAt || 0) < 60 * 60_000) return;
     bar.__hhrReleaseAskedAt = Date.now();
     sendMessage({ type: runtimeMessages.EXTENSION_RELEASE_STATUS }).then(status => {
+      if (!active) return;
       const button = barPart(bar, '.hhr-ops-update');
       if (!button) return;
       const available = status?.available === true;
@@ -976,45 +978,35 @@
     if (!document.hidden) scheduleEnsureButton();
   };
   document.addEventListener('visibilitychange', onVisibilityChange);
-  globalThis.__hhrPrescriptionPrintRuntime = {
-    dispose: () => {
-      const modal = document.getElementById(MODAL_ID);
-      if (modal) {
-        const guard = getClinicalGuard(modal);
-        if (guard.pending.size || guard.dirty.size) return false;
-      }
-      active = false;
-      cancelAnimationFrame(presenting);
-      lateFrame?.disconnect();
-      document.removeEventListener('click', onWorklistPrint, true);
-      document.removeEventListener('click', onWorklistEdit, true);
-      document.removeEventListener('click', onWorklistCopyRun, true);
-      observer.disconnect();
-      window.removeEventListener('popstate', scheduleEnsureButton);
-      window.removeEventListener('hashchange', scheduleEnsureButton);
-      window.removeEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('focus', scheduleEnsureButton);
-      window.removeEventListener('pageshow', scheduleEnsureButton);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      try { chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage); } catch (_error) {}
-      connectionCenterRuntime.dispose();
-      evolutionAuthors.clear();
-      patientSwitcher?.clear();
-      historyNavigation?.dispose();
-      stopTheme();
-      textObserver.disconnect();
-      viewSwitch.dispose();
-      nativePresentation?.dispose();
-      careExecution.clear();
-      worklistPresentation?.dispose();
-      modal?.__hhrDocumentPreview?.dispose();
-      modal?.__hhrPanel?.dispose();
-      [BUTTON_ID, INDICATIONS_BUTTON_ID, OPERATIONS_BAR_ID, MODAL_ID, NOTICE_HOST_ID]
-        .forEach(id => document.getElementById(id)?.remove());
-      return true;
-    },
+  // A copy superseded by a newer one owns nothing by id any more (the newer one cleared it before claiming
+  // and does not claim over a Centro with edits): it returns only what it marked (watchSupersession).
+  const dispose = ({ superseded = false } = {}) => {
+    const modal = superseded ? null : document.getElementById(MODAL_ID);
+    if (modal) {
+      const guard = getClinicalGuard(modal);
+      if (guard.pending.size || guard.dirty.size) return false;
+    }
+    active = false;
+    uiLifecycle.runEach([
+      stopSupersession, () => cancelAnimationFrame(presenting), () => lateFrame?.disconnect(), () => observer.disconnect(),
+      () => [onWorklistPrint, onWorklistEdit, onWorklistCopyRun].forEach(listener => document.removeEventListener('click', listener, true)),
+      () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
+        .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
+      () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
+      () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
+      () => connectionCenterRuntime.dispose(), () => evolutionAuthors.clear(), () => patientSwitcher?.clear(),
+      () => historyNavigation?.dispose(), stopTheme, () => textObserver.disconnect(), () => viewSwitch.dispose(),
+      () => nativePresentation?.dispose(), () => careExecution.clear(),
+      () => worklistPresentation?.dispose(),
+      () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
+      () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)
+        : [BUTTON_ID, INDICATIONS_BUTTON_ID, OPERATIONS_BAR_ID, MODAL_ID, NOTICE_HOST_ID].forEach(id => document.getElementById(id)?.remove()),
+    ]);
+    return true;
   };
+  const runtime = { dispose: () => dispose() };
+  const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
+  globalThis.__hhrPrescriptionPrintRuntime = runtime;
   scheduleEnsureButton();
   };
   initialize();

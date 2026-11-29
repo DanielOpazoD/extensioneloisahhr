@@ -399,6 +399,47 @@ assert.ok(
   "HHR_EXTENSION_IDLE_WAIT_MS must be between 0 and 180000",
 );
 
+// Opened while the worker is still installing, a Ficha gets the copy Chrome injects from the manifest and
+// the one the worker re-injects into open tabs. Only the last one stays: one bar, its own (28-11-2026).
+const operationsBars = page => page.evaluate(() => ({
+  bars: [...document.querySelectorAll("#hhr-clinical-operations-bar")].map(bar => bar.dataset.hhrUiInstance),
+  active: document.documentElement.dataset.hhrUiActiveInstance,
+}));
+const settledOperationsBar = async (page, previous) => {
+  await page.waitForFunction(previous => {
+    const bars = document.querySelectorAll("#hhr-clinical-operations-bar");
+    const active = document.documentElement.dataset.hhrUiActiveInstance;
+    return active && active !== previous && bars.length === 1 && bars[0].dataset.hhrUiInstance === active;
+  }, previous, { timeout: 20_000 });
+  // An older copy answered late and put its bar back: that is what this looks for.
+  await page.waitForTimeout(1_500);
+  const state = await operationsBars(page);
+  assert.deepEqual(state.bars, [state.active], "Two copies of the extension left their bars in the Ficha");
+  return state.active;
+};
+const verifyInstallRace = async context => {
+  const pattern = "https://fichamedico.rayensalud.cl/**";
+  const handler = route => route.fulfill(route.request().url().includes("/api/")
+    ? { status: 401, contentType: "application/json", body: "{}" }
+    : { status: 200, contentType: "text/html", body: minimalFixtureHtml("Ficha durante la instalacion") });
+  await context.route(pattern, handler);
+  const page = await context.newPage();
+  try {
+    await page.goto("https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/22");
+    let active = await settledOperationsBar(page, null);
+    // The worker re-injects while it installs: wait until no newer copy claims the page.
+    for (let changed = true; changed;) {
+      await page.waitForTimeout(1_500);
+      const state = await operationsBars(page);
+      changed = state.active !== active;
+      if (changed) active = await settledOperationsBar(page, active);
+    }
+  } finally {
+    await page.close();
+    await context.unroute(pattern, handler);
+  }
+};
+
 const runtimeErrors = [];
 const context = await chromium.launchPersistentContext("", {
   channel: "chromium",
@@ -439,6 +480,7 @@ try {
   await context.route(releaseApi, route => route.fulfill({
     status: available ? 200 : 403, headers: { "access-control-allow-origin": "*" }, json: releaseFixture(published),
   }));
+  await verifyInstallRace(context);
   const statusPage = await context.newPage();
   statusPage.on("pageerror", (error) =>
     runtimeErrors.push(`status page: ${error.message}`),
@@ -786,6 +828,7 @@ try {
   await removeMainBridgeListener(context, page, "Ficha Medico");
   await removeMainBridgeListener(context, gestionCamasPage, "Gestion de Camas");
 
+  const barBeforeUpdate = (await operationsBars(page)).active;
   const extensionsPage = await context.newPage();
   await extensionsPage.goto("chrome://extensions/");
   const developerMode = extensionsPage.locator(
@@ -879,6 +922,9 @@ try {
     true,
     "A verified Ficha session must recover",
   );
+
+  // The reloaded copy runs in a new isolated world: the old one, which it cannot see, leaves on its claim.
+  await settledOperationsBar(page, barBeforeUpdate);
 
   const survivingDocuments = await Promise.all(
     [page, gestionCamasPage, hhrPage].map((fixturePage) =>

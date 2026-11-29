@@ -100,6 +100,16 @@ describe('modo Eloísa original', () => {
     button.click();
     expect(themes.setOriginal).not.toHaveBeenCalled();
   });
+  it('una copia anterior que se retira deja el estilo a la copia nueva que ya montó el suyo', () => {
+    const themes = {observe: vi.fn(() => () => {}), setOriginal: vi.fn()};
+    const older = globalThis.HhrViewSwitch.mount({themes});
+    const newer = globalThis.HhrViewSwitch.mount({themes});
+    older.dispose();
+    expect(document.querySelectorAll('[data-hhr-view-switch]')).toHaveLength(1);
+    expect(document.getElementById('hhr-view-switch-style')).not.toBeNull();
+    newer.dispose();
+    expect(document.getElementById('hhr-view-switch-style')).toBeNull();
+  });
 });
 
 describe('script de las listas en la página', () => {

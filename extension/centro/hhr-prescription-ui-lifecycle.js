@@ -44,20 +44,44 @@
       observer.observe(root.document.documentElement, { childList: true, subtree: true });
       root.__hhrPrescriptionPrintWaiter = observer;
     };
+    // Every bar of another instance goes, not only the first one by id: an older copy that never
+    // learnt to leave (0.48.252 and before) could put its bar back after this one took the page.
     const takeBar = barId => {
-      let bar = root.document.getElementById(barId);
-      if (bar && bar.dataset.hhrUiInstance !== id) {
+      let own = null;
+      root.document.querySelectorAll(`[id="${barId}"]`).forEach(bar => {
+        if (bar.dataset.hhrUiInstance === id && !own) { own = bar; return; }
         const existing = modal();
         if (existing?.dataset.activeModule === 'connection') existing.remove();
         bar.remove();
-        bar = null;
-      }
-      return bar;
+      });
+      return own;
+    };
+    const ACTIVE = 'data-hhr-ui-active-instance';
+    // After an extension reload the new copy may run in another isolated world, where this one's
+    // runtime is not visible: the page attribute it claims is the signal to leave. The observer
+    // answers in the same task as the claim, before the new copy presents anything.
+    const watchSupersession = onSuperseded => {
+      const page = root.document.documentElement;
+      let done = false;
+      const observer = new MutationObserver(() => {
+        const current = page.getAttribute(ACTIVE);
+        if (done || !current || current === id) return;
+        done = true;
+        observer.disconnect();
+        onSuperseded();
+      });
+      observer.observe(page, { attributes: true, attributeFilter: [ACTIVE] });
+      return () => { done = true; observer.disconnect(); };
     };
     return Object.freeze({
-      version, preparePrevious, waitForModalClosure, takeBar,
+      version, preparePrevious, waitForModalClosure, takeBar, watchSupersession,
       claim: () => { root.document.documentElement.dataset.hhrUiActiveInstance = id; },
       owns: () => root.document.documentElement.dataset.hhrUiActiveInstance === id,
+      ownsBar: bar => bar?.dataset.hhrUiInstance === id,
+      removeOwnBars: barId => root.document.querySelectorAll(`[id="${barId}"]`)
+        .forEach(bar => { if (bar.dataset.hhrUiInstance === id) bar.remove(); }),
+      // An orphaned copy (its extension reloaded) may find chrome.* gone: each step runs on its own.
+      runEach: steps => steps.forEach(step => { try { step(); } catch (_error) {} }),
       markBar: bar => {
         bar.dataset.hhrUiInstance = id;
         bar.dataset.hhrUiBuildVersion = version;
