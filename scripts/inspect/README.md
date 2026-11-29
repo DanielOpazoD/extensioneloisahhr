@@ -1,0 +1,16 @@
+# Herramientas de inspección
+
+Responden «¿cómo se ve la página ahora?» antes y después de un cambio, para una persona o una IA, sin datos reales.
+Las cuatro primeras abren el Resumen sintético (`scripts/summary-visual-fixture.mjs`) con la vista de este árbol de
+trabajo; necesitan Playwright, como las capturas.
+
+| Herramienta | Qué responde | Ejemplo |
+| --- | --- | --- |
+| `axes.mjs` | Dónde empieza y termina cada columna de cada tabla y dónde cae su último ícono. `--eloisa-widths` da a las tablas los anchos que Eloísa les pone, que la página sintética no trae. | `node scripts/inspect/axes.mjs --width=1280 --eloisa-widths` |
+| `icons.mjs` | Cada botón con ícono: dónde está, su nombre al pasar el mouse, su caja, el tamaño y el color de su dibujo. | `node scripts/inspect/icons.mjs` |
+| `rules.mjs` | Qué reglas CSS dan a un elemento sus propiedades, en el orden en que el navegador las aplica, con `!important` a la vista. | `node scripts/inspect/rules.mjs '#procedureOrderEntry > .MuiCardHeader-root' padding-block` |
+| `saved.mjs` | Lo que Eloísa dibuja en las páginas que el responsable guardó: secciones, columnas y anchos, íconos y sus nombres, estados, formas de las fechas, la barra verde. | `node scripts/inspect/saved.mjs columns ~/Downloads/*.html` |
+
+`saved.mjs` nunca muestra lo que una página dice de un paciente: solo estructura y las palabras del vocabulario de
+Eloísa (títulos de sección, nombres de columna, estados). Cualquier otro texto se enmascara: las letras se leen W y
+las cifras 9. Las páginas guardadas quedan fuera del repositorio y no se copian a él.
