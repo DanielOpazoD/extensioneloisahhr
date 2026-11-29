@@ -7,6 +7,7 @@
   - La etiqueta «Antimic» de los fármacos se lee «ATB». El lector de pantalla sigue diciendo «Antimic».
   - El ícono de archivar de Observaciones de entrega de turno mide 18 px, como el de Alertas.
   - En Signos vitales, la antigüedad de una medición anterior («4h») se lee más pequeña (11 px) y sin negrita.
+  - El ícono de rongorongo que abre la ficha desde las listas de pacientes mide 24 px en vez de 16, para que su dibujo se distinga.
   - En Solicitud de examen, las columnas cortas (Nro. orden, Estado orden, Fecha, Estado y Acciones) se ajustan a su contenido en una línea. El grupo, los exámenes y las observaciones se reparten el resto.
 
 ## 0.48.260

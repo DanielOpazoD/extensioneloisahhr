@@ -45,7 +45,7 @@ export async function verifyRoundReturn(context, origin) {
       if (back) {
         const action = row.locator('[data-hhr-rongorongo-link]');
         assert.ok((await action.boundingBox()).height >= 32);
-        assert.equal(await action.locator('.hhr-rongorongo-icon').evaluate(icon => icon.offsetWidth), 16);
+        assert.equal(await action.locator('.hhr-rongorongo-icon').evaluate(icon => icon.offsetWidth), 24);
       }
       console.info('[ronda] ' + tab + ': búsqueda, fila, foco y cambio de cama verificados');
     } finally {
