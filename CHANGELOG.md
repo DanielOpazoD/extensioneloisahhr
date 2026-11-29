@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.48.278
+
+Un mismo lenguaje en cuatro detalles (pedido del responsable):
+
+- **Un solo formato de tiempo.**
+  - La antigüedad se dice igual en toda la ficha: «hace 35 min», «hace 2 h», «hace 3 d». Así se leen ahora las alertas (antes «2 horas»), cada signo vital (antes «4h» o «50min») y el título de Signos vitales.
+  - Una firma de hoy o de ayer dice «hoy · 09:12» o «ayer · 21:40», con la fecha exacta al pasar el mouse. Un día anterior conserva su fecha completa. El día es el de Isla de Pascua.
+- **Los estados son una misma etiqueta en todas las tablas.**
+  - «Confirmado», «Sospecha», «Solicitada», «Realizada», «Solicitado», «Ingresada»… se ven como la etiqueta de Régimen.
+  - Un estado que se puede cambiar conserva su menú: la flecha aparece al apuntar la fila, sin mover la palabra, y sigue igual de fácil de pulsar (24 px).
+  - Solo lo que pide atención lleva color cálido: suspendido, anulado, rechazado, pendiente y «Tratamiento sin validar».
+- **Tamaño de letra en Centro HHR · Ajustes.** «Compacta», como hasta ahora, o «Cómoda»: un punto más grande (13 → 14 px) y con más aire entre filas, para pantallas que se leen de lejos. La vista «Eloísa original» no cambia.
+- **Los avisos de la extensión, en un mismo tono.** Cuando no se puede leer la lista de pacientes, las evoluciones o una lista de Gestión de cuidados, el aviso dice el motivo con palabras («Sin sesión de Eloísa.»), en el tono cálido de lo que pide atención, y ofrece «Reintentar». Cada aviso aparece donde ocurrió la falla.
+
 ## 0.48.277
 
 - **Un solo juego de íconos en la ficha** (pedido del responsable: el mismo tamaño, trazo y color en todas las tarjetas).
