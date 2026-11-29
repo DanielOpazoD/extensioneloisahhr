@@ -496,7 +496,7 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
   console.log(JSON.stringify({width, tableWidth:table.width, instructionsWidth:instructions.width, orderAction:action, firstCellHover:hover[0].shadow,
     lastCellFocus:focus.at(-1).shadow, firstCellFocus:focus[0].shadow}));
   if (verifyLayout) {
-    assert.ok(instructions.width >= 0.40 * table.width - 1, 'Las indicaciones deben conservar el ancho reservado');
+    assert.ok(instructions.width >= 0.40 * table.width - 1, 'Las indicaciones deben conservar el ancho reservado (DEC-005)');
     for (const cell of await rows.locator('td:nth-child(6)').all()) {
       assert.ok(await cell.evaluate(el => {
         const range = document.createRange();
