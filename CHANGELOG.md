@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.280
+
+- **El paciente en la barra verde, con jerarquía.** El nombre va primero y más grande. Debajo, en una línea y más pequeño: RUN, ubicación, fecha de ingreso y horas. El RUN se copia con un clic (o con Enter) y dice «Copiado».
+- **La carga dibuja la forma de lo que viene.** Mientras Eloísa carga:
+  - la evolución muestra líneas de texto;
+  - los signos vitales muestran dos filas de valores cortos;
+  - las alertas y el diagnóstico muestran filas.
+
+  Los demás apartados conservan su única línea, porque muchos llegan vacíos y la página no debe encogerse después. Todos los marcadores respiran despacio, salvo si el sistema pide menos movimiento.
+- **Un mismo ritmo de espacios.** El título de cada tarjeta empieza a 8 px de su borde en Diagnóstico, Signos vitales, Fármacos, Indicaciones libres, Órdenes de atención (antes a 2 px) y Balance hídrico (antes a 12 px). Reposo y Régimen tienen las mismas esquinas que las demás tarjetas. La separación entre tarjetas ya era de 12 px en todas.
+
 ## 0.48.279
 
 Tres ideas aceptadas por el responsable:
