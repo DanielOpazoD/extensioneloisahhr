@@ -123,7 +123,7 @@
   const unrecognizedViews = { 'Resumen': 'el Resumen', 'Plan de tratamiento': 'el Plan de tratamiento' };
   document.addEventListener('hhr-view-unrecognized', event => {
     const view = unrecognizedViews[event.detail];
-    if (!view) return;
+    if (!view || !uiLifecycle.owns()) return; // Every copy hears the event: the one that owns the page says it.
     showPageNotice(`La vista Compacta no reconoció ${view} de esta ficha y lo muestra como lo dibuja Eloísa. Puede que Eloísa haya cambiado su página.`,
       { title: 'Vista Compacta', duration: 9000 });
   });
@@ -994,10 +994,9 @@
         .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
       () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
       () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
-      () => connectionCenterRuntime.dispose(), () => evolutionAuthors.clear(), () => patientSwitcher?.clear(),
-      () => historyNavigation?.dispose(), stopTheme, () => textObserver.disconnect(), () => viewSwitch.dispose(),
-      () => nativePresentation?.dispose(), () => careExecution.clear(),
-      () => worklistPresentation?.dispose(),
+      () => connectionCenterRuntime.dispose(), stopTheme, () => textObserver.disconnect(), // A superseded copy leaves the marks: the newer one set them too.
+      ...(superseded ? [] : [() => evolutionAuthors.clear(), () => patientSwitcher?.clear(), () => historyNavigation?.dispose(),
+        () => viewSwitch.dispose(), () => nativePresentation?.dispose(), () => careExecution.clear(), () => worklistPresentation?.dispose()]),
       () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
       () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)
         : [BUTTON_ID, INDICATIONS_BUTTON_ID, OPERATIONS_BAR_ID, MODAL_ID, NOTICE_HOST_ID].forEach(id => document.getElementById(id)?.remove()),
@@ -1008,6 +1007,7 @@
   const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
   globalThis.__hhrPrescriptionPrintRuntime = runtime;
   scheduleEnsureButton();
+  [400, 1500].forEach(delay => window.setTimeout(() => { if (active && uiLifecycle.owns()) { stale = true; scheduleEnsureButton(); } }, delay));
   };
   initialize();
 })();
