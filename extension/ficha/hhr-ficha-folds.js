@@ -19,14 +19,14 @@
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError || !answer?.ok ? null : answer));
     } catch (_error) { resolve(null); }
   });
-  let folds = null, asked = false, lastMain = null, marked = new Map();
+  let folds = null, asked = false, lastMain = null;
+  const marks = globalThis.HhrFichaMarks.owner('folds');
 
   function load() {
     if (asked) return;
     asked = true;
     ask({ action: 'folds' }).then(answer => { folds = new Set(answer?.folds || []); if (lastMain?.isConnected) apply(lastMain); });
   }
-  const set = (el, name, value) => { if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
   // A card that can fold: its section, the title it has, and the rows of its table.
   function cards(main) {
     const found = [];
@@ -41,7 +41,8 @@
   }
   function apply(main) {
     lastMain = main;
-    const next = new Map();
+    const set = marks.set;
+    marks.begin();
     if (main) {
       load();
       for (const { id, section, title, rows } of cards(main)) {
@@ -52,17 +53,12 @@
         set(title, 'title', folded ? 'Desplegar' : 'Plegar');
         set(title, 'data-hhr-fold-title', id);
         // «Fármacos (14)» already says how many: its count is not said twice.
-        if (/\(\d+\)\s*$/.test(title.textContent)) title.removeAttribute('data-hhr-fold-count'); else set(title, 'data-hhr-fold-count', String(rows));
-        if (folded) set(section, 'data-hhr-folded', ''); else section.removeAttribute('data-hhr-folded');
-        next.set(title, section);
+        set(title, 'data-hhr-fold-count', /\(\d+\)\s*$/.test(title.textContent) ? null : String(rows));
+        set(section, 'data-hhr-folded', folded ? '' : null);
       }
     }
-    for (const [title, section] of marked) {
-      if (next.has(title)) continue;
-      for (const name of ['role', 'tabindex', 'aria-expanded', 'title', 'data-hhr-fold-title', 'data-hhr-fold-count']) title.removeAttribute(name);
-      section.removeAttribute('data-hhr-folded');
-    }
-    marked = next;
+    // What is not marked in this pass is given back as Eloísa had it (ficha/hhr-ficha-marks.js).
+    marks.end();
   }
   function toggle(title) {
     const id = title.getAttribute('data-hhr-fold-title');
@@ -82,4 +78,5 @@
   }, true);
 
   globalThis.HhrFichaFolds = Object.freeze({ apply, clear: () => apply(null), reset: () => { apply(null); folds = null; asked = false; } });
+  globalThis.HhrFichaMarks.pass('folds', apply, () => apply(null));
 })();

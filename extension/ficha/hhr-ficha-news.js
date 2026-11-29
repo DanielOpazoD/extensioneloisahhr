@@ -58,13 +58,13 @@
     } catch (_error) { resolve(null); }
   });
 
-  let visit = null, lastMain = null, marked = new Set();
+  let visit = null, lastMain = null;
+  const marks = globalThis.HhrFichaMarks.owner('news');
   // The mark follows what is new now: a row that is no longer new, or no longer there, gives it back.
   function draw(elements) {
-    const next = new Set(elements);
-    for (const el of marked) if (!next.has(el)) el.removeAttribute('data-hhr-new');
-    for (const el of next) if (!el.hasAttribute('data-hhr-new')) el.setAttribute('data-hhr-new', '');
-    marked = next;
+    marks.begin();
+    for (const el of elements) marks.set(el, 'data-hhr-new', '');
+    marks.end();
   }
   // The fingerprints of what this visit shows are written once the page settles, when it is left and when another
   // ficha is opened: what was written while you looked at it is not new the next time.
@@ -117,4 +117,5 @@
   const clear = () => { draw([]); lastMain = null; };
 
   globalThis.HhrFichaNews = Object.freeze({ read, clear, items, print, reset: () => { clear(); visit = null; } });
+  globalThis.HhrFichaMarks.pass('news', main => read(main), clear);
 })();

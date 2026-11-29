@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.286
+
+- **Sin cambios visibles.** Es un cambio interno: una sola forma de marcar la página de Eloísa (`ficha/hhr-ficha-marks.js`).
+  - Cada módulo dice qué marca en cada pasada, y lo que deja de marcar vuelve solo a como Eloísa lo tenía. Si el atributo era de Eloísa, se restaura su valor original; antes, algunos módulos lo borraban.
+  - Las pasadas de los módulos corren una vez y cada una por su cuenta: si una falla, las demás siguen.
+  - Ya usan esta forma «lo nuevo desde tu visita», las tarjetas plegables y la barra del paciente.
+
 ## 0.48.285
 
 - **Corregido: en Órdenes de atención, el estado («Solicitada») mostraba la caja de su selector en reposo.** Ahora se lee como etiqueta, igual que en las demás tablas. La caja aparece al apuntar la fila.
