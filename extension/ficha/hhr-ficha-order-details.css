@@ -8,8 +8,8 @@
     [data-hhr-reading="order-disclosure"] { display:none !important; }
     .MuiChip-root[data-hhr-reading^="order-marker-"] {
       background:var(--hhr-marker-surface) !important; color:var(--hhr-marker-ink) !important;
-      border:0 !important; border-inline-start:2px solid currentColor !important; border-radius:0 !important;
-      box-shadow:none !important; margin-inline-start:6px !important; padding:0 3px !important;
+      border:1px solid color-mix(in srgb, currentColor 30%, transparent) !important; border-radius:4px !important;
+      box-shadow:none !important; margin-inline-start:6px !important; padding:0 4px !important;
       height:auto !important; min-height:0; font:600 .75rem/1.35 var(--hhr-ficha-sans);
       > .MuiChip-label { padding:0 !important; }
       &:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
@@ -20,7 +20,7 @@
       display:block !important;
       > .MuiStack-root { display:inline-flex !important; flex-wrap:wrap; vertical-align:baseline; gap:4px; }
     }
-    [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:#704200; --hhr-marker-surface:#fff4dd; }
+    [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:#704200; --hhr-marker-surface:#fffaf0; }
     [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e8f5f1; }
     /* «Antimic» reads «ATB», as the team writes it (owner, 28-11-2026); Eloísa's word stays for a screen reader. */
     [data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
@@ -37,5 +37,13 @@
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(7), :nth-child(8)) { width:1%; white-space:nowrap; }
+  }
+}
+
+/* Órdenes de atención: each column but the professional and the instructions is centred (owner, 28-11-2026).
+   Eloísa's columns, read on the page: Profesional, Estado, Fecha, Asignado, Motivo, Indicaciones, Acciones. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,[data-hhr-reading="care-orders"]) table:not(:is(dialog,[role=dialog],table) *) {
+    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { text-align:center; }
   }
 }

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.264
+
+- Ajustes pedidos por el responsable, en la ficha médica y en la de Gestión de cuidados:
+  - La barra de la extensión queda debajo de los diálogos de Eloísa (z-index 1250) y ya no tapa el encabezado de Evolución ni de Valoración.
+  - El editor de Evolución y de Valoración se ajusta a la ventana: a lo más 86 % de alto y 56 rem de ancho, con su texto a 14 px.
+  - La fila activa de las tablas de órdenes se marca con una franja de fondo suave, sin el borde verde.
+  - La etiqueta SOS es más sutil: borde completo, fino y redondeado, en vez de una línea al comienzo.
+  - En Órdenes de atención, Estado, Fecha, Asignado, Motivo y Acciones van centrados.
+  - En Diagnóstico, la columna ENO ya no se muestra, y cada diagnóstico se lee completo, sin la flecha de «Ver más».
+
 ## 0.48.263
 
 - Corrige la ficha de Gestión de cuidados sin Valoración. Antes de la primera valoración, Eloísa dibuja la tarjeta «Valoración» (`#evolution`) sola, sin la sección que la rodea cuando hay notas. La vista Compacta no encontraba la nota, no armaba el Resumen y avisaba «La vista Compacta no reconoció el Resumen de esta ficha». Ahora también reconoce la nota por `#evolution`. Se comprobó sobre una ficha real guardada por el responsable: con la corrección, el Resumen se arma completo. No se tomaron capturas de esa página porque contiene datos del paciente.

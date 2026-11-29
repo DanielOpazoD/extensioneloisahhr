@@ -101,11 +101,12 @@ export async function captureAdmissionRound(page, directory, width, verify) {
       const style = getComputedStyle(marker);
       const ink = luminance(style.color), surface = luminance(style.backgroundColor);
       return {height:mark.height, inline:mark.top < name.bottom - 2 && mark.bottom > name.top + 2,
-        gap:mark.left - name.right, rule:style.borderInlineStartWidth, contrast:(surface + .05) / (ink + .05)};
+        gap:mark.left - name.right, rule:[style.borderTopWidth, style.borderInlineStartWidth].join(' '), contrast:(surface + .05) / (ink + .05)};
     });
     assert.ok(metrics.height > 0 && metrics.height <= 22, 'El marcador tiene altura de texto');
     assert.ok(!metrics.inline || (metrics.gap >= 5 && metrics.gap <= 7), 'La marca deja entre 5 y 7 px desde el nombre');
-    assert.equal(metrics.rule,'2px');
+    // A marker is a quiet tag with a whole border (owner, 28-11-2026), not a rule at its start.
+    assert.equal(metrics.rule,'1px 1px');
     assert.ok(metrics.contrast >= 4.5, 'El texto de cada marca mantiene contraste con su propia superficie');
   }
 
