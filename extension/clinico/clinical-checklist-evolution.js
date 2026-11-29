@@ -27,6 +27,9 @@
     const style = getComputedStyle(el);
     return style.visibility !== 'hidden' && style.display !== 'none';
   };
+  // A tool of the evolution card the view moved into Eloísa's ⋮ (ficha/hhr-ficha-evolution-authors.js) has no icon
+  // on the card, and is still the button that opens her editor.
+  const usable = el => visible(el) || (el.hasAttribute('data-hhr-evo-action') && el.isConnected && !el.disabled);
 
   const isShadowTextarea = el =>
     el instanceof HTMLTextAreaElement &&
@@ -84,10 +87,12 @@
   const findActionRow = card => {
     const cardActions = card.querySelector('.MuiCardActions-root');
     if (cardActions && visible(cardActions)) return cardActions;
+    // The tools the view moved into Eloísa's ⋮ still mark the row, and the launcher's own buttons never do: placed
+    // by them, it would chase itself on every pass.
     const buttons = Array.from(card.querySelectorAll('button,[role="button"]')).filter(
       el =>
-        visible(el) &&
-        !el.closest('.MuiCardHeader-root,.MuiCardHeader-action') &&
+        usable(el) &&
+        !el.closest('.MuiCardHeader-root,.MuiCardHeader-action,.hhr-checklist-launcher') &&
         !/^(?:leer|ver) (?:mas|menos)$/.test(normalize(el.textContent))
     );
     for (const btn of buttons) {
@@ -166,7 +171,7 @@
     const section = evolutionSection();
     if (!section || dialogs().length) return null;
     const buttons = Array.from(section.querySelectorAll('button:not(:disabled),[role=button]:not([aria-disabled=true])')).filter(
-      el => visible(el) && !el.closest('.MuiCardHeader-action') && !FORBIDDEN_ACTION.test(buttonText(el))
+      el => usable(el) && !el.closest('.MuiCardHeader-action,.hhr-checklist-launcher') && !FORBIDDEN_ACTION.test(buttonText(el))
     );
     const byLabel = buttons.filter(el => CREATE_LABEL.test(buttonText(el)));
     if (byLabel.length === 1) return byLabel[0];
@@ -179,7 +184,7 @@
     const row = findActionRow(card);
     if (row) {
       const iconButtons = Array.from(row.querySelectorAll('button:not(:disabled),[role=button]:not([aria-disabled=true])')).filter(
-        el => visible(el) && !buttonText(el) && el.querySelector('svg')
+        el => usable(el) && !buttonText(el) && el.querySelector('svg')
       );
       if (iconButtons.length === 2) return iconButtons[0];
     }
