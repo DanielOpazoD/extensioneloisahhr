@@ -8,7 +8,9 @@
  */
 (() => {
   'use strict';
-  const model = globalThis.HhrNurseTemplatesModel, fields = globalThis.HhrNurseTemplatesFields;
+  const model = globalThis.HhrNurseTemplatesModel, fields = globalThis.HhrNurseTemplatesFields, clinical = globalThis.HhrNurseTemplatesClinical;
+  const episode = () => /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/.exec(location.pathname)?.[1] || null;
+  const DATA_MS = 60_000, DATA_WAIT_MS = 6000;
   const OWNER = 'hhrTemplatesOwner', token = Math.random().toString(36).slice(2);
   const MAX_SHOWN = 8, FRESH_MS = 30_000;
   const TEXT_INPUT = 'input:not([type]), input[type="text"]';
@@ -126,8 +128,37 @@
       return view.linked ? 'Sincronizadas con tu cuenta HHR' + (view.pending ? ' · ' + view.pending + ' por enviar' : '') : 'Guardadas solo en este equipo';
     }
 
+    // This patient's data for the fields, read once a minute at most; what does not arrive in time stays unknown.
+    let patient = null;
+    function dataFor(encId) {
+      if (!encId) return Promise.resolve({});
+      if (patient?.encId !== encId || Date.now() - patient.at > DATA_MS) {
+        patient = { encId, at: Date.now(), promise: ask('fields', { encId }).catch(() => ({})) };
+      }
+      return Promise.race([patient.promise, new Promise(resolve => setTimeout(() => resolve({}), DATA_WAIT_MS))]);
+    }
+
+    // Signs without a time, and more than one measurement today: which one, the latest first.
+    function renderTimes() {
+      const today = model.clock().fecha;
+      head.textContent = '¿De qué toma de signos? · Enter usa la marcada';
+      list.replaceChildren(...state.matches.map((row, index) => {
+        const option = documentRef.createElement('li');
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(index === state.selected));
+        const title = documentRef.createElement('strong'), preview = documentRef.createElement('span');
+        title.textContent = (row.date === today ? row.time : row.date + ' ' + row.time) + (index === 0 ? ' · la última' : '');
+        preview.textContent = clinical.signsLine(row);
+        option.append(title, preview);
+        option.addEventListener('mousedown', event => { event.preventDefault(); choose(index); });
+        return option;
+      }));
+      place();
+    }
+
     function render() {
       if (!state) return;
+      if (state.stage === 'time') return renderTimes();
       const items = view?.items || [];
       state.matches = model.search(items, state.query, view?.usage).slice(0, MAX_SHOWN);
       state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
@@ -171,19 +202,39 @@
     function close() { state = null; panel.hidden = true; }
 
     function choose(index) {
+      if (state?.stage === 'time') return finish(state.pending, state.matches[index]?.order || null);
       const item = state?.matches[index];
-      if (!item) return;
+      if (!item || state.stage === 'reading') return;
       const { field } = state;
       const range = state.range || (isText(field) ? { start: field.selectionStart, end: field.selectionEnd } : null);
+      // The nurse's own fields first ({firma}); then the ficha fills the rest.
+      const body = clinical.expandOwn(item.body, clinical.ownFields(view?.items || []));
+      const current = state;
+      state.stage = 'reading';
+      head.textContent = 'Leyendo la ficha de este paciente…';
+      dataFor(episode()).then(data => {
+        if (state !== current) return;
+        const pending = { item, body, data, field, range: range || {} };
+        const today = model.clock().fecha, rows = (data.vitals || []).filter(row => row.date === today);
+        if (clinical.asksForTime(body) && rows.length > 1) {
+          Object.assign(state, { stage: 'time', matches: rows, selected: 0, pending });
+          render();
+        } else finish(pending, null);
+      });
+    }
+    function finish({ item, body, data, field, range }, chosen) {
       close();
-      insert(field, range || {}, model.fill(item.body, fields.read(documentRef)));
+      const values = clinical.resolver({ data, page: fields.read(documentRef), overrides: data.overrides || {}, chosen });
+      insert(field, range, model.fill(body, values));
       void ask('used', { id: item.id }).catch(() => {});
     }
 
     function openManager(body) {
       close();
       globalThis.HhrNurseTemplatesManager?.open({ body, anchor: chipField || documentRef.activeElement,
-        onChange: next => { view = next; loadedAt = Date.now(); } });
+        onChange: next => { view = next; loadedAt = Date.now(); },
+        // A value changed for this patient in «Campos de este paciente» goes in with the next template.
+        onClose: () => { patient = null; } });
     }
     shadow.querySelector('[data-act="save"]').addEventListener('mousedown', event => {
       event.preventDefault();

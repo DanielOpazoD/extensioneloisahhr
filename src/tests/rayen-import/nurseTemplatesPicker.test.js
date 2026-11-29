@@ -49,9 +49,9 @@ describe('plantillas de enfermería: «/» en los campos de Eloísa', () => {
     const runtime = globalThis.HhrNurseTemplatesRuntime;
     globalThis.HhrNurseTemplatesFirebase = { create: () => ({}) };
     globalThis.chrome = { storage: { local: { get: async () => ({}), set: async () => {} } }, runtime: { getURL: path => 'chrome-extension://x/' + path } };
-    const route = runtime.forWorker(async () => ({ error: 'sin sesión' }));
+    const route = runtime.forWorker({ resolveSession: async () => ({ error: 'sin sesión' }) }, () => false);
     expect(await route({ action: 'list' }, {})).toEqual({ ok: false, error: 'Inicia sesión en Eloísa para usar tus plantillas.' });
-    const broken = runtime.forWorker(async () => { throw new TypeError('x is undefined'); });
+    const broken = runtime.forWorker({ resolveSession: async () => { throw new TypeError('x is undefined'); } }, () => false);
     expect((await broken({ action: 'list' }, {})).error).toBe('No se pudieron leer tus plantillas. Inténtalo de nuevo.');
     delete globalThis.chrome;
   });
