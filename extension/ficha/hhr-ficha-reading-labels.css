@@ -294,6 +294,24 @@
   }
 }
 
+/* What is new since your last visit on this computer (owner, 29-11-2026): a small dot in the green of the view at
+   the start of a row of Fármacos or Indicaciones libres, of an alert, and before the title of the evolution. It goes
+   once it is pointed at or reached with the keyboard. Marked by ficha/hhr-ficha-news.js. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
+    :is(tr[data-hhr-new] > :first-child, #alertEntrySection [data-hhr-new]) { position:relative; }
+    :is(tr[data-hhr-new] > :first-child, #alertEntrySection [data-hhr-new])::before {
+      content:''; position:absolute; inset-inline-start:1px; inset-block-start:50%; inline-size:6px; block-size:6px; margin-block-start:-3px;
+      border-radius:50%; background:var(--hhr-ficha-accent);
+    }
+    #evolution[data-hhr-new] .MuiCardHeader-title::before {
+      content:''; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px; border-radius:50%;
+      background:var(--hhr-ficha-accent); vertical-align:middle;
+    }
+    @media (forced-colors:active) { [data-hhr-new]::before, [data-hhr-new] .MuiCardHeader-title::before { forced-color-adjust:none; background:Highlight; } }
+  }
+}
+
 /* One way of saying how long ago (owner, 29-11-2026): «hace 2 h», «hace 3 d», as the signs and their tiles say it.
    Eloísa's words («2 horas») stay in the page. Marked in ficha/hhr-ficha-reading-labels.js. */
 @media screen {

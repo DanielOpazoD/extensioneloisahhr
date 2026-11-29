@@ -3,6 +3,7 @@
   const types = Object.freeze({
     CLINICAL_CHECKLIST: 'RAYEN_CLINICAL_CHECKLIST',
     NURSE_TEMPLATES: 'RAYEN_NURSE_TEMPLATES',
+    FICHA_MEMORY: 'RAYEN_FICHA_MEMORY',
     TREATMENT_VALIDATION: 'RAYEN_TREATMENT_VALIDATION',
     HHR_SESSION_CHANGED: 'RAYEN_HHR_SESSION_CHANGED', EXTENSION_HEALTH_REQUEST: 'RAYEN_EXTENSION_HEALTH_REQUEST',
     EXTENSION_RUNTIME_CONTEXT_REQUEST: 'RAYEN_EXTENSION_RUNTIME_CONTEXT_REQUEST',
@@ -85,6 +86,7 @@
     [types.NURSE_TEMPLATES]: {
       action: 'string', item: 'object?', id: 'string?', rut: 'string?', password: 'string?', encId: 'id?', field: 'string?', value: 'string?',
     },
+    [types.FICHA_MEMORY]: { action: 'string', encId: 'id', prints: 'array?', text: 'string?' },
     [types.GC_SESSION_CAPTURED]: { info: 'object' },
     [types.GC_CONNECT_REQUEST]: { renew: 'boolean?' },
     [types.SYNC_BUNDLE_REQUEST]: { requestId: 'string', dateStart: 'string', dateEnd: 'string' },

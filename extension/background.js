@@ -28,7 +28,7 @@ importScripts(
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
-  'fichamedico/treatment-validator-runtime.js',
+  'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js',
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',
@@ -361,8 +361,7 @@ const readAuthorizedSnapshot = sender =>
 const base64ToArrayBuffer = value => {
   const text = String(value || '').replace(/\s/g, '');
   if (!text || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) throw new Error('El PDF de alta recibido no es válido.');
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
+  const binary = atob(text); const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes.buffer;
 };
@@ -1085,6 +1084,7 @@ const runtimeMessageRoutes = Object.freeze({
   [RUNTIME_MESSAGES.TREATMENT_VALIDATION]: runtimeRoute(self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient,
     authorize: authorizeEpisode }).handle, 'No se pudo leer la validación.'),
   [RUNTIME_MESSAGES.NURSE_TEMPLATES]: runtimeRoute(self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode), 'Sin plantillas.'),
+  [RUNTIME_MESSAGES.FICHA_MEMORY]: runtimeRoute(self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode), 'Sin memoria.'),
   [RUNTIME_MESSAGES.RAPA_NUI_WEATHER]: runtimeRoute(self.HhrRapaNuiWeather.fetchForecast, 'Pronóstico no disponible.'),
   [RUNTIME_MESSAGES.DAILY_BIRTHS]: runtimeRoute(() => self.HhrDailyBirths.read(), 'Nacimientos no disponibles.'),
   [RUNTIME_MESSAGES.EXTENSION_RELEASE_STATUS]: runtimeRoute(releaseCheck.status, 'Versión publicada no disponible.'),

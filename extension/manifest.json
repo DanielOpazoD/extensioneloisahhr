@@ -290,6 +290,7 @@
         "ficha/hhr-ficha-vital-strip.js",
         "ficha/hhr-ficha-summary-density.js",
         "ficha/hhr-ficha-professional-name.js",
+        "ficha/hhr-ficha-news.js",
         "ficha/hhr-ficha-reading-labels.js",
         "ficha/hhr-ficha-round-layout.js",
         "ficha/hhr-ficha-care-plan.js",
@@ -331,7 +332,8 @@
         "plantillas/hhr-nurse-templates-manager.js",
         "plantillas/hhr-nurse-templates-picker.js",
         "plantillas/hhr-nurse-templates-entry.js",
-        "ficha/hhr-ficha-dialogs.js"
+        "ficha/hhr-ficha-dialogs.js",
+        "ficha/hhr-ficha-drafts.js"
       ],
       "css": [
         "ficha/hhr-ficha-tokens.css",
