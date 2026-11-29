@@ -354,6 +354,9 @@
           td:not(:nth-child(2)) { inline-size:1%; white-space:nowrap; }
           /* Its sixth column, ENO, is not read in the round (owner, 28-11-2026). */
           :is(th,td):nth-child(6) { display:none; }
+          /* Its tools end on the edge of every table of the summary (ficha/hhr-ficha-table-axes.css). */
+          /* Its cells keep the 7 px of the view; the tools step in to the reading edge the other tables give theirs. */
+          :is(th,td):last-child { inline-size:5.5rem; text-align:end; > * { margin-inline-end:calc(var(--hhr-round-inset, 16px) - 7px); } }
           td .MuiFormControl-root, td .MuiInputBase-root { min-inline-size:0; }
           td [role="combobox"] { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
