@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.263
+
+- Corrige la ficha de Gestión de cuidados sin Valoración. Antes de la primera valoración, Eloísa dibuja la tarjeta «Valoración» (`#evolution`) sola, sin la sección que la rodea cuando hay notas. La vista Compacta no encontraba la nota, no armaba el Resumen y avisaba «La vista Compacta no reconoció el Resumen de esta ficha». Ahora también reconoce la nota por `#evolution`. Se comprobó sobre una ficha real guardada por el responsable: con la corrección, el Resumen se arma completo. No se tomaron capturas de esa página porque contiene datos del paciente.
+
 ## 0.48.262
 
 - Corrige un error de la 0.48.258 a la 0.48.261. Al actualizar la extensión con Eloísa abierta, la ficha podía quedar sin la vista Compacta, con varios avisos «La vista Compacta no reconoció el Resumen de esta ficha». La copia anterior de la extensión, al retirarse, borraba las marcas que la copia nueva acababa de poner sobre los mismos nodos de Eloísa. Ahora la copia que se retira deja esas marcas. La copia nueva vuelve a presentar la página a los 0,4 s y a los 1,5 s de tomar el control, y solo ella muestra avisos, así que salen una vez y no una por copia.

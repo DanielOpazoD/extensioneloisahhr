@@ -547,3 +547,19 @@ it('says on the frame, on the line before it and on main what the sheet of the r
   expect(main.hasAttribute('data-hhr-round-page')).toBe(false);
   expect(original).toContain('id="vitalSignsEntry"');
 });
+
+it('arma la ronda de una ficha de cuidados sin Valoración, cuyo #evolution viene sin su sección (28-11-2026)', () => {
+  // Read on the page: before its first note, the nursing ficha draws the card #evolution alone in its column, with
+  // Alertas beside it and the handoff further down. Without it the round was not built and the view said so.
+  const card = '<div id="evolution" class="MuiPaper-root"><div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Valoración</span>' +
+    '</div><div class="MuiCardContent-root"><span class="MuiTypography-caption">Sin valoración registrada</span></div></div>';
+  document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+    '<div class="MuiGrid-item MuiGrid-grid-md-6">' + card + '</div>' +
+    slot('alertEntrySection', '<div class="MuiPaper-root">Alertas</div>') +
+    slot('shiftChangeEntrySection', '<div class="MuiPaper-root">Entrega</div>') + '</div></main>';
+  const main = document.querySelector('main');
+  layout.refresh(main);
+  expect(main.querySelector('[data-hhr-round="frame"]')).not.toBeNull();
+  expect(main.querySelector('[data-hhr-round="note"] #evolution')).not.toBeNull();
+  expect(main.querySelector('[data-hhr-round="handoff"] #shiftChangeEntrySection')).not.toBeNull();
+});
