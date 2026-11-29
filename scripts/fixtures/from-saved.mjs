@@ -67,6 +67,8 @@ const SAFE = new Set(['class', 'role', 'type', 'tabindex', 'width', 'colspan', '
   'aria-hidden', 'aria-labelledby', 'aria-controls', 'aria-checked', 'aria-selected', 'aria-disabled', 'viewbox', 'disabled', 'checked', 'for', 'id', 'href', 'style']);
 const NAMED = new Set(['aria-label', 'title', 'placeholder']);
 for (const el of doc.body.querySelectorAll('*')) {
+  // A node the extension marked (the page was saved with it on) loses the hint it gave it.
+  if ([...el.attributes].some(({ name }) => name.startsWith('data-hhr'))) el.removeAttribute('title');
   for (const { name, value } of [...el.attributes]) {
     const lower = name.toLowerCase();
     if (lower.startsWith('data-hhr') || (!SAFE.has(lower) && !NAMED.has(lower))) { el.removeAttribute(name); continue; }
@@ -96,8 +98,10 @@ for (let node = plainWalker.nextNode(); node; node = plainWalker.nextNode()) if 
 const STRUCTURE = ['class', 'data-testid', 'role', 'type', 'id', 'for', 'aria-labelledby', 'aria-controls', 'tabindex', 'width', 'viewbox'];
 for (const el of original.body.querySelectorAll('*')) for (const { name, value } of el.attributes) if (!STRUCTURE.includes(name.toLowerCase())) collect(value);
 for (const word of [...vocabulary, ...kept].join(' ').toLowerCase().match(/[a-záéíóúüñ]{4,}|\d{3,}/g) || []) tokens.delete(word);
-// The fixed day every date reads (15-04-2026) is the result's own, whatever year the page shows.
+// The fixed day every date reads (15-04-2026) is the result's own, whatever year the page shows. ARIA's own words
+// (aria-haspopup="dialog") are a closed list, never a value of the page.
 tokens.delete('2026');
+for (const word of ['dialog', 'listbox', 'menu', 'tree', 'grid', 'true', 'false', 'page', 'step', 'location']) tokens.delete(word);
 // Ids keep their letters (their digits read 0): a word of an id is structure, as the id of a section.
 for (const word of (html.match(/\s(?:id|for|aria-labelledby|aria-controls)="[^"]*"/g) || []).join(' ').toLowerCase().match(/[a-záéíóúüñ]{4,}/g) || []) {
   if (![...original.body.querySelectorAll('*')].some(el => [...el.childNodes].some(node => node.nodeType === 3 && node.nodeValue.toLowerCase().includes(word)))) tokens.delete(word);
