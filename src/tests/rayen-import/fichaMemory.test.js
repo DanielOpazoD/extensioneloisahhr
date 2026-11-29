@@ -125,3 +125,59 @@ it('guarda lo que se escribe en Evolución, lo ofrece al reabrir la ventana y lo
   document.documentElement.removeAttribute('data-hhr-ficha-theme');
   window.history.replaceState(null, '', '/');
 });
+
+it('recuerda lo que pides para un paciente, solo a ti, y lo dice desde cualquier página de Eloísa cuando llega su hora', async () => {
+  let at = Date.parse('2026-11-29T15:00:00Z');
+  const { memory, as } = runtime({ now: () => at });
+  const list = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse';
+  const { reminder } = await memory.handle({ action: 'remind', encId: '101', text: '  Revisar   potasio ', at: at + 3600e3, bed: 'H2C1' }, tab('101'));
+  expect(reminder).toMatchObject({ bed: 'H2C1', text: 'Revisar potasio', path: '/dashboard/encounter-list/101' });
+  await expect(memory.handle({ action: 'remind', encId: '101', text: 'x', at: at + 30 * 864e5 }, tab('101'))).rejects.toThrow('qué recordar');
+  expect(await memory.handle({ action: 'due' }, { tab: { url: list } })).toEqual({ reminders: [] });
+  at += 3600e3;
+  expect((await memory.handle({ action: 'due' }, { tab: { url: list } })).reminders.map(item => item.text)).toEqual(['Revisar potasio']);
+  // Not from another site, and not for another professional.
+  await expect(memory.handle({ action: 'due' }, { tab: { url: 'https://example.org/' } })).rejects.toThrow('Solo desde Eloísa.');
+  as('P2');
+  expect(await memory.handle({ action: 'due' }, { tab: { url: list } })).toEqual({ reminders: [] });
+  as('P1');
+  await memory.handle({ action: 'later', id: reminder.id }, { tab: { url: list } });
+  expect(await memory.handle({ action: 'due' }, { tab: { url: list } })).toEqual({ reminders: [] });
+  at += 16 * 60000;
+  await memory.handle({ action: 'done', id: reminder.id }, { tab: { url: list } });
+  expect(await memory.handle({ action: 'reminders', encId: '101' }, tab('101'))).toEqual({ reminders: [] });
+});
+
+it('la página escribe el recordatorio desde su ventana y lo dice con la cama y el texto, sin el nombre', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  HTMLDialogElement.prototype.showModal ||= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ||= function () { this.open = false; this.dispatchEvent(new Event('close')); };
+  document.body.innerHTML = '<div data-hhr-bar-field="location"><span>Ubicación</span><span>: H2C1</span></div>';
+  const kept = [];
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
+    if (message.action === 'remind') { kept.push({ id: 'r1', bed: message.bed, text: message.text, at: message.at, path: '/dashboard/encounter-list/101' }); reply({ ok: true }); }
+    else if (message.action === 'reminders') reply({ ok: true, reminders: kept });
+    else if (message.action === 'due') reply({ ok: true, reminders: kept });
+    else reply({ ok: true });
+  } } });
+  await import('../../../extension/ficha/hhr-ficha-reminders.js');
+  const reminders = globalThis.HhrFichaReminders;
+  // «En 2 h» by default; «Mañana 08:00» the next day at eight; an hour already passed is tomorrow's.
+  const now = new Date(2026, 10, 29, 10, 0);
+  expect([reminders.when('2h', '', now) - now, new Date(reminders.when('tomorrow', '', now)).getHours(),
+    new Date(reminders.when('at', '09:30', now)).getDate()]).toEqual([2 * 3600e3, 8, 30]);
+  const dialog = reminders.open();
+  expect(dialog.querySelector('h2').textContent).toBe('Recordatorio · H2C1');
+  dialog.querySelector('input[type="text"]').value = 'Revisar potasio';
+  dialog.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() => expect(kept).toHaveLength(1));
+  expect(kept[0]).toMatchObject({ bed: 'H2C1', text: 'Revisar potasio' });
+  dialog.close();
+  await reminders.check();
+  const card = document.querySelector('.hhr-reminder-card');
+  expect([card.querySelector('strong').textContent, card.querySelector('p').textContent]).toEqual(['Recordatorio · H2C1', 'Revisar potasio']);
+  expect([...card.querySelectorAll('button')].map(button => button.textContent)).toEqual(['En 15 min', 'Listo']);
+  document.documentElement.removeAttribute('data-hhr-ficha-theme');
+  window.history.replaceState(null, '', '/');
+});

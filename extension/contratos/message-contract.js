@@ -86,7 +86,7 @@
     [types.NURSE_TEMPLATES]: {
       action: 'string', item: 'object?', id: 'string?', rut: 'string?', password: 'string?', encId: 'id?', field: 'string?', value: 'string?',
     },
-    [types.FICHA_MEMORY]: { action: 'string', encId: 'id', prints: 'array?', text: 'string?' },
+    [types.FICHA_MEMORY]: { action: 'string', encId: 'id?', prints: 'array?', text: 'string?', at: 'number?', bed: 'string?', id: 'string?' },
     [types.GC_SESSION_CAPTURED]: { info: 'object' },
     [types.GC_CONNECT_REQUEST]: { renew: 'boolean?' },
     [types.SYNC_BUNDLE_REQUEST]: { requestId: 'string', dateStart: 'string', dateEnd: 'string' },

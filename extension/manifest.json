@@ -334,7 +334,8 @@
         "plantillas/hhr-nurse-templates-picker.js",
         "plantillas/hhr-nurse-templates-entry.js",
         "ficha/hhr-ficha-dialogs.js",
-        "ficha/hhr-ficha-drafts.js"
+        "ficha/hhr-ficha-drafts.js",
+        "ficha/hhr-ficha-reminders.js"
       ],
       "css": [
         "ficha/hhr-ficha-tokens.css",
@@ -355,6 +356,7 @@
         "entrega-enfermeria/nursing-handoff-dialog.css",
         "clinico/clinical-checklist.css",
         "ficha/hhr-ficha-notices.css",
+        "ficha/hhr-ficha-reminders.css",
         "ficha/hhr-ficha-transitions.css"
       ],
       "run_at": "document_idle"

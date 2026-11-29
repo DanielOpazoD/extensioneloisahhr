@@ -195,8 +195,10 @@
     }
     // When Eloísa's ⋮ opens its menu, the card's hidden tools come first in it: amend, the amended ones and print.
     // Each item presses the tool it stands for, so it does what the icon did.
+    // And a personal reminder for this patient (ficha/hhr-ficha-reminders.js, owner 29-11-2026).
+    const remind = { click: () => globalThis.HhrFichaReminders?.open() };
     const extras = () => [...toolMarks].filter(([, action]) => action.kind !== 'more').map(([tool, action]) => [action.name, tool])
-      .concat(dailyPrint() ? [['Imprimir evolución', print]] : []);
+      .concat(dailyPrint() ? [['Imprimir evolución', print]] : [], globalThis.HhrFichaReminders ? [['Recordatorio…', remind]] : []);
     // Eloísa's ⋮ on the evolution card names no menu (no aria-controls, read on saved pages 29-11-2026): the menu
     // is the one its click opened, a list that was not open before the click.
     const openMenus = () => [...document.querySelectorAll('.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]')];
