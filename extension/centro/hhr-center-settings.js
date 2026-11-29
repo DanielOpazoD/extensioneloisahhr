@@ -48,6 +48,9 @@
         <div class="hhr-setting-row"><label for="hhr-setting-ficha-theme">Vista de la ficha clínica</label>
           <select id="hhr-setting-ficha-theme" class="hhr-center-select" disabled></select></div>
         <small role="status" data-ficha-theme-status></small>
+        <div class="hhr-setting-row"><label for="hhr-setting-text-size">Tamaño de letra de la ficha</label>
+          <select id="hhr-setting-text-size" class="hhr-center-select" disabled></select></div>
+        <small role="status" data-text-size-status></small>
         <div class="hhr-setting-row"><label for="hhr-setting-plan-hours">Horas por página en Plan de tratamiento</label>
           <select id="hhr-setting-plan-hours" class="hhr-center-select" disabled></select></div>
         <small role="status" data-plan-hours-status></small>
@@ -72,6 +75,21 @@
       catch { theme.value = root.dataset.fichaTheme; message.textContent = 'No se pudo guardar la vista.'; }
       finally { theme.disabled = false; }
     });
+    // The size of the text: «Compacta» or «Cómoda», a point larger with more room between rows (owner, 29-11-2026).
+    const textSize = main.querySelector('#hhr-setting-text-size');
+    const textSizeStatus = main.querySelector('[data-text-size-status]');
+    const sizes = globalThis.HhrFichaTextSize;
+    if (sizes) {
+      for (const [id, title] of sizes.choices()) textSize.add(new Option(title, id));
+      sizes.load().then(value => { textSize.value = value; textSize.disabled = false; })
+        .catch(() => { textSizeStatus.textContent = 'No se pudo leer el tamaño de letra.'; });
+      textSize.addEventListener('change', async () => {
+        textSize.disabled = true;
+        try { await sizes.save(textSize.value); textSizeStatus.textContent = ''; }
+        catch { textSize.value = sizes.get(); textSizeStatus.textContent = 'No se pudo guardar el tamaño de letra.'; }
+        finally { textSize.disabled = false; }
+      });
+    } else textSize.closest('.hhr-setting-row').hidden = true;
     // Plan de tratamiento: hours asked per page, automatic (as the window allows) or fixed between 7 and 14.
     const planHours = main.querySelector('#hhr-setting-plan-hours');
     const planHoursStatus = main.querySelector('[data-plan-hours-status]');

@@ -232,7 +232,8 @@
         "salud/bridge-generation.js",
         "contenido/content-fichamedico.js",
         "ficha/hhr-ficha-themes.js",
-        "ficha/hhr-plan-hours.js"
+        "ficha/hhr-plan-hours.js",
+        "ficha/hhr-ficha-text-size.js"
       ],
       "run_at": "document_start"
     },

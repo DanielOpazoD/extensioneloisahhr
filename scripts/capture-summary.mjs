@@ -480,6 +480,18 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(shown.switches.every(height => height <= 30) && shown.switches.every((height, at) => height < native.switches[at]), 'Los interruptores miden lo que una línea');
   assert.equal(shown.tabs, 'none', 'Las pestañas se escriben como su nombre');
   assert.ok(shown.archive.length === 3 && shown.archive.every(([icon, height, name]) => icon === 16 && height >= 24 && name === 'Archivar'), 'Archivar una alerta es un icono discreto y pulsable: ' + shown.archive);
+  // «Cómoda» (Centro HHR · Ajustes): every text a point larger, rows a little taller, and back (owner, 29-11-2026).
+  // The texts of the views are in rem, as MUI writes Eloísa's: the alert's message is one. The rows take the room of a table.
+  const sizeOf = () => page.evaluate(() => { const cell = document.querySelector('#medicationEntrySection tbody td:nth-child(2)'), row = cell.closest('tr');
+    const message = [...document.querySelectorAll('#alertEntrySection .MuiTypography-body2')].find(el => el.textContent.startsWith('Pauta de seguimiento'));
+    return [parseFloat(getComputedStyle(message).fontSize), Math.round(row.getBoundingClientRect().height), parseFloat(getComputedStyle(cell).paddingTop)]; });
+  const compactSize = await sizeOf();
+  await page.evaluate(() => document.documentElement.toggleAttribute('data-hhr-text-comfortable', true));
+  const comfortableSize = await sizeOf();
+  await page.evaluate(() => document.documentElement.removeAttribute('data-hhr-text-comfortable'));
+  assert.ok(comfortableSize[0] >= compactSize[0] + 0.9 && comfortableSize[0] <= compactSize[0] + 1.3 && comfortableSize[2] > compactSize[2] &&
+    comfortableSize[1] > compactSize[1], 'La letra cómoda sube un punto y da más aire a las filas: ' + JSON.stringify([compactSize, comfortableSize]));
+  assert.deepEqual(await sizeOf(), compactSize, 'Y vuelve a la compacta sin dejar rastro');
   // Every age in the words of the ficha (owner, 29-11-2026): Eloísa's «2 horas» is not drawn beside it.
   const alertAges = await page.evaluate(() => [...document.querySelectorAll('#alertEntrySection [data-hhr-age]')].map(el =>
     [el.getAttribute('data-hhr-age'), getComputedStyle(el).fontSize, (() => { const range = new Range(); range.selectNodeContents(el);
