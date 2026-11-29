@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.281
+
+- **Recordatorios personales.** Desde el menú ⋮ de Evolución, «Recordatorio…» abre una ventana para escribir qué recordar («Revisar potasio») y cuándo: en 1, 2 o 4 horas, mañana a las 08:00 o a una hora. La misma ventana muestra los pendientes de ese paciente.
+  - A su hora, en cualquier página de Eloísa abierta (ficha o lista), aparece un aviso abajo a la izquierda con la cama y el texto, nunca el nombre del paciente. Ofrece «Abrir ficha», «En 15 min» y «Listo».
+  - Son solo de quien los escribe (según su sesión de Eloísa) y quedan en este equipo. Se borran al marcarlos listos o una semana después de su hora.
+  - No usan notificaciones del sistema: la extensión no pide permisos nuevos. Si Eloísa no está abierta a esa hora, el aviso aparece al abrirla.
+
 ## 0.48.280
 
 - **El paciente en la barra verde, con jerarquía.** El nombre va primero y más grande. Debajo, en una línea y más pequeño: RUN, ubicación, fecha de ingreso y horas. El RUN se copia con un clic (o con Enter) y dice «Copiado».
