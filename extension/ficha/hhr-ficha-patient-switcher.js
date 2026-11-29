@@ -4,7 +4,7 @@
 // (one read, the service worker owns it); the name keeps its words and its place.
 (() => {
   'use strict';
-  const NAME = '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root > .MuiStack-root:first-child p.MuiTypography-root';
+  const NAME = globalThis.HhrEloisaMap.select.barName;
   const fresh = 60_000;
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const el = (tag, attributes = {}, text = '') => {

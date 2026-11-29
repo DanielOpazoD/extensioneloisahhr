@@ -28,7 +28,7 @@ importScripts(
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
-  'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js',
+  'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js', 'contratos/eloisa-map.js',
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',

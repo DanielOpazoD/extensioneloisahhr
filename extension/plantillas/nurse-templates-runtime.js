@@ -20,7 +20,6 @@
   const userError = message => Object.assign(new Error(message), { user: true });
 
   const OVERRIDE_DAYS = 60;
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
 
   function create({ chrome, resolveSession, client, model = root.HhrNurseTemplatesModel, crypto = root.crypto, clinical = null,
     authorize = () => false, now = () => new Date(), loginPage = 'plantillas-login.html' } = {}) {
@@ -149,7 +148,7 @@
     // The ficha's data for this patient's fields: only for the tab that has this episode open, and only what the
     // fields use. A source that fails stays unknown (its fields are left for the nurse to write), never empty.
     async function fields(person, encId, sender) {
-      if (!/^\d{1,16}$/.test(encId) || EPISODE.exec(sender?.tab?.url || '')?.[1] !== encId || !(await authorize(sender, encId))) {
+      if (!/^\d{1,16}$/.test(encId) || root.HhrEloisaMap.episodeOf(sender?.tab?.url) !== encId || !(await authorize(sender, encId))) {
         throw userError('Esta pestaña no tiene abierta la ficha de ese paciente.');
       }
       const overrides = (await entryOf(person)).overrides?.[encId]?.values || {};

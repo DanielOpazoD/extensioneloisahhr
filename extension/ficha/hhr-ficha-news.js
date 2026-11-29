@@ -12,7 +12,6 @@
   'use strict';
   if (globalThis.HhrFichaNews) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const SETTLE_MS = 15_000;
   const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
   // A short fingerprint of a text (cyrb53): enough to tell two rows apart, not to read them back.
@@ -34,11 +33,11 @@
     const found = [];
     for (const id of ['medicationEntrySection', 'freeIndicationEntrySection']) {
       for (const table of main.querySelectorAll('#' + id + ' table')) {
-        const heads = [...(table.tHead?.rows[0]?.cells || [])].map(words);
-        const what = heads.findIndex(head => /^indicaci[oó]n$/i.test(head));
-        const how = heads.findIndex(head => /^(?:posolog[ií]a|programaci[oó]n)$/i.test(head));
+        const map = globalThis.HhrEloisaMap;
+        const what = map.columnIndex(table, /^indicaci[oó]n$/i);
+        const how = map.columnIndex(table, /^(?:posolog[ií]a|programaci[oó]n)$/i);
         if (what < 0) continue;
-        for (const row of table.tBodies[0]?.rows || []) {
+        for (const row of map.rowsOf(table)) {
           const text = words(row.cells[what]) + '|' + (how < 0 ? '' : words(row.cells[how]));
           if (text.length > 1) found.push([row, print(id + '|' + text)]);
         }
@@ -88,7 +87,7 @@
 
   /** Marks what is new in this visit, and returns it; nothing while the last visit is not known. */
   function read(main, place = location) {
-    const encId = EPISODE.exec(place.pathname)?.[1] || '';
+    const encId = globalThis.HhrEloisaMap.episodeOf(place);
     if (visit && visit.encId !== encId) { remember(); visit = null; }
     lastMain = main;
     if (!encId || !main) { draw([]); return []; }

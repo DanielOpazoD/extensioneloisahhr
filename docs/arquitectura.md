@@ -49,6 +49,7 @@ identidad ambigua y cambio de sesión o episodio con datos sintéticos.
 | ¿Qué decidió el responsable y qué prueba lo cuida? | [docs/decisiones.md](decisiones.md) y `npm run check:decisions` |
 | ¿Cómo se ve la página ahora: ejes de tablas, íconos, qué regla CSS gana? | [scripts/inspect/](../scripts/inspect/README.md) |
 | ¿Qué dibuja Eloísa en una página guardada, sin datos del paciente? | `node scripts/inspect/saved.mjs <sections\|columns\|icons\|states\|times\|bar> <página.html>` |
+| ¿Dónde está algo en Eloísa? | [contratos/eloisa-map.js](../extension/contratos/eloisa-map.js) y `npm run check:eloisa-map` |
 | ¿Está todo en verde antes del PR? | `npm run verify` |
 | ¿Qué versión publica la rama, y cómo se pone al día con `main`? | `npm run release:prepare` y `npm run release:sync` |
 

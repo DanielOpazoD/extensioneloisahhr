@@ -41,6 +41,8 @@ jobs:
         run: npm run check:source-tests
       - name: Check every decision of the owner is cited by a test
         run: npm run check:decisions
+      - name: Check no module writes its own copy of what the map of Eloísa knows
+        run: npm run check:eloisa-map
       - run: npm test
       - run: npm run check:release
       - run: npm run build

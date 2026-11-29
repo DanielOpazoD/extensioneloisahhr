@@ -1,0 +1,44 @@
+{
+  "extension/background.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/centro/exam-request-print.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/centro/hhr-discharge-actions-runtime.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/centro/prescription-print.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/clinico/clinical-report-runtime.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/clinico/encounter-navigation.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/contenido/content-prescription-print.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/ficha/hhr-ficha-themes.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/ficha/hhr-native-ficha-presentation.js": [
+    "la barra verde"
+  ],
+  "extension/ficha/hhr-plan-page-size-main.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/fichamedico/fichamedico-normalization.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/listas/hhr-worklist-print-column.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/listas/worklist-return-navigation.js": [
+    "la ruta de una ficha"
+  ],
+  "extension/listas/worklist-return-state.js": [
+    "la ruta de una ficha"
+  ]
+}

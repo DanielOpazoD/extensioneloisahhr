@@ -1,0 +1,53 @@
+/**
+ * Where things are in Eloísa (owner, 29-11-2026): one place that knows the route of a ficha, the green bar, the
+ * title of a card, a column by its name. When Rayen changes one of them, it is changed here and every module follows.
+ *
+ * Read on saved pages (structure only, scripts/inspect/saved.mjs) and on the page itself. Pure: no DOM is touched
+ * and nothing runs on load, so it can be loaded in every world (content scripts, page, service worker), as the
+ * message contract beside it. scripts/check-eloisa-map.mjs keeps modules from writing their own copies again.
+ */
+(function (root) {
+  'use strict';
+  if (root.HhrEloisaMap) return;
+  const ORIGIN = 'https://fichamedico.rayensalud.cl';
+  // A ficha: /dashboard/encounter-list/<episode> (medical) or /dashboard/encounter-list-nurse/<episode> (nursing).
+  const EPISODE_PATH = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
+  const pathOf = place => {
+    if (!place) return '';
+    if (typeof place === 'string') { try { return new URL(place, ORIGIN).pathname; } catch (_error) { return ''; } }
+    return String(place.pathname ?? '');
+  };
+
+  const select = Object.freeze({
+    // The green bar; its first stack holds the patient: the name, then pairs «label» «: value».
+    bar: '#menu-app-bar-element',
+    barPatient: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root',
+    barName: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root > .MuiStack-root:first-child p.MuiTypography-root',
+    // The sections of the summary, each with its card, its title and its byline («Última actualización: …»).
+    section: '[id$="EntrySection"]',
+    cardTitle: '.MuiCardHeader-title',
+    cardByline: '.MuiCardHeader-subheader',
+    // Eloísa's windows: the paper, its title (a form names it form-dialog-title) and its text field.
+    dialogPaper: '.MuiDialog-paper',
+    dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
+    dialogText: 'textarea:not([aria-hidden="true"])',
+  });
+
+  const words = el => String(el?.textContent || '').replace(/\s+/g, ' ').trim();
+
+  root.HhrEloisaMap = Object.freeze({
+    ORIGIN, EPISODE_PATH, select,
+    /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */
+    episodeOf: place => EPISODE_PATH.exec(pathOf(place))?.[1] || '',
+    /** Whether an address is a page of Eloísa's Ficha Médico. */
+    isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },
+    /** The index of the first column whose heading matches `name` (a RegExp or exact words), or -1. */
+    columnIndex(table, name) {
+      const heads = [...(table?.tHead?.rows[0]?.cells || [])].map(words);
+      return heads.findIndex(head => name instanceof RegExp ? name.test(head) : head === name);
+    },
+    /** The rows of a table's body. */
+    rowsOf: table => [...(table?.tBodies?.[0]?.rows || [])],
+    words,
+  });
+})(globalThis);

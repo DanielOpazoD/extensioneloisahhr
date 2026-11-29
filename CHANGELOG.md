@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.284
+
+- **Sin cambios visibles.** Es un cambio interno para mantener la extensión con más facilidad:
+  - Un solo módulo, el mapa de Eloísa (`contratos/eloisa-map.js`), sabe ahora dónde está cada cosa: la ruta de una ficha, la barra verde, las tarjetas, las ventanas y las columnas por su nombre.
+  - Nueve módulos lo usan en vez de su propia copia: borradores, novedades, recordatorios, validador, memoria por persona, plantillas, barra del paciente, selector de pacientes y ventanas de Eloísa.
+  - Un chequeo nuevo impide copias nuevas. Los 14 archivos que aún tienen la suya se migrarán de a poco.
+
 ## 0.48.283
 
 - **Órdenes de atención, en el ritmo de las demás tablas.** Eloísa le da 10 % a cada columna y solo 20 % a «Indicaciones». Por eso los valores cortos quedaban muy separados, las indicaciones se cortaban en muchas líneas y «Acciones» era el doble de ancha que en las otras tablas.

@@ -11,7 +11,6 @@
   'use strict';
   if (globalThis.HhrFichaDrafts) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const NOTE = /^(?:evoluci[oó]n|valoraci[oó]n)$/i;
   const SAVE = /^(?:guardar|grabar|firmar|aceptar)\b/i;
   const KEEP_MS = 700;
@@ -21,9 +20,10 @@
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError || !answer?.ok ? null : answer));
     } catch (_error) { resolve(null); }
   });
-  const encIdOf = (place = location) => EPISODE.exec(place.pathname)?.[1] || '';
-  const fieldOf = paper => paper.querySelector('textarea:not([aria-hidden="true"])');
-  const isNote = paper => NOTE.test(words(paper.querySelector('#form-dialog-title, .MuiDialogTitle-root, h2'))) && Boolean(fieldOf(paper));
+  const encIdOf = (place = location) => globalThis.HhrEloisaMap.episodeOf(place);
+  const { select } = globalThis.HhrEloisaMap;
+  const fieldOf = paper => paper.querySelector(select.dialogText);
+  const isNote = paper => NOTE.test(words(paper.querySelector(select.dialogTitle))) && Boolean(fieldOf(paper));
   // How long ago, in the words of the ficha.
   const ago = at => {
     const minutes = Math.max(1, Math.round((Date.now() - at) / 60000));

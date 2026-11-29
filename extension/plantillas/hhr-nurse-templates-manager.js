@@ -13,7 +13,7 @@
   const ask = (...args) => globalThis.HhrNurseTemplatesChannel.ask(...args);
   const LOGIN = 'plantillas-login.html';
   const clinical = globalThis.HhrNurseTemplatesClinical, fields = globalThis.HhrNurseTemplatesFields;
-  const episode = () => /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/.exec(location.pathname)?.[1] || null;
+  const episode = () => globalThis.HhrEloisaMap.episodeOf(location) || null;
   // Shown to a nurse without templates: copied into the editor, saved only if she saves them.
   const EXAMPLES = [
     ['Ingreso de turno', 'Recibo paciente vigil y orientado. Signos: {signos}. Dolor EVA {EVA}.'],

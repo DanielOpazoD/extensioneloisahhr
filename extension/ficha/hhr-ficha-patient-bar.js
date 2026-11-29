@@ -9,7 +9,7 @@
 (() => {
   'use strict';
   if (globalThis.HhrFichaPatientBar) return;
-  const PATIENT = '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root';
+  const PATIENT = globalThis.HhrEloisaMap.select.barPatient;
   const FIELDS = new Map([['run', 'run'], ['ubicacion', 'location'], ['fecha de ingreso', 'admission'], ['horas', 'hours'], ['edad', 'age']]);
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
   const valueOf = span => String(span?.textContent || '').replace(/^\s*:\s*/, '').trim();

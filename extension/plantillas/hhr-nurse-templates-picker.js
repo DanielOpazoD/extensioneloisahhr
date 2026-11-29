@@ -9,7 +9,7 @@
 (() => {
   'use strict';
   const model = globalThis.HhrNurseTemplatesModel, fields = globalThis.HhrNurseTemplatesFields, clinical = globalThis.HhrNurseTemplatesClinical;
-  const episode = () => /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/.exec(location.pathname)?.[1] || null;
+  const episode = () => globalThis.HhrEloisaMap.episodeOf(location) || null;
   const DATA_MS = 60_000, DATA_WAIT_MS = 6000;
   const OWNER = 'hhrTemplatesOwner', token = Math.random().toString(36).slice(2);
   const MAX_SHOWN = 8, FRESH_MS = 30_000;

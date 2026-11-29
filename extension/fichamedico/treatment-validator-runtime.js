@@ -7,13 +7,12 @@
  */
 (root => {
   'use strict';
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const physician = role => /\bm[eé]dic/i.test(String(role || ''));
 
   function create({ client, authorize }) {
     async function handle(message, sender) {
       const encId = String(message?.encId || '');
-      if (!/^\d{1,16}$/.test(encId) || EPISODE.exec(sender?.tab?.url || '')?.[1] !== encId || !(await authorize(sender, encId))) {
+      if (!/^\d{1,16}$/.test(encId) || root.HhrEloisaMap.episodeOf(sender?.tab?.url) !== encId || !(await authorize(sender, encId))) {
         return { ok: false, error: 'Esta pestaña no tiene abierta la ficha de ese paciente.' };
       }
       const session = await client.resolveSession({ sender });

@@ -12,7 +12,6 @@
   'use strict';
   if (globalThis.HhrFichaReminders) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const POLL_MS = 30_000;
   const ask = message => new Promise(resolve => {
     try {
@@ -37,7 +36,7 @@
   }
 
   function open(place = location) {
-    const encId = EPISODE.exec(place.pathname)?.[1];
+    const encId = globalThis.HhrEloisaMap.episodeOf(place);
     if (!encId) return null;
     document.querySelector('dialog.hhr-reminder-dialog')?.remove();
     const bed = bedOfPage();
