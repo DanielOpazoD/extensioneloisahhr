@@ -104,8 +104,48 @@
     const words = amount + ' ' + (hours ? (amount === 1 ? 'hora' : 'horas') : (amount === 1 ? 'día' : 'días'));
     // The date stays for a screen reader, out of sight.
     const hidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
-    return withChildren(jsx, cell, jsx('span', { 'data-hhr-stay': '', title: 'Ingreso: ' + since[1], style: { whiteSpace: 'nowrap' },
-      children: [words, jsx('span', { style: hidden, children: ', desde el ' + since[1] }, 'since')] }, 'stay'));
+    // The hours of stay ride on the cell, for the order by days (sortedTable).
+    return jsx(cell.type, { ...cell.props, 'data-hhr-stay-hours': hours ? amount : amount * 24,
+      children: jsx('span', { 'data-hhr-stay': '', title: 'Ingreso: ' + since[1], style: { whiteSpace: 'nowrap' },
+        children: [words, jsx('span', { style: hidden, children: ', desde el ' + since[1] }, 'since')] }, 'stay') }, cell.key ?? undefined);
+  }
+
+  // The order of a list with «Estadía» (owner, 29-11-2026): by bed, as it always was, or by days of stay, the longest
+  // first. Pressing the heading of «Ubicación» or of «Estadía» chooses it; this computer remembers it (localStorage:
+  // the page's own world, where the lists are drawn). Rows with the same stay keep their order by bed.
+  const ORDER_KEY = 'hhr-worklist-order-v1';
+  const order = (() => {
+    const listeners = new Set();
+    const read = () => { try { return globalThis.localStorage?.getItem(ORDER_KEY) === 'stay' ? 'stay' : 'bed'; } catch { return 'bed'; } };
+    let value = read();
+    const tell = () => listeners.forEach(listener => listener());
+    globalThis.addEventListener?.('storage', event => { if (event.key === ORDER_KEY) { value = read(); tell(); } });
+    return Object.freeze({
+      get: () => value,
+      subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+      set: next => {
+        value = next === 'stay' ? 'stay' : 'bed';
+        try { globalThis.localStorage?.setItem(ORDER_KEY, value); } catch { /* Kept for this page only. */ }
+        tell();
+      },
+    });
+  })();
+  const stayOf = row => row.props.children.find(cell => Number.isFinite(cell?.props?.['data-hhr-stay-hours']))?.props['data-hhr-stay-hours'] ?? -1;
+  const byStay = rows => rows.map((row, at) => [row, at]).sort(([a, i], [b, j]) => stayOf(b) - stayOf(a) || i - j).map(([row]) => row);
+  const sortable = new WeakMap();
+  function sortedTable(React, jsx) {
+    if (!sortable.has(React)) sortable.set(React, function HhrSortedTable({ type, props }) {
+      const chosen = React.useSyncExternalStore(order.subscribe, order.get, order.get);
+      const head = (kind, label) => jsx('button', {
+        type: 'button', className: 'hhr-worklist-sort', 'data-hhr-sort': kind, 'aria-pressed': String(chosen === kind),
+        title: kind === 'stay' ? 'Ordenar por días de estadía, la más larga primero' : 'Ordenar por cama', onClick: () => order.set(kind),
+        children: label,
+      }, 'sort-' + kind);
+      const columns = props.columns.map(column => column.id === 'location' ? { ...column, label: head('bed', column.label) }
+        : column.id === 'stay' ? { ...column, label: head('stay', column.label) } : column);
+      return jsx(type, { ...props, columns, children: chosen === 'stay' ? byStay(props.children) : props.children });
+    });
+    return sortable.get(React);
   }
 
   function renderNovelty(jsx, { linkType, href, title, kind, linkRef, onClick, expanded }) {
@@ -275,5 +315,5 @@
     });
     return { ...props, columns: nextColumns, children: orderRows(adaptedRows) };
   };
-  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, renderNovelty, ADD_EVOLUTION_HASH });
+  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, renderNovelty, sortedTable, order, byStay, ADD_EVOLUTION_HASH });
 })();

@@ -22,14 +22,20 @@
     }
   }
 
-  const withWorklistRows = (jsx, route, nurse) => (type, props, ...rest) => {
+  const withWorklistRows = (jsx, route, nurse, react) => (type, props, ...rest) => {
     if (nurse && type === 'div' && props?.children === 'Error al cargar los datos') {
       return jsx(nurse.failure, { type, props }, rest[0]);
     }
     if (typeof type === 'function' && props && location.pathname.replace(/\/$/, '') === route.path) {
       if (Array.isArray(props.columns)) {
         if (nurse && props.isLoading === true) return jsx(nurse.loading, { type, props }, rest[0]);
-        if (type !== nurse?.table.A) props = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
+        if (type !== nurse?.table.A) {
+          props = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
+          // A list with «Estadía» can be ordered by days (owner, 29-11-2026): its table is drawn by a small component.
+          const React = props.columns.some(column => column.id === 'stay') && react?.();
+          const sorted = typeof React?.useSyncExternalStore === 'function' && globalThis.HhrWorklistPrintColumn.sortedTable?.(React, jsx);
+          if (sorted) return jsx(sorted, { type, props }, rest[0]);
+        }
       } else if (route.id === 25587 && Array.isArray(props.encounterList)) {
         const list = props.encounterList;
         // Interconsultas groups its patients by service and paginates each group.
@@ -89,7 +95,9 @@
           }
           if (id !== jsxModule || typeof result?.jsx !== 'function' ||
               typeof globalThis.HhrWorklistPrintColumn?.adapt !== 'function') return result;
-          return { ...result, jsx: withWorklistRows(result.jsx, route) };
+          // React, for the order by days: the module the nursing lists already take it from (listas/hhr-nursing-worklist.js).
+          const react = () => { try { return require(12115); } catch { return null; } };
+          return { ...result, jsx: withWorklistRows(result.jsx, route, undefined, react) };
         },
       });
       return factory.call(this, module, exports, localRequire);
