@@ -521,11 +521,10 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
       }), 'La indicación completa debe caber en la celda de su orden');
     }
     for (const [active,normal] of [[hover,idle],[focus,idleLast]]) {
-      assert.ok(active[0].shadow.includes('inset') && active.at(-1).shadow.includes('inset'));
-      assert.notEqual(active[0].shadow,normal[0].shadow);
-      assert.notEqual(active.at(-1).shadow,normal.at(-1).shadow);
-      assert.notEqual(active[0].shadow,active.at(-1).shadow, 'La primera celda debe señalar el inicio de la fila');
-      assert.deepEqual(active.map(cell => [cell.color,cell.background]),normal.map(cell => [cell.color,cell.background]));
+      // The active row is a quiet band across the row, no green edge (owner, 28-11-2026); its ink does not change.
+      assert.ok(active.every(cell => cell.background !== normal[0].background && cell.background === active[0].background));
+      assert.ok(active.every(cell => !cell.shadow.includes('inset 3px')), 'La fila activa no lleva borde verde');
+      assert.deepEqual(active.map(cell => cell.color),normal.map(cell => cell.color));
     }
     assert.ok(action.width >= 24 && action.height >= 24 && action.outline !== 'none' && parseFloat(action.outlineWidth) > 0);
     assert.deepEqual(await paint(rows.first()),idle, 'Al salir del puntero desaparece la guía de la primera fila');

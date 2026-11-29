@@ -241,3 +241,13 @@
     &:has(> [data-hhr-visits-toggle]) > [data-hhr-resuscitation-toggle] { grid-column:1; align-self:center; }
   }
 }
+
+/* The editor of an evolution, at the size of the ficha (owner, 28-11-2026): no taller than the window allows
+   beside the bar, its text at the reading size of the round. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-note-dialog] {
+    max-block-size:86vh; max-inline-size:min(56rem, 94vw);
+    textarea { font-size:.875rem; line-height:1.5; }
+    .MuiDialogTitle-root, h2 { font-size:1.125rem; }
+  }
+}

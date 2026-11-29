@@ -159,7 +159,7 @@
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
-  "important": 19,
+  "important": 18,
   "has": 1
  },
  "ficha/hhr-ficha-patient-switcher.css": {
@@ -197,7 +197,7 @@
  },
  "ficha/hhr-ficha-themes.css": {
   "wide": 32,
-  "lines": 902,
+  "lines": 901,
   "important": 180,
   "has": 58
  },

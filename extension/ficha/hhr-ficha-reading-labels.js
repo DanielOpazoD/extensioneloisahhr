@@ -399,13 +399,20 @@
           }
           above = text || null;
         }
+        // The editor of an evolution (Evolución, or Valoración in Gestión de cuidados) reads at the size of the ficha.
+        for (const paper of document.querySelectorAll('.MuiDialog-paper')) {
+          const title = paper.querySelector('.MuiDialogTitle-root, h2');
+          const note = /^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(title?.textContent.trim() || '');
+          if (note && paper.querySelector('textarea')) label(paper, 'data-hhr-note-dialog', '');
+        }
         for (const button of main.querySelectorAll('.MuiCardContent-root button')) {
           if (button.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const text = button.textContent.trim().toLowerCase();
           if (text === 'leer más' || text === 'leer menos') {
             // An alert and a handoff are read whole (the owner asked, 27-11-2026): Eloísa's own «Leer más»
             // opens each once, for the text it cuts, and its way back is not drawn.
-            const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection');
+            // So is a diagnosis (owner, 28-11-2026): the whole of it, without its arrow.
+            const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection');
             const cut = button.parentElement?.parentElement?.textContent.trim();
             if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut) {
               opened.set(button, cut);

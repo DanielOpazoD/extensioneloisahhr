@@ -348,6 +348,8 @@
           > .MuiCardContent-root { padding:0 !important; }
           /* The diagnosis takes the room; its star, state, date, GES, Eno and notes take what they need, on one line. */
           td:not(:nth-child(2)) { inline-size:1%; white-space:nowrap; }
+          /* Its sixth column, ENO, is not read in the round (owner, 28-11-2026). */
+          :is(th,td):nth-child(6) { display:none; }
           td .MuiFormControl-root, td .MuiInputBase-root { min-inline-size:0; }
           td [role="combobox"] { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
