@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
+// DEC-010 (docs/decisiones.md)
 it('llega apagado, guarda el ajuste desde Centro HHR y aplica cambios de otra pestaña aunque la primera lectura llegue tarde', async () => {
   const root = document.createElement('div');
   root.id = 'hhr-prescription-print-modal';

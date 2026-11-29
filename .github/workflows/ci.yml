@@ -39,6 +39,8 @@ jobs:
         run: npm run check:shape
       - name: Check no test reads more words in the source
         run: npm run check:source-tests
+      - name: Check every decision of the owner is cited by a test
+        run: npm run check:decisions
       - run: npm test
       - run: npm run check:release
       - run: npm run build

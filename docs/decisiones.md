@@ -1,0 +1,27 @@
+# Decisiones del responsable
+
+Lo que el responsable pidió o eligió y que una prueba protege. Cada decisión tiene un identificador; la prueba que la
+cuida lo cita en su mensaje, así quien la rompa (una persona o una IA) sabe qué está cambiando y por qué. Cambiar una
+decisión requiere la indicación expresa del responsable: se actualiza aquí, en su prueba y en el CHANGELOG.
+
+Para añadir una: el siguiente número libre, la fecha, la decisión en una frase, el motivo y dónde se prueba.
+
+| ID | Fecha | Decisión | Motivo | Prueba |
+| --- | --- | --- | --- | --- |
+| DEC-001 | 27-11-2026 | Una alerta y una entrega de turno se leen enteras; «Leer más» de Eloísa se abre una vez. | Son textos cortos que se leen de una vez. | `capture-summary` |
+| DEC-002 | 28-11-2026 | Con el ⋮ de Eloísa en la tarjeta de Evolución, sus otras herramientas (Enmendar, Ver enmendados, Imprimir) viven en ese menú. | Una sola fila de herramientas. | `fichaEvolutionAuthors.test.js` |
+| DEC-003 | 28-11-2026 | En Órdenes de atención, toda columna salvo el profesional y las indicaciones va centrada. | Valores cortos de un vistazo. | `capture-summary` |
+| DEC-004 | 29-11-2026 | En Indicaciones libres, la indicación es la columna más ancha y se lee entera. | Es lo que se lee. | `capture-summary` |
+| DEC-005 | 29-11-2026 | En Órdenes de atención, «Indicaciones» conserva al menos el 40 % del ancho; «Acciones», los 5,5 rem de toda tabla. | Indicaciones legibles; un eje para las herramientas. | `capture-desktop-round`, `capture-summary` |
+| DEC-006 | 29-11-2026 | El último ícono de cada fila cae en una misma vertical en todas las tablas del Resumen. | «El mismo eje alineado, no forzado». | `capture-summary` |
+| DEC-007 | 29-11-2026 | Una sola forma de decir el tiempo: «hace 2 h», «hace 3 d»; «hoy · 09:12», «ayer · 21:40», con la fecha exacta al pasar el mouse. | Un mismo lenguaje. | `fichaReadingLabels.test.js`, `capture-summary` |
+| DEC-008 | 29-11-2026 | Un estado es una etiqueta igual en toda tabla; solo lo que pide atención lleva color cálido. | Un mismo lenguaje. | `fichaReadingLabels.test.js`, `capture-summary` |
+| DEC-009 | 29-11-2026 | En enfermería, la tarjeta «Valoración» se titula «Evolución». | Un mismo nombre en ambas fichas. | `capture-summary` |
+| DEC-010 | 29-11-2026 | «Entrega de turno» de la lista de enfermería viene apagada; se activa en Ajustes. | Pedido del responsable. | `nursingHandoffPreference.test.js` |
+| DEC-011 | 29-11-2026 | «Compacto» es más denso que «Equilibrado». | Es lo que distingue los modos. | `smoke-nursing-summary-density` |
+| DEC-012 | 26-11-2026 | Un marcador de carga ocupa una línea, salvo donde la ronda guarda su lugar. | Muchas secciones llegan vacías: la página no debe encogerse. | `capture-loading` |
+| DEC-013 | 29-11-2026 | Lo que se recuerda por persona (visitas, borradores, recordatorios, tarjetas plegadas) es de quien tiene la sesión de Eloísa, y solo en ese equipo. | Equipos compartidos. | `fichaMemory.test.js` |
+| DEC-014 | 29-11-2026 | Un recordatorio se dice dentro de Eloísa, con la cama y el texto, nunca el nombre; sin notificaciones del sistema ni permiso nuevo. | Pantallas compartidas; no ampliar permisos. | `fichaMemory.test.js` |
+| DEC-015 | 29-11-2026 | El título de una tarjeta con registros la pliega; es una parada del tabulador donde se ve. | Tarjetas largas en una línea. | `fichaMemory.test.js`, `capture-summary` |
+| DEC-016 | 29-11-2026 | Un ícono solo mide 16 px; junto a palabras, 14 px; cada uno dice su nombre al pasar el mouse. | Un solo juego de íconos. | `fichaReadingLabels.test.js`, `capture-summary` |
+| DEC-017 | 29-11-2026 | «Cómoda» agranda un punto la letra y el aire entre filas; nunca en «Eloísa original». | Pantallas que se leen de lejos. | `fichaTextSize.test.js`, `capture-summary` |

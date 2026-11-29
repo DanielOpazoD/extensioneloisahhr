@@ -78,7 +78,7 @@ export async function verifyNursingSummary(page, worker) {
       assert.equal(await grid.count(),0);
       assert.equal(await page.locator('#nursing-test .reading').first().evaluate(el => getComputedStyle(el).minHeight),'122px');
     }
-    if (mode === 'balanced') assert.ok((await diagnosis.boundingBox()).height > compactHeight);
+    if (mode === 'balanced') assert.ok((await diagnosis.boundingBox()).height > compactHeight, 'Compacto es más denso que Equilibrado (DEC-011)');
   }
   await center.locator('.hhr-center-nav-button[data-module="home"]').click();
   await center.locator('.hhr-rx-close').click();
