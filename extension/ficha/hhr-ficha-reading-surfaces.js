@@ -180,7 +180,8 @@
           next.set(detail,'vital-time');
           if (!compact) continue;
           const unit = elapsedUnits[time[2].toLowerCase()];
-          if (!detail.childElementCount) elapsed.set(detail, time[1] + unit);
+          // One way of saying an age in the whole ficha (owner, 29-11-2026): «hace 4 h», «hace 50 min», «hace 2 d».
+          if (!detail.childElementCount) elapsed.set(detail, 'hace ' + Number(time[1]) + ' ' + unit);
           const precision = minutesPerUnit[unit];
           const minutes = Number(time[1]) * precision;
           if (Number.isSafeInteger(minutes + precision)) tileAges.push({ detail, minutes, precision });
@@ -203,8 +204,8 @@
     const text = elapsed.get(recent[0]?.detail);
     if (compact && heading && text && recent.length > 1 && ages.length === measured && measured === tiles.length &&
         recent.every(age => elapsed.get(age.detail) === text)) {
-      // «2 h», «35 min», «1 día»: the heading has room for a whole word where the tile had none.
-      shared.set(heading, text.replace(/^(\d+)(.*)$/, (_, count, unit) => count + ' ' + (unit === 'd' ? (count === '1' ? 'día' : 'días') : unit)));
+      // The heading says it once, «· hace 2 h», in the words of every age of the ficha.
+      shared.set(heading, text.replace(/^hace /, ''));
       for (const age of recent) shared.set(age.detail, '');
     }
   }

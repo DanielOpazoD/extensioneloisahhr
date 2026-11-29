@@ -434,7 +434,7 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
         inHeading:heading.getBoundingClientRect().height < 30};
     });
     assert.match(ages.heading, /· hace 2 h/, 'La antigüedad común de las mediciones se lee una vez, junto al título de Signos vitales');
-    assert.deepEqual(ages.shown.map(([label]) => label.split('"')[1]), ['4h'], 'Solo la medición anterior conserva su propia antigüedad');
+    assert.deepEqual(ages.shown.map(([label]) => label.split('"')[1]), ['hace 4 h'], 'Solo la medición anterior conserva su propia antigüedad, dicha como todas: «hace 4 h»');
     // The older age is small and regular, under its value (owner, 28-11-2026).
     assert.ok(Number(ages.shown[0][1]) < 600 && parseFloat(ages.shown[0][2]) <= 11 && ages.inHeading,
       'La antigüedad de la medición anterior se lee pequeña y sin negrita: ' + ages.shown[0].slice(1).join(' '));

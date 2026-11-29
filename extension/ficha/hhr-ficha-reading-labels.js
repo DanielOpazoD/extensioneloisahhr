@@ -13,10 +13,26 @@
     if (!parts) return null;
     return { date:parts[1], time:parts[2].padStart(5, '0'), author:shortName(parts[3].replace(role, '')) };
   }
+  // One way of saying when (owner, 29-11-2026): today and yesterday in a word, an older day in full. The hospital's
+  // day is the one of Pacific/Easter. The exact date stays on hover.
+  const hospitalDay = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' });
+  const dayOf = instant => hospitalDay.formatToParts(instant).filter(part => /^(?:day|month|year)$/.test(part.type)).map(part => part.value).join('-');
+  function dayWord(date, now = Date.now()) {
+    const day = date.replace(/\//g, '-');
+    if (day === dayOf(now)) return 'hoy';
+    return day === dayOf(now - 864e5) ? 'ayer' : day;
+  }
+  // How long ago, as Eloísa writes it («2 horas», «1 hora», «35 minutos», «3 días», «4h»): «hace 2 h», «hace 35 min», «hace 3 d».
+  const ageUnits = { min:'min', minuto:'min', minutos:'min', h:'h', hr:'h', hrs:'h', hora:'h', horas:'h', d:'d', 'día':'d', dia:'d', 'días':'d', dias:'d' };
+  function age(text) {
+    const parts = /^(?:hace\s+)?(\d+)\s*([a-zíA-ZÍ]+)\.?$/.exec(String(text).trim());
+    const unit = parts && ageUnits[parts[2].toLowerCase()];
+    return unit ? 'hace ' + Number(parts[1]) + ' ' + unit : null;
+  }
   // The byline of a card: its day, its hour and who signed it.
-  function stamp(text) {
+  function stamp(text, now) {
     const read = readStamp(text);
-    return read && read.date + ' · ' + read.time + ' · ' + read.author;
+    return read && dayWord(read.date, now) + ' · ' + read.time + ' · ' + read.author;
   }
   // «Enfermera(o) Ana  Rojas Soto» reads «Enfermera(o) Ana Rojas». Nothing when it is already that short.
   function shortAuthor(text) {
@@ -355,9 +371,16 @@
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') ||
               el.querySelector('a,button,input,[tabindex]') || (!el.matches('.MuiCardHeader-subheader') && el.closest('.MuiCard-root'))) continue;
           const read = readStamp(el.textContent);
+          if (!read) continue;
           // The diagnosis says who confirmed it and on which day: the owner asked for it without the hour.
-          if (read) label(el, 'data-hhr-update-label', el.closest('#diagnosisEntrySection') ? read.date + ' · ' + read.author :
-            read.date + ' · ' + read.time + ' · ' + read.author);
+          const day = dayWord(read.date);
+          label(el, 'data-hhr-update-label', el.closest('#diagnosisEntrySection') ? day + ' · ' + read.author : day + ' · ' + read.time + ' · ' + read.author);
+          if (day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
+        }
+        // An alert says how long ago it was written in the words of every age of the ficha.
+        for (const caption of main.querySelectorAll('#alertEntrySection .MuiCardContent-root .MuiStack-root > .MuiTypography-caption:first-child')) {
+          const said = !caption.children.length && age(caption.textContent);
+          if (said && !caption.closest('dialog,[role=dialog]')) label(caption, 'data-hhr-age', said);
         }
         // Who wrote an alert and who asked for a prescription read as a first name and a first surname.
         const authors = [...main.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root > .MuiStack-root' +
@@ -494,5 +517,5 @@
     };
     return { refresh, clear:() => refresh(null) };
   }
-  globalThis.HhrFichaReadingLabels = Object.freeze({ create, stamp });
+  globalThis.HhrFichaReadingLabels = Object.freeze({ create, stamp, age, dayWord });
 })();

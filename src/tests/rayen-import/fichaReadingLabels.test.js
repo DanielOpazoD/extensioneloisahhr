@@ -11,6 +11,43 @@ it('abrevia la fecha de origen y omite únicamente el cargo reconocido', () => {
   expect(stamp('Cambio de evolución, 09:12:35')).toBeNull();
 });
 
+it('dice el día en una palabra si es hoy o ayer en Isla de Pascua, y la antigüedad siempre igual', () => {
+  const { stamp, age, dayWord } = globalThis.HhrFichaReadingLabels;
+  // 29-11-2026 10:00 in Pacific/Easter (UTC-5 in summer).
+  const now = Date.parse('2026-11-29T15:00:00Z');
+  expect(stamp('Última actualización: 29-11-2026, 09:12, Médico Autor Ejemplo', now)).toBe('hoy · 09:12 · Autor Ejemplo');
+  expect(stamp('Última actualización: 28-11-2026, 21:40, Médico Autor Ejemplo', now)).toBe('ayer · 21:40 · Autor Ejemplo');
+  expect(stamp('Última actualización: 27-11-2026, 21:40, Médico Autor Ejemplo', now)).toBe('27-11-2026 · 21:40 · Autor Ejemplo');
+  // Late at night on the island it is already the next day in UTC: the day is the island's.
+  expect(dayWord('29-11-2026', Date.parse('2026-11-30T04:30:00Z'))).toBe('hoy');
+  expect(['2 horas', '1 hora', '35 minutos', '3 días', '1 día', '4h', 'hace 50 min', '2 hrs'].map(age))
+    .toEqual(['hace 2 h', 'hace 1 h', 'hace 35 min', 'hace 3 d', 'hace 1 d', 'hace 4 h', 'hace 50 min', 'hace 2 h']);
+  expect(['Sin registro', '12-04-2026', '2 semanas'].map(age)).toEqual([null, null, null]);
+});
+
+it('una alerta dice hace cuánto se escribió como el resto de la ficha, y su firma de hoy lleva la fecha al pasar el mouse', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-29T15:00:00Z'), toFake: ['Date'] });
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-body2">Autora Ejemplo</p></div>' +
+    '<div class="MuiStack-root"><span class="MuiTypography-caption">2 horas</span><div class="MuiStack-root"></div></div></div></div></div></div></section>' +
+    '<div class="MuiGrid-item"><p class="MuiTypography-body2">Última actualización: 29-11-2026, 09:12 - Autor Ejemplo</p></div>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    expect(main.querySelector('.MuiTypography-caption').getAttribute('data-hhr-age')).toBe('hace 2 h');
+    const byline = main.querySelector('.MuiGrid-item > p');
+    expect([byline.getAttribute('data-hhr-update-label'), byline.title]).toEqual(['hoy · 09:12 · Autor Ejemplo', '29-11-2026 09:12']);
+    labels.clear();
+    expect([main.querySelector('[data-hhr-age]'), byline.getAttribute('title')]).toEqual([null, null]);
+  } finally {
+    labels.clear();
+    main.remove();
+    vi.useRealTimers();
+  }
+});
+
 it('dice una sola vez la firma de la fila diaria y la de las tarjetas de indicaciones consecutivas', () => {
   const stamp = 'Última actualización: 15-04-2026, 09:12:35, Médico Tomás Ejemplo';
   const card = (id, text, cardId = '') => '<section id="' + id + '"><div ' + cardId + ' class="MuiCard-root"><div class="MuiCardHeader-root">' +

@@ -478,6 +478,13 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(shown.switches.every(height => height <= 30) && shown.switches.every((height, at) => height < native.switches[at]), 'Los interruptores miden lo que una línea');
   assert.equal(shown.tabs, 'none', 'Las pestañas se escriben como su nombre');
   assert.ok(shown.archive.length === 3 && shown.archive.every(([icon, height, name]) => icon === 16 && height >= 24 && name === 'Archivar'), 'Archivar una alerta es un icono discreto y pulsable: ' + shown.archive);
+  // Every age in the words of the ficha (owner, 29-11-2026): Eloísa's «2 horas» is not drawn beside it.
+  const alertAges = await page.evaluate(() => [...document.querySelectorAll('#alertEntrySection [data-hhr-age]')].map(el =>
+    [el.getAttribute('data-hhr-age'), getComputedStyle(el).fontSize, (() => { const range = new Range(); range.selectNodeContents(el);
+      return Math.round(range.getBoundingClientRect().width); })()]));
+  assert.deepEqual(alertAges.map(([said, size]) => [said, size]), [['hace 2 h', '0px'], ['hace 4 h', '0px'], ['hace 3 d', '0px']],
+    'Una alerta dice hace cuánto con las palabras de la ficha: ' + JSON.stringify(alertAges));
+  assert.ok(alertAges.every(([, , width]) => width === 0), 'Sin las palabras de Eloísa al lado: ' + JSON.stringify(alertAges));
 
   // Each prescription: its requester on one line, its cut texts whole, its three actions with their names.
   assert.equal(medication.rows.length, summaryMedications.length);
