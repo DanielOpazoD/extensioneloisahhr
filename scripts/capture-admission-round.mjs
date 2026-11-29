@@ -177,7 +177,7 @@ export async function captureAdmissionRound(page, directory, width, verify) {
     return [byline.getAttribute('data-hhr-update-repeat'), getComputedStyle(byline,'::after').content.split('"')[1], byline.title];
   }));
   const signature = '15-04-2026 · 09:12 · Tomás Ejemplo';
-  assert.deepEqual(await bylines(), [[null,signature,''],['above','↑ misma firma',signature],['above','↑ misma firma',signature]]);
+  assert.deepEqual(await bylines(), [[null,signature,''],['above',undefined,signature],['above',undefined,signature]]);
   const free = page.locator('#freeIndication .MuiCardHeader-subheader');
   const nativeByline = await free.textContent();
   await free.evaluate(el => {

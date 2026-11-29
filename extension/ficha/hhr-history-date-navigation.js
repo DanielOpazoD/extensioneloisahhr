@@ -103,6 +103,13 @@
     let flatStacks = new Set();
     let dayEdges = new Map();
     let dayLabels = new Map();
+    // The category every other event has («Médica») is not repeated under each one; the exceptions keep theirs
+    // (owner, 28-11-2026).
+    let usualChips = new Set();
+    const clearReading = () => {
+      usualChips.forEach(chip => chip.removeAttribute('data-hhr-history-usual'));
+      usualChips = new Set();
+    };
     let selected = -1;
     let frame = 0;
     let novelty;
@@ -147,6 +154,7 @@
       dayEdges.forEach((_edge, box) => box.removeAttribute('data-hhr-history-edge'));
       dayEdges.clear();
       dayLabels.forEach((_label, chip) => chip.removeAttribute('data-hhr-history-day'));
+      clearReading();
       dayLabels.clear();
       timelineRoot?.style.removeProperty('--hhr-history-top');
       timelineRoot?.removeAttribute('data-hhr-history-timeline');
@@ -393,6 +401,15 @@
       });
       dayLabels = nextDays;
       inlineEvents = new Set(nextInline.keys());
+      const tags = boxes.flatMap(box => [...box.querySelectorAll(':scope > .MuiCard-root .MuiChip-root')])
+        .filter(chip => !/^nuevo$/i.test(chip.textContent.trim()) && !chip.querySelector('[data-hhr-history-day]'));
+      const counts = new Map();
+      for (const chip of tags) counts.set(chip.textContent.trim(), (counts.get(chip.textContent.trim()) || 0) + 1);
+      const [usual, many] = [...counts].sort((a, b) => b[1] - a[1])[0] || [];
+      const nextUsual = new Set(usual && many >= 2 && many * 2 >= tags.length ? tags.filter(chip => chip.textContent.trim() === usual) : []);
+      usualChips.forEach(chip => { if (!nextUsual.has(chip)) chip.removeAttribute('data-hhr-history-usual'); });
+      nextUsual.forEach(chip => { if (!chip.hasAttribute('data-hhr-history-usual')) chip.setAttribute('data-hhr-history-usual', ''); });
+      usualChips = nextUsual;
       const nextBadges = new Set(boxes.flatMap(box =>
         [...box.querySelectorAll(':scope > .MuiCard-root .MuiChip-root > .MuiChip-label')]
           .filter(label => label.textContent.trim() === 'Nuevo').map(label => label.parentElement)));
