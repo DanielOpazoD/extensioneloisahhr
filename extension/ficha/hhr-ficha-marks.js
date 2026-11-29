@@ -50,7 +50,15 @@
     }
     const clear = () => { begin(); end(); };
     const marked = (el, attribute) => previous.get(el)?.has(attribute) || next?.get(el)?.has(attribute) || false;
-    return Object.freeze({ name, begin, set, end, clear, marked });
+    /** Eloísa's own value of an attribute, under this owner's mark if it has one. */
+    function original(el, attribute) {
+      const prior = next?.get(el)?.get(attribute) || previous.get(el)?.get(attribute);
+      const current = el.getAttribute(attribute);
+      return prior && prior.value === current ? prior.original : current;
+    }
+    /** The value this owner gives an attribute in the pass under way, or undefined. */
+    const value = (el, attribute) => next?.get(el)?.get(attribute)?.value;
+    return Object.freeze({ name, begin, set, end, clear, marked, original, value });
   }
 
   const passes = [];
