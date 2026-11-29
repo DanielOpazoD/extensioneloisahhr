@@ -187,7 +187,9 @@
     if (!main) return marks;
     // The discharge card also occurs on its own or before the note finishes loading.
     const date = surface(main, '#estimatedDischargeSection') || surface(main, '#estimatedDischarge');
-    const note = surface(main, '#observationEntrySection') || stand(main, 'evolucion', 'valoracion');
+    // Without a note yet (a nursing ficha before its first Valoración, read 28-11-2026) Eloísa draws the card
+    // #evolution alone, without its section.
+    const note = surface(main, '#observationEntrySection') || surface(main, '#evolution.MuiPaper-root') || stand(main, 'evolucion', 'valoracion');
     let hidden = date && branchOf(date, main).at(-1);
     // The discharge card shares the column of the note. Until it loads its place is an empty item.
     const vacant = !hidden && note?.closest('.MuiGrid-item')?.previousElementSibling;
