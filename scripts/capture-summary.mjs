@@ -687,6 +687,16 @@ async function verifyShapes(browser, assets) {
   assert.ok(shown.look.tables.every(edged), 'Cada tabla empieza en el borde de su título: ' + JSON.stringify(shown.look.tables));
   assert.ok(shown.look.rhythm.every(([heading, band, cell]) => heading === '12px' && band === shown.look.rhythm[0][1] && cell === shown.look.rhythm[0][2]),
     'Las tablas comparten el tamaño de sus cabeceras y de sus celdas y su banda: ' + JSON.stringify(shown.look.rhythm));
+  // As Órdenes de atención (owner, 29-11-2026): states, dates and short values centered; Quirúrgica's headings on one line.
+  const aligned = await page.evaluate(() => {
+    const align = (id, column) => [...document.querySelectorAll(`#${id} :is(th,td):nth-child(${column})`)].map(cell => getComputedStyle(cell).textAlign);
+    const lines = [...document.querySelectorAll('#operationTheaterRequestEntrySection th')].map(cell => cell.getClientRects().length && Math.round(cell.getBoundingClientRect().height));
+    return {procedureState:align('procedureEntrySection', 2), referralDate:align('referralRequestEntrySection', 4), surgeryDate:align('operationTheaterRequestEntrySection', 5),
+      surgeryHeadings:new Set(lines).size, procedureName:align('procedureEntrySection', 1)};
+  });
+  assert.ok([aligned.procedureState, aligned.referralDate, aligned.surgeryDate].every(cells => cells.length && cells.every(value => value === 'center')) &&
+    aligned.procedureName.every(value => value !== 'center') && aligned.surgeryHeadings === 1,
+    'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea: ' + JSON.stringify(aligned));
   // The owner asked for Procedimientos as dense as the rest: these sections read at the rhythm of Fármacos. A row is one
   // line high, also with the selector of its state and with a text Eloísa cuts, whose «Ver más» ends its own line.
   const dense = await page.evaluate(() => {

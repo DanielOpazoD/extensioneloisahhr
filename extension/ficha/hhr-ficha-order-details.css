@@ -46,4 +46,22 @@
   html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,[data-hhr-reading="care-orders"]) table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { text-align:center; }
   }
+  /* The other tables with records read as Órdenes de atención (owner, 29-11-2026): states, dates and short values
+     centered, and their headings on one line. Columns as Eloísa draws them (read on saved fichas, 29-11-2026):
+     Procedimientos: Indicación · Estado · Fecha solicitud · Para · Nº de sesiones · Fundamentos · Solicitante · Acciones.
+     Interconsulta: Especialidad · Destino · Estado · Fecha solicitud · Interconsultor · Motivo · Acciones.
+     Quirúrgica: Tipo de solicitud · Estado · Diagnóstico · Intervención · Fecha solicitud · Fecha estimada · Acciones. */
+  html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog,[role=dialog],table) *) {
+    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { text-align:center; }
+    :is(th,td):is(:nth-child(3), :nth-child(5)) { white-space:nowrap; }
+    /* «Solicitada» is Eloísa's selector of the state: its word centered as the other states. */
+    td:nth-child(2) .MuiSelect-select { text-align:center; }
+  }
+  html[data-hhr-ficha-theme="compact"] #referralRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
+    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { text-align:center; }
+    :is(th,td):nth-child(4) { white-space:nowrap; }
+  }
+  html[data-hhr-ficha-theme="compact"] #operationTheaterRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
+    :is(th,td):is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)) { text-align:center; white-space:nowrap; }
+  }
 }
