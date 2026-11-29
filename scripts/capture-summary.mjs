@@ -720,16 +720,17 @@ async function verifyShapes(browser, assets) {
   const pam = await page.evaluate(() => { const value = document.querySelector('[data-hhr-vital-rounded]');
     return value && {says:getComputedStyle(value, '::after').content, native:value.textContent, size:getComputedStyle(value).fontSize, width:Math.round(value.getBoundingClientRect().width)}; });
   assert.ok(pam && pam.says === '"87" / ""' && pam.native === '87.33' && pam.size === '0px' && pam.width <= 20, 'La PAM se lee como número entero: ' + JSON.stringify(pam));
-  // The print of the evolution rides on its card, beside «Ver evoluciones», and presses Eloísa's icon, which
-  // leaves the daily row (asked by the owner on 27-11-2026, with the summary reorganized).
+  // The print of the evolution belongs to its card and presses Eloísa's icon, which leaves the daily row (asked
+  // by the owner on 27-11-2026). With Eloísa's ⋮ on the card it is an item of that menu, not an icon (28-11-2026).
   const evolutionPrint = await page.evaluate(() => {
     const proxy = document.querySelector('#evolution .MuiCardHeader-action > .hhr-evo-entry + .hhr-evo-print'), native = document.querySelector('.frame > .daily hr + button');
     let pressed = 0; native.addEventListener('click', () => { pressed++; }, {once:true}); proxy?.click();
-    return {proxy:Boolean(proxy), name:proxy?.getAttribute('aria-label'), size:proxy && [proxy.offsetWidth, proxy.offsetHeight], native:native.getClientRects().length,
-      rule:document.querySelector('.frame > .daily hr').getClientRects().length, pressed};
+    return {proxy:Boolean(proxy), name:proxy?.getAttribute('aria-label'), drawn:proxy?.getClientRects().length, native:native.getClientRects().length,
+      rule:document.querySelector('.frame > .daily hr').getClientRects().length, pressed,
+      menu:document.querySelector('#evolution[data-hhr-evo-menu] [data-hhr-evo-action="more"]')?.getClientRects().length};
   });
-  assert.deepEqual(evolutionPrint, {proxy:true, name:'Imprimir evolución', size:[28, 28], native:0, rule:0, pressed:1},
-    'La impresión de la evolución va en su tarjeta y pulsa el icono de Eloísa, que deja la fila diaria: ' + JSON.stringify(evolutionPrint));
+  assert.deepEqual(evolutionPrint, {proxy:true, name:'Imprimir evolución', drawn:0, native:0, rule:0, pressed:1, menu:1},
+    'La impresión de la evolución va en el menú ⋮ de su tarjeta y pulsa el icono de Eloísa, que deja la fila diaria: ' + JSON.stringify(evolutionPrint));
   const prints = await page.evaluate(() => [['#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button.MuiIconButton-root', 'Imprimir recetón'],
     ['#fixture-print', 'Imprimir indicaciones']].map(([selector, name]) => {
     const button = document.querySelector(selector);

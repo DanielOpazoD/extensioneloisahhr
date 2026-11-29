@@ -108,7 +108,9 @@
         content:'Sin datos'; order:1; grid-column:1 / -1; margin-block-start:4px; padding-inline-start:var(--hhr-ficha-inset);
         color:var(--hhr-ficha-muted); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       }
-      > [data-hhr-round="peer"]:has(> section > [data-hhr-reading="status-card"]:only-child, > [data-hhr-reading="status-card"]:only-child) {
+      > [data-hhr-round="peer"]:has(> section > [data-hhr-reading="status-card"]:only-child, > [data-hhr-reading="status-card"]:only-child,
+          > [data-hhr-round="bridge"] > [data-hhr-reading="status-card"]:only-child,
+          > [data-hhr-round="bridge"] > section > [data-hhr-reading="status-card"]:only-child) {
         order:1; grid-column:span 4; margin-block-start:calc(4px - var(--hhr-round-row-gap));
         /* With a filter of its own, such as «Mostrar Suspendidos», a section takes half the row: its name, its state and its filter keep one line. */
         &:has(label) { grid-column:span 6; }
@@ -220,7 +222,9 @@
         /* Each section is its name, placed by the script one after the other on the lines of its group:
            the group says its state once, before its first name. */
         [data-hhr-round="empty-request"],
-        > [data-hhr-round="peer"]:has(> section > [data-hhr-reading="status-card"]:only-child, > [data-hhr-reading="status-card"]:only-child) {
+        > [data-hhr-round="peer"]:has(> section > [data-hhr-reading="status-card"]:only-child, > [data-hhr-reading="status-card"]:only-child,
+          > [data-hhr-round="bridge"] > [data-hhr-reading="status-card"]:only-child,
+          > [data-hhr-round="bridge"] > section > [data-hhr-reading="status-card"]:only-child) {
           order:1; grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; justify-self:start; position:relative; overflow:visible;
           inline-size:max-content; max-inline-size:100%; min-inline-size:0;
           margin:var(--hhr-round-tile,1.25rem) 0 0 var(--hhr-round-tile-x,0px) !important;

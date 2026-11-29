@@ -114,20 +114,22 @@ export async function captureAdmissionRound(page, directory, width, verify) {
   // With the guideline menu mounted, the five note actions and the byline still share one line.
   const toolbar = await page.locator('#evolution').evaluate(card => {
     const box = el => el.getBoundingClientRect();
-    const tools = ['.hhr-evo-entry','button:has(> svg[aria-label="Enmendar"])','button:has(> svg[aria-label="Ver enmendados"])','.hhr-checklist-trigger',
-      '.MuiCardHeader-action .MuiIconButton-root'].map(selector => card.querySelector(selector));
+    const tools = ['.hhr-evo-entry','.hhr-checklist-trigger','.MuiCardHeader-action .MuiIconButton-root'].map(selector => card.querySelector(selector));
     return {
       lefts:tools.map(tool => box(tool).left), tops:tools.map(tool => Math.round(box(tool).top)),
       sizes:tools.map(tool => [box(tool).width, box(tool).height]),
       captions:tools.map(tool => getComputedStyle(tool,'::after').content),
       inside:box(tools.at(-1)).right <= box(card).right + 1,
       heading:box(card.querySelector('.MuiCardHeader-title')), byline:box(card.querySelector('[data-hhr-update-label]')),
+      tucked:['Enmendar','Ver enmendados'].map(name => card.querySelector(`button:has(> svg[aria-label="${name}"])`).getClientRects().length),
     };
   });
   assert.deepEqual(toolbar.lefts, [...toolbar.lefts].sort((a,b) => a - b), 'Las acciones se leen de las evoluciones al menú');
-  assert.equal(new Set(toolbar.tops).size, 1, 'Las cinco acciones de la nota comparten una línea');
+  assert.equal(new Set(toolbar.tops).size, 1, 'Las acciones de la nota comparten una línea');
   assert.ok(toolbar.sizes.every(([w,h]) => w >= 28 && h >= 28) && toolbar.inside, 'Cada acción conserva su área activa dentro de la tarjeta');
-  assert.deepEqual(toolbar.captions.slice(1,4), ['none','none','none'], 'Las herramientas de Eloísa y las pautas son un icono cada una: solo lo que abre una lectura lleva una palabra');
+  assert.deepEqual(toolbar.captions.slice(1), ['none','none'], 'Las pautas y el menú son un icono cada uno: solo lo que abre una lectura lleva una palabra');
+  // Amend and the amended ones are items of Eloísa's ⋮ (owner, 28-11-2026).
+  assert.deepEqual(toolbar.tucked, [0, 0], 'Enmendar y Ver enmendados van en el menú ⋮, no en la tarjeta');
   assert.ok(toolbar.byline.top < toolbar.heading.bottom && toolbar.byline.left >= toolbar.heading.right,
     'La fecha y el profesional siguen al título en su misma línea');
   const focusStart = page.getByRole('button',{name:'Ver evoluciones',exact:true});
