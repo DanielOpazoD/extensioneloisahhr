@@ -280,6 +280,7 @@
         "centro/hhr-prescription-content-runtime.js",
         "centro/hhr-prescription-ui-lifecycle.js",
         "ficha/hhr-history-date-navigation.js",
+        "ficha/hhr-evolution-shortcut.js",
         "ficha/hhr-ficha-order-details.js",
         "ficha/hhr-ficha-reading-surfaces.js",
         "ficha/hhr-ficha-vital-strip.js",

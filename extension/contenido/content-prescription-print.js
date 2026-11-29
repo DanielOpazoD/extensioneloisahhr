@@ -58,7 +58,7 @@
   const historyNavigation = globalThis.HhrHistoryDateNavigation?.create({
     onNoveltyUnavailable: () => showPageNotice('No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }),
   });
-  let fichaTheme = null;
+  let fichaTheme = null; const evolutionShortcut = globalThis.HhrEvolutionShortcut.create({onUnavailable: (...notice) => showPageNotice(...notice)});
   const evolutionAuthors = globalThis.HhrFichaEvolutionAuthors.create({
     readNotes: (encId, lookbackDays) => sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays }),
   });
@@ -833,7 +833,7 @@
     const encId = helper.resolveEncounterId(window.location.href);
     // Until the saved view is known the page keeps the one it opened with.
     if (fichaTheme !== null) nativePresentation?.refresh(encId, fichaTheme);
-    historyNavigation?.refresh(encId);
+    historyNavigation?.refresh(encId); evolutionShortcut.refresh(encId);
     evolutionAuthors.refresh(fichaTheme === 'compact' ? encId : null);
     patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
     worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
@@ -993,7 +993,7 @@
       () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
         .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
       () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
-      () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
+      () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage), () => evolutionShortcut.dispose(),
       () => connectionCenterRuntime.dispose(), stopTheme, () => textObserver.disconnect(), // A superseded copy leaves the marks: the newer one set them too.
       ...(superseded ? [] : [() => evolutionAuthors.clear(), () => patientSwitcher?.clear(), () => historyNavigation?.dispose(),
         () => viewSwitch.dispose(), () => nativePresentation?.dispose(), () => careExecution.clear(), () => worklistPresentation?.dispose()]),
