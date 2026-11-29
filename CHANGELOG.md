@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.273
+
+- **Procedimientos, Solicitud de interconsulta y Solicitudes de intervención quirúrgica con registros** se leen como Órdenes de atención (pedido del responsable):
+  - Los estados, las fechas y los valores cortos van centrados: el estado como selector («Solicitada»), «Para», «Nº de sesiones», «Destino» y «Tipo de solicitud».
+  - Los encabezados de fechas y de tipo quedan en una línea.
+  - Las columnas se leyeron en dos fichas guardadas por el responsable, sin datos del paciente.
+  - Dispositivos invasivos, Balance hídrico y Examen físico con registros quedan para cuando haya una ficha guardada que los tenga.
+
 ## 0.48.272
 
 - **Centro HHR más sobrio:**
