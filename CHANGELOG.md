@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.262
+
+- Corrige un error de la 0.48.258 a la 0.48.261. Al actualizar la extensión con Eloísa abierta, la ficha podía quedar sin la vista Compacta, con varios avisos «La vista Compacta no reconoció el Resumen de esta ficha». La copia anterior de la extensión, al retirarse, borraba las marcas que la copia nueva acababa de poner sobre los mismos nodos de Eloísa. Ahora la copia que se retira deja esas marcas. La copia nueva vuelve a presentar la página a los 0,4 s y a los 1,5 s de tomar el control, y solo ella muestra avisos, así que salen una vez y no una por copia.
+
 ## 0.48.261
 
 - Ajustes de lectura pedidos por el responsable:

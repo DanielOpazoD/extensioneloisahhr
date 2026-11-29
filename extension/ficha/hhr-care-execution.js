@@ -89,6 +89,8 @@
     function ensureJump(target, label) {
       if (!target) { jump?.remove(); jump = null; return; }
       if (!jump) {
+        // One «Ir a ahora»: a button an older copy of the extension left goes.
+        documentRef.querySelectorAll('[data-hhr-care-jump]').forEach(node => node.remove());
         jump = documentRef.createElement('button');
         jump.type = 'button';
         jump.setAttribute('data-hhr-care-jump', '');
