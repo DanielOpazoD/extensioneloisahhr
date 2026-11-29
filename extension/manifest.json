@@ -3,7 +3,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAncImmu0x2QiJOf+QNSte1Dw62bPfcnduiqRrlNmwKfJmFJSltSKi/pkDr05/YcfyabnVsN0qLXTAg22kUYTmoz7ohm6Ki4/zHVVQ9/IBB7SUEZsYQ3VHzMulnXMoxy+dv9ePTpbKPBBP6ieUGGa8vrnCsVcsbvHIYv5WfyiDyMwkJNjlp6PEeuljl8JmWD5WeB0eahSvs5PhMHW7/AYFH7riHsrccfk6JZ3fDvwTI0jDcZkRZ4f4xVcoBxx2k6VPPWcNqUnkgmgmemkjaUJi7VVZ++HN5x74X+HEyrcvqyqJ6nOa0kdMYoIZT5OCKXgPYTKdxur/Tu2mVvHNlLr4zQIDAQAB",
   "minimum_chrome_version": "118",
   "name": "Rayen → HHR · Puente de censo",
-  "version": "0.48.269",
+  "version": "0.48.270",
   "description": "Conecta Eloísa con HHR y ofrece herramientas de recetas y exámenes.",
   "permissions": [
     "tabs",
@@ -328,7 +328,8 @@
         "plantillas/hhr-nurse-templates-patient.js",
         "plantillas/hhr-nurse-templates-manager.js",
         "plantillas/hhr-nurse-templates-picker.js",
-        "plantillas/hhr-nurse-templates-entry.js"
+        "plantillas/hhr-nurse-templates-entry.js",
+        "ficha/hhr-ficha-dialogs.js"
       ],
       "css": [
         "ficha/hhr-ficha-tokens.css",
@@ -341,6 +342,7 @@
         "ficha/hhr-ficha-patient-switcher.css",
         "ficha/hhr-ficha-order-details.css",
         "ficha/hhr-ficha-reading-labels.css",
+        "ficha/hhr-ficha-dialogs.css",
         "ficha/hhr-ficha-round-layout.css",
         "ficha/hhr-ficha-evolution-authors.css",
         "entrega-enfermeria/nursing-handoff-dialog.css",

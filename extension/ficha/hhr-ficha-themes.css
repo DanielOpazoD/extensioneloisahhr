@@ -800,17 +800,17 @@
       .MuiButton-root {
         min-inline-size:0; min-block-size:30px; padding:0 12px !important;
         border:1px solid transparent !important; border-radius:var(--hhr-ficha-button-radius) !important;
-        background:transparent !important; box-shadow:none; color:var(--hhr-ficha-ink-soft) !important;
+        background:transparent !important; box-shadow:none; color:var(--hhr-confirm-ink, var(--hhr-ficha-ink-soft)) !important;
         /* Eloísa writes some of these words in capitals («CONTINUAR», «SALIR»): they read as words. */
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans) !important; text-transform:lowercase;
         &::first-letter { text-transform:uppercase; }
-        &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover) !important; }
+        &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-confirm-hover, var(--hhr-ficha-action-hover)) !important; }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
         &:is(:disabled, .Mui-disabled) { color:var(--hhr-ficha-disabled) !important; }
       }
       /* What the dialog asks for: a line around its words, in the ink of an action. */
       .MuiButton-root:is(.MuiButton-contained, [type="submit"]) {
-        border-color:var(--hhr-ficha-button-line) !important; color:var(--hhr-ficha-action) !important;
+        border-color:var(--hhr-confirm-line, var(--hhr-ficha-button-line)) !important; color:var(--hhr-confirm-ink, var(--hhr-ficha-action)) !important;
         &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft) !important; color:var(--hhr-ficha-disabled) !important; }
       }
     }
