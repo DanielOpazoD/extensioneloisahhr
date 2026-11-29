@@ -63,6 +63,11 @@ Cada enfermero guarda sus plantillas de texto y las inserta en cualquier campo d
 - **Campos propios:** una plantilla llamada `{nombre}` es un campo del enfermero; su texto se escribe donde vaya `{nombre}`.
 - **Campos de este paciente:** un valor propio de un campo vale solo para ese enfermero y ese paciente (episodio). Se guarda en `chrome.storage.local` de ese equipo, nunca se sincroniza y se olvida tras 60 días sin uso.
 
+- **Interfaz mínima (0.48.269):**
+  - **El «/»:** solo la lista, y ⋯ con el resto.
+  - **Editor:** el texto es un `contenteditable="plaintext-only"` con pastillas (`hhr-nurse-templates-tokens.js`) que se guardan como los códigos de siempre. Los datos se agregan desde «Insertar dato ▾» (`hhr-nurse-templates-insert.js`).
+  - **Datos de este paciente:** muestran solo la lectura, con «Cambiar» a pedido.
+
 Código: `extension/plantillas/`. Comprobación en Chromium: `node scripts/capture-nurse-templates.mjs WORKTREE <dir>`.
 
 ## DAU oficial sin abrir Urgencias (0.48.87)

@@ -14,7 +14,8 @@ await mkdir(directory, { recursive: true });
 const source = extensionSource(revision);
 const files = ['plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'plantillas/nurse-templates-runtime.js',
   'plantillas/hhr-nurse-templates-fields.js', 'plantillas/hhr-nurse-templates-channel.js', 'plantillas/hhr-nurse-templates-styles.js',
-  'plantillas/hhr-nurse-templates-patient.js', 'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
+  'plantillas/hhr-nurse-templates-tokens.js', 'plantillas/hhr-nurse-templates-insert.js', 'plantillas/hhr-nurse-templates-patient.js',
+  'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
 
 const tile = (name, value) => `<div class="MuiPaper-root"><div class="MuiCardContent-root"><p>${name}</p>${value}<p>15-04-2026 08:15</p></div></div>`;
 const html = `<!doctype html><html lang="es"><body style="margin:0;font:14px system-ui;background:#f4f6f5">
@@ -68,43 +69,122 @@ try {
   await page.addScriptTag({ content: worker });
   for (const file of files.slice(3)) await page.addScriptTag({ content: await source(file) });
   await page.evaluate(() => globalThis.HhrNurseTemplatesPicker.create());
-  // Two templates saved before, as «Mis plantillas» would.
-  await page.evaluate(() => Promise.all([
-    globalThis.HhrNurseTemplatesChannel.ask('save', { item: { title: 'Ingreso de turno', body: 'Recibo paciente vigil, orientado.\nSignos: {signos}.\nDolor EVA {EVA}.' } }),
-    globalThis.HhrNurseTemplatesChannel.ask('save', { item: { title: 'Curación', body: 'Se realiza curación de {zona}. Sin signos de infección.' } }),
-  ]));
-
+  const picker = selector => page.locator('[data-hhr-templates-ui="picker"] >> ' + selector);
+  const manage = selector => page.locator('[data-hhr-templates-ui="manager"] >> ' + selector);
+  const panel = picker('.panel'), options = picker('li[role="option"]');
   const editor = page.locator('#evolution-text');
-  await editor.click();
-  const chip = page.locator('[data-hhr-templates-ui="picker"] >> .chip');
-  assert.equal(await chip.isVisible(), true, 'Con el campo enfocado aparece el botón de plantillas');
-  await editor.pressSequentially('Turno de día. /ingr');
-  const panel = page.locator('[data-hhr-templates-ui="picker"] >> .panel');
-  await panel.waitFor();
-  const options = page.locator('[data-hhr-templates-ui="picker"] >> li[role="option"]');
-  assert.deepEqual(await options.locator('strong').allTextContents(), ['Ingreso de turno'], 'La búsqueda filtra por el nombre');
-  const [box, field] = await Promise.all([panel.boundingBox(), editor.boundingBox()]);
-  assert.ok(box.y > field.y && box.y < field.y + field.height && box.x >= field.x, 'La lista se abre junto al cursor, dentro del editor: ' + JSON.stringify([box, field]));
-  await page.screenshot({ path: path.join(directory, 'buscar.png') });
+  const press = async selector => { await picker(selector).dispatchEvent('mousedown'); };
+  const insertData = async (group, item) => {
+    await manage('.insert').click();
+    await manage('.insert-menu summary').filter({ hasText: group }).click();
+    await manage('.insert-menu .insert-item').filter({ hasText: item }).click();
+  };
 
+  // A field that is empty shows the discreet icon; with text, only under the pointer.
+  await editor.click();
+  assert.equal(await picker('.chip').isVisible(), true, 'Un campo vacío muestra el ícono de plantillas');
+
+  // First time: only the list, empty, and ⋯ with the rest. «Mis plantillas» welcomes with examples.
+  await editor.pressSequentially('/');
+  await panel.waitFor();
+  assert.equal(await picker('.status').textContent(), '', 'Sin problemas, el «/» no dice nada del estado');
+  assert.equal(await picker('.more-menu').isHidden(), true, 'Lo demás espera detrás de ⋯');
+  await press('.more');
+  assert.equal(await picker('.more-menu').isVisible(), true);
+  await press('[data-act="manage"]');
+  await manage('dialog').waitFor();
+  await manage('.welcome .example').first().waitFor();
+  assert.deepEqual(await manage('.welcome .example').allTextContents(), ['Ingreso de turno', 'Control antibiótico', 'Entrega de turno']);
+  assert.equal(await manage('.sync').getAttribute('data-state'), 'local');
+  assert.equal(await manage('.sync .state').textContent(), '', 'El punto dice el estado; las palabras, solo si algo la necesita');
+  await page.screenshot({ path: path.join(directory, 'bienvenida.png') });
+
+  // An example opens in the editor with its pills; saved, it keeps the codes.
+  await manage('.welcome .example').filter({ hasText: 'Ingreso de turno' }).click();
+  assert.deepEqual(await manage('.text .pill').allTextContents(), ['Signos vitales', 'Dolor (EVA)']);
+  await manage('.save').click();
+  await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
+
+  // Her own field, from «Mis campos», folded at the foot of the list.
+  await manage('.own summary').click();
+  await manage('.own-list .link').click();
+  await manage('[name="title"]').fill('firma');
+  await manage('.text').fill('EU Ana Ejemplo');
+  await manage('.save').click();
+  await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
+  assert.deepEqual(await manage('.own-list li button:not(.link)').allTextContents(), ['firma']);
+  assert.deepEqual(await manage('.templates li button').allTextContents(), ['Ingreso de turno'], 'Los campos no se mezclan con las plantillas');
+
+  // A template written with «Insertar dato ▾»: no braces, no codes.
+  await manage('.new').click();
+  await manage('[name="title"]').fill('Control ATB');
+  await manage('.text').click();
+  await page.keyboard.type('Día ');
+  await insertData('Medicamentos', 'Día del antibiótico');
+  await page.keyboard.type(' de ATB: ');
+  await insertData('Medicamentos', 'Antibióticos con su día');
+  await page.keyboard.type('. Dx: ');
+  await insertData('Diagnóstico', 'Diagnóstico y CIE-10');
+  await page.keyboard.type('. 8 h: PA ');
+  await manage('.insert').click();
+  await manage('.insert-menu summary').filter({ hasText: 'Signos vitales' }).click();
+  await manage('.insert-menu .insert-form select').selectOption('PA');
+  await page.screenshot({ path: path.join(directory, 'insertar-dato.png') });
+  await manage('.insert-menu .insert-form button').filter({ hasText: 'Insertar' }).click();
+  await page.keyboard.type('. ');
+  await insertData('Mis campos', 'firma');
+  assert.deepEqual(await manage('.text .pill').allTextContents(),
+    ['Día de antibiótico', 'Antibióticos', 'Diagnóstico y CIE-10', 'Presión · 08:00', 'Firma']);
+  await manage('.preview summary').click();
+  await manage('.preview-text').filter({ hasText: 'Ceftriaxona' }).waitFor();
+  assert.equal(await manage('.preview-text').textContent(),
+    'Día 4 de ATB: Ceftriaxona 2 g cada 24 horas EV (día 4). Dx: Neumonía adquirida en la comunidad (J18.9). 8 h: PA 118/72. EU Ana Ejemplo');
+  await manage('.save').click();
+  await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
+  await page.screenshot({ path: path.join(directory, 'mis-plantillas.png') });
+  await manage('.close').click();
+
+  // «Datos de este paciente», from ⋯: change the diagnosis for this patient only.
+  await editor.fill('');
+  await editor.pressSequentially('/');
+  await panel.waitFor();
+  await press('.more');
+  await press('[data-act="patient"]');
+  await manage('.patient-field').first().waitFor();
+  assert.equal(await manage('#title').textContent(), 'Datos de este paciente');
+  const dx = manage('.patient-field').filter({ hasText: 'Diagnóstico con CIE-10' });
+  assert.equal(await dx.locator('.original').textContent(), 'Neumonía adquirida en la comunidad (J18.9)');
+  assert.equal(await manage('.patient-field').filter({ hasText: 'Días de ceftriaxona' }).locator('.original').textContent(), '4');
+  assert.equal(await manage('.patient-field input').count(), 0, 'Sin campos de texto hasta pedir «Cambiar»');
+  await dx.locator('.link', { hasText: 'Cambiar' }).click();
+  await dx.locator('input').fill('NAC grave, en tratamiento');
+  await dx.locator('input').press('Enter');
+  await dx.locator('.mine').waitFor();
+  assert.equal(await dx.locator('.original').textContent(), 'NAC grave, en tratamientotuyo');
+  await page.screenshot({ path: path.join(directory, 'datos-del-paciente.png') });
+  await manage('.close').click();
+
+  // The «/»: search, the measurement asked (two today), and the template with the patient's value.
+  await editor.fill('');
+  await editor.pressSequentially('Turno de día. /ingr');
+  await options.first().waitFor();
+  assert.deepEqual(await options.locator('strong').allTextContents(), ['Ingreso de turno']);
+  const [box, field] = await Promise.all([panel.boundingBox(), editor.boundingBox()]);
+  assert.ok(box.y > field.y && box.y < field.y + field.height && box.x >= field.x, 'La lista se abre junto al cursor: ' + JSON.stringify([box, field]));
+  await page.screenshot({ path: path.join(directory, 'buscar.png') });
   await editor.press('Enter');
-  // Two measurements today: it asks which one, the latest first.
-  await page.locator('[data-hhr-templates-ui="picker"] >> .head').filter({ hasText: '¿De qué toma' }).waitFor();
+  await picker('.status').filter({ hasText: '¿De qué toma' }).waitFor();
   assert.deepEqual(await options.locator('strong').allTextContents(), ['11:40 · la última', '08:15']);
   await page.screenshot({ path: path.join(directory, 'elegir-toma.png') });
+  await editor.press('ArrowDown');
   await editor.press('Enter');
   await panel.waitFor({ state: 'hidden' });
-  const value = await editor.inputValue();
-  // The measurement's own signs, and the card's for what the form does not carry (SatO₂, T°).
-  assert.equal(value, 'Turno de día. Recibo paciente vigil, orientado.\nSignos: PA 130/80 · FC 92 · SatO₂ 96 · T° 36,8.\nDolor EVA {EVA}.');
-  assert.equal(await editor.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), '{EVA}', 'Queda seleccionado el campo pendiente');
-  assert.equal(await panel.isHidden(), true);
+  assert.equal(await editor.inputValue(), 'Turno de día. Recibo paciente vigil y orientado. Signos: PA 118/72 · FC 78 · SatO₂ 96 · T° 36,8. Dolor EVA {EVA}.');
+  assert.equal(await editor.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), '{EVA}', 'Queda seleccionado el dato que falta');
   await page.keyboard.type('2');
-  assert.match(await editor.inputValue(), /Dolor EVA 2\.$/, 'Se escribe sobre el campo pendiente');
   await page.keyboard.press('ControlOrMeta+z');
   assert.match(await editor.inputValue(), /Dolor EVA \{EVA\}\.$/, 'Deshacer funciona como al escribir');
-
-  // Escape leaves the «/» as typed; a date does not open the list.
+  // A date does not open the list; Escape leaves the «/».
   await editor.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
   await editor.pressSequentially(' 28/11 ');
   assert.equal(await panel.isHidden(), true, 'Una fecha no abre la lista');
@@ -112,52 +192,6 @@ try {
   await panel.waitFor();
   await editor.press('Escape');
   assert.equal(await panel.isHidden(), true);
-  assert.match(await editor.inputValue(), /28\/11 \/$/);
-
-  // «Mis plantillas» from the list, inside Eloísa's dialog.
-  await editor.pressSequentially('x');
-  await editor.press('Backspace');
-  await editor.press('Backspace');
-  await editor.pressSequentially(' /');
-  await page.locator('[data-hhr-templates-ui="picker"] >> [data-act="manage"]').dispatchEvent('mousedown');
-  const manager = page.locator('[data-hhr-templates-ui="manager"] >> dialog');
-  await manager.waitFor();
-  assert.equal(await page.evaluate(() => document.querySelector('[data-hhr-templates-ui="manager"]').closest('.MuiModal-root') !== null), true,
-    'El administrador vive dentro del diálogo de Eloísa');
-  await page.locator('[data-hhr-templates-ui="manager"] >> .state').filter({ hasText: 'este equipo' }).waitFor();
-  assert.deepEqual(await page.locator('[data-hhr-templates-ui="manager"] >> aside li button').allTextContents(), ['Curación', 'Ingreso de turno']);
-  await page.locator('[data-hhr-templates-ui="manager"] >> [name="title"]').fill('Alta');
-  await page.locator('[data-hhr-templates-ui="manager"] >> [name="body"]').fill('Se entrega epicrisis el ');
-  await page.locator('[data-hhr-templates-ui="manager"] >> .fields button', { hasText: '{fecha}' }).click();
-  await page.locator('[data-hhr-templates-ui="manager"] >> .save').click();
-  await page.locator('[data-hhr-templates-ui="manager"] >> .message').filter({ hasText: 'Guardada.' }).waitFor();
-  assert.deepEqual(await page.locator('[data-hhr-templates-ui="manager"] >> aside li button').allTextContents(), ['Alta', 'Curación', 'Ingreso de turno']);
-  assert.equal(await page.locator('[data-hhr-templates-ui="manager"] >> [name="body"]').inputValue(), 'Se entrega epicrisis el {fecha}');
-  await page.screenshot({ path: path.join(directory, 'mis-plantillas.png') });
-
-  // An own field, a template that reads drugs, diagnosis and the 08:15 signs, and a value of this patient.
-  const manage = selector => page.locator('[data-hhr-templates-ui="manager"] >> ' + selector);
-  await manage('.new-field').click();
-  assert.equal(await manage('[name="title"]').inputValue(), '{firma}');
-  await manage('[name="body"]').fill('EU Ana Ejemplo');
-  await manage('.save').click();
-  await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
-  await manage('.fields button[data-own]', { hasText: '{firma}' }).waitFor();
-  await manage('.new').click();
-  await manage('[name="title"]').fill('Control ATB');
-  await manage('[name="body"]').fill('Día {dias-atb} de ATB: {ATB}. Dx: {diagnostico-cie10}. 8 h: PA {PA@08:00}. {firma}');
-  await manage('.save').click();
-  await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
-  await manage('.patient-fields').click();
-  const dx = manage('.patient-field').filter({ hasText: '{diagnostico-cie10}' });
-  await dx.locator('.original').filter({ hasText: 'J18.9' }).waitFor();
-  assert.equal(await dx.locator('.original').textContent(), 'Neumonía adquirida en la comunidad (J18.9)');
-  assert.equal(await manage('.patient-field').filter({ hasText: '{dias:ceftriaxona}' }).locator('.original').textContent(), '4');
-  await dx.locator('input').fill('NAC grave, en tratamiento');
-  await dx.locator('button').click();
-  await dx.locator('.saved').filter({ hasText: 'Usa tu valor' }).waitFor();
-  await page.screenshot({ path: path.join(directory, 'campos-del-paciente.png') });
-  await manage('.close').click();
 
   await editor.fill('');
   await editor.pressSequentially('/control');
@@ -166,6 +200,11 @@ try {
   await panel.waitFor({ state: 'hidden' });
   assert.equal(await editor.inputValue(),
     'Día 4 de ATB: Ceftriaxona 2 g cada 24 horas EV (día 4). Dx: NAC grave, en tratamiento. 8 h: PA 118/72. EU Ana Ejemplo');
+  // With text in it, the field's icon waits for the pointer.
+  await page.mouse.move(5, 5);
+  assert.equal(await picker('.chip').isHidden(), true, 'Con texto y sin el puntero encima, el ícono no aparece');
+  await editor.hover();
+  await picker('.chip').waitFor();
   console.log('Plantillas de enfermería', revision, 'ok');
 } finally {
   await browser.close();

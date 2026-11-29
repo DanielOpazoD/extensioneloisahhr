@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.48.269
+
+- **Plantillas de enfermería, más simples a la vista** (pedido del responsable): lo de todos los días se ve; lo avanzado aparece cuando se busca.
+  - **El «/» muestra solo la lista.** «Guardar este texto como plantilla», «Mis plantillas» y «Datos de este paciente» quedan detrás de un ⋯. El estado aparece solo si algo lo necesita: envíos pendientes, sesión vencida o sin conexión. Las plantillas se resumen en palabras, sin códigos.
+  - **El ícono del campo** aparece solo si el campo está vacío o con el puntero encima.
+  - **«Mis plantillas»:**
+    - Sin códigos ni llaves: los datos se ven como pastillas en palabras («Presión · 08:00», «Antibióticos»).
+    - Se agregan con «Insertar dato ▾», en cinco grupos plegados: Fecha y hora, Signos vitales, Medicamentos, Diagnóstico y Mis campos.
+    - Lo avanzado pide lo que necesita con un pequeño formulario: un signo de una hora fija, o un fármaco elegido entre los del paciente.
+    - Los campos propios van plegados en «Mis campos», separados de las plantillas.
+    - La sincronización es un punto de color; «Sincronizar con mi cuenta HHR» y «Eliminar» son enlaces discretos.
+    - La primera vez se ven ejemplos para empezar.
+    - Hay una vista previa plegada, «Cómo se verá con este paciente».
+  - **«Datos de este paciente»:** cada dato muestra lo que dice la ficha y un enlace «Cambiar». Un valor propio queda marcado «tuyo», con «Quitar».
+  - **El texto guardado no cambia:** las plantillas existentes siguen igual.
+
 ## 0.48.268
 
 - **Plantillas de enfermería: campos nuevos**, pedidos por el responsable.
