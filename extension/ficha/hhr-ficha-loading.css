@@ -15,7 +15,13 @@
       color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
     }
     > .MuiCardHeader-root .MuiCardHeader-subheader { display:none; }
-    > .MuiCardContent-root { padding:6px var(--hhr-ficha-inset) var(--hhr-ficha-card-pad) !important; }
+    > .MuiCardContent-root {
+      padding:6px var(--hhr-ficha-inset) var(--hhr-ficha-card-pad) !important;
+      /* Many sections arrive empty, as one line: a placeholder keeps one line. Where the round keeps more room for it
+         (below), it draws the shape of what comes (owner, 29-11-2026). It breathes, slowly, so that it reads as on its
+         way; never for whoever asks for less motion. */
+      @media (prefers-reduced-motion:no-preference) { animation:hhr-ficha-breath 1.4s ease-in-out infinite alternate; }
+    }
     > .MuiCardContent-root > .MuiSkeleton-root {
       block-size:8px; max-inline-size:min(100%,22rem); border-radius:var(--hhr-ficha-radius-small); transform:none;
     }
@@ -29,11 +35,29 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] > :is([data-hhr-round="note"],[data-hhr-round="vitals"],[data-hhr-round="alerts"],[data-hhr-round="diagnosis"])
     .MuiCard-root:has(> .MuiCardContent-root > .MuiSkeleton-root:first-child):not(:has(> .MuiCardContent-root > :not(.MuiSkeleton-root))) {
     box-sizing:border-box;
+    /* Its content takes the room the card keeps, where the shape of what comes is drawn. */
+    display:flex; flex-direction:column;
+    > .MuiCardContent-root { flex:1 1 auto; }
     [data-hhr-round="note"] & { min-block-size:calc(var(--hhr-ficha-note-lines) * 1.45 * var(--hhr-ficha-text-body) + 2.9375rem) !important; border-inline-start:3px solid var(--hhr-ficha-line); }
+    /* A note is lines of text, as far down as its room; the signs, two rows of short values. */
+    [data-hhr-round="note"] & > .MuiCardContent-root {
+      --hhr-skeleton-lines:repeating-linear-gradient(to bottom, var(--hhr-ficha-line-soft) 0 8px, transparent 8px 19px);
+      background:var(--hhr-skeleton-lines) var(--hhr-ficha-inset) 30px / min(78%, 40rem) calc(100% - 46px) no-repeat;
+    }
     [data-hhr-round="vitals"] & { min-block-size:8.375rem !important; }
+    [data-hhr-round="vitals"] & > .MuiCardContent-root {
+      --hhr-skeleton-tiles:repeating-linear-gradient(to right, var(--hhr-ficha-line-soft) 0 3rem, transparent 3rem 7.5rem);
+      --hhr-skeleton-width:calc(100% - 2 * var(--hhr-ficha-inset));
+      background:var(--hhr-skeleton-tiles) var(--hhr-ficha-inset) 34px / var(--hhr-skeleton-width) 14px no-repeat,
+        var(--hhr-skeleton-tiles) var(--hhr-ficha-inset) 82px / var(--hhr-skeleton-width) 14px no-repeat;
+    }
     [data-hhr-round="alerts"] & { block-size:100%; }
-    /* A diagnosis and a second one, the most common list. */
+    /* A diagnosis and a second one, the most common list: two rows. The alerts, rows of text with who wrote them. */
     [data-hhr-round="diagnosis"] & { min-block-size:5.125rem !important; }
+    :is([data-hhr-round="diagnosis"], [data-hhr-round="alerts"]) & > .MuiCardContent-root {
+      --hhr-skeleton-rows:repeating-linear-gradient(to bottom, var(--hhr-ficha-line-soft) 0 8px, transparent 8px 31px);
+      background:var(--hhr-skeleton-rows) var(--hhr-ficha-inset) 30px / min(70%, 36rem) calc(100% - 40px) no-repeat;
+    }
   }
 
   /* Three lines of Eloísa have no place in the round: the date of the daily summary with its «Imprimir»,
@@ -55,3 +79,4 @@
 /* Out of the page while it lasts, so that nothing moves when the round takes over. Where a browser does
    not animate `display`, the two lines are simply drawn from the start. */
 @keyframes hhr-ficha-arrival { from, to { display:none; } }
+@keyframes hhr-ficha-breath { from { opacity:1; } to { opacity:.55; } }

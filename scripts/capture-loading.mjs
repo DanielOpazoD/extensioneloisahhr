@@ -101,7 +101,9 @@ try {
     await style(bare);
     const first = await read(bare);
     // The wait of the daily row ends by itself, with nothing of the view running.
-    await bare.evaluate(() => document.getAnimations().forEach(animation => animation.finish()));
+    // A placeholder breathes without end (hhr-ficha-breath): it is stopped, the others run to their end.
+    await bare.evaluate(() => document.getAnimations().forEach(animation =>
+      animation.effect?.getTiming().iterations === Infinity ? animation.cancel() : animation.finish()));
     const patient = await read(bare);
     await bare.close();
 
