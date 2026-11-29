@@ -14,8 +14,9 @@ const flag = name => args.includes('--' + name);
 const base = args.find(arg => arg.startsWith('--base='))?.slice(7) || 'origin/main';
 const out = mkdtempSync(path.join(os.tmpdir(), 'hhr-verify-'));
 
-const checks = [['pruebas', 'npx', ['vitest', 'run']], ...['shape', 'load-order', 'source-tests', 'decisions', 'eloisa-map', 'version', 'release']
-  .map(name => ['check:' + name, 'npm', ['run', '-s', 'check:' + name]])];
+const checks = ['shape', 'load-order', 'source-tests', 'decisions', 'eloisa-map', 'version'].map(name => ['check:' + name, 'npm', ['run', '-s', 'check:' + name]]);
+// The unit tests and the release check both build the package: one after the other, they do not trip on each other.
+const builds = [['pruebas', 'npx', ['vitest', 'run']], ['check:release', 'npm', ['run', '-s', 'check:release']]];
 const ficha = ['capture-summary', 'capture-history', 'capture-nursing-summary', 'capture-care-plan', 'capture-other-views',
   'capture-loading', 'capture-evolution-reader'].map(name => [name, [name]])
   .concat(['escritorio', 'lectura', 'ingreso'].map(mode => ['capture-medical-round ' + mode, ['capture-medical-round', mode]]));
@@ -56,6 +57,7 @@ async function pool(tasks, size) {
 
 console.log(`Verificando contra ${base}: ${changed.length} archivos cambiados, ${captures.size} capturas.`);
 const quick = await Promise.all(checks.map(([label, command, commandArgs]) => run(label, command, commandArgs)));
+for (const [label, command, commandArgs] of builds) quick.push(await run(label, command, commandArgs));
 const slow = await pool([...captures].map(([label, [script, ...rest]]) => () =>
   run(label, 'node', [path.join('scripts', script + '.mjs'), 'WORKTREE', path.join(out, label.replace(/\s+/g, '-')), ...rest])), 3);
 const runtime = flag('runtime') ? [await run('smoke runtime', 'node', ['scripts/smoke-rayen-extension-runtime.mjs'])] : [];
