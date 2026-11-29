@@ -52,6 +52,12 @@
         color:var(--hhr-ficha-ink-soft); white-space:nowrap;
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.5 var(--hhr-ficha-sans);
         :is(p,.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
+        /* The hour without «hrs»: Eloísa's words stay for a screen reader. */
+        &[data-hhr-history-time] {
+          font-size:0;
+          &::after { content:attr(data-hhr-history-time) / ''; font-size:var(--hhr-ficha-text-meta); }
+          :is(p,.MuiTypography-root) { font-size:0; }
+        }
       }
       :is(& > .MuiCardContent-root, [data-hhr-history-flat]) > p:first-child {
         color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);

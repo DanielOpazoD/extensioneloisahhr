@@ -89,7 +89,7 @@
       for (const child of next.children) child.toggleAttribute('data-hhr-history-item', child === item);
     };
     let newBadges = new Set();
-    let inlineEvents = new Set(), names = new Map(), quietLines = new Map();
+    let inlineEvents = new Set(), names = new Map(), quietLines = new Map(), times = new Map();
     // What Eloísa draws in its own grey or light weight is read once per node: the view's own style must not make it forget.
     const nativeLook = new WeakMap();
     const lookOf = line => {
@@ -147,6 +147,8 @@
       inlineEvents.clear();
       for (const line of names.keys()) line.removeAttribute('data-hhr-author');
       names = new Map();
+      for (const line of times.keys()) line.removeAttribute('data-hhr-history-time');
+      times = new Map();
       quietLines.forEach((look, line) => line.removeAttribute('data-hhr-history-' + look));
       quietLines = new Map();
       flatStacks.forEach(stack => stack.removeAttribute('data-hhr-history-flat'));
@@ -327,7 +329,7 @@
       // Eloísa opens each day with a dated box and gives most later events a box of their own.
       // Every card of the timeline is an event, whichever box holds it.
       const boxes = [...timeline.children].filter(el => el.matches('.MuiBox-root'));
-      const nextInline = new Map(), nextFlat = new Set(), nextNames = new Map(), nextQuiet = new Map();
+      const nextInline = new Map(), nextFlat = new Set(), nextNames = new Map(), nextQuiet = new Map(), nextTimes = new Map();
       for (const box of boxes) {
         for (const card of box.querySelectorAll(':scope > .MuiCard-root')) {
           const header = card.querySelector(':scope > .MuiCardHeader-root');
@@ -342,6 +344,9 @@
           if (category && header?.querySelector('.MuiCardHeader-title') && /^\d{1,2}:\d{2}(?:\s*(?:h|hrs?))?\.?$/i.test(time?.textContent.trim()) &&
               !header.querySelector('button,a,input,[tabindex]') && !category.children.length) {
             nextInline.set(card, category.textContent.trim());
+            // «08:15 hrs» reads «08:15»: the hour of the margin needs no word (owner, 28-11-2026).
+            const clock = /^(\d{1,2}:\d{2})\s*(?:h|hrs?)\.?$/i.exec(time.textContent.trim())?.[1];
+            if (clock) nextTimes.set(time, clock);
             if (flat) nextFlat.add(flat);
             // Eloísa writes some details in a grey that reads at 3.9:1 and some values in a light weight (300)
             // beside their label (500). The grey takes the soft ink of the view; the value, the weight of the text.
@@ -365,6 +370,9 @@
       for (const line of names.keys()) if (!nextNames.has(line)) line.removeAttribute('data-hhr-author');
       for (const [line, brief] of nextNames) if (line.getAttribute('data-hhr-author') !== brief) line.setAttribute('data-hhr-author', brief);
       names = nextNames;
+      for (const line of times.keys()) if (!nextTimes.has(line)) line.removeAttribute('data-hhr-history-time');
+      for (const [line, clock] of nextTimes) if (line.getAttribute('data-hhr-history-time') !== clock) line.setAttribute('data-hhr-history-time', clock);
+      times = nextTimes;
       for (const card of inlineEvents) if (!nextInline.has(card)) {
         card.removeAttribute('data-hhr-history-inline');
         card.removeAttribute('data-hhr-history-kind');

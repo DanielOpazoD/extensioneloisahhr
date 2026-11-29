@@ -251,7 +251,9 @@
         table[${marked}] > thead > tr > th { inset-block-start:0; }
       }
       @media (hover:hover) and (pointer:fine) {
-        table[${marked}] tr:not(:hover,:focus-within) .hhr-worklist-documents button:not(:disabled) { opacity:.22; }
+        /* Quiet but legible while the row is not pointed at (owner: they barely showed at 22 % opacity): a grey
+           at 3.7:1 on white, the green of the action under the pointer. */
+        table[${marked}] tr:not(:hover,:focus-within) .hhr-worklist-documents button:not(:disabled) { color:#6b7c77; }
       }
     }
     table[${complete}] > tfoot:has(.MuiPagination-root) { display:none !important; }
