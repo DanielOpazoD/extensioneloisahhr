@@ -72,6 +72,9 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   /* One set of icons (owner, 29-11-2026): an icon alone measures 16 px, in a box of 24 px in a row and of 28 px in
      the heading of a card; an icon beside its words measures 14 px, the height of those words. */
   --hhr-ficha-icon:16px;
+  /* A state that asks for attention (suspended, pending of validation): a warm tag, 6.8:1 on its band. */
+  --hhr-ficha-attention-band:#fbeedd;
+  --hhr-ficha-attention-ink:#7a4510;
   --hhr-ficha-icon-word:14px;
   /* Eloísa's filled icons, drawn in the outline of the view's own (stroke 1.8, round ends). */
   --hhr-icon-print:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2'/%3E%3Cpath d='M7 14h10v6H7z'/%3E%3C/svg%3E");
@@ -82,4 +85,16 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-icon-filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6.2 7.4V18l-3.6 1.8v-7.4z'/%3E%3C/svg%3E");
   --hhr-icon-more:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5h.01M12 12h.01M12 19h.01'/%3E%3C/svg%3E");
   --hhr-icon-expand:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7'/%3E%3C/svg%3E");
+}
+
+/* «Cómoda», chosen in Centro HHR · Ajustes (owner, 29-11-2026; ficha/hhr-ficha-text-size.js): every text a point
+   larger and more room between the rows of a table, for a screen read from further away. The sizes of the views
+   are written in rem, as Eloísa's: the root sets them all at once. Eloísa's own view («Eloísa original») is not
+   resized: the mark only counts beside a view of the extension. */
+@media screen {
+  html[data-hhr-text-comfortable]:is([data-hhr-ficha-theme], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+    font-size:108%;
+    --hhr-ficha-cell-y:5px;
+    --hhr-ficha-tile-y:4px;
+  }
 }

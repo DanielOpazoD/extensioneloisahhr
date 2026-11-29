@@ -45,7 +45,7 @@
       .MuiCardContent-root :is(p,.MuiTypography-body1,.MuiTypography-body2):not(:is(dialog,[role=dialog]) *) {
         font-size:.8125rem; line-height:1.35; margin-block:0;
       }
-      .MuiTypography-caption { font-size:.75rem; line-height:1.25; }
+      .MuiTypography-caption:not([data-hhr-age]) { font-size:.75rem; line-height:1.25; }
       .MuiCardContent-root .MuiStack-root:not(:is(dialog,[role=dialog]) *):not([data-hhr-entry-prompt]) { row-gap:3px !important; }
       /* In an alert row Eloísa places the author and message together,
          and the timestamp and archive action in a separate column. */
@@ -259,6 +259,48 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-title-case] {
     text-transform:lowercase;
     &::first-letter { text-transform:uppercase; }
+  }
+}
+
+/* One look for a state in every table (owner, 29-11-2026): the tag of Régimen's value, in the ink of what situates.
+   Only what asks for attention takes a warm colour. A select keeps its menu, its arrow and its box on pointing,
+   after the tag, which does not move. Marked in ficha/hhr-ficha-reading-labels.js. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
+    [data-hhr-state] {
+      display:inline-block; box-sizing:border-box; max-inline-size:100%; margin:0; padding:1px 6px; border-radius:4px;
+      background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); white-space:nowrap;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/16px var(--hhr-ficha-sans);
+      > * { margin:0; color:inherit; font:inherit; }
+    }
+    [data-hhr-state="attention"], [data-hhr-reading="order-validator"][data-hhr-state="attention"] > .MuiTypography-root:first-child::after {
+      background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
+    }
+    /* «Tratamiento sin validar» is a state waiting for its validation: the warm tag, not the line. */
+    [data-hhr-reading="order-validator"][data-hhr-state="attention"] {
+      display:block; padding:0; border-radius:0; background:none;
+      > .MuiTypography-root:first-child::after { display:inline-block; padding:1px 6px; border-radius:4px; font:inherit; }
+    }
+    /* The sections named, for the weight of Eloísa's own rules on the select. */
+    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [data-hhr-state-box] {
+      inline-size:auto; min-inline-size:0; margin:0; padding:0 24px 0 0; background:transparent;
+      /* The tag is drawn 18 px high in a select 24 px high, which stays as easy to press as before. */
+      > [role="combobox"][data-hhr-state] {
+        inline-size:auto; min-inline-size:0; min-block-size:0; padding:1px 6px;
+        border-block:3px solid transparent; border-radius:4px / 7px; background-clip:padding-box;
+      }
+      > .MuiSelect-icon { inset-inline-end:2px; }
+    }
+  }
+}
+
+/* One way of saying how long ago (owner, 29-11-2026): «hace 2 h», «hace 3 d», as the signs and their tiles say it.
+   Eloísa's words («2 horas») stay in the page. Marked in ficha/hhr-ficha-reading-labels.js. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-age] {
+    font-size:0;
+    &::before, &::after { font-size:.75rem; line-height:1.3; }
+    &::after { content:attr(data-hhr-age) / ''; }
   }
 }
 

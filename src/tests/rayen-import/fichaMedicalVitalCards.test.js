@@ -22,11 +22,11 @@ it('conserva la presión compuesta, la PAM y el tiempo original al cambiar de te
   expect(values[0].textContent.replace(/\s+/g,'')).toBe('118/72');
   expect(main.querySelector('[data-hhr-reading="vital-pam"]').textContent.replace(/\s+/g,'')).toBe('PAM:87');
   const since = main.querySelector('[data-hhr-vital-elapsed]');
-  expect(since.dataset.hhrVitalElapsed).toBe('2h');
+  expect(since.dataset.hhrVitalElapsed).toBe('hace 2 h');
   expect(since.textContent).toBe('2 horas');
   since.textContent = 'Hace 3 minutos';
   readings.refresh(main,true);
-  expect(since.dataset.hhrVitalElapsed).toBe('3min');
+  expect(since.dataset.hhrVitalElapsed).toBe('hace 3 min');
   since.textContent = 'Hora no disponible';
   readings.refresh(main,true);
   expect(since.hasAttribute('data-hhr-vital-elapsed')).toBe(false);
@@ -83,7 +83,7 @@ it('dice una vez la antigüedad común de las mediciones y conserva la de la med
 
   readings.refresh(main,true);
   expect(heading.getAttribute('data-hhr-vital-shared')).toBe('2 h');
-  for (const [native, label] of [['35 minutos','35 min'],['1 día','1 día'],['3 días','3 días']]) {
+  for (const [native, label] of [['35 minutos','35 min'],['1 día','1 d'],['3 días','3 d']]) {
     for (const time of times()) time.textContent = native;
     readings.refresh(main,true);
     expect(heading.getAttribute('data-hhr-vital-shared')).toBe(label);
@@ -173,7 +173,7 @@ it('recognises a direct native label with an auxiliary Box and keeps unfamiliar 
   readings.refresh(main,true);
   expect(grid.dataset.hhrReading).toBe('vital-grid');
   expect(grid.querySelectorAll('[data-hhr-reading="vital-value"]')).toHaveLength(2);
-  expect(grid.querySelectorAll('[data-hhr-vital-elapsed="1h"]')).toHaveLength(2);
+  expect(grid.querySelectorAll('[data-hhr-vital-elapsed="hace 1 h"]')).toHaveLength(2);
   expect(grid.children[1].querySelector('.MuiTypography-caption').textContent).toBe('°C');
   expect(grid.children[1].querySelector('[data-hhr-vital-short]').title).toBe('Temperatura axilar');
   expect(grid.lastChild.textContent).toContain('Otra medición41 hora');

@@ -260,8 +260,9 @@ async function verifySummary(page, width, native, off, sans) {
   const {validator, alertForm, free, balance, lines} = shown;
   assert.ok(validator?.mark === 'order-validator' && validator.edge === look.tables[0][0] && validator.afterTitle >= 0 && validator.afterTitle <= 8 &&
     validator.beforeTable >= 0 && validator.beforeTable <= 6, 'Quién valida el tratamiento se lee bajo el título de Fármacos, en su borde y junto a su tabla: ' + JSON.stringify(validator));
-  assert.deepEqual([validator.says, validator.size, validator.colour], ['"Tratamiento sin validar" / "Tratamiento sin validar"', '12px', 'rgb(102, 102, 102)'],
-    'Sin validar, la línea lo dice en el gris de lo que explica, y también al lector de pantalla');
+  // Waiting for its validation it is a state that asks for attention: the warm tag of the states (owner, 29-11-2026).
+  assert.deepEqual([validator.says, validator.size, validator.colour], ['"Tratamiento sin validar" / "Tratamiento sin validar"', '11px', 'rgb(122, 69, 16)'],
+    'Sin validar, la línea lo dice como la etiqueta cálida de un estado que pide atención, y también al lector de pantalla');
   // Eloísa gives the empty alert field the focus when the summary opens. The form still folds, and the next key does not go into an alert.
   assert.deepEqual(alertForm, {folded:true, shown:false, focused:false, opener:true}, 'El formulario de alertas se pliega aunque Eloísa le dé el foco: ' + JSON.stringify(alertForm));
   assert.ok(free.disclosures === 0 && free.last.startsWith(summaryFree.at(-1)[0]) && free.widths[0] === Math.max(...free.widths),
@@ -448,7 +449,8 @@ async function verifySummary(page, width, native, off, sans) {
   await page.locator('#diagnosisEntrySection tbody tr').first().hover();
   const pointed = await quiet();
   await page.mouse.move(0, 0);
-  assert.ok(rest.every(([line, arrow, edge]) => line === 'rgba(0, 0, 0, 0)' && arrow === 'hidden' && Math.abs(edge) <= 1) && pointed[0][0] !== rest[0][0] && pointed[0][1] === 'visible' && pointed[0][2] === rest[0][2] &&
+  // A state is a tag (owner, 29-11-2026): the tag starts on the reading edge, its word 6 px inside it.
+  assert.ok(rest.every(([line, arrow, edge]) => line === 'rgba(0, 0, 0, 0)' && arrow === 'hidden' && Math.abs(edge - 6) <= 1) && pointed[0][0] !== rest[0][0] && pointed[0][1] === 'visible' && pointed[0][2] === rest[0][2] &&
     pointed.slice(1).every(([line, arrow]) => line === 'rgba(0, 0, 0, 0)' && arrow === 'hidden'), 'El estado se lee como texto y muestra su caja y su flecha al apuntar su fila, sin moverse: ' + JSON.stringify([rest, pointed]));
   assert.deepEqual(diagnosis.rows.map(row => row.icons), [['16×16', '24×24', '24×24'], ['24×24', '24×24']], 'La estrella y las notas de un diagnóstico miden lo que una línea');
   assert.deepEqual(diagnosis.rows.map(row => row.star), [true, false], 'La estrella marca el diagnóstico principal');
@@ -478,6 +480,25 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(shown.switches.every(height => height <= 30) && shown.switches.every((height, at) => height < native.switches[at]), 'Los interruptores miden lo que una línea');
   assert.equal(shown.tabs, 'none', 'Las pestañas se escriben como su nombre');
   assert.ok(shown.archive.length === 3 && shown.archive.every(([icon, height, name]) => icon === 16 && height >= 24 && name === 'Archivar'), 'Archivar una alerta es un icono discreto y pulsable: ' + shown.archive);
+  // «Cómoda» (Centro HHR · Ajustes): every text a point larger, rows a little taller, and back (owner, 29-11-2026).
+  // The texts of the views are in rem, as MUI writes Eloísa's: the alert's message is one. The rows take the room of a table.
+  const sizeOf = () => page.evaluate(() => { const cell = document.querySelector('#medicationEntrySection tbody td:nth-child(2)'), row = cell.closest('tr');
+    const message = [...document.querySelectorAll('#alertEntrySection .MuiTypography-body2')].find(el => el.textContent.startsWith('Pauta de seguimiento'));
+    return [parseFloat(getComputedStyle(message).fontSize), Math.round(row.getBoundingClientRect().height), parseFloat(getComputedStyle(cell).paddingTop)]; });
+  const compactSize = await sizeOf();
+  await page.evaluate(() => document.documentElement.toggleAttribute('data-hhr-text-comfortable', true));
+  const comfortableSize = await sizeOf();
+  await page.evaluate(() => document.documentElement.removeAttribute('data-hhr-text-comfortable'));
+  assert.ok(comfortableSize[0] >= compactSize[0] + 0.9 && comfortableSize[0] <= compactSize[0] + 1.3 && comfortableSize[2] > compactSize[2] &&
+    comfortableSize[1] > compactSize[1], 'La letra cómoda sube un punto y da más aire a las filas: ' + JSON.stringify([compactSize, comfortableSize]));
+  assert.deepEqual(await sizeOf(), compactSize, 'Y vuelve a la compacta sin dejar rastro');
+  // Every age in the words of the ficha (owner, 29-11-2026): Eloísa's «2 horas» is not drawn beside it.
+  const alertAges = await page.evaluate(() => [...document.querySelectorAll('#alertEntrySection [data-hhr-age]')].map(el =>
+    [el.getAttribute('data-hhr-age'), getComputedStyle(el).fontSize, (() => { const range = new Range(); range.selectNodeContents(el);
+      return Math.round(range.getBoundingClientRect().width); })()]));
+  assert.deepEqual(alertAges.map(([said, size]) => [said, size]), [['hace 2 h', '0px'], ['hace 4 h', '0px'], ['hace 3 d', '0px']],
+    'Una alerta dice hace cuánto con las palabras de la ficha: ' + JSON.stringify(alertAges));
+  assert.ok(alertAges.every(([, , width]) => width === 0), 'Sin las palabras de Eloísa al lado: ' + JSON.stringify(alertAges));
 
   // Each prescription: its requester on one line, its cut texts whole, its three actions with their names.
   assert.equal(medication.rows.length, summaryMedications.length);

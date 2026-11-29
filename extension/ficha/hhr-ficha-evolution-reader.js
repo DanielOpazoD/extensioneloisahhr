@@ -160,6 +160,8 @@
         hasResults ? '' : 'Sin ' + subject + ' en ' + (days === 365 ? 'el ' : 'los ') + period + '.';
       if (status.textContent !== message) status.textContent = message;
       status.hidden = !message;
+      // A failure reads as every notice of the extension (owner, 29-11-2026): its words, then «Reintentar».
+      status.toggleAttribute('data-hhr-notice', state === 'failed');
       retry.hidden = state !== 'failed';
       more.hidden = state !== 'ready' || !older;
       if (older) more.textContent = 'Ver más antiguas (' + (WINDOW_LABELS.get(older) || '').toLowerCase() + ')';
@@ -223,6 +225,7 @@
       status = el('span');
       status.setAttribute('role', 'status');
       retry = button('Reintentar', 'hhr-evo-reader-retry');
+      retry.setAttribute('data-hhr-notice-action', '');
       more = button('', 'hhr-evo-reader-more');
       footer.append(status, retry, more);
       dialog.append(header, viewButtons, filters, feed, scoreFeed, footer);

@@ -189,9 +189,11 @@
       }, [index, registry]);
       if (index === 3 && countOnly) return null;
       if (index == null || (index === 3 && type)) return jsx(type, props);
+      // In the words of every notice of the extension (owner, 29-11-2026): what could not be read, and «Reintentar».
       return jsx('p', {
-        role: 'alert', className: 'hhr-care-error',
-        children: 'No se pudo cargar la lista de ' + (index === 3 ? 'egresos' : sources[index].toLowerCase()) + '.',
+        role: 'alert', className: 'hhr-care-error', 'data-hhr-notice': '',
+        children: ['No se pudo leer la lista de ' + (index === 3 ? 'egresos' : sources[index].toLowerCase()) + '. ',
+          jsx('button', { type: 'button', 'data-hhr-notice-action': '', onClick: () => location.reload(), children: 'Reintentar' }, 'retry')],
       });
     }
     function makeRegistry() {
