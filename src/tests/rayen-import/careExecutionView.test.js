@@ -62,9 +62,12 @@ describe('Ejecución de cuidados por hora', () => {
     expect(document.querySelector('[data-hhr-care-slot]')).toBeNull();
     view.refresh(main, {pathname: '/dashboard/care-plan-execute', compact: true});
     expect(document.querySelector('[data-hhr-care-slot]')).not.toBeNull();
+    // The root says it too: the sheets ask the root instead of looking through the page for main.
+    expect(document.documentElement.hasAttribute('data-hhr-care-owns-view')).toBe(true);
     view.clear();
     expect(document.querySelector('[data-hhr-care-slot],[data-hhr-care-count],[data-hhr-care-slots],[data-hhr-care-jump]')).toBeNull();
     expect(main.hasAttribute('data-hhr-ficha-view')).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-care-owns-view')).toBe(false);
   });
 
   it('en la pestaña de la ficha de cuidados deja la marca de la vista a la presentación', () => {
@@ -73,6 +76,7 @@ describe('Ejecución de cuidados por hora', () => {
     const view = care.create({now: () => at(11, 28, 10), setTimer: () => 1, clearTimer: () => {}});
     view.refresh(main, {pathname: '/dashboard/encounter-list-nurse/1', compact: true});
     expect(document.querySelector('[data-hhr-care-slot]').dataset.hhrCareSlot).toBe('now');
+    expect(document.documentElement.hasAttribute('data-hhr-care-owns-view')).toBe(false);
     view.clear();
     expect(main.dataset.hhrFichaView).toBe('care-execution');
   });

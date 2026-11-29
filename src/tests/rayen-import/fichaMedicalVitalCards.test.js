@@ -257,3 +257,43 @@ it('muestra metadatos explícitos de la medición sin tomar los de la cabecera',
   expect(main.querySelector('[data-hhr-vital-source],[data-hhr-vital-older]')).toBeNull();
   expect(time.title).toBe('Autor: Profesional de prueba');
 });
+
+it('dice en cada medición, tabla y celda lo que preguntan las hojas, y lo retira', () => {
+  const main = new DOMParser().parseFromString(medicalRound, 'text/html').querySelector('main');
+  document.body.append(main);
+  const readings = globalThis.HhrFichaReadingSurfaces.create();
+  const cells = () => [...main.querySelectorAll(':is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])')];
+  const names = el => (el.getAttribute('data-hhr-vital-cell') || '').split(' ').filter(Boolean).sort();
+  // What each name stands for, read from the marks the view has just written.
+  const asked = el => [
+    el.querySelector(':scope > [data-hhr-reading="vital-label"]') && 'label',
+    [...el.children].every(child => child.hasAttribute('data-hhr-reading')) && 'whole',
+    el.querySelector(':scope > [data-hhr-reading="vital-inner"]') && 'inner',
+    el.querySelector(':scope > [data-hhr-reading="vital-pam"]') && 'pam-child',
+    el.querySelector('[data-hhr-reading="vital-pam"]') && 'pam',
+  ].filter(Boolean).sort();
+  const check = () => {
+    expect(cells().length).toBeGreaterThan(0);
+    for (const el of cells()) expect(names(el)).toEqual(asked(el));
+    for (const table of main.querySelectorAll('table')) {
+      const narrow = table.querySelector('[data-hhr-reading="narrow"]');
+      expect(table.getAttribute('data-hhr-narrow-table')).toBe(!narrow ? null :
+        table.querySelector(':scope > thead > tr > th[data-hhr-reading="narrow"]') ? 'head' : '');
+    }
+    for (const cell of main.querySelectorAll('td')) {
+      expect(cell.hasAttribute('data-hhr-time-cell')).toBe(Boolean(cell.querySelector('[data-hhr-reading^="time-symbol"]')));
+    }
+  };
+  readings.refresh(main,true);
+  check();
+  expect(cells().filter(el => names(el).includes('pam'))).not.toHaveLength(0);
+  expect(main.querySelectorAll('table[data-hhr-narrow-table="head"]')).not.toHaveLength(0);
+  // A detail Eloísa adds that the view does not read: the cell is no longer read whole.
+  const pressure = main.querySelector('[data-hhr-reading="vital-pam"]').closest('[data-hhr-vital-cell~="label"]');
+  pressure.append(Object.assign(document.createElement('span'), {textContent:'Tomada de pie'}));
+  readings.refresh(main,true);
+  expect(names(pressure)).not.toContain('whole');
+  check();
+  readings.clear();
+  expect(main.querySelector('[data-hhr-vital-cell],[data-hhr-narrow-table],[data-hhr-time-cell]')).toBeNull();
+});

@@ -59,6 +59,7 @@
   html[data-hhr-ficha-theme="compact"] :is([data-hhr-reading="vitals"],.hhr-ficha-vitals) [data-hhr-vital-older] {
     font-weight:600; font-variant-numeric:tabular-nums;
   }
+  /* What each measurement holds is said on it by the view (data-hhr-vital-cell), not asked with :has(). */
   html[data-hhr-ficha-theme="compact"] [data-hhr-reading="vitals"] {
     --hhr-ficha-tile-y:1px;
     > .MuiCardHeader-root > .MuiCardHeader-content {
@@ -90,7 +91,7 @@
   html[data-hhr-ficha-theme="compact"] :is(#vitalSignsEntry,[data-hhr-reading="vitals"]) [data-hhr-reading="vital-grid"] {
     container:hhr-vital-band / inline-size;
     gap:2px !important;
-    :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):has(> [data-hhr-reading="vital-label"]) {
+    :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"] {
       padding:2px 5px !important; align-items:center; row-gap:0 !important;
       > [data-hhr-reading] { margin-block:0 !important; }
     }
@@ -138,7 +139,7 @@
        under the pressure): its name, under it its value at the start, and under the value what details it,
        the PAM or the time. The values of a row start at the same place and stand on the same line.
        Only recognised cells; extra clinical details keep their native layout. */
-    :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):has(> [data-hhr-reading="vital-label"]):not(:has(> :not([data-hhr-reading]))) {
+    :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"][data-hhr-vital-cell~="whole"] {
       display:grid !important; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto 1fr;
       justify-items:start; align-items:baseline; align-content:start; gap:0 6px !important;
       > [data-hhr-reading="vital-label"] { grid-area:1 / 1 / 2 / -1; color:var(--hhr-ficha-ink-soft); }
@@ -151,17 +152,17 @@
       /* The PAM and the time share the line under the value: the PAM at its start, the time after it. */
       > [data-hhr-reading="vital-pam"], > [data-hhr-reading="vital-pressure-group"] > [data-hhr-reading="vital-pam"] { grid-area:3 / 1; justify-self:start; }
       > [data-hhr-reading="vital-time"] { grid-area:3 / 1 / 4 / -1; justify-self:start; }
-      &:has([data-hhr-reading="vital-pam"]) > [data-hhr-reading="vital-time"] { grid-area:3 / 2; }
+      &[data-hhr-vital-cell~="pam"] > [data-hhr-reading="vital-time"] { grid-area:3 / 2; }
       > :is([data-hhr-reading="vital-pam"],[data-hhr-reading="vital-time"],[data-hhr-reading="vital-pressure-group"] > [data-hhr-reading="vital-pam"]) {
         color:var(--hhr-ficha-ink-soft); line-height:1.15 !important;
       }
     }
     @container hhr-vital-band (min-width:50rem) {
       [data-hhr-reading="vital-tile"] { background:transparent; border-inline-start:1px solid var(--hhr-ficha-line); }
-      :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):has(> [data-hhr-reading="vital-inner"]) {
+      :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="inner"] {
         display:grid; align-items:stretch;
       }
-      :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):has(> [data-hhr-reading="vital-label"]):not(:has(> :not([data-hhr-reading]))) {
+      :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"][data-hhr-vital-cell~="whole"] {
         padding:2px 8px !important;
       }
       @media (min-width:1100px) {
@@ -169,7 +170,7 @@
            the tracks so its number stays aligned even when that source wraps. */
         &:has([data-hhr-vital-source]) {
           > [data-hhr-reading="vital-tile"], [data-hhr-reading="vital-inner"] { grid-row:span 3; }
-          :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]):not(:has(> :not([data-hhr-reading]))) {
+          :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="whole"] {
             grid-template-rows:subgrid;
           }
         }
@@ -496,7 +497,7 @@
 
   /* Guide the eye across the active order without painting over native status colours. */
   html[data-hhr-ficha-theme="compact"] :is([data-hhr-reading="orders"],[data-hhr-reading="care-orders"])
-    table:has(> thead > tr > th[data-hhr-reading="narrow"]):not(:is(dialog,[role="dialog"],table) *) {
+    table[data-hhr-narrow-table="head"]:not(:is(dialog,[role="dialog"],table) *) {
     > thead > tr:has(> th:nth-child(5)) > th[data-hhr-reading="order-instructions"] { width:40%; }
     > tbody:not(:focus-within) > tr:hover, > tbody > tr:focus-within {
       > td { box-shadow:inset 0 -1px #63958a; }
@@ -543,8 +544,8 @@
   /* The same line before the view has named it. Eloísa fills it link by link while the ficha loads, and
      the one of the note, by which the view knows the line, comes with the note (read 26-11-2026: the
      links were seen for some 160 ms and everything under them moved 60 px). What holds it is known by
-     its place: the item right before the round, with nothing but a grid inside. */
-  html[data-hhr-ficha-theme="compact"] main .MuiGrid-item:has(> .MuiGrid-container:only-child):has(+ [data-hhr-round="frame"]) {
+     its place: the item right before the round, with nothing but a grid inside (data-hhr-round-rail). */
+  html[data-hhr-ficha-theme="compact"] main .MuiGrid-item[data-hhr-round-rail] {
     min-height:0;
     > .MuiGrid-container { display:none; }
   }
@@ -894,7 +895,7 @@
    Indicaciones libres starts after that same width. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] {
-    :is(#medicationEntrySection,#dilutionEntrySection) table td:first-child:has([data-hhr-reading^="time-symbol"]) { box-sizing:border-box; inline-size:3.75rem; }
+    :is(#medicationEntrySection,#dilutionEntrySection) table td:first-child[data-hhr-time-cell] { box-sizing:border-box; inline-size:3.75rem; }
     #freeIndicationEntrySection table:not(:is(dialog,[role=dialog]) *) :is(th,td):first-child { padding-inline:calc(3.75rem + 7px) 1px !important; }
   }
 }

@@ -13,7 +13,10 @@
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
   const tableSelector = '.MuiTableContainer-root > table';
   const markedSelector = `table[${marked}],table[${complete}]`;
-  const filters = '.MuiPaper-root:has(#search-encounter-list)';
+  // The Paper around the search of a worklist, marked by this view (data-hhr-worklist-search). As a :has() of
+  // every Paper, the sheet looked through each card of every Eloísa page, the ficha too, for that field. The id
+  // in :is() is never a Paper: it keeps the weight of the :has() it replaced.
+  const filters = '.MuiPaper-root:is([data-hhr-worklist-search], #search-encounter-list)';
   const drawers = '.MuiDrawer-paperAnchorLeft, .MuiDrawer-anchorLeft .MuiDrawer-paper';
   const tableScope = '#search-encounter-list,[role="tablist"],[role="tabpanel"],.MuiTableContainer-root,header.MuiAppBar-root';
   const affects = (records, selector, ignored) => records.some(({ target, addedNodes, removedNodes }) => {
@@ -39,7 +42,7 @@
   }).join('\n');
   const css = `
     @media screen {
-      .MuiBox-root:has(> .MuiPaper-root #search-encounter-list):has(> [role="tabpanel"]) {
+      .MuiBox-root:is([data-hhr-worklist-search~="box"], #search-encounter-list)[data-hhr-worklist-search]:has(> [role="tabpanel"]) {
         row-gap:6px;
       }
       ${filters}:not([data-hhr-worklist-filterbar]):has(~ [role="tabpanel"]) {
@@ -47,8 +50,8 @@
         min-block-size:48px;
         padding-block:4px;
       }
-      [role="tabpanel"] :has(+ * > .MuiTableContainer-root > table[${marked}="results"]) { display:none; }
-      [role="tabpanel"] :has(+ * > .MuiTableContainer-root > table[${marked}="referrals"]) { padding-block:4px; }
+      [role="tabpanel"] [data-hhr-worklist-before~="results"] { display:none; }
+      [role="tabpanel"] [data-hhr-worklist-before~="referrals"] { padding-block:4px; }
       table[${marked}] > tbody > tr > td button[id="fade-button"][aria-haspopup="true"]:has(svg path[d="${announcementPath}"]) {
         display:none;
       }
@@ -61,7 +64,7 @@
       table[${marked}] td:nth-child(2) .MuiTypography-root { overflow-wrap:anywhere; }
       /* In medical discharges Rayen caps this cell at 150px. Keep status chips
          in normal text flow so they wrap after the name instead of squeezing it. */
-      table[${marked}] td:has([data-hhr-patient-name-row="discharge"]) {
+      table[${marked}] td[data-hhr-patient-cell~="discharge"] {
         width:clamp(12rem,18vw,17rem); min-width:12rem; max-width:none;
         [data-hhr-patient-name-row="discharge"] {
           position:relative; display:block; padding-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
@@ -74,7 +77,7 @@
          breaks between words and never inside one, with «Nuevo» after it. Eloísa left that column the
          width of a few letters. A small screen keeps the native widths and its sideways scroll. */
       @media (min-width:900px) {
-        [data-hhr-worklist-layout="medical"] table[${marked}] td:has([data-hhr-patient-name-row=""]) {
+        [data-hhr-worklist-layout="medical"] table[${marked}] td[data-hhr-patient-cell~="plain"] {
           width:clamp(15rem,20vw,19rem); min-width:15rem; max-width:none;
         }
       }
@@ -98,14 +101,14 @@
       td[data-hhr-worklist-doctor] .MuiFormControl-root:not(:focus-within) .MuiInputLabel-shrink { opacity:0; }
       td[data-hhr-worklist-doctor] select:not(:hover,:focus) { border-color:transparent; background-color:transparent; }
       .hhr-patient-name-line { display:flex; align-items:center; gap:3px; }
-      td:has([data-hhr-patient-name-row]) { --hhr-patient-icon-width:16px; --hhr-patient-name-gap:6px; }
+      td[data-hhr-patient-cell] { --hhr-patient-icon-width:16px; --hhr-patient-name-gap:6px; }
       [data-hhr-patient-name-row] { display:flex; align-items:center; column-gap:var(--hhr-patient-name-gap); }
       [data-hhr-patient-name-row] > * + * { margin-inline-start:0 !important; }
       .hhr-patient-sex-icon {
         display:grid; place-items:center; flex:0 0 var(--hhr-patient-icon-width);
       }
-      td:has([data-hhr-patient-name-row]) > button[data-hhr-copy-run],
-      td:has([data-hhr-patient-name-row]) [data-hhr-patient-identifier] {
+      td[data-hhr-patient-cell] > button[data-hhr-copy-run],
+      td[data-hhr-patient-cell] [data-hhr-patient-identifier] {
         margin-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
       }
       [data-hhr-patient-identifier] { display:block; }
@@ -136,7 +139,7 @@
         mask:var(--hhr-menu-icon) center / contain no-repeat;
       }
       ${drawerIcons}
-      .MuiBox-root:has(> .MuiPaper-root #search-encounter-list):has(> .hhr-hospitalized-panel) {
+      .MuiBox-root:is([data-hhr-worklist-search~="box"], #search-encounter-list)[data-hhr-worklist-search]:has(> .hhr-hospitalized-panel) {
         row-gap:8px;
       }
       #discharge-action-button .MuiMenu-paper { max-inline-size:min(270px, calc(100vw - 32px)); }
@@ -153,7 +156,7 @@
         max-inline-size:clamp(86%, calc(60% + 512px), 100%);
         margin-inline:auto;
       }
-      body:has([data-hhr-worklist-layout]) header.MuiAppBar-root {
+      html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
         background:#247f75 linear-gradient(105deg,#217f75,#267e74); color:white;
         box-shadow:inset 0 -1px 0 #205e5936;
       }
@@ -234,17 +237,17 @@
     }
     .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { content:'✓'; font-size:1rem; }
     .hhr-hospitalized-panel .hhr-worklist-activity { font-size:.8333em; color:#50625e; }
-    .MuiTableContainer-root:has(> table[${marked}]) { max-height:none !important; }
+    .MuiTableContainer-root[data-hhr-worklist-container] { max-height:none !important; }
     @media screen {
       table[${marked}] > thead > tr > th {
         position:sticky; inset-block-start:var(--hhr-worklist-sticky-top, 0px);
         z-index:2; background:#eaf1ee;
       }
       @media (min-width: 900px) {
-        .MuiTableContainer-root:has(> table[${marked}]) { overflow:visible; }
+        .MuiTableContainer-root[data-hhr-worklist-container] { overflow:visible; }
       }
       @media (max-width: 899px) {
-        .MuiTableContainer-root:has(> table[${marked}]) { max-height:72dvh !important; }
+        .MuiTableContainer-root[data-hhr-worklist-container] { max-height:72dvh !important; }
         table[${marked}] > thead > tr > th { inset-block-start:0; }
       }
       @media (hover:hover) and (pointer:fine) {
@@ -420,6 +423,49 @@
     document.getElementById(styleId)?.remove();
     document.head.append(style);
 
+    // The root says that the page is a worklist («layout» once its filters are laid out), which the sheets ask
+    // instead of looking through the page with html:has().
+    const markPage = () => {
+      const root = document.documentElement;
+      const page = layout?.parent.isConnected ? 'layout' : document.querySelector(`table[${marked}]`) ? '' : null;
+      if (page === null) root.removeAttribute('data-hhr-worklist-page');
+      else if (root.getAttribute('data-hhr-worklist-page') !== page) root.setAttribute('data-hhr-worklist-page', page);
+    };
+    // Marks the sheet asks instead of a :has() of every node: the Paper of the search (and the Box that holds it),
+    // the line right before a list, the container of a list and the cell of a patient (discharge or plain).
+    let lineMarks = new Map();
+    const markLines = (on = true) => {
+      const next = new Map();
+      const add = (el, name, value) => {
+        const names = next.get(el) || new Map();
+        if (value !== undefined) names.set(name, [...new Set([...(names.get(name) || []), value])]);
+        else if (!names.has(name)) names.set(name, []);
+        next.set(el, names);
+      };
+      const search = on ? document.getElementById('search-encounter-list') : null;
+      for (let el = search?.parentElement; el; el = el.parentElement) {
+        if (!el.matches('.MuiPaper-root')) continue;
+        add(el, 'data-hhr-worklist-search', 'paper');
+        if (el.parentElement?.matches('.MuiBox-root')) add(el.parentElement, 'data-hhr-worklist-search', 'box');
+      }
+      for (const table of on ? document.querySelectorAll(`table[${marked}]`) : []) {
+        const container = table.parentElement;
+        if (!container?.matches('.MuiTableContainer-root')) continue;
+        add(container, 'data-hhr-worklist-container');
+        const before = container.parentElement?.previousElementSibling;
+        if (before?.parentElement?.closest('[role="tabpanel"]')) add(before, 'data-hhr-worklist-before', table.getAttribute(marked));
+      }
+      for (const row of on ? document.querySelectorAll('[data-hhr-patient-name-row]') : []) {
+        const name = row.getAttribute('data-hhr-patient-name-row');
+        const kind = name === 'discharge' ? 'discharge' : name === '' ? 'plain' : undefined;
+        for (let cell = row.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) add(cell, 'data-hhr-patient-cell', kind);
+      }
+      for (const [el, names] of lineMarks) for (const name of names.keys()) if (!next.get(el)?.has(name)) el.removeAttribute(name);
+      for (const [el, names] of next) for (const [name, values] of names) {
+        if (el.getAttribute(name) !== values.join(' ')) el.setAttribute(name, values.join(' '));
+      }
+      lineMarks = next;
+    };
     const clear = () => {
       for (const table of document.querySelectorAll(markedSelector)) {
         table.removeAttribute(marked);
@@ -478,7 +524,7 @@
     const refreshTables = pathname => {
       const heading = headings[pathname.replace(/\/$/, '')];
       if (!heading) {
-        if (onWorklist) { clear(); clearLayout(); }
+        if (onWorklist) { clear(); clearLayout(); markPage(); markLines(false); }
         noveltyTooltip.hide();
         onWorklist = false;
         return;
@@ -513,6 +559,8 @@
         }
         table.toggleAttribute(complete, Boolean(result && Number(result[1]) === table.tBodies[0].rows.length));
       }
+      markPage();
+      markLines();
     };
     return Object.freeze({
       isWorklist: pathname => Object.hasOwn(headings, pathname.replace(/\/$/, '')),
@@ -528,6 +576,8 @@
       dispose() {
         clear();
         clearLayout();
+        markPage();
+        markLines(false);
         noveltyTooltip.dispose();
         round?.dispose();
         drawerTools?.dispose();

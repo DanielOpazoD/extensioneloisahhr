@@ -95,8 +95,12 @@ dependencias corren primero en CI:
   páginas, MAIN y aislado) y falla si un archivo usa un miembro de un objeto que ningún archivo de su mundo
   define. Una lectura que tolera la ausencia (`HhrX?.`, `HhrX ?? …`) no cuenta.
 - `npm run check:shape` ([script](../scripts/check-code-shape.mjs)) es un trinquete: las líneas de más de 160
-  caracteres y los archivos de más de 800 líneas pueden bajar, nunca subir, respecto de
+  caracteres, los archivos de más de 800 líneas, los `!important` de las hojas y los `:has()` de las hojas y del CSS
+  que escriben los scripts pueden bajar, nunca subir, respecto de
   [la línea base](../scripts/code-shape-baseline.json). Al mejorar, `node scripts/check-code-shape.mjs --update`.
+  Un `:has()` que Chrome tendría que comprobar en mucho de la página se reemplaza con una marca `data-hhr-*` que
+  pone la vista al marcar lo demás (0.48.257: `data-hhr-round-holds` en la ronda, `data-hhr-vital-cell` en cada
+  medición, marcas en la raíz para Ejecución de cuidados y las listas).
 - `npm run check:source-tests` ([script](../scripts/check-source-tests.mjs)) es otro trinquete, para las pruebas que
   leen la fuente de `extension/` y buscan palabras en ella (`toContain('…')`, `toMatch(/…/)`): su número por
   archivo de prueba puede bajar, nunca subir, y un archivo nuevo empieza en cero. Las guardias negativas
@@ -127,6 +131,6 @@ caracteres, 495 `!important` en el CSS, 275 comprobaciones que buscan texto en e
 | 1 | Orden de carga y forma del código en CI; CI en paralelo; esperas por condición | Hecho en este cambio |
 | 2 | `background.js` legible: sin líneas anchas, la autorización por episodio con nombre; el presupuesto de líneas sube a 1.650 porque el ancho ya lo vigila `check:shape` | Hecho en 0.48.238 (25 → 0 líneas anchas) |
 | 3 | `extension/` por tema, en un solo cambio con un guion que mueve los archivos y reescribe manifiesto, `importScripts`, páginas, pruebas, guiones y documentación | Hecho en 0.48.243: 267 archivos en 18 carpetas; en la raíz quedan el manifiesto, el worker, `vendor-lock.json` y las páginas ([mapa](#carpetas-de-extension)) |
-| 4 | CSS: sin ids ficticios para ganar peso; cada `!important` que sobre, quitado con su medida antes y después | 0.48.239: ids ficticios de 10 a 4; el CI no deja sumar `!important` (745) ni ids ficticios. 0.48.242: Plan de tratamiento sin `!important` (745 → 645); 0.48.245: ronda 161 → 92 (645 → 576); 0.48.246: temas 274 → 180 (576 → 482) |
+| 4 | CSS: sin ids ficticios para ganar peso; cada `!important` que sobre, quitado con su medida antes y después | 0.48.239: ids ficticios de 10 a 4; el CI no deja sumar `!important` (745) ni ids ficticios. 0.48.242: Plan de tratamiento sin `!important` (745 → 645); 0.48.245: ronda 161 → 92 (645 → 576); 0.48.246: temas 274 → 180 (576 → 482); 0.48.257: `:has()` 285 → 231, con trinquete |
 | 5 | Las comprobaciones que leen el código fuente pasan a probar comportamiento | Ninguna prueba busca texto en el código |
 | 6 | Utilidades repetidas (`normalize`, `plain`, `el`) en un módulo común | Una sola definición de cada una |

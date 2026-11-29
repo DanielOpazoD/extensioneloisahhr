@@ -502,3 +502,48 @@ it('asks for the whole shape before it moves the diagnosis or docks the print ic
   layout.refresh(main);
   expect(printRole()).toBe('print');
 });
+
+it('says on the frame, on the line before it and on main what the sheet of the round asks of them, and takes it back', () => {
+  const main = realSummary({folded:' hidden'});
+  // Eloísa's line of section links: an item that holds only a grid, right before the round.
+  main.insertAdjacentHTML('afterbegin', '<div class="MuiGrid-item" id="links"><div class="MuiGrid-container"><span>Evolución</span></div></div>');
+  const stack = document.createElement('div');
+  stack.className = 'MuiStack-root';
+  stack.append(...main.children);
+  main.append(stack);
+  const original = main.innerHTML;
+  layout.refresh(main);
+  const frame = main.querySelector('[data-hhr-round="frame"]');
+  const holds = () => frame.getAttribute('data-hhr-round-holds').split(' ').sort();
+  // What each name stands for, read from the marks the layout has just written.
+  const asked = {
+    'care-item': ':scope > :is([data-hhr-round="care"],[data-hhr-round="care-card"])',
+    'care-rows': ':scope > :is([data-hhr-round="care"],[data-hhr-round="care-card"]) :is([data-hhr-round="care-row"],[data-hhr-round="care-card"])',
+    'diagnosis': ':scope > [data-hhr-round="diagnosis"]', 'print': ':scope > [data-hhr-round="print"]',
+    'lead-first': ':scope > :first-child:is([data-hhr-round="note"],[data-hhr-round="handoff"])',
+    'lead-second': ':scope > :first-child:not([data-hhr-round]) + :is([data-hhr-round="note"],[data-hhr-round="handoff"])',
+    'empty-peer': ':scope > [data-hhr-round="peer"] [data-hhr-reading="status-card"]',
+    'vitals': '[data-hhr-round="vitals"]', 'alerts': '[data-hhr-round="alerts"]',
+    'care': ':is([data-hhr-round="care"],[data-hhr-round="care-card"])', 'empty-request': '[data-hhr-round="empty-request"]',
+  };
+  expect(holds()).toEqual(['alerts', 'care', 'care-item', 'care-rows', 'diagnosis', 'lead-first', 'print', 'vitals']);
+  for (const [name, selector] of Object.entries(asked)) expect(holds().includes(name)).toBe(Boolean(frame.querySelector(selector)));
+  expect(document.getElementById('links').hasAttribute('data-hhr-round-rail')).toBe(true);
+  expect(main.hasAttribute('data-hhr-round-page')).toBe(true);
+
+  // Without the signs the round says so, the next time it is laid out.
+  document.getElementById('vitalSignsEntry').parentElement.remove();
+  layout.refresh(main);
+  expect(holds()).not.toContain('vitals');
+  expect(holds()).toContain('alerts');
+
+  // Something more beside the links: it is not the line of links any more.
+  document.getElementById('links').append(document.createElement('span'));
+  layout.refresh(main);
+  expect(document.getElementById('links').hasAttribute('data-hhr-round-rail')).toBe(false);
+
+  layout.clear();
+  expect(main.querySelector('[data-hhr-round-holds],[data-hhr-round-rail]')).toBeNull();
+  expect(main.hasAttribute('data-hhr-round-page')).toBe(false);
+  expect(original).toContain('id="vitalSignsEntry"');
+});
