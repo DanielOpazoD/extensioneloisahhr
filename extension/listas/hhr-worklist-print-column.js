@@ -92,6 +92,22 @@
     return withChildren(jsx, cell, elapsed.replace(/(\d+)\s+horas?\b/gi, '$1 h'));
   }
 
+  // «Estadía» in one line (owner): «3 días» or «5 horas», the admission date on hover. Eloísa draws the length,
+  // a line break and the date (read on the saved medical worklist, 28-11-2026).
+  function compactStay(jsx, cell) {
+    const parts = cell?.props?.children;
+    if (!Array.isArray(parts) || parts.length !== 3 || parts[1]?.type !== 'br') return cell;
+    const length = /^\s*0*(\d+)\s+(horas?|d[ií]as?)\s*$/i.exec(String(parts[0] ?? ''));
+    const since = /^\s*(\d{2}-\d{2}-\d{4})\s*$/.exec(String(parts[2] ?? ''));
+    if (!length || !since) return cell;
+    const amount = Number(length[1]), hours = /^h/i.test(length[2]);
+    const words = amount + ' ' + (hours ? (amount === 1 ? 'hora' : 'horas') : (amount === 1 ? 'día' : 'días'));
+    // The date stays for a screen reader, out of sight.
+    const hidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
+    return withChildren(jsx, cell, jsx('span', { 'data-hhr-stay': '', title: 'Ingreso: ' + since[1], style: { whiteSpace: 'nowrap' },
+      children: [words, jsx('span', { style: hidden, children: ', desde el ' + since[1] }, 'since')] }, 'stay'));
+  }
+
   function renderNovelty(jsx, { linkType, href, title, kind, linkRef, onClick, expanded }) {
     const type = kind === 'indication' ? 'Indicación' : kind === 'evolution' ? 'Evolución' : '';
     const path = kind === 'indication' ? 'M3 2h10v12H3z M5 5h6m-6 3h6m-6 3h3'
@@ -208,6 +224,7 @@
         [0, 1, index].some(column => !row.props.children[column]?.type || !row.props.children[column].props))) return props;
     const discharge = route === '/dashboard/encounter-list' && columns.some(col => col.id === 'medicalDischargeDatetime');
     const diagnosis = columns.findIndex(column => column.id === 'diagnosisAdmission');
+    const stay = columns.findIndex(column => column.id === 'stay');
     const doctor = columns.findIndex(column => ['assignment', 'assignesDoctor'].includes(column.id));
     const nursing = route.endsWith('-nurse');
     const activity = nursing ? columns.findIndex(col => col.id === 'lastNovelty' ||
@@ -240,6 +257,7 @@
       }
       cells[1] = patientCell(jsx, cells[1], nursing, discharge, encId, noveltyTitle, publications?.get(encId), NoveltyLink);
       if (diagnosis >= 0) cells[diagnosis] = compactDiagnosis(jsx, cells[diagnosis]);
+      if (stay >= 0) cells[stay] = compactStay(jsx, cells[stay]);
       if (cells[doctor]?.props) {
         const cell = cells[doctor];
         cells[doctor] = jsx(cell.type, { ...cell.props, width: '136px', 'data-hhr-worklist-doctor': '' }, cell.key ?? undefined);

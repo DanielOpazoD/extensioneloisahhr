@@ -42,6 +42,8 @@ function draw(patients, route) {
     const {type, props} = node, vector = svg || type === 'svg';
     const el = vector ? document.createElementNS('http://www.w3.org/2000/svg', type) : document.createElement(type);
     for (const [name, value] of Object.entries(props)) {
+      // A style object, as React applies it.
+      if (name === 'style' && value && typeof value === 'object') { Object.assign(el.style, value); continue; }
       if (name === 'children' || value == null || value === false || typeof value === 'object' || typeof value === 'function') continue;
       el.setAttribute(name === 'className' ? 'class' : name, value);
     }
@@ -102,6 +104,11 @@ try {
     await page.evaluate(`(${draw})(${JSON.stringify(patients)}, '/dashboard/encounter-list')`);
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     const shown = await read(page);
+    // «Estadía» in one line, its date on hover (owner): «3 días», never «03 días» over a date.
+    const stay = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-stay]')].map(cell => [cell.firstChild.textContent, cell.title,
+        cell.getClientRects().length]));
+    assert.deepEqual(stay.map(([words]) => words), ['0 días', '1 día', '2 días', '3 días', '4 días']);
+    assert.ok(stay.every(([, title, lines]) => title === 'Ingreso: 26-11-2026' && lines === 1), 'Una línea, con la fecha al pasar el mouse: ' + JSON.stringify(stay));
     console.info('Lista médica sintética', revision, width, JSON.stringify({paciente:shown.patient, filas:shown.rows, lineasDelNombre:shown.nameLines, nuevo:shown.chips[0]?.surface}));
     await page.screenshot({path:path.join(directory, width + '-lista-medica.png')});
     if (revision === 'WORKTREE') {

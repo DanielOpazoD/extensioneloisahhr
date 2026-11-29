@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.271
+
+- **Tres pendientes visuales:**
+  - **Lista médica:** «Estadía» ocupa una línea: «3 días» o «5 horas», sin ceros a la izquierda y en singular cuando corresponde. La fecha de ingreso aparece al pasar el mouse y la lee el lector de pantalla.
+  - **Íconos de Imprimir:** se leen. Antes quedaban al 22 % de opacidad fuera de la fila apuntada; ahora usan un gris con contraste 3,7:1 y el verde de la acción al apuntar la fila.
+  - **Historial:** la hora del margen dice «08:15», sin «hrs», con el mismo ancho de margen. Eloísa conserva su texto para el lector de pantalla.
+
 ## 0.48.270
 
 - **Diálogos de Eloísa con el lenguaje de la vista** (pedido del responsable), en la ficha médica y en la de Gestión de cuidados:
