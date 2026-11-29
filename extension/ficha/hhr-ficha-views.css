@@ -15,7 +15,10 @@
     .MuiInputBase-root { font-size:var(--hhr-ficha-text-body); }
     :is(.MuiInputBase-input,.MuiSelect-select):not(textarea) { box-sizing:border-box; min-block-size:0 !important; block-size:auto; padding-block:7px !important; }
     .MuiOutlinedInput-notchedOutline legend { font-size:var(--hhr-ficha-text-meta); }
-    .MuiInputAdornment-root .MuiIconButton-root { inline-size:26px; block-size:26px; padding:4px; svg { inline-size:18px; block-size:18px; } }
+    .MuiInputAdornment-root .MuiIconButton-root {
+      inline-size:26px; block-size:26px; padding:5px;
+      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+    }
     .MuiSwitch-root { zoom:.75; }
     .MuiFormControlLabel-label { color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
     /* The name of a group of fields, as the name of a field. */
@@ -65,7 +68,10 @@
     .MuiCard-root > .MuiStack-root:first-child {
       align-items:center; min-block-size:0; padding:4px 6px 4px var(--hhr-ficha-inset) !important;
       > p { color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); }
-      .MuiIconButton-root { inline-size:26px; block-size:26px; padding:4px; color:var(--hhr-ficha-action); svg { inline-size:18px; block-size:18px; } }
+      .MuiIconButton-root {
+        inline-size:28px; block-size:28px; padding:6px; color:var(--hhr-ficha-action);
+        svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+      }
     }
     .MuiCard-root > .MuiCardContent-root { padding:0 !important; }
     table :is(th,td) {

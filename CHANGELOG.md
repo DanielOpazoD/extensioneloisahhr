@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.277
+
+- **Un solo juego de íconos en la ficha** (pedido del responsable: el mismo tamaño, trazo y color en todas las tarjetas).
+  - Un ícono solo mide 16 px, en una caja de 24 px en una fila (Suspender, ⋮, Ver notas, Archivar, Imprimir orden, Agregar notas) y de 28 px en el encabezado de una tarjeta (el ⋮ de Evolución, Imprimir y Filtrar de Balance hídrico, Historial y el plan de cuidados). Antes había íconos de 15, 16 y 18 px, en cajas de 24, 26 y 28 px.
+  - Un ícono junto a sus palabras mide 14 px: «Imprimir indicaciones», «Imprimir recetón», «Ver evoluciones» y «Historial».
+  - Archivar una alerta usa el gris de las demás herramientas de fila y se pone verde al apuntarlo, como el resto.
+- **Cada ícono dice su nombre al pasar el mouse.** Eloísa ya nombra sus íconos para el lector de pantalla («Suspender», «Validar», «Ver notas», «Archivar», «Imprimir»), pero el mouse no mostraba nada. Ahora el botón muestra ese nombre, y el ⋮ dice «Más opciones». Los botones que ya muestran sus palabras no repiten el nombre.
+
 ## 0.48.276
 
 - **El ⋮ de Evolución abre el menú con todas sus opciones.** Eloísa no indica qué menú abre ese botón, así que la extensión no encontraba dónde agregar las opciones. Ahora usa el menú que se abre con el clic: Enmendar, Ver enmendados e Imprimir evolución aparecen antes de las opciones de Eloísa («Agregar notas»).

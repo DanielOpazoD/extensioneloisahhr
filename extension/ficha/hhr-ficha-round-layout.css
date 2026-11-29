@@ -99,7 +99,7 @@
           .MuiChip-label { font-size:var(--hhr-ficha-text-body); line-height:1.4; }
         }
         .MuiIconButton-root:not(:is(dialog,[role=dialog]) *) { inline-size:28px; block-size:28px; padding:4px !important; }
-        .MuiIconButton-root svg { inline-size:18px; block-size:18px; }
+        .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
       /* What has no records, or cannot be seen, closes the summary together: under one heading, three to
          a row, each section its name and its state in two words. Eloísa's own sentence stays in the page
@@ -363,9 +363,9 @@
           thead th:nth-child(2) > * { font-size:0; }
           td > .MuiStack-root:has(> .MuiBox-root + .MuiTypography-root) { flex-flow:row wrap; align-items:baseline; gap:0 8px; }
           td > .MuiStack-root > .MuiBox-root > .MuiTypography-root { color:var(--hhr-ficha-muted); }
-          td > svg { display:block; inline-size:18px; block-size:18px; font-size:1.125rem; }
+          td > svg { display:block; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
           td .MuiIconButton-root { inline-size:24px; block-size:24px; padding:3px !important; }
-          td .MuiIconButton-root > svg { inline-size:18px; block-size:18px; font-size:1.125rem; }
+          td .MuiIconButton-root > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
         }
       }
       /* «Imprimir indicaciones» rides on the heading of Fármacos, after its title: the action of the
@@ -393,7 +393,7 @@
             &:hover { background:var(--hhr-ficha-action-hover); }
             &:active { background:var(--hhr-ficha-action-pressed); }
             &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-            > svg { inline-size:16px; block-size:16px; font-size:1rem; }
+            > svg { inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word); font-size:.875rem; }
           }
         }
       }

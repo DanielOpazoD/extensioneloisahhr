@@ -338,6 +338,18 @@
         for (const button of main.querySelectorAll('#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button')) {
           if (printed(button) && /^imprimir recet[oó]n$/i.test(iconName(button))) label(button, 'data-hhr-print-caption', 'Imprimir recetón');
         }
+        // Every icon says its name when the pointer rests on it (owner, 29-11-2026). Eloísa names most of them on the
+        // drawing («Suspender», «Validar», «Ver notas», «Archivar», read on saved pages 29-11-2026), where a pointer
+        // shows nothing; its ⋮ has no name. A button that already has a title or its own name, or that shows its words
+        // (a print with its caption), keeps it.
+        for (const button of main.querySelectorAll('button.MuiIconButton-root:not([data-hhr-print-caption])')) {
+          const apart = 'dialog,[role=dialog],#hhr-prescription-print-modal,[data-hhr-evo-toolbar],[data-hhr-round="print"]';
+          if (button.closest(apart) || button.textContent.trim() ||
+              button.hasAttribute('aria-label') || (source(button, 'title') ?? '') !== '') continue;
+          const svg = button.querySelector(':scope > svg');
+          const name = (svg?.getAttribute('aria-label') || (/^MoreVert/.test(svg?.dataset.testid || '') ? 'Más opciones' : '')).trim();
+          if (name) label(button, 'title', name);
+        }
         const candidates = main.querySelectorAll('.MuiCardHeader-subheader,.MuiGrid-item > p.MuiTypography-body2');
         for (const el of candidates) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') ||

@@ -289,7 +289,7 @@ export const verifyNativeFicha = async (page, worker) => {
       const row = page.locator('#'+id+' tbody tr').first();
       assert.ok((await row.boundingBox()).height <= 34);
       assert.equal((await row.locator('.MuiIconButton-root').boundingBox()).height,24);
-      assert.equal((await row.locator('svg').boundingBox()).height,15);
+      assert.equal((await row.locator('svg').boundingBox()).height,16, 'Un ícono de fila mide 16 px, como todos los de la ficha');
     }
   }
   await page.setViewportSize({width:1366,height:768});
