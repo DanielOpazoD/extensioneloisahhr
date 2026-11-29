@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.256
+
+- Más fluidez en Eloísa:
+  - Chrome recuerda por 2 horas (antes 10 minutos, y 2 horas es el máximo que admite) el permiso que pide antes de cada consulta a la API. Una ficha que se vuelve a abrir durante el turno ya no repite esa pregunta.
+  - El panel de velocidad de la barra dice también cuánto trabaja la extensión: «Extensión: 12 pasadas en el último minuto, 3,1 ms cada una (la más larga, 9,0 ms) · 0,06 % del tiempo». Se mide en cada pasada de la vista y en cada lectura de cambios de la página.
+  - La extensión ya no lee cada cambio de texto de toda la página, sino solo los del contenido principal (`main`), donde están los rótulos que presenta. Los relojes y contadores de Eloísa fuera de él ya no le cuestan nada.
+  - Con la pestaña oculta, el reloj y el clima del menú, el monitor de velocidad y Ejecución de cuidados no trabajan. Se ponen al día apenas la pestaña vuelve a verse.
+  - Las iniciales y el «Vence en…» de la conexión pasan a `salud/hhr-connection-labels.js`.
+
 ## 0.48.255
 
 - Eloísa responde más rápido en consultas repetidas. Antes de cada consulta a su API, Chrome hace una pregunta previa (`OPTIONS`, CORS) que el servidor no le deja recordar. En el HAR del 28-11-2026 fueron casi la mitad del tráfico (92 de 195), y las dos peores esperas (13 s y 3,2 s) fueron esa pregunta, no los datos. Una regla de la extensión le dice a Chrome que recuerde la respuesta por 10 minutos. El sondeo que Eloísa hace cada 10 s y volver a abrir una ficha ya no repiten la pregunta: en una prueba con la extensión real, 4 consultas iguales hicieron 1 pregunta previa en vez de 4. Solo se aplica a esas preguntas, desde las páginas de Eloísa a las APIs de Rayen, y no toca datos. Usa el permiso `declarativeNetRequestWithHostAccess`, que no muestra advertencia ni amplía los dominios de la extensión.

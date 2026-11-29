@@ -219,6 +219,8 @@
     .speed-limit { stroke:#dfe6e3; stroke-dasharray:2 2; }
     .speed-axis { display:flex; justify-content:space-between; margin-top:3px; color:#7a8884; font-size:10px; }
     .speed-summary { margin:8px 0; line-height:1.35; }
+    .speed-own { margin:0 0 8px; color:#5b6b67; line-height:1.35; }
+    .speed-own:empty { display:none; }
     .speed-copy {
       height:26px; padding:0 10px; border:1px solid #b6d9cd; border-radius:7px; background:#e5f3ef; color:var(--hhr-teal-ink); font-size:11px;
       font-weight:650; cursor:pointer;
