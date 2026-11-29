@@ -1,0 +1,260 @@
+/**
+ * The nurse's templates in any text field of Eloísa (owner, 28-11-2026): «/» at the start of a word, or the small
+ * button that appears on a focused field, opens them; the arrows choose, Enter or Tab inserts one with its fields
+ * filled from the ficha, and the first field the ficha does not show stays selected to be written. Escape closes
+ * and leaves the «/». Eloísa's field keeps the focus all along, so her dialogs keep theirs.
+ *
+ * The text goes in as typing does (insertText): Eloísa's form sees the change and Ctrl+Z undoes it.
+ */
+(() => {
+  'use strict';
+  const model = globalThis.HhrNurseTemplatesModel, fields = globalThis.HhrNurseTemplatesFields;
+  const OWNER = 'hhrTemplatesOwner', token = Math.random().toString(36).slice(2);
+  const MAX_SHOWN = 8, FRESH_MS = 30_000;
+  const TEXT_INPUT = 'input:not([type]), input[type="text"]';
+  const ask = (...args) => globalThis.HhrNurseTemplatesChannel.ask(...args);
+
+  // A field of Eloísa where one writes: not ours, not read-only, not a search box.
+  function writable(el) {
+    if (!el || el.closest?.('[data-hhr-templates-ui]') || el.disabled || el.readOnly) return false;
+    if (el instanceof HTMLTextAreaElement) return true;
+    if (el instanceof HTMLInputElement) return el.matches(TEXT_INPUT) && el.getAttribute('role') !== 'combobox' && !el.closest('[role="search"]');
+    return el.isContentEditable === true;
+  }
+  const isText = el => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+
+  // The «/» that opened the list, and what has been typed after it, up to the caret.
+  function trigger(el) {
+    if (isText(el)) {
+      const caret = el.selectionStart;
+      if (caret === null || caret !== el.selectionEnd) return null;
+      const before = el.value.slice(0, caret), slash = before.lastIndexOf('/');
+      if (slash < 0 || (slash > 0 && !/\s/.test(before[slash - 1])) || /\n/.test(before.slice(slash)) || caret - slash > 32) return null;
+      // «ambos / ninguno»: a space right after the «/» is writing, not a search.
+      if (/^\s/.test(before.slice(slash + 1))) return null;
+      return { start: slash, end: caret, query: before.slice(slash + 1) };
+    }
+    const selection = getSelection();
+    const node = selection?.focusNode;
+    if (!selection?.isCollapsed || node?.nodeType !== 3 || !el.contains(node)) return null;
+    const before = node.textContent.slice(0, selection.focusOffset), slash = before.lastIndexOf('/');
+    if (slash < 0 || (slash > 0 && !/\s/.test(before[slash - 1])) || selection.focusOffset - slash > 32) return null;
+    if (/^\s/.test(before.slice(slash + 1))) return null;
+    return { node, start: slash, end: selection.focusOffset, query: before.slice(slash + 1) };
+  }
+
+  // Replace [start, end) of the field with text, as typing would, and select the first field still to write.
+  function insert(el, range, filled) {
+    el.focus();
+    if (isText(el)) {
+      el.setSelectionRange(range.start, range.end);
+      const typed = document.execCommand?.('insertText', false, filled.text);
+      if (!typed || !el.value.includes(filled.text)) {
+        const next = el.value.slice(0, range.start) + filled.text + el.value.slice(range.end);
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, next);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: filled.text }));
+      }
+      const first = filled.pending[0];
+      if (first) el.setSelectionRange(range.start + first.start, range.start + first.end);
+      else el.setSelectionRange(range.start + filled.text.length, range.start + filled.text.length);
+      return;
+    }
+    if (range.node) {
+      const selection = getSelection(), target = document.createRange();
+      target.setStart(range.node, range.start);
+      target.setEnd(range.node, range.end);
+      selection.removeAllRanges();
+      selection.addRange(target);
+    }
+    document.execCommand?.('insertText', false, filled.text);
+  }
+
+  // Where the caret of a textarea is drawn: a hidden copy of the field, written up to the caret.
+  function caretPoint(el, index) {
+    const box = el.getBoundingClientRect();
+    if (!(el instanceof HTMLTextAreaElement)) return { x: box.left, y: box.bottom };
+    const style = getComputedStyle(el), mirror = document.createElement('div');
+    for (const name of ['boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth',
+      'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing', 'tabSize']) mirror.style[name] = style[name];
+    Object.assign(mirror.style, { position: 'fixed', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', left: '0', top: '0' });
+    mirror.textContent = el.value.slice(0, index);
+    const mark = document.createElement('span');
+    mark.textContent = '​';
+    mirror.append(mark);
+    document.body.append(mirror);
+    const top = mark.offsetTop, left = mark.offsetLeft, line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+    mirror.remove();
+    return { x: Math.min(box.right - 24, box.left + left - el.scrollLeft), y: Math.min(box.bottom, box.top + top - el.scrollTop + line + 4) };
+  }
+
+  function create({ documentRef = document } = {}) {
+    let view = null, loadedAt = 0, loading = null;
+    let state = null; // { field, range, query, matches, selected }
+    const host = documentRef.createElement('div');
+    host.setAttribute('data-hhr-templates-ui', 'picker');
+    // Out of the flow of whatever it is mounted in: Eloísa's dialog keeps its layout and gaps.
+    host.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;margin:0;padding:0;border:0';
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `<style>${globalThis.HhrNurseTemplatesStyles?.picker || ''}</style>
+      <div class="panel" role="listbox" aria-label="Plantillas" hidden><div class="head"></div><ul></ul><div class="foot">
+        <button type="button" data-act="save">Guardar este texto como plantilla</button><button type="button" data-act="manage">Administrar</button></div></div>
+      <button class="chip" type="button" title="Plantillas (o escribe «/»)" aria-label="Plantillas" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h7l4 4v12H7z M14 4v4h4 M10 12h5 M10 16h3"/></svg></button>`;
+    const panel = shadow.querySelector('.panel'), list = shadow.querySelector('ul'), head = shadow.querySelector('.head'), chip = shadow.querySelector('.chip');
+    let chipField = null;
+
+    // Inside Eloísa's open dialog when there is one: her focus guard counts us as part of it.
+    const mount = field => {
+      const parent = field?.closest('.MuiModal-root, [role="dialog"]') || documentRef.body;
+      if (host.parentElement !== parent) parent.append(host);
+    };
+
+    function load(force = false) {
+      if (!force && view && Date.now() - loadedAt < FRESH_MS) return Promise.resolve(view);
+      loading ||= ask(view ? 'list' : 'status').then(result => {
+        view = result; loadedAt = Date.now(); loading = null;
+        if (result && !force && loadedAt) void ask('list').then(fresh => { view = fresh; loadedAt = Date.now(); if (state) render(); }).catch(() => {});
+        return view;
+      }, error => { loading = null; throw error; });
+      return loading;
+    }
+
+    function status() {
+      if (!view) return 'Cargando tus plantillas…';
+      if (view.error) return view.error;
+      if (view.expired) return 'Tu sesión de plantillas venció: vuelve a ingresar en Administrar.';
+      return view.linked ? 'Sincronizadas con tu cuenta HHR' + (view.pending ? ' · ' + view.pending + ' por enviar' : '') : 'Guardadas solo en este equipo';
+    }
+
+    function render() {
+      if (!state) return;
+      const items = view?.items || [];
+      state.matches = model.search(items, state.query, view?.usage).slice(0, MAX_SHOWN);
+      state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
+      head.textContent = (state.query ? '«' + state.query + '» · ' : '') + status();
+      list.replaceChildren(...state.matches.map((item, index) => {
+        const row = documentRef.createElement('li');
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', String(index === state.selected));
+        const title = documentRef.createElement('strong'), preview = documentRef.createElement('span');
+        title.textContent = item.title;
+        preview.textContent = item.body.split('\n').find(line => line.trim()) || '';
+        row.append(title, preview);
+        row.addEventListener('mousedown', event => { event.preventDefault(); choose(index); });
+        return row;
+      }));
+      if (!state.matches.length) {
+        const empty = documentRef.createElement('li');
+        empty.className = 'empty';
+        empty.textContent = items.length ? 'Ninguna plantilla coincide.' : 'Aún no tienes plantillas: guarda este texto o créalas en Administrar.';
+        list.append(empty);
+      }
+      place();
+    }
+
+    function place() {
+      const point = caretPoint(state.field, state.range?.start ?? state.field.selectionStart ?? 0);
+      panel.hidden = false;
+      const width = panel.offsetWidth, height = panel.offsetHeight;
+      const x = Math.max(8, Math.min(point.x, innerWidth - width - 8));
+      const y = point.y + height + 8 > innerHeight ? Math.max(8, point.y - height - 28) : point.y;
+      panel.style.left = x + 'px';
+      panel.style.top = y + 'px';
+    }
+
+    function open(field, range) {
+      mount(field);
+      state = { field, range, query: range?.query || '', matches: [], selected: 0 };
+      render();
+      load().then(render, error => { view = { items: [], error: error.message }; render(); });
+    }
+    function close() { state = null; panel.hidden = true; }
+
+    function choose(index) {
+      const item = state?.matches[index];
+      if (!item) return;
+      const { field } = state;
+      const range = state.range || (isText(field) ? { start: field.selectionStart, end: field.selectionEnd } : null);
+      close();
+      insert(field, range || {}, model.fill(item.body, fields.read(documentRef)));
+      void ask('used', { id: item.id }).catch(() => {});
+    }
+
+    function openManager(body) {
+      close();
+      globalThis.HhrNurseTemplatesManager?.open({ body, anchor: chipField || documentRef.activeElement,
+        onChange: next => { view = next; loadedAt = Date.now(); } });
+    }
+    shadow.querySelector('[data-act="save"]').addEventListener('mousedown', event => {
+      event.preventDefault();
+      const field = state?.field;
+      const text = !field ? '' : isText(field) ? field.value : field.innerText;
+      const range = state?.range;
+      openManager(range && isText(field) ? text.slice(0, range.start) + text.slice(range.end) : text);
+    });
+    shadow.querySelector('[data-act="manage"]').addEventListener('mousedown', event => { event.preventDefault(); openManager(''); });
+    chip.addEventListener('mousedown', event => {
+      event.preventDefault();
+      if (chipField) { if (state) close(); else open(chipField, null); }
+    });
+
+    const owned = () => documentRef.documentElement.dataset[OWNER] === token && Boolean(chrome.runtime?.id);
+    const onInput = event => {
+      if (!owned()) return dispose();
+      const field = event.target;
+      if (!writable(field)) return;
+      const range = trigger(field);
+      if (range && (state?.field === field || event.data === '/' || state)) open(field, range);
+      else if (state?.field === field && state.range) close();
+    };
+    const onKey = event => {
+      if (!state || event.target !== state.field) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        state.selected = (state.selected + (event.key === 'ArrowDown' ? 1 : -1) + Math.max(1, state.matches.length)) % Math.max(1, state.matches.length);
+      } else if ((event.key === 'Enter' || event.key === 'Tab') && state.matches.length) choose(state.selected);
+      else if (event.key === 'Escape') close();
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (state) render();
+    };
+    const onFocus = event => {
+      if (!owned()) return dispose();
+      const field = event.target;
+      if (state && field !== state.field) close();
+      if (!writable(field) || (isText(field) && field.offsetHeight < 30)) { chip.hidden = true; chipField = null; return; }
+      chipField = field;
+      mount(field);
+      const box = field.getBoundingClientRect();
+      chip.hidden = false;
+      chip.style.left = Math.max(4, box.right - 30) + 'px';
+      chip.style.top = Math.max(4, box.top + 4) + 'px';
+    };
+    const onBlur = event => {
+      if (event.target === chipField && !shadow.activeElement) setTimeout(() => {
+        if (documentRef.activeElement !== chipField) { chip.hidden = true; chipField = null; close(); }
+      }, 150);
+    };
+    const onScroll = () => { if (state) place(); else if (chipField) onFocus({ target: chipField }); };
+
+    documentRef.documentElement.dataset[OWNER] = token;
+    documentRef.addEventListener('input', onInput, true);
+    documentRef.addEventListener('keydown', onKey, true);
+    documentRef.addEventListener('focusin', onFocus, true);
+    documentRef.addEventListener('focusout', onBlur, true);
+    addEventListener('scroll', onScroll, true);
+    addEventListener('resize', onScroll);
+    function dispose() {
+      documentRef.removeEventListener('input', onInput, true);
+      documentRef.removeEventListener('keydown', onKey, true);
+      documentRef.removeEventListener('focusin', onFocus, true);
+      documentRef.removeEventListener('focusout', onBlur, true);
+      removeEventListener('scroll', onScroll, true);
+      removeEventListener('resize', onScroll);
+      host.remove();
+    }
+    return { open, close, dispose, reload: () => load(true) };
+  }
+
+  globalThis.HhrNurseTemplatesPicker = Object.freeze({ create, trigger, insert, writable });
+})();

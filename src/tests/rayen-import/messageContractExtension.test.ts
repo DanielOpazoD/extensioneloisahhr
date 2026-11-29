@@ -40,10 +40,13 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(81);
+    expect(values).toHaveLength(82);
     expect(contract.validateRuntimeMessage({ type: contract.types.CLINICAL_CHECKLIST, encId: '42', request: { action: 'templates' } }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_RETURN_CONTEXT, action: 'return', entryKeys: [] }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_RETURN_CONTEXT }).ok).toBe(false);
+    // Nursing templates: an action, and only the fields of a template or of the sign-in.
+    expect(contract.validateRuntimeMessage({ type: contract.types.NURSE_TEMPLATES, action: 'save', item: { title: 'x', body: 'y' } }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.NURSE_TEMPLATES }).ok).toBe(false);
     expect(contract.types.RAPA_NUI_WEATHER).toBe('RAYEN_RAPA_NUI_WEATHER');
     expect(contract.types.DAILY_BIRTHS).toBe('RAYEN_DAILY_BIRTHS');
     expect(contract.validateRuntimeMessage({ type: contract.types.DAILY_BIRTHS }).ok).toBe(true);

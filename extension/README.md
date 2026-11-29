@@ -27,6 +27,36 @@ Médico** y lo entrega al **censo local HHR** para importarlo con revisión. Ade
 vigente oficial de Eloísa. Como respaldo sin backend intermedio, cada paciente activo puede copiarse
 como un código versionado que HHR valida antes de una admisión manual y de la elección de cama.
 
+## Plantillas de enfermería (0.48.267)
+
+Cada enfermero guarda sus plantillas de texto y las inserta en cualquier campo de Eloísa
+(Evolución, Valoración, Entrega de turno, Alertas).
+
+- **Insertar:** escribir «/» al comienzo de una palabra, o pulsar el ícono que aparece en el campo
+  enfocado. Las flechas eligen y Enter o Tab inserta. Los campos `{fecha}`, `{hora}`, `{PA}`, `{FC}`,
+  `{FR}`, `{SatO2}`, `{T}`, `{HGT}`, `{Glasgow}`, `{EVA}`, `{O2}` y `{signos}` se rellenan con lo que muestra
+  la ficha (fecha y hora de Rapa Nui; signos de la tarjeta «Signos vitales»). El primero que la
+  ficha no muestra queda seleccionado para escribirlo. Ctrl+Z deshace la inserción.
+- **Administrar:** «Mis plantillas», desde la lista: crear, editar, eliminar y «Guardar este texto
+  como plantilla».
+- **De quién:** del usuario de Eloísa de esa pestaña. En un equipo compartido cada enfermero ve
+  solo las suyas. El usuario se guarda como huella SHA-256, no en claro.
+- **Dónde:** sin cuenta, en ese equipo (`chrome.storage.local`). Con la cuenta individual de HHR
+  (RUT y clave), ingresada **una vez por equipo**, en el Firestore de HHR
+  (`nurse_templates/{uid}/items`), con copia local y escrituras pendientes si falla la red. Al
+  vincular la cuenta se suben las plantillas del equipo. Una sesión que HHR ya no acepta (clave
+  cambiada, cuenta suspendida) conserva la copia y pide ingresar de nuevo; nunca borra.
+- **Clave:** se escribe en la página propia de la extensión (`plantillas-login.html`), enmarcada en
+  la ficha. Eloísa no puede leerla. Va al service worker, a `signInWithRut` de HHR (Santiago y, si
+  falla, US) y a Firebase, y no se guarda. Se conserva solo el token de renovación de Firebase.
+- **Sin permisos nuevos:** la configuración web se lee de HHR (`/.netlify/functions/firebase-config`),
+  y Firebase y las funciones de HHR aceptan el origen de la extensión (CORS).
+- **Reglas en HHR:** `rules/firestore/45-nurse-templates.rules`. Es la excepción a las 12 h,
+  decidida por el responsable el 28-11-2026. Mientras no estén publicadas, las plantillas
+  quedan en el equipo.
+
+Código: `extension/plantillas/`. Comprobación en Chromium: `node scripts/capture-nurse-templates.mjs WORKTREE <dir>`.
+
 ## DAU oficial sin abrir Urgencias (0.48.87)
 
 Si no hay una sesión nativa utilizable, «Descargar DAU oficial (PDF)» muestra el acceso

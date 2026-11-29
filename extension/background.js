@@ -27,6 +27,7 @@ importScripts(
   'salud/relay-reinjection-session.js', 'salud/relay-reinjection-tab-events.js', 'salud/relay-reinjection-runtime.js', 'clinico/clinical-panel-fetch.js',
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
+  'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',
@@ -130,7 +131,6 @@ if (!self.HhrConnectionRepairRuntime || typeof self.HhrConnectionRepairRuntime.c
 
 const messageContract = self.HhrRayenMessageContract;
 const RUNTIME_MESSAGES = messageContract.types;
-
 const REPORT_FILE = 'Lista_Pacientes_Alta_Administrativa_Rango_Fecha.xls';
 const EXTENSION_PROTOCOL_VERSION = 5;
 const BACKEND_REQUEST_TIMEOUT_MS = 45_000;
@@ -193,8 +193,7 @@ const {
 } = fichaMedicoTransportRuntime;
 
 const fichaMedicoClinicalClient = self.HhrFichaMedicoClinicalClient.create({
-  resolveFetchInfo: getFichaFetchInfo,
-  fetchWithTimeout,
+  resolveFetchInfo: getFichaFetchInfo, fetchWithTimeout,
   defaultTimeoutMs: BACKEND_REQUEST_TIMEOUT_MS,
 });
 
@@ -1085,6 +1084,7 @@ const runtimeMessageRoutes = Object.freeze({
   }), 'No se pudo leer la lista de hospitalizados.'),
   [RUNTIME_MESSAGES.EVOLUTION_NOTES_REQUEST]: runtimeRoute(evolutionNotes.handle, 'No se pudieron leer las evoluciones.'),
   [RUNTIME_MESSAGES.CLINICAL_CHECKLIST]: runtimeRoute(clinicalChecklists.handle, 'No se pudo conectar la pauta con HHR.'),
+  [RUNTIME_MESSAGES.NURSE_TEMPLATES]: runtimeRoute(self.HhrNurseTemplatesRuntime.forWorker(resolveFichaClinicalSession), 'No se pudieron leer tus plantillas.'),
   [RUNTIME_MESSAGES.RAPA_NUI_WEATHER]: runtimeRoute(self.HhrRapaNuiWeather.fetchForecast, 'Pronóstico no disponible.'),
   [RUNTIME_MESSAGES.DAILY_BIRTHS]: runtimeRoute(() => self.HhrDailyBirths.read(), 'Nacimientos no disponibles.'),
   [RUNTIME_MESSAGES.EXTENSION_RELEASE_STATUS]: runtimeRoute(releaseCheck.status, 'Versión publicada no disponible.'),
