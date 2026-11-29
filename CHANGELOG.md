@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.48.268
+
+- **Plantillas de enfermería: campos nuevos**, pedidos por el responsable.
+  - **Campos propios:** con «+ Nuevo campo» en «Mis plantillas», el enfermero crea campos como `{firma}`, con su propio texto, y los usa en cualquier plantilla. Siguen al enfermero con su cuenta HHR.
+  - **Signos con su hora:** si una plantilla lee signos y hoy hay más de una toma, al insertarla se pregunta de qué toma (la última, marcada). `{PA@08:00}` usa la toma más cercana a las 08:00 de hoy (dentro de dos horas). `{hora-signos}` escribe la hora de la toma usada.
+  - **Fármacos y días de antibiótico:**
+    - `{ATB}` escribe los antimicrobianos activos con su día.
+    - `{dias-atb}` escribe el día del antimicrobiano, si hay uno solo.
+    - `{farmaco:ceftriaxona}` y `{dias:ceftriaxona}` escriben un fármaco y su día.
+    - `{farmacos}` escribe todos los activos.
+    - Se cuenta en hora de Rapa Nui desde la primera indicación del fármaco en el episodio; ese día es el «día 1».
+  - **Diagnóstico:** `{diagnostico}`, `{cie10}`, `{diagnostico-cie10}` y `{diagnosticos}`.
+  - **Campos de este paciente:** muestra qué escribe cada campo para el paciente abierto y permite darle un valor propio. Ese valor vale solo para ese enfermero y ese paciente, se guarda en ese equipo (no se sincroniza) y se olvida tras 60 días sin uso.
+  - **De dónde salen los datos:** Eloísa, solo para la pestaña que tiene abierto ese paciente. Lo que Eloísa no entrega queda escrito, seleccionado, para completarlo.
+
 ## 0.48.267
 
 - **Plantillas de enfermería**, pedidas por el responsable.

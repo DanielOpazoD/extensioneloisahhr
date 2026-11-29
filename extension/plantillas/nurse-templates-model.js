@@ -51,20 +51,32 @@
     ['fecha', 'Fecha de hoy'], ['hora', 'Hora actual'], ['PA', 'Presión arterial'], ['FC', 'Frecuencia cardíaca'],
     ['FR', 'Frecuencia respiratoria'], ['SatO2', 'Saturación de oxígeno'], ['T', 'Temperatura'], ['HGT', 'Hemoglucotest'],
     ['Glasgow', 'Glasgow'], ['EVA', 'Dolor (EVA)'], ['O2', 'Suplemento de oxígeno'], ['signos', 'Todos los signos vitales en una línea'],
+    ['hora-signos', 'Hora de la toma de signos usada'], ['PA@08:00', 'Un signo de una hora: la toma más cercana a las 08:00 de hoy'],
+    ['diagnostico', 'Diagnóstico principal'], ['cie10', 'Código CIE-10 del diagnóstico principal'],
+    ['diagnostico-cie10', 'Diagnóstico principal con su CIE-10'], ['diagnosticos', 'Todos los diagnósticos con su CIE-10'],
+    ['ATB', 'Antimicrobianos activos, cada uno con su día'], ['dias-atb', 'Día del antimicrobiano, si hay uno solo'],
+    ['farmacos', 'Fármacos activos con su día'], ['farmaco:nombre', 'Un fármaco y su día, p. ej. {farmaco:ceftriaxona}'],
+    ['dias:nombre', 'Solo el día de un fármaco, p. ej. {dias:ceftriaxona}'],
   ]);
   const fieldKey = name => plain(name).replace(/[^a-z0-9]/g, '');
   const FIELD_KEYS = new Map(FIELDS.map(([name]) => [fieldKey(name), name]));
-  const PLACEHOLDER = /\{([^{}\n]{1,24})\}/g;
+  const PLACEHOLDER = /\{([^{}\n]{1,40})\}/g;
 
+  // values: a map of field → text, or a function name → text (plantillas/nurse-templates-clinical.js).
   function fill(body, values = {}) {
-    const known = new Map(Object.entries(values).filter(([, value]) => value !== undefined && value !== null && String(value).trim())
-      .map(([name, value]) => [fieldKey(name), String(value).trim()]));
+    const known = typeof values === 'function' ? null : new Map(Object.entries(values)
+      .filter(([, value]) => value !== undefined && value !== null && String(value).trim()).map(([name, value]) => [fieldKey(name), String(value).trim()]));
+    const lookup = name => {
+      if (known) return known.get(fieldKey(name));
+      const value = values(name);
+      return value === undefined || value === null || !String(value).trim() ? undefined : String(value).trim();
+    };
     let text = '';
     const pending = [];
     let last = 0;
     for (const match of String(body).matchAll(PLACEHOLDER)) {
       text += body.slice(last, match.index);
-      const value = known.get(fieldKey(match[1]));
+      const value = lookup(match[1]);
       if (value !== undefined) text += value;
       else { pending.push({ start: text.length, end: text.length + match[0].length }); text += match[0]; }
       last = match.index + match[0].length;

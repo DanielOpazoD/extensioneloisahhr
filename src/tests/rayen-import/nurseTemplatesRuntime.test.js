@@ -3,6 +3,7 @@ import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import '../../../extension/plantillas/nurse-templates-model.js';
 import '../../../extension/plantillas/nurse-templates-runtime.js';
+import '../../../extension/plantillas/nurse-templates-clinical.js';
 
 const LOGIN = 'chrome-extension://ext/plantillas-login.html';
 function fakeChrome() {
@@ -116,5 +117,56 @@ describe('plantillas de enfermería: almacenamiento y cuentas', () => {
     await ask('used', { id: saved });
     await ask('used', { id: saved });
     expect((await ask('status')).usage[saved].count).toBe(2);
+  });
+});
+
+describe('plantillas de enfermería: campos del paciente', () => {
+  const FICHA = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/';
+  function clinicalSetup() {
+    const chrome = fakeChrome();
+    let user = 'enfermera-a', clock = new Date('2026-11-28T15:00:00Z');
+    const reads = [];
+    const clinical = {
+      resolveSession: async ({ sender }) => sender ? { info: { practitionerId: user, token: 'token-eloisa', apiOrigin: 'x' } } : { error: 'x' },
+      fetchEvaluationForms: async encId => { reads.push(['forms', encId]); return { forms: [{ formCodigo: 'VITAL_SIGNS',
+        metaCampList: [{ id: 'SIGNS_FechaHora', value: '28-11-2026 08:15' }, { id: 'global_Pulso', value: '78' }] }] }; },
+      fetchCurrentMedicationEntries: async () => ({ error: 'HTTP 500' }),
+      readJson: async ({ path }) => { reads.push(['diagnosis', path]); return { data: [{ name: 'Neumonía', internalCode: 'J18.9', isPrincipal: true }] }; },
+    };
+    const runtime = globalThis.HhrNurseTemplatesRuntime.create({ chrome, client: fakeClient(), crypto: webcrypto, clinical,
+      authorize: async (_sender, encId) => encId === '501' || encId === '502', now: () => clock,
+      resolveSession: async () => ({ info: { practitionerId: user } }) });
+    const ask = (action, extra = {}, encId = '501') => runtime.handle({ action, ...extra }, { tab: { id: 1, url: FICHA + encId } });
+    return { ask, reads, chrome, as: next => { user = next; }, later: days => { clock = new Date(clock.getTime() + days * 86_400_000); } };
+  }
+
+  it('lee solo para la pestaña que tiene abierto ese episodio, y sin el token de Eloísa', async () => {
+    const { ask, reads } = clinicalSetup();
+    await expect(ask('fields', { encId: '502' }, '501')).rejects.toThrow('no tiene abierta la ficha');
+    await expect(ask('fields', { encId: '999' }, '999')).rejects.toThrow('no tiene abierta la ficha');
+    const data = await ask('fields', { encId: '501' });
+    expect(data.vitals).toEqual([{ date: '28-11-2026', time: '08:15', order: '202611280815', FC: '78' }]);
+    expect(data.diagnoses).toEqual([{ name: 'Neumonía', code: 'J18.9', principal: true }]);
+    // A source that failed is unknown, not empty.
+    expect(data.medications).toBeNull();
+    expect(JSON.stringify(data)).not.toContain('token-eloisa');
+    expect(reads.find(([kind]) => kind === 'diagnosis')[1]).toBe('/api/encounter/entrySummary/diagnosisEntry/501/0/2/enfermera-a');
+  });
+
+  it('un valor cambiado vale solo para ese enfermero y ese paciente, en este equipo, y se olvida tras 60 días sin uso', async () => {
+    const { ask, as, later, chrome } = clinicalSetup();
+    expect(await ask('override', { encId: '501', field: 'Diagnóstico-CIE10', value: 'NAC grave' }))
+      .toEqual({ encId: '501', overrides: { diagnosticocie10: 'NAC grave' } });
+    expect((await ask('fields', { encId: '501' })).overrides).toEqual({ diagnosticocie10: 'NAC grave' });
+    expect((await ask('fields', { encId: '502' }, '502')).overrides).toEqual({});
+    as('enfermera-b');
+    expect((await ask('fields', { encId: '501' })).overrides).toEqual({});
+    as('enfermera-a');
+    expect((await ask('override', { encId: '501', field: 'diagnostico-cie10', value: '' })).overrides).toEqual({});
+    await ask('override', { encId: '501', field: 'cie10', value: 'J15' });
+    later(61);
+    await ask('override', { encId: '502', field: 'cie10', value: 'A09' }, '502');
+    expect((await ask('fields', { encId: '501' })).overrides).toEqual({});
+    expect(JSON.stringify(chrome.data)).not.toContain('enfermera-a');
   });
 });

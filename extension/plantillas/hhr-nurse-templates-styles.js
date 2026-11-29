@@ -65,6 +65,22 @@
     .message[data-tone="error"] { color: #9b2f22; }
     .login { inline-size: 100%; block-size: 100%; border: 0; }
     .empty { padding: 12px 14px; color: #5a6965; font-size: 12.5px; }
+    .news { display: grid; gap: 6px; margin: 10px; }
+    .news .new { margin: 0; }
+    .fields button[data-own] { border-color: #b7d3ca; background: #eef5f2; }
+    .patient-pane { display: block; overflow: auto; }
+    .patient-pane h3 { margin: 0 0 4px; font-size: 14.5px; font-weight: 650; }
+    .hint { margin: 0 0 10px; color: #5a6965; font-size: 12.5px; }
+    .patient-field { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 14px; padding: 9px 0; border-block-end: 1px solid #eef2f0; }
+    .patient-field > div:first-child { grid-row: span 2; }
+    .patient-field .controls { display: flex; gap: 8px; align-items: center; }
+    .patient-field .controls input { flex: 1; max-inline-size: 24rem; }
+    .patient-field strong { display: block; font-size: 13px; font-weight: 600; }
+    .patient-field code { color: #285f59; font-size: 11.5px; }
+    .patient-field .original { color: #1f2b28; font-size: 12.5px; overflow-wrap: anywhere; }
+    .patient-field input { padding: 6px 8px; border: 1px solid #cedbd6; border-radius: 6px; font-size: 12.5px; }
+    .patient-field .secondary { padding: 5px 10px; font-size: 12px; }
+    .patient-field .saved { color: #285f59; font-size: 11.5px; }
   `;
   globalThis.HhrNurseTemplatesStyles = Object.freeze({ picker, manager });
 })();

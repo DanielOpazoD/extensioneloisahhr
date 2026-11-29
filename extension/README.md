@@ -55,6 +55,14 @@ Cada enfermero guarda sus plantillas de texto y las inserta en cualquier campo d
   decidida por el responsable el 28-11-2026. Mientras no estén publicadas, las plantillas
   quedan en el equipo.
 
+- **Campos de Eloísa (0.48.268):**
+  - **Signos:** `{PA}` usa la toma elegida al insertar (si hoy hay varias); `{PA@08:00}` usa la más cercana a esa hora; `{hora-signos}` escribe la hora de la toma usada.
+  - **Fármacos:** `{ATB}`, `{dias-atb}`, `{farmaco:nombre}`, `{dias:nombre}` y `{farmacos}`. Los días cuentan desde la primera indicación del fármaco en el episodio, que es el «día 1», en hora de Rapa Nui.
+  - **Diagnóstico:** `{diagnostico}`, `{cie10}`, `{diagnostico-cie10}` y `{diagnosticos}`.
+  - **Fuentes:** el service worker lee `VITAL_SIGNS` (hora escrita en `SIGNS_FechaHora`), `medicationRequestEntry` (`isAntimic`, `startDateTime`) y `diagnosisEntry` (`internalCode`). Solo lee para la pestaña que tiene abierto ese episodio, y devuelve únicamente los campos que usan las plantillas.
+- **Campos propios:** una plantilla llamada `{nombre}` es un campo del enfermero; su texto se escribe donde vaya `{nombre}`.
+- **Campos de este paciente:** un valor propio de un campo vale solo para ese enfermero y ese paciente (episodio). Se guarda en `chrome.storage.local` de ese equipo, nunca se sincroniza y se olvida tras 60 días sin uso.
+
 Código: `extension/plantillas/`. Comprobación en Chromium: `node scripts/capture-nurse-templates.mjs WORKTREE <dir>`.
 
 ## DAU oficial sin abrir Urgencias (0.48.87)

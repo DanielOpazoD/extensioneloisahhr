@@ -19,8 +19,12 @@
   // A message written for the nurse: the route passes it on as is; anything else becomes a general one.
   const userError = message => Object.assign(new Error(message), { user: true });
 
-  function create({ chrome, resolveSession, client, model = root.HhrNurseTemplatesModel, crypto = root.crypto,
-    now = () => new Date(), loginPage = 'plantillas-login.html' } = {}) {
+  const OVERRIDE_DAYS = 60;
+  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
+
+  function create({ chrome, resolveSession, client, model = root.HhrNurseTemplatesModel, crypto = root.crypto, clinical = null,
+    authorize = () => false, now = () => new Date(), loginPage = 'plantillas-login.html' } = {}) {
+    const fieldsOf = root.HhrNurseTemplatesClinical;
     let chain = Promise.resolve();
     const tokens = new Map();
     // One change of the store at a time: two tabs saving at once do not lose each other's template.
@@ -142,6 +146,49 @@
       return view(await entryOf(person));
     }
 
+    // The ficha's data for this patient's fields: only for the tab that has this episode open, and only what the
+    // fields use. A source that fails stays unknown (its fields are left for the nurse to write), never empty.
+    async function fields(person, encId, sender) {
+      if (!/^\d{1,16}$/.test(encId) || EPISODE.exec(sender?.tab?.url || '')?.[1] !== encId || !(await authorize(sender, encId))) {
+        throw userError('Esta pestaña no tiene abierta la ficha de ese paciente.');
+      }
+      const overrides = (await entryOf(person)).overrides?.[encId]?.values || {};
+      if (!clinical) return { encId, vitals: null, medications: null, diagnoses: null, overrides };
+      const session = await clinical.resolveSession({ sender, required: ['practitionerId'] });
+      if (session?.error) throw userError('Eloísa no confirmó tu sesión: recarga la ficha.');
+      const [forms, drugs, diagnoses] = await Promise.allSettled([
+        clinical.fetchEvaluationForms(encId, session.info),
+        clinical.fetchCurrentMedicationEntries(encId, session.info),
+        clinical.readJson({ info: session.info, cache: 'no-store',
+          path: `/api/encounter/entrySummary/diagnosisEntry/${encId}/0/2/${encodeURIComponent(session.info.practitionerId)}` }),
+      ]);
+      const ok = result => result.status === 'fulfilled' && !result.value?.error ? result.value : null;
+      const rows = value => Array.isArray(value?.data) ? value.data : Array.isArray(value?.data?.data) ? value.data.data : value?.status === 204 ? [] : null;
+      return {
+        encId, overrides,
+        vitals: ok(forms) ? fieldsOf.vitalsFromForms(ok(forms).forms) : null,
+        medications: ok(drugs) ? fieldsOf.medicationsFrom(ok(drugs).entries) : null,
+        diagnoses: rows(ok(diagnoses)) ? fieldsOf.diagnosesFrom(rows(ok(diagnoses))) : null,
+      };
+    }
+
+    // A value this nurse gives a field for this patient only: kept on this computer, never synced, and forgotten
+    // after OVERRIDE_DAYS without use.
+    async function override(person, encId, field, value) {
+      const name = fieldsOf.key(field || '');
+      if (!/^\d{1,16}$/.test(encId) || !name || name.length > 40) throw userError('Campo no válido.');
+      const text = String(value ?? '').trim().slice(0, 2000);
+      return update(person, entry => {
+        const limit = now().getTime() - OVERRIDE_DAYS * 86_400_000;
+        entry.overrides = Object.fromEntries(Object.entries(entry.overrides || {}).filter(([, kept]) => Date.parse(kept.at) >= limit));
+        const current = entry.overrides[encId] || { values: {} };
+        if (text) current.values[name] = text; else delete current.values[name];
+        current.at = now().toISOString();
+        if (Object.keys(current.values).length) entry.overrides[encId] = current; else delete entry.overrides[encId];
+        return { encId, overrides: entry.overrides[encId]?.values || {} };
+      });
+    }
+
     const fromLoginPage = sender => {
       try { return new URL(sender?.url || '').href.startsWith(chrome.runtime.getURL(loginPage)); } catch (_error) { return false; }
     };
@@ -165,6 +212,8 @@
           if (!fromLoginPage(sender)) throw userError('El ingreso a HHR se hace en la ventana de la extensión.');
           return signIn(person, { rut: message.rut, password: message.password });
         case 'signOut': return signOut(person);
+        case 'fields': return fields(person, String(message.encId || ''), sender);
+        case 'override': return override(person, String(message.encId || ''), message.field, message.value);
         default: throw userError('Acción de plantillas desconocida.');
       }
     }
@@ -173,8 +222,9 @@
   }
 
   // The service worker's route: its own Firebase client, and the Eloísa session it already resolves.
-  const forWorker = resolveSession => {
-    const { handle } = create({ chrome: root.chrome, resolveSession, client: root.HhrNurseTemplatesFirebase.create() });
+  const forWorker = (clinical, authorize) => {
+    const { handle } = create({ chrome: root.chrome, resolveSession: clinical.resolveSession, clinical, authorize,
+      client: root.HhrNurseTemplatesFirebase.create() });
     return (message, sender) => handle(message, sender).then(view => ({ ...view, ok: true }),
       error => ({ ok: false, error: error?.user ? error.message : 'No se pudieron leer tus plantillas. Inténtalo de nuevo.' }));
   };
