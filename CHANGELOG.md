@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.272
+
+- **Centro HHR más sobrio:**
+  - **Recetas:** las filas van separadas por una línea fina, no como una tarjeta cada una. Una lista larga se lee más liviana.
+  - **«Formato de impresión»:** es un selector de dos opciones, como «Recetas | Indicaciones». La elegida va teñida y el cambio es inmediato. El radio sigue ahí para el teclado y el lector de pantalla.
+  - **Etiquetas en palabras:** «Formato de impresión», «Paciente», «Procedencia» y los encabezados de tabla van en minúsculas, sin mayúsculas ni espaciado.
+
 ## 0.48.271
 
 - **Tres pendientes visuales:**
