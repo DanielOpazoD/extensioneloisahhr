@@ -136,13 +136,14 @@
   html[data-hhr-ficha-theme="compact"] #alertEntrySection > .MuiCard-root {
     container: hhr-alerts / inline-size;
   }
-  /* Only flatten the two layout stacks in this native alert shape. Form fields,
-     other actions and unfamiliar records keep their original flow. */
-  html[data-hhr-ficha-theme="compact"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root > .MuiStack-root:has(
-    > .MuiStack-root:first-child > p.MuiTypography-body2:first-child + div:last-child > .MuiTypography-body2
-  ):has(
-    > .MuiStack-root:nth-child(2):last-child > .MuiTypography-caption:first-child + .MuiStack-root:last-child > button.MuiIconButton-sizeSmall:only-child
-  ) {
+  /* Only flatten the two layout stacks in the native shape of an alert or a handoff observation, marked
+     data-hhr-entry-row in ficha/hhr-ficha-reading-labels.js. Form fields, other actions and unfamiliar
+     records keep their original flow. Both sections read their entries as one row (owner, 29-11-2026). */
+  html[data-hhr-ficha-theme="compact"] :is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root > [data-hhr-entry-row] {
+    display:grid; align-items:start; min-height:0; margin:0; padding-inline:0;
+    + [data-hhr-entry-row] { border-block-start:1px solid #e1e9e6; }
+    > .MuiStack-root > * { margin:0; min-width:0; }
+    .MuiIconButton-sizeSmall { padding:3px; min-height:24px; min-width:24px; }
     grid-template-columns:fit-content(60%) minmax(0,1fr) auto;
     grid-template-areas:"message message action" "author time action";
     gap:1px 6px !important;
@@ -153,7 +154,7 @@
     > .MuiStack-root { display:contents; }
     > :first-child > :last-child {
       grid-area:message; margin:0 !important; font-size:.8125rem; line-height:1.35; overflow-wrap:anywhere;
-      > .MuiTypography-body2 { color:var(--hhr-ficha-ink); font-weight:400; }
+      > .MuiTypography-body2 { color:var(--hhr-ficha-ink); font-weight:400; font-size:inherit; line-height:inherit; }
     }
     > :first-child > p.MuiTypography-body2 {
       grid-area:author; align-self:baseline; color:var(--hhr-ficha-muted); font-size:.75rem; line-height:1.3; overflow-wrap:anywhere;

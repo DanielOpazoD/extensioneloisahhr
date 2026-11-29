@@ -35,6 +35,15 @@ try {
     request.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><meta charset="utf-8">${standIn}${muiEssentials}<body>${structure}</body></html>` }));
   await page.goto('https://fichamedico.rayensalud.cl' + route);
   await settle(page);
+  // The saved Resumen de enfermería had no observation of the handoff. Two are added in the shape Eloísa gives them
+  // (read on a saved page 29-11-2026: the shape of an alert, author, message, age and archive), with synthetic text.
+  if (nurse) await page.evaluate(() => {
+    const row = (author, said) => `<div class="MuiStack-root"><div class="MuiStack-root"><p class="MuiTypography-root MuiTypography-body2">${author}</p>` +
+      '<div><span class="MuiTypography-root MuiTypography-body2">Xqzk wvjy: 99/99</span></div></div><div class="MuiStack-root">' +
+      `<span class="MuiTypography-root MuiTypography-caption MuiTypography-alignRight">${said}</span><div class="MuiStack-root">` +
+      '<button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall" aria-label="Archivar"><svg data-testid="ArchiveRoundedIcon" viewBox="0 0 24 24"></svg></button></div></div></div>';
+    document.querySelector('#shiftChangeEntrySection .MuiCardContent-root > .MuiBox-root').innerHTML = row('Enfermera(o) Xqzk  Wvjy', '10 días') + row('Enfermera(o) Jyqx  Kzwv', '3 horas');
+  });
   await mountFicha(page, assets, { theme: 'compact' });
   for (let turn = 0; turn < 4; turn++) {
     await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
@@ -63,6 +72,14 @@ try {
         .map(line => getComputedStyle(line).borderTopColor),
       overflow: document.documentElement.scrollWidth - innerWidth,
       noteTitle: document.querySelector('#evolution .MuiCardHeader-title')?.getAttribute('data-hhr-title-words') ?? null,
+      // An observation of the handoff reads as an alert: one grid row, the age in the words of the ficha, the author
+      // on the edge of the message and the archive action on the edge of the card.
+      handoff: [...document.querySelectorAll('#shiftChangeEntrySection .MuiCardContent-root > .MuiBox-root > .MuiStack-root')].map(row => {
+        const [who, message] = row.firstElementChild.children, [when, action] = row.lastElementChild.children;
+        const edge = row.closest('.MuiCardContent-root'), padding = parseFloat(getComputedStyle(edge).paddingInlineEnd);
+        return [getComputedStyle(row).display, when.getAttribute('data-hhr-age'), who.getAttribute('data-hhr-author'),
+          Math.round(box(who).left - box(message).left), Math.round(box(edge).right - padding - box(action).right), Math.round(box(row).height)];
+      }),
     };
   });
   console.log(name + ' ' + JSON.stringify(seen));
@@ -80,6 +97,9 @@ try {
     'El estado de una orden es una etiqueta, sin la caja del selector en reposo (DEC-008): ' + JSON.stringify(seen.quietSelect));
   assert.ok(seen.overflow <= 0, 'Nada sale por el costado: ' + seen.overflow);
   if (nurse) assert.equal(seen.noteTitle, 'Evolución', 'En enfermería, la tarjeta «Valoración» se titula «Evolución» (DEC-009)');
+  if (nurse) assert.deepEqual(seen.handoff.map(row => row.slice(0, 5)), [['grid', 'hace 10 d', 'Xqzk Wvjy', 0, 0], ['grid', 'hace 3 h', 'Jyqx Kzwv', 0, 0]],
+    'Una observación de entrega de turno se lee como una alerta (DEC-007): ' + JSON.stringify(seen.handoff));
+  if (nurse) assert.ok(seen.handoff.every(row => row[5] <= 52), 'Cada observación ocupa dos líneas: ' + JSON.stringify(seen.handoff));
   await page.screenshot({ path: path.join(directory, '1440-resumen-real-' + name + '.png'), fullPage: true });
   await page.close();
   }
