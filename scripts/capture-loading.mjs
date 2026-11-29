@@ -128,7 +128,7 @@ try {
     if (revision === 'WORKTREE') {
       assert.ok(native.stands >= 20 && native.heights[0] === 176 && native.page > 3000, 'La página ficticia carga como Eloísa: un marcador de 176 px por apartado: ' + JSON.stringify(native));
       assert.ok(first.stands === native.stands && first.heights.every(size => size <= 56) && first.bars.join() === '1' && first.title === '15px/600',
-        'Sin ningún script, cada marcador de carga ocupa una línea, con su título escrito como en la vista y una sola barra: ' + JSON.stringify(first));
+        'Sin ningún script, cada marcador de carga ocupa una línea, con su título escrito como en la vista y una sola barra (DEC-012): ' + JSON.stringify(first));
       assert.ok(first.page < native.page * .5, `La página en carga mide menos de la mitad de la de Eloísa: ${first.page} de ${native.page}`);
       assert.ok(!first.row && !first.rail && first.waiting !== 'none', 'Ni la fila del resumen diario ni la línea de enlaces se dibujan donde Eloísa las pone mientras la ronda no se reconoce: ' + JSON.stringify([first.row, first.rail, first.waiting]));
       assert.ok(patient.row && patient.rail, 'Si la ronda no llega a formarse, la fila del resumen diario y la línea de enlaces aparecen por sí solas');

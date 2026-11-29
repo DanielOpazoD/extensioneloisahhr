@@ -243,6 +243,7 @@ it('only presents the author choices once the native timeline has mounted', () =
   expect(document.querySelector('#rx').hasAttribute('data-hhr-evolution-filtered')).toBe(true);
 });
 
+// DEC-002 (docs/decisiones.md)
 it('lleva enmendar, ver enmendados e imprimir al menú ⋮ de Eloísa, y cada opción pulsa su herramienta', async () => {
   const card = document.querySelector('#evolution');
   card.className = 'MuiCard-root';

@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
+// DEC-017 (docs/decisiones.md)
 it('llega en Compacta, guarda Cómoda desde Ajustes, marca la página y sigue el cambio hecho en otra pestaña', async () => {
   const root = document.createElement('div');
   root.id = 'hhr-prescription-print-modal';

@@ -15,6 +15,7 @@ function runtime({ person = 'P1', now = () => Date.parse('2026-11-29T15:00:00Z')
 }
 afterEach(() => { vi.unstubAllGlobals(); globalThis.HhrFichaNews.reset(); document.body.innerHTML = ''; });
 
+// DEC-013 (docs/decisiones.md)
 it('recuerda la última visita y el borrador solo para quien los dejó, y solo para la ficha abierta en esa pestaña', async () => {
   const { memory, saved, as } = runtime();
   expect(await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).toEqual({ previous: null });
@@ -126,6 +127,7 @@ it('guarda lo que se escribe en Evolución, lo ofrece al reabrir la ventana y lo
   window.history.replaceState(null, '', '/');
 });
 
+// DEC-014 (docs/decisiones.md)
 it('recuerda lo que pides para un paciente, solo a ti, y lo dice desde cualquier página de Eloísa cuando llega su hora', async () => {
   let at = Date.parse('2026-11-29T15:00:00Z');
   const { memory, as } = runtime({ now: () => at });
@@ -182,6 +184,7 @@ it('la página escribe el recordatorio desde su ventana y lo dice con la cama y 
   window.history.replaceState(null, '', '/');
 });
 
+// DEC-015 (docs/decisiones.md)
 it('recuerda las tarjetas plegadas de cada persona y pliega desde el título, también con el teclado', async () => {
   const { memory, as } = runtime();
   const list = { tab: { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' } };

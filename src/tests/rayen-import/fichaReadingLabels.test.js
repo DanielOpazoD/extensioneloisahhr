@@ -11,6 +11,7 @@ it('abrevia la fecha de origen y omite únicamente el cargo reconocido', () => {
   expect(stamp('Cambio de evolución, 09:12:35')).toBeNull();
 });
 
+// DEC-007 (docs/decisiones.md)
 it('dice el día en una palabra si es hoy o ayer en Isla de Pascua, y la antigüedad siempre igual', () => {
   const { stamp, age, dayWord } = globalThis.HhrFichaReadingLabels;
   // 29-11-2026 10:00 in Pacific/Easter (UTC-5 in summer).
@@ -25,6 +26,7 @@ it('dice el día en una palabra si es hoy o ayer en Isla de Pascua, y la antigü
   expect(['Sin registro', '12-04-2026', '2 semanas'].map(age)).toEqual([null, null, null]);
 });
 
+// DEC-008 (docs/decisiones.md)
 it('un estado es una etiqueta en toda tabla: palabra o selector, color solo para lo que pide atención', () => {
   const select = word => '<div class="MuiFormControl-root"><div class="MuiInputBase-root"><div role="combobox"><span class="MuiTypography-caption">' + word +
     '</span></div><svg class="MuiSelect-icon"></svg></div></div>';
@@ -488,6 +490,7 @@ describe('acción breve de los formularios de escritorio', () => {
   });
 });
 
+// DEC-016 (docs/decisiones.md)
 it('cada ícono dice su nombre al pasar el mouse: el de Eloísa, «Más opciones» en su ⋮, y devuelve el botón al salir', () => {
   const tool = (icon, name) => `<button class="MuiIconButton-root"><svg data-testid="${icon}"${name ? ` aria-label="${name}"` : ''}></svg></button>`;
   const main = document.createElement('main');

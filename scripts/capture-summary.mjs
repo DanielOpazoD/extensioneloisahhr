@@ -269,7 +269,7 @@ async function verifySummary(page, width, native, off, sans) {
   // Eloísa gives the empty alert field the focus when the summary opens. The form still folds, and the next key does not go into an alert.
   assert.deepEqual(alertForm, {folded:true, shown:false, focused:false, opener:true}, 'El formulario de alertas se pliega aunque Eloísa le dé el foco: ' + JSON.stringify(alertForm));
   assert.ok(free.disclosures === 0 && free.last.startsWith(summaryFree.at(-1)[0]) && free.widths[0] === Math.max(...free.widths),
-    'Una indicación libre se lee entera, en la columna más ancha: ' + JSON.stringify(free));
+    'Una indicación libre se lee entera, en la columna más ancha (DEC-004): ' + JSON.stringify(free));
   // Without records its filter for another period waits behind an icon, after «Sin registros». The icon opens it.
   // A tool of a card heading: 28 px with its icon of 16 (one set of icons, owner 29-11-2026).
   assert.ok(balance.fold?.shown && balance.fold.expanded === 'false' && balance.fold.name === 'Filtrar otro periodo' && balance.fold.icon && balance.fold.controls &&
@@ -365,7 +365,7 @@ async function verifySummary(page, width, native, off, sans) {
       whole:alerts.textContent.includes('con su pauta de seguimiento completa.'),
       disclosures:[...alerts.querySelectorAll('button')].filter(button => /leer (más|menos)/i.test(button.textContent) && button.getClientRects().length).length};
   });
-  assert.ok(lined.whole && lined.disclosures === 0, 'Una alerta se lee entera, sin «Ver más» ni flecha: ' + JSON.stringify(lined));
+  assert.ok(lined.whole && lined.disclosures === 0, 'Una alerta se lee entera, sin «Ver más» ni flecha (DEC-001): ' + JSON.stringify(lined));
   assert.ok(lined.indications.every(Number.isFinite) && Math.abs(lined.indications[0] - lined.indications[1]) <= 2, 'La indicación de Indicaciones libres empieza donde la de Fármacos: ' + lined.indications);
   assert.equal(lined.starts.length, 1, '«Solicitante» empieza en el mismo lugar en Fármacos e Indicaciones libres: ' + lined.starts);
   assert.ok(lined.footer !== null && lined.footer <= 3, '«No reanimación» y «Agregar alerta» comparten una línea: ' + lined.footer);
@@ -493,7 +493,7 @@ async function verifySummary(page, width, native, off, sans) {
   const comfortableSize = await sizeOf();
   await page.evaluate(() => document.documentElement.removeAttribute('data-hhr-text-comfortable'));
   assert.ok(comfortableSize[0] >= compactSize[0] + 0.9 && comfortableSize[0] <= compactSize[0] + 1.3 && comfortableSize[2] > compactSize[2] &&
-    comfortableSize[1] > compactSize[1], 'La letra cómoda sube un punto y da más aire a las filas: ' + JSON.stringify([compactSize, comfortableSize]));
+    comfortableSize[1] > compactSize[1], 'La letra cómoda sube un punto y da más aire a las filas (DEC-017): ' + JSON.stringify([compactSize, comfortableSize]));
   assert.deepEqual(await sizeOf(), compactSize, 'Y vuelve a la compacta sin dejar rastro');
   // One harmony for the tables (owner, 29-11-2026), with the widths Eloísa gives Órdenes de atención (read on saved
   // pages: 10 % a column, 20 % «Indicaciones»): its «Acciones» on the axis of Fármacos, its indications at 40 % or
@@ -510,7 +510,7 @@ async function verifySummary(page, width, native, off, sans) {
       icons: [lastIcon(meds), lastIcon(orders), lastIcon(document.querySelector('#diagnosisEntrySection table'))] };
   });
   assert.ok(Math.abs(axes.actions[0] - axes.actions[1]) <= 2 && axes.share >= 0.4 && Math.max(...axes.icons) - Math.min(...axes.icons) <= 1,
-    'Las tablas comparten sus ejes: ' + JSON.stringify(axes));
+    'Las tablas comparten sus ejes (DEC-005, DEC-006): ' + JSON.stringify(axes));
   // A long card folds to its title and how many it holds (owner, 29-11-2026), and opens again.
   const folding = () => page.evaluate(() => { const section = document.querySelector('#freeIndicationEntrySection'), title = section.querySelector('[data-hhr-fold-title]');
     return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role')]; });
@@ -519,14 +519,14 @@ async function verifySummary(page, width, native, off, sans) {
   const shut = await folding();
   await page.evaluate(() => document.querySelector('#freeIndicationEntrySection').removeAttribute('data-hhr-folded'));
   assert.ok(open[2] === 'button' && shut[0] <= 48 && shut[0] < open[0] / 2 && /^"· \d+  ▸" \/ ""$/.test(shut[1]),
-    'Plegada, una tarjeta es su título y cuántas tiene: ' + JSON.stringify([open, shut]));
+    'Plegada, una tarjeta es su título y cuántas tiene (DEC-015): ' + JSON.stringify([open, shut]));
   assert.deepEqual(await folding(), open, 'Y se despliega como estaba');
   // Every age in the words of the ficha (owner, 29-11-2026): Eloísa's «2 horas» is not drawn beside it.
   const alertAges = await page.evaluate(() => [...document.querySelectorAll('#alertEntrySection [data-hhr-age]')].map(el =>
     [el.getAttribute('data-hhr-age'), getComputedStyle(el).fontSize, (() => { const range = new Range(); range.selectNodeContents(el);
       return Math.round(range.getBoundingClientRect().width); })()]));
   assert.deepEqual(alertAges.map(([said, size]) => [said, size]), [['hace 2 h', '0px'], ['hace 4 h', '0px'], ['hace 3 d', '0px']],
-    'Una alerta dice hace cuánto con las palabras de la ficha: ' + JSON.stringify(alertAges));
+    'Una alerta dice hace cuánto con las palabras de la ficha (DEC-007): ' + JSON.stringify(alertAges));
   assert.ok(alertAges.every(([, , width]) => width === 0), 'Sin las palabras de Eloísa al lado: ' + JSON.stringify(alertAges));
 
   // Each prescription: its requester on one line, its cut texts whole, its three actions with their names.
@@ -544,7 +544,7 @@ async function verifySummary(page, width, native, off, sans) {
     assert.equal(row.disclosures, 0, 'Con el texto entero, «Leer menos» no ocupa una línea');
     // The icon keeps its own name; the pointer reads it (one set of icons, owner 29-11-2026), «Más opciones» on the ⋮.
     assert.deepEqual(row.actions.map(([name, , named]) => [name, named]), [['Suspender', 'Suspender'], ['Ver notas', 'Ver notas'], [null, 'Más opciones']],
-      'Las acciones conservan el nombre de su icono y lo dicen al pasar el mouse');
+      'Las acciones conservan el nombre de su icono y lo dicen al pasar el mouse (DEC-016)');
     // Two lines at most, or three when a marker that did not fit after the last word took a line of its own.
     assert.ok(row.actions.every(([, height]) => height >= 24) && row.height <= (row.markerBelow ? 68 : 48) && row.height < native.medication.rows[at].height,
       `La fila ${at} es más baja: ${native.medication.rows[at].height} → ${row.height}`);
@@ -612,7 +612,7 @@ async function verifySummary(page, width, native, off, sans) {
   // After the group «Sin datos», which has no control of its own, the cards under the round. The title of Fármacos folds
   // its card (owner, 29-11-2026): it is a stop of its own, where it is seen, after «Imprimir indicaciones».
   assert.deepEqual(order.slice(0, 4).map(([name]) => name), ['Imprimir indicaciones', 'Fármacos', 'validar tratamiento', 'checkbox'],
-    'Tab sigue el orden en que se ven: ' + order.map(([name]) => name));
+    'Tab sigue el orden en que se ven (DEC-015): ' + order.map(([name]) => name));
   assert.equal(order[0][1], 'solid', 'El botón muestra el foco del teclado');
   await page.locator('#fixture-print').press('Enter');
   assert.equal(await page.locator('#fixture-print').getAttribute('data-fixture-print'), 'clicked', 'El botón sigue imprimiendo');
@@ -751,7 +751,7 @@ async function verifyShapes(browser, assets) {
   });
   assert.ok([aligned.procedureState, aligned.referralDate, aligned.surgeryDate].every(cells => cells.length && cells.every(value => value === 'center')) &&
     aligned.procedureName.every(value => value !== 'center') && aligned.surgeryHeadings === 1,
-    'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea: ' + JSON.stringify(aligned));
+    'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea (DEC-003): ' + JSON.stringify(aligned));
   // Eloísa's «Medico Validador:» is her last validation, whoever made it (owner, 29-11-2026: it named a nurse). With
   // the role from the service worker, a validation that was not a physician's reads «Última validación» and its role.
   const validator = await page.evaluate(async () => {
@@ -908,7 +908,7 @@ async function verifyShapes(browser, assets) {
       getComputedStyle(title).webkitTextFillColor, getComputedStyle(title, '::after').webkitTextFillColor !== getComputedStyle(title).webkitTextFillColor]; });
   // The card reads «Evolución», as the physician's (owner, 29-11-2026); Eloísa's «Valoración» stays for a screen reader.
   assert.deepEqual(naming, [1, 1, 'Evolución:', 'Valoración', 'Evolución', 'rgba(0, 0, 0, 0)', true],
-    'El párrafo que repite el nombre de la nota queda solo para el lector de pantalla y la tarjeta se titula «Evolución»');
+    'El párrafo que repite el nombre de la nota queda solo para el lector de pantalla y la tarjeta se titula «Evolución» (DEC-009)');
   const menuEdge = await page.evaluate(() => { const card = document.querySelector('#evolution'), more = card.querySelector('[data-hhr-evo-more-box]');
     return more && Math.round(card.getBoundingClientRect().right - more.getBoundingClientRect().right); });
   assert.ok(menuEdge !== null && menuEdge <= 12, 'El ⋮ de la nota queda en el borde derecho de la tarjeta: ' + menuEdge);
