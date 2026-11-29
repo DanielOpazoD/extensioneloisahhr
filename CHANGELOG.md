@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.267
+
+- **Plantillas de enfermería**, pedidas por el responsable.
+  - **Insertar:** en cualquier campo de texto de Eloísa, «/» (o el pequeño ícono del campo enfocado) abre las plantillas propias. Se insertan con la fecha, la hora y los signos vitales de la ficha ya escritos, y el primer dato que falta queda seleccionado.
+  - **Administrar:** «Mis plantillas» permite crearlas, editarlas y eliminarlas, y guardar como plantilla lo que se acaba de escribir.
+  - **De quién:** cada usuario de Eloísa ve solo las suyas, también en un equipo compartido.
+  - **Sin cuenta HHR:** se guardan en el equipo.
+  - **Con la cuenta individual de HHR**, ingresada una vez por equipo (decisión del responsable), se sincronizan con HHR y siguen al enfermero en cualquier equipo. La clave se escribe en una página propia de la extensión, que Eloísa no puede leer, y no se guarda.
+  - **Sin permisos nuevos:** la actualización no deshabilita la extensión en ningún equipo.
+  - **Depende de HHR:** la sincronización necesita las reglas de HHR (`nurse_templates`) publicadas. Mientras no lo estén, las plantillas quedan en el equipo.
+
 ## 0.48.266
 
 - «Agregar evolución» desde las listas, pedido por el responsable. En la lista de trabajo médico y en Gestión de cuidados, cada fila tiene, junto al ícono de la ficha, un ícono para agregar una evolución («Agregar valoración» en Gestión de cuidados). Abre la ficha del paciente, y la ficha pulsa la acción «Evolución» del botón de formularios de Eloísa, que abre su editor. La extensión no escribe ni guarda nada: el texto y el «Guardar» siguen siendo de Eloísa. Si Eloísa no muestra esa acción en 15 s, un aviso lo dice.
