@@ -29,6 +29,7 @@
     let timer;
     let dailyDialog;
     const tick = () => { for (const { weather } of records.values()) void weather.refresh(); };
+    const tickWhenSeen = () => { if (!document.hidden) tick(); };
     const openDailyBirths = async (drawer, trigger) => {
       if (dailyDialog?.open) return;
       const dialog = el('dialog', '', { 'data-hhr-daily-births-dialog': '', 'aria-label': 'Un día como hoy' });
@@ -256,7 +257,11 @@
       markBrand(drawer, record);
       hideNativeClock(drawer, record);
       tick();
-      timer ??= setInterval(tick, 10_000);
+      // A hidden tab does not tick; it catches up as soon as it is seen again.
+      if (timer === undefined) {
+        timer = setInterval(() => { if (!document.hidden) tick(); }, 10_000);
+        document.addEventListener('visibilitychange', tickWhenSeen);
+      }
     };
     const removeDecoration = (drawer, { weather, tools, native, brand, logo, resize }) => {
       resize.disconnect();
@@ -272,13 +277,14 @@
     const prune = () => {
       for (const [drawer, record] of records) if (!drawer.isConnected) removeDecoration(drawer, record);
       if (dailyDialog && !dailyDialog.isConnected) dailyDialog = undefined;
-      if (!records.size) { clearInterval(timer); timer = undefined; }
+      if (!records.size) { clearInterval(timer); timer = undefined; document.removeEventListener('visibilitychange', tickWhenSeen); }
     };
     return { decorate, prune, dispose() {
       dailyDialog?.close();
       dailyDialog?.remove();
       dailyDialog = undefined;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', tickWhenSeen);
       records.forEach((record, drawer) => removeDecoration(drawer, record));
     } };
   }

@@ -302,6 +302,8 @@
         "listas/hhr-worklist-drawer.js",
         "listas/worklist-return-navigation.js",
         "listas/hhr-native-worklist-presentation.js",
+        "salud/hhr-connection-labels.js",
+        "centro/hhr-extension-cost.js",
         "centro/hhr-eloisa-speed.js",
         "ficha/hhr-care-execution.js",
         "centro/hhr-view-switch.js",

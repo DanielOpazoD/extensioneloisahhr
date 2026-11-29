@@ -1,10 +1,19 @@
 # Cambios
 
-## 0.48.256
+## 0.48.257
 
-- Al instalar o actualizar la extensión con Eloísa abierta queda una sola barra de Centro HHR. Antes podían quedar dos: la extensión se carga en la pestaña dos veces (la carga de Chrome y la que el worker repite en las pestañas abiertas), y la copia anterior, ya retirada, volvía a poner su barra al llegarle la respuesta de «¿hay versión nueva?». Tras recargar la extensión, la copia nueva corre aparte y no ve a la anterior: ahora la anterior se retira sola cuando la nueva toma la página (`data-hhr-ui-active-instance`) y devuelve lo que marcó, sus estilos y enlaces, sin tocar lo de la nueva (tampoco el estilo del interruptor «Vista HHR», que la nueva reutiliza). Un Centro HHR con datos sin guardar sigue protegido: la copia nueva no toma la página hasta que se cierra. La barra que deja una copia de 0.48.255 o anterior también se quita.
+- Al instalar o actualizar la extensión con Eloísa abierta queda una sola barra de Centro HHR. Antes podían quedar dos: la extensión se carga en la pestaña dos veces (la carga de Chrome y la que el worker repite en las pestañas abiertas), y la copia anterior, ya retirada, volvía a poner su barra al llegarle la respuesta de «¿hay versión nueva?». Tras recargar la extensión, la copia nueva corre aparte y no ve a la anterior: ahora la anterior se retira sola cuando la nueva toma la página (`data-hhr-ui-active-instance`) y devuelve lo que marcó, sus estilos y enlaces, sin tocar lo de la nueva (tampoco el estilo del interruptor «Vista HHR», que la nueva reutiliza). Un Centro HHR con datos sin guardar sigue protegido: la copia nueva no toma la página hasta que se cierra. La barra que deja una copia de 0.48.256 o anterior también se quita.
 - Al volver de Alta al Resumen, `main` ya no conserva `data-hhr-ficha-view="discharge"`, y el nombre de vista que dejó otra copia se quita: el Resumen ya no se lee con el estilo de Alta hasta recargar la página.
 - El humo de la extensión empaquetada abre una ficha mientras la extensión se instala y otra vez tras recargarla, y exige una sola barra, la de la copia vigente.
+
+## 0.48.256
+
+- Más fluidez en Eloísa:
+  - Chrome recuerda por 2 horas (antes 10 minutos, y 2 horas es el máximo que admite) el permiso que pide antes de cada consulta a la API. Una ficha que se vuelve a abrir durante el turno ya no repite esa pregunta.
+  - El panel de velocidad de la barra dice también cuánto trabaja la extensión: «Extensión: 12 pasadas en el último minuto, 3,1 ms cada una (la más larga, 9,0 ms) · 0,06 % del tiempo». Se mide en cada pasada de la vista y en cada lectura de cambios de la página.
+  - La extensión ya no lee cada cambio de texto de toda la página, sino solo los del contenido principal (`main`), donde están los rótulos que presenta. Los relojes y contadores de Eloísa fuera de él ya no le cuestan nada.
+  - Con la pestaña oculta, el reloj y el clima del menú, el monitor de velocidad y Ejecución de cuidados no trabajan. Se ponen al día apenas la pestaña vuelve a verse.
+  - Las iniciales y el «Vence en…» de la conexión pasan a `salud/hhr-connection-labels.js`.
 
 ## 0.48.255
 

@@ -440,23 +440,6 @@
     openPrescriptionCenter: (...args) => createModal(...args),
   }).open;
 
-  const connectionInitials = value => {
-    const parts = String(value || '').trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return 'HHR';
-    return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
-  };
-
-  const connectionTimeLabel = source => {
-    if (source && source.remainingSeconds == null) return 'Vigencia controlada por Rayen';
-    const seconds = Number(source && source.remainingSeconds);
-    if (!Number.isFinite(seconds)) return 'Vigencia controlada por Rayen';
-    if (seconds <= 0) return 'Sesión vencida';
-    const minutes = Math.max(1, Math.ceil(seconds / 60));
-    if (minutes < 60) return 'Vence en ' + minutes + (minutes === 1 ? ' minuto' : ' minutos');
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return 'Vence en ' + hours + ' h' + (rest ? ' ' + rest + ' min' : '');
-  };
   let latestHealthPushReport = null;
   const healthPushOrdering = globalThis.HhrHealthPushOrderingRuntime.createReceiver();
   const connectionCenterRuntime = connectionCenterOwner.create({
@@ -465,8 +448,8 @@
     runtimeMessages,
     sendMessage,
     setLiveRegion,
-    connectionInitials,
-    connectionTimeLabel,
+    connectionInitials: globalThis.HhrConnectionLabels.initials,
+    connectionTimeLabel: globalThis.HhrConnectionLabels.timeLabel,
     operationsBarId: OPERATIONS_BAR_ID,
   });
   const {
@@ -792,7 +775,7 @@
       ui.enableBarTooltips(shadow, bar);
       ui.enableRovingFocus(shadow);
       // How fast Eloísa answers this page, and its last hour: centro/hhr-eloisa-speed.js.
-      globalThis.HhrEloisaSpeed.mount({ root: shadow, host: bar, pill: shadow.querySelector('.hhr-ops-speed') });
+      globalThis.HhrEloisaSpeed.mount({ root: shadow, host: bar, pill: shadow.querySelector('.hhr-ops-speed'), cost: globalThis.HhrExtensionCost });
       bar.__hhrUi = ui.createOperationsBarController({
         root: shadow, host: bar, storageArea: chrome.storage?.local,
         onOpenBrand: () => centerShellRuntime.openCenterModule(undefined, bar.dataset.encounterId, brandButton),
@@ -835,7 +818,10 @@
     watched = null;
     present();
   }) : null;
-  const present = () => {
+  // Every pass of the view is timed for the speed panel: centro/hhr-extension-cost.js.
+  const present = () => globalThis.HhrExtensionCost.page.measure(presentView);
+  const presentView = () => {
+    watchText();
     stale = false;
     const page = document.querySelector('main');
     if (lateFrame && page !== watched) {
@@ -937,7 +923,7 @@
 
   // Apply density to replacement tables before the browser paints. The other
   // controls still use the debounced operations UI refresh.
-  const observer = new MutationObserver(records => {
+  const onMutations = records => {
     if (!active || !uiLifecycle.owns()) return;
     const pathname = window.location.pathname;
     if (records.every(record => record.attributeName === 'aria-busy')) {
@@ -961,10 +947,23 @@
       return label?.matches('.MuiChip-root > .MuiChip-label') &&
         (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
     })) scheduleEnsureButton();
-  });
+  };
+  const observer = new MutationObserver(records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)));
   observer.observe(document.documentElement, {
-    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime'],
+    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime'],
   });
+  // Text changes matter only inside main (the labels the view presents): Eloísa's clocks and counters elsewhere
+  // are not watched. The watch follows main when Eloísa replaces it.
+  const textObserver = new MutationObserver(records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)));
+  let textRoot = null;
+  const watchText = () => {
+    const main = document.querySelector('main');
+    if (main === textRoot) return;
+    textObserver.disconnect();
+    textRoot = main;
+    if (main) textObserver.observe(main, { characterData: true, subtree: true });
+  };
+  watchText();
   window.addEventListener('popstate', scheduleEnsureButton);
   window.addEventListener('hashchange', scheduleEnsureButton);
   window.addEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton);
@@ -996,8 +995,8 @@
       () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
       () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
       () => connectionCenterRuntime.dispose(), () => evolutionAuthors.clear(), () => patientSwitcher?.clear(),
-      () => historyNavigation?.dispose(), stopTheme, () => viewSwitch.dispose(), () => nativePresentation?.dispose(),
-      () => careExecution.clear(),
+      () => historyNavigation?.dispose(), stopTheme, () => textObserver.disconnect(), () => viewSwitch.dispose(),
+      () => nativePresentation?.dispose(), () => careExecution.clear(),
       () => worklistPresentation?.dispose(),
       () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
       () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)
