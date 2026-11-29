@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.289
+
+- **Corregido: en Gestión de cuidados, las «Observaciones de entrega de turno» no tenían el formato de las alertas.** Ahora cada observación se lee como una alerta:
+  - el texto arriba;
+  - debajo, quién la escribió (nombre y apellido, sin el cargo) y hace cuánto («hace 10 d»);
+  - archivar a la derecha;
+  - una línea entre dos observaciones.
+
+  Eloísa dibuja las dos con la misma estructura, pero el formato solo se aplicaba a las alertas. Ahora la fila se reconoce con una marca en vez de dos `:has()`.
+
 ## 0.48.288
 
 - **Sin cambios visibles.** Es un cambio interno: tres partes del service worker pasan a archivos de su tema. Son la impresión combinada de solicitudes de examen, las marcas de tiempo de los registros clínicos y los permisos de la sesión de Ficha Médico.
