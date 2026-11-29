@@ -30,6 +30,8 @@
       if (caret === null || caret !== el.selectionEnd) return null;
       const before = el.value.slice(0, caret), slash = before.lastIndexOf('/');
       if (slash < 0 || (slash > 0 && !/\s/.test(before[slash - 1])) || /\n/.test(before.slice(slash)) || caret - slash > 32) return null;
+      // «ambos / ninguno»: a space right after the «/» is writing, not a search.
+      if (/^\s/.test(before.slice(slash + 1))) return null;
       return { start: slash, end: caret, query: before.slice(slash + 1) };
     }
     const selection = getSelection();
@@ -37,6 +39,7 @@
     if (!selection?.isCollapsed || node?.nodeType !== 3 || !el.contains(node)) return null;
     const before = node.textContent.slice(0, selection.focusOffset), slash = before.lastIndexOf('/');
     if (slash < 0 || (slash > 0 && !/\s/.test(before[slash - 1])) || selection.focusOffset - slash > 32) return null;
+    if (/^\s/.test(before.slice(slash + 1))) return null;
     return { node, start: slash, end: selection.focusOffset, query: before.slice(slash + 1) };
   }
 

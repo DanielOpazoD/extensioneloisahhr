@@ -24,6 +24,8 @@ describe('plantillas de enfermería: «/» en los campos de Eloísa', () => {
     expect(picker.trigger(field('PA 120/80'))).toBeNull();
     expect(picker.trigger(field('28/11'))).toBeNull();
     expect(picker.trigger(field('/uno\notra'))).toBeNull();
+    expect(picker.trigger(field('ambos / ninguno'))).toBeNull();
+    expect(picker.trigger(field('ambos / '))).toBeNull();
   });
 
   it('solo en los campos donde se escribe, nunca en los de la extensión', () => {
