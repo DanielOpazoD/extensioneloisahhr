@@ -56,7 +56,7 @@
       }
       #hhr-prescription-print-modal .hhr-labreq-meta-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
       #hhr-prescription-print-modal .hhr-labreq-meta-label {
-        margin-right: 2px; color: #55635f; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+        margin-right: 2px; color: #55635f; font-size: 11.5px; font-weight: 600;
       }
       #hhr-prescription-print-modal .hhr-labreq-chip {
         display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid #d7e0de;

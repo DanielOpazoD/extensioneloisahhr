@@ -200,9 +200,11 @@ export const verifyPrescriptionFormats = async (page, extensionPath) => {
     await formats.waitFor();
     assert.equal(await formats.getByRole('radio').count(), 2);
     await formats.getByRole('radio', { name: /Compacta/ }).check();
+    // The chosen format reads apart from the other one (a switch since 29-11-2026: white on a grey track).
     await page.waitForFunction(() => {
       const label = document.querySelector('.hhr-rx-format-option:has(input[value="compact"]:checked)');
-      return label && getComputedStyle(label).backgroundColor !== 'rgb(255, 255, 255)';
+      const other = document.querySelector('.hhr-rx-format-option:has(input:not(:checked))');
+      return label && other && getComputedStyle(label).backgroundColor !== getComputedStyle(other).backgroundColor;
     });
     const initial = await formats.boundingBox();
     await root.locator('.hhr-center-content').evaluate(node => { node.scrollTop = node.scrollHeight; });
