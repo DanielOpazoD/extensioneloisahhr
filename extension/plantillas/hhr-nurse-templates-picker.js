@@ -97,12 +97,17 @@
     // Out of the flow of whatever it is mounted in: Eloísa's dialog keeps its layout and gaps.
     host.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;margin:0;padding:0;border:0';
     const shadow = host.attachShadow({ mode: 'open' });
+    // Only the list (owner, 29-11-2026): the rest behind ⋯, and a word on the state only when something needs her.
     shadow.innerHTML = `<style>${globalThis.HhrNurseTemplatesStyles?.picker || ''}</style>
-      <div class="panel" role="listbox" aria-label="Plantillas" hidden><div class="head"></div><ul></ul><div class="foot">
-        <button type="button" data-act="save">Guardar este texto como plantilla</button><button type="button" data-act="manage">Administrar</button></div></div>
+      <div class="panel" role="listbox" aria-label="Plantillas" hidden><div class="head"><span class="status"></span>
+        <button type="button" class="more" aria-label="Más opciones" aria-haspopup="menu">⋯</button></div><ul></ul>
+        <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-act="save">Guardar este texto como plantilla</button>
+          <button type="button" role="menuitem" data-act="manage">Mis plantillas</button>
+          <button type="button" role="menuitem" data-act="patient">Datos de este paciente</button></div></div>
       <button class="chip" type="button" title="Plantillas (o escribe «/»)" aria-label="Plantillas" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h7l4 4v12H7z M14 4v4h4 M10 12h5 M10 16h3"/></svg></button>`;
-    const panel = shadow.querySelector('.panel'), list = shadow.querySelector('ul'), head = shadow.querySelector('.head'), chip = shadow.querySelector('.chip');
+    const panel = shadow.querySelector('.panel'), list = shadow.querySelector('ul'), chip = shadow.querySelector('.chip');
+    const head = shadow.querySelector('.status'), moreMenu = shadow.querySelector('.more-menu');
     let chipField = null;
 
     // Inside Eloísa's open dialog when there is one: her focus guard counts us as part of it.
@@ -122,10 +127,10 @@
     }
 
     function status() {
-      if (!view) return 'Cargando tus plantillas…';
+      if (!view) return 'Cargando…';
       if (view.error) return view.error;
-      if (view.expired) return 'Tu sesión de plantillas venció: vuelve a ingresar en Administrar.';
-      return view.linked ? 'Sincronizadas con tu cuenta HHR' + (view.pending ? ' · ' + view.pending + ' por enviar' : '') : 'Guardadas solo en este equipo';
+      if (view.expired) return 'Tu sesión de plantillas venció: vuelve a ingresar en Mis plantillas.';
+      return view.pending ? view.pending + ' por enviar a HHR' : '';
     }
 
     // This patient's data for the fields, read once a minute at most; what does not arrive in time stays unknown.
@@ -141,7 +146,7 @@
     // Signs without a time, and more than one measurement today: which one, the latest first.
     function renderTimes() {
       const today = model.clock().fecha;
-      head.textContent = '¿De qué toma de signos? · Enter usa la marcada';
+      head.textContent = '¿De qué toma de signos?';
       list.replaceChildren(...state.matches.map((row, index) => {
         const option = documentRef.createElement('li');
         option.setAttribute('role', 'option');
@@ -162,14 +167,16 @@
       const items = view?.items || [];
       state.matches = model.search(items, state.query, view?.usage).slice(0, MAX_SHOWN);
       state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
-      head.textContent = (state.query ? '«' + state.query + '» · ' : '') + status();
+      head.textContent = status();
       list.replaceChildren(...state.matches.map((item, index) => {
         const row = documentRef.createElement('li');
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', String(index === state.selected));
         const title = documentRef.createElement('strong'), preview = documentRef.createElement('span');
         title.textContent = item.title;
-        preview.textContent = item.body.split('\n').find(line => line.trim()) || '';
+        // In words, as the editor shows it: «Signos vitales», not {signos}.
+        preview.textContent = (item.body.split('\n').find(line => line.trim()) || '')
+          .replace(/\{([^{}\n]{1,40})\}/g, (whole, code) => globalThis.HhrNurseTemplatesTokens?.label(code) || whole);
         row.append(title, preview);
         row.addEventListener('mousedown', event => { event.preventDefault(); choose(index); });
         return row;
@@ -177,7 +184,7 @@
       if (!state.matches.length) {
         const empty = documentRef.createElement('li');
         empty.className = 'empty';
-        empty.textContent = items.length ? 'Ninguna plantilla coincide.' : 'Aún no tienes plantillas: guarda este texto o créalas en Administrar.';
+        empty.textContent = items.length ? 'Ninguna plantilla coincide.' : 'Aún no tienes plantillas: créalas en ⋯ › Mis plantillas.';
         list.append(empty);
       }
       place();
@@ -199,7 +206,7 @@
       render();
       load().then(render, error => { view = { items: [], error: error.message }; render(); });
     }
-    function close() { state = null; panel.hidden = true; }
+    function close() { state = null; panel.hidden = true; moreMenu.hidden = true; }
 
     function choose(index) {
       if (state?.stage === 'time') return finish(state.pending, state.matches[index]?.order || null);
@@ -229,9 +236,9 @@
       void ask('used', { id: item.id }).catch(() => {});
     }
 
-    function openManager(body) {
+    function openManager(body, pane = 'templates') {
       close();
-      globalThis.HhrNurseTemplatesManager?.open({ body, anchor: chipField || documentRef.activeElement,
+      globalThis.HhrNurseTemplatesManager?.open({ body, view: pane, anchor: chipField || documentRef.activeElement,
         onChange: next => { view = next; loadedAt = Date.now(); },
         // A value changed for this patient in «Campos de este paciente» goes in with the next template.
         onClose: () => { patient = null; } });
@@ -244,6 +251,14 @@
       openManager(range && isText(field) ? text.slice(0, range.start) + text.slice(range.end) : text);
     });
     shadow.querySelector('[data-act="manage"]').addEventListener('mousedown', event => { event.preventDefault(); openManager(''); });
+    shadow.querySelector('[data-act="patient"]').addEventListener('mousedown', event => { event.preventDefault(); openManager('', 'patient'); });
+    // The field keeps the focus: ⋯ answers the press, not a click.
+    shadow.querySelector('.more').addEventListener('mousedown', event => {
+      event.preventDefault();
+      moreMenu.hidden = !moreMenu.hidden;
+      shadow.querySelector('[data-act="patient"]').hidden = !episode();
+      place();
+    });
     chip.addEventListener('mousedown', event => {
       event.preventDefault();
       if (chipField) { if (state) close(); else open(chipField, null); }
@@ -255,6 +270,7 @@
       const field = event.target;
       if (!writable(field)) return;
       const range = trigger(field);
+      if (field === chipField) showChip();
       if (range && (state?.field === field || event.data === '/' || state)) open(field, range);
       else if (state?.field === field && state.range) close();
     };
@@ -276,23 +292,36 @@
       if (!writable(field) || (isText(field) && field.offsetHeight < 30)) { chip.hidden = true; chipField = null; return; }
       chipField = field;
       mount(field);
-      const box = field.getBoundingClientRect();
-      chip.hidden = false;
+      showChip();
+    };
+    // The icon of the field only while it is empty or under the pointer: not at every click in a note.
+    let hovering = false;
+    function showChip() {
+      if (!chipField) { chip.hidden = true; return; }
+      const empty = !(isText(chipField) ? chipField.value : chipField.innerText || '').trim();
+      chip.hidden = !(empty || hovering);
+      if (chip.hidden) return;
+      const box = chipField.getBoundingClientRect();
       chip.style.left = Math.max(4, box.right - 30) + 'px';
       chip.style.top = Math.max(4, box.top + 4) + 'px';
+    }
+    const onPointer = event => {
+      const next = Boolean(chipField) && (event.target === chipField || event.target === host);
+      if (next !== hovering) { hovering = next; showChip(); }
     };
     const onBlur = event => {
       if (event.target === chipField && !shadow.activeElement) setTimeout(() => {
         if (documentRef.activeElement !== chipField) { chip.hidden = true; chipField = null; close(); }
       }, 150);
     };
-    const onScroll = () => { if (state) place(); else if (chipField) onFocus({ target: chipField }); };
+    const onScroll = () => { if (state) place(); else showChip(); };
 
     documentRef.documentElement.dataset[OWNER] = token;
     documentRef.addEventListener('input', onInput, true);
     documentRef.addEventListener('keydown', onKey, true);
     documentRef.addEventListener('focusin', onFocus, true);
     documentRef.addEventListener('focusout', onBlur, true);
+    documentRef.addEventListener('pointerover', onPointer, true);
     addEventListener('scroll', onScroll, true);
     addEventListener('resize', onScroll);
     function dispose() {
@@ -300,6 +329,7 @@
       documentRef.removeEventListener('keydown', onKey, true);
       documentRef.removeEventListener('focusin', onFocus, true);
       documentRef.removeEventListener('focusout', onBlur, true);
+      documentRef.removeEventListener('pointerover', onPointer, true);
       removeEventListener('scroll', onScroll, true);
       removeEventListener('resize', onScroll);
       host.remove();
