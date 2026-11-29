@@ -51,6 +51,7 @@ identidad ambigua y cambio de sesión o episodio con datos sintéticos.
 | ¿Qué dibuja Eloísa en una página guardada, sin datos del paciente? | `node scripts/inspect/saved.mjs <sections\|columns\|icons\|states\|times\|bar> <página.html>` |
 | ¿Dónde está algo en Eloísa? | [contratos/eloisa-map.js](../extension/contratos/eloisa-map.js) y `npm run check:eloisa-map` |
 | ¿Se comporta igual sobre la estructura de una página real? | [scripts/fixtures/](../scripts/fixtures/README.md) y `scripts/capture-real-structure.mjs` |
+| ¿Cómo marco la página sin dejar rastro? | [ficha/hhr-ficha-marks.js](../extension/ficha/hhr-ficha-marks.js): `owner(nombre)` y `pass(nombre, run, clear)` |
 | ¿Está todo en verde antes del PR? | `npm run verify` |
 | ¿Qué versión publica la rama, y cómo se pone al día con `main`? | `npm run release:prepare` y `npm run release:sync` |
 
