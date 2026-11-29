@@ -13,7 +13,7 @@
 (() => {
   'use strict';
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const NAME = '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root > .MuiStack-root:first-child p.MuiTypography-root';
+  const NAME = globalThis.HhrEloisaMap.select.barName;
   const DANGER = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar|rechazar|salir sin guardar)\b/i;
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;

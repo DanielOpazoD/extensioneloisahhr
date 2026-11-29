@@ -17,7 +17,6 @@
 (root => {
   'use strict';
   const STORE = 'hhr-ficha-memory-v1';
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const VISIT_MS = 30 * 864e5, DRAFT_MS = 864e5, MAX_VISITS = 300, MAX_DRAFTS = 30, MAX_PRINTS = 400, MAX_TEXT = 20000;
   const REMINDER_MS = 7 * 864e5, REMINDER_AHEAD_MS = 14 * 864e5, MAX_REMINDERS = 100, SNOOZE_MS = 15 * 60000;
   const FICHA = /^https:\/\/fichamedico\.rayensalud\.cl\//;
@@ -64,7 +63,7 @@
       const encId = String(message?.encId || '');
       if (ANY_PAGE.has(message?.action)) {
         if (!FICHA.test(sender?.tab?.url || '')) throw userError('Solo desde Eloísa.');
-      } else if (!/^\d{1,16}$/.test(encId) || EPISODE.exec(sender?.tab?.url || '')?.[1] !== encId || !(await authorize(sender, encId))) {
+      } else if (!/^\d{1,16}$/.test(encId) || root.HhrEloisaMap.episodeOf(sender?.tab?.url) !== encId || !(await authorize(sender, encId))) {
         throw userError('Esta pestaña no tiene abierta la ficha de ese paciente.');
       }
       const person = await personOf(sender);

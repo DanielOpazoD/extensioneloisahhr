@@ -10,7 +10,6 @@
 (() => {
   'use strict';
   const TYPE = globalThis.HhrRayenMessageContract?.types?.TREATMENT_VALIDATION || 'RAYEN_TREATMENT_VALIDATION';
-  const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const FRESH_MS = 60_000;
   const plain = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ')
     .split(/\s+/).filter(Boolean);
@@ -43,7 +42,7 @@
   }
 
   function check(row, { location: place = location } = {}) {
-    const encId = EPISODE.exec(place.pathname)?.[1];
+    const encId = globalThis.HhrEloisaMap.episodeOf(place);
     if (!encId || !row) return Promise.resolve();
     if (!cache || cache.encId !== encId || Date.now() - cache.at > FRESH_MS) cache = { encId, at: Date.now(), promise: ask(encId) };
     return cache.promise.then(result => apply(row, result));

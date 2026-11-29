@@ -229,6 +229,7 @@
       ],
       "js": [
         "contratos/message-contract.js",
+        "contratos/eloisa-map.js",
         "salud/bridge-generation.js",
         "contenido/content-fichamedico.js",
         "ficha/hhr-ficha-themes.js",
@@ -243,6 +244,7 @@
       ],
       "js": [
         "contratos/message-contract.js",
+        "contratos/eloisa-map.js",
         "salud/health-push-ordering-runtime.js",
         "centro/hhr-ui.js",
         "listas/hhr-favorite-links.js",
