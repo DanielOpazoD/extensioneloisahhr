@@ -9,12 +9,19 @@
  *   so the next visit can mark what is new. Forgotten after 30 days.
  * - The draft of an evolution being written: its text, so that a closed or reloaded window can give it back.
  *   Forgotten when the note is saved, when it is discarded, and after 24 hours.
+ * - Personal reminders (owner, 29-11-2026): a text, the bed and the time, for one patient. Any page of Eloísa asks
+ *   which are due and says them inside the page; no notification of the system (no new permission). Forgotten when
+ *   marked done, and a week after their time.
  */
 (root => {
   'use strict';
   const STORE = 'hhr-ficha-memory-v1';
   const EPISODE = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   const VISIT_MS = 30 * 864e5, DRAFT_MS = 864e5, MAX_VISITS = 300, MAX_DRAFTS = 30, MAX_PRINTS = 400, MAX_TEXT = 20000;
+  const REMINDER_MS = 7 * 864e5, REMINDER_AHEAD_MS = 14 * 864e5, MAX_REMINDERS = 100, SNOOZE_MS = 15 * 60000;
+  const FICHA = /^https:\/\/fichamedico\.rayensalud\.cl\//;
+  // Asked from any page of Eloísa: the reminders that are due, and marking one done or later.
+  const ANY_PAGE = new Set(['due', 'done', 'later']);
   const PRINT = /^[0-9a-z]{6,16}$/;
   const userError = message => Object.assign(new Error(message), { user: true });
 
@@ -37,6 +44,8 @@
         .sort((a, b) => b[1].at - a[1].at).slice(0, max));
       entry.visits = keep(entry.visits, VISIT_MS, MAX_VISITS);
       entry.drafts = keep(entry.drafts, DRAFT_MS, MAX_DRAFTS);
+      entry.reminders = Object.fromEntries(Object.entries(entry.reminders || {}).filter(([, item]) => at - item.at < REMINDER_MS)
+        .sort((a, b) => a[1].at - b[1].at).slice(0, MAX_REMINDERS));
       return entry;
     }
     const change = (person, task) => locked(async () => {
@@ -48,9 +57,12 @@
       return result;
     });
 
+    const view = (id, item) => ({ id, bed: item.bed, text: item.text, at: item.at, path: item.path });
     async function handle(message, sender) {
       const encId = String(message?.encId || '');
-      if (!/^\d{1,16}$/.test(encId) || EPISODE.exec(sender?.tab?.url || '')?.[1] !== encId || !(await authorize(sender, encId))) {
+      if (ANY_PAGE.has(message?.action)) {
+        if (!FICHA.test(sender?.tab?.url || '')) throw userError('Solo desde Eloísa.');
+      } else if (!/^\d{1,16}$/.test(encId) || EPISODE.exec(sender?.tab?.url || '')?.[1] !== encId || !(await authorize(sender, encId))) {
         throw userError('Esta pestaña no tiene abierta la ficha de ese paciente.');
       }
       const person = await personOf(sender);
@@ -73,6 +85,24 @@
           return {};
         });
         case 'forget': return change(person, entry => { delete entry.drafts[encId]; return {}; });
+        case 'remind': return change(person, (entry, at) => {
+          const text = String(message.text || '').replace(/\s+/g, ' ').trim().slice(0, 200), when = Number(message.at);
+          if (!text || !Number.isFinite(when) || when < at - 60000 || when > at + REMINDER_AHEAD_MS) throw userError('Escribe qué recordar y cuándo.');
+          const id = 'r' + Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join('');
+          const path = new URL(sender.tab.url).pathname;
+          entry.reminders[id] = { encId, bed: String(message.bed || '').trim().slice(0, 24), text, at: when, path };
+          return { reminder: view(id, entry.reminders[id]) };
+        });
+        case 'reminders': return change(person, entry => ({ reminders: Object.entries(entry.reminders)
+          .filter(([, item]) => item.encId === encId).map(([id, item]) => view(id, item)) }));
+        case 'due': return change(person, (entry, at) => ({ reminders: Object.entries(entry.reminders)
+          .filter(([, item]) => item.at <= at).map(([id, item]) => view(id, item)) }));
+        case 'done': return change(person, entry => { delete entry.reminders[String(message.id || '')]; return {}; });
+        case 'later': return change(person, (entry, at) => {
+          const item = entry.reminders[String(message.id || '')];
+          if (item) item.at = at + SNOOZE_MS;
+          return {};
+        });
         default: throw userError('Acción desconocida.');
       }
     }
