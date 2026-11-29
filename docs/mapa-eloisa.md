@@ -64,6 +64,7 @@ Algunas de la última fila pueden aparecer solo en Alta o en Antecedentes, y no 
 | Asistente de alta y egreso | Parcial (CSS). El menú de la fila agrega «Alta corregida» y la epicrisis de enfermería |
 | «Leer más» de Alertas y Entrega | La vista lo abre una vez y no dibuja la vuelta |
 | Solicitud de examen | Se agrega «Imprimir selección» |
+| Botón de formularios (SpeedDial «summary button form», acciones `#summarybuttonform-action-N` con su nombre en `-label`; en el Resumen de ambas fichas incluye «Evolución») | Sin cambio visual. «Agregar evolución» de las listas pulsa su acción «Evolución» |
 
 ## 5. Superficies propias de la extensión
 

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.266
+
+- «Agregar evolución» desde las listas, pedido por el responsable. En la lista de trabajo médico y en Gestión de cuidados, cada fila tiene, junto al ícono de la ficha, un ícono para agregar una evolución («Agregar valoración» en Gestión de cuidados). Abre la ficha del paciente, y la ficha pulsa la acción «Evolución» del botón de formularios de Eloísa, que abre su editor. La extensión no escribe ni guarda nada: el texto y el «Guardar» siguen siendo de Eloísa. Si Eloísa no muestra esa acción en 15 s, un aviso lo dice.
+
 ## 0.48.264
 
 - Ajustes pedidos por el responsable, en la ficha médica y en la de Gestión de cuidados:
