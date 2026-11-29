@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.287
+
+- **Sin cambios visibles.** Es el cierre de la etapa 2, para mantener la extensión con más facilidad:
+  - Una prueba nueva monta la vista también sobre la estructura de un Resumen real de enfermería, con texto sintético. Verifica, entre otras cosas, que «Valoración» se lea «Evolución».
+  - El módulo de etiquetas de la ficha, el más grande, marca la página con la forma única de la versión 0.48.286.
+  - El mapa de Eloísa se carga también en las listas de pacientes, y cinco módulos más lo usan. Quedan 9 archivos con su propia copia, y no pueden aparecer copias nuevas.
+
 ## 0.48.286
 
 - **Sin cambios visibles.** Es un cambio interno: una sola forma de marcar la página de Eloísa (`ficha/hhr-ficha-marks.js`).
