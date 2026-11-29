@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.275
+
+- **Corregido: «Médico validador» podía nombrar a una enfermera.**
+  - La línea de Fármacos es la de Eloísa, que muestra su última validación del tratamiento, la haya hecho quien la haya hecho. Por ejemplo, después de que enfermería registra una indicación libre.
+  - Ahora la extensión pregunta el rol de esa validación. Si no fue de un médico, la línea dice «Última validación:» y agrega el rol después del nombre («· Enfermera(o)»).
+  - La validación de un médico sigue diciendo «Médico validador:».
+  - Si no hay respuesta, o la respuesta nombra a otra persona, la línea queda como la muestra Eloísa.
+  - Eloísa solo entrega la última validación, así que la extensión no puede mostrar al último médico que validó antes.
+
 ## 0.48.274
 
 - **Un mismo eje para las tablas del Resumen** (pedido del responsable: alinear sin forzar). Se compararon con páginas de Eloísa sin la extensión.

@@ -260,3 +260,13 @@
     &::first-letter { text-transform:uppercase; }
   }
 }
+
+/* Eloísa's «Medico Validador:» names her last validation, whoever made it (owner, 29-11-2026: it named a nurse).
+   When it was not a physician the line says «Última validación:» and the role after the name
+   (ficha/hhr-ficha-validator.js). A physician's keeps «Médico validador:». */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] [data-hhr-reading="order-validator"][data-hhr-validator-role="other"] {
+    > .MuiTypography-root:first-child::after { content:'Última validación:' / ''; }
+    > [data-hhr-validator-role]::after { content:' · ' attr(data-hhr-validator-role); color:var(--hhr-ficha-muted); }
+  }
+}
