@@ -25,7 +25,9 @@ it('marca la vista, las tarjetas de programación, sus herramientas y la tabla s
   expect([...document.querySelectorAll('table')].map(table => table.hasAttribute('data-hhr-plan-empty'))).toEqual([false, true]);
   // The names are Eloísa's, read from the icon. The button gets no accessible name of ours.
   const buttons = [...document.querySelector('.MuiCard-root > .MuiBox-root').querySelectorAll('button')];
-  expect(buttons.map(button => button.getAttribute('data-hhr-plan-caption'))).toEqual(['Planificación estandar', 'Planificación única', null]);
+  // The two plannings read «Estándar» and «Única» under «Planificar»; the tooltip keeps Eloísa's full name.
+  expect(buttons.map(button => button.getAttribute('data-hhr-plan-caption'))).toEqual(['Estándar', 'Única', null]);
+  expect(buttons[0].parentElement.hasAttribute('data-hhr-plan-planning')).toBe(true);
   expect(buttons.map(button => button.getAttribute('title'))).toEqual(['Planificación estandar', 'Planificación única', 'Más opciones']);
   expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([null, null, null]);
   expect(document.querySelector('thead button').hasAttribute('title')).toBe(false);
@@ -73,7 +75,7 @@ it('lee solo lo que está a la vista y no inventa nombres', () => {
   // A long name stays on hover. An icon without a name that is not the menu gets none. A button with
   // an accessible name of its own shows it, and is not described a second time.
   expect(buttons.map(button => [button.getAttribute('data-hhr-plan-caption'), button.getAttribute('title')]))
-    .toEqual([[null, long], [null, null], ['Planificación única', null]]);
+    .toEqual([[null, long], [null, null], ['Única', null]]);
   expect(document.querySelector('[data-hhr-plan-empty]')).toBeNull();
 });
 

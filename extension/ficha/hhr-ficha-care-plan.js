@@ -9,6 +9,18 @@
   const nativeName = (button, ownTitle) => (button.getAttribute('aria-label') || (ownTitle ? '' : button.title) ||
     button.querySelector('svg[aria-label]')?.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
 
+  // «08:00 p. m.» reads «20:00»: shorter, unambiguous, and how Chile writes the hour (owner, 28-11-2026).
+  const hour24 = text => {
+    const match = /^(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?$/i.exec(text.replace(/\s+/g, ' ').trim());
+    if (!match) return '';
+    const hour = Number(match[1]) % 12 + (match[3].toLowerCase() === 'p' ? 12 : 0);
+    return String(hour).padStart(2, '0') + ':' + match[2];
+  };
+  // The two plannings read «Estándar» and «Única» under one «Planificar» (owner, 28-11-2026).
+  const shortCaption = name => {
+    const kind = /^planificaci[oó]n\s+(est[aá]ndar|[uú]nica)$/i.exec(name);
+    return kind ? (/^est/i.test(kind[1]) ? 'Estándar' : 'Única') : name;
+  };
   const controls = 'a,button,input,select,textarea,[role="button"],[tabindex]';
   // The switch above the cards: one checkbox with its label and nothing else.
   const isFilter = element => !element.matches('.MuiCard-root') && !element.querySelector('.MuiCard-root,table') &&
@@ -109,7 +121,11 @@
             const short = label && /^(.+?)\s*\((\d{2})\/(\d{2})\/\d{4}\)$/.exec(label.textContent.trim());
             if (short) set(next, label, attribute + '-day-label', short[1] + ' ' + short[2] + '/' + short[3]);
           }
-          for (const hour of hours) set(next, hour, attribute + '-hour');
+          for (const hour of hours) {
+            set(next, hour, attribute + '-hour');
+            const leaf = [hour, ...hour.querySelectorAll('*')].find(el => !el.children.length && hour24(el.textContent));
+            if (leaf) set(next, leaf, attribute + '-hour-24', hour24(leaf.textContent));
+          }
           for (const slot of slots) {
             set(next, slot, attribute + '-slot');
             // A scheduled hour is a box Eloísa paints: the view gives it the band of its headings.
@@ -128,7 +144,8 @@
         for (const button of plan.tools ? plan.buttons : []) {
           const name = nativeName(button, hints.has(button));
           const menu = !name && button.querySelector('svg[data-testid^="MoreVert"]');
-          if (name && name.length <= 28) set(next, button, attribute + '-caption', name);
+          if (name && name.length <= 28) set(next, button, attribute + '-caption', shortCaption(name));
+          if (name && shortCaption(name) !== name) set(next, button.parentElement, attribute + '-planning');
           // A button without a tooltip of its own shows its name on hover. One that Eloísa already
           // names for a screen reader is not described twice.
           if ((name || menu) && !button.hasAttribute('aria-label') && (!button.title || hints.has(button))) {

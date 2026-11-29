@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.259
+
+- Plan de tratamiento más simple. Las horas se leen en 24 h («20:00» en vez de «08:00 p. m.»), más cortas y sin ambigüedad, como se escribe en Chile. Cada hora ocupa 60 px en vez de 80, así que en 1280 px ya caben 14 horas. Las dos planificaciones quedan bajo un solo rótulo, «Planificar · Estándar · Única», en vez de dos botones largos repetidos en cada sección; al pasar el mouse conservan su nombre completo de Eloísa. El lector de pantalla sigue oyendo la hora como la escribe Eloísa.
+
 ## 0.48.258
 
 - Al instalar o actualizar la extensión con Eloísa abierta queda una sola barra de Centro HHR. Antes podían quedar dos: la extensión se carga en la pestaña dos veces (la carga de Chrome y la que el worker repite en las pestañas abiertas), y la copia anterior, ya retirada, volvía a poner su barra al llegarle la respuesta de «¿hay versión nueva?». Tras recargar la extensión, la copia nueva corre aparte y no ve a la anterior: ahora la anterior se retira sola cuando la nueva toma la página (`data-hhr-ui-active-instance`) y devuelve lo que marcó, sus estilos y enlaces, sin tocar lo de la nueva (tampoco el estilo del interruptor «Vista HHR», que la nueva reutiliza). Un Centro HHR con datos sin guardar sigue protegido: la copia nueva no toma la página hasta que se cierra. La barra que deja una copia de 0.48.257 o anterior también se quita.

@@ -30,6 +30,6 @@ it('lee la cantidad elegida solo en la ficha compacta y entre 8 y 14', () => {
 
 it('ajusta las horas a la ventana entre 7 y 14, o usa la elegida', () => {
   const { fit, hoursFor } = globalThis.HhrPlanHours;
-  expect([fit(1024), fit(1280), fit(1440), fit(1920), fit(NaN)]).toEqual([7, 10, 12, 14, 7]);
-  expect([hoursFor('auto', 1440), hoursFor(9, 1920)]).toEqual([12, 9]);
+  expect([fit(1024), fit(1280), fit(1440), fit(1920), fit(NaN)]).toEqual([9, 14, 14, 14, 7]);
+  expect([hoursFor('auto', 1440), hoursFor(9, 1920)]).toEqual([14, 9]);
 });

@@ -57,6 +57,14 @@
       /* A planning opens a form: it is a button, a line around its words, as «Validar tratamiento» in the
          summary (27-11-2026). The menu stays an icon. */
       > [data-hhr-plan="tools"] .MuiStack-root:has(> button[data-hhr-plan-caption]) { gap:6px; }
+      /* «Planificar» names the two plannings once; each says only which (owner, 28-11-2026). */
+      > [data-hhr-plan="tools"] [data-hhr-plan-planning] {
+        align-items:center;
+        &::before {
+          content:"Planificar"; margin-inline-end:2px; color:var(--hhr-ficha-ink-soft);
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans);
+        }
+      }
       > [data-hhr-plan="tools"] button[data-hhr-plan-caption] {
         inline-size:auto; padding:0 10px 0 7px;
         border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
@@ -148,7 +156,8 @@
     /* The hours are a narrow grid (27-11-2026): each hour 5 rem, its time on one line; the column of hours
        is as wide as its hours and the indication takes the rest of the line. A day says «Sáb 28/11». */
     &[style*="--hhr-plan-hours"] {
-      --hhr-plan-hour:5rem;
+      /* «20:00» needs less than «08:00 p. m.»: 3.75 rem a hour, so more hours fit (owner, 28-11-2026). */
+      --hhr-plan-hour:3.75rem;
       /* Eloísa writes 1000 px on the cell of hours: the grid's own width wins over it. */
       table :is(th,td):last-child { inline-size:calc(var(--hhr-plan-hours) * var(--hhr-plan-hour)); padding-inline:0; }
       [data-hhr-plan-days] { inline-size:auto; justify-content:flex-start; }
@@ -161,6 +170,12 @@
       [data-hhr-plan-slot] > [data-hhr-plan-mark] { inline-size:100%; }
       /* Eloísa's 49 px box set the height of every row: it is as tall as its mark, the row as its text. */
       :is([data-hhr-plan-slot], [data-hhr-plan-slot] > .MuiBox-root) { block-size:auto; min-block-size:0; }
+    }
+    /* The hour reads «20:00» the same way: Eloísa's «08:00 p. m.» stays, at no size, for a screen reader. The
+       heading of days and hours is quiet; what is indicated is read first. */
+    [data-hhr-plan-hour] [data-hhr-plan-hour-24] {
+      color:var(--hhr-ficha-ink-soft); font:400 0/1.3 var(--hhr-ficha-sans); white-space:nowrap;
+      &::after { content:attr(data-hhr-plan-hour-24) / ''; font-size:var(--hhr-ficha-text-meta); }
     }
     /* The day reads «Sáb 28/11» in its ::after; Eloísa's words stay, at no size, for a screen reader. */
     [data-hhr-plan-day] [data-hhr-plan-day-label] {
@@ -178,7 +193,7 @@
     [data-hhr-plan-mark] {
       background:var(--hhr-ficha-band); border-color:var(--hhr-ficha-line);
     }
-    [data-hhr-plan-day] .MuiTypography-caption:not([data-hhr-plan-day-label]) { color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }
+    [data-hhr-plan-day] .MuiTypography-caption:not([data-hhr-plan-day-label], [data-hhr-plan-hour-24]) { color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }
     /* The native foot has no content. It keeps its place only when it says something. */
     table tfoot:not(:has(td:not(:empty), th:not(:empty))) { display:none; }
   }
