@@ -495,6 +495,22 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(comfortableSize[0] >= compactSize[0] + 0.9 && comfortableSize[0] <= compactSize[0] + 1.3 && comfortableSize[2] > compactSize[2] &&
     comfortableSize[1] > compactSize[1], 'La letra cómoda sube un punto y da más aire a las filas: ' + JSON.stringify([compactSize, comfortableSize]));
   assert.deepEqual(await sizeOf(), compactSize, 'Y vuelve a la compacta sin dejar rastro');
+  // One harmony for the tables (owner, 29-11-2026), with the widths Eloísa gives Órdenes de atención (read on saved
+  // pages: 10 % a column, 20 % «Indicaciones»): its «Acciones» on the axis of Fármacos, its indications at 40 % or
+  // more, and the last icon of Diagnóstico on the vertical line of every other table.
+  const axes = await page.evaluate(() => {
+    const orders = document.querySelector('#procedureOrderEntrySection table');
+    ['10%', '10%', '10%', '10%', '10%', '20%', '10%'].forEach((width, at) => orders.tHead.rows[0].cells[at]?.setAttribute('width', width));
+    const box = el => el.getBoundingClientRect();
+    const head = (table, name) => [...table.tHead.rows[0].cells].find(cell => cell.textContent.trim() === name);
+    const meds = document.querySelector('#medicationEntrySection table');
+    const lastIcon = table => Math.round(Math.max(...[...table.querySelectorAll('tbody tr:first-child td:last-child :is(button,svg)')].map(el => box(el).right)));
+    return { actions: [Math.round(box(head(meds, 'Acciones')).left), Math.round(box(head(orders, 'Acciones')).left)],
+      share: box(head(orders, 'Indicaciones')).width / box(orders).width,
+      icons: [lastIcon(meds), lastIcon(orders), lastIcon(document.querySelector('#diagnosisEntrySection table'))] };
+  });
+  assert.ok(Math.abs(axes.actions[0] - axes.actions[1]) <= 2 && axes.share >= 0.4 && Math.max(...axes.icons) - Math.min(...axes.icons) <= 1,
+    'Las tablas comparten sus ejes: ' + JSON.stringify(axes));
   // A long card folds to its title and how many it holds (owner, 29-11-2026), and opens again.
   const folding = () => page.evaluate(() => { const section = document.querySelector('#freeIndicationEntrySection'), title = section.querySelector('[data-hhr-fold-title]');
     return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role')]; });
