@@ -12,6 +12,9 @@
   const ORIGIN = 'https://fichamedico.rayensalud.cl';
   // A ficha: /dashboard/encounter-list/<episode> (medical) or /dashboard/encounter-list-nurse/<episode> (nursing).
   const EPISODE_PATH = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
+  // The page of a ficha, whole route: /dashboard/encounter-list[-nurse]/<episode>[/…]; and the lists themselves.
+  const FICHA_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/\d+(?:\/.*)?$/;
+  const WORKLIST_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/?$/;
   const pathOf = place => {
     if (!place) return '';
     if (typeof place === 'string') { try { return new URL(place, ORIGIN).pathname; } catch (_error) { return ''; } }
@@ -23,6 +26,8 @@
     bar: '#menu-app-bar-element',
     barPatient: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root',
     barName: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root > .MuiStack-root:first-child p.MuiTypography-root',
+    // The label of each pair of the bar («RUN», «Diagnóstico», «Ubicación»…), the value after it.
+    barLabels: '#menu-app-bar-element .MuiToolbar-root .MuiStack-root > span.MuiTypography-root:first-child',
     // The sections of the summary, each with its card, its title and its byline («Última actualización: …»).
     section: '[id$="EntrySection"]',
     cardTitle: '.MuiCardHeader-title',
@@ -39,6 +44,9 @@
     ORIGIN, EPISODE_PATH, select,
     /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */
     episodeOf: place => EPISODE_PATH.exec(pathOf(place))?.[1] || '',
+    /** Whether a route (a Location, a URL or a path) is the page of a ficha, or one of the lists of patients. */
+    isFicha: place => FICHA_PATH.test(pathOf(place)),
+    isWorklist: place => WORKLIST_PATH.test(pathOf(place)),
     /** Whether an address is a page of Eloísa's Ficha Médico. */
     isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },
     /** The index of the first column whose heading matches `name` (a RegExp or exact words), or -1. */

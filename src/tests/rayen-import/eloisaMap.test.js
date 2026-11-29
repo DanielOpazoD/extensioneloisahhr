@@ -25,3 +25,11 @@ it('encuentra una columna por su nombre y las filas de una tabla', () => {
     .toEqual([1, 2, -1, -1]);
   expect(map.rowsOf(table)).toHaveLength(2);
 });
+
+it('distingue la página de una ficha y la de una lista de pacientes', () => {
+  const routes = ['/dashboard/encounter-list', '/dashboard/encounter-list-nurse/', '/dashboard/encounter-list/101', '/dashboard/encounter-list-nurse/101/plan',
+    '/dashboard/encounter-listx', '/otro/dashboard/encounter-list/101'];
+  expect(routes.map(route => [map.isWorklist(route), map.isFicha(route)])).toEqual([[true, false], [true, false], [false, true], [false, true], [false, false], [false, false]]);
+  expect(map.isFicha({ pathname: '/dashboard/encounter-list/7' })).toBe(true);
+  expect(map.select.barLabels).toContain('#menu-app-bar-element');
+});

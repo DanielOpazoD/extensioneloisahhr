@@ -327,7 +327,7 @@
     // for the bar without it (27-11-2026). Its words stay in the page, out of sight.
     let barDiagnosis = null;
     const setBarDiagnosis = on => {
-      const next = on ? [...document.querySelectorAll('#menu-app-bar-element .MuiToolbar-root .MuiStack-root > span.MuiTypography-root:first-child')]
+      const next = on ? [...document.querySelectorAll(globalThis.HhrEloisaMap.select.barLabels)]
         .find(span => /^diagn[oó]stico$/i.test(span.textContent.trim()))?.parentElement || null : null;
       if (barDiagnosis && barDiagnosis !== next) barDiagnosis.removeAttribute('data-hhr-bar-diagnosis');
       barDiagnosis = next;
