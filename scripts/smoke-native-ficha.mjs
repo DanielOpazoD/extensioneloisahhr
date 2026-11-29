@@ -481,7 +481,8 @@ export const verifyNativeFicha = async (page, worker) => {
     assert.equal(await older.innerText(),'4 horas');
     const ageWeight = locator => locator.evaluate(el => Number(getComputedStyle(el,'::after').fontWeight));
     const recent = medical.locator('.tile [data-hhr-vital-elapsed]').first();
-    assert.ok(await ageWeight(older) > await ageWeight(recent));
+    // The age of a measurement reads regular, the older one too (owner, 28-11-2026).
+    assert.ok(await ageWeight(older) < 600 && await ageWeight(recent) < 600);
     // A value out of range reads in the ink of every value: the owner asked for the signs without red.
     assert.equal(await medical.locator('.vitals-grid [style*="color"]').evaluate(el => getComputedStyle(el).color),'rgb(33, 33, 33)');
   } finally {

@@ -141,7 +141,8 @@ try {
     ['Caídas en adultos', '15-04-2026 · 09:00', '8 / 30', 'Alto', '16-04-2026'],
     ['Braden Q', '15-04-2026 · 08:30', '7 / 28', 'Alto', '16-04-2026'],
     ['Braden adulto', '14-04-2026 · 23:40', '15 / 23', 'Moderado', '17-04-2026'],
-    ['Braden adulto\nArchivada', '14-04-2026 · 08:00', '16 / 23', 'Bajo', '—'],
+    // An archived note reads like any other (owner, 28-11-2026); it still schedules nothing.
+    ['Braden adulto', '14-04-2026 · 08:00', '16 / 23', 'Bajo', '—'],
     ['Caídas pediátricas', '14-04-2026 · 07:50', '4 / 10', 'Medio', '17-04-2026'],
   ], 'La próxima valoración muestra solo la fecha del turno de día');
   assert.deepEqual(await scoreRows.locator('td:last-child time').evaluateAll(times => times.map(time => time.dateTime)),

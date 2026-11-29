@@ -56,8 +56,9 @@
 /* The medical summary nests MUI cards inside a flex row. Treat the readings as a
    single band; each number, its timestamp and its source alert colour stay together. */
 @media screen {
+  /* The age of a measurement («3 h») is small and regular, under its value (owner, 28-11-2026). */
   html[data-hhr-ficha-theme="compact"] :is([data-hhr-reading="vitals"],.hhr-ficha-vitals) [data-hhr-vital-older] {
-    font-weight:600; font-variant-numeric:tabular-nums;
+    font-weight:400; font-variant-numeric:tabular-nums;
   }
   /* What each measurement holds is said on it by the view (data-hhr-vital-cell), not asked with :has(). */
   html[data-hhr-ficha-theme="compact"] [data-hhr-reading="vitals"] {
@@ -127,8 +128,7 @@
       &::after { content:attr(data-hhr-vital-elapsed) / ""; font-size:.6875rem; line-height:1.15; }
     }
     @media (min-width:1100px) {
-      [data-hhr-reading="vital-pam"], [data-hhr-reading="vital-time"]:not([data-hhr-vital-elapsed]),
-      [data-hhr-vital-elapsed]::after { font-size:.75rem !important; }
+      [data-hhr-reading="vital-pam"], [data-hhr-reading="vital-time"]:not([data-hhr-vital-elapsed]) { font-size:.75rem !important; }
       [data-hhr-reading="vital-time"] :is(.MuiTypography-root,span) { font-size:inherit !important; }
     }
     [data-hhr-vital-source]::after {
