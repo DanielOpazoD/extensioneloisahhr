@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.274
+
+- **Un mismo eje para las tablas del Resumen** (pedido del responsable: alinear sin forzar). Se compararon con páginas de Eloísa sin la extensión.
+  - **«Acciones»** tiene el mismo ancho en las nueve tablas (Fármacos, Diluciones, Indicaciones libres, Procedimientos, Diagnóstico, Interconsulta, Órdenes de atención, Solicitud de examen y Quirúrgica), con sus íconos al final. El último ícono de cada fila cae en una misma vertical a lo largo del Resumen. Antes, cada tabla lo dejaba en otra posición.
+  - **«Solicitante» de Procedimientos** tiene el ancho que ya tenía en Fármacos e Indicaciones libres, y empieza en el mismo lugar.
+  - Estado y fecha conservan su lugar en cada tabla: alinearlos entre tablas sería forzado.
+- **Títulos en un mismo registro:** «Indicaciones libres», «Balance hídrico», «Eventos adversos», «Producto no farmacológico» y «Examen gíneco obstétrico», en vez de las mayúsculas internas de Eloísa. El lector de pantalla lee el texto de Eloísa.
+
 ## 0.48.273
 
 - **Procedimientos, Solicitud de interconsulta y Solicitudes de intervención quirúrgica con registros** se leen como Órdenes de atención (pedido del responsable):

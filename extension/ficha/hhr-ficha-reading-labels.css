@@ -251,3 +251,12 @@
     .MuiDialogTitle-root, h2 { font-size:1.125rem; }
   }
 }
+
+/* Titles Eloísa capitalizes inside («Indicaciones Libres») read in sentence case, as every other name of the summary.
+   Eloísa's words stay in the page for a screen reader. Marked by name in ficha/hhr-ficha-reading-labels.js. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-title-case] {
+    text-transform:lowercase;
+    &::first-letter { text-transform:uppercase; }
+  }
+}

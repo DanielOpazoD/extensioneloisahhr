@@ -269,6 +269,8 @@
     };
   }
 
+  const SENTENCE_TITLES = new Set(['Indicaciones Libres', 'Balance Hídrico', 'Eventos Adversos', 'Producto no Farmacológico',
+    'Examen Gíneco Obstétrico']);
   function create() {
     // The forms already seen in this patient's summary: only their first appearance can carry Eloísa's own focus.
     // The alerts and handoffs this view opened, each with the text it had when it was opened. Without the
@@ -398,6 +400,11 @@
             if (!source(byline, 'title')) label(byline, 'title', labelOf(byline));
           }
           above = text || null;
+        }
+        // One case for the names of the summary (owner, 29-11-2026): Eloísa capitalizes some words inside a few
+        // titles. Those, by name, read in sentence case; an acronym (RAM, GES) is never among them.
+        for (const title of main?.querySelectorAll('.MuiCardHeader-title') || []) {
+          if (SENTENCE_TITLES.has(title.textContent.trim())) label(title, 'data-hhr-title-case', '');
         }
         // The editor of an evolution (Evolución, or Valoración in Gestión de cuidados) reads at the size of the ficha.
         for (const paper of document.querySelectorAll('.MuiDialog-paper')) {

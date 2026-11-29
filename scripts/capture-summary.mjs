@@ -697,6 +697,12 @@ async function verifyShapes(browser, assets) {
   assert.ok([aligned.procedureState, aligned.referralDate, aligned.surgeryDate].every(cells => cells.length && cells.every(value => value === 'center')) &&
     aligned.procedureName.every(value => value !== 'center') && aligned.surgeryHeadings === 1,
     'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea: ' + JSON.stringify(aligned));
+  // One edge for the tools (owner, 29-11-2026): in every table of the summary the last icon of a row ends on one line.
+  const edges = await page.evaluate(() => [...document.querySelectorAll('[id$="EntrySection"]')].flatMap(section => {
+    const tools = [...section.querySelectorAll('tbody tr:first-child td:last-child button')].filter(button => button.getClientRects().length);
+    return tools.length && section.querySelector('thead th') ? [[section.id, Math.round(tools.at(-1).getBoundingClientRect().right)]] : [];
+  }));
+  assert.ok(edges.length >= 8 && new Set(edges.map(([, right]) => right)).size === 1, 'El último ícono de cada tabla cae en un mismo eje: ' + JSON.stringify(edges));
   // The owner asked for Procedimientos as dense as the rest: these sections read at the rhythm of Fármacos. A row is one
   // line high, also with the selector of its state and with a text Eloísa cuts, whose «Ver más» ends its own line.
   const dense = await page.evaluate(() => {

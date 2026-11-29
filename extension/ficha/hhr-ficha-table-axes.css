@@ -1,0 +1,16 @@
+/* One edge for the tools of every table of the summary (owner, 29-11-2026: «el mismo eje alineado, no forzado»).
+   Eloísa gives each table its own «Acciones» width, so a row's last icon (⋮, print) moved from table to table.
+   Here «Acciones» has the width it has in Fármacos in every table, its icons at the end: the last one of each row
+   falls on one vertical line down the summary. «Solicitante» of Procedimientos takes the width it has in the
+   prescriptions. Columns whose place differs by table (state, date) keep their place: aligning them would force it. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #freeIndicationEntrySection, #procedureEntrySection,
+    #diagnosisEntrySection, #referralRequestEntrySection, #procedureOrderEntrySection, #diagnosisTestEntrySection,
+    #operationTheaterRequestEntrySection) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :is(th, td):last-child {
+    inline-size:5.5rem; text-align:end;
+    > :is(.MuiStack-root, div) { justify-content:flex-end; margin-inline-start:auto; }
+  }
+  html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog, [role=dialog], table) *) :is(th, td):nth-child(7) {
+    inline-size:6.5rem; white-space:nowrap;
+  }
+}
