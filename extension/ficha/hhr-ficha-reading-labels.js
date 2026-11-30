@@ -514,8 +514,16 @@
         }
         // Gestión de cuidados titles the nurse's note «Valoración»; it reads «Evolución», as in the medical ficha
         // (owner, 29-11-2026). Only the card: Eloísa's word stays in the page for a screen reader.
-        const noteTitle = main?.querySelector('#evolution .MuiCardHeader-title');
-        if (noteTitle && /^valoraci[oó]n$/i.test(noteTitle.textContent.trim())) label(noteTitle, 'data-hhr-title-words', 'Evolución');
+        const { select } = globalThis.HhrEloisaMap;
+        const noteCard = main.querySelector(select.evolutionCard);
+        const noteTitle = noteCard?.querySelector(select.cardTitle);
+        const titleText = noteTitle?.textContent.trim() || '';
+        if (/^valoraci[oó]n$/i.test(titleText)) label(noteTitle, 'data-hhr-title-words', 'Evolución');
+        const duplicateTitle = noteCard?.querySelector(select.evolutionLeadLabel);
+        if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText) && duplicateTitle && !duplicateTitle.children.length &&
+            /^evoluci[oó]n\s*:?$/i.test(duplicateTitle.textContent.trim()) && noteCard.querySelector(select.evolutionCaption)) {
+          label(duplicateTitle, 'data-hhr-evo-lead-label', '');
+        }
         // The editor of an evolution (Evolución, or Valoración in Gestión de cuidados) reads at the size of the ficha.
         for (const paper of document.querySelectorAll('.MuiDialog-paper')) {
           const title = paper.querySelector('.MuiDialogTitle-root, h2');

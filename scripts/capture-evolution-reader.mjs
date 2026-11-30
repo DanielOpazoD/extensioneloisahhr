@@ -60,10 +60,172 @@ const recent = [
       '#Escala-Caídas-en-adultos\nFecha: 13-04-2026\nPuntaje: 14 / 30\nRiesgo de caídas: Alto'),
   ]},
 ];
+const pencil = [
+  ['Ingresos y Egresos','INE'], ['Instrumentos de evaluación','IE'], ['Alergias, RAM y Eventos adversos','ARE'], ['Exámenes físicos','EF'],
+  ['Indicaciones - Procedimientos','IP'], ['Indicaciones - Fármacos','IF'], ['Prestaciones','PR'], ['Dispositivos invasivos','DI'],
+  ['Signos vitales','SV'], ['Evolución','EV'],
+];
+
+async function addPencilFixture(page) {
+  await page.addStyleTag({content:`
+    .fixture-pencil-shade { position:fixed; inset:0; z-index:1050; background:rgb(0 0 0 / 48%); transition:opacity 275ms; }
+    .fixture-pencil-shade[data-closed] { pointer-events:none; }
+    .fixture-pencil { position:fixed; inset-inline-end:14px; inset-block-end:10px; z-index:1051; pointer-events:none; }
+    .fixture-pencil button { font:inherit; border:0; cursor:pointer; }
+    .fixture-pencil .MuiSpeedDial-fab { pointer-events:auto; inline-size:40px; block-size:40px; border-radius:50%; background:#e64a19; color:white; }
+    .fixture-pencil .MuiSpeedDial-actions { position:absolute; inset-inline-end:0; inset-block-end:100%; display:flex; flex-direction:column-reverse; }
+    .fixture-pencil .MuiSpeedDial-actionsClosed { visibility:hidden; }
+    .fixture-pencil .MuiSpeedDialAction-staticTooltip { position:relative; display:flex; align-items:center; justify-content:end; }
+    .fixture-pencil .MuiSpeedDialAction-staticTooltipLabel { position:absolute; inset-inline-end:100%; white-space:nowrap; font-size:14px;
+      padding:6px 12px; background:white; color:#555; border-radius:4px; box-shadow:0 2px 2px #0003; }
+    .fixture-pencil .MuiSpeedDialAction-fab { pointer-events:auto; margin:3px 0 3px 10px; inline-size:40px; block-size:40px; border-radius:50%;
+      background:#ff792d; color:white; box-shadow:0 2px 4px #0004; }`});
+  await page.evaluate(labels => {
+    const html = labels.map(([name, short], index) => {
+      const id = 'summarybuttonform-action-' + index + '-label';
+      return `<span class="MuiSpeedDialAction-staticTooltip"><span id="${id}" class="MuiSpeedDialAction-staticTooltipLabel">${name}</span>
+        <button type="button" tabindex="-1" class="MuiSpeedDialAction-fab" role="menuitem" aria-labelledby="${id}">
+        <span class="MuiAvatar-root">${short}</span></button></span>`;
+    }).join('');
+    const main = document.querySelector('main');
+    main.insertAdjacentHTML('beforeend', `<div class="MuiBackdrop-root fixture-pencil-shade" data-closed style="opacity:0;visibility:hidden"></div>
+      <div class="fixture-pencil MuiSpeedDial-root MuiSpeedDial-directionUp" role="presentation">
+      <button type="button" aria-label="Acciones del resumen" aria-expanded="false" aria-haspopup="true" aria-controls="summarybuttonform-actions"
+        class="MuiSpeedDial-fab">✎</button>
+      <div id="summarybuttonform-actions" class="MuiSpeedDial-actions MuiSpeedDial-actionsClosed" role="menu">${html}</div></div>`);
+    const menu = document.getElementById('summarybuttonform-actions'), trigger = menu.previousElementSibling;
+    const root = menu.parentElement, shade = root.previousElementSibling;
+    const items = [...menu.querySelectorAll('button')].reverse();
+    function toggle(open) {
+      trigger.setAttribute('aria-expanded', String(open));
+      trigger.textContent = open ? '×' : '✎';
+      menu.classList.toggle('MuiSpeedDial-actionsClosed', !open);
+      shade.toggleAttribute('data-closed', !open);
+      if (open) shade.style.visibility = 'visible';
+      shade.style.opacity = open ? '1' : '0';
+    }
+    shade.addEventListener('transitionend', () => {
+      if (trigger.getAttribute('aria-expanded') === 'false') shade.style.visibility = 'hidden';
+    });
+    shade.onclick = () => toggle(false);
+    trigger.onclick = () => toggle(trigger.getAttribute('aria-expanded') === 'false');
+    for (const item of items) item.onclick = () => {
+      window.fixturePencilAction = document.getElementById(item.getAttribute('aria-labelledby')).textContent;
+      toggle(false);
+    };
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { toggle(false); trigger.focus(); }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        const index = items.indexOf(document.activeElement);
+        toggle(true);
+        items[index < 0 ? 0 : (index + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length].focus();
+        event.preventDefault();
+      }
+    });
+    const bar = document.getElementById('hhr-clinical-operations-bar');
+    bar.removeAttribute('aria-hidden');
+    bar.append(Object.assign(document.createElement('button'), {textContent:'Centro HHR'}));
+  }, pencil);
+}
+
+async function capturePencil(browser, assets, directory) {
+  for (const [width, height] of [[1440,900], [390,380]]) {
+    const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:1});
+    await page.setContent(summaryPage());
+    await page.evaluate(() => {
+      const card = document.getElementById('evolution'), body = card.querySelector('.MuiCardContent-root');
+      body.insertAdjacentHTML('afterbegin', '<p class="MuiTypography-root MuiTypography-body2">Evolución:</p>');
+      const alternate = Object.assign(document.createElement('button'), {textContent:'Acción de prueba', hidden:true});
+      alternate.dataset.fixtureToolbar = '';
+      card.querySelector('.MuiCardHeader-action').append(alternate);
+      body.querySelector('.MuiTypography-caption').textContent = 'Evolución: texto escrito en una nota ficticia.';
+    });
+    await addPencilFixture(page);
+    await mountFicha(page, assets, {});
+    await settle(page);
+    const trigger = page.getByRole('button', {name:'Acciones del resumen'});
+    const bar = page.locator('#hhr-clinical-operations-bar');
+    const menu = page.locator('#summarybuttonform-actions');
+    const shade = page.locator('.fixture-pencil-shade');
+    const note = page.locator('#evolution');
+    if (revision === 'WORKTREE') {
+      const shape = await note.evaluate(card => {
+        const duplicate = card.querySelector('.MuiCardContent-root > p');
+        const text = card.querySelector('.MuiCardContent-root .MuiTypography-caption');
+        return [card.hasAttribute('data-hhr-evo-toolbar'), duplicate.getBoundingClientRect().height, text.textContent];
+      });
+      assert.deepEqual(shape, [false, 1, 'Evolución: texto escrito en una nota ficticia.'],
+        'Solo el rótulo nativo se retira de la vista, también con otra estructura de herramientas (DEC-037)');
+    }
+    await note.evaluate(card => {
+      card.querySelector('[data-fixture-toolbar]').remove();
+      card.querySelector('.MuiCardContent-root .MuiTypography-caption').textContent =
+        'Nota de prueba para revisar la presentación.\nLa ficha conserva el contenido y la firma de la evolución.';
+      window.fichaFixture.refresh();
+    });
+    await settle(page);
+    if (width === 1440 && revision === 'WORKTREE') await note.screenshot({path:path.join(directory, 'evolucion-sin-rotulo-duplicado.png')});
+    const originalWidth = await bar.evaluate(element => element.offsetWidth);
+    await trigger.click();
+    await shade.evaluate(element => new Promise(resolve => {
+      if (getComputedStyle(element).opacity === '1') resolve();
+      else element.addEventListener('transitionend', resolve, {once:true});
+    }));
+    await page.screenshot({path:path.join(directory, width + '-menu-del-lapiz.png')});
+    if (revision === 'WORKTREE') {
+      const limits = await menu.evaluate(element => {
+        const panel = element.getBoundingClientRect(), trigger = element.previousElementSibling.getBoundingClientRect();
+        const axis = [...element.querySelectorAll('.MuiSpeedDialAction-staticTooltipLabel')].map(label => label.getBoundingClientRect().left);
+        return [panel.left >= 0 && panel.right <= innerWidth, panel.top >= 0 && Math.abs(panel.bottom - trigger.top) <= 1,
+          element.scrollHeight > element.clientHeight, Math.max(...axis) - Math.min(...axis) <= 1];
+      });
+      assert.deepEqual(limits, [true, true, width < 500, true], 'El menú se mantiene junto al lápiz y sus rótulos comparten un eje (DEC-038)');
+      assert.equal(await menu.getByRole('menuitem').count(), pencil.length);
+      assert.ok(await bar.evaluate((element, width) => {
+        const box = element.getBoundingClientRect();
+        element.querySelector('button').focus();
+        const target = document.elementFromPoint(box.left + 5, box.top + 5);
+        return element.offsetWidth === width && getComputedStyle(element).visibility === 'hidden' &&
+          !element.contains(document.activeElement) && Boolean(target?.closest('.fixture-pencil-shade,.fixture-pencil'));
+      }, originalWidth), 'La barra queda fuera del puntero y del teclado mientras se muestra el fondo');
+      await trigger.press('ArrowUp');
+      const evolution = menu.getByRole('menuitem', {name:'Evolución'});
+      assert.ok(await evolution.evaluate(element => document.activeElement === element));
+      await page.keyboard.press('Escape');
+      assert.ok(await trigger.evaluate(element => document.activeElement === element && element.getAttribute('aria-expanded') === 'false'));
+      assert.equal(await bar.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'La barra espera el fin del desvanecimiento');
+      await bar.waitFor({state:'visible'});
+      await trigger.click();
+      const label = menu.getByText('Evolución', {exact:true});
+      await label.scrollIntoViewIfNeeded();
+      const point = await label.boundingBox();
+      await page.mouse.click(point.x + 12, point.y + point.height / 2);
+      assert.equal(await page.evaluate(() => window.fixturePencilAction), 'Evolución', 'Pulsar sobre el texto activa el botón de Eloísa');
+      await bar.waitFor({state:'visible'});
+      if (width === 1440) {
+        await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
+        await trigger.click();
+        assert.equal(await bar.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'La barra también espera con Eloísa original');
+        await shade.click({position:{x:5,y:5}});
+        await bar.waitFor({state:'visible'});
+        await trigger.click();
+        await page.evaluate(() => {
+          document.querySelector('.fixture-pencil').remove();
+          document.querySelector('.fixture-pencil-shade').remove();
+          window.fichaFixture.refresh();
+        });
+        await bar.waitFor({state:'visible'});
+      }
+    }
+    await page.close();
+  }
+}
+
 await mkdir(directory, {recursive:true});
 const assets = await fichaAssets(revision);
 const browser = await chromium.launch();
 try {
+  await capturePencil(browser, assets, directory);
   const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
