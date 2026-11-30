@@ -7,12 +7,18 @@ import '../../../extension/syslab/lab-result-parser.js';
 import '../../../extension/syslab/lab-viewer.js';
 
 const source = readFileSync('extension/syslab/syslab-bridge.js', 'utf8');
-const readReport = async (input: string | string[]) => {
-  const pages = Array.isArray(input) ? input : [input];
+interface BridgeResponse {
+  ok?: boolean;
+  error?: string;
+  details?: unknown[];
+  exams?: unknown[];
+}
+
+const loadBridge = (pages: string[] = [], page = document) => {
   let listener: (message: unknown, sender: unknown, reply: (value: unknown) => void) => void;
   const context: Record<string, unknown> = {
     HhrLabViewer: (globalThis as typeof globalThis & { HhrLabViewer: unknown }).HhrLabViewer,
-    document,
+    document: page,
     DOMParser,
     location: { href: 'http://10.4.69.90/syslab/' },
     URL,
@@ -44,22 +50,42 @@ const readReport = async (input: string | string[]) => {
   context.self = context;
   context.parent = context;
   vm.runInNewContext(source, context);
-  return new Promise<{ ok?: boolean; error?: string; details?: unknown[] }>(resolve => {
-    listener(
-      {
-        type: 'RAYEN_SYSLAB_READ_DETAILS',
-        rutBody: '11111111',
-        exams: pages.map((_, index) => ({
-          id: String(123 + index),
-          date: '22/10/2026',
-          link: `http://10.4.69.90/syslab/detalleexamenes.php?id=${123 + index}`,
-        })),
-      },
-      {},
-      value => resolve(value as Awaited<ReturnType<typeof readReport>>)
-    );
+  return (message: unknown) =>
+    new Promise<BridgeResponse>(resolve => listener(message, {}, value => resolve(value as BridgeResponse)));
+};
+
+const readReport = (input: string | string[]) => {
+  const pages = Array.isArray(input) ? input : [input];
+  return loadBridge(pages)({
+    type: 'RAYEN_SYSLAB_READ_DETAILS',
+    rutBody: '11111111',
+    exams: pages.map((_, index) => ({
+      id: String(123 + index),
+      date: '22/10/2026',
+      link: `http://10.4.69.90/syslab/detalleexamenes.php?id=${123 + index}`,
+    })),
   });
 };
+
+it('keeps Syslab validation states distinct as ordered tests become available', async () => {
+  const search = (urea: 'P' | 'V') => {
+    const html = `<table class="narrow"><tr>
+      <td><a href="detalleexamenes.php?id=123">123</a></td><td>22/10/2026</td>
+      <td>11.111.111-1</td><td>Paciente de prueba</td><td>HHR</td>
+      <td><table class="mitabla"><tr><td>Creatinina (V)</td><td>Urea (${urea})</td></tr></table></td>
+      </tr></table>`;
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    return loadBridge([], page)({ type: 'RAYEN_SYSLAB_READ_RESULTS', rutBody: '11111111' });
+  };
+  expect(await search('P')).toMatchObject({
+    ok: true,
+    exams: [{ id: '123', exams: ['Creatinina', 'Urea'], validationSignature: 'Creatinina (V)|Urea (P)' }],
+  });
+  expect(await search('V')).toMatchObject({
+    ok: true,
+    exams: [{ id: '123', exams: ['Creatinina', 'Urea'], validationSignature: 'Creatinina (V)|Urea (V)' }],
+  });
+});
 
 describe('Syslab report identity diagnostics through the real bridge', () => {
   it('identifies the order/date and does not accuse a mismatch when the header is absent', async () => {
