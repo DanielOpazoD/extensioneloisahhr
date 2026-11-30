@@ -1,0 +1,28 @@
+/* The Evolución card as a stack of notes (owner, 29-11-2026; ficha/hhr-ficha-evolution-stack.js). Under Eloísa's own
+   note, the earlier ones take the free height of the card, which keeps the height of the handoff and the alerts: a
+   long note leaves them none, a brief one shows two or three. What does not fit fades at the bottom edge; «Ver
+   evoluciones» opens all of them. On the desk, where the card has that height. */
+@media screen and (min-width:1100px) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution[data-hhr-evo-stacked] {
+    display:flex; flex-direction:column;
+    > :not([data-hhr-evo-stack]) { flex:none; }
+    > [data-hhr-evo-stack] {
+      flex:1 1 0; min-block-size:0; overflow:hidden; padding:0 var(--hhr-ficha-inset) 4px;
+      mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+    }
+  }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-evo-stack] {
+    > article { padding-block:8px 6px; border-block-start:1px solid var(--hhr-ficha-line-soft); }
+    header { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-block-end:2px; }
+    strong { color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+    header > span { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+    p {
+      margin:0; color:var(--hhr-ficha-ink); white-space:pre-wrap; overflow-wrap:anywhere;
+      font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
+    }
+  }
+}
+/* Narrower, or printed, the card is Eloísa's note alone. */
+@media not screen, (max-width:1099.98px) {
+  [data-hhr-evo-stack] { display:none; }
+}

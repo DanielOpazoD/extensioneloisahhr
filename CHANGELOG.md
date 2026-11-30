@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.305
+
+- **La tarjeta Evolución muestra más de una evolución** (DEC-023). Mantiene la altura de la entrega de turno más Alertas, pero ya no queda vacía con una nota breve:
+  - arriba, la nota de Eloísa, como siempre;
+  - debajo, la última evolución de la otra profesión: la médica en la ficha de enfermería y la de enfermería en la ficha médica;
+  - después, las anteriores de todas las profesiones, de la más reciente a la más antigua, hasta llenar la altura.
+  - Cada una dice su profesión, «hoy / ayer · hora · Nombre Apellido» y su texto. La que no cabe se desvanece en el borde, y «Ver evoluciones» las abre todas.
+  - Con una nota larga se ve solo la nota, como antes.
+  - Las notas son las mismas que lee «Ver evoluciones» (últimos 14 días), sin los Scores ni las notas tachadas. Se leen una vez por cada nota de la tarjeta y no se escribe nada.
+
 ## 0.48.304
 
 - **Corregido: la Evolución vuelve a tener la altura de la entrega de turno más Alertas.** Una nota breve terminaba antes que las tarjetas de su lado. Lo causó la reducción de `!important` de la 0.48.294: quitó el que estiraba la nota, porque las páginas de prueba tenían una nota larga que ya llenaba la altura. Una verificación nueva prueba con una nota breve sin «Leer más», como las de enfermería.
