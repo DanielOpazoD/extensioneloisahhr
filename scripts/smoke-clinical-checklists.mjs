@@ -300,7 +300,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const bradenText = await ficha.evaluate(() => navigator.clipboard.readText());
-    assert.match(bradenText, /^#EscalaBraden\nBraden adulto\n/);
+    assert.match(bradenText, /^#Escala-Braden-adulto\nFecha: 27-11-2026\nHora: 16:15\n/);
     assert.match(bradenText, /PS 1 · H 1 · A 1 · M 1 · N 1 · F 1/);
     assert.match(bradenText, /Puntaje: 6 \/ 23/);
     await insert.press('Enter');
@@ -342,8 +342,8 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
     const adultFalls = await native.locator('textarea').inputValue();
-    assert.match(adultFalls, /^#EscalaCaidas\nCaídas en adultos\n2026-11-27 /);
-    assert.match(adultFalls, /Puntaje: 4 \/ 30\nRiesgo de caídas según escala: Medio \(medio\)/);
+    assert.match(adultFalls, /^#Escala-Caídas-en-adultos\nFecha: 27-11-2026\nHora: 23:40\n/);
+    assert.match(adultFalls, /\n\nPuntaje: 4 \/ 30\nRiesgo de caídas según escala: Medio\n\nReevaluar: Cada 3 días/);
     await scores.save(native);
 
     await ficha.evaluate(() => {
@@ -358,7 +358,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByText('Total: 7 / 28', { exact: true }).waitFor();
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
-    assert.match(await native.locator('textarea').inputValue(), /^#EscalaBraden\nBraden Q\n2026-11-27 08:15\n/);
+    assert.match(await native.locator('textarea').inputValue(), /^#Escala-Braden-Q\nFecha: 27-11-2026\nHora: 08:15\n/);
     await scores.save(native);
 
     await native.locator('textarea').fill('');
@@ -384,8 +384,8 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const pediatricFalls = await ficha.evaluate(() => navigator.clipboard.readText());
-    assert.match(pediatricFalls, /^#EscalaCaidas\nCaídas pediátricas\n2026-11-27 /);
-    assert.match(pediatricFalls, /Puntaje: 10 \/ 10\nRiesgo de caídas según escala: Alto \(alto\)/);
+    assert.match(pediatricFalls, /^#Escala-Caídas-pediátricas\nFecha: 27-11-2026\nHora: 23:45\n/);
+    assert.match(pediatricFalls, /\n\nPuntaje: 10 \/ 10\nRiesgo de caídas según escala: Alto\n\nReevaluar: Cada día/);
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
     assert.equal(await native.locator('textarea').inputValue(), pediatricFalls);

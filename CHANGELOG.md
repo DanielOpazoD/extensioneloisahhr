@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.309
+
+- **Caídas y Braden usan el mismo formato de evolución.** Cada variante empieza con su propio `#Escala-…`. La fecha, la hora, el puntaje y el riesgo tienen una línea cada uno. Scores lee las valoraciones del formato nuevo y del anterior, incluidas las que solo traen fecha en el formato nuevo.
+
 ## 0.48.308
 
 - **Barra verde del paciente, más clara y con más datos:**

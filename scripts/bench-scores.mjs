@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { fichaAssets, mountFicha } from './ficha-capture-harness.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import '../extension/clinico/clinical-assessment-clock.js';
+import '../extension/clinico/clinical-checklist-note-format.js';
 import '../extension/clinico/clinical-checklist-braden-templates.js';
 import '../extension/clinico/clinical-checklist-braden.js';
 import '../extension/clinico/clinical-checklist-falls.js';

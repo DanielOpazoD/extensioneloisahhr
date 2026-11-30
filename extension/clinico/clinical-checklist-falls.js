@@ -1,9 +1,10 @@
 // Factors and weights: the two HHR falls forms. Age and reassessment: HHR GCL 2.2 v2.0, p. 5.
 (() => {
   'use strict';
-  const { hospitalDateTimeNow, calendarDay, birthDayOf, completedYears, parseValuationStamp, nextValuationDate } =
-    globalThis.HhrClinicalAssessmentClock;
-  const EVOLUTION_HEADING = '#EscalaCaidas';
+  const { hospitalDateTimeNow, calendarDay, birthDayOf, completedYears, nextValuationDate } = globalThis.HhrClinicalAssessmentClock;
+  const { buildHeader, readHeader, buildResultLines, readResult } = globalThis.HhrChecklistNoteFormat;
+  const LEGACY_HEADING = '#EscalaCaidas';
+  const RISK_FIELD = 'Riesgo de caídas';
   const ADULT = 'hhr-caidas-adulto';
   const PEDIATRIC = 'hhr-caidas-pediatrico';
   const OBSERVATIONS = 'Observaciones y medidas preventivas aplicadas:';
@@ -18,7 +19,7 @@
   });
   const yesNo = [['si', 'Sí', 1], ['no', 'No', 0]];
   const templates = [
-    { id: ADULT, title: 'Caídas en adultos', groups: [
+    { id: ADULT, title: 'Caídas en adultos', evolutionHeading: '#Escala-Caídas-en-adultos', groups: [
       group('edad', 'Edad', [
         ['menor-5', 'Menor de 5 años', 3],
         ['mayor-75', 'Mayor de 75 años', 3],
@@ -47,7 +48,7 @@
         ['ninguno', 'Ningún tratamiento de esta lista', 0],
       ], true),
     ] },
-    { id: PEDIATRIC, title: 'Caídas pediátricas', groups: [
+    { id: PEDIATRIC, title: 'Caídas pediátricas', evolutionHeading: '#Escala-Caídas-pediátricas', groups: [
       group('edad', 'Edad', [
         ['recien-nacido-lactante-menor', 'Recién nacido o lactante menor', 2],
         ['lactante-mayor-preescolar', 'Lactante mayor o preescolar', 3],
@@ -110,29 +111,22 @@
   }
 
   const optionText = option => option.description + ' (' + option.points + ')';
-  const scoreText = score => [
-    ...score.groups.map(({ label, options }) => label + ': ' + options.map(optionText).join(' · ')),
-    `Puntaje: ${score.points} / ${score.maximum}`,
-    `Riesgo de caídas según escala: ${score.riskLabel} (${score.risk})`,
-  ];
+  const groupLines = score => score.groups.map(({ label, options }) => label + ': ' + options.map(optionText).join(' · '));
   const reassessmentText = score => `Reevaluar: ${score.cadence.label} (o antes si cambia la condición clínica).`;
 
   function buildEvolutionText(template, answers) {
-    const stamp = answers.fecha + ' ' + answers.hora;
     const score = evaluate(template, answers);
-    if (!score.risk || !parseValuationStamp(stamp)) return '';
+    const header = buildHeader(template, answers.fecha, answers.hora);
+    if (!score.risk || !header) return '';
     const observations = String(answers.observaciones || '').trim();
-    return [EVOLUTION_HEADING, template.title, stamp, ...scoreText(score), reassessmentText(score),
+    return [...header, ...groupLines(score), '', ...buildResultLines(score, RISK_FIELD), '', reassessmentText(score),
       ...(observations ? [OBSERVATIONS + ' ' + observations] : [])].join('\n');
   }
 
   function parse(text, note = {}) {
-    if (typeof text !== 'string' || !text.startsWith(EVOLUTION_HEADING)) return null;
-    const [heading, scale, dated, ...body] = text.split(/\r?\n/)
-      .map(line => line.trim().replace(/[\t\u00a0 ]+/g, ' ')).filter(Boolean);
-    const template = templates.find(item => item.title === scale);
-    const valuation = parseValuationStamp(dated);
-    if (heading !== EVOLUTION_HEADING || !template || !valuation) return null;
+    const header = readHeader(text, templates, LEGACY_HEADING);
+    if (!header) return null;
+    const { template, valuation, body, legacy } = header;
 
     const answers = {};
     for (const [index, section] of template.groups.entries()) {
@@ -144,15 +138,15 @@
       answers[section.id] = section.multiple ? choices : choices[0];
     }
     const score = evaluate(template, answers);
-    if (!score.risk) return null;
-    const expected = [...scoreText(score), reassessmentText(score)];
-    if (expected.some((line, index) => line !== body[index])) return null;
-    if (body.length > expected.length && !body[expected.length].startsWith(OBSERVATIONS + ' ')) return null;
+    if (!score.risk || groupLines(score).some((line, index) => line !== body[index])) return null;
+    const [total, risk, reassessment, detail] = body.slice(template.groups.length);
+    const result = readResult(total, risk, score, RISK_FIELD, legacy);
+    if (!result || reassessment !== reassessmentText(score) || (detail && !detail.startsWith(OBSERVATIONS + ' '))) return null;
     return {
-      scale, valuation, points: score.points, maximum: score.maximum, risk: score.riskLabel,
+      scale: template.title, valuation, ...result,
       nextDate: note.crossedOut || note.archived ? null : nextValuationDate(valuation.date, score.cadence.days),
     };
   }
 
-  globalThis.HhrChecklistFalls = Object.freeze({ EVOLUTION_HEADING, templates, templateFor, eligibility, evaluate, buildEvolutionText, parse });
+  globalThis.HhrChecklistFalls = Object.freeze({ templates, templateFor, eligibility, evaluate, buildEvolutionText, parse });
 })();

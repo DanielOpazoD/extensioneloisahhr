@@ -2,7 +2,8 @@
 (root => {
   'use strict';
   const { hospitalDateTimeNow, calendarDay, birthDayOf, completedYears } = root.HhrClinicalAssessmentClock;
-  const EVOLUTION_HEADING = '#EscalaBraden';
+  const { buildHeader, buildResultLines } = root.HhrChecklistNoteFormat;
+  const RISK_FIELD = 'Riesgo de LPP';
   const ADULT_ID = 'hhr-lpp-braden-adulto';
   const PEDIATRIC_ID = 'hhr-lpp-braden-q';
   const DEFAULT_CARE_PLANS = Object.freeze({
@@ -182,15 +183,17 @@
     const notes = String(answers?.piel || '').trim();
     const observations = notes ? ['Observaciones de piel e intervenciones: ' + notes] : [];
     const standalone = root.HhrBradenTemplates?.includes(template);
+    const header = standalone
+      ? buildHeader(template, fecha, hora, authorName)
+      : ['Valoración de riesgo de lesiones por presión · ' + template.title, `${fecha} ${hora} · ${authorName || 'Evaluador'}`];
+    if (!header) return '';
     const lines = [
-      ...(standalone ? [EVOLUTION_HEADING] : []),
-      standalone ? template.title : 'Valoración de riesgo de lesiones por presión · ' + template.title,
-      `${fecha} ${hora}` + (standalone && !authorName ? '' : ' · ' + (authorName || 'Evaluador')),
+      ...header,
       'Subpuntajes: ' + summary.subscores.map(item => `${item.code} ${item.points}`).join(' · '),
       ...summary.subscores.map(item => `${item.label}: ${item.value}`),
-      ...(!standalone ? observations : []),
-      `Puntaje: ${summary.points} / ${summary.maximum}`,
-      `Riesgo de LPP según escala: ${summary.riskLabel} (${summary.risk})`,
+      ...(standalone ? [''] : observations),
+      ...buildResultLines(summary, RISK_FIELD, !standalone),
+      ...(standalone ? [''] : []),
       `Reevaluar: ${summary.reassess} (o antes ante cambios en la condición clínica).`,
       ...(summary.carePlan.length
         ? ['Cuidados planeados según riesgo:', ...summary.carePlan.map(item => '• ' + item)]
@@ -374,7 +377,7 @@
   }
 
   root.HhrChecklistBraden = Object.freeze({
-    EVOLUTION_HEADING,
+    RISK_FIELD,
     REASSESS_BY_RISK,
     calendarDay,
     isBundledBraden,

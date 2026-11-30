@@ -18,7 +18,7 @@ export async function mockSavedChecklistScores(page, worker) {
     assert.equal(request.method(), 'POST');
     const { episode, note } = request.postDataJSON();
     assert.match(episode, /^\d+$/);
-    assert.match(note, /^#Escala(?:Braden|Caidas)\n/);
+    assert.match(note, /^#Escala-(?:Braden-(?:adulto|Q)|Caídas-(?:en-adultos|pediátricas))\nFecha: \d{2}-\d{2}-\d{4}\n/);
     const notes = history[episode] ??= [entry(1, narrative)];
     notes.push(entry(notes.length + 1, note));
     await route.fulfill({ status: 201, json: { saved: true } });
