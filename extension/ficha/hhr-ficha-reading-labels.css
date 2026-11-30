@@ -129,7 +129,7 @@
      records keep their original flow. Both sections read their entries as one row (owner, 29-11-2026). */
   html[data-hhr-ficha-theme="compact"] :is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root > [data-hhr-entry-row] {
     display:grid; align-items:start; min-height:0; margin:0; padding-inline:0;
-    + [data-hhr-entry-row] { border-block-start:1px solid #e1e9e6; }
+    + [data-hhr-entry-row] { border-block-start:1px solid var(--hhr-ficha-line-soft); }
     > .MuiStack-root > * { margin:0; min-width:0; }
     .MuiIconButton-sizeSmall { padding:3px; min-height:24px; min-width:24px; }
     /* How long ago sits at the end of the row, before its action, in both cards (owner, 29-11-2026). */
@@ -177,7 +177,7 @@
       > :first-child { min-width:0; }
       > :last-child {
         min-width:0; margin:0 !important; box-sizing:border-box;
-        padding-inline-start:12px; border-inline-start:1px solid #d6e4df;
+        padding-inline-start:12px; border-inline-start:1px solid var(--hhr-ficha-line);
       }
     }
   }
