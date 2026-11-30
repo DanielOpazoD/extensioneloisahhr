@@ -1,0 +1,67 @@
+// Shared plain-text fields for scored evolution notes. Scale models validate the clinical details.
+(() => {
+  'use strict';
+  const { calendarDay, parseValuationStamp } = globalThis.HhrClinicalAssessmentClock;
+
+  function buildHeader(template, date, time, author) {
+    const stamp = parseValuationStamp(`${date} ${time}`);
+    if (!stamp) return null;
+    const displayDate = stamp.date.split('-').reverse().join('-');
+    return [template.evolutionHeading, 'Fecha: ' + displayDate, 'Hora: ' + stamp.time,
+      ...(author ? ['Evaluador: ' + author] : [])];
+  }
+
+  function readHeader(text, templates, legacyHeading) {
+    if (typeof text !== 'string' || !text.startsWith('#Escala')) return null;
+    const lineEnd = text.search(/[\r\n]/);
+    if (lineEnd < 0) return null;
+    const heading = text.slice(0, lineEnd).trimEnd().normalize('NFC');
+    const legacy = heading === legacyHeading;
+    const template = templates.find(item => item.evolutionHeading === heading);
+    if (!template && !legacy) return null;
+
+    const lines = text.slice(lineEnd).normalize('NFC').split(/\r\n?|\n/)
+      .map(line => line.trim().replace(/[\t\u00a0\u202f ]+/g, ' ')).filter(Boolean);
+    if (legacy) {
+      const [scale, stamp, ...body] = lines;
+      const previousTemplate = templates.find(item => item.title === scale);
+      const valuation = parseValuationStamp(stamp);
+      return previousTemplate && valuation ? { template: previousTemplate, valuation, body, legacy } : null;
+    }
+
+    const [dateLine, ...body] = lines;
+    const [, day, month, year] = /^Fecha: ?(\d{2})-(\d{2})-(\d{4})$/.exec(dateLine || '') || [];
+    if (!year) return null;
+    const date = `${year}-${month}-${day}`;
+    const timeLine = body[0]?.startsWith('Hora:') ? body.shift() : '';
+    const valuation = timeLine
+      ? parseValuationStamp(date + ' ' + timeLine.slice('Hora:'.length).trim())
+      : calendarDay(date) && { date, time: '' };
+    if (!valuation) return null;
+    if (body[0]?.startsWith('Evaluador: ')) body.shift();
+    return { template, valuation, body, legacy };
+  }
+
+  const riskValue = (score, legacy) => legacy ? `${score.riskLabel} (${score.risk})` : score.riskLabel;
+
+  function buildResultLines(score, riskField, legacy = false) {
+    return [
+      `Puntaje: ${score.points} / ${score.maximum}`,
+      `${riskField} según escala: ${riskValue(score, legacy)}`,
+    ];
+  }
+
+  function readResult(totalLine, riskLine, score, riskField, legacy) {
+    const match = /^Puntaje: ?(\d+) *\/ *(\d+)$/.exec(totalLine || '');
+    if (!match) return null;
+    const points = Number(match[1]);
+    const maximum = Number(match[2]);
+    if (points !== score.points || maximum !== score.maximum) return null;
+    const severity = riskValue(score, legacy);
+    if (riskLine !== `${riskField} según escala: ${severity}` &&
+        (legacy || riskLine !== `${riskField}: ${severity}`)) return null;
+    return { points, maximum, risk: score.riskLabel };
+  }
+
+  globalThis.HhrChecklistNoteFormat = Object.freeze({ buildHeader, readHeader, buildResultLines, readResult });
+})();

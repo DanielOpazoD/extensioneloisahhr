@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../../../extension/clinico/clinical-assessment-clock.js';
+import '../../../extension/clinico/clinical-checklist-note-format.js';
 import '../../../extension/clinico/clinical-checklist-braden-templates.js';
 import '../../../extension/clinico/clinical-checklist-braden.js';
 import '../../../extension/clinico/clinical-braden-notes.js';
@@ -48,16 +49,34 @@ describe('Scores de las evoluciones Braden', () => {
     const valid = note(0, 6, '2026-11-27', '16:00');
     for (const invalid of [
       'Evolución clínica\n' + valid,
-      valid.replace('#EscalaBraden', '#EscalaBraden v1'),
-      valid.replace('2026-11-27', '2026-02-30'),
+      valid.replace('#Escala-Braden-adulto', '#Escala-Braden-adulto v1'),
+      valid.replace('27-11-2026', '30-02-2026'),
       valid.replace('16:00', '24:00'),
       valid.replace('F 1', 'F 4'),
       valid.replace('· F 1', ''),
       valid.replace('Puntaje: 6 / 23', 'Puntaje: 7 / 23'),
-      valid.replace('Alto (alto)', 'Moderado (moderado)'),
+      valid.replace('según escala: Alto', 'según escala: Moderado'),
       valid + '\nEvolución narrativa de la simulación.',
       valid.split('\n').slice(0, 5).join('\n'),
     ]) expect(parse(invalid)).toBeNull();
+  });
+
+  it('sigue leyendo Braden con el encabezado anterior y su fecha con evaluador', () => {
+    const previous = [
+      '#EscalaBraden', 'Braden adulto', '2026-11-27 16:00 · Evaluador de prueba',
+      'Subpuntajes: PS 1 · H 1 · A 1 · M 1 · N 1 · F 1',
+      'PS · Percepción sensorial: 1 · Completamente limitada',
+      'H · Humedad: 1 · Constantemente húmeda', 'A · Actividad: 1 · Postrado en cama',
+      'M · Movilidad: 1 · Completamente inmóvil', 'N · Nutrición: 1 · Muy deficiente',
+      'F · Fricción y cizalla: 1 · Problema',
+      'Puntaje: 6 / 23', 'Riesgo de LPP según escala: Alto (alto)',
+      'Reevaluar: Cada 24 h (o antes ante cambios en la condición clínica).',
+      'Cuidados planeados según riesgo:', '• Cuidados de prueba.',
+    ].join('\n');
+    expect(parse(previous)).toEqual({
+      scale: 'Braden adulto', valuation: { date: '2026-11-27', time: '16:00' },
+      points: 6, maximum: 23, risk: 'Alto', nextDate: '2026-11-28',
+    });
   });
 
   it('reconstruye las notas tachadas y archivadas sin agendar otra valoración', () => {

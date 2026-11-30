@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/hhr-origin-policy.js';
 import '../../../extension/clinico/clinical-checklist-evolution.js';
 import '../../../extension/clinico/clinical-assessment-clock.js';
+import '../../../extension/clinico/clinical-checklist-note-format.js';
 import '../../../extension/clinico/clinical-checklist-braden-templates.js';
 import '../../../extension/clinico/clinical-checklist-braden.js';
 import '../../../extension/clinico/clinical-checklist-broker.js';
@@ -50,8 +51,8 @@ it('inserta una valoración Braden dedicada sin duplicarla ni alterar una nota n
   const editor = document.querySelector('textarea');
   const entered = vi.fn();
   editor.addEventListener('input', entered);
-  const heading = '#EscalaBraden';
-  const text = heading + '\nBraden Q\nPuntaje: 16 / 28';
+  const heading = '#Escala-Braden-Q';
+  const text = heading + '\nFecha: 27-11-2026\nPuntaje: 16 / 28';
   const { insertStandalone } = globalThis.HhrChecklistEvolution;
   expect(insertStandalone(text, heading)).toBe(false);
   expect(editor.value).toBe('Nota previa');
@@ -78,9 +79,9 @@ it('elige Braden Q recién a los 30 días y Braden adulto desde el cumpleaños 1
 });
 
 it.each([
-  { index: 0, title: 'Braden adulto', minimum: 6, maximum: 23, high: 12, moderate: 15 },
-  { index: 1, title: 'Braden Q', minimum: 7, maximum: 28, high: 16, moderate: 21 },
-])('calcula y genera la nota legible para $title', ({ index, title, minimum, maximum, high, moderate }) => {
+  { index: 0, title: 'Braden adulto', heading: '#Escala-Braden-adulto', minimum: 6, maximum: 23, high: 12, moderate: 15 },
+  { index: 1, title: 'Braden Q', heading: '#Escala-Braden-Q', minimum: 7, maximum: 28, high: 16, moderate: 21 },
+])('calcula y genera la nota legible para $title', ({ index, heading, minimum, maximum, high, moderate }) => {
   const { evaluateDraft, buildDraftEvolutionText } = globalThis.HhrChecklistBraden;
   const template = globalThis.HhrBradenTemplates[index];
   const answers = { fecha: '2026-11-27', hora: '16:00' };
@@ -98,9 +99,9 @@ it.each([
     const risk = total <= high ? 'alto' : total <= moderate ? 'moderado' : 'bajo';
     expect(evaluateDraft(template, answers)).toMatchObject({ complete: true, points: total, maximum, risk });
     const text = buildDraftEvolutionText(template, answers);
-    expect(text.split('\n').slice(0, 3)).toEqual(['#EscalaBraden', title, '2026-11-27 16:00']);
-    expect(text).toContain('Puntaje: ' + total + ' / ' + maximum);
-    expect(text).toContain('(' + risk + ')');
+    expect(text.split('\n').slice(0, 3)).toEqual([heading, 'Fecha: 27-11-2026', 'Hora: 16:00']);
+    const riskLabel = { alto: 'Alto', moderado: 'Moderado', bajo: 'Bajo' }[risk];
+    expect(text).toContain(`\n\nPuntaje: ${total} / ${maximum}\nRiesgo de LPP según escala: ${riskLabel}\n\nReevaluar: `);
   }
 });
 

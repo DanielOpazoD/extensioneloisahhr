@@ -27,6 +27,7 @@
     scaleGroup: 'braden',
     ageRangeLabel: '≥15 años | Total: 6-23',
     title: 'Braden adulto',
+    evolutionHeading: '#Escala-Braden-adulto',
     riskBands: { highMax: 12, moderateMax: 15 },
     fields: [
       scored('percepcion', 'PS', 'PS · Percepción sensorial', [
@@ -73,6 +74,7 @@
     scaleGroup: 'braden',
     ageRangeLabel: '30 días a <15 años | Total: 7-28',
     title: 'Braden Q',
+    evolutionHeading: '#Escala-Braden-Q',
     riskBands: { highMax: 16, moderateMax: 21 },
     fields: [
       scored('percepcion', 'PS', 'PS · Percepción sensorial', [

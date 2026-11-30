@@ -388,7 +388,6 @@
     const validate = isBraden
       ? identity => validateBradenAge(state, identity)
       : identity => validateFallsAge(state, template, identity);
-    const model = isBraden ? braden : falls;
     try {
       validate(state.catalog);
       const missing = isBraden ? missingRequiredDimension(template, state.answers) : falls.evaluate(template, state.answers).missing;
@@ -412,7 +411,7 @@
           : 'Selecciona el texto de la vista previa para copiarlo.');
       } else {
         status('Comprobando el episodio en Eloísa…');
-        if (!(await transcribe(state, {text, heading: model.EVOLUTION_HEADING, validate})) && current(state)) {
+        if (!(await transcribe(state, {text, heading: template.evolutionHeading, validate})) && current(state)) {
           status('Abre una evolución nueva y vacía para insertar la pauta. También puedes copiar el texto.');
         }
       }

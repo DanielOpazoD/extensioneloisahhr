@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../../../extension/clinico/clinical-assessment-clock.js';
+import '../../../extension/clinico/clinical-checklist-note-format.js';
 import '../../../extension/clinico/clinical-checklist-falls.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 
@@ -51,7 +52,7 @@ describe('pautas de caídas de HHR', () => {
   ].map(([template, answers, points, risk, next]) => ({ title: template.title, template, answers, points, risk, next })))
   ('$title conserva los cortes y la próxima valoración con $points puntos', ({ template, answers, points, risk, next }) => {
     const text = buildEvolutionText(template, answers);
-    expect(text.split('\n').slice(0,3)).toEqual(['#EscalaCaidas', template.title, fecha + ' ' + hora]);
+    expect(text.split('\n').slice(0, 3)).toEqual([template.evolutionHeading, 'Fecha: 27-11-2026', 'Hora: 16:30']);
     expect(parse(text)).toMatchObject({ points, risk, nextDate: next });
   });
 
@@ -87,13 +88,59 @@ describe('pautas de caídas de HHR', () => {
     expect(parse(text, { archived: true }).nextDate).toBeNull();
     expect(parse(text, { crossedOut: true }).nextDate).toBeNull();
     for (const invalid of [
-      '#EscalaCaidas', '#EscalaCaidas\nCaídas en adultos',
+      '#EscalaCaidas', '#EscalaCaidas\nCaídas en adultos', '#Escala-Caídas-en-adultos\nFecha: 27-11-2026',
       'Narrativa clínica\n' + text, text + '\nPárrafo nuevo sin relación.',
       text.replace('Puntaje: 0 / 30', 'Puntaje: 8 / 30'),
-      text.replace('Bajo (bajo)', 'Alto (alto)'),
+      text.replace('Puntaje: 0 / 30', 'Puntaje: 0 / 10'),
+      text.replace('según escala: Bajo', 'según escala: Alto'),
+      text.replace('Fecha: 27-11-2026', 'Fecha: 30-02-2026'),
+      text.replace('Hora: 16:30', 'Hora: 24:00'),
+      text.replace('#Escala-Caídas-en-adultos', '#Escala-Caídas-pediátricas'),
+      text.replace('Reevaluar: Cada 7 días', 'Reevaluar: Cada día'),
       text.replace('Ningún factor de esta lista (0)', 'Alteración de conciencia (2)'),
       text.replace('Ningún tratamiento de esta lista (0)', 'Hipotensores (1) · Hipotensores (1)'),
     ]) expect(parse(invalid)).toBeNull();
+  });
+
+  it('genera el ejemplo de caídas en adultos y lee la fecha aunque la nota no incluya hora (DEC-024)', () => {
+    const example = [
+      '#Escala-Caídas-en-adultos',
+      'Fecha: 29-11-2026',
+      'Edad: Sin puntaje por edad (0)',
+      'Factores de riesgo: Alteración del aparato locomotor (2) · Trastornos psíquicos o mentales (3) · Alteración de conciencia (1) · ' +
+        'Agitación psicomotora (3) · Alteración de la audición o equilibrio (1) · Deterioro visual (1)',
+      'Tratamiento farmacológico: Depresión del SNC (2) · Otros (1)',
+      '',
+      'Puntaje: 14 / 30',
+      'Riesgo de caídas según escala: Alto',
+      '',
+      'Reevaluar: Cada día (o antes si cambia la condición clínica).',
+    ].join('\n');
+    const generated = buildEvolutionText(adult, {
+      ...adultBase, fecha: '2026-11-29',
+      factores: ['locomotor', 'psiquicos', 'conciencia', 'agitacion', 'audicion', 'visual'],
+      farmacos: ['snc', 'otros'],
+    });
+    expect(generated).toBe(example.replace('Fecha: 29-11-2026', 'Fecha: 29-11-2026\nHora: 16:30'));
+    const result = {
+      scale: 'Caídas en adultos', valuation: { date: '2026-11-29', time: '' },
+      points: 14, maximum: 30, risk: 'Alto', nextDate: '2026-11-30',
+    };
+    expect(parse(example)).toEqual(result);
+    expect(parse(example.replace('Riesgo de caídas según escala:', 'Riesgo de caídas:').replaceAll('\n', '\r\n'))).toEqual(result);
+  });
+
+  it('sigue leyendo una nota guardada con el encabezado anterior', () => {
+    const previous = [
+      '#EscalaCaidas', 'Caídas pediátricas', '2026-11-27 16:30', 'Edad: Escolar (1)',
+      'Antecedentes de caídas previas: No (0)', 'Antecedentes: Sin antecedentes (0)', 'Compromiso de conciencia: No (0)',
+      'Puntaje: 1 / 10', 'Riesgo de caídas según escala: Bajo (bajo)',
+      'Reevaluar: Cada 7 días (o antes si cambia la condición clínica).',
+    ].join('\n');
+    expect(parse(previous)).toEqual({
+      scale: 'Caídas pediátricas', valuation: { date: fecha, time: hora },
+      points: 1, maximum: 10, risk: 'Bajo', nextDate: '2026-12-04',
+    });
   });
 
   it('da la misma fecha de reevaluación para distintas horas del mismo día', () => {
