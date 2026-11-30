@@ -3,14 +3,19 @@
  * one line, the RUN, the bed and the admission. The RUN is copied with a click (or Enter), and says «Copiado».
  *
  * Read on saved pages (29-11-2026, structure only): the toolbar holds the name in its first stack, then stacks of
- * pairs «label» «: value» (RUN, Diagnóstico, Ubicación, Fecha de Ingreso, Horas). Only attributes on Eloísa's nodes,
+ * pairs «label» «: value» (RUN, Diagnóstico, Ubicación, Fecha de Ingreso, Horas). In Gestión de cuidados the first is
+ * «Número de Identificación» and the time is «Días» (read on the page 29-11-2026). That number can be a passport: it is
+ * copied as written and is never read as a RUN (AGENTS.md). Only attributes on Eloísa's nodes,
  * read by ficha/hhr-ficha-patient-bar.css; no node is added. The diagnosis keeps its own mark (hidden, as before).
  */
 (() => {
   'use strict';
   if (globalThis.HhrFichaPatientBar) return;
   const PATIENT = globalThis.HhrEloisaMap.select.barPatient;
-  const FIELDS = new Map([['run', 'run'], ['ubicacion', 'location'], ['fecha de ingreso', 'admission'], ['horas', 'hours'], ['edad', 'age']]);
+  const FIELDS = new Map([['run', 'run'], ['numero de identificacion', 'id'], ['ubicacion', 'location'], ['fecha de ingreso', 'admission'],
+    ['horas', 'hours'], ['dias', 'days'], ['edad', 'age']]);
+  // What a click copies, and what it says it copies.
+  const COPIED = new Map([['run', 'Copiar RUN'], ['id', 'Copiar identificación']]);
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
   const valueOf = span => String(span?.textContent || '').replace(/^\s*:\s*/, '').trim();
   const marks = globalThis.HhrFichaMarks.owner('patient-bar');
@@ -26,10 +31,10 @@
         const value = label.nextElementSibling;
         if (!field || !value || !valueOf(value)) continue;
         set(label.parentElement, 'data-hhr-bar-field', field);
-        if (field === 'run') {
+        if (COPIED.has(field)) {
           set(value, 'role', 'button');
           set(value, 'tabindex', '0');
-          set(value, 'title', 'Copiar RUN');
+          set(value, 'title', COPIED.get(field));
           set(value, 'data-hhr-copy-run', '');
         }
       }

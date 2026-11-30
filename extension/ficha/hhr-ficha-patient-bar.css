@@ -15,7 +15,7 @@
       > span { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap; }
       > span:first-child { opacity:.78; }
     }
-    [data-hhr-bar-field]:not([data-hhr-bar-field="run"])::before { content:'·' / ''; margin-inline-end:6px; opacity:.6; }
+    [data-hhr-bar-field]:not([data-hhr-bar-field="run"],[data-hhr-bar-field="id"])::before { content:'·' / ''; margin-inline-end:6px; opacity:.6; }
     [data-hhr-copy-run] {
       border-radius:3px; cursor:copy; text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px;
       &:hover { text-decoration-style:solid; }
