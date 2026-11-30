@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.294
+
+- **Sin cambios visibles.** Es un cambio interno: 108 `!important` menos en tres hojas más de la ficha.
+  - `hhr-ficha-order-details.css`: de 18 a 0.
+  - `hhr-ficha-reading-labels.css`: de 48 a 18.
+  - `hhr-ficha-round-layout.css`: de 92 a 38.
+  - Se eligieron con el mismo método de la 0.48.293.
+  - En la ronda se repusieron 4 líneas: las necesitan las capturas de la carga y de la ronda médica (escritorio, lectura e ingreso), páginas que la medición no dibuja.
+
 ## 0.48.293
 
 - **Sin cambios visibles.** Es un cambio interno: 82 `!important` menos en dos hojas de la ficha.

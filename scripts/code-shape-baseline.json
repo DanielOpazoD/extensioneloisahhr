@@ -159,7 +159,6 @@
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
-  "important": 18,
   "has": 1
  },
  "ficha/hhr-ficha-patient-switcher.css": {
@@ -173,7 +172,7 @@
  },
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 6,
-  "important": 48,
+  "important": 18,
   "has": 21
  },
  "ficha/hhr-ficha-reading-labels.js": {
@@ -184,8 +183,8 @@
   "wide": 5
  },
  "ficha/hhr-ficha-round-layout.css": {
-  "wide": 10,
-  "important": 92,
+  "wide": 9,
+  "important": 38,
   "fakeIds": 4,
   "has": 26
  },
