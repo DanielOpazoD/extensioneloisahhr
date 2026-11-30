@@ -18,10 +18,18 @@
     .replace(/<br(?:\s[^<>]*)?\/?>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n').replace(MARKUP, '')
     .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, entity => ENTITIES[entity])
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const comparable = text => readable(text).normalize('NFC').replace(/\s+/g, ' ').trim();
+  function previewOf(node) {
+    const rendered = comparable(node.innerHTML), plain = comparable(node.textContent);
+    const ellipsis = /(?:\.{3}|…)$/;
+    const prefix = ellipsis.test(rendered) ? rendered.replace(ellipsis, '').trimEnd() : '';
+    return { rendered, plain, prefix: prefix.length >= 30 ? prefix : '' };
+  }
   const roleOf = note => note.role || 'Sin profesión';
   // An archived note reads like any other: no tag, no paler text (owner, 28-11-2026). Crossed out still says so.
   const flagsOf = note => [[note.crossedOut, 'Tachada'], [note.amended, 'Enmendada']];
   const scoreColumns = ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración'];
+  const professionalColumn = 'Profesional';
   const hospitalDay = () => globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
   const asTime = ({date, time}) => {
     const node = Object.assign(el('time'), {dateTime: date + (time ? 'T' + time : '')});
@@ -56,15 +64,16 @@
     return { evolutions, scores };
   }
 
-  function scoresTable({ caption = 'Valoraciones del episodio', origin = false } = {}) {
+  function scoresTable({ professional = false } = {}) {
     const table = el('table', 'hhr-scores-table');
     table.setAttribute('role', 'table');
-    table.createCaption().textContent = caption;
+    if (professional) table.setAttribute('aria-label', 'Instrumentos de evaluación');
+    else table.createCaption().textContent = 'Valoraciones del episodio';
     const head = table.createTHead();
     head.setAttribute('role', 'rowgroup');
     const header = head.insertRow();
     header.setAttribute('role', 'row');
-    const columns = origin ? [...scoreColumns, 'Origen'] : scoreColumns;
+    const columns = professional ? [...scoreColumns, professionalColumn] : scoreColumns;
     for (const label of columns) {
       const column = Object.assign(el('th', '', label), { scope: 'col' });
       column.setAttribute('role', 'columnheader');
@@ -74,7 +83,7 @@
     return table;
   }
 
-  function scoreRow(score, index, openNote, today, origin = false) {
+  function scoreRow(score, index, openNote, today, professional = false) {
     const row = el('tr');
     row.setAttribute('role', 'row');
     const name = Object.assign(el('th'), { scope: 'row' });
@@ -97,10 +106,10 @@
     const due = row.insertCell();
     due.append(score.nextDate ? asTime({date: score.nextDate}) : '—');
     if (score.nextDate === today) due.append(' ', el('span', 'hhr-score-today', 'Reevaluar hoy'));
-    if (origin) row.insertCell().textContent = roleOf(score.note);
+    if (professional) row.insertCell().textContent = score.note.author || '—';
     for (const [column, cell] of [...row.cells].slice(1).entries()) {
       cell.setAttribute('role', 'cell');
-      if (origin) cell.dataset.label = scoreColumns[column + 1] || 'Origen';
+      if (professional) cell.dataset.label = scoreColumns[column + 1] || professionalColumn;
     }
     return row;
   }
@@ -354,5 +363,5 @@
       refresh(encounter) { if (dialog && encounter !== episode) close(); },
     };
   }
-  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable, partition, scoresTable, scoreRow, hospitalDay });
+  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable, comparable, previewOf, partition, scoresTable, scoreRow, hospitalDay });
 })();

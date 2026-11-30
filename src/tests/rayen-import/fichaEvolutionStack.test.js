@@ -2,6 +2,8 @@
 // The Evolución card as a stack of notes (owner, 29-11-2026): under Eloísa's note, the other profession's last one,
 // then the earlier ones of every profession, the latest first.
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 import '../../../extension/ficha/hhr-ficha-evolution-stack.js';
 
@@ -15,25 +17,27 @@ const notes = [
   note('2', '27-11-2026', '08:00', 'Médico', 'Pedro Moreno', 'Nota tachada.', { crossedOut: true }),
   note('1', '26-11-2026', '08:00', 'Médico', 'Ana Rojas', 'Evolución médica anterior.'),
 ];
-const evolutions = () => globalThis.HhrFichaEvolutionReader.partition(notes).evolutions;
+const evolutions = () => globalThis.HhrFichaEvolutionReader.partition(notes).evolutions.filter(item => !item.crossedOut);
 afterEach(() => { document.body.replaceChildren(); history.replaceState(null, '', '/'); vi.useRealTimers(); });
 
-it('en enfermería: primero la última médica, después las anteriores; sin la nota de la tarjeta ni las tachadas (DEC-023)', () => {
-  const chosen = stack.choose(evolutions(), { nursing: true, shown: { time: '22:13', author: 'Constanza Salinas' } });
-  expect(chosen.map(item => item.id)).toEqual(['4', '5', '3', '1']);
+it('en enfermería: la nota actual precede a la última médica y las demás (DEC-023)', () => {
+  const valid = evolutions();
+  const chosen = stack.choose(valid, { nursing: true, primary: valid[0] });
+  expect(chosen.map(item => item.id)).toEqual(['6', '4', '5', '3', '1']);
 });
 
 it('en la ficha médica: primero la última de enfermería', () => {
-  const chosen = stack.choose(evolutions(), { nursing: false, shown: { time: '12:10', author: 'Pedro Moreno' } });
-  expect(chosen.map(item => item.id)).toEqual(['6', '5', '3', '1']);
+  const valid = evolutions();
+  const chosen = stack.choose(valid, { nursing: false, primary: valid.find(item => item.id === '4') });
+  expect(chosen.map(item => item.id)).toEqual(['4', '6', '5', '3', '1']);
 });
 
-it('pone la pila bajo la nota de Eloísa, con el cargo, el día y el autor, y la retira al salir', async () => {
+it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir (DEC-031)', async () => {
   vi.useFakeTimers({ now: Date.parse('2026-11-30T03:00:00Z'), toFake: ['Date'] });
   history.replaceState(null, '', '/dashboard/encounter-list-nurse/7');
   document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
-    '<div class="MuiCardHeader-root"><span data-hhr-update-label="hoy · 22:13 · Constanza Salinas"></span></div>' +
-    '<div class="MuiCardContent-root"><p>Nota de enfermería de hoy.</p></div></div></section></div></main>';
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader" data-hhr-update-label="hoy · 22:13 · Constanza Salinas"></span></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Nota de enfermería de hoy.</p></div></div></section></div></main>';
   const readNotes = vi.fn(async () => ({ ok: true, encId: '7', notes }));
   const view = stack.create({ readNotes });
   view.refresh('7');
@@ -42,14 +46,25 @@ it('pone la pila bajo la nota de Eloísa, con el cargo, el día y el autor, y la
   const card = document.getElementById('evolution');
   expect(card.hasAttribute('data-hhr-evo-stacked')).toBe(true);
   expect(card.lastElementChild.matches('[data-hhr-evo-stack]')).toBe(true);
-  const first = document.querySelector('[data-hhr-evo-stack] article');
-  expect([first.querySelector('strong').textContent, first.querySelector('header > span').textContent, first.querySelector('p').textContent])
-    .toEqual(['Médico', 'hoy · 12:10 · Pedro Moreno', 'Evolución médica de hoy.']);
+  const rows = [...card.querySelectorAll('[data-hhr-evo-stack] article')].map(item =>
+    [item.querySelector('strong').textContent, item.querySelector('header > span').textContent, item.querySelector('p').textContent]);
+  expect(rows.slice(0, 2)).toEqual([
+    ['Enfermería', 'hoy · 22:13 · Constanza Salinas', 'Nota de enfermería de hoy.'],
+    ['Médico', 'hoy · 12:10 · Pedro Moreno', 'Evolución médica de hoy.'],
+  ]);
+  const preview = card.querySelector('.MuiCardContent-root p');
+  expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  expect(rows.some(row => row[2] === 'Nota tachada.')).toBe(false);
   // One read for the note of the card.
   view.refresh('7');
   expect(readNotes).toHaveBeenCalledTimes(1);
+  // A new native note can appear before its history row. Keep it even with a matching time and author.
+  preview.textContent = 'Nota nueva pendiente de aparecer en el historial.';
+  view.refresh('7');
+  expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(false);
   view.refresh(null);
   expect(document.querySelector('[data-hhr-evo-stack],[data-hhr-evo-stacked]')).toBeNull();
+  expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(false);
 });
 
 it('una lectura fallida no dibuja nada', async () => {

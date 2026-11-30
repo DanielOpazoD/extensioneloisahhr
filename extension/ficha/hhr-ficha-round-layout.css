@@ -298,7 +298,7 @@
          place for every patient with a short one. A longer note takes the room it needs, up to what the
          window leaves between the heading of the ficha and the signs, which stay on the first screen, and
          scrolls inside beyond that. Its actions are in the card's heading: nothing is drawn under the text. */
-      [data-hhr-round="note"] #evolution [data-hhr-evolution-block]:has(> [data-hhr-note-text]) {
+      [data-hhr-round="note"] #evolution [data-hhr-evolution-block]:not([data-hhr-evo-duplicate]):has(> [data-hhr-note-text]) {
         display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; reading-flow:grid-rows;
         > [data-hhr-note-text] {
           grid-column:1 / -1; align-self:start; border-block-end:0;

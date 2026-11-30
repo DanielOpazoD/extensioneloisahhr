@@ -58,11 +58,14 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
     }} : undefined);
     // The stack of notes under the card reads the same notes, apart from the reader's own reads.
     window.fichaStackRequests = [];
-    const stack = notes && window.HhrFichaEvolutionStack?.create({readNotes:async (encId, days = 14) => {
-      window.fichaStackRequests.push([encId, days]);
-      const answer = await notes[days];
-      return typeof answer === 'string' ? {error:answer} : {ok:true, encId, days, notes:answer || []};
-    }});
+    const stack = notes && window.HhrFichaEvolutionStack?.create({
+      currentEpisode: () => encounter,
+      readNotes:async (encId, days = 14) => {
+        window.fichaStackRequests.push([encId, days]);
+        const answer = await notes[days];
+        return typeof answer === 'string' ? {error:answer} : {ok:true, encId, days, notes:answer || []};
+      },
+    });
     window.fichaInstrumentRequests = [];
     window.fichaInstrumentResponses = [];
     let view = theme, instrumentEpisode = encounter;

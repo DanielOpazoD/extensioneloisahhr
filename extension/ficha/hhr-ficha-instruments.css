@@ -1,5 +1,7 @@
-/* Both tables read within the native instruments slot. Only its verified empty message is suppressed. */
-html[data-hhr-ficha-theme] main :is([data-hhr-instrument-empty],[data-hhr-instrument-note]) { display:none; }
+/* The scored table shares the native instruments slot. Nutrition has its own native workflow. */
+html[data-hhr-ficha-theme] main :is([data-hhr-instrument-empty],[data-hhr-instrument-note],[data-hhr-instrument-nutrition]) {
+  display:none;
+}
 html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   /* Eloísa gives a solo card 100% of the slot. Here it shares that slot with the score table. */
   block-size:auto;
@@ -19,7 +21,6 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 
   > table {
     inline-size:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
-    caption { text-align:start; padding-block:8px; color:var(--hhr-ficha-ink-soft); font-weight:600; }
     :is(th,td) { text-align:start; vertical-align:baseline; padding:6px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
     thead { background:var(--hhr-ficha-band); }
     time { white-space:nowrap; }
@@ -41,7 +42,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 
 @container instrument-scores (max-width:38rem) {
   [data-hhr-instrument-scores] > table {
-    &, caption, tbody { display:block; }
+    &, tbody { display:block; }
     thead { position:absolute; clip-path:inset(50%); inline-size:1px; block-size:1px; overflow:hidden; white-space:nowrap; }
     tbody tr {
       display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
