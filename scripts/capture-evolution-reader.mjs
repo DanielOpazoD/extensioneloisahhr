@@ -96,6 +96,23 @@ try {
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
   await page.waitForTimeout(300);
   const briefNote = await stacked();
+  // Many long notes, as on a long stay (read on the page 30-11-2026): the card keeps its height and scrolls inside.
+  const crowded = await page.evaluate(async () => {
+    const card = document.getElementById('evolution'), stack = card.querySelector('[data-hhr-evo-stack]');
+    const before = Math.round(card.getBoundingClientRect().height);
+    const items = [...stack.children];
+    for (let copy = 0; copy < 6; copy++) for (const item of items) stack.append(item.cloneNode(true));
+    for (const text of [...stack.querySelectorAll('p')].slice(items.length)) text.textContent = text.textContent.repeat(4);
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => setTimeout(resolve, 400));
+    const after = Math.round(card.getBoundingClientRect().height);
+    const scrolls = card.scrollHeight > card.clientHeight + 20 && getComputedStyle(card).overflowY === 'auto' &&
+      getComputedStyle(card.querySelector(':scope > .MuiCardHeader-root')).position === 'sticky';
+    stack.replaceChildren(...items);
+    return { before, after, scrolls };
+  });
+  assert.ok(Math.abs(crowded.after - crowded.before) <= 1 && crowded.scrolls,
+    'Con muchas evoluciones, la tarjeta conserva su altura y se recorre por dentro, con su encabezado fijo (DEC-023): ' + JSON.stringify(crowded));
   await page.locator('[data-hhr-round="note"]').screenshot({path:path.join(directory, 'evolucion-con-pila.png')});
   await content.evaluate(block => { block.replaceChildren(...window.fixtureNote); delete window.fixtureNote; });
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));

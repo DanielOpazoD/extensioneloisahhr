@@ -1,18 +1,19 @@
 /* The Evolución card as a stack of notes (owner, 29-11-2026; ficha/hhr-ficha-evolution-stack.js). Under Eloísa's own
    note, the earlier ones take the free height of the card, which keeps the height of the handoff and the alerts: a
-   long note leaves them none, a brief one shows two or three. What does not fit fades at the bottom edge; «Ver
+   long note leaves them none, a brief one shows two or three, and the rest are reached scrolling inside. «Ver
    evoluciones» opens all of them. On the desk, where the card has that height. */
 @media screen and (min-width:1100px) {
+  /* The card never grows (owner, 30-11-2026: «usar el mismo espacio de la evolución, no aumentarlo; scroll si fuera
+     necesario»): it keeps exactly the height of the handoff and the alerts beside it, and Eloísa's note and the earlier
+     ones scroll together inside it, under a heading that stays. One scroll for the card: the note does not keep a
+     scroll of its own nor its fourteen lines (rules of the note alone, hhr-ficha-round-layout.css). */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution[data-hhr-evo-stacked] {
-    display:flex; flex-direction:column;
-    > :not([data-hhr-evo-stack]) { flex:none; }
-    /* The note keeps the lines it has, not the fourteen it holds alone: the earlier ones follow it right away. Named
-       with the card twice, against the rule of the note alone (hhr-ficha-round-layout.css). */
-    &#evolution [data-hhr-evolution-block] > [data-hhr-note-text] { min-block-size:0; }
-    > [data-hhr-evo-stack] {
-      flex:1 1 0; min-block-size:0; overflow:hidden; padding:0 var(--hhr-ficha-inset) 4px;
-      mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
-    }
+    block-size:var(--hhr-round-floor,auto); max-block-size:var(--hhr-round-floor,none);
+    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#809c95 transparent;
+    > .MuiCardHeader-root { position:sticky; inset-block-start:0; z-index:1; background:var(--hhr-ficha-surface); }
+    /* Named with the card twice, against the rule of the note alone. */
+    &#evolution [data-hhr-evolution-block] > [data-hhr-note-text] { min-block-size:0; max-block-size:none; overflow:visible; }
+    > [data-hhr-evo-stack] { padding:0 var(--hhr-ficha-inset) 6px; }
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-evo-stack] {
     > article { padding-block:8px 6px; border-block-start:1px solid var(--hhr-ficha-line-soft); }
