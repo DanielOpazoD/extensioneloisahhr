@@ -80,3 +80,26 @@
    not animate `display`, the two lines are simply drawn from the start. */
 @keyframes hhr-ficha-arrival { from, to { display:none; } }
 @keyframes hhr-ficha-breath { from { opacity:1; } to { opacity:.55; } }
+
+/* The first arrival of a ficha (owner, 29-11-2026; ficha/hhr-ficha-round-layout.js): while Eloísa fills it, the round is
+   laid out but not drawn, and a still shape of the Resumen keeps its place: the diagnosis, the note with the handoff
+   and the alerts beside it, the signs and the care instructions. Nothing in it moves, not even a breath: it is the
+   still place of what comes. Drawn at once when the round is still. On the desk, where the round has its columns:
+   narrower, the Resumen is one column and keeps its loading as it was. Each block is a rounded rectangle of its own size,
+   white as a card on the page. */
+@media screen and (min-width:1100px) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-arriving] {
+    --hhr-arrival-block:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='8' fill='%23fff'/%3E%3C/svg%3E");
+    /* Drawn as the round's own background: its ::before is the heading of the sections without data. */
+    min-block-size:800px;
+    background:
+      var(--hhr-arrival-block) 0 0 / 100% 76px,
+      var(--hhr-arrival-block) 0 88px / calc(58% - 6px) 540px,
+      var(--hhr-arrival-block) right 0 top 88px / calc(42% - 6px) 264px,
+      var(--hhr-arrival-block) right 0 top 364px / calc(42% - 6px) 264px,
+      var(--hhr-arrival-block) 0 640px / calc(50% - 6px) 160px,
+      var(--hhr-arrival-block) right 0 top 640px / calc(50% - 6px) 160px;
+    background-repeat:no-repeat;
+    > *, &::before, &::after { visibility:hidden; }
+  }
+}

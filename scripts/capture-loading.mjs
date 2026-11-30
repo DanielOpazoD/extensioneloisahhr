@@ -69,6 +69,9 @@ const read = page => page.evaluate(() => {
     row:shown(row), waiting:getComputedStyle(row).animationName, docked:row.hasAttribute('data-hhr-ficha-dock'), rowBox:box(row),
     rail:shown(document.querySelector('.rail')), margin:Math.round(document.querySelector('.fixture-placeholder, #evolution').getBoundingClientRect().left),
     frame:frame.getAttribute('data-hhr-round'), columns:frame.hasAttribute('data-hhr-round-columns'), top:Math.round(frame.getBoundingClientRect().top + scrollY),
+    // While a ficha first arrives its round is not drawn: a still shape keeps its place (owner, 29-11-2026).
+    arriving:frame.hasAttribute('data-hhr-round-arriving'), drawn:[...frame.children].filter(child => getComputedStyle(child).visibility === 'visible').length,
+    shape:getComputedStyle(frame).backgroundImage.includes('svg'),
     links:[...document.querySelectorAll('.rail .MuiTypography-caption')].filter(shown).length,
     note:(card => card && box(card))(document.querySelector('#evolution')), signs:(card => card && box(card))(document.querySelector('section#vitalSignsEntry')),
     // Where the round puts the note and the signs, loaded or not.
@@ -123,6 +126,9 @@ try {
     const whole = await read(page);
     await settle(page);
     const wholeSettled = await read(page);
+    // Still for 300 ms, the round is drawn, all of it at once.
+    await page.waitForTimeout(450);
+    const drawn = await read(page);
     console.info('Carga sintética', revision, width, JSON.stringify({nativa:native.page, estilos:first.page, ronda:mounted.page, parcial:partial.page, final:wholeSettled.page, nota:[mounted.noteSlot, wholeSettled.noteSlot], signos:[mounted.signsSlot, wholeSettled.signsSlot]}));
 
     if (revision === 'WORKTREE') {
@@ -154,6 +160,10 @@ try {
       assert.ok(whole.stands === 0 && whole.frame === 'frame' && !whole.overflow, 'Al llegar el resto no queda ningún marcador');
       assert.deepEqual([whole.docked, whole.rowBox, whole.note, whole.signs], [wholeSettled.docked, wholeSettled.rowBox, wholeSettled.note, wholeSettled.signs],
         'La página completa tampoco se mueve un cuadro después de dibujarse');
+      // No jumps (owner, 29-11-2026): from its first card to its last, the round is a still shape; then it is drawn whole.
+      assert.ok([mounted, partial, partialSettled].every(step => step.arriving && step.shape && step.drawn === 0),
+        'Mientras la ficha llega, la ronda no se dibuja por partes: una forma quieta guarda su lugar (DEC-022): ' + JSON.stringify([mounted, partial].map(step => [step.arriving, step.shape, step.drawn])));
+      assert.ok(!drawn.arriving && !drawn.shape && drawn.drawn > 10, 'Quieta, la ronda se dibuja entera de una vez: ' + JSON.stringify([drawn.arriving, drawn.shape, drawn.drawn]));
       // The page never grows past what Eloísa would draw, and it ends close to where it started.
       assert.ok(Math.max(first.page, mounted.page, partialSettled.page, wholeSettled.page) < native.page * .62, 'La página no pasa por la altura de Eloísa en ningún momento de la carga: ' +
         JSON.stringify([first.page, mounted.page, partialSettled.page, wholeSettled.page, native.page]));
