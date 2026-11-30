@@ -55,15 +55,17 @@ export async function mockSavedChecklistScores(page, worker) {
     await dialog.getByRole('button', { name: 'Scores', exact: true }).click();
     const scores = page.getByRole('table', { name: 'Valoraciones del episodio' });
     await scores.waitFor();
-    const rows = scores.locator('tbody tr:not(.hhr-score-detail)');
+    const rows = scores.locator('tbody tr');
     const visibleCells = await rows.evaluateAll(items => items.map(row => Array.from(row.cells, cell => cell.textContent)));
     assert.deepEqual(visibleCells, expected);
     assert.deepEqual(await rows.locator('td:last-child time').evaluateAll(items => items.map(time => time.dateTime)),
       expected.map(row => row.at(-1).split('-').reverse().join('-')));
     const show = rows.first().getByRole('button');
     await show.click();
-    await scores.getByText(history[episode].at(-1).OBE_NOTES, { exact: true }).waitFor();
-    await show.click();
+    const note = page.getByRole('region', { name: 'Nota de la valoración' });
+    await note.getByText(history[episode].at(-1).OBE_NOTES, { exact: true }).waitFor();
+    await note.getByRole('button', { name: 'Volver a Scores', exact: true }).click();
+    assert.equal(await rows.first().getByRole('button').evaluate(button => document.activeElement === button), true);
     if (process.env.RUNNER_TEMP) {
       const images = path.join(process.env.RUNNER_TEMP, 'pautas-scores');
       await mkdir(images, { recursive: true });

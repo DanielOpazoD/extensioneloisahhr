@@ -176,6 +176,43 @@ it('ignora Centro HHR abierto cuando busca el editor nativo de evolución', () =
   expect(globalThis.HhrChecklistEvolution.editor()).toBe(document.getElementById('evo-area'));
 });
 
+it('abre la acción nativa de nota nueva y evita el borrador de Enmendar (DEC-026)', async () => {
+  document.body.innerHTML = `
+    <section id="observationEntrySection"><div class="MuiCard-root">
+      <div class="MuiCardHeader-action"><button type="button" id="more"><svg data-testid="MoreVertRoundedIcon"></svg></button></div>
+      <div class="MuiCardContent-root"><button type="button" data-hhr-evo-action="amend" id="amend">
+        <svg aria-label="Enmendar" data-testid="EditNoteRoundedIcon"></svg></button></div>
+    </div></section>`;
+  const wrongDraft = vi.fn();
+  document.getElementById('amend').addEventListener('click', wrongDraft);
+  document.getElementById('more').onclick = () => {
+    document.body.insertAdjacentHTML('beforeend', '<div class="MuiMenu-root"><ul role="menu"><li role="menuitem">Agregar notas</li></ul></div>');
+    const portal = document.querySelector('.MuiMenu-root');
+    portal.querySelector('[role="menuitem"]').onclick = () => {
+      portal.remove();
+      document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-label="Valoración"><textarea></textarea></div>');
+    };
+  };
+  const evo = globalThis.HhrChecklistEvolution;
+  const heading = '#Escala-Caídas-en-adultos';
+  const text = heading + '\nPuntaje: 4 / 30';
+  expect(await evo.openEditor(() => true, { standalone: true })).toBe(true);
+  expect(wrongDraft).not.toHaveBeenCalled();
+  expect(evo.insertStandalone(text, heading)).toBe(true);
+  expect(document.querySelector('textarea').value).toBe(text);
+});
+
+it('usa el formulario nativo de Evolución del resumen cuando no hay botón directo', async () => {
+  document.body.innerHTML = '<section id="observationEntrySection"></section><div id="summarybuttonform-action-9"><button></button>' +
+    '<div id="summarybuttonform-action-9-label">Evolución</div></div>';
+  document.querySelector('button').onclick = () => {
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-label="Evolución"><textarea></textarea></div>');
+  };
+  const evo = globalThis.HhrChecklistEvolution;
+  expect(await evo.openEditor(() => true, { standalone: true })).toBe(true);
+  expect(evo.editor({ standalone: true })).toBe(document.querySelector('textarea'));
+});
+
 it('verifica el episodio, el profesional y el documento de nuevo antes de entregar respuestas a HHR', async () => {
   const url = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/91';
   const tabs = { connect: vi.fn(), get: vi.fn(async id => id === 1 ? { id, url } : { id, url: 'https://hhr-hospitalizados.app/' }) };

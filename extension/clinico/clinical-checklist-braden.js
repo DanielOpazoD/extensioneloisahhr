@@ -211,8 +211,9 @@
     }
   }
 
-  function renderSummaryPanel(container, template, answers, authorName, onCopyText) {
+  function renderSummaryPanel(container, template, answers, authorName, onCopyText, resultHost) {
     container.replaceChildren();
+    resultHost?.replaceChildren();
     const summary = evaluateDraft(template, answers);
     const bar = make('div', '', 'hhr-braden-summary' + (summary.risk ? ' is-' + summary.risk : ''));
     if (!summary.complete) {
@@ -223,7 +224,7 @@
           'hhr-braden-pending'
         )
       );
-      container.append(bar);
+      (resultHost || container).append(bar);
       return;
     }
     const top = make('div', '', 'hhr-braden-summary-head');
@@ -239,8 +240,14 @@
     );
     const list = make('ul', '', 'hhr-braden-care-list');
     for (const item of summary.carePlan) list.append(make('li', item));
-    bar.append(top, chips, list);
-    container.append(bar);
+    bar.append(top);
+    if (resultHost) {
+      resultHost.append(bar);
+      container.append(chips, list);
+    } else {
+      bar.append(chips, list);
+      container.append(bar);
+    }
 
     const previewText = buildDraftEvolutionText(template, answers, authorName);
     const previewWrap = make('div', '', 'hhr-braden-preview-wrap');
@@ -257,6 +264,7 @@
 
   function renderMatrix({
     container,
+    resultHost,
     template,
     bradenTemplates,
     suggestedId,
@@ -292,7 +300,7 @@
     }
 
     const summaryHost = make('div', '', 'hhr-braden-summary-host');
-    const refreshSummary = () => renderSummaryPanel(summaryHost, template, answers, authorName, onCopyText);
+    const refreshSummary = () => renderSummaryPanel(summaryHost, template, answers, authorName, onCopyText, resultHost);
 
     const tableWrap = make('div', '', 'hhr-braden-table-wrap');
     const table = make('table', '', 'hhr-braden-table');

@@ -51,6 +51,22 @@
 .hhr-checklist-dialog [role=status]:empty{margin:0}
 .hhr-checklist-dialog :focus-visible,.hhr-checklist-trigger:focus-visible,.hhr-checklist-action-menu :focus-visible{outline:2px solid #00776b;outline-offset:2px}
 .hhr-checklist-dialog [hidden]{display:none!important}
+.hhr-checklist-dialog.is-assessment[open]{
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden
+}
+.hhr-checklist-dialog.is-assessment>.identity{margin:8px 0}
+.hhr-checklist-dialog.is-assessment>form{min-block-size:0;grid-template-rows:minmax(0,1fr)}
+.hhr-assessment-fields{
+  display:grid;grid-template-rows:minmax(0,1fr) auto;min-block-size:0;margin:0;padding:0;border:0
+}
+.hhr-assessment-body{overflow:auto;overscroll-behavior:contain;padding:0 4px 8px 0}
+.hhr-assessment-body>h3{margin:8px 0 10px}
+.hhr-assessment-footer{padding-block-start:8px;border-block-start:1px solid #d5e4e0}
+.hhr-assessment-footer>[aria-live]{flex:1 1 16rem;min-inline-size:0}
+.hhr-assessment-footer>.hhr-checklist-actions{justify-content:flex-end;margin-inline-start:auto}
+@media(max-height:520px){
+  .hhr-checklist-dialog.is-assessment{--hhr-checklist-inset:8px;padding:12px}
+}
 .hhr-braden-tab{font-size:12.5px;padding:5px 10px}
 .hhr-braden-tab.is-active{background:#17665e;border-color:#17665e;color:#fff}
 .hhr-braden-age-hint{font-size:12px;color:#4a6b64;font-weight:500}

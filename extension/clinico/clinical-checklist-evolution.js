@@ -10,6 +10,8 @@
   const EXTENSION_OVERLAY = '[data-hhr-checklist],#hhr-prescription-print-modal,#hhr-clinical-page-notices';
   const FORBIDDEN_ACTION = /\b(?:firmar|guardar|publicar|eliminar|borrar|historial|leer mas|ver mas|menu|opciones|cerrar|cancelar)\b/;
   const CREATE_LABEL = /\b(?:nueva|nuevo|crear|redactar|agregar|anadir|escribir|ingresar|registrar|editar)\s+(?:una\s+)?(?:evolucion|observacion|nota)\b/;
+  const NEW_NOTE = /^(?:nueva|nuevo|crear|redactar|agregar|anadir|escribir|ingresar|registrar) (?:una? )?(?:evolucion|observacion|notas?|valoracion)\b/;
+  const EDIT_TITLE = /\b(?:enmendar|enmendad[oa]s?|enmienda|editar|edicion|modificar)\b/;
   const EDIT_ICON = /^(?:EditNote|PostAdd|NoteAdd|Create|Edit|BorderColor|RateReview|PlaylistAdd|Add|AddCircle)/i;
   const NON_EDIT_ICON = /(?:MoreVert|List|FormatList|History|Visibility|Delete|Save|Check|Close|Cancel)/i;
 
@@ -65,7 +67,7 @@
   const templateDialog = dialog => isTemplateTitle(dialogTitle(dialog));
   const evolutionDialog = dialog => {
     const title = dialogTitle(dialog);
-    return /\bevolucion(?:es)?\b/.test(title) && !/\bhistorial\b/.test(title) && !isTemplateTitle(title);
+    return /\b(?:evolucion(?:es)?|valoracion)\b/.test(title) && !/\bhistorial\b/.test(title) && !isTemplateTitle(title);
   };
 
   const evolutionSection = () => {
@@ -145,9 +147,10 @@
       normalize([el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('name'), el.id].filter(Boolean).join(' '))
     );
 
-  function editor() {
+  function editor({ standalone = false } = {}) {
     const open = dialogs();
-    const scopes = open.length ? open.filter(evolutionDialog) : [evolutionSection()].filter(Boolean);
+    const scopes = open.length ? open.filter(dialog => evolutionDialog(dialog) && (!standalone || !EDIT_TITLE.test(dialogTitle(dialog))))
+      : [evolutionSection()].filter(Boolean);
     if (open.length && (open.length !== 1 || scopes.length !== 1)) return null;
     const candidates = scopes.flatMap(editableCandidates);
     if (candidates.length === 1) return candidates[0];
@@ -161,6 +164,8 @@
 
   const buttonText = el =>
     normalize([el.getAttribute('aria-label'), el.title, el.getAttribute('data-testid'), el.textContent].filter(Boolean).join(' '));
+  const nativeActionName = el => normalize(el.getAttribute('aria-label') || el.title ||
+    el.querySelector('svg[aria-label]')?.getAttribute('aria-label') || el.textContent);
 
   const iconTestIds = el =>
     Array.from(el.querySelectorAll('svg,[data-testid]'))
@@ -191,34 +196,65 @@
     return null;
   }
 
-  async function openEditor(isCurrent) {
-    if (editor()) return true;
-    const control = newEvolutionControl();
-    if (!control) return false;
+  function waitFor(isCurrent, find, trigger) {
     return new Promise(resolve => {
-      const finish = found => {
+      const finish = value => {
         observer.disconnect();
-        if (timer != null) clearTimeout(timer);
-        resolve(found);
+        clearTimeout(timer);
+        resolve(value);
       };
       const check = () => {
-        if (!isCurrent()) finish(false);
-        else if (editor()) finish(true);
+        if (!isCurrent()) { finish(null); return; }
+        const found = find();
+        if (found) finish(found);
       };
       const observer = new MutationObserver(check);
-      const timer =
-        typeof setTimeout === 'function'
-          ? setTimeout(() => finish(Boolean(isCurrent() && editor())), 3500)
-          : null;
+      const timer = setTimeout(() => finish(isCurrent() ? find() : null), 3500);
       observer.observe(document.body, {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['open', 'hidden', 'inert', 'aria-hidden'],
+        attributeFilter: ['open', 'hidden', 'inert', 'aria-hidden', 'aria-expanded', 'class'],
       });
-      control.click();
+      trigger.click();
       check();
     });
+  }
+
+  async function newNoteAction(isCurrent) {
+    const card = cardInside(evolutionSection());
+    if (!card || dialogs().length) return null;
+    const buttons = [...card.querySelectorAll('button:not(:disabled),[role="button"]:not([aria-disabled="true"])')]
+      .filter(control => usable(control) && !control.closest('.hhr-checklist-launcher'));
+    const named = buttons.filter(control => NEW_NOTE.test(nativeActionName(control)) || control.dataset.hhrEvoAction === 'write');
+    if (named.length === 1) return named[0];
+
+    const { select } = globalThis.HhrEloisaMap;
+    const forms = [...document.querySelectorAll(select.summaryFormLabels)]
+      .filter(label => /^(?:evolucion|valoracion)$/.test(normalize(label.textContent)))
+      .map(label => document.getElementById(label.id.slice(0, -'-label'.length))?.querySelector('button:not(:disabled)'))
+      .filter(Boolean);
+    if (forms.length === 1) return forms[0];
+
+    const options = buttons.filter(control => control.closest('.MuiCardHeader-action') &&
+      (control.dataset.hhrEvoAction === 'more' || iconTestIds(control).some(id => /^MoreVert/.test(id))));
+    if (options.length !== 1) return null;
+    const menus = () => [...document.querySelectorAll(select.cardMenu)].filter(visible);
+    const before = new Set(menus());
+    return waitFor(isCurrent, () => {
+      const opened = menus().filter(menu => !before.has(menu));
+      if (opened.length !== 1) return null;
+      const items = [...opened[0].querySelectorAll('[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)')];
+      const create = items.filter(item => !item.hasAttribute('data-hhr-evo-extra') && NEW_NOTE.test(nativeActionName(item)));
+      return create.length === 1 ? create[0] : null;
+    }, options[0]);
+  }
+
+  async function openEditor(isCurrent, options = {}) {
+    const find = () => editor(options);
+    if (find()) return true;
+    const control = options.standalone ? await newNoteAction(isCurrent) : newEvolutionControl();
+    return Boolean(control && isCurrent() && await waitFor(isCurrent, find, control));
   }
 
   const readEditorText = el =>
@@ -307,7 +343,7 @@
   }
 
   function insertStandalone(text, heading) {
-    const el = editor();
+    const el = editor({ standalone: true });
     if (!el || !heading || normalizedText(text).split('\n', 1)[0] !== heading) return false;
     const previous = readEditorText(el);
     const matches = value => normalizedText(value).trimEnd() === normalizedText(text).trimEnd();

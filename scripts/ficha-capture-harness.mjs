@@ -27,7 +27,7 @@ export async function fichaAssets(revision) {
     source, version:manifest.version,
     styles:entry.css.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name))),
     // The map of Eloísa first, as the manifest loads it before every module that reads it.
-    scripts:entry.js.filter(name => /^(eloisa-map\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(note-format|falls|braden(?:-templates)?))\.js$)/
+    scripts:entry.js.filter(name => /^(eloisa-map\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
       .test(fileName(name))),
   };
 }

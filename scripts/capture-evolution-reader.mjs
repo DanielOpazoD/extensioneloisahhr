@@ -170,7 +170,7 @@ try {
   await reader.getByRole('button', {name:'Scores', exact:true}).press('Enter');
   const scoresDialog = page.getByRole('dialog', {name:'Scores del episodio'});
   const table = scoresDialog.getByRole('table', {name:'Valoraciones del episodio'});
-  const scoreRows = table.locator('tbody tr:not(.hhr-score-detail)');
+  const scoreRows = table.locator('tbody tr');
   assert.deepEqual(await scoresDialog.locator('.hhr-evo-reader-filters, .hhr-evo-reader-feed').evaluateAll(
     elements => elements.map(element => [element.hidden, element.childElementCount])
   ), [[true, 0], [true, 0]], 'Scores solo construye su tabla. Evoluciones queda vacía');
@@ -189,14 +189,16 @@ try {
     ['2026-04-16', '2026-04-16', '2026-04-17', '2026-04-17'], 'Las fechas de reevaluación se marcan sin hora');
   assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]], 'Scores y Evoluciones comparten la lectura');
   const noteLink = table.getByRole('button', {name:'Braden adulto, nota del 14-04-2026 · 23:40', exact:true});
+  const detail = scoresDialog.getByRole('region', {name:'Nota de la valoración'});
+  const returnToScores = detail.getByRole('button', {name:'Volver a Scores'});
   await noteLink.press('Enter');
-  await table.getByText('Observaciones de piel e intervenciones: Piel íntegra en la simulación.', {exact:false}).waitFor();
-  assert.equal(await noteLink.getAttribute('aria-expanded'), 'true');
-  await noteLink.press('Enter');
+  await detail.getByText('Observaciones de piel e intervenciones: Piel íntegra en la simulación.', {exact:false}).waitFor();
+  await returnToScores.press('Enter');
+  assert.equal(await noteLink.evaluate(button => document.activeElement === button), true);
   const fallNoteLink = table.getByRole('button', {name:'Caídas en adultos, nota del 15-04-2026 · 09:00', exact:true});
   await fallNoteLink.click();
-  await table.getByText('Observaciones y medidas preventivas aplicadas: Medida preventiva ficticia.', {exact:false}).waitFor();
-  await fallNoteLink.click();
+  await detail.getByText('Observaciones y medidas preventivas aplicadas: Medida preventiva ficticia.', {exact:false}).waitFor();
+  await returnToScores.click();
   await page.screenshot({path:path.join(directory, '1440-scores.png')});
   await page.setViewportSize({width:390, height:844});
   const scroll = scoresDialog.getByRole('region', {name:'Historial de Scores'});
@@ -308,6 +310,35 @@ try {
   await scoresDialog.getByRole('button', {name:'Evoluciones', exact:true}).click();
   assert.deepEqual(await shown.locator('p').allTextContents(), [notesB.find(note => note.id === '36').note]);
   console.info('Cambio A → B comprobado. La respuesta de A llegó después y B conservó sus Scores y Evoluciones.');
+  await page.keyboard.press('Escape');
+  await reader.waitFor({state:'detached'});
+  await page.setViewportSize({width:390, height:480});
+  await page.evaluate(record => {
+    window.fichaNotes = {14: Array.from({length:25}, (_, index) => ({...record, id:String(index + 100)}))};
+  }, notesB.find(note => note.id === '55'));
+  await open.click();
+  await reader.getByRole('button', {name:'Scores', exact:true}).click();
+  const pager = scoresDialog.getByRole('navigation', {name:'Páginas de Scores'});
+  await pager.waitFor();
+  const next = pager.getByRole('button', {name:'Siguiente'});
+  const prev = pager.getByRole('button', {name:'Anterior'});
+  const indices = () => scoreRows.getByRole('button').evaluateAll(list => list.map(el => Number(el.dataset.scoreIndex)));
+  const first = await indices();
+  const walked = [];
+  for (;;) {
+    const bounds = await table.evaluate(element => {
+      const list = element.parentElement, limit = list.getBoundingClientRect(), actual = element.getBoundingClientRect();
+      return {fits:actual.bottom <= limit.bottom + 1 && list.scrollWidth <= list.clientWidth + 1, scrollTop:list.scrollTop};
+    });
+    assert.deepEqual(bounds, {fits:true, scrollTop:0}, 'La página muestra filas completas sin desplazamiento (DEC-025)');
+    walked.push(...await indices());
+    if (await next.isDisabled()) break;
+    await next.click();
+  }
+  assert.deepEqual(walked, Array.from({length:25}, (_, index) => index), 'Cada valoración aparece una vez al avanzar');
+  while (await prev.isEnabled()) await prev.click();
+  assert.deepEqual(await indices(), first, 'Al retroceder llegan otra vez las primeras valoraciones');
+  await page.screenshot({path:path.join(directory, '390-scores-paginados.png')});
   if (errors.length) throw Error(errors.join('\n'));
   await page.close();
 } finally {

@@ -36,6 +36,9 @@
     dialogPaper: '.MuiDialog-paper',
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
     dialogText: 'textarea:not([aria-hidden="true"])',
+    // The SpeedDial of new forms, and the menu opened by the summary's ⋮.
+    summaryFormLabels: '[id^="summarybuttonform-action-"][id$="-label"]',
+    cardMenu: '.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]',
   });
 
   const words = el => String(el?.textContent || '').replace(/\s+/g, ' ').trim();

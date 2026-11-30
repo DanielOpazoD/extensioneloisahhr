@@ -1,6 +1,7 @@
 // Eloísa's dialogs in the view's language: a form says the patient, the time and its characters; a question that
 // deletes marks that action and leaves the focus on the way back.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../extension/clinico/clinical-checklist-evolution.js';
 
 beforeEach(async () => {
   vi.resetModules();
@@ -15,6 +16,21 @@ afterEach(() => { document.body.innerHTML = ''; delete document.documentElement.
 const dialogs = () => globalThis.HhrFichaDialogs;
 
 describe('diálogos de Eloísa', () => {
+  it('oculta Protocolo de investigación solo en el editor y conserva el valor de Eloísa (DEC-027)', () => {
+    const checkbox = '<label class="MuiFormControlLabel-root"><input type="checkbox" checked>Protocolo de investigación</label>';
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="MuiDialog-paper" id="evo"><h2 class="MuiDialogTitle-root">Valoración</h2><textarea></textarea>
+        ${checkbox}<label><input type="checkbox">Otra opción</label></div>
+      <div class="MuiDialog-paper" id="other"><h2 class="MuiDialogTitle-root">Alergias</h2><textarea></textarea>${checkbox}</div>`);
+    dialogs().scan();
+    const hidden = [...document.querySelectorAll('[data-hhr-research-protocol]')];
+    expect(hidden).toEqual([document.querySelector('#evo label')]);
+    expect(hidden[0].querySelector('input').checked).toBe(true);
+    delete document.documentElement.dataset.hhrFichaTheme;
+    dialogs().scan();
+    expect(document.querySelector('[data-hhr-research-protocol]')).toBeNull();
+  });
+
   it('un formulario dice el paciente, la hora y cuántos caracteres lleva su texto', () => {
     document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
       <div class="MuiStack-root"><h2 id="form-dialog-title" class="MuiDialogTitle-root">Evolución</h2></div><hr class="MuiDivider-root">
