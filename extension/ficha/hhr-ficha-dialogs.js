@@ -13,15 +13,19 @@
 (() => {
   'use strict';
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const { select } = globalThis.HhrEloisaMap;
-  const researchMarks = globalThis.HhrFichaMarks.owner('evolution-research-protocol');
+  const { select, words } = globalThis.HhrEloisaMap;
+  const { owner, pass } = globalThis.HhrFichaMarks;
+  const researchMarks = owner('evolution-research-protocol');
+  const signatureMarks = owner('signature-confirmation');
+  const pendingMarks = owner('pending-changes-confirmation');
   const DANGER = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar|rechazar|salir sin guardar)\b/i;
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
   const DESTRUCTIVE = /\b(?:eliminar|borrar|descartar|anular|suspender|archivar|quitar)\b/i;
-  const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const opened = new WeakMap(), focused = new WeakSet();
+  const expandedDetails = new WeakSet();
+  let nextId = 0;
 
   const time = date => new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .format(date);
@@ -75,13 +79,109 @@
       if (!label?.contains(field)) researchMarks.set(field.closest('.MuiCheckbox-root') || field, 'data-hhr-research-protocol', '');
     }
   }
+
+  function actionPair(group, first, second) {
+    const buttons = [...(group?.querySelectorAll('button') || [])];
+    if (buttons.length === 2 && words(buttons[0]).toLowerCase() === first && words(buttons[1]).toLowerCase() === second) return buttons;
+    return null;
+  }
+
+  function pendingChanges(main) {
+    pendingMarks.begin();
+    for (const bar of main.querySelectorAll(select.pendingChanges)) {
+      const message = bar.querySelector(select.pendingChangesMessage);
+      if (!/^¿desea confirmar los cambios ingresados\?$/i.test(words(message))) continue;
+      const actions = bar.querySelector(select.pendingChangesActions);
+      const buttons = actionPair(actions, 'descartar', 'terminar');
+      if (!buttons) continue;
+      pendingMarks.set(bar.parentElement, 'data-hhr-pending-changes', 'host');
+      pendingMarks.set(bar, 'data-hhr-pending-changes', 'bar');
+      pendingMarks.set(message, 'data-hhr-pending-changes', 'message');
+      pendingMarks.set(actions, 'data-hhr-pending-changes', 'actions');
+      pendingMarks.set(buttons[0], 'data-hhr-confirm-action', 'discard');
+      pendingMarks.set(buttons[1], 'data-hhr-confirm-action', 'continue');
+    }
+    pendingMarks.end();
+  }
+  pass('pending-changes-confirmation', pendingChanges, pendingMarks.clear);
+
+  function signatureId(element) {
+    const id = element.id || `hhr-signature-${token}-${++nextId}`;
+    signatureMarks.set(element, 'id', id);
+    return id;
+  }
+
+  // The unchanged sections are a disclosure on the existing label, inside the native focus trap.
+  function signatureGroup(group) {
+    const [label, list] = group.children;
+    if (group.children.length !== 2 || label.childElementCount || !list.childElementCount) return;
+    const modified = /^modificaste:?$/i.test(words(label));
+    if (!modified && !/^mantuviste:?$/i.test(words(label))) return;
+    const items = [...list.children];
+    if (!items.every(item => item.matches('p') && !item.childElementCount && words(item))) return;
+    const mark = signatureMarks.set;
+    mark(group, 'data-hhr-signature', modified ? 'modified' : 'unchanged');
+    mark(list, 'data-hhr-signature', 'list');
+    mark(list, 'role', 'list');
+    for (const item of items) mark(item, 'role', 'listitem');
+    if (modified) {
+      mark(label, 'data-hhr-signature', 'label');
+      return;
+    }
+    mark(label, 'data-hhr-signature', 'toggle');
+    mark(label, 'role', 'button');
+    mark(label, 'tabindex', '0');
+    mark(label, 'aria-label', items.length === 1 ? '1 sección sin cambios' : `${items.length} secciones sin cambios`);
+    mark(label, 'aria-expanded', String(expandedDetails.has(label)));
+    mark(label, 'aria-controls', signatureId(list));
+  }
+
+  function signature(paper) {
+    if (!paper.matches('[role="dialog"]') || paper.closest('.MuiModal-hidden,[hidden],[aria-hidden="true"]')) return;
+    const title = paper.querySelector(select.signatureTitle);
+    const date = title?.nextElementSibling;
+    if (!/^confirmar firma$/i.test(words(title)) || !/^fecha y hora:/i.test(words(date))) return;
+    const content = paper.querySelector(select.signatureContent);
+    const actions = paper.querySelector(select.signatureActions);
+    const buttons = actionPair(actions, 'volver', 'firmar');
+    if (!content || !buttons) return;
+    const mark = signatureMarks.set;
+    mark(document.documentElement, 'data-hhr-signature-active', '');
+    mark(paper, 'data-hhr-signature', 'paper');
+    mark(paper, 'aria-labelledby', signatureId(title));
+    mark(title.parentElement, 'data-hhr-signature', 'header');
+    mark(title, 'data-hhr-signature', 'title');
+    mark(date, 'data-hhr-signature', 'date');
+    mark(content, 'data-hhr-signature', 'content');
+    mark(actions, 'data-hhr-signature', 'actions');
+    mark(buttons[0], 'data-hhr-confirm-action', 'back');
+    mark(buttons[1], 'data-hhr-confirm-action', 'sign');
+    for (const group of content.querySelectorAll(select.signatureGroup)) signatureGroup(group);
+  }
+
+  function onDisclosure(event) {
+    const { type, key } = event;
+    if (type !== 'click' && key !== 'Enter' && key !== ' ') return;
+    const label = event.target.closest?.('[data-hhr-signature="toggle"]');
+    if (!label || !compact() || !owned()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat || (type === 'keydown' && key === ' ') || (type === 'keyup' && key === 'Enter')) return;
+    if (expandedDetails.has(label)) expandedDetails.delete(label);
+    else expandedDetails.add(label);
+    scan();
+  }
+
   function scan() {
     researchMarks.begin();
+    signatureMarks.begin();
     const theme = document.documentElement.dataset.hhrFichaTheme;
     for (const paper of document.querySelectorAll(select.dialogPaper)) {
       mark(paper);
+      if (theme === 'compact') signature(paper);
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
+    signatureMarks.end();
     researchMarks.end();
     globalThis.HhrFichaDischarge?.refreshDialogs();
   }
@@ -96,11 +196,19 @@
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const inside = new MutationObserver(later);
+  const themeChanges = new MutationObserver(records => {
+    if (records.some(record => record.oldValue !== document.documentElement.getAttribute('data-hhr-ficha-theme'))) later();
+  });
+  function watchPortals() {
+    inside.disconnect();
+    for (const modal of document.body.querySelectorAll(':scope > .MuiModal-root')) {
+      inside.observe(modal, { childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['class', 'aria-hidden', 'hidden'] });
+    }
+  }
   const observer = new MutationObserver(records => {
     const portals = records.flatMap(record => [...record.addedNodes]).filter(node => node.nodeType === 1 && node.matches('.MuiModal-root'));
     if (!portals.length && !records.some(record => record.removedNodes.length)) return;
-    inside.disconnect();
-    for (const modal of document.body.querySelectorAll(':scope > .MuiModal-root')) inside.observe(modal, { childList: true, subtree: true });
+    watchPortals();
     later();
   });
   const onInput = event => {
@@ -110,13 +218,18 @@
   function dispose() {
     observer.disconnect();
     inside.disconnect();
+    themeChanges.disconnect();
+    if (document.documentElement.dataset[OWNER] === token) signatureMarks.clear();
     document.removeEventListener('input', onInput, true);
+    for (const type of ['click', 'keydown', 'keyup']) document.removeEventListener(type, onDisclosure, true);
   }
   function start() {
     document.documentElement.dataset[OWNER] = token;
     observer.observe(document.body, { childList: true });
-    for (const modal of document.body.querySelectorAll(':scope > .MuiModal-root')) inside.observe(modal, { childList: true, subtree: true });
+    themeChanges.observe(document.documentElement, { attributes:true, attributeFilter:['data-hhr-ficha-theme'], attributeOldValue:true });
+    watchPortals();
     document.addEventListener('input', onInput, true);
+    for (const type of ['click', 'keydown', 'keyup']) document.addEventListener(type, onDisclosure, true);
     scan();
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });

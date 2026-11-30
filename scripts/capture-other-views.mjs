@@ -5,7 +5,8 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
-import { dischargeDialog, otherViewPage } from './other-views-visual-fixture.mjs';
+import { dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signatureReview, unchangedSections } from './other-views-visual-fixture.mjs';
+import { summaryPage } from './summary-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
 
 // What makes a view read like the summary, measured as it is painted.
@@ -134,6 +135,119 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
   }
 }
 
+async function captureConfirmations(browser, assets, directory, verifyWorktree) {
+  for (const [width, height, hasTouch] of [[1440, 900, false], [320, 360, true]]) {
+    const page = await browser.newPage({viewport:{width, height}, hasTouch, deviceScaleFactor:1, locale:'es-CL'});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setContent(summaryPage());
+    await page.addStyleTag({content:nativeConfirmationStyle});
+    await mountFicha(page, assets);
+    await page.evaluate(({bar, review}) => {
+      const stack = document.querySelector('main > .MuiStack-root');
+      stack.insertAdjacentHTML('beforeend', bar);
+      const nativeBar = stack.lastElementChild;
+      const [discard, finish] = nativeBar.querySelectorAll('button');
+      const actions = window.fixtureConfirmActions = [];
+      window.fixturePendingButtons = [discard, finish];
+      discard.onclick = () => { actions.push('descartar'); nativeBar.remove(); };
+      finish.onclick = () => {
+        actions.push('terminar');
+        document.body.insertAdjacentHTML('beforeend', review);
+        const portal = document.body.lastElementChild;
+        const [back, sign] = portal.querySelectorAll('button');
+        const close = action => { actions.push(action); portal.remove(); finish.focus(); };
+        back.onclick = () => close('volver');
+        sign.onclick = () => close('firmar');
+        portal.querySelector('[role="dialog"]').focus();
+      };
+      // The app refreshes the summary after a native update and the dialog observer sees its portal independently.
+      window.fichaFixture.refresh();
+    }, {bar:pendingChangesBar(), review:signatureReview()});
+    await settle(page);
+    const bar = page.locator('.fixture-pending .MuiSnackbarContent-root');
+    const finish = bar.getByRole('button', {name:'Terminar', exact:true});
+    if (verifyWorktree) {
+      const fit = await bar.evaluate((el, touch) => {
+        const bounds = el.getBoundingClientRect();
+        const buttons = [...el.querySelectorAll('button')];
+        const message = el.querySelector('.MuiSnackbarContent-message');
+        const target = touch ? 44 : 32;
+        return { fits:bounds.left >= 0 && bounds.right <= innerWidth && bounds.height <= (touch ? 95 : 50),
+          target:buttons.every(button => button.getBoundingClientRect().height >= target),
+          horizontal:buttons.every(button => Math.abs(button.getBoundingClientRect().top - buttons[0].getBoundingClientRect().top) < 1),
+          copy:getComputedStyle(message, '::before').content,
+          native:buttons.every((button, index) => button === window.fixturePendingButtons[index]) };
+      }, hasTouch);
+      assert.ok(fit.fits && fit.target && fit.horizontal && fit.native && /¿Confirmar los cambios\?/.test(fit.copy),
+        'La pregunta breve deja sitio para Descartar y Terminar en la barra nativa (DEC-039): ' + JSON.stringify(fit));
+    }
+    await bar.screenshot({path:path.join(directory, width + '-confirmar-cambios.png')});
+    await finish.press('Enter');
+    await settle(page);
+    const paper = page.locator('.fixture-signature .MuiDialog-paper');
+    await paper.screenshot({path:path.join(directory, width + '-confirmar-firma.png')});
+    if (verifyWorktree) {
+      const dialog = page.getByRole('dialog', {name:'Confirmar firma', exact:true});
+      const sign = dialog.getByRole('button', {name:'Firmar', exact:true});
+      const back = dialog.getByRole('button', {name:'Volver', exact:true});
+      const disclosure = dialog.getByRole('button', {name:`${unchangedSections.length} secciones sin cambios`});
+      const entries = dialog.locator('[data-hhr-signature="unchanged"] [role="list"]');
+      const date = 'Fecha y hora: 15-04-2026, 09:12:35';
+      assert.ok(await dialog.getByText(date, {exact:true}).isVisible() && await dialog.getByText('Evolución', {exact:true}).isVisible());
+      assert.equal(await bar.isVisible(), false, 'La pregunta anterior se aparta mientras se revisa la firma');
+      assert.equal(await page.locator('#hhr-clinical-operations-bar').isVisible(), false, 'Centro HHR cede el paso a la firma');
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+      assert.equal(await disclosure.getAttribute('aria-controls'), await entries.getAttribute('id'));
+      assert.equal(await entries.getByRole('listitem').count(), 0, 'Las secciones sin cambios empiezan plegadas (DEC-040)');
+      const shown = await paper.evaluate(el => ({height:el.getBoundingClientRect().height, overflows:el.scrollHeight > el.clientHeight}));
+      assert.ok(!shown.overflows && shown.height <= (hasTouch ? 264 : 240), 'La firma cabe sin desplazarse al abrirla: ' + JSON.stringify(shown));
+      await page.keyboard.press('Tab');
+      assert.equal(await disclosure.evaluate(el => el === document.activeElement), true, 'Se llega al detalle con Tab');
+      await page.keyboard.press('Space');
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
+      assert.deepEqual((await entries.getByRole('listitem').allTextContents()).map(name => name.trim()), unchangedSections);
+      assert.equal(await entries.evaluate(el => el.scrollWidth <= el.clientWidth), true, 'Los nombres largos caben sin recortes');
+      const signBounds = await sign.boundingBox();
+      assert.ok(signBounds.y + signBounds.height < height && signBounds.height >= (hasTouch ? 44 : 32),
+        'Firmar sigue en pantalla con un área pulsable al abrir todo el detalle (DEC-040)');
+      await page.keyboard.press('Enter');
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+      await disclosure.click();
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
+      await paper.screenshot({path:path.join(directory, width + '-confirmar-firma-detalle.png')});
+      await back.click();
+      await settle(page);
+      assert.ok(await bar.isVisible(), 'Volver devuelve la barra de cambios a su lugar');
+      assert.ok(await page.locator('#hhr-clinical-operations-bar').isVisible(), 'Centro HHR reaparece al cerrar la firma');
+      await finish.click();
+      await settle(page);
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false', 'Una nueva firma vuelve a abrir con el detalle plegado');
+      assert.equal(await sign.getAttribute('type'), 'submit');
+      await sign.click();
+      await settle(page);
+      await bar.getByRole('button', {name:'Descartar'}).click();
+      assert.deepEqual(await page.evaluate(() => window.fixtureConfirmActions), ['terminar', 'volver', 'terminar', 'firmar', 'descartar'],
+        'Plegar y desplegar con teclado o ratón nunca activa las acciones nativas');
+      await page.evaluate(({review, other}) => {
+        document.querySelector('main > .MuiStack-root').insertAdjacentHTML('beforeend', other);
+        document.body.insertAdjacentHTML('beforeend', review);
+        window.fichaFixture.refresh();
+      }, {review:signatureReview({modified:['Evolución', 'Signos vitales'], unchanged:['Examen físico']}), other:pendingChangesBar('Otro aviso')});
+      await settle(page);
+      assert.equal(await dialog.getByRole('button', {name:'1 sección sin cambios'}).count(), 1, 'La cantidad se toma de cada firma');
+      assert.ok(await dialog.getByText('Signos vitales', {exact:true}).isVisible(), 'Cada sección modificada queda a la vista');
+      assert.equal(await bar.getAttribute('data-hhr-pending-changes'), null, 'Los otros avisos de Eloísa conservan su presentación');
+      await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
+      await settle(page);
+      assert.equal(await paper.getAttribute('aria-labelledby'), 'fixture-native-dialog-id');
+      assert.ok(await paper.getByText('Examen físico', {exact:true}).isVisible(), 'Eloísa original muestra su lista entera');
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+}
+
 const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-other-views.mjs <ref|WORKTREE> <directorio>');
 const assets = await fichaAssets(revision);
@@ -154,6 +268,7 @@ try {
     await page.close();
   }
   await captureDischarge(browser, assets, directory, revision === 'WORKTREE');
+  await captureConfirmations(browser, assets, directory, revision === 'WORKTREE');
   // Eloísa's confirmations, with the structure read in its code (27-11-2026): one MUI dialog with a title, a
   // sentence and its actions, the action contained and «SALIR» in words. A dialog with a field is a form.
   if (revision === 'WORKTREE') {

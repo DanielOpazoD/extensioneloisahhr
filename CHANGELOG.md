@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.317
+
+- El aviso de cambios del Resumen pregunta «¿Confirmar los cambios?» en una barra compacta con «Descartar» y «Terminar».
+- «Confirmar firma» da prioridad a las secciones modificadas junto a la fecha y hora. Las secciones sin cambios se cuentan y se pueden desplegar. «Volver» y «Firmar» quedan a la vista durante la revisión.
+
 ## 0.48.316
 
 - La primera nota de la tarjeta Evolución empieza con su texto. Se retira el rótulo nativo que repite el encabezado de la tarjeta.
