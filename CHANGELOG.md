@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.301
+
+- **«Médico tratante» se lee «Nombre Apellido» en la lista de Gestión de cuidados.** Eloísa escribía «Dra. Ana Rojas» en algunas filas y «Ana Rojas» en otras. El selector conserva su valor y su menú; solo cambia lo que se dibuja.
+  - Revisado en la página real: en el Resumen, Historial y las firmas, los profesionales ya se leían «Nombre Apellido».
+
 ## 0.48.300
 
 - **La etiqueta de antimicrobiano vuelve a decir solo «ATB»,** por indicación del dueño. Los días de tratamiento se leen en la columna «Tiempo» de su fila.

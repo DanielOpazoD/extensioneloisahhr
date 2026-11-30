@@ -87,6 +87,8 @@
       td[data-hhr-worklist-doctor] { width:136px; max-width:136px; }
       td[data-hhr-worklist-doctor] :is(.MuiFormControl-root,select) { box-sizing:border-box; width:100%; min-width:0; max-width:136px; }
       td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
+      td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
+      td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:.8125rem; }
       table[${marked}] [data-hhr-discharge-chip] {
         background:#e8f3ee; color:#225a45; border:1px solid #b9d6c8; border-radius:5px;
         min-height:19px; height:auto; width:fit-content; font-size:11px; font-weight:600;
@@ -298,7 +300,7 @@
           /* The list keeps Eloísa's family: a wider one on another platform broke a name onto two lines. */
           color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; font-weight:var(--hhr-ficha-weight-strong) !important; line-height:1.25 !important;
         }
-        table[${marked}] > tbody > tr > td, table[${marked}] > tbody > tr > td :is(p,.MuiTypography-root,.MuiSelect-select) {
+        table[${marked}] > tbody > tr > td, table[${marked}] > tbody > tr > td :is(p,.MuiTypography-root,.MuiSelect-select):not([data-hhr-doctor-name]) {
           color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body) !important;
         }
         .hhr-location-service { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
@@ -461,6 +463,16 @@
         const name = row.getAttribute('data-hhr-patient-name-row');
         const kind = name === 'discharge' ? 'discharge' : name === '' ? 'plain' : undefined;
         for (let cell = row.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) add(cell, 'data-hhr-patient-cell', kind);
+      }
+      // A professional reads «Nombre Apellido» in every list, as in the ficha (owner, 29-11-2026): the treating doctor
+      // Eloísa writes «Dra. Ana Rojas» in some rows and «Ana Rojas» in others (read on the page 29-11-2026). The select
+      // keeps its value and its menu; only what is drawn changes.
+      for (const value of on ? document.querySelectorAll('td[data-hhr-worklist-doctor] .MuiSelect-select') : []) {
+        const leaf = value.querySelector(':scope > p:only-child') || value;
+        if (leaf.children.length) continue;
+        const raw = leaf.textContent.replace(/\u200b/g, '').replace(/^\s*(?:dra?\.?|doctora?)\s+/i, '');
+        const short = globalThis.HhrFichaProfessionalName?.short(raw) || raw.trim().replace(/\s+/g, ' ');
+        if (short && short !== leaf.textContent.trim()) add(leaf, 'data-hhr-doctor-name', short);
       }
       for (const [el, names] of lineMarks) for (const name of names.keys()) if (!next.get(el)?.has(name)) el.removeAttribute(name);
       for (const [el, names] of next) for (const [name, values] of names) {
