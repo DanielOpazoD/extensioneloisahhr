@@ -51,12 +51,39 @@ it('un estado es una etiqueta en toda tabla: palabra o selector, color solo para
   }
 });
 
+it('una observación de entrega de turno se lee como una alerta: la misma fila, hace cuánto y quién la escribió', () => {
+  const row = (author, said) => '<div class="MuiStack-root"><div class="MuiStack-root"><p class="MuiTypography-body2">' + author + '</p>' +
+    '<div><span class="MuiTypography-body2">Texto</span></div></div><div class="MuiStack-root"><span class="MuiTypography-caption">' + said + '</span>' +
+    '<div class="MuiStack-root"><button class="MuiIconButton-root MuiIconButton-sizeSmall" aria-label="Archivar"></button></div></div></div>';
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="shiftChangeEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root">' +
+    row('Enfermera(o) Ana  Rojas', '10 días') + row('Técnico Paramédico Luis Ejemplo', '3 horas') +
+    // A row of another shape (no archive action) keeps its flow and its words.
+    '<div class="MuiStack-root"><div class="MuiStack-root"><p class="MuiTypography-body2">Otro Autor Ejemplo</p></div>' +
+    '<div class="MuiStack-root"><span class="MuiTypography-caption">2 horas</span></div></div></div></div></div></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    const rows = [...main.querySelectorAll('.MuiBox-root > .MuiStack-root')];
+    expect(rows.map(el => el.hasAttribute('data-hhr-entry-row'))).toEqual([true, true, false]);
+    expect(rows.map(el => el.querySelector('.MuiTypography-caption').getAttribute('data-hhr-age'))).toEqual(['hace 10 d', 'hace 3 h', null]);
+    expect(main.querySelector('p.MuiTypography-body2').getAttribute('data-hhr-author')).toBe('Ana Rojas');
+    labels.clear();
+    expect(main.querySelector('[data-hhr-entry-row],[data-hhr-age],[data-hhr-author]')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});
+
 it('una alerta dice hace cuánto se escribió como el resto de la ficha, y su firma de hoy lleva la fecha al pasar el mouse', () => {
   vi.useFakeTimers({ now: Date.parse('2026-11-29T15:00:00Z'), toFake: ['Date'] });
   const main = document.createElement('main');
   main.innerHTML = '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root"><div class="MuiStack-root">' +
-    '<div class="MuiStack-root"><p class="MuiTypography-body2">Autora Ejemplo</p></div>' +
-    '<div class="MuiStack-root"><span class="MuiTypography-caption">2 horas</span><div class="MuiStack-root"></div></div></div></div></div></div></section>' +
+    '<div class="MuiStack-root"><p class="MuiTypography-body2">Autora Ejemplo</p><div><span class="MuiTypography-body2">Texto</span></div></div>' +
+    '<div class="MuiStack-root"><span class="MuiTypography-caption">2 horas</span><div class="MuiStack-root">' +
+    '<button class="MuiIconButton-root MuiIconButton-sizeSmall" aria-label="Archivar"></button></div></div></div></div></div></div></section>' +
     '<div class="MuiGrid-item"><p class="MuiTypography-body2">Última actualización: 29-11-2026, 09:12 - Autor Ejemplo</p></div>';
   document.body.append(main);
   const labels = globalThis.HhrFichaReadingLabels.create();
@@ -575,7 +602,9 @@ it('lee la PAM como número entero y el autor de una alerta sin su cargo', () =>
   const main = document.createElement('main');
   main.innerHTML = '<div data-hhr-reading="vital-pam"><p>PAM:</p><p>87.50</p></div><div data-hhr-reading="vital-pam"><p>PAM:</p><p>90</p></div>' +
     '<section id="alertEntrySection"><div class="MuiCardContent-root"><div class="MuiBox-root"><div class="MuiStack-root"><div class="MuiStack-root">' +
-    '<p class="MuiTypography-body2">Enfermera(o) Elena  Ejemplo</p></div></div></div></div></section>';
+    '<p class="MuiTypography-body2">Enfermera(o) Elena  Ejemplo</p><div><span class="MuiTypography-body2">Texto</span></div></div>' +
+    '<div class="MuiStack-root"><span class="MuiTypography-caption">2 horas</span><div class="MuiStack-root">' +
+    '<button class="MuiIconButton-root MuiIconButton-sizeSmall" aria-label="Archivar"></button></div></div></div></div></div></section>';
   document.body.append(main);
   const labels = globalThis.HhrFichaReadingLabels.create();
   try {

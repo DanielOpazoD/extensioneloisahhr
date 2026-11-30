@@ -69,6 +69,7 @@
       patientName: cleanText(exam.patientName),
       origin: cleanText(exam.origin),
       exams: (Array.isArray(exam.exams) ? exam.exams : []).slice(0, 80).map(cleanText).filter(Boolean),
+      ...(exam.validationSignature ? { validationSignature: cleanText(exam.validationSignature) } : {}),
     }))
     .sort((a, b) => parseDate(b.date, b.time) - parseDate(a.date, a.time))
     .slice(0, 100);

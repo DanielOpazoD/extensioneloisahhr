@@ -1,8 +1,22 @@
 # Cambios
 
-## 0.48.289
+## 0.48.291
 
 - **Ficha clínica de HHR.** La ficha puede mostrar las evoluciones mientras el listado de documentos queda disponible al abrir su gestor. Las versiones anteriores de HHR conservan la lectura conjunta.
+
+## 0.48.290
+
+- **Informes de Syslab.** HHR recibe el estado de validación de cada orden y puede reutilizar los resultados ya leídos cuando Syslab mantiene ese estado.
+
+## 0.48.289
+
+- **Corregido: en Gestión de cuidados, las «Observaciones de entrega de turno» no tenían el formato de las alertas.** Ahora cada observación se lee como una alerta:
+  - el texto arriba;
+  - debajo, quién la escribió (nombre y apellido, sin el cargo) y hace cuánto («hace 10 d»);
+  - archivar a la derecha;
+  - una línea entre dos observaciones.
+
+  Eloísa dibuja las dos con la misma estructura, pero el formato solo se aplicaba a las alertas. Ahora la fila se reconoce con una marca en vez de dos `:has()`.
 
 ## 0.48.288
 

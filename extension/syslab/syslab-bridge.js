@@ -93,6 +93,7 @@
       if (!isAllowedReportUrl(link)) return null;
       const dateParts = String(cells[1].innerHTML || '').split(/<br\s*\/?\s*>/i);
       const rutMatch = cleanText(cells[2].textContent).match(/\d[\d.]*/);
+      const examLabels = Array.from(cells[5].querySelectorAll('.mitabla tr td'), cell => cleanText(cell.textContent));
       return {
         id,
         link,
@@ -101,9 +102,8 @@
         rutBody: rutMatch ? rutMatch[0].replace(/\D/g, '') : '',
         patientName: cleanText(cells[3].textContent),
         origin: cleanText(cells[4].textContent),
-        exams: Array.from(cells[5].querySelectorAll('.mitabla tr td'))
-          .map(cell => cleanText(cell.textContent).replace(/\((?:V|P)\)/g, '').trim())
-          .filter(Boolean),
+        exams: examLabels.map(label => label.replace(/\((?:V|P)\)/g, '').trim()).filter(Boolean),
+        validationSignature: examLabels.join('|'),
       };
     })
     .filter(Boolean);

@@ -175,6 +175,7 @@ describe('native Eloisa laboratory viewer', () => {
         patientName: 'Paciente Uno',
         origin: 'HOSPITALIZADO',
         exams: ['HEMOGRAMA'],
+        validationSignature: 'HEMOGRAMA (V)',
       },
       {
         id: 'not-an-id',
@@ -183,7 +184,9 @@ describe('native Eloisa laboratory viewer', () => {
       },
     ]);
 
-    expect(exams).toEqual([expect.objectContaining({ id: '43092446' })]);
+    expect(exams).toEqual([
+      expect.objectContaining({ id: '43092446', validationSignature: 'HEMOGRAMA (V)' }),
+    ]);
   });
 
   it('requires every Syslab search row to carry the requested RUN', () => {

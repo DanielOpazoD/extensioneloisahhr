@@ -397,14 +397,28 @@
           const value = line.lastElementChild;
           if (line.children.length > 1 && value && !value.textContent.trim()) label(line, 'data-hhr-state', 'attention');
         }
-        // An alert says how long ago it was written in the words of every age of the ficha.
-        for (const caption of main.querySelectorAll('#alertEntrySection .MuiCardContent-root .MuiStack-root > .MuiTypography-caption:first-child')) {
-          const said = !caption.children.length && age(caption.textContent);
-          if (said && !caption.closest('dialog,[role=dialog]')) label(caption, 'data-hhr-age', said);
+        // An alert and an observation of the handoff are one row of Eloísa (read on saved pages 29-11-2026): who wrote it
+        // and the message, then how long ago and the archive action. Both read as one row (owner, 29-11-2026).
+        const entryRows = [];
+        for (const row of main.querySelectorAll(':is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root > .MuiStack-root')) {
+          const [said, when] = row.children;
+          const shaped = row.children.length === 2 && said.matches('.MuiStack-root') && when.matches('.MuiStack-root') &&
+            said.children.length === 2 && said.firstElementChild.matches('p.MuiTypography-body2') &&
+            said.lastElementChild.matches('div') && said.lastElementChild.querySelector(':scope > .MuiTypography-body2') &&
+            when.children.length === 2 && when.firstElementChild.matches('.MuiTypography-caption') &&
+            when.lastElementChild.matches('.MuiStack-root') && when.lastElementChild.querySelector(':scope > button.MuiIconButton-sizeSmall:only-child');
+          if (!shaped || row.closest('dialog,[role=dialog]')) continue;
+          label(row, 'data-hhr-entry-row', '');
+          entryRows.push(row);
         }
-        // Who wrote an alert and who asked for a prescription read as a first name and a first surname.
-        const authors = [...main.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root > .MuiStack-root' +
-          ' > .MuiStack-root:first-child > p.MuiTypography-body2:first-child')];
+        // An entry says how long ago it was written in the words of every age of the ficha.
+        for (const row of entryRows) {
+          const caption = row.lastElementChild.firstElementChild;
+          const said = !caption.children.length && age(caption.textContent);
+          if (said) label(caption, 'data-hhr-age', said);
+        }
+        // Who wrote an entry and who asked for a prescription read as a first name and a first surname.
+        const authors = entryRows.map(row => row.firstElementChild.firstElementChild);
         for (const cell of main.querySelectorAll('td[data-hhr-reading="order-requester"]')) {
           let leaf = cell;
           const ownText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
@@ -413,8 +427,8 @@
         }
         for (const el of authors) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') || el.children.length) continue;
-          // An alert reads who wrote it, without the role: the owner asked for a name and a surname.
-          const brief = el.closest('#alertEntrySection') ? personOnly(el.textContent) : shortAuthor(el.textContent);
+          // An entry reads who wrote it, without the role: the owner asked for a name and a surname.
+          const brief = el.closest('[data-hhr-entry-row]') ? personOnly(el.textContent) : shortAuthor(el.textContent);
           if (brief) label(el, 'data-hhr-author', brief);
         }
         // PAM is a mean: Eloísa writes it with two decimals (read on the page 27-11-2026). It reads as a
