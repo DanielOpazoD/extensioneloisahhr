@@ -355,6 +355,15 @@
 /* The sections of the ficha and «Historial» are named as they are written, not in capitals. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is([data-hhr-ficha-primary] [role="tab"], [data-hhr-reading="vital-history"]) { text-transform:none; }
+  /* Two weights for type (owner, 29-11-2026): a tab reads at 400, the open one at 600, as the tabs of the lists. */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-primary] [role="tab"] {
+    font-weight:400;
+    &[aria-selected="true"] { font-weight:var(--hhr-ficha-weight-strong); }
+  }
+  /* «Evolución:», the word Eloísa writes before the nurse's note: a label of the card, at the size and weight of one. */
+  html[data-hhr-ficha-theme="compact"] #evolution > .MuiCardContent-root > p.MuiTypography-body2 {
+    font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+  }
 }
 
 /* «Mostrar suspendidos» is one icon wherever a section offers it: the owner asked for it in place of the
@@ -779,7 +788,7 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-vital-rounded] {
     font-size:0;
-    &::after { content:attr(data-hhr-vital-rounded) / ""; font-size:.75rem; line-height:1.15; }
+    &::after { content:attr(data-hhr-vital-rounded) / ""; font-size:.75rem; font-weight:var(--hhr-ficha-weight-strong); line-height:1.15; }
   }
   html[data-hhr-ficha-theme="compact"] label[data-hhr-visits-toggle] { display:none; }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-diagnosis] { display:none; }
