@@ -80,7 +80,12 @@ try {
   const stacked = () => page.evaluate(() => {
     const stack = document.querySelector('[data-hhr-evo-stack]'), card = document.getElementById('evolution');
     const bottom = el => Math.round(el.getBoundingClientRect().bottom);
-    return { height: stack ? Math.round(stack.getBoundingClientRect().height) : null, card: bottom(card), alerts: bottom(document.querySelector('[data-hhr-round="alerts"]')),
+    // Eloísa's note ends where its text ends, and the earlier ones follow it: no empty lines between them.
+    const text = card.querySelector('[data-hhr-note-text], .MuiCardContent-root > p');
+    return { gap: stack && text ? Math.round(stack.getBoundingClientRect().top - text.getBoundingClientRect().bottom) : null,
+      // The tools of the note stay in the ⋮ of its heading, the stack beside them or not.
+      toolbar: card.hasAttribute('data-hhr-evo-toolbar'), toolsInLine: [...card.querySelectorAll('.MuiCardContent-root button.MuiIconButton-root')].filter(el => el.getClientRects().length).length,
+      height: stack ? Math.round(stack.getBoundingClientRect().height) : null, card: bottom(card), alerts: bottom(document.querySelector('[data-hhr-round="alerts"]')),
       first: stack?.querySelector('article strong')?.textContent, shown: stack ? [...stack.querySelectorAll('article')].filter(item => item.getBoundingClientRect().top < stack.getBoundingClientRect().bottom).length : 0 };
   });
   await page.waitForFunction(() => document.querySelector('[data-hhr-evo-stack] article'));
@@ -95,7 +100,8 @@ try {
   await content.evaluate(block => { block.replaceChildren(...window.fixtureNote); delete window.fixtureNote; });
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
   await settle(page);
-  assert.ok(longNote.height !== null && longNote.height <= 8, 'Con una nota larga, la pila no ocupa lugar: ' + JSON.stringify(longNote));
+  assert.ok(longNote.toolbar && longNote.toolsInLine === 0 && longNote.gap !== null && longNote.gap <= 60 && Math.abs(longNote.card - longNote.alerts) <= 1,
+    'Con la pila, las herramientas de la nota siguen en su ⋮, la pila sigue a la nota sin líneas vacías y la tarjeta conserva su altura: ' + JSON.stringify(longNote));
   assert.ok(briefNote.first === 'Enfermería' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
     'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y empieza por la última de enfermería (DEC-023): ' + JSON.stringify(briefNote));
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});

@@ -1,24 +1,24 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-reading="orders"] {
     [data-hhr-reading="order-text"] {
-      white-space:pre-wrap; overflow-wrap:anywhere;
-      -webkit-line-clamp:unset; text-overflow:clip;
-      max-height:none; height:auto; overflow:visible;
+      white-space:pre-wrap !important; overflow-wrap:anywhere;
+      -webkit-line-clamp:unset !important; text-overflow:clip !important;
+      max-height:none !important; height:auto !important; overflow:visible !important;
     }
-    [data-hhr-reading="order-disclosure"] { display:none; }
+    [data-hhr-reading="order-disclosure"] { display:none !important; }
     .MuiChip-root[data-hhr-reading^="order-marker-"] {
-      background:var(--hhr-marker-surface); color:var(--hhr-marker-ink);
-      border:1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius:4px;
-      box-shadow:none; margin-inline-start:6px; padding:0 4px;
-      height:auto; min-height:0; font:600 .75rem/1.35 var(--hhr-ficha-sans);
-      > .MuiChip-label { padding:0; }
+      background:var(--hhr-marker-surface) !important; color:var(--hhr-marker-ink) !important;
+      border:1px solid color-mix(in srgb, currentColor 30%, transparent) !important; border-radius:4px !important;
+      box-shadow:none !important; margin-inline-start:6px !important; padding:0 4px !important;
+      height:auto !important; min-height:0; font:600 .75rem/1.35 var(--hhr-ficha-sans);
+      > .MuiChip-label { padding:0 !important; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
     /* A marker follows the last word of its name, as a word of the same line. As a column of its own
        beside the name it took the room of the name and broke a long one into one more line. */
     td > .MuiStack-root:has(> .MuiTypography-root:first-child + .MuiStack-root:last-child > .MuiChip-root[data-hhr-reading^="order-marker-"]) {
-      display:block;
-      > .MuiStack-root { display:inline-flex; flex-wrap:wrap; vertical-align:baseline; gap:4px; }
+      display:block !important;
+      > .MuiStack-root { display:inline-flex !important; flex-wrap:wrap; vertical-align:baseline; gap:4px; }
     }
     [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:#704200; --hhr-marker-surface:#fffaf0; }
     [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e8f5f1; }
