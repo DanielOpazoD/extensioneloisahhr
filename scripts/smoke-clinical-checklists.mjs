@@ -468,7 +468,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await scores.verify('661734', [
       ['Caídas en adultos', '27-11-2026', '4 / 30', 'Medio', '30-11-2026'],
       ['Braden adulto', '27-11-2026', '6 / 23', 'Alto', '28-11-2026'],
-    ], 'adulto', {nursing:false});
+    ], 'adulto', {nursing:false, birthDate:'1950-01-01'});
     mark('Braden, Braden Q y ambas pautas de caídas verificadas en Scores');
   } finally {
     await worker.evaluate(async () => {

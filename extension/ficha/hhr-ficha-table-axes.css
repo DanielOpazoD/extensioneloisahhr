@@ -1,3 +1,11 @@
+@media screen {
+  html[data-hhr-ficha-theme="compact"] {
+    :is(#medicationEntrySection,#dilutionEntrySection) table td:first-child[data-hhr-time-cell] {
+      box-sizing:border-box; inline-size:var(--hhr-ficha-time-column);
+    }
+  }
+}
+
 /* One edge for the tools of every table of the summary (owner, 29-11-2026: «el mismo eje alineado, no forzado»).
    Eloísa gives each table its own «Acciones» width, so a row's last icon (⋮, print) moved from table to table.
    Here «Acciones» has the width it has in Fármacos in every table, its icons at the end: the last one of each row
@@ -5,6 +13,20 @@
    prescriptions. Columns whose place differs by table (state, date) keep their place: aligning them would force it.
    Only on the desk (1100 px and up): a narrow window keeps each column at what it needs. */
 @media screen and (min-width:1100px) {
+  /* Text starts after the time column of Fármacos. Full-width tables without it share that same reading edge. */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
+    :is(#freeIndicationEntrySection,#procedureEntrySection,#procedureOrderEntrySection,#referralRequestEntrySection,
+        #diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) {
+      --hhr-summary-cell-start:var(--hhr-ficha-table-text-axis);
+      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > :first-child { text-align:start; }
+    }
+    /* These tables already have the card's inset outside the cells. Pay only the difference inside the cell. */
+    :is(#noPharmaEntrySection,#inputOutputHydricBalanceEntrySection,[data-hhr-instrument-scores])
+      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > :first-child {
+      padding-inline-start:calc(var(--hhr-ficha-table-text-axis) - var(--hhr-ficha-inset));
+      text-align:start;
+    }
+  }
   html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #freeIndicationEntrySection, #procedureEntrySection,
     #diagnosisEntrySection, #referralRequestEntrySection, #procedureOrderEntrySection, #diagnosisTestEntrySection,
     #operationTheaterRequestEntrySection) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :is(th, td):last-child {
@@ -21,10 +43,9 @@
      «Acciones» the 5.5 rem of every table: 92.5 % and 5.5 rem fit from 1280 px up. Seen on the structure of a real
      Resumen (scripts/capture-real-structure.mjs): an «auto» here undid the 40 % the view gives the instructions. */
   html[data-hhr-ficha-theme="compact"] #procedureOrderEntrySection table:not(:is(dialog, [role=dialog], table) *) > thead > tr {
-    > :nth-child(1) { inline-size:14%; }
+    > :nth-child(1) { inline-size:15.5%; }
     > :is(:nth-child(2), :nth-child(5)) { inline-size:8.5%; }
-    > :nth-child(3) { inline-size:10%; }
-    > :nth-child(4) { inline-size:10.5%; }
+    > :is(:nth-child(3), :nth-child(4)) { inline-size:9.5%; }
     > :nth-child(6) { inline-size:41%; }
   }
   /* Solicitud de examen: its first tool on the vertical of «suspender» of Fármacos and Indicaciones libres (owner,

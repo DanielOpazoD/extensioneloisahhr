@@ -43,6 +43,7 @@
     const voided = note.crossedOut || note.archived;
     return {
       scale: template.title, valuation, ...result,
+      ...(embedded ? { templateId: template.id } : {}),
       nextDate: voided ? null : nextValuationDate(valuation.date, braden.REASSESS_BY_RISK[score.risk].days),
     };
   }

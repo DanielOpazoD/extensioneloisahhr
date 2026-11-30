@@ -29,7 +29,7 @@
   // An archived note reads like any other: no tag, no paler text (owner, 28-11-2026). Crossed out still says so.
   const flagsOf = note => [[note.crossedOut, 'Tachada'], [note.amended, 'Enmendada']];
   const scoreColumns = ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración'];
-  const professionalColumn = 'Profesional';
+  const instrumentColumns = [...scoreColumns, 'Profesional', 'Acciones'];
   const hospitalDay = () => globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
   const asTime = ({date, time}) => {
     const node = Object.assign(el('time'), {dateTime: date + (time ? 'T' + time : '')});
@@ -64,16 +64,16 @@
     return { evolutions, scores };
   }
 
-  function scoresTable({ professional = false } = {}) {
+  function scoresTable({ instruments = false } = {}) {
     const table = el('table', 'hhr-scores-table');
     table.setAttribute('role', 'table');
-    if (professional) table.setAttribute('aria-label', 'Instrumentos de evaluación');
+    if (instruments) table.setAttribute('aria-label', 'Instrumentos de evaluación');
     else table.createCaption().textContent = 'Valoraciones del episodio';
     const head = table.createTHead();
     head.setAttribute('role', 'rowgroup');
     const header = head.insertRow();
     header.setAttribute('role', 'row');
-    const columns = professional ? [...scoreColumns, professionalColumn] : scoreColumns;
+    const columns = instruments ? instrumentColumns : scoreColumns;
     for (const label of columns) {
       const column = Object.assign(el('th', '', label), { scope: 'col' });
       column.setAttribute('role', 'columnheader');
@@ -83,7 +83,7 @@
     return table;
   }
 
-  function scoreRow(score, index, openNote, today, professional = false) {
+  function scoreRow(score, index, openNote, today, applyInstrument) {
     const row = el('tr');
     row.setAttribute('role', 'row');
     const name = Object.assign(el('th'), { scope: 'row' });
@@ -93,7 +93,8 @@
       const show = button(score.scale, 'hhr-score-note-link');
       show.dataset.scoreIndex = index;
       show.setAttribute('aria-label', score.scale + ', nota del ' + date.textContent);
-      show.addEventListener('click', () => openNote(score, index));
+      show.setAttribute('aria-haspopup', 'dialog');
+      show.addEventListener('click', () => openNote(score, index, show));
       name.append(show);
     } else name.textContent = score.scale;
     for (const [on, label] of flagsOf(score.note)) {
@@ -106,19 +107,33 @@
     const due = row.insertCell();
     due.append(score.nextDate ? asTime({date: score.nextDate}) : '—');
     if (score.nextDate === today) due.append(' ', el('span', 'hhr-score-today', 'Reevaluar hoy'));
-    if (professional) row.insertCell().textContent = score.note.author || '—';
+    if (applyInstrument) {
+      row.insertCell().textContent = score.note.author || '—';
+      const apply = button('Aplicar', 'hhr-score-apply');
+      apply.setAttribute('aria-label', 'Aplicar ' + score.scale);
+      apply.setAttribute('aria-haspopup', 'dialog');
+      apply.addEventListener('click', () => applyInstrument(score.templateId));
+      row.insertCell().append(apply);
+    }
     for (const [column, cell] of [...row.cells].slice(1).entries()) {
       cell.setAttribute('role', 'cell');
-      if (professional) cell.dataset.label = scoreColumns[column + 1] || professionalColumn;
+      if (applyInstrument) cell.dataset.label = instrumentColumns[column + 1];
     }
     return row;
+  }
+
+  function sameAssessment(score, selected) {
+    if (score.templateId !== selected.templateId || score.valuation.date !== selected.valuation.date ||
+        score.valuation.time !== selected.valuation.time) return false;
+    if (selected.note.id) return score.note.id === selected.note.id;
+    return score.note.instant === selected.note.instant && score.note.author === selected.note.author && score.text === selected.text;
   }
 
   function create({ readNotes, openHistory, showingScores = false } = {}) {
     let dialog = null, episode = null, opener = null, request = 0;
     let notes = [], scores = [], days = 14, selected = '', state = 'idle', failure = '';
     const title = showingScores ? 'Scores' : 'Evoluciones';
-    let pendingDays = 14;
+    let pendingDays = 14, initialScore = null;
     let scope, filters, feed, scoreFeed, status, retry, footer;
     let scoreList, scorePager, scoreRange, earlierPage, laterPage;
     let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
@@ -142,6 +157,7 @@
       dialog.remove();
       dialog = null;
       notes = []; scores = [];
+      initialScore = null;
       feed.replaceChildren();
       window.removeEventListener('resize', resizeScores);
       window.removeEventListener('focus', refreshScoresDay);
@@ -302,11 +318,20 @@
         firstScore = 0;
       }
       draw();
-      if (state === 'ready') feed.scrollTop = scoreFeed.scrollTop = 0;
+      if (state === 'ready') {
+        feed.scrollTop = scoreFeed.scrollTop = 0;
+        if (initialScore) {
+          const index = scores.findIndex(score => sameAssessment(score, initialScore));
+          initialScore = null;
+          if (index >= pastLastScore) firstScore = index;
+          if (index >= 0) openScoreNote(scores[index], index);
+        }
+      }
     }
-    function open(encounter, from) {
+    function open(encounter, from, score = null) {
       if (dialog || !encounter || typeof readNotes !== 'function') return false;
       episode = encounter; opener = from || null;
+      initialScore = score;
       notes = []; scores = []; days = 14; selected = ''; state = 'idle';
       dialog = el('dialog', 'hhr-evo-reader');
       dialog.setAttribute('aria-label', title + ' del episodio');

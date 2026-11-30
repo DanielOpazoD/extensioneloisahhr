@@ -51,20 +51,36 @@
     if (hidden.size && !hasDirectText(content) && [...content.children].every(child => hidden.has(child))) marks.set(content, empty, '');
   }
 
-  function create({ readNotes, currentEpisode = () => episodeOf(location) }) {
+  function create({ readNotes, currentEpisode = () => episodeOf(location),
+    openInstrument = (id, encounter) => globalThis.HhrChecklistDialog?.openInstrument(id, encounter) ?? 'La pauta no está disponible.',
+  }) {
     const panel = document.createElement('section');
     panel.setAttribute('data-hhr-instrument-scores', '');
     panel.setAttribute('aria-label', 'Valoraciones de las evoluciones');
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     status.textContent = 'No se pudieron leer las valoraciones de las evoluciones.';
-    const scoresButton = button('Ver Scores'), retry = button('Reintentar');
-    const table = reader.scoresTable({ professional: true });
-    panel.append(table, scoresButton, status, retry);
+    const retry = button('Reintentar');
+    const table = reader.scoresTable({ instruments: true });
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+    feedback.hidden = true;
+    panel.append(table, feedback, status, retry);
     const modal = reader.create({ readNotes, showingScores: true });
     const marks = globalThis.HhrFichaMarks.owner('evolution-instruments');
     let main = null, card = null, episode = null, key = null, turn = 0;
     let rows = [], sources = new Map(), failure = false, painted = null, paintedDay = '';
+
+    const isCurrent = () => panel.isConnected && String(currentEpisode()) === String(episode);
+    const openScore = (score, _index, from) => {
+      if (isCurrent()) modal.open(episode, from, score);
+    };
+    const applyInstrument = templateId => {
+      if (!isCurrent()) return;
+      const message = openInstrument(templateId, episode);
+      feedback.textContent = message;
+      feedback.toggleAttribute('hidden', !message);
+    };
 
     function markSummary() {
       marks.begin();
@@ -96,9 +112,8 @@
       const today = reader.hospitalDay();
       if (rows !== painted || today !== paintedDay) {
         painted = rows; paintedDay = today;
-        table.tBodies[0].replaceChildren(...rows.map((score, index) => reader.scoreRow(score, index, null, today, true)));
+        table.tBodies[0].replaceChildren(...rows.map((score, index) => reader.scoreRow(score, index, openScore, today, applyInstrument)));
         table.toggleAttribute('hidden', !rows.length);
-        scoresButton.toggleAttribute('hidden', !rows.length);
       }
       status.toggleAttribute('hidden', !failure);
       retry.toggleAttribute('hidden', !failure);
@@ -125,6 +140,8 @@
       if (main) decorators.delete(main);
       main = card = key = null;
       panel.remove();
+      feedback.textContent = '';
+      feedback.hidden = true;
       marks.clear();
       modal.close();
     }
@@ -156,9 +173,6 @@
     const reload = () => {
       if (card?.isConnected && String(currentEpisode()) === String(episode)) void load(key);
     };
-    scoresButton.addEventListener('click', () => {
-      if (String(currentEpisode()) === String(episode)) modal.open(episode, scoresButton);
-    });
     retry.addEventListener('click', reload);
     return { refresh, reload, clear: () => refresh(null, null) };
   }

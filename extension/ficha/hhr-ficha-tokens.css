@@ -40,6 +40,8 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-sans:Inter,"Inter Fallback",system-ui,sans-serif;
   /* Space in steps of two and four pixels; one inset for every reading edge. */
   --hhr-ficha-inset:16px;
+  --hhr-ficha-time-column:3.75rem;
+  --hhr-ficha-table-text-axis:calc(var(--hhr-ficha-time-column) + 7px);
   --hhr-ficha-radius:8px;
   --hhr-ficha-radius-small:4px;
   /* The space between two blocks of the ficha, everywhere. */

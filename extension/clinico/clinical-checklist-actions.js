@@ -104,5 +104,17 @@
       },
     };
   }
-  globalThis.HhrChecklistActions = Object.freeze({ create });
+  function loadFailure(form, retry, button) {
+    const actions = document.createElement('div');
+    actions.className = 'hhr-checklist-actions';
+    const link = document.createElement('a');
+    link.textContent = 'Abrir HHR';
+    link.href = 'https://hhr-hospitalizados.app/';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    actions.append(link, button('Reintentar', retry));
+    form.replaceChildren(actions);
+  }
+
+  globalThis.HhrChecklistActions = Object.freeze({ create, loadFailure });
 })();
