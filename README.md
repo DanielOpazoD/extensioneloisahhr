@@ -12,7 +12,7 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 La tarjeta Evolución muestra su título una vez. El botón del lápiz del Resumen compacto reúne las acciones de Eloísa en una lista de filas pulsables. Centro HHR vuelve a la vista al terminar de cerrarse el fondo gris del menú.
 
-En Compacto, «¿Confirmar los cambios?» reúne «Descartar» y «Terminar» en una barra pequeña. «Confirmar firma» destaca los cambios y conserva la fecha y hora de Eloísa. Las secciones sin cambios se muestran al desplegar su contador. «Volver» y «Firmar» siguen a la vista al recorrer el detalle.
+En Compacto, «¿Confirmar los cambios?» reúne «Descartar» y «Terminar» en una barra pequeña. «Confirmar firma» muestra el paciente y el diagnóstico de la ficha junto a la fecha y hora. Las secciones sin cambios se muestran al desplegar su contador. «Volver» y «Firmar» siguen a la vista al recorrer el detalle. El cuadro conserva su diseño compacto durante «Firmando».
 
 En Alta compacta, el paso activo queda marcado y las etiquetas se leen encima de sus campos. Tratamiento aprovecha dos columnas cuando hay espacio y deja todo el ancho a Evolución. La receta de alta y su ventana de indicaciones usan los mismos tamaños y espaciados del resto de la ficha. En Gestión de cuidados, el borde de «Alta médica» empieza donde comienza el nombre del paciente.
 

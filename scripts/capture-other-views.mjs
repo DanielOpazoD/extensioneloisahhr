@@ -5,7 +5,8 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
-import { dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signatureReview, unchangedSections } from './other-views-visual-fixture.mjs';
+import { dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signaturePatient, signaturePatientBar,
+  signatureReview, signingLabel, unchangedSections } from './other-views-visual-fixture.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
 
@@ -140,10 +141,14 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
     const page = await browser.newPage({viewport:{width, height}, hasTouch, deviceScaleFactor:1, locale:'es-CL'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setContent(summaryPage());
+    const fixtureUrl = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' + (hasTouch ? '-nurse' : '') + '/1';
+    await page.route('**/*', route => route.request().url() === fixtureUrl
+      ? route.fulfill({contentType:'text/html; charset=utf-8', body:summaryPage()}) : route.abort());
+    await page.goto(fixtureUrl);
+    await page.evaluate(html => document.getElementById('menu-app-bar-element').insertAdjacentHTML('afterbegin', html), signaturePatientBar);
     await page.addStyleTag({content:nativeConfirmationStyle});
     await mountFicha(page, assets);
-    await page.evaluate(({bar, review}) => {
+    await page.evaluate(({bar, review, signing}) => {
       const stack = document.querySelector('main > .MuiStack-root');
       stack.insertAdjacentHTML('beforeend', bar);
       const nativeBar = stack.lastElementChild;
@@ -158,12 +163,27 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
         const [back, sign] = portal.querySelectorAll('button');
         const close = action => { actions.push(action); portal.remove(); finish.focus(); };
         back.onclick = () => close('volver');
-        sign.onclick = () => close('firmar');
+        sign.onclick = () => {
+          actions.push('firmar');
+          const [modified, unchanged] = [...portal.querySelector('.MuiDialogContent-root').children].map(group => group.lastElementChild);
+          const entries = [...modified.children];
+          unchanged.prepend(...entries);
+          sign.disabled = true;
+          sign.innerHTML = signing;
+          window.fixtureSignatureResult = accepted => {
+            if (accepted) close('firmada');
+            else {
+              modified.append(...entries);
+              sign.textContent = 'Firmar';
+              sign.disabled = false;
+            }
+          };
+        };
         portal.querySelector('[role="dialog"]').focus();
       };
       // The app refreshes the summary after a native update and the dialog observer sees its portal independently.
       window.fichaFixture.refresh();
-    }, {bar:pendingChangesBar(), review:signatureReview()});
+    }, {bar:pendingChangesBar(), review:signatureReview(), signing:signingLabel});
     await settle(page);
     const bar = page.locator('.fixture-pending .MuiSnackbarContent-root');
     const finish = bar.getByRole('button', {name:'Terminar', exact:true});
@@ -194,14 +214,20 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       const disclosure = dialog.getByRole('button', {name:`${unchangedSections.length} secciones sin cambios`});
       const entries = dialog.locator('[data-hhr-signature="unchanged"] [role="list"]');
       const date = 'Fecha y hora: 15-04-2026, 09:12:35';
-      assert.ok(await dialog.getByText(date, {exact:true}).isVisible() && await dialog.getByText('Evolución', {exact:true}).isVisible());
+      const signatureDate = dialog.getByText(date, {exact:true});
+      const contextText = `Paciente ${signaturePatient.name}. Diagnóstico ${signaturePatient.diagnosis}.`;
+      assert.ok(await signatureDate.isVisible() && await dialog.getByText('Evolución', {exact:true}).isVisible());
+      assert.equal(await dialog.getAttribute('aria-description'), contextText, 'La firma identifica al paciente y su diagnóstico (DEC-042)');
+      const painted = await dialog.evaluate(el => [getComputedStyle(el.querySelector('h6'), '::after').content,
+        getComputedStyle(el.querySelector('[data-hhr-signature="date"]'), '::before').content]);
+      assert.ok(painted[0].includes(signaturePatient.name) && painted[1].includes(signaturePatient.diagnosis), 'El contexto se lee en la cabecera');
       assert.equal(await bar.isVisible(), false, 'La pregunta anterior se aparta mientras se revisa la firma');
       assert.equal(await page.locator('#hhr-clinical-operations-bar').isVisible(), false, 'Centro HHR cede el paso a la firma');
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
       assert.equal(await disclosure.getAttribute('aria-controls'), await entries.getAttribute('id'));
       assert.equal(await entries.getByRole('listitem').count(), 0, 'Las secciones sin cambios empiezan plegadas (DEC-040)');
       const shown = await paper.evaluate(el => ({height:el.getBoundingClientRect().height, overflows:el.scrollHeight > el.clientHeight}));
-      assert.ok(!shown.overflows && shown.height <= (hasTouch ? 264 : 240), 'La firma cabe sin desplazarse al abrirla: ' + JSON.stringify(shown));
+      assert.ok(!shown.overflows && shown.height <= (hasTouch ? 320 : 290), 'La firma cabe sin desplazarse al abrirla: ' + JSON.stringify(shown));
       await page.keyboard.press('Tab');
       assert.equal(await disclosure.evaluate(el => el === document.activeElement), true, 'Se llega al detalle con Tab');
       await page.keyboard.press('Space');
@@ -226,9 +252,31 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       assert.equal(await sign.getAttribute('type'), 'submit');
       await sign.click();
       await settle(page);
+      const signing = dialog.getByRole('button', {name:'Firmando', exact:true});
+      const unchangedWhileSigning = dialog.getByRole('button', {name:`${unchangedSections.length + 1} secciones sin cambios`});
+      assert.ok(await signing.isDisabled() && await signing.getByRole('progressbar').isVisible());
+      assert.equal(await paper.getAttribute('data-hhr-signature'), 'paper', 'La firma mantiene la vista compacta en «Firmando» (DEC-041)');
+      assert.equal(await dialog.getAttribute('aria-description'), contextText, 'El contexto sigue visible durante la firma');
+      assert.equal(await unchangedWhileSigning.getAttribute('aria-expanded'), 'false');
+      assert.equal(await dialog.getByText('Modificaste:', {exact:true}).isVisible(), false, 'El bloque vacío cede su espacio');
+      assert.equal(await bar.isVisible(), false, 'El aviso anterior sigue oculto durante la firma');
+      await paper.screenshot({path:path.join(directory, width + '-firmando.png')});
+      await page.addScriptTag({content:await assets.source('ficha/hhr-ficha-dialogs.js')});
+      await settle(page);
+      assert.equal(await dialog.getAttribute('aria-description'), contextText, 'Una reinyección anuncia el contexto una vez (DEC-042)');
+      assert.ok(await signing.isDisabled(), 'La reinyección conserva el estado nativo en curso');
+      await page.evaluate(() => window.fixtureSignatureResult(false));
+      await settle(page);
+      assert.ok(await sign.isEnabled() && await disclosure.isVisible(), 'Si Eloísa vuelve a permitir firmar, conserva la confirmación');
+      await sign.click();
+      await settle(page);
+      await page.evaluate(() => window.fixtureSignatureResult(true));
+      await settle(page);
+      assert.equal(await paper.count(), 0, 'El cierre nativo deja la ficha a la vista');
+      assert.equal(await page.locator('html').getAttribute('data-hhr-signature-active'), null);
       await bar.getByRole('button', {name:'Descartar'}).click();
-      assert.deepEqual(await page.evaluate(() => window.fixtureConfirmActions), ['terminar', 'volver', 'terminar', 'firmar', 'descartar'],
-        'Plegar y desplegar con teclado o ratón nunca activa las acciones nativas');
+      assert.deepEqual(await page.evaluate(() => window.fixtureConfirmActions), ['terminar', 'volver', 'terminar', 'firmar', 'firmar', 'firmada', 'descartar'],
+        'Eloísa conserva cada acción del flujo, incluido un reintento tras su respuesta');
       await page.evaluate(({review, other}) => {
         document.querySelector('main > .MuiStack-root').insertAdjacentHTML('beforeend', other);
         document.body.insertAdjacentHTML('beforeend', review);
@@ -238,6 +286,19 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       assert.equal(await dialog.getByRole('button', {name:'1 sección sin cambios'}).count(), 1, 'La cantidad se toma de cada firma');
       assert.ok(await dialog.getByText('Signos vitales', {exact:true}).isVisible(), 'Cada sección modificada queda a la vista');
       assert.equal(await bar.getAttribute('data-hhr-pending-changes'), null, 'Los otros avisos de Eloísa conservan su presentación');
+      await page.evaluate(() => {
+        const map = window.HhrEloisaMap;
+        map.barDiagnosisLabel(document).nextElementSibling.textContent = ': —';
+      });
+      await settle(page);
+      assert.equal(await signatureDate.getAttribute('data-hhr-signature-diagnosis'), null, 'Una cabecera sin diagnóstico queda sin ese rótulo');
+      await page.evaluate(() => {
+        history.replaceState(null, '', location.pathname.replace(/\/1$/, '/2'));
+        document.querySelector(window.HhrEloisaMap.select.barName).textContent = 'Paciente de otro episodio';
+        window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+      });
+      await settle(page);
+      assert.equal(await dialog.getAttribute('aria-description'), null, 'Un cuadro abierto no toma el contexto del siguiente episodio (DEC-042)');
       await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
       await settle(page);
       assert.equal(await paper.getAttribute('aria-labelledby'), 'fixture-native-dialog-id');

@@ -59,6 +59,7 @@
 
   root.HhrEloisaMap = Object.freeze({
     ORIGIN, EPISODE_PATH, select,
+    barDiagnosisLabel: doc => [...doc.querySelectorAll(select.barLabels)].find(label => /^diagn[oó]stico$/i.test(words(label))),
     isNutritionFormTitle: el => /^formularios (?:de )?nutrici[oó]n$/i.test(words(el)),
     /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */
     episodeOf: place => EPISODE_PATH.exec(pathOf(place))?.[1] || '',

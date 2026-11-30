@@ -113,8 +113,18 @@
     [data-hhr-signature="title"] {
       margin:0; color:var(--hhr-ficha-ink);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-lead)/1.35 var(--hhr-ficha-sans);
+      &[data-hhr-signature-patient]::after {
+        content:attr(data-hhr-signature-patient) / ""; display:block; margin-block-start:6px;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); overflow-wrap:break-word;
+      }
     }
-    [data-hhr-signature="date"] { margin:0; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.45 var(--hhr-ficha-sans); }
+    [data-hhr-signature="date"] {
+      margin:0; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.45 var(--hhr-ficha-sans);
+      &[data-hhr-signature-diagnosis]::before {
+        content:"Diagnóstico · " attr(data-hhr-signature-diagnosis) / "";
+        display:block; margin-block-end:2px; color:var(--hhr-ficha-ink-soft); overflow-wrap:break-word;
+      }
+    }
     [data-hhr-signature="content"] {
       display:grid; align-content:start; gap:8px; min-block-size:0; padding:0 var(--hhr-ficha-inset) 4px;
       overflow:auto; overscroll-behavior:contain;
@@ -122,6 +132,7 @@
     [data-hhr-signature="content"] > :is([data-hhr-signature="modified"], [data-hhr-signature="unchanged"]) {
       display:grid; gap:3px; inline-size:100%; max-inline-size:none; margin:0;
     }
+    [data-hhr-signature="content"] > [data-hhr-signature="empty"] { display:none; }
     [data-hhr-signature="modified"] {
       box-sizing:border-box; padding:8px 10px; border-inline-start:3px solid var(--hhr-ficha-accent);
       border-radius:var(--hhr-ficha-button-radius); background:var(--hhr-ficha-band);
@@ -187,6 +198,9 @@
         border-color:var(--hhr-ficha-line-soft); background:var(--hhr-ficha-band); color:var(--hhr-ficha-disabled);
       }
     }
+    button[data-hhr-confirm-action="sign"][data-hhr-signature-busy] {
+      gap:6px; border-color:var(--hhr-ficha-button-line); background:var(--hhr-ficha-band); color:var(--hhr-ficha-action);
+    }
     :is(button[data-hhr-confirm-action], [data-hhr-signature="toggle"]):focus-visible {
       outline:2px solid var(--hhr-ficha-focus); outline-offset:1px;
     }
@@ -195,4 +209,11 @@
 
 @media screen and (pointer:coarse) {
   html[data-hhr-ficha-theme="compact"] { --hhr-confirm-target:44px; }
+}
+
+@media screen and (prefers-reduced-motion:reduce) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-signature-busy] .MuiCircularProgress-root { animation-duration:6s; }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-signature-busy] .MuiCircularProgress-circle {
+    animation:none; stroke-dasharray:45 120;
+  }
 }
