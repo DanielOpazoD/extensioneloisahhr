@@ -71,7 +71,7 @@ const read = page => page.evaluate(() => {
     frame:frame.getAttribute('data-hhr-round'), columns:frame.hasAttribute('data-hhr-round-columns'), top:Math.round(frame.getBoundingClientRect().top + scrollY),
     // While a ficha first arrives its round is not drawn: a still shape keeps its place (owner, 29-11-2026).
     arriving:frame.hasAttribute('data-hhr-round-arriving'), drawn:[...frame.children].filter(child => getComputedStyle(child).visibility === 'visible').length,
-    shape:getComputedStyle(frame).backgroundImage.includes('svg'),
+    shape:getComputedStyle(frame).maskImage.includes('svg'),
     links:[...document.querySelectorAll('.rail .MuiTypography-caption')].filter(shown).length,
     note:(card => card && box(card))(document.querySelector('#evolution')), signs:(card => card && box(card))(document.querySelector('section#vitalSignsEntry')),
     // Where the round puts the note and the signs, loaded or not.
@@ -126,7 +126,7 @@ try {
     const whole = await read(page);
     await settle(page);
     const wholeSettled = await read(page);
-    // Still for 300 ms, the round is drawn, all of it at once.
+    // Still for 200 ms, the round is drawn, all of it at once.
     await page.waitForTimeout(450);
     const drawn = await read(page);
     console.info('Carga sintética', revision, width, JSON.stringify({nativa:native.page, estilos:first.page, ronda:mounted.page, parcial:partial.page, final:wholeSettled.page, nota:[mounted.noteSlot, wholeSettled.noteSlot], signos:[mounted.signsSlot, wholeSettled.signsSlot]}));
