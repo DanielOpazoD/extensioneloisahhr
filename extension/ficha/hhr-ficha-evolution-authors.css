@@ -120,11 +120,6 @@
           }
         }
         > .MuiCardContent-root:not([data-hhr-instrument-note]), > .MuiCardContent-root > .MuiStack-root { display:contents; }
-        /* «Evolución:» before the note, in the ficha opened from Gestión de cuidados: the card already
-           names it. It stays in the page for a screen reader. */
-        > .MuiCardContent-root > p.MuiTypography-root:first-child:has(+ .MuiStack-root:last-child) {
-          position:absolute; inline-size:1px; block-size:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
-        }
         > .MuiCardContent-root > .MuiStack-root {
           > :first-child { grid-column:1 / -1; min-width:0; margin:0 !important; }
           /* One note with Eloísa's «Leer más / Leer menos»: the text takes the lines under the heading and
@@ -188,6 +183,13 @@
     [data-hhr-evo-action="amend"], [data-hhr-evo-action="edit"], [data-hhr-evo-action="write"] { --hhr-evo-icon:var(--hhr-icon-edit); }
     [data-hhr-evo-action="amended"] { --hhr-evo-icon:var(--hhr-icon-amend); }
     .hhr-checklist-trigger { --hhr-evo-icon:var(--hhr-icon-guide); }
+  }
+}
+
+/* The native heading can precede a note even when the card has a different set of tools. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-evo-lead-label] {
+    position:absolute; inline-size:1px; block-size:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
 }
 @media screen {

@@ -34,6 +34,7 @@
     cardByline: '.MuiCardHeader-subheader',
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',
+    evolutionLeadLabel: ':scope > .MuiCardContent-root > p.MuiTypography-root:first-child',
     evolutionCaption: ':scope > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root > .MuiTypography-caption',
     evolutionStandaloneText: ':scope > .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child',
     // Eloísa's windows: the paper, its title (a form names it form-dialog-title) and its text field.
@@ -41,6 +42,7 @@
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
     dialogText: 'textarea:not([aria-hidden="true"])',
     // The SpeedDial of new forms, and the menu opened by the summary's ⋮.
+    summaryActionsMenu: '#summarybuttonform-actions[role="menu"]',
     summaryFormLabels: '[id^="summarybuttonform-action-"][id$="-label"]',
     cardMenu: '.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]',
   });

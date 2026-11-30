@@ -244,6 +244,7 @@
     // Sections of the Resumen the catalogue does not know, for the status window: ficha/hhr-ficha-section-report.js.
     const sectionReport = globalThis.HhrFichaSectionReport.create();
     const labels = globalThis.HhrFichaReadingLabels.create();
+    const actions = globalThis.HhrFichaSummaryActions?.create();
     const round = globalThis.HhrFichaRoundLayout.create();
     const carePlan = globalThis.HhrFichaCarePlan.create();
     const marked = new Map();
@@ -517,6 +518,7 @@
     };
     const refresh = (encounterId, theme = 'compact') => {
       if (disposed) return;
+      actions?.refresh(encounterId ? document.querySelector('main') : null);
       transitions?.refresh(Boolean(encounterId) && theme === 'compact');
       if (!encounterId || theme === 'off') {
         setNoteDisclosure(null, encounterId);
@@ -616,6 +618,7 @@
     return Object.freeze({ refresh, dispose: () => {
       setNoteDisclosure(null, null);
       disposed = true; cancelAnimationFrame(frame); reset(); transitions?.dispose();
+      actions?.refresh(null);
       delete document.documentElement.dataset.hhrFichaTheme;
       window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule);
     } });

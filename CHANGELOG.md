@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.316
+
+- La primera nota de la tarjeta Evolución empieza con su texto. Se retira el rótulo nativo que repite el encabezado de la tarjeta.
+- El lápiz del Resumen compacto abre un solo panel con filas pulsables. La barra de Centro HHR queda oculta hasta que se retira el fondo gris de Eloísa.
+
 ## 0.48.315
 
 - Alta compacta reúne los campos cortos en dos columnas cuando hay espacio. Las etiquetas se leen encima y Evolución conserva todo el ancho. La receta y la ventana de indicaciones usan los mismos controles de la ficha.
