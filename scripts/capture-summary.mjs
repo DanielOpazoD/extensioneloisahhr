@@ -788,11 +788,24 @@ async function verifyShapes(browser, assets) {
       tools: [firstTool(exam), firstTool(document.querySelector('#medicationEntrySection table')), firstTool(free)],
       headings: [...exam.tHead.rows[0].cells].slice(0, -1).map(cell => getComputedStyle(cell).textAlign),
       // An indication starts with a capital, as written or not.
-      capital: [...free.querySelectorAll('tbody td:first-child [data-hhr-reading="order-text"]')].map(text => getComputedStyle(text, '::first-letter').textTransform) };
+      capital: [...free.querySelectorAll('tbody td:first-child [data-hhr-reading="order-text"]')].map(text => getComputedStyle(text, '::first-letter').textTransform),
+      // A date or an order number reads with its own widths and no added spacing (owner, 29-11-2026).
+      figures: [...exam.querySelectorAll('[data-hhr-figure]')].map(el => [el.textContent.trim().replace(/\d/g, '9'), getComputedStyle(el).fontVariantNumeric, getComputedStyle(el).letterSpacing]),
+      // A shortened name keeps no width of its hidden letters: every «Solicitante» starts on one edge.
+      hidden: [...document.querySelectorAll('[data-hhr-author]')].filter(el => el.getClientRects().length).map(el => {
+        const range = new Range(); range.selectNodeContents(el); return Math.round(range.getBoundingClientRect().width); }) };
   });
   assert.ok(examAxes.exam.every((at, i) => Math.abs(at - examAxes.free[i]) <= 12) && Math.abs(examAxes.tools[0] - examAxes.tools[1]) <= 1 &&
-    examAxes.headings.every(align => align === 'start') && examAxes.capital.length > 0 && examAxes.capital.every(value => value === 'uppercase'),
+    examAxes.headings.every(align => align === 'start') && examAxes.capital.length > 0 && examAxes.capital.every(value => value === 'uppercase') &&
+    examAxes.figures.length >= summaryTests.length * 2 && examAxes.figures.every(([, variant, spacing]) => variant === 'proportional-nums' && /^(?:normal|0px)$/.test(spacing)) &&
+    examAxes.hidden.length > 0 && examAxes.hidden.every(width => width === 0),
     'Solicitud de examen sobre los ejes de Indicaciones libres y de Fármacos (DEC-019): ' + JSON.stringify(examAxes));
+  // One ring for the keyboard (owner, 29-11-2026), on the tools of a row as on Eloísa's own switches.
+  await page.keyboard.press('Shift');
+  const rings = await page.evaluate(() => ['#medicationEntrySection tbody td:last-child button', '#freeIndicationEntrySection .MuiCardHeader-root button, #freeIndicationEntrySection .MuiCardHeader-root input']
+    .map(selector => { const control = document.querySelector(selector); control.focus(); const look = getComputedStyle(control);
+      const ring = [look.outlineStyle, look.outlineWidth, look.outlineColor].join(' '); control.blur(); return ring; }));
+  assert.ok(rings.every(ring => ring === rings[0]) && /^solid 2px rgb\(8, 107, 99\)$/.test(rings[0]), 'Un solo anillo de foco: ' + JSON.stringify(rings));
   const validator = await page.evaluate(async () => {
     const row = document.querySelector('[data-hhr-reading="order-validator"]');
     row.children[1].textContent = 'Enfermera Ejemplo - (28-11-2026)';

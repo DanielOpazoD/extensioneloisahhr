@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.296
+
+- **Fechas y números de orden sin espaciado.** En las tablas, «13-11-2026» y «31846» se veían espaciados letra por letra: el «1» de ancho fijo de Inter ocupa lo mismo que un «0», y MUI les agregaba 0,15 px de interletra. Ahora se leen con sus anchos propios y sin interletra. Las cantidades, horas y medidas siguen con cifras de ancho fijo.
+- **«Solicitante» con un solo borde.** Los nombres que la vista abrevia empezaban 3 a 4 px más adentro: las letras ocultas del nombre completo conservaban su interletra. Lo mismo se corrigió en «hace N d» y en las firmas.
+- **Un solo anillo de foco.** Todo lo que se puede presionar en la ficha muestra el mismo anillo verde con el teclado, incluidos los controles propios de Eloísa. Seis reglas con colores escritos a mano pasan al color único de la vista. La barra verde conserva su anillo blanco.
+
 ## 0.48.295
 
 - **«Observaciones de entrega de turno» y «Alertas» se leen igual.**

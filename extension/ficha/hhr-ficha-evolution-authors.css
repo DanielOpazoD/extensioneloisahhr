@@ -34,7 +34,7 @@
   .hhr-evo-authors { display:flex; flex-wrap:wrap; align-items:center; gap:2px; flex:1 1 auto; }
   .hhr-evo-author[aria-pressed="true"] { background:#dceee9; color:var(--hhr-ficha-action); }
   .hhr-evo-entry:hover,.hhr-evo-author:hover,.hhr-evo-back:hover { background:#edf5f2; }
-  .hhr-evo-entry:focus-visible,.hhr-evo-back:focus-visible,.hhr-evo-author:focus-visible { outline:2px solid #086b63; }
+  .hhr-evo-entry:focus-visible,.hhr-evo-back:focus-visible,.hhr-evo-author:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
 }
 @media screen {
   /* The note is read whole and the view opens it by itself: the owner asked for the summary without the

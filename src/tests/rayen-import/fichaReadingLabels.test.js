@@ -620,3 +620,20 @@ it('lee la PAM como número entero y el autor de una alerta sin su cargo', () =>
     main.remove();
   }
 });
+
+it('una fecha o un número de orden de una tabla se marca como nombre hecho de cifras; una cantidad no', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="diagnosisTestEntrySection"><table><thead><tr><th>Nro. Orden</th><th>Fecha solicitud</th><th>Cantidad</th></tr></thead>' +
+    '<tbody><tr><td><span>31846</span></td><td><span>13-11-2026</span></td><td><span>2 comprimidos</span></td></tr></tbody></table></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    expect([...main.querySelectorAll('tbody span')].map(span => span.hasAttribute('data-hhr-figure'))).toEqual([true, true, false]);
+    labels.clear();
+    expect(main.querySelector('[data-hhr-figure]')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});

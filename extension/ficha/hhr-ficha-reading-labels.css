@@ -7,7 +7,7 @@
       > .MuiGrid-item { padding-block-start:6px !important; }
     }
     [data-hhr-update-label] {
-      font-size:0; line-height:1;
+      font-size:0; line-height:1; letter-spacing:0;
       &::after { content:attr(data-hhr-update-label) / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
     }
     button[data-hhr-note-disclosure] {
@@ -17,7 +17,7 @@
       &::after { content:''; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(225deg); }
       &[data-hhr-note-disclosure="more"]::before { content:'Ver más' / ''; font:600 .75rem/1.2 var(--hhr-ficha-sans); text-transform:none; }
       &[data-hhr-note-disclosure="more"]::after { transform:rotate(45deg); }
-      &:focus-visible { outline:2px solid #0b6e66; outline-offset:1px; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
       /* An alert or a handoff opened whole has no way back to its cut. */
       &[data-hhr-note-disclosure="whole"] { display:none !important; }
     }
@@ -159,7 +159,7 @@
       button:enabled:hover { color:var(--hhr-ficha-action); }
       button > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       button:enabled:is(:hover,:focus-visible) { background-color:#edf4f1; }
-      button:focus-visible { outline:2px solid #0b6e66; outline-offset:1px; }
+      button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
   }
   /* With entries, the title carries the flag of the card: amber for the alerts, blue for the handoff (owner, 29-11-2026).
@@ -319,7 +319,7 @@
    Eloísa's words («2 horas») stay in the page. Marked in ficha/hhr-ficha-reading-labels.js. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-age] {
-    font-size:0;
+    font-size:0; letter-spacing:0;
     &::before, &::after { font-size:.75rem; line-height:1.3; }
     &::after { content:attr(data-hhr-age) / ''; }
   }

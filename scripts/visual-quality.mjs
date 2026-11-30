@@ -37,7 +37,8 @@ export const readQuality = (page, scope = 'main') => page.evaluate(scope => {
     const [light, dark] = [luminance(front), luminance(back)].sort((x, y) => y - x);
     const ratio = (light + .05) / (dark + .05);
     const ink = 'rgb(' + front.map(Math.round).join(', ') + ')';
-    if (/\d/.test(el.textContent) && !look.fontVariantNumeric.includes('tabular-nums')) figures.push(name(el));
+    // A date or an order number of a table is a name, with its own widths (owner, 29-11-2026: data-hhr-figure).
+    if (/\d/.test(el.textContent) && !look.fontVariantNumeric.includes('tabular-nums') && !el.closest('[data-hhr-figure]')) figures.push(name(el));
     palette.set(ink, (palette.get(ink) || []).concat(name(el)));
     const large = size >= 24 || (size >= 18.66 && Number(look.fontWeight) >= 700);
     if (ratio < (large ? 3 : 4.5)) contrast.push(`${name(el)} ${ratio.toFixed(2)}:1 ${look.color} sobre rgb(${back.map(Math.round).join(', ')})`);
