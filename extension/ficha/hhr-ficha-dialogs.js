@@ -12,6 +12,8 @@
  */
 (() => {
   'use strict';
+  // A reinjection must give back native attributes before the new observer reads the same dialog.
+  const previous = globalThis.HhrFichaDialogs?.dispose?.();
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
   const { select, words, barDiagnosisLabel, episodeOf } = globalThis.HhrEloisaMap;
   const { owner, pass } = globalThis.HhrFichaMarks;
@@ -24,8 +26,8 @@
   const DESTRUCTIVE = /\b(?:eliminar|borrar|descartar|anular|suspender|archivar|quitar)\b/i;
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const opened = new WeakMap(), focused = new WeakSet();
-  const expandedDetails = new WeakSet();
-  const signatureEpisodes = new WeakMap();
+  const expandedDetails = previous?.expandedDetails || new WeakSet();
+  const signatureEpisodes = previous?.signatureEpisodes || new WeakMap();
   let nextId = 0;
 
   const time = date => new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -263,10 +265,14 @@
     observer.disconnect();
     inside.disconnect();
     themeChanges.disconnect();
-    if (document.documentElement.dataset[OWNER] === token) signatureMarks.clear();
+    if (document.documentElement.dataset[OWNER] === token) {
+      signatureMarks.clear();
+      researchMarks.clear();
+    }
     document.removeEventListener('input', onInput, true);
     for (const type of ['click', 'keydown', 'keyup']) document.removeEventListener(type, onDisclosure, true);
     for (const type of ['popstate', 'hhr:fichamedico-locationchange']) removeEventListener(type, later);
+    return { expandedDetails, signatureEpisodes };
   }
   function start() {
     document.documentElement.dataset[OWNER] = token;
@@ -280,5 +286,5 @@
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
-  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count });
+  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose });
 })();

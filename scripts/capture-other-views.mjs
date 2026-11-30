@@ -261,6 +261,10 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       assert.equal(await dialog.getByText('Modificaste:', {exact:true}).isVisible(), false, 'El bloque vacío cede su espacio');
       assert.equal(await bar.isVisible(), false, 'El aviso anterior sigue oculto durante la firma');
       await paper.screenshot({path:path.join(directory, width + '-firmando.png')});
+      await page.addScriptTag({content:await assets.source('ficha/hhr-ficha-dialogs.js')});
+      await settle(page);
+      assert.equal(await dialog.getAttribute('aria-description'), contextText, 'Una reinyección anuncia el contexto una vez (DEC-042)');
+      assert.ok(await signing.isDisabled(), 'La reinyección conserva el estado nativo en curso');
       await page.evaluate(() => window.fixtureSignatureResult(false));
       await settle(page);
       assert.ok(await sign.isEnabled() && await disclosure.isVisible(), 'Si Eloísa vuelve a permitir firmar, conserva la confirmación');
