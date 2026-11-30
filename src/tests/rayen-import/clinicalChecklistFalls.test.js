@@ -80,7 +80,7 @@ describe('pautas de caídas de HHR', () => {
     expect(buildEvolutionText(pediatric, { ...pedsBase, fecha: '2026-02-30' })).toBe('');
   });
 
-  it('reconstruye las notas completas y deja en Evoluciones las mixtas, incompletas o inconsistentes', () => {
+  it('valida el formato de la nota dedicada y rechaza puntajes o componentes inconsistentes', () => {
     const text = buildEvolutionText(adult, adultBase);
     const rich = buildEvolutionText(pediatric, { ...pedsBase, observaciones: 'Control simulado.\nObservación de prueba.' })
       .split('\n').map(line => '<p>' + line + '</p>').join('\n');

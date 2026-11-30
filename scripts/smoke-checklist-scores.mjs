@@ -8,7 +8,7 @@ const savePath = '/__fixture/evoluciones';
 const narrative = 'Seguimiento narrativo de la ficha ficticia.';
 const entry = (id, OBE_NOTES) => ({
   id, OBE_NOTES, OBE_PUBLISH_DATETIME: '2026-11-28T02:00:' + String(id).padStart(2, '0'),
-  HCPR_NAME: 'Enfermera(o)', HCP_FGN: 'Elena', HCP_FFN: 'Ejemplo',
+  HCPR_NAME: id % 2 === 0 ? 'Médico' : 'Enfermera(o)', HCP_FGN: 'Profesional', HCP_FFN: 'Ejemplo',
 });
 
 export async function mockSavedChecklistScores(page, worker) {
@@ -42,18 +42,32 @@ export async function mockSavedChecklistScores(page, worker) {
     await button.evaluate(el => el.remove());
   }
 
-  async function verify(episode, expected, screenshotName) {
+  async function verify(episode, expected, screenshotName, {nursing = true} = {}) {
     assert.equal(history[episode]?.length, expected.length + 1);
     await worker.evaluate(history => { globalThis.__checklistHistory = history; }, history);
-    const chart = chartOrigin + '/dashboard/encounter-list-nurse/' + episode;
+    const chart = chartOrigin + '/dashboard/encounter-list' + (nursing ? '-nurse/' : '/') + episode;
     await page.route(chart, route => route.fulfill({ contentType: 'text/html', body: summaryPage() }));
     await page.goto(chart);
     await page.reload();
+    if (!nursing) await page.locator('#encounterFormEntry .MuiCardContent-root').evaluate(content => {
+      const native = document.createElement('table');
+      native.createTBody().insertRow().insertCell().textContent = 'Instrumento nativo de prueba';
+      content.replaceChildren(native);
+    });
     await page.locator('#evolution').getByRole('button', { name: 'Ver evoluciones', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Evoluciones del episodio' });
     await dialog.getByText(narrative, { exact: true }).waitFor();
     assert.deepEqual(await dialog.locator('.hhr-evo-reader-note p').allTextContents(), [narrative]);
-    await dialog.getByRole('button', { name: 'Scores', exact: true }).click();
+    assert.equal(await dialog.getByRole('button', { name: 'Scores', exact: true }).count(), 0);
+    await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    const instruments = page.getByRole('region', { name: 'Valoraciones de las evoluciones' });
+    const instrumentsTable = instruments.getByRole('table', { name: 'Valoraciones registradas en evoluciones' });
+    await instrumentsTable.waitFor();
+    assert.equal(await instrumentsTable.locator('tbody tr').count(), expected.length);
+    if (!nursing) assert.ok(await page.locator('#encounterFormEntry').getByText('Instrumento nativo de prueba').isVisible());
+    assert.deepEqual((await instrumentsTable.locator('tbody tr td:last-child').allTextContents()).sort(),
+      history[episode].slice(1).map(note => note.HCPR_NAME).sort());
+    await instruments.getByRole('button', { name: 'Ver Scores', exact: true }).click();
     const scores = page.getByRole('table', { name: 'Valoraciones del episodio' });
     await scores.waitFor();
     const rows = scores.locator('tbody tr');

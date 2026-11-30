@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const { hospitalDateTimeNow, calendarDay, birthDayOf, completedYears, nextValuationDate } = globalThis.HhrClinicalAssessmentClock;
-  const { buildHeader, readHeader, buildResultLines, readResult } = globalThis.HhrChecklistNoteFormat;
+  const { buildHeader, readHeader, buildResultLines, readResult, readPoints } = globalThis.HhrChecklistNoteFormat;
   const LEGACY_HEADING = '#EscalaCaidas';
   const RISK_FIELD = 'Riesgo de caídas';
   const ADULT = 'hhr-caidas-adulto';
@@ -123,11 +123,7 @@
       ...(observations ? [OBSERVATIONS + ' ' + observations] : [])].join('\n');
   }
 
-  function parse(text, note = {}) {
-    const header = readHeader(text, templates, LEGACY_HEADING);
-    if (!header) return null;
-    const { template, valuation, body, legacy } = header;
-
+  function readGroups(template, body) {
     const answers = {};
     for (const [index, section] of template.groups.entries()) {
       const prefix = section.label + ': ';
@@ -138,15 +134,39 @@
       answers[section.id] = section.multiple ? choices : choices[0];
     }
     const score = evaluate(template, answers);
-    if (!score.risk || groupLines(score).some((line, index) => line !== body[index])) return null;
-    const [total, risk, reassessment, detail] = body.slice(template.groups.length);
+    return score.risk && groupLines(score).every((line, index) => line === body[index]) ? score : null;
+  }
+
+  function readSummary(template, total) {
+    const result = readPoints(total);
+    const { maximum } = evaluate(template, {});
+    const minimum = template.id === PEDIATRIC ? 1 : 0;
+    if (!result || result.maximum !== maximum || result.points < minimum || result.points > maximum) return null;
+    const risk = riskFor(result.points);
+    return { ...result, risk, riskLabel: RISK[risk], cadence: CADENCE[risk] };
+  }
+
+  function readAssessment(text, note, embedded) {
+    const header = readHeader(text, templates, LEGACY_HEADING);
+    if (!header) return null;
+    const { template, valuation, body, legacy } = header;
+    const summary = embedded && !legacy && body[0]?.startsWith('Puntaje:');
+    const groupCount = summary ? 0 : template.groups.length;
+    const score = summary ? readSummary(template, body[0]) : readGroups(template, body);
+    if (!score) return null;
+    const [total, risk, reassessment] = body.slice(groupCount);
     const result = readResult(total, risk, score, RISK_FIELD, legacy);
-    if (!result || reassessment !== reassessmentText(score) || (detail && !detail.startsWith(OBSERVATIONS + ' '))) return null;
+    if (!result) return null;
+    if ((!embedded || reassessment?.startsWith('Reevaluar:')) && reassessment !== reassessmentText(score)) return null;
+    const detail = body[groupCount + 3];
+    if (!embedded && detail && !detail.startsWith(OBSERVATIONS + ' ')) return null;
     return {
       scale: template.title, valuation, ...result,
       nextDate: note.crossedOut || note.archived ? null : nextValuationDate(valuation.date, score.cadence.days),
     };
   }
 
-  globalThis.HhrChecklistFalls = Object.freeze({ templates, templateFor, eligibility, evaluate, buildEvolutionText, parse });
+  const parse = (text, note = {}) => readAssessment(text, note, false);
+  const readBlock = (text, note = {}) => readAssessment(text, note, true);
+  globalThis.HhrChecklistFalls = Object.freeze({ templates, templateFor, eligibility, evaluate, buildEvolutionText, parse, readBlock });
 })();

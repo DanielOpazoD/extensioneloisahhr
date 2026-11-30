@@ -32,6 +32,10 @@
     section: '[id$="EntrySection"]',
     cardTitle: '.MuiCardHeader-title',
     cardByline: '.MuiCardHeader-subheader',
+    evaluationInstruments: '#encounterFormEntry',
+    evolutionCard: '#evolution',
+    evolutionPreview: ':scope > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root > .MuiTypography-caption, ' +
+      ':scope > .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child',
     // Eloísa's windows: the paper, its title (a form names it form-dialog-title) and its text field.
     dialogPaper: '.MuiDialog-paper',
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',

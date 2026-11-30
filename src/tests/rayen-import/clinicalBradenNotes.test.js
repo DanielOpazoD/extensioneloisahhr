@@ -46,7 +46,7 @@ describe('Scores de las evoluciones Braden', () => {
     expect(parse(readable(formatted))).toMatchObject({ scale: 'Braden Q', points: 7, risk: 'Alto' });
   });
 
-  it('deja en Evoluciones encabezados no exactos, notas mixtas y valoraciones inconsistentes', () => {
+  it('exige el formato de la nota dedicada y rechaza valoraciones inconsistentes', () => {
     const valid = note(0, 6, '2026-11-27');
     for (const invalid of [
       'Evolución clínica\n' + valid,

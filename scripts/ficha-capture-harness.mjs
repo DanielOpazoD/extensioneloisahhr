@@ -63,14 +63,30 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
       const answer = await notes[days];
       return typeof answer === 'string' ? {error:answer} : {ok:true, encId, days, notes:answer || []};
     }});
-    let view = theme;
+    window.fichaInstrumentRequests = [];
+    window.fichaInstrumentResponses = [];
+    let view = theme, instrumentEpisode = encounter;
+    const instruments = notes && window.HhrFichaInstruments?.create({
+      currentEpisode: () => instrumentEpisode,
+      readNotes: async (encId, days) => {
+        window.fichaInstrumentRequests.push([encId, days]);
+        const answer = await (window.fichaInstrumentNotes || notes)[days];
+        window.fichaInstrumentResponses.push([encId, days]);
+        return typeof answer === 'string' ? {error:answer} : {ok:true, encId, days, notes:answer || []};
+      },
+    });
+    const refreshInstruments = () => instruments?.refresh(view === 'off' ? null : instrumentEpisode, document.querySelector('main'));
     const refresh = () => {
+      refreshInstruments();
       summary.refresh(encounter, view);
       dates.refresh(encounter);
       authors?.refresh(encounter);
       stack?.refresh(view === 'compact' ? encounter : null);
     };
-    window.fichaFixture = {refresh, authors, stack};
+    window.fichaFixture = {
+      refresh, authors, stack, instruments,
+      openInstruments(next) { instrumentEpisode = next; refreshInstruments(); },
+    };
     document.addEventListener('fixture-refresh', refresh);
     document.addEventListener('fixture-theme', event => { view = event.detail; refresh(); });
     refresh();

@@ -49,17 +49,19 @@
     ];
   }
 
+  function readPoints(line) {
+    const match = /^Puntaje: ?(\d+) *\/ *(\d+)$/.exec(line || '');
+    return match ? { points: Number(match[1]), maximum: Number(match[2]) } : null;
+  }
+
   function readResult(totalLine, riskLine, score, riskField, legacy) {
-    const match = /^Puntaje: ?(\d+) *\/ *(\d+)$/.exec(totalLine || '');
-    if (!match) return null;
-    const points = Number(match[1]);
-    const maximum = Number(match[2]);
-    if (points !== score.points || maximum !== score.maximum) return null;
+    const result = readPoints(totalLine);
+    if (!result || result.points !== score.points || result.maximum !== score.maximum) return null;
     const severity = riskValue(score, legacy);
     if (riskLine !== `${riskField} según escala: ${severity}` &&
         (legacy || riskLine !== `${riskField}: ${severity}`)) return null;
-    return { points, maximum, risk: score.riskLabel };
+    return { ...result, risk: score.riskLabel };
   }
 
-  globalThis.HhrChecklistNoteFormat = Object.freeze({ buildHeader, readHeader, buildResultLines, readResult });
+  globalThis.HhrChecklistNoteFormat = Object.freeze({ buildHeader, readHeader, buildResultLines, readResult, readPoints });
 })();

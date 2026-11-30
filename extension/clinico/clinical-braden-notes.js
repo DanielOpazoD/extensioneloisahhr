@@ -1,4 +1,4 @@
-// Read the dedicated Braden notes as scores; leave unrecognized or mixed notes readable in Evoluciones.
+// Read the Braden fields of a dedicated note or of a block inside an evolution.
 (() => {
   'use strict';
   const { nextValuationDate } = globalThis.HhrClinicalAssessmentClock;
@@ -6,7 +6,7 @@
   const LEGACY_HEADING = '#EscalaBraden';
   const detailsLabel = 'Observaciones de piel e intervenciones:';
 
-  function parse(text, note = {}) {
+  function readAssessment(text, note, embedded) {
     const braden = globalThis.HhrChecklistBraden;
     if (!braden) return null;
     const header = readHeader(text, globalThis.HhrBradenTemplates || [], LEGACY_HEADING);
@@ -25,18 +25,20 @@
       answers[field.id] = option.label;
     }
     const score = braden.evaluateDraft(template, answers);
-    const [total, risk, ...extra] = body.slice(dimensions.length);
+    const [total, risk] = body.slice(dimensions.length);
     if (!score.complete) return null;
     const result = readResult(total, risk, score, braden.RISK_FIELD, legacy);
     if (!result) return null;
 
-    let tail = extra;
-    if (tail[0]?.startsWith('Reevaluar: ')) tail = tail.slice(1);
-    if (tail[0] === 'Cuidados planeados según riesgo:') {
-      const afterCare = tail.findIndex((line, index) => index > 0 && !line.startsWith('• '));
-      tail = afterCare < 0 ? [] : tail.slice(afterCare);
+    if (!embedded) {
+      let end = dimensions.length + 2;
+      if (body[end]?.startsWith('Reevaluar: ')) end++;
+      if (body[end] === 'Cuidados planeados según riesgo:') {
+        end++;
+        while (body[end]?.startsWith('• ')) end++;
+      }
+      if (body[end] && !body[end].startsWith(detailsLabel)) return null;
     }
-    if (tail.length && !tail[0].startsWith(detailsLabel)) return null;
 
     const voided = note.crossedOut || note.archived;
     return {
@@ -45,5 +47,7 @@
     };
   }
 
-  globalThis.HhrClinicalBradenNotes = Object.freeze({ parse });
+  const parse = (text, note = {}) => readAssessment(text, note, false);
+  const readBlock = (text, note = {}) => readAssessment(text, note, true);
+  globalThis.HhrClinicalBradenNotes = Object.freeze({ parse, readBlock });
 })();

@@ -41,7 +41,7 @@
     const expected = optionalStates.get(name) || retainedStates.get(name);
     if (title.closest('dialog,[role=dialog],[role=alert],[aria-busy=true],nav')) return;
     const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest('.MuiGrid-item');
-    if (!card || card.matches(statusGuard)) return;
+    if (!card || card.matches(statusGuard) || card.querySelector(':scope > [data-hhr-instrument-empty]')) return;
     const labels = card.querySelectorAll('label');
     const filter = labels.length === 1 && /^mostrar suspendidos$/i.test(labels[0].textContent.trim()) &&
       labels[0].querySelector('input[type="checkbox"]') ? labels[0] : null;

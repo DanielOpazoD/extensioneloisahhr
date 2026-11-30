@@ -21,11 +21,11 @@
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
   /** The notes to list under the card's own note: the other profession's last, then the rest, the latest first. */
-  function choose(notes, { nursing, shown }) {
+  function choose(notes, { nursing, shown, hidePrimary = false }) {
     const other = nursing ? MEDICAL : NURSING, own = nursing ? NURSING : MEDICAL;
     const open = notes.filter(note => !note.crossedOut && String(note.text || '').trim());
     // Eloísa's note of the card: the one its byline names, or else the latest of its own profession.
-    const mine = open.find(note => shown && note.time === shown.time && plain(note.author) === plain(shown.author)) ||
+    const mine = hidePrimary ? null : open.find(note => shown && note.time === shown.time && plain(note.author) === plain(shown.author)) ||
       open.find(note => own.test(note.role));
     const rest = open.filter(note => note !== mine);
     const first = rest.find(note => other.test(note.role));
@@ -92,7 +92,8 @@
       // Read again when the card shows another note: a new evolution changes what is earlier.
       const shown = shownOf(summary), wanted = encounter + '|' + (shown ? shown.time + shown.author : '');
       if (wanted !== key) { if (asked !== wanted) void read(encounter, wanted); if (!notes) return; }
-      const chosen = choose(notes || [], { nursing: /\/encounter-list-nurse\//.test(location.pathname), shown });
+      const hidePrimary = summary.hasAttribute('data-hhr-instrument-current');
+      const chosen = choose(notes || [], { nursing: /\/encounter-list-nurse\//.test(location.pathname), shown, hidePrimary });
       if (!chosen.length) { clear(); return; }
       if (card !== summary) { card?.removeAttribute('data-hhr-evo-stacked'); card = summary; drawn = ''; }
       card.setAttribute('data-hhr-evo-stacked', '');
