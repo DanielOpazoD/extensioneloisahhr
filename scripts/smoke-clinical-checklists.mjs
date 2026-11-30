@@ -7,6 +7,70 @@ const openChecklistAction = async (scope, name = 'Pautas') => {
   await scope.getByRole('menuitem', { name, exact: true }).click();
 };
 
+async function mockNewEvolutionMenu(native) {
+  await native.evaluate(dialog => {
+    dialog.close();
+    const card = document.getElementById('observationEntrySection');
+    [...card.querySelectorAll('button')].find(button => button.textContent === 'Nueva evolución').remove();
+    const amendment = document.createElement('button');
+    amendment.type = 'button';
+    amendment.innerHTML = '<svg data-testid="EditNoteRoundedIcon" aria-label="Enmendar"></svg>';
+    amendment.onclick = () => {
+      card.dataset.openedAmendment = '';
+      dialog.querySelector('textarea').value = 'Borrador de una evolución anterior de prueba.';
+      dialog.showModal();
+    };
+    const actions = document.createElement('div');
+    actions.className = 'MuiCardHeader-action';
+    actions.innerHTML = '<button type="button" aria-label="Más opciones"><svg data-testid="MoreVertRoundedIcon"></svg></button>';
+    actions.firstElementChild.onclick = () => {
+      const menu = document.createElement('div');
+      menu.className = 'MuiMenu-root';
+      menu.innerHTML = '<ul role="menu"><li role="menuitem">Agregar notas</li></ul>';
+      menu.querySelector('[role="menuitem"]').onclick = () => {
+        menu.remove();
+        dialog.querySelector('textarea').value = '';
+        dialog.classList.add('MuiDialog-paper');
+        dialog.insertAdjacentHTML('beforeend', '<label><input type="checkbox" checked>Protocolo de investigación</label>');
+        const portal = document.createElement('div');
+        portal.className = 'MuiModal-root';
+        portal.append(dialog);
+        document.body.append(portal);
+        dialog.showModal();
+      };
+      document.body.append(menu);
+    };
+    card.append(amendment, actions);
+  });
+}
+
+async function verifyVisibleAssessmentActions(page, modal) {
+  const original = page.viewportSize();
+  try {
+    for (const size of [{ width: 1280, height: 520 }, { width: 390, height: 500 }]) {
+      await page.setViewportSize(size);
+      const bounds = await modal.evaluate(dialog => {
+        const body = dialog.querySelector('.hhr-assessment-body');
+        const selectors = ['.hhr-braden-total', '.hhr-braden-risk-pill', '.hhr-braden-reassess', '[type="submit"]', '.hhr-checklist-copy'];
+        const visible = () => selectors.every(selector => {
+          const control = dialog.querySelector(selector).getBoundingClientRect();
+          const border = dialog.getBoundingClientRect();
+          return control.width > 0 && control.height > 0 && control.top >= Math.max(0, border.top) &&
+            control.bottom <= Math.min(innerHeight, border.bottom) && control.left >= 0 && control.right <= innerWidth;
+        });
+        body.scrollTop = 0;
+        const top = visible();
+        body.scrollTop = body.scrollHeight;
+        return { top, bottom: visible(), reachedEnd: body.scrollTop > 0 && dialog.scrollTop === 0 };
+      });
+      assert.deepEqual(bounds, { top: true, bottom: true, reachedEnd: true }, 'El puntaje y ambos botones caben siempre (DEC-025)');
+      if (process.env.RUNNER_TEMP) await page.screenshot({ path: process.env.RUNNER_TEMP + '/pauta-' + size.width + '.png' });
+    }
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+
 async function verifyTemplateDialogs(page, evolution, portal) {
   await evolution.evaluate(editor => {
     const draft = document.createElement('textarea');
@@ -323,8 +387,8 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
 
     await worker.evaluate(() => { delete globalThis.__checklistDocument; });
-    await native.locator('textarea').fill('');
-    await openChecklistAction(native, 'Caídas en adultos');
+    await mockNewEvolutionMenu(native);
+    await openChecklistAction(ficha.locator('#observationEntrySection'), 'Caídas en adultos');
     await ficha.bringToFront(); mark('caídas en adultos');
     await modal.getByRole('heading', { name: 'Caídas en adultos', exact: true }).waitFor();
     await dateTime('23:40');
@@ -339,8 +403,13 @@ export async function verifyClinicalChecklists(context, original, worker) {
     assert.equal(await noFactors.isChecked(), false);
     await modal.getByText('Total: 4 / 30', { exact: true }).waitFor();
     await modal.getByText('Riesgo Medio', { exact: true }).waitFor();
+    await verifyVisibleAssessmentActions(ficha, modal);
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
+    assert.equal(await ficha.locator('#observationEntrySection[data-opened-amendment]').count(), 0, 'La pauta no abrió una enmienda (DEC-026)');
+    const research = native.locator('input[type="checkbox"]');
+    await research.waitFor({ state: 'hidden' });
+    assert.equal(await research.isChecked(), true, 'La casilla oculta conserva el valor nativo (DEC-027)');
     const adultFalls = await native.locator('textarea').inputValue();
     assert.match(adultFalls, /^#Escala-Caídas-en-adultos\nFecha: 27-11-2026\nHora: 23:40\n/);
     assert.match(adultFalls, /\n\nPuntaje: 4 \/ 30\nRiesgo de caídas según escala: Medio\n\nReevaluar: Cada 3 días/);

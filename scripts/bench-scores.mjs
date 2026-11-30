@@ -85,7 +85,7 @@ async function measureVolume(browser, assets, volume) {
     const open = page.locator('#evolution').getByRole('button', { name: 'Ver evoluciones', exact: true });
     const evolutions = page.getByRole('dialog', { name: 'Evoluciones del episodio' });
     const scores = page.getByRole('dialog', { name: 'Scores del episodio' });
-    const rows = scores.locator('tbody tr:not(.hhr-score-detail)');
+    const rows = scores.locator('tbody tr');
 
     for (let trial = 0; trial < warmups + repetitions; trial++) {
       const projectMs = await page.evaluate(() => {
@@ -100,8 +100,13 @@ async function measureVolume(browser, assets, volume) {
       const evolutionsMs = await measureClick(page, open, '.hhr-evo-reader-feed:not([hidden]) .hhr-evo-reader-note');
       assert.equal(await evolutions.locator('.hhr-evo-reader-note').count(), volume - scoresCount);
       const scoresMs = await measureClick(page, evolutions.getByRole('button', { name: 'Scores', exact: true }),
-        '.hhr-evo-reader-scores:not([hidden]) tbody tr:not(.hhr-score-detail)');
-      assert.equal(await rows.count(), scoresCount);
+        '.hhr-evo-reader-scores:not([hidden]) tbody tr');
+      const displayed = await rows.count();
+      assert.ok(displayed > 0 && displayed <= scoresCount);
+      if (displayed < scoresCount) {
+        const range = scores.getByRole('navigation', {name:'Páginas de Scores'}).locator('span');
+        assert.equal(await range.textContent(), `1–${displayed} de ${scoresCount}`);
+      }
       assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]]);
       if (trial >= warmups) samples.push({ projectMs, evolutionsMs, scoresMs });
       await scores.getByRole('button', { name: 'Cerrar', exact: true }).click();

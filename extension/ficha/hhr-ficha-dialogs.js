@@ -13,7 +13,8 @@
 (() => {
   'use strict';
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const NAME = globalThis.HhrEloisaMap.select.barName;
+  const { select } = globalThis.HhrEloisaMap;
+  const researchMarks = globalThis.HhrFichaMarks.owner('evolution-research-protocol');
   const DANGER = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar|rechazar|salir sin guardar)\b/i;
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
@@ -34,12 +35,12 @@
 
   function mark(paper) {
     if (!compact() || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
-    const title = paper.querySelector('#form-dialog-title, .MuiDialogTitle-root, h2');
+    const title = paper.querySelector(select.dialogTitle);
     const fields = paper.querySelectorAll('textarea:not([aria-hidden="true"]), input:not([type="hidden"]):not([type="checkbox"]), select, [role="combobox"]');
     if (title && fields.length) {
       set(paper, 'data-hhr-form-dialog', '');
       if (!opened.has(paper)) opened.set(paper, new Date());
-      const patient = words(document.querySelector(NAME));
+      const patient = words(document.querySelector(select.barName));
       set(title, 'data-hhr-form-context', [patient, time(opened.get(paper))].filter(Boolean).join(' · '));
       for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) set(counterHost(field), 'data-hhr-chars', count(field));
       return;
@@ -64,7 +65,25 @@
     }
   }
 
-  const scan = () => document.querySelectorAll('.MuiDialog-paper').forEach(mark);
+  function markResearchProtocol(paper) {
+    if (!paper.querySelector(select.dialogText) || !globalThis.HhrChecklistEvolution.evolutionDialog(paper)) return;
+    const name = /^protocolo de investigaci[oó]n$/i;
+    for (const field of paper.querySelectorAll('input[type="checkbox"]')) {
+      const label = [...field.labels].find(item => paper.contains(item) && name.test(words(item)));
+      if (!label && !name.test(field.getAttribute('aria-label') || '')) continue;
+      researchMarks.set(label, 'data-hhr-research-protocol', '');
+      if (!label?.contains(field)) researchMarks.set(field.closest('.MuiCheckbox-root') || field, 'data-hhr-research-protocol', '');
+    }
+  }
+  function scan() {
+    researchMarks.begin();
+    const theme = document.documentElement.dataset.hhrFichaTheme;
+    for (const paper of document.querySelectorAll(select.dialogPaper)) {
+      mark(paper);
+      if (theme && theme !== 'off') markResearchProtocol(paper);
+    }
+    researchMarks.end();
+  }
   let pending = false;
   const later = () => {
     if (pending) return;
@@ -101,5 +120,5 @@
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
-  globalThis.HhrFichaDialogs = Object.freeze({ mark, count });
+  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count });
 })();

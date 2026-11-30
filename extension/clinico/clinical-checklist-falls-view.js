@@ -9,7 +9,7 @@
     return node;
   };
 
-  function render({ container, template, answers, identity, onAnswerChange }) {
+  function render({ container, resultHost, template, answers, identity, onAnswerChange }) {
     const now = globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow();
     answers.fecha ??= now.date;
     answers.hora ??= now.time;
@@ -20,8 +20,7 @@
     const result = make('div', '', 'hhr-braden-summary-head');
     const preview = make('details', '', 'hhr-falls-preview');
     const textPreview = make('pre', '', 'hhr-checklist-preview');
-    result.setAttribute('aria-live', 'polite');
-    summary.append(result, preview);
+    summary.append(result);
     preview.append(make('summary', 'Vista previa de la evolución'), textPreview);
     const age = make('p', '', 'hhr-falls-age');
 
@@ -112,7 +111,8 @@
     observations.addEventListener('input', () => { answers.observaciones = observations.value; changed(); });
     label.append(observations);
     container.classList.add('fields');
-    container.replaceChildren(dates, sections, label, summary);
+    container.replaceChildren(dates, sections, label, preview);
+    resultHost.replaceChildren(summary);
     refresh();
   }
 

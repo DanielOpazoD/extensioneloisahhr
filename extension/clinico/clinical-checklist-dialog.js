@@ -90,8 +90,9 @@
     await nextFrame();
     let inserted = false;
     try {
-      if (!evo.editor()) {
-        if (!(await evo.openEditor(active))) return false;
+      const destination = { standalone: Boolean(standalone) };
+      if (!evo.editor(destination)) {
+        if (!(await evo.openEditor(active, destination))) return false;
         await verify();
       }
       if (active()) {
@@ -436,28 +437,12 @@
       return;
     }
     state.templateId = template.id;
-    const group = make('fieldset');
-    group.className = 'fields';
-    group.style.cssText = 'margin:0;padding:0;border:0;display:grid;gap:10px';
-    const fields = make('div');
-    const actions = make('div');
-    actions.className = 'hhr-checklist-actions';
-    const copy = () => submitLocalAssessment(state, template, form, group, true);
-    const save = make('button', 'Insertar en evolución');
-    save.type = 'submit';
-    actions.append(save, button('Copiar texto', event => {
-      if (event.isTrusted && navigator.userActivation.isActive) void copy();
-    }, 'hhr-checklist-copy'));
-    group.append(make('h3', template.title), fields, actions);
-    form.replaceChildren(group);
-    const fieldsContext = { container: fields, template, answers: state.answers, onAnswerChange: () => status('') };
+    const { fields, resultHost, copy } = globalThis.HhrChecklistAssessmentView.mount(form, template.title,
+      (group, copyOnly) => submitLocalAssessment(state, template, form, group, copyOnly));
+    const fieldsContext = { container: fields, resultHost, template, answers: state.answers, onAnswerChange: () => status('') };
     if (isBraden) braden.renderMatrix({ ...fieldsContext, bradenTemplates: [template], onCopyText: copy });
     else fallsView.render({ ...fieldsContext, identity: state.catalog });
     state.initialAnswers ??= { ...state.answers };
-    form.onsubmit = event => {
-      event.preventDefault();
-      if (event.isTrusted && navigator.userActivation.isActive) void submitLocalAssessment(state, template, form, group, false);
-    };
   }
 
   function render(state) {
@@ -669,6 +654,7 @@
     const state = session;
     dialog = make('dialog');
     dialog.className = 'hhr-checklist-dialog';
+    dialog.classList.toggle('is-assessment', Boolean(state.assessment));
     dialog.classList.toggle('is-matrix', state.assessment === 'braden');
     dialog.classList.toggle('is-falls', Boolean(falls?.templateFor(state.assessment)));
     dialog.dataset.hhrChecklist = chrome.runtime.id;

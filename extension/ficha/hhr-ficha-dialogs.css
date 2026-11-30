@@ -3,6 +3,7 @@
    green and the rest in words. Eloísa's fields, order, checks and buttons do not change; only their look.
    Marked by ficha/hhr-ficha-dialogs.js. */
 @media screen {
+  html[data-hhr-ficha-theme]:not([data-hhr-ficha-theme="off"]) [data-hhr-research-protocol] { display:none; }
   html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-form-dialog]:not([data-hhr-plan-dialog]) {
     border-radius:12px; box-shadow:0 18px 48px rgb(7 27 49 / 20%); color:var(--hhr-ficha-ink);
     /* The heading: the title, under it the patient and the time, and quiet tools. */

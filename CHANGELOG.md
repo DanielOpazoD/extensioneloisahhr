@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.310
+
+- El puntaje, el riesgo y los botones de la pauta quedan a la vista. Scores presenta filas completas y pagina si el espacio es corto.
+- «Insertar en evolución» abre el editor de una nota nueva de Eloísa. Un borrador que ya está abierto queda disponible para el profesional.
+- La vista de la extensión oculta «Protocolo de investigación» en el editor de evolución y valoración.
+
 ## 0.48.309
 
 - **Caídas y Braden usan el mismo formato de evolución.** Cada variante empieza con su propio `#Escala-…`. La fecha, la hora, el puntaje y el riesgo tienen una línea cada uno. Scores lee las valoraciones del formato nuevo y del anterior, incluidas las que solo traen fecha en el formato nuevo.

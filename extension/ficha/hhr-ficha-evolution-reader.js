@@ -43,46 +43,45 @@
     return { evolutions, scores };
   }
 
-  function scoresTable(scores) {
+  function scoresTable() {
     const table = el('table', 'hhr-scores-table');
+    table.setAttribute('role', 'table');
     table.createCaption().textContent = 'Valoraciones del episodio';
-    const header = table.createTHead().insertRow();
-    for (const label of scoreColumns) header.append(Object.assign(el('th', '', label), { scope: 'col' }));
-    const rows = table.createTBody();
-    for (const [index, score] of scores.entries()) {
-      const row = rows.insertRow();
-      const name = Object.assign(el('th'), { scope: 'row' });
-      const show = button(score.scale, 'hhr-score-note-link');
-      const date = asTime(score.valuation);
-      const details = rows.insertRow();
-      details.className = 'hhr-score-detail';
-      details.id = 'hhr-score-detail-' + index;
-      details.hidden = true;
-      show.setAttribute('aria-expanded', 'false');
-      show.setAttribute('aria-controls', details.id);
-      show.setAttribute('aria-label', score.scale + ', nota del ' + date.textContent);
-      show.addEventListener('click', () => {
-        details.hidden = !details.hidden;
-        show.setAttribute('aria-expanded', String(!details.hidden));
-      });
-      name.append(show);
-      for (const [on, label] of flagsOf(score.note)) {
-        if (on) name.append(el('span', 'hhr-score-flag', label));
-      }
-      row.append(name);
-      row.insertCell().append(date);
-      row.insertCell().textContent = score.points + ' / ' + score.maximum;
-      row.insertCell().textContent = score.risk;
-      const due = row.insertCell();
-      if (score.nextDate) due.append(asTime({date: score.nextDate}));
-      else due.textContent = '—';
-      const detailCell = details.insertCell();
-      detailCell.colSpan = scoreColumns.length;
-      const author = [score.note.role, score.note.author].filter(Boolean).join(' · ');
-      if (author) detailCell.append(el('strong', '', author));
-      detailCell.append(el('p', '', score.text));
+    const head = table.createTHead();
+    head.setAttribute('role', 'rowgroup');
+    const header = head.insertRow();
+    header.setAttribute('role', 'row');
+    for (const label of scoreColumns) {
+      const column = Object.assign(el('th', '', label), { scope: 'col' });
+      column.setAttribute('role', 'columnheader');
+      header.append(column);
     }
+    table.createTBody().setAttribute('role', 'rowgroup');
     return table;
+  }
+
+  function scoreRow(score, index, openNote) {
+    const row = el('tr');
+    row.setAttribute('role', 'row');
+    const name = Object.assign(el('th'), { scope: 'row' });
+    name.setAttribute('role', 'rowheader');
+    const show = button(score.scale, 'hhr-score-note-link');
+    show.dataset.scoreIndex = index;
+    const date = asTime(score.valuation);
+    show.setAttribute('aria-label', score.scale + ', nota del ' + date.textContent);
+    show.addEventListener('click', () => openNote(score, index));
+    name.append(show);
+    for (const [on, label] of flagsOf(score.note)) {
+      if (on) name.append(el('span', 'hhr-score-flag', label));
+    }
+    row.append(name);
+    row.insertCell().append(date);
+    row.insertCell().textContent = score.points + ' / ' + score.maximum;
+    row.insertCell().textContent = score.risk;
+    const due = row.insertCell();
+    due.append(score.nextDate ? asTime({date: score.nextDate}) : '—');
+    for (const cell of [...row.cells].slice(1)) cell.setAttribute('role', 'cell');
+    return row;
   }
 
   function create({ readNotes, openHistory } = {}) {
@@ -90,6 +89,15 @@
     let notes = [], scores = [], days = 14, selected = '', state = 'idle', failure = '';
     let chosenView = views[0], pendingDays = 14;
     let heading, scope, viewButtons, filters, feed, scoreFeed, history, status, retry, footer;
+    let scoreList, scorePager, scoreRange, earlierPage, laterPage, scoreObserver;
+    let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
+    let firstScore = 0, pastLastScore = 0;
+
+    function clearScores() {
+      scoreList.replaceChildren();
+      detailText.textContent = detailAuthor.textContent = detailTitle.textContent = '';
+      scoreFeed.replaceChildren();
+    }
 
     const close = () => {
       if (!dialog) return;
@@ -99,10 +107,95 @@
       dialog = null;
       notes = []; scores = [];
       feed.replaceChildren();
-      scoreFeed.replaceChildren();
+      scoreObserver?.disconnect();
+      clearScores();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       opener = null;
     };
+
+    function openScoreNote(score, index) {
+      detailIndex = index;
+      scoreList.hidden = scorePager.hidden = true;
+      scoreDetail.hidden = false;
+      detailTitle.textContent = score.scale;
+      detailAuthor.textContent = [score.note.role, score.note.author].filter(Boolean).join(' · ');
+      detailAuthor.hidden = !detailAuthor.textContent;
+      detailText.textContent = score.text;
+      detailText.scrollTop = 0;
+      detailBack.focus({ preventScroll: true });
+    }
+
+    function drawScorePage(edge = firstScore, backwards = false) {
+      const focusedScore = document.activeElement?.dataset.scoreIndex;
+      const table = scoresTable();
+      const rows = table.tBodies[0];
+      if (!scoreFeed.contains(scoreList)) scoreFeed.append(scoreList, scorePager, scoreDetail);
+      scoreDetail.hidden = true;
+      scoreList.hidden = false;
+      scorePager.hidden = edge === 0;
+      scoreList.replaceChildren(table);
+      firstScore = pastLastScore = edge;
+
+      // Fit whole rows to the space left by the header and the page controls at the current zoom.
+      const overflow = () => table.offsetHeight > scoreList.clientHeight;
+      while (backwards ? firstScore > 0 : pastLastScore < scores.length) {
+        const index = backwards ? firstScore - 1 : pastLastScore;
+        const row = scoreRow(scores[index], index, openScoreNote);
+        if (backwards) rows.prepend(row);
+        else rows.append(row);
+        if (rows.rows.length > 1 && overflow()) { row.remove(); break; }
+        if (backwards) firstScore--;
+        else pastLastScore++;
+      }
+      // One page does not need controls. If there is another, make room for them before showing this page.
+      if (scorePager.hidden && pastLastScore < scores.length) {
+        scorePager.hidden = false;
+        while (rows.rows.length > 1 && overflow()) { rows.deleteRow(-1); pastLastScore--; }
+      }
+      scoreRange.textContent = `${firstScore + 1}–${pastLastScore} de ${scores.length}`;
+      earlierPage.disabled = firstScore === 0;
+      laterPage.disabled = pastLastScore === scores.length;
+      if (focusedScore !== undefined) scoreList.querySelector(`[data-score-index="${focusedScore}"]`)?.focus({ preventScroll: true });
+    }
+
+    function mountScores() {
+      scoreList = el('div', 'hhr-score-list');
+      scorePager = el('nav', 'hhr-score-pager');
+      scorePager.setAttribute('aria-label', 'Páginas de Scores');
+      earlierPage = button('Anterior', 'hhr-evo-reader-filter');
+      laterPage = button('Siguiente', 'hhr-evo-reader-filter');
+      scoreRange = el('span');
+      scoreRange.setAttribute('aria-live', 'polite');
+      scorePager.append(earlierPage, scoreRange, laterPage);
+      earlierPage.addEventListener('click', () => {
+        drawScorePage(firstScore, true);
+        if (earlierPage.disabled) laterPage.focus();
+      });
+      laterPage.addEventListener('click', () => {
+        drawScorePage(pastLastScore);
+        if (laterPage.disabled) earlierPage.focus();
+      });
+
+      scoreDetail = el('section', 'hhr-score-detail');
+      scoreDetail.setAttribute('aria-label', 'Nota de la valoración');
+      detailBack = button('Volver a Scores', 'hhr-evo-reader-filter');
+      detailTitle = el('h3');
+      detailAuthor = el('p', 'hhr-score-author');
+      detailText = el('p', 'hhr-score-text');
+      detailText.tabIndex = 0;
+      scoreDetail.append(detailBack, detailTitle, detailAuthor, detailText);
+      detailBack.addEventListener('click', () => {
+        drawScorePage();
+        (scoreList.querySelector(`[data-score-index="${detailIndex}"]`) || scoreFeed).focus({ preventScroll: true });
+      });
+      if (typeof ResizeObserver === 'function') {
+        scoreObserver = new ResizeObserver(() => {
+          if (dialog && !scoreFeed.hidden && scoreDetail.hidden && scores.length) drawScorePage();
+        });
+        scoreObserver.observe(scoreFeed);
+      }
+    }
+
     function drawEvolutions() {
       const roles = new Map();
       for (const note of notes) roles.set(roleOf(note), (roles.get(roleOf(note)) || 0) + 1);
@@ -148,9 +241,10 @@
         feed.hidden = true;
         filters.replaceChildren();
         feed.replaceChildren();
-        scoreFeed.replaceChildren(...(scores.length ? [scoresTable(scores)] : []));
+        if (scores.length) drawScorePage();
+        else clearScores();
       } else {
-        scoreFeed.replaceChildren();
+        clearScores();
         drawEvolutions();
       }
       const hasResults = showingScores ? scores.length : notes.length;
@@ -183,6 +277,7 @@
         state = 'ready';
         ({ days } = answer);
         ({ evolutions: notes, scores } = partition(answer.notes));
+        firstScore = 0;
       }
       draw();
       if (state === 'ready') feed.scrollTop = scoreFeed.scrollTop = 0;
@@ -222,6 +317,7 @@
       scoreFeed.tabIndex = 0;
       scoreFeed.setAttribute('role', 'region');
       scoreFeed.setAttribute('aria-label', 'Historial de Scores');
+      mountScores();
       footer = el('footer');
       status = el('span');
       status.setAttribute('role', 'status');

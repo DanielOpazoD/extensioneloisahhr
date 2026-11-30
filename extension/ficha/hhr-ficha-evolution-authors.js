@@ -201,7 +201,7 @@
       .concat(dailyPrint() ? [['Imprimir evolución', print, 'print']] : [], globalThis.HhrFichaReminders ? [['Recordatorio…', remind, 'remind']] : []);
     // Eloísa's ⋮ on the evolution card names no menu (no aria-controls, read on saved pages 29-11-2026): the menu
     // is the one its click opened, a list that was not open before the click.
-    const openMenus = () => [...document.querySelectorAll('.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]')];
+    const openMenus = () => [...document.querySelectorAll(globalThis.HhrEloisaMap.select.cardMenu)];
     function fillMenu(opener, before, tries = 20) {
       const id = opener.getAttribute('aria-controls'), root = id && document.getElementById(id);
       const list = root ? (root.matches('[role="menu"]') ? root : root.querySelector('[role="menu"]'))
