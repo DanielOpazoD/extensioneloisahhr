@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The service worker as it runs: every file it imports, its router and its routes. These tests send it the
 // messages a page sends and check what it answers, where other tests read its source.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fichaSender, loadWorker } from '../support/workerHarness.js';
 
 describe('service worker', () => {
@@ -27,12 +27,86 @@ describe('service worker', () => {
       .toEqual({ error: 'La pestaña emisora no entregó una sesión clínica válida.' });
   });
 
+  it('entrega la primera evolución mientras el listado anterior espera y lee documentos a pedido', async () => {
+    vi.useFakeTimers();
+    try {
+      const events = [{ evolutionResume: [{ text: 'Evolución de prueba' }] }];
+      const documents = [{ id: 'synthetic-doc' }];
+      const readPanel = vi.fn().mockResolvedValue({ ok: true, events });
+      const readDocuments = vi.fn().mockImplementation(() => new Promise(resolve => {
+        setTimeout(() => resolve({ ok: true, documents }), 1500);
+      }));
+      const runtime = loadWorker({ afterImport(name, context) {
+        if (name === 'clinico/clinical-panel-runtime.js')
+          context.HhrClinicalPanelRuntime.create = () => ({ handleRequest: readPanel });
+        if (name === 'documentos/patient-document-manager-runtime.js')
+          context.HhrPatientDocumentManagerRuntime = { create: () => ({ list: readDocuments }) };
+      } });
+      const request = { type: runtime.types.CLINICAL_PANEL_REQUEST, encId: '141336' };
+      const sender = fichaSender();
+      const startedAt = Date.now();
+      let firstEvolution;
+      let legacyReadyAt;
+      const legacy = runtime.send(request, sender).then(result => {
+        legacyReadyAt = Date.now() - startedAt;
+        return result;
+      });
+      void runtime.send({ ...request, section: 'clinical' }, sender).then(result => {
+        firstEvolution = { result, time: Date.now() - startedAt };
+      });
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(firstEvolution).toEqual({
+        result: { ok: true, events, documentsDeferred: true },
+        time: 0,
+      });
+      expect(legacyReadyAt).toBeUndefined();
+      expect(readDocuments).toHaveBeenCalledExactlyOnceWith({ encId: '141336', sender });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await legacy).toMatchObject({ events, documents });
+      expect(legacyReadyAt).toBe(1500);
+
+      const requestedDocuments = runtime.send({ ...request, section: 'documents' }, sender);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await requestedDocuments).toEqual({ documents });
+      expect(readPanel).toHaveBeenCalledTimes(2);
+      expect(readDocuments).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('lee el panel clínico con la sesión de la ficha abierta y los documentos con la de la pestaña que pregunta', async () => {
     // No ficha open: the panel, which reads any open ficha, says so; the documents ask the sender's own tab.
     expect(await worker.send({ type: worker.types.CLINICAL_PANEL_REQUEST, encId: '141336' }, fichaSender())).toEqual({
       error: 'No hay una pestaña de Ficha Médico abierta. Ábrela e inicia sesión.',
       documentError: 'La pestaña emisora no entregó una sesión clínica válida.',
     });
+    expect(await worker.send({
+      type: worker.types.CLINICAL_PANEL_REQUEST, encId: '141336', section: 'documents',
+    }, fichaSender())).toEqual({
+      documentError: 'La pestaña emisora no entregó una sesión clínica válida.',
+    });
+  });
+
+  it('informa el tiempo de espera de documentos sin convertir el fallo en una lista vacía', async () => {
+    vi.useFakeTimers();
+    try {
+      const runtime = loadWorker({ afterImport(name, context) {
+        if (name === 'documentos/patient-document-manager-runtime.js') {
+          context.HhrPatientDocumentManagerRuntime = {
+            create: () => ({ list: () => new Promise(() => {}) }),
+          };
+        }
+      } });
+      const response = runtime.send({
+        type: runtime.types.CLINICAL_PANEL_REQUEST, encId: '141336', section: 'documents',
+      }, fichaSender());
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await response).toEqual({ documentError: 'Tiempo de espera agotado consultando documentos.' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

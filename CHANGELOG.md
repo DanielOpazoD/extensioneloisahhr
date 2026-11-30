@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.291
+## 0.48.292
 
 - **Solicitud de examen muestra el estado una sola vez.** Eloísa lo repetía en «Estado Orden» y «Estado». Queda «Estado Orden», en la ficha médica y en Gestión de cuidados. La columna «Estado» sigue en la página, pero no se dibuja.
 - **Corregido: la etiqueta de «Estado Orden» se veía más grande (13 px) que los demás estados (11 px).** Ahora tiene el mismo tamaño que en todas las tablas.
@@ -10,6 +10,10 @@
 - Interno: `scripts/inspect/important.mjs` mide qué `!important` cambian el dibujo.
   - Puede medir contra los estilos reales de Eloísa (`--eloisa-css`).
   - Descuenta lo que varía solo entre dos dibujos iguales.
+
+## 0.48.291
+
+- **Ficha clínica de HHR.** La ficha puede mostrar las evoluciones mientras el listado de documentos queda disponible al abrir su gestor. Las versiones anteriores de HHR conservan la lectura conjunta.
 
 ## 0.48.290
 
