@@ -1,0 +1,178 @@
+// Project the scored evolutions next to the native instruments, using the authorized episode history.
+(() => {
+  'use strict';
+  const { select, episodeOf } = globalThis.HhrEloisaMap;
+  const reader = globalThis.HhrFichaEvolutionReader;
+  const DAYS = 14;
+  const button = label => Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+  const canonical = text => reader.readable(text).normalize('NFC').replace(/\s+/g, ' ').trim();
+  const unavailable = '[hidden],[aria-hidden="true"],[inert],dialog,[role="dialog"]';
+  const omitted = 'data-hhr-instrument-note';
+  const empty = 'data-hhr-instrument-empty';
+  const emptyMessage = /^no (?:se )?presentan? instrumentos de evaluación registrados(?: para este paciente)?\.?$/i;
+  const decorators = new WeakMap();
+  globalThis.HhrFichaMarks.pass('evolution-instruments', main => globalThis.HhrFichaInstruments.markSummary(main));
+
+  // The summary, note stack and dialogs can ask during the same frame. Share only the pending read.
+  function shareReads(readNotes) {
+    const pending = new Map();
+    return (encounter, days) => {
+      const key = encounter + ':' + days;
+      if (!pending.has(key)) {
+        const request = Promise.resolve().then(() => readNotes(encounter, days)).finally(() => pending.delete(key));
+        pending.set(key, request);
+      }
+      return pending.get(key);
+    };
+  }
+
+  function classifiedPreview(preview, sources) {
+    const full = canonical(preview.innerHTML);
+    if (sources.has(full)) return sources.get(full);
+    const plain = canonical(preview.textContent);
+    if (sources.has(plain)) return sources.get(plain);
+    const prefix = /(?:\.{3}|…)\s*$/.test(full) ? full.replace(/(?:\.{3}|…)\s*$/, '').trimEnd() : '';
+    if (prefix.length < 30) return false;
+    const candidates = [...sources].filter(([text]) => text.startsWith(prefix));
+    return candidates.length > 0 && candidates.every(([, instrument]) => instrument);
+  }
+
+  function create({ readNotes, currentEpisode = () => episodeOf(location) }) {
+    const panel = document.createElement('section');
+    panel.setAttribute('data-hhr-instrument-scores', '');
+    panel.setAttribute('aria-label', 'Valoraciones de las evoluciones');
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = 'No se pudieron leer las valoraciones de las evoluciones.';
+    const scoresButton = button('Ver Scores'), retry = button('Reintentar');
+    const table = reader.scoresTable({ caption: 'Valoraciones registradas en evoluciones', origin: true });
+    panel.append(table, scoresButton, status, retry);
+    const modal = reader.create({ readNotes, showingScores: true });
+    const marks = globalThis.HhrFichaMarks.owner('evolution-instruments');
+    let main = null, card = null, episode = null, key = null, turn = 0;
+    let rows = [], sources = new Map(), failure = false, painted = null, paintedDay = '';
+
+    function markSummary() {
+      marks.begin();
+      if (card?.isConnected && (rows.length || failure)) marks.set(card, 'data-hhr-instrument-card', '');
+      if (card?.isConnected && rows.length) {
+        const content = card.querySelector(':scope > .MuiCardContent-root');
+        const message = content?.querySelector(':scope > p:only-child');
+        if (message && !message.childElementCount && emptyMessage.test(message.textContent.trim())) marks.set(content, empty, '');
+
+        const evolution = main.querySelector(select.evolutionCard);
+        const preview = evolution?.querySelector(select.evolutionPreview);
+        if (preview && classifiedPreview(preview, sources)) {
+          const body = preview.closest('.MuiCardContent-root');
+          const editing = 'form,input,textarea,[contenteditable],[role="textbox"]';
+          if (!body.querySelector(editing)) {
+            marks.set(evolution, 'data-hhr-instrument-current', '');
+            marks.set(body, omitted, '');
+            marks.set(evolution.querySelector(select.cardByline), omitted, '');
+          }
+        }
+      }
+      marks.end();
+    }
+
+    function paint() {
+      markSummary();
+      if (!(rows.length || failure)) { panel.remove(); return; }
+      const today = reader.hospitalDay();
+      if (rows !== painted || today !== paintedDay) {
+        painted = rows; paintedDay = today;
+        table.tBodies[0].replaceChildren(...rows.map((score, index) => reader.scoreRow(score, index, null, today, true)));
+        table.toggleAttribute('hidden', !rows.length);
+        scoresButton.toggleAttribute('hidden', !rows.length);
+      }
+      status.toggleAttribute('hidden', !failure);
+      retry.toggleAttribute('hidden', !failure);
+      if (panel.previousElementSibling !== card) card.after(panel);
+    }
+
+    async function load(signature) {
+      key = signature;
+      const request = ++turn, target = episode;
+      let answer;
+      try { answer = await readNotes(target, DAYS); } catch { answer = null; }
+      if (request !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
+      failure = !answer?.ok || String(answer.encId) !== String(target) || !Array.isArray(answer.notes);
+      if (!failure) {
+        ({ scores: rows } = reader.partition(answer.notes));
+        const scored = new Set(rows.map(row => row.note));
+        sources = new Map(answer.notes.map(note => [canonical(note.note), scored.has(note)]));
+      }
+      paint();
+    }
+
+    function detach() {
+      turn++;
+      if (main) decorators.delete(main);
+      main = card = key = null;
+      panel.remove();
+      marks.clear();
+      modal.close();
+    }
+
+    function refresh(encounter, page) {
+      if (episode !== encounter) {
+        detach();
+        episode = encounter;
+        rows = []; sources = new Map(); failure = false;
+        painted = null;
+        table.tBodies[0].replaceChildren();
+      }
+      const next = encounter && page?.querySelector(select.evaluationInstruments);
+      if (!next || next.closest(unavailable)) { if (card) detach(); return; }
+      if (next !== card || page !== main) {
+        detach();
+        main = page; card = next;
+        decorators.set(main, markSummary);
+      }
+      const evolution = main.querySelector(select.evolutionCard);
+      const signature = JSON.stringify([
+        evolution?.querySelector(select.cardByline)?.textContent,
+        evolution?.querySelector(select.evolutionPreview)?.innerHTML,
+      ]);
+      if (signature !== key) void load(signature);
+      paint();
+    }
+
+    const reload = () => {
+      if (card?.isConnected && String(currentEpisode()) === String(episode)) void load(key);
+    };
+    scoresButton.addEventListener('click', () => {
+      if (String(currentEpisode()) === String(episode)) modal.open(episode, scoresButton);
+    });
+    retry.addEventListener('click', reload);
+    return { refresh, reload, clear: () => refresh(null, null) };
+  }
+
+  function createPresentation(readNotes) {
+    const shared = shareReads(readNotes);
+    const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
+    const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
+    const instruments = create({ readNotes: shared });
+    const onVisible = () => { if (!document.hidden) instruments.reload(); };
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return {
+      refresh(encounter, theme, main) {
+        instruments.refresh(theme && theme !== 'off' ? encounter : null, main);
+        const compact = theme === 'compact' ? encounter : null;
+        authors.refresh(compact);
+        stack.refresh(compact);
+      },
+      dispose(superseded) {
+        window.removeEventListener('focus', onVisible);
+        window.removeEventListener('pageshow', onVisible);
+        document.removeEventListener('visibilitychange', onVisible);
+        instruments.clear();
+        if (!superseded) { authors.clear(); stack.clear(); }
+      },
+    };
+  }
+
+  globalThis.HhrFichaInstruments = Object.freeze({ create, createPresentation, markSummary: main => decorators.get(main)?.() });
+})();

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.312
+
+- «Instrumentos de evaluación» reúne las valoraciones de Caídas y Braden registradas en evoluciones de medicina y enfermería. La tabla muestra la fecha, el puntaje, el riesgo, la próxima valoración y la profesión de origen.
+- Una evolución con una escala reconocida se aparta completa de la vista «Evoluciones», aunque incluya texto clínico. «Ver Scores», en «Instrumentos de evaluación», permite consultar la nota original.
+
 ## 0.48.311
 
 - Las pautas de Caídas y Braden registran solo la fecha de valoración en el formulario y al copiar o insertar la evolución.

@@ -1,0 +1,55 @@
+/* Both tables read within the native instruments slot. Only its verified empty message is suppressed. */
+html[data-hhr-ficha-theme] main :is([data-hhr-instrument-empty],[data-hhr-instrument-note]) { display:none; }
+html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
+  /* Eloísa gives a solo card 100% of the slot. Here it shares that slot with the score table. */
+  block-size:auto;
+  border-end-start-radius:0;
+  border-end-end-radius:0;
+}
+
+[data-hhr-instrument-scores] {
+  box-sizing:border-box;
+  padding:0 var(--hhr-ficha-inset) var(--hhr-ficha-card-pad);
+  background:var(--hhr-ficha-surface);
+  border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
+  color:var(--hhr-ficha-ink);
+  font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+  container:instrument-scores / inline-size;
+  > [hidden] { display:none; }
+
+  > table {
+    inline-size:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
+    caption { text-align:start; padding-block:8px; color:var(--hhr-ficha-ink-soft); font-weight:600; }
+    :is(th,td) { text-align:start; vertical-align:baseline; padding:6px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
+    thead { background:var(--hhr-ficha-band); }
+    time { white-space:nowrap; }
+    .hhr-score-flag { display:block; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+    .hhr-score-today {
+      display:inline-block; padding-inline:6px; border-radius:var(--hhr-ficha-radius-small);
+      color:var(--hhr-ficha-attention-ink); background:var(--hhr-ficha-attention-band);
+      font-size:var(--hhr-ficha-text-meta); font-weight:600; white-space:nowrap;
+    }
+  }
+  > button {
+    margin-block-start:8px; min-block-size:var(--hhr-ficha-button); padding-inline:10px;
+    border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+    color:var(--hhr-ficha-action); background:transparent; font:inherit; font-weight:600; cursor:pointer;
+    &:hover { background:var(--hhr-ficha-action-hover); }
+  }
+  > p { margin:0; padding-block-start:8px; color:var(--hhr-ficha-attention-ink); }
+}
+
+@container instrument-scores (max-width:38rem) {
+  [data-hhr-instrument-scores] > table {
+    &, caption, tbody { display:block; }
+    thead { position:absolute; clip-path:inset(50%); inline-size:1px; block-size:1px; overflow:hidden; white-space:nowrap; }
+    tbody tr {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:2px 8px; padding-block:6px; border-block-end:1px solid var(--hhr-ficha-line-soft);
+    }
+    tbody :is(th,td) { padding:0; border:0; overflow-wrap:anywhere; }
+    tbody td::before {
+      display:block; content:attr(data-label) / ''; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta);
+    }
+  }
+}

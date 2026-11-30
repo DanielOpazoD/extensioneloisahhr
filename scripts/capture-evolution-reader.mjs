@@ -53,8 +53,11 @@ const recent = [
     entry(52, '2026-04-15T11:45:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], assessment(1, 7, '2026-04-15')),
     entry(53, '2026-04-15T10:15:00', 'Enfermera(o)', ['Marta', 'Ejemplo'],
       assessment(0, 16, '2026-04-14').replace('Fecha: 14-04-2026', 'Fecha: 14-04-2026\nHora: 08:00'), {ARCHIVED:true}),
-    entry(54, '2026-04-15T12:10:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], adultFalls),
+    entry(54, '2026-04-15T12:10:00', 'Médico', ['Tomás', 'Ejemplo'],
+      '<p>Texto de la nota médica con escala.</p>' + adultFalls.split('\n').map(line => '<p>' + line + '</p>').join('')),
     entry(55, '2026-04-15T11:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], pediatricFalls),
+    entry(56, '2026-04-15T11:05:00', 'Médico', ['Tomás', 'Ejemplo'],
+      '#Escala-Caídas-en-adultos\nFecha: 13-04-2026\nPuntaje: 14 / 30\nRiesgo de caídas: Alto'),
   ]},
 ];
 await mkdir(directory, {recursive:true});
@@ -124,6 +127,52 @@ try {
   assert.ok(briefNote.first === 'Enfermería' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
     'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y empieza por la última de enfermería (DEC-023): ' + JSON.stringify(briefNote));
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
+  const instruments = page.getByRole('region', {name:'Valoraciones de las evoluciones'});
+  const instrumentsTable = instruments.getByRole('table', {name:'Valoraciones registradas en evoluciones'});
+  const openScores = instruments.getByRole('button', {name:'Ver Scores', exact:true});
+  const instrumentRows = instrumentsTable.locator('tbody tr');
+  await instrumentsTable.waitFor();
+  assert.deepEqual(await instrumentRows.evaluateAll(rows => rows
+    .filter(row => row.cells[0].textContent.startsWith('Caídas'))
+    .map(row => [row.cells[0].textContent, row.cells[2].textContent, row.cells[5].textContent])), [
+    ['Caídas en adultos', '8 / 30', 'Médico'],
+    ['Caídas pediátricas', '4 / 10', 'Enfermera(o)'],
+    ['Caídas en adultos', '14 / 30', 'Médico'],
+  ], 'Instrumentos reúne valoraciones de ambas profesiones (DEC-030)');
+  const nearInstruments = await instruments.evaluate(panel => {
+    const native = document.getElementById('encounterFormEntry');
+    return [panel.previousElementSibling === native, getComputedStyle(native.querySelector('.MuiCardContent-root')).display];
+  });
+  assert.deepEqual(nearInstruments, [true, 'none'], 'La tabla acompaña al instrumento nativo y ocupa el espacio de una sección con datos');
+  await page.clock.setFixedTime(new Date('2026-04-17T04:30:00Z'));
+  await page.evaluate(() => window.fichaFixture.refresh());
+  await instruments.locator('..').screenshot({path:path.join(directory, 'instrumentos-evaluacion.png')});
+  // If Eloísa shows a scored evolution as the current note, hide its entire read-only card body.
+  const preview = page.locator('#evolution [data-hhr-evolution-block] > .MuiTypography-caption');
+  const noteWithScore = notes[14].find(note => note.id === '54');
+  await preview.evaluate((el, note) => {
+    window.originalEvolutionPreview = el.innerHTML;
+    el.innerHTML = note;
+    window.fichaFixture.refresh();
+  }, noteWithScore.note);
+  assert.ok(await content.isHidden(), 'La tarjeta omite la evolución completa que contiene el instrumento (DEC-030)');
+  assert.ok(await open.isVisible(), 'Ver evoluciones permanece accesible');
+  await preview.evaluate(el => {
+    el.innerHTML = window.originalEvolutionPreview;
+    delete window.originalEvolutionPreview;
+    window.fichaFixture.refresh();
+  });
+  assert.ok(await content.isVisible(), 'Al cambiar la nota actual vuelve su vista');
+  await page.evaluate(() => {
+    window.fichaInstrumentNotes = {14:'Fallo simulado'};
+    window.fichaFixture.instruments.reload();
+  });
+  await instruments.getByRole('button', {name:'Reintentar', exact:true}).waitFor();
+  assert.equal(await instrumentRows.count(), 6, 'Ante un fallo de lectura se conservan las valoraciones del episodio');
+  await page.evaluate(() => { delete window.fichaInstrumentNotes; });
+  await instruments.getByRole('button', {name:'Reintentar', exact:true}).click();
+  await instruments.getByRole('button', {name:'Reintentar', exact:true}).waitFor({state:'hidden'});
+
   const reader = page.getByRole('dialog', {name:'Evoluciones del episodio'});
   const filters = reader.getByRole('group', {name:'Evoluciones por profesión'});
   const shown = reader.locator('.hhr-evo-reader-note');
@@ -140,6 +189,8 @@ try {
   assert.deepEqual(await filters.getByRole('button').evaluateAll(list => list.map(choice => choice.textContent + ' ' + choice.getAttribute('aria-pressed'))),
     ['Todas6 true', 'Enfermera(o)3 false', 'Kinesiólogo(a)1 false', 'Médico2 false'], 'Las profesiones presentes se eligen en una línea, con su número de notas');
   const texts = await shown.locator('p').allTextContents();
+  assert.ok(texts.every(text => !/Texto de la nota médica con escala|#Escala/.test(text)), 'Una evolución con escala se omite completa (DEC-030)');
+  assert.equal(await reader.getByRole('button', {name:/Scores/}).count(), 0);
   assert.equal(texts[1], 'Turno de noche de prueba sin incidentes.\nPAM <65 no registrada; diuresis conservada.', 'Las marcas del editor de Eloísa se quitan y el texto queda');
   assert.equal(texts[2], 'Marcha asistida de prueba, tolera 20 m. Satura >94 % con FiO2 <30 %.', 'Un «<» que escribió el autor no se confunde con una marca');
   assert.ok(texts[0].includes('\nPlan de la ronda'), 'Los saltos de línea de la nota se conservan');
@@ -160,19 +211,14 @@ try {
   assert.deepEqual((await heads()).map(head => head.split(' | ')[0]), ['Enfermera(o)', 'Enfermera(o)', 'Enfermera(o)'], 'Una profesión deja solo sus evoluciones');
   assert.equal(await filters.getByRole('button', {name:/^Enfermera\(o\)/}).evaluate(choice => choice === document.activeElement && choice.getAttribute('aria-pressed')), 'true', 'y el foco sigue en la profesión elegida');
   await page.screenshot({path:path.join(directory, '1440-evoluciones-enfermeria.png')});
-  const feed = page.locator('.hhr-evo-reader-feed');
-  const readerScroll = await feed.evaluate(element => {
-    element.style.maxBlockSize = '90px';
-    element.scrollTop = 60;
-    return element.scrollTop;
-  });
-  assert.ok(readerScroll > 0, 'El historial ficticio permite comprobar el desplazamiento al volver');
+  await reader.getByRole('button', {name:'Cerrar', exact:true}).click();
 
   // In Rapa Nui it is still April 16, even though UTC and mainland Chile are already on April 17.
   await page.clock.setFixedTime(new Date('2026-04-17T04:30:00Z'));
-  await reader.getByRole('button', {name:'Scores', exact:true}).press('Enter');
+  await openScores.press('Enter');
   const scoresDialog = page.getByRole('dialog', {name:'Scores del episodio'});
   const table = scoresDialog.getByRole('table', {name:'Valoraciones del episodio'});
+  await table.waitFor();
   const scoreRows = table.locator('tbody tr');
   assert.deepEqual(await scoresDialog.locator('.hhr-evo-reader-filters, .hhr-evo-reader-feed').evaluateAll(
     elements => elements.map(element => [element.hidden, element.childElementCount])
@@ -188,9 +234,10 @@ try {
     ['Caídas pediátricas', '14-04-2026', '4 / 10', 'Medio', '17-04-2026'],
     // An archived note reads like any other (owner, 28-11-2026); it still schedules nothing.
     ['Braden adulto', '14-04-2026 · 08:00', '16 / 23', 'Bajo', '—'],
+    ['Caídas en adultos', '13-04-2026', '14 / 30', 'Alto', '14-04-2026'],
   ], 'La próxima valoración muestra solo la fecha del turno de día');
   assert.deepEqual(await scoreRows.locator('td:last-child time').evaluateAll(times => times.map(time => time.dateTime)),
-    ['2026-04-16', '2026-04-16', '2026-04-17', '2026-04-17'], 'Las fechas de reevaluación se marcan sin hora');
+    ['2026-04-16', '2026-04-16', '2026-04-17', '2026-04-17', '2026-04-14'], 'Las fechas de reevaluación se marcan sin hora');
   const reevaluateToday = table.getByText('Reevaluar hoy', {exact:true});
   const datesMarkedToday = () => reevaluateToday.evaluateAll(list => list.map(mark => mark.parentElement.querySelector('time').dateTime));
   assert.deepEqual(await datesMarkedToday(), ['2026-04-16', '2026-04-16'], 'Reevaluar hoy usa el día de Rapa Nui (DEC-029)');
@@ -199,7 +246,7 @@ try {
     return {height:dialog.height, gap:dialog.bottom - element.getBoundingClientRect().bottom};
   });
   assert.ok(compact.height < 500 && compact.gap < 24, 'La altura de Scores sigue a las filas (DEC-029): ' + JSON.stringify(compact));
-  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]], 'Scores y Evoluciones comparten la lectura');
+  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]], 'Scores se abre desde Instrumentos');
   const noteLink = table.getByRole('button', {name:'Braden adulto, nota del 14-04-2026', exact:true});
   const detail = scoresDialog.getByRole('region', {name:'Nota de la valoración'});
   const returnToScores = detail.getByRole('button', {name:'Volver a Scores'});
@@ -210,6 +257,7 @@ try {
   const fallNoteLink = table.getByRole('button', {name:'Caídas en adultos, nota del 15-04-2026', exact:true});
   await fallNoteLink.click();
   await detail.getByText('Observaciones y medidas preventivas aplicadas: Medida preventiva ficticia.', {exact:false}).waitFor();
+  await detail.getByText('Texto de la nota médica con escala.', {exact:false}).waitFor();
   await returnToScores.click();
   await page.screenshot({path:path.join(directory, '1440-scores.png')});
   await page.setViewportSize({width:390, height:844});
@@ -223,12 +271,11 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   assert.deepEqual(await datesMarkedToday(), ['2026-04-17', '2026-04-17'], 'La marca cambia cuando empieza otro día en Rapa Nui');
   await page.setViewportSize({width:1440, height:900});
-  await scoresDialog.getByRole('button', {name:'Evoluciones', exact:true}).click();
+  await scoresDialog.getByRole('button', {name:'Cerrar', exact:true}).click();
+  assert.ok(await openScores.evaluate(button => button === document.activeElement));
+  await open.click();
+  await shown.first().waitFor();
   assert.equal(await reader.locator('.hhr-evo-reader-scores').evaluate(element => element.childElementCount), 0);
-  assert.equal(await filters.getByRole('button', {name:/^Enfermera\(o\)/}).getAttribute('aria-pressed'), 'true');
-  assert.equal(await feed.evaluate(element => element.scrollTop), readerScroll, 'Se conserva el punto de lectura al volver de Scores');
-  await feed.evaluate(element => element.style.removeProperty('max-block-size'));
-  await filters.getByRole('button', {name:/^Todas/}).click();
   assert.equal(await shown.count(), 6, 'Las valoraciones válidas no aparecen en Evoluciones');
 
   // The window reads the last 14 days (owner, 29-11-2026: no «Ver más antiguas»). With nothing to say, its footer is
@@ -237,7 +284,7 @@ try {
   const edge = await reader.evaluate(dialog => [dialog.querySelector(':scope > footer').getClientRects().length,
     Math.round(dialog.getBoundingClientRect().bottom - dialog.querySelector('.hhr-evo-reader-feed').getBoundingClientRect().bottom)]);
   assert.deepEqual(edge, [0, 0], 'Sin pie vacío: las evoluciones llegan al borde inferior de la ventana: ' + JSON.stringify(edge));
-  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests.map(([, days]) => days)), [14], 'Nunca pide más de 14 días');
+  assert.ok(await page.evaluate(() => window.fichaNoteRequests.every(([, days]) => days === 14)), 'Nunca pide más de 14 días');
   // A score not yet confirmed, or without answers, is an evolution, not a row of Scores.
   assert.deepEqual(await page.evaluate(() => ['#EscalaBraden\nPuntaje pendiente de confirmar.', '#EscalaCaidas\nCaídas sin respuestas.']
     .map(text => Boolean(window.HhrClinicalBradenNotes.parse(text, {}) || window.HhrChecklistFalls.parse(text, {})))), [false, false]);
@@ -275,32 +322,33 @@ try {
   await page.evaluate(() => { window.fichaFixture.authors.refresh('2'); });
   await reader.waitFor({state:'detached'});
   assert.equal(await page.locator('.hhr-evo-reader-note').count(), 0, 'Al cambiar de episodio no queda ninguna nota del anterior');
-  // Hold A's report until B has already opened its own Scores in the same tab.
+  // Hold A's report until B has already opened its own instruments in the same tab.
   const notesA = notes[14].filter(note => ['41', '51'].includes(note.id));
   const notesB = notes[14].filter(note => ['36', '55'].includes(note.id));
   await page.evaluate(first => {
     window.fichaNoteRequests = [];
     window.fichaNoteResponses = [];
-    window.fichaNotes = {14: new Promise(resolve => { window.releaseFichaA = () => resolve(first); })};
+    window.fichaInstrumentResponses = [];
+    window.fichaNotes = window.fichaInstrumentNotes = {14: new Promise(resolve => { window.releaseFichaA = () => resolve(first); })};
     window.fichaFixture.authors.refresh('1');
+    window.fichaFixture.instruments.reload();
   }, notesA);
   await open.click();
   await page.waitForFunction(() => window.fichaNoteRequests.length > 0);
   assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]]);
   assert.deepEqual(await page.evaluate(() => window.fichaNoteResponses), [], 'A sigue esperando el historial');
   await page.evaluate(second => {
-    window.fichaNotes = {14: second};
+    window.fichaNotes = window.fichaInstrumentNotes = {14: second};
     window.fichaFixture.authors.refresh('2');
+    window.fichaFixture.openInstruments('2');
   }, notesB);
   await reader.waitFor({state:'detached'});
-  await open.click();
-  await shown.first().waitFor();
-  await reader.getByRole('button', {name:'Scores', exact:true}).click();
+  await openScores.click();
   await table.waitFor();
   const secondScores = [['Caídas pediátricas', '14-04-2026', '4 / 10', 'Medio', '17-04-2026']];
   assert.deepEqual(await cells(), secondScores);
   assert.ok((await scoresDialog.boundingBox()).height < compact.height, 'Una valoración ocupa menos altura que cinco');
-  assert.deepEqual(await page.evaluate(() => window.fichaNoteResponses), [['2', 14]]);
+  assert.deepEqual(await page.evaluate(() => window.fichaInstrumentResponses), [['2', 14], ['2', 14]]);
 
   await page.evaluate(() => {
     const isFromA = node => /Braden adulto|Evolución médica de prueba\./.test(node.textContent || '');
@@ -317,26 +365,37 @@ try {
     };
     window.releaseFichaA();
   });
-  await page.waitForFunction(() => window.fichaNoteResponses.length >= 2);
+  await page.waitForFunction(() => window.fichaNoteResponses.length && window.fichaInstrumentResponses.length >= 3);
   await settle(page);
-  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14], ['2', 14]]);
-  assert.deepEqual(await page.evaluate(() => window.fichaNoteResponses), [['2', 14], ['1', 14]]);
+  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]]);
+  assert.deepEqual(await page.evaluate(() => window.fichaInstrumentResponses), [['2', 14], ['2', 14], ['1', 14]]);
   assert.equal(await page.evaluate(() => window.stopObservingLateA()), false, 'Durante la respuesta tardía solo se dibujó B');
   assert.deepEqual(await cells(), secondScores, 'Al llegar el historial de A, Scores conserva las filas de B');
-  await scoresDialog.getByRole('button', {name:'Evoluciones', exact:true}).click();
+  assert.equal(await instrumentRows.count(), 1, 'Instrumentos conserva solo las filas de B');
+  await scoresDialog.getByRole('button', {name:'Cerrar', exact:true}).click();
+  await open.click();
+  await shown.first().waitFor();
   assert.deepEqual(await shown.locator('p').allTextContents(), [notesB.find(note => note.id === '36').note]);
   console.info('Cambio A → B comprobado. La respuesta de A llegó después y B conservó sus Scores y Evoluciones.');
   await page.keyboard.press('Escape');
   await reader.waitFor({state:'detached'});
   await page.setViewportSize({width:390, height:480});
+  await page.evaluate(() => window.fichaFixture.refresh());
   await page.evaluate(record => {
     const rows = Array.from({length:25}, (_, index) => ({...record, id:String(index + 100)}));
     rows[0].note += '\nObservaciones y medidas preventivas aplicadas: Nota de prueba.\n' +
       'Otra línea de prueba.\n'.repeat(45);
-    window.fichaNotes = {14: rows};
+    window.fichaInstrumentNotes = {14: rows};
   }, notesB.find(note => note.id === '55'));
-  await open.click();
-  await reader.getByRole('button', {name:'Scores', exact:true}).click();
+  await openScores.evaluate(button => button.scrollIntoView({block:'center'}));
+  const mobileEntry = await openScores.evaluate(button => {
+    const {x, y, width, height} = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    const panel = button.parentElement;
+    return { readable:button.contains(hit), fits:panel.scrollWidth <= panel.clientWidth + 1 };
+  });
+  assert.deepEqual(mobileEntry, {readable:true, fits:true}, 'Instrumentos se puede leer y abrir en pantalla estrecha');
+  await openScores.click();
   const pager = scoresDialog.getByRole('navigation', {name:'Páginas de Scores'});
   await pager.waitFor();
   const next = pager.getByRole('button', {name:'Siguiente'});

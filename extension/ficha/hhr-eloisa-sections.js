@@ -35,6 +35,7 @@
     {id:'shiftChangeEntrySection', name:'Observaciones de entrega', view:'round', links:[]},
     // Eloísa can wrap the Fármacos card in a second section of its own.
     {id:'dilutionEntrySection', name:'Diluciones', view:'round', links:[]},
+    {id:'encounterFormEntry', name:'Instrumentos de evaluación', view:'shared', links:[]},
     {id:'invasiveDeviceEntrySection', name:'Dispositivos invasivos (sección)', view:'shared', links:[]},
     {id:'inputOutputHydricBalanceEntrySection', name:'Balance hídrico', view:'shared', links:[]},
     {id:'noPharmaEntrySection', name:'No farmacológico', view:'shared', links:[]},

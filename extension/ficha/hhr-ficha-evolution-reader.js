@@ -15,13 +15,12 @@
   const MARKUP = /<\/?(?:p|div|span|br|strong|b|em|i|u|ul|ol|li|h[1-6]|font|table|tbody|tr|td)(?:\s[^<>]*)?\/?>/gi;
   const ENTITIES = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
   const readable = note => String(note || '')
-    .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n').replace(MARKUP, '')
+    .replace(/<br(?:\s[^<>]*)?\/?>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n').replace(MARKUP, '')
     .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, entity => ENTITIES[entity])
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const roleOf = note => note.role || 'Sin profesión';
   // An archived note reads like any other: no tag, no paler text (owner, 28-11-2026). Crossed out still says so.
   const flagsOf = note => [[note.crossedOut, 'Tachada'], [note.amended, 'Enmendada']];
-  const views = ['Evoluciones', 'Scores'];
   const scoreColumns = ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración'];
   const hospitalDay = () => globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
   const asTime = ({date, time}) => {
@@ -31,16 +30,25 @@
     return node;
   };
 
+  function assessments(text, note) {
+    if (!text.includes('#Escala')) return [];
+    return text.split(/(?:\r\n?|\n)(?=[^\S\r\n]*#Escala)/).map(section => {
+      const block = section.trimStart();
+      return globalThis.HhrClinicalBradenNotes?.readBlock(block, note) || globalThis.HhrChecklistFalls?.readBlock(block, note);
+    }).filter(Boolean);
+  }
+
   function partition(notes) {
     const evolutions = [], scores = [];
     const dateOnly = new Set();
     for (const note of notes) {
       const text = readable(note.note);
-      const value = globalThis.HhrClinicalBradenNotes?.parse(text, note) || globalThis.HhrChecklistFalls?.parse(text, note);
-      if (value) {
-        scores.push({ ...value, note, text });
-        if (!value.valuation.time) dateOnly.add(value.valuation.date);
-      } else evolutions.push({ ...note, text });
+      const blocks = assessments(text, note);
+      if (!blocks.length) evolutions.push({ ...note, text });
+      for (const block of blocks) {
+        scores.push({ ...block, note, text });
+        if (!block.valuation.time) dateOnly.add(block.valuation.date);
+      }
     }
     // When a day includes a date-only assessment, keep Eloísa's publication order for that day.
     scores.sort((a, b) => b.valuation.date.localeCompare(a.valuation.date) ||
@@ -48,15 +56,16 @@
     return { evolutions, scores };
   }
 
-  function scoresTable() {
+  function scoresTable({ caption = 'Valoraciones del episodio', origin = false } = {}) {
     const table = el('table', 'hhr-scores-table');
     table.setAttribute('role', 'table');
-    table.createCaption().textContent = 'Valoraciones del episodio';
+    table.createCaption().textContent = caption;
     const head = table.createTHead();
     head.setAttribute('role', 'rowgroup');
     const header = head.insertRow();
     header.setAttribute('role', 'row');
-    for (const label of scoreColumns) {
+    const columns = origin ? [...scoreColumns, 'Origen'] : scoreColumns;
+    for (const label of columns) {
       const column = Object.assign(el('th', '', label), { scope: 'col' });
       column.setAttribute('role', 'columnheader');
       header.append(column);
@@ -65,17 +74,19 @@
     return table;
   }
 
-  function scoreRow(score, index, openNote, today) {
+  function scoreRow(score, index, openNote, today, origin = false) {
     const row = el('tr');
     row.setAttribute('role', 'row');
     const name = Object.assign(el('th'), { scope: 'row' });
     name.setAttribute('role', 'rowheader');
-    const show = button(score.scale, 'hhr-score-note-link');
-    show.dataset.scoreIndex = index;
     const date = asTime(score.valuation);
-    show.setAttribute('aria-label', score.scale + ', nota del ' + date.textContent);
-    show.addEventListener('click', () => openNote(score, index));
-    name.append(show);
+    if (openNote) {
+      const show = button(score.scale, 'hhr-score-note-link');
+      show.dataset.scoreIndex = index;
+      show.setAttribute('aria-label', score.scale + ', nota del ' + date.textContent);
+      show.addEventListener('click', () => openNote(score, index));
+      name.append(show);
+    } else name.textContent = score.scale;
     for (const [on, label] of flagsOf(score.note)) {
       if (on) name.append(el('span', 'hhr-score-flag', label));
     }
@@ -86,15 +97,20 @@
     const due = row.insertCell();
     due.append(score.nextDate ? asTime({date: score.nextDate}) : '—');
     if (score.nextDate === today) due.append(' ', el('span', 'hhr-score-today', 'Reevaluar hoy'));
-    for (const cell of [...row.cells].slice(1)) cell.setAttribute('role', 'cell');
+    if (origin) row.insertCell().textContent = roleOf(score.note);
+    for (const [column, cell] of [...row.cells].slice(1).entries()) {
+      cell.setAttribute('role', 'cell');
+      if (origin) cell.dataset.label = scoreColumns[column + 1] || 'Origen';
+    }
     return row;
   }
 
-  function create({ readNotes, openHistory } = {}) {
+  function create({ readNotes, openHistory, showingScores = false } = {}) {
     let dialog = null, episode = null, opener = null, request = 0;
     let notes = [], scores = [], days = 14, selected = '', state = 'idle', failure = '';
-    let chosenView = views[0], pendingDays = 14;
-    let heading, scope, viewButtons, filters, feed, scoreFeed, history, status, retry, footer;
+    const title = showingScores ? 'Scores' : 'Evoluciones';
+    let pendingDays = 14;
+    let scope, filters, feed, scoreFeed, status, retry, footer;
     let scoreList, scorePager, scoreRange, earlierPage, laterPage;
     let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
     let firstScore = 0, pastLastScore = 0;
@@ -236,25 +252,9 @@
     }
     function draw() {
       if (!dialog) return;
-      const showingScores = chosenView === 'Scores';
-      heading.textContent = chosenView;
-      dialog.setAttribute('aria-label', chosenView + ' del episodio');
-      dialog.toggleAttribute('data-hhr-scores-view', showingScores);
-      for (const choice of viewButtons.children) choice.setAttribute('aria-pressed', String(choice.textContent === chosenView));
-      history.hidden = showingScores;
       scope.textContent = (WINDOW_LABELS.get(days) || '') + ' · hora de Rapa Nui';
       filters.hidden = showingScores;
       scoreFeed.hidden = !showingScores || !scores.length;
-      if (showingScores) {
-        feed.hidden = true;
-        filters.replaceChildren();
-        feed.replaceChildren();
-        if (scores.length) drawScorePage();
-        else clearScores();
-      } else {
-        clearScores();
-        drawEvolutions();
-      }
       const hasResults = showingScores ? scores.length : notes.length;
       const subject = showingScores ? 'valoraciones' : 'evoluciones';
       const period = (WINDOW_LABELS.get(days) || '').toLowerCase();
@@ -268,6 +268,11 @@
       // The window reads the last 14 days: «Ver más antiguas» is not offered (owner, 29-11-2026). With nothing to say,
       // the footer is not drawn and the notes reach the bottom edge of the window.
       footer.hidden = status.hidden && retry.hidden;
+      if (showingScores) {
+        feed.hidden = true;
+        if (scores.length) drawScorePage();
+        else clearScores();
+      } else drawEvolutions();
     }
     async function load(window) {
       const turn = ++request, target = episode;
@@ -293,27 +298,16 @@
     function open(encounter, from) {
       if (dialog || !encounter || typeof readNotes !== 'function') return false;
       episode = encounter; opener = from || null;
-      notes = []; scores = []; days = 14; selected = ''; state = 'idle'; chosenView = views[0];
+      notes = []; scores = []; days = 14; selected = ''; state = 'idle';
       dialog = el('dialog', 'hhr-evo-reader');
-      dialog.setAttribute('aria-label', chosenView + ' del episodio');
+      dialog.setAttribute('aria-label', title + ' del episodio');
+      dialog.toggleAttribute('data-hhr-scores-view', showingScores);
       const header = el('header');
-      heading = el('h2', '', chosenView);
       scope = el('small');
-      history = button('Ver en Historial', 'hhr-evo-reader-history');
+      const history = button('Ver en Historial', 'hhr-evo-reader-history');
+      history.hidden = showingScores;
       const leave = button('Cerrar', 'hhr-evo-reader-close');
-      header.append(heading, scope, history, leave);
-      viewButtons = el('div', 'hhr-evo-reader-views');
-      viewButtons.setAttribute('role', 'group');
-      viewButtons.setAttribute('aria-label', 'Vista de la ficha');
-      for (const view of views) {
-        const choice = button(view, 'hhr-evo-reader-filter');
-        choice.addEventListener('click', () => {
-          if (chosenView === view) return;
-          chosenView = view;
-          draw();
-        });
-        viewButtons.append(choice);
-      }
+      header.append(el('h2', '', title), scope, history, leave);
       filters = el('div', 'hhr-evo-reader-filters');
       filters.setAttribute('role', 'group');
       filters.setAttribute('aria-label', 'Evoluciones por profesión');
@@ -332,7 +326,7 @@
       retry = button('Reintentar', 'hhr-evo-reader-retry');
       retry.setAttribute('data-hhr-notice-action', '');
       footer.append(status, retry);
-      dialog.append(header, viewButtons, filters, feed, scoreFeed, footer);
+      dialog.append(header, filters, feed, scoreFeed, footer);
       leave.addEventListener('click', close);
       history.addEventListener('click', () => { close(); openHistory?.(); });
       retry.addEventListener('click', () => load(pendingDays));
@@ -360,5 +354,5 @@
       refresh(encounter) { if (dialog && encounter !== episode) close(); },
     };
   }
-  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable, partition });
+  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable, partition, scoresTable, scoreRow, hospitalDay });
 })();
