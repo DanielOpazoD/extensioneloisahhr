@@ -56,13 +56,21 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
       window.fichaNoteResponses.push([encId, days]);
       return typeof answer === 'string' ? {error:answer} : {ok:true, encId, days, older:{14:60, 60:365}[days] || null, notes:answer || []};
     }} : undefined);
+    // The stack of notes under the card reads the same notes, apart from the reader's own reads.
+    window.fichaStackRequests = [];
+    const stack = notes && window.HhrFichaEvolutionStack?.create({readNotes:async (encId, days = 14) => {
+      window.fichaStackRequests.push([encId, days]);
+      const answer = await notes[days];
+      return typeof answer === 'string' ? {error:answer} : {ok:true, encId, days, notes:answer || []};
+    }});
     let view = theme;
     const refresh = () => {
       summary.refresh(encounter, view);
       dates.refresh(encounter);
       authors?.refresh(encounter);
+      stack?.refresh(view === 'compact' ? encounter : null);
     };
-    window.fichaFixture = {refresh, authors};
+    window.fichaFixture = {refresh, authors, stack};
     document.addEventListener('fixture-refresh', refresh);
     document.addEventListener('fixture-theme', event => { view = event.detail; refresh(); });
     refresh();

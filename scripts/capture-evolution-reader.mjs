@@ -75,6 +75,29 @@ try {
   await mountFicha(page, assets, {notes});
   for (let turn = 0; turn < 4; turn++) { await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh'))); await settle(page); }
 
+  // The card as a stack of notes (owner, 29-11-2026): under Eloísa's note, the nurse's last one in the medical ficha,
+  // then the earlier ones. A long note leaves them no room; a brief one shows them, and the card keeps its height.
+  const stacked = () => page.evaluate(() => {
+    const stack = document.querySelector('[data-hhr-evo-stack]'), card = document.getElementById('evolution');
+    const bottom = el => Math.round(el.getBoundingClientRect().bottom);
+    return { height: stack ? Math.round(stack.getBoundingClientRect().height) : null, card: bottom(card), alerts: bottom(document.querySelector('[data-hhr-round="alerts"]')),
+      first: stack?.querySelector('article strong')?.textContent, shown: stack ? [...stack.querySelectorAll('article')].filter(item => item.getBoundingClientRect().top < stack.getBoundingClientRect().bottom).length : 0 };
+  });
+  await page.waitForFunction(() => document.querySelector('[data-hhr-evo-stack] article'));
+  const longNote = await stacked();
+  const content = page.locator('#evolution > .MuiCardContent-root');
+  const kept = await content.evaluate(block => { window.fixtureNote = [...block.childNodes];
+    block.replaceChildren(Object.assign(document.createElement('p'), {className:'MuiTypography-root MuiTypography-body2', textContent:'Nota breve de prueba.'})); });
+  await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
+  await page.waitForTimeout(300);
+  const briefNote = await stacked();
+  await page.locator('[data-hhr-round="note"]').screenshot({path:path.join(directory, 'evolucion-con-pila.png')});
+  await content.evaluate(block => { block.replaceChildren(...window.fixtureNote); delete window.fixtureNote; });
+  await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
+  await settle(page);
+  assert.ok(longNote.height !== null && longNote.height <= 8, 'Con una nota larga, la pila no ocupa lugar: ' + JSON.stringify(longNote));
+  assert.ok(briefNote.first === 'Enfermería' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
+    'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y empieza por la última de enfermería (DEC-023): ' + JSON.stringify(briefNote));
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
   const reader = page.getByRole('dialog', {name:'Evoluciones del episodio'});
   const filters = reader.getByRole('group', {name:'Evoluciones por profesión'});

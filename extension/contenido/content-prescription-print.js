@@ -59,9 +59,10 @@
     onNoveltyUnavailable: () => showPageNotice('No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }),
   });
   let fichaTheme = null;
-  const evolutionAuthors = globalThis.HhrFichaEvolutionAuthors.create({
-    readNotes: (encId, lookbackDays) => sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays }),
-  });
+  const readEvolutionNotes = (encId, lookbackDays) => sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays });
+  const evolutionAuthors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: readEvolutionNotes });
+  // The Evolución card as a stack of notes: ficha/hhr-ficha-evolution-stack.js.
+  const evolutionStack = globalThis.HhrFichaEvolutionStack.create({ readNotes: readEvolutionNotes });
   const nativePresentation = globalThis.HhrNativeFichaPresentation?.create();
   // Ejecución de cuidados as Eloísa lays it out, in the type of the view: ficha/hhr-care-execution.js.
   const careExecution = globalThis.HhrCareExecution.create();
@@ -835,6 +836,7 @@
     if (fichaTheme !== null) nativePresentation?.refresh(encId, fichaTheme);
     historyNavigation?.refresh(encId);
     evolutionAuthors.refresh(fichaTheme === 'compact' ? encId : null);
+    evolutionStack.refresh(fichaTheme === 'compact' ? encId : null);
     patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
     worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
     careExecution.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
@@ -995,7 +997,7 @@
       () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
       () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
       () => connectionCenterRuntime.dispose(), stopTheme, () => textObserver.disconnect(), // A superseded copy leaves the marks: the newer one set them too.
-      ...(superseded ? [] : [() => evolutionAuthors.clear(), () => patientSwitcher?.clear(), () => historyNavigation?.dispose(),
+      ...(superseded ? [] : [() => evolutionAuthors.clear(), () => evolutionStack.clear(), () => patientSwitcher?.clear(), () => historyNavigation?.dispose(),
         () => viewSwitch.dispose(), () => nativePresentation?.dispose(), () => careExecution.clear(), () => worklistPresentation?.dispose()]),
       () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
       () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)

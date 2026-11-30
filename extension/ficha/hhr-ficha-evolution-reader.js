@@ -253,5 +253,5 @@
       refresh(encounter) { if (dialog && encounter !== episode) close(); },
     };
   }
-  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable });
+  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable, partition });
 })();
