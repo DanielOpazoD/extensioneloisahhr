@@ -292,9 +292,12 @@
     }
     if (data.type === 'HHR_RAYEN_CLINICAL_PANEL_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage({ type: runtimeMessages.CLINICAL_PANEL_REQUEST, encId: data.encId, historyFrom: data.historyFrom })
-        .then(response => {
+      void (async () => {
+        try {
+          const response = await chrome.runtime.sendMessage({
+            type: runtimeMessages.CLINICAL_PANEL_REQUEST, encId: data.encId, historyFrom: data.historyFrom,
+            ...(data.section === 'clinical' || data.section === 'documents' ? { section: data.section } : {}),
+          });
           post({
             type: 'HHR_RAYEN_CLINICAL_PANEL_RESULT', reqId,
             historyFrom: response && response.historyFrom, forms: response && response.forms, formError: response && response.formError,
@@ -305,13 +308,15 @@
             },
             documents: response && Array.isArray(response.documents) ? response.documents : undefined,
             documentError: response && response.documentError,
+            ...(response?.documentsDeferred === true ? { documentsDeferred: true } : {}),
             error: response && response.error,
           });
-        })
-        // Degrade gracefully: preserve the panel's empty/error fallback.
-        .catch(error => postFailure('HHR_RAYEN_CLINICAL_PANEL_RESULT', reqId, error, {
-          events: [], carePlan: { carePlanHeaders: [], medicationStates: [] },
-        }));
+        } catch (error) {
+          postFailure('HHR_RAYEN_CLINICAL_PANEL_RESULT', reqId, error, {
+            events: [], carePlan: { carePlanHeaders: [], medicationStates: [] },
+          });
+        }
+      })();
       return;
     }
     if (data.type === 'HHR_RAYEN_CUDYR_CATEGORIES_REQUEST') {
