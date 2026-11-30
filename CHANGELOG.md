@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.302
+
+- **Una sola escala tipográfica** (DEC-021): todo texto de la ficha usa un tamaño de la vista (11, 12, 13, 15 o 16 px) y uno de sus dos pesos (400 o 600). Se corrigieron las excepciones encontradas en la página real:
+  - las pestañas inactivas estaban en peso 500; ahora en 400, y la abierta en 600;
+  - la PAM redondeada estaba en negrita 700; ahora en 600;
+  - la etiqueta «Evolución:» de la nota de enfermería estaba en 14 px y 700; ahora en 13 px y 600.
+  - Una verificación nueva (`typeScale` en `scripts/visual-quality.mjs`) recorre cada texto del Resumen y falla con cualquier otro tamaño o peso.
+
 ## 0.48.301
 
 - **«Médico tratante» se lee «Nombre Apellido» en la lista de Gestión de cuidados.** Eloísa escribía «Dra. Ana Rojas» en algunas filas y «Ana Rojas» en otras. El selector conserva su valor y su menú; solo cambia lo que se dibuja.

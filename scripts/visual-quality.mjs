@@ -89,3 +89,30 @@ export async function assertFigures(page, view, assert, scope = 'main') {
   const {figures} = await readQuality(page, scope);
   assert.ok(!figures.length, `${view}: todo número se lee en columna: ` + JSON.stringify(figures.slice(0, 8)));
 }
+
+// One type scale (owner, 29-11-2026): every text drawn in the ficha takes one of the sizes of the view (tag 11, meta 12,
+// body 13, title 15, lead 16 px) and one of its two weights (400, 600). A text replaced by the view is read by its words
+// (::after). What a screen reader alone keeps, or an overlay of Eloísa's, is not drawn and is not read.
+export const TYPE_SIZES = ['11px', '12px', '13px', '15px', '16px'], TYPE_WEIGHTS = ['400', '600'];
+export async function typeScale(page, root = 'main') {
+  return page.evaluate(([root, sizes, weights]) => {
+    const odd = [];
+    const name = el => (el.closest('[id]')?.id || '?') + '>' + el.tagName.toLowerCase() + '.' + [...el.classList].filter(c => /^Mui/.test(c)).slice(0, 2).join('.');
+    const walker = document.createTreeWalker(document.querySelector(root), NodeFilter.SHOW_TEXT), seen = new Set();
+    while (walker.nextNode()) {
+      const el = walker.currentNode.parentElement;
+      if (!walker.currentNode.textContent.trim() || !el || seen.has(el)) continue;
+      seen.add(el);
+      // Drawn: with a box (a state the round keeps at no width is not), outside what only a screen reader keeps.
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height || el.closest('[aria-hidden="true"],[hidden],dialog,[role="dialog"],[role="menu"],[role="listbox"],.MuiSpeedDial-root,[data-hhr-round="care-hidden"]')) continue;
+      const look = getComputedStyle(el);
+      if (look.visibility === 'hidden' || look.opacity === '0') continue;
+      // A text the view replaces is read by the words it draws before or after it; an arrow or a dot is not a word.
+      const drawn = look.fontSize !== '0px' ? [look] : ['::before', '::after'].map(pseudo => getComputedStyle(el, pseudo))
+        .filter(part => part.fontSize !== '0px' && /[A-Za-zÁÉÍÓÚáéíóúñÑ0-9]/.test(part.content.replace(/\/ .*$/, '')));
+      for (const part of drawn) if (!sizes.includes(part.fontSize) || !weights.includes(part.fontWeight)) odd.push(name(el) + ' ' + part.fontSize + '/' + part.fontWeight);
+    }
+    return [...new Set(odd)];
+  }, [root, TYPE_SIZES, TYPE_WEIGHTS]);
+}

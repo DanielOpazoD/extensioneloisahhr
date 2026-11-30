@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle, wideSans } from './ficha-capture-harness.mjs';
-import { assertFigures, assertPalette, assertQuality } from './visual-quality.mjs';
+import { assertFigures, assertPalette, assertQuality, typeScale } from './visual-quality.mjs';
 import { summaryAlerts, summaryDiagnoses, summaryFree, summaryMedications, summaryPage, summaryProcedures, summaryReferrals, summarySurgeries, summaryTests } from './summary-visual-fixture.mjs';
 
 // Each table starts on the edge of its title, but Indicaciones libres, which starts where Fármacos reads its
@@ -531,6 +531,9 @@ async function verifySummary(page, width, native, off, sans) {
     .map(el => { const range = new Range(); range.selectNodeContents(el); return [getComputedStyle(el, '::after').content, Math.round(range.getBoundingClientRect().width), el.closest('[id]')?.id, getComputedStyle(el).fontSize, el.children.length]; }));
   assert.ok(empties.length > 0 && empties.every(([says, width]) => ['"Sin registros" / ""', 'none'].includes(says) && width === 0),
     'Una tarjeta vacía dice «Sin registros», sin la frase de Eloísa a la vista: ' + JSON.stringify(empties));
+  // One type scale (owner, 29-11-2026): the sizes and the two weights of the view, nothing else.
+  const oddType = await typeScale(page);
+  assert.deepEqual(oddType, [], 'Cada texto con un tamaño y un peso de la vista (DEC-021): ' + JSON.stringify(oddType));
   // One line, one corner, no shadow in the round (owner, 29-11-2026): the rows of a table take the soft grey and the
   // last one draws none; the surface of a table takes the corner of its card; no card of the round casts a shadow.
   const audit = await page.evaluate(() => {
