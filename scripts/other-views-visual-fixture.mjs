@@ -1,6 +1,6 @@
-// Fictional Alta and Ejecución de cuidados with the structure read on the page (docs/estructura-eloisa.md,
-// 27-11-2026). Alta: a title, a Paper with the steps of the discharge and a Paper with the form of the step
-// (two selects, a switch) and «Continuar». Ejecución de cuidados: a Paper of filters («Ejecución SOS», two
+// Fictional Alta and Ejecución de cuidados with the structure read on the page (docs/estructura-eloisa.md).
+// Alta includes the initial choices and the treatment form with its prescription dialog.
+// Ejecución de cuidados: a Paper of filters («Ejecución SOS», two
 // dates, four selects, «Buscar», «Reiniciar») and, beside it, a card per hour under the day, each with a
 // table that opens with a column of checkboxes. Sizes follow what was measured: 20 px title, corners of
 // 12 px, 16 px text, 14 px cells, 38 px switch, contained buttons in capitals.
@@ -18,14 +18,62 @@ const toggle = label => `<label class="MuiFormControlLabel-root"><span class="Mu
   `<span class="MuiSwitch-thumb"></span></span><span class="MuiSwitch-track"></span></span><span class="MuiTypography-root MuiFormControlLabel-label">${label}</span></label>`;
 const button = (label, kind = 'contained', disabled = false) => `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-${kind}${disabled ? ' Mui-disabled' : ''}"${disabled ? ' disabled' : ''}>${label}</button>`;
 
-const discharge = `<div class="MuiStack-root"><div class="MuiBox-root"><h6 class="MuiTypography-root MuiTypography-h6">Alta</h6>
-  <div class="MuiBox-root"><form class="MuiPaper-root MuiCard-root steps"><div class="MuiStepper-root">${['Destino', 'Tratamiento', 'Próximo control'].map((step, at) =>
-    `<div class="MuiStep-root"><span class="MuiStepLabel-root"><span class="MuiStepLabel-iconContainer"><svg class="MuiSvgIcon-root MuiStepIcon-root${at ? '' : ' Mui-active'}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/><text x="12" y="16" text-anchor="middle" fill="white" font-size="12">${at + 1}</text></svg></span>` +
-    `<span class="MuiStepLabel-labelContainer"><span class="MuiStepLabel-label${at ? '' : ' Mui-active'}">${step}</span></span></span></div>${at < 2 ? '<div class="MuiStepConnector-root"><span></span></div>' : ''}`).join('')}</div></form>
-  <div class="MuiPaper-root MuiCard-root step"><form class="MuiBox-root"><div class="MuiGrid-root MuiGrid-container">
-    <div class="MuiGrid-root MuiGrid-item half">${select('reason', 'Motivo de alta *')}</div><div class="MuiGrid-root MuiGrid-item half">${select('destination', 'Destino *')}</div>
-    <div class="MuiGrid-root MuiGrid-item whole"><div class="MuiGrid-root MuiGrid-container"><label class="MuiFormLabel-root">Traslado en ambulancia*</label>${toggle('Traslado en ambulancia*')}</div></div></div>
-    <div class="MuiBox-root actions">${button('Continuar', 'contained', true)}</div></form></div></div></div></div>`;
+const text = (id, label, {value = '', lines = 0, disabled = false} = {}) => {
+  const required = label.endsWith('*') ? ' required' : '';
+  const kind = disabled ? ' Mui-disabled' : '';
+  const control = lines
+    ? `<textarea id="${id}" class="MuiInputBase-input MuiOutlinedInput-input" style="height:${lines * 19}px"${required}>${value}</textarea>
+       <textarea class="MuiInputBase-input MuiOutlinedInput-input" aria-hidden="true" tabindex="-1" style="position:absolute;height:0;visibility:hidden"></textarea>`
+    : `<input id="${id}" class="MuiInputBase-input MuiOutlinedInput-input${kind}" value="${value}"${required}${disabled ? ' disabled' : ''}>`;
+  return `<div class="MuiFormControl-root MuiTextField-root"><label for="${id}" class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-outlined${value ? ' MuiInputLabel-shrink' : ''}">${label}</label>
+    <div class="MuiInputBase-root MuiOutlinedInput-root${lines ? ' MuiInputBase-multiline' : ''}${kind}">${control}
+    <fieldset class="MuiOutlinedInput-notchedOutline"><legend><span>${label}</span></legend></fieldset></div></div>`;
+};
+const dischargeRow = (field, tool = '') => `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-md-10 discharge-field">
+  <div class="MuiGrid-root MuiGrid-container"><div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-11 MuiGrid-grid-md-11">${field}</div>
+    ${tool ? `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-1 MuiGrid-grid-md-1">${tool}</div>` : ''}</div></div>`;
+const sketch = `<div class="MuiGrid-root MuiGrid-container">
+  ${dischargeRow(select('reason', 'Motivo de alta *'))}${dischargeRow(select('destination', 'Destino *'))}
+  <div class="MuiGrid-root MuiGrid-item discharge-field"><div class="MuiGrid-root MuiGrid-container">
+    <label class="MuiFormLabel-root">Traslado en ambulancia*</label>${toggle('Traslado en ambulancia*')}</div></div></div>`;
+const treatment = `<div class="MuiGrid-root MuiGrid-container">
+  ${dischargeRow(text('admission', 'Diagnóstico de ingreso', {value:'Diagnóstico de prueba al ingreso', disabled:true}))}
+  ${dischargeRow(select('diagnosis', 'Diagnóstico de alta*', 'Diagnóstico de prueba al alta'))}
+  ${dischargeRow(text('associated', 'Diagnósticos asociados*', {lines:1}))}
+  ${dischargeRow(text('evolution', 'Evolución*', {lines:3, value:'Informe ficticio de la hospitalización.\nSegunda línea de ejemplo.\nTercera línea de ejemplo.'}))}
+  ${dischargeRow(text('examination', 'Tratamiento/Examen*', {lines:1}))}
+  ${dischargeRow(text('drugs', 'Fármacos relevantes en la hospitalización*', {lines:1}))}
+  ${dischargeRow(text('complications', 'Complicaciones*', {lines:1}))}
+  ${dischargeRow(text('instructions', 'Indicaciones al alta*', {lines:1}))}</div>`;
+const prescriptions = `<div class="MuiGrid-root MuiGrid-container discharge-prescriptions">
+  <div class="MuiGrid-root MuiGrid-item MuiGrid-container MuiGrid-grid-md-10"><h6 class="MuiTypography-root MuiTypography-h6">Receta de alta</h6>${button('Generar receta de alta')}</div>
+  ${['Fármacos', 'Producto no farmacológico', 'Indicaciones libres'].map(title => `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-md-10"><section>
+    <div class="MuiPaper-root MuiCard-root"><div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">${title}</span></div></div>
+    <div class="MuiCardContent-root"><p class="MuiTypography-root MuiTypography-body2">Sin registros</p></div></div></section></div>`).join('')}</div>`;
+const discharge = active => `<div class="MuiStack-root"><div class="MuiBox-root"><h6 class="MuiTypography-root MuiTypography-h6">Alta</h6>
+  <div class="MuiBox-root"><form class="MuiPaper-root MuiCard-root steps"><div class="MuiStepper-root MuiStepper-horizontal">${['Destino', 'Tratamiento', 'Próximo control'].map((step, at) => {
+    const state = at === active ? ' Mui-active' : at < active ? ' Mui-completed' : '';
+    return `<div class="MuiStep-root"><span class="MuiStepLabel-root"><span class="MuiStepLabel-iconContainer"><svg aria-hidden="true" class="MuiSvgIcon-root MuiStepIcon-root${state}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/><text x="12" y="16" text-anchor="middle" fill="white" font-size="12">${at + 1}</text></svg></span>
+      <span class="MuiStepLabel-labelContainer"><span class="MuiStepLabel-label${state}">${step}</span></span></span></div>${at < 2 ? '<div class="MuiStepConnector-root"><span class="MuiStepConnector-line"></span></div>' : ''}`;
+  }).join('')}</div></form>
+  <div class="MuiPaper-root MuiCard-root step"><form class="MuiBox-root">${active ? treatment : sketch}
+  <div class="MuiBox-root actions">${active === 0 ? button('Continuar', 'contained', true) : button('Descartar', 'text')}</div></form>
+  ${active === 1 ? prescriptions : ''}</div>
+  ${active ? `<div class="MuiBox-root actions">${button('Volver')}<div class="MuiBox-root"></div>${button('Continuar', 'contained', true)}</div>` : ''}</div></div></div>`;
+
+export const dischargeDialog = (lastTab = 'Indicaciones Libres') => `<div class="MuiDialog-root MuiModal-root fixture-rx">
+  <div class="MuiDialog-container"><div class="MuiPaper-root MuiDialog-paper MuiDialog-paperScrollPaper MuiDialog-paperWidthMd" role="dialog" aria-labelledby="form-dialog-title">
+  <div class="MuiStack-root"><h2 class="MuiDialogTitle-root MuiTypography-root" id="form-dialog-title">Registro de indicaciones</h2><div class="MuiStack-root">
+    ${['Minimizar','Maximizar','Cerrar'].map((name, index) => `<button type="button" class="MuiIconButton-root" aria-label="${name}"${index === 1 ? ' disabled' : ''}>${['−','□','×'][index]}</button>`).join('')}</div></div>
+  <hr class="MuiDivider-root"><div class="MuiDialogContent-root"><div class="MuiStack-root">
+    <div class="MuiStack-root"><p class="MuiTypography-root">Datos de referencia</p><form class="MuiStack-root fixture-rx-row">
+      ${text('weight', 'Peso[kg]', {value:'74'})}${text('height', 'Talla[cms]', {value:'168'})}</form></div>
+    <div class="MuiTabs-root"><div class="MuiTabs-scroller MuiTabs-fixed"><div class="MuiTabs-flexContainer" role="tablist">
+    ${['Medicamento','Dilución',lastTab].map((tab, index) => `<button class="MuiTab-root${index ? '' : ' Mui-selected'}" role="tab" aria-selected="${!index}">${tab}</button>`).join('')}</div></div></div>
+    <div class="MuiStack-root"><form class="MuiStack-root fixture-rx-fields">
+      <div class="MuiStack-root fixture-rx-row">${select('type', 'Tipo de prescripción', 'Estándar')}${text('drug', 'Medicamento *')}${text('duration', 'Por *')}</div>
+      ${text('comments', 'Indicaciones específicas', {lines:1})}<div class="MuiBox-root actions">${button('Agregar', 'contained', true)}</div></form></div>
+  </div></div></div></div></div>`;
 
 const hours = [['01:00', 1], ['05:00', 2], ['08:00', 2]];
 const execution = `<div class="MuiStack-root"><div class="MuiGrid-root MuiGrid-container execution">
@@ -50,7 +98,7 @@ const tabsOf = {discharge:[['summary','Resumen'],['antecedents','Antecedentes'],
   'care-plan-execute':[['summary','Resumen'],['care-plan','Plan de tratamiento'],['care-plan-execute','Ejecución de cuidados'],['history','Historial']]};
 
 /** The page of one view: `discharge` (ficha médica) or `care-plan-execute` (ficha de Gestión de cuidados). */
-export const otherViewPage = view => `<!doctype html><html lang="es"><meta charset="utf-8"><style>
+export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html lang="es"><meta charset="utf-8"><style>
   *{box-sizing:border-box}body{margin:0;background:#eff1f0;color:rgba(0,0,0,.87);font:16px/1.5 Arial,sans-serif}
   .banner{background:#218b80;color:white;padding:15px 24px;font-size:16px;font-weight:600}
   .MuiAppBar-root{position:sticky;top:0;z-index:20;background:white}
@@ -61,10 +109,14 @@ export const otherViewPage = view => `<!doctype html><html lang="es"><meta chars
   .steps{padding:16px;margin-bottom:16px}.MuiStepper-root{display:flex;align-items:center}.MuiStep-root{padding:0 8px}.MuiStepLabel-root{display:flex;align-items:center;gap:8px;font-size:14px}
   .MuiStepIcon-root{width:24px;height:24px;fill:#9e9e9e}.MuiStepIcon-root.Mui-active{fill:#218b80}.MuiStepLabel-label.Mui-active{font-weight:500}.MuiStepConnector-root{flex:1;border-top:1px solid #bdbdbd}
   .step{padding:64px 32px}.MuiGrid-container{display:flex;flex-wrap:wrap}.half{width:50%;padding:24px 0 0 16px}.whole{width:100%;padding:24px 0 0 16px}.whole>.MuiGrid-container{align-items:center;gap:16px}
+  .discharge-field,.discharge-prescriptions>.MuiGrid-item{width:83.33%;max-width:83.33%;padding:24px 0 0 16px}
+  .discharge-field>.MuiGrid-container{align-items:center;gap:16px}.discharge-field>.MuiGrid-container>.MuiGrid-item{width:91.66%}
+  .MuiCardHeader-root,.MuiCardContent-root{padding:16px}
   .MuiFormControl-root{position:relative;display:inline-flex;flex-direction:column;width:100%}
   .MuiInputLabel-root{position:absolute;left:0;top:0;transform:translate(14px,16px);color:rgba(0,0,0,.6);font-size:16px;line-height:1.4375em;pointer-events:none;transform-origin:top left}
   .MuiInputLabel-shrink{transform:translate(14px,-9px) scale(.75)}
   .MuiOutlinedInput-root{position:relative;display:flex;align-items:center;border-radius:4px}.MuiOutlinedInput-input,.MuiSelect-select{flex:1;min-height:1.4375em;padding:16.5px 14px;border:0;font:inherit;background:none}
+  .MuiInputBase-multiline{padding:9px 14px}.MuiInputBase-multiline textarea{width:100%;padding:0;resize:none}
   .MuiSelect-nativeInput{position:absolute;bottom:0;left:0;width:100%;opacity:0;pointer-events:none}.MuiSelect-icon{position:absolute;right:7px;width:24px;height:24px;fill:rgba(0,0,0,.54)}
   .MuiOutlinedInput-notchedOutline{position:absolute;inset:-5px 0 0;margin:0;padding:0 8px;border:1px solid rgba(0,0,0,.23);border-radius:inherit;pointer-events:none}
   .MuiOutlinedInput-notchedOutline legend{visibility:hidden;max-width:.01px;height:11px;padding:0;font-size:.75em;white-space:nowrap}.MuiOutlinedInput-notchedOutline legend>span{padding:0 5px}
@@ -78,6 +130,14 @@ export const otherViewPage = view => `<!doctype html><html lang="es"><meta chars
   .MuiButton-root{min-width:64px;padding:6px 16px;border:0;border-radius:6px;font:500 14px/1.75 Arial,sans-serif;text-transform:uppercase;cursor:pointer}
   .MuiButton-contained{background:#e8743b;color:white;box-shadow:0 3px 1px -2px rgba(0,0,0,.2)}.MuiButton-contained.Mui-disabled{background:rgba(0,0,0,.12);color:rgba(0,0,0,.26);box-shadow:none}
   .MuiButton-text{background:none;color:#218b80}.actions{display:flex;justify-content:flex-end;margin-top:24px}
+  .fixture-rx{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.4)}
+  .fixture-rx .MuiDialog-container{display:flex;align-items:center;justify-content:center;height:100%}
+  .fixture-rx .MuiDialog-paper{display:flex;flex-direction:column;width:900px;margin:32px;max-height:calc(100% - 64px);overflow:auto;background:white}
+  .fixture-rx .MuiDialogTitle-root{margin:0;font-size:20px}.fixture-rx hr{width:100%;margin:0;border:0;border-top:1px solid #ddd}
+  .fixture-rx .MuiDialogContent-root{padding:24px;overflow:auto}.fixture-rx p{margin:0 0 8px}
+  .fixture-rx .fixture-rx-row{flex-direction:row;flex-wrap:wrap;gap:12px}.fixture-rx-row .MuiFormControl-root{flex:1 1 8rem}
+  .fixture-rx .MuiTabs-flexContainer{display:flex}.fixture-rx .MuiTab-root{border:0;background:none;font:inherit;min-height:48px;text-transform:uppercase}
+  .fixture-rx .MuiTab-root.Mui-selected{border-bottom:2px solid #218b80}.fixture-rx .fixture-rx-fields{gap:12px}
   .execution{gap:16px;flex-wrap:nowrap}.filters{flex:0 0 283px}.list{flex:1;min-width:0}.filters form{gap:16px;padding:16px}.filters p{margin:0}
   .list>.MuiStack-root{gap:16px}.list p{margin:0 0 8px}.head{flex-direction:row;align-items:center;justify-content:space-between;padding:8px 16px}.head p{margin:0;color:rgb(128,128,128);font-size:14px}
   table{width:100%;border-collapse:collapse}th,td{padding:16px 0 16px 4px;border-bottom:1px solid #e0e0e0;font-size:14px;text-align:left}th{font-weight:500}
@@ -86,4 +146,4 @@ export const otherViewPage = view => `<!doctype html><html lang="es"><meta chars
 </style><header class="banner">Ficha de hospitalizados</header>
 <div class="MuiAppBar-root"><div class="MuiTabs-root"><div class="MuiTabs-scroller"><div role="tablist">${tabsOf[view].map(([id, label]) =>
   `<button role="tab" id="encounter-event-tab-${id}" aria-selected="${id === view}">${label}</button>`).join('')}</div></div></div></div>
-<main class="MuiBox-root">${view === 'discharge' ? discharge : execution}</main></html>`;
+<main class="MuiBox-root">${view === 'discharge' ? discharge(step) : execution}</main></html>`;

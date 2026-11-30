@@ -42,16 +42,6 @@
     }
   }
 
-  /* Alta: its title, the steps of the discharge, and the form of the step. */
-  html[data-hhr-ficha-theme="compact"] main[data-hhr-ficha-view="discharge"] {
-    h6.MuiTypography-root { margin-block-end:8px; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
-    .MuiPaper-root:has(> .MuiStepper-root) { padding:10px var(--hhr-ficha-inset) !important; }
-    .MuiStepLabel-label { color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
-    .MuiStepLabel-label:is(.Mui-active,.Mui-completed) { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
-    .MuiStepIcon-root { inline-size:20px; block-size:20px; }
-    .MuiPaper-root:has(> form) { padding:16px var(--hhr-ficha-inset) !important; }
-  }
-
   /* Ejecución de cuidados: the filters as a card of the view, as in Historial, and each hour a card
      with its table at the rhythm of the summary. */
   html:is([data-hhr-ficha-theme="compact"], html[data-hhr-care-owns-view]) main[data-hhr-ficha-view="care-execution"] {

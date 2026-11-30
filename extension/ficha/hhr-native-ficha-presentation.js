@@ -322,6 +322,7 @@
       });
       viewMain = next;
       if (viewMain && viewMain.getAttribute('data-hhr-ficha-view') !== name) viewMain.setAttribute('data-hhr-ficha-view', name);
+      globalThis.HhrFichaDischarge?.refresh(name === 'discharge' ? viewMain : null);
     };
     // Eloísa's green bar says the diagnosis again, cut; the summary opens with it. The owner asked
     // for the bar without it (27-11-2026). Its words stay in the page, out of sight.

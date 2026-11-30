@@ -21,9 +21,14 @@ const routes = [
   ] },
 ];
 
+function fixturePatientName(id, nursing, discharge) {
+  const surname = nursing && id === 5 ? ' Apellido Compuesto Apellido de Ejemplo' : discharge && id === 2 ? ' Apellido Compuesto' : '';
+  return 'Paciente sintético ' + id + surname;
+}
+
 // Mirrors the verified Eloísa contract: filter the input, slice ten, use the
 // filtered count (independent of slice) for the heading and the MUI footer.
-function startFixture(route) {
+function startFixture(route, patientName) {
   const nativeJsx = (type, props, key) => typeof type === 'function' ? type(props) : ({ type, props, key });
   function renderElement(node, svg = false) {
     if (node == null || typeof node === 'boolean') return document.createTextNode('');
@@ -80,14 +85,16 @@ function startFixture(route) {
           const encId = Number(sessionStorage.getItem('fixture-encounter-' + id)) || 2000 + id;
           const href = route.pathname + '/' + encId + (referral ? '/?referralGuid=demo' : '');
           const nursing = route.pathname.endsWith('-nurse');
+          const chip = label => nativeJsx('span', {className:'MuiChip-root', size:'small', label,
+            children:nativeJsx('span', {className:'MuiChip-label', children:label})});
           const nameParts = [
             nativeJsx('span', {administrativeSexId:1, 'aria-hidden':true, children:'♂'}),
-            nativeJsx('strong', {className:'MuiTypography-root', fontWeight:'bold', children:'Paciente sintético ' + id + (discharge && id === 2 ? ' Apellido Compuesto' : '')}),
+            nativeJsx('strong', {className:'MuiTypography-root', fontWeight:'bold',
+              children:patientName(id, nursing, discharge)}),
           ];
           if (discharge && (id === 2 || id === 5)) {
             for (const label of id === 5 ? ['Alta médica', 'Fallecimiento'] : ['Alta médica']) {
-              nameParts.push(nativeJsx('span', {className:'MuiChip-root', size:'small', label,
-                children:nativeJsx('span', {className:'MuiChip-label', children:label})}));
+              nameParts.push(chip(label));
             }
           }
           const identifier = [
@@ -106,7 +113,8 @@ function startFixture(route) {
             children: nursing ? nameParts : nativeJsx('span', {className:'fixture-name-line', children:nameParts}),
             className: nursing ? 'fixture-name-line' : '',
           });
-          const patient = nativeJsx('div', {className:'MuiStack-root', children:[link, ...details]});
+          const status = nursing && [2, 5].includes(id) ? [chip('Alta médica')] : [];
+          const patient = nativeJsx('div', {className:'MuiStack-root', children:[link, ...status, ...details]});
           const nativeAction = hasMedicalLink ? nativeJsx('a', { LinkComponent: 'a', href, children: '>' })
             : nativeJsx('button', { ...(discharge ? {encId,patId:3000+id} : {}), children: 'Abrir ficha' });
           const location = ['AMQI', nativeJsx('br', {}), 'H1', nativeJsx('br', {}), sessionStorage.getItem('fixture-bed-' + encId) || (id > 8 ? 'H2C1' : 'H1C2')];
@@ -216,7 +224,7 @@ export const nativeWorklistFixture = pathname => {
   <div id="worklist" role="tabpanel"><p class="heading"></p><div><div class="MuiTableContainer-root"><table>
   <thead><tr><th>Ubicación</th><th>Paciente</th><th>Diagnóstico de ingreso</th><th>Médico tratante</th><th>Acciones</th></tr></thead>
   <tbody></tbody><tfoot><tr><td colspan="5"><nav class="MuiPagination-root"><button data-next>Página 2</button></nav></td></tr></tfoot>
-  </table></div></div></div></main><script>(${startFixture.toString()})(${JSON.stringify(route)});</script></body></html>`;
+  </table></div></div></div></main><script>(${startFixture.toString()})(${JSON.stringify(route)},${fixturePatientName.toString()});</script></body></html>`;
 };
 
 export const verifyNativeWorklists = async (context, origin, worker) => {
@@ -874,6 +882,16 @@ const verifyLists = async (context, origin, worker) => {
           assert.ok(Math.abs(offset) <= 1, 'Passport and alternative ID use the name indent');
         }
         if (name === route.sections[0][0]) {
+          if (route.pathname.endsWith('-nurse')) {
+            const aligned = await rows.locator('[data-hhr-discharge-chip]').evaluateAll(chips => chips.map(chip => {
+              const name = chip.closest('td').querySelector('[data-hhr-patient-name-row] strong');
+              const range = new Range(); range.selectNodeContents(name);
+              const paint = range.getClientRects(), tag = chip.getBoundingClientRect();
+              return { horizontal:tag.left - paint[0].left, below:tag.top >= name.getBoundingClientRect().bottom - 1, lines:paint.length };
+            }));
+            assert.ok(aligned.length === 2 && aligned.every(item => Math.abs(item.horizontal) <= 1 && item.below) &&
+              aligned.some(item => item.lines > 1), 'Alta médica empieza bajo el nombre, también con dos líneas (DEC-036): ' + JSON.stringify(aligned));
+          }
           const copy = route.pathname.endsWith('-nurse') ? rows.nth(1).getByRole('button', { name: 'Copiar RUN 00000002-0' }) : run;
           if (route.pathname.endsWith('-nurse')) await copy.click();
           else await copy.press('Enter');
@@ -948,7 +966,8 @@ const verifyLists = async (context, origin, worker) => {
         }
         await printAndCheck(context, worker, rows.last().getByRole('button', {name:'Imprimir indicaciones vigentes de hoy'}), 'Reporte_Indicaciones_Paciente.pdf', 2000 + total);
         const identities = await rows.locator('td:nth-child(2) strong').allTextContents();
-        assert.deepEqual(identities, Array.from({ length: total }, (_, i) => 'Paciente sintético ' + (i + 1) + (name === 'Pacientes egresados de alta' && i === 1 ? ' Apellido Compuesto' : '')));
+        const nursing = route.pathname.endsWith('-nurse'), discharge = name === 'Pacientes egresados de alta';
+        assert.deepEqual(identities, Array.from({ length: total }, (_, i) => fixturePatientName(i + 1, nursing, discharge)));
         await rows.last().getByRole('combobox').selectOption('Profesional de prueba');
         const chartLinks = rows.locator('[data-hhr-rongorongo-link]');
         if (!route.pathname.endsWith('-nurse') && name !== 'Pacientes egresados de alta') {
