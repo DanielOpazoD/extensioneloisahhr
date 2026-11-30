@@ -50,3 +50,16 @@ it('says a list without its laid-out filters on the root as a plain worklist pag
   view.dispose(); view = null;
   expect(document.documentElement.hasAttribute('data-hhr-worklist-page')).toBe(false);
 });
+
+it('draws the treating doctor as «Nombre Apellido», with or without «Dra.», and takes it back', () => {
+  const doctor = value => `<td data-hhr-worklist-doctor=""><div class="MuiFormControl-root"><div class="MuiInputBase-root"><div class="MuiSelect-select">${value}</div></div></div></td>`;
+  list(`<tr><td><div data-hhr-patient-name-row=""><span>Paciente sintético</span></div></td>${doctor('<p class="MuiTypography-root">Dra. Ana Rojas</p>')}</tr>` +
+    `<tr><td><div data-hhr-patient-name-row=""><span>Otro paciente</span></div></td>${doctor('Luis Ejemplo')}</tr>`);
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list-nurse');
+  const values = [...document.querySelectorAll('.MuiSelect-select')].map(value => (value.querySelector('p') || value).getAttribute('data-hhr-doctor-name'));
+  // The second already reads as a name: it is not marked.
+  expect(values).toEqual(['Ana Rojas', null]);
+  view.refresh('/dashboard/encounter/1');
+  expect(document.querySelector('[data-hhr-doctor-name]')).toBeNull();
+});
