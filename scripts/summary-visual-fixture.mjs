@@ -61,7 +61,8 @@ const table = (headings, rows) => `<div class="MuiPaper-root"><div class="MuiTab
 const chip = label => `<div class="MuiChip-root MuiChip-sizeSmall"><span class="MuiChip-label">${label}</span></div>`;
 let menus = 0;
 // The actions of a prescription row: suspend, its notes (none yet) and the overflow menu.
-const rowActions = () => `<div class="MuiStack-root"><div class="MuiStack-root">${iconButton('CancelIcon', 'Suspender')}` +
+// Eloísa spaces the two groups of tools 8 px apart, as the tools inside a group (read on the page 29-11-2026).
+const rowActions = () => `<div class="MuiStack-root" style="column-gap:8px"><div class="MuiStack-root">${iconButton('CancelIcon', 'Suspender')}` +
   `${iconButton('SpeakerNotesIcon', 'Ver notas', 'Small', ' disabled').replace('MuiButtonBase-root ', 'MuiButtonBase-root Mui-disabled ')}</div>` +
   `<div>${iconButton('MoreVertIcon', '', 'Medium', ` id="fixture-menu-${menus++}" aria-haspopup="true"`)}</div></div>`;
 
@@ -224,7 +225,7 @@ const orders = list => section('procedureOrderEntrySection', 'procedureOrderEntr
   message('No se presenta orden de atención solicitada para este paciente'), list.length ? signature('Médico', requester) : '');
 export const summaryTests = [
   ['Grupo de prueba A', '31001', 'Solicitado', '09-04-2026', 'Examen ficticio de la simulación', '', 'Solicitado'],
-  ['Grupo de prueba B', '31002', 'Solicitado', '09-04-2026', 'Segundo examen ficticio, con un nombre largo que ocupa más de una línea en una columna estrecha', '', 'Solicitado'],
+  ['Grupo de prueba B', '31002', 'Solicitado', '09-04-2026', 'Segundo examen ficticio, con un nombre largo de la simulación', '', 'Solicitado'],
 ];
 // The button that prints the selected orders sits above the table, inside the content of the card.
 const tests = list => section('diagnosisTestEntrySection', 'diagnosisTestEntry', 'Solicitud de examen', list.length ?

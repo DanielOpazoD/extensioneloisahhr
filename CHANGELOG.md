@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.48.295
+
+- **«Observaciones de entrega de turno» y «Alertas» se leen igual.**
+  - Cada una lleva una marca junto al título: ámbar en Alertas, azul en la entrega de turno.
+  - «hace 1 d» va al final de la fila, junto a archivar, en las dos.
+  - Las filas tienen el mismo espacio y el mismo relleno.
+  - El botón de agregar es igual en las dos: «+ Agregar», más compacto (22 px), en la esquina superior derecha. En Alertas antes decía «Agregar alerta» y estaba al pie de la tarjeta.
+- **En Indicaciones libres, toda indicación empieza con mayúscula**, aunque se haya escrito con minúscula. El texto de Eloísa no cambia, solo cómo se dibuja.
+- **Solicitud de examen más ordenada.**
+  - Sus columnas siguen los ejes de Indicaciones libres: «Examen(es)» empieza donde «Programación» y «Observaciones» donde «Solicitante».
+  - Los encabezados se leen desde el inicio de su columna.
+  - Su primer ícono cae en el eje de «suspender» de Fármacos e Indicaciones libres. En la ficha médica, archivar, imprimir y ⋮ quedan en los ejes de suspender, notas y ⋮. En Gestión de cuidados, imprimir queda en el eje de suspender.
+  - Un nombre de examen de más de unos 60 caracteres puede ocupar dos líneas.
+- **El lector de evoluciones ya no ofrece «Ver más antiguas (últimos 60 días)».** Muestra los últimos 14 días, y su pie solo aparece para avisar un error.
+
 ## 0.48.294
 
 - **Sin cambios visibles.** Es un cambio interno: 108 `!important` menos en tres hojas más de la ficha.

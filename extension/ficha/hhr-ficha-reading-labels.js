@@ -419,6 +419,9 @@
           if (!shaped || row.closest('dialog,[role=dialog]')) continue;
           label(row, 'data-hhr-entry-row', '');
           entryRows.push(row);
+          // A card with entries carries its flag beside its title (hhr-ficha-reading-labels.css).
+          const card = row.closest('[id$="EntrySection"] > .MuiCard-root');
+          if (card) label(card, 'data-hhr-entries', '');
         }
         // An entry says how long ago it was written in the words of every age of the ficha.
         for (const row of entryRows) {

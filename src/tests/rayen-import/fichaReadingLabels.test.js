@@ -51,7 +51,7 @@ it('un estado es una etiqueta en toda tabla: palabra o selector, color solo para
   }
 });
 
-it('una observación de entrega de turno se lee como una alerta: la misma fila, hace cuánto y quién la escribió', () => {
+it('una observación de entrega de turno se lee como una alerta: la misma fila, hace cuánto y quién la escribió (DEC-018)', () => {
   const row = (author, said) => '<div class="MuiStack-root"><div class="MuiStack-root"><p class="MuiTypography-body2">' + author + '</p>' +
     '<div><span class="MuiTypography-body2">Texto</span></div></div><div class="MuiStack-root"><span class="MuiTypography-caption">' + said + '</span>' +
     '<div class="MuiStack-root"><button class="MuiIconButton-root MuiIconButton-sizeSmall" aria-label="Archivar"></button></div></div></div>';
@@ -69,8 +69,10 @@ it('una observación de entrega de turno se lee como una alerta: la misma fila, 
     expect(rows.map(el => el.hasAttribute('data-hhr-entry-row'))).toEqual([true, true, false]);
     expect(rows.map(el => el.querySelector('.MuiTypography-caption').getAttribute('data-hhr-age'))).toEqual(['hace 10 d', 'hace 3 h', null]);
     expect(main.querySelector('p.MuiTypography-body2').getAttribute('data-hhr-author')).toBe('Ana Rojas');
+    // A card with entries carries its flag beside its title.
+    expect(main.querySelector('#shiftChangeEntrySection > .MuiCard-root').hasAttribute('data-hhr-entries')).toBe(true);
     labels.clear();
-    expect(main.querySelector('[data-hhr-entry-row],[data-hhr-age],[data-hhr-author]')).toBeNull();
+    expect(main.querySelector('[data-hhr-entry-row],[data-hhr-age],[data-hhr-author],[data-hhr-entries]')).toBeNull();
   } finally {
     labels.clear();
     main.remove();

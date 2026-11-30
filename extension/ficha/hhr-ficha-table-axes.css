@@ -27,6 +27,14 @@
     > :nth-child(4) { inline-size:10.5%; }
     > :nth-child(6) { inline-size:41%; }
   }
+  /* Solicitud de examen: its first tool on the vertical of «suspender» of Fármacos and Indicaciones libres (owner,
+     29-11-2026). Those rows hold three tools 8 px apart (suspend, comment, ⋮). In the medical ficha Eloísa gives the
+     exams three (archive, print, ⋮) with no space before ⋮; in Gestión de cuidados two (print, a comment), with no ⋮:
+     the place of the ⋮ is kept empty. Read on the page 29-11-2026. */
+  html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection table:not(:is(dialog, [role=dialog], table) *) > tbody > tr > td:last-child > .MuiStack-root {
+    column-gap:8px;
+    > .MuiStack-root:only-child { margin-inline-end:calc(var(--hhr-ficha-icon) + 16px); }
+  }
   /* Diagnóstico ends its row where every other table ends it: its tools on the same vertical line. Its cells keep the
      padding the view gives them; their content steps in. */
   html[data-hhr-ficha-theme="compact"] #diagnosisEntrySection table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :last-child > * {

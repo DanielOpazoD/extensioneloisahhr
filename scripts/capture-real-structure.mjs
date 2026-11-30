@@ -78,8 +78,11 @@ try {
         const [who, message] = row.firstElementChild.children, [when, action] = row.lastElementChild.children;
         const edge = row.closest('.MuiCardContent-root'), padding = parseFloat(getComputedStyle(edge).paddingInlineEnd);
         return [getComputedStyle(row).display, when.getAttribute('data-hhr-age'), who.getAttribute('data-hhr-author'),
-          Math.round(box(who).left - box(message).left), Math.round(box(edge).right - padding - box(action).right), Math.round(box(row).height)];
+          Math.round(box(who).left - box(message).left), Math.round(box(edge).right - padding - box(action).right), Math.round(box(row).height),
+          Math.round(box(action).left - box(when).right)];
       }),
+      // Its title carries a flag of its own, blue, as the alerts carry theirs, amber (owner, 29-11-2026).
+      handoffFlag: (title => title && getComputedStyle(title, '::before').backgroundColor)(document.querySelector('#shiftChangeEntrySection .MuiCardHeader-title')),
     };
   });
   console.log(name + ' ' + JSON.stringify(seen));
@@ -99,7 +102,9 @@ try {
   if (nurse) assert.equal(seen.noteTitle, 'Evolución', 'En enfermería, la tarjeta «Valoración» se titula «Evolución» (DEC-009)');
   if (nurse) assert.deepEqual(seen.handoff.map(row => row.slice(0, 5)), [['grid', 'hace 10 d', 'Xqzk Wvjy', 0, 0], ['grid', 'hace 3 h', 'Jyqx Kzwv', 0, 0]],
     'Una observación de entrega de turno se lee como una alerta (DEC-007): ' + JSON.stringify(seen.handoff));
-  if (nurse) assert.ok(seen.handoff.every(row => row[5] <= 52), 'Cada observación ocupa dos líneas: ' + JSON.stringify(seen.handoff));
+  if (nurse) assert.ok(seen.handoff.every(row => row[5] <= 52 && row[6] >= 0 && row[6] <= 10),
+    'Cada observación ocupa dos líneas, y hace cuánto se lee al final, junto a archivar, como en Alertas: ' + JSON.stringify(seen.handoff));
+  if (nurse) assert.equal(seen.handoffFlag, 'rgb(79, 122, 166)', 'La entrega de turno lleva su marca azul junto al título (DEC-018)');
   await page.screenshot({ path: path.join(directory, '1440-resumen-real-' + name + '.png'), fullPage: true });
   await page.close();
   }
