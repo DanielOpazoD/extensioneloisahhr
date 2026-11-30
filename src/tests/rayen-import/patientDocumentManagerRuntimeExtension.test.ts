@@ -9,6 +9,7 @@ const globals = globalThis as typeof globalThis & {
       handleRequest: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
       list: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
       openDocument: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
+      count: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
     };
   };
 };
@@ -121,6 +122,19 @@ describe('patient document manager extension runtime', () => {
       ok: false,
       error: 'Eloísa no entregó una lista válida de documentos del paciente.',
     });
+  });
+
+  it('counts only the documents the person may see, and says nothing else of them', async () => {
+    const { runtime, readJson, fetchClaims } = makeRuntime();
+    readJson.mockResolvedValue({
+      data: [
+        clinicalDocument,
+        { ...clinicalDocument, id: 11, classId: 2, namefile: 'administrativo.pdf' },
+        { ...clinicalDocument, id: 12, deleted: true },
+      ],
+    });
+    fetchClaims.mockResolvedValue({ claims: [{ claim: 'Ver_Repositorio_Documental_Clinico' }] });
+    await expect(runtime.handleRequest({ encId: '141121', operation: 'count' })).resolves.toEqual({ ok: true, count: 1 });
   });
 
   it('rejects unsupported operations', async () => {

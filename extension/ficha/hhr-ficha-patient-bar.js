@@ -19,13 +19,44 @@
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
   const valueOf = span => String(span?.textContent || '').replace(/^\s*:\s*/, '').trim();
   const marks = globalThis.HhrFichaMarks.owner('patient-bar');
+  // The tools of the bar, known by the names Eloísa gives them (read on saved pages 30-11-2026): one family of line
+  // icons in their place (owner, 30-11-2026: «mejores íconos»). Their buttons, menus and badges stay hers.
+  const TOOLS = new Map([['ver mas informacion', 'more'], ['aislamiento', 'isolation'], ['trazabilidad del paciente', 'trace'],
+    ['gestor documental', 'documents'], ['add an alarm', 'alarm']]);
+  // The patient's age (owner, 30-11-2026), read once per episode from the patient's header (the reader the ficha's
+  // script lends, the one the requests of laboratory use): «(71 años)». Read only.
+  // How many documents the Gestor documental holds for the patient (owner, 30-11-2026), a number on its folder: read
+  // once per episode, and again when its window closes, where one may have been added. Only the number is read.
+  let age = '', lastOn = false, readHeader = null, ageFor = null, readCount = null, documents = 0, recount = false;
+  function readAge(on) {
+    const encounter = on ? globalThis.HhrEloisaMap.episodeOf(location.pathname) : null;
+    const dialog = Boolean(document.querySelector('[role="dialog"]'));
+    if (encounter === ageFor && !(recount && !dialog)) return;
+    const again = encounter === ageFor;
+    ageFor = encounter; recount = false;
+    if (!again) { age = ''; documents = 0; }
+    if (!encounter) return;
+    const ask = (reader, use) => typeof reader === 'function' && Promise.resolve(reader(encounter))
+      .then(result => { if (ageFor === encounter && result && !result.error && result.ok !== false) use(result); }).catch(() => {});
+    if (!again) ask(readHeader, result => setAge(result.patient?.age || ''));
+    ask(readCount, result => { const next = Number(result.count) || 0; if (next !== documents) { documents = next; refresh(lastOn); } });
+  }
 
   function refresh(on) {
+    lastOn = on;
+    readAge(on);
     const set = marks.set;
     marks.begin();
     const patient = on ? document.querySelector(PATIENT) : null;
     if (patient) {
       set(patient, 'data-hhr-bar', 'patient');
+      const name = patient.querySelector(':scope > .MuiStack-root:first-child p.MuiTypography-root');
+      if (name && age) set(name, 'data-hhr-bar-age', '(' + age + ')');
+      for (const button of document.querySelectorAll('#menu-app-bar-element button[aria-label]')) {
+        const tool = TOOLS.get(plain(button.getAttribute('aria-label')));
+        if (tool) set(button, 'data-hhr-bar-tool', tool);
+        if (tool === 'documents' && documents > 0) set(button, 'data-hhr-bar-count', documents > 99 ? '99+' : String(documents));
+      }
       for (const label of patient.querySelectorAll('.MuiStack-root > span.MuiTypography-caption:first-child')) {
         const field = FIELDS.get(plain(label.textContent));
         const value = label.nextElementSibling;
@@ -36,7 +67,18 @@
           set(value, 'tabindex', '0');
           set(value, 'title', COPIED.get(field));
           set(value, 'data-hhr-copy-run', '');
+          // The value says what it is: «Número de Identificación» is not drawn (owner, 30-11-2026).
+          set(value, 'data-hhr-bar-text', valueOf(value));
         }
+      }
+      // The date alone at the end of the line is the day the patient came to the room they are in (owner, 30-11-2026):
+      // it says so. The same day as the admission says nothing more and is not drawn.
+      const since = [...patient.querySelectorAll('span.MuiTypography-caption')].find(span =>
+        span.children.length === 1 && span.firstElementChild.matches('label') && /^\d{2}-\d{2}-\d{4}$/.test(span.textContent.trim()));
+      if (since) {
+        set(since, 'data-hhr-bar-field', 'since');
+        const admission = patient.querySelector('[data-hhr-bar-field="admission"] > span:last-child');
+        if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
     }
     // What is not marked now goes back as Eloísa had it: a title of hers stays hers (ficha/hhr-ficha-marks.js).
@@ -59,5 +101,24 @@
     if (value && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void copy(value); }
   }, true);
 
-  globalThis.HhrFichaPatientBar = Object.freeze({ refresh, clear: () => refresh(false) });
+  /** The patient's age as the header says it («71 años»), or '' while unknown. */
+  function setAge(text) {
+    const next = String(text || '').replace(/\s+/g, ' ').trim();
+    if (next === age) return;
+    age = next;
+    refresh(lastOn);
+  }
+
+  /** The reader of the patient's header (encounter → {patient: {age}}) and the ficha's way to the worker, which counts
+      the documents (operation «count» of the Gestor documental, documentos/patient-document-manager-runtime.js). */
+  const useHeader = (header, send = null) => {
+    const type = globalThis.HhrRayenMessageContract?.types?.PATIENT_DOCUMENT_MANAGER_REQUEST;
+    readHeader = header;
+    readCount = typeof send === 'function' && type ? encId => send({ type, encId, operation: 'count' }) : null;
+    ageFor = null;
+  };
+  // Opening the Gestor documental: its count is read again once its window is gone.
+  document.addEventListener('click', event => { if (event.target.closest?.('[data-hhr-bar-tool="documents"]')) recount = true; }, true);
+
+  globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, useHeader, clear: () => refresh(false) });
 })();

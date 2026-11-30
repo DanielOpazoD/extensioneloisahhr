@@ -281,12 +281,35 @@
 }
 @media print { .hhr-evo-entry,.hhr-evo-filters,dialog.hhr-evo-reader { display:none !important; } }
 
-/* The items the view adds to Eloísa's ⋮ of the evolution (amend, the amended ones, print): the card hides their
-   icons itself (ficha/hhr-ficha-evolution-authors.js). */
+/* Eloísa's ⋮ of the evolution with the items the view adds (amend, the amended ones, print, a reminder): the card hides
+   their icons itself (ficha/hhr-ficha-evolution-authors.js). One look for the whole menu (owner, 30-11-2026): every
+   item at the size of the view, with a line icon before it, the view's items apart from Eloísa's by a line. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] [data-hhr-evo-extra] {
-    display:flex; align-items:center; min-block-size:34px; padding:6px 16px; color:var(--hhr-ficha-ink); cursor:pointer;
-    font:400 .875rem/1.4 var(--hhr-ficha-sans);
-    &:is(:hover, :focus-visible) { background:var(--hhr-ficha-band); outline:none; }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-evo-menu-list] {
+    min-inline-size:13rem; padding-block:4px;
+    > :is([data-hhr-evo-extra], [role="menuitem"]) {
+      display:flex; align-items:center; gap:10px; min-block-size:32px; padding:5px 14px; color:var(--hhr-ficha-ink); cursor:pointer;
+      font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+      &::before {
+        content:''; flex:none; inline-size:16px; block-size:16px; background:var(--hhr-ficha-ink-soft);
+        mask:var(--hhr-evo-item-icon, none) center / contain no-repeat;
+      }
+      &:is(:hover, :focus-visible) { background:var(--hhr-ficha-band); outline:none; }
+    }
+    > [data-hhr-evo-extra-last] { border-block-end:1px solid var(--hhr-ficha-line-soft); }
+    --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' \
+stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+    > [data-hhr-evo-extra="amend"], > [data-hhr-evo-extra="edit"] { --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M4 20h4L19 9l-4-4L4 16z'/%3E%3C/svg%3E"); }
+    > [data-hhr-evo-extra="amended"] { --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E\
+%3Cpath d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
+    > [data-hhr-evo-extra="print"] { --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E\
+%3Cpath d='M7 9V4h10v5M7 17H5V10h14v7h-2M8 14h8v6H8z'/%3E%3C/svg%3E"); }
+    > [data-hhr-evo-extra="remind"] { --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E\
+%3Ccircle cx='12' cy='13' r='7'/%3E%3Cpath d='M12 10v3l2 2M5 4L3 6M19 4l2 2'/%3E%3C/svg%3E"); }
   }
 }

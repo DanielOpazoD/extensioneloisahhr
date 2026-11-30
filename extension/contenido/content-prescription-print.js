@@ -507,7 +507,7 @@
       view: requestForms.buildPatientView(patient, patient.formattedRun),
     };
   };
-
+  globalThis.HhrFichaPatientBar?.useHeader(fetchPatientHeaderView, sendMessage); // Age and documents in the green bar.
   const labCenterRuntime = labCenterOwner.create({
     labHelper,
     labRequestPatient: globalThis.HhrLabRequestPatient,
