@@ -34,8 +34,8 @@
     cardByline: '.MuiCardHeader-subheader',
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',
-    evolutionPreview: ':scope > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root > .MuiTypography-caption, ' +
-      ':scope > .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child',
+    evolutionCaption: ':scope > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root > .MuiTypography-caption',
+    evolutionStandaloneText: ':scope > .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child',
     // Eloísa's windows: the paper, its title (a form names it form-dialog-title) and its text field.
     dialogPaper: '.MuiDialog-paper',
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
@@ -49,10 +49,12 @@
 
   root.HhrEloisaMap = Object.freeze({
     ORIGIN, EPISODE_PATH, select,
+    isNutritionFormTitle: el => /^formularios (?:de )?nutrici[oó]n$/i.test(words(el)),
     /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */
     episodeOf: place => EPISODE_PATH.exec(pathOf(place))?.[1] || '',
     /** Whether a route (a Location, a URL or a path) is the page of a ficha, or one of the lists of patients. */
     isFicha: place => FICHA_PATH.test(pathOf(place)),
+    isNursingFicha: place => FICHA_PATH.test(pathOf(place)) && pathOf(place).startsWith('/dashboard/encounter-list-nurse/'),
     isWorklist: place => WORKLIST_PATH.test(pathOf(place)),
     /** Whether an address is a page of Eloísa's Ficha Médico. */
     isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },

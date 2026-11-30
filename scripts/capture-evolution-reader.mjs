@@ -96,7 +96,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-hhr-evo-stack] article'));
   const longNote = await stacked();
   const content = page.locator('#evolution > .MuiCardContent-root');
-  const kept = await content.evaluate(block => { window.fixtureNote = [...block.childNodes];
+  await content.evaluate(block => { window.fixtureNote = [...block.childNodes];
     block.replaceChildren(Object.assign(document.createElement('p'), {className:'MuiTypography-root MuiTypography-body2', textContent:'Nota breve de prueba.'})); });
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
   await page.waitForTimeout(300);
@@ -127,28 +127,72 @@ try {
   assert.ok(briefNote.first === 'Enfermería' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
     'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y empieza por la última de enfermería (DEC-023): ' + JSON.stringify(briefNote));
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
+  const preview = page.locator('#evolution [data-hhr-evolution-block] > .MuiTypography-caption');
+  const current = notes[14].find(note => note.id === '41');
+  await preview.evaluate((el, note) => {
+    el.textContent = note;
+    window.fichaFixture.refresh();
+  }, current.note);
+  await page.waitForFunction(() => document.querySelector('[data-hhr-evo-current-content]'));
+  assert.ok(await preview.isHidden(), 'La nota de origen queda representada por la primera fila');
+  const uniformRows = await page.locator('[data-hhr-evo-stack] > article').evaluateAll(rows => rows.slice(0, 2).map(row => {
+    const header = getComputedStyle(row.firstElementChild), text = getComputedStyle(row.lastElementChild);
+    return {role:row.querySelector('strong').textContent, display:header.display,
+      style:[text.fontFamily, text.fontSize, text.lineHeight, text.color, getComputedStyle(row).paddingBlock]};
+  }));
+  assert.deepEqual(uniformRows.map(row => row.role), ['Médico', 'Enfermería']);
+  assert.equal(uniformRows[0].display, 'flex');
+  assert.deepEqual(uniformRows[0].style, uniformRows[1].style, 'La nota actual y las anteriores tienen el mismo formato (DEC-031)');
   const instruments = page.getByRole('region', {name:'Valoraciones de las evoluciones'});
-  const instrumentsTable = instruments.getByRole('table', {name:'Valoraciones registradas en evoluciones'});
+  const instrumentsTable = instruments.getByRole('table', {name:'Instrumentos de evaluación'});
   const openScores = instruments.getByRole('button', {name:'Ver Scores', exact:true});
   const instrumentRows = instrumentsTable.locator('tbody tr');
   await instrumentsTable.waitFor();
+  assert.equal(await instrumentsTable.locator('caption').count(), 0);
+  assert.equal(await instrumentsTable.getByRole('columnheader', {name:'Profesional', exact:true}).count(), 1);
   assert.deepEqual(await instrumentRows.evaluateAll(rows => rows
     .filter(row => row.cells[0].textContent.startsWith('Caídas'))
     .map(row => [row.cells[0].textContent, row.cells[2].textContent, row.cells[5].textContent])), [
-    ['Caídas en adultos', '8 / 30', 'Médico'],
-    ['Caídas pediátricas', '4 / 10', 'Enfermera(o)'],
-    ['Caídas en adultos', '14 / 30', 'Médico'],
-  ], 'Instrumentos reúne valoraciones de ambas profesiones (DEC-030)');
+    ['Caídas en adultos', '8 / 30', 'Tomás Ejemplo'],
+    ['Caídas pediátricas', '4 / 10', 'Marta Ejemplo'],
+    ['Caídas en adultos', '14 / 30', 'Tomás Ejemplo'],
+  ], 'Instrumentos muestra el nombre de cada profesional (DEC-030, DEC-032)');
   const nearInstruments = await instruments.evaluate(panel => {
     const native = document.getElementById('encounterFormEntry');
     return [panel.previousElementSibling === native, getComputedStyle(native.querySelector('.MuiCardContent-root')).display];
   });
   assert.deepEqual(nearInstruments, [true, 'none'], 'La tabla acompaña al instrumento nativo y ocupa el espacio de una sección con datos');
+  const instrumentBody = page.locator('#encounterFormEntry > .MuiCardContent-root');
+  await instrumentBody.evaluate(body => {
+    // Native populated nutrition alongside a second native evaluation.
+    const makeForm = (title, record, fixture) => {
+      const section = document.createElement('section');
+      section.dataset.fixture = fixture;
+      const card = document.createElement('div');
+      card.className = 'MuiCard-root';
+      const heading = document.createElement('span');
+      heading.className = 'MuiCardHeader-title';
+      heading.textContent = title;
+      const table = document.createElement('table');
+      table.createTBody().insertRow().insertCell().textContent = record;
+      card.append(heading, table);
+      section.append(card);
+      return section;
+    };
+    body.replaceChildren(makeForm('Formularios Nutrición', 'Datos alimentarios ficticios', 'nutrition'),
+      makeForm('Otro instrumento', 'Valoración nativa ficticia', 'other'));
+    window.fichaFixture.refresh();
+  });
+  const nutrition = instrumentBody.locator('[data-fixture="nutrition"]');
+  const otherInstrument = instrumentBody.locator('[data-fixture="other"]');
+  assert.ok(await nutrition.isHidden(), 'Se oculta Nutrición incluso con registros (DEC-032)');
+  assert.ok(await otherInstrument.isVisible(), 'Los demás instrumentos nativos siguen en la sección');
+  await otherInstrument.evaluate(el => { el.remove(); window.fichaFixture.refresh(); });
+  assert.ok(await instrumentBody.isHidden(), 'El espacio del formulario oculto también se retira');
   await page.clock.setFixedTime(new Date('2026-04-17T04:30:00Z'));
   await page.evaluate(() => window.fichaFixture.refresh());
   await instruments.locator('..').screenshot({path:path.join(directory, 'instrumentos-evaluacion.png')});
   // If Eloísa shows a scored evolution as the current note, hide its entire read-only card body.
-  const preview = page.locator('#evolution [data-hhr-evolution-block] > .MuiTypography-caption');
   const noteWithScore = notes[14].find(note => note.id === '54');
   await preview.evaluate((el, note) => {
     window.originalEvolutionPreview = el.innerHTML;
@@ -157,12 +201,27 @@ try {
   }, noteWithScore.note);
   assert.ok(await content.isHidden(), 'La tarjeta omite la evolución completa que contiene el instrumento (DEC-030)');
   assert.ok(await open.isVisible(), 'Ver evoluciones permanece accesible');
+  const geometry = await page.locator('#evolution').evaluate(card => {
+    const header = card.querySelector('.MuiCardHeader-root'), title = header.querySelector('.MuiCardHeader-title');
+    const stack = card.querySelector('[data-hhr-evo-stack]');
+    card.scrollTop = 0;
+    const before = header.getBoundingClientRect(), name = title.getBoundingClientRect();
+    const list = stack.getBoundingClientRect();
+    card.scrollTop = 120;
+    const stays = card.scrollTop > 0 && Math.abs(header.getBoundingClientRect().top - before.top) < 1;
+    card.scrollTop = 0;
+    return {headerAbove:before.bottom <= list.top + 1, full:Math.abs(before.width - list.width) < 2,
+      horizontal:name.width > name.height * 2, stays};
+  });
+  assert.deepEqual(geometry, {headerAbove:true, full:true, horizontal:true, stays:true},
+    'Encabezado horizontal y fijo sobre la lista cuando la nota actual es un instrumento (DEC-031)');
   await preview.evaluate(el => {
     el.innerHTML = window.originalEvolutionPreview;
     delete window.originalEvolutionPreview;
     window.fichaFixture.refresh();
   });
-  assert.ok(await content.isVisible(), 'Al cambiar la nota actual vuelve su vista');
+  assert.ok((await page.locator('[data-hhr-evo-stack] > article p').first().textContent()).startsWith('Evolución médica de prueba.'));
+  await page.locator('[data-hhr-round="note"]').screenshot({path:path.join(directory, 'evolucion-formato-unificado.png')});
   await page.evaluate(() => {
     window.fichaInstrumentNotes = {14:'Fallo simulado'};
     window.fichaFixture.instruments.reload();

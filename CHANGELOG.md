@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.313
+
+- «Instrumentos de evaluación» muestra el nombre y apellido del profesional. La tabla se lee debajo del encabezado de la sección y oculta el bloque de formularios de nutrición aunque contenga registros.
+- En el resumen compacto, Evolución mantiene el encabezado horizontal al desplazarse. La nota actual y las anteriores se leen en filas con el mismo formato.
+
 ## 0.48.312
 
 - «Instrumentos de evaluación» reúne las valoraciones de Caídas y Braden registradas en evoluciones de medicina y enfermería. La tabla muestra la fecha, el puntaje, el riesgo, la próxima valoración y la profesión de origen.

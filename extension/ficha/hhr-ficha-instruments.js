@@ -1,15 +1,16 @@
 // Project the scored evolutions next to the native instruments, using the authorized episode history.
 (() => {
   'use strict';
-  const { select, episodeOf } = globalThis.HhrEloisaMap;
+  const { select, episodeOf, isNutritionFormTitle } = globalThis.HhrEloisaMap;
   const reader = globalThis.HhrFichaEvolutionReader;
   const DAYS = 14;
   const button = label => Object.assign(document.createElement('button'), { type: 'button', textContent: label });
-  const canonical = text => reader.readable(text).normalize('NFC').replace(/\s+/g, ' ').trim();
+  const notePreview = card => card?.querySelector(select.evolutionCaption) || card?.querySelector(select.evolutionStandaloneText);
   const unavailable = '[hidden],[aria-hidden="true"],[inert],dialog,[role="dialog"]';
   const omitted = 'data-hhr-instrument-note';
   const empty = 'data-hhr-instrument-empty';
   const emptyMessage = /^no (?:se )?presentan? instrumentos de evaluación registrados(?: para este paciente)?\.?$/i;
+  const hasDirectText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
   const decorators = new WeakMap();
   globalThis.HhrFichaMarks.pass('evolution-instruments', main => globalThis.HhrFichaInstruments.markSummary(main));
 
@@ -27,14 +28,27 @@
   }
 
   function classifiedPreview(preview, sources) {
-    const full = canonical(preview.innerHTML);
-    if (sources.has(full)) return sources.get(full);
-    const plain = canonical(preview.textContent);
+    const { rendered, plain, prefix } = reader.previewOf(preview);
+    if (sources.has(rendered)) return sources.get(rendered);
     if (sources.has(plain)) return sources.get(plain);
-    const prefix = /(?:\.{3}|…)\s*$/.test(full) ? full.replace(/(?:\.{3}|…)\s*$/, '').trimEnd() : '';
-    if (prefix.length < 30) return false;
+    if (!prefix) return false;
     const candidates = [...sources].filter(([text]) => text.startsWith(prefix));
     return candidates.length > 0 && candidates.every(([, instrument]) => instrument);
+  }
+
+  function markNutrition(content, marks) {
+    if (!content) return;
+    const hidden = new Set();
+    for (const title of content.querySelectorAll(select.cardTitle)) {
+      if (!isNutritionFormTitle(title)) continue;
+      const form = title.closest('.MuiCard-root');
+      if (!form || !content.contains(form)) continue;
+      const parent = form.parentElement;
+      const wrapper = parent.matches('section') && parent.children.length === 1 && !hasDirectText(parent) ? parent : form;
+      hidden.add(wrapper);
+      marks.set(wrapper, 'data-hhr-instrument-nutrition', '');
+    }
+    if (hidden.size && !hasDirectText(content) && [...content.children].every(child => hidden.has(child))) marks.set(content, empty, '');
   }
 
   function create({ readNotes, currentEpisode = () => episodeOf(location) }) {
@@ -45,7 +59,7 @@
     status.setAttribute('role', 'status');
     status.textContent = 'No se pudieron leer las valoraciones de las evoluciones.';
     const scoresButton = button('Ver Scores'), retry = button('Reintentar');
-    const table = reader.scoresTable({ caption: 'Valoraciones registradas en evoluciones', origin: true });
+    const table = reader.scoresTable({ professional: true });
     panel.append(table, scoresButton, status, retry);
     const modal = reader.create({ readNotes, showingScores: true });
     const marks = globalThis.HhrFichaMarks.owner('evolution-instruments');
@@ -54,14 +68,15 @@
 
     function markSummary() {
       marks.begin();
+      const content = card?.isConnected ? card.querySelector(':scope > .MuiCardContent-root') : null;
+      markNutrition(content, marks);
       if (card?.isConnected && (rows.length || failure)) marks.set(card, 'data-hhr-instrument-card', '');
       if (card?.isConnected && rows.length) {
-        const content = card.querySelector(':scope > .MuiCardContent-root');
         const message = content?.querySelector(':scope > p:only-child');
         if (message && !message.childElementCount && emptyMessage.test(message.textContent.trim())) marks.set(content, empty, '');
 
         const evolution = main.querySelector(select.evolutionCard);
-        const preview = evolution?.querySelector(select.evolutionPreview);
+        const preview = notePreview(evolution);
         if (preview && classifiedPreview(preview, sources)) {
           const body = preview.closest('.MuiCardContent-root');
           const editing = 'form,input,textarea,[contenteditable],[role="textbox"]';
@@ -100,7 +115,7 @@
       if (!failure) {
         ({ scores: rows } = reader.partition(answer.notes));
         const scored = new Set(rows.map(row => row.note));
-        sources = new Map(answer.notes.map(note => [canonical(note.note), scored.has(note)]));
+        sources = new Map(answer.notes.map(note => [reader.comparable(note.note), scored.has(note)]));
       }
       paint();
     }
@@ -132,7 +147,7 @@
       const evolution = main.querySelector(select.evolutionCard);
       const signature = JSON.stringify([
         evolution?.querySelector(select.cardByline)?.textContent,
-        evolution?.querySelector(select.evolutionPreview)?.innerHTML,
+        notePreview(evolution)?.innerHTML,
       ]);
       if (signature !== key) void load(signature);
       paint();
@@ -169,7 +184,8 @@
         window.removeEventListener('pageshow', onVisible);
         document.removeEventListener('visibilitychange', onVisible);
         instruments.clear();
-        if (!superseded) { authors.clear(); stack.clear(); }
+        stack.clear();
+        if (!superseded) authors.clear();
       },
     };
   }

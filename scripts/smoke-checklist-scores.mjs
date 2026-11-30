@@ -61,12 +61,12 @@ export async function mockSavedChecklistScores(page, worker) {
     assert.equal(await dialog.getByRole('button', { name: 'Scores', exact: true }).count(), 0);
     await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
     const instruments = page.getByRole('region', { name: 'Valoraciones de las evoluciones' });
-    const instrumentsTable = instruments.getByRole('table', { name: 'Valoraciones registradas en evoluciones' });
+    const instrumentsTable = instruments.getByRole('table', { name: 'Instrumentos de evaluación' });
     await instrumentsTable.waitFor();
     assert.equal(await instrumentsTable.locator('tbody tr').count(), expected.length);
     if (!nursing) assert.ok(await page.locator('#encounterFormEntry').getByText('Instrumento nativo de prueba').isVisible());
     assert.deepEqual((await instrumentsTable.locator('tbody tr td:last-child').allTextContents()).sort(),
-      history[episode].slice(1).map(note => note.HCPR_NAME).sort());
+      history[episode].slice(1).map(note => `${note.HCP_FGN} ${note.HCP_FFN}`).sort());
     await instruments.getByRole('button', { name: 'Ver Scores', exact: true }).click();
     const scores = page.getByRole('table', { name: 'Valoraciones del episodio' });
     await scores.waitFor();
