@@ -10,10 +10,10 @@ const { parse } = globalThis.HhrClinicalBradenNotes;
 const { buildDraftEvolutionText } = globalThis.HhrChecklistBraden;
 const { readable } = globalThis.HhrFichaEvolutionReader;
 
-function note(index, points, fecha, hora, piel = '') {
+function note(index, points, fecha, piel = '') {
   const template = globalThis.HhrBradenTemplates[index];
   const dimensions = template.fields.filter(field => field.type === 'choice');
-  const answers = { fecha, hora, piel };
+  const answers = { fecha, piel };
   let remaining = points - dimensions.length;
   for (const field of dimensions) {
     const option = Math.min(field.options.length - 1, remaining);
@@ -22,6 +22,7 @@ function note(index, points, fecha, hora, piel = '') {
   }
   return buildDraftEvolutionText(template, answers);
 }
+const datedWithTime = (text, time) => text.replace(/(\nFecha: [^\n]+)\n/, `$1\nHora: ${time}\n`);
 
 describe('Scores de las evoluciones Braden', () => {
   it.each([
@@ -32,26 +33,26 @@ describe('Scores de las evoluciones Braden', () => {
     [1, 'Braden Q', 21, 28, 'Moderado', '2026-11-30'],
     [1, 'Braden Q', 22, 28, 'Bajo', '2026-12-04'],
   ])('lee %s %s y usa la fecha de valoración para %s puntos', (index, scale, points, maximum, risk, nextDay) => {
-    const text = note(index, points, '2026-11-27', '16:00');
+    const text = note(index, points, '2026-11-27');
     expect(parse(text, { day: '30-11-2026', time: '12:00' })).toEqual({
-      scale, points, maximum, risk, valuation: { date: '2026-11-27', time: '16:00' },
+      scale, points, maximum, risk, valuation: { date: '2026-11-27', time: '' },
       nextDate: nextDay,
     });
   });
 
   it('lee la nota formateada por el editor y conserva los caracteres clínicos', () => {
-    const original = note(1, 7, '2026-11-27', '16:00', 'Control de prueba\nPAM <65 durante la simulación.');
+    const original = note(1, 7, '2026-11-27', 'Control de prueba\nPAM <65 durante la simulación.');
     const formatted = original.split('\n').map(line => '<p>' + line.replaceAll('<', '&lt;') + '</p>').join('\r\n');
     expect(parse(readable(formatted))).toMatchObject({ scale: 'Braden Q', points: 7, risk: 'Alto' });
   });
 
   it('deja en Evoluciones encabezados no exactos, notas mixtas y valoraciones inconsistentes', () => {
-    const valid = note(0, 6, '2026-11-27', '16:00');
+    const valid = note(0, 6, '2026-11-27');
     for (const invalid of [
       'Evolución clínica\n' + valid,
       valid.replace('#Escala-Braden-adulto', '#Escala-Braden-adulto v1'),
       valid.replace('27-11-2026', '30-02-2026'),
-      valid.replace('16:00', '24:00'),
+      datedWithTime(valid, '24:00'),
       valid.replace('F 1', 'F 4'),
       valid.replace('· F 1', ''),
       valid.replace('Puntaje: 6 / 23', 'Puntaje: 7 / 23'),
@@ -80,17 +81,18 @@ describe('Scores de las evoluciones Braden', () => {
   });
 
   it('reconstruye las notas tachadas y archivadas sin agendar otra valoración', () => {
-    const text = note(1, 22, '2026-11-27', '16:00');
+    const text = note(1, 22, '2026-11-27');
     expect(parse(text, { crossedOut: true })).toMatchObject({ risk: 'Bajo', nextDate: null });
     expect(parse(text, { archived: true })).toMatchObject({ risk: 'Bajo', nextDate: null });
   });
 
   it('calcula el día de la próxima valoración incluso durante un cambio de hora en Rapa Nui', () => {
+    const text = note(0, 6, '2026-09-05');
     for (const time of ['00:15', '20:30', '23:45']) {
-      expect(parse(note(0, 6, '2026-09-05', time)).nextDate).toBe('2026-09-06');
+      expect(parse(datedWithTime(text, time))).toMatchObject({ valuation: { time }, nextDate: '2026-09-06' });
     }
-    expect(parse(note(0, 14, '2026-04-04', '00:15')).nextDate).toBe('2026-04-07');
-    expect(parse(note(1, 7, '2026-04-04', '21:30')).nextDate).toBe('2026-04-05');
-    expect(parse(note(1, 22, '2026-08-29', '22:30')).nextDate).toBe('2026-09-05');
+    expect(parse(note(0, 14, '2026-04-04')).nextDate).toBe('2026-04-07');
+    expect(parse(note(1, 7, '2026-04-04')).nextDate).toBe('2026-04-05');
+    expect(parse(note(1, 22, '2026-08-29')).nextDate).toBe('2026-09-05');
   });
 });

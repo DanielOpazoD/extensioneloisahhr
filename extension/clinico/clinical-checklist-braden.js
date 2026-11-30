@@ -179,13 +179,13 @@
     if (!summary.complete) return '';
     const stamp = hospitalDateTimeNow(now);
     const fecha = answers?.fecha || stamp.date;
-    const hora = answers?.hora || stamp.time;
     const notes = String(answers?.piel || '').trim();
     const observations = notes ? ['Observaciones de piel e intervenciones: ' + notes] : [];
     const standalone = root.HhrBradenTemplates?.includes(template);
     const header = standalone
-      ? buildHeader(template, fecha, hora, authorName)
-      : ['Valoración de riesgo de lesiones por presión · ' + template.title, `${fecha} ${hora} · ${authorName || 'Evaluador'}`];
+      ? buildHeader(template, fecha, authorName)
+      : ['Valoración de riesgo de lesiones por presión · ' + template.title,
+        `${fecha} ${answers?.hora || stamp.time} · ${authorName || 'Evaluador'}`];
     if (!header) return '';
     const lines = [
       ...header,

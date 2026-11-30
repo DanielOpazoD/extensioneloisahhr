@@ -341,15 +341,15 @@ export async function verifyClinicalChecklists(context, original, worker) {
 
     await ficha.bringToFront(); mark('escala Braden');
     const scores = await mockSavedChecklistScores(ficha, worker);
-    const dateTime = async time => {
+    const assessmentDate = async () => {
       await modal.getByLabel('Fecha de valoración').fill('2026-11-27');
-      await modal.getByLabel('Hora de valoración (Rapa Nui)').fill(time);
+      assert.equal(await modal.locator('input[type="time"]').count(), 0, 'La pauta configura solo la fecha (DEC-028)');
     };
     await worker.evaluate(() => { globalThis.__checklistBirthDate = '1950-01-01'; });
     // The bundled scale works with only Eloísa open, and never uses a narrative draft as its destination.
     await openChecklistAction(native, 'Braden');
     await modal.getByRole('heading', { name: 'Braden adulto', exact: true }).waitFor();
-    await dateTime('16:15');
+    await assessmentDate();
     const insert = modal.getByRole('button', { name: 'Insertar en evolución', exact: true });
     await insert.click();
     await modal.getByRole('status').filter({ hasText: 'Completa primero' }).waitFor();
@@ -364,7 +364,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const bradenText = await ficha.evaluate(() => navigator.clipboard.readText());
-    assert.match(bradenText, /^#Escala-Braden-adulto\nFecha: 27-11-2026\nHora: 16:15\n/);
+    assert.match(bradenText, /^#Escala-Braden-adulto\nFecha: 27-11-2026\nSubpuntajes:/);
     assert.match(bradenText, /PS 1 · H 1 · A 1 · M 1 · N 1 · F 1/);
     assert.match(bradenText, /Puntaje: 6 \/ 23/);
     await insert.press('Enter');
@@ -391,7 +391,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await openChecklistAction(ficha.locator('#observationEntrySection'), 'Caídas en adultos');
     await ficha.bringToFront(); mark('caídas en adultos');
     await modal.getByRole('heading', { name: 'Caídas en adultos', exact: true }).waitFor();
-    await dateTime('23:40');
+    await assessmentDate();
     await modal.getByText('Mayor de 75 años (3 pts)', { exact: true }).waitFor();
     await modal.getByRole('checkbox', { name: /^Ningún tratamiento/ }).check();
     await insert.click();
@@ -411,7 +411,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await research.waitFor({ state: 'hidden' });
     assert.equal(await research.isChecked(), true, 'La casilla oculta conserva el valor nativo (DEC-027)');
     const adultFalls = await native.locator('textarea').inputValue();
-    assert.match(adultFalls, /^#Escala-Caídas-en-adultos\nFecha: 27-11-2026\nHora: 23:40\n/);
+    assert.match(adultFalls, /^#Escala-Caídas-en-adultos\nFecha: 27-11-2026\nEdad:/);
     assert.match(adultFalls, /\n\nPuntaje: 4 \/ 30\nRiesgo de caídas según escala: Medio\n\nReevaluar: Cada 3 días/);
     await scores.save(native);
 
@@ -422,19 +422,19 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await native.locator('textarea').fill('');
     await openChecklistAction(native, 'Braden');
     await modal.getByRole('heading', { name: 'Braden Q', exact: true }).waitFor();
-    await dateTime('08:15');
+    await assessmentDate();
     for (const option of await modal.locator('button[data-points="1"]').all()) await option.click();
     await modal.getByText('Total: 7 / 28', { exact: true }).waitFor();
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
-    assert.match(await native.locator('textarea').inputValue(), /^#Escala-Braden-Q\nFecha: 27-11-2026\nHora: 08:15\n/);
+    assert.match(await native.locator('textarea').inputValue(), /^#Escala-Braden-Q\nFecha: 27-11-2026\nSubpuntajes:/);
     await scores.save(native);
 
     await native.locator('textarea').fill('');
     await openChecklistAction(native, 'Caídas pediátricas');
     await ficha.bringToFront(); mark('caídas pediátricas');
     await modal.getByRole('heading', { name: 'Caídas pediátricas', exact: true }).waitFor();
-    await dateTime('23:45');
+    await assessmentDate();
     await modal.getByRole('radio', { name: /^Lactante mayor o preescolar/ }).check();
     for (const label of ['Antecedentes de caídas previas', 'Compromiso de conciencia']) {
       await modal.getByRole('group', { name: label, exact: true }).getByRole('radio', { name: /^Sí/ }).check();
@@ -453,7 +453,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const pediatricFalls = await ficha.evaluate(() => navigator.clipboard.readText());
-    assert.match(pediatricFalls, /^#Escala-Caídas-pediátricas\nFecha: 27-11-2026\nHora: 23:45\n/);
+    assert.match(pediatricFalls, /^#Escala-Caídas-pediátricas\nFecha: 27-11-2026\nEdad:/);
     assert.match(pediatricFalls, /\n\nPuntaje: 10 \/ 10\nRiesgo de caídas según escala: Alto\n\nReevaluar: Cada día/);
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
@@ -462,12 +462,12 @@ export async function verifyClinicalChecklists(context, original, worker) {
 
     mark('Scores tras guardar y recargar');
     await scores.verify('661735', [
-      ['Caídas pediátricas', '27-11-2026 · 23:45', '10 / 10', 'Alto', '28-11-2026'],
-      ['Braden Q', '27-11-2026 · 08:15', '7 / 28', 'Alto', '28-11-2026'],
+      ['Caídas pediátricas', '27-11-2026', '10 / 10', 'Alto', '28-11-2026'],
+      ['Braden Q', '27-11-2026', '7 / 28', 'Alto', '28-11-2026'],
     ], 'pediatrico');
     await scores.verify('661734', [
-      ['Caídas en adultos', '27-11-2026 · 23:40', '4 / 30', 'Medio', '30-11-2026'],
-      ['Braden adulto', '27-11-2026 · 16:15', '6 / 23', 'Alto', '28-11-2026'],
+      ['Caídas en adultos', '27-11-2026', '4 / 30', 'Medio', '30-11-2026'],
+      ['Braden adulto', '27-11-2026', '6 / 23', 'Alto', '28-11-2026'],
     ], 'adulto');
     mark('Braden, Braden Q y ambas pautas de caídas verificadas en Scores');
   } finally {

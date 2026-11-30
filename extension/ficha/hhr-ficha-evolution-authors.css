@@ -199,6 +199,7 @@
     background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:0 24px 64px rgb(17 38 34 / 30%);
     font:inherit;
     &[open] { display:flex; flex-direction:column; }
+    &[data-hhr-scores-view] { height:fit-content; max-height:min(94dvh,64rem); }
     &::backdrop { background:rgb(17 38 34 / 52%); }
     > header { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:2px 8px;
       flex:none; padding:12px 24px 10px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
@@ -250,6 +251,11 @@
         &:hover { background:var(--hhr-ficha-action-hover); }
       }
       .hhr-score-flag { display:block; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+      .hhr-score-today {
+        display:inline-block; border-radius:var(--hhr-ficha-radius-small); padding:0 6px; white-space:nowrap;
+        background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
+        font:600 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+      }
     }
     @media (max-width:42rem) {
       &[data-hhr-scores-view] { width:calc(100vw - 1.5rem); }
@@ -274,6 +280,7 @@
         tbody time { white-space:normal; }
         .hhr-score-note-link { text-align:start; }
         .hhr-score-date { white-space:nowrap; }
+        .hhr-score-today { display:block; inline-size:fit-content; margin:2px 0 0 auto; }
       }
     }
     @media (max-width:23rem) {

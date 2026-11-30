@@ -18,10 +18,10 @@ if (!revision || !directory) throw Error('Uso: node scripts/capture-evolution-re
 
 // An invented history, as Eloísa's report writes it: mainland wall clocks without offset.
 const entry = (id, at, role, [first, last], note, more = {}) => ({id, OBE_NOTES:note, OBE_PUBLISH_DATETIME:at, HCPR_NAME:role, HCP_FGN:first, HCP_FFN:last, ...more});
-function assessment(index, points, fecha, hora, piel = '') {
+function assessment(index, points, fecha, piel = '') {
   const template = globalThis.HhrBradenTemplates[index];
   const fields = template.fields.filter(field => field.type === 'choice');
-  const answers = {fecha, hora, piel};
+  const answers = {fecha, piel};
   let remaining = points - fields.length;
   for (const field of fields) {
     const option = Math.min(remaining, field.options.length - 1);
@@ -33,11 +33,11 @@ function assessment(index, points, fecha, hora, piel = '') {
 const long = 'Paciente de simulación en buenas condiciones generales. ' + 'Sin cambios respecto del control anterior de la simulación. '.repeat(9);
 const falls = globalThis.HhrChecklistFalls;
 const adultFalls = falls.buildEvolutionText(falls.templates[0], {
-  fecha: '2026-04-15', hora: '09:00', edad: 'mayor-75', factores: ['neurologicas', 'conciencia'],
+  fecha: '2026-04-15', edad: 'mayor-75', factores: ['neurologicas', 'conciencia'],
   farmacos: ['diureticos'], observaciones: 'Medida preventiva ficticia.',
 });
 const pediatricFalls = falls.buildEvolutionText(falls.templates[1], {
-  fecha: '2026-04-14', hora: '07:50', edad: 'lactante-mayor-preescolar',
+  fecha: '2026-04-14', edad: 'lactante-mayor-preescolar',
   caidas: 'si', antecedentes: ['ninguno'], conciencia: 'no',
 });
 const recent = [
@@ -49,9 +49,10 @@ const recent = [
   {publishDatetime:'2026-04-13T02:10:00', evolutionResume:[entry(36, '2026-04-13T02:10:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], 'Ingreso de enfermería de prueba: paciente ficticio orientado.')]},
   {evolutionResume:[
     entry(51, '2026-04-15T13:00:00', 'Enfermera(o)', ['Elena', 'Ejemplo'],
-      assessment(0, 15, '2026-04-14', '23:40', 'Piel íntegra en la simulación.')),
-    entry(52, '2026-04-15T11:45:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], assessment(1, 7, '2026-04-15', '08:30')),
-    entry(53, '2026-04-15T10:15:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], assessment(0, 16, '2026-04-14', '08:00'), {ARCHIVED:true}),
+      assessment(0, 15, '2026-04-14', 'Piel íntegra en la simulación.')),
+    entry(52, '2026-04-15T11:45:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], assessment(1, 7, '2026-04-15')),
+    entry(53, '2026-04-15T10:15:00', 'Enfermera(o)', ['Marta', 'Ejemplo'],
+      assessment(0, 16, '2026-04-14').replace('Fecha: 14-04-2026', 'Fecha: 14-04-2026\nHora: 08:00'), {ARCHIVED:true}),
     entry(54, '2026-04-15T12:10:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], adultFalls),
     entry(55, '2026-04-15T11:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], pediatricFalls),
   ]},
@@ -167,6 +168,8 @@ try {
   });
   assert.ok(readerScroll > 0, 'El historial ficticio permite comprobar el desplazamiento al volver');
 
+  // In Rapa Nui it is still April 16, even though UTC and mainland Chile are already on April 17.
+  await page.clock.setFixedTime(new Date('2026-04-17T04:30:00Z'));
   await reader.getByRole('button', {name:'Scores', exact:true}).press('Enter');
   const scoresDialog = page.getByRole('dialog', {name:'Scores del episodio'});
   const table = scoresDialog.getByRole('table', {name:'Valoraciones del episodio'});
@@ -176,26 +179,35 @@ try {
   ), [[true, 0], [true, 0]], 'Scores solo construye su tabla. Evoluciones queda vacía');
   assert.deepEqual(await table.getByRole('columnheader').allTextContents(),
     ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración']);
-  const cells = () => scoreRows.evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.innerText.trim())));
+  const cells = () => scoreRows.evaluateAll(rows => rows.map(row => [...row.cells].map((cell, index) =>
+    (index === 4 ? cell.querySelector('time') || cell : cell).innerText.trim())));
   assert.deepEqual(await cells(), [
-    ['Caídas en adultos', '15-04-2026 · 09:00', '8 / 30', 'Alto', '16-04-2026'],
-    ['Braden Q', '15-04-2026 · 08:30', '7 / 28', 'Alto', '16-04-2026'],
-    ['Braden adulto', '14-04-2026 · 23:40', '15 / 23', 'Moderado', '17-04-2026'],
+    ['Caídas en adultos', '15-04-2026', '8 / 30', 'Alto', '16-04-2026'],
+    ['Braden Q', '15-04-2026', '7 / 28', 'Alto', '16-04-2026'],
+    ['Braden adulto', '14-04-2026', '15 / 23', 'Moderado', '17-04-2026'],
+    ['Caídas pediátricas', '14-04-2026', '4 / 10', 'Medio', '17-04-2026'],
     // An archived note reads like any other (owner, 28-11-2026); it still schedules nothing.
     ['Braden adulto', '14-04-2026 · 08:00', '16 / 23', 'Bajo', '—'],
-    ['Caídas pediátricas', '14-04-2026 · 07:50', '4 / 10', 'Medio', '17-04-2026'],
   ], 'La próxima valoración muestra solo la fecha del turno de día');
   assert.deepEqual(await scoreRows.locator('td:last-child time').evaluateAll(times => times.map(time => time.dateTime)),
     ['2026-04-16', '2026-04-16', '2026-04-17', '2026-04-17'], 'Las fechas de reevaluación se marcan sin hora');
+  const reevaluateToday = table.getByText('Reevaluar hoy', {exact:true});
+  const datesMarkedToday = () => reevaluateToday.evaluateAll(list => list.map(mark => mark.parentElement.querySelector('time').dateTime));
+  assert.deepEqual(await datesMarkedToday(), ['2026-04-16', '2026-04-16'], 'Reevaluar hoy usa el día de Rapa Nui (DEC-029)');
+  const compact = await table.evaluate(element => {
+    const dialog = element.closest('dialog').getBoundingClientRect();
+    return {height:dialog.height, gap:dialog.bottom - element.getBoundingClientRect().bottom};
+  });
+  assert.ok(compact.height < 500 && compact.gap < 24, 'La altura de Scores sigue a las filas (DEC-029): ' + JSON.stringify(compact));
   assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]], 'Scores y Evoluciones comparten la lectura');
-  const noteLink = table.getByRole('button', {name:'Braden adulto, nota del 14-04-2026 · 23:40', exact:true});
+  const noteLink = table.getByRole('button', {name:'Braden adulto, nota del 14-04-2026', exact:true});
   const detail = scoresDialog.getByRole('region', {name:'Nota de la valoración'});
   const returnToScores = detail.getByRole('button', {name:'Volver a Scores'});
   await noteLink.press('Enter');
   await detail.getByText('Observaciones de piel e intervenciones: Piel íntegra en la simulación.', {exact:false}).waitFor();
   await returnToScores.press('Enter');
   assert.equal(await noteLink.evaluate(button => document.activeElement === button), true);
-  const fallNoteLink = table.getByRole('button', {name:'Caídas en adultos, nota del 15-04-2026 · 09:00', exact:true});
+  const fallNoteLink = table.getByRole('button', {name:'Caídas en adultos, nota del 15-04-2026', exact:true});
   await fallNoteLink.click();
   await detail.getByText('Observaciones y medidas preventivas aplicadas: Medida preventiva ficticia.', {exact:false}).waitFor();
   await returnToScores.click();
@@ -207,6 +219,9 @@ try {
   assert.ok(narrow.tabIndex === 0 && narrow.scroll <= narrow.width + 1 && narrow.inViewport,
     'Las cinco columnas caben en una pantalla estrecha: ' + JSON.stringify(narrow));
   await page.screenshot({path:path.join(directory, '390-scores.png')});
+  await page.clock.setFixedTime(new Date('2026-04-17T06:30:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.deepEqual(await datesMarkedToday(), ['2026-04-17', '2026-04-17'], 'La marca cambia cuando empieza otro día en Rapa Nui');
   await page.setViewportSize({width:1440, height:900});
   await scoresDialog.getByRole('button', {name:'Evoluciones', exact:true}).click();
   assert.equal(await reader.locator('.hhr-evo-reader-scores').evaluate(element => element.childElementCount), 0);
@@ -282,8 +297,9 @@ try {
   await shown.first().waitFor();
   await reader.getByRole('button', {name:'Scores', exact:true}).click();
   await table.waitFor();
-  const secondScores = [['Caídas pediátricas', '14-04-2026 · 07:50', '4 / 10', 'Medio', '17-04-2026']];
+  const secondScores = [['Caídas pediátricas', '14-04-2026', '4 / 10', 'Medio', '17-04-2026']];
   assert.deepEqual(await cells(), secondScores);
+  assert.ok((await scoresDialog.boundingBox()).height < compact.height, 'Una valoración ocupa menos altura que cinco');
   assert.deepEqual(await page.evaluate(() => window.fichaNoteResponses), [['2', 14]]);
 
   await page.evaluate(() => {
@@ -314,7 +330,10 @@ try {
   await reader.waitFor({state:'detached'});
   await page.setViewportSize({width:390, height:480});
   await page.evaluate(record => {
-    window.fichaNotes = {14: Array.from({length:25}, (_, index) => ({...record, id:String(index + 100)}))};
+    const rows = Array.from({length:25}, (_, index) => ({...record, id:String(index + 100)}));
+    rows[0].note += '\nObservaciones y medidas preventivas aplicadas: Nota de prueba.\n' +
+      'Otra línea de prueba.\n'.repeat(45);
+    window.fichaNotes = {14: rows};
   }, notesB.find(note => note.id === '55'));
   await open.click();
   await reader.getByRole('button', {name:'Scores', exact:true}).click();
@@ -324,6 +343,10 @@ try {
   const prev = pager.getByRole('button', {name:'Anterior'});
   const indices = () => scoreRows.getByRole('button').evaluateAll(list => list.map(el => Number(el.dataset.scoreIndex)));
   const first = await indices();
+  await page.setViewportSize({width:390, height:760});
+  await page.waitForFunction(count => document.querySelectorAll('.hhr-score-list tbody tr').length > count, first.length);
+  await page.setViewportSize({width:390, height:480});
+  await page.waitForFunction(count => document.querySelectorAll('.hhr-score-list tbody tr').length === count, first.length);
   const walked = [];
   for (;;) {
     const bounds = await table.evaluate(element => {
@@ -339,6 +362,14 @@ try {
   while (await prev.isEnabled()) await prev.click();
   assert.deepEqual(await indices(), first, 'Al retroceder llegan otra vez las primeras valoraciones');
   await page.screenshot({path:path.join(directory, '390-scores-paginados.png')});
+  await scoreRows.first().getByRole('button').click();
+  const noteFits = await detail.locator('.hhr-score-text').evaluate(element => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop > 0 && element.getBoundingClientRect().bottom <= innerHeight;
+  });
+  assert.ok(noteFits, 'Una nota larga se puede leer completa dentro del diálogo');
+  await returnToScores.click();
+  assert.deepEqual(await indices(), first);
   if (errors.length) throw Error(errors.join('\n'));
   await page.close();
 } finally {

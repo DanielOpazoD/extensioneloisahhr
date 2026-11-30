@@ -116,7 +116,7 @@
 
   function buildEvolutionText(template, answers) {
     const score = evaluate(template, answers);
-    const header = buildHeader(template, answers.fecha, answers.hora);
+    const header = buildHeader(template, answers.fecha);
     if (!score.risk || !header) return '';
     const observations = String(answers.observaciones || '').trim();
     return [...header, ...groupLines(score), '', ...buildResultLines(score, RISK_FIELD), '', reassessmentText(score),

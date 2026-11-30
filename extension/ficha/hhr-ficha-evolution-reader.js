@@ -23,6 +23,7 @@
   const flagsOf = note => [[note.crossedOut, 'Tachada'], [note.amended, 'Enmendada']];
   const views = ['Evoluciones', 'Scores'];
   const scoreColumns = ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración'];
+  const hospitalDay = () => globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
   const asTime = ({date, time}) => {
     const node = Object.assign(el('time'), {dateTime: date + (time ? 'T' + time : '')});
     node.append(el('span', 'hhr-score-date', date.split('-').reverse().join('-')));
@@ -32,14 +33,18 @@
 
   function partition(notes) {
     const evolutions = [], scores = [];
+    const dateOnly = new Set();
     for (const note of notes) {
       const text = readable(note.note);
       const value = globalThis.HhrClinicalBradenNotes?.parse(text, note) || globalThis.HhrChecklistFalls?.parse(text, note);
-      if (value) scores.push({ ...value, note, text });
-      else evolutions.push({ ...note, text });
+      if (value) {
+        scores.push({ ...value, note, text });
+        if (!value.valuation.time) dateOnly.add(value.valuation.date);
+      } else evolutions.push({ ...note, text });
     }
-    const stamp = row => row.valuation.date + 'T' + row.valuation.time;
-    scores.sort((a, b) => stamp(b).localeCompare(stamp(a)));
+    // When a day includes a date-only assessment, keep Eloísa's publication order for that day.
+    scores.sort((a, b) => b.valuation.date.localeCompare(a.valuation.date) ||
+      (dateOnly.has(a.valuation.date) ? 0 : b.valuation.time.localeCompare(a.valuation.time)));
     return { evolutions, scores };
   }
 
@@ -60,7 +65,7 @@
     return table;
   }
 
-  function scoreRow(score, index, openNote) {
+  function scoreRow(score, index, openNote, today) {
     const row = el('tr');
     row.setAttribute('role', 'row');
     const name = Object.assign(el('th'), { scope: 'row' });
@@ -80,6 +85,7 @@
     row.insertCell().textContent = score.risk;
     const due = row.insertCell();
     due.append(score.nextDate ? asTime({date: score.nextDate}) : '—');
+    if (score.nextDate === today) due.append(' ', el('span', 'hhr-score-today', 'Reevaluar hoy'));
     for (const cell of [...row.cells].slice(1)) cell.setAttribute('role', 'cell');
     return row;
   }
@@ -89,9 +95,14 @@
     let notes = [], scores = [], days = 14, selected = '', state = 'idle', failure = '';
     let chosenView = views[0], pendingDays = 14;
     let heading, scope, viewButtons, filters, feed, scoreFeed, history, status, retry, footer;
-    let scoreList, scorePager, scoreRange, earlierPage, laterPage, scoreObserver;
+    let scoreList, scorePager, scoreRange, earlierPage, laterPage;
     let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
     let firstScore = 0, pastLastScore = 0;
+    let scoresDay = '', dayTimer = null;
+
+    const scoresVisible = () => dialog && !scoreFeed.hidden && scoreDetail.hidden && scores.length;
+    const resizeScores = () => { if (scoresVisible()) drawScorePage(); };
+    const refreshScoresDay = () => { if (scoresVisible() && scoresDay !== hospitalDay()) drawScorePage(); };
 
     function clearScores() {
       scoreList.replaceChildren();
@@ -107,7 +118,9 @@
       dialog = null;
       notes = []; scores = [];
       feed.replaceChildren();
-      scoreObserver?.disconnect();
+      window.removeEventListener('resize', resizeScores);
+      window.removeEventListener('focus', refreshScoresDay);
+      clearInterval(dayTimer);
       clearScores();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       opener = null;
@@ -135,12 +148,13 @@
       scorePager.hidden = edge === 0;
       scoreList.replaceChildren(table);
       firstScore = pastLastScore = edge;
+      scoresDay = hospitalDay();
 
       // Fit whole rows to the space left by the header and the page controls at the current zoom.
       const overflow = () => table.offsetHeight > scoreList.clientHeight;
       while (backwards ? firstScore > 0 : pastLastScore < scores.length) {
         const index = backwards ? firstScore - 1 : pastLastScore;
-        const row = scoreRow(scores[index], index, openScoreNote);
+        const row = scoreRow(scores[index], index, openScoreNote, scoresDay);
         if (backwards) rows.prepend(row);
         else rows.append(row);
         if (rows.rows.length > 1 && overflow()) { row.remove(); break; }
@@ -188,12 +202,6 @@
         drawScorePage();
         (scoreList.querySelector(`[data-score-index="${detailIndex}"]`) || scoreFeed).focus({ preventScroll: true });
       });
-      if (typeof ResizeObserver === 'function') {
-        scoreObserver = new ResizeObserver(() => {
-          if (dialog && !scoreFeed.hidden && scoreDetail.hidden && scores.length) drawScorePage();
-        });
-        scoreObserver.observe(scoreFeed);
-      }
     }
 
     function drawEvolutions() {
@@ -338,6 +346,9 @@
       dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
       document.body.append(dialog);
       if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+      window.addEventListener('resize', resizeScores);
+      window.addEventListener('focus', refreshScoresDay);
+      dayTimer = setInterval(refreshScoresDay, 60_000);
       leave.focus({ preventScroll: true });
       load(days);
       return true;

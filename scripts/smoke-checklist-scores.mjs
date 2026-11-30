@@ -7,7 +7,7 @@ const chartOrigin = 'https://fichamedico.rayensalud.cl';
 const savePath = '/__fixture/evoluciones';
 const narrative = 'Seguimiento narrativo de la ficha ficticia.';
 const entry = (id, OBE_NOTES) => ({
-  id, OBE_NOTES, OBE_PUBLISH_DATETIME: '2026-11-28T02:00:00',
+  id, OBE_NOTES, OBE_PUBLISH_DATETIME: '2026-11-28T02:00:' + String(id).padStart(2, '0'),
   HCPR_NAME: 'Enfermera(o)', HCP_FGN: 'Elena', HCP_FFN: 'Ejemplo',
 });
 
@@ -19,6 +19,7 @@ export async function mockSavedChecklistScores(page, worker) {
     const { episode, note } = request.postDataJSON();
     assert.match(episode, /^\d+$/);
     assert.match(note, /^#Escala-(?:Braden-(?:adulto|Q)|Caídas-(?:en-adultos|pediátricas))\nFecha: \d{2}-\d{2}-\d{4}\n/);
+    assert.doesNotMatch(note, /^Hora:/m, 'La evolución guardada lleva solo la fecha de valoración (DEC-028)');
     const notes = history[episode] ??= [entry(1, narrative)];
     notes.push(entry(notes.length + 1, note));
     await route.fulfill({ status: 201, json: { saved: true } });
@@ -56,7 +57,8 @@ export async function mockSavedChecklistScores(page, worker) {
     const scores = page.getByRole('table', { name: 'Valoraciones del episodio' });
     await scores.waitFor();
     const rows = scores.locator('tbody tr');
-    const visibleCells = await rows.evaluateAll(items => items.map(row => Array.from(row.cells, cell => cell.textContent)));
+    const visibleCells = await rows.evaluateAll(items => items.map(row => Array.from(row.cells, (cell, index) =>
+      (index === 4 ? cell.querySelector('time') || cell : cell).textContent)));
     assert.deepEqual(visibleCells, expected);
     assert.deepEqual(await rows.locator('td:last-child time').evaluateAll(items => items.map(time => time.dateTime)),
       expected.map(row => row.at(-1).split('-').reverse().join('-')));

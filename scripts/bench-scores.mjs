@@ -29,13 +29,13 @@ const bradenChoices = Object.fromEntries(adultBraden.fields.filter(field => fiel
 function history(volume) {
   return Array.from({ length: volume }, (_, index) => {
     const instant = new Date(Date.UTC(2026, 10, 28, 16) - index * 20 * 60_000);
-    const { date: fecha, time: hora } = globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow(instant);
+    const { date: fecha } = globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow(instant);
     let text = narrative.repeat(3);
     if (index % 8 === 0) {
-      text = globalThis.HhrChecklistBraden.buildDraftEvolutionText(adultBraden, { ...bradenChoices, fecha, hora });
+      text = globalThis.HhrChecklistBraden.buildDraftEvolutionText(adultBraden, { ...bradenChoices, fecha });
     } else if (index % 8 === 4) {
       text = globalThis.HhrChecklistFalls.buildEvolutionText(adultFalls, {
-        fecha, hora, edad: 'mayor-75', factores: ['caidas-previas'], farmacos: ['ninguno'],
+        fecha, edad: 'mayor-75', factores: ['caidas-previas'], farmacos: ['ninguno'],
       });
     }
     return { evolutionResume: [{
