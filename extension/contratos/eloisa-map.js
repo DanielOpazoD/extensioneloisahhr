@@ -41,6 +41,14 @@
     dialogPaper: '.MuiDialog-paper',
     dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
     dialogText: 'textarea:not([aria-hidden="true"])',
+    // The signature confirmation and the pending-changes snackbar (saved ficha, 30-11-2026).
+    signatureTitle: ':scope > .MuiStack-root:first-child > h6.MuiTypography-root',
+    signatureContent: ':scope > .MuiDialogContent-root',
+    signatureGroup: ':scope > .MuiGrid-container',
+    signatureActions: ':scope > .MuiStack-root:last-child',
+    pendingChanges: '.MuiSnackbar-root > .MuiSnackbarContent-root[role="alert"]',
+    pendingChangesMessage: ':scope > .MuiSnackbarContent-message',
+    pendingChangesActions: ':scope > .MuiSnackbarContent-action',
     // The SpeedDial of new forms, and the menu opened by the summary's ⋮.
     summaryActionsMenu: '#summarybuttonform-actions[role="menu"]',
     summaryFormLabels: '[id^="summarybuttonform-action-"][id$="-label"]',

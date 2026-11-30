@@ -147,3 +147,71 @@ export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html la
 <div class="MuiAppBar-root"><div class="MuiTabs-root"><div class="MuiTabs-scroller"><div role="tablist">${tabsOf[view].map(([id, label]) =>
   `<button role="tab" id="encounter-event-tab-${id}" aria-selected="${id === view}">${label}</button>`).join('')}</div></div></div></div>
 <main class="MuiBox-root">${view === 'discharge' ? discharge(step) : execution}</main></html>`;
+
+// The saved summary draws the bar in main, then a separate MUI dialog portal when Terminar is pressed.
+const signatureButton = (label, type, variant = 'text') =>
+  `<button type="${type}" class="MuiButtonBase-root MuiButton-root MuiButton-${variant} MuiButton-sizeSmall">${label}</button>`;
+
+export const pendingChangesBar = (question = '¿Desea confirmar los cambios ingresados?') => `
+  <div class="MuiSnackbar-root MuiSnackbar-anchorOriginBottomLeft fixture-pending" role="presentation">
+    <div class="MuiPaper-root MuiSnackbarContent-root" role="alert">
+      <div class="MuiSnackbarContent-message">${question}</div>
+      <div class="MuiSnackbarContent-action"><div class="MuiStack-root">
+        ${signatureButton('Descartar', 'button')}${signatureButton('Terminar', 'button')}
+      </div></div>
+    </div>
+  </div>`;
+
+export const unchangedSections = ['Observaciones de entrega de turno', 'Instrumentos de evaluación', 'Examen físico', 'Signos vitales',
+  'Indicaciones (Reposo)', 'Indicaciones (Régimen)', 'Alertas', 'Indicaciones (Medicamento)', 'Indicaciones (Diluciones)',
+  'Indicaciones (Productos no Farmacológicos)', 'Indicaciones (Indicación Libre)', 'Procedimientos', 'Diagnóstico', 'Solicitud interconsulta',
+  'Órdenes de atención', 'Solicitud de examen', 'Respuesta de interconsulta', 'RAM', 'Alergias', 'Solicitudes de intervención quirúrgica',
+  'Prestaciones', 'Ingresos y Egresos', 'Examen Gíneco Obstétrico', 'Dispositivos invasivos', 'Alta de enfermería', 'Eventos Adversos'];
+
+const signatureGroup = (label, entries) => `<div class="MuiGrid-root MuiGrid-container MuiGrid-grid-xs-12">
+  <div class="MuiGrid-root MuiGrid-grid-xs-3">${label}</div><div class="MuiGrid-root MuiGrid-grid-xs-9">
+    ${entries.map(name => `<p class="MuiTypography-root MuiTypography-body1">${name}</p>`).join('')}
+  </div></div>`;
+
+export const signatureReview = ({modified = ['Evolución'], unchanged = unchangedSections} = {}) => `
+  <div class="MuiDialog-root MuiModal-root fixture-signature" role="presentation">
+    <div class="MuiBackdrop-root" aria-hidden="true"></div>
+    <div class="MuiDialog-container MuiDialog-scrollPaper" role="presentation">
+      <div class="MuiPaper-root MuiDialog-paper MuiDialog-paperScrollPaper MuiDialog-paperFullWidth"
+        role="dialog" tabindex="-1" aria-labelledby="fixture-native-dialog-id">
+        <div class="MuiStack-root fixture-signature-header">
+          <h6 class="MuiTypography-root MuiTypography-h6">Confirmar firma</h6>
+          <p class="MuiTypography-root MuiTypography-body1">Fecha y hora: 15-04-2026, 09:12:35</p>
+        </div>
+        <div class="MuiDialogContent-root">
+          ${signatureGroup('Modificaste:', modified)}${signatureGroup('Mantuviste:', unchanged)}
+        </div>
+        <div class="MuiStack-root fixture-signature-footer"><div class="MuiStack-root">
+          ${signatureButton('Volver', 'reset')}${signatureButton('Firmar', 'submit', 'contained')}
+        </div></div>
+      </div>
+    </div>
+  </div>`;
+
+export const nativeConfirmationStyle = `
+  .fixture-pending {position:fixed;bottom:24px;left:24px;z-index:1400}
+  .fixture-pending .MuiSnackbarContent-root {display:flex;align-items:center;min-width:288px;padding:6px 16px;
+    color:#212121;background:#fff;box-shadow:0 5px 12px rgb(0 0 0 / 24%);border-radius:8px}
+  .MuiSnackbarContent-message {padding:8px 0;font-size:14px;line-height:1.43}
+  .MuiSnackbarContent-action {padding-left:16px;margin-left:auto;margin-right:-8px}
+  .MuiSnackbarContent-action > .MuiStack-root {flex-direction:row;gap:8px}
+  .fixture-pending button:first-child {color:#bf310f}
+  .fixture-signature {position:fixed;inset:0;z-index:1300}
+  .fixture-signature .MuiBackdrop-root {position:absolute;inset:0;background:rgb(0 0 0 / 50%)}
+  .fixture-signature .MuiDialog-container {position:relative;display:flex;align-items:center;justify-content:center;height:100%}
+  .fixture-signature .MuiDialog-paper {display:flex;flex-direction:column;width:calc(100% - 64px);max-width:600px;
+    max-height:calc(100% - 64px);margin:32px;overflow:auto;background:white;border-radius:12px;outline:0;box-shadow:0 12px 26px rgb(0 0 0 / 24%)}
+  .fixture-signature-header {padding:24px}
+  .fixture-signature h6 {margin:0}
+  .fixture-signature .MuiDialogContent-root {flex:1 1 auto;overflow:auto;padding:20px 24px}
+  .fixture-signature .MuiGrid-container + .MuiGrid-container {margin-top:16px}
+  .MuiGrid-grid-xs-3 {width:25%;max-width:25%}
+  .MuiGrid-grid-xs-9 {width:75%;max-width:75%}
+  .fixture-signature-footer {padding:8px 24px 24px}
+  .fixture-signature-footer > .MuiStack-root {flex-direction:row;justify-content:flex-end;gap:8px}
+`;
