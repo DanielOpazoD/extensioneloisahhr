@@ -24,6 +24,11 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     :is(th,td) { text-align:start; vertical-align:baseline; padding:6px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
     thead { background:var(--hhr-ficha-band); }
     time { white-space:nowrap; }
+    :is(th,td):last-child { text-align:end; }
+    .hhr-score-note-link {
+      padding:0; border:0; background:transparent; color:var(--hhr-ficha-action);
+      font:inherit; font-weight:600; text-align:start; text-decoration:underline; cursor:pointer;
+    }
     .hhr-score-flag { display:block; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
     .hhr-score-today {
       display:inline-block; padding-inline:6px; border-radius:var(--hhr-ficha-radius-small);
@@ -31,12 +36,13 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       font-size:var(--hhr-ficha-text-meta); font-weight:600; white-space:nowrap;
     }
   }
-  > button {
-    margin-block-start:8px; min-block-size:var(--hhr-ficha-button); padding-inline:10px;
+  > button, .hhr-score-apply {
+    min-block-size:var(--hhr-ficha-button); padding-inline:10px;
     border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
     color:var(--hhr-ficha-action); background:transparent; font:inherit; font-weight:600; cursor:pointer;
     &:hover { background:var(--hhr-ficha-action-hover); }
   }
+  > button { margin-block-start:8px; }
   > p { margin:0; padding-block-start:8px; color:var(--hhr-ficha-attention-ink); }
 }
 
@@ -49,6 +55,8 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       gap:2px 8px; padding-block:6px; border-block-end:1px solid var(--hhr-ficha-line-soft);
     }
     tbody :is(th,td) { padding:0; border:0; overflow-wrap:anywhere; }
+    tbody td:last-child { grid-column:1 / -1; }
+    tbody td:last-child::before { content:none; }
     tbody td::before {
       display:block; content:attr(data-label) / ''; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta);
     }

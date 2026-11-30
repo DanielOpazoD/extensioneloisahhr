@@ -68,9 +68,11 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
     });
     window.fichaInstrumentRequests = [];
     window.fichaInstrumentResponses = [];
+    window.fichaAppliedInstruments = [];
     let view = theme, instrumentEpisode = encounter;
     const instruments = notes && window.HhrFichaInstruments?.create({
       currentEpisode: () => instrumentEpisode,
+      openInstrument: (id, encId) => { window.fichaAppliedInstruments.push([id, encId]); return ''; },
       readNotes: async (encId, days) => {
         window.fichaInstrumentRequests.push([encId, days]);
         const answer = await (window.fichaInstrumentNotes || notes)[days];

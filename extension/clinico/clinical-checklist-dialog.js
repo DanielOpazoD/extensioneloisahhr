@@ -618,23 +618,16 @@
     });
   }
 
-  function showLoadFailure(form, message) {
-    status(message);
-    const actions = make('div');
-    actions.className = 'hhr-checklist-actions';
-    const link = make('a', 'Abrir HHR');
-    link.href = 'https://hhr-hospitalizados.app/';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    actions.append(
-      link,
-      button('Reintentar', () => {
-        const mode = session?.preferredMode;
-        close();
-        void open(mode);
-      })
-    );
-    form.replaceChildren(actions);
+  function openInstrument(templateId, encounter) {
+    if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
+    if (!enabled) return 'Activa Pautas clínicas en Centro HHR para aplicar el instrumento.';
+    if (!falls?.templateFor(templateId) && !braden?.isBundledBraden(templateId)) return 'La pauta no está disponible.';
+    if (session?.episode === encounter && (session.record || (hasDraft(session) && session.templateId !== templateId))) {
+      return 'Hay otra pauta en curso. Puedes retomarla desde «Acciones de evolución».';
+    }
+    if (dialog?.open || evo.dialogs().some(evo.templateDialog)) return 'Cierra la pauta abierta para continuar.';
+    void open(templateId);
+    return '';
   }
 
   async function open(preferredMode = null) {
@@ -643,13 +636,14 @@
     const nativeDialogs = evo.dialogs();
     if (nativeDialogs.some(evo.templateDialog)) return;
     const nativeEditor = nativeDialogs.find(evo.evolutionDialog);
-    const assessment = preferredMode === 'braden' ? 'braden' : falls?.templateFor(preferredMode)?.id || null;
+    const bradenId = braden?.isBundledBraden(preferredMode) ? preferredMode : null;
+    const assessment = preferredMode === 'braden' || bradenId ? 'braden' : falls?.templateFor(preferredMode)?.id || null;
     if (!session || session.episode !== episode ||
       (!session.record && !hasDraft(session) && session.assessment !== assessment)) {
-      session = { episode, code: 'PT-' + crypto.randomUUID().toUpperCase(), answers: {}, preferredMode, assessment };
+      session = { episode, code: 'PT-' + crypto.randomUUID().toUpperCase(), answers: {}, preferredMode, assessment, templateId: bradenId };
     } else if (!session.record && preferredMode) {
       session.preferredMode = preferredMode;
-      if (!hasDraft(session)) session.templateId = null;
+      if (!hasDraft(session)) session.templateId = bradenId;
     }
     const state = session;
     dialog = make('dialog');
@@ -693,7 +687,7 @@
           insertedReceipt = null;
           close();
           refresh();
-          await open(state.assessment);
+          await open(state.preferredMode);
           return;
         }
         state.catalog = identity;
@@ -716,7 +710,12 @@
     try {
       await syncCatalog(state, surface);
     } catch (error) {
-      if (dialog === surface && current(state)) showLoadFailure(form, error.message);
+      if (dialog !== surface || !current(state)) return;
+      status(error.message);
+      globalThis.HhrChecklistActions.loadFailure(form, () => {
+        close();
+        void open(session?.preferredMode);
+      }, button);
     }
   }
 
@@ -799,4 +798,5 @@
     })
     .catch(() => {});
   window.addEventListener('popstate', refresh);
+  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument });
 })();

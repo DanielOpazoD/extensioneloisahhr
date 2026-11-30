@@ -162,6 +162,7 @@
     if (!embedded && detail && !detail.startsWith(OBSERVATIONS + ' ')) return null;
     return {
       scale: template.title, valuation, ...result,
+      ...(embedded ? { templateId: template.id } : {}),
       nextDate: note.crossedOut || note.archived ? null : nextValuationDate(valuation.date, score.cadence.days),
     };
   }

@@ -227,16 +227,22 @@
       /* The reading edge is paid by the room between an edge column and its neighbour, which keeps its own
          7 px: the columns that are read keep the width they had with a narrower edge. Indicaciones libres
          starts after the width of «Tiempo» instead (see the end of this file). */
-      :is(th,td):first-child:not(:is(dialog,[role=dialog],td,#freeIndicationEntrySection) *) { padding-inline:var(--hhr-round-inset) 1px !important; }
+      :is(th,td):first-child:not(:is(dialog,[role=dialog],td,#freeIndicationEntrySection) *) {
+        padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px !important;
+      }
       :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset) !important; }
     }
     /* Procedimientos, Solicitud interconsulta, Solicitud de examen and Solicitudes de intervención quirúrgica
        with records: the table runs from edge to edge of its card and its first and last cells keep the
        reading edge. What Eloísa puts beside the table, such as a button, keeps that edge too. */
-    :is(#procedureEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection):has(> .MuiCard-root:only-child:not([data-hhr-reading="status-card"])) > .MuiCard-root > .MuiCardContent-root:has(table) {
+    :is(#procedureEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,
+        #operationTheaterRequestEntrySection,#invasiveDeviceEntrySection):has(> .MuiCard-root:only-child:not([data-hhr-reading="status-card"]))
+      > .MuiCard-root > .MuiCardContent-root:has(table) {
       padding-inline:0 !important;
       > :not(table,.MuiTableContainer-root,:has(table)) { box-sizing:border-box; padding-inline:var(--hhr-round-inset); }
-      :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:var(--hhr-round-inset) 1px !important; }
+      :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) {
+        padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px !important;
+      }
       :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset) !important; }
     }
     /* Balance Hídrico: its filter at the height of a line, like the daily form. Each field keeps its
@@ -283,6 +289,12 @@
     :is(#medicationEntrySection,#freeIndicationEntrySection,#diagnosisEntrySection,#procedureOrderEntrySection,#procedureEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) thead th {
       background-color:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); font-size:.75rem; font-weight:600;
     }
+  }
+}
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection table:not(:is(dialog,[role=dialog]) *) :is(th,td):first-child {
+    padding-inline:var(--hhr-ficha-table-text-axis) 1px !important;
   }
 }
 
@@ -925,15 +937,5 @@
       column-gap:var(--hhr-ficha-block-gap); flex-wrap:nowrap; margin:0; inline-size:100%;
       > .MuiGrid-item { flex:1 1 0; max-inline-size:none; min-inline-size:0; padding:0; }
     }
-  }
-}
-
-/* Indicaciones libres reads its indication where Fármacos reads its own, after the days of treatment
-   (27-11-2026, the owner asked for the tables in line). «Tiempo» has one width, and the first column of
-   Indicaciones libres starts after that same width. */
-@media screen {
-  html[data-hhr-ficha-theme="compact"] {
-    :is(#medicationEntrySection,#dilutionEntrySection) table td:first-child[data-hhr-time-cell] { box-sizing:border-box; inline-size:3.75rem; }
-    #freeIndicationEntrySection table:not(:is(dialog,[role=dialog]) *) :is(th,td):first-child { padding-inline:calc(3.75rem + 7px) 1px !important; }
   }
 }

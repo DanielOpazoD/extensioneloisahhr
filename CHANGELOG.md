@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.314
+
+- «Aplicar» abre la pauta correspondiente desde la última columna de Instrumentos de evaluación. El nombre de la escala abre la nota original.
+- Las tablas de ancho completo del Resumen compacto alinean su primera columna de lectura con el nombre de los fármacos. «Indicación» de Procedimientos y sus registros empiezan en esa misma vertical.
+
 ## 0.48.313
 
 - «Instrumentos de evaluación» muestra el nombre y apellido del profesional. La tabla se lee debajo del encabezado de la sección y oculta el bloque de formularios de nutrición aunque contenga registros.

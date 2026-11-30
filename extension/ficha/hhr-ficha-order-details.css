@@ -30,17 +30,17 @@
   }
 }
 
-/* Solicitud de examen on the axes of Indicaciones libres (owner, 29-11-2026: «que se vea más ordenado»). Eloísa gives
-   Indicaciones libres three thirds (33 % each, read on the page 29-11-2026): here the short columns (group, order, its
-   state, date) share the first third, «Examen(es)» starts where «Programación» starts and «Observaciones» where
-   «Solicitante» starts (within 5 px on the page, 29-11-2026: the longest word of a group, an order's tag and the date
-   need their width). Its headings read from the start of their column, as in every table. The repeated «Estado» is
-   not drawn (hhr-ficha-reading-labels.css). Order of Eloísa's columns read on the page 28-11-2026. */
+/* Examen(es) and Observaciones line up with Programación and Solicitante. The exam group reserves the reading
+   gutter while keeping its short names on one line. The repeated Estado stays out of the layout. */
 @media screen and (min-width:1100px) {
+  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection table:not(:is(dialog,[role=dialog],table) *) > thead > tr {
+    > :nth-child(1)[width="33%"] { inline-size:36%; }
+    > :is(:nth-child(2), :nth-child(3))[width="33%"] { inline-size:31%; }
+  }
   html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     > thead > tr {
-      > :nth-child(1) { inline-size:11%; }
-      > :nth-child(2) { inline-size:6%; }
+      > :nth-child(1) { inline-size:14%; }
+      > :nth-child(2) { inline-size:5.5%; }
       > :nth-child(3) { inline-size:8%; }
       > :nth-child(4) { inline-size:7%; }
       > :is(:nth-child(5), :nth-child(6)) { inline-size:33%; }

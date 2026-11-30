@@ -42,9 +42,12 @@ export async function mockSavedChecklistScores(page, worker) {
     await button.evaluate(el => el.remove());
   }
 
-  async function verify(episode, expected, screenshotName, {nursing = true} = {}) {
+  async function verify(episode, expected, screenshotName, {nursing = true, birthDate = '2024-01-01'} = {}) {
     assert.equal(history[episode]?.length, expected.length + 1);
-    await worker.evaluate(history => { globalThis.__checklistHistory = history; }, history);
+    await worker.evaluate(({history, birthDate}) => {
+      globalThis.__checklistHistory = history;
+      globalThis.__checklistBirthDate = birthDate;
+    }, {history, birthDate});
     const chart = chartOrigin + '/dashboard/encounter-list' + (nursing ? '-nurse/' : '/') + episode;
     await page.route(chart, route => route.fulfill({ contentType: 'text/html', body: summaryPage() }));
     await page.goto(chart);
@@ -65,9 +68,22 @@ export async function mockSavedChecklistScores(page, worker) {
     await instrumentsTable.waitFor();
     assert.equal(await instrumentsTable.locator('tbody tr').count(), expected.length);
     if (!nursing) assert.ok(await page.locator('#encounterFormEntry').getByText('Instrumento nativo de prueba').isVisible());
-    assert.deepEqual((await instrumentsTable.locator('tbody tr td:last-child').allTextContents()).sort(),
+    assert.deepEqual((await instrumentsTable.locator('tbody tr td:nth-child(6)').allTextContents()).sort(),
       history[episode].slice(1).map(note => `${note.HCP_FGN} ${note.HCP_FFN}`).sort());
-    await instruments.getByRole('button', { name: 'Ver Scores', exact: true }).click();
+    assert.equal(await instruments.getByRole('button', { name: 'Ver Scores', exact: true }).count(), 0);
+    const application = page.getByRole('dialog', { name: 'Aplicar pauta', exact: true });
+    for (const [scale] of expected) {
+      const apply = instrumentsTable.getByRole('button', { name: 'Aplicar ' + scale, exact: true });
+      await apply.press('Enter');
+      await application.getByRole('heading', { name: scale, exact: true }).waitFor();
+      await application.getByLabel('Fecha de valoración').waitFor();
+      await application.getByRole('button', { name: 'Cerrar', exact: true }).click();
+      assert.ok(await apply.evaluate(button => button === document.activeElement), 'Al cerrar vuelve a «Aplicar» (DEC-033)');
+    }
+    const note = page.getByRole('region', { name: 'Nota de la valoración' });
+    await instrumentsTable.locator('tbody tr').first().getByRole('button', {name:/, nota del /}).click();
+    await note.getByText(history[episode].at(-1).OBE_NOTES, { exact: true }).waitFor();
+    await note.getByRole('button', { name: 'Volver a Scores', exact: true }).click();
     const scores = page.getByRole('table', { name: 'Valoraciones del episodio' });
     await scores.waitFor();
     const rows = scores.locator('tbody tr');
@@ -78,7 +94,6 @@ export async function mockSavedChecklistScores(page, worker) {
       expected.map(row => row.at(-1).split('-').reverse().join('-')));
     const show = rows.first().getByRole('button');
     await show.click();
-    const note = page.getByRole('region', { name: 'Nota de la valoración' });
     await note.getByText(history[episode].at(-1).OBE_NOTES, { exact: true }).waitFor();
     await note.getByRole('button', { name: 'Volver a Scores', exact: true }).click();
     assert.equal(await rows.first().getByRole('button').evaluate(button => document.activeElement === button), true);

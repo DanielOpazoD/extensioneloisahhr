@@ -7,9 +7,12 @@ import { fichaAssets, mountFicha, settle, wideSans } from './ficha-capture-harne
 import { assertFigures, assertPalette, assertQuality, typeScale } from './visual-quality.mjs';
 import { summaryAlerts, summaryDiagnoses, summaryFree, summaryMedications, summaryPage, summaryProcedures, summaryReferrals, summarySurgeries, summaryTests } from './summary-visual-fixture.mjs';
 
-// Each table starts on the edge of its title, but Indicaciones libres, which starts where Fármacos reads its
-// indication, after the days of treatment (27-11-2026); its own check compares the two.
-const edged = ([title, heading, cell, id]) => heading === cell && (title === heading || id === 'freeIndicationEntrySection');
+// Compare the first clinical text in each full-width table with the medication name after «Tiempo».
+const alignedTableStarts = tables => {
+  const medication = tables.find(([, , , id]) => id === 'medicationEntrySection');
+  return Boolean(medication && tables.every(([, heading, cell]) =>
+    Math.abs(heading - medication[1]) <= 1 && Math.abs(cell - medication[1]) <= 1));
+};
 const refresh = async page => {
   // The readers materialize each cut text with Eloísa's own disclosure: one refresh per commit of the host.
   for (let turn = 0; turn < 4; turn++) { await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh'))); await settle(page); }
@@ -107,11 +110,15 @@ const read = page => page.evaluate(() => {
         [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()) && getComputedStyle(el).fontSize !== '0px');
       const firstText = el => { const range = document.createRange(); range.selectNodeContents(el); return range.getClientRects()[0]?.left; };
       const tabled = ['medicationEntrySection', 'freeIndicationEntrySection', 'procedureOrderEntrySection', 'procedureEntrySection', 'referralRequestEntrySection', 'diagnosisTestEntrySection',
-        'operationTheaterRequestEntrySection'].map(id => document.getElementById(id)).filter(section => section.querySelector('thead'));
+        'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection'].map(id => document.getElementById(id)).filter(section => section?.querySelector('thead'));
       const tables = tabled.map(section => {
-        // The reading edge of a cell is where its content box starts: «Tiempo» aligns its days to the right on purpose.
+        // «Tiempo» belongs in the gutter. Compare the main reading column in Fármacos with the first in its peers.
+        const table = section.querySelector('table'), column = section.id === 'medicationEntrySection' ? 1 : 0;
+        const head = table.tHead.rows[0].cells[column], body = table.tBodies[0].rows[0].cells[column];
         const edge = cell => cell.getBoundingClientRect().left + parseFloat(getComputedStyle(cell).paddingLeft);
-        return [...[firstText(section.querySelector('.MuiCardHeader-title')), edge(section.querySelector('thead th')), edge(section.querySelector('tbody td'))].map(Math.round), section.id];
+        const ink = [...body.querySelectorAll('*')].find(el => !el.childElementCount && shown(el) && el.textContent.trim());
+        return [Math.round(firstText(section.querySelector('.MuiCardHeader-title'))), Math.round(edge(head)),
+          Math.round((ink && firstText(ink)) ?? edge(body)), section.id];
       });
       const empty = ['ramEntry', 'allergyEntry', 'noPharmaEntry'].map(id => {
         const card = document.getElementById(id);
@@ -240,7 +247,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(look.sizes.every(size => [11, 12, 13, 15, 16].includes(size)), 'Los tamaños de letra de la vista: ' + look.sizes);
   assert.deepEqual(look.titles, ['15px 600'], 'Cada tarjeta se titula igual');
   assert.deepEqual(look.surfaces, ['8px none'], 'Diagnóstico y las tarjetas bajo la ronda tienen la misma superficie');
-  assert.ok(look.tables.every(edged), 'Cada tabla empieza en el borde de su título: ' + JSON.stringify(look.tables));
+  assert.ok(alignedTableStarts(look.tables), 'Las tablas comparten el eje de lectura de Fármacos (DEC-034): ' + JSON.stringify(look.tables));
   // Under «Sin datos» a section is its name alone: the state is said once by its group.
   void look.empty;
   assert.deepEqual(look.inks, ['rgb(33, 33, 33)', 'rgb(74, 74, 74)', 'rgb(102, 102, 102)'], 'El texto usa las tintas neutras de Eloísa');
@@ -789,7 +796,8 @@ async function verifyShapes(browser, assets) {
   page = await open({procedureList:summaryProcedures, referralList:summaryReferrals, testList:summaryTests, surgeryList:summarySurgeries});
   shown = await read(page);
   assert.equal(shown.look.tables.length, 7, 'Las cuatro secciones dibujan su tabla: ' + shown.look.tables.length);
-  assert.ok(shown.look.tables.every(edged), 'Cada tabla empieza en el borde de su título: ' + JSON.stringify(shown.look.tables));
+  assert.ok(alignedTableStarts(shown.look.tables), 'Procedimientos y las demás tablas empiezan en el mismo eje (DEC-034): ' +
+    JSON.stringify(shown.look.tables));
   assert.ok(shown.look.rhythm.every(([heading, band, cell]) => heading === '12px' && band === shown.look.rhythm[0][1] && cell === shown.look.rhythm[0][2]),
     'Las tablas comparten el tamaño de sus cabeceras y de sus celdas y su banda: ' + JSON.stringify(shown.look.rhythm));
   // As Órdenes de atención (owner, 29-11-2026): states, dates and short values centered; Quirúrgica's headings on one line.
@@ -1038,10 +1046,13 @@ async function verifyShapes(browser, assets) {
     const lines = el => { const range = new Range(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size; };
     return {rows:[...section.querySelectorAll('tbody tr')].map(row => Math.round(box(row).height)), orders:Math.round(box(document.querySelector('#medicationEntrySection tbody tr')).height), head:Math.round(box(section.querySelector('thead tr')).height),
       headings:[...section.querySelectorAll('thead th p')].map(lines), date:lines(section.querySelector('tbody td:nth-child(3) span')), fits:table.scrollWidth <= section.querySelector('.MuiTableContainer-root').clientWidth + 1,
-      size:[getComputedStyle(section.querySelector('thead th')).fontSize, getComputedStyle(section.querySelector('tbody td span')).fontSize === getComputedStyle(document.querySelector('#procedureOrderEntrySection tbody td span')).fontSize], edge:Math.round(box(section.querySelector('thead th p')).left - box(section.querySelector('.MuiCardHeader-title')).left)}; });
-  assert.ok(devices.rows.every(height => height <= devices.orders + 2) && devices.head <= 24 && devices.headings.every(count => count === 1) && devices.date === 1 && devices.fits && devices.edge === 0,
+      size:[getComputedStyle(section.querySelector('thead th')).fontSize, getComputedStyle(section.querySelector('tbody td span')).fontSize === getComputedStyle(document.querySelector('#procedureOrderEntrySection tbody td span')).fontSize]}; });
+  assert.ok(devices.rows.every(height => height <= devices.orders + 2) && devices.head <= 24 && devices.headings.every(count => count === 1) && devices.date === 1 && devices.fits,
     'Dispositivos invasivos se lee como Fármacos: una línea por fila y por encabezado, la fecha con su hora en una línea y la tabla dentro de su tarjeta: ' + JSON.stringify(devices));
   assert.deepEqual(devices.size, ['12px', true], 'con la letra de las demás tablas');
+  const careTables = (await read(page)).look.tables;
+  assert.ok(careTables.some(([, , , id]) => id === 'invasiveDeviceEntrySection') && alignedTableStarts(careTables),
+    'Dispositivos invasivos comparte el eje de la primera columna de Fármacos (DEC-034): ' + JSON.stringify(careTables));
   await assertQuality(page, 'Resumen de la ficha de cuidados', assert);
   await assertPalette(page, 'Resumen de la ficha de cuidados', assert);
   await page.screenshot({path:path.join(directory, '1440-ficha-de-cuidados.png')});
@@ -1049,7 +1060,7 @@ async function verifyShapes(browser, assets) {
   // The older shape of Fármacos, its card straight in its section, without the line of its validator.
   page = await open({nested:false});
   shown = await read(page);
-  assert.ok(shown.roles['fixture-print'] === 'print' && shown.validator === null && shown.look.edges.length === 1 && shown.look.tables.every(edged),
+  assert.ok(shown.roles['fixture-print'] === 'print' && shown.validator === null && shown.look.edges.length === 1 && alignedTableStarts(shown.look.tables),
     'Fármacos sin su segunda sección conserva su forma: ' + JSON.stringify([shown.roles['fixture-print'], shown.look.edges, shown.look.tables]));
   await page.close();
   // Validated: the line names who did it, in the ink of what is read.
