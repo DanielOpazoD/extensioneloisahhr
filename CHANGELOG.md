@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.303
+
+- **Una ficha llega sin saltos** (DEC-022). Eloísa llena el Resumen sección por sección durante 2 o 3 segundos, y cada llegada movía lo que ya se leía. En tu página se midieron Alertas 235 px más abajo, Signos vitales 192 px y las tarjetas vacías 800 px más arriba, con un puntaje de desplazamiento (CLS) de 0,77.
+  - Ahora, en la primera carga de cada ficha en escritorio, la ronda se arma igual que antes pero no se dibuja.
+  - Mientras tanto se ve una forma quieta del Resumen: tarjetas blancas en el lugar del diagnóstico, la nota, la entrega de turno, las alertas, los signos y los cuidados.
+  - Cuando no queda ningún marcador de Eloísa y la ronda lleva 300 ms sin cambiar, se dibuja entera de una vez. Si Eloísa tarda más de 3 s, se dibuja como esté.
+  - Volver a una ficha ya cargada no espera. En una ventana angosta la carga sigue como antes.
+
 ## 0.48.302
 
 - **Una sola escala tipográfica** (DEC-021): todo texto de la ficha usa un tamaño de la vista (11, 12, 13, 15 o 16 px) y uno de sus dos pesos (400 o 600). Se corrigieron las excepciones encontradas en la página real:

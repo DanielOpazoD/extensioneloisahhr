@@ -585,3 +585,47 @@ it('reads empty signs and a wrapped empty Instrumentos under «Sin datos»', () 
   expect(main.innerHTML).toBe(marked);
   expect(original).not.toBe(marked);
 });
+
+it('a ficha that opens loading is drawn once it is still, never piece by piece (owner, 29-11-2026; DEC-022)', () => {
+  vi.useFakeTimers();
+  try {
+    const loading = '<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>';
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' + slot('shiftChangeEntrySection','<input>') +
+      slot('observationEntrySection','Evolución') + '<div class="MuiGrid-item" id="waiting">' + loading + '</div></div></main>';
+    const main = document.querySelector('main');
+    layout.refresh(main);
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    // Still loading after a second: the round waits.
+    vi.advanceTimersByTime(1000);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    // The last section arrives: the round is drawn once it has not changed for 300 ms.
+    main.querySelector('#waiting').innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root">Sin registros</div></div>';
+    layout.refresh(main);
+    vi.advanceTimersByTime(200);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
+    // Drawn, it never waits again for this ficha.
+    main.querySelector('#waiting').innerHTML = loading;
+    layout.refresh(main);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('a ficha still loading after three seconds is drawn as it is', () => {
+  vi.useFakeTimers();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' + slot('shiftChangeEntrySection','<input>') + slot('observationEntrySection','Evolución') +
+      '<div class="MuiGrid-item"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div></div></main>';
+    const main = document.querySelector('main');
+    layout.refresh(main);
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    vi.advanceTimersByTime(3100);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});

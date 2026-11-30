@@ -307,8 +307,41 @@
   // Sibling cards belong to React. Keep them in place on the lines of a shared CSS grid: the
   // note with the handoff and the alerts beside it, the signs, the care instructions with the
   // empty requests. Cards that share a line and a column stack by their intrinsic heights.
+  // A ficha arrives without jumps (owner, 29-11-2026). Eloísa fills the Resumen section by section over two or three
+  // seconds, and each arrival moved what was already drawn (measured on the page 29-11-2026: alerts 235 px down, the
+  // signs 192, the empty sections 800 up). The first time a ficha opens loading, its round is laid out as always but
+  // not drawn: a still shape of the Resumen holds its place until no placeholder of Eloísa is left and the round has
+  // not changed for STILL ms, or ARRIVAL_MOST ms have passed. Then all of it is drawn at once, where it stays.
+  const ARRIVING = 'data-hhr-round-arriving', STILL = 300, ARRIVAL_MOST = 3000;
+  const LOADING = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   function create() {
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
+    let arrival = null;
+    function arrive(main, round) {
+      if (!round || arrival?.round !== round || arrival.page !== location.pathname) {
+        if (arrival) { clearTimeout(arrival.timer); arrival.round.removeAttribute(ARRIVING); }
+        // Only a ficha that opens loading waits: one already drawn (a return, another tab) is shown as it is.
+        arrival = round ? { round, main, page:location.pathname, since:Date.now(), shape:'', still:0, done:!main.querySelector(LOADING) } : null;
+        if (!arrival || arrival.done) return;
+        round.setAttribute(ARRIVING, '');
+      }
+      if (arrival.done) return;
+      clearTimeout(arrival.timer);
+      const look = () => {
+        const { round: held, main: page } = arrival;
+        const loading = Boolean(page.querySelector(LOADING));
+        const shape = loading + ' ' + held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
+        const now = Date.now();
+        if (shape !== arrival.shape) { arrival.shape = shape; arrival.still = now; }
+        if ((!loading && now - arrival.still >= STILL) || now - arrival.since >= ARRIVAL_MOST) {
+          arrival.done = true;
+          held.removeAttribute(ARRIVING);
+          return;
+        }
+        arrival.timer = setTimeout(look, 60);
+      };
+      look();
+    }
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     // Updating margins does not resize the observed border boxes. Repack before paint.
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(pack) : null;
@@ -487,6 +520,7 @@
       for (const el of previous.keys()) if (!next.has(el)) el.removeAttribute(attribute);
       for (const [el, value] of next) if (previous.get(el) !== value) el.setAttribute(attribute, value);
       hold(next);
+      arrive(main, [...next].find(([, role]) => role === 'frame')?.[0] || null);
       const changed = previous.size !== next.size || [...next].some(([el, role]) => previous.get(el) !== role);
       previous = next;
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
