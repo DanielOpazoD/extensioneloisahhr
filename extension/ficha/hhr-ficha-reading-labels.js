@@ -528,8 +528,10 @@
           if (text === 'leer más' || text === 'leer menos') {
             // An alert and a handoff are read whole (the owner asked, 27-11-2026): Eloísa's own «Leer más»
             // opens each once, for the text it cuts, and its way back is not drawn.
-            // So is a diagnosis (owner, 28-11-2026): the whole of it, without its arrow.
-            const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection');
+            // So is a diagnosis (owner, 28-11-2026): the whole of it, without its arrow. And an indication of Indicaciones
+            // libres or of Fármacos (owner, 29-11-2026: «muestra todo el texto completo», no «Ver más»).
+            const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
+              '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection');
             const cut = button.parentElement?.parentElement?.textContent.trim();
             if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut) {
               opened.set(button, cut);

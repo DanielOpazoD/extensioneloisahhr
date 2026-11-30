@@ -957,13 +957,8 @@ const verifyLists = async (context, origin, worker) => {
           assert.equal(await chart.getAttribute('href'), route.pathname + '/' + (2000 + total) + (referral ? '/?referralGuid=demo' : ''));
           assert.ok(await chart.locator('.hhr-rongorongo-icon').evaluate(icon =>
             getComputedStyle(icon).maskImage.startsWith('url("data:image/png;base64,')));
-          // «Agregar evolución» beside the ficha: the same ficha, asked to open Eloísa's editor (owner, 28-11-2026).
-          const add = rows.last().getByRole('link', { name: 'Agregar evolución' });
-          assert.equal(await rows.locator('[data-hhr-add-evolution]').count(), total);
-          assert.equal(await add.getAttribute('href'), await chart.getAttribute('href') + '#hhr-agregar-evolucion');
-          const [addBox, chartBox] = await Promise.all([add.boundingBox(), chart.boundingBox()]);
-          assert.ok(addBox.width >= 32 && addBox.height >= 32 && Math.abs(addBox.y - chartBox.y) < 2 && addBox.x < chartBox.x,
-            'Agregar evolución va en la línea de la ficha, antes de su icono: ' + JSON.stringify([addBox, chartBox]));
+          // No «Agregar evolución» beside the ficha (the owner took it away, 29-11-2026).
+          assert.equal(await rows.locator('[data-hhr-add-evolution]').count(), 0);
         } else {
           assert.equal(await chartLinks.count(), 0);
           await rows.last().getByRole('button', { name: 'Abrir ficha' }).click();

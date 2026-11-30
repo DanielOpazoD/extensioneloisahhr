@@ -599,10 +599,10 @@ it('a ficha that opens loading is drawn once it is still, never piece by piece (
     // Still loading after a second: the round waits.
     vi.advanceTimersByTime(1000);
     expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
-    // The last section arrives: the round is drawn once it has not changed for 300 ms.
+    // The last section arrives: the round is drawn once it has not changed for 200 ms.
     main.querySelector('#waiting').innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root">Sin registros</div></div>';
     layout.refresh(main);
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(120);
     expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
     vi.advanceTimersByTime(200);
     expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
@@ -615,7 +615,7 @@ it('a ficha that opens loading is drawn once it is still, never piece by piece (
   }
 });
 
-it('a ficha still loading after three seconds is drawn as it is', () => {
+it('a ficha still loading after two seconds and a half is drawn as it is', () => {
   vi.useFakeTimers();
   try {
     document.body.innerHTML = '<main><div class="MuiGrid-container">' + slot('shiftChangeEntrySection','<input>') + slot('observationEntrySection','Evolución') +
@@ -623,7 +623,7 @@ it('a ficha still loading after three seconds is drawn as it is', () => {
     const main = document.querySelector('main');
     layout.refresh(main);
     const frame = main.querySelector('[data-hhr-round="frame"]');
-    vi.advanceTimersByTime(3100);
+    vi.advanceTimersByTime(2600);
     expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
   } finally {
     vi.useRealTimers();

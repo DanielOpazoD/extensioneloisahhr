@@ -58,12 +58,12 @@
   const historyNavigation = globalThis.HhrHistoryDateNavigation?.create({
     onNoveltyUnavailable: () => showPageNotice('No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }),
   });
-  let fichaTheme = null; const evolutionShortcut = globalThis.HhrEvolutionShortcut.create({onUnavailable: (...notice) => showPageNotice(...notice)});
+  let fichaTheme = null;
   const evolutionAuthors = globalThis.HhrFichaEvolutionAuthors.create({
     readNotes: (encId, lookbackDays) => sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays }),
   });
   const nativePresentation = globalThis.HhrNativeFichaPresentation?.create();
-  // Ejecución de cuidados read by hour: ficha/hhr-care-execution.js.
+  // Ejecución de cuidados as Eloísa lays it out, in the type of the view: ficha/hhr-care-execution.js.
   const careExecution = globalThis.HhrCareExecution.create();
   const viewSwitch = globalThis.HhrViewSwitch.mount();
   const patientSwitcher = globalThis.HhrFichaPatientSwitcher?.create({
@@ -833,7 +833,7 @@
     const encId = helper.resolveEncounterId(window.location.href);
     // Until the saved view is known the page keeps the one it opened with.
     if (fichaTheme !== null) nativePresentation?.refresh(encId, fichaTheme);
-    historyNavigation?.refresh(encId); evolutionShortcut.refresh(encId);
+    historyNavigation?.refresh(encId);
     evolutionAuthors.refresh(fichaTheme === 'compact' ? encId : null);
     patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
     worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
@@ -993,7 +993,7 @@
       () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
         .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
       () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
-      () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage), () => evolutionShortcut.dispose(),
+      () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
       () => connectionCenterRuntime.dispose(), stopTheme, () => textObserver.disconnect(), // A superseded copy leaves the marks: the newer one set them too.
       ...(superseded ? [] : [() => evolutionAuthors.clear(), () => patientSwitcher?.clear(), () => historyNavigation?.dispose(),
         () => viewSwitch.dispose(), () => nativePresentation?.dispose(), () => careExecution.clear(), () => worklistPresentation?.dispose()]),

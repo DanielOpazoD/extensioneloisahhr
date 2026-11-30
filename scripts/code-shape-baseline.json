@@ -153,7 +153,7 @@
   "has": 15
  },
  "ficha/hhr-ficha-loading.css": {
-  "wide": 4,
+  "wide": 3,
   "important": 8,
   "has": 11
  },
@@ -184,7 +184,7 @@
  },
  "ficha/hhr-ficha-round-layout.css": {
   "wide": 9,
-  "important": 38,
+  "important": 39,
   "fakeIds": 4,
   "has": 26
  },

@@ -311,8 +311,9 @@
   // seconds, and each arrival moved what was already drawn (measured on the page 29-11-2026: alerts 235 px down, the
   // signs 192, the empty sections 800 up). The first time a ficha opens loading, its round is laid out as always but
   // not drawn: a still shape of the Resumen holds its place until no placeholder of Eloísa is left and the round has
-  // not changed for STILL ms, or ARRIVAL_MOST ms have passed. Then all of it is drawn at once, where it stays.
-  const ARRIVING = 'data-hhr-round-arriving', STILL = 300, ARRIVAL_MOST = 3000;
+  // not changed for STILL ms, or ARRIVAL_MOST ms have passed (2.5 s: the owner found 3 s long). Then all of it is drawn
+  // at once, where it stays.
+  const ARRIVING = 'data-hhr-round-arriving', STILL = 200, ARRIVAL_MOST = 2500;
   const LOADING = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   function create() {
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;

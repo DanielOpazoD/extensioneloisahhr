@@ -310,7 +310,9 @@
       }
       /* A brief note, without Eloísa's «Leer más», has no lines to keep: its card still ends where the
          cards beside it end, one lower edge for the block. The script gives the least those cards need. */
-      > [data-hhr-round="note"] #evolution.MuiCard-root { box-sizing:border-box; min-block-size:var(--hhr-round-floor,0px); align-content:start; }
+      /* Against the forced min-height:0 every card of the round takes (line 20): a brief note must reach the floor.
+         Removed by the measure of 29-11-2026 (its pages hold long notes) and seen on the real page by the owner. */
+      > [data-hhr-round="note"] #evolution.MuiCard-root { box-sizing:border-box; min-block-size:var(--hhr-round-floor,0px) !important; align-content:start; }
       /* The alerts take the height the handoff leaves beside the note, and never less than their own list
          needs, up to some six alerts: a brief note does not cut the list in the middle of an alert. Beyond
          that the list scrolls inside, and their switches stay in view at the end. */

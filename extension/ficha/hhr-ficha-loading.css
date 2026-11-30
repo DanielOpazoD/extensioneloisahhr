@@ -83,23 +83,26 @@
 
 /* The first arrival of a ficha (owner, 29-11-2026; ficha/hhr-ficha-round-layout.js): while Eloísa fills it, the round is
    laid out but not drawn, and a still shape of the Resumen keeps its place: the diagnosis, the note with the handoff
-   and the alerts beside it, the signs and the care instructions. Nothing in it moves, not even a breath: it is the
-   still place of what comes. Drawn at once when the round is still. On the desk, where the round has its columns:
-   narrower, the Resumen is one column and keeps its loading as it was. Each block is a rounded rectangle of its own size,
-   white as a card on the page. */
+   and the alerts beside it, the signs and the care instructions. The blocks never move; a soft light crosses them,
+   so that the wait reads as on its way (owner, 29-11-2026), never for whoever asks for less motion. Drawn at once
+   when the round is still. On the desk, where the round has its columns: narrower, the Resumen is one column and keeps
+   its loading as it was. Each block is a rounded rectangle of its own size, cut from the light by a mask. */
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-arriving] {
-    --hhr-arrival-block:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='8' fill='%23fff'/%3E%3C/svg%3E");
-    /* Drawn as the round's own background: its ::before is the heading of the sections without data. */
+    --hhr-arrival-block:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='8'/%3E%3C/svg%3E");
+    /* Drawn on the round itself: its ::before is the heading of the sections without data. */
     min-block-size:800px;
-    background:
+    background:linear-gradient(100deg, #fff 40%, #e6eeeb 50%, #fff 60%) 100% 0 / 260% 100% no-repeat #fff;
+    mask:
       var(--hhr-arrival-block) 0 0 / 100% 76px,
       var(--hhr-arrival-block) 0 88px / calc(58% - 6px) 540px,
       var(--hhr-arrival-block) right 0 top 88px / calc(42% - 6px) 264px,
       var(--hhr-arrival-block) right 0 top 364px / calc(42% - 6px) 264px,
       var(--hhr-arrival-block) 0 640px / calc(50% - 6px) 160px,
       var(--hhr-arrival-block) right 0 top 640px / calc(50% - 6px) 160px;
-    background-repeat:no-repeat;
+    mask-repeat:no-repeat;
     > *, &::before, &::after { visibility:hidden; }
+    @media (prefers-reduced-motion:no-preference) { animation:hhr-arrival-light 1.6s ease-in-out infinite; }
   }
 }
+@keyframes hhr-arrival-light { from { background-position:100% 0; } to { background-position:0 0; } }
