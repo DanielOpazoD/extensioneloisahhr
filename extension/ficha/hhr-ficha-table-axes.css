@@ -42,6 +42,19 @@
   }
 }
 
+/* One line (owner, 29-11-2026): two greys of the view, the line around a block and the softer one between the rows
+   of a card. The rows of a table take the soft one, as the entries of the handoff and of the alerts (Eloísa's tables
+   drew MUI's own #e0e0e0). The last row draws none: its line read as a second edge, 6 to 9 px above the card's.
+   The surface that holds a table (a Paper of 12 px) takes the corner of the card, so the band of its headings ends in
+   the corner of every card. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [id$="EntrySection"] table:not(:is(dialog, [role=dialog], table) *) > tbody > tr {
+    > td { border-block-end-color:var(--hhr-ficha-line-soft); }
+    &:last-child > td { border-block-end-style:none; }
+  }
+  html[data-hhr-ficha-theme="compact"] [id$="EntrySection"] .MuiPaper-root:not([id]) { border-radius:var(--hhr-ficha-radius); }
+}
+
 /* One rhythm (owner, 29-11-2026): a card's title starts 8 px under its edge and its last line ends 8 px above it, in
    Diagnóstico, Signos vitales, Fármacos, Indicaciones libres (hhr-ficha-themes.css), Balance hídrico and here, the care
    orders with records, which had their title 2 px under the edge. */

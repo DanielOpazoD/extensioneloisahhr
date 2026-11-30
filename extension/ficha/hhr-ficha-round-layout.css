@@ -129,7 +129,7 @@
         box-sizing:border-box; min-width:0; width:100%; max-width:100%;
       }
       [data-hhr-round="before"] { order:-3; }
-      --hhr-round-edge:#d6e2dd;
+      --hhr-round-edge:var(--hhr-ficha-line);
       /* The lines of the round, from the top: the diagnosis, where the Tab key can follow what is seen;
          the note with the handoff and the alerts beside it; the signs across the page; and the care
          instructions with the requests without records. Without signs the last line closes up. */
@@ -432,7 +432,7 @@
           background:#fff; border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
           > .MuiGrid-item {
             flex:1 1 auto !important; width:auto !important; min-width:0;
-            margin-inline-start:-1px; border-inline-start:1px solid #dce5e2;
+            margin-inline-start:-1px; border-inline-start:1px solid var(--hhr-ficha-line);
             &:has([data-hhr-round="care-empty"]) { flex-grow:0; }
           }
         }
@@ -490,7 +490,7 @@
           :is([data-hhr-round="care-label"],[data-hhr-round="care-placeholder"]) { display:none; }
           [data-hhr-round="care-observation"]::before { content:' · ' / ''; color:var(--hhr-ficha-muted); }
         }
-        :is([data-hhr-round="care-row"],[data-hhr-round="care-card"]) { border-block-start:1px solid #dce5e2; }
+        :is([data-hhr-round="care-row"],[data-hhr-round="care-card"]) { border-block-start:1px solid var(--hhr-ficha-line); }
       }
     }
   }

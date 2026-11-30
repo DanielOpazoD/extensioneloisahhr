@@ -531,6 +531,17 @@ async function verifySummary(page, width, native, off, sans) {
     .map(el => { const range = new Range(); range.selectNodeContents(el); return [getComputedStyle(el, '::after').content, Math.round(range.getBoundingClientRect().width), el.closest('[id]')?.id, getComputedStyle(el).fontSize, el.children.length]; }));
   assert.ok(empties.length > 0 && empties.every(([says, width]) => ['"Sin registros" / ""', 'none'].includes(says) && width === 0),
     'Una tarjeta vacía dice «Sin registros», sin la frase de Eloísa a la vista: ' + JSON.stringify(empties));
+  // One line, one corner, no shadow in the round (owner, 29-11-2026): the rows of a table take the soft grey and the
+  // last one draws none; the surface of a table takes the corner of its card; no card of the round casts a shadow.
+  const audit = await page.evaluate(() => {
+    const tables = [...document.querySelectorAll('[id$="EntrySection"] table')].filter(table => table.getClientRects().length && !table.closest('dialog,[role=dialog]'));
+    const rows = tables.flatMap(table => [...table.tBodies[0].rows].map((row, at, all) => [at === all.length - 1, getComputedStyle(row.cells[0]).borderBottomStyle, getComputedStyle(row.cells[0]).borderBottomColor]));
+    const corners = [...document.querySelectorAll('[id$="EntrySection"] .MuiPaper-root:not([id])')].filter(el => el.getClientRects().length).map(el => getComputedStyle(el).borderTopLeftRadius);
+    const shadows = [...document.querySelectorAll('[data-hhr-round="frame"] :is(.MuiPaper-root,.MuiCard-root,section)')].filter(el => el.getClientRects().length && getComputedStyle(el).boxShadow !== 'none').map(el => el.id || el.className.slice(0, 30));
+    return {rows:[...new Set(rows.map(row => row.join(' ')))], corners:[...new Set(corners)], shadows};
+  });
+  assert.ok(audit.rows.every(row => /^true none/.test(row) || /^false (solid|none) rgb\(225, 233, 230\)$/.test(row)) && audit.corners.every(corner => corner === '8px') && !audit.shadows.length,
+    'Una línea, una esquina y sin sombras en la ronda: ' + JSON.stringify(audit));
   // A long card folds to its title and how many it holds (owner, 29-11-2026), and opens again.
   const folding = () => page.evaluate(() => { const section = document.querySelector('#freeIndicationEntrySection'), title = section.querySelector('[data-hhr-fold-title]');
     return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role')]; });

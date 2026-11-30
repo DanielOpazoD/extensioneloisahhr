@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.299
+
+- **Una línea, una esquina, sin sombras.** Auditoría de la ficha:
+  - Las filas de las tablas usan el mismo gris suave que las filas de la entrega de turno y de Alertas. Antes usaban el gris propio de MUI.
+  - La última fila de una tabla ya no dibuja línea: se leía como un segundo borde, 6 a 9 px por encima del de la tarjeta.
+  - Las superficies que contienen las tablas tenían esquinas de 12 px y recortaban la banda de encabezados. Ahora usan la esquina de 8 px de toda tarjeta.
+  - Los grises sueltos de la ronda (#d6e2dd, #d6e4df y #dce5e2 escrito a mano) pasan a los dos grises de la vista.
+  - Dentro de la ronda no hay sombras, y una verificación nueva lo cuida.
+
 ## 0.48.298
 
 - **Las fechas de las tablas dicen hace cuánto,** como las alertas y las firmas (DEC-007): «hoy», «ayer», «hace 16 d»; las futuras, «mañana» o «en 3 d». La fecha exacta aparece al pasar el mouse. Una fecha a 100 días o más conserva sus cifras, porque «hace 400 d» dice menos que la fecha.
