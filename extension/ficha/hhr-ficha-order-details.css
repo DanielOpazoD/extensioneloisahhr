@@ -12,7 +12,7 @@
       box-shadow:none; margin-inline-start:6px; padding:0 4px;
       height:auto; min-height:0; font:600 .75rem/1.35 var(--hhr-ficha-sans);
       > .MuiChip-label { padding:0; }
-      &:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
     /* A marker follows the last word of its name, as a word of the same line. As a column of its own
        beside the name it took the room of the name and broke a long one into one more line. */

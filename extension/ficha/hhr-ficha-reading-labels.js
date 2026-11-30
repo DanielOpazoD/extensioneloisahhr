@@ -24,6 +24,8 @@
   }
   // States that ask for something: a suspended, cancelled or refused order, or one still waiting for its validation.
   const STATE_ATTENTION = /^(?:suspendid|anulad|rechazad|cancelad|pendiente|sin validar)/i;
+  // A date (13-11-2026) or an order number (31846) of a table: a name made of figures.
+  const FIGURE_NAME = /^(?:\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4,})$/;
   // How long ago, as Eloísa writes it («2 horas», «1 hora», «35 minutos», «3 días», «4h»): «hace 2 h», «hace 35 min», «hace 3 d».
   const ageUnits = { min:'min', minuto:'min', minutos:'min', h:'h', hr:'h', hrs:'h', hora:'h', horas:'h', d:'d', 'día':'d', dia:'d', 'días':'d', dias:'d' };
   function age(text) {
@@ -387,6 +389,12 @@
           if (repeated >= 0 && table.closest('#diagnosisTestEntrySection')) {
             label(heads[repeated], 'data-hhr-column-repeat', '');
             for (const row of table.tBodies[0]?.rows || []) if (row.cells.length === heads.length) label(row.cells[repeated], 'data-hhr-column-repeat', '');
+          }
+          // A date or an order number is a name, not a quantity: it reads with its own widths (hhr-ficha-themes.css).
+          for (const row of table.tBodies[0]?.rows || []) for (const cell of row.cells) {
+            let leaf = cell;
+            while (leaf.children.length === 1) leaf = leaf.firstElementChild;
+            if (!leaf.children.length && FIGURE_NAME.test(leaf.textContent.trim())) label(leaf, 'data-hhr-figure', '');
           }
           for (const row of table.tBodies[0]?.rows || []) for (const at of columns) {
             const cell = row.cells[at];
