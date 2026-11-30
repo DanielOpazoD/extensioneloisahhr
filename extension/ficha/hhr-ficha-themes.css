@@ -854,6 +854,12 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is(main, #menu-app-bar-element, [data-hhr-patient-switcher]) { font-variant-numeric:tabular-nums; }
   html[data-hhr-ficha-theme="compact"] main [data-hhr-figure] { font-variant-numeric:proportional-nums; letter-spacing:0; }
+  /* A date of a table says how long ago, as every age of the ficha (owner, 29-11-2026; DEC-007): «hace 16 d», at the
+     size of an age. The date stays in the page and on hover. */
+  html[data-hhr-ficha-theme="compact"] main [data-hhr-figure][data-hhr-date-age] {
+    font-size:0; white-space:nowrap;
+    &::after { content:attr(data-hhr-date-age) / ''; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+  }
 }
 
 /* One way of showing where the keyboard is (owner, 29-11-2026): the green ring of the view on everything that can be

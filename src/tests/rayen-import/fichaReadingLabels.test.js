@@ -637,3 +637,42 @@ it('una fecha o un número de orden de una tabla se marca como nombre hecho de c
     main.remove();
   }
 });
+
+it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; lejana, conserva sus cifras (DEC-007)', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-29T15:00:00Z'), toFake: ['Date'] });
+  const main = document.createElement('main');
+  const dates = ['29-11-2026', '28-11-2026', '13-11-2026', '01-12-2026', '30-11-2026', '15-04-2026'];
+  main.innerHTML = '<section id="diagnosisTestEntrySection"><table><thead><tr><th>Fecha solicitud</th></tr></thead><tbody>' +
+    dates.map(date => '<tr><td><span>' + date + '</span></td></tr>').join('') + '</tbody></table></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    const spans = [...main.querySelectorAll('tbody span')];
+    expect(spans.map(span => span.getAttribute('data-hhr-date-age'))).toEqual(['hoy', 'ayer', 'hace 16 d', 'en 2 d', 'mañana', null]);
+    expect(spans.map(span => span.title)).toEqual([...dates.slice(0, 5), '']);
+    labels.clear();
+    expect(main.querySelector('[data-hhr-date-age],[title]')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+    vi.useRealTimers();
+  }
+});
+
+it('un antimicrobiano dice sus días de tratamiento, el número de «Tiempo» de su fila', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<table><tbody><tr><td><div data-hhr-reading="time-symbol"><span>12</span></div></td>' +
+    '<td><div class="MuiChip-root" data-hhr-reading="order-marker-antimicrobial"><span class="MuiChip-label">Antimic.</span></div></td></tr></tbody></table>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    expect(main.querySelector('.MuiChip-label').getAttribute('data-hhr-atb-days')).toBe('12');
+    labels.clear();
+    expect(main.querySelector('[data-hhr-atb-days]')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});

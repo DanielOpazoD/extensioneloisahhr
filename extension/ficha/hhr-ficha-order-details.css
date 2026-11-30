@@ -26,6 +26,8 @@
     [data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
       font-size:0;
       &::after { content:'ATB' / ''; font-size:var(--hhr-ficha-text-tag, .6875rem); }
+      /* With its days of treatment, the number «Tiempo» gives its row (owner, 29-11-2026): «ATB · 12 d». */
+      &[data-hhr-atb-days]::after { content:'ATB · ' attr(data-hhr-atb-days) '\a0 d' / ''; }
     }
   }
 }

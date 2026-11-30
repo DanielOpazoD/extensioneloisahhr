@@ -17,6 +17,16 @@
   // day is the one of Pacific/Easter. The exact date stays on hover.
   const hospitalDay = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' });
   const dayOf = instant => hospitalDay.formatToParts(instant).filter(part => /^(?:day|month|year)$/.test(part.type)).map(part => part.value).join('-');
+  // A date of a table read from the hospital's today (owner, 29-11-2026; DEC-007): «hoy», «ayer», «hace 16 d»; ahead,
+  // «mañana», «en 3 d». A date a hundred days or more away keeps its figures: «hace 400 d» says less than the date.
+  const DATE_FIGURES = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/;
+  function dateAge(text, now = Date.now()) {
+    const parts = DATE_FIGURES.exec(text), today = DATE_FIGURES.exec(dayOf(now));
+    if (!parts || !today) return null;
+    const days = Math.round((Date.UTC(today[3], today[2] - 1, today[1]) - Date.UTC(parts[3], parts[2] - 1, parts[1])) / 864e5);
+    if (Math.abs(days) >= 100) return null;
+    return days === 0 ? 'hoy' : days === 1 ? 'ayer' : days === -1 ? 'mañana' : days > 0 ? 'hace ' + days + ' d' : 'en ' + -days + ' d';
+  }
   function dayWord(date, now = Date.now()) {
     const day = date.replace(/\//g, '-');
     if (day === dayOf(now)) return 'hoy';
@@ -394,7 +404,14 @@
           for (const row of table.tBodies[0]?.rows || []) for (const cell of row.cells) {
             let leaf = cell;
             while (leaf.children.length === 1) leaf = leaf.firstElementChild;
-            if (!leaf.children.length && FIGURE_NAME.test(leaf.textContent.trim())) label(leaf, 'data-hhr-figure', '');
+            const figures = leaf.children.length ? '' : leaf.textContent.trim();
+            if (!FIGURE_NAME.test(figures)) continue;
+            label(leaf, 'data-hhr-figure', '');
+            // A date says how long ago, with the date itself on hover (DEC-007).
+            const said = dateAge(figures);
+            if (!said) continue;
+            label(leaf, 'data-hhr-date-age', said);
+            if (!source(leaf, 'title')) label(leaf, 'title', figures);
           }
           for (const row of table.tBodies[0]?.rows || []) for (const at of columns) {
             const cell = row.cells[at];
@@ -430,6 +447,13 @@
           // A card with entries carries its flag beside its title (hhr-ficha-reading-labels.css).
           const card = row.closest('[id$="EntrySection"] > .MuiCard-root');
           if (card) label(card, 'data-hhr-entries', '');
+        }
+        // An antimicrobial says how many days of treatment it has (owner, 29-11-2026): the number of «Tiempo» of its row,
+        // as that column says it («12 d»). The chip keeps Eloísa's word for a screen reader.
+        for (const chip of main.querySelectorAll('[data-hhr-reading="order-marker-antimicrobial"]')) {
+          const days = chip.closest('tr')?.querySelector('[data-hhr-reading^="time-symbol"]')?.textContent.trim();
+          const word = chip.querySelector('.MuiChip-label');
+          if (word && /^\d{1,4}$/.test(days || '')) label(word, 'data-hhr-atb-days', String(Number(days)));
         }
         // An entry says how long ago it was written in the words of every age of the ficha.
         for (const row of entryRows) {
