@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
-import { otherViewPage } from './other-views-visual-fixture.mjs';
+import { dischargeDialog, otherViewPage } from './other-views-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
 
 // What makes a view read like the summary, measured as it is painted.
@@ -25,6 +25,7 @@ const read = page => page.evaluate(() => {
     upper:[...main.querySelectorAll('*')].filter(el => shown(el) && look(el).textTransform === 'uppercase').length,
     labels:[...main.querySelectorAll('.MuiInputLabel-root')].filter(shown).map(label => {
       const field = label.parentElement.querySelector('.MuiOutlinedInput-root'); const a = box(label), b = box(field);
+      if (main.getAttribute('data-hhr-ficha-view') === 'discharge') return a.bottom <= b.top && a.left === b.left;
       return a.top >= b.top - 10 && a.bottom <= b.bottom + 2 && a.left >= b.left;
     })};
 });
@@ -41,6 +42,14 @@ async function verify(page, view) {
   assert.ok(shown.fields.every(height => height <= 34), `${name}: los campos tienen la altura de una línea: ` + shown.fields);
   assert.ok(shown.labels.every(Boolean), `${name}: el nombre de cada campo queda sobre su campo: ` + JSON.stringify(shown.labels));
   if (view === 'care-plan-execute') assert.deepEqual(shown.cells, ['13px'], 'Ejecución de cuidados: las celdas a la letra del Resumen: ' + shown.cells);
+  else {
+    assert.equal(await page.getByRole('checkbox', {name:'Traslado en ambulancia*'}).count(), 1, 'El interruptor conserva su etiqueta');
+    assert.equal(await page.locator('main').getByText('Traslado en ambulancia*', {exact:true}).evaluateAll(labels =>
+      labels.filter(label => label.getClientRects().length).length), 1, 'El traslado se rotula una sola vez (DEC-035)');
+    const transport = page.getByRole('checkbox', {name:'Traslado en ambulancia*'});
+    await transport.press('Space');
+    assert.ok(await transport.isChecked(), 'El interruptor original responde al teclado');
+  }
   await assertQuality(page, name, assert);
   await assertPalette(page, name, assert);
   // Outside the compact view, Eloísa's look comes back.
@@ -48,6 +57,71 @@ async function verify(page, view) {
   await settle(page);
   const native = await read(page);
   assert.ok(native.view === null && native.corners.includes('12px'), `${name}: al desactivar la vista vuelve el aspecto de Eloísa`);
+}
+
+async function captureDischarge(browser, assets, directory, verifyWorktree) {
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({viewport:{width, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
+    await page.setContent(otherViewPage('discharge', {step:1}));
+    await settle(page);
+    await mountFicha(page, assets, {});
+    await settle(page);
+    await page.screenshot({path:path.join(directory, width + '-alta-tratamiento.png'), fullPage:true});
+    if (verifyWorktree) {
+      const layout = await page.locator('[data-hhr-discharge="fields"]').evaluate(grid => {
+        const pos = element => { const {left, top, width} = element.getBoundingClientRect(); return [left, top, width]; };
+        return { fields:[...grid.children].map(pos), grid:pos(grid), overflow:document.documentElement.scrollWidth > innerWidth,
+          labels:[...grid.querySelectorAll('label')].every(label => label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top) };
+      });
+      const [admission, diagnosis, associated, evolution] = layout.fields;
+      assert.ok(!layout.overflow && layout.labels && layout.fields.length === 8 && associated[2] === layout.grid[2] && evolution[2] === layout.grid[2],
+        'Alta mantiene los rótulos visibles y toda la línea de evolución (DEC-035): ' + JSON.stringify(layout));
+      assert.equal(admission[1] === diagnosis[1], width === 1440, 'Los campos pasan de dos columnas a una cuando falta ancho');
+      assert.equal(await page.locator('[aria-current="step"]').textContent().then(text => text.replace(/^\s*2\s*/, '').trim()), 'Tratamiento');
+      const associatedField = page.getByRole('textbox', {name:'Diagnósticos asociados*'});
+      await associatedField.fill('Diagnóstico asociado de prueba.');
+      await associatedField.press('Tab');
+      assert.ok(await page.getByRole('textbox', {name:'Evolución*'}).evaluate(field => field === document.activeElement),
+        'Las columnas conservan el orden de escritura con el teclado');
+      await page.getByRole('textbox', {name:'Evolución*'}).press('Shift+Tab');
+      assert.equal(await associatedField.inputValue(), 'Diagnóstico asociado de prueba.');
+      assert.ok(await associatedField.locator('..').locator('fieldset').evaluate(outline =>
+        getComputedStyle(outline).borderTopColor === 'rgb(8, 107, 99)'), 'El campo conserva el anillo de foco');
+    }
+
+    await page.getByRole('button', {name:'Generar receta de alta'}).focus();
+    await page.evaluate(html => {
+      document.body.insertAdjacentHTML('beforeend', html);
+      document.querySelector('.fixture-rx [aria-label="Cerrar"]').focus();
+    }, dischargeDialog());
+    await settle(page);
+    await page.screenshot({path:path.join(directory, width + '-alta-indicaciones.png')});
+    if (verifyWorktree) {
+      const dialog = page.getByRole('dialog');
+      const layout = await dialog.evaluate(paper => {
+        const rect = paper.getBoundingClientRect(), content = paper.querySelector('.MuiDialogContent-root');
+        return { scope:paper.getAttribute('data-hhr-discharge'),
+          fits:rect.x >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && content.scrollWidth <= content.clientWidth + 1,
+          labels:[...paper.querySelectorAll('.MuiInputLabel-root')].every(label =>
+            label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top) };
+      });
+      assert.deepEqual(layout, { scope:'prescription-dialog', fits:true, labels:true }, 'En Alta, Indicaciones cabe con sus rótulos visibles (DEC-035)');
+      assert.equal(await dialog.getByRole('tab').count(), 3);
+      await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
+      await settle(page);
+      assert.equal(await page.locator('[data-hhr-discharge]').count(), 0, 'Al desactivar Compacto se retiran las marcas de Alta');
+      if (width === 1440) {
+        await page.evaluate(html => {
+          document.querySelector('.fixture-rx').remove();
+          document.body.insertAdjacentHTML('beforeend', html);
+          document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'compact'}));
+        }, dischargeDialog('Observaciones'));
+        await settle(page);
+        assert.equal(await page.getByRole('dialog').getAttribute('data-hhr-discharge'), null, 'Los demás diálogos mantienen su aspecto');
+      }
+    }
+    await page.close();
+  }
 }
 
 const [revision, directory] = process.argv.slice(2);
@@ -69,6 +143,7 @@ try {
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }
+  await captureDischarge(browser, assets, directory, revision === 'WORKTREE');
   // Eloísa's confirmations, with the structure read in its code (27-11-2026): one MUI dialog with a title, a
   // sentence and its actions, the action contained and «SALIR» in words. A dialog with a field is a form.
   if (revision === 'WORKTREE') {

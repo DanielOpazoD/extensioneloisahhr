@@ -110,7 +110,8 @@
         display:grid; place-items:center; flex:0 0 var(--hhr-patient-icon-width);
       }
       td[data-hhr-patient-cell] > button[data-hhr-copy-run],
-      td[data-hhr-patient-cell] [data-hhr-patient-identifier] {
+      td[data-hhr-patient-cell] [data-hhr-patient-identifier],
+      td[data-hhr-patient-cell] [data-hhr-discharge-chip]:not([data-hhr-patient-name-row] *) {
         margin-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
       }
       [data-hhr-patient-identifier] { display:block; }

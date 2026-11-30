@@ -209,9 +209,9 @@
   "important": 1
  },
  "ficha/hhr-ficha-views.css": {
-  "wide": 3,
-  "important": 25,
-  "has": 3
+  "wide": 2,
+  "important": 23,
+  "has": 1
  },
  "ficha/hhr-ficha-vital-strip.js": {
   "wide": 1

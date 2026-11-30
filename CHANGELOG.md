@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.315
+
+- Alta compacta reúne los campos cortos en dos columnas cuando hay espacio. Las etiquetas se leen encima y Evolución conserva todo el ancho. La receta y la ventana de indicaciones usan los mismos controles de la ficha.
+- En Gestión de cuidados, el borde de «Alta médica» empieza debajo del nombre del paciente, también cuando el nombre ocupa dos líneas.
+
 ## 0.48.314
 
 - «Aplicar» abre la pauta correspondiente desde la última columna de Instrumentos de evaluación. El nombre de la escala abre la nota original.

@@ -83,6 +83,7 @@
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
     researchMarks.end();
+    globalThis.HhrFichaDischarge?.refreshDialogs();
   }
   let pending = false;
   const later = () => {
