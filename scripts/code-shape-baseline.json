@@ -140,8 +140,8 @@
   "wide": 4
  },
  "ficha/hhr-ficha-evolution-authors.css": {
-  "wide": 3,
-  "important": 23,
+  "wide": 2,
+  "important": 12,
   "has": 15
  },
  "ficha/hhr-ficha-evolution-authors.js": {
@@ -196,9 +196,9 @@
   "wide": 2
  },
  "ficha/hhr-ficha-themes.css": {
-  "wide": 32,
+  "wide": 31,
   "lines": 901,
-  "important": 180,
+  "important": 108,
   "has": 58
  },
  "ficha/hhr-ficha-tokens.css": {

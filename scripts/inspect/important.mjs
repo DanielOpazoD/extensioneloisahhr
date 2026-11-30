@@ -7,11 +7,12 @@
 // in halves until each needed one is found. At the end the candidates of a sheet are removed together and checked again.
 //
 // What it measures against: the synthetic Resumen and the two Resúmenes with the structure of real ones, with the
-// stand-in of MUI's styles, or with Eloísa's own styles (--eloisa-css). Those are not in any saved page (MUI injects
+// stand-in of MUI's styles, and also with Eloísa's own styles (--eloisa-css). Those are not in any saved page (MUI injects
 // them in memory): the owner saves them from the open page. A candidate is not drawn differently here, which is
 // necessary and not enough: confirm against the real page.
 //
-// node scripts/inspect/important.mjs [--files=hhr-ficha-table-axes.css,…] [--eloisa-css=eloisa-estilos.css] [--json=out.json]
+// node scripts/inspect/important.mjs [--files=hhr-ficha-table-axes.css,…] [--eloisa-css=eloisa-estilos.css] [--json=out.json] [--apply]
+// --apply removes from a sheet's file the largest group of its candidates that, together, changes nothing on any page.
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { fichaAssets, mountFicha, settle } from '../ficha-capture-harness.mjs';
@@ -25,17 +26,23 @@ const standIn = summaryPage().match(/<style>[\s\S]*?<\/style>/)[0];
 const mui = `<style>.MuiInputBase-root{position:relative;display:inline-flex;align-items:center;box-sizing:border-box}
   .MuiSelect-nativeInput{position:absolute;bottom:0;left:0;width:100%;box-sizing:border-box;opacity:0;pointer-events:none}
   .MuiSelect-icon{position:absolute;right:7px;top:calc(50% - .5em);pointer-events:none}</style>`;
-// With --eloisa-css=<file>, Eloísa's own styles as the page had them (read from the CSSOM of a signed-in page and saved by
-// the owner; kept outside the repository) replace the stand-in, and only the two real structures are drawn: their
-// classes are Eloísa's, so her rules reach them. The synthetic Resumen has no such classes.
+// With --eloisa-css=<file>, the two real structures are drawn a second time with Eloísa's own styles as the page had
+// them (read from the CSSOM of a signed-in page and saved by the owner; kept outside the repository): their classes are
+// Eloísa's, so her rules reach them. A candidate must change nothing with the stand-in, that the captures use, and with
+// Eloísa's styles.
 const eloisaCss = option('eloisa-css', '');
-const styles = eloisaCss ? `<style>${fs.readFileSync(eloisaCss, 'utf8').replace(/@font-face\s*{[^}]*}/g, '')}</style>` : standIn + mui;
-const real = file => `<!doctype html><html lang="es"><meta charset="utf-8">${styles}<body>${fs.readFileSync(new URL('../fixtures/eloisa/' + file, import.meta.url), 'utf8')}</body></html>`;
+const page = (styles, file) => `<!doctype html><html lang="es"><meta charset="utf-8">${styles}<body>${fs.readFileSync(new URL('../fixtures/eloisa/' + file, import.meta.url), 'utf8')}</body></html>`;
+const medical = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101', nursing = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/101';
 const PAGES = [
-  ...(eloisaCss ? [] : [{ name: 'resumen sintético', html: summaryPage(), url: null }]),
-  { name: 'resumen médico real', html: real('resumen-medico.html'), url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' },
-  { name: 'resumen de enfermería real', html: real('resumen-enfermeria.html'), url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/101' },
+  { name: 'resumen sintético', html: summaryPage(), url: null },
+  { name: 'resumen médico real', html: page(standIn + mui, 'resumen-medico.html'), url: medical },
+  { name: 'resumen de enfermería real', html: page(standIn + mui, 'resumen-enfermeria.html'), url: nursing },
 ];
+if (eloisaCss) {
+  const own = `<style>${fs.readFileSync(eloisaCss, 'utf8').replace(/@font-face\s*{[^}]*}/g, '')}</style>`;
+  PAGES.push({ name: 'resumen médico real con estilos de Eloísa', html: page(own, 'resumen-medico.html'), url: medical },
+    { name: 'resumen de enfermería real con estilos de Eloísa', html: page(own, 'resumen-enfermeria.html'), url: nursing });
+}
 
 // The `!important` of a sheet, each with its place, and the sheet without a chosen set of them.
 const marks = text => [...text.matchAll(/\s*!important/g)].map(match => match.index);
@@ -122,6 +129,25 @@ for (const name of sheets) {
     untestedLines: untested.map(at => lineOf(text, at)),
     neededLines: needed.map(([at, effect]) => `${lineOf(text, at)} (${effect})`), removableLines: removable.map(at => lineOf(text, at)) };
   report.push(entry);
+  // --apply writes the sheet without the candidates that, together, change nothing on any page. When all of them
+  // together change something (two rules that stand in for each other), the largest group that does not is kept:
+  // halves are added while the whole stays unchanged.
+  if (option('apply', '') && removable.length) {
+    let chosen = removable;
+    if (together) {
+      chosen = [];
+      const grow = async group => {
+        if (!(await test([...chosen, ...group]))) { chosen.push(...group); return; }
+        if (group.length === 1) return;
+        const half = Math.ceil(group.length / 2);
+        await grow(group.slice(0, half));
+        await grow(group.slice(half));
+      };
+      await grow(removable);
+    }
+    if (chosen.length) fs.writeFileSync(new URL('../../extension/' + name, import.meta.url), without(text, chosen));
+    console.log(`${name}: ${chosen.length} !important quitados`);
+  }
   console.log(`${name}: ${found.length} !important · ${untested.length} sin probar (su regla no se aplica en estas páginas) · ${needed.length} cambian el dibujo · ${removable.length} candidatos a quitar` +
     (removable.length ? (together ? ` · juntos cambian ${together} elementos: revisar` : ' · juntos no cambian nada') : ''));
 }
