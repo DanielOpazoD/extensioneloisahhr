@@ -140,8 +140,8 @@
   "wide": 4
  },
  "ficha/hhr-ficha-evolution-authors.css": {
-  "wide": 2,
-  "important": 12,
+  "wide": 3,
+  "important": 23,
   "has": 15
  },
  "ficha/hhr-ficha-evolution-authors.js": {
@@ -159,6 +159,7 @@
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
+  "important": 18,
   "has": 1
  },
  "ficha/hhr-ficha-patient-switcher.css": {
@@ -172,7 +173,7 @@
  },
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 9,
-  "important": 16,
+  "important": 36,
   "has": 21
  },
  "ficha/hhr-ficha-reading-labels.js": {
@@ -183,8 +184,8 @@
   "wide": 5
  },
  "ficha/hhr-ficha-round-layout.css": {
-  "wide": 9,
-  "important": 39,
+  "wide": 10,
+  "important": 92,
   "fakeIds": 4,
   "has": 26
  },
@@ -195,9 +196,9 @@
   "wide": 2
  },
  "ficha/hhr-ficha-themes.css": {
-  "wide": 30,
+  "wide": 31,
   "lines": 940,
-  "important": 109,
+  "important": 180,
   "has": 58
  },
  "ficha/hhr-ficha-tokens.css": {

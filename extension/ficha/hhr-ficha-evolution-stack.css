@@ -6,6 +6,9 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution[data-hhr-evo-stacked] {
     display:flex; flex-direction:column;
     > :not([data-hhr-evo-stack]) { flex:none; }
+    /* The note keeps the lines it has, not the fourteen it holds alone: the earlier ones follow it right away. Named
+       with the card twice, against the rule of the note alone (hhr-ficha-round-layout.css). */
+    &#evolution [data-hhr-evolution-block] > [data-hhr-note-text] { min-block-size:0; }
     > [data-hhr-evo-stack] {
       flex:1 1 0; min-block-size:0; overflow:hidden; padding:0 var(--hhr-ficha-inset) 4px;
       mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);

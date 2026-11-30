@@ -10,14 +10,14 @@
     [data-hhr-round="spacer"] { display:contents; }
     > :is([data-hhr-round="note"],[data-hhr-round="handoff"]) {
       box-sizing:border-box; align-self:start; min-width:0;
-      width:auto; max-width:none; min-height:0; padding-block-start:4px;
+      width:auto; max-width:none; min-height:0; padding-block-start:4px !important;
     }
     /* The note takes the surplus width. A wrapped handoff can use its whole line. */
     > [data-hhr-round="note"] { flex:100 1 min(100%,31rem); order:-2; }
     > [data-hhr-round="handoff"] { flex:1 1 min(100%,17rem); order:-1; }
     :is(#observationEntrySection,#shiftChangeEntrySection),
     :is(#observationEntrySection,#shiftChangeEntrySection) > .MuiCard-root {
-      box-sizing:border-box; min-width:0; height:auto; min-height:0; margin-block:0;
+      box-sizing:border-box; min-width:0; height:auto !important; min-height:0 !important; margin-block:0 !important;
     }
     :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:6px; box-shadow:none; }
     #shiftChangeObservation {
@@ -27,7 +27,7 @@
     }
     #evolution.MuiCard-root {
       border-inline-start:3px solid #31877c;
-      > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset); }
+      > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset) !important; }
       > .MuiCardHeader-root .MuiCardHeader-title { color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-title); line-height:1.35; font-weight:600; }
       [data-hhr-evolution-block] > .MuiTypography-caption { font-size:.8125rem; line-height:1.45; overflow-wrap:anywhere; }
     }
@@ -45,7 +45,7 @@
     display:grid;
     grid-template-columns:minmax(0,2fr) minmax(0,1fr);
     --hhr-round-row-gap:var(--hhr-ficha-block-gap);
-    align-items:start; column-gap:12px; row-gap:var(--hhr-round-row-gap);
+    align-items:start; column-gap:12px !important; row-gap:var(--hhr-round-row-gap);
     reading-flow:grid-rows;
     > .MuiGrid-item {
       grid-column:1 / -1; width:100%; max-width:100%; min-width:0;
@@ -75,9 +75,9 @@
       /* One card style under the round: Eloísa's white surface without shadow, the corners of the view
          (8 px, denser than Eloísa's 12) and the same gap. */
       [data-hhr-round="peer"] > :is(section, .MuiCard-root),
-      [data-hhr-round="peer"] > section > .MuiCard-root { margin-block:0; }
+      [data-hhr-round="peer"] > section > .MuiCard-root { margin-block:0 !important; }
       [data-hhr-round="peer"] > section > .MuiCard-root,
-      [data-hhr-round="peer"] > .MuiCard-root { border-radius:var(--hhr-ficha-radius); }
+      [data-hhr-round="peer"] > .MuiCard-root { border-radius:var(--hhr-ficha-radius) !important; }
       /* And one title, whatever Eloísa draws inside the card. An empty section keeps the line of its status. */
       [data-hhr-round="peer"] .MuiCard-root:not([data-hhr-reading="status-card"]) > .MuiCardHeader-root .MuiCardHeader-title {
         color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
@@ -85,20 +85,20 @@
       /* An instruction that waits to be confirmed keeps Eloísa's card, its tint and its tools: it is not
          a line to read yet. It takes the reading edge, the type and the rhythm of the cards around it,
          so that confirming it changes its shape and not its look. */
-      [data-hhr-round="peer"] > :is(#restEntrySection,#nutritionOrderEntrySection) { margin:0; padding:0 !important; }
+      [data-hhr-round="peer"] > :is(#restEntrySection,#nutritionOrderEntrySection) { margin:0 !important; padding:0 !important; }
       [data-hhr-round="peer"] > :is(#restEntrySection,#nutritionOrderEntrySection) > .MuiCard-root,
       [data-hhr-round="peer"] > :is(#rest,#nutritionOrder).MuiCard-root {
-        margin:0;
-        > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { min-block-size:0; padding:6px var(--hhr-ficha-inset); }
+        margin:0 !important;
+        > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { min-block-size:0 !important; padding:6px var(--hhr-ficha-inset) !important; }
         > .MuiCardHeader-root > .MuiCardHeader-content { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 8px; min-inline-size:0; }
         > .MuiCardContent-root {
-          padding-block-start:0;
-          .MuiStack-root { gap:2px 8px; }
-          :is(p,span,.MuiTypography-root):not(.MuiChip-label) { margin:0; font-size:var(--hhr-ficha-text-body); line-height:1.4; }
+          padding-block-start:0 !important;
+          .MuiStack-root { gap:2px 8px !important; }
+          :is(p,span,.MuiTypography-root):not(.MuiChip-label) { margin:0 !important; font-size:var(--hhr-ficha-text-body); line-height:1.4; }
           .MuiChip-root { block-size:auto; min-block-size:20px; }
           .MuiChip-label { font-size:var(--hhr-ficha-text-body); line-height:1.4; }
         }
-        .MuiIconButton-root:not(:is(dialog,[role=dialog]) *) { inline-size:28px; block-size:28px; padding:4px; }
+        .MuiIconButton-root:not(:is(dialog,[role=dialog]) *) { inline-size:28px; block-size:28px; padding:4px !important; }
         .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
       /* What has no records, or cannot be seen, closes the summary together: under one heading, three to
@@ -115,7 +115,7 @@
         /* With a filter of its own, such as «Mostrar Suspendidos», a section takes half the row: its name, its state and its filter keep one line. */
         &:has(label) { grid-column:span 6; }
         /* A legend on the page, not one more card: without a surface the group weighs less than what has records. */
-        [data-hhr-reading="status-card"] { margin-block:0; padding-block:1px; background:transparent; box-shadow:none; }
+        [data-hhr-reading="status-card"] { margin-block:0 !important; padding-block:1px !important; background:transparent !important; box-shadow:none !important; }
         :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) {
           margin:0 !important; font-size:0; line-height:1;
           &::after { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
@@ -143,9 +143,9 @@
       :is([data-hhr-round="note"],[data-hhr-round="vitals"],[data-hhr-round="handoff"],[data-hhr-round="alerts"],:is([data-hhr-round="care"],[data-hhr-round="care-card"]),[data-hhr-round="empty-request"]) {
         grid-row:var(--hhr-round-top); order:-1; box-sizing:border-box; min-height:0;
         min-width:0; width:100%; max-width:100% !important;
-        align-self:start; height:auto; padding:0 !important; margin:var(--hhr-round-offset,0px) 0 0;
-        section:is(#vitalSignsEntry,#alertEntrySection,#shiftChangeEntrySection,#observationEntrySection,[data-hhr-empty-request]), > section { margin-block:0; padding:0; }
-        > section > .MuiCard-root { margin-block:0; border-radius:0; }
+        align-self:start; height:auto; padding:0 !important; margin:var(--hhr-round-offset,0px) 0 0 !important;
+        section:is(#vitalSignsEntry,#alertEntrySection,#shiftChangeEntrySection,#observationEntrySection,[data-hhr-empty-request]), > section { margin-block:0 !important; padding:0 !important; }
+        > section > .MuiCard-root { margin-block:0 !important; border-radius:0 !important; }
       }
       /* The handoff and the alerts are read line by line: from 1360 px they take five twelfths (27-11-2026,
          the owner asked for more room for them) and the note keeps seven. Narrower, the note needs its
@@ -200,7 +200,7 @@
           grid-column:7 / -1; border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
         }
       }
-      [data-hhr-round="empty-request"] [data-hhr-empty-request] > .MuiCard-root { border-radius:0; }
+      [data-hhr-round="empty-request"] [data-hhr-empty-request] > .MuiCard-root { border-radius:0 !important; }
       /* With signs, the last lines of the round are two columns on one line of the grid, each as high as
          what it carries. At the start, the signs and under them the care instructions. At the end,
          «Sin datos» and what has no records or cannot be seen, two to a row. No card is stretched to the
@@ -217,7 +217,7 @@
         }
         &::before {
           grid-column:7 / -1 !important; grid-row:var(--hhr-round-signs); align-self:start;
-          box-sizing:border-box; block-size:1.25rem; margin-block-start:0;
+          box-sizing:border-box; block-size:1.25rem; margin-block-start:0 !important;
         }
         /* Each section is its name, placed by the script one after the other on the lines of its group:
            the group says its state once, before its first name. */
@@ -249,7 +249,7 @@
           }
           /* A section after the first of its group is its name alone: its state, still in the page, takes no room. */
           &[data-hhr-round-tile="item"] :is([data-hhr-reading="status-card"], [data-hhr-reading="status-card"] > :is(.MuiCardHeader-root,.MuiCardContent-root)),
-          &[data-hhr-round-tile="item"][data-hhr-reading="status-card"] { column-gap:0; gap:0; }
+          &[data-hhr-round-tile="item"][data-hhr-reading="status-card"] { column-gap:0 !important; gap:0; }
           &[data-hhr-round-tile="item"] :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) { inline-size:0; overflow:hidden; margin:0 !important; }
           &[data-hhr-round="empty-request"] [data-hhr-reading="empty-section-title"]::after {
             color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans) !important;
@@ -282,18 +282,18 @@
           [data-hhr-reading="empty-section-title"] { margin-block:0 !important; }
         }
         /* The filter of what is suspended is an icon right after the state of its section. */
-        [data-hhr-reading="status-card"] > .MuiCardHeader-root > .MuiCardHeader-action:has([data-hhr-reading-toggle="suspended"]) { margin:0; }
+        [data-hhr-reading="status-card"] > .MuiCardHeader-root > .MuiCardHeader-action:has([data-hhr-reading-toggle="suspended"]) { margin:0 !important; }
       }
       /* The note and the cards beside it are one block: its corners are the outer ones. */
-      [data-hhr-round="note"] #evolution { border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius); }
-      [data-hhr-round="handoff"] #shiftChangeObservation { border-radius:0 var(--hhr-ficha-radius) 0 0; }
+      [data-hhr-round="note"] #evolution { border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius) !important; }
+      [data-hhr-round="handoff"] #shiftChangeObservation { border-radius:0 var(--hhr-ficha-radius) 0 0 !important; }
       &:not([data-hhr-round-holds~="alerts"]) [data-hhr-round="handoff"] #shiftChangeObservation {
-        border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+        border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0 !important;
       }
       [data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root {
-        border-block-start:1px solid var(--hhr-round-edge); border-radius:0 0 var(--hhr-ficha-radius) 0;
+        border-block-start:1px solid var(--hhr-round-edge); border-radius:0 0 var(--hhr-ficha-radius) 0 !important;
       }
-      [data-hhr-round="vitals"] section#vitalSignsEntry > .MuiCard-root { border-radius:var(--hhr-ficha-radius); }
+      [data-hhr-round="vitals"] section#vitalSignsEntry > .MuiCard-root { border-radius:var(--hhr-ficha-radius) !important; }
       /* The note never takes less than its lines, so the cards beside it and below it start at the same
          place for every patient with a short one. A longer note takes the room it needs, up to what the
          window leaves between the heading of the ficha and the signs, which stay on the first screen, and
@@ -338,14 +338,14 @@
           grid-template-columns:minmax(7rem,max-content) repeat(8,auto) !important;
           [data-hhr-reading="vital-label"] { overflow-wrap:normal; word-break:normal; min-width:min-content; }
           :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"] {
-            grid-template-columns:minmax(min-content,1fr) auto; padding-inline:4px;
+            grid-template-columns:minmax(min-content,1fr) auto; padding-inline:4px !important;
           }
         }
       }
       /* The diagnosis says why the patient is here: it opens the round. Its name and its byline take a
          column at the start, as Reposo and Régimen do, and each diagnosis is one line of its table. */
       > [data-hhr-round="diagnosis"] {
-        padding:0;
+        padding:0 !important;
         /* It opens the round only where the Tab key follows what is seen. Elsewhere it keeps its place. */
         @supports (reading-flow:grid-rows) { grid-row:var(--hhr-round-line,2); order:-2; }
         #diagnosisEntrySection > .MuiCard-root {
@@ -409,10 +409,10 @@
       margin-block-start:calc(-1 * var(--hhr-round-row-gap));
     }
     :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
-      padding-block-start:0;
-      .MuiGrid-container { margin:0; width:100%; gap:3px; }
-      .MuiGrid-item { width:auto; max-width:100%; flex:1 1 12rem; padding:0; }
-      :is(section,.MuiCard-root) { min-height:0; height:auto; margin:0; }
+      padding-block-start:0 !important;
+      .MuiGrid-container { margin:0 !important; width:100%; gap:3px; }
+      .MuiGrid-item { width:auto; max-width:100% !important; flex:1 1 12rem; padding:0 !important; }
+      :is(section,.MuiCard-root) { min-height:0 !important; height:auto !important; margin:0 !important; }
       .MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
       .MuiCardHeader-root { padding:6px var(--hhr-ficha-inset) 0 !important; }
       .MuiCardHeader-content { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 8px; }
@@ -424,18 +424,18 @@
          the value, observation and provenance share the reading edge on the right. */
       &:is([data-hhr-round="care-card"],:has([data-hhr-round="care-row"])) {
         container: hhr-care-pair / inline-size;
-        padding-block-start:0;
+        padding-block-start:0 !important;
         /* Two short instructions share a line. Either one takes its own line as soon as
            its value, observation and byline need the whole width. */
-        .MuiGrid-container { display:block; }
-        .MuiGrid-container > .MuiGrid-item { width:100%; }
+        .MuiGrid-container { display:block !important; }
+        .MuiGrid-container > .MuiGrid-item { width:100% !important; }
         .MuiGrid-container:has(> .MuiGrid-item [data-hhr-round="care-row"]) {
           display:flex !important; flex-flow:row wrap; gap:0 !important; overflow:hidden;
           background:#fff; border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
           > .MuiGrid-item {
             flex:1 1 auto !important; width:auto !important; min-width:0;
             margin-inline-start:-1px; border-inline-start:1px solid var(--hhr-ficha-line);
-            &:has([data-hhr-round="care-empty"]) { flex-grow:0; }
+            &:has([data-hhr-round="care-empty"]) { flex-grow:0 !important; }
           }
         }
         :is(#restEntrySection,#nutritionOrderEntrySection) { padding:0 !important; }
@@ -475,7 +475,7 @@
           [data-hhr-round="care-value"] { font-weight:600; }
           /* The native sentence stays in the page for screen readers, search and print. */
           [data-hhr-round="care-empty"] {
-            margin:0; font-size:0 !important; line-height:1 !important; color:var(--hhr-ficha-muted);
+            margin:0 !important; font-size:0 !important; line-height:1 !important; color:var(--hhr-ficha-muted);
             &::after { content:'Sin registro' / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); }
           }
           [data-hhr-round="care-value"] .MuiChip-root { max-width:100%; height:auto; }
@@ -511,11 +511,11 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
     /* The ids weigh against the widths the round gives the items of the block. */
     [data-hhr-round="care-hidden"]:not(#hhr-a):not(#hhr-b) {
-      position:absolute; inline-size:1px !important; block-size:1px !important; overflow:hidden !important;
-      clip-path:inset(50%); margin:0; padding:0;
+      position:absolute !important; inline-size:1px !important; block-size:1px !important; overflow:hidden !important;
+      clip-path:inset(50%); margin:0 !important; padding:0 !important;
     }
     .MuiGrid-container:has(> [data-hhr-round="care-hidden"]) > :not([data-hhr-round="care-hidden"]):not(#hhr-a):not(#hhr-b) {
-      flex:1 1 100%; max-inline-size:100% !important; inline-size:100%;
+      flex:1 1 100% !important; max-inline-size:100% !important; inline-size:100% !important;
     }
   }
 }

@@ -42,7 +42,7 @@
      the page, out of sight and out of the way of the keyboard. Its «Leer más» is shown whenever the note
      is cut: it is the way to read the rest. */
   html[data-hhr-ficha-theme="compact"] #evolution [data-hhr-evolution-block] > .MuiBox-root:has(> button[data-hhr-note-disclosure="less"]:only-child) {
-    position:absolute; inline-size:1px !important; block-size:1px; margin:0; overflow:hidden; visibility:hidden;
+    position:absolute !important; inline-size:1px !important; block-size:1px !important; margin:0 !important; overflow:hidden; visibility:hidden !important;
   }
 }
 @media screen and (min-width:64rem) {
@@ -103,7 +103,7 @@
         reading-flow:grid-rows; gap:3px 0;
         padding:var(--hhr-ficha-card-pad) calc(var(--hhr-ficha-inset) - 6px) var(--hhr-ficha-card-pad) calc(var(--hhr-ficha-inset) - 3px);
         > .MuiCardHeader-root {
-          grid-area:1 / 1; min-width:0; padding:0; margin:0;
+          grid-area:1 / 1; min-width:0; padding:0 !important; margin:0;
           column-gap:8px;
           > .MuiCardHeader-content { min-width:0; flex:1 1 10rem; overflow-wrap:anywhere; }
         }
@@ -126,21 +126,21 @@
           position:absolute; inline-size:1px; block-size:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
         }
         > .MuiCardContent-root > .MuiStack-root {
-          > :first-child { grid-column:1 / -1; min-width:0; margin:0; }
+          > :first-child { grid-column:1 / -1; min-width:0; margin:0 !important; }
           /* One note with Eloísa's «Leer más / Leer menos»: the text takes the lines under the heading and
              nothing is drawn under it. A note still cut shows «Leer más» with the other actions, after the
              writing tools, in its place of Eloísa's tree and with its handler. */
           > :first-child:has(> [data-hhr-evolution-block]:only-child > [data-hhr-note-text]):has(> [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child) {
             display:contents;
             > [data-hhr-evolution-block] {
-              display:contents;
-              > [data-hhr-note-text] { grid-column:1 / -1; min-width:0; margin:0; border-block-end:0; }
+              display:contents !important;
+              > [data-hhr-note-text] { grid-column:1 / -1; min-width:0; margin:0; border-block-end:0 !important; }
               > .MuiBox-root:has(> button[data-hhr-note-disclosure]:only-child) {
                 grid-area:auto; grid-row:1; order:3; display:inline-flex; align-self:center; margin:0;
                 > button[data-hhr-note-disclosure] {
-                  inline-size:28px; min-inline-size:28px !important; min-height:28px !important; margin:0; padding:0; border-radius:5px; background:transparent;
+                  inline-size:28px; min-inline-size:28px !important; min-height:28px !important; margin:0; padding:0 !important; border-radius:5px; background:transparent;
                   /* The arrow alone, as on any block that folds. The button keeps Eloísa's words as its name. */
-                  &::before { content:none; }
+                  &::before { content:none !important; }
                   &::after { width:7px; height:7px; margin-block-start:3px; }
                   &[data-hhr-note-disclosure="more"]::after { margin-block:0 3px; }
                   &:hover { background:var(--hhr-ficha-action-hover); }
@@ -149,7 +149,7 @@
             }
           }
           > :last-child {
-            grid-row:1; order:2; align-self:center; margin:0 0 0 2px;
+            grid-row:1; order:2; align-self:center; margin:0 0 0 2px !important;
             > .MuiStack-root { display:flex; flex-flow:row nowrap; align-items:center; gap:2px; }
           }
         }

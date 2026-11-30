@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.306
+
+- **Corregido: con la pila de evoluciones, los íconos de enmendar y ver enmendados volvían a dibujarse bajo la nota, y el ⋮ perdía esas acciones.** La vista reconocía la tarjeta solo si tenía exactamente dos partes; la pila es una tercera. Ahora la pila no cuenta, y una verificación lo cuida.
+- **Corregido: en enfermería quedaba un hueco entre la nota y las evoluciones anteriores.** La nota reservaba 14 líneas, pensadas para cuando estaba sola. Con la pila, ocupa solo las líneas que tiene.
+- **Se devuelven los `!important` quitados en la 0.48.293 y la 0.48.294** (173 en cinco hojas). Uno de ellos sostenía la altura de la Evolución, y las páginas de prueba no lo detectaron. Cuáles sobran no se puede saber sin la página real; la herramienta de medición queda para una próxima vez con esa validación.
+
 ## 0.48.305
 
 - **La tarjeta Evolución muestra más de una evolución** (DEC-023). Mantiene la altura de la entrega de turno más Alertas, pero ya no queda vacía con una nota breve:

@@ -34,14 +34,14 @@
   function hasNoteToolbar(card) {
     // Only the read-only note, followed by its own row of icon buttons.
     // Leave unfamiliar structures and in-place editors in their native layout.
-    if (!card?.matches('.MuiCard-root') || card.children.length !== 2 ||
-        !card.firstElementChild.matches('.MuiCardHeader-root') ||
-        !card.lastElementChild.matches('.MuiCardContent-root')) return false;
+    // The stack of earlier notes the view puts after the content (ficha/hhr-ficha-evolution-stack.js) is not Eloísa's.
+    const own = card?.matches('.MuiCard-root') ? [...card.children].filter(el => !el.matches('[data-hhr-evo-stack]')) : [];
+    if (own.length !== 2 || !own[0].matches('.MuiCardHeader-root') || !own[1].matches('.MuiCardContent-root')) return false;
     const iconButton = el => el.matches('button') && text(el).length <= 1;
-    const headButtons = card.firstElementChild.querySelectorAll('.MuiCardHeader-action button:not(.hhr-evo-entry)');
+    const headButtons = own[0].querySelectorAll('.MuiCardHeader-action button:not(.hhr-evo-entry)');
     if (![...headButtons].every(iconButton)) return false;
     // In the ficha opened from Gestión de cuidados a paragraph, «Evolución:», names the note before it.
-    const [label, ...rest] = card.lastElementChild.children;
+    const [label, ...rest] = own[1].children;
     const named = rest.length === 1 && label.matches('p.MuiTypography-root') && !label.children.length && /^evoluci[oó]n:?$/i.test(text(label));
     const stack = named ? rest[0] : rest.length ? null : label;
     if (!stack?.matches('div.MuiStack-root') || stack.children.length !== 2 ||
