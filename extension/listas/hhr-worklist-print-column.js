@@ -165,21 +165,14 @@
     }, 'novelty');
   }
 
-  // Beside the ficha, «Agregar evolución» (also in Gestión de cuidados, owner 29-11-2026) opens the same ficha with
-  // ADD_EVOLUTION_HASH, and the ficha opens Eloísa's own editor (ficha/hhr-evolution-shortcut.js). Asked by the
-  // owner on 28-11-2026.
-  const ADD_EVOLUTION_HASH = '#hhr-agregar-evolucion';
+  // The ficha of a row opens from its glyph. «Agregar evolución» beside it (28-11-2026) was taken away by the owner
+  // on 29-11-2026.
   function chartAction(jsx, cell, route, episode) {
     const link = cell?.props?.children;
     const destination = chartDestination(link?.props?.href);
     if (!link?.props?.LinkComponent || link.props.component === 'div' ||
         destination?.[1] !== route || destination[2] !== episode) return cell;
-    const label = 'Agregar evolución';
     return withChildren(jsx, cell, [jsx(link.type, {
-      ...link.props, href: link.props.href + ADD_EVOLUTION_HASH, 'aria-label': label, title: label, 'data-hhr-add-evolution': '',
-      children: jsx('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
-        strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, children: jsx('path', { d: 'M13 3H6v18h12V8z M13 3v5h5 M12 11v6 M9 14h6' }) }),
-    }, 'hhr-add-evolution'), jsx(link.type, {
       ...link.props, 'aria-label': 'Abrir ficha clínica', 'data-hhr-rongorongo-link': '',
       children: jsx('span', { className: 'hhr-rongorongo-icon', 'aria-hidden': true }),
     }, link.key ?? 'chart')]);
@@ -315,5 +308,5 @@
     });
     return { ...props, columns: nextColumns, children: orderRows(adaptedRows) };
   };
-  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, renderNovelty, sortedTable, order, byStay, ADD_EVOLUTION_HASH });
+  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, renderNovelty, sortedTable, order, byStay });
 })();

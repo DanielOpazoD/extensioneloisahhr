@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.304
+
+- **Corregido: la Evolución vuelve a tener la altura de la entrega de turno más Alertas.** Una nota breve terminaba antes que las tarjetas de su lado. Lo causó la reducción de `!important` de la 0.48.294: quitó el que estiraba la nota, porque las páginas de prueba tenían una nota larga que ya llenaba la altura. Una verificación nueva prueba con una nota breve sin «Leer más», como las de enfermería.
+- **Indicaciones libres y Fármacos muestran todo el texto, sin «Leer más».** La vista abre una vez el «Leer más» de Eloísa y oculta el «Leer menos», como en Alertas, la entrega de turno y Diagnóstico.
+- **La carga se mueve y espera menos.** Un brillo suave recorre la forma del Resumen mientras Eloísa trae los datos; no se muestra para quien pide menos movimiento. La espera máxima baja de 3 a 2,5 s, y la quietud requerida, de 300 a 200 ms.
+- **Ejecución de cuidados queda como la dibuja Eloísa.** Se retiran la grilla de tarjetas por hora, el conteo de pacientes, «Ahora» y «Próxima», el gris de las horas pasadas y el botón flotante «Ir a ahora». Se mantienen la letra y el espaciado compactos de la vista.
+- **Se quita el ícono «Agregar evolución»** de las listas de pacientes (Lista de trabajo médico y Gestión de cuidados), junto con el módulo de la ficha que abría el editor al llegar desde él. El ícono de la ficha sigue en su lugar.
+
 ## 0.48.303
 
 - **Una ficha llega sin saltos** (DEC-022). Eloísa llena el Resumen sección por sección durante 2 o 3 segundos, y cada llegada movía lo que ya se leía. En tu página se midieron Alertas 235 px más abajo, Signos vitales 192 px y las tarjetas vacías 800 px más arriba, con un puntaje de desplazamiento (CLS) de 0,77.

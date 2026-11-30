@@ -130,10 +130,8 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   expect([...document.querySelectorAll('[data-hhr-rongorongo-link]')].map(link=>link.getAttribute('href')))
     .toEqual(rows().map(episode=>path+'/'+episode));
   expect(document.querySelector('[data-hhr-rongorongo-link] .hhr-rongorongo-icon')).not.toBeNull();
-  // Beside the ficha, «Agregar evolución» opens the same ficha and asks it for Eloísa's editor (owner, 28-11-2026).
-  expect([...document.querySelectorAll('[data-hhr-add-evolution]')].map(link=>[link.getAttribute('href'), link.getAttribute('aria-label')]))
-    .toEqual(rows().map(episode=>[path+'/'+episode+'#hhr-agregar-evolucion', 'Agregar evolución']));
-  expect([...document.querySelectorAll('[data-hhr-add-evolution]')].every(link => link.nextElementSibling?.hasAttribute('data-hhr-rongorongo-link'))).toBe(true);
+  // No «Agregar evolución» beside the ficha (the owner took it away, 29-11-2026).
+  expect(document.querySelector('[data-hhr-add-evolution], a[href*="#hhr-agregar-evolucion"]')).toBeNull();
   expect(noveltyRows()).toEqual(['22','21']);
   expect([...document.querySelectorAll('a[data-hhr-patient-novelty]')].map(link=>link.getAttribute('href'))).toEqual([
     path + '/22#hhr-ultima-publicacion', path + '/21#hhr-ultima-publicacion',
