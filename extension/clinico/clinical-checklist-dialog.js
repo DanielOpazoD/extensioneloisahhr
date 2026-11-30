@@ -398,7 +398,7 @@
       }
       const text = isBraden ? braden.buildDraftEvolutionText(template, state.answers) : falls.buildEvolutionText(template, state.answers);
       if (!text) {
-        status('Revisa la fecha, la hora y los factores de la valoración.');
+        status('Revisa la fecha y las respuestas de la valoración.');
         return;
       }
       state.busy = true;

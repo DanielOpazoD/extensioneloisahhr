@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.311
+
+- Las pautas de Caídas y Braden registran solo la fecha de valoración en el formulario y al copiar o insertar la evolución.
+- La ventana de Scores ajusta su altura a las valoraciones visibles. «Reevaluar hoy» aparece en ámbar junto a la fecha que corresponde al día de Rapa Nui.
+
 ## 0.48.310
 
 - El puntaje, el riesgo y los botones de la pauta quedan a la vista. Scores presenta filas completas y pagina si el espacio es corto.

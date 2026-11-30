@@ -8,8 +8,8 @@ const { templates: [adult, pediatric], eligibility, evaluate, buildEvolutionText
 const { readable } = globalThis.HhrFichaEvolutionReader;
 const fecha = '2026-11-27';
 const hora = '16:30';
-const adultBase = { edad: 'sin-puntos', factores: ['ninguno'], farmacos: ['ninguno'], fecha, hora };
-const pedsBase = { edad: 'escolar', caidas: 'no', antecedentes: ['ninguno'], conciencia: 'no', fecha, hora };
+const adultBase = { edad: 'sin-puntos', factores: ['ninguno'], farmacos: ['ninguno'], fecha };
+const pedsBase = { edad: 'escolar', caidas: 'no', antecedentes: ['ninguno'], conciencia: 'no', fecha };
 const allPositive = section => section.options.filter(option => option.points).map(option => option.value);
 const allHistory = allPositive(pediatric.groups[2]);
 
@@ -52,8 +52,8 @@ describe('pautas de caídas de HHR', () => {
   ].map(([template, answers, points, risk, next]) => ({ title: template.title, template, answers, points, risk, next })))
   ('$title conserva los cortes y la próxima valoración con $points puntos', ({ template, answers, points, risk, next }) => {
     const text = buildEvolutionText(template, answers);
-    expect(text.split('\n').slice(0, 3)).toEqual([template.evolutionHeading, 'Fecha: 27-11-2026', 'Hora: 16:30']);
-    expect(parse(text)).toMatchObject({ points, risk, nextDate: next });
+    expect(text.split('\n').slice(0, 2)).toEqual([template.evolutionHeading, 'Fecha: 27-11-2026']);
+    expect(parse(text)).toMatchObject({ points, risk, nextDate: next, valuation: { date: fecha, time: '' } });
   });
 
   it('verifica los límites institucionales y los 75 años en la fecha de valoración', () => {
@@ -76,7 +76,7 @@ describe('pautas de caídas de HHR', () => {
     expect(evaluate(pediatric, { ...pedsBase, antecedentes: ['ninguno', 'hiperactividad'] }).risk).toBeNull();
     expect(evaluate(pediatric, { ...pedsBase, antecedentes: ['otros', 'otros'] }).risk).toBeNull();
     expect(evaluate(pediatric, { ...pedsBase, antecedentes: ['desconocido'] }).risk).toBeNull();
-    expect(buildEvolutionText(adult, { ...adultBase, hora: '24:00' })).toBe('');
+    expect(buildEvolutionText(adult, { ...adultBase, fecha: '' })).toBe('');
     expect(buildEvolutionText(pediatric, { ...pedsBase, fecha: '2026-02-30' })).toBe('');
   });
 
@@ -94,7 +94,7 @@ describe('pautas de caídas de HHR', () => {
       text.replace('Puntaje: 0 / 30', 'Puntaje: 0 / 10'),
       text.replace('según escala: Bajo', 'según escala: Alto'),
       text.replace('Fecha: 27-11-2026', 'Fecha: 30-02-2026'),
-      text.replace('Hora: 16:30', 'Hora: 24:00'),
+      text.replace('Fecha: 27-11-2026', 'Fecha: 27-11-2026\nHora: 24:00'),
       text.replace('#Escala-Caídas-en-adultos', '#Escala-Caídas-pediátricas'),
       text.replace('Reevaluar: Cada 7 días', 'Reevaluar: Cada día'),
       text.replace('Ningún factor de esta lista (0)', 'Alteración de conciencia (2)'),
@@ -102,7 +102,7 @@ describe('pautas de caídas de HHR', () => {
     ]) expect(parse(invalid)).toBeNull();
   });
 
-  it('genera el ejemplo de caídas en adultos y lee la fecha aunque la nota no incluya hora (DEC-024)', () => {
+  it('genera el ejemplo con solo la fecha, incluso si quedan respuestas con hora (DEC-024, DEC-028)', () => {
     const example = [
       '#Escala-Caídas-en-adultos',
       'Fecha: 29-11-2026',
@@ -117,11 +117,11 @@ describe('pautas de caídas de HHR', () => {
       'Reevaluar: Cada día (o antes si cambia la condición clínica).',
     ].join('\n');
     const generated = buildEvolutionText(adult, {
-      ...adultBase, fecha: '2026-11-29',
+      ...adultBase, fecha: '2026-11-29', hora,
       factores: ['locomotor', 'psiquicos', 'conciencia', 'agitacion', 'audicion', 'visual'],
       farmacos: ['snc', 'otros'],
     });
-    expect(generated).toBe(example.replace('Fecha: 29-11-2026', 'Fecha: 29-11-2026\nHora: 16:30'));
+    expect(generated).toBe(example);
     const result = {
       scale: 'Caídas en adultos', valuation: { date: '2026-11-29', time: '' },
       points: 14, maximum: 30, risk: 'Alto', nextDate: '2026-11-30',
@@ -143,13 +143,13 @@ describe('pautas de caídas de HHR', () => {
     });
   });
 
-  it('da la misma fecha de reevaluación para distintas horas del mismo día', () => {
+  it('da la misma fecha de reevaluación para las notas guardadas con distintas horas del mismo día', () => {
+    const text = buildEvolutionText(adult, {
+      ...adultBase, edad: 'mayor-75', factores: ['neurologicas', 'conciencia'], farmacos: ['diureticos'], fecha: '2026-09-04',
+    });
     for (const time of ['00:15', '22:30']) {
-      const text = buildEvolutionText(adult, {
-        ...adultBase, edad: 'mayor-75', factores: ['neurologicas', 'conciencia'], farmacos: ['diureticos'],
-        fecha: '2026-09-04', hora: time,
-      });
-      expect(parse(text).nextDate).toBe('2026-09-05');
+      const previous = text.replace('Fecha: 04-09-2026', `Fecha: 04-09-2026\nHora: ${time}`);
+      expect(parse(previous)).toMatchObject({ valuation: { date: '2026-09-04', time }, nextDate: '2026-09-05' });
     }
   });
 });

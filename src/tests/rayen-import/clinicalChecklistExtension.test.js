@@ -99,7 +99,8 @@ it.each([
     const risk = total <= high ? 'alto' : total <= moderate ? 'moderado' : 'bajo';
     expect(evaluateDraft(template, answers)).toMatchObject({ complete: true, points: total, maximum, risk });
     const text = buildDraftEvolutionText(template, answers);
-    expect(text.split('\n').slice(0, 3)).toEqual([heading, 'Fecha: 27-11-2026', 'Hora: 16:00']);
+    expect(text.split('\n').slice(0, 2)).toEqual([heading, 'Fecha: 27-11-2026']);
+    expect(text).not.toMatch(/^Hora:/m);
     const riskLabel = { alto: 'Alto', moderado: 'Moderado', bajo: 'Bajo' }[risk];
     expect(text).toContain(`\n\nPuntaje: ${total} / ${maximum}\nRiesgo de LPP según escala: ${riskLabel}\n\nReevaluar: `);
   }

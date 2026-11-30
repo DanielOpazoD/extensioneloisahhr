@@ -10,9 +10,7 @@
   };
 
   function render({ container, resultHost, template, answers, identity, onAnswerChange }) {
-    const now = globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow();
-    answers.fecha ??= now.date;
-    answers.hora ??= now.time;
+    answers.fecha ??= globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
     const adult = template.id === 'hhr-caidas-adulto';
     const dates = make('div', '', 'hhr-braden-meta');
     const sections = make('div', '', 'hhr-falls-sections');
@@ -55,16 +53,11 @@
       onAnswerChange();
       refresh();
     };
-    for (const [name, type, label] of [
-      ['fecha', 'date', 'Fecha de valoración'], ['hora', 'time', 'Hora de valoración (Rapa Nui)'],
-    ]) {
-      const wrap = make('label', label);
-      const input = make('input');
-      Object.assign(input, { name, type, required: true, value: answers[name] });
-      input.addEventListener('input', () => { answers[name] = input.value; changed(); });
-      wrap.append(input);
-      dates.append(wrap);
-    }
+    const dateLabel = make('label', 'Fecha de valoración');
+    const date = Object.assign(make('input'), { name: 'fecha', type: 'date', required: true, value: answers.fecha });
+    date.addEventListener('input', () => { answers.fecha = date.value; changed(); });
+    dateLabel.append(date);
+    dates.append(dateLabel);
     for (const section of template.groups) {
       const fieldset = make('fieldset', '', 'hhr-falls-group');
       fieldset.append(make('legend', section.label));

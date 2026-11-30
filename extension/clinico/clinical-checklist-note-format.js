@@ -3,12 +3,10 @@
   'use strict';
   const { calendarDay, parseValuationStamp } = globalThis.HhrClinicalAssessmentClock;
 
-  function buildHeader(template, date, time, author) {
-    const stamp = parseValuationStamp(`${date} ${time}`);
-    if (!stamp) return null;
-    const displayDate = stamp.date.split('-').reverse().join('-');
-    return [template.evolutionHeading, 'Fecha: ' + displayDate, 'Hora: ' + stamp.time,
-      ...(author ? ['Evaluador: ' + author] : [])];
+  function buildHeader(template, date, author) {
+    if (!calendarDay(date)) return null;
+    const displayDate = String(date).split('-').reverse().join('-');
+    return [template.evolutionHeading, 'Fecha: ' + displayDate, ...(author ? ['Evaluador: ' + author] : [])];
   }
 
   function readHeader(text, templates, legacyHeading) {

@@ -13,7 +13,6 @@
 
   const evaluation = [
     { id: 'fecha', label: 'Fecha de valoración', type: 'date', required: true },
-    { id: 'hora', label: 'Hora de valoración (Rapa Nui)', type: 'time', required: true },
     {
       id: 'piel',
       label: 'Observaciones de piel e intervenciones',
