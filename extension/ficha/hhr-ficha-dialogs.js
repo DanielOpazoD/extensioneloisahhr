@@ -13,7 +13,7 @@
 (() => {
   'use strict';
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const { select, words } = globalThis.HhrEloisaMap;
+  const { select, words, barDiagnosisLabel, episodeOf } = globalThis.HhrEloisaMap;
   const { owner, pass } = globalThis.HhrFichaMarks;
   const researchMarks = owner('evolution-research-protocol');
   const signatureMarks = owner('signature-confirmation');
@@ -25,6 +25,7 @@
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const opened = new WeakMap(), focused = new WeakSet();
   const expandedDetails = new WeakSet();
+  const signatureEpisodes = new WeakMap();
   let nextId = 0;
 
   const time = date => new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -114,12 +115,16 @@
   // The unchanged sections are a disclosure on the existing label, inside the native focus trap.
   function signatureGroup(group) {
     const [label, list] = group.children;
-    if (group.children.length !== 2 || label.childElementCount || !list.childElementCount) return;
+    if (group.children.length !== 2 || label.childElementCount) return;
     const modified = /^modificaste:?$/i.test(words(label));
     if (!modified && !/^mantuviste:?$/i.test(words(label))) return;
-    const items = [...list.children];
-    if (!items.every(item => item.matches('p') && !item.childElementCount && words(item))) return;
     const mark = signatureMarks.set;
+    if (!list.children.length && !words(list)) {
+      mark(group, 'data-hhr-signature', 'empty');
+      return;
+    }
+    const items = [...list.children];
+    if (!items.length || !items.every(item => item.matches('p') && !item.childElementCount && words(item))) return;
     mark(group, 'data-hhr-signature', modified ? 'modified' : 'unchanged');
     mark(list, 'data-hhr-signature', 'list');
     mark(list, 'role', 'list');
@@ -136,15 +141,51 @@
     mark(label, 'aria-controls', signatureId(list));
   }
 
+  function signatureContext(paper, title, date) {
+    const episode = episodeOf(location);
+    if (!signatureEpisodes.has(paper)) signatureEpisodes.set(paper, episode);
+    if (!episode || signatureEpisodes.get(paper) !== episode) return;
+    const name = document.querySelector(select.barName);
+    const patient = words(name);
+    if (!patient) return;
+    const label = barDiagnosisLabel(document);
+    const value = label && name.closest(select.barPatient)?.contains(label) ? words(label.nextElementSibling) : '';
+    const diagnosis = value.replace(/^:\s*/, '').replace(/^[—–-]$/, '');
+    const mark = signatureMarks.set;
+    mark(title, 'data-hhr-signature-patient', patient);
+    if (diagnosis) mark(date, 'data-hhr-signature-diagnosis', diagnosis);
+    const existing = signatureMarks.original(paper, 'aria-description');
+    const description = [existing, `Paciente ${patient}.`, diagnosis && `Diagnóstico ${diagnosis}.`].filter(Boolean).join(' ');
+    mark(paper, 'aria-description', description);
+  }
+
+  function signatureActions(actions) {
+    const mark = signatureMarks.set;
+    mark(actions, 'data-hhr-signature', 'actions');
+    for (const button of actions.querySelectorAll('button')) {
+      const text = words(button);
+      const busy = /^firmando\b/i.test(text);
+      if (/^volver$/i.test(text)) {
+        mark(button, 'data-hhr-confirm-action', 'back');
+      } else if (button.matches('[type="submit"]') || /^firmar$/i.test(text) || busy) {
+        mark(button, 'data-hhr-confirm-action', 'sign');
+        if (busy) mark(button, 'data-hhr-signature-busy', '');
+      }
+    }
+  }
+
   function signature(paper) {
-    if (!paper.matches('[role="dialog"]') || paper.closest('.MuiModal-hidden,[hidden],[aria-hidden="true"]')) return;
+    if (paper.closest('.MuiModal-hidden,[hidden]')) {
+      signatureEpisodes.delete(paper);
+      return;
+    }
+    if (!paper.matches('[role="dialog"]') || paper.closest('[aria-hidden="true"]')) return;
     const title = paper.querySelector(select.signatureTitle);
     const date = title?.nextElementSibling;
     if (!/^confirmar firma$/i.test(words(title)) || !/^fecha y hora:/i.test(words(date))) return;
     const content = paper.querySelector(select.signatureContent);
-    const actions = paper.querySelector(select.signatureActions);
-    const buttons = actionPair(actions, 'volver', 'firmar');
-    if (!content || !buttons) return;
+    if (!content) return;
+    // The footer may be redrawn, and «Firmar» becomes «Firmando». The title and content identify the same dialog.
     const mark = signatureMarks.set;
     mark(document.documentElement, 'data-hhr-signature-active', '');
     mark(paper, 'data-hhr-signature', 'paper');
@@ -153,9 +194,9 @@
     mark(title, 'data-hhr-signature', 'title');
     mark(date, 'data-hhr-signature', 'date');
     mark(content, 'data-hhr-signature', 'content');
-    mark(actions, 'data-hhr-signature', 'actions');
-    mark(buttons[0], 'data-hhr-confirm-action', 'back');
-    mark(buttons[1], 'data-hhr-confirm-action', 'sign');
+    signatureContext(paper, title, date);
+    const actions = paper.querySelector(select.signatureActions);
+    if (actions && actions !== title.parentElement) signatureActions(actions);
     for (const group of content.querySelectorAll(select.signatureGroup)) signatureGroup(group);
   }
 
@@ -201,9 +242,12 @@
   });
   function watchPortals() {
     inside.disconnect();
-    for (const modal of document.body.querySelectorAll(':scope > .MuiModal-root')) {
+    const modals = document.body.querySelectorAll(':scope > .MuiModal-root');
+    for (const modal of modals) {
       inside.observe(modal, { childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['class', 'aria-hidden', 'hidden'] });
     }
+    const bar = modals.length && document.querySelector(select.bar);
+    if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
   const observer = new MutationObserver(records => {
     const portals = records.flatMap(record => [...record.addedNodes]).filter(node => node.nodeType === 1 && node.matches('.MuiModal-root'));
@@ -222,6 +266,7 @@
     if (document.documentElement.dataset[OWNER] === token) signatureMarks.clear();
     document.removeEventListener('input', onInput, true);
     for (const type of ['click', 'keydown', 'keyup']) document.removeEventListener(type, onDisclosure, true);
+    for (const type of ['popstate', 'hhr:fichamedico-locationchange']) removeEventListener(type, later);
   }
   function start() {
     document.documentElement.dataset[OWNER] = token;
@@ -230,6 +275,7 @@
     watchPortals();
     document.addEventListener('input', onInput, true);
     for (const type of ['click', 'keydown', 'keyup']) document.addEventListener(type, onDisclosure, true);
+    for (const type of ['popstate', 'hhr:fichamedico-locationchange']) addEventListener(type, later);
     scan();
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });

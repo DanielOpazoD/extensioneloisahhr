@@ -329,8 +329,7 @@
     // for the bar without it (27-11-2026). Its words stay in the page, out of sight.
     let barDiagnosis = null;
     const setBarDiagnosis = on => {
-      const next = on ? [...document.querySelectorAll(globalThis.HhrEloisaMap.select.barLabels)]
-        .find(span => /^diagn[oó]stico$/i.test(span.textContent.trim()))?.parentElement || null : null;
+      const next = on ? globalThis.HhrEloisaMap.barDiagnosisLabel(document)?.parentElement || null : null;
       if (barDiagnosis && barDiagnosis !== next) barDiagnosis.removeAttribute('data-hhr-bar-diagnosis');
       barDiagnosis = next;
       if (next && !next.hasAttribute('data-hhr-bar-diagnosis')) next.setAttribute('data-hhr-bar-diagnosis', '');

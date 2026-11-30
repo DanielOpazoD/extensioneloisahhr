@@ -152,6 +152,18 @@ export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html la
 const signatureButton = (label, type, variant = 'text') =>
   `<button type="${type}" class="MuiButtonBase-root MuiButton-root MuiButton-${variant} MuiButton-sizeSmall">${label}</button>`;
 
+export const signaturePatient = {name:'María Elena Ejemplo Soto', diagnosis:'Motivo de ingreso de prueba'};
+export const signaturePatientBar = `<div class="MuiToolbar-root"><div class="MuiStack-root">
+  <div class="MuiStack-root"><p class="MuiTypography-root MuiTypography-noWrap">${signaturePatient.name}</p></div>
+  <div class="MuiStack-root"><span class="MuiTypography-root MuiTypography-caption">Diagnóstico</span>
+    <span class="MuiTypography-root MuiTypography-caption MuiTypography-noWrap">: ${signaturePatient.diagnosis}</span></div>
+</div></div>`;
+
+export const signingLabel = '<span class="MuiCircularProgress-root" role="progressbar">' +
+  '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">' +
+  '<circle class="MuiCircularProgress-circle" cx="8" cy="8" r="6" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.5" stroke-dasharray="30 12"/></svg></span>Firmando';
+
 export const pendingChangesBar = (question = '¿Desea confirmar los cambios ingresados?') => `
   <div class="MuiSnackbar-root MuiSnackbar-anchorOriginBottomLeft fixture-pending" role="presentation">
     <div class="MuiPaper-root MuiSnackbarContent-root" role="alert">

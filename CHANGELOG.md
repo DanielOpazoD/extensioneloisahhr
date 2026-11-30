@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.318
+
+- «Confirmar firma» conserva la vista compacta mientras Eloísa muestra «Firmando». El detalle de secciones sigue disponible durante la espera.
+- La cabecera de la firma muestra el nombre del paciente y el diagnóstico que figura en la ficha del episodio, junto a la fecha y hora.
+
 ## 0.48.317
 
 - El aviso de cambios del Resumen pregunta «¿Confirmar los cambios?» en una barra compacta con «Descartar» y «Terminar».
