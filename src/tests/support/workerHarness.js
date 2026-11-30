@@ -11,9 +11,9 @@ const read = name => readFileSync(path.join(extension, name), 'utf8');
 /**
  * Loads the worker. `answers` maps a chrome call (`'chrome.tabs.query'`) to what it resolves to; any other
  * call resolves to undefined and any event only records its listener. `without` names imported files to
- * leave out, as a broken package would.
+ * leave out, as a broken package would. `afterImport` can replace a dependency for a test.
  */
-export function loadWorker({ answers = {}, without = [] } = {}) {
+export function loadWorker({ answers = {}, without = [], afterImport } = {}) {
   const listeners = [];
   const defaults = { 'chrome.tabs.query': [], 'chrome.storage.local.get': {}, 'chrome.storage.session.get': {} };
   const known = { ...defaults, ...answers };
@@ -35,7 +35,11 @@ export function loadWorker({ answers = {}, without = [] } = {}) {
   context.globalThis = context;
   context.chrome = member('chrome');
   context.importScripts = (...names) => {
-    for (const name of names) if (!without.includes(name)) vm.runInContext(read(name), context, { filename: name });
+    for (const name of names) {
+      if (without.includes(name)) continue;
+      vm.runInContext(read(name), context, { filename: name });
+      afterImport?.(name, context);
+    }
   };
   vm.runInContext(read('background.js'), context, { filename: 'background.js' });
 

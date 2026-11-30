@@ -359,7 +359,6 @@ describe('clinical panel read runtime', () => {
     // the open ficha's session, the documents with the sender's tab) is checked on the running worker in
     // workerRoutes.test.js, not in its source.
     expect(background).toContain('timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS');
-    expect(background).toContain("'Tiempo de espera agotado consultando documentos.'");
     expect(background).not.toContain('FICHAMEDICO_MATCH');
     expect(background).not.toContain('const CLINICAL_PANEL_RESUMES');
     expect(background).not.toContain('/api/carePlanAssignedCare/');

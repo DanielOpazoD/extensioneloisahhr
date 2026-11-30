@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.291
+
+- **Ficha clínica de HHR.** La ficha puede mostrar las evoluciones mientras el listado de documentos queda disponible al abrir su gestor. Las versiones anteriores de HHR conservan la lectura conjunta.
+
 ## 0.48.290
 
 - **Informes de Syslab.** HHR recibe el estado de validación de cada orden y puede reutilizar los resultados ya leídos cuando Syslab mantiene ese estado.

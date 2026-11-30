@@ -539,23 +539,9 @@ const clinicalPanelRuntime = self.HhrClinicalPanelRuntime.create({
   fetchCurrentValidation: fetchTreatmentValidation, fetchAuditForms: fetchScalesReportWithInfo,
   timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS,
 });
-const handleClinicalPanelRequest = async ({ encId, historyFrom, sender }) => {
-  if (historyFrom !== undefined) return clinicalPanelRuntime.handleRequest({ encId, historyFrom });
-  const [panel, documents] = await Promise.all([
-    clinicalPanelRuntime.handleRequest({ encId }),
-    withTimeout(
-      patientDocumentManagerRuntime.list({ encId, sender }),
-      5000,
-      'Tiempo de espera agotado consultando documentos.'
-    ).catch(error => ({ ok: false, error: String(error && error.message || error) })),
-  ]);
-  return {
-    ...panel,
-    ...(documents.ok
-      ? { documents: documents.documents }
-      : { documentError: documents.error || 'No se pudieron leer los documentos.' }),
-  };
-};
+const handleClinicalPanelRequest = self.HhrClinicalPanelRuntime.createRequestHandler({
+  readPanel: clinicalPanelRuntime.handleRequest, listDocuments: patientDocumentManagerRuntime.list, withTimeout,
+});
 
 const checkWorklistChartAccess = info => self.HhrWorklistPatientEditor.authorizeChart(fetchFichaClaims, info);
 const clinicalReportRuntime = self.HhrClinicalReportRuntime.create({
@@ -1019,7 +1005,7 @@ const runtimeMessageRoutes = Object.freeze({
     'No se pudo leer el paquete clínico del paciente.'
   ),
   [RUNTIME_MESSAGES.CLINICAL_PANEL_REQUEST]: runtimeRoute(
-    (message, sender) => handleClinicalPanelRequest({ encId: message.encId, historyFrom: message.historyFrom, sender }),
+    (message, sender) => handleClinicalPanelRequest({ ...message, sender }),
     'No se pudo cargar el panel clínico.'
   ),
   [RUNTIME_MESSAGES.CLINICAL_ANTECEDENTS_REQUEST]: runtimeRoute(
