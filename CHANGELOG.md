@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.300
+
+- **La etiqueta de antimicrobiano vuelve a decir solo «ATB»,** por indicación del dueño. Los días de tratamiento se leen en la columna «Tiempo» de su fila.
+
 ## 0.48.299
 
 - **Una línea, una esquina, sin sombras.** Auditoría de la ficha:
