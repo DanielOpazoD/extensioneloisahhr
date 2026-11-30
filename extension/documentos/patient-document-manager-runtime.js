@@ -117,13 +117,25 @@
       }
     };
 
+    // How many documents the person may see, and nothing of them (owner, 30-11-2026: a number on the folder of the
+    // green bar). The same rows and permissions as the list.
+    const count = async request => {
+      try {
+        const result = await readVisibleRows(request);
+        return result.ok ? { ok: true, count: result.rows.length } : result;
+      } catch (error) {
+        return { ok: false, error: 'No se pudieron contar los documentos en Eloísa: ' + String((error && error.message) || error) };
+      }
+    };
+
     const handleRequest = request => {
       if (request.operation === 'list') return list(request);
+      if (request.operation === 'count') return count(request);
       if (request.operation === 'open-document') return openDocument(request);
       return Promise.resolve({ ok: false, error: 'La operación del Gestor documental no es válida.' });
     };
 
-    return Object.freeze({ handleRequest, list, openDocument });
+    return Object.freeze({ handleRequest, list, count, openDocument });
   };
 
   const api = Object.freeze({ create, isDeleted, documentKey });

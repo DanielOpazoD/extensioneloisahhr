@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.308
+
+- **Barra verde del paciente, más clara y con más datos:**
+  - **La edad entre paréntesis junto al nombre:** «Paciente Ejemplo (71 años)». Sale de la misma cabecera del paciente que usan las solicitudes de laboratorio, y se lee una vez por ficha.
+  - **La identificación es solo su valor:** ya no dice «Número de Identificación:» ni «RUN:». Se sigue copiando con un clic, tal como está escrita.
+  - **La fecha sin rótulo al final ahora dice «En sala desde»:** es el día en que el paciente llegó a la sala actual. Si es el mismo día del ingreso, no se repite.
+  - **Íconos nuevos, de línea y del mismo blanco,** para «Ver más información», «Aislamiento», «Trazabilidad del paciente», «Gestor documental» y las notificaciones. Al apuntarlos se marca su fondo. Los botones, menús y contadores siguen siendo los de Eloísa.
+  - **El Gestor documental muestra cuántos documentos tiene el paciente,** en la esquina de la carpeta. Se cuentan solo los que tu usuario puede ver, y se lee solo el número, no los documentos. El conteo se actualiza al cerrar el Gestor.
+- **Menú ⋮ de la Evolución con un solo aspecto:** todas sus opciones con la misma letra y altura, cada una con su ícono, y una línea que separa las de la vista de la de Eloísa («Agregar notas»).
+
 ## 0.48.307
 
 - **Corregido: con muchas evoluciones, la tarjeta Evolución crecía hasta más de 3.000 px y arrastraba a Alertas.** Ahora mide siempre lo mismo que la entrega de turno más Alertas, y su contenido se recorre por dentro con una sola barra de desplazamiento:

@@ -197,8 +197,8 @@
     // Each item presses the tool it stands for, so it does what the icon did.
     // And a personal reminder for this patient (ficha/hhr-ficha-reminders.js, owner 29-11-2026).
     const remind = { click: () => globalThis.HhrFichaReminders?.open() };
-    const extras = () => [...toolMarks].filter(([, action]) => action.kind !== 'more').map(([tool, action]) => [action.name, tool])
-      .concat(dailyPrint() ? [['Imprimir evolución', print]] : [], globalThis.HhrFichaReminders ? [['Recordatorio…', remind]] : []);
+    const extras = () => [...toolMarks].filter(([, action]) => action.kind !== 'more').map(([tool, action]) => [action.name, tool, action.kind])
+      .concat(dailyPrint() ? [['Imprimir evolución', print, 'print']] : [], globalThis.HhrFichaReminders ? [['Recordatorio…', remind, 'remind']] : []);
     // Eloísa's ⋮ on the evolution card names no menu (no aria-controls, read on saved pages 29-11-2026): the menu
     // is the one its click opened, a list that was not open before the click.
     const openMenus = () => [...document.querySelectorAll('.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]')];
@@ -208,11 +208,14 @@
         : openMenus().filter(menu => !before.has(menu)).at(-1);
       if (!list) { if (tries > 0) requestAnimationFrame(() => fillMenu(opener, before, tries - 1)); return; }
       if (list.querySelector('[data-hhr-evo-extra]')) return;
-      list.prepend(...extras().map(([name, tool]) => {
+      // One look for the whole menu (owner, 30-11-2026): its items, the view's and Eloísa's, at one size, each with its
+      // icon (hhr-ficha-evolution-authors.css).
+      list.setAttribute('data-hhr-evo-menu-list', '');
+      list.prepend(...extras().map(([name, tool, kind]) => {
         const item = document.createElement('li');
         item.setAttribute('role', 'menuitem');
         item.tabIndex = -1;
-        item.setAttribute('data-hhr-evo-extra', '');
+        item.setAttribute('data-hhr-evo-extra', kind);
         item.textContent = name;
         const choose = () => {
           list.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
@@ -222,6 +225,8 @@
         item.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(); } });
         return item;
       }));
+      // The view's items end with a line, before Eloísa's own.
+      [...list.querySelectorAll(':scope > [data-hhr-evo-extra]')].at(-1)?.setAttribute('data-hhr-evo-extra-last', '');
     }
     const onMore = event => {
       const opener = event.target.closest?.('[data-hhr-evo-action="more"]');

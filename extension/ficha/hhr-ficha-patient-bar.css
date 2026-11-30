@@ -16,11 +16,66 @@
       > span:first-child { opacity:.78; }
     }
     [data-hhr-bar-field]:not([data-hhr-bar-field="run"],[data-hhr-bar-field="id"])::before { content:'·' / ''; margin-inline-end:6px; opacity:.6; }
+    [data-hhr-bar-field="since"] { display:inline-flex; align-items:baseline; }
     [data-hhr-copy-run] {
       border-radius:3px; cursor:copy; text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px;
       &:hover { text-decoration-style:solid; }
       &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-      &[data-hhr-copied]::after { content:' · Copiado' / ''; font-weight:var(--hhr-ficha-weight-strong); }
+      &[data-hhr-copied]::after { content:' · Copiado' / ''; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
     }
+    /* The identifier is its value alone (owner, 30-11-2026): its label, «Número de Identificación» or «RUN», is not
+       drawn, nor Eloísa's colon; both stay in the page for a screen reader. */
+    :is([data-hhr-bar-field="run"], [data-hhr-bar-field="id"]) > span:first-child:not([data-hhr-bar-text]) { display:none; }
+    [data-hhr-bar-field] > span[data-hhr-bar-text] {
+      font-size:0; letter-spacing:0;
+      &::before { content:attr(data-hhr-bar-text) / ''; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+    }
+    /* The day the patient came to the room, named as the other data of the line; the same day as the admission is not
+       drawn twice. */
+    [data-hhr-bar-field="since"] {
+      font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap;
+      > label { font:inherit; color:inherit; }
+      > label::before { content:'En sala desde ' / ''; opacity:.78; }
+      &[data-hhr-bar-same] { display:none; }
+    }
+    /* The age beside the name, a step lighter (owner, 30-11-2026). */
+    [data-hhr-bar-age]::after { content:'\a0' attr(data-hhr-bar-age) / ''; font-weight:400; opacity:.85; }
+  }
+  /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
+     icon keeps its place, unseen; its badge (the isolations) stays. */
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool] {
+    position:relative; inline-size:36px; block-size:36px; padding:0; border-radius:8px; color:#fff;
+    > svg, > .MuiBadge-root > svg { opacity:0; }
+    &::after {
+      content:''; position:absolute; inset:0; margin:auto; inline-size:20px; block-size:20px; pointer-events:none;
+      background:currentColor; mask:var(--hhr-bar-icon) center / contain no-repeat;
+    }
+    &:hover { background:rgb(255 255 255 / 14%); }
+    &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+    .MuiBadge-badge { z-index:1; }
+    /* How many documents the Gestor documental holds, on its folder (owner, 30-11-2026). */
+    &[data-hhr-bar-count]::before {
+      content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:1; inset-block-start:1px; inset-inline-end:-2px;
+      box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px; border-radius:8px; background:#fff; color:#0f6b60;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/16px var(--hhr-ficha-sans); text-align:center;
+    }
+    @media (forced-colors:active) { &::after { forced-color-adjust:none; background:ButtonText; } }
+  }
+  #menu-app-bar-element {
+    [data-hhr-bar-tool="more"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+    [data-hhr-bar-tool="isolation"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M12 3l7 3v5c0 4.6-3 8.3-7 10-4-1.7-7-5.4-7-10V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E"); }
+    [data-hhr-bar-tool="trace"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M4 12a8 8 0 1 0 2.3-5.6'/%3E%3Cpath d='M4 4v4h4'/%3E%3Cpath d='M12 8v4l3 2'/%3E%3C/svg%3E"); }
+    [data-hhr-bar-tool="documents"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z'/%3E%3C/svg%3E"); }
+    [data-hhr-bar-tool="alarm"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 20.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E"); }
   }
 }
