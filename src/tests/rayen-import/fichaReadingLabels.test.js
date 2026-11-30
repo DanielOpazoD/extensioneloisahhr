@@ -660,19 +660,3 @@ it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; le
   }
 });
 
-it('un antimicrobiano dice sus días de tratamiento, el número de «Tiempo» de su fila', () => {
-  const main = document.createElement('main');
-  main.innerHTML = '<table><tbody><tr><td><div data-hhr-reading="time-symbol"><span>12</span></div></td>' +
-    '<td><div class="MuiChip-root" data-hhr-reading="order-marker-antimicrobial"><span class="MuiChip-label">Antimic.</span></div></td></tr></tbody></table>';
-  document.body.append(main);
-  const labels = globalThis.HhrFichaReadingLabels.create();
-  try {
-    labels.refresh(main);
-    expect(main.querySelector('.MuiChip-label').getAttribute('data-hhr-atb-days')).toBe('12');
-    labels.clear();
-    expect(main.querySelector('[data-hhr-atb-days]')).toBeNull();
-  } finally {
-    labels.clear();
-    main.remove();
-  }
-});

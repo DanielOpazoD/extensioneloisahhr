@@ -448,13 +448,6 @@
           const card = row.closest('[id$="EntrySection"] > .MuiCard-root');
           if (card) label(card, 'data-hhr-entries', '');
         }
-        // An antimicrobial says how many days of treatment it has (owner, 29-11-2026): the number of «Tiempo» of its row,
-        // as that column says it («12 d»). The chip keeps Eloísa's word for a screen reader.
-        for (const chip of main.querySelectorAll('[data-hhr-reading="order-marker-antimicrobial"]')) {
-          const days = chip.closest('tr')?.querySelector('[data-hhr-reading^="time-symbol"]')?.textContent.trim();
-          const word = chip.querySelector('.MuiChip-label');
-          if (word && /^\d{1,4}$/.test(days || '')) label(word, 'data-hhr-atb-days', String(Number(days)));
-        }
         // An entry says how long ago it was written in the words of every age of the ficha.
         for (const row of entryRows) {
           const caption = row.lastElementChild.firstElementChild;

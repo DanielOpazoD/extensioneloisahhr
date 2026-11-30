@@ -822,10 +822,10 @@ async function verifyShapes(browser, assets) {
   const everyAge = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-date-age]')].filter(el => el.getClientRects().length).map(el => {
     const range = new Range(); range.selectNodeContents(el); return [el.closest('[id$="EntrySection"]')?.id, Math.round(range.getBoundingClientRect().width)]; }));
   assert.ok(everyAge.every(([, width]) => width === 0), 'Sin las cifras de Eloísa al lado de «hace»: ' + JSON.stringify(everyAge));
-  // An antimicrobial says its days of treatment, the number of «Tiempo» of its row.
+  // An antimicrobial reads «ATB», its days are read in «Tiempo» (owner, 29-11-2026).
   const atb = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label')]
-    .map(label => [getComputedStyle(label, '::after').content, label.closest('tr').querySelector('[data-hhr-reading^="time-symbol"]')?.textContent.trim()]));
-  assert.ok(atb.length > 0 && atb.every(([says, days]) => says === `"ATB · ${days}\u00a0d" / ""`), 'ATB dice sus días de tratamiento: ' + JSON.stringify(atb));
+    .map(label => getComputedStyle(label, '::after').content));
+  assert.ok(atb.length > 0 && atb.every(says => says === '"ATB" / ""'), 'ATB dice solo «ATB»: ' + JSON.stringify(atb));
   const examAxes = await page.evaluate(() => {
     const exam = document.querySelector('#diagnosisTestEntrySection table'), free = document.querySelector('#freeIndicationEntrySection table');
     ['33%', '33%', '33%', '1%'].forEach((width, at) => free.tHead.rows[0].cells[at]?.setAttribute('width', width));
