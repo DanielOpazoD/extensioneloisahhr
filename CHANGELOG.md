@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.307
+
+- **Corregido: con muchas evoluciones, la tarjeta Evolución crecía hasta más de 3.000 px y arrastraba a Alertas.** Ahora mide siempre lo mismo que la entrega de turno más Alertas, y su contenido se recorre por dentro con una sola barra de desplazamiento:
+  - la cabecera, con «Ver evoluciones» y el ⋮, queda fija arriba;
+  - al bajar se pasa de la nota de Eloísa a las anteriores;
+  - la nota ya no tiene su propio desplazamiento.
+  - Medido en la página que guardó el dueño: de 3.127 px a 624 px, la altura del bloque.
+
 ## 0.48.306
 
 - **Corregido: con la pila de evoluciones, los íconos de enmendar y ver enmendados volvían a dibujarse bajo la nota, y el ⋮ perdía esas acciones.** La vista reconocía la tarjeta solo si tenía exactamente dos partes; la pila es una tercera. Ahora la pila no cuenta, y una verificación lo cuida.
