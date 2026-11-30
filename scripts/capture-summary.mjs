@@ -792,6 +792,29 @@ async function verifyShapes(browser, assets) {
   // «Programación» starts, «Observaciones» where «Solicitante» starts, and the first tool of a row falls on the vertical
   // of «suspender» of Fármacos. Within 12 px: the shortest width of a group, an order's tag and the date push the columns
   // after them (5 px on the real page, 29-11-2026; 117 px before).
+  // A date of a table says how long ago (DEC-007): the exams are asked for today, as Eloísa writes the day.
+  await page.evaluate(() => {
+    const today = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' }).format(new Date()).replace(/\//g, '-');
+    for (const row of document.querySelector('#diagnosisTestEntrySection table').tBodies[0].rows) {
+      const leaf = [...row.cells[3].querySelectorAll('*')].find(el => !el.children.length) || row.cells[3];
+      leaf.textContent = today;
+    }
+    document.dispatchEvent(new Event('fixture-refresh'));
+  });
+  await settle(page);
+  const ages = await page.evaluate(() => [...document.querySelectorAll('#diagnosisTestEntrySection [data-hhr-date-age]')].map(el => {
+    const range = new Range(); range.selectNodeContents(el);
+    return [getComputedStyle(el, '::after').content, Math.round(range.getBoundingClientRect().width), /^\d{2}-\d{2}-\d{4}$/.test(el.title)]; }));
+  assert.ok(ages.length === summaryTests.length && ages.every(([says, width, title]) => says === '"hoy" / ""' && width === 0 && title),
+    'Una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse (DEC-007): ' + JSON.stringify(ages));
+  // In every table, not only the exams: Eloísa's figures are not drawn beside the words.
+  const everyAge = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-date-age]')].filter(el => el.getClientRects().length).map(el => {
+    const range = new Range(); range.selectNodeContents(el); return [el.closest('[id$="EntrySection"]')?.id, Math.round(range.getBoundingClientRect().width)]; }));
+  assert.ok(everyAge.every(([, width]) => width === 0), 'Sin las cifras de Eloísa al lado de «hace»: ' + JSON.stringify(everyAge));
+  // An antimicrobial says its days of treatment, the number of «Tiempo» of its row.
+  const atb = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label')]
+    .map(label => [getComputedStyle(label, '::after').content, label.closest('tr').querySelector('[data-hhr-reading^="time-symbol"]')?.textContent.trim()]));
+  assert.ok(atb.length > 0 && atb.every(([says, days]) => says === `"ATB · ${days}\u00a0d" / ""`), 'ATB dice sus días de tratamiento: ' + JSON.stringify(atb));
   const examAxes = await page.evaluate(() => {
     const exam = document.querySelector('#diagnosisTestEntrySection table'), free = document.querySelector('#freeIndicationEntrySection table');
     ['33%', '33%', '33%', '1%'].forEach((width, at) => free.tHead.rows[0].cells[at]?.setAttribute('width', width));

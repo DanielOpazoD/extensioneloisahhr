@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.298
+
+- **Las fechas de las tablas dicen hace cuánto,** como las alertas y las firmas (DEC-007): «hoy», «ayer», «hace 16 d»; las futuras, «mañana» o «en 3 d». La fecha exacta aparece al pasar el mouse. Una fecha a 100 días o más conserva sus cifras, porque «hace 400 d» dice menos que la fecha.
+- **ATB dice sus días de tratamiento:** «ATB · 12 d». Es el número de la columna «Tiempo» de su fila, con la misma unidad, sin reinterpretarlo.
+
 ## 0.48.297
 
 - **Títulos limpios.** La flecha ▾ de plegar, que se repetía después de cada título, aparece ahora solo al apuntar el título o al llegar a él con el teclado. Su lugar se reserva, así que nada se mueve al aparecer. Una tarjeta plegada sigue mostrando «· 8 ▸».
