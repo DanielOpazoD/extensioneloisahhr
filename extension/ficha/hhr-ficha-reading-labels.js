@@ -378,7 +378,16 @@
         // what asks for attention takes a colour. The select keeps its menu; the word, its node.
         for (const table of main.querySelectorAll('[id$="EntrySection"] table')) {
           if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
-          const columns = [...(table.tHead?.rows[0]?.cells || [])].flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
+          const heads = [...(table.tHead?.rows[0]?.cells || [])];
+          const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
+          // Solicitud de examen says the state twice, «Estado Orden» and «Estado» (read on the page 29-11-2026): the
+          // owner keeps only the first (29-11-2026). The second column stays in the page, not drawn.
+          const headed = pattern => heads.findIndex(cell => pattern.test(cell.textContent.trim()));
+          const repeated = headed(/^estado orden$/i) >= 0 ? headed(/^estado$/i) : -1;
+          if (repeated >= 0 && table.closest('#diagnosisTestEntrySection')) {
+            label(heads[repeated], 'data-hhr-column-repeat', '');
+            for (const row of table.tBodies[0]?.rows || []) if (row.cells.length === heads.length) label(row.cells[repeated], 'data-hhr-column-repeat', '');
+          }
           for (const row of table.tBodies[0]?.rows || []) for (const at of columns) {
             const cell = row.cells[at];
             const select = cell?.querySelector('[role="combobox"]');

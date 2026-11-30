@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.291
+
+- **Solicitud de examen muestra el estado una sola vez.** Eloísa lo repetía en «Estado Orden» y «Estado». Queda «Estado Orden», en la ficha médica y en Gestión de cuidados. La columna «Estado» sigue en la página, pero no se dibuja.
+- **Corregido: la etiqueta de «Estado Orden» se veía más grande (13 px) que los demás estados (11 px).** Ahora tiene el mismo tamaño que en todas las tablas.
+- **Barra del paciente en Gestión de cuidados.** Ahora reconoce «Número de Identificación» y «Días» y los ordena como el RUN y las horas de la ficha médica.
+  - La identificación se copia con un clic, tal como está escrita.
+  - El botón dice «Copiar identificación»: puede ser un pasaporte, y nunca se lee como RUT.
+- Interno: `scripts/inspect/important.mjs` mide qué `!important` cambian el dibujo.
+  - Puede medir contra los estilos reales de Eloísa (`--eloisa-css`).
+  - Descuenta lo que varía solo entre dos dibujos iguales.
+
 ## 0.48.290
 
 - **Informes de Syslab.** HHR recibe el estado de validación de cada orden y puede reutilizar los resultados ya leídos cuando Syslab mantiene ese estado.

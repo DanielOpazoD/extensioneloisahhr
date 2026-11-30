@@ -755,6 +755,19 @@ async function verifyShapes(browser, assets) {
     'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea (DEC-003): ' + JSON.stringify(aligned));
   // Eloísa's «Medico Validador:» is her last validation, whoever made it (owner, 29-11-2026: it named a nurse). With
   // the role from the service worker, a validation that was not a physician's reads «Última validación» and its role.
+  // Solicitud de examen says its state once, «Estado Orden» (owner, 29-11-2026), as a tag of the size of every state.
+  const exams = await page.evaluate(() => {
+    const table = document.querySelector('#diagnosisTestEntrySection table'), shown = el => el.getClientRects().length > 0;
+    const size = el => { const style = getComputedStyle(el); return style.fontSize + ' ' + Math.round(el.getBoundingClientRect().height); };
+    return { heads: [...table.tHead.rows[0].cells].filter(shown).map(cell => cell.textContent.trim()),
+      cells: [...table.tBodies[0].rows].map(row => [...row.cells].filter(shown).length),
+      tags: [...table.querySelectorAll('[data-hhr-state]')].filter(shown).map(size),
+      other: [...document.querySelectorAll('#diagnosisEntrySection [data-hhr-state]')].filter(shown).map(size)[0] };
+  });
+  assert.ok(exams.heads.includes('Estado Orden') && !exams.heads.includes('Estado') && exams.cells.every(count => count === exams.heads.length),
+    'Solicitud de examen muestra «Estado Orden» y no su repetición «Estado»: ' + JSON.stringify(exams));
+  assert.ok(exams.tags.length === summaryTests.length && exams.tags.every(tag => tag === exams.other),
+    'El estado de una orden de examen es una etiqueta del tamaño de las demás (DEC-008): ' + JSON.stringify(exams));
   const validator = await page.evaluate(async () => {
     const row = document.querySelector('[data-hhr-reading="order-validator"]');
     row.children[1].textContent = 'Enfermera Ejemplo - (28-11-2026)';

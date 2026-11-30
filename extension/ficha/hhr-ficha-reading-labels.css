@@ -285,6 +285,8 @@
         display:inline-block; padding:1px 6px; border-radius:4px; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/16px var(--hhr-ficha-sans);
       }
     }
+    /* Solicitud de examen keeps «Estado Orden» and not its repetition, «Estado» (owner, 29-11-2026). */
+    #diagnosisTestEntrySection :is(th,td)[data-hhr-column-repeat] { display:none; }
     /* The sections named, for the weight of Eloísa's own rules on the select. */
     :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [data-hhr-state-box] {
       inline-size:auto; min-inline-size:0; margin:0; padding:0 24px 0 0; background:transparent;
