@@ -8,17 +8,17 @@
     [data-hhr-ficha-primary] [role="tab"] { min-height:28px !important; }
     [data-hhr-ficha-sections] { padding-block:1px !important; }
     :is([data-hhr-ficha-summary-card],[data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
-      margin-block:0 4px !important; border-radius:var(--hhr-ficha-radius) !important;
+      margin-block:0 4px; border-radius:var(--hhr-ficha-radius);
     }
     :is([data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
       padding:6px var(--hhr-ficha-inset) !important;
-      > :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root) { padding-inline:0 !important; }
+      > :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root) { padding-inline:0; }
       :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) { padding-block:1px !important; }
     }
     [data-hhr-reading="vital-tile"] { border-radius:2px !important; }
-    [data-hhr-reading="vitals"] .MuiCardContent-root > p { margin-block:3px !important; font-size:var(--hhr-ficha-text-body); line-height:1.4; }
+    [data-hhr-reading="vitals"] .MuiCardContent-root > p { margin-block:3px; font-size:var(--hhr-ficha-text-body); line-height:1.4; }
     [data-hhr-reading="status-card"] {
-      padding:4px var(--hhr-ficha-inset) !important; min-height:0 !important; height:auto !important; margin-block:0 4px !important;
+      padding:4px var(--hhr-ficha-inset); min-height:0; height:auto; margin-block:0 4px;
       :is(h2,h3,h4,h5,h6,p,.MuiCardHeader-title) { margin-block:1px !important; }
       :is(.MuiCardHeader-root,.MuiCardContent-root) { padding-block:1px !important; }
     }
@@ -65,10 +65,10 @@
     }
     [data-hhr-reading="vital-history"] {
       display:inline-flex; align-items:center; justify-content:center; flex:none;
-      box-sizing:border-box; inline-size:26px; min-width:26px !important; block-size:26px; min-height:26px;
-      padding:0 !important; margin:0; font-size:0 !important; line-height:1;
+      box-sizing:border-box; inline-size:26px; min-width:26px; block-size:26px; min-height:26px;
+      padding:0; margin:0; font-size:0; line-height:1;
       color:var(--hhr-ficha-action); background:transparent; border:1px solid #c9dcd5; border-radius:var(--hhr-ficha-button-radius);
-      > :not(.MuiTouchRipple-root) { font-size:0 !important; }
+      > :not(.MuiTouchRipple-root) { font-size:0; }
       &::before {
         content:''; box-sizing:border-box; inline-size:14px; block-size:14px;
         background:currentColor;
@@ -82,7 +82,7 @@
     /* Put the native action in the heading only when the heading can reserve its space. */
     &:has(> .MuiCardHeader-root):has([data-hhr-reading="vital-history"]) {
       position:relative;
-      > .MuiCardHeader-root { padding-inline-end:34px !important; min-height:26px !important; }
+      > .MuiCardHeader-root { padding-inline-end:34px; min-height:26px; }
       [data-hhr-reading="vital-history"] { position:absolute; inset-block-start:1px; inset-inline-end:6px; }
     }
   }
@@ -90,7 +90,7 @@
     container:hhr-vital-band / inline-size;
     gap:2px !important;
     :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"] {
-      padding:2px 5px !important; align-items:center; row-gap:0 !important;
+      padding:2px 5px !important; align-items:center; row-gap:0;
       > [data-hhr-reading] { margin-block:0 !important; }
     }
     /* A measurement is not a box: the numbers stand on the card, apart by a hairline. */
@@ -101,10 +101,10 @@
     [data-hhr-reading="vital-inner"] { background:transparent; }
     [data-hhr-reading="vital-pressure-group"] { display:contents; }
     [data-hhr-reading="vital-pressure-group"] > [data-hhr-reading="vital-value"] {
-      display:flex; align-items:baseline; gap:0 !important; grid-column:2; grid-row:1;
+      display:flex; align-items:baseline; gap:0; grid-column:2; grid-row:1;
     }
     [data-hhr-reading="vital-pressure-group"] > [data-hhr-reading="vital-pam"] {
-      display:flex; align-items:baseline; gap:3px !important; grid-column:1; grid-row:2;
+      display:flex; align-items:baseline; gap:3px; grid-column:1; grid-row:2;
     }
     [data-hhr-reading="vital-pressure-group"] + [data-hhr-reading="vital-time"] { grid-column:2; grid-row:2; }
     :is([data-hhr-reading="vital-label"],[data-hhr-reading="vital-pam"],[data-hhr-reading="vital-value"])
@@ -126,7 +126,7 @@
     }
     @media (min-width:1100px) {
       [data-hhr-reading="vital-pam"], [data-hhr-reading="vital-time"]:not([data-hhr-vital-elapsed]) { font-size:.75rem !important; }
-      [data-hhr-reading="vital-time"] :is(.MuiTypography-root,span) { font-size:inherit !important; }
+      [data-hhr-reading="vital-time"] :is(.MuiTypography-root,span) { font-size:inherit; }
     }
     [data-hhr-vital-source]::after {
       content:attr(data-hhr-vital-source); grid-column:1 / -1; font-size:.75rem;
@@ -137,11 +137,11 @@
        the PAM or the time. The values of a row start at the same place and stand on the same line.
        Only recognised cells; extra clinical details keep their native layout. */
     :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"][data-hhr-vital-cell~="whole"] {
-      display:grid !important; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto 1fr;
+      display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto 1fr;
       justify-items:start; align-items:baseline; align-content:start; gap:0 6px !important;
       > [data-hhr-reading="vital-label"] { grid-area:1 / 1 / 2 / -1; color:var(--hhr-ficha-ink-soft); }
       > [data-hhr-reading="vital-value"], > [data-hhr-reading="vital-pressure-group"] > [data-hhr-reading="vital-value"] {
-        grid-area:2 / 1 / 3 / -1; justify-self:start; line-height:1.15 !important;
+        grid-area:2 / 1 / 3 / -1; justify-self:start; line-height:1.15;
         /* On a phone the value keeps the size Eloísa's narrow band gives it. */
         @media (min-width:600px) { font-size:var(--hhr-ficha-text-lead) !important; }
         &, :is(h5,h6,p,span,.MuiTypography-root) { font-weight:var(--hhr-ficha-weight-strong); }
@@ -151,7 +151,7 @@
       > [data-hhr-reading="vital-time"] { grid-area:3 / 1 / 4 / -1; justify-self:start; }
       &[data-hhr-vital-cell~="pam"] > [data-hhr-reading="vital-time"] { grid-area:3 / 2; }
       > :is([data-hhr-reading="vital-pam"],[data-hhr-reading="vital-time"],[data-hhr-reading="vital-pressure-group"] > [data-hhr-reading="vital-pam"]) {
-        color:var(--hhr-ficha-ink-soft); line-height:1.15 !important;
+        color:var(--hhr-ficha-ink-soft); line-height:1.15;
       }
     }
     @container hhr-vital-band (min-width:50rem) {
@@ -227,8 +227,8 @@
     :is(#procedureEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection):has(> .MuiCard-root:only-child:not([data-hhr-reading="status-card"])) > .MuiCard-root > .MuiCardContent-root:has(table) {
       padding-inline:0 !important;
       > :not(table,.MuiTableContainer-root,:has(table)) { box-sizing:border-box; padding-inline:var(--hhr-round-inset); }
-      :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:var(--hhr-round-inset) 1px !important; }
-      :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset) !important; }
+      :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:var(--hhr-round-inset) 1px; }
+      :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset); }
     }
     /* Balance Hídrico: its filter at the height of a line, like the daily form. Each field keeps its
        label, its menu and its calendar; the switch and the print icon keep their place. */
@@ -255,12 +255,12 @@
     }
     /* Empty, Diagnóstico and Órdenes de atención are a status line like RAM: no inset of their own. */
     :is(#diagnosisEntrySection,#procedureOrderEntrySection):has(> [data-hhr-reading="status-card"]:only-child) {
-      padding:0 !important; margin-block:0 !important;
-      > [data-hhr-reading="status-card"] > :is(.MuiCardHeader-root,.MuiCardContent-root) { min-height:0 !important; margin:0 !important; padding:0 !important; }
+      padding:0; margin-block:0;
+      > [data-hhr-reading="status-card"] > :is(.MuiCardHeader-root,.MuiCardContent-root) { min-height:0; margin:0; padding:0; }
     }
     /* Reserve the trailing hit target even when the author wraps onto another line. */
     #vitalSignsEntry > .MuiCard-root:has([data-hhr-reading="vital-history"]) > .MuiCardHeader-root {
-      padding-inline-end:calc(var(--hhr-round-inset) + 86px) !important;
+      padding-inline-end:calc(var(--hhr-round-inset) + 86px);
     }
     #vitalSignsEntry > .MuiCard-root:has(> .MuiCardHeader-root) [data-hhr-reading="vital-history"] {
       border-color:transparent; color:var(--hhr-ficha-action);
@@ -285,7 +285,7 @@
     table:not(:is(dialog,[role=dialog],table) *) {
       width:100%; table-layout:auto;
       :is(th,td) {
-        padding:var(--hhr-ficha-cell-y,3px) 7px !important; height:auto;
+        padding:var(--hhr-ficha-cell-y,3px) 7px; height:auto;
         font-size:.8125rem; line-height:1.35; vertical-align:middle;
       }
       th { font-size:.75rem; }
@@ -295,7 +295,7 @@
       td .MuiIconButton-root { padding:4px; min-width:24px; min-height:24px; }
       td .MuiIconButton-root svg { width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); }
       td :is(.MuiSelect-select,select:not([multiple],[size])):not([data-hhr-state]) { padding-block:3px; min-height:20px; font-size:.8125rem; }
-      td .MuiInputBase-root:has(.MuiSelect-select) { height:auto !important; min-height:26px; }
+      td .MuiInputBase-root:has(.MuiSelect-select) { height:auto; min-height:26px; }
       td .MuiFormControl-root { margin-block:0; }
     }
   }
@@ -316,8 +316,8 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is(#procedureEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) {
     table:not(:is(dialog,[role=dialog],table) *) {
-      :is(th,td):first-child { padding-inline-start:0 !important; }
-      :is(th,td):last-child { padding-inline-end:0 !important; }
+      :is(th,td):first-child { padding-inline-start:0; }
+      :is(th,td):last-child { padding-inline-end:0; }
       td { color:var(--hhr-ficha-ink); }
     }
     > .MuiCard-root .MuiButton-contained:not(:is(dialog,[role=dialog],td) *) {
@@ -335,10 +335,10 @@
 @media screen {
   /* Eloísa draws the placeholders of the summary a frame before its tabs: the margins are there for both. */
   html[data-hhr-ficha-theme="compact"] main:has([role="tab"][id^="encounter-event-tab-"], .MuiGrid-container > .MuiGrid-item .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child) {
-    padding-inline:max(var(--hhr-ficha-page-margin), calc((100% - var(--hhr-ficha-page-max)) / 2)) !important;
+    padding-inline:max(var(--hhr-ficha-page-margin), calc((100% - var(--hhr-ficha-page-max)) / 2));
     > header.MuiAppBar-root:has([role="tab"][id^="encounter-event-tab-"]) {
       /* The tab text starts on the reading edge of the cards, one inset inside them; the tabs keep 24 px of their own. */
-      padding-inline:max(calc(var(--hhr-ficha-page-margin) + var(--hhr-ficha-inset) - 24px), calc((100% - var(--hhr-ficha-page-max)) / 2 + var(--hhr-ficha-inset) - 24px)) !important;
+      padding-inline:max(calc(var(--hhr-ficha-page-margin) + var(--hhr-ficha-inset) - 24px), calc((100% - var(--hhr-ficha-page-max)) / 2 + var(--hhr-ficha-inset) - 24px));
     }
   }
 }
@@ -353,15 +353,15 @@
    its focus, and reads pressed while the suspended ones are shown. Its words stay as its name. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is(label[data-hhr-reading-toggle="suspended"], label[data-hhr-plan-filter="suspended"], label[data-hhr-plan-filter="hidden"]) {
-    position:relative; display:inline-flex !important; flex:none; box-sizing:border-box;
-    inline-size:26px; block-size:26px; margin:0 !important; padding:0 !important; border-radius:var(--hhr-ficha-button-radius);
+    position:relative; display:inline-flex; flex:none; box-sizing:border-box;
+    inline-size:26px; block-size:26px; margin:0; padding:0; border-radius:var(--hhr-ficha-button-radius);
     color:var(--hhr-ficha-ink-soft); font-size:0 !important; line-height:0 !important; cursor:pointer;
-    :is(.MuiFormControlLabel-label,.MuiTypography-root) { inline-size:0; overflow:hidden; font-size:0 !important; line-height:0 !important; }
+    :is(.MuiFormControlLabel-label,.MuiTypography-root) { inline-size:0; overflow:hidden; font-size:0 !important; line-height:0; }
     /* The switch keeps its place in the line, as large as the icon. Its track and its thumb are not drawn;
        its checkbox is, as the surface of the icon: it shows the keyboard focus and reads pressed by itself.
        No rule here looks into the label with :has(): one that did changed the order in which Chrome hands
        the Tab key through the round (measured 26-11-2026). */
-    .MuiSwitch-root { position:relative; flex:none; inline-size:100% !important; block-size:100% !important; margin:0 !important; padding:0 !important; zoom:1; }
+    .MuiSwitch-root { position:relative; flex:none; inline-size:100%; block-size:100%; margin:0 !important; padding:0; zoom:1; }
     .MuiSwitch-root > :not(.MuiSwitch-switchBase,.PrivateSwitchBase-root) { opacity:0; }
     .MuiSwitch-root > :is(.MuiSwitch-switchBase,.PrivateSwitchBase-root) {
       position:absolute; inset:0; inline-size:auto; block-size:auto; padding:0; background:none; transform:none;
@@ -470,13 +470,13 @@
     }
     /* In Procedimientos and Solicitud de examen it takes the width of its longest state, not a third of the table. */
     :is(#procedureEntrySection,#diagnosisTestEntrySection) td {
-      .MuiFormControl-root, .MuiInputBase-root { min-inline-size:0 !important; }
-      [role="combobox"]:not([data-hhr-state]) { box-sizing:border-box; min-inline-size:7.5rem !important; }
+      .MuiFormControl-root, .MuiInputBase-root { min-inline-size:0; }
+      [role="combobox"]:not([data-hhr-state]) { box-sizing:border-box; min-inline-size:7.5rem; }
       /* A text Eloísa cuts keeps «Ver más» at the end of its own line, as the last word would be: the row
          stays one line high until it is opened. */
       > .MuiBox-root:has(> .MuiBox-root > button[data-hhr-note-disclosure]:only-child) {
         display:flex; align-items:baseline; gap:2px 6px; min-inline-size:0;
-        > .MuiTypography-root { display:block !important; flex:0 1 auto; min-inline-size:0; }
+        > .MuiTypography-root { display:block; flex:0 1 auto; min-inline-size:0; }
         > .MuiBox-root { flex:none; margin-inline-start:auto; }
         &:has(button[data-hhr-note-disclosure="more"]) > .MuiTypography-root { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
         /* Open, the whole text is read and «Ver menos» closes it from the end of its last line. */
@@ -490,8 +490,8 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-sections] {
     align-items:center; column-gap:2px; background:var(--hhr-ficha-rail);
     [data-hhr-ficha-link] {
-      box-sizing:border-box; padding-block:2px; border-radius:6px; line-height:20px !important;
-      &[aria-current="location"] { border-color:#a8cfc5; background:#e5f2ee; color:var(--hhr-ficha-focus) !important; }
+      box-sizing:border-box; padding-block:2px; border-radius:6px; line-height:20px;
+      &[aria-current="location"] { border-color:#a8cfc5; background:#e5f2ee; color:var(--hhr-ficha-focus); }
     }
   }
 
@@ -515,12 +515,12 @@
     &[data-hhr-empty-request="surgery"], [data-hhr-empty-request="surgery"] { --hhr-request-label:"Cirugía"; }
     [data-hhr-reading="status-card"], &[data-hhr-reading="status-card"] {
       display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:1px 8px;
-      border-radius:0 !important; margin:0 !important; padding:4px var(--hhr-ficha-inset) !important;
-      :is(.MuiCardHeader-root,.MuiCardContent-root) { padding:0 !important; margin:0; }
+      border-radius:0; margin:0; padding:4px var(--hhr-ficha-inset);
+      :is(.MuiCardHeader-root,.MuiCardContent-root) { padding:0; margin:0; }
       /* Short visual labels apply only to the recognized read-only empty message.
          Keep the full native wording for screen readers and printed records. */
       :is([data-hhr-reading="empty-section-title"],[data-hhr-reading="status-message"]) {
-        font-size:0 !important; line-height:1 !important; margin:0;
+        font-size:0 !important; line-height:1; margin:0;
       }
       [data-hhr-reading="empty-section-title"]::after { content:var(--hhr-request-label) / ''; font:600 .8125rem/1.35 var(--hhr-ficha-sans); }
       [data-hhr-reading="status-message"]::after { content:"Sin solicitudes" / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
@@ -537,8 +537,8 @@
    without it, in the ficha opened from either worklist. Its place closes. Eloísa's line stays in the page. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-section-slot]:has(+ [data-hhr-round="frame"]) {
-    min-height:0 !important;
-    > [data-hhr-ficha-sections] { display:none !important; }
+    min-height:0;
+    > [data-hhr-ficha-sections] { display:none; }
   }
   /* The same line before the view has named it. Eloísa fills it link by link while the ficha loads, and
      the one of the note, by which the view knows the line, comes with the note (read 26-11-2026: the
@@ -606,11 +606,11 @@
     reading-order:-1;
     inset-block-start:var(--hhr-dock-top); inset-inline-end:var(--hhr-dock-right);
     /* The line keeps its lower rule under the row. */
-    box-sizing:border-box; block-size:calc(var(--hhr-dock-height) - 1px); min-height:0 !important;
+    box-sizing:border-box; block-size:calc(var(--hhr-dock-height) - 1px); min-height:0;
     inline-size:max-content; max-inline-size:none;
     display:flex; align-items:center; justify-content:flex-end; gap:8px;
     /* On the line of tabs it takes that line's surface and paints above it. */
-    margin:0; padding:0 6px 0 10px !important; background:transparent;
+    margin:0; padding:0 6px 0 10px; background:transparent;
     z-index:var(--hhr-dock-layer,26);
     > [data-hhr-update-label] { margin:0; white-space:nowrap; }
     > :not([data-hhr-update-label]) { display:inline-flex; align-items:center; gap:6px; }
@@ -620,7 +620,7 @@
    window, where it opens the column (27-11-2026; it was Eloísa's large field there). */
 @media screen and (min-width:600px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round] > .MuiGrid-item[data-hhr-round="before"]:has(> [data-hhr-update-label]):has(form input) {
-    min-height:30px !important;
+    min-height:30px;
     /* The row says what it prints, not who last updated the summary: the note carries its own byline.
        The native one stays in the page for a screen reader. */
     > [data-hhr-update-label] {
@@ -639,10 +639,10 @@
       padding:0; background:none; color:var(--hhr-ficha-ink-soft); white-space:nowrap; pointer-events:auto;
       font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
     }
-    .MuiOutlinedInput-notchedOutline legend { max-inline-size:0 !important; }
+    .MuiOutlinedInput-notchedOutline legend { max-inline-size:0; }
     /* Docked on a line without room for the name, the field keeps it for a screen reader only. */
     &[data-hhr-ficha-dock="short"] .MuiInputLabel-root {
-      position:absolute !important; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%);
+      position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%);
     }
     :is(form,.MuiStack-root) { align-items:center; gap:6px; }
     form { margin:0; }
@@ -665,7 +665,7 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
     /* The byline of the daily row, when the note below carries the same one. */
     [data-hhr-update-repeat="note"] {
-      position:absolute !important; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
       /* Its date and print action keep the trailing edge of the row. */
       & + * { margin-inline-start:auto; }
     }
@@ -693,23 +693,23 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] :is(.MuiButton-contained, .MuiButton-outlined):not(:is(dialog,[role=dialog],td,th) *),
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round] > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root {
     box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-inline-size:0;
-    min-block-size:var(--hhr-ficha-button) !important; padding:0 10px !important;
+    min-block-size:var(--hhr-ficha-button); padding:0 10px !important;
     border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius) !important;
     background:transparent; color:var(--hhr-ficha-action); box-shadow:none;
     font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans) !important; text-transform:none; white-space:nowrap;
     &::first-letter { text-transform:uppercase; }
-    &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover) !important; border-color:#9dbfb5 !important; }
-    &:active:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-pressed) !important; }
+    &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:#9dbfb5; }
+    &:active:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-pressed); }
     &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-    &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft) !important; color:var(--hhr-ficha-disabled); cursor:default; }
+    &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); cursor:default; }
     /* An icon inside takes the ink of the words. */
     svg { color:inherit; fill:currentColor; }
-    @media (forced-colors:active) { border-color:ButtonText !important; }
+    @media (forced-colors:active) { border-color:ButtonText; }
   }
   /* Its first letter is a capital only where the button is a block of text: Eloísa writes «validar tratamiento». */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] .MuiCardHeader-action :is(.MuiButton-contained, .MuiButton-outlined):not(:has(svg)),
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round] > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root:not(:has(svg)) {
-    display:inline-block; block-size:var(--hhr-ficha-button); line-height:calc(var(--hhr-ficha-button) - 2px) !important;
+    display:inline-block; block-size:var(--hhr-ficha-button); line-height:calc(var(--hhr-ficha-button) - 2px);
   }
 }
 
@@ -756,7 +756,7 @@
 /* Centro HHR rides on the line of tabs as part of it: a hairline, no floating shadow. */
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] #hhr-clinical-operations-bar {
-    box-shadow:none; border-color:var(--hhr-ficha-line) !important; border-radius:8px;
+    box-shadow:none; border-color:var(--hhr-ficha-line); border-radius:8px;
   }
   /* Docked on the white line of tabs, it is the end of that line: no edge, no corner, no shadow. */
   html[data-hhr-ficha-theme="compact"] #hhr-clinical-operations-bar[data-hhr-ops-docked] {
@@ -768,11 +768,11 @@
    Eloísa's green bar without the diagnosis, which the summary opens with. Eloísa's words stay in the page. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-vital-rounded] {
-    font-size:0 !important;
+    font-size:0;
     &::after { content:attr(data-hhr-vital-rounded) / ""; font-size:.75rem; line-height:1.15; }
   }
-  html[data-hhr-ficha-theme="compact"] label[data-hhr-visits-toggle] { display:none !important; }
-  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-diagnosis] { display:none !important; }
+  html[data-hhr-ficha-theme="compact"] label[data-hhr-visits-toggle] { display:none; }
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-diagnosis] { display:none; }
 }
 
 /* Eloísa's confirmations, one look (read in its code 27-11-2026: «Validar tratamiento», «¿Descartar

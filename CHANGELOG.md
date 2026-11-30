@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.293
+
+- **Sin cambios visibles.** Es un cambio interno: 82 `!important` menos en dos hojas de la ficha.
+  - `hhr-ficha-themes.css`: de 180 a 109.
+  - `hhr-ficha-evolution-authors.css`: de 23 a 12.
+  - Se quitaron solo los que no cambian nada en ningún elemento. Se midieron en el Resumen sintético y en los dos Resúmenes con estructura real, tanto con la imitación de MUI como con los estilos reales de Eloísa.
+  - Una regla que la medición daba por quitable sí se necesitaba en la ronda de ingreso, y se mantuvo: el encabezado sin rótulo de «Acciones».
+  - `scripts/inspect/important.mjs --apply` quita de una hoja el grupo más grande de candidatos que juntos no cambian nada.
+
 ## 0.48.292
 
 - **Solicitud de examen muestra el estado una sola vez.** Eloísa lo repetía en «Estado Orden» y «Estado». Queda «Estado Orden», en la ficha médica y en Gestión de cuidados. La columna «Estado» sigue en la página, pero no se dibuja.
