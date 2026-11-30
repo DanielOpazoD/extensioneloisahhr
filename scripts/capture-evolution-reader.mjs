@@ -55,13 +55,6 @@ const recent = [
     entry(55, '2026-04-15T11:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], pediatricFalls),
   ]},
 ];
-const older = [...recent, {publishDatetime:'2026-03-02T12:00:00', evolutionResume:[
-  entry(12, '2026-03-02T12:00:00', 'Nutricionista', ['Paula', 'Ejemplo'], 'Evaluación nutricional de prueba.'),
-  entry(13, '2026-03-02T11:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], assessment(0, 16, '2026-03-02', '08:30')),
-  entry(14, '2026-03-01T11:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], '#EscalaBraden\nPuntaje pendiente de confirmar.'),
-  entry(15, '2026-03-01T10:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], '#EscalaCaidas\nCaídas sin respuestas.'),
-]}];
-
 await mkdir(directory, {recursive:true});
 const assets = await fichaAssets(revision);
 const browser = await chromium.launch();
@@ -73,7 +66,7 @@ try {
   await settle(page);
   // What the worker would answer: its own projection of the invented history.
   await page.addScriptTag({content:await extensionSource(revision)('ficha/ficha-evolution-notes.js')});
-  const notes = await page.evaluate(([recent, older]) => ({14:window.HhrFichaEvolutionNotes.project(recent), 60:window.HhrFichaEvolutionNotes.project(older), 365:'El servidor de Ficha Médico respondió HTTP 500.'}), [recent, older]);
+  const notes = await page.evaluate(recent => ({14:window.HhrFichaEvolutionNotes.project(recent)}), recent);
   assert.deepEqual(notes[14].filter(note => Number(note.id) < 50).map(note => [note.id, note.day, note.time, note.role, note.author]), [
     ['41', '15-04-2026', '09:12', 'Médico', 'Tomás Ejemplo'], ['40', '15-04-2026', '07:40', 'Enfermera(o)', 'Elena Ejemplo'],
     ['39', '14-04-2026', '16:05', 'Kinesiólogo(a)', 'Rosa Ejemplo'], ['38', '14-04-2026', '08:30', 'Médico', 'Tomás Ejemplo'],
@@ -174,35 +167,34 @@ try {
   await filters.getByRole('button', {name:/^Todas/}).click();
   assert.equal(await shown.count(), 6, 'Las valoraciones válidas no aparecen en Evoluciones');
 
-  // Older notes are asked for, never read by default. A failed read says so: it is not «no evolutions».
-  const more = reader.getByRole('button', {name:'Ver más antiguas (últimos 60 días)', exact:true});
-  await more.click();
-  await reader.getByText('Nutricionista', {exact:true}).first().waitFor();
-  assert.equal(await shown.count(), 9);
-  await reader.getByText('Puntaje pendiente de confirmar.', {exact:false}).waitFor();
-  await reader.getByText('Caídas sin respuestas.', {exact:false}).waitFor();
-  assert.equal(await reader.locator('small').textContent(), 'Últimos 60 días · hora de Rapa Nui');
-  await reader.getByRole('button', {name:'Scores', exact:true}).click();
-  assert.equal(await scoreRows.count(), 6);
-  assert.deepEqual((await cells()).at(-1), ['Braden adulto', '02-03-2026 · 08:30', '16 / 23', 'Bajo', '09-03-2026']);
-  await scoresDialog.getByRole('button', {name:'Evoluciones', exact:true}).click();
-  await reader.getByRole('button', {name:'Ver más antiguas (último año)', exact:true}).click();
-  const status = reader.getByRole('status');
-  await reader.getByRole('button', {name:'Reintentar', exact:true}).waitFor();
-  assert.equal(await status.textContent(), 'El servidor de Ficha Médico respondió HTTP 500.');
-  assert.equal(await shown.count(), 9, 'Una lectura fallida conserva las evoluciones ya leídas');
-  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests.map(([, days]) => days)), [14, 60, 365]);
-  await page.evaluate(() => { window.fichaNotes = {365:[]}; });
-  await reader.getByRole('button', {name:'Reintentar', exact:true}).click();
-  await reader.getByText('Sin evoluciones en el último año.', {exact:true}).waitFor();
-  assert.equal(await shown.count(), 0);
-  await page.evaluate(() => { delete window.fichaNotes; });
+  // The window reads the last 14 days (owner, 29-11-2026: no «Ver más antiguas»). With nothing to say, its footer is
+  // not drawn: the notes reach the bottom edge of the window.
+  assert.equal(await reader.getByRole('button', {name:/^Ver más antiguas/}).count(), 0, 'Sin «Ver más antiguas» (DEC-020)');
+  const edge = await reader.evaluate(dialog => [dialog.querySelector(':scope > footer').getClientRects().length,
+    Math.round(dialog.getBoundingClientRect().bottom - dialog.querySelector('.hhr-evo-reader-feed').getBoundingClientRect().bottom)]);
+  assert.deepEqual(edge, [0, 0], 'Sin pie vacío: las evoluciones llegan al borde inferior de la ventana: ' + JSON.stringify(edge));
+  assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests.map(([, days]) => days)), [14], 'Nunca pide más de 14 días');
+  // A score not yet confirmed, or without answers, is an evolution, not a row of Scores.
+  assert.deepEqual(await page.evaluate(() => ['#EscalaBraden\nPuntaje pendiente de confirmar.', '#EscalaCaidas\nCaídas sin respuestas.']
+    .map(text => Boolean(window.HhrClinicalBradenNotes.parse(text, {}) || window.HhrChecklistFalls.parse(text, {})))), [false, false]);
 
   // Escape closes it and gives the focus back. Nothing of the notes stays in the page.
   await page.keyboard.press('Escape');
   await reader.waitFor({state:'detached'});
   assert.ok(await open.evaluate(button => button === document.activeElement), 'Al cerrar, el foco vuelve a «Ver evoluciones»');
   assert.equal(await page.locator('.hhr-evo-reader, .hhr-evo-reader-note').count(), 0);
+
+  // A failed read says so, with «Reintentar»: it is not «no evolutions».
+  await page.evaluate(() => { window.fichaNotes = {14:'El servidor de Ficha Médico respondió HTTP 500.'}; });
+  await open.click();
+  await reader.getByRole('button', {name:'Reintentar', exact:true}).waitFor();
+  assert.equal(await reader.getByRole('status').textContent(), 'El servidor de Ficha Médico respondió HTTP 500.');
+  await page.evaluate(() => { window.fichaNotes = {14:[]}; });
+  await reader.getByRole('button', {name:'Reintentar', exact:true}).click();
+  await reader.getByText('Sin evoluciones en los últimos 14 días.', {exact:true}).waitFor();
+  await page.evaluate(() => { delete window.fichaNotes; });
+  await page.keyboard.press('Escape');
+  await reader.waitFor({state:'detached'});
 
   // Historial keeps its own filter by author, one step away.
   await page.getByRole('tab', {name:'Historial', exact:true}).evaluate(tab => { tab.addEventListener('click', () => { window.historyOpened = (window.historyOpened || 0) + 1; }); });

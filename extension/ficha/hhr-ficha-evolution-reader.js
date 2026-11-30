@@ -87,9 +87,9 @@
 
   function create({ readNotes, openHistory } = {}) {
     let dialog = null, episode = null, opener = null, request = 0;
-    let notes = [], scores = [], days = 14, older = null, selected = '', state = 'idle', failure = '';
+    let notes = [], scores = [], days = 14, selected = '', state = 'idle', failure = '';
     let chosenView = views[0], pendingDays = 14;
-    let heading, scope, viewButtons, filters, feed, scoreFeed, history, status, more, retry;
+    let heading, scope, viewButtons, filters, feed, scoreFeed, history, status, retry, footer;
 
     const close = () => {
       if (!dialog) return;
@@ -163,8 +163,9 @@
       // A failure reads as every notice of the extension (owner, 29-11-2026): its words, then «Reintentar».
       status.toggleAttribute('data-hhr-notice', state === 'failed');
       retry.hidden = state !== 'failed';
-      more.hidden = state !== 'ready' || !older;
-      if (older) more.textContent = 'Ver más antiguas (' + (WINDOW_LABELS.get(older) || '').toLowerCase() + ')';
+      // The window reads the last 14 days: «Ver más antiguas» is not offered (owner, 29-11-2026). With nothing to say,
+      // the footer is not drawn and the notes reach the bottom edge of the window.
+      footer.hidden = status.hidden && retry.hidden;
     }
     async function load(window) {
       const turn = ++request, target = episode;
@@ -180,7 +181,7 @@
         failure = answer?.error || 'No se pudieron leer las evoluciones.';
       } else {
         state = 'ready';
-        ({ days, older } = answer);
+        ({ days } = answer);
         ({ evolutions: notes, scores } = partition(answer.notes));
       }
       draw();
@@ -189,7 +190,7 @@
     function open(encounter, from) {
       if (dialog || !encounter || typeof readNotes !== 'function') return false;
       episode = encounter; opener = from || null;
-      notes = []; scores = []; days = 14; older = null; selected = ''; state = 'idle'; chosenView = views[0];
+      notes = []; scores = []; days = 14; selected = ''; state = 'idle'; chosenView = views[0];
       dialog = el('dialog', 'hhr-evo-reader');
       dialog.setAttribute('aria-label', chosenView + ' del episodio');
       const header = el('header');
@@ -221,18 +222,16 @@
       scoreFeed.tabIndex = 0;
       scoreFeed.setAttribute('role', 'region');
       scoreFeed.setAttribute('aria-label', 'Historial de Scores');
-      const footer = el('footer');
+      footer = el('footer');
       status = el('span');
       status.setAttribute('role', 'status');
       retry = button('Reintentar', 'hhr-evo-reader-retry');
       retry.setAttribute('data-hhr-notice-action', '');
-      more = button('', 'hhr-evo-reader-more');
-      footer.append(status, retry, more);
+      footer.append(status, retry);
       dialog.append(header, viewButtons, filters, feed, scoreFeed, footer);
       leave.addEventListener('click', close);
       history.addEventListener('click', () => { close(); openHistory?.(); });
       retry.addEventListener('click', () => load(pendingDays));
-      more.addEventListener('click', () => { if (older) load(older); });
       filters.addEventListener('click', event => {
         const choice = event.target.closest?.('.hhr-evo-reader-filter');
         if (!choice) return;

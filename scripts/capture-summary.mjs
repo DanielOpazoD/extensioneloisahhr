@@ -355,20 +355,25 @@ async function verifySummary(page, width, native, off, sans) {
     const at = el => el && el.getBoundingClientRect();
     const starts = [...new Set([...document.querySelectorAll('td[data-hhr-reading="order-requester"]')].map(td => td.closest('table'))
       .map(table => Math.round(at(table.querySelector('td[data-hhr-reading="order-requester"]')).left)))];
-    const resuscitation = at(document.querySelector('#alertEntrySection [data-hhr-resuscitation-toggle]')), add = at(document.querySelector('#alertEntrySection [data-hhr-entry-open]'));
+    // «+ Agregar» in the top right corner of the handoff and of the alerts, one small button on each title line (owner, 29-11-2026).
+    const corner = id => { const card = document.querySelector(id + ' > .MuiCard-root'), add = card?.querySelector('[data-hhr-entry-open]'),
+      title = card?.querySelector('.MuiCardHeader-title');
+      return add && [Math.round(at(card).right - at(add).right), Math.round(Math.abs((at(title).top + at(title).bottom) / 2 - (at(add).top + at(add).bottom) / 2)),
+        Math.round(at(add).height), getComputedStyle(add, '::after').content]; };
     // Where the indication of each table starts to be read: the content box of its first heading, or of the one after «Tiempo».
     const indication = id => { const th = [...(document.querySelector('#' + id + ' table')?.tHead?.rows[0]?.cells || [])].find(cell => /^indicaci[oó]n|^indication/i.test(cell.textContent.trim()));
       return th ? Math.round(th.getBoundingClientRect().left + parseFloat(getComputedStyle(th).paddingLeft)) : null; };
     const indications = ['medicationEntrySection', 'freeIndicationEntrySection'].map(indication);
     const alerts = document.querySelector('#alertEntrySection');
-    return {starts, indications, footer:resuscitation && add ? Math.abs((resuscitation.top + resuscitation.bottom) / 2 - (add.top + add.bottom) / 2) : null,
+    return {starts, indications, corners:['#shiftChangeEntrySection', '#alertEntrySection'].map(corner),
       whole:alerts.textContent.includes('con su pauta de seguimiento completa.'),
       disclosures:[...alerts.querySelectorAll('button')].filter(button => /leer (más|menos)/i.test(button.textContent) && button.getClientRects().length).length};
   });
   assert.ok(lined.whole && lined.disclosures === 0, 'Una alerta se lee entera, sin «Ver más» ni flecha (DEC-001): ' + JSON.stringify(lined));
   assert.ok(lined.indications.every(Number.isFinite) && Math.abs(lined.indications[0] - lined.indications[1]) <= 2, 'La indicación de Indicaciones libres empieza donde la de Fármacos: ' + lined.indications);
   assert.equal(lined.starts.length, 1, '«Solicitante» empieza en el mismo lugar en Fármacos e Indicaciones libres: ' + lined.starts);
-  assert.ok(lined.footer !== null && lined.footer <= 3, '«No reanimación» y «Agregar alerta» comparten una línea: ' + lined.footer);
+  assert.ok(lined.corners.every(corner => corner && corner[1] <= 3 && corner[2] <= 22 && corner[3] === '"Agregar" / ""') &&
+    lined.corners[0][0] === lined.corners[1][0], '«+ Agregar» en la esquina superior derecha de ambas tarjetas, igual y pequeño (DEC-018): ' + JSON.stringify(lined.corners));
   const share = shown.handoff.width / (shown.handoff.width + shown.note.width);
   assert.ok(Math.abs(share - (page.viewportSize().width >= 1360 ? 5 / 12 : 4 / 12)) < .02, 'La entrega de turno y Alertas tienen su ancho: ' + share.toFixed(3));
   assert.ok(near(shown.note.top, shown.handoff.top) && near(shown.alerts.bottom, shown.note.bottom, 1), `La nota y las tarjetas a su lado empiezan y terminan en la misma línea: ${shown.note.bottom} y ${shown.alerts.bottom}`);
@@ -768,6 +773,26 @@ async function verifyShapes(browser, assets) {
     'Solicitud de examen muestra «Estado Orden» y no su repetición «Estado»: ' + JSON.stringify(exams));
   assert.ok(exams.tags.length === summaryTests.length && exams.tags.every(tag => tag === exams.other),
     'El estado de una orden de examen es una etiqueta del tamaño de las demás (DEC-008): ' + JSON.stringify(exams));
+  // On the axes of Indicaciones libres (owner, 29-11-2026), with the widths Eloísa gives both tables (read on the page:
+  // thirds for Indicaciones libres; 20, 5, 10, 10, 30, 20, 5 and 1 % for the exams): «Examen(es)» starts where
+  // «Programación» starts, «Observaciones» where «Solicitante» starts, and the first tool of a row falls on the vertical
+  // of «suspender» of Fármacos. Within 12 px: the shortest width of a group, an order's tag and the date push the columns
+  // after them (5 px on the real page, 29-11-2026; 117 px before).
+  const examAxes = await page.evaluate(() => {
+    const exam = document.querySelector('#diagnosisTestEntrySection table'), free = document.querySelector('#freeIndicationEntrySection table');
+    ['33%', '33%', '33%', '1%'].forEach((width, at) => free.tHead.rows[0].cells[at]?.setAttribute('width', width));
+    ['20%', '5%', '10%', '10%', '30%', '20%', '5%', '1%'].forEach((width, at) => exam.tHead.rows[0].cells[at]?.setAttribute('width', width));
+    const left = el => Math.round(el.getBoundingClientRect().left);
+    const firstTool = table => left([...table.querySelectorAll('tbody tr:first-child td:last-child button')].find(button => button.getClientRects().length));
+    return { exam: [4, 5].map(at => left(exam.tHead.rows[0].cells[at])), free: [1, 2].map(at => left(free.tHead.rows[0].cells[at])),
+      tools: [firstTool(exam), firstTool(document.querySelector('#medicationEntrySection table')), firstTool(free)],
+      headings: [...exam.tHead.rows[0].cells].slice(0, -1).map(cell => getComputedStyle(cell).textAlign),
+      // An indication starts with a capital, as written or not.
+      capital: [...free.querySelectorAll('tbody td:first-child [data-hhr-reading="order-text"]')].map(text => getComputedStyle(text, '::first-letter').textTransform) };
+  });
+  assert.ok(examAxes.exam.every((at, i) => Math.abs(at - examAxes.free[i]) <= 12) && Math.abs(examAxes.tools[0] - examAxes.tools[1]) <= 1 &&
+    examAxes.headings.every(align => align === 'start') && examAxes.capital.length > 0 && examAxes.capital.every(value => value === 'uppercase'),
+    'Solicitud de examen sobre los ejes de Indicaciones libres y de Fármacos (DEC-019): ' + JSON.stringify(examAxes));
   const validator = await page.evaluate(async () => {
     const row = document.querySelector('[data-hhr-reading="order-validator"]');
     row.children[1].textContent = 'Enfermera Ejemplo - (28-11-2026)';
@@ -851,7 +876,10 @@ async function verifyShapes(browser, assets) {
     return [name, [look.backgroundColor, look.color, look.borderTopWidth + ' ' + look.borderTopColor, look.borderTopLeftRadius, type.fontSize + '/' + type.fontWeight, look.boxShadow, look.textTransform].join(' | '), Math.round(box.height), button.scrollWidth <= button.clientWidth + 1]; }));
   assert.deepEqual([...new Set(buttons.map(([, look]) => look))], ['rgba(0, 0, 0, 0) | rgb(40, 95, 89) | 1px rgb(196, 216, 209) | 6px | 12px/600 | none | none'],
     'Los botones del Resumen comparten un solo aspecto: ' + JSON.stringify(buttons));
-  assert.ok(buttons.every(([name, , height, whole]) => whole && height === (name === 'Filtrar' ? 30 : 26)), 'y una altura, salvo «Filtrar», que mide lo que los campos de su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
+  // «+ Agregar» in the corner of the handoff and of the alerts is smaller, on the line of its title (owner, 29-11-2026).
+  const heightOf = name => (name === 'Filtrar' ? 30 : /^Agregar/.test(name) ? 22 : 26);
+  assert.ok(buttons.every(([name, , height, whole]) => whole && height === heightOf(name)),
+    'y una altura, salvo «Filtrar», que mide lo que los campos de su fila, y «+ Agregar» de las esquinas: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.
   const filter = page.locator('#medicationEntrySection .MuiCardHeader-action label[data-hhr-reading-toggle="suspended"]');
   const pressed = () => filter.evaluate(label => [label.querySelector('input').checked, getComputedStyle(label.querySelector('input')).backgroundColor]);

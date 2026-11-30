@@ -30,13 +30,23 @@
   }
 }
 
-/* Solicitud de examen in the rhythm of the other tables (owner, 28-11-2026): the short columns (order, its state,
-   date, state, actions) take their content's width on one line, and the group, the exams and the observations share
-   the rest. Set on the headings, so a row whose cells Eloísa joins
-   (a second exam of the same order) keeps its columns. Order of Eloísa's columns read on the page 28-11-2026. */
+/* Solicitud de examen on the axes of Indicaciones libres (owner, 29-11-2026: «que se vea más ordenado»). Eloísa gives
+   Indicaciones libres three thirds (33 % each, read on the page 29-11-2026): here the short columns (group, order, its
+   state, date) share the first third, «Examen(es)» starts where «Programación» starts and «Observaciones» where
+   «Solicitante» starts (within 5 px on the page, 29-11-2026: the longest word of a group, an order's tag and the date
+   need their width). Its headings read from the start of their column, as in every table. The repeated «Estado» is
+   not drawn (hhr-ficha-reading-labels.css). Order of Eloísa's columns read on the page 28-11-2026. */
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
-    th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(7), :nth-child(8)) { width:1%; white-space:nowrap; }
+    > thead > tr {
+      > :nth-child(1) { inline-size:11%; }
+      > :nth-child(2) { inline-size:6%; }
+      > :nth-child(3) { inline-size:8%; }
+      > :nth-child(4) { inline-size:7%; }
+      > :is(:nth-child(5), :nth-child(6)) { inline-size:33%; }
+      > :not(:last-child) { text-align:start; }
+    }
+    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { white-space:nowrap; }
   }
 }
 
@@ -63,5 +73,14 @@
   }
   html[data-hhr-ficha-theme="compact"] #operationTheaterRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)) { text-align:center; white-space:nowrap; }
+  }
+}
+
+/* An indication of Indicaciones libres starts with a capital, as written or not (owner, 29-11-2026; DEC-019). Only
+   what is drawn changes: Eloísa's text stays as written. A first letter needs a block of its own. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection td:first-child [data-hhr-reading="order-text"] {
+    display:inline-block;
+    &::first-letter { text-transform:uppercase; }
   }
 }
