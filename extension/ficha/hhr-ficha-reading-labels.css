@@ -7,13 +7,13 @@
       > .MuiGrid-item { padding-block-start:6px !important; }
     }
     [data-hhr-update-label] {
-      font-size:0 !important; line-height:1 !important;
+      font-size:0; line-height:1;
       &::after { content:attr(data-hhr-update-label) / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
     }
     button[data-hhr-note-disclosure] {
       display:inline-flex; align-items:center; justify-content:center; gap:3px;
-      min-height:24px !important; min-width:24px !important; padding:1px 5px !important;
-      color:var(--hhr-ficha-action) !important; font-size:0 !important; border-radius:4px;
+      min-height:24px; min-width:24px; padding:1px 5px;
+      color:var(--hhr-ficha-action); font-size:0; border-radius:4px;
       &::after { content:''; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(225deg); }
       &[data-hhr-note-disclosure="more"]::before { content:'Ver más' / ''; font:600 .75rem/1.2 var(--hhr-ficha-sans); text-transform:none; }
       &[data-hhr-note-disclosure="more"]::after { transform:rotate(45deg); }
@@ -27,7 +27,7 @@
       &::after { content:attr(data-hhr-entry-suffix) / ''; }
     }
     :is(#alertEntrySection,#shiftChangeEntrySection) [data-hhr-entry-prompt] {
-      display:grid !important; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+      display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
       gap:3px 6px !important; min-width:0;
       &::before {
         content:attr(data-hhr-entry-prompt) / ''; grid-column:1 / -1;
@@ -35,18 +35,18 @@
       }
       > :not(button) { min-width:0; }
       /* In a narrow window the name of the form and the label on the border of its field do not overlap. */
-      @media (min-width:600px) and (max-width:1099.98px) { row-gap:16px !important; }
+      @media (min-width:600px) and (max-width:1099.98px) { row-gap:16px; }
     }
     #alertEntrySection {
       :is(.MuiCardHeader-root,.MuiCardContent-root):not(:is(dialog,[role=dialog]) *) {
-        min-height:0 !important; padding-block:5px !important; padding-inline:var(--hhr-ficha-inset) !important;
+        min-height:0; padding-block:5px !important; padding-inline:var(--hhr-ficha-inset);
       }
       .MuiCardHeader-title { font-size:.875rem; font-weight:600; line-height:1.35; }
       .MuiCardContent-root :is(p,.MuiTypography-body1,.MuiTypography-body2):not(:is(dialog,[role=dialog]) *) {
         font-size:.8125rem; line-height:1.35; margin-block:0;
       }
       .MuiTypography-caption:not([data-hhr-age]) { font-size:.75rem; line-height:1.25; }
-      .MuiCardContent-root .MuiStack-root:not(:is(dialog,[role=dialog]) *):not([data-hhr-entry-prompt]) { row-gap:3px !important; }
+      .MuiCardContent-root .MuiStack-root:not(:is(dialog,[role=dialog]) *):not([data-hhr-entry-prompt]) { row-gap:3px; }
       /* In an alert row Eloísa places the author and message together,
          and the timestamp and archive action in a separate column. */
       .MuiCardContent-root > .MuiBox-root:has(> .MuiStack-root .MuiIconButton-sizeSmall) {
@@ -55,18 +55,18 @@
       .MuiCardContent-root > .MuiBox-root > .MuiStack-root:has(> .MuiStack-root + .MuiStack-root .MuiIconButton-sizeSmall) {
         display:grid; grid-template-columns:minmax(0,1fr) auto;
         align-items:start; gap:2px 10px !important;
-        padding:3px 0 !important; margin:0 !important; min-height:0 !important;
+        padding:3px 0 !important; margin:0; min-height:0;
         + .MuiStack-root { border-block-start:1px solid #e1e9e6; }
-        > .MuiStack-root { margin:0 !important; min-width:0; row-gap:1px !important; }
+        > .MuiStack-root { margin:0; min-width:0; row-gap:1px; }
         > .MuiStack-root:first-child > p.MuiTypography-body2 { font-size:.75rem; line-height:1.3; }
         > .MuiStack-root:last-child {
-          flex-flow:row wrap; align-items:center; justify-content:flex-end; gap:4px !important;
+          flex-flow:row wrap; align-items:center; justify-content:flex-end; gap:4px;
         }
         :is(p,span).MuiTypography-body2 { overflow-wrap:anywhere; }
         .MuiIconButton-sizeSmall { padding:3px; min-height:24px; min-width:24px; }
       }
       .MuiCardContent-root .MuiStack-root:has(> [data-hhr-reading-toggle="alert"] + [data-hhr-reading-toggle="alert"]) {
-        display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:1px !important;
+        display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:1px;
         > [data-hhr-reading-toggle="alert"] { width:fit-content; margin:0; min-height:24px; }
         > :not([data-hhr-reading-toggle="alert"]) { width:100%; }
       }
@@ -89,10 +89,10 @@
     }
     [data-hhr-reading-toggle],
     [data-hhr-reading-toggle] :is(.MuiFormControlLabel-label,.MuiTypography-root) {
-      font-size:.75rem !important; line-height:1.3 !important;
+      font-size:.75rem !important; line-height:1.3;
     }
     [data-hhr-ficha-sections] { align-items:center; }
-    [data-hhr-ficha-link] { font-size: .75rem !important; padding-inline:7px; }
+    [data-hhr-ficha-link] { font-size: .75rem; padding-inline:7px; }
     [data-hhr-ficha-link="freeIndicationEntrySection"],[data-hhr-ficha-link="medicationEntrySection"],
     [data-hhr-ficha-link="nutritionOrderEntrySection"],[data-hhr-ficha-link="restEntrySection"] {
       font-size:0 !important;
@@ -115,13 +115,13 @@
     /* The round starts right under the tabs. None of this waits for the line of section links to be
        known: Eloísa draws it after the round is laid out. main is marked when the round opens it. */
     main[data-hhr-round-page] {
-      padding-block-start:2px !important;
+      padding-block-start:2px;
     }
     [data-hhr-round="frame"][data-hhr-round] {
       /* Eloísa hangs the grid one gutter up. The round keeps its place from its first frame. */
-      padding-block-start:0 !important; margin-block-start:0 !important;
+      padding-block-start:0; margin-block-start:0;
       > .MuiGrid-item:has(> [data-hhr-update-label]):has(input):has(button) {
-        padding-block:0 !important; min-height:30px; align-items:center;
+        padding-block:0; min-height:30px; align-items:center;
         > [data-hhr-update-label] { margin-block:2px; }
         input[type="date"]:not(.MuiInputBase-input) {
           box-sizing:border-box; min-height:28px; padding:2px 6px; font:inherit;
@@ -146,14 +146,14 @@
     .MuiIconButton-sizeSmall { padding:3px; min-height:24px; min-width:24px; }
     grid-template-columns:fit-content(60%) minmax(0,1fr) auto;
     grid-template-areas:"message message action" "author time action";
-    gap:1px 6px !important;
+    gap:1px 6px;
     /* An alert reads like a row of the tables of the summary: its text in the ink and weight of what is
        read, who wrote it and when in the ink of what situates, a line between two rows. The flag of the
        card is one mark beside its title, not a rule on every row. */
-    padding-block:5px !important;
+    padding-block:5px;
     > .MuiStack-root { display:contents; }
     > :first-child > :last-child {
-      grid-area:message; margin:0 !important; font-size:.8125rem; line-height:1.35; overflow-wrap:anywhere;
+      grid-area:message; margin:0; font-size:.8125rem; line-height:1.35; overflow-wrap:anywhere;
       > .MuiTypography-body2 { color:var(--hhr-ficha-ink); font-weight:400; font-size:inherit; line-height:inherit; }
     }
     > :first-child > p.MuiTypography-body2 {
@@ -204,7 +204,7 @@
     }
     [data-hhr-entry-open]:has(+ [data-hhr-entry-folded]:not(:focus-within) [data-hhr-entry-field]:placeholder-shown):has(+ [data-hhr-entry-folded] button:disabled) {
       display:inline-flex !important; align-items:center; justify-content:center; align-self:start;
-      width:fit-content !important; min-height:var(--hhr-ficha-button,26px); padding:0 10px; margin:0;
+      width:fit-content; min-height:var(--hhr-ficha-button,26px); padding:0 10px; margin:0;
       border:1px solid var(--hhr-ficha-button-line,#c4d8d1); border-radius:var(--hhr-ficha-button-radius,6px); background:transparent; color:var(--hhr-ficha-action);
       font:600 .75rem/1.35 var(--hhr-ficha-sans); cursor:pointer;
       &::before {
@@ -219,8 +219,8 @@
   /* The handoff heading names the destination, so its action sits on the same line. */
   html[data-hhr-ficha-theme="compact"] #shiftChangeEntrySection .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-title):has([data-hhr-entry-open]) {
     position:relative;
-    > .MuiCardHeader-root { min-height:34px; padding-inline-end:calc(5.8rem + var(--hhr-ficha-inset)) !important; box-sizing:border-box; align-items:center; }
-    > .MuiCardContent-root { padding-block:0 4px !important; }
+    > .MuiCardHeader-root { min-height:34px; padding-inline-end:calc(5.8rem + var(--hhr-ficha-inset)); box-sizing:border-box; align-items:center; }
+    > .MuiCardContent-root { padding-block:0 4px; }
     /* Stay on the heading line while focused: a jump between press and release would lose the click. */
     [data-hhr-entry-open] {
       position:absolute; inset-block-start:5px; inset-inline-end:var(--hhr-ficha-inset); min-height:24px; padding-block:1px;
