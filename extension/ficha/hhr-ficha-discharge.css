@@ -111,6 +111,8 @@
         > .MuiInputLabel-root + .MuiOutlinedInput-root .MuiInputBase-input:focus-visible { outline:none; }
         > .MuiInputLabel-root + .MuiInputBase-root.Mui-error .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-alarm); }
         .MuiInputBase-input.Mui-disabled { -webkit-text-fill-color:var(--hhr-ficha-ink-soft); opacity:1; }
+        /* The intrinsic width of a text input can exceed its allocated column with wider fonts. */
+        .MuiInputBase-input { min-inline-size:0; max-inline-size:100%; }
         .MuiInputBase-input:not(textarea) { box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:6px; }
         textarea.MuiInputBase-input {
           box-sizing:content-box; font:inherit; color:inherit;

@@ -59,6 +59,16 @@ async function verify(page, view) {
   assert.ok(native.view === null && native.corners.includes('12px'), `${name}: al desactivar la vista vuelve el aspecto de Eloísa`);
 }
 
+const readDischargeDialog = dialog => dialog.evaluate(paper => {
+  const rect = paper.getBoundingClientRect(), content = paper.querySelector('.MuiDialogContent-root');
+  return { scope:paper.getAttribute('data-hhr-discharge'),
+    viewport:innerWidth, bounds:[rect.left, rect.top, rect.right, rect.bottom],
+    overflow:content.scrollWidth - content.clientWidth,
+    fits:rect.x >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && content.scrollWidth <= content.clientWidth + 1,
+    labels:[...paper.querySelectorAll('.MuiInputLabel-root')].every(label =>
+      label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top) };
+});
+
 async function captureDischarge(browser, assets, directory, verifyWorktree) {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({viewport:{width, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
@@ -98,15 +108,15 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
     await page.screenshot({path:path.join(directory, width + '-alta-indicaciones.png')});
     if (verifyWorktree) {
       const dialog = page.getByRole('dialog');
-      const layout = await dialog.evaluate(paper => {
-        const rect = paper.getBoundingClientRect(), content = paper.querySelector('.MuiDialogContent-root');
-        return { scope:paper.getAttribute('data-hhr-discharge'),
-          fits:rect.x >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && content.scrollWidth <= content.clientWidth + 1,
-          labels:[...paper.querySelectorAll('.MuiInputLabel-root')].every(label =>
-            label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top) };
-      });
-      assert.deepEqual(layout, { scope:'prescription-dialog', fits:true, labels:true }, 'En Alta, Indicaciones cabe con sus rótulos visibles (DEC-035)');
+      const layout = await readDischargeDialog(dialog);
+      assert.ok(layout.scope === 'prescription-dialog' && layout.fits && layout.labels,
+        'En Alta, Indicaciones cabe con sus rótulos visibles (DEC-035): ' + JSON.stringify(layout));
       assert.equal(await dialog.getByRole('tab').count(), 3);
+      if (width === 390) {
+        await dialog.evaluate(paper => paper.style.setProperty('--hhr-ficha-sans', 'monospace'));
+        const wide = await readDischargeDialog(dialog);
+        assert.ok(wide.fits && wide.labels, 'Indicaciones cabe con una letra más ancha: ' + JSON.stringify(wide));
+      }
       await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
       await settle(page);
       assert.equal(await page.locator('[data-hhr-discharge]').count(), 0, 'Al desactivar Compacto se retiran las marcas de Alta');
