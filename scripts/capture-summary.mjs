@@ -377,6 +377,22 @@ async function verifySummary(page, width, native, off, sans) {
   const share = shown.handoff.width / (shown.handoff.width + shown.note.width);
   assert.ok(Math.abs(share - (page.viewportSize().width >= 1360 ? 5 / 12 : 4 / 12)) < .02, 'La entrega de turno y Alertas tienen su ancho: ' + share.toFixed(3));
   assert.ok(near(shown.note.top, shown.handoff.top) && near(shown.alerts.bottom, shown.note.bottom, 1), `La nota y las tarjetas a su lado empiezan y terminan en la misma línea: ${shown.note.bottom} y ${shown.alerts.bottom}`);
+  // A brief note keeps the height of the handoff and the alerts beside it (owner, 29-11-2026): one lower edge for the block.
+  const brief = await page.evaluate(async () => {
+    // As a nurse writes it, short and without Eloísa's «Leer más» (read on the page 29-11-2026).
+    const block = document.querySelector('#evolution .MuiCardContent-root');
+    const kept = [...block.childNodes], brief = Object.assign(document.createElement('p'), {className:'MuiTypography-root MuiTypography-body2', textContent:'Nota breve de prueba.'});
+    block.replaceChildren(brief);
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const bottom = selector => Math.round(document.querySelector(selector).getBoundingClientRect().bottom);
+    const edges = [bottom('#evolution'), bottom('[data-hhr-round="alerts"]')];
+    block.replaceChildren(...kept);
+    document.dispatchEvent(new Event('fixture-refresh'));
+    return edges;
+  });
+  await settle(page);
+  assert.ok(Math.abs(brief[0] - brief[1]) <= 1, 'Una nota breve termina donde terminan la entrega de turno y Alertas: ' + JSON.stringify(brief));
   assert.ok(shown.alertList.overflow === 'auto' && shown.alertList.scroll <= shown.alertList.height + 1, 'Tres alertas caben en su lista sin desplazarla: ' + JSON.stringify(shown.alertList));
   // Alertas reads like the rest of the summary: a row is its text in the ink and weight of what is read, with who
   // wrote it and when in the ink of what situates, and no rule of its own. One mark beside the title flags the card.
