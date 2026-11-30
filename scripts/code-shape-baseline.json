@@ -1,7 +1,7 @@
 {
  "background.js": {
   "wide": 0,
-  "lines": 1219
+  "lines": 1205
  },
  "censo/capture-read-recovery.js": {
   "wide": 1
@@ -198,7 +198,7 @@
  "ficha/hhr-ficha-themes.css": {
   "wide": 31,
   "lines": 901,
-  "important": 108,
+  "important": 109,
   "has": 58
  },
  "ficha/hhr-ficha-tokens.css": {
