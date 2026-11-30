@@ -517,6 +517,20 @@ async function verifySummary(page, width, native, off, sans) {
   });
   assert.ok(Math.abs(axes.actions[0] - axes.actions[1]) <= 2 && axes.share >= 0.4 && Math.max(...axes.icons) - Math.min(...axes.icons) <= 1,
     'Las tablas comparten sus ejes (DEC-005, DEC-006): ' + JSON.stringify(axes));
+  // Open, a title shows its arrow only when pointed at (owner, 29-11-2026): at rest the titles read clean.
+  const arrow = () => page.evaluate(() => getComputedStyle(document.querySelector('#freeIndicationEntrySection [data-hhr-fold-title]'), '::after').opacity);
+  const restArrow = await arrow();
+  await page.hover('#freeIndicationEntrySection [data-hhr-fold-title]');
+  const pointedArrow = await arrow();
+  await page.mouse.move(0, 0);
+  assert.deepEqual([restArrow, pointedArrow], ['0', '1'], 'La flecha de plegar aparece solo al apuntar el título (DEC-015)');
+  // An empty card says one short word, never Eloísa's sentence (owner, 29-11-2026).
+  // A card the round only keeps for a screen reader (care-hidden: Reposo, Régimen, read on their own line) is not drawn.
+  const empties = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-reading="status-message"]')]
+    .filter(el => el.getClientRects().length && !el.closest('[data-hhr-round="care-hidden"]'))
+    .map(el => { const range = new Range(); range.selectNodeContents(el); return [getComputedStyle(el, '::after').content, Math.round(range.getBoundingClientRect().width), el.closest('[id]')?.id, getComputedStyle(el).fontSize, el.children.length]; }));
+  assert.ok(empties.length > 0 && empties.every(([says, width]) => ['"Sin registros" / ""', 'none'].includes(says) && width === 0),
+    'Una tarjeta vacía dice «Sin registros», sin la frase de Eloísa a la vista: ' + JSON.stringify(empties));
   // A long card folds to its title and how many it holds (owner, 29-11-2026), and opens again.
   const folding = () => page.evaluate(() => { const section = document.querySelector('#freeIndicationEntrySection'), title = section.querySelector('[data-hhr-fold-title]');
     return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role')]; });

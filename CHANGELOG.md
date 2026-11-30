@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.297
+
+- **Títulos limpios.** La flecha ▾ de plegar, que se repetía después de cada título, aparece ahora solo al apuntar el título o al llegar a él con el teclado. Su lugar se reserva, así que nada se mueve al aparecer. Una tarjeta plegada sigue mostrando «· 8 ▸».
+- **Una tarjeta vacía dice «Sin registros».** Antes mostraba la frase de Eloísa («No se presenta orden de atención solicitada para este paciente», «No presenta alergias registradas»…) en las vistas angostas y en las tarjetas fuera de la ronda. Ahora tiene el mismo texto, tinta y tamaño en todas, y las solicitudes vacías ya no dicen «Sin solicitudes». La frase de Eloísa sigue en la página para los lectores de pantalla.
+
 ## 0.48.296
 
 - **Fechas y números de orden sin espaciado.** En las tablas, «13-11-2026» y «31846» se veían espaciados letra por letra: el «1» de ancho fijo de Inter ocupa lo mismo que un «0», y MUI les agregaba 0,15 px de interletra. Ahora se leen con sus anchos propios y sin interletra. Las cantidades, horas y medidas siguen con cifras de ancho fijo.

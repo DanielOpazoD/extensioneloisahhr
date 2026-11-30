@@ -31,6 +31,15 @@
       > .MuiCardHeader-root > .MuiCardHeader-action:not(:has(button,input,label,a,select)) { display:none; }
       :is(.MuiCardHeader-title,h3) { color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); }
       :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
+      /* One short word for an empty card (owner, 29-11-2026): «Sin registros», or «Sin permiso». Eloísa's sentence
+         («No se presenta orden de atención solicitada para este paciente») stays in the page for a screen reader. */
+      /* Named twice: the text rules of a card (font-size of its paragraphs) are as specific. */
+      :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])[data-hhr-reading] {
+        font-size:0; letter-spacing:0;
+        &::after { font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
+      }
+      [data-hhr-reading="status-message"]::after { content:'Sin registros' / ''; }
+      [data-hhr-reading="status-denied"]::after { content:'Sin permiso' / ''; }
       /* A filter of the section, such as «Mostrar Suspendidos», closes the line instead of splitting it. */
       &:has(> .MuiCardHeader-root > .MuiCardHeader-action label) {
         > .MuiCardHeader-root { display:contents; }
@@ -523,7 +532,7 @@
         font-size:0 !important; line-height:1; margin:0;
       }
       [data-hhr-reading="empty-section-title"]::after { content:var(--hhr-request-label) / ''; font:600 .8125rem/1.35 var(--hhr-ficha-sans); }
-      [data-hhr-reading="status-message"]::after { content:"Sin solicitudes" / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
+      [data-hhr-reading="status-message"]::after { content:"Sin registros" / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
     }
     /* Side by side, each request reads as a label followed by its state. With larger
        text the state moves below its own label. */
