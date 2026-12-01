@@ -316,6 +316,9 @@
               /^m[eé]dico validador:?$/i.test(validator.firstElementChild.textContent.trim()) &&
               ![...validator.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) {
             next.set(validator,'order-validator');
+            const buttons = card.querySelectorAll(':scope > .MuiCardHeader-root .MuiCardHeader-action button');
+            const validate = [...buttons].find(button => label(button) === 'validar tratamiento');
+            if (validate) next.set(validate, 'order-validate');
             // Eloísa's last validation may not be a physician's: ficha/hhr-ficha-validator.js says so.
             void globalThis.HhrFichaValidator?.check(validator);
           }

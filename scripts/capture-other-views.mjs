@@ -247,6 +247,9 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
       assert.equal(await disclosure.getAttribute('aria-controls'), await entries.getAttribute('id'));
       assert.equal(await entries.getByRole('listitem').count(), 0, 'Las secciones sin cambios empiezan plegadas (DEC-040)');
+      const scrollport = dialog.locator('[data-hhr-signature="content"]');
+      const hint = () => scrollport.evaluate(el => getComputedStyle(el, '::after').opacity);
+      assert.equal(await hint(), '0', 'La firma breve se ve sin pista de desplazamiento (DEC-049)');
       const shown = await paper.evaluate(el => ({height:el.getBoundingClientRect().height, overflows:el.scrollHeight > el.clientHeight}));
       assert.ok(!shown.overflows && shown.height <= (hasTouch ? 320 : 290), 'La firma cabe sin desplazarse al abrirla: ' + JSON.stringify(shown));
       await page.keyboard.press('Tab');
@@ -258,6 +261,14 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       const signBounds = await sign.boundingBox();
       assert.ok(signBounds.y + signBounds.height < height && signBounds.height >= (hasTouch ? 44 : 32),
         'Firmar sigue en pantalla con un área pulsable al abrir todo el detalle (DEC-040)');
+      if (hasTouch) {
+        await settle(page);
+        assert.equal(await hint(), '1', 'La firma indica que quedan secciones debajo (DEC-049)');
+        await scrollport.evaluate(el => { el.scrollTop = el.scrollHeight; });
+        await settle(page);
+        assert.equal(await hint(), '0', 'La firma llega al final con el pie a la vista (DEC-049)');
+        await scrollport.evaluate(el => { el.scrollTop = 0; });
+      }
       await page.keyboard.press('Enter');
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
       await disclosure.click();

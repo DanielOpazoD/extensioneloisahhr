@@ -223,7 +223,7 @@
         :has(> [data-hhr-reading="order-validator"]:first-child + .MuiPaper-root:nth-child(2) + form:last-child):has(> .MuiPaper-root > .MuiTableContainer-root:only-child > table),
         :has(> .MuiPaper-root:first-child + form:last-child):has(> .MuiPaper-root > .MuiTableContainer-root:only-child > table)) {
       padding-inline:0 !important;
-      > [data-hhr-reading="order-validator"] { padding-inline:var(--hhr-round-inset) !important; }
+      > [data-hhr-reading="order-validator"] { padding-inline:var(--hhr-validator-inset,var(--hhr-round-inset)) !important; }
       /* The reading edge is paid by the room between an edge column and its neighbour, which keeps its own
          7 px: the columns that are read keep the width they had with a narrower edge. Indicaciones libres
          starts after the width of «Tiempo» instead (see the end of this file). */

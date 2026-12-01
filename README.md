@@ -12,6 +12,8 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 La vista Compacto usa un fondo gris verdoso y bordes finos en el Resumen. Las tablas de tratamiento comparten una banda de encabezados y separadores. Los formularios de Evolución y Alta siguen los márgenes y el pie de acciones de «Confirmar firma».
 
+En escritorio, la ronda de Evolución, Entrega de turno y Alertas tiene un marco común. Las notas largas se leen en una columna acotada y los encabezados de Fármacos y Procedimientos acompañan el desplazamiento bajo las pestañas. Una sombra indica contenido pendiente en Evolución, Alertas y el detalle de «Confirmar firma». «Tratamiento sin validar» se sitúa junto a su botón cuando hay espacio.
+
 La tarjeta Evolución muestra su título una vez. El botón del lápiz del Resumen compacto reúne las acciones de Eloísa en una lista de filas pulsables. Centro HHR vuelve a la vista al terminar de cerrarse el fondo gris del menú.
 
 En Compacto, «¿Confirmar los cambios?» reúne «Descartar» y «Terminar» en una barra pequeña. «Confirmar firma» muestra el paciente y el diagnóstico de la ficha junto a la fecha y hora. Las secciones sin cambios se muestran al desplegar su contador. «Volver» y «Firmar» siguen a la vista al recorrer el detalle. El cuadro conserva su diseño compacto durante «Firmando».

@@ -24,7 +24,8 @@
     :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
     .MuiCard-root:is(:is([data-hhr-ficha-summary-card], #dilutionEntrySection) > *, #shiftChangeObservation, #evolution) {
       &:not([data-hhr-reading="status-card"]) {
-        background-color:var(--hhr-ficha-surface); outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
+        background-color:var(--hhr-ficha-surface);
+        outline:var(--hhr-round-card-outline,1px solid var(--hhr-ficha-line)); outline-offset:-1px;
       }
       .MuiCardHeader-subheader { color:var(--hhr-ficha-muted); }
     }

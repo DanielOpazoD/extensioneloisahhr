@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.320
+
+- En el Resumen de escritorio, Evolución, Entrega de turno y Alertas comparten un marco con dos separadores interiores. Las notas de Evolución usan el mismo ancho de lectura.
+- Los encabezados de Fármacos y Procedimientos quedan bajo las pestañas al recorrer su tabla. Una sombra fina distingue el encabezado fijo.
+- Evolución, Alertas y «Confirmar firma» muestran una sombra inferior mientras queda contenido por leer.
+- En Fármacos, «Tratamiento sin validar» se lee junto a «Validar tratamiento» cuando la tarjeta tiene espacio para ambos.
+
 ## 0.48.319
 
 - El Resumen compacto usa un fondo gris verdoso y tarjetas blancas con bordes finos. Evolución, Entrega de turno y Alertas alinean sus títulos y acciones.
