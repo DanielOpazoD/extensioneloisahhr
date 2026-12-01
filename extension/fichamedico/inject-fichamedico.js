@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.330';
+  const INJECT_VERSION = '0.48.331';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -89,6 +89,7 @@
   // recarga de la extensión hasta recargar la página; el relay compara con el manifest.
   const DEFAULT_API_ORIGIN = 'https://fichamedicoback.rayensalud.cl';
   const LIST_PATH = '/encounter/list/filter';
+  const DEFAULT_LIST_PATH = '/api/encounter/list/filter';
   const NURSING_ROUTE_RE = /^\/dashboard\/encounter-list-nurse(?:\/|$)/;
   const MEDICAL_LIST_ROUTE_RE = /^\/dashboard\/encounter-list\/?$/;
   const NURSING_CONTEXT_KEY = 'hhr:fichamedico:nursing-context';
@@ -340,7 +341,11 @@
       throw resilience.isNetworkFailure(error) ? resilience.describeNetworkFailure(error, url) : error;
     }
     if (signal && signal.aborted) throw createCaptureAbortError();
-    if (!res.ok) throw new Error(res.status + ' en ' + url.replace(/\?.*/, ''));
+    if (!res.ok) {
+      const cleanUrl = url.replace(/\?.*/, '');
+      const prefix = [429, 502, 503, 504].includes(res.status) ? `HTTP ${res.status}` : String(res.status);
+      throw Object.assign(new Error(`${prefix} en ${cleanUrl}`), { status: res.status });
+    }
     return res.json();
   };
 
@@ -484,7 +489,9 @@
       }
     }
     if (!base && !isNurse) {
-      base = new URL(LIST_PATH, capturedApiOrigin);
+      base = new URL(DEFAULT_LIST_PATH, capturedApiOrigin);
+      base.searchParams.set('encounterEventTypeId', '1');
+      base.searchParams.set('healthCarePractitionerTid', '0');
     }
     if (base) {
       base.searchParams.set('facilityId', identity.facilityId);
@@ -641,6 +648,17 @@
       } catch (error) {
         window.postMessage(buildReadErrorMessage(reqId, bridge, error), window.location.origin);
       }
+      return;
+    }
+
+    if (data.type === 'RAYEN_FM_CLEAR_READ_BLOCK') {
+      const bridge = bridgeRuntime.accept(data, 'RAYEN_FM_CLEAR_READ_BLOCK_RESULT', { ok: false });
+      if (!bridge) return;
+      if (typeof censusReader.clearReadBlock === 'function') censusReader.clearReadBlock();
+      window.postMessage(
+        { type: 'RAYEN_FM_CLEAR_READ_BLOCK_RESULT', reqId: data.reqId, ok: true, ...bridgeRuntime.metadata(bridge) },
+        window.location.origin
+      );
       return;
     }
 

@@ -1,15 +1,12 @@
 {
  "background.js": {
   "wide": 0,
-  "lines": 1205
+  "lines": 1204
  },
  "censo/capture-read-recovery.js": {
   "wide": 1
  },
  "censo/hospitalized-roster-runtime.js": {
-  "wide": 1
- },
- "censo/rayen-sync-bundle-runtime.js": {
   "wide": 1
  },
  "centro/hhr-center-settings.js": {
@@ -91,9 +88,6 @@
  },
  "contenido/content-hhr-patient-documents.js": {
   "wide": 5
- },
- "contenido/content-hhr-sync-bundle.js": {
-  "wide": 1
  },
  "contenido/content-prescription-print.js": {
   "wide": 0,

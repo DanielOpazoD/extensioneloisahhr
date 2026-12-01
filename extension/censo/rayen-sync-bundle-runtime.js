@@ -11,9 +11,11 @@
   const sourceFailureMessage = health => health?.fichaMedico?.status !== 'ready'
     ? health?.fichaMedico?.message || 'Ficha Médico no está conectada.'
     : health?.gestionCamas?.message || 'Gestión de Camas no está conectada.';
+  const isReadBlockedFicha = health =>
+    /no puede leer datos desde esta pestaña/.test(String(health?.fichaMedico?.message || ''));
   // A Ficha tab blocked by an earlier network failure keeps its session: its read clears the block or fails honestly.
-  const canStartReads = health => bothSourcesReady(health) || (health?.gestionCamas?.status === 'ready' &&
-    /no puede leer datos desde esta pestaña/.test(String(health?.fichaMedico?.message || '')));
+  const canStartReads = health => bothSourcesReady(health) ||
+    (health?.gestionCamas?.status === 'ready' && isReadBlockedFicha(health));
   const createMeasuredRead = (timings, clock = () => root.performance.now()) => async (stage, read) => {
     const started = clock();
     try {
@@ -93,7 +95,14 @@
   const completeCapture = async context => {
     const after = await context.measuredRead('captureHealthAfter', () => context.readHealth({ force: true }));
     if (context.isCancelled()) return { error: 'Sincronización cancelada desde HHR.', cancelled: true };
-    if (after?.fichaMedico?.status !== 'ready') return { error: 'Una fuente se desconectó durante la captura. ' + (after?.fichaMedico?.message || 'Ficha Médico no está conectada.') }; // GC's download re-checked its own session; a sleeping GC tab failed 4/102 runs here.
+    const fichaAfterReady = after?.fichaMedico?.status === 'ready' ||
+      (context.fromWorkerFallback === true && isReadBlockedFicha(after));
+    if (!fichaAfterReady) {
+      return {
+        error: 'Una fuente se desconectó durante la captura. ' +
+          (after?.fichaMedico?.message || 'Ficha Médico no está conectada.'),
+      };
+    }
     // The verified Ficha access, the same one that pairs the Camas session used for the egresos,
     // must still be the one confirmed before the reads, whether Camas is open or closed.
     if (await context.readVerifiedFichaScope() !== context.initialFichaScope) {
@@ -127,7 +136,7 @@
     const inputError = captureInputError(dateStart, dateEnd, started, [readHealth, readSnapshot, readReport, readFichaScope]);
     if (inputError) return { error: inputError };
     const captureTimingsMs = {};
-    const deadline = monotonicNow() + 10_000;
+    const deadline = monotonicNow() + 20_000;
     let captureRetries = 0;
     const withRetries = result => captureRetries && result.error ? { ...result, captureRetries } : result;
     const cancelled = () => ({ error: 'Sincronización cancelada desde HHR.', cancelled: true });

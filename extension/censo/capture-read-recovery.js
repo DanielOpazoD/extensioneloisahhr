@@ -7,7 +7,7 @@
     const detail = String(result.error).split('Detalle:').pop().normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (/401|403|permission|unauthor|forbidden|sesion|identidad|invalido|cancel|abort|tiempo de espera|timeout/.test(detail)) return false;
-    return /failed to fetch|networkerror|load failed|fallo de red|http\s*(502|503|504)\b/.test(detail);
+    return /failed to fetch|networkerror|load failed|fallo de red|http\s*(?:429|502|503|504)\b|(?:^|\s)(?:429|502|503|504)\s+en\b/.test(detail);
   };
   const readSafely = async read => {
     try { return await read(); }
@@ -34,7 +34,12 @@
           'Gestión de Camas no entregó el informe de egresos.',
       };
     }
-    return { snapshot, report: reportResult, capturePhasesMs: snapshotResult.capturePhasesMs };
+    return {
+      snapshot,
+      report: reportResult,
+      capturePhasesMs: snapshotResult.capturePhasesMs,
+      fromWorkerFallback: snapshotResult.fromWorkerFallback === true,
+    };
   };
   const canRecover = (snapshot, report, retryFicha, retryGestion) =>
     (retryFicha || retryGestion) &&

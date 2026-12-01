@@ -13,6 +13,12 @@
   const assertCaptureActive = signal => {
     if (isAborted(signal)) throw createCaptureAbortError();
   };
+  const PATIENT_READ_WORKERS = 4;
+  const PATIENT_RETRY_DELAY_MS = 350;
+  const withTransientRetry = (read, signal, delayMs = PATIENT_RETRY_DELAY_MS) => {
+    const retry = root.HhrFichaMedicoReadResilience?.retryTransientRead;
+    return typeof retry === 'function' ? retry(read, { signal, delayMs, maxRetries: 1 }) : read();
+  };
   const recordEncounterOutcome = ({
     item, isDischarged, results, clinicalCoverage, normalization, diagnosisCoding, index,
     physicianById, physicianByEncounterId, documentTypesByEncounterId,
@@ -64,7 +70,7 @@
     // filterType=3 (sin médico + Servicio Todos) = full active census; filterType=2 = egresos.
     const [active, discharged] = await Promise.all([
       apiGet(withFilter('3'), getAuth()),
-      apiGet(withFilter('2'), getAuth()).catch(error => {
+      withTransientRetry(() => apiGet(withFilter('2'), getAuth()), signal).catch(error => {
         if (signal && signal.aborted) throw error;
         return [];
       }),
@@ -140,14 +146,17 @@
         const cachePrefix = String(item.id);
         const results = await Promise.allSettled([
           readEncounterCached(`${cachePrefix}:header`, () =>
-            apiGet(headerUrl(base, item.id), getAuth())
+            withTransientRetry(() => apiGet(headerUrl(base, item.id), getAuth()), signal)
           ),
           readEncounterCached(`${cachePrefix}:diagnosis`, () =>
-            apiGet(diagnosisUrl(base, item.id, context.identity.practitionerId), getAuth())
+            withTransientRetry(
+              () => apiGet(diagnosisUrl(base, item.id, context.identity.practitionerId), getAuth()),
+              signal
+            )
           ),
           normalization.requiresIsolationDetails(item)
             ? readEncounterCached(`${cachePrefix}:isolation`, () =>
-                apiGet(isolationUrl(base, item.id), getAuth())
+                withTransientRetry(() => apiGet(isolationUrl(base, item.id), getAuth()), signal)
               )
             : Promise.resolve([]),
         ]);
@@ -158,7 +167,7 @@
         });
       }
     };
-    await Promise.all(Array.from({ length: Math.min(6, rows.length) }, () => worker()));
+    await Promise.all(Array.from({ length: Math.min(PATIENT_READ_WORKERS, rows.length) }, () => worker()));
     assertCaptureActive(signal);
     const patientsReady = tick();
     await diagnosisCoding.apply(encounters);

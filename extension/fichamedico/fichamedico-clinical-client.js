@@ -10,6 +10,15 @@
   const FORM_CODIGO_KEEP = new Set(['INSTRUMENTO', 'VITAL_SIGNS']);
   const SCALE_FORM_RE = /braden|downton/i;
   const NURSING_WORKLISTS = ['noveltyNurseList', 'uneventfulNurseList', 'incomeNurseList'];
+  const TRANSIENT_NETWORK_RE = /failed to fetch|networkerror|load failed/i;
+  const TRANSIENT_HTTP_STATUS = new Set([429, 502, 503, 504]);
+  const DEFAULT_RETRY_DELAY_MS = 350;
+  const isTransientNetworkError = error =>
+    error?.code !== 'source_timeout' && TRANSIENT_NETWORK_RE.test(errorMessage(error));
+  const waitMs = delay =>
+    delay > 0 && typeof setTimeout === 'function'
+      ? new Promise(resolve => setTimeout(resolve, delay))
+      : Promise.resolve();
   const errorMessage = error =>
     String((error && error.message) || error || 'error desconocido');
 
@@ -28,6 +37,9 @@
     if (!Number.isFinite(defaultTimeoutMs) || defaultTimeoutMs <= 0) {
       throw new Error('El timeout defaultTimeoutMs no es válido.');
     }
+    const retryDelayMs = Number.isFinite(deps.retryDelayMs) && deps.retryDelayMs >= 0
+      ? deps.retryDelayMs
+      : DEFAULT_RETRY_DELAY_MS;
 
     const resolveSession = async ({ info, sender, required = [], invalidMessage } = {}) => {
       const result = info ? { info } : await resolveFetchInfo(sender);
@@ -90,23 +102,31 @@
       const session = await resolveSession({ info });
       if (session.error) throw clinicalReadError('session', session.error);
       const url = buildUrl({ info: session.info, path, query });
+      const fetchOptions = {
+        headers: {
+          Authorization: session.info.token,
+          Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json',
+        },
+        credentials: 'omit',
+        ...(cache ? { cache } : {}),
+      };
       let response;
-      try {
-        response = await fetchWithTimeout(
-          url,
-          {
-            headers: {
-              Authorization: session.info.token,
-              Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json',
-            },
-            credentials: 'omit',
-            ...(cache ? { cache } : {}),
-          },
-          timeoutMs,
-          timeoutMessage
-        );
-      } catch (cause) {
-        throw clinicalReadError('network', errorMessage(cause), { cause });
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await fetchWithTimeout(url, fetchOptions, timeoutMs, timeoutMessage);
+        } catch (cause) {
+          if (attempt === 0 && isTransientNetworkError(cause)) {
+            await waitMs(retryDelayMs);
+            continue;
+          }
+          throw clinicalReadError('network', errorMessage(cause), { cause });
+        }
+        const status = Number(response && response.status) || 0;
+        if (attempt === 0 && response && !response.ok && TRANSIENT_HTTP_STATUS.has(status)) {
+          await waitMs(retryDelayMs);
+          continue;
+        }
+        break;
       }
       if (!response || !response.ok) {
         const status = Number(response && response.status) || 0;

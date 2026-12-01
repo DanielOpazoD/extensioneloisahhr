@@ -33,6 +33,21 @@
   globalThis.__hhrAppRelayInstalled = relayClaim;
   const ownsRelay = () => globalThis.__hhrAppRelayInstalled === relayClaim;
   const post = message => chrome.runtime?.id && window.postMessage(message, window.location.origin);
+  const WAKE_ERROR_RE = /could not establish connection|receiving end does not exist/i;
+  const INVALIDATED_RE = /extension context invalidated/i;
+  const sendHealthMessage = async payload => {
+    try {
+      return await chrome.runtime.sendMessage(payload);
+    } catch (error) {
+      const detail = String(error?.message || error || '');
+      if (!chrome.runtime?.id || INVALIDATED_RE.test(detail) || !WAKE_ERROR_RE.test(detail)) {
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+      if (!chrome.runtime?.id) throw error;
+      return chrome.runtime.sendMessage(payload);
+    }
+  };
   const generationRelay = globalThis.HhrBridgeGeneration.createRelay({
     chromeApi: chrome,
     runtimeMessages,
@@ -106,8 +121,9 @@
     if (!data) return;
     if (data.type === 'HHR_RAYEN_EXTENSION_HEALTH_REQUEST') {
       const reqId = data.reqId;
-      chrome.runtime
-        .sendMessage(globalThis.HhrHealthRequestRuntime.runtimeRequest(runtimeMessages.EXTENSION_HEALTH_REQUEST, data))
+      sendHealthMessage(
+        globalThis.HhrHealthRequestRuntime.runtimeRequest(runtimeMessages.EXTENSION_HEALTH_REQUEST, data)
+      )
         .then(report => {
           post({ type: 'HHR_RAYEN_EXTENSION_HEALTH_RESULT', reqId, report });
         })

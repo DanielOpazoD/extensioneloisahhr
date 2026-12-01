@@ -56,7 +56,7 @@ const createTabEnvironment = (
         };
       }
       const url = new URL(raw);
-      if (url.pathname === '/encounter/list/filter') {
+      if (url.pathname === '/api/encounter/list/filter') {
         return {
           ok: true,
           status: 200,

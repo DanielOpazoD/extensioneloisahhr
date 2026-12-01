@@ -237,6 +237,11 @@
       ).then(status => sendResponse(healthResponse(status)));
       return true;
     }
+    if (msg && msg.type === 'RAYEN_FM_CLEAR_READ_BLOCK') {
+      askMainWorld('RAYEN_FM_CLEAR_READ_BLOCK', 'RAYEN_FM_CLEAR_READ_BLOCK_RESULT', 2000)
+        .then(status => sendResponse({ ok: status?.ok === true }));
+      return true;
+    }
     if (msg && msg.type === 'RAYEN_READ') {
       readViaMainWorld().then(sendResponse);
       return true; // keep the message channel open for the async response

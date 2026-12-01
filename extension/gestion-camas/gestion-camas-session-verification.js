@@ -8,11 +8,46 @@
   const revoke = record => ({ ...record, lastVerifiedAt: null });
   const failure = (error, reason = 'session_unverified') => ({ error, reason });
   const errorMessage = error => String(error?.message || error);
+  const TRANSIENT_NETWORK_RE = /failed to fetch|networkerror|load failed/i;
+  const TRANSIENT_STATUS = new Set([429, 502, 503, 504]);
+  const isTransientNetwork = error =>
+    error?.code !== 'source_timeout' && TRANSIENT_NETWORK_RE.test(errorMessage(error));
+  const waitMs = ms =>
+    ms > 0 && typeof setTimeout === 'function'
+      ? new Promise(resolve => setTimeout(resolve, ms))
+      : Promise.resolve();
 
   const create = ({ fetchWithTimeout, backendRequestTimeoutMs, beginVerification,
-    revokeVerification, markVerified, classifyRejection, reverifyChanged }) => {
+    revokeVerification, markVerified, classifyRejection, reverifyChanged,
+    retryDelayMs = 300, now = () => Date.now() }) => {
     const changed = (timeoutMs, retryChanged) => retryChanged
       ? reverifyChanged(timeoutMs) : { changed: true };
+    const probeOnce = async (url, token, timeoutMs) => {
+      const startedAt = now();
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const remaining = Math.max(1, timeoutMs - (now() - startedAt));
+        try {
+          const response = await fetchWithTimeout(
+            url, { headers: { Authorization: token } }, remaining
+          );
+          if (attempt === 0 && !response.ok && TRANSIENT_STATUS.has(response.status)) {
+            const after = timeoutMs - (now() - startedAt);
+            if (after > retryDelayMs + 250) {
+              await waitMs(retryDelayMs);
+              continue;
+            }
+          }
+          return response;
+        } catch (error) {
+          const after = timeoutMs - (now() - startedAt);
+          if (attempt === 0 && isTransientNetwork(error) && after > retryDelayMs + 250) {
+            await waitMs(retryDelayMs);
+            continue;
+          }
+          throw error;
+        }
+      }
+    };
     return async (record, timeoutMs = backendRequestTimeoutMs, retryChanged = true) => {
       if (!record || !record.facId) return { error: 'La sesión no informa el establecimiento.' };
       const pending = await beginVerification(record);
@@ -20,8 +55,7 @@
       const url = `${pending.apiBase}/facility/${pending.facId}/encounter` +
         '?facId=0&prefferedIdentifierCode=000000000&prefferedPeridentId=2';
       try {
-        const response = await fetchWithTimeout(url,
-          { headers: { Authorization: pending.token } }, timeoutMs);
+        const response = await probeOnce(url, pending.token, timeoutMs);
         if (response.ok) {
           const verified = await markVerified(pending);
           return verified ? { record: verified } : changed(timeoutMs, retryChanged);

@@ -265,10 +265,12 @@
       if (!info || !info.apiOrigin || !info.token || !/^\d+$/.test(String(info.facId || ''))) {
         return { error: 'La sesión no permite consultar los pacientes egresados.' };
       }
-      const url = new URL('/encounter/list/filter', info.apiOrigin);
+      const url = new URL('/api/encounter/list/filter', info.apiOrigin);
       url.searchParams.set('facilityId', String(info.facId));
       url.searchParams.set('healthCarePractitionerId', String(info.practitionerId || ''));
       url.searchParams.set('healthCarePractitionerRoleId', String(info.practitionerRoleId || ''));
+      url.searchParams.set('encounterEventTypeId', '1');
+      url.searchParams.set('healthCarePractitionerTid', '0');
       url.searchParams.set('filterType', '2');
       let rows;
       try {

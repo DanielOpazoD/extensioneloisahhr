@@ -44,6 +44,9 @@ importScripts(
   'syslab/syslab-pdf-filename.js', 'syslab/syslab-pdf-bundle.js', 'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'vendor/xlsx.full.min.js',
   'documentos/report-parser.js', 'vendor/jspdf.umd.min.js', 'vendor/pdf-lib.min.js', 'centro/prescription-pdf.js', 'documentos/epicrisis-pdf.js',
   'centro/exam-request-pdf.js', 'documentos/pdf-print.js',
+  'fichamedico/fichamedico-isolation-normalization.js', 'fichamedico/fichamedico-treating-physician-sources.js', 'fichamedico/fichamedico-diagnosis-coding.js',
+  'fichamedico/fichamedico-treating-physician-normalization.js', 'fichamedico/fichamedico-normalization.js', 'fichamedico/fichamedico-read-resilience.js',
+  'fichamedico/fichamedico-capture-cache.js', 'fichamedico/fichamedico-census-runtime.js', 'fichamedico/fichamedico-worker-census-runtime.js',
   'salud/runtime-loader.js',
 );
 if (!self.HhrClinicalWriteRecoveryPolicy || !self.HhrClinicalWriteRuntime || typeof self.HhrClinicalWriteRuntime.create !== 'function') {
@@ -52,18 +55,15 @@ if (!self.HhrClinicalWriteRecoveryPolicy || !self.HhrClinicalWriteRuntime || typ
 if (!self.HhrGestionCamasEgresoLookup || typeof self.HhrGestionCamasEgresoQueryRuntime?.create !== 'function') {
   throw new Error('No se pudo cargar la política de verificación de egresos.');
 }
-if (
-  !self.HhrGestionCamasEgresoReportRuntime ||
-  typeof self.HhrGestionCamasEgresoReportRuntime.create !== 'function'
-) {
+if (!self.HhrGestionCamasEgresoReportRuntime || typeof self.HhrGestionCamasEgresoReportRuntime.create !== 'function') {
   throw new Error('No se pudo cargar el runtime del reporte de egresos.');
 }
 if (!self.HhrGestionCamasClinicalCribs) throw new Error('No se pudo cargar el mapeo de cunas RN.');
-if (
-  !self.HhrGestionCamasDischargeReportRuntime ||
-  typeof self.HhrGestionCamasDischargeReportRuntime.create !== 'function'
-) {
+if (!self.HhrGestionCamasDischargeReportRuntime || typeof self.HhrGestionCamasDischargeReportRuntime.create !== 'function') {
   throw new Error('No se pudo cargar el runtime del informe estadístico de egreso.');
+}
+if (!self.HhrFichaMedicoWorkerCensusRuntime || typeof self.HhrFichaMedicoWorkerCensusRuntime.create !== 'function') {
+  throw new Error('No se pudo cargar el lector de respaldo del censo de Ficha Médico.');
 }
 if (!self.HhrClinicalHandoffRuntime || typeof self.HhrClinicalHandoffRuntime.create !== 'function') {
   throw new Error('No se pudo cargar el runtime clínico de entrega de turno.');
@@ -350,14 +350,13 @@ const patientFlowRuntime = self.HhrFichaMedicoPatientFlowRuntime.create({ clinic
 
 const waitMs = delay => new Promise(resolve => setTimeout(resolve, delay));
 const recentBedsSlot = self.HhrGestionCamasActiveBeds.createRecentBedsSlot({ ttlMs: 10_000, now: () => Date.now() });
-const readSnapshotWithClinicalCribs = () =>
-  self.HhrGestionCamasClinicalCribs.enrichSnapshotRequest(handleSnapshotRequest(), gestionCamasRuntime, fetchWithTimeout, recentBedsSlot.store);
-
-const readAuthorizedSnapshot = sender =>
-  patientFlowRuntime.authorizeSnapshotResponse(
-    sender,
-    readSnapshotWithClinicalCribs()
-  );
+const fichaWorkerCensusRuntime = self.HhrFichaMedicoWorkerCensusRuntime.create({
+  getFetchInfo: () => getFichaFetchInfo(), fetchWithTimeout, storageLocal: chrome.storage?.local, chromeTabs: chrome.tabs,
+});
+const readSnapshotWithClinicalCribs = () => self.HhrGestionCamasClinicalCribs.enrichSnapshotRequest(
+  fichaWorkerCensusRuntime.readWithFallback(handleSnapshotRequest), gestionCamasRuntime, fetchWithTimeout, recentBedsSlot.store
+);
+const readAuthorizedSnapshot = sender => patientFlowRuntime.authorizeSnapshotResponse(sender, readSnapshotWithClinicalCribs());
 
 const base64ToArrayBuffer = value => {
   const text = String(value || '').replace(/\s/g, '');
