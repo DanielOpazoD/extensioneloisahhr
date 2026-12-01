@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.329
+
+- El «+» de Evolución evita los controles flotantes en pantallas estrechas. El lápiz de Eloísa sigue accesible cuando hay cambios pendientes, también para recuperar una nota tras una firma rechazada.
+
 ## 0.48.328
 
 - El botón circular de nueva evolución acompaña la esquina de su tarjeta desde que aparece, incluso al cambiar su tamaño. Respeta la carga, los paneles superpuestos, los botones de enmienda y el foco al volver del editor. La maqueta dibuja sus renglones sin superponer el separador de columnas.
