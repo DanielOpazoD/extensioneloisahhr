@@ -7,7 +7,6 @@
  "rayen-import/clinicalPanelRuntimeExtension.test.ts": 6,
  "rayen-import/clinicalScoreWriteModelExtension.test.ts": 1,
  "rayen-import/clinicalWriteClientRuntimeExtension.test.ts": 2,
- "rayen-import/codeRabbitHardeningExtension.test.ts": 43,
  "rayen-import/dischargeActionsRuntimeExtension.test.ts": 2,
  "rayen-import/exalabConnectionExtension.test.ts": 2,
  "rayen-import/extensionReleaseDependencyGraph.test.ts": 19,
