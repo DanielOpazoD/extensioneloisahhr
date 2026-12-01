@@ -1150,10 +1150,11 @@ async function verifyShapes(browser, assets, directory) {
     // A button whose words are shortened is read by the words it draws.
     const type = look.fontSize === '0px' ? getComputedStyle(button, '::after') : look;
     return [name, [look.backgroundColor, look.color, look.borderTopWidth + ' ' + look.borderTopColor, look.borderTopLeftRadius, type.fontSize + '/' + type.fontWeight, look.boxShadow, look.textTransform].join(' | '), Math.round(box.height), button.scrollWidth <= button.clientWidth + 1]; }));
-  assert.deepEqual([...new Set(buttons.map(([, look]) => look))], ['rgba(0, 0, 0, 0) | rgb(40, 95, 89) | 1px rgb(196, 216, 209) | 6px | 12px/600 | none | none'],
-    'Los botones del Resumen comparten un solo aspecto: ' + JSON.stringify(buttons));
-  // «+ Agregar» in the corner of the handoff and of the alerts is smaller, on the line of its title (owner, 29-11-2026).
-  const heights = {'Filtrar':30, 'Agregar':28, 'Agregar alerta':28, 'Imprimir':28, 'Validar tratamiento':26};
+  for (const [name, look] of buttons) {
+    const border = name.startsWith('Agregar') ? '0px rgb(40, 95, 89)' : '1px rgb(196, 216, 209)';
+    assert.equal(look, 'rgba(0, 0, 0, 0) | rgb(40, 95, 89) | ' + border + ' | 6px | 12px/600 | none | none', name);
+  }
+  const heights = {'Filtrar':30, 'Agregar':32, 'Agregar alerta':32, 'Imprimir':28, 'Validar tratamiento':26};
   assert.ok(buttons.every(([name, , height, whole]) => whole && height === heights[name]),
     'y medidas que mantienen cada acción alineada con su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.

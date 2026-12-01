@@ -240,12 +240,14 @@
     }
   }
   html[data-hhr-ficha-theme="compact"] #shiftChangeEntrySection > .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-title):has([data-hhr-entry-open]) > .MuiCardContent-root {
-    padding-block:0 4px;
+    padding-block:0 var(--hhr-handoff-end,4px);
   }
   html[data-hhr-ficha-theme="compact"] #shiftChangeObservation[data-hhr-empty-handoff] {
-    --hhr-ficha-summary-heading:max(36px,var(--hhr-entry-target,32px));
+    --hhr-ficha-summary-heading:max(36px,var(--hhr-entry-target,32px)); --hhr-handoff-end:0px;
     > .MuiCardHeader-root { padding-block:2px; }
-    .MuiCardHeader-content { margin-block-start:max(0px,calc(44px - var(--hhr-ficha-summary-heading))); }
+    .MuiCardHeader-content {
+      position:relative; inset-block-start:max(0px,calc((44px - var(--hhr-ficha-summary-heading)) / 2));
+    }
   }
 }
 @media screen and (any-pointer:coarse) {
