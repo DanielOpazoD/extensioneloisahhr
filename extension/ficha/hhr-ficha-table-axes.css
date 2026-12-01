@@ -69,9 +69,23 @@
    The surface that holds a table (a Paper of 12 px) takes the corner of the card, so the band of its headings ends in
    the corner of every card. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] [id$="EntrySection"] table:not(:is(dialog, [role=dialog], table) *) > tbody > tr {
-    > td { border-block-end-color:var(--hhr-ficha-line-soft); }
-    &:last-child > td { border-block-end-style:none; }
+  html[data-hhr-ficha-theme="compact"] [id$="EntrySection"] table:not(:is(dialog,[role=dialog],table) *) {
+    > thead > tr > th { border-block-end:1px solid var(--hhr-ficha-line); }
+    > tbody > tr {
+      > td { border-block-end-color:var(--hhr-ficha-line-soft); }
+      &:last-child > td { border-block-end-style:none; }
+    }
+  }
+  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection,#freeIndicationEntrySection,#procedureEntrySection)
+    table:not(:is(dialog,[role=dialog],table) *) > tbody > tr > td:where(:not([data-hhr-reading="order-requester"],[data-hhr-date-age])) {
+    color:var(--hhr-ficha-ink-soft);
+  }
+  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection,#dilutionEntrySection) table:not(:is(dialog,[role=dialog],table) *)
+    > tbody > tr > td:nth-child(2),
+  html[data-hhr-ficha-theme="compact"] :is(#freeIndicationEntrySection,#procedureEntrySection) table:not(:is(dialog,[role=dialog],table) *)
+    > tbody > tr > td:first-child {
+    color:var(--hhr-ficha-ink);
+    :is(.MuiTypography-root,p):not([data-hhr-date-age],[data-hhr-state]) { color:inherit; }
   }
   html[data-hhr-ficha-theme="compact"] [id$="EntrySection"] .MuiPaper-root:not([id]) { border-radius:var(--hhr-ficha-radius); }
 }

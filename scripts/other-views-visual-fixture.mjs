@@ -10,7 +10,7 @@ const select = (id, label, value = '') => `<div class="MuiFormControl-root MuiFo
   `<div class="MuiInputBase-root MuiOutlinedInput-root"><div class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input" role="combobox" tabindex="0" aria-labelledby="${id}-label">${value || '<span>&#8203;</span>'}</div>` +
   `<input class="MuiSelect-nativeInput" tabindex="-1" aria-hidden="true" value="${value}"><svg class="MuiSvgIcon-root MuiSelect-icon" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5z"/></svg>` +
   `<fieldset class="MuiOutlinedInput-notchedOutline"><legend><span>${label}</span></legend></fieldset></div></div>`;
-const date = (id, label, value) => `<div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-outlined MuiInputLabel-shrink" for="${id}">${label}</label>` +
+export const date = (id, label, value) => `<div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-outlined MuiInputLabel-shrink" for="${id}">${label}</label>` +
   `<div class="MuiInputBase-root MuiOutlinedInput-root"><input id="${id}" class="MuiInputBase-input MuiOutlinedInput-input" value="${value}">` +
   `<div class="MuiInputAdornment-root"><button type="button" class="MuiButtonBase-root MuiIconButton-root" aria-label="Elegir fecha"><svg class="MuiSvgIcon-root" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 16H5V9h14z"/></svg></button></div>` +
   `<fieldset class="MuiOutlinedInput-notchedOutline"><legend><span>${label}</span></legend></fieldset></div></div>`;
@@ -98,7 +98,7 @@ const tabsOf = {discharge:[['summary','Resumen'],['antecedents','Antecedentes'],
   'care-plan-execute':[['summary','Resumen'],['care-plan','Plan de tratamiento'],['care-plan-execute','Ejecución de cuidados'],['history','Historial']]};
 
 /** The page of one view: `discharge` (ficha médica) or `care-plan-execute` (ficha de Gestión de cuidados). */
-export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html lang="es"><meta charset="utf-8"><style>
+export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
   *{box-sizing:border-box}body{margin:0;background:#eff1f0;color:rgba(0,0,0,.87);font:16px/1.5 Arial,sans-serif}
   .banner{background:#218b80;color:white;padding:15px 24px;font-size:16px;font-weight:600}
   .MuiAppBar-root{position:sticky;top:0;z-index:20;background:white}

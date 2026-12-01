@@ -89,22 +89,24 @@
       td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:.8125rem; }
-      table[${marked}] [data-hhr-discharge-chip] {
-        background:#e8f3ee; color:#225a45; border:1px solid #b9d6c8; border-radius:5px;
-        min-height:19px; height:auto; width:fit-content; font-size:11px; font-weight:600;
+      table[${marked}] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) {
+        box-sizing:border-box; border:1px solid transparent;
+        background:var(--hhr-ficha-complete-band,#e8f3ee); color:var(--hhr-ficha-complete-ink,#225a45);
+        border-radius:var(--hhr-ficha-radius-small,4px); min-block-size:var(--hhr-ficha-tag-height,18px);
+        block-size:auto; inline-size:fit-content; flex:none;
+        font:var(--hhr-ficha-weight-strong,600) var(--hhr-ficha-text-tag,.6875rem)/1.2 var(--hhr-ficha-sans,system-ui);
+        .MuiChip-label { padding-inline:var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
       }
-      [data-hhr-discharge-chip] .MuiChip-label { padding-inline:6px; }
-      table[${marked}] [data-hhr-new-patient-chip] {
-        background:#e8f3ee; color:#225a45; border-radius:4px; height:16px;
-        width:fit-content; flex:none; font-size:10px; font-weight:600;
-      }
-      [data-hhr-new-patient-chip] .MuiChip-label { padding-inline:4px; }
+      table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
       td[data-hhr-worklist-doctor] .MuiFormControl-root:not(:focus-within) .MuiInputLabel-shrink { opacity:0; }
       td[data-hhr-worklist-doctor] select:not(:hover,:focus) { border-color:transparent; background-color:transparent; }
       .hhr-patient-name-line { display:flex; align-items:center; gap:3px; }
       td[data-hhr-patient-cell] { --hhr-patient-icon-width:16px; --hhr-patient-name-gap:6px; }
-      [data-hhr-patient-name-row] { display:flex; align-items:center; column-gap:var(--hhr-patient-name-gap); }
+      [data-hhr-patient-name-row] {
+        display:flex; align-items:center; column-gap:var(--hhr-patient-name-gap);
+        min-block-size:var(--hhr-ficha-tag-height,18px);
+      }
       [data-hhr-patient-name-row] > * + * { margin-inline-start:0 !important; }
       .hhr-patient-sex-icon {
         display:grid; place-items:center; flex:0 0 var(--hhr-patient-icon-width);

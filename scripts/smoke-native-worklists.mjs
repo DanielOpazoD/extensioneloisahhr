@@ -887,10 +887,14 @@ const verifyLists = async (context, origin, worker) => {
               const name = chip.closest('td').querySelector('[data-hhr-patient-name-row] strong');
               const range = new Range(); range.selectNodeContents(name);
               const paint = range.getClientRects(), tag = chip.getBoundingClientRect();
-              return { horizontal:tag.left - paint[0].left, below:tag.top >= name.getBoundingClientRect().bottom - 1, lines:paint.length };
+              const look = getComputedStyle(chip);
+              return { horizontal:tag.left - paint[0].left, below:tag.top >= name.getBoundingClientRect().bottom - 1, lines:paint.length,
+                tag:[tag.height, look.fontSize, look.fontWeight, look.borderTopLeftRadius, look.backgroundColor] };
             }));
             assert.ok(aligned.length === 2 && aligned.every(item => Math.abs(item.horizontal) <= 1 && item.below) &&
               aligned.some(item => item.lines > 1), 'Alta médica empieza bajo el nombre, también con dos líneas (DEC-036): ' + JSON.stringify(aligned));
+            assert.deepEqual(aligned.map(item => item.tag), Array(2).fill([18, '11px', '600', '4px', 'rgb(232, 243, 238)']),
+              'Alta médica comparte las dimensiones de las etiquetas (DEC-044)');
           }
           const copy = route.pathname.endsWith('-nurse') ? rows.nth(1).getByRole('button', { name: 'Copiar RUN 00000002-0' }) : run;
           if (route.pathname.endsWith('-nurse')) await copy.click();

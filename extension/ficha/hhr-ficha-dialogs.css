@@ -5,10 +5,12 @@
 @media screen {
   html[data-hhr-ficha-theme]:not([data-hhr-ficha-theme="off"]) [data-hhr-research-protocol] { display:none; }
   html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-form-dialog]:not([data-hhr-plan-dialog]) {
-    border-radius:12px; box-shadow:0 18px 48px rgb(7 27 49 / 20%); color:var(--hhr-ficha-ink);
+    box-sizing:border-box; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow); color:var(--hhr-ficha-ink);
     /* The heading: the title, under it the patient and the time, and quiet tools. */
     > .MuiStack-root:first-child {
-      display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px; padding:14px 12px 8px 20px;
+      display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px;
+      padding:14px var(--hhr-ficha-inset) 12px;
       > .MuiStack-root { display:flex; flex-direction:row; align-items:center; gap:2px; }
     }
     [data-hhr-form-context] {
@@ -23,13 +25,20 @@
       svg { inline-size:18px; block-size:18px; }
       &:hover { background:var(--hhr-ficha-action-hover); }
     }
-    > .MuiDivider-root { border-color:var(--hhr-ficha-line-soft); }
-    .MuiDialogContent-root { padding:14px 20px 18px; }
+    > .MuiDivider-root { margin:0; border:0; border-block-start:1px solid var(--hhr-ficha-line-soft); }
+    .MuiDialogContent-root { padding:12px var(--hhr-ficha-inset); }
     /* Fields: a soft line, the green of focus, their names in the ink of the labels. */
-    .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); border-radius:8px; }
-    .MuiInputBase-root { border-radius:8px; color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); }
+    .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius); }
+    .MuiInputBase-root { border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); }
+    .MuiInputBase-root:not(.MuiInputBase-multiline) {
+      min-block-size:var(--hhr-ficha-form-control); font-size:var(--hhr-ficha-text-body);
+      > .MuiInputBase-input:not(textarea,[aria-hidden="true"]) { box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:6px; }
+    }
     .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }
-    .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-focus); }
+    .MuiOutlinedInput-root:not(.Mui-error):focus-within {
+      .MuiOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
+      > .MuiOutlinedInput-input:focus-visible { outline:none; }
+    }
     .MuiInputLabel-root { color:var(--hhr-ficha-ink-soft); font-family:var(--hhr-ficha-sans); &.Mui-focused { color:var(--hhr-ficha-action); } }
     .MuiTab-root { text-transform:none; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
     .MuiTab-root.Mui-selected { color:var(--hhr-ficha-action); }
@@ -50,11 +59,39 @@
     .MuiButton-text { color:var(--hhr-ficha-action); text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
       &:hover { background:transparent; text-decoration-color:currentColor; } }
     .MuiButton-outlined { border-color:var(--hhr-ficha-button-line); color:var(--hhr-ficha-action); }
+    [data-hhr-form-footer] .MuiButton-text {
+      text-decoration:none;
+      &:hover { background:var(--hhr-ficha-action-hover); }
+    }
+  }
+  html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper[data-hhr-form-dialog], main[data-hhr-ficha-view="discharge"]) {
+    .MuiInputAdornment-root .MuiIconButton-root {
+      box-sizing:border-box; display:inline-grid; place-items:center; padding:4px;
+      inline-size:var(--hhr-ficha-form-control); block-size:var(--hhr-ficha-form-control);
+    }
+    :is(.MuiSelect-icon, .MuiInputAdornment-root .MuiIconButton-root svg) {
+      inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+    }
+    .MuiSelect-icon { inset-block-start:calc(50% - var(--hhr-ficha-icon) / 2); }
+    input:is([type="date"],[type="datetime-local"])::-webkit-calendar-picker-indicator {
+      inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+    }
+  }
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper [data-hhr-form-footer] {
+    display:flex; flex:none; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px;
+    margin-block:8px 0; padding-block:var(--hhr-ficha-form-footer-pad);
+    border-block-start:1px solid var(--hhr-ficha-line-soft);
+    .MuiButton-root {
+      box-sizing:border-box; min-block-size:var(--hhr-ficha-form-control); padding-block:0;
+      border-radius:var(--hhr-ficha-button-radius);
+    }
+    &.MuiDialogActions-root { padding-inline:var(--hhr-ficha-inset); }
   }
   /* A draft kept on this computer (ficha/hhr-ficha-drafts.js): one line under the heading, its words and two actions
      in words, the way of the summary. */
   html[data-hhr-ficha-theme="compact"] .MuiDialog-paper .hhr-draft-offer {
-    display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:8px 20px 0; padding:6px 10px; border-radius:8px;
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px;
+    margin:8px var(--hhr-ficha-inset) 0; padding:6px 10px; border-radius:var(--hhr-ficha-radius);
     background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
     > span { flex:1 1 12rem; }
     > button {
@@ -75,7 +112,7 @@
 /* The two native steps for changes to the ficha: the pending bar and the signature review. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] {
-    --hhr-confirm-target:32px;
+    --hhr-confirm-target:var(--hhr-ficha-form-control);
 
     &[data-hhr-signature-active] :is([data-hhr-pending-changes="host"], #hhr-clinical-operations-bar) {
       visibility:hidden; pointer-events:none;
@@ -106,7 +143,7 @@
       box-sizing:border-box; display:flex; flex-direction:column;
       inline-size:min(28rem, calc(100% - 24px)); max-inline-size:none; max-block-size:calc(100dvh - 24px);
       margin:12px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
-      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:0 12px 36px rgb(17 38 34 / 18%);
+      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:var(--hhr-ficha-floating-shadow);
       overflow:auto; overscroll-behavior:contain;
     }
     [data-hhr-signature="header"] { flex:none; gap:3px; padding:14px var(--hhr-ficha-inset) 12px; }
@@ -171,7 +208,7 @@
     }
     [data-hhr-signature="unchanged"] [aria-expanded="false"] + [data-hhr-signature="list"] { display:none; }
     [data-hhr-signature="actions"] {
-      flex:none; margin:8px 0 0; padding:9px var(--hhr-ficha-inset);
+      flex:none; margin:8px 0 0; padding:var(--hhr-ficha-form-footer-pad) var(--hhr-ficha-inset);
       border-block-start:1px solid var(--hhr-ficha-line-soft);
       > .MuiStack-root { flex-flow:row wrap; justify-content:flex-end; gap:6px; margin:0; }
     }
@@ -205,10 +242,6 @@
       outline:2px solid var(--hhr-ficha-focus); outline-offset:1px;
     }
   }
-}
-
-@media screen and (pointer:coarse) {
-  html[data-hhr-ficha-theme="compact"] { --hhr-confirm-target:44px; }
 }
 
 @media screen and (prefers-reduced-motion:reduce) {

@@ -10,6 +10,8 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 ## Lectura de la ficha
 
+La vista Compacto usa un fondo gris verdoso y bordes finos en el Resumen. Las tablas de tratamiento comparten una banda de encabezados y separadores. Los formularios de Evolución y Alta siguen los márgenes y el pie de acciones de «Confirmar firma».
+
 La tarjeta Evolución muestra su título una vez. El botón del lápiz del Resumen compacto reúne las acciones de Eloísa en una lista de filas pulsables. Centro HHR vuelve a la vista al terminar de cerrarse el fondo gris del menú.
 
 En Compacto, «¿Confirmar los cambios?» reúne «Descartar» y «Terminar» en una barra pequeña. «Confirmar firma» muestra el paciente y el diagnóstico de la ficha junto a la fecha y hora. Las secciones sin cambios se muestran al desplegar su contador. «Volver» y «Firmar» siguen a la vista al recorrer el detalle. El cuadro conserva su diseño compacto durante «Firmando».

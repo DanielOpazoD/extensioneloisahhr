@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.319
+
+- El Resumen compacto usa un fondo gris verdoso y tarjetas blancas con bordes finos. Evolución, Entrega de turno y Alertas alinean sus títulos y acciones.
+- Fármacos, Indicaciones libres y Procedimientos comparten encabezados y separadores. Los nombres se leen con más contraste. «Alta médica», «Nuevo», «SOS» y los estados de procedimientos comparten altura y esquinas. En Procedimientos, «Realizada» se distingue en verde suave.
+- La fecha, «Imprimir» y los iconos de Centro HHR quedan a la misma altura. Una línea fina separa las acciones de Eloísa de las de la extensión.
+- Evolución y Alta toman los márgenes, las esquinas y el pie de acciones de «Confirmar firma». Los campos de una línea y los iconos de calendario y selector comparten tamaño.
+
 ## 0.48.318
 
 - «Confirmar firma» conserva la vista compacta mientras Eloísa muestra «Firmando». El detalle de secciones sigue disponible durante la espera.

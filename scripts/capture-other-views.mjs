@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
-import { dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signaturePatient, signaturePatientBar,
+import { date, dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signaturePatient, signaturePatientBar,
   signatureReview, signingLabel, unchangedSections } from './other-views-visual-fixture.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
@@ -71,14 +71,26 @@ const readDischargeDialog = dialog => dialog.evaluate(paper => {
       label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top) };
 });
 
+const readCompactForm = dialog => dialog.evaluate(paper => {
+  const style = el => getComputedStyle(el), footer = paper.querySelector('[data-hhr-form-footer]');
+  const button = footer?.querySelector('.MuiButton-root');
+  const metrics = el => Math.round(el.getBoundingClientRect().height);
+  return {surface:[style(paper).borderRadius, style(paper).boxShadow, style(paper.querySelector('.MuiDialogContent-root')).paddingInlineStart],
+    footer:footer && [style(footer).paddingBlockStart, style(footer).borderBlockStartWidth, style(footer).justifyContent, metrics(button)],
+    fields:[...paper.querySelectorAll('.MuiOutlinedInput-root:not(.MuiInputBase-multiline)')].map(metrics),
+    icons:[...paper.querySelectorAll('.MuiSelect-icon,.MuiInputAdornment-root .MuiIconButton-root svg')].map(metrics)};
+});
+const formSurface = ['8px', 'rgba(17, 38, 34, 0.18) 0px 12px 36px 0px', '16px'];
+
 async function captureDischarge(browser, assets, directory, verifyWorktree) {
   for (const width of [1440, 390]) {
-    const page = await browser.newPage({viewport:{width, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
+    const page = await browser.newPage({viewport:{width, height:900}, hasTouch:width === 390, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
     await page.setContent(otherViewPage('discharge', {step:1}));
     await settle(page);
     await mountFicha(page, assets, {});
     await settle(page);
-    await page.screenshot({path:path.join(directory, width + '-alta-tratamiento.png'), fullPage:true});
+    // A full-page capture resizes the viewport and resets Chromium's touch emulation.
+    await page.screenshot({path:path.join(directory, width + '-alta-tratamiento.png'), fullPage:width === 1440});
     if (verifyWorktree) {
       const layout = await page.locator('[data-hhr-discharge="fields"]').evaluate(grid => {
         const pos = element => { const {left, top, width} = element.getBoundingClientRect(); return [left, top, width]; };
@@ -113,6 +125,14 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
       const layout = await readDischargeDialog(dialog);
       assert.ok(layout.scope === 'prescription-dialog' && layout.fits && layout.labels,
         'En Alta, Indicaciones cabe con sus rótulos visibles (DEC-035): ' + JSON.stringify(layout));
+      const calendar = date('fixture-form-date', 'Fecha de prueba', '30/11/2026');
+      await dialog.locator('[data-hhr-form-footer]').evaluate((footer, html) => footer.insertAdjacentHTML('beforebegin', html), calendar);
+      const form = await readCompactForm(dialog), control = width === 1440 ? 32 : 44;
+      assert.deepEqual(form.surface, formSurface, 'Indicaciones de Alta comparte borde, sombra e inset con la firma (DEC-045)');
+      assert.deepEqual(form.footer, ['9px', '1px', 'flex-end', control], 'El pie de Alta se lee como el de Confirmar firma (DEC-045)');
+      assert.ok(form.icons.join() === '16,16' && form.fields.length > 0 && form.fields.every(height => height === control),
+        'Los campos de una línea, el calendario y el selector comparten tamaño (DEC-045): ' + JSON.stringify(form));
+      await dialog.locator('#fixture-form-date').evaluate(field => field.closest('.MuiTextField-root').remove());
       assert.equal(await dialog.getByRole('tab').count(), 3);
       if (width === 390) {
         await dialog.evaluate(paper => paper.style.setProperty('--hhr-ficha-sans', 'monospace'));
@@ -122,6 +142,7 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
       await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
       await settle(page);
       assert.equal(await page.locator('[data-hhr-discharge]').count(), 0, 'Al desactivar Compacto se retiran las marcas de Alta');
+      assert.equal(await page.locator('[data-hhr-form-footer]').count(), 0, 'El pie de Alta recupera su estilo nativo al salir de Compacto (DEC-045)');
       if (width === 1440) {
         await page.evaluate(html => {
           document.querySelector('.fixture-rx').remove();
@@ -345,7 +366,8 @@ try {
           <div class="MuiDialogActions-root" style="display:flex;justify-content:flex-end;padding:8px">${actions}</div></div></div></div>`;
       // MUI's look comes from its classes (emotion), not from style attributes: so here, for the view to meet it as on the page.
       document.head.insertAdjacentHTML('beforeend', '<style>.fx-paper{max-width:600px;margin:32px;border-radius:16px;background:#fff;' +
-        'box-shadow:0 11px 15px rgba(0,0,0,.2)}.fx-title{margin:0;padding:16px 24px;font:500 20px/1.6 Arial}</style>');
+        'box-shadow:0 11px 15px rgba(0,0,0,.2)}.fx-title{margin:0;padding:16px 24px;font:500 20px/1.6 Arial}' +
+        '.fx-paper .MuiOutlinedInput-notchedOutline{position:absolute;inset:0;margin:0;border:1px solid #ccc;pointer-events:none}</style>');
       const button = (text, kind) => `<button type="${kind === 'contained' ? 'submit' : 'button'}" class="MuiButtonBase-root MuiButton-root MuiButton-${kind}" style="padding:6px 16px;border:0;border-radius:6px;font:500 14px Arial;${kind === 'contained' ? 'background:#3f9184;color:#fff' : 'background:none;color:#3f9184'}">${text}</button>`;
       document.body.insertAdjacentHTML('beforeend', dialog('confirm', '<p class="MuiTypography-root MuiDialogContentText-root" style="margin:0;font:16px/1.5 Arial;color:rgba(0,0,0,.6)">Declaro haber revisado el tratamiento de prueba.</p>',
         button('CONTINUAR', 'contained') + button('SALIR', 'text')) + dialog('form', '<label>Motivo <input type="text"></label>', button('GUARDAR', 'contained') + button('CANCELAR', 'text')));
@@ -375,7 +397,7 @@ try {
     assert.deepEqual(confirm.buttons, ['lowercase | rgba(0, 0, 0, 0) | rgb(196, 216, 209) | rgb(40, 95, 89)', 'lowercase | rgba(0, 0, 0, 0) | rgba(0, 0, 0, 0) | rgb(74, 74, 74)'],
       'Lo que pide lleva una línea; volver, solo sus palabras; ninguna en mayúsculas: ' + JSON.stringify(confirm.buttons));
     // A form reads in the view's language (owner, 29-11-2026): its corner, its title, its buttons in words.
-    assert.deepEqual([form.corner, form.title], ['12px', '15px/600'], 'Un formulario de Eloísa toma el lenguaje de la vista: ' + JSON.stringify(form));
+    assert.deepEqual([form.corner, form.title], ['8px', '15px/600'], 'Un formulario de Eloísa toma el lenguaje de la vista: ' + JSON.stringify(form));
     assert.deepEqual(form.buttons.map(button => button.split(' | ')[0]), ['none', 'none'], 'Sus botones, en palabras: ' + JSON.stringify(form.buttons));
     const danger = await page.evaluate(() => {
       const paper = document.querySelector('#delete .MuiDialog-paper'), [remove, cancel] = paper.querySelectorAll('.MuiButton-root');
@@ -396,7 +418,7 @@ try {
           <hr class="MuiDivider-root">
           <div class="MuiDialogContent-root"><form class="MuiStack-root" style="display:grid;gap:12px">
             <div class="MuiFormControl-root MuiTextField-root"><div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-multiline" style="position:relative;padding:12px">
-              <textarea class="MuiInputBase-input" rows="10" style="width:100%;border:0;resize:none"></textarea><fieldset class="MuiOutlinedInput-notchedOutline" style="position:absolute;inset:0;margin:0;border:1px solid #ccc"></fieldset></div></div>
+              <textarea class="MuiInputBase-input MuiOutlinedInput-input" rows="10" style="width:100%;border:0;resize:none"></textarea><fieldset class="MuiOutlinedInput-notchedOutline"></fieldset></div></div>
             <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-text">Cancelar</button>
               <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained">Guardar</button></div></form></div></div></div></div>`);
     });
@@ -412,6 +434,9 @@ try {
     assert.match(heading.context, /^\d{2}:\d{2}$/, 'El encabezado dice la hora en que se abrió (y el paciente, si la barra lo muestra): ' + JSON.stringify(heading));
     assert.equal(heading.chars, '17 caracteres', 'El texto dice cuántos caracteres tiene: ' + JSON.stringify(heading));
     assert.equal(heading.save, 'rgb(40, 95, 89)', 'Guardar es el único botón en verde');
+    const formLook = await readCompactForm(page.locator('#note .MuiDialog-paper'));
+    assert.deepEqual(formLook.surface, formSurface, 'Evolución comparte borde, sombra e inset con la firma (DEC-045)');
+    assert.deepEqual(formLook.footer, ['9px', '1px', 'flex-end', 32], 'El guardado de Evolución se ubica en el pie de acciones (DEC-045)');
     await page.screenshot({path:path.join(directory, '1440-formulario.png')});
     await page.evaluate(() => { document.getElementById('note').remove(); document.getElementById('form').hidden = false; });
     await assertQuality(page, 'Confirmación de Eloísa', assert, '#confirm .MuiDialog-paper');

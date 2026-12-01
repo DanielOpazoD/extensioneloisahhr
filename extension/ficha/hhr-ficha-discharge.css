@@ -21,6 +21,7 @@
       }
       [data-hhr-discharge="panel"] {
         min-inline-size:0; margin:0; padding:12px var(--hhr-ficha-inset);
+        outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
         > form { margin:0; padding:0; min-inline-size:0; }
       }
       [data-hhr-discharge="fields"] {
@@ -40,7 +41,8 @@
       [data-hhr-discharge="fields"] .MuiFormControlLabel-root { margin:0; gap:4px; }
       [data-hhr-discharge="narrative"] textarea.MuiInputBase-input:not([aria-hidden="true"]) { min-block-size:3lh; }
       [data-hhr-discharge="actions"] {
-        display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 12px; margin:10px 0 0;
+        display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 12px; margin:8px 0 0;
+        padding-block:var(--hhr-ficha-form-footer-pad); border-block-start:1px solid var(--hhr-ficha-line-soft);
         > p { margin:0 auto 0 0; font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); }
       }
       [data-hhr-discharge="wizard"] > [data-hhr-discharge="actions"] {
@@ -68,13 +70,15 @@
       &:not(.MuiDialog-paperFullScreen) {
         inline-size:min(46rem,calc(100% - 32px)); max-block-size:calc(100dvh - 32px); margin:16px;
       }
-      > .MuiStack-root:first-child { padding:10px 12px 8px var(--hhr-ficha-inset); }
-      > .MuiDialogContent-root { padding:10px var(--hhr-ficha-inset) 12px; overscroll-behavior-block:contain; }
+      > .MuiStack-root:first-child { padding:14px var(--hhr-ficha-inset) 12px; }
+      > .MuiDialogContent-root { padding:12px var(--hhr-ficha-inset); overscroll-behavior-block:contain; }
       .MuiDialogContent-root > .MuiStack-root { gap:10px; min-inline-size:0; > * { margin-block:0; } }
       .MuiDialogContent-root form.MuiStack-root { row-gap:8px; min-inline-size:0; > * { margin-block:0; } }
       :is(.MuiTabs-root,.MuiTab-root) { min-block-size:34px; }
       .MuiTab-root { min-inline-size:0; padding:5px 10px; white-space:normal; }
-      .MuiButton-root { min-block-size:var(--hhr-ficha-button); border-radius:var(--hhr-ficha-button-radius); }
+      .MuiButton-root:where(:not([data-hhr-form-footer] *)) {
+        min-block-size:var(--hhr-ficha-button); border-radius:var(--hhr-ficha-button-radius);
+      }
       .MuiButton-contained {
         border:1px solid var(--hhr-ficha-button-line); background:transparent; color:var(--hhr-ficha-action);
         &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); }
@@ -87,7 +91,6 @@
 
     :is(main[data-hhr-ficha-view="discharge"] [data-hhr-discharge="panel"],
         .MuiDialog-paper[data-hhr-discharge="prescription-dialog"] .MuiDialogContent-root) {
-      --hhr-discharge-control:32px;
       .MuiFormControl-root {
         min-inline-size:0;
         > .MuiInputLabel-root.MuiInputLabel-outlined {
@@ -96,7 +99,7 @@
           &.Mui-error { color:var(--hhr-ficha-alarm); }
         }
         > .MuiInputBase-root {
-          min-inline-size:0; min-block-size:var(--hhr-discharge-control); border-radius:var(--hhr-ficha-button-radius);
+          min-inline-size:0; min-block-size:var(--hhr-ficha-form-control); border-radius:var(--hhr-ficha-button-radius);
           font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink);
           &.MuiInputBase-multiline { padding:6px 10px; align-items:start; }
           &.Mui-disabled { background:var(--hhr-ficha-band); }
@@ -127,14 +130,5 @@
 @media screen and (min-width:740px) {
   html[data-hhr-ficha-theme="compact"] main[data-hhr-ficha-view="discharge"] [data-hhr-discharge="fields"] {
     grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-}
-
-@media screen and (pointer:coarse) {
-  html[data-hhr-ficha-theme="compact"] {
-    :is(main[data-hhr-ficha-view="discharge"] [data-hhr-discharge="panel"],
-        .MuiDialog-paper[data-hhr-discharge="prescription-dialog"] .MuiDialogContent-root) {
-      --hhr-discharge-control:48px;
-    }
   }
 }

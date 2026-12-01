@@ -3,7 +3,7 @@
   'use strict';
   const marks = globalThis.HhrFichaMarks.owner('discharge');
   const dialogs = globalThis.HhrFichaMarks.owner('discharge-prescriptions');
-  const { dialogPaper } = globalThis.HhrEloisaMap.select;
+  const { select: { dialogPaper }, formActionRows } = globalThis.HhrEloisaMap;
   const attribute = 'data-hhr-discharge';
   const fieldName = label => (label?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   let wizard = null;
@@ -13,7 +13,9 @@
     if (wizard?.isConnected) {
       for (const paper of document.querySelectorAll(dialogPaper)) {
         const tabs = [...paper.querySelectorAll('.MuiTabs-root [role="tab"]')].map(fieldName);
-        if (tabs.join('|') === 'medicamento|dilucion|indicaciones libres') dialogs.set(paper, attribute, 'prescription-dialog');
+        if (tabs.join('|') !== 'medicamento|dilucion|indicaciones libres') continue;
+        dialogs.set(paper, attribute, 'prescription-dialog');
+        for (const row of formActionRows(paper)) dialogs.set(row, 'data-hhr-form-footer', '');
       }
     }
     dialogs.end();
