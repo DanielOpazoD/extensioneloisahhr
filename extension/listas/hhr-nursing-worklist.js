@@ -57,7 +57,8 @@
         const cell = cells.get(id);
         return cell?.props ? jsx(cell.type, { ...cell.props }, id) : jsx('td', {}, id);
       }) }, key));
-    return { columns, listLenght: rows.length, children: globalThis.HhrWorklistPrintColumn.orderRows(rows) };
+    const { orderRows, sectorRows } = globalThis.HhrWorklistPrintColumn;
+    return { columns, listLenght: rows.length, children: sectorRows(jsx, orderRows(rows)) };
   }
 
   function create(require, getPage) {

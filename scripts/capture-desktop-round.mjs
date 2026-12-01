@@ -200,6 +200,8 @@ export async function captureDesktopRound(page, directory, width, verifyLayout, 
       const section = page.locator(id);
       const field = section.locator('input:not([type=checkbox])');
       const opener = section.locator('[data-hhr-entry-open]');
+      assert.ok(await opener.evaluate(button => button.getBoundingClientRect().height >= 32 &&
+        parseFloat(getComputedStyle(button).borderTopWidth) === 0), 'Agregar es una acción de texto de al menos 32 px');
       assert.ok(await opener.isVisible(), 'Debe existir una acción para abrir el campo en ' + id);
       await field.evaluate(input => { input.value = 'Borrador recuperado'; });
       assert.ok(await field.isVisible() && !await opener.isVisible());

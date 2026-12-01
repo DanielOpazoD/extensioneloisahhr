@@ -89,3 +89,9 @@
     &::first-letter { text-transform:uppercase; }
   }
 }
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] #medicationEntrySection [data-hhr-dose-token] {
+    white-space:nowrap; overflow-wrap:normal; word-break:normal;
+  }
+}

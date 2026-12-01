@@ -28,7 +28,7 @@
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-evo-stack] {
     &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
-    > article { padding-block:8px 6px; border-block-start:1px solid var(--hhr-ficha-line-soft); }
+    > article { padding-block:6px; }
     header { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-block-end:2px; }
     strong { color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
     header > span { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }

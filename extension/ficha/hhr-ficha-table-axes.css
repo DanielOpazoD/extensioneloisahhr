@@ -97,3 +97,9 @@
   html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,#procedureEntrySection,#referralRequestEntrySection,
       #diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) > .MuiCard-root { padding-block:6px; }
 }
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog,[role=dialog],table) *) > tbody > tr > td {
+    vertical-align:top;
+  }
+}

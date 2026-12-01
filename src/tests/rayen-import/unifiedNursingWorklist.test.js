@@ -336,13 +336,13 @@ it('ordena una lista con Estadía por cama, como siempre, o por días de estadí
   const { adapt, sortedTable, order } = globalThis.HhrWorklistPrintColumn;
   const jsx = runtime.jsx;
   const row = (id, bed, stay) => jsx('tr', { children: [
-    jsx('td', { children: ['Servicio de prueba', jsx('br', {}), bed] }),
+    jsx('td', { children: ['AMQI', jsx('br', {}), 'Sala', jsx('br', {}), bed] }),
     jsx('td', { children: jsx('a', { href: '/dashboard/encounter-list/' + id, children: 'Paciente ' + id }) }),
     jsx('td', { children: 'GES' }),
     jsx('td', { children: [stay, jsx('br', {}), '01-11-2026'] }),
   ] }, id);
   const props = adapt(jsx, { listLenght: 3, columns: ['location', 'patient', 'ges', 'stay'].map(id => ({ id, label: id === 'stay' ? 'Estadía' : id })),
-    children: [row('1', 'H1C1', '3 días'), row('2', 'H2C1', '12 días'), row('3', 'H3C1', '5 horas')] }, '/dashboard/encounter-list');
+    children: [row('1', 'R1', '3 días'), row('2', 'Neo1', '12 días'), row('3', 'H3C1', '5 horas')] }, '/dashboard/encounter-list');
   function Table({ columns, children }) {
     return createElement('table', null, createElement('thead', null, createElement('tr', null, columns.map(column => createElement('th', { key: column.id }, column.label)))),
       createElement('tbody', null, children));
@@ -356,9 +356,11 @@ it('ordena una lista con Estadía por cama, como siempre, o por días de estadí
   expect(host.querySelector('[data-hhr-sort="bed"]').getAttribute('aria-pressed')).toBe('true');
   await act(async () => host.querySelector('[data-hhr-sort="stay"]').click());
   expect(names()).toEqual(['Paciente 2', 'Paciente 1', 'Paciente 3']);
+  expect(host.querySelectorAll('[data-hhr-sector-start]')).toHaveLength(0);
   expect([order.get(), localStorage.getItem('hhr-worklist-order-v1')]).toEqual(['stay', 'stay']);
   await act(async () => host.querySelector('[data-hhr-sort="bed"]').click());
   expect(names()).toEqual(['Paciente 1', 'Paciente 2', 'Paciente 3']);
+  expect(host.querySelectorAll('[data-hhr-sector-start]')).toHaveLength(2);
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();

@@ -465,6 +465,12 @@
           const card = row.closest('[id$="EntrySection"] > .MuiCard-root');
           if (card) label(card, 'data-hhr-entries', '');
         }
+        const handoff = main.querySelector('#shiftChangeObservation');
+        const list = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
+        const formOnly = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiStack-root:only-child > form:only-child');
+        if ((formOnly || (list && !list.childElementCount && !list.textContent.trim())) && !handoff.querySelector(pendingEntry)) {
+          label(handoff, 'data-hhr-empty-handoff', '');
+        }
         // An entry says how long ago it was written in the words of every age of the ficha.
         for (const row of entryRows) {
           const caption = row.lastElementChild.firstElementChild;

@@ -368,7 +368,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(lined.whole && lined.disclosures === 0, 'Una alerta se lee entera, sin «Ver más» ni flecha (DEC-001): ' + JSON.stringify(lined));
   assert.ok(lined.indications.every(Number.isFinite) && Math.abs(lined.indications[0] - lined.indications[1]) <= 2, 'La indicación de Indicaciones libres empieza donde la de Fármacos: ' + lined.indications);
   assert.equal(lined.starts.length, 1, '«Solicitante» empieza en el mismo lugar en Fármacos e Indicaciones libres: ' + lined.starts);
-  assert.ok(lined.corners.every(corner => corner && corner[1] <= 1 && corner[2] === 28 && corner[3] === '"Agregar" / ""') &&
+  assert.ok(lined.corners.every(corner => corner && corner[1] <= 1 && corner[2] === 32 && corner[3] === '"Agregar" / ""') &&
     lined.corners[0][0] === lined.corners[1][0], '«+ Agregar» en la esquina superior derecha de ambas tarjetas, igual y pequeño (DEC-018): ' + JSON.stringify(lined.corners));
   const share = shown.handoff.width / (shown.handoff.width + shown.note.width);
   assert.ok(Math.abs(share - (page.viewportSize().width >= 1360 ? 5 / 12 : 4 / 12)) < .02, 'La entrega de turno y Alertas tienen su ancho: ' + share.toFixed(3));
@@ -929,6 +929,9 @@ async function verifyShapes(browser, assets, directory) {
     badges.every(badge => Math.abs(badge.height - 18) <= .5 && badge.font === '11px/600' && badge.radius === '4px'),
   'SOS y los estados de Procedimientos tienen las mismas medidas (DEC-044): ' + JSON.stringify(badges));
   await page.screenshot({path:path.join(directory, '1440-resumen-compacto.png'), animations:'disabled'});
+  const procedureCells = page.locator('#procedureEntrySection table').first().locator('tbody > tr').first().locator('td');
+  const alignment = await procedureCells.evaluateAll(cells => cells.map(cell => getComputedStyle(cell).verticalAlign));
+  assert.ok(alignment.length >= 7 && alignment.every(value => value === 'top'), 'Procedimientos comienza cada celda en el primer renglón');
   await verifyFixedTableHeads(page, directory);
   await page.locator('#freeIndicationEntrySection').evaluate(section => section.scrollIntoView({block:'center'}));
   await page.screenshot({path:path.join(directory, '1440-tablas-compactas.png'), animations:'disabled'});
@@ -1147,10 +1150,11 @@ async function verifyShapes(browser, assets, directory) {
     // A button whose words are shortened is read by the words it draws.
     const type = look.fontSize === '0px' ? getComputedStyle(button, '::after') : look;
     return [name, [look.backgroundColor, look.color, look.borderTopWidth + ' ' + look.borderTopColor, look.borderTopLeftRadius, type.fontSize + '/' + type.fontWeight, look.boxShadow, look.textTransform].join(' | '), Math.round(box.height), button.scrollWidth <= button.clientWidth + 1]; }));
-  assert.deepEqual([...new Set(buttons.map(([, look]) => look))], ['rgba(0, 0, 0, 0) | rgb(40, 95, 89) | 1px rgb(196, 216, 209) | 6px | 12px/600 | none | none'],
-    'Los botones del Resumen comparten un solo aspecto: ' + JSON.stringify(buttons));
-  // «+ Agregar» in the corner of the handoff and of the alerts is smaller, on the line of its title (owner, 29-11-2026).
-  const heights = {'Filtrar':30, 'Agregar':28, 'Agregar alerta':28, 'Imprimir':28, 'Validar tratamiento':26};
+  for (const [name, look] of buttons) {
+    const border = name.startsWith('Agregar') ? '0px rgb(40, 95, 89)' : '1px rgb(196, 216, 209)';
+    assert.equal(look, 'rgba(0, 0, 0, 0) | rgb(40, 95, 89) | ' + border + ' | 6px | 12px/600 | none | none', name);
+  }
+  const heights = {'Filtrar':30, 'Agregar':32, 'Agregar alerta':32, 'Imprimir':28, 'Validar tratamiento':26};
   assert.ok(buttons.every(([name, , height, whole]) => whole && height === heights[name]),
     'y medidas que mantienen cada acción alineada con su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.

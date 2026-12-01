@@ -126,9 +126,30 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
         margin:12px 0 5px; padding-block-start:10px; border-block-start:1px solid var(--hhr-ficha-line);
         color:var(--hhr-ficha-action); font:600 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
       }
-      > h6:first-child {
-        margin-block-start:0; padding:0 32px 0 0; border:0;
-        color:var(--hhr-ficha-ink); font-size:1rem;
+      display:grid; grid-template-columns:auto minmax(0,1fr); align-content:start; reading-flow:grid-order;
+      > h6[data-hhr-detail-title] {
+        font-size:0;
+        &::after { content:attr(data-hhr-detail-title) / ''; font-size:.8125rem; }
+      }
+      > * { grid-column:1 / -1; min-inline-size:0; }
+      [data-hhr-detail-group="stay"] { order:4; }
+      [data-hhr-detail-group="general"] { order:6; }
+      [data-hhr-detail-group="contact"] { order:8; }
+      h6[data-hhr-detail-group="stay"] { order:2; }
+      [data-hhr-detail-row="diagnosis"], [data-hhr-detail-row="bed"] { order:3; }
+      [data-hhr-detail-row="diagnosis"] { order:2; }
+      [data-hhr-detail-row="name"] {
+        order:-2; display:block; padding:0 32px 3px 0;
+        > :first-child { display:none; }
+        > :last-child { font-size:1.125rem; line-height:1.3; font-weight:650; text-wrap:balance; }
+      }
+      :is([data-hhr-detail-row="id"],[data-hhr-detail-row="age"]) {
+        order:-1; grid-column:auto; display:flex; flex-flow:row wrap; align-items:baseline; gap:0 4px; padding-inline-end:12px;
+      }
+      [data-hhr-detail-row="hidden-phone"], [data-hhr-detail-row="empty-phones"] > * { display:none; }
+      [data-hhr-detail-row="empty-phones"] {
+        display:block; color:var(--hhr-ficha-muted); font:.8125rem/1.4 var(--hhr-ficha-sans);
+        &::before { content:'Sin teléfonos registrados'; }
       }
     }
     [data-hhr-detail-row] {

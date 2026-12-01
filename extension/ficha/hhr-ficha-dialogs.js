@@ -91,10 +91,37 @@
     formMarks.set(paper, 'data-hhr-patient-details', '');
     formMarks.set(paper, 'aria-label', 'Datos del paciente');
     formMarks.set(close, 'aria-label', 'Cerrar datos del paciente');
+    const sections = ['general', 'contact', 'stay'];
+    const phones = [];
+    let section;
     for (const row of content.children) {
-      if (row.matches('.MuiStack-root') && row.children.length === 2 && words(row.firstElementChild).endsWith(':')) {
-        formMarks.set(row, 'data-hhr-detail-row', '');
+      if (headings.includes(row)) {
+        section = sections[headings.indexOf(row)];
+        const title = {general:'Datos generales', contact:'Contacto', stay:'Hospitalización'}[section];
+        formMarks.set(row, 'data-hhr-detail-title', title);
+        formMarks.set(row, 'aria-label', title);
       }
+      formMarks.set(row, 'data-hhr-detail-group', section);
+      if (row.matches('.MuiStack-root') && row.children.length === 2 && words(row.firstElementChild).endsWith(':')) {
+        const label = words(row.firstElementChild).replace(/:$/, '').toLocaleLowerCase('es');
+        const value = words(row.lastElementChild);
+        let field = '';
+        if (section === 'general' && label === 'nombre' && value) {
+          field = 'name';
+          formMarks.set(row.lastElementChild, 'role', 'heading');
+          formMarks.set(row.lastElementChild, 'aria-level', '2');
+        }
+        if (section === 'general' && /^(?:run|rut|pasaporte|identificación|identificador|documento de identidad)$/.test(label)) field = 'id';
+        if (section === 'general' && label === 'edad') field = 'age';
+        if (section === 'stay' && label === 'discapacidad') formMarks.set(row, 'data-hhr-detail-group', 'general');
+        if (section === 'stay' && label === 'diagnóstico') field = 'diagnosis';
+        if (section === 'stay' && /^(?:ubicación|cama)$/.test(label)) field = 'bed';
+        if (section === 'contact' && /^teléfono (?:m[oó]vil|fijo)$/.test(label)) phones.push({row, label, value});
+        formMarks.set(row, 'data-hhr-detail-row', field);
+      }
+    }
+    if (new Set(phones.map(phone => phone.label)).size === 2 && phones.every(phone => /^(?:sin información)?$/i.test(phone.value))) {
+      phones.forEach(({row}, index) => formMarks.set(row, 'data-hhr-detail-row', index ? 'hidden-phone' : 'empty-phones'));
     }
   }
 
