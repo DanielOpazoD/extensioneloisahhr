@@ -75,23 +75,27 @@ async function verifyCompactBraden(page, modal) {
   const original = page.viewportSize();
   try {
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const copy = modal.getByRole('button', { name: 'Copiar borrador', exact: true });
     const preview = modal.locator('details').filter({ hasText: 'Borrador de evolución' });
     assert.equal(await preview.evaluate(el => el.open), false);
     await preview.locator('pre').waitFor({ state: 'hidden' });
-    const fits = await modal.evaluate(dialog => {
+    const layout = await modal.evaluate(dialog => {
       const body = dialog.querySelector('.hhr-assessment-body');
       const elements = ['.hhr-braden-table', '.hhr-braden-meta', '.hhr-braden-copy-inline', '.hhr-assessment-footer'];
-      return body.scrollHeight <= body.clientHeight + 1 && elements.every(selector => {
+      const bounds = elements.map(selector => {
         const rect = dialog.querySelector(selector).getBoundingClientRect();
-        return rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+        return [selector, rect.height, rect.top, rect.bottom, rect.left, rect.right];
       });
+      return { scrollHeight: body.scrollHeight, clientHeight: body.clientHeight, bounds };
     });
-    assert.ok(fits, 'Braden muestra la matriz, las observaciones y las acciones sin desplazamiento en 1280 × 720 (DEC-053)');
     if (process.env.RUNNER_TEMP) {
       const title = await modal.locator('h3').first().textContent();
       await page.screenshot({ path: process.env.RUNNER_TEMP + '/' + title.toLowerCase().replaceAll(' ', '-') + '.png', animations: 'disabled' });
     }
+    assert.ok(layout.scrollHeight <= layout.clientHeight + 1 && layout.bounds.every(([,height,top,bottom,left,right]) =>
+      height > 0 && top >= 0 && bottom <= 720 && left >= 0 && right <= 1280),
+    'Braden muestra la matriz, las observaciones y las acciones sin desplazamiento en 1280 × 720 (DEC-053): ' + JSON.stringify(layout));
     const expected = await preview.locator('pre').textContent();
     await copy.press('Enter');
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
