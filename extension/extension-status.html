@@ -26,12 +26,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></svg>
         Guía de instalación <span class="arrow" aria-hidden="true">›</span>
       </a>
+      <button class="row" type="button" id="copy-diagnostic">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5h6"/></svg>
+        Copiar diagnóstico técnico <span class="arrow" aria-hidden="true">›</span>
+      </button>
       <button class="row" type="button" id="manage-extension">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7 6a8 8 0 1 0 10 0"/></svg>
         Deshabilitar en Chrome <span class="arrow" aria-hidden="true">↗</span>
       </button>
     </nav>
     <p id="download-feedback" role="status" hidden></p>
+    <p id="diagnostic-feedback" role="status" aria-live="polite" hidden></p>
     <p id="manage-error" role="status" hidden></p>
     <p id="worker-status" role="status"></p>
     <p id="eloisa-sections" role="status" hidden></p>
@@ -41,6 +46,7 @@
   <script src="estado/extension-status.js"></script>
   <script src="estado/extension-release-status.js"></script>
   <script src="estado/extension-worker-status.js"></script>
+  <script src="estado/extension-diagnostic.js"></script>
   <script src="estado/eloisa-sections-status.js"></script>
 </body>
 </html>

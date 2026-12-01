@@ -81,6 +81,17 @@ export interface HhrCenterBundleContractApi {
   isAllowedSenderUrl(url: unknown): boolean;
 }
 
+export interface HhrExtensionDiagnosticSnapshotApi {
+  build(options?: Record<string, unknown>): Record<string, unknown>;
+  format(snapshot: Record<string, unknown>): string;
+  classifyCensusError(result: Record<string, unknown> | null | undefined): string | null;
+  createTracker(options?: Record<string, unknown>): {
+    trackCensus<T>(readOperation: () => Promise<T>): Promise<T>;
+    handleRequest(sender?: Record<string, unknown>): Promise<Record<string, unknown>>;
+    getLastCensus(): Record<string, unknown> | null;
+  };
+}
+
 export interface HhrOffscreenContractConfig {
   readonly version: number;
   readonly target: string;
@@ -216,6 +227,7 @@ declare global {
   var HhrSharedUtils: HhrSharedUtilsApi;
   var HhrAppOrigins: HhrAppOriginsApi;
   var HhrCenterBundleContract: HhrCenterBundleContractApi;
+  var HhrExtensionDiagnosticSnapshot: HhrExtensionDiagnosticSnapshotApi;
   var HhrOffscreenContract: HhrOffscreenContractConfig;
   var HhrOffscreenDocumentClient: {
     create(dependencies: OffscreenDocumentClientDeps): HhrOffscreenDocumentClientInstance;

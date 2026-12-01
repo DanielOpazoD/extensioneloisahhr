@@ -42,6 +42,10 @@
         (_message, sender) => ctx.getRuntimeContextForSender(sender),
         'No se pudo identificar la generación vigente de la extensión.'
       ),
+      [M.EXTENSION_DIAGNOSTIC_REQUEST]: runtimeRoute(
+        (_message, sender) => ctx.handleExtensionDiagnostic(sender),
+        'No se pudo generar el diagnóstico técnico.'
+      ),
       [M.CONNECTION_REPAIR_REQUEST]: runtimeRoute(
         hb.pushAfter(() => ctx.connectionRepairRuntime.repair(), 'connection-repair', result => result?.report),
         'No se pudo preparar una conexión limpia con Eloísa.'

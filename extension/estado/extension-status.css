@@ -26,4 +26,5 @@ nav { border-top:1px solid #e4eae7; padding-top:4px; }
 #worker-status, #manage-error { font-size:12px; color:#924514; margin-top:8px; }
 #eloisa-sections { font-size:12px; line-height:1.4; color:#4a5a56; margin-top:8px; }
 #eloisa-sections code { font-size:11px; background:#eef3f1; padding:0 3px; border-radius:3px; }
-#download-feedback { font-size:12px; margin:8px 0; color:#405a53; }
+#download-feedback, #diagnostic-feedback { font-size:12px; margin:8px 0; color:#405a53; }
+#diagnostic-feedback[data-state="error"] { color:#924514; }

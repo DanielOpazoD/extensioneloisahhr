@@ -37,7 +37,30 @@
   ]);
   const plain = globalThis.HhrSharedUtils.stripAccents;
   const statusGuard = 'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable],[title],[aria-label],[aria-labelledby],[aria-live],[aria-busy=true],.MuiSkeleton-root,.MuiAlert-root,.MuiCircularProgress-root,.MuiLinearProgress-root';
-  function markStatus(title, name, next, requests) {
+  const setMeta = (meta, el, name, value) => {
+    if (!el) return;
+    let map = meta.get(el);
+    if (!map) {
+      map = new Map();
+      meta.set(el, map);
+    }
+    map.set(name, value);
+  };
+  const syncMeta = (previousMeta, nextMeta) => {
+    for (const [el, prevMap] of previousMeta) {
+      const nextMap = nextMeta.get(el);
+      for (const attr of prevMap.keys()) {
+        if (!nextMap || !nextMap.has(attr)) el.removeAttribute(attr);
+      }
+    }
+    for (const [el, nextMap] of nextMeta) {
+      const prevMap = previousMeta.get(el);
+      for (const [attr, value] of nextMap) {
+        if (!prevMap || prevMap.get(attr) !== value) el.setAttribute(attr, value);
+      }
+    }
+  };
+  function markStatus(title, name, next, requests, meta) {
     const expected = optionalStates.get(name) || retainedStates.get(name);
     if (title.closest('dialog,[role=dialog],[role=alert],[aria-busy=true],nav')) return;
     const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest('.MuiGrid-item');
@@ -68,6 +91,20 @@
     next.set(card,'status-card');
     // Without permission is not the same as without records: each says its own short state where they are grouped.
     if (message.parentElement !== card) next.set(message.parentElement, denied ? 'status-denied' : 'status-message');
+    const header = card.querySelector(':scope > .MuiCardHeader-root');
+    const inlineStatus = Boolean(
+      (header && header.nextElementSibling?.matches('.MuiCardContent-root')) ||
+      (message.parentElement && message.parentElement.parentElement === card)
+    );
+    if (inlineStatus) {
+      const headerAction = header?.querySelector(':scope > .MuiCardHeader-action');
+      const hasActionFilter = Boolean(headerAction?.querySelector('label'));
+      setMeta(meta, card, 'data-hhr-status-layout', hasActionFilter ? 'inline filter' : 'inline');
+      if (header?.querySelector('input')) setMeta(meta, header, 'data-hhr-status-header', 'input');
+      if (headerAction && !headerAction.querySelector('button,input,label,a,select')) {
+        setMeta(meta, headerAction, 'data-hhr-status-action', 'empty');
+      }
+    }
     if (denied || filter || !optionalStates.has(name)) return;
     if (request) {
       const section = title.closest('#' + request[0]) || card;
@@ -117,7 +154,7 @@
     const instant = new Date(iso);
     return Number.isFinite(instant.getTime()) ? [hospitalClock.format(instant), author].filter(Boolean).join(' · ') : author;
   }
-  function markTiles(card, next, compact, elapsed, older, sources, labelsToShorten, shared, flagged) {
+  function markTiles(card, next, compact, elapsed, older, sources, labelsToShorten, shared, flagged, meta) {
     const labels = [...card.querySelectorAll('span,p,dt,h4,h5,h6,div')].filter(el =>
       !el.closest('table,dialog,[role=dialog],.hhr-ficha-vitals') && vitalLabel(el, compact));
     if (labels.length < 2) return;
@@ -193,6 +230,7 @@
         if (source) sources.set(shell, source);
       }
     }
+    if (sources.size) setMeta(meta, grid, 'data-hhr-vital-has-source', '');
     // Relative labels have limited precision: 1 h and 65 min can describe the same reading.
     const newestEnd = Math.min(...ages.map(age => age.minutes + age.precision));
     for (const age of ages) {
@@ -229,7 +267,7 @@
     const orderDetails = globalThis.HhrFichaOrderDetails.create();
     let previous = new Map(), previousRequests = new Map(), previousLabels = new Map();
     let previousShared = new Map(), previousActions = new Set(), previousFlagged = new Set(), previousCells = new Map();
-    let previousNarrow = new Map();
+    let previousNarrow = new Map(), previousMeta = new Map();
     // A table with a narrow column, «head» when its heading row has one (data-hhr-narrow-table). As a :has() of
     // each table of the orders, Chrome looked through all its rows.
     function narrowTables(next) {
@@ -281,7 +319,7 @@
       return new Map([...cells].filter(([, names]) => names.length).map(([el, names]) => [el, names.join(' ')]));
     }
     function refresh(main, compact) {
-      const next = new Map(), cards = new Map(), elapsed = new Map();
+      const next = new Map(), cards = new Map(), elapsed = new Map(), meta = new Map();
       const older = new Set(), sources = new Map(), requests = new Map(), labelsToShorten = new Map(), flagged = new Set();
       const orderCells = new Map(), shared = new Map(), actions = new Set();
       if (main) {
@@ -292,7 +330,7 @@
         for (const title of main.querySelectorAll('h2,h3,h4,h5,h6,.MuiCardHeader-title,.MuiTypography-h6,p.MuiTypography-root')) {
           if (title.closest('dialog,[role=dialog],table,nav')) continue;
           const name = label(title);
-          if (compact) markStatus(title,name,next,requests);
+          if (compact) markStatus(title,name,next,requests,meta);
           const kind = compact && name === 'órdenes de atención' ? 'care-orders' : names.get(name);
           if (!kind) continue;
           const card = cardForTitle(title,kind,main,compact);
@@ -304,9 +342,22 @@
           if (statusCards.some(el => el === card || (card.contains(el) && !card.querySelector('table')))) continue;
           next.set(card,kind);
           if (kind === 'vitals') {
-            markTiles(card,next,compact,elapsed,older,sources,labelsToShorten,shared,flagged);
+            markTiles(card,next,compact,elapsed,older,sources,labelsToShorten,shared,flagged,meta);
+            const historyButtons = [];
             if (compact) for (const button of card.querySelectorAll('button')) {
-              if (label(button) === 'ver historial completo' && !button.closest('dialog,[role=dialog]')) next.set(button,'vital-history');
+              if (label(button) === 'ver historial completo' && !button.closest('dialog,[role=dialog]')) {
+                next.set(button,'vital-history');
+                historyButtons.push(button);
+              }
+            }
+            if (compact) {
+              const innerCard = card.querySelector(':scope > .MuiCard-root');
+              for (const box of [card, innerCard].filter(Boolean)) {
+                const hasHeader = Boolean(box.querySelector(':scope > .MuiCardHeader-root'));
+                const hasHistory = historyButtons.some(button => box.contains(button));
+                const flags = [hasHeader && 'header', hasHistory && 'history'].filter(Boolean).join(' ');
+                if (flags) setMeta(meta, box, 'data-hhr-vital-has', flags);
+              }
             }
           }
           if (kind !== 'orders' && kind !== 'care-orders') continue;
@@ -422,6 +473,8 @@
       previousTimeCells = times;
       for (const th of previousActions) if (!actions.has(th)) th.removeAttribute('data-hhr-actions-heading');
       for (const th of actions) if (!previousActions.has(th)) th.setAttribute('data-hhr-actions-heading', '');
+      syncMeta(previousMeta, meta);
+      previousMeta = meta;
       previousShared = shared; previousActions = actions;
       previousRequests = requests;
       previous = next;
