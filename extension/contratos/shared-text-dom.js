@@ -1,0 +1,40 @@
+/** Canonical text-folding and lightweight DOM helpers shared across extension worlds. */
+(function (root) {
+  'use strict';
+
+  const DIACRITICS_RE = /[\u0300-\u036f]/g;
+
+  /** Remove Unicode combining diacritics without altering case or whitespace. */
+  const stripAccents = value => String(value ?? '').normalize('NFD').replace(DIACRITICS_RE, '');
+
+  /** Collapse consecutive whitespace runs into single spaces and trim ends. */
+  const collapseSpace = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+
+  /** Accent-folded, whitespace-collapsed, lower-case text for UI/label matching. */
+  const plain = value => collapseSpace(stripAccents(value)).toLowerCase();
+
+  /** Accent-folded, trimmed, lower-case text preserving internal whitespace. */
+  const foldLower = value => stripAccents(value).trim().toLowerCase();
+
+  /** Accent-folded, upper-case ASCII alphanumeric key (bed codes, short tokens). */
+  const alnumUpper = value => stripAccents(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  /** Create an element with optional attribute map and text content (DOM contexts only). */
+  const el = (tag, attributes = {}, text = '') => {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      if (value !== undefined && value !== null) node.setAttribute(name, String(value));
+    }
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  root.HhrSharedUtils = Object.freeze({
+    stripAccents,
+    collapseSpace,
+    plain,
+    foldLower,
+    alnumUpper,
+    el,
+  });
+})(typeof self !== 'undefined' ? self : globalThis);

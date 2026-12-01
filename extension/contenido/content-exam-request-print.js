@@ -192,13 +192,9 @@
     ensureStyles();
     scheduleControl();
     window.__hhrExamRequestPrintObserver?.disconnect();
-    const observer = new MutationObserver(scheduleControl);
-    window.__hhrExamRequestPrintObserver = observer;
-    observer.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-    window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+    const stop = globalThis.HhrDomObserverHub.watchTree(scheduleControl);
+    window.__hhrExamRequestPrintObserver = { disconnect: stop };
+    window.addEventListener('pagehide', stop, { once: true });
     window.addEventListener('popstate', scheduleControl);
     window.addEventListener('hhr:fichamedico-locationchange', scheduleControl);
   };

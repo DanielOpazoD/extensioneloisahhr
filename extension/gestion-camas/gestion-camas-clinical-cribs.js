@@ -8,11 +8,7 @@
  */
 (function (root) {
   'use strict';
-  const normalize = value => String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
+  const normalize = root.HhrSharedUtils.alnumUpper;
   const parentBedIdFromLabel = value => {
     const match = /^(?:CUNA|C)(.+)$/.exec(normalize(value));
     if (!match) return null;

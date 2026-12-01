@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/salud/health-relay-self-repair.js';
+import '../../../extension/salud/health-worker-runtime.js';
 
 type SelfRepair = {
   create: (options: {

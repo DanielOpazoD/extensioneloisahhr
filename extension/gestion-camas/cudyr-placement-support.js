@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const text = value => String(value == null ? '' : value).trim();
-  const fold = value => text(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const fold = value => root.HhrSharedUtils.stripAccents(text(value)).toUpperCase();
   const modality = (bed, parentBedId, bedId) => {
     if (parentBedId) return 'cuna';
     const label = fold([bed.name, bed.shortName, bed.hospitalDepartmentName].join(' / '));

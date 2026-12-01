@@ -943,10 +943,10 @@
         (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
     })) scheduleEnsureButton();
   };
-  const observer = new MutationObserver(records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)));
-  observer.observe(document.documentElement, {
-    childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime'],
-  });
+  const stopDomObserver = globalThis.HhrDomObserverHub.watchTree(
+    records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
+    { attributes: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime'] },
+  );
   // Text changes matter only inside main (the labels the view presents): Eloísa's clocks and counters elsewhere
   // are not watched. The watch follows main when Eloísa replaces it.
   const textObserver = new MutationObserver(records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)));
@@ -983,7 +983,7 @@
     }
     active = false;
     uiLifecycle.runEach([
-      stopSupersession, speedTiming.stop, () => cancelAnimationFrame(presenting), () => lateFrame?.disconnect(), () => observer.disconnect(),
+      stopSupersession, speedTiming.stop, () => cancelAnimationFrame(presenting), () => lateFrame?.disconnect(), stopDomObserver,
       () => [onWorklistPrint, onWorklistEdit, onWorklistCopyRun].forEach(listener => document.removeEventListener('click', listener, true)),
       () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
         .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),

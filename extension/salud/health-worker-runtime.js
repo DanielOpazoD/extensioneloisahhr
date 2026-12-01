@@ -1,0 +1,318 @@
+/** Worker-side health runtimes: single-flight cache, relay self-repair, tab events, and heartbeat. */
+(function (root) {
+  'use strict';
+
+  // 1. Short-lived single-flight cache for expensive extension health probes.
+  const createCache = ({ readHealth, now = () => Date.now(), ttlMs = 3000 }) => {
+    if (typeof readHealth !== 'function') {
+      throw new Error('Falta el lector del estado de la extensión.');
+    }
+    let cached = null;
+    let inFlight = null;
+    let revision = 0;
+    const invalidate = () => {
+      revision += 1;
+      cached = null;
+    };
+
+    const read = ({ force = false, verifySessions = false } = {}) => {
+      // Action probes invalidate passive work, including late replies from its old revision.
+      if (verifySessions && (!inFlight || !inFlight.verifySessions)) invalidate();
+      if (!force && !verifySessions && cached && now() - cached.at < ttlMs) {
+        return Promise.resolve(cached.report);
+      }
+      if (inFlight && inFlight.revision === revision) return inFlight.promise;
+      const request = { revision, verifySessions };
+      request.promise = Promise.resolve()
+        .then(() => readHealth(verifySessions ? { verifySessions: true } : undefined))
+        .then(report => {
+          if (request.revision === revision) cached = { report, at: now() };
+          return report;
+        })
+        .finally(() => {
+          if (inFlight === request) inFlight = null;
+        });
+      inFlight = request;
+      return request.promise;
+    };
+    return Object.freeze({ read, invalidate });
+  };
+
+  root.HhrHealthReportCacheRuntime = Object.freeze({ create: createCache });
+
+  // 2. Repair orphaned relays detected by a health read, without opening new tabs.
+  const SELF_REPAIR_SOURCES = Object.freeze({
+    fichaMedico: 'contenido/content-fichamedico.js',
+    gestionCamas: 'contenido/content-gestioncamas.js',
+    hhr: 'contenido/content-hhr.js',
+  });
+
+  const createSelfRepair = ({
+    repairRelay,
+    publishHealth = () => undefined,
+    now = () => Date.now(),
+    cooldownMs = 30_000,
+    log = (...args) => console.warn(...args),
+  }) => {
+    const pending = new Map();
+    const lastUnconfirmed = new Map();
+    const readyEpoch = new Map();
+
+    const schedule = report => {
+      for (const [source, relayFile] of Object.entries(SELF_REPAIR_SOURCES)) {
+        const health = report?.[source];
+        if (health?.status === 'ready') {
+          readyEpoch.set(relayFile, (readyEpoch.get(relayFile) || 0) + 1);
+          lastUnconfirmed.delete(relayFile);
+          continue;
+        }
+        // An expired session or an incompatible MAIN reader is not a missing relay.
+        if (health?.status !== 'stale' || health.reason !== 'relay_disconnected') continue;
+        if (pending.has(relayFile)) continue;
+        const current = now();
+        if (current - (lastUnconfirmed.get(relayFile) ?? -Infinity) < cooldownMs) continue;
+        const epoch = readyEpoch.get(relayFile) || 0;
+        const markUnconfirmed = () => {
+          if ((readyEpoch.get(relayFile) || 0) === epoch) lastUnconfirmed.set(relayFile, now());
+        };
+        const task = Promise.resolve().then(() => repairRelay(relayFile))
+          .then(result => {
+            markUnconfirmed();
+            // A second probe can prove the first failure was transient. Publish that
+            // recovered status too; an actual reinjection already publishes itself.
+            if (result?.complete && result.injectedTabs === 0) return publishHealth();
+            return undefined;
+          })
+          .catch(error => {
+            markUnconfirmed();
+            log('[HHR] No se pudo reparar el relé desconectado:', error);
+          })
+          .finally(() => pending.delete(relayFile));
+        pending.set(relayFile, task);
+      }
+    };
+
+    return Object.freeze({ schedule });
+  };
+
+  root.HhrHealthRelaySelfRepair = Object.freeze({ create: createSelfRepair });
+
+  // 3. Push de salud inmediato ante cambios de pestañas fuente de Eloísa.
+  const SOURCE_RELAY_FILES = new Set([
+    'contenido/content-fichamedico.js',
+    'contenido/content-gestioncamas.js',
+  ]);
+
+  const patternsFromManifest = manifest =>
+    (manifest.content_scripts || [])
+      .filter(entry => (entry.js || []).some(file => SOURCE_RELAY_FILES.has(file)))
+      .flatMap(entry => entry.matches || []);
+
+  const createTabEvents = ({
+    chromeApi,
+    pushHealth,
+    sourceMatchPatterns = patternsFromManifest(chromeApi.runtime.getManifest()),
+    eventDebounceMs = 350,
+    log = (...args) => console.warn(...args),
+  }) => {
+    const prefixes = sourceMatchPatterns
+      .map(pattern => String(pattern || '').split('*', 1)[0])
+      .filter(Boolean);
+    const relevantTabIds = new Set();
+    let eventTimer = null;
+    let pendingReasons = new Set();
+
+    const matchesSourceUrl = url => {
+      const candidate = String(url || '');
+      return prefixes.some(prefix => candidate.startsWith(prefix));
+    };
+
+    const schedulePush = reason => {
+      pendingReasons.add(reason);
+      if (eventTimer !== null) clearTimeout(eventTimer);
+      eventTimer = setTimeout(() => {
+        eventTimer = null;
+        const reasons = [...pendingReasons];
+        pendingReasons = new Set();
+        void Promise.resolve(pushHealth(reasons.join('+'))).catch(error =>
+          log('[HHR] No se pudo publicar el cambio de pestañas Eloísa:', error)
+        );
+      }, eventDebounceMs);
+    };
+
+    const rememberTab = (tabId, url) => {
+      if (tabId == null) return false;
+      const relevant = matchesSourceUrl(url);
+      if (relevant) relevantTabIds.add(tabId);
+      else relevantTabIds.delete(tabId);
+      return relevant;
+    };
+
+    const prime = async () => {
+      try {
+        const tabs = await chromeApi.tabs.query({ url: sourceMatchPatterns });
+        tabs.forEach(tab => rememberTab(tab.id, tab.url));
+      } catch (error) {
+        log('[HHR] No se pudieron registrar las pestañas Eloísa abiertas:', error);
+      }
+    };
+
+    const start = () => {
+      const tabs = chromeApi.tabs;
+      if (!tabs || prefixes.length === 0) return false;
+      tabs.onUpdated?.addListener((tabId, changeInfo = {}, tab = {}) => {
+        const wasRelevant = relevantTabIds.has(tabId);
+        const relevant = rememberTab(tabId, changeInfo.url || tab.url);
+        if (
+          wasRelevant !== relevant ||
+          (relevant && (Boolean(changeInfo.url) || changeInfo.status === 'complete'))
+        ) {
+          schedulePush('source-tab-updated');
+        }
+      });
+      tabs.onRemoved?.addListener(tabId => {
+        // onRemoved puede despertar un worker nuevo: Chrome ya no entrega la URL.
+        relevantTabIds.delete(tabId);
+        schedulePush('source-tab-removed');
+      });
+      tabs.onActivated?.addListener(activeInfo => {
+        const tabId = activeInfo && activeInfo.tabId;
+        if (relevantTabIds.has(tabId)) {
+          schedulePush('source-tab-activated');
+          return;
+        }
+        if (!tabs.get || tabId == null) return;
+        void tabs
+          .get(tabId)
+          .then(tab => {
+            if (rememberTab(tabId, tab && tab.url)) schedulePush('source-tab-activated');
+          })
+          .catch(() => undefined);
+      });
+      void prime();
+      return true;
+    };
+
+    return { start };
+  };
+
+  root.HhrHealthTabEventsRuntime = Object.freeze({ create: createTabEvents, patternsFromManifest });
+
+  // 4. Push ordenado de salud a HHR por alarma MV3 y tras transiciones de sesión.
+  const HEALTH_PUSH_MESSAGE_TYPE = 'RAYEN_EXTENSION_HEALTH_PUSH';
+  const HEARTBEAT_RELAY_FILES = [
+    'contenido/content-hhr.js',
+    'contenido/content-fichamedico.js',
+    'contenido/content-gestioncamas.js',
+  ];
+
+  const createHeartbeat = ({
+    chromeApi,
+    readHealth,
+    invalidateHealth = () => undefined,
+    targetMatchPatterns,
+    isTargetTab = () => true,
+    alarmName = 'hhr-health-heartbeat',
+    periodMinutes = 1,
+    log = (...args) => console.warn(...args),
+  }) => {
+    const resolvedTargetMatchPatterns = targetMatchPatterns || Array.from(
+      new Set(
+        (chromeApi.runtime.getManifest().content_scripts || [])
+          .filter(entry => (entry.js || []).some(file => HEARTBEAT_RELAY_FILES.includes(file)))
+          .flatMap(entry => entry.matches || [])
+      )
+    );
+    let pushGeneration = 0;
+    const nextPublicationSequence = root.HhrHealthPushOrderingRuntime
+      .createAllocator(chromeApi.storage && chromeApi.storage.session);
+
+    const pushNow = async (reason, report = null) => {
+      const generation = ++pushGeneration;
+      invalidateHealth();
+      const publicationSequence = await nextPublicationSequence().catch(error => {
+        log('[HHR] El latido no pudo reservar el orden de publicación:', error);
+      });
+      if (!publicationSequence) return { pushed: 0 };
+      if (generation !== pushGeneration) return { pushed: 0 };
+      try {
+        report ||= await readHealth();
+      } catch (error) {
+        log('[HHR] El latido no pudo leer el estado de la extensión:', error);
+        return { pushed: 0 };
+      }
+      if (generation !== pushGeneration) return { pushed: 0 };
+      let tabs = [];
+      try {
+        tabs = await chromeApi.tabs.query({
+          url: Array.from(
+            new Set(
+              (Array.isArray(resolvedTargetMatchPatterns)
+                ? resolvedTargetMatchPatterns
+                : [resolvedTargetMatchPatterns]
+              ).filter(Boolean)
+            )
+          ),
+        });
+      } catch (error) {
+        log('[HHR] El latido no pudo enumerar pestañas HHR/Rayen:', error);
+        return { pushed: 0 };
+      }
+      if (generation !== pushGeneration) return { pushed: 0 };
+      let pushed = 0;
+      await Promise.all(
+        tabs.filter(isTargetTab).map(async tab => {
+          if (generation !== pushGeneration) return;
+          try {
+            await chromeApi.tabs.sendMessage(tab.id, {
+              type: HEALTH_PUSH_MESSAGE_TYPE,
+              report,
+              reason,
+              publicationSequence,
+            });
+            pushed += 1;
+          } catch {
+            // Pestaña HHR sin content script (p. ej. cargada antes de instalar
+            // la extensión): el push es oportunista, no un error.
+          }
+        })
+      );
+      return { pushed };
+    };
+
+    // El service worker MV3 re-evalúa TODO su top-level cada vez que despierta,
+    // y chrome.alarms.create con el mismo nombre REINICIA el contador. Solo se
+    // crea si no existe; onInstalled la recrea para tomar cambios de período.
+    const ensureAlarm = async ({ recreate = false } = {}) => {
+      const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
+      if (existing && !recreate) return;
+      chromeApi.alarms.create(alarmName, { periodInMinutes: periodMinutes });
+    };
+
+    const start = () => {
+      if (!chromeApi.alarms) return false;
+      chromeApi.alarms.onAlarm.addListener(alarm => {
+        if (alarm && alarm.name === alarmName) void pushNow('heartbeat');
+      });
+      if (chromeApi.runtime && chromeApi.runtime.onInstalled) {
+        chromeApi.runtime.onInstalled.addListener(() => void ensureAlarm({ recreate: true }));
+      }
+      void ensureAlarm();
+      return true;
+    };
+
+    /** Envuelve un handler de ruta para empujar el estado fresco al terminar. */
+    const pushAfter = (handle, reason, reportFromResult) => (...args) =>
+      Promise.resolve().then(() => handle(...args)).then(result => {
+        void pushNow(reason, reportFromResult?.(result));
+        return result;
+      }, error => {
+        void pushNow(reason);
+        throw error;
+      });
+
+    return { start, pushNow, pushAfter };
+  };
+
+  root.HhrHealthHeartbeatRuntime = Object.freeze({ create: createHeartbeat, HEALTH_PUSH_MESSAGE_TYPE });
+})(typeof self !== 'undefined' ? self : globalThis);

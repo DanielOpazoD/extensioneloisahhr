@@ -1,7 +1,7 @@
 /** Native navigation and read-only evolution layout. Uses Eloísa's existing sections. */
 (() => {
   'use strict';
-  const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const normalize = globalThis.HhrSharedUtils.foldLower;
   // Which caption of the section bar jumps to which section: ficha/hhr-eloisa-sections.js.
   const SECTIONS = globalThis.HhrEloisaSections;
   const css = `

@@ -3,7 +3,8 @@
 
 // MV3 requires initial imports. Heavy Excel/PDF vendors load on demand in syslab-offscreen.html.
 importScripts(
-  'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js',
+  'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'contratos/shared-text-dom.js', 'estado/build-identity.js',
+  'contratos/hhr-origin-policy.js',
   'exalab/exalab-background.js', 'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
   'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
   'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
@@ -21,10 +22,9 @@ importScripts(
   'gestion-camas/gestion-camas-discharge-report-runtime.js', 'gestion-camas/gestion-camas-statistical-evidence-runtime.js',
   'gestion-camas/cudyr-capture-support.js', 'gestion-camas/cudyr-placement-support.js', 'gestion-camas/gestion-camas-cudyr.js',
   'censo/patient-clinical-bundle-runtime.js', 'fichamedico/fichamedico-alert-entry-runtime.js', 'fichamedico/fichamedico-fluid-balance-runtime.js',
-  'salud/runtime-generation-recovery.js', 'salud/runtime-generation.js', 'salud/connection-repair-runtime.js', 'salud/health-report-cache-runtime.js',
-  'salud/health-request-runtime.js', 'salud/health-push-ordering-runtime.js', 'salud/health-heartbeat-runtime.js', 'salud/health-tab-events-runtime.js',
-  'salud/health-relay-self-repair.js', 'salud/relay-reinjection-manifest.js', 'salud/relay-reinjection-health.js', 'salud/relay-reinjection-operations.js',
-  'salud/relay-reinjection-session.js', 'salud/relay-reinjection-tab-events.js', 'salud/relay-reinjection-runtime.js', 'clinico/clinical-panel-fetch.js',
+  'salud/runtime-generation.js', 'salud/connection-repair-runtime.js', 'salud/health-request-runtime.js',
+  'salud/health-push-ordering-runtime.js', 'salud/health-worker-runtime.js', 'salud/relay-reinjection-runtime.js',
+  'clinico/clinical-panel-fetch.js',
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',

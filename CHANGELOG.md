@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.334
+
+- Unifica los 9 observadores globales del DOM en Ficha Médico en un concentrador compartido con conteo de referencias y aislamiento de errores (`ficha/hhr-dom-observer-hub.js`, 3 observadores compartidos en total), reduciendo trabajo repetido ante mutaciones de la interfaz.
+- Extrae las utilidades duplicadas de normalización de texto y creación de nodos en un solo módulo común (`contratos/shared-text-dom.js`), consolidando 18 copias locales entre `ficha/`, `fichamedico/`, `gestion-camas/`, `plantillas/` y `centro/`.
+- Consolida los micro-archivos internos de `extension/salud/` (10 archivos → 3 módulos cohesivos: `relay-reinjection-runtime.js`, `runtime-generation.js` y `health-worker-runtime.js`), saca `clinical-checklist-dialog.js` de la línea base de archivos largos y asegura los contratos compartidos en la reinyección MAIN de Ficha Médico.
+
 ## 0.48.333
 
 - Traslada las librerías pesadas de Excel y PDF (`xlsx`, `jspdf`, `pdf-lib` y sus generadores, ~1,9 MB) fuera del arranque en frío del service worker hacia el documento compartido `syslab-offscreen.html`, reduciendo en ~65 % el peso de cada despertar MV3 (de 2.932 KB a 1.031 KB).

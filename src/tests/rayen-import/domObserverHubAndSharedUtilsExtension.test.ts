@@ -1,0 +1,219 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import manifest from '../../../extension/manifest.json';
+import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/ficha/hhr-dom-observer-hub.js';
+import { loadWorker } from '../support/workerHarness.js';
+
+const flushMicrotasks = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+
+const flushFrame = () => new Promise<void>(resolve => setTimeout(resolve, 25));
+
+describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
+  const cleanups: Array<() => void> = [];
+
+  afterEach(() => {
+    while (cleanups.length) {
+      try {
+        cleanups.pop()?.();
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+    document.body.innerHTML = '';
+    document.documentElement.removeAttribute('data-test-a');
+    document.documentElement.removeAttribute('data-test-b');
+  });
+
+  it('normalizes Spanish clinical labels and builds DOM elements via HhrSharedUtils', () => {
+    const utils = (globalThis as unknown as {
+      HhrSharedUtils: {
+        stripAccents: (value: unknown) => string;
+        collapseSpace: (value: unknown) => string;
+        plain: (value: unknown) => string;
+        foldLower: (value: unknown) => string;
+        alnumUpper: (value: unknown) => string;
+        el: (tag: string, attrs?: Record<string, unknown>, text?: string) => HTMLElement;
+      };
+    }).HhrSharedUtils;
+
+    expect(utils.stripAccents('Evolución Médica · Diagnóstico')).toBe('Evolucion Medica · Diagnostico');
+    expect(utils.collapseSpace('  Presión   Arterial \n Media  ')).toBe('Presión Arterial Media');
+    expect(utils.plain('  Médico   Tratante  ')).toBe('medico tratante');
+    expect(utils.foldLower('  Órdenes   Clínicas ')).toBe('ordenes   clinicas');
+    expect(utils.alnumUpper('Cama H1-C2 (Pediatría)')).toBe('CAMAH1C2PEDIATRIA');
+    expect(utils.plain(null)).toBe('');
+
+    const node = utils.el('button', { type: 'button', 'data-k': 42, 'data-skip': undefined }, 'Guardar');
+    expect(node.tagName).toBe('BUTTON');
+    expect(node.getAttribute('type')).toBe('button');
+    expect(node.getAttribute('data-k')).toBe('42');
+    expect(node.hasAttribute('data-skip')).toBe(false);
+    expect(node.textContent).toBe('Guardar');
+  });
+
+  it('multiplexes tree, body, and root-attribute watchers on shared observers and disconnects at zero', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchTree: (cb: (records?: MutationRecord[]) => void, opts?: { childList?: boolean; attributes?: string[]; coalesce?: 'none' | 'raf' }) => () => void;
+        watchBodyChildren: (cb: (records?: MutationRecord[]) => void, opts?: { coalesce?: 'none' | 'raf' }) => () => void;
+        watchRootAttribute: (attr: string, cb: (records?: MutationRecord[]) => void, opts?: { coalesce?: 'none' | 'raf' }) => () => void;
+        stats: () => { tree: number; body: number; rootAttributes: number; activeObservers: number };
+      };
+    }).HhrDomObserverHub;
+
+    const baseline = hub.stats();
+    const seenA: string[] = [];
+    const seenB: string[] = [];
+    let rafCount = 0;
+
+    const stopA = hub.watchTree(
+      records => {
+        for (const r of records || []) seenA.push(`${r.type}:${r.attributeName || ''}`);
+      },
+      { childList: false, attributes: ['data-attr-a'] },
+    );
+    const stopB = hub.watchTree(
+      records => {
+        for (const r of records || []) seenB.push(`${r.type}:${r.attributeName || ''}`);
+      },
+      { childList: true, attributes: ['data-attr-b'] },
+    );
+    const stopRaf = hub.watchTree(
+      () => {
+        rafCount += 1;
+      },
+      { childList: true, coalesce: 'raf' },
+    );
+    cleanups.push(stopA, stopB, stopRaf);
+
+    expect(hub.stats().tree).toBe(baseline.tree + 3);
+    // All 3 tree subscribers share the single tree observer (at most +1 active observer).
+    expect(hub.stats().activeObservers).toBeLessThanOrEqual(baseline.activeObservers + 1);
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    host.setAttribute('data-attr-a', '1');
+    host.setAttribute('data-attr-b', '2');
+    host.append(document.createElement('span'));
+    host.append(document.createElement('span'));
+    await flushMicrotasks();
+
+    expect(seenA).toEqual(['attributes:data-attr-a']);
+    expect(seenB).toContain('childList:');
+    expect(seenB).toContain('attributes:data-attr-b');
+    expect(seenB).not.toContain('attributes:data-attr-a');
+
+    await flushFrame();
+    expect(rafCount).toBe(1);
+
+    // Body channel + root attribute channel
+    let bodyHits = 0;
+    const stopBody1 = hub.watchBodyChildren(() => { bodyHits += 1; });
+    const stopBody2 = hub.watchBodyChildren(() => { bodyHits += 10; });
+    cleanups.push(stopBody1, stopBody2);
+
+    const attrEvents: Array<{ name: string | null; old: string | null; next: string | null }> = [];
+    const stopRootA = hub.watchRootAttribute('data-test-a', records => {
+      for (const r of records || []) {
+        attrEvents.push({
+          name: r.attributeName,
+          old: r.oldValue,
+          next: document.documentElement.getAttribute('data-test-a'),
+        });
+      }
+    });
+    const stopRootB = hub.watchRootAttribute('data-test-b', () => {
+      attrEvents.push({ name: 'data-test-b', old: null, next: 'hit' });
+    });
+    cleanups.push(stopRootA, stopRootB);
+
+    document.body.append(document.createElement('section'));
+    document.documentElement.setAttribute('data-test-a', 'dark');
+    await flushMicrotasks();
+
+    expect(bodyHits).toBe(11);
+    expect(attrEvents).toEqual([{ name: 'data-test-a', old: null, next: 'dark' }]);
+
+    // Stop all subscribers created in this test and verify counts return cleanly to baseline.
+    while (cleanups.length) cleanups.pop()?.();
+    expect(hub.stats()).toEqual(baseline);
+  });
+
+  it('isolates subscriber errors on shared channels so sibling watchers keep running', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchBodyChildren: (cb: () => void) => () => void;
+      };
+    }).HhrDomObserverHub;
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let siblingRan = false;
+    const stopBad = hub.watchBodyChildren(() => {
+      throw new Error('boom');
+    });
+    const stopGood = hub.watchBodyChildren(() => {
+      siblingRan = true;
+    });
+    cleanups.push(stopBad, stopGood);
+
+    document.body.append(document.createElement('div'));
+    await flushMicrotasks();
+
+    expect(siblingRan).toBe(true);
+    expect(consoleSpy).toHaveBeenCalled();
+  });
+
+  it('loads consolidated salud runtimes in worker and reinjects Ficha Médico MAIN with shared contracts', async () => {
+    const executed: Array<{ world?: string; files?: string[] }> = [];
+    const { context } = loadWorker();
+
+    expect(context.HhrSharedUtils).toBeDefined();
+    expect(context.HhrRuntimeGeneration).toBeDefined();
+    expect(context.HhrRuntimeGenerationRecovery).toBeDefined();
+    expect(context.HhrHealthReportCacheRuntime).toBeDefined();
+    expect(context.HhrHealthRelaySelfRepair).toBeDefined();
+    expect(context.HhrHealthTabEventsRuntime).toBeDefined();
+    expect(context.HhrHealthHeartbeatRuntime).toBeDefined();
+    expect(context.HhrRelayReinjectionRuntime).toBeDefined();
+
+    const mockChrome = {
+      runtime: { getManifest: () => manifest },
+      tabs: {
+        get: async () => ({ id: 7, url: 'https://fichamedico.rayensalud.cl/clinical' }),
+        sendMessage: async (_tabId: number, msg: { type: string }) => {
+          if (msg.type === 'RAYEN_EXTENSION_RELAY_PING') return { relayReady: 'fichamedico' };
+          if (msg.type === 'RAYEN_EXTENSION_FICHA_UI_PING') {
+            return { uiReady: true, uiBuildVersion: manifest.version };
+          }
+          if (msg.type === 'RAYEN_EXTENSION_MAIN_PING') return { mainReady: true };
+          return {};
+        },
+      },
+      scripting: {
+        executeScript: async (spec: { world?: string; files?: string[] }) => {
+          executed.push(spec);
+          return [];
+        },
+      },
+    };
+
+    const reinjection = context.HhrRelayReinjectionRuntime.create({
+      chromeApi: mockChrome,
+      withTimeout: <T>(promise: Promise<T>) => promise,
+      timeoutMs: 2000,
+    });
+    const result = await reinjection.reinjectTab({
+      tabId: 7,
+      requiredFile: 'contenido/content-fichamedico.js',
+    });
+
+    expect(result).toEqual({ injected: true });
+    const mainCall = executed.find(call => call.world === 'MAIN');
+    expect(mainCall?.files).toContain('contratos/shared-text-dom.js');
+    expect(mainCall?.files).toContain('contratos/clinical-read-error-contract.js');
+  });
+});

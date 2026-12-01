@@ -6,8 +6,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : self, function () {
   'use strict';
   const text = value => (value == null ? '' : String(value).trim());
-  const label = value =>
-    text(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const label = globalThis.HhrSharedUtils.foldLower;
   const assignmentLabels = new Set(['asignacion', 'medico tratante']);
 
   const assignmentColumnIndex = table => {

@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   const model = globalThis.HhrNurseTemplatesModel;
-  const plain = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const plain = text => globalThis.HhrSharedUtils.stripAccents(text).toLowerCase()
     .replace(/[º°]/g, '').replace(/₂/g, '2').replace(/[.:]/g, '').replace(/\s+/g, ' ').trim();
   // Eloísa's names (both fichas, and the abbreviations the extension shows) → the template's field.
   const NAMES = new Map(Object.entries({

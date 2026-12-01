@@ -35,7 +35,7 @@
     ['ram','ram registradas'], ['alergias','alergias registradas'], ['eventos adversos','eventos adversos registrados'],
     ['diagnóstico','diagnósticos registrados'], ['órdenes de atención','orden de atención solicitada'],
   ]);
-  const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const plain = globalThis.HhrSharedUtils.stripAccents;
   const statusGuard = 'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable],[title],[aria-label],[aria-labelledby],[aria-live],[aria-busy=true],.MuiSkeleton-root,.MuiAlert-root,.MuiCircularProgress-root,.MuiLinearProgress-root';
   function markStatus(title, name, next, requests) {
     const expected = optionalStates.get(name) || retainedStates.get(name);

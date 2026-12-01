@@ -1,7 +1,7 @@
 /** Search, explicit selection and user-defined groups for laboratory request forms. */
 (() => {
   'use strict';
-  const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const normalize = value => globalThis.HhrSharedUtils.stripAccents(value)
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const aliases = {
     'hemograma': 'cbc hemograma completo', 'creatinina': 'crea creat',

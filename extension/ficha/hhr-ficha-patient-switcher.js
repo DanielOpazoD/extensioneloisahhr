@@ -6,13 +6,7 @@
   'use strict';
   const NAME = globalThis.HhrEloisaMap.select.barName;
   const fresh = 60_000;
-  const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const el = (tag, attributes = {}, text = '') => {
-    const node = document.createElement(tag);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    if (text) node.textContent = text;
-    return node;
-  };
+  const { plain, el } = globalThis.HhrSharedUtils;
   // The address of the same view for another episode: the last number of the path is the episode.
   const hrefFor = (encounterId, path = location.pathname) => /\/\d+\/?$/.test(path) ? path.replace(/\/\d+(\/?)$/, '/' + encounterId + '$1') : null;
   // A patient is placed by the code of the bed, which already names its room (H1C1 in room H1): the owner
