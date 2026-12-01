@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.331
+
+- Sincronización Eloísa ↔ HHR más estable ante cortes de red, pestañas en reposo o sesiones prolongadas: corrige la ruta de respaldo de la lista médica (`/api/encounter/list/filter`) y agrega respaldo directo desde el service worker cuando la pestaña de Ficha Médico falla por red o CORS sin relajar la verificación de sesión ni identidad.
+- Reduce ráfagas simultáneas en la lectura del censo y agrega reintentos acotados ante microcortes o respuestas transitorias (HTTP 429/502/503/504) en lecturas del censo, cliente clínico, verificación de Gestión de Camas, relés ausentes y despertar en frío del service worker.
+
 ## 0.48.330
 
 - En el menú del lápiz de Eloísa, toda la fila activa el formulario de la opción elegida. La viñeta, el texto y el extremo derecho comparten el mismo botón nativo.
