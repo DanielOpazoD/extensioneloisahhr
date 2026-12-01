@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.332
+
+- La captura del censo Eloísa → HHR corre ahora directamente desde el service worker como vía primaria (sin consultas cross-origin CORS desde la pestaña), tomando de la pestaña solo la sesión verificada y las pistas visibles de médico tratante y tipo de documento.
+- Unifica la clasificación y reintento de errores transitorios de red/HTTP en `clinical-read-error-contract.js`, agrega cuota compartida de concurrencia y deduplicación de `GET` idénticos en vuelo en `fichaMedicoClinicalClient`, y refresca proactivamente la salud de HHR al reconectar o volver de reposo.
+
 ## 0.48.331
 
 - Sincronización Eloísa ↔ HHR más estable ante cortes de red, pestañas en reposo o sesiones prolongadas: corrige la ruta de respaldo de la lista médica (`/api/encounter/list/filter`) y agrega respaldo directo desde el service worker cuando la pestaña de Ficha Médico falla por red o CORS sin relajar la verificación de sesión ni identidad.

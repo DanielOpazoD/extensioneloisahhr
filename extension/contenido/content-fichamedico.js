@@ -143,7 +143,7 @@
 
   // Generic request/response to the MAIN world over window.postMessage.
   const askMainWorld = async (requestType, resultType, timeoutMs = READ_TIMEOUT_MS,
-    requireContext = true) => {
+    requireContext = true, extraPayload = null) => {
     const runtimeContext = requireContext ? await getRuntimeContext() : null;
     const runtimeGeneration = runtimeContext && runtimeContext.runtimeGeneration;
     if (requireContext && !runtimeGeneration) {
@@ -165,7 +165,10 @@
         window.removeEventListener('message', onMessage);
       };
       window.addEventListener('message', onMessage);
-      window.postMessage({ type: requestType, reqId, runtimeGeneration }, window.location.origin);
+      window.postMessage(
+        { ...(extraPayload || {}), type: requestType, reqId, runtimeGeneration },
+        window.location.origin
+      );
       setTimeout(() => {
         if (settled) return;
         cleanup();
@@ -247,7 +250,8 @@
       return true; // keep the message channel open for the async response
     }
     if (msg && msg.type === 'RAYEN_FM_GET_FETCH_INFO') {
-      askMainWorld('RAYEN_FM_FETCHINFO_REQUEST', 'RAYEN_FM_FETCHINFO_RESULT').then(d =>
+      const extra = msg.includeDomHints === true ? { includeDomHints: true } : null;
+      askMainWorld('RAYEN_FM_FETCHINFO_REQUEST', 'RAYEN_FM_FETCHINFO_RESULT', READ_TIMEOUT_MS, true, extra).then(d =>
         sendResponse(
           staleReader(d, d && d.requestedRuntimeGeneration)
             ? { error: STALE_READER_MESSAGE }

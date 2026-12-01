@@ -3,15 +3,15 @@
 
 // MV3 requires initial imports. Excel/PDF stay here until their separate offscreen migrations.
 importScripts(
-  'contratos/message-contract.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js', 'exalab/exalab-background.js',
-  'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js', 'centro/prescription-print-runtime.js',
-  'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js', 'listas/worklist-return-state.js',
-  'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js', 'entrega-enfermeria/nursing-handoff-pilot.js',
-  'listas/rapa-nui-weather.js', 'listas/hhr-daily-births.js', 'estado/extension-release-check.js', 'centro/hhr-request-forms.js',
-  'centro/hhr-imaging-print.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js', 'clinico/clinical-history-coverage.js',
-  'censo/census-sync-horizon-runtime.js', 'censo/hospitalized-roster-runtime.js', 'censo/capture-read-recovery.js', 'censo/rayen-sync-bundle-runtime.js',
-  'censo/sync-bundle-cancellation-runtime.js', 'salud/connection-relay-recovery.js', 'fichamedico/fichamedico-transport-runtime.js',
-  'fichamedico/fichamedico-history-read-model.js', 'fichamedico/fichamedico-device-evidence-runtime.js', 'contratos/clinical-read-error-contract.js',
+  'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js',
+  'exalab/exalab-background.js', 'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
+  'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
+  'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
+  'entrega-enfermeria/nursing-handoff-pilot.js', 'listas/rapa-nui-weather.js', 'listas/hhr-daily-births.js', 'estado/extension-release-check.js',
+  'centro/hhr-request-forms.js', 'centro/hhr-imaging-print.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js',
+  'clinico/clinical-history-coverage.js', 'censo/census-sync-horizon-runtime.js', 'censo/hospitalized-roster-runtime.js', 'censo/capture-read-recovery.js',
+  'censo/rayen-sync-bundle-runtime.js', 'censo/sync-bundle-cancellation-runtime.js', 'salud/connection-relay-recovery.js',
+  'fichamedico/fichamedico-transport-runtime.js', 'fichamedico/fichamedico-history-read-model.js', 'fichamedico/fichamedico-device-evidence-runtime.js',
   'fichamedico/fichamedico-clinical-client.js', 'clinico/tab-encounter-authorization.js', 'fichamedico/fichamedico-patient-flow-runtime.js',
   'fichamedico/fichamedico-patient-context.js', 'documentos/patient-document-manager-runtime.js', 'gestion-camas/gestion-camas-session.js',
   'gestion-camas/gestion-camas-session-health.js', 'gestion-camas/gestion-camas-health.js', 'gestion-camas/gestion-camas-session-verification.js',
@@ -347,14 +347,14 @@ const bufferToBase64 = buffer => {
   return btoa(binary);
 };
 const patientFlowRuntime = self.HhrFichaMedicoPatientFlowRuntime.create({ clinicalClient: fichaMedicoClinicalClient, bufferToBase64 });
-
 const waitMs = delay => new Promise(resolve => setTimeout(resolve, delay));
 const recentBedsSlot = self.HhrGestionCamasActiveBeds.createRecentBedsSlot({ ttlMs: 10_000, now: () => Date.now() });
 const fichaWorkerCensusRuntime = self.HhrFichaMedicoWorkerCensusRuntime.create({
-  getFetchInfo: () => getFichaFetchInfo(), fetchWithTimeout, storageLocal: chrome.storage?.local, chromeTabs: chrome.tabs,
+  getFetchInfo: getFichaFetchInfo, fetchWithTimeout, scheduleFetch: fichaMedicoClinicalClient.runScheduled,
+  storageLocal: chrome.storage?.local, chromeTabs: chrome.tabs,
 });
 const readSnapshotWithClinicalCribs = () => self.HhrGestionCamasClinicalCribs.enrichSnapshotRequest(
-  fichaWorkerCensusRuntime.readWithFallback(handleSnapshotRequest), gestionCamasRuntime, fetchWithTimeout, recentBedsSlot.store
+  fichaWorkerCensusRuntime.readPrimary(handleSnapshotRequest), gestionCamasRuntime, fetchWithTimeout, recentBedsSlot.store
 );
 const readAuthorizedSnapshot = sender => patientFlowRuntime.authorizeSnapshotResponse(sender, readSnapshotWithClinicalCribs());
 
@@ -863,7 +863,7 @@ const runtimeMessageRoutes = Object.freeze({
   [RUNTIME_MESSAGES.NURSING_HANDOFF_OPEN]: runtimeRoute(nursingHandoffPilot.start, 'No se pudo abrir la entrega.'),
   [RUNTIME_MESSAGES.NURSING_HANDOFF_EDITOR]: runtimeRoute(nursingHandoffPilot.operate, 'No se pudo acceder a la entrega.'),
   [RUNTIME_MESSAGES.EXTENSION_HEALTH_REQUEST]: runtimeRoute(
-    message => handleExtensionHealth(message),
+    message => (message?.push === true ? healthHeartbeat.pushNow('hhr-resumed') : handleExtensionHealth(message)),
     'No se pudo verificar el estado de la extensión.'
   ),
   [RUNTIME_MESSAGES.EXTENSION_RUNTIME_CONTEXT_REQUEST]: runtimeRoute(

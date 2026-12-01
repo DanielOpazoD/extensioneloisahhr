@@ -110,12 +110,20 @@
     };
   };
 
-  const captureFromDocument = async options =>
-    capture({
+  const captureFromDocument = async options => {
+    const hints = options && options.domHints && typeof options.domHints === 'object' ? options.domHints : null;
+    const assigned = hints && Array.isArray(hints.assignedPhysicians)
+      ? hints.assignedPhysicians
+      : assignedFromDocument(options.root);
+    const byEncounter = hints && hints.physicianByEncounterId && typeof hints.physicianByEncounterId === 'object'
+      ? hints.physicianByEncounterId
+      : assignedByEncounterFromDocument(options.root);
+    return capture({
       ...options,
-      assignedPhysicians: merge(assignedFromDocument(options.root)),
-      physicianByEncounterId: assignedByEncounterFromDocument(options.root),
+      assignedPhysicians: merge(assigned),
+      physicianByEncounterId: byEncounter,
     });
+  };
 
   return {
     assignedByEncounterFromDocument,

@@ -21,13 +21,11 @@
     'identidad', 'generacion anterior', 'version anterior', '401', '403',
     'permission', 'unauthor', 'forbidden', 'cancel', 'abort', 'censo parcial',
   ].join('|'));
-  const FALLBACK_RE = new RegExp([
-    'failed to fetch', 'networkerror', 'load failed', 'fallo de red',
-    'http\\s*(?:429|502|503|504)\\b', '(?:^|\\s)(?:429|502|503|504)\\s+en\\b',
+  const RELAY_FALLBACK_RE = new RegExp([
     'receiving end does not exist', 'could not establish connection',
     'message (?:channel|port) closed', 'sin respuesta de la pestana', 'perdio conexion',
   ].join('|'));
-  const SESSION_ERROR_RE = /vencio|no esta disponible|inicia sesion|sin sesion|no hay una pestana/;
+  const SESSION_ERROR_RE = /vencio|no esta disponible|inicia sesion|sin sesion|no hay una pestana|generacion anterior|version anterior/;
 
   const normalize = value =>
     String(value || '')
@@ -48,7 +46,7 @@
     }
     const detail = detailOf(result.error);
     if (!detail || NON_FALLBACK_RE.test(detail)) return false;
-    return FALLBACK_RE.test(detail);
+    return root.HhrClinicalReadErrors.isTransientErrorMessage(result.error) || RELAY_FALLBACK_RE.test(detail);
   };
 
   const isSessionError = message => SESSION_ERROR_RE.test(detailOf(message));
@@ -101,6 +99,7 @@
     const {
       getFetchInfo,
       fetchWithTimeout,
+      scheduleFetch = task => task(),
       storageLocal,
       chromeTabs,
       clearMainReadBlock,
@@ -188,15 +187,7 @@
     const isolationUrl = (base, encId) =>
       `${base.origin}/api/encounter/${encodeURIComponent(encId)}/isolationEncounter/0/getAll`;
 
-    const readFromWorker = async () => {
-      const infoResult = await getFetchInfo();
-      if (infoResult?.error) {
-        return isSessionError(infoResult.error)
-          ? { error: infoResult.error }
-          : { fallbackSkipped: true };
-      }
-      const info = infoResult?.info;
-      if (!validVerifiedInfo(info)) return { fallbackSkipped: true };
+    const readFromVerifiedInfo = async info => {
       const apiOrigin = new URL(info.apiOrigin).origin;
       const base = resolveListBase(info);
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -212,15 +203,17 @@
         }
         let res;
         try {
-          res = await fetchWithTimeout(
-            url,
-            {
-              headers: { Authorization: auth, Accept: 'application/json' },
-              credentials: 'omit',
-              cache: 'no-store',
-            },
-            remaining,
-            'Tiempo de espera agotado leyendo Rayen.'
+          res = await scheduleFetch(() =>
+            fetchWithTimeout(
+              url,
+              {
+                headers: { Authorization: auth, Accept: 'application/json' },
+                credentials: 'omit',
+                cache: 'no-store',
+              },
+              Math.max(1, deadlineAt - now()),
+              'Tiempo de espera agotado leyendo Rayen.'
+            )
           );
         } catch (error) {
           if (controller?.signal?.aborted || error?.code === 'source_timeout') {
@@ -239,9 +232,7 @@
         }
         if (!res || !res.ok) {
           const status = Number(res && res.status) || 0;
-          const cleanUrl = String(url).replace(/\?.*/, '');
-          const prefix = [429, 502, 503, 504].includes(status) ? `HTTP ${status}` : String(status);
-          throw Object.assign(new Error(`${prefix} en ${cleanUrl}`), { status });
+          throw Object.assign(new Error(root.HhrClinicalReadErrors.formatHttpErrorMessage(status, url)), { status });
         }
         return res.json();
       };
@@ -271,6 +262,7 @@
           physicianNormalization,
           diagnosisCodingRuntime: diagnosisCoding,
           documentRoot: null,
+          domHints: info.domHints || null,
           signal: controller ? controller.signal : null,
         });
         const { capturePhasesMs, ...snapshot } = rawSnapshot || {};
@@ -286,6 +278,27 @@
       }
     };
 
+    const readFromWorker = async () => {
+      const infoResult = await getFetchInfo({ includeDomHints: true });
+      if (infoResult?.error) {
+        return isSessionError(infoResult.error)
+          ? { error: infoResult.error }
+          : { fallbackSkipped: true };
+      }
+      const info = infoResult?.info;
+      if (!validVerifiedInfo(info)) return { fallbackSkipped: true };
+      return readFromVerifiedInfo(info);
+    };
+
+    const readPrimary = async readMainFallback => {
+      const workerResult = await readFromWorker();
+      if (!workerResult?.fallbackSkipped) return workerResult;
+      if (typeof readMainFallback !== 'function') {
+        return { error: 'No se pudo verificar la sesión de Ficha Médico.' };
+      }
+      return readMainFallback();
+    };
+
     const readWithFallback = async readMainSnapshot => {
       const mainResult = await readMainSnapshot();
       if (mainResult && mainResult.snapshot) return mainResult;
@@ -295,7 +308,7 @@
       return workerResult;
     };
 
-    return Object.freeze({ readWithFallback, readFromWorker, shouldFallback });
+    return Object.freeze({ readPrimary, readWithFallback, readFromWorker, shouldFallback });
   };
 
   const api = Object.freeze({ create, shouldFallback });

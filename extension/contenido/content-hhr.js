@@ -28,6 +28,8 @@
   const previousRelay = globalThis.__hhrAppRelayInstalled; try {
     chrome.runtime.onMessage.removeListener?.(previousRelay?.runtimeListener);
     window.removeEventListener('message', previousRelay?.pageListener);
+    window.removeEventListener?.('online', previousRelay?.onlineListener);
+    if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', previousRelay?.visibilityListener);
   } catch (_) {}
   const relayClaim = { runtime: chrome.runtime, runtimeId: chrome.runtime.id };
   globalThis.__hhrAppRelayInstalled = relayClaim;
@@ -365,6 +367,34 @@
       return;
     }
   };
+  let hiddenSince = typeof document !== 'undefined' && document.visibilityState === 'hidden' ? Date.now() : null;
+  let resumeTimer = null;
+  const scheduleResumeRefresh = () => {
+    if (!ownsRelay() || !chrome.runtime?.id) return;
+    if (resumeTimer != null) clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => {
+      resumeTimer = null;
+      if (!ownsRelay() || !chrome.runtime?.id) return;
+      sendHealthMessage({ type: runtimeMessages.EXTENSION_HEALTH_REQUEST, push: true }).catch(() => undefined);
+    }, 400);
+  };
+  const onOnline = () => scheduleResumeRefresh();
+  const onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      hiddenSince = Date.now();
+      return;
+    }
+    const elapsed = hiddenSince == null ? 0 : Date.now() - hiddenSince;
+    hiddenSince = null;
+    if (elapsed >= 15_000) scheduleResumeRefresh();
+  };
   window.addEventListener('message', onPageMessage);
-  Object.assign(relayClaim, { runtimeListener: onRuntimeMessage, pageListener: onPageMessage });
+  window.addEventListener?.('online', onOnline);
+  if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', onVisibilityChange);
+  Object.assign(relayClaim, {
+    runtimeListener: onRuntimeMessage,
+    pageListener: onPageMessage,
+    onlineListener: onOnline,
+    visibilityListener: onVisibilityChange,
+  });
 })();

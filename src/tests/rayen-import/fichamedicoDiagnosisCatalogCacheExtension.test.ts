@@ -126,6 +126,7 @@ const createTabEnvironment = (
     'fichamedico/fichamedico-isolation-normalization.js',
     'fichamedico/fichamedico-diagnosis-coding.js',
     'fichamedico/fichamedico-normalization.js',
+    'contratos/clinical-read-error-contract.js',
     'fichamedico/fichamedico-read-resilience.js',
     'fichamedico/fichamedico-capture-cache.js',
     'fichamedico/fichamedico-census-runtime.js',

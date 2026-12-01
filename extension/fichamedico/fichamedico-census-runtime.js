@@ -99,14 +99,14 @@
     getVerifiedClinicalContext, apiGet, getAuth, readClinicalCached: readDiagnosisCatalogCached,
     readDiagnosisCatalog, normalization, headerUrl, diagnosisUrl, isolationUrl,
     diagnosisCatalogCacheTtlMs, physicianNormalization, diagnosisCodingRuntime,
-    documentRoot, signal,
+    documentRoot, domHints, signal,
   }) => {
     const phaseStarted = tick();
     const context = await getVerifiedClinicalContext();
     assertCaptureActive(signal);
     const contextReady = tick();
     const base = context.base || new URL(context.apiOrigin);
-    const physicianCatalogPromise = (physicianNormalization?.captureFromDocument || (async () => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} })))({ apiGet, apiOrigin: context.apiOrigin, facilityId: context.identity.facilityId, auth: getAuth(), root: documentRoot }).catch(() => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} }));
+    const physicianCatalogPromise = (physicianNormalization?.captureFromDocument || (async () => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} })))({ apiGet, apiOrigin: context.apiOrigin, facilityId: context.identity.facilityId, auth: getAuth(), root: documentRoot, domHints }).catch(() => ({ physicians: [], physicianById: {}, physicianByEncounterId: {} }));
     const { active, discharged } = await readEncounterLists({ context, base, apiGet, getAuth, signal });
     assertCaptureActive(signal);
     const rows = [
@@ -117,7 +117,10 @@
     const { physicians, physicianById, physicianByEncounterId } = await physicianCatalogPromise;
     let documentTypesByEncounterId = {};
     try {
-      documentTypesByEncounterId = normalization.documentTypesByEncounterFromDocument?.(documentRoot) || {};
+      documentTypesByEncounterId = (domHints && domHints.documentTypesByEncounterId &&
+        typeof domHints.documentTypesByEncounterId === 'object')
+        ? domHints.documentTypesByEncounterId
+        : (normalization.documentTypesByEncounterFromDocument?.(documentRoot) || {});
     } catch (_) {
       documentTypesByEncounterId = {};
     }

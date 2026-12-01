@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/censo/census-sync-horizon-runtime.js';
 import '../../../extension/censo/capture-read-recovery.js';

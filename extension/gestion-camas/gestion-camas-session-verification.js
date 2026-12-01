@@ -8,18 +8,11 @@
   const revoke = record => ({ ...record, lastVerifiedAt: null });
   const failure = (error, reason = 'session_unverified') => ({ error, reason });
   const errorMessage = error => String(error?.message || error);
-  const TRANSIENT_NETWORK_RE = /failed to fetch|networkerror|load failed/i;
-  const TRANSIENT_STATUS = new Set([429, 502, 503, 504]);
-  const isTransientNetwork = error =>
-    error?.code !== 'source_timeout' && TRANSIENT_NETWORK_RE.test(errorMessage(error));
-  const waitMs = ms =>
-    ms > 0 && typeof setTimeout === 'function'
-      ? new Promise(resolve => setTimeout(resolve, ms))
-      : Promise.resolve();
 
   const create = ({ fetchWithTimeout, backendRequestTimeoutMs, beginVerification,
     revokeVerification, markVerified, classifyRejection, reverifyChanged,
     retryDelayMs = 300, now = () => Date.now() }) => {
+    const readErrors = root.HhrClinicalReadErrors;
     const changed = (timeoutMs, retryChanged) => retryChanged
       ? reverifyChanged(timeoutMs) : { changed: true };
     const probeOnce = async (url, token, timeoutMs) => {
@@ -30,18 +23,18 @@
           const response = await fetchWithTimeout(
             url, { headers: { Authorization: token } }, remaining
           );
-          if (attempt === 0 && !response.ok && TRANSIENT_STATUS.has(response.status)) {
+          if (attempt === 0 && !response.ok && readErrors.isTransientHttpStatus(response.status)) {
             const after = timeoutMs - (now() - startedAt);
             if (after > retryDelayMs + 250) {
-              await waitMs(retryDelayMs);
+              await readErrors.waitAbortable(retryDelayMs);
               continue;
             }
           }
           return response;
         } catch (error) {
           const after = timeoutMs - (now() - startedAt);
-          if (attempt === 0 && isTransientNetwork(error) && after > retryDelayMs + 250) {
-            await waitMs(retryDelayMs);
+          if (attempt === 0 && readErrors.isTransientNetworkError(error) && after > retryDelayMs + 250) {
+            await readErrors.waitAbortable(retryDelayMs);
             continue;
           }
           throw error;
