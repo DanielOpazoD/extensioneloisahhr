@@ -397,17 +397,11 @@
       > :not(input) { opacity:0; }
       > input {
         position:absolute; inset:0; inline-size:100%; block-size:100%; margin:0;
-        appearance:none; opacity:1; border:0; border-radius:5px; background:transparent; cursor:pointer;
-        &:checked { background:var(--hhr-ficha-action-pressed); }
-        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-        @media (forced-colors:active) { &:checked { outline:2px solid Highlight; } }
+        appearance:none; opacity:1; border:0; color:inherit; background:currentColor; cursor:pointer;
+        mask:var(--hhr-icon-eye-off) center / 16px no-repeat;
+        &:checked { mask-image:var(--hhr-icon-eye); }
       }
     }
-    .MuiSwitch-root > :is(.MuiSwitch-switchBase,.PrivateSwitchBase-root) > input {
-      background:currentColor; color:inherit; mask:var(--hhr-filter-closed,var(--hhr-icon-eye-off)) center / 16px no-repeat;
-      &:checked { background:currentColor; mask-image:var(--hhr-icon-eye); }
-    }
-    &[data-hhr-plan-filter="hidden"] { --hhr-filter-closed:var(--hhr-icon-eye); }
     &:focus-within { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
     @media (forced-colors:active) { input { forced-color-adjust:none; color:ButtonText; } }

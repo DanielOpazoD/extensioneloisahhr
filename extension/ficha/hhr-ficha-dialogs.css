@@ -123,6 +123,7 @@
       @media (max-width:430px) { --hhr-pending-room:calc(var(--hhr-confirm-target) + 42px + env(safe-area-inset-bottom)); }
     }
 
+    &[data-hhr-ficha-modal-open] :is(#hhr-clinical-operations-bar,#hhr-daily-reports,#hhr-summary-new-evolution),
     &[data-hhr-signature-active] :is([data-hhr-pending-changes="host"], #hhr-clinical-operations-bar) {
       visibility:hidden; pointer-events:none;
     }

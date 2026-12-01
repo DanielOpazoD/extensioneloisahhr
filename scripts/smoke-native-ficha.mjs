@@ -456,7 +456,12 @@ export const verifyNativeFicha = async (page, worker) => {
     assert.match(await toggleCaption(),/Sin marcar/);
     await toggle.press('Space');
     assert.match(await toggleCaption(),/Marcado/);
-    assert.equal(await visits.isChecked(),true);
+    assert.equal(await visits.isChecked(),false);
+    await visits.press('Space');
+    const visitDraft = alertSection.getByRole('textbox',{name:'Observación de visita'});
+    assert.equal(await visitDraft.inputValue(),'Alerta ficticia');
+    assert.ok(await visitDraft.evaluate(el => document.activeElement === el));
+    await visits.press('Space');
     assert.equal(await visits.isVisible(),true);
     assert.equal(await draft.inputValue(),'Borrador ficticio');
     assert.equal(await alertDraft.inputValue(),'Alerta ficticia');

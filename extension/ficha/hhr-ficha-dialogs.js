@@ -405,6 +405,9 @@
     for (const paper of document.querySelectorAll(select.dialogPaper)) {
       mark(paper);
       if (theme === 'compact') {
+        if (paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') && paper.getClientRects().length) {
+          formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
+        }
         patientDetails(paper);
         signature(paper);
         if (paper.hasAttribute('data-hhr-form-dialog') && globalThis.HhrChecklistEvolution.evolutionDialog(paper)) {
