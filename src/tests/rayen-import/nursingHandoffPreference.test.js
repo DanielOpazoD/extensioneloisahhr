@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import '../../../extension/centro/hhr-eloisa-speed.js';
 
 // DEC-010 (docs/decisiones.md)
 it('llega apagado, guarda el ajuste desde Centro HHR y aplica cambios de otra pestaña aunque la primera lectura llegue tarde', async () => {
@@ -15,11 +16,12 @@ it('llega apagado, guarda el ajuste desde Centro HHR y aplica cambios de otra pe
   vi.stubGlobal('chrome', {storage:{ local:storage, onChanged:{ addListener:cb => { changed = cb; } } }});
   vi.stubGlobal('HhrCenterPreferences', { get:()=>({}), load:async()=>{} });
   vi.stubGlobal('HhrFavoriteLinks', { create:()=>document.createElement('div') });
+  const speedTiming = globalThis.HhrEloisaSpeed.watch();
   try {
     for (const file of ['entrega-enfermeria/nursing-handoff-preference.js','ficha/hhr-ficha-themes.js','centro/hhr-center-settings.js']) {
       Function(readFileSync('extension/' + file, 'utf8'))();
     }
-    globalThis.HhrCenterSettings.render({ root });
+    globalThis.HhrCenterSettings.render({ root, speedTiming });
     const input = root.querySelector('[data-setting="handoff"]');
     // Off until it is turned on: the list does not show «Entrega de turno» (owner, 29-11-2026).
     await vi.waitFor(() => expect(input.disabled).toBe(false));
@@ -34,6 +36,7 @@ it('llega apagado, guarda el ajuste desde Centro HHR y aplica cambios de otra pe
     changed({[key]:{newValue:false}}, 'local');
     await vi.waitFor(() => expect(input.checked).toBe(false));
   } finally {
+    speedTiming.stop();
     root.remove();
     document.documentElement.removeAttribute('data-hhr-handoff-enabled');
     vi.unstubAllGlobals();
