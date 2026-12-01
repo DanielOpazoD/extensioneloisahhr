@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.322
+
+- El menú del lápiz usa una viñeta discreta por acción. Toda la fila responde al puntero y conserva el foco visible.
+- En Procedimientos, «Solicitada» y «Realizada» se alinean bajo Estado. En Fármacos, la etiqueta «ATB» vuelve a ser legible.
+- Entrega de turno y Alertas ocultan sus barras de desplazamiento y conservan el acceso a las entradas anteriores.
+- «Nueva evolución» abre el editor nativo desde la esquina inferior derecha de la tarjeta.
+- Braden adulto y Q caben en una ventana de 1280 × 720 con el borrador colapsado. «Copiar borrador» sigue a la vista.
+
 ## 0.48.321
 
 - «Cambios pendientes» reserva su espacio al pie del Resumen compacto. «Revisar firma» abre la confirmación y «Volver» devuelve el foco a ese botón.
