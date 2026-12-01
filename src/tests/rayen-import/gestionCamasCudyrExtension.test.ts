@@ -1,8 +1,8 @@
 // @vitest-environment node
 
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 import '../../../extension/gestion-camas/cudyr-capture-support.js';
 import '../../../extension/gestion-camas/gestion-camas-active-beds.js';
 import '../../../extension/gestion-camas/gestion-camas-clinical-cribs.js';
@@ -40,15 +40,12 @@ const activeBeds = (
   }
 ).HhrGestionCamasActiveBeds;
 
-const clinicalScoreRuntimeSource = readFileSync(
-  new URL('../../../extension/clinico/clinical-score-runtime.js', import.meta.url),
-  'utf8'
-);
+const clinicalScoreRuntimeSource = readExtensionAsset('clinico/clinical-score-runtime.js');
 
 const loadClinicalScoreRuntime = () => {
   const context = vm.createContext({ URL, Date, Set, Map, Promise, encodeURIComponent });
   vm.runInContext(
-    readFileSync(new URL('../../../extension/gestion-camas/cudyr-capture-support.js', import.meta.url), 'utf8'),
+    readExtensionAsset('gestion-camas/cudyr-capture-support.js'),
     context
   );
   vm.runInContext(clinicalScoreRuntimeSource, context, { filename: 'clinico/clinical-score-runtime.js' });

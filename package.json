@@ -25,6 +25,7 @@
     "test": "vitest run",
     "verify": "node scripts/verify.mjs",
     "check:release": "node scripts/check-rayen-extension-release.mjs",
+    "check:contracts": "node scripts/check-contracts.mjs",
     "check:load-order": "node scripts/check-load-order.mjs",
     "check:shape": "node scripts/check-code-shape.mjs",
     "check:source-tests": "node scripts/check-source-tests.mjs",

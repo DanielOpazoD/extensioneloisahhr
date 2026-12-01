@@ -3,8 +3,8 @@ import * as React from 'react';
 import * as runtime from 'react/jsx-runtime';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 const path = '/dashboard/encounter-list-nurse';
 let root;
@@ -22,7 +22,7 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   document.documentElement.setAttribute('data-hhr-handoff-enabled', '');
   history.replaceState(null, '', path + '?tab=2');
   for (const file of ['listas/hhr-worklist-print-column.js','listas/hhr-nursing-novelty.js','listas/hhr-nursing-worklist.js','listas/hhr-continuous-worklist-main.js']) {
-    Function(readFileSync('extension/' + file, 'utf8'))();
+    Function(readExtensionAsset(file))();
   }
   let setUrl, setFilter, setReady, ready, filter = '', activeUrl;
   const action = vi.fn();
@@ -222,7 +222,7 @@ it.each(['missing', 'changed'])('mantiene los imports nativos cuando la tabla in
   const context = { location:{ pathname:path } };
   context.self = context;
   for (const file of ['listas/hhr-worklist-print-column.js','listas/hhr-nursing-worklist.js','listas/hhr-continuous-worklist-main.js']) {
-    runInNewContext(readFileSync('extension/' + file, 'utf8'), context);
+    runInNewContext(readExtensionAsset(file), context);
   }
   const navigation = { useSearchParams:() => new URLSearchParams(), useRouter:() => ({ replace() {} }) };
   const modules = {
@@ -249,7 +249,7 @@ it.each(['missing', 'changed'])('mantiene los imports nativos cuando la tabla in
 });
 
 it('ordena las camas visibles y mantiene ambos episodios cuando comparten ubicación', () => {
-  Function(readFileSync('extension/listas/hhr-worklist-print-column.js', 'utf8'))();
+  Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
   const { jsx } = runtime;
   const codes = ['R1', 'R2', 'R3', 'R4', 'Neo 1', 'NEO2', 'H1C1', 'H1C2',
     'H2C1', 'H2C2', 'H3C1', 'H3C2', 'H4C1', 'H4C2', 'H5C1', 'H5C2', 'H6C1', 'H6C2',
@@ -270,8 +270,8 @@ it('ordena las camas visibles y mantiene ambos episodios cuando comparten ubicac
 });
 
 it('usa el episodio del enlace nativo para imprimir y editar la entrega, incluso si cambia la clave de React', () => {
-  Function(readFileSync('extension/listas/hhr-worklist-print-column.js', 'utf8'))();
-  Function(readFileSync('extension/listas/hhr-nursing-worklist.js', 'utf8'))();
+  Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
+  Function(readExtensionAsset('listas/hhr-nursing-worklist.js'))();
   const { jsx } = runtime;
   const columns = ['location', 'patient', 'ges', 'link'].map(id => ({ id, label:id }));
   const row = (key, patient, chart = patient) => jsx('tr', { children: [
@@ -303,7 +303,7 @@ it('usa el episodio del enlace nativo para imprimir y editar la entrega, incluso
 });
 
 it('marca «Nuevo» también en la lista médica, sea cual sea su tamaño, y solo el pequeño en Gestión de cuidados', () => {
-  Function(readFileSync('extension/listas/hhr-worklist-print-column.js', 'utf8'))();
+  Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
   const jsx = (type, props, key) => ({ type, props, key });
   const Chip = () => null;
   const marked = (route, size) => {
@@ -332,7 +332,7 @@ it('marca «Nuevo» también en la lista médica, sea cual sea su tamaño, y sol
 it('ordena una lista con Estadía por cama, como siempre, o por días de estadía al pulsar su encabezado, y lo recuerda', async () => {
   const kept = new Map();
   vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) });
-  Function(readFileSync('extension/listas/hhr-worklist-print-column.js', 'utf8'))();
+  Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
   const { adapt, sortedTable, order } = globalThis.HhrWorklistPrintColumn;
   const jsx = runtime.jsx;
   const row = (id, bed, stay) => jsx('tr', { children: [

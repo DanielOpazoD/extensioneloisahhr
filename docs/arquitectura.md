@@ -14,7 +14,9 @@ datos que cada sistema registra.
 | Recetas y solicitudes | [Montaje de Centro HHR](../extension/contenido/content-prescription-print.js), [panel](../extension/centro/hhr-center-shell-runtime.js) y [borradores](../extension/centro/hhr-request-drafts.js) | El contexto del episodio se confirma antes de restaurar datos. El borrador de solicitud existe mientras el panel siga abierto. | [Panel en Chromium](../scripts/smoke-center-workspace.mjs) |
 | Cambio de turno registrado en Eloísa | [Escritura clínica nativa](../extension/clinico/clinical-handoff-runtime.js) | Rayen conserva la observación. El worker comprueba permisos, vuelve a leer el registro y usa la [protección contra duplicados](../extension/clinico/clinical-write-runtime.js) ante un resultado incierto. | [Registro del cambio de turno](../src/tests/rayen-import/clinicalHandoffRuntimeExtension.test.ts) |
 | Entrega de enfermería del censo HHR | [Montaje de fila](../extension/entrega-enfermeria/nursing-handoff-dialog.js), [editor aislado](../extension/entrega-enfermeria/nursing-handoff-editor.js) y [operaciones del worker](../extension/entrega-enfermeria/nursing-handoff-pilot.js) | HHR fija fecha censal, turno y versión. El worker vincula el acceso y el borrador de la vista al profesional y al episodio. La confirmación de HHR habilita el ✓. | [Autoridad y alcance](../src/tests/rayen-import/nursingHandoffPilot.test.js), [editor](../src/tests/rayen-import/nursingHandoffEditor.test.js) |
-| Conexión y captura clínica | [Transporte de Ficha](../extension/fichamedico/fichamedico-transport-runtime.js), [contexto clínico](../extension/fichamedico/fichamedico-patient-context.js) y [captura coordinada](../extension/censo/rayen-sync-bundle-runtime.js) | El worker verifica las sesiones y conserva por separado cada resultado de fuente. | [Paquete y reinyección](../scripts/smoke-rayen-extension-runtime.mjs) |
+| Conexión y captura clínica | [Transporte de Ficha](../extension/fichamedico/fichamedico-transport-runtime.js), [censo directo desde worker](../extension/fichamedico/fichamedico-worker-census-runtime.js), [cliente clínico con cuota y deduplicación](../extension/fichamedico/fichamedico-clinical-client.js) y [captura coordinada](../extension/censo/rayen-sync-bundle-runtime.js) | El worker lee el censo como vía primaria usando sus `host_permissions` (0 prefight CORS desde la pestaña) y conserva la sesión verificada y pistas visibles de la pestaña. | [Resiliencia de conexión](../src/tests/rayen-import/connectionResilienceExtension.test.ts), [paquete y reinyección](../scripts/smoke-rayen-extension-runtime.mjs) |
+| Documentos pesados (Excel y PDF) | [Cliente offscreen del worker](../extension/documentos/offscreen-document-client.js), [worker de documentos en `syslab-offscreen.html`](../extension/documentos/offscreen-document-worker.js) y [coordinador offscreen](../extension/syslab/offscreen-coordinator.js) | `xlsx`, `jspdf`, `pdf-lib` y sus constructores cargan bajo demanda fuera del arranque en frío del service worker (-65 % de peso al despertar MV3). | [Pipeline offscreen de documentos](../src/tests/rayen-import/offscreenDocumentPipelineExtension.test.ts) |
+| Observación DOM y utilidades compartidas | [Concentrador de observadores DOM](../extension/ficha/hhr-dom-observer-hub.js), [utilidades de texto/DOM](../extension/contratos/shared-text-dom.js) y [contratos tipados](../contracts/extension-contracts.d.ts) | 9 observadores globales en Ficha Médico comparten 3 observadores con conteo de referencias y aislamiento de errores; `check:contracts` vigila paridad exacta con los globales en runtime. | [Hub DOM y utilidades](../src/tests/rayen-import/domObserverHubAndSharedUtilsExtension.test.ts), [contratos](../src/tests/rayen-import/boundaryContractsExtension.test.ts) |
 
 ## Contrato del editor de entrega al censo HHR
 
@@ -78,9 +80,9 @@ referencias a los nombres antiguos y puede volver a correrse sobre una rama que 
 | `urgencia/` | Acceso a Rayen Urgencias y DAU (`urgency-*`). |
 | `syslab/` | Syslab, el visor de resultados y el documento offscreen. |
 | `exalab/` | Conexión personal con Exalab. |
-| `salud/` | Salud de la conexión, relés y su reinyección, generación de ejecución y reparación. |
+| `salud/` | Salud de la conexión (`health-worker-runtime.js`), relés y reinyección consolidada (`relay-reinjection-runtime.js`), tabla de rutas del worker (`worker-routes.js`), generación de ejecución (`runtime-generation.js`) y reparación. |
 | `contenido/` | Entradas de los content scripts (`content-*`). |
-| `contratos/` | Contratos compartidos entre mundos: mensajes, offscreen, código de traspaso, errores de lectura y orígenes HHR. |
+| `contratos/` | Contratos compartidos entre mundos: mensajes, offscreen, código de traspaso, errores transitorios/reintentos (`clinical-read-error-contract.js`), utilidades de texto/DOM (`shared-text-dom.js`) y orígenes HHR. Sus tipos de frontera viven en [`contracts/extension-contracts.d.ts`](../contracts/extension-contracts.d.ts). |
 | `estado/` | Popup de estado, descarga e identidad del paquete. |
 | `vendor/` | Bibliotecas de terceros fijadas en `vendor-lock.json` (jsPDF, pdf-lib, xlsx, PDF.js). |
 | `icons/`, `forms/`, `installation/` | Imágenes y formularios oficiales. |
@@ -104,9 +106,14 @@ La extensión no tiene un sistema de módulos: cada archivo publica un objeto (`
 manifiesto, o `importScripts` del worker, decide dónde y en qué orden se carga. Dos comprobaciones sin
 dependencias corren primero en CI:
 
-- `npm run check:load-order` ([script](../scripts/check-load-order.mjs)) lee cada mundo del manifiesto (worker,
-  páginas, MAIN y aislado) y falla si un archivo usa un miembro de un objeto que ningún archivo de su mundo
+- `npm run check:load-order` ([script](../scripts/check-load-order.mjs)) lee los 23 mundos de ejecución (service worker,
+  content scripts del manifiesto, páginas HTML incluyendo `syslab-offscreen.html` y paquetes de reinyección en
+  `salud/relay-reinjection-runtime.js`) y falla si un archivo usa un miembro de un objeto que ningún archivo de su mundo
   define. Una lectura que tolera la ausencia (`HhrX?.`, `HhrX ?? …`) no cuenta.
+- `npm run check:contracts` ([script](../scripts/check-contracts.mjs)) comprueba en cada PR que
+  [`contracts/extension-contracts.d.ts`](../contracts/extension-contracts.d.ts) mantiene paridad exacta (miembro por
+  miembro) con los contratos publicados en runtime, que todas las rutas en `salud/worker-routes.js` existen en
+  `contratos/message-contract.js` y que `contracts/bridge-protocol.json` coincide con `background.js`.
 - `npm run check:shape` ([script](../scripts/check-code-shape.mjs)) es un trinquete: las líneas de más de 160
   caracteres, los archivos de más de 800 líneas, los `!important` de las hojas y los `:has()` de las hojas y del CSS
   que escriben los scripts pueden bajar, nunca subir, respecto de
@@ -145,5 +152,6 @@ caracteres, 495 `!important` en el CSS, 275 comprobaciones que buscan texto en e
 | 2 | `background.js` legible: sin líneas anchas, la autorización por episodio con nombre; el presupuesto de líneas sube a 1.650 porque el ancho ya lo vigila `check:shape` | Hecho en 0.48.238 (25 → 0 líneas anchas) |
 | 3 | `extension/` por tema, en un solo cambio con un guion que mueve los archivos y reescribe manifiesto, `importScripts`, páginas, pruebas, guiones y documentación | Hecho en 0.48.243: 267 archivos en 18 carpetas; en la raíz quedan el manifiesto, el worker, `vendor-lock.json` y las páginas ([mapa](#carpetas-de-extension)) |
 | 4 | CSS: sin ids ficticios para ganar peso; cada `!important` que sobre, quitado con su medida antes y después | 0.48.239: ids ficticios de 10 a 4; el CI no deja sumar `!important` (745) ni ids ficticios. 0.48.242: Plan de tratamiento sin `!important` (745 → 645); 0.48.245: ronda 161 → 92 (645 → 576); 0.48.246: temas 274 → 180 (576 → 482); 0.48.257: `:has()` 285 → 231, con trinquete |
-| 5 | Las comprobaciones que leen el código fuente pasan a probar comportamiento | Ninguna prueba busca texto en el código |
-| 6 | Utilidades repetidas (`normalize`, `plain`, `el`) en un módulo común | Una sola definición de cada una |
+| 5 | Las comprobaciones que leen el código fuente pasan a probar comportamiento | En avance continuo: bajó de 275 → 225 → **125** (-55 %) tras la Ola 4 al migrar pruebas de protocolo clínico, BRADEN, recuperación, Syslab, formularios, CUDYR y listas a pruebas de comportamiento |
+| 6 | Utilidades repetidas (`normalize`, `plain`, `el`) en un módulo común | Hecho en 0.48.334 (`contratos/shared-text-dom.js`, 18 copias unificadas) |
+| 7 | Estabilidad de sincronización, arranque rápido MV3 y arquitectura sin grasa (Olas 1–4, 0.48.331–0.48.334) | Hecho: censo worker-first con cuota/deduplicación y contrato único de errores; Excel/PDF movidos a `syslab-offscreen.html` (arranque del worker 2.932 KB → 1.031 KB, -65 %; `background.js` 1.204 → 745 líneas); hub único de observadores DOM (9 → 3); `salud/` consolidado (-10 micro-archivos); contratos de frontera tipados y verificados en CI (`check:contracts` + 23 mundos en `check:load-order`) |
