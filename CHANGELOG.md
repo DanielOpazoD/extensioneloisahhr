@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.326
+
+- La ronda se muestra cuando sus propias tarjetas están listas, aunque otro panel siga cargando. Las actualizaciones repetidas comparten una sola comprobación de estabilidad.
+
 ## 0.48.325
 
 - El detalle del paciente empieza por nombre, identificador y edad. Hospitalización reúne diagnóstico y cama. Contacto resume en una línea los dos teléfonos vacíos.
