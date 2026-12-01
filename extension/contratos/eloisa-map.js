@@ -57,8 +57,14 @@
 
   const words = el => String(el?.textContent || '').replace(/\s+/g, ' ').trim();
 
+  function formActionRows(paper) {
+    const rows = paper.querySelectorAll(':scope > .MuiDialogActions-root, :scope > form > :last-child, .MuiDialogContent-root form > :last-child');
+    const fields = 'input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"]';
+    return [...rows].filter(row => !row.matches(fields) && row.querySelector('button.MuiButton-root') && !row.querySelector(fields));
+  }
+
   root.HhrEloisaMap = Object.freeze({
-    ORIGIN, EPISODE_PATH, select,
+    ORIGIN, EPISODE_PATH, select, formActionRows,
     barDiagnosisLabel: doc => [...doc.querySelectorAll(select.barLabels)].find(label => /^diagn[oó]stico$/i.test(words(label))),
     isNutritionFormTitle: el => /^formularios (?:de )?nutrici[oó]n$/i.test(words(el)),
     /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */

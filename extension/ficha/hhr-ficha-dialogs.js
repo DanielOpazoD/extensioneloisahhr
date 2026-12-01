@@ -15,11 +15,12 @@
   // A reinjection must give back native attributes before the new observer reads the same dialog.
   const previous = globalThis.HhrFichaDialogs?.dispose?.();
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const { select, words, barDiagnosisLabel, episodeOf } = globalThis.HhrEloisaMap;
+  const { select, words, barDiagnosisLabel, episodeOf, formActionRows } = globalThis.HhrEloisaMap;
   const { owner, pass } = globalThis.HhrFichaMarks;
   const researchMarks = owner('evolution-research-protocol');
   const signatureMarks = owner('signature-confirmation');
   const pendingMarks = owner('pending-changes-confirmation');
+  const formMarks = owner('form-action-rows');
   const DANGER = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar|rechazar|salir sin guardar)\b/i;
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
@@ -218,12 +219,19 @@
   function scan() {
     researchMarks.begin();
     signatureMarks.begin();
+    formMarks.begin();
     const theme = document.documentElement.dataset.hhrFichaTheme;
     for (const paper of document.querySelectorAll(select.dialogPaper)) {
       mark(paper);
-      if (theme === 'compact') signature(paper);
+      if (theme === 'compact') {
+        signature(paper);
+        if (paper.hasAttribute('data-hhr-form-dialog') && globalThis.HhrChecklistEvolution.evolutionDialog(paper)) {
+          for (const row of formActionRows(paper)) formMarks.set(row, 'data-hhr-form-footer', '');
+        }
+      }
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
+    formMarks.end();
     signatureMarks.end();
     researchMarks.end();
     globalThis.HhrFichaDischarge?.refreshDialogs();
@@ -268,6 +276,7 @@
     if (document.documentElement.dataset[OWNER] === token) {
       signatureMarks.clear();
       researchMarks.clear();
+      formMarks.clear();
     }
     document.removeEventListener('input', onInput, true);
     for (const type of ['click', 'keydown', 'keyup']) document.removeEventListener(type, onDisclosure, true);

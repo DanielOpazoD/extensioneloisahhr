@@ -82,7 +82,8 @@ const read = page => page.evaluate(() => {
     return range.getClientRects().length !== 1;
   }).map(match => match[0]));
   const chips = [...document.querySelectorAll('tbody .MuiChip-root')].map(chip => { const look = getComputedStyle(chip), box = chip.getBoundingClientRect(), cell = chip.closest('td').getBoundingClientRect();
-    return {marked:chip.hasAttribute('data-hhr-new-patient-chip'), surface:look.backgroundColor, ink:look.color, height:Math.round(box.height), size:look.fontSize, inside:box.left >= cell.left && box.right <= cell.right + 1}; });
+    return {marked:chip.hasAttribute('data-hhr-new-patient-chip'), surface:look.backgroundColor, ink:look.color, height:Math.round(box.height),
+      size:look.fontSize, weight:look.fontWeight, radius:look.borderTopLeftRadius, inside:box.left >= cell.left && box.right <= cell.right + 1}; });
   return {marked:document.querySelector('table').hasAttribute('data-hhr-compact-worklist'), layout:document.querySelector('[data-hhr-worklist-layout]')?.getAttribute('data-hhr-worklist-layout'),
     patient:Math.round(document.querySelector('tbody td:nth-child(2)').getBoundingClientRect().width), rows:[...document.querySelectorAll('tbody tr')].map(row => Math.round(row.getBoundingClientRect().height)),
     nameLines:names.map(lines), broken, chips, runs:document.querySelectorAll('tbody button[data-hhr-copy-run]').length,
@@ -117,8 +118,9 @@ try {
       assert.deepEqual(shown.broken, [], 'Ningún nombre se parte dentro de una palabra');
       assert.ok(shown.nameLines.every(count => count === 1) && shown.patient >= 240, 'Cada nombre de la ficha de prueba cabe en una línea de su columna: ' + JSON.stringify([shown.patient, shown.nameLines]));
       assert.ok(Math.max(...shown.rows) - Math.min(...shown.rows) <= 1 && shown.rows[0] <= 56, 'Todas las filas miden lo mismo, un nombre y su RUN: ' + shown.rows);
-      assert.ok(shown.chips.length === 2 && shown.chips.every(chip => chip.marked && chip.surface === 'rgb(232, 243, 238)' && chip.ink === 'rgb(34, 90, 69)' && chip.height === 16 && chip.size === '10px' && chip.inside),
-        '«Nuevo» se lee como en Gestión de cuidados, tras el nombre: ' + JSON.stringify(shown.chips));
+      assert.ok(shown.chips.length === 2 && shown.chips.every(chip => chip.marked && chip.surface === 'rgb(232, 243, 238)' && chip.ink === 'rgb(34, 90, 69)' &&
+        chip.height === 18 && chip.size === '11px' && chip.weight === '600' && chip.radius === '4px' && chip.inside),
+      '«Nuevo» comparte el tamaño de las etiquetas de la ficha (DEC-044): ' + JSON.stringify(shown.chips));
       assert.ok(!shown.overflow, 'La lista cabe en la ventana');
       // A small screen keeps Eloísa's widths and its sideways scroll.
       await page.setViewportSize({width:800, height});

@@ -12,8 +12,13 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-ink-soft:#4a4a4a;
   --hhr-ficha-muted:#666;
   /* Surfaces and the lines that divide them. */
+  --hhr-ficha-page:#f2f5f3;
   --hhr-ficha-surface:#fff;
   --hhr-ficha-band:#f2f6f4;
+  --hhr-ficha-table-band:#edf3f0;
+  --hhr-ficha-complete-band:#e8f3ee;
+  --hhr-ficha-complete-ink:#225a45;
+  --hhr-ficha-floating-shadow:0 12px 36px rgb(17 38 34 / 18%);
   /* The line of section links, and whatever rides on it. */
   --hhr-ficha-rail:#f7f9f8;
   --hhr-ficha-line:#dce5e2;
@@ -44,6 +49,8 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-table-text-axis:calc(var(--hhr-ficha-time-column) + 7px);
   --hhr-ficha-radius:8px;
   --hhr-ficha-radius-small:4px;
+  --hhr-ficha-tag-height:18px;
+  --hhr-ficha-tag-inset:6px;
   /* The space between two blocks of the ficha, everywhere. */
   --hhr-ficha-block-gap:12px;
   /* The room a card leaves above its heading and below its last line. */
@@ -54,6 +61,8 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-page-margin:clamp(32px, 4vw - 16px, 56px);
   --hhr-ficha-page-max:1440px;
   --hhr-ficha-control:28px;
+  --hhr-ficha-form-control:32px;
+  --hhr-ficha-form-footer-pad:9px;
   /* One button: the height of a line of controls, its corner and the line that draws it. */
   --hhr-ficha-button:26px;
   --hhr-ficha-button-radius:6px;
@@ -89,6 +98,10 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-icon-filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6.2 7.4V18l-3.6 1.8v-7.4z'/%3E%3C/svg%3E");
   --hhr-icon-more:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5h.01M12 12h.01M12 19h.01'/%3E%3C/svg%3E");
   --hhr-icon-expand:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7'/%3E%3C/svg%3E");
+}
+
+@media screen and (pointer:coarse) {
+  html[data-hhr-ficha-theme="compact"] { --hhr-ficha-form-control:44px; }
 }
 
 /* «Cómoda», chosen in Centro HHR · Ajustes (owner, 29-11-2026; ficha/hhr-ficha-text-size.js): every text a point

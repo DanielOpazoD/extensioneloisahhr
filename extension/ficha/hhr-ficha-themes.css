@@ -287,7 +287,7 @@
       margin:0; color:inherit; font:inherit;
     }
     :is(#medicationEntrySection,#freeIndicationEntrySection,#diagnosisEntrySection,#procedureOrderEntrySection,#procedureEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) thead th {
-      background-color:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); font-size:.75rem; font-weight:600;
+      background-color:var(--hhr-ficha-table-band); color:var(--hhr-ficha-ink-soft); font-size:.75rem; font-weight:600;
     }
   }
 }
@@ -636,8 +636,7 @@
     /* An out-of-flow item would otherwise be the last stop of the round for the Tab key. */
     reading-order:-1;
     inset-block-start:var(--hhr-dock-top); inset-inline-end:var(--hhr-dock-right);
-    /* The line keeps its lower rule under the row. */
-    box-sizing:border-box; block-size:calc(var(--hhr-dock-height) - 1px); min-height:0 !important;
+    box-sizing:border-box; block-size:var(--hhr-dock-height); min-height:0 !important;
     inline-size:max-content; max-inline-size:none;
     display:flex; align-items:center; justify-content:flex-end; gap:8px;
     /* On the line of tabs it takes that line's surface and paints above it. */
@@ -677,13 +676,16 @@
     }
     :is(form,.MuiStack-root) { align-items:center; gap:6px; }
     form { margin:0; }
-    .MuiInputBase-root { block-size:28px; min-height:0; font-size:var(--hhr-ficha-text-body); }
+    .MuiInputBase-root { block-size:var(--hhr-ficha-control); min-height:0; font-size:var(--hhr-ficha-text-body); }
     /* The field is as wide as a date. Left to the width of its line, on the page it shrank to its calendar
        and the date was not read (seen 26-11-2026). */
     .MuiInputBase-root { flex:none; }
-    .MuiInputBase-input { box-sizing:border-box; flex:none; inline-size:6.75rem; min-inline-size:6.75rem; block-size:28px; padding-block:2px; font-size:inherit; }
+    .MuiInputBase-input {
+      box-sizing:border-box; flex:none; inline-size:6.75rem; min-inline-size:6.75rem;
+      block-size:var(--hhr-ficha-control); padding-block:2px; font-size:inherit;
+    }
     input:not(.MuiInputBase-input) { box-sizing:border-box; min-height:26px; padding-block:1px; }
-    button { min-height:26px; padding-block:2px; }
+    button { --hhr-ficha-button:var(--hhr-ficha-control); min-height:var(--hhr-ficha-control); padding-block:2px; }
     .MuiIconButton-root { inline-size:28px; block-size:28px; padding:4px; }
     .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     .MuiDivider-vertical { block-size:18px; align-self:center; margin:0; }
@@ -792,6 +794,10 @@
   /* Docked on the white line of tabs, it is the end of that line: no edge, no corner, no shadow. */
   html[data-hhr-ficha-theme="compact"] #hhr-clinical-operations-bar[data-hhr-ops-docked] {
     border:0 !important; border-radius:0 !important; background:transparent !important; padding-block:0 !important;
+    &::before {
+      content:''; position:absolute; inset-block:0; inset-inline-start:-5px; margin-block:auto;
+      inline-size:0; block-size:16px; border-inline-start:1px solid var(--hhr-ficha-line); pointer-events:none;
+    }
   }
 }
 

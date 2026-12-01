@@ -2,9 +2,11 @@
    frame looked through the whole round on every change of its style. A name written twice or three times keeps
    the weight of the :has() it stands for. */
 @media screen {
+  html[data-hhr-ficha-theme="compact"] :is(body,main.MuiBox-root) { background-color:var(--hhr-ficha-page); }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="date"] { display:none; }
 
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
+    --hhr-ficha-summary-heading:calc(var(--hhr-ficha-control) + 2 * var(--hhr-ficha-card-pad));
     reading-flow:flex-visual;
     > :has(~ [data-hhr-round="note"]):has(~ [data-hhr-round="handoff"]) { order:-3; }
     [data-hhr-round="spacer"] { display:contents; }
@@ -19,16 +21,27 @@
     :is(#observationEntrySection,#shiftChangeEntrySection) > .MuiCard-root {
       box-sizing:border-box; min-width:0; height:auto !important; min-height:0 !important; margin-block:0 !important;
     }
-    :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:6px; box-shadow:none; }
+    :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
+    .MuiCard-root:is(:is([data-hhr-ficha-summary-card], #dilutionEntrySection) > *, #shiftChangeObservation, #evolution) {
+      &:not([data-hhr-reading="status-card"]) {
+        background-color:var(--hhr-ficha-surface); outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
+      }
+      .MuiCardHeader-subheader { color:var(--hhr-ficha-muted); }
+    }
+    :is(#shiftChangeObservation, #evolution, #alertEntrySection > .MuiCard-root) > .MuiCardHeader-root {
+      box-sizing:border-box; min-block-size:var(--hhr-ficha-summary-heading); align-items:center;
+      .MuiCardHeader-title {
+        color:var(--hhr-ficha-ink);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
+      }
+    }
     #shiftChangeObservation {
       > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset); margin:0; }
-      > .MuiCardHeader-root .MuiCardHeader-title { font-size:.8125rem; font-weight:600; line-height:1.3; }
       :is(.MuiTextField-root,.MuiInputBase-root,input,textarea) { min-width:0; max-width:100%; }
     }
     #evolution.MuiCard-root {
       border-inline-start:3px solid #31877c;
       > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset) !important; }
-      > .MuiCardHeader-root .MuiCardHeader-title { color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-title); line-height:1.35; font-weight:600; }
       [data-hhr-evolution-block] > .MuiTypography-caption { font-size:.8125rem; line-height:1.45; overflow-wrap:anywhere; }
     }
   }
@@ -495,13 +508,6 @@
         :is([data-hhr-round="care-row"],[data-hhr-round="care-card"]) { border-block-start:1px solid var(--hhr-ficha-line); }
       }
     }
-  }
-}
-
-/* With room for its action on the same line, the handoff heading matches Alertas. */
-@media screen and (min-width:1240px) {
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-columns] #shiftChangeObservation > .MuiCardHeader-root .MuiCardHeader-title {
-    color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-title); font-weight:600; line-height:1.35;
   }
 }
 

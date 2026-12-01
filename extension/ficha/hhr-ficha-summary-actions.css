@@ -8,7 +8,8 @@
     position:absolute; inset-block-end:100%; inset-inline-end:0; box-sizing:border-box; align-items:stretch;
     inline-size:min(19rem,calc(100dvi - 3rem)); max-block-size:calc(100dvb - 5rem);
     margin:0; padding:4px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
-    background:var(--hhr-ficha-surface); overflow-y:auto; overscroll-behavior:contain; pointer-events:auto;
+    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    overflow-y:auto; overscroll-behavior:contain; pointer-events:auto;
 
     > .MuiSpeedDialAction-staticTooltip {
       position:relative; display:grid; grid-template-columns:minmax(0,1fr); align-items:center;

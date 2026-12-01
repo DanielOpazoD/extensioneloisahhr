@@ -386,10 +386,11 @@
           if (day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
         }
         // A state reads as one tag in every table (owner, 29-11-2026): Eloísa writes it as a word in some columns and as
-        // a select in others (Diagnóstico, Procedimientos, Solicitud de examen, read on saved pages 29-11-2026). Only
-        // what asks for attention takes a colour. The select keeps its menu; the word, its node.
+        // a select in others. Warm colours mark attention, and green marks a completed procedure.
+        // The select keeps its menu; the word, its node.
         for (const table of main.querySelectorAll('[id$="EntrySection"] table')) {
           if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
+          const procedures = table.closest('#procedureEntrySection');
           const heads = [...(table.tHead?.rows[0]?.cells || [])];
           const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
           // Solicitud de examen says the state twice, «Estado Orden» and «Estado» (read on the page 29-11-2026): the
@@ -421,7 +422,8 @@
             // A select holds its word in a caption of its own (read on saved pages 29-11-2026); the tag is the select.
             const said = word && (select || !word.children.length) && word.textContent.trim();
             if (!said || said.length > 24 || /\d/.test(said)) continue;
-            label(word, 'data-hhr-state', STATE_ATTENTION.test(said) ? 'attention' : 'quiet');
+            const complete = procedures && /^realizad[oa]$/i.test(said);
+            label(word, 'data-hhr-state', complete ? 'complete' : STATE_ATTENTION.test(said) ? 'attention' : 'quiet');
             // The box of a select keeps room for its arrow after the tag: pointed at, the arrow shows and the word stays.
             if (select?.parentElement?.matches('.MuiInputBase-root')) label(select.parentElement, 'data-hhr-state-box', '');
           }

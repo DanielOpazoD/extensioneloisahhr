@@ -379,7 +379,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(lined.whole && lined.disclosures === 0, 'Una alerta se lee entera, sin «Ver más» ni flecha (DEC-001): ' + JSON.stringify(lined));
   assert.ok(lined.indications.every(Number.isFinite) && Math.abs(lined.indications[0] - lined.indications[1]) <= 2, 'La indicación de Indicaciones libres empieza donde la de Fármacos: ' + lined.indications);
   assert.equal(lined.starts.length, 1, '«Solicitante» empieza en el mismo lugar en Fármacos e Indicaciones libres: ' + lined.starts);
-  assert.ok(lined.corners.every(corner => corner && corner[1] <= 3 && corner[2] <= 22 && corner[3] === '"Agregar" / ""') &&
+  assert.ok(lined.corners.every(corner => corner && corner[1] <= 1 && corner[2] === 28 && corner[3] === '"Agregar" / ""') &&
     lined.corners[0][0] === lined.corners[1][0], '«+ Agregar» en la esquina superior derecha de ambas tarjetas, igual y pequeño (DEC-018): ' + JSON.stringify(lined.corners));
   const share = shown.handoff.width / (shown.handoff.width + shown.note.width);
   assert.ok(Math.abs(share - (page.viewportSize().width >= 1360 ? 5 / 12 : 4 / 12)) < .02, 'La entrega de turno y Alertas tienen su ancho: ' + share.toFixed(3));
@@ -757,7 +757,7 @@ async function verifySummary(page, width, native, off, sans) {
 }
 
 // The other shapes Eloísa draws, each in a page of its own at 1440 px.
-async function verifyShapes(browser, assets) {
+async function verifyShapes(browser, assets, directory) {
   const open = async options => {
     const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
     await page.setContent(summaryPage(options));
@@ -800,6 +800,51 @@ async function verifyShapes(browser, assets) {
     JSON.stringify(shown.look.tables));
   assert.ok(shown.look.rhythm.every(([heading, band, cell]) => heading === '12px' && band === shown.look.rhythm[0][1] && cell === shown.look.rhythm[0][2]),
     'Las tablas comparten el tamaño de sus cabeceras y de sus celdas y su banda: ' + JSON.stringify(shown.look.rhythm));
+  const polish = await page.evaluate(() => {
+    const find = selector => document.querySelector(selector), style = element => getComputedStyle(element);
+    const center = element => { const {top, height} = element.getBoundingClientRect(); return top + height / 2; };
+    const cardIds = ['#evolution', '#shiftChangeObservation', '#alertEntries'];
+    const titles = cardIds.map(id => find(id + ' > .MuiCardHeader-root .MuiCardHeader-title'));
+    const cards = cardIds.map(id => [style(find(id)).backgroundColor, style(find(id)).outline]);
+    const tables = [['medicationEntrySection', 2], ['freeIndicationEntrySection', 1], ['procedureEntrySection', 1]].map(([id, column]) => {
+      const head = style(find(`#${id} thead th`)), body = find(`#${id} tbody tr:first-child`);
+      const lead = style(body.cells[column - 1].firstElementChild.querySelector('.MuiTypography-root') ?? body.cells[column - 1].firstElementChild);
+      return [head.backgroundColor, head.borderBottomWidth, style(body.cells[0]).borderBottomColor, lead.color, style(body.cells[column]).color];
+    });
+    // The fixture uses a stand-in for the extension bar. Give it the measurements of the desktop dock.
+    const bar = find('#hhr-clinical-operations-bar'), line = find('[data-hhr-ficha-primary]').getBoundingClientRect();
+    Object.assign(bar.style, {top:`${line.top}px`, height:`${line.height}px`, right:`${innerWidth - line.right}px`, boxShadow:'none'});
+    bar.setAttribute('data-hhr-ops-docked', '');
+    const divider = getComputedStyle(bar, '::before'), date = find('.daily form .MuiInputBase-root'), print = find('.daily form button[type="submit"]');
+    return { page:style(document.body).backgroundColor, cards, tables,
+      pair:Math.abs(center(titles[0]) - center(titles[1])), headings:titles.map(el => style(el).fontSize + '/' + style(el).fontWeight),
+      controls:[date, print].map(el => Math.round(el.getBoundingClientRect().height)), toolbar:[date, print, bar].map(center),
+      divider:[divider.borderLeftWidth, divider.blockSize, divider.borderLeftColor] };
+  });
+  assert.ok(polish.page === 'rgb(242, 245, 243)' && polish.cards.every(([surface, edge]) => surface === 'rgb(255, 255, 255)' && edge === 'rgb(220, 229, 226) solid 1px') &&
+    polish.pair <= 1 && polish.headings.every(type => type === '15px/600'), 'Las superficies y cabeceras comparten medidas (DEC-043): ' + JSON.stringify(polish));
+  assert.deepEqual(polish.tables, Array(3).fill(['rgb(237, 243, 240)', '1px', 'rgb(225, 233, 230)', 'rgb(33, 33, 33)', 'rgb(74, 74, 74)']),
+    'Fármacos, Indicaciones libres y Procedimientos comparten banda, reglas y contraste (DEC-043)');
+  assert.ok(polish.controls.every(height => height === 28) && Math.max(...polish.toolbar) - Math.min(...polish.toolbar) <= 1 &&
+    polish.divider.join('|') === '1px|16px|rgb(220, 229, 226)', 'La fecha, Imprimir y Centro HHR comparten eje y separador (DEC-043): ' + JSON.stringify(polish));
+  const badges = await page.locator('[data-hhr-reading="order-marker-sos"], #procedureEntrySection [data-hhr-state]').evaluateAll(elements => elements.map(el => {
+    const look = getComputedStyle(el), visibleHeight = el.getBoundingClientRect().height - parseFloat(look.borderTopWidth) - parseFloat(look.borderBottomWidth);
+    return {text:el.textContent.trim(), height:el.matches('[role="combobox"]') ? visibleHeight : el.getBoundingClientRect().height,
+      font:look.fontSize + '/' + look.fontWeight, radius:look.borderTopLeftRadius.split(' ')[0], surface:look.backgroundColor };
+  }));
+  assert.deepEqual(badges.map(({text, surface}) => [text, surface]), [['SOS', 'rgb(255, 250, 240)'], ['Solicitada', 'rgb(242, 246, 244)'], ['Realizada', 'rgb(232, 243, 238)']],
+    'El texto y el color permiten distinguir SOS, Solicitada y Realizada (DEC-044)');
+  assert.ok(badges.length === 3 &&
+    badges.every(badge => Math.abs(badge.height - 18) <= .5 && badge.font === '11px/600' && badge.radius === '4px'),
+  'SOS y los estados de Procedimientos tienen las mismas medidas (DEC-044): ' + JSON.stringify(badges));
+  await page.screenshot({path:path.join(directory, '1440-resumen-compacto.png'), animations:'disabled'});
+  await page.locator('#freeIndicationEntrySection').evaluate(section => section.scrollIntoView({block:'center'}));
+  await page.screenshot({path:path.join(directory, '1440-tablas-compactas.png'), animations:'disabled'});
+  await page.evaluate(() => {
+    const bar = document.getElementById('hhr-clinical-operations-bar');
+    bar.removeAttribute('data-hhr-ops-docked'); bar.removeAttribute('style');
+    window.scrollTo(0, 0);
+  });
   // As Órdenes de atención (owner, 29-11-2026): states, dates and short values centered; Quirúrgica's headings on one line.
   const aligned = await page.evaluate(() => {
     const align = (id, column) => [...document.querySelectorAll(`#${id} :is(th,td):nth-child(${column})`)].map(cell => getComputedStyle(cell).textAlign);
@@ -965,9 +1010,9 @@ async function verifyShapes(browser, assets) {
   assert.deepEqual([...new Set(buttons.map(([, look]) => look))], ['rgba(0, 0, 0, 0) | rgb(40, 95, 89) | 1px rgb(196, 216, 209) | 6px | 12px/600 | none | none'],
     'Los botones del Resumen comparten un solo aspecto: ' + JSON.stringify(buttons));
   // «+ Agregar» in the corner of the handoff and of the alerts is smaller, on the line of its title (owner, 29-11-2026).
-  const heightOf = name => (name === 'Filtrar' ? 30 : /^Agregar/.test(name) ? 22 : 26);
-  assert.ok(buttons.every(([name, , height, whole]) => whole && height === heightOf(name)),
-    'y una altura, salvo «Filtrar», que mide lo que los campos de su fila, y «+ Agregar» de las esquinas: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
+  const heights = {'Filtrar':30, 'Agregar':28, 'Agregar alerta':28, 'Imprimir':28, 'Validar tratamiento':26};
+  assert.ok(buttons.every(([name, , height, whole]) => whole && height === heights[name]),
+    'y medidas que mantienen cada acción alineada con su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.
   const filter = page.locator('#medicationEntrySection .MuiCardHeader-action label[data-hhr-reading-toggle="suspended"]');
   const pressed = () => filter.evaluate(label => [label.querySelector('input').checked, getComputedStyle(label.querySelector('input')).backgroundColor]);
@@ -1105,7 +1150,7 @@ try {
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }
-  if (revision === 'WORKTREE') await verifyShapes(browser, assets);
+  if (revision === 'WORKTREE') await verifyShapes(browser, assets, directory);
   // A narrow window, as a small notebook or a tablet at the bedside: the summary keeps Eloísa's order, with no
   // sideways scroll, and reads and is pressed as on the desk.
   if (revision === 'WORKTREE') {

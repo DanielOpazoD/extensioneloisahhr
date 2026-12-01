@@ -26,8 +26,8 @@ it('dice el día en una palabra si es hoy o ayer en Isla de Pascua, y la antigü
   expect(['Sin registro', '12-04-2026', '2 semanas'].map(age)).toEqual([null, null, null]);
 });
 
-// DEC-008 (docs/decisiones.md)
-it('un estado es una etiqueta en toda tabla: palabra o selector, color solo para lo que pide atención', () => {
+// DEC-008 y DEC-044 (docs/decisiones.md)
+it('marca los estados de un procedimiento distinguiendo el completado y el que requiere atención', () => {
   const select = word => '<div class="MuiFormControl-root"><div class="MuiInputBase-root"><div role="combobox"><span class="MuiTypography-caption">' + word +
     '</span></div><svg class="MuiSelect-icon"></svg></div></div>';
   const main = document.createElement('main');
@@ -41,7 +41,7 @@ it('un estado es una etiqueta en toda tabla: palabra o selector, color solo para
   try {
     labels.refresh(main);
     expect([...main.querySelectorAll('[data-hhr-state]')].map(el => [el.getAttribute('role') || el.tagName.toLowerCase(), el.textContent, el.getAttribute('data-hhr-state')]))
-      .toEqual([['combobox', 'Solicitada', 'quiet'], ['span', 'Realizada', 'quiet'], ['span', 'Suspendida', 'attention']]);
+      .toEqual([['combobox', 'Solicitada', 'quiet'], ['span', 'Realizada', 'complete'], ['span', 'Suspendida', 'attention']]);
     expect(main.querySelectorAll('[data-hhr-state-box]')).toHaveLength(1);
     labels.clear();
     expect(main.querySelector('[data-hhr-state],[data-hhr-state-box]')).toBeNull();
