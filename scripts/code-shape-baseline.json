@@ -64,10 +64,6 @@
  "clinico/clinical-antecedents-detail.js": {
   "wide": 1
  },
- "clinico/clinical-checklist-dialog.js": {
-  "wide": 0,
-  "lines": 803
- },
  "clinico/clinical-checklist.css": {
   "wide": 8,
   "important": 16

@@ -126,11 +126,12 @@
       if (task) void task.destroy().catch(() => {});
       task = null; pdf = null;
     };
+    let stopWatch = () => {};
     const dispose = () => {
       if (disposed) return;
       disposed = true; generation += 1;
       stopPdf(); release(prepared); prepared = null;
-      observer.disconnect(); section.remove(); frame.srcdoc = '';
+      stopWatch(); section.remove(); frame.srcdoc = '';
       inactive.forEach((value, child) => { child.inert = value; });
       if (root.__hhrDocumentPreview?.dispose === dispose) delete root.__hhrDocumentPreview;
     };
@@ -242,8 +243,7 @@
         }
       }
     });
-    const observer = new MutationObserver(() => { if (!current()) dispose(); });
-    observer.observe(document.body, { childList: true, subtree: true });
+    stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (!current()) dispose(); });
     root.__hhrDocumentPreview = { dispose };
     section.querySelector('[data-preview="back"]').focus();
     prepare(format);

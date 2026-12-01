@@ -51,6 +51,7 @@ export function createFichaMainHarness(fetchHandler, pathname = '/dashboard/enco
     CustomEvent: class { constructor(type) { this.type = type; } },
   });
   for (const file of [
+    'contratos/shared-text-dom.js',
     'fichamedico/fichamedico-isolation-normalization.js',
     'fichamedico/fichamedico-treating-physician-sources.js',
     'fichamedico/fichamedico-treating-physician-normalization.js',

@@ -12,8 +12,8 @@ const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-nurse-templates.mjs <ref|WORKTREE> <directorio>');
 await mkdir(directory, { recursive: true });
 const source = extensionSource(revision);
-// The map of Eloísa first, as the manifest and the worker load it before the modules that read it.
-const files = ['contratos/eloisa-map.js', 'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'plantillas/nurse-templates-runtime.js',
+// Shared utilities and Eloísa map first, as the manifest and the worker load them.
+const files = ['contratos/shared-text-dom.js', 'contratos/eloisa-map.js', 'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'plantillas/nurse-templates-runtime.js',
   'plantillas/hhr-nurse-templates-fields.js', 'plantillas/hhr-nurse-templates-channel.js', 'plantillas/hhr-nurse-templates-styles.js',
   'plantillas/hhr-nurse-templates-tokens.js', 'plantillas/hhr-nurse-templates-insert.js', 'plantillas/hhr-nurse-templates-patient.js',
   'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
@@ -66,9 +66,13 @@ try {
   // A secure page, as Eloísa's is: the runtime hashes the Eloísa user with crypto.subtle.
   await page.route('https://ficha.example.test/**', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await page.goto('https://ficha.example.test/dashboard/encounter-list-nurse/501');
-  for (const file of files.slice(0, 4)) await page.addScriptTag({ content: await source(file) });
+  for (const file of files.slice(0, 5)) {
+    try { await page.addScriptTag({ content: await source(file) }); } catch (error) {
+      if (file !== 'contratos/shared-text-dom.js') throw error;
+    }
+  }
   await page.addScriptTag({ content: worker });
-  for (const file of files.slice(4)) await page.addScriptTag({ content: await source(file) });
+  for (const file of files.slice(5)) await page.addScriptTag({ content: await source(file) });
   await page.evaluate(() => globalThis.HhrNurseTemplatesPicker.create());
   const picker = selector => page.locator('[data-hhr-templates-ui="picker"] >> ' + selector);
   const manage = selector => page.locator('[data-hhr-templates-ui="manager"] >> ' + selector);

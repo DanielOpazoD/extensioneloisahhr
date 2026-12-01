@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/salud/health-push-ordering-runtime.js';
-import '../../../extension/salud/health-heartbeat-runtime.js';
+import '../../../extension/salud/health-worker-runtime.js';
 
 type HeartbeatRuntime = {
   create: (deps: Record<string, unknown>) => {

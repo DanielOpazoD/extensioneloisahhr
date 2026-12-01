@@ -9,7 +9,7 @@
   'use strict';
   const LIMITS = Object.freeze({ title: 80, body: 4000, count: 300 });
   const ID = /^[A-Za-z0-9_-]{8,40}$/;
-  const plain = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const plain = root.HhrSharedUtils.plain;
 
   function newId(random = root.crypto) {
     const bytes = random.getRandomValues(new Uint8Array(20));

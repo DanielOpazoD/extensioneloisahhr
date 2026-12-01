@@ -54,7 +54,7 @@
   }
   // Eloísa names its icon buttons on the svg («Enmendar», «Ver enmendados»). A caption is always
   // that native word: an action without a native name keeps its icon and gets no caption.
-  const plain = value => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const plain = globalThis.HhrSharedUtils.foldLower;
   // A tooltip this reader wrote repeats a name. It is not one.
   const ownHint = button => button.hasAttribute('data-hhr-evo-hint') && button.title === button.getAttribute('data-hhr-evo-hint');
   const nativeName = button => (button.getAttribute('aria-label') || (ownHint(button) ? '' : button.title) ||

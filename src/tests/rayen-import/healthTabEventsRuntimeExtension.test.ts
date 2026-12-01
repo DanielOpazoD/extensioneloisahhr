@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/salud/health-tab-events-runtime.js';
+import '../../../extension/salud/health-worker-runtime.js';
 
 type UpdatedListener = (
   tabId: number,

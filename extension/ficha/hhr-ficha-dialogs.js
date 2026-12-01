@@ -466,9 +466,11 @@
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const inside = new MutationObserver(later);
-  const themeChanges = new MutationObserver(records => {
+  let stopBodyWatch = null;
+  let stopThemeWatch = null;
+  const onThemeChange = records => {
     if (records.some(record => record.oldValue !== document.documentElement.getAttribute('data-hhr-ficha-theme'))) later();
-  });
+  };
   function onLocation() {
     if (location.pathname !== currentPath) {
       currentPath = location.pathname;
@@ -489,20 +491,22 @@
     const bar = modals.length && document.querySelector(select.bar);
     if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
-  const observer = new MutationObserver(records => {
+  const onBodyPortals = records => {
     const portals = records.flatMap(record => [...record.addedNodes]).filter(node => node.nodeType === 1 && node.matches('.MuiModal-root'));
     if (!portals.length && !records.some(record => record.removedNodes.length)) return;
     watchPortals();
     later();
-  });
+  };
   const onInput = event => {
     const field = event.target;
     if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) set(counterHost(field), 'data-hhr-chars', count(field));
   };
   function dispose() {
-    observer.disconnect();
+    stopBodyWatch?.();
+    stopBodyWatch = null;
     inside.disconnect();
-    themeChanges.disconnect();
+    stopThemeWatch?.();
+    stopThemeWatch = null;
     if (document.documentElement.dataset[OWNER] === token) {
       signatureMarks.clear();
       researchMarks.clear();
@@ -523,8 +527,8 @@
     document.documentElement.dataset[OWNER] = token;
     document.body.append(notice);
     markIntents();
-    observer.observe(document.body, { childList: true });
-    themeChanges.observe(document.documentElement, { attributes:true, attributeFilter:['data-hhr-ficha-theme'], attributeOldValue:true });
+    stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyPortals);
+    stopThemeWatch = globalThis.HhrDomObserverHub.watchRootAttribute('data-hhr-ficha-theme', onThemeChange);
     watchPortals();
     document.addEventListener('input', onInput, true);
     document.addEventListener('click', onFlowClick, true);

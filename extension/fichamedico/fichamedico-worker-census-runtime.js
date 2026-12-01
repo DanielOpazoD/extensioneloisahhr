@@ -27,11 +27,7 @@
   ].join('|'));
   const SESSION_ERROR_RE = /vencio|no esta disponible|inicia sesion|sin sesion|no hay una pestana|generacion anterior|version anterior/;
 
-  const normalize = value =>
-    String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
+  const normalize = value => root.HhrSharedUtils.stripAccents(value).toLowerCase();
 
   const detailOf = message => {
     const raw = String(message || '');

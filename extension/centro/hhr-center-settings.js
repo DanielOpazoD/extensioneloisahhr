@@ -5,9 +5,7 @@
     const input = document.querySelector('#hhr-prescription-print-modal [data-setting="handoff"]');
     if (input) input.checked = globalThis.HhrNursingHandoffPreference.get();
   };
-  new MutationObserver(syncHandoffCheckbox).observe(document.documentElement, {
-    attributes: true, attributeFilter: ['data-hhr-handoff-enabled'],
-  });
+  globalThis.HhrDomObserverHub.watchRootAttribute('data-hhr-handoff-enabled', syncHandoffCheckbox);
   // Chrome does not update an unpacked extension. Say which version runs and whether a later one is published.
   const guide = 'https://github.com/DanielOpazoD/extensioneloisahhr/blob/main/docs/instalacion/README.md#actualizar-una-instalaci%C3%B3n-existente';
   const showRelease = line => {

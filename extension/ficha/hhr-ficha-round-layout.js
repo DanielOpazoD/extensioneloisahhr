@@ -57,7 +57,7 @@
   // While a section loads, Eloísa draws a card in its place: its title and grey bars (read 26-11-2026).
   // It stands for the section in the round, so the page is laid out before its data arrives and
   // each section then appears where it is read.
-  const plain = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const plain = globalThis.HhrSharedUtils.plain;
   function stand(main, ...titles) {
     for (const bar of main.querySelectorAll('.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child')) {
       const body = bar.parentElement, card = body.parentElement;

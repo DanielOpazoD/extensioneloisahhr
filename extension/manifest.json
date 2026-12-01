@@ -199,6 +199,7 @@
         "https://fichamedico.rayensalud.cl/*"
       ],
       "js": [
+        "contratos/shared-text-dom.js",
         "contratos/eloisa-map.js",
         "listas/hhr-worklist-print-column.js",
         "listas/hhr-nursing-novelty.js",
@@ -248,7 +249,9 @@
       ],
       "js": [
         "contratos/message-contract.js",
+        "contratos/shared-text-dom.js",
         "contratos/eloisa-map.js",
+        "ficha/hhr-dom-observer-hub.js",
         "salud/health-push-ordering-runtime.js",
         "centro/hhr-ui.js",
         "listas/hhr-favorite-links.js",

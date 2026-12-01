@@ -80,6 +80,7 @@ const createAbortHarness = (
   });
 
   for (const file of [
+    'contratos/shared-text-dom.js',
     'fichamedico/fichamedico-isolation-normalization.js',
     'fichamedico/fichamedico-diagnosis-coding.js',
     'fichamedico/fichamedico-normalization.js',

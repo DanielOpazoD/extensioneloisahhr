@@ -17,7 +17,7 @@
     ['horas', 'hours'], ['dias', 'days'], ['edad', 'age']]);
   // What a click copies, and what it says it copies.
   const COPIED = new Map([['run', 'Copiar RUN'], ['id', 'Copiar identificación']]);
-  const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  const plain = globalThis.HhrSharedUtils.foldLower;
   const valueOf = span => String(span?.textContent || '').replace(/^\s*:\s*/, '').trim();
   const unit = (number, singular, plural) => number + ' ' + (number === 1 ? singular : plural);
 

@@ -5,11 +5,7 @@
     'H1C1', 'H1C2', 'H2C1', 'H2C2', 'H3C1', 'H3C2',
     'H4C1', 'H4C2', 'H5C1', 'H5C2', 'H6C1', 'H6C2',
   ]);
-  const normalize = value => String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
+  const normalize = root.HhrSharedUtils.alnumUpper;
 
   const bedIdFromLabel = value => {
     const normalized = normalize(value).replace(/^CMA/, '').replace(/^CAMA/, '');

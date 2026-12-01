@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
-import '../../../extension/salud/runtime-generation-recovery.js';
 import '../../../extension/salud/runtime-generation.js';
 import '../../../extension/salud/bridge-generation-main.js';
 

@@ -16,7 +16,7 @@
     dialog,
     session,
     insertedReceipt,
-    scheduled = false,
+    stopWatch = null,
     persistedRevision = 0;
 
   const make = (tag, text) => {
@@ -761,24 +761,14 @@
     launcher.update(inserted);
   }
 
-  const observer = new MutationObserver(() => {
-    if (!enabled || scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      refresh();
-    });
-  });
-
   function display(on) {
     enabled = on === true;
-    observer.disconnect();
+    stopWatch?.();
+    stopWatch = null;
     if (enabled) {
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['open', 'hidden', 'aria-hidden', 'inert'],
+      stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (enabled) refresh(); }, {
+        attributes: ['open', 'hidden', 'aria-hidden', 'inert'],
+        coalesce: 'raf',
       });
     }
     refresh();

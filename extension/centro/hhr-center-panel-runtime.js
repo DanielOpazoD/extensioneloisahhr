@@ -143,14 +143,13 @@
       preferences.save({ width });
     });
     const unsubscribe = preferences.subscribe(current => { width = current.width; apply(); });
-    const removalObserver = new MutationObserver(() => { if (!root.isConnected) dispose(); });
-    removalObserver.observe(document.body, { childList: true });
+    const stopRemoval = globalThis.HhrDomObserverHub.watchBodyChildren(() => { if (!root.isConnected) dispose(); });
     const dispose = () => {
       disposed = true;
       releaseSpace();
       unsubscribe();
       identityObserver.disconnect();
-      removalObserver.disconnect();
+      stopRemoval();
       document.removeEventListener('pointerdown', closeOutsideView, true);
       document.removeEventListener('focusin', closeOutsideView, true);
       window.removeEventListener('resize', apply);

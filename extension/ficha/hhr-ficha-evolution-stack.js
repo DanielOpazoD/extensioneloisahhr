@@ -6,7 +6,7 @@
   const DAYS = 14, MOST = 8;
   const MEDICAL = /^m[eé]dic/i, NURSING = /enfermer/i;
   const roleWord = role => MEDICAL.test(role) ? 'Médico' : NURSING.test(role) ? 'Enfermería' : String(role || '').replace(/\([oa]\)/gi, '').trim();
-  const plain = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const plain = globalThis.HhrSharedUtils.plain;
 
   /** Keep the current note first, then the latest from the other profession and the earlier notes. */
   function choose(notes, { nursing, primary = null }) {

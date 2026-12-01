@@ -127,7 +127,7 @@
     submit(button.closest(select.dialogPaper));
   }, true);
   function start() {
-    new MutationObserver(soon).observe(document.body, { childList: true });
+    globalThis.HhrDomObserverHub.watchBodyChildren(soon);
     scan();
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });

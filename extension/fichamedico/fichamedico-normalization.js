@@ -89,12 +89,7 @@
     const id = canonicalIdentifier(value);
     return /[A-ZÁÉÍÓÚÜÑ]/i.test(id) && !/^\d+K$/.test(id);
   };
-  const foldedLabel = value =>
-    text(value)
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, ' ')
-      .toLowerCase();
+  const foldedLabel = globalThis.HhrSharedUtils.plain;
   // Verified against Eloísa PrefferedPeridentEnum: 2 = CL_RUN; 3 = OTRO_NUMERO_IDENTIFICADOR,
   // 9 = NUMERO_PASAPORTE, 10 = NUMERO_DOCUMENTO_IDENTIFICADOR_PAIS_ORIGEN, 11 = NUMERO_IDENTIFICADOR_FONASA.
   // Maternal/auxiliary types (1=NN, 4=RUN responsable, 5=Otro responsable, 6=Ficha, 7=RYF, 8=Folio parto)

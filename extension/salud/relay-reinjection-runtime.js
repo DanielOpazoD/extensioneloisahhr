@@ -1,13 +1,349 @@
-/** Session policy for bounded relay reinjection operations. */
+/** Bounded, manifest-verified relay reinjection, verification, session serialization, and tab recovery. */
 (function (root) {
   'use strict';
-  const create = ({
-    chromeApi, withTimeout, timeoutMs,
-    onReinjected, log = (...args) => console.warn(...args),
-  }) => {
-    const operations = root.HhrRelayReinjectionOperations.create({
-      chromeApi, withTimeout, timeoutMs, log,
+
+  const STORAGE_KEY = 'hhrRelaysInjectedForSessionV1';
+
+  const RELAYS = Object.freeze({
+    'contenido/content-hhr.js': Object.freeze({
+      ready: 'hhr',
+      isolated: Object.freeze([
+        'contratos/message-contract.js',
+        'contratos/hhr-origin-policy.js',
+        'salud/bridge-generation.js',
+        'salud/health-push-ordering-runtime.js',
+        'contenido/content-hhr-sync-bundle.js',
+        'contenido/content-hhr-connection-repair.js',
+        'salud/health-request-runtime.js',
+        'contenido/content-hhr.js',
+        'contenido/content-hhr-patient-flow.js',
+        'contenido/content-hhr-epicrisis.js',
+        'contenido/content-hhr-audit-documents.js',
+        'contenido/content-hhr-patient-documents.js',
+        'contenido/content-hhr-statistical-discharge.js',
+        'contenido/content-hhr-statistical-evidence.js',
+        'contenido/content-hhr-syslab.js',
+        'clinico/clinical-checklist-hhr.js',
+      ]),
+    }),
+    'contenido/content-fichamedico.js': Object.freeze({
+      ready: 'fichamedico',
+      companionFile: 'contenido/content-prescription-print.js',
+      companionRequires: Object.freeze(['centro/hhr-prescription-ui-lifecycle.js']),
+      main: Object.freeze([
+        'contratos/shared-text-dom.js',
+        'contratos/eloisa-map.js',
+        'fichamedico/fichamedico-isolation-normalization.js',
+        'fichamedico/fichamedico-treating-physician-dom.js',
+        'fichamedico/fichamedico-treating-physician-sources.js',
+        'fichamedico/fichamedico-treating-physician-normalization.js',
+        'fichamedico/fichamedico-diagnosis-coding.js',
+        'fichamedico/fichamedico-normalization.js',
+        'contratos/clinical-read-error-contract.js',
+        'fichamedico/fichamedico-read-resilience.js',
+        'fichamedico/fichamedico-capture-cache.js',
+        'fichamedico/fichamedico-census-runtime.js',
+        'salud/bridge-generation-main.js',
+        'salud/connection-relay-recovery.js',
+        'fichamedico/inject-fichamedico.js',
+        'ficha/hhr-ficha-signature-main.js',
+      ]),
+      isolated: Object.freeze([
+        'contratos/message-contract.js',
+        'salud/bridge-generation.js',
+        'contenido/content-fichamedico.js',
+      ]),
+    }),
+    'contenido/content-gestioncamas.js': Object.freeze({
+      ready: 'gestioncamas',
+      main: Object.freeze([
+        'salud/bridge-generation-main.js',
+        'salud/connection-relay-recovery.js',
+        'gestion-camas/inject-gestioncamas.js',
+      ]),
+      isolated: Object.freeze([
+        'contratos/message-contract.js',
+        'salud/bridge-generation.js',
+        'gestion-camas/gestion-camas-bridge-health.js',
+        'salud/health-push-ordering-runtime.js',
+        'salud/hhr-connection-action-model.js',
+        'salud/hhr-connection-presentation.js',
+        'gestion-camas/gestion-camas-connection-indicator.js',
+        'gestion-camas/gestion-camas-connection-indicator-bootstrap.js',
+        'contenido/content-gestioncamas.js',
+      ]),
+    }),
+    'syslab/syslab-bridge.js': Object.freeze({
+      ready: null,
+      allFrames: true,
+      isolated: Object.freeze([
+        'syslab/lab-result-parser.js',
+        'syslab/lab-viewer.js',
+        'syslab/syslab-network-probe.js',
+        'syslab/syslab-bridge.js',
+      ]),
+    }),
+  });
+
+  const RESTORED_RELAY_FILES = Object.freeze([
+    'contenido/content-fichamedico.js',
+    'contenido/content-gestioncamas.js',
+    'contenido/content-hhr.js',
+  ]);
+
+  const matchesPattern = (url, pattern) => root.HhrAppOrigins.matchesPattern(url, pattern);
+
+  const createManifestResolver = chromeApi => {
+    const entryFor = (requiredFile, world) =>
+      (chromeApi.runtime.getManifest().content_scripts || []).find(entry =>
+        (world === 'MAIN' ? entry.world === 'MAIN' : entry.world !== 'MAIN') &&
+        Array.isArray(entry.js) && entry.js.includes(requiredFile)
+      );
+    const resolveRelay = requiredFile => {
+      const config = RELAYS[requiredFile];
+      const isolatedEntry = entryFor(requiredFile, 'ISOLATED');
+      if (!config || !isolatedEntry) return null;
+      const definition = { main: [], ...config };
+      if (!definition.isolated.every(file => isolatedEntry.js.includes(file))) return null;
+      const mainEntry = definition.main.length ? entryFor(definition.main.at(-1), 'MAIN') : null;
+      if (
+        definition.main.length &&
+        (!mainEntry || !definition.main.every(file => mainEntry.js.includes(file)))
+      ) return null;
+      const companionEntry = definition.companionFile
+        ? entryFor(definition.companionFile, 'ISOLATED')
+        : null;
+      if (
+        definition.companionFile &&
+        (!companionEntry || definition.companionRequires?.some(file => !companionEntry.js.includes(file)))
+      ) return null;
+      return { definition, isolatedEntry, companionEntry };
+    };
+    return { requiredFiles: Object.keys(RELAYS), resolveRelay };
+  };
+
+  const createOperations = ({ chromeApi, withTimeout, timeoutMs, log, requiredFiles, resolveRelay }) => {
+    const inject = (injection, message) => withTimeout(
+      chromeApi.scripting.executeScript(injection),
+      timeoutMs,
+      message
+    );
+
+    const verifyRelay = async (tabId, requiredFile, relay) => {
+      if (requiredFile === 'syslab/syslab-bridge.js') {
+        const frames = await withTimeout(chromeApi.scripting.executeScript({
+          target: { tabId, allFrames: true },
+          func: () => location.href,
+        }), timeoutMs, 'No se pudieron enumerar los marcos de Syslab.');
+        const targets = Array.isArray(frames) ? frames.filter(frame =>
+          Number.isInteger(frame.frameId) && (relay.isolatedEntry.matches || [])
+            .some(pattern => matchesPattern(frame.result, pattern))
+        ) : [];
+        if (!targets.length) return false;
+        const statuses = await Promise.all(targets.map(frame => withTimeout(
+          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_SYSLAB_STATUS' }, { frameId: frame.frameId }),
+          timeoutMs,
+          'Un marco de Syslab no confirmó su receptor.'
+        )));
+        return statuses.every(status => status?.ok === true && Boolean(status.bridgeId));
+      }
+      const response = await withTimeout(
+        chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_RELAY_PING' }),
+        timeoutMs,
+        'El relé no confirmó su receptor.'
+      );
+      return response?.relayReady === relay.definition.ready;
+    };
+
+    const verifyPresentation = async (tabId, requiredFile, relay) => {
+      if (relay.companionEntry) {
+        const ui = await withTimeout(
+          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_FICHA_UI_PING' }),
+          timeoutMs,
+          'La interfaz de Ficha Médico no confirmó su conexión.'
+        );
+        if (ui?.uiReady !== true || ui.uiBuildVersion !== chromeApi.runtime.getManifest().version) {
+          return false;
+        }
+        const main = await withTimeout(
+          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_MAIN_PING' }),
+          timeoutMs,
+          'El lector interno de Ficha Médico no confirmó su conexión.'
+        );
+        if (main?.reason === 'incompatible_reader' || main?.reason === 'unverified_reader') {
+          return main.reason;
+        }
+        return main?.mainReady === true;
+      }
+      if (requiredFile === 'contenido/content-gestioncamas.js') {
+        const indicator = await withTimeout(
+          chromeApi.tabs.sendMessage(tabId, { type: 'RAYEN_EXTENSION_INDICATOR_PING' }),
+          timeoutMs,
+          'El indicador de Camas no confirmó su conexión.'
+        );
+        return indicator?.indicatorReady === true;
+      }
+      return true;
+    };
+
+    const injectRelay = async (relay, tabId, requiredFile) => {
+      if (relay.definition.main.length) {
+        await inject({
+          target: { tabId, allFrames: false },
+          world: 'MAIN',
+          files: relay.definition.main,
+        }, 'La reinyección MAIN excedió el tiempo esperado.');
+      }
+      await inject({
+        target: { tabId, allFrames: relay.definition.allFrames === true },
+        files: relay.definition.isolated,
+      }, 'La reinyección ISOLATED excedió el tiempo esperado.');
+      if (relay.companionEntry) {
+        await inject({
+          target: { tabId, allFrames: false },
+          files: relay.companionEntry.js,
+        }, 'La interfaz de Ficha Médico excedió el tiempo esperado.');
+      }
+      if (!await verifyRelay(tabId, requiredFile, relay)) throw new Error('relay_not_ready');
+      if (await verifyPresentation(tabId, requiredFile, relay) !== true) {
+        throw new Error('presentation_not_ready');
+      }
+    };
+
+    const reinjectTab = async ({ tabId, requiredFile }) => {
+      const normalizedTabId = Number(tabId);
+      if (!Number.isInteger(normalizedTabId) || !requiredFile) {
+        return { injected: false, reason: 'invalid_target' };
+      }
+      const relay = resolveRelay(requiredFile);
+      if (!relay) return { injected: false, reason: 'manifest_entry_missing' };
+      try {
+        const tab = await withTimeout(
+          chromeApi.tabs.get(normalizedTabId),
+          timeoutMs,
+          'No se pudo revalidar la pestaña.'
+        );
+        if (!(relay.isolatedEntry.matches || []).some(pattern => matchesPattern(tab && tab.url, pattern))) {
+          return { injected: false, reason: 'tab_url_mismatch' };
+        }
+        await injectRelay(relay, normalizedTabId, requiredFile);
+        return { injected: true };
+      } catch (error) {
+        log('[HHR] No se pudo reparar el relé de la pestaña:', error);
+        return { injected: false, reason: 'injection_failed' };
+      }
+    };
+
+    const verifyOrReinject = async (tab, requiredFile, relay) => {
+      try {
+        if (await verifyRelay(tab.id, requiredFile, relay)) {
+          const presentation = await verifyPresentation(tab.id, requiredFile, relay);
+          if (presentation === true) return { injected: false, healthy: true };
+          if (presentation === 'incompatible_reader' || presentation === 'unverified_reader') {
+            return { injected: false, healthy: false, reason: presentation };
+          }
+        }
+      } catch (_error) {
+        // A missing/invalidated receiver is expected after an extension reload.
+      }
+      return reinjectTab({ tabId: tab.id, requiredFile });
+    };
+
+    const reinjectMatching = async requiredFile => {
+      let injectedTabs = 0;
+      let failedTabs = 0;
+      const relay = resolveRelay(requiredFile);
+      if (!relay) return { injectedTabs, failedTabs: 1, complete: false };
+      let tabs;
+      try {
+        tabs = await withTimeout(
+          chromeApi.tabs.query({ url: relay.isolatedEntry.matches || [] }),
+          timeoutMs,
+          'No se pudieron enumerar las pestañas.'
+        );
+      } catch (error) {
+        log('[HHR] No se pudieron enumerar pestañas para re-inyección:', error);
+        return { injectedTabs, failedTabs: 1, complete: false };
+      }
+      for (const tab of tabs) {
+        if (!(relay.isolatedEntry.matches || []).some(pattern => matchesPattern(tab.url, pattern))) continue;
+        const result = await reinjectTab({ tabId: tab.id, requiredFile });
+        if (result.injected) injectedTabs += 1;
+        else failedTabs += 1;
+      }
+      return { injectedTabs, failedTabs, complete: failedTabs === 0 };
+    };
+
+    const reinjectRelays = async () => {
+      const results = await Promise.all(requiredFiles.map(reinjectMatching));
+      const injectedTabs = results.reduce((total, result) => total + result.injectedTabs, 0);
+      const failedTabs = results.reduce((total, result) => total + result.failedTabs, 0);
+      return { injectedTabs, failedTabs, complete: failedTabs === 0 };
+    };
+
+    const repairMissingRelays = async requiredRelayFile => {
+      const files = requiredRelayFile ? [requiredRelayFile] : requiredFiles;
+      const results = await Promise.all(files.map(async requiredFile => {
+        const relay = resolveRelay(requiredFile);
+        if (!relay) return { injectedTabs: 0, failedTabs: 1 };
+        let tabs;
+        try {
+          tabs = await withTimeout(
+            chromeApi.tabs.query({ url: relay.isolatedEntry.matches || [] }),
+            timeoutMs,
+            'No se pudieron enumerar las pestañas para verificar los relés.'
+          );
+        } catch (error) {
+          log('[HHR] No se pudieron verificar pestañas del relé:', error);
+          return { injectedTabs: 0, failedTabs: 1 };
+        }
+        const checks = await Promise.all(tabs.map(tab => verifyOrReinject(tab, requiredFile, relay)));
+        return {
+          injectedTabs: checks.filter(result => result.injected).length,
+          failedTabs: checks.filter(result => !result.injected && !result.healthy).length,
+        };
+      }));
+      const injectedTabs = results.reduce((total, result) => total + result.injectedTabs, 0);
+      const failedTabs = results.reduce((total, result) => total + result.failedTabs, 0);
+      return { injectedTabs, failedTabs, complete: failedTabs === 0 };
+    };
+
+    const repairActivatedTab = async tabId => {
+      let tab;
+      try {
+        tab = await withTimeout(chromeApi.tabs.get(tabId), timeoutMs, 'No se pudo revalidar la pestaña activa.');
+      } catch (_error) {
+        return { injected: false, reason: 'tab_unavailable' };
+      }
+      for (const requiredFile of requiredFiles) {
+        const relay = resolveRelay(requiredFile);
+        if (!relay) continue;
+        if ((relay.isolatedEntry.matches || []).some(pattern => matchesPattern(tab?.url, pattern))) {
+          return verifyOrReinject(tab, requiredFile, relay);
+        }
+      }
+      return { injected: false, healthy: true };
+    };
+
+    return Object.freeze({
+      reinjectMatching,
+      reinjectTab,
+      reinjectRelays,
+      repairMissingRelays,
+      repairActivatedTab,
     });
+  };
+
+  const create = ({
+    chromeApi,
+    withTimeout,
+    timeoutMs,
+    onReinjected,
+    log = (...args) => console.warn(...args),
+  }) => {
+    const { requiredFiles, resolveRelay } = createManifestResolver(chromeApi);
+    const operations = createOperations({ chromeApi, withTimeout, timeoutMs, log, requiredFiles, resolveRelay });
+
     const notify = count => {
       if (typeof onReinjected !== 'function') return;
       try {
@@ -18,6 +354,7 @@
         log('[HHR] El aviso post-reinyección falló:', error);
       }
     };
+
     const reinjectTab = async target => {
       const result = await operations.reinjectTab(target);
       if (result.injected) notify(1);
@@ -31,12 +368,63 @@
     const reinjectRelays = () => runAndNotify(() => operations.reinjectRelays());
     const reinjectRelay = requiredFile => runAndNotify(() => operations.reinjectMatching(requiredFile));
     const repairMissingRelay = requiredFile => runAndNotify(() => operations.repairMissingRelays(requiredFile));
-    const { ensureReinjected, whenIdle } = root.HhrRelayReinjectionSession.create({
-      chromeApi, operations, reinjectRelays, notify, log,
-    });
-    const tabEvents = root.HhrRelayReinjectionTabEvents.create({
-      chromeApi, operations, whenIdle, notify, log,
-    });
+
+    // Session policy: serialize startup/update repairs without trusting a stale session marker.
+    let pending = null;
+    let forcedPending = null;
+    const saveSession = (session, value) => session.set({ [STORAGE_KEY]: value }).catch(error =>
+      log('[HHR] No se pudo registrar la re-inyección de esta sesión:', error)
+    );
+    const ensureReinjected = ({ force = false } = {}) => {
+      if (pending) {
+        if (!force) return pending;
+        // An update/reload must not be swallowed by the in-flight startup check.
+        if (!forcedPending) {
+          forcedPending = pending.then(() => ensureReinjected({ force: true }))
+            .finally(() => { forcedPending = null; });
+        }
+        return forcedPending;
+      }
+      pending = (async () => {
+        const session = chromeApi.storage?.session;
+        const version = String(chromeApi.runtime.getManifest().version || 'unknown');
+        if (!force && session) {
+          const stored = await session.get(STORAGE_KEY).catch(() => ({}));
+          const previous = stored?.[STORAGE_KEY];
+          if (previous === version || previous?.attempted === version) {
+            const checked = await operations.repairMissingRelays();
+            if (checked.injectedTabs) notify(checked.injectedTabs);
+            if (checked.complete && previous !== version) await saveSession(session, version);
+            return { ...checked, skipped: checked.injectedTabs === 0 && checked.complete };
+          }
+        }
+        const result = await reinjectRelays();
+        if (session) await saveSession(session, result.complete ? version : { attempted: version });
+        return { ...result, skipped: false };
+      })().finally(() => { pending = null; });
+      return pending;
+    };
+    const whenIdle = async () => {
+      const running = forcedPending || pending;
+      if (running) await running.catch(() => {});
+    };
+
+    // Tab lifecycle recovery: repair restored HHR/Eloísa tabs after the first MV3 startup scan.
+    const restoredPatterns = RESTORED_RELAY_FILES
+      .flatMap(file => resolveRelay(file)?.isolatedEntry.matches || []);
+    const pendingTabs = new Map();
+    const repairActivatedTab = tabId => {
+      if (pendingTabs.has(tabId)) return pendingTabs.get(tabId);
+      const task = (async () => {
+        await whenIdle();
+        const result = await operations.repairActivatedTab(tabId);
+        if (result.injected) notify(1);
+        return result;
+      })().finally(() => pendingTabs.delete(tabId));
+      pendingTabs.set(tabId, task);
+      return task;
+    };
+
     const start = () => {
       if (!chromeApi.scripting || !chromeApi.runtime.onInstalled) return false;
       const verifyOpenTabs = (reason, options) => {
@@ -45,13 +433,34 @@
         );
       };
       chromeApi.runtime.onInstalled.addListener(() => verifyOpenTabs('actualizar', { force: true }));
-      // Restored tabs may appear after onStartup; tabEvents repairs them on load completion.
+      // Restored tabs may appear after onStartup; tab listeners repair them on load completion.
       chromeApi.runtime.onStartup?.addListener(() => verifyOpenTabs('iniciar Chrome'));
-      tabEvents.start();
+      chromeApi.tabs?.onActivated?.addListener(({ tabId }) => {
+        void repairActivatedTab(tabId).catch(error =>
+          log('[HHR] No se pudo verificar la pestaña activa:', error)
+        );
+      });
+      chromeApi.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+        if (changeInfo?.status !== 'complete' ||
+            !restoredPatterns.some(pattern => matchesPattern(tab?.url, pattern))) return;
+        void repairActivatedTab(tabId).catch(error =>
+          log('[HHR] No se pudo verificar la pestaña restaurada:', error)
+        );
+      });
       verifyOpenTabs('despertar el worker');
       return true;
     };
-    return { start, repairMissingRelay, reinjectRelay, reinjectRelays, reinjectTab, ensureReinjected, repairActivatedTab: tabEvents.repairTab };
+
+    return {
+      start,
+      repairMissingRelay,
+      reinjectRelay,
+      reinjectRelays,
+      reinjectTab,
+      ensureReinjected,
+      repairActivatedTab,
+    };
   };
-  root.HhrRelayReinjectionRuntime = { create, STORAGE_KEY: root.HhrRelayReinjectionSession.STORAGE_KEY };
+
+  root.HhrRelayReinjectionRuntime = Object.freeze({ create, STORAGE_KEY });
 })(typeof self !== 'undefined' ? self : globalThis);

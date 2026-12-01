@@ -1,8 +1,7 @@
 /** A read-only summary of the measurements already present in the native table. */
 (() => {
   'use strict';
-  const clean = value => value.trim().replace(/\s+/g, ' ');
-  const key = value => clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const { collapseSpace: clean, plain: key } = globalThis.HhrSharedUtils;
   // Names used by both medical and nursing cards, and by the native detail table.
   const signs = [
     ['PA','Presión arterial',['PA'],['Presión']],

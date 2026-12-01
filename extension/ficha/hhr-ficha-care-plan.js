@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const attribute = 'data-hhr-plan';
-  const plain = value => (value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const plain = globalThis.HhrSharedUtils.plain;
   // The name Eloísa gives a button: on the button or, as in the scheduling tools, on its icon.
   // A tooltip this reader wrote is not a name of Eloísa's.
   const nativeName = (button, ownTitle) => (button.getAttribute('aria-label') || (ownTitle ? '' : button.title) ||
