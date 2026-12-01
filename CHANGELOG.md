@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.325
+
+- El detalle del paciente empieza por nombre, identificador y edad. Hospitalización reúne diagnóstico y cama. Contacto resume en una línea los dos teléfonos vacíos.
+- Evolución y «Ver evoluciones» muestran una cabecera por día de Rapa Nui y ordenan las atenciones por hora. Cada firma conserva profesión y autor.
+- Entrega de turno y Alertas tienen una acción «Agregar» de texto con foco visible. Una entrega vacía ocupa una línea y la observación de visita queda junto al interruptor.
+- Procedimientos alinea al primer renglón los datos de cada fila. En Fármacos, la dosis y su unidad permanecen juntas al ajustar el ancho.
+- Las listas ordenadas por cama muestran una separación al cambiar de sector. Al ordenar por estadía desaparece la separación.
+
 ## 0.48.324
 
 - Evolución conserva una altura mínima de lectura cuando faltan entregas de turno o alertas. El botón circular «+» abre una nota nueva desde la esquina inferior derecha.

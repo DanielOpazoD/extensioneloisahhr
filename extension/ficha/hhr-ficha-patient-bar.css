@@ -141,7 +141,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
       [data-hhr-detail-row="name"] {
         order:-2; display:block; padding:0 32px 3px 0;
         > :first-child { display:none; }
-        > :last-child { font-size:1.125rem; line-height:1.3; font-weight:650; }
+        > :last-child { font-size:1.125rem; line-height:1.3; font-weight:650; text-wrap:balance; }
       }
       :is([data-hhr-detail-row="id"],[data-hhr-detail-row="age"]) {
         order:-1; grid-column:auto; display:flex; flex-flow:row wrap; align-items:baseline; gap:0 4px; padding-inline-end:12px;

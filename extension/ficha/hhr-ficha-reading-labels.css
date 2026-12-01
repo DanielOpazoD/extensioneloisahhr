@@ -245,6 +245,7 @@
   html[data-hhr-ficha-theme="compact"] #shiftChangeObservation[data-hhr-empty-handoff] {
     --hhr-ficha-summary-heading:max(36px,var(--hhr-entry-target,32px));
     > .MuiCardHeader-root { padding-block:2px; }
+    .MuiCardHeader-content { margin-block-start:max(0px,calc(44px - var(--hhr-ficha-summary-heading))); }
   }
 }
 @media screen and (any-pointer:coarse) {
