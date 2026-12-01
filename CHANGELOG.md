@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.337
+
+- Agrega el botón **«Copiar diagnóstico técnico»** en el popup (`extension-status.html`) respaldado por una lista blanca estricta sin datos clínicos (0 PHI) (`estado/extension-diagnostic-snapshot.js` + ruta `RAYEN_EXTENSION_DIAGNOSTIC_REQUEST` restringida exclusivamente a páginas propias de la extensión): incluye versión, identificador del paquete, protocolo, generación del worker, estado resumido de Ficha Médico/Camas/HHR, contadores de `syslab-offscreen` y modo/duración/código del último censo.
+- Poda quirúrgicamente `ficha/hhr-ficha-themes.css` reemplazando 35 selectores `:has()` costosos (incluyendo la cadena de 9 `:has()` en tablas de prescripciones) por marcas estructurales O(1) en `hhr-ficha-round-layout.js` y `hhr-ficha-reading-surfaces.js`: `:has()` baja de 58 a 23 (-60 %), `!important` de 177 a 151 (-15 %), líneas anchas de 28 a 1 (-96 %) y largo de 925 a 854 líneas, con las 13 capturas visuales en Chromium sin regresión.
+- Registra `HhrExtensionDiagnosticSnapshotApi` en `contracts/extension-contracts.d.ts` y `check:contracts` (9 interfaces / 65 miembros / 78 rutas del worker).
+
 ## 0.48.336
 
 - Carga bajo demanda los 21 módulos del modal de Centro HHR (`contratos/center-bundle-contract.js` + ruta `RAYEN_LOAD_CENTER_BUNDLE` validada por origen estricto `https://fichamedico.rayensalud.cl`), reduciendo en ~298 KB la carga inicial de JS (`1.165 KB → 867 KB`) y evitando inyectar los 64 KB de CSS del modal en `<head>` mientras el usuario no abra Centro HHR.
