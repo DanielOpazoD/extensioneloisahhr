@@ -66,7 +66,7 @@ const pencil = [
   ['Signos vitales','SV'], ['Evolución','EV'],
 ];
 
-async function addPencilFixture(page) {
+async function addPencilFixture(page, evolutionName) {
   await page.addStyleTag({content:`
     .fixture-pencil-shade { position:fixed; inset:0; z-index:1050; background:rgb(0 0 0 / 48%); transition:opacity 275ms; }
     .fixture-pencil-shade[data-closed] { pointer-events:none; }
@@ -79,12 +79,16 @@ async function addPencilFixture(page) {
     .fixture-pencil .MuiSpeedDialAction-staticTooltipLabel { position:absolute; inset-inline-end:100%; white-space:nowrap; font-size:14px;
       padding:6px 12px; background:white; color:#555; border-radius:4px; box-shadow:0 2px 2px #0003; }
     .fixture-pencil .MuiSpeedDialAction-fab { pointer-events:auto; margin:3px 0 3px 10px; inline-size:40px; block-size:40px; border-radius:50%;
-      background:#ff792d; color:white; box-shadow:0 2px 4px #0004; }`});
+      background:#ff792d; color:white; box-shadow:0 2px 4px #0004; }
+    .fixture-pencil .MuiFab-root.MuiFab-sizeSmall { max-width:40px; }
+    .fixture-pencil .MuiFab-root.MuiFab-sizeSmall:hover { background:#dcefe7; }`});
   await page.evaluate(labels => {
     const html = labels.map(([name, short], index) => {
-      const id = 'summarybuttonform-action-' + index + '-label';
-      return `<span class="MuiSpeedDialAction-staticTooltip"><span id="${id}" class="MuiSpeedDialAction-staticTooltipLabel">${name}</span>
-        <button type="button" tabindex="-1" class="MuiSpeedDialAction-fab" role="menuitem" aria-labelledby="${id}">
+      const actionId = 'summarybuttonform-action-' + index;
+      return `<span id="${actionId}" class="MuiSpeedDialAction-staticTooltip">
+        <span id="${actionId}-label" class="MuiSpeedDialAction-staticTooltipLabel">${name}</span>
+        <button type="button" tabindex="-1" class="MuiFab-root MuiFab-sizeSmall MuiSpeedDialAction-fab"
+          role="menuitem" aria-labelledby="${actionId}-label">
         <span class="MuiAvatar-root">${short}</span></button></span>`;
     }).join('');
     const main = document.querySelector('main');
@@ -112,6 +116,14 @@ async function addPencilFixture(page) {
     for (const item of items) item.onclick = () => {
       window.fixturePencilAction = document.getElementById(item.getAttribute('aria-labelledby')).textContent;
       toggle(false);
+      if (window.fixtureWrite && /^(Evolución|Valoración)$/.test(window.fixturePencilAction)) {
+        const dialog = document.createElement('dialog');
+        dialog.setAttribute('aria-label', window.fixturePencilAction);
+        dialog.append(document.createElement('textarea'));
+        dialog.addEventListener('close', () => dialog.remove());
+        document.body.append(dialog);
+        dialog.showModal();
+      }
     };
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape') { toggle(false); trigger.focus(); }
@@ -125,12 +137,16 @@ async function addPencilFixture(page) {
     const bar = document.getElementById('hhr-clinical-operations-bar');
     bar.removeAttribute('aria-hidden');
     bar.append(Object.assign(document.createElement('button'), {textContent:'Centro HHR'}));
-  }, pencil);
+  }, pencil.map(([label, abbreviation]) => [label === 'Evolución' ? evolutionName : label, abbreviation]));
 }
 
 async function capturePencil(browser, assets, directory) {
   for (const [width, height] of [[1440,900], [390,380]]) {
     const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:1});
+    const evolutionName = width === 1440 ? 'Evolución' : 'Valoración';
+    const route = width === 1440 ? 'encounter-list' : 'encounter-list-nurse';
+    await page.route('https://fichamedico.rayensalud.cl/**', request => request.fulfill({body:''}));
+    await page.goto('https://fichamedico.rayensalud.cl/dashboard/' + route + '/1');
     await page.setContent(summaryPage());
     await page.evaluate(() => {
       const card = document.getElementById('evolution'), body = card.querySelector('.MuiCardContent-root');
@@ -140,14 +156,43 @@ async function capturePencil(browser, assets, directory) {
       card.querySelector('.MuiCardHeader-action').append(alternate);
       body.querySelector('.MuiTypography-caption').textContent = 'Evolución: texto escrito en una nota ficticia.';
     });
-    await addPencilFixture(page);
+    await addPencilFixture(page, evolutionName);
     await mountFicha(page, assets, {});
     await settle(page);
+    const note = page.locator('#evolution');
+    if (revision === 'WORKTREE') {
+      const shortcut = page.getByRole('button', {name:'Nueva evolución', exact:true});
+      await note.evaluate(card => card.scrollIntoView({block:'end'}));
+      await shortcut.waitFor();
+      const [card, button] = await Promise.all([note.boundingBox(), shortcut.boundingBox()]);
+      assert.ok(button.x + button.width <= card.x + card.width && card.x + card.width - (button.x + button.width) <= 24
+        && card.y + card.height - (button.y + button.height) <= 8 && button.y + button.height < card.y + card.height,
+      'Nueva evolución se alinea en el pie, a la derecha de la tarjeta (DEC-052)');
+      await page.evaluate(() => { window.fixtureWrite = true; });
+      await shortcut.press('Enter');
+      const editor = page.getByRole('dialog', {name:evolutionName, exact:true});
+      await editor.waitFor();
+      assert.equal(await editor.locator('textarea').inputValue(), '');
+      assert.ok(await editor.locator('textarea').evaluate(field => document.activeElement === field));
+      await page.keyboard.press('Escape');
+      await editor.waitFor({state:'detached'});
+      assert.ok(await shortcut.evaluate(button => document.activeElement === button));
+      await page.evaluate(() => {
+        window.fixtureWrite = false;
+        history.pushState({}, '', location.pathname.replace(/1$/, '2'));
+        window.fixturePencilAction = null;
+        document.getElementById('hhr-summary-new-evolution').click();
+      });
+      assert.equal(await page.evaluate(() => window.fixturePencilAction), null, 'El acceso espera al nuevo episodio');
+      await page.evaluate(() => {
+        history.back();
+      });
+      await page.waitForURL('**/1');
+    }
     const trigger = page.getByRole('button', {name:'Acciones del resumen'});
     const bar = page.locator('#hhr-clinical-operations-bar');
     const menu = page.locator('#summarybuttonform-actions');
     const shade = page.locator('.fixture-pencil-shade');
-    const note = page.locator('#evolution');
     if (revision === 'WORKTREE') {
       const shape = await note.evaluate(card => {
         const duplicate = card.querySelector('.MuiCardContent-root > p');
@@ -189,18 +234,26 @@ async function capturePencil(browser, assets, directory) {
           !element.contains(document.activeElement) && Boolean(target?.closest('.fixture-pencil-shade,.fixture-pencil'));
       }, originalWidth), 'La barra queda fuera del puntero y del teclado mientras se muestra el fondo');
       await trigger.press('ArrowUp');
-      const evolution = menu.getByRole('menuitem', {name:'Evolución'});
+      const evolution = menu.getByRole('menuitem', {name:evolutionName, exact:true});
       assert.ok(await evolution.evaluate(element => document.activeElement === element));
+      assert.equal(await evolution.evaluate(element => getComputedStyle(element).outlineStyle), 'solid');
       await page.keyboard.press('Escape');
       assert.ok(await trigger.evaluate(element => document.activeElement === element && element.getAttribute('aria-expanded') === 'false'));
       assert.equal(await bar.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'La barra espera el fin del desvanecimiento');
       await bar.waitFor({state:'visible'});
       await trigger.click();
-      const label = menu.getByText('Evolución', {exact:true});
+      const label = menu.getByText(evolutionName, {exact:true});
       await label.scrollIntoViewIfNeeded();
       const point = await label.boundingBox();
-      await page.mouse.click(point.x + 12, point.y + point.height / 2);
-      assert.equal(await page.evaluate(() => window.fixturePencilAction), 'Evolución', 'Pulsar sobre el texto activa el botón de Eloísa');
+      await page.mouse.move(point.x + point.width - 12, point.y + point.height / 2);
+      const hovered = await evolution.evaluate(element => {
+        const dot = getComputedStyle(element.parentElement, '::before');
+        return [element.matches(':hover'), getComputedStyle(element).backgroundColor, dot.width, dot.backgroundColor === dot.color];
+      });
+      assert.deepEqual(hovered, [true, 'rgba(0, 0, 0, 0)', '6px', true], 'La viñeta responde al cursor sin cubrir el rótulo (DEC-038)');
+      await page.mouse.down();
+      await page.mouse.up();
+      assert.equal(await page.evaluate(() => window.fixturePencilAction), evolutionName, 'Pulsar al final de la fila activa el botón de Eloísa');
       await bar.waitFor({state:'visible'});
       if (width === 1440) {
         await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));

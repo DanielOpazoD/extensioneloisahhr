@@ -40,6 +40,11 @@
       > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset); margin:0; }
       :is(.MuiTextField-root,.MuiInputBase-root,input,textarea) { min-width:0; max-width:100%; }
     }
+    :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root),
+    :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root) > .MuiCardContent-root > .MuiBox-root:first-child {
+      scrollbar-width:none;
+      @supports not (scrollbar-width:none) { &::-webkit-scrollbar { display:none; } }
+    }
     #evolution.MuiCard-root {
       border-inline-start:3px solid #31877c;
       > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset) !important; }
@@ -334,11 +339,10 @@
         block-size:var(--hhr-round-fill,auto); min-block-size:clamp(9rem, var(--hhr-round-need,9rem), 21rem);
         #alertEntrySection { block-size:100%; }
         /* Should Eloísa draw the list in another shape, the card scrolls as a whole: nothing spills over the signs. */
-        #alertEntrySection > .MuiCard-root { box-sizing:border-box; block-size:100% !important; display:flex; flex-direction:column; overflow-y:auto; scrollbar-width:thin; }
+        #alertEntrySection > .MuiCard-root { box-sizing:border-box; block-size:100% !important; display:flex; flex-direction:column; overflow-y:auto; }
         #alertEntrySection > .MuiCard-root > .MuiCardContent-root { flex:1 1 auto; min-block-size:0; display:flex; flex-direction:column; }
         #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child {
           flex:1 1 auto; min-block-size:0; max-block-size:none; overflow-y:auto;
-          scrollbar-width:thin; scrollbar-color:#809c95 transparent;
         }
       }
       [data-hhr-round="vitals"] section#vitalSignsEntry { container:hhr-round-signs / inline-size; }

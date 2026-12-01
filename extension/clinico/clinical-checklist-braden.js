@@ -212,6 +212,7 @@
   }
 
   function renderSummaryPanel(container, template, answers, authorName, onCopyText, resultHost) {
+    const previewOpen = container.querySelector('details')?.open ?? false;
     container.replaceChildren();
     resultHost?.replaceChildren();
     const summary = evaluateDraft(template, answers);
@@ -251,14 +252,16 @@
 
     const previewText = buildDraftEvolutionText(template, answers, authorName);
     const previewWrap = make('div', '', 'hhr-braden-preview-wrap');
-    const previewHead = make('div', '', 'hhr-braden-preview-head');
-    previewHead.append(make('span', 'Borrador de evolución', 'hhr-braden-preview-title'));
+    const preview = make('details');
+    preview.open = previewOpen;
+    preview.append(
+      make('summary', 'Borrador de evolución', 'hhr-braden-preview-title'),
+      make('pre', previewText, 'hhr-checklist-preview')
+    );
     const copyBtn = make('button', 'Copiar borrador', 'hhr-braden-copy-inline');
     copyBtn.type = 'button';
     copyBtn.addEventListener('click', () => onCopyText(previewText));
-    previewHead.append(copyBtn);
-    const pre = make('pre', previewText, 'hhr-checklist-preview');
-    previewWrap.append(previewHead, pre);
+    previewWrap.append(preview, copyBtn);
     container.append(previewWrap);
   }
 
@@ -307,7 +310,9 @@
     const thead = make('thead');
     const headRow = make('tr');
     for (const heading of ['Dimensión', '1 punto', '2 puntos', '3 puntos', '4 puntos']) {
-      headRow.append(make('th', heading));
+      const cell = make('th', heading);
+      cell.scope = 'col';
+      headRow.append(cell);
     }
     thead.append(headRow);
     table.append(thead);
@@ -357,7 +362,7 @@
     if (extraFields.length) {
       const meta = make('div', '', 'hhr-braden-meta');
       for (const field of extraFields) {
-        const label = make('label', field.label, field.type === 'text' ? 'is-wide' : '');
+        const label = make('label', field.label);
         const input = field.type === 'text' ? make('textarea') : make('input');
         if (field.type === 'text') {
           input.rows = 2;

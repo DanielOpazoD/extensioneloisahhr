@@ -71,6 +71,42 @@ async function verifyVisibleAssessmentActions(page, modal) {
   }
 }
 
+async function verifyCompactBraden(page, modal) {
+  const original = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const copy = modal.getByRole('button', { name: 'Copiar borrador', exact: true });
+    const preview = modal.locator('details').filter({ hasText: 'Borrador de evolución' });
+    assert.equal(await preview.evaluate(el => el.open), false);
+    await preview.locator('pre').waitFor({ state: 'hidden' });
+    const fits = await modal.evaluate(dialog => {
+      const body = dialog.querySelector('.hhr-assessment-body');
+      const elements = ['.hhr-braden-table', '.hhr-braden-meta', '.hhr-braden-copy-inline', '.hhr-assessment-footer'];
+      return body.scrollHeight <= body.clientHeight + 1 && elements.every(selector => {
+        const rect = dialog.querySelector(selector).getBoundingClientRect();
+        return rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth;
+      });
+    });
+    assert.ok(fits, 'Braden muestra la matriz, las observaciones y las acciones sin desplazamiento en 1280 × 720 (DEC-053)');
+    if (process.env.RUNNER_TEMP) {
+      const title = await modal.locator('h3').first().textContent();
+      await page.screenshot({ path: process.env.RUNNER_TEMP + '/' + title.toLowerCase().replaceAll(' ', '-') + '.png', animations: 'disabled' });
+    }
+    const expected = await preview.locator('pre').textContent();
+    await copy.press('Enter');
+    await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), expected);
+    assert.equal(await preview.evaluate(el => el.open), false);
+    const toggle = preview.locator('summary');
+    await toggle.press('Enter');
+    await preview.locator('pre').waitFor();
+    await toggle.press('Space');
+    await preview.locator('pre').waitFor({ state: 'hidden' });
+  } finally {
+    await page.setViewportSize(original);
+  }
+}
+
 async function verifyTemplateDialogs(page, evolution, portal) {
   await evolution.evaluate(editor => {
     const draft = document.createElement('textarea');
@@ -355,6 +391,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('status').filter({ hasText: 'Completa primero' }).waitFor();
     for (const option of await modal.locator('button[data-points="1"]').all()) await option.click();
     await modal.getByText('Total: 6 / 23', { exact: true }).waitFor();
+    await verifyCompactBraden(ficha, modal);
     await insert.click();
     await modal.getByRole('status').filter({ hasText: 'nueva y vacía' }).waitFor();
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
@@ -425,6 +462,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await assessmentDate();
     for (const option of await modal.locator('button[data-points="1"]').all()) await option.click();
     await modal.getByText('Total: 7 / 28', { exact: true }).waitFor();
+    await verifyCompactBraden(ficha, modal);
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
     assert.match(await native.locator('textarea').inputValue(), /^#Escala-Braden-Q\nFecha: 27-11-2026\nSubpuntajes:/);
