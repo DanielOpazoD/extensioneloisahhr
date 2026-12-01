@@ -27,6 +27,7 @@
       companionFile: 'contenido/content-prescription-print.js',
       companionRequires: Object.freeze(['centro/hhr-prescription-ui-lifecycle.js']),
       main: Object.freeze([
+        'contratos/eloisa-map.js',
         'fichamedico/fichamedico-isolation-normalization.js',
         'fichamedico/fichamedico-treating-physician-dom.js',
         'fichamedico/fichamedico-treating-physician-sources.js',
@@ -39,6 +40,7 @@
         'salud/bridge-generation-main.js',
         'salud/connection-relay-recovery.js',
         'fichamedico/inject-fichamedico.js',
+        'ficha/hhr-ficha-signature-main.js',
       ]), isolated: Object.freeze([
         'contratos/message-contract.js',
         'salud/bridge-generation.js',

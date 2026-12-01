@@ -5,7 +5,7 @@
  "rayen-import/clinicalBatchPrintRuntimeExtension.test.ts": 3,
  "rayen-import/clinicalBradenSourcesExtension.test.ts": 14,
  "rayen-import/clinicalHandoffRuntimeExtension.test.ts": 6,
- "rayen-import/clinicalPanelRuntimeExtension.test.ts": 7,
+ "rayen-import/clinicalPanelRuntimeExtension.test.ts": 6,
  "rayen-import/clinicalScoreWriteModelExtension.test.ts": 1,
  "rayen-import/clinicalWriteClientRuntimeExtension.test.ts": 2,
  "rayen-import/clinicalWriteProtocolExtension.test.ts": 25,
