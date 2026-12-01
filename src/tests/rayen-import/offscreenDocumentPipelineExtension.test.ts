@@ -114,4 +114,29 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
       )
     ).rejects.toThrow(/receta de alta separable/i);
   });
+
+  it('offscreenCoordinator ignora iframes hijos (frameId > 0) sin confundirlos con documentos ajenos', async () => {
+    const worker = loadWorker();
+    const docUrl = 'chrome-extension://ext-id/syslab-offscreen.html';
+    const coordinator = worker.context.HhrOffscreenCoordinator.create({
+      chrome: {
+        runtime: {
+          getURL: (p: string) => `chrome-extension://ext-id/${p}`,
+          getContexts: async () => [
+            { contextId: 'child-iframe', documentUrl: 'about:blank', frameId: 3 },
+            { contextId: 'top-doc', documentUrl: docUrl, frameId: 0 },
+          ],
+          sendMessage: async (msg: { requestId: string }) => ({
+            version: 1,
+            requestId: msg.requestId,
+            documentId: 'doc-1',
+            ok: true,
+            result: { ready: true },
+          }),
+        },
+        offscreen: { createDocument: async () => undefined },
+      },
+    });
+    await expect(coordinator.ensure()).resolves.toMatchObject({ documentId: 'doc-1', contextId: 'top-doc' });
+  });
 });
