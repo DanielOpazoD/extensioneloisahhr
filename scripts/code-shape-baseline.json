@@ -76,7 +76,7 @@
   "lines": 803
  },
  "clinico/clinical-checklist.css": {
-  "wide": 9,
+  "wide": 8,
   "important": 16
  },
  "clinico/clinical-day-runtime.js": {
@@ -184,7 +184,7 @@
   "wide": 5
  },
  "ficha/hhr-ficha-round-layout.css": {
-  "wide": 10,
+  "wide": 9,
   "important": 92,
   "fakeIds": 4,
   "has": 26

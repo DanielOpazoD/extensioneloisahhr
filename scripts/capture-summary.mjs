@@ -929,14 +929,48 @@ async function verifyShapes(browser, assets, directory) {
     return {short, start, end, overflow};
   });
   assert.deepEqual(hint, {short:'0', start:'1', end:'0', overflow:true}, 'Alertas muestra la pista solo mientras queden filas debajo (DEC-049)');
+  for (const selector of ['#alertEntries .alerts-list', '#shiftChangeObservation > .MuiCardContent-root > .MuiBox-root:first-child']) {
+    const list = page.locator(selector);
+    await list.evaluate(el => {
+      const row = document.querySelector('#alertEntries .alert-row'), copy = row.cloneNode(true);
+      el.style.cssText = 'max-height:150px; overflow-y:auto';
+      // Use the printed scroller structure, with enough entries to overflow and a native control in each row.
+      for (let i = 0; i < 10; i++) {
+        const entry = copy.cloneNode(true);
+        entry.dataset.extraScrollFixture = '';
+        el.append(entry);
+      }
+    });
+    assert.equal(await list.evaluate(el => getComputedStyle(el).scrollbarWidth), 'none', 'La lista conserva el desplazamiento con su barra oculta (DEC-054)');
+    await list.scrollIntoViewIfNeeded();
+    await list.hover();
+    await page.mouse.wheel(0, 120);
+    const scrolled = selector => document.querySelector(selector).scrollTop > 0;
+    await page.waitForFunction(scrolled, selector, {timeout:3000});
+    await list.evaluate(el => { el.scrollTop = 0; el.querySelector('button').focus({preventScroll:true}); });
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction(scrolled, selector, {timeout:3000});
+    await list.evaluate(el => {
+      el.querySelectorAll('[data-extra-scroll-fixture]').forEach(entry => entry.remove());
+      el.removeAttribute('style');
+      el.scrollTop = 0;
+      document.activeElement?.blur();
+    });
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   // As Órdenes de atención (owner, 29-11-2026): states, dates and short values centered; Quirúrgica's headings on one line.
   const aligned = await page.evaluate(() => {
     const align = (id, column) => [...document.querySelectorAll(`#${id} :is(th,td):nth-child(${column})`)].map(cell => getComputedStyle(cell).textAlign);
     const lines = [...document.querySelectorAll('#operationTheaterRequestEntrySection th')].map(cell => cell.getClientRects().length && Math.round(cell.getBoundingClientRect().height));
-    return {procedureState:align('procedureEntrySection', 2), referralDate:align('referralRequestEntrySection', 4), surgeryDate:align('operationTheaterRequestEntrySection', 5),
+    const center = el => { const rect = el.getBoundingClientRect(); return rect.left + rect.width / 2; };
+    const state = document.querySelector('#procedureEntrySection thead th:nth-child(2)');
+    const stateOffsets = [...document.querySelectorAll('#procedureEntrySection td:nth-child(2) [data-hhr-state]')]
+      .map(tag => Math.round(center(tag) - center(state)));
+    return {procedureState:align('procedureEntrySection', 2), stateOffsets, referralDate:align('referralRequestEntrySection', 4), surgeryDate:align('operationTheaterRequestEntrySection', 5),
       surgeryHeadings:new Set(lines).size, procedureName:align('procedureEntrySection', 1)};
   });
   assert.ok([aligned.procedureState, aligned.referralDate, aligned.surgeryDate].every(cells => cells.length && cells.every(value => value === 'center')) &&
+    aligned.stateOffsets.length === 2 && aligned.stateOffsets.every(value => Math.abs(value) <= 1) &&
     aligned.procedureName.every(value => value !== 'center') && aligned.surgeryHeadings === 1,
     'Estados y fechas centrados como en Órdenes de atención, y los encabezados de Quirúrgica en una línea (DEC-003): ' + JSON.stringify(aligned));
   // Eloísa's «Medico Validador:» is her last validation, whoever made it (owner, 29-11-2026: it named a nurse). With
@@ -980,8 +1014,12 @@ async function verifyShapes(browser, assets, directory) {
   assert.ok(everyAge.every(([, width]) => width === 0), 'Sin las cifras de Eloísa al lado de «hace»: ' + JSON.stringify(everyAge));
   // An antimicrobial reads «ATB», its days are read in «Tiempo» (owner, 29-11-2026).
   const atb = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label')]
-    .map(label => getComputedStyle(label, '::after').content));
-  assert.ok(atb.length > 0 && atb.every(says => says === '"ATB" / ""'), 'ATB dice solo «ATB»: ' + JSON.stringify(atb));
+    .map(label => {
+      const letters = getComputedStyle(label, '::after'), box = label.getBoundingClientRect();
+      return {text:letters.content, size:letters.fontSize, width:box.width, height:box.height};
+    }));
+  assert.ok(atb.length > 0 && atb.every(tag => tag.text === '"ATB" / ""' && tag.size === '11px' && tag.width > 19 && tag.height >= 11),
+    'La etiqueta tiene espacio y tamaño legible para «ATB»: ' + JSON.stringify(atb));
   const examAxes = await page.evaluate(() => {
     const exam = document.querySelector('#diagnosisTestEntrySection table'), free = document.querySelector('#freeIndicationEntrySection table');
     ['33%', '33%', '33%', '1%'].forEach((width, at) => free.tHead.rows[0].cells[at]?.setAttribute('width', width));

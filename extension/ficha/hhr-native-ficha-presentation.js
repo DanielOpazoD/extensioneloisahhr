@@ -456,6 +456,7 @@
       if (!primary?.isConnected) return;
       const rail = Boolean(row?.isConnected && slot?.isConnected);
       const tabsBottom = rail ? positionRow() : (primary.closest('.MuiAppBar-root') || primary).getBoundingClientRect().bottom;
+      actions?.placeNewEvolution(tabsBottom);
       round.placeTableHeads(tabsBottom);
       positionDailyRow();
       if (!rail) return;
@@ -522,6 +523,7 @@
       actions?.refresh(encounterId ? document.querySelector('main') : null);
       transitions?.refresh(Boolean(encounterId) && theme === 'compact');
       if (!encounterId || theme === 'off') {
+        actions?.setNewEvolution(null);
         setNoteDisclosure(null, encounterId);
         delete document.documentElement.dataset.hhrFichaTheme;
         reset(); return;
@@ -531,7 +533,7 @@
         (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
       const tab = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
         .find(element => isFichaTab(element) && element.getClientRects().length);
-      if (!tab) { setNoteDisclosure(null, encounterId); reset(); return; }
+      if (!tab) { actions?.setNewEvolution(null); setNoteDisclosure(null, encounterId); reset(); return; }
       const nextPrimary = tab.closest('.MuiTabs-root');
       if (primary && primary !== nextPrimary) reset();
       primary = nextPrimary;
@@ -547,6 +549,8 @@
       surfaces.refresh(main, theme === 'compact');
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
+      const noteWithFooter = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
+      if (noteWithFooter) resizeObserver?.observe(noteWithFooter);
       labels.refresh(compact, encounterId);
       const disclosure = compact?.querySelector('#evolution [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
       const readableDisclosure = disclosure?.getClientRects().length &&
@@ -621,6 +625,7 @@
     return Object.freeze({ refresh, dispose: () => {
       setNoteDisclosure(null, null);
       disposed = true; cancelAnimationFrame(frame); reset(); transitions?.dispose();
+      actions?.setNewEvolution(null);
       actions?.refresh(null);
       delete document.documentElement.dataset.hhrFichaTheme;
       window.removeEventListener('focusin', revealFocus);

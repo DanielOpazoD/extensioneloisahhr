@@ -1,11 +1,29 @@
-/* Presentation of the native pencil menu. Eloísa owns its trigger, backdrop and commands. */
+/* Presentation of the pencil menu and the shortcut to Eloísa's new evolution. */
 (() => {
   'use strict';
-  const { select } = globalThis.HhrEloisaMap;
+  const { select, episodeOf } = globalThis.HhrEloisaMap;
 
   function create() {
     const marks = globalThis.HhrFichaMarks.owner('summary-actions');
     let menu = null, trigger = null, backdrop = null;
+    let card = null, episode = '', shortcut = null;
+
+    function openNewEvolution() {
+      if (!card?.isConnected || episodeOf(location) !== episode || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
+      const evolution = globalThis.HhrChecklistEvolution;
+      if (!evolution?.dialogs().length) evolution?.summaryNewNoteAction(card, menu)?.click();
+    }
+
+    function placeNewEvolution(top = 0) {
+      if (!shortcut) return;
+      const rect = card?.getBoundingClientRect();
+      const visible = rect?.width && rect.bottom <= innerHeight && rect.bottom - 54 >= top &&
+        rect.right >= 155 && rect.right <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
+      if (shortcut.hidden === Boolean(visible)) shortcut.hidden = !visible;
+      if (!visible) return;
+      shortcut.style.left = rect.right - 12 + 'px';
+      shortcut.style.top = rect.bottom - 4 + 'px';
+    }
 
     function paintedShade() {
       if (!backdrop || backdrop.hidden || backdrop.style.visibility === 'hidden' || !backdrop.getClientRects().length) return false;
@@ -23,6 +41,7 @@
           marks.set(document.documentElement, 'data-hhr-summary-actions-cover', '');
         }
       }
+      if (card) marks.set(card, 'data-hhr-new-evolution-footer', '');
       marks.end();
     }
 
@@ -50,7 +69,33 @@
       paint();
     }
 
-    return { refresh };
+    function setNewEvolution(nextCard, encounterId) {
+      const id = episodeOf(location);
+      const available = id && id === String(encounterId) && nextCard?.getClientRects().length &&
+        globalThis.HhrChecklistEvolution?.summaryNewNoteAction(nextCard, menu);
+      card = available ? nextCard : null;
+      episode = card ? id : '';
+      if (card && !shortcut) {
+        shortcut = document.createElement('button');
+        shortcut.id = 'hhr-summary-new-evolution';
+        shortcut.type = 'button';
+        shortcut.hidden = true;
+        shortcut.textContent = 'Nueva evolución';
+        const icon = document.createElement('span');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = '+';
+        shortcut.prepend(icon);
+        shortcut.addEventListener('click', openNewEvolution);
+        document.body.append(shortcut);
+      } else if (!card && shortcut) {
+        shortcut.remove();
+        shortcut = null;
+      }
+      paint();
+      return card;
+    }
+
+    return { refresh, setNewEvolution, placeNewEvolution };
   }
 
   globalThis.HhrFichaSummaryActions = Object.freeze({ create });

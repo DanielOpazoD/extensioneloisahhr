@@ -221,21 +221,32 @@
     });
   }
 
-  async function newNoteAction(isCurrent) {
-    const card = cardInside(evolutionSection());
-    if (!card || dialogs().length) return null;
-    const buttons = [...card.querySelectorAll('button:not(:disabled),[role="button"]:not([aria-disabled="true"])')]
+  function newNoteButtons(card) {
+    return [...card.querySelectorAll('button:not(:disabled),[role="button"]:not([aria-disabled="true"])')]
       .filter(control => usable(control) && !control.closest('.hhr-checklist-launcher'));
+  }
+
+  function directNewNoteAction(buttons, scope = document) {
     const named = buttons.filter(control => NEW_NOTE.test(nativeActionName(control)) || control.dataset.hhrEvoAction === 'write');
     if (named.length === 1) return named[0];
 
     const { select } = globalThis.HhrEloisaMap;
-    const forms = [...document.querySelectorAll(select.summaryFormLabels)]
+    const forms = [...scope.querySelectorAll(select.summaryFormLabels)]
       .filter(label => /^(?:evolucion|valoracion)$/.test(normalize(label.textContent)))
-      .map(label => document.getElementById(label.id.slice(0, -'-label'.length))?.querySelector('button:not(:disabled)'))
+      .map(label => document.getElementById(label.id.slice(0, -'-label'.length))
+        ?.querySelector('button:not(:disabled):not([aria-disabled="true"])'))
       .filter(Boolean);
-    if (forms.length === 1) return forms[0];
+    return forms.length === 1 ? forms[0] : null;
+  }
 
+  async function newNoteAction(isCurrent) {
+    const card = cardInside(evolutionSection());
+    if (!card || dialogs().length) return null;
+    const buttons = newNoteButtons(card);
+    const direct = directNewNoteAction(buttons);
+    if (direct) return direct;
+
+    const { select } = globalThis.HhrEloisaMap;
     const options = buttons.filter(control => control.closest('.MuiCardHeader-action') &&
       (control.dataset.hhrEvoAction === 'more' || iconTestIds(control).some(id => /^MoreVert/.test(id))));
     if (options.length !== 1) return null;
@@ -373,6 +384,7 @@
   globalThis.HhrChecklistEvolution = {
     editor,
     openEditor,
+    summaryNewNoteAction: (card, menu) => directNewNoteAction(newNoteButtons(card), menu || card),
     insert,
     insertStandalone,
     evolutionDialog,

@@ -24,9 +24,12 @@
     [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:#704200; --hhr-marker-surface:#fffaf0; }
     [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e8f5f1; }
     /* «Antimic» reads «ATB», as the team writes it (owner, 28-11-2026); Eloísa's word stays for a screen reader. */
-    [data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
-      font-size:0;
-      &::after { content:'ATB' / ''; font-size:var(--hhr-ficha-text-tag, .6875rem); }
+    .MuiChip-root[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
+      display:block; font-size:0; line-height:0; text-box:normal;
+      &::after {
+        content:'ATB' / ''; display:inline-block; color:inherit;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
+      }
     }
   }
 }
@@ -65,7 +68,8 @@
   html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { text-align:center; }
     :is(th,td):is(:nth-child(3), :nth-child(5)) { white-space:nowrap; }
-    /* «Solicitada» is Eloísa's selector of the state: its word centered as the other states. */
+    /* Keep equal room on both sides of the tag; the native selector icon lives at the end. */
+    td:nth-child(2) [data-hhr-state-box] { display:inline-flex; padding-inline:24px; }
     td:nth-child(2) .MuiSelect-select { text-align:center; }
   }
   html[data-hhr-ficha-theme="compact"] #referralRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
