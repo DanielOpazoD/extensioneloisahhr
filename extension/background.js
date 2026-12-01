@@ -3,8 +3,8 @@
 
 // MV3 requires initial imports. Heavy Excel/PDF vendors load on demand in syslab-offscreen.html.
 importScripts(
-  'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'contratos/shared-text-dom.js', 'estado/build-identity.js',
-  'contratos/hhr-origin-policy.js',
+  'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'contratos/shared-text-dom.js', 'contratos/eloisa-map.js',
+  'contratos/clinical-formatters.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js',
   'exalab/exalab-background.js', 'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
   'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
   'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
@@ -28,7 +28,7 @@ importScripts(
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-firebase.js', 'plantillas/nurse-templates-runtime.js',
-  'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js', 'contratos/eloisa-map.js',
+  'fichamedico/treatment-validator-runtime.js', 'ficha/ficha-memory-runtime.js',
   'centro/exam-request-combine-print.js', 'clinico/clinical-timestamps.js', 'fichamedico/fichamedico-claims.js',
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
@@ -39,7 +39,8 @@ importScripts(
   'documentos/epicrisis-pdf-download.js', 'documentos/epicrisis-download-runtime.js', 'documentos/zip-store-writer.js',
   'documentos/audit-history-segments.js', 'documentos/audit-day-annex.js', 'documentos/audit-history-reconstruction.js',
   'documentos/audit-documents-runtime.js', 'clinico/clinical-report-runtime.js', 'documentos/document-preview-jobs.js', 'centro/official-pdf-reading.js',
-  'clinico/clinical-batch-print-runtime.js', 'centro/prescription-print.js', 'syslab/lab-result-parser.js', 'syslab/lab-viewer.js',
+  'clinico/clinical-batch-print-runtime.js', 'clinico/clinical-scales-derivation.js', 'centro/prescription-print.js',
+  'syslab/lab-result-parser.js', 'syslab/lab-viewer.js',
   'contratos/offscreen-contract.js', 'syslab/offscreen-coordinator.js', 'documentos/offscreen-document-client.js',
   'syslab/syslab-login-window.js', 'syslab/syslab-session-transport.js', 'syslab/syslab-pdf-filename.js', 'syslab/syslab-pdf-bundle.js',
   'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'clinico/worker-clinical-handlers.js', 'salud/worker-routes.js',

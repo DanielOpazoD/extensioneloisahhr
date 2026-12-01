@@ -21,7 +21,7 @@
   };
   const setOrderEpisode = (root, encId) => {
     root.dataset.hhrContextEncounter = String(encId || '');
-    refreshRoute(root, globalThis.HhrPrescriptionPrint?.resolveEncounterId(window.location.href));
+    refreshRoute(root, (globalThis.HhrClinicalFormatters || globalThis.HhrPrescriptionPrint)?.resolveEncounterId(window.location.href));
   };
   const prepare = (root, { encId, activeModule, currentRouteEncounterId, sendMessage, runtimeMessages }) => {
     root.dataset.selectedEncounterId = encId || '';

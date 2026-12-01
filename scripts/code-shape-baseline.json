@@ -57,10 +57,6 @@
   "wide": 0,
   "has": 1
  },
- "centro/prescription-print.js": {
-  "wide": 3,
-  "lines": 980
- },
  "clinico/clinical-antecedents-detail.js": {
   "wide": 1
  },

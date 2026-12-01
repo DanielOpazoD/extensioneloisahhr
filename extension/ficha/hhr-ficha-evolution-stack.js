@@ -117,7 +117,7 @@
       }
       if (stack.previousElementSibling !== content) content.after(stack);
       if (!timer) {
-        timer = setInterval(updateDay, 60_000);
+        timer = setInterval(() => { if (!document.hidden) updateDay(); }, 60_000);
         window.addEventListener('focus', updateDay);
       }
 

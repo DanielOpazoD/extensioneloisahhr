@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/centro/official-pdf-reading.js';
+import '../../../extension/clinico/clinical-scales-derivation.js';
 import '../../../extension/centro/prescription-print.js';
 import '../../../extension/clinico/clinical-handoff-runtime.js';
 import '../../../extension/clinico/clinical-score-write-model.js';

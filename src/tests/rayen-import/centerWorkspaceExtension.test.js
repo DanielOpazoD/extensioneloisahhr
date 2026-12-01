@@ -282,7 +282,7 @@ describe('Centro HHR workspace', () => {
   it('keeps a current route mismatch visible after laboratory form edits', () => {
     setupPreferences();
     let routeId = '1';
-    vi.stubGlobal('HhrPrescriptionPrint', { resolveEncounterId: () => routeId });
+    vi.stubGlobal('HhrClinicalFormatters', { resolveEncounterId: () => routeId });
     const root = rootWithShell(); root.dataset.activeModule = 'lab'; root.dataset.selectedEncounterId = '1';
     root.querySelector('.hhr-center-patientbar').remove();
     const runtime = globalThis.HhrLabCenterRuntime.create({

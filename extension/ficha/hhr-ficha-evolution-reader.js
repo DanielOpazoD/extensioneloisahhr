@@ -400,7 +400,7 @@
       if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
       window.addEventListener('resize', resizeScores);
       window.addEventListener('focus', refreshDay);
-      dayTimer = setInterval(refreshDay, 60_000);
+      dayTimer = setInterval(() => { if (!document.hidden) refreshDay(); }, 60_000);
       leave.focus({ preventScroll: true });
       load(days);
       return true;
