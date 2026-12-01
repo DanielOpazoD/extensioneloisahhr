@@ -64,7 +64,7 @@ const alertRow = (author, message, hours) => `<div class="MuiStack-root alert-ro
 const detailedAlerts = section('alertEntrySection','alerts','Alertas',`<div class="MuiBox-root alerts-list">
   ${alertRow('Enfermera Elena Ejemplo','Pauta de seguimiento pendiente para el próximo turno.','2 horas')}
   ${alertRow('Médico Tomás Ejemplo','Se acordó una visita con la familia.','4 horas')}</div>
-  <form class="MuiStack-root">${switchControl('No reanimación')}${switchControl('Gestión de Visitas',true)}
+  <form class="MuiStack-root">${switchControl('No reanimación')}${switchControl('Gestión de Visitas')}
     <div class="MuiStack-root"><div class="MuiBox-root"><input aria-label="Observaciones" placeholder="Observaciones"></div>
     <button disabled>Agregar</button></div></form>`);
 const restAndDiet = `<div class="MuiGrid-container">${item(section('restEntrySection','rest','Reposo',

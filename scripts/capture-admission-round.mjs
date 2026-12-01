@@ -79,10 +79,11 @@ export async function captureAdmissionRound(page, directory, width, verify) {
     }), 'La última palabra debe caber dentro de su propia celda');
   }
 
-  const print = page.getByRole('button',{name:'Imprimir indicaciones',exact:true});
-  assert.ok(await print.isVisible());
-  await print.press('Enter');
-  assert.equal(await print.getAttribute('data-fixture-print'),'clicked');
+  const reports = page.getByRole('button', {name:'Informes del día'});
+  await page.evaluate(() => window.scrollTo(0,0));
+  await reports.click();
+  await page.getByRole('menuitem', {name:'Imprimir indicaciones del día'}).press('Enter');
+  assert.equal(await page.locator('#fixture-print').getAttribute('data-fixture-print'),'clicked');
   const chips = page.locator('#medication .MuiChip-root');
   assert.deepEqual(await chips.allTextContents(),['SOS',width === 1280 ? 'Antimicrobiano' : 'Antimic.']);
   for (const chip of await chips.all()) {

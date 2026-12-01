@@ -22,7 +22,7 @@ const read = page => page.evaluate(() => {
       mark:card.getAttribute('data-hhr-plan'), tools:tools.getAttribute('data-hhr-plan'), empty:table.hasAttribute('data-hhr-plan-empty'),
       box:box(card), header:box(header), headerPadding:getComputedStyle(header).paddingTop, toolsBox:box(tools.querySelector('.tools')),
       filter:(label => ({height:Math.round(box(label).height), width:Math.round(box(label).width), size:getComputedStyle(header.querySelector('.MuiFormControlLabel-label')).fontSize,
-        icon:getComputedStyle(label, '::before').maskImage !== 'none', hint:label.title}))(header.querySelector('.MuiFormControlLabel-root')),
+        icon:getComputedStyle(label.querySelector('input')).maskImage !== 'none', hint:label.title}))(header.querySelector('.MuiFormControlLabel-root')),
       title:{text:header.querySelector('.MuiCardHeader-title').textContent, size:getComputedStyle(header.querySelector('.MuiCardHeader-title')).fontSize},
       buttons:[...tools.querySelectorAll('button')].map(button => ({
         name:button.querySelector('svg').getAttribute('aria-label'), label:button.getAttribute('aria-label'), title:button.getAttribute('title'),
@@ -250,7 +250,16 @@ try {
     const measured = await read(page);
     console.info('Plan de tratamiento sintético', assets.version, width, sans ? 'con letra ancha' : '', JSON.stringify(measured.summary), 'sin extensión', JSON.stringify(native.summary));
     if (!sans) await page.screenshot({path:path.join(directory, width + '-plan.png')});
-    if (revision === 'WORKTREE') await verifyPlan(page, width, native);
+    if (revision === 'WORKTREE') {
+      await verifyPlan(page, width, native);
+      const status = page.locator('[data-hhr-plan-filter="hidden"] input').first();
+      const icon = () => status.evaluate(el => getComputedStyle(el).maskImage);
+      const closed = await icon();
+      await status.press('Space');
+      assert.ok(await status.isChecked() && await icon() !== closed, 'El ojo del Plan cambia al mostrar los registros ocultos');
+      await status.press('Space');
+      assert.equal(await icon(), closed);
+    }
     if (revision === 'WORKTREE' && !sans) { await assertQuality(page, `Plan ${width}`, assert); await assertPalette(page, `Plan ${width}`, assert); }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();

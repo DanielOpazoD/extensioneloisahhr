@@ -117,9 +117,13 @@
       --hhr-pending-room:calc(var(--hhr-confirm-target) + 18px + env(safe-area-inset-bottom));
       scroll-padding-block-end:var(--hhr-pending-room);
       main[data-hhr-pending-room] { padding-block-end:var(--hhr-pending-room); }
+      @media (max-width:560px) {
+        #hhr-clinical-operations-bar:not([data-hhr-ops-docked]) { bottom:calc(var(--hhr-pending-room) + 8px); }
+      }
       @media (max-width:430px) { --hhr-pending-room:calc(var(--hhr-confirm-target) + 42px + env(safe-area-inset-bottom)); }
     }
 
+    &[data-hhr-ficha-modal-open] :is(#hhr-clinical-operations-bar,#hhr-daily-reports,#hhr-summary-new-evolution),
     &[data-hhr-signature-active] :is([data-hhr-pending-changes="host"], #hhr-clinical-operations-bar) {
       visibility:hidden; pointer-events:none;
     }

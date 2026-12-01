@@ -18,11 +18,11 @@
       if (!shortcut) return;
       const rect = card?.getBoundingClientRect();
       const visible = rect?.width && rect.bottom <= innerHeight && rect.bottom - 54 >= top &&
-        rect.right >= 155 && rect.right <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
+        rect.right >= 50 && rect.right <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
       if (shortcut.hidden === Boolean(visible)) shortcut.hidden = !visible;
       if (!visible) return;
-      shortcut.style.left = rect.right - 12 + 'px';
-      shortcut.style.top = rect.bottom - 4 + 'px';
+      shortcut.style.left = rect.left + card.clientLeft + card.clientWidth - 6 + 'px';
+      shortcut.style.top = rect.bottom - 6 + 'px';
     }
 
     function paintedShade() {
@@ -41,7 +41,7 @@
           marks.set(document.documentElement, 'data-hhr-summary-actions-cover', '');
         }
       }
-      if (card) marks.set(card, 'data-hhr-new-evolution-footer', '');
+      if (card) marks.set(card, 'data-hhr-new-evolution', '');
       marks.end();
     }
 
@@ -80,7 +80,8 @@
         shortcut.id = 'hhr-summary-new-evolution';
         shortcut.type = 'button';
         shortcut.hidden = true;
-        shortcut.textContent = 'Nueva evolución';
+        shortcut.setAttribute('aria-label', 'Nueva evolución');
+        shortcut.title = 'Nueva evolución';
         const icon = document.createElement('span');
         icon.setAttribute('aria-hidden', 'true');
         icon.textContent = '+';

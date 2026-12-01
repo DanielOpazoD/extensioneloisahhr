@@ -66,7 +66,7 @@ const read = page => page.evaluate(() => {
     bars:[...new Set(stands.map(card => [...card.querySelectorAll('.MuiSkeleton-root')].filter(shown).length))],
     title:title && [getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight].join('/'),
     page:document.documentElement.scrollHeight, overflow:document.documentElement.scrollWidth > innerWidth,
-    row:shown(row), waiting:getComputedStyle(row).animationName, docked:row.hasAttribute('data-hhr-ficha-dock'), rowBox:box(row),
+    reports:!!document.getElementById('hhr-daily-reports'), row:shown(row), waiting:getComputedStyle(row).animationName, reportState:row.getAttribute('data-hhr-daily-report'), rowBox:box(row),
     rail:shown(document.querySelector('.rail')), margin:Math.round(document.querySelector('.fixture-placeholder, #evolution').getBoundingClientRect().left),
     frame:frame.getAttribute('data-hhr-round'), columns:frame.hasAttribute('data-hhr-round-columns'), top:Math.round(frame.getBoundingClientRect().top + scrollY),
     // While a ficha first arrives its round is not drawn: a still shape keeps its place (owner, 29-11-2026).
@@ -152,13 +152,13 @@ try {
       assert.ok(near(mounted.noteSlot, wholeSettled.noteSlot, [1, 60, 1, 60]), 'La nota llega al lugar y con el tamaño que su marcador le guardaba: ' + JSON.stringify([mounted.noteSlot, wholeSettled.noteSlot]));
       assert.ok(near(mounted.signsSlot, wholeSettled.signsSlot, [1, 80, 1, 30]), 'Los signos llegan al lugar que su marcador les guardaba: ' + JSON.stringify([mounted.signsSlot, wholeSettled.signsSlot]));
       // One pass, in the task that drew the cards: the frame that paints them already shows them in place.
-      assert.ok(partial.frame === 'frame' && partial.columns && partial.waiting === 'none' && partial.row && !partial.rail && !partial.overflow,
-        'Al llegar la firma del día, la fila diaria deja de esperar en el mismo pase: ' + JSON.stringify(partial));
-      assert.deepEqual([partial.docked, partial.rowBox, partial.note, partial.signs], [partialSettled.docked, partialSettled.rowBox, partialSettled.note, partialSettled.signs],
+      assert.ok(partial.frame === 'frame' && partial.columns && partial.waiting === 'none' && !partial.row && partial.reports && !partial.rail && !partial.overflow,
+        'El informe diario llega al menú en el mismo pase: ' + JSON.stringify(partial));
+      assert.deepEqual([partial.reportState, partial.rowBox, partial.note, partial.signs], [partialSettled.reportState, partialSettled.rowBox, partialSettled.note, partialSettled.signs],
         'Nada cambia de lugar un cuadro después: la fecha, la nota y los signos quedan puestos en el pase que los dibuja');
       assert.ok(partial.stands > 0 && partial.heights.every(size => size <= 82), 'Lo que aún carga sigue en una línea dentro de la ronda, y Diagnóstico guarda dos de sus filas: ' + JSON.stringify(partial.heights));
       assert.ok(whole.stands === 0 && whole.frame === 'frame' && !whole.overflow, 'Al llegar el resto no queda ningún marcador');
-      assert.deepEqual([whole.docked, whole.rowBox, whole.note, whole.signs], [wholeSettled.docked, wholeSettled.rowBox, wholeSettled.note, wholeSettled.signs],
+      assert.deepEqual([whole.reportState, whole.rowBox, whole.note, whole.signs], [wholeSettled.reportState, wholeSettled.rowBox, wholeSettled.note, wholeSettled.signs],
         'La página completa tampoco se mueve un cuadro después de dibujarse');
       // No jumps (owner, 29-11-2026): from its first card to its last, the round is a still shape; then it is drawn whole.
       assert.ok([mounted, partial, partialSettled].every(step => step.arriving && step.shape && step.drawn === 0),
