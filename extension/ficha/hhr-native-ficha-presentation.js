@@ -449,12 +449,14 @@
       row.style.setProperty('--hhr-section-left', Math.max(0, bounds.left) + 'px');
       row.style.setProperty('--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - Math.max(0, bounds.left))) + 'px');
       slot.style.setProperty('--hhr-section-height', row.getBoundingClientRect().height + 4 + 'px');
+      return top;
     };
     const update = () => {
       frame = 0;
       if (!primary?.isConnected) return;
       const rail = Boolean(row?.isConnected && slot?.isConnected);
-      if (rail) positionRow();
+      const tabsBottom = rail ? positionRow() : (primary.closest('.MuiAppBar-root') || primary).getBoundingClientRect().bottom;
+      round.placeTableHeads(tabsBottom);
       positionDailyRow();
       if (!rail) return;
       const boundary = row.getBoundingClientRect().bottom + 14;

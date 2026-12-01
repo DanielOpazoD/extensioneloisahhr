@@ -431,7 +431,10 @@
         // Fármacos without a validation says «Tratamiento sin validar» (hhr-ficha-themes.css): a state that asks for attention.
         for (const line of main.querySelectorAll('[data-hhr-reading="order-validator"]')) {
           const value = line.lastElementChild;
-          if (line.children.length > 1 && value && !value.textContent.trim()) label(line, 'data-hhr-state', 'attention');
+          if (line.children.length <= 1 || !value || value.textContent.trim()) continue;
+          label(line, 'data-hhr-state', 'attention');
+          const validate = line.closest('[data-hhr-reading="orders"]')?.querySelector('[data-hhr-reading="order-validate"]');
+          if (validate?.getClientRects().length) label(line, 'data-hhr-validator-adjacent', '');
         }
         // An alert and an observation of the handoff are one row of Eloísa (read on saved pages 29-11-2026): who wrote it
         // and the message, then how long ago and the archive action. Both read as one row (owner, 29-11-2026).

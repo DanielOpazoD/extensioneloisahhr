@@ -163,12 +163,13 @@
       }
     }
     [data-hhr-signature="content"] {
-      display:grid; align-content:start; gap:8px; min-block-size:0; padding:0 var(--hhr-ficha-inset) 4px;
+      display:grid; align-content:start; min-block-size:0; padding:0 var(--hhr-ficha-inset) 4px;
       overflow:auto; overscroll-behavior:contain;
     }
     [data-hhr-signature="content"] > :is([data-hhr-signature="modified"], [data-hhr-signature="unchanged"]) {
       display:grid; gap:3px; inline-size:100%; max-inline-size:none; margin:0;
     }
+    [data-hhr-signature="modified"] + [data-hhr-signature="unchanged"] { margin-block-start:8px; }
     [data-hhr-signature="content"] > [data-hhr-signature="empty"] { display:none; }
     [data-hhr-signature="modified"] {
       box-sizing:border-box; padding:8px 10px; border-inline-start:3px solid var(--hhr-ficha-accent);

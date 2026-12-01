@@ -492,7 +492,10 @@
     let held = null, railed = null, paged = null;
     function hold(next) {
       const round = [...next].find(([, role]) => role === 'frame')?.[0] || null;
-      if (held && held !== round) held.removeAttribute(HOLDS);
+      if (held && held !== round) {
+        held.removeAttribute(HOLDS);
+        held.style.removeProperty('--hhr-table-top');
+      }
       held = round;
       const stack = round?.parentElement;
       const page = stack?.matches('.MuiStack-root:first-child') && stack.parentElement?.matches('main') ? stack.parentElement : null;
@@ -552,8 +555,18 @@
       }
       pack();
     }
-    // For a caller that changes which leading rows take a line, before the next paint.
-    return {refresh, clear:() => refresh(null), repack:pack};
+    function placeTableHeads(edge) {
+      if (!held?.isConnected || !desktop?.matches) return;
+      let top = edge;
+      for (let parent = held.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        if (!/^(auto|scroll|hidden)$/.test(getComputedStyle(parent).overflowY)) continue;
+        top -= parent.getBoundingClientRect().top + parent.clientTop;
+        break;
+      }
+      set(held, '--hhr-table-top', Math.max(0, top) + 'px');
+    }
+    // For a caller that changes the position of the tabs or which leading rows take a line.
+    return {refresh, clear:() => refresh(null), repack:pack, placeTableHeads};
   }
   globalThis.HhrFichaRoundLayout = Object.freeze({create});
 })();

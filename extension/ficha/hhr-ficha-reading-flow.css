@@ -1,0 +1,85 @@
+@media screen and (min-width:1100px) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round-columns] {
+    /* The round already shares a grid row. Paint its outside edge without changing the cards' sizes. */
+    &::after {
+      content:''; grid-column:1 / -1; grid-row:var(--hhr-round-top); align-self:stretch;
+      border:1px solid var(--hhr-round-edge); border-radius:var(--hhr-ficha-radius);
+      z-index:2; pointer-events:none;
+    }
+    > [data-hhr-round="note"] {
+      position:relative;
+      &::before {
+        content:''; position:absolute; inset-block:0; inset-inline-end:-1px;
+        border-inline-end:1px solid var(--hhr-round-edge); pointer-events:none;
+      }
+    }
+    :is(#evolution,#shiftChangeObservation,#alertEntrySection > .MuiCard-root) { --hhr-round-card-outline:0; }
+    #evolution.MuiCard-root { border-inline-start-color:transparent; }
+  }
+
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution {
+    /* A ch is the advance of the digit zero, so 60ch fits about 75–80 characters of ordinary prose. */
+    --hhr-note-measure:60ch;
+    :is([data-hhr-note-text], [data-hhr-evo-stack-note] > p, .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child) {
+      max-inline-size:var(--hhr-note-measure); text-wrap:pretty;
+    }
+  }
+
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] :is(#medicationEntrySection,#procedureEntrySection) {
+    /* The page scrolls these tables on desktop. Clip the rounded edges without creating a nearer scrollport. */
+    .MuiCard-root, .MuiCardContent-root, .MuiPaper-root, .MuiTableContainer-root { overflow:clip; }
+    table:not(:is(table,dialog,[role="dialog"]) *) > thead {
+      position:sticky; inset-block-start:var(--hhr-table-top,0px); z-index:3;
+      container:hhr-treatment-head / scroll-state;
+      &::after {
+        content:''; position:absolute; inset:100% 0 auto; block-size:5px; pointer-events:none;
+        background:linear-gradient(rgb(17 38 34 / 14%), transparent); opacity:var(--hhr-table-shadow-visible,0);
+      }
+      th { position:static; }
+    }
+    tbody :is(button,a,select,[tabindex]) { scroll-margin-block-start:calc(var(--hhr-table-top,0px) + 36px); }
+  }
+
+  @container hhr-treatment-head scroll-state(stuck: block-start) {
+    thead::after { --hhr-table-shadow-visible:1; }
+  }
+}
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] #medicationEntrySection [data-hhr-reading="orders"] {
+    container:hhr-medication / inline-size; position:relative;
+    [data-hhr-reading="order-validate"] { anchor-name:--hhr-order-validate; }
+    [data-hhr-validator-adjacent] { text-align:end; }
+  }
+
+  @supports (inset-inline-end:anchor(start)) {
+    @container hhr-medication (inline-size >= 52rem) {
+      [data-hhr-validator-adjacent] {
+        --hhr-validator-inset:0px;
+        position:absolute; position-anchor:--hhr-order-validate;
+        inset-inline-end:calc(anchor(start) + 8px); inset-block-start:anchor(center); translate:0 -50%;
+      }
+    }
+  }
+}
+
+@media screen and (forced-colors:none) {
+  @supports (container-type:scroll-state) {
+    /* Each cue is attached to its own scrollport. Its margin cancels its depth in the layout. */
+    html[data-hhr-ficha-theme="compact"] :is(
+        #evolution[data-hhr-evo-stacked], #evolution [data-hhr-note-scroll],
+        #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child,
+        [data-hhr-signature="content"]) {
+      container:hhr-reading-scroll / scroll-state;
+      &::after {
+        content:''; display:block; flex:none; position:sticky; inset-block-end:0; z-index:1;
+        block-size:8px; margin-block-start:-8px; pointer-events:none;
+        background:linear-gradient(to top, rgb(17 38 34 / 14%), transparent); opacity:var(--hhr-scroll-hint-visible,0);
+      }
+    }
+
+    @container hhr-reading-scroll scroll-state(scrollable: block-end) {
+      :is(#evolution,[data-hhr-note-scroll],#alertEntrySection .MuiBox-root,[data-hhr-signature="content"])::after { --hhr-scroll-hint-visible:1; }
+    }
+  }
+}

@@ -88,9 +88,11 @@ const read = page => page.evaluate(() => {
         title:getComputedStyle(title).fontSize + ' ' + getComputedStyle(title).fontWeight,
         left:Math.round(box(card).left), right:Math.round(innerWidth - box(card).right), oneLine:Boolean(text) && Math.abs(middle(title) - middle(text)) < 6}];
     })),
-    // Who validated the treatment, the first line of Fármacos.
+    // After validation this is the byline. While pending, the tag sits by the native action.
     validator:(line => line && {mark:line.getAttribute('data-hhr-reading'), says:getComputedStyle(line.firstElementChild, '::after').content,
       edge:Math.round(box(line).left + parseFloat(getComputedStyle(line).paddingLeft)), size:getComputedStyle(line).fontSize, colour:getComputedStyle(line).color,
+      position:getComputedStyle(line).position, gap:box(validate).left - box(line).right,
+      centers:Math.abs((box(line).top + box(line).bottom - box(validate).top - box(validate).bottom) / 2),
       afterTitle:Math.round(box(line).top - box(one('#medicationEntry .MuiCardHeader-title')).bottom), beforeTable:Math.round(box(one('#medicationEntry thead')).top - box(line).bottom)})(
       one('#medicationEntry > .MuiCardContent-root > .MuiBox-root:first-child:not(:only-child)')),
     archive:[...document.querySelectorAll('#alertEntries .alert-row button:has(svg)')].map(button => [Math.round(box(button.querySelector('svg')).width), Math.round(box(button).height), button.getAttribute('aria-label')]),
@@ -263,10 +265,9 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(marker.lines === 2 && ((marker.onLast && marker.gap >= 4 && marker.gap <= 10) || (marker.below && marker.start >= 0 && marker.start <= 10)),
     'La etiqueta sigue al nombre como una palabra: ' + JSON.stringify(marker));
 
-  // Shapes read in Eloísa on 26-11-2026. Fármacos opens with who validated the treatment, under its title and on its edge.
   const {validator, alertForm, free, balance, lines} = shown;
-  assert.ok(validator?.mark === 'order-validator' && validator.edge === look.tables[0][0] && validator.afterTitle >= 0 && validator.afterTitle <= 8 &&
-    validator.beforeTable >= 0 && validator.beforeTable <= 6, 'Quién valida el tratamiento se lee bajo el título de Fármacos, en su borde y junto a su tabla: ' + JSON.stringify(validator));
+  assert.ok(validator?.mark === 'order-validator' && validator.position === 'absolute' && near(validator.gap, 8, 1) && validator.centers <= 1,
+    'El estado pendiente acompaña al botón Validar tratamiento (DEC-050): ' + JSON.stringify(validator));
   // Waiting for its validation it is a state that asks for attention: the warm tag of the states (owner, 29-11-2026).
   assert.deepEqual([validator.says, validator.size, validator.colour], ['"Tratamiento sin validar" / "Tratamiento sin validar"', '11px', 'rgb(122, 69, 16)'],
     'Sin validar, la línea lo dice como la etiqueta cálida de un estado que pide atención, y también al lector de pantalla');
@@ -756,6 +757,46 @@ async function verifySummary(page, width, native, off, sans) {
   await refresh(page);
 }
 
+async function verifyFixedTableHeads(page, directory) {
+  // Give even the last table enough room to go past the tabs in this short fixture.
+  const previousPadding = await page.evaluate(() => {
+    const previous = document.body.style.paddingBlockEnd;
+    document.body.style.paddingBlockEnd = '100vh';
+    return previous;
+  });
+  for (const [id, name] of [['medicationEntrySection', 'farmacos'], ['procedureEntrySection', 'procedimientos']]) {
+    const head = page.locator(`#${id} thead`).first();
+    const readHead = () => head.evaluate(el => {
+      const tabs = document.querySelector('[data-hhr-ficha-primary]');
+      const edge = (tabs.closest('.MuiAppBar-root') || tabs).getBoundingClientRect().bottom;
+      const box = el.getBoundingClientRect();
+      return {position:getComputedStyle(el).position, shadow:getComputedStyle(el, '::after').opacity,
+        top:box.top - edge, bottom:box.bottom - edge};
+    });
+    await page.evaluate(() => scrollTo(0, 0));
+    await settle(page);
+    const before = await readHead();
+    assert.ok(before.position === 'sticky' && before.shadow === '0' && before.top > 50,
+      `El encabezado de ${name} empieza en su tabla (DEC-048): ${JSON.stringify(before)}`);
+    await head.evaluate(el => {
+      const edge = parseFloat(getComputedStyle(el).insetBlockStart), box = el.getBoundingClientRect();
+      const distance = Math.min(28, el.closest('table').getBoundingClientRect().bottom - box.bottom - 3);
+      scrollTo({top:scrollY + box.top - edge + distance, behavior:'instant'});
+    });
+    await settle(page);
+    const pinned = await readHead();
+    assert.ok(Math.abs(pinned.top) <= 1 && pinned.shadow === '1',
+      `El encabezado de ${name} se fija bajo las pestañas y dibuja su sombra (DEC-048): ${JSON.stringify(pinned)}`);
+    await page.screenshot({path:path.join(directory, `1440-encabezado-${name}.png`), animations:'disabled'});
+    await head.evaluate(el => scrollTo({top:scrollY + el.closest('table').getBoundingClientRect().bottom + 25, behavior:'instant'}));
+    await settle(page);
+    const after = await readHead();
+    assert.ok(after.bottom < -5, `Al terminar ${name}, su encabezado y sombra salen de la franja visible (DEC-048): ${JSON.stringify(after)}`);
+  }
+  await page.evaluate(value => { document.body.style.paddingBlockEnd = value; scrollTo(0, 0); }, previousPadding);
+  await settle(page);
+}
+
 // The other shapes Eloísa draws, each in a page of its own at 1440 px.
 async function verifyShapes(browser, assets, directory) {
   const open = async options => {
@@ -805,7 +846,10 @@ async function verifyShapes(browser, assets, directory) {
     const center = element => { const {top, height} = element.getBoundingClientRect(); return top + height / 2; };
     const cardIds = ['#evolution', '#shiftChangeObservation', '#alertEntries'];
     const titles = cardIds.map(id => find(id + ' > .MuiCardHeader-root .MuiCardHeader-title'));
-    const cards = cardIds.map(id => [style(find(id)).backgroundColor, style(find(id)).outline]);
+    const cards = cardIds.map(id => [style(find(id)).backgroundColor, style(find(id)).outlineWidth]);
+    const round = find('[data-hhr-round-columns]'), frame = getComputedStyle(round, '::after');
+    const vertical = getComputedStyle(round.querySelector('[data-hhr-round="note"]'), '::before');
+    const horizontal = style(find('#alertEntries'));
     const tables = [['medicationEntrySection', 2], ['freeIndicationEntrySection', 1], ['procedureEntrySection', 1]].map(([id, column]) => {
       const head = style(find(`#${id} thead th`)), body = find(`#${id} tbody tr:first-child`);
       const lead = style(body.cells[column - 1].firstElementChild.querySelector('.MuiTypography-root') ?? body.cells[column - 1].firstElementChild);
@@ -817,12 +861,17 @@ async function verifyShapes(browser, assets, directory) {
     bar.setAttribute('data-hhr-ops-docked', '');
     const divider = getComputedStyle(bar, '::before'), date = find('.daily form .MuiInputBase-root'), print = find('.daily form button[type="submit"]');
     return { page:style(document.body).backgroundColor, cards, tables,
+      frame:[frame.borderTopWidth, frame.borderTopColor, frame.gridColumn, frame.pointerEvents],
+      seams:[vertical.borderRightWidth, horizontal.borderTopWidth],
       pair:Math.abs(center(titles[0]) - center(titles[1])), headings:titles.map(el => style(el).fontSize + '/' + style(el).fontWeight),
       controls:[date, print].map(el => Math.round(el.getBoundingClientRect().height)), toolbar:[date, print, bar].map(center),
       divider:[divider.borderLeftWidth, divider.blockSize, divider.borderLeftColor] };
   });
-  assert.ok(polish.page === 'rgb(242, 245, 243)' && polish.cards.every(([surface, edge]) => surface === 'rgb(255, 255, 255)' && edge === 'rgb(220, 229, 226) solid 1px') &&
+  assert.ok(polish.page === 'rgb(242, 245, 243)' && polish.cards.every(([surface]) => surface === 'rgb(255, 255, 255)') &&
     polish.pair <= 1 && polish.headings.every(type => type === '15px/600'), 'Las superficies y cabeceras comparten medidas (DEC-043): ' + JSON.stringify(polish));
+  assert.ok(polish.cards.every(([, edge]) => edge === '0px') && polish.seams.every(edge => edge === '1px'),
+    'La ronda tiene dos separadores interiores y ninguna tarjeta repite el borde (DEC-046): ' + JSON.stringify(polish));
+  assert.deepEqual(polish.frame, ['1px', 'rgb(220, 229, 226)', '1 / -1', 'none'], 'Un contorno común cubre toda la fila (DEC-046)');
   assert.deepEqual(polish.tables, Array(3).fill(['rgb(237, 243, 240)', '1px', 'rgb(225, 233, 230)', 'rgb(33, 33, 33)', 'rgb(74, 74, 74)']),
     'Fármacos, Indicaciones libres y Procedimientos comparten banda, reglas y contraste (DEC-043)');
   assert.ok(polish.controls.every(height => height === 28) && Math.max(...polish.toolbar) - Math.min(...polish.toolbar) <= 1 &&
@@ -846,6 +895,7 @@ async function verifyShapes(browser, assets, directory) {
     badges.every(badge => Math.abs(badge.height - 18) <= .5 && badge.font === '11px/600' && badge.radius === '4px'),
   'SOS y los estados de Procedimientos tienen las mismas medidas (DEC-044): ' + JSON.stringify(badges));
   await page.screenshot({path:path.join(directory, '1440-resumen-compacto.png'), animations:'disabled'});
+  await verifyFixedTableHeads(page, directory);
   await page.locator('#freeIndicationEntrySection').evaluate(section => section.scrollIntoView({block:'center'}));
   await page.screenshot({path:path.join(directory, '1440-tablas-compactas.png'), animations:'disabled'});
   await page.evaluate(() => {
@@ -853,6 +903,21 @@ async function verifyShapes(browser, assets, directory) {
     bar.removeAttribute('data-hhr-ops-docked'); bar.removeAttribute('style');
     window.scrollTo(0, 0);
   });
+  const hint = await page.locator('#alertEntries .alerts-list').evaluate(async list => {
+    const opacity = () => getComputedStyle(list, '::after').opacity;
+    const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const items = [...list.children], short = opacity();
+    for (let i = 0; i < 6; i++) list.append(...items.map(item => item.cloneNode(true)));
+    await paint();
+    const start = opacity(), overflow = list.scrollHeight > list.clientHeight;
+    list.scrollTop = list.scrollHeight;
+    await paint();
+    const end = opacity();
+    list.replaceChildren(...items);
+    list.scrollTop = 0;
+    return {short, start, end, overflow};
+  });
+  assert.deepEqual(hint, {short:'0', start:'1', end:'0', overflow:true}, 'Alertas muestra la pista solo mientras queden filas debajo (DEC-049)');
   // As Órdenes de atención (owner, 29-11-2026): states, dates and short values centered; Quirúrgica's headings on one line.
   const aligned = await page.evaluate(() => {
     const align = (id, column) => [...document.querySelectorAll(`#${id} :is(th,td):nth-child(${column})`)].map(cell => getComputedStyle(cell).textAlign);
@@ -1120,7 +1185,8 @@ async function verifyShapes(browser, assets, directory) {
   page = await open({validator:'Tomás Ejemplo 15-04-2026 08:40'});
   shown = await read(page);
   const value = await page.evaluate(() => getComputedStyle(document.querySelector('[data-hhr-reading="order-validator"] > :last-child')).color);
-  assert.deepEqual([shown.validator.says, value], ['"Médico validador:" / ""', 'rgb(74, 74, 74)'], 'Con un validador, la línea lo nombra');
+  assert.deepEqual([shown.validator.says, value, shown.validator.position], ['"Médico validador:" / ""', 'rgb(74, 74, 74)', 'static'],
+    'Con un validador, la línea lo nombra debajo del título (DEC-050)');
   await page.close();
 }
 
