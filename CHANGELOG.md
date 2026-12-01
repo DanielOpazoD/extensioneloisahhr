@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.327
+
+- La maqueta de Evolución ocupa su columna y su altura de lectura. La carga de Instrumentos evita desplazar la nota antes de conocer sus resultados.
+
 ## 0.48.326
 
 - La ronda se muestra cuando sus propias tarjetas están listas, aunque otro panel siga cargando. Las actualizaciones repetidas comparten una sola comprobación de estabilidad.
