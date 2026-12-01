@@ -238,10 +238,21 @@ validateFileReferences(
   "raíces obligatorias del paquete",
   mandatoryPackageRoots,
 );
+const centerBundleContractPath = path.join(extensionDir, "contratos/center-bundle-contract.js");
+if (isRegularFile(centerBundleContractPath)) {
+  const bundleFiles = [
+    ...readFileSync(centerBundleContractPath, "utf8").matchAll(/'((?:centro|syslab)\/[^']+\.js)'/g),
+  ].map((match) => match[1]);
+  if (!bundleFiles.length) {
+    fail("contratos/center-bundle-contract.js no declara los archivos diferidos de Centro HHR.");
+  }
+  validateFileReferences("contratos/center-bundle-contract.js", bundleFiles);
+}
 
 // Preserve the pre-existing core-feature contract as required graph edges. File existence remains
 // derived by validateFileReferences(), while removing an edge and its target together still fails.
 const mandatoryStartupRuntimes = [
+  "contratos/center-bundle-contract.js",
   "exalab/exalab-background.js",
   "salud/runtime-loader.js",
   "centro/official-pdf-reading.js",

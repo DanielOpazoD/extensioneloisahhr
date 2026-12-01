@@ -108,6 +108,22 @@ for (const relayKey of declaredRelayKeys) {
   }
 }
 
+// 5. Lazy on-demand Centro HHR bundle injected into Ficha Médico ISOLATED on first click.
+const centerBundleSandbox = { URL };
+centerBundleSandbox.self = centerBundleSandbox;
+centerBundleSandbox.globalThis = centerBundleSandbox;
+vm.runInNewContext(await source('contratos/center-bundle-contract.js'), centerBundleSandbox, {
+  filename: 'contratos/center-bundle-contract.js',
+});
+const fichaIsolated = worlds.find(world => world.name === 'ISOLATED · https://fichamedico.rayensalud.cl/*');
+const lazyCenterFiles = centerBundleSandbox.HhrCenterBundleContract?.files || [];
+if (fichaIsolated && lazyCenterFiles.length) {
+  worlds.push({
+    name: 'centro diferido · https://fichamedico.rayensalud.cl/*',
+    files: [...fichaIsolated.files, ...lazyCenterFiles],
+  });
+}
+
 for (const world of worlds) {
   const texts = new Map();
   for (const file of world.files) texts.set(file, await source(file).catch(() => { problems.push(`${world.name}: ${file} no existe`); return ''; }));

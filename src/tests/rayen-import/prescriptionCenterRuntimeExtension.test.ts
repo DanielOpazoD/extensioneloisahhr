@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
+import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
 import '../../../extension/centro/hhr-prescription-center.js';
 import '../../../extension/centro/hhr-hospitalized-documents-center.js';
@@ -68,29 +69,29 @@ describe('Centro HHR prescription runtime ownership', () => {
     expect(Object.isFrozen(documents)).toBe(true);
   });
 
-  it('loads both owners before the Centro HHR orchestrator', () => {
+  it('defers Centro HHR owners into the canonical on-demand bundle in dependency order', () => {
     const fichaEntry = (manifest.content_scripts || []).find(
       entry =>
         entry.matches?.includes('https://fichamedico.rayensalud.cl/*') &&
         entry.js?.includes('contenido/content-prescription-print.js')
     );
-    const scripts = fichaEntry?.js || [];
+    const eagerScripts = fichaEntry?.js || [];
+    const lazyScripts = globalThis.HhrCenterBundleContract.files;
 
-    expect(scripts.indexOf('centro/hhr-prescription-center.js')).toBeGreaterThan(-1);
-    expect(scripts.indexOf('centro/hhr-center-shell-runtime.js')).toBeGreaterThan(-1);
-    expect(scripts.indexOf('centro/hhr-hospitalized-documents-center.js')).toBeGreaterThan(-1);
-    expect(scripts.indexOf('centro/hhr-lab-center.js')).toBeGreaterThan(-1);
-    expect(scripts.indexOf('centro/hhr-prescription-center.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    expect(eagerScripts.indexOf('contratos/center-bundle-contract.js')).toBeGreaterThan(-1);
+    expect(eagerScripts).not.toContain('centro/hhr-prescription-center.js');
+    expect(eagerScripts).not.toContain('centro/hhr-center-shell-runtime.js');
+    expect(eagerScripts).not.toContain('centro/hhr-hospitalized-documents-center.js');
+    expect(eagerScripts).not.toContain('centro/hhr-lab-center.js');
+    expect(lazyScripts.indexOf('centro/hhr-center-shell-runtime.js')).toBeGreaterThan(-1);
+    expect(lazyScripts.indexOf('centro/hhr-prescription-center.js')).toBeGreaterThan(
+      lazyScripts.indexOf('centro/hhr-center-shell-runtime.js')
     );
-    expect(scripts.indexOf('centro/hhr-center-shell-runtime.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    expect(lazyScripts.indexOf('centro/hhr-hospitalized-documents-center.js')).toBeGreaterThan(
+      lazyScripts.indexOf('centro/hhr-center-shell-runtime.js')
     );
-    expect(scripts.indexOf('centro/hhr-hospitalized-documents-center.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
-    );
-    expect(scripts.indexOf('centro/hhr-lab-center.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    expect(lazyScripts.indexOf('centro/hhr-lab-center.js')).toBeGreaterThan(
+      lazyScripts.indexOf('centro/hhr-lab-request-patient.js')
     );
     expect(contentSource).toContain('prescriptionCenterOwner.create({');
     expect(contentSource).toContain('hospitalizedDocumentsCenterOwner.create({');
@@ -107,7 +108,7 @@ describe('Centro HHR prescription runtime ownership', () => {
   });
 
   it('keeps the orchestrator and extracted owners inside their bounded size budgets', () => {
-    expect(lineCount(contentSource)).toBeLessThanOrEqual(2_750);
+    expect(lineCount(contentSource)).toBeLessThanOrEqual(800);
     expect(lineCount(centerShellSource)).toBeLessThanOrEqual(400);
     expect(lineCount(prescriptionSource)).toBeLessThanOrEqual(700);
     expect(lineCount(hospitalizedDocumentsSource)).toBeLessThanOrEqual(400);
@@ -116,6 +117,7 @@ describe('Centro HHR prescription runtime ownership', () => {
 });
 
 declare global {
+  var HhrCenterBundleContract: { files: readonly string[] };
   var HhrPrescriptionCenterRuntime: RuntimeOwner;
   var HhrCenterShellRuntime: RuntimeOwner;
   var HhrHospitalizedDocumentsCenterRuntime: RuntimeOwner;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
 import '../../../extension/listas/hhr-favorite-links.js';
 import '../../../extension/centro/hhr-imaging-request-view.js';
@@ -103,15 +104,19 @@ describe('Centro HHR imaging runtime', () => {
     );
     const ownerSource = readFileSync(path.resolve('extension/centro/hhr-imaging-center.js'), 'utf8');
 
-    expect(scripts.indexOf('centro/hhr-imaging-center.js')).toBeGreaterThan(-1);
-    expect(scripts.indexOf('centro/hhr-imaging-center.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    const bundleFiles = (
+      globalThis as unknown as { HhrCenterBundleContract: { files: readonly string[] } }
+    ).HhrCenterBundleContract.files;
+
+    expect(scripts).not.toContain('centro/hhr-imaging-center.js');
+    expect(bundleFiles.indexOf('centro/hhr-imaging-center.js')).toBeGreaterThan(
+      bundleFiles.indexOf('centro/hhr-imaging-request-view.js')
     );
     expect(contentSource).toContain('const imagingCenterRuntime = imagingCenterOwner');
     expect(contentSource).toContain('if (!imagingCenterRuntime) {');
     expect(contentSource).toContain('imagingCenterRuntime.renderImagingCenter(root, targetEncId, selectedFlow)');
     expect(contentSource).not.toContain('const renderImagingCenter =');
-    expect(contentSource.split('\n').length).toBeLessThanOrEqual(2_250);
+    expect(contentSource.split('\n').length).toBeLessThanOrEqual(800);
     expect(ownerSource.split('\n').length).toBeLessThanOrEqual(350);
   });
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
 
@@ -202,7 +203,7 @@ describe('Centro HHR shared shell runtime', () => {
     expect(sendMessage).toHaveBeenCalledTimes(2);
   });
 
-  it('loads before the orchestrator and stays within its explicit line budget', () => {
+  it('defers shell loading via center-bundle-contract and stays within its explicit line budget', () => {
     const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
       content_scripts?: Array<{ js?: string[] }>;
     };
@@ -210,11 +211,14 @@ describe('Centro HHR shared shell runtime', () => {
       (manifest.content_scripts || []).find(entry =>
         entry.js?.includes('contenido/content-prescription-print.js')
       )?.js || [];
+    const bundleFiles = (
+      globalThis as unknown as { HhrCenterBundleContract: { files: readonly string[] } }
+    ).HhrCenterBundleContract.files;
     const source = readFileSync(path.resolve('extension/centro/hhr-center-shell-runtime.js'), 'utf8');
 
-    expect(scripts.indexOf('centro/hhr-center-shell-runtime.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
-    );
+    expect(scripts.indexOf('contratos/center-bundle-contract.js')).toBeGreaterThan(-1);
+    expect(scripts).not.toContain('centro/hhr-center-shell-runtime.js');
+    expect(bundleFiles.indexOf('centro/hhr-center-shell-runtime.js')).toBeGreaterThan(-1);
     expect(source.split('\n').length).toBeLessThanOrEqual(400);
     expect(Object.isFrozen(owner())).toBe(true);
     expect(Object.isFrozen(createRuntime().runtime)).toBe(true);

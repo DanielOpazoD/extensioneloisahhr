@@ -83,6 +83,7 @@ const contractFiles = [
   'extension/contratos/shared-text-dom.js',
   'extension/contratos/eloisa-map.js',
   'extension/contratos/clinical-formatters.js',
+  'extension/contratos/center-bundle-contract.js',
   'extension/contratos/hhr-origin-policy.js',
   'extension/contratos/offscreen-contract.js',
   'extension/contratos/message-contract.js',
@@ -97,6 +98,7 @@ for (const file of contractFiles) {
 const checks = [
   ['HhrClinicalReadErrorsApi', sandbox.HhrClinicalReadErrors],
   ['HhrClinicalFormattersApi', sandbox.HhrClinicalFormatters],
+  ['HhrCenterBundleContractApi', sandbox.HhrCenterBundleContract],
   ['HhrSharedUtilsApi', sandbox.HhrSharedUtils],
   ['HhrAppOriginsApi', sandbox.HhrAppOrigins],
   ['HhrOffscreenContractConfig', sandbox.HhrOffscreenContract],

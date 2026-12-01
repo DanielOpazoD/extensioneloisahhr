@@ -74,6 +74,13 @@ export interface HhrAppOriginsApi {
   matchesPattern(url: unknown, pattern: unknown): boolean;
 }
 
+export interface HhrCenterBundleContractApi {
+  readonly ALLOWED_ORIGIN: string;
+  readonly files: readonly string[];
+  isLoaded(scope?: Record<string, unknown>): boolean;
+  isAllowedSenderUrl(url: unknown): boolean;
+}
+
 export interface HhrOffscreenContractConfig {
   readonly version: number;
   readonly target: string;
@@ -208,6 +215,7 @@ declare global {
   var HhrClinicalFormatters: HhrClinicalFormattersApi;
   var HhrSharedUtils: HhrSharedUtilsApi;
   var HhrAppOrigins: HhrAppOriginsApi;
+  var HhrCenterBundleContract: HhrCenterBundleContractApi;
   var HhrOffscreenContract: HhrOffscreenContractConfig;
   var HhrOffscreenDocumentClient: {
     create(dependencies: OffscreenDocumentClientDeps): HhrOffscreenDocumentClientInstance;

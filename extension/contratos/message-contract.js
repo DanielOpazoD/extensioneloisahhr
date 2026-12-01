@@ -79,6 +79,7 @@
     CLINICAL_WRITE_ACK: 'RAYEN_CLINICAL_WRITE_ACK',
     CLINICAL_WRITE_RECOVERY_REQUEST: 'RAYEN_CLINICAL_WRITE_RECOVERY_REQUEST',
     CUDYR_CATEGORIES_REQUEST: 'RAYEN_CUDYR_CATEGORIES_REQUEST',
+    LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE',
   });
   const fieldRules = Object.freeze({
     [types.CLINICAL_CHECKLIST]: { encId: 'id', request: 'object', actor: 'string?', document: 'string?', hhrTabId: 'number?' },

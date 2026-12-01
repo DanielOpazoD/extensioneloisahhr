@@ -4,7 +4,7 @@
 // MV3 requires initial imports. Heavy Excel/PDF vendors load on demand in syslab-offscreen.html.
 importScripts(
   'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'contratos/shared-text-dom.js', 'contratos/eloisa-map.js',
-  'contratos/clinical-formatters.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js',
+  'contratos/clinical-formatters.js', 'contratos/center-bundle-contract.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js',
   'exalab/exalab-background.js', 'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
   'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
   'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
@@ -705,8 +705,19 @@ const evolutionNotes = self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
 });
+const handleLoadCenterBundle = async sender => {
+  const contract = self.HhrCenterBundleContract;
+  const tabId = sender?.tab?.id;
+  const senderUrl = sender?.url || sender?.tab?.url;
+  if (!contract || sender?.id !== chrome.runtime.id || !Number.isInteger(tabId) || !contract.isAllowedSenderUrl(senderUrl)) {
+    return { ok: false, error: 'Origen no autorizado para cargar Centro HHR.' };
+  }
+  const target = Number.isInteger(sender?.frameId) ? { tabId, frameIds: [sender.frameId] } : { tabId };
+  await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...contract.files] });
+  return { ok: true, count: contract.files.length };
+};
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
-  messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
+  messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists, handleLoadCenterBundle,
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
   nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
   fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
