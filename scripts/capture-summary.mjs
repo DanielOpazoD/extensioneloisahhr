@@ -827,6 +827,14 @@ async function verifyShapes(browser, assets, directory) {
     'Fármacos, Indicaciones libres y Procedimientos comparten banda, reglas y contraste (DEC-043)');
   assert.ok(polish.controls.every(height => height === 28) && Math.max(...polish.toolbar) - Math.min(...polish.toolbar) <= 1 &&
     polish.divider.join('|') === '1px|16px|rgb(220, 229, 226)', 'La fecha, Imprimir y Centro HHR comparten eje y separador (DEC-043): ' + JSON.stringify(polish));
+  const wrapped = await page.locator('#shiftChangeObservation').evaluate(card => {
+    const title = card.querySelector('.MuiCardHeader-title'), button = card.querySelector('[data-hhr-entry-open]');
+    title.style.maxInlineSize = '11rem';
+    const head = title.getBoundingClientRect(), action = button.getBoundingClientRect();
+    title.style.removeProperty('max-inline-size');
+    return {height:head.height, centerGap:Math.abs(head.top + head.height / 2 - action.top - action.height / 2)};
+  });
+  assert.ok(wrapped.height > 30 && wrapped.centerGap <= 1, 'Agregar se centra también junto a un título de dos líneas (DEC-043): ' + JSON.stringify(wrapped));
   const badges = await page.locator('[data-hhr-reading="order-marker-sos"], #procedureEntrySection [data-hhr-state]').evaluateAll(elements => elements.map(el => {
     const look = getComputedStyle(el), visibleHeight = el.getBoundingClientRect().height - parseFloat(look.borderTopWidth) - parseFloat(look.borderBottomWidth);
     return {text:el.textContent.trim(), height:el.matches('[role="combobox"]') ? visibleHeight : el.getBoundingClientRect().height,

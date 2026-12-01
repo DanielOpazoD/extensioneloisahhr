@@ -213,12 +213,15 @@
   }
   /* The heading names the destination, so its action sits on the same line, in the top right corner of the card:
      one small «+ Agregar» in the handoff and in the alerts (owner, 29-11-2026). */
+  html[data-hhr-ficha-theme="compact"] #shiftChangeEntrySection { --hhr-entry-anchor:--hhr-handoff-title; }
+  html[data-hhr-ficha-theme="compact"] #alertEntrySection { --hhr-entry-anchor:--hhr-alerts-title; }
   html[data-hhr-ficha-theme="compact"] :is(#shiftChangeEntrySection,#alertEntrySection) > .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-title):has([data-hhr-entry-open]) {
     position:relative;
     > .MuiCardHeader-root {
       --hhr-entry-title-end:calc(5rem + var(--hhr-ficha-inset));
       min-height:var(--hhr-ficha-summary-heading,44px); padding-inline-end:var(--hhr-entry-title-end);
       box-sizing:border-box; align-items:center;
+      .MuiCardHeader-title { anchor-name:var(--hhr-entry-anchor); }
     }
     /* Stay on the heading line while focused: a jump between press and release would lose the click. */
     [data-hhr-entry-open] {
@@ -226,6 +229,10 @@
       --hhr-ficha-button:var(--hhr-ficha-control); --hhr-entry-open-inline:7px; --hhr-entry-open-icon:9px;
       position:absolute; inset-block-start:var(--hhr-ficha-card-pad); inset-inline-end:var(--hhr-ficha-inset);
       font-size:0 !important;
+      @supports (inset-block-start:anchor(center)) {
+        position-anchor:var(--hhr-entry-anchor); translate:0 -50%;
+        inset-block-start:anchor(center, calc(var(--hhr-ficha-card-pad) + var(--hhr-ficha-control) / 2));
+      }
       &::after { content:'Agregar' / ''; font:600 .75rem/1.3 var(--hhr-ficha-sans); }
     }
   }
