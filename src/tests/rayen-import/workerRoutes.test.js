@@ -118,6 +118,7 @@ const required = [
   ['gestion-camas/gestion-camas-egreso-report-runtime.js', 'No se pudo cargar el runtime del reporte de egresos.'],
   ['gestion-camas/gestion-camas-clinical-cribs.js', 'No se pudo cargar el mapeo de cunas RN.'],
   ['gestion-camas/gestion-camas-discharge-report-runtime.js', 'No se pudo cargar el runtime del informe estadístico de egreso.'],
+  ['fichamedico/fichamedico-worker-census-runtime.js', 'No se pudo cargar el lector de respaldo del censo de Ficha Médico.'],
   ['clinico/clinical-handoff-runtime.js', 'No se pudo cargar el runtime clínico de entrega de turno.'],
   ['clinico/clinical-panel-runtime.js', 'No se pudo cargar el runtime de lectura del panel clínico.'],
   ['documentos/patient-document-manager-runtime.js', 'No se pudo cargar el runtime del Gestor documental.'],

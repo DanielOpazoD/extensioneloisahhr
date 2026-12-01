@@ -53,8 +53,24 @@
       : response;
   };
 
+  const createMessageSender = ({
+    sendMessage, withTimeout, timeoutMs, recoverMissingReceiver, timeoutMessage,
+  }) => async (tabId, message) => {
+    const send = () => withTimeout(sendMessage(tabId, message), timeoutMs, timeoutMessage);
+    try {
+      return await send();
+    } catch (error) {
+      const detail = String((error && error.message) || error || '');
+      if (!recoverMissingReceiver || !RECEIVER_MISSING.test(detail)) throw error;
+      const recovered = await recoverMissingReceiver(tabId);
+      if (!recovered || recovered.injected !== true) throw error;
+      return send();
+    }
+  };
+
   root.HhrConnectionRelayRecovery = Object.freeze({
     createHealthProbe,
+    createMessageSender,
     installMain,
     reactivateMain,
     repairHealth,

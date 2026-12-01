@@ -5,6 +5,21 @@
   const runtimeMessages = globalThis.HhrRayenMessageContract?.types;
   if (!runtimeMessages || !globalThis.HhrAppOrigins?.has(window.location.origin)) return;
   const post = message => chrome.runtime?.id && window.postMessage(message, window.location.origin);
+  const WAKE_ERROR_RE = /could not establish connection|receiving end does not exist/i;
+  const INVALIDATED_RE = /extension context invalidated/i;
+  const sendRuntimeMessage = async payload => {
+    try {
+      return await chrome.runtime.sendMessage(payload);
+    } catch (error) {
+      const detail = String(error?.message || error || '');
+      if (!chrome.runtime?.id || INVALIDATED_RE.test(detail) || !WAKE_ERROR_RE.test(detail)) {
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+      if (!chrome.runtime?.id) throw error;
+      return chrome.runtime.sendMessage(payload);
+    }
+  };
 
   window.removeEventListener('message', globalThis.__hhrSyncBundleRelayListener);
   window.addEventListener('message', (globalThis.__hhrSyncBundleRelayListener = event => {
@@ -19,13 +34,12 @@
     }
     if (event.data?.type !== 'HHR_RAYEN_REQUEST_SYNC_BUNDLE') return;
     const data = event.data;
-    chrome.runtime
-      .sendMessage({
-        type: runtimeMessages.SYNC_BUNDLE_REQUEST,
-        requestId: data.requestId,
-        dateStart: data.dateStart,
-        dateEnd: data.dateEnd,
-      })
+    sendRuntimeMessage({
+      type: runtimeMessages.SYNC_BUNDLE_REQUEST,
+      requestId: data.requestId,
+      dateStart: data.dateStart,
+      dateEnd: data.dateEnd,
+    })
       .then(response => {
         // A capture HHR already cancelled must not resurface as a late error.
         if (response?.cancelled === true) return;
@@ -41,7 +55,9 @@
         post({
           type: 'HHR_RAYEN_IMPORT_ERROR',
           requestId: data.requestId,
-          error: response?.error || 'No se pudieron capturar ambas fuentes de Eloísa.', timeoutStage: response?.timeoutStage, captureRetries: response?.captureRetries,
+          error: response?.error || 'No se pudieron capturar ambas fuentes de Eloísa.',
+          timeoutStage: response?.timeoutStage,
+          captureRetries: response?.captureRetries,
         });
       })
       .catch(error => post({

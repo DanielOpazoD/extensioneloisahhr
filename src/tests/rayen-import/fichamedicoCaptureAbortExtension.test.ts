@@ -189,7 +189,7 @@ describe('Ficha Médico · presupuesto único de captura con AbortController', (
     const harness = createAbortHarness(async (raw, init) => {
       if (raw === '/api/auth/session') return sessionReply();
       const url = new URL(raw);
-      if (url.pathname === '/encounter/list/filter') {
+      if (url.pathname === '/api/encounter/list/filter') {
         return {
           ok: true,
           status: 200,
@@ -225,7 +225,7 @@ describe('Ficha Médico · presupuesto único de captura con AbortController', (
     const harness = createAbortHarness(async (raw, init) => {
       if (raw === '/api/auth/session') return sessionReply();
       const url = new URL(raw);
-      if (url.pathname === '/encounter/list/filter') {
+      if (url.pathname === '/api/encounter/list/filter') {
         if (url.searchParams.get('filterType') === '3') {
           return { ok: true, status: 200, json: async () => [{ id: 201 }] };
         }
@@ -253,7 +253,7 @@ describe('Ficha Médico · presupuesto único de captura con AbortController', (
     const harness = createAbortHarness(async (raw, init) => {
       if (raw === '/api/auth/session') return sessionReply();
       const url = new URL(raw);
-      if (url.pathname === '/encounter/list/filter') {
+      if (url.pathname === '/api/encounter/list/filter') {
         return {
           ok: true,
           status: 200,

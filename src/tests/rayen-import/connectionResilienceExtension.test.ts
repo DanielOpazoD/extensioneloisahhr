@@ -1,0 +1,576 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createFichaMainHarness, createSyncBundleRelayHarness } from '../support/fichaMainHarness.js';
+import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/clinico/clinical-day-runtime.js';
+import '../../../extension/clinico/clinical-history-coverage.js';
+import '../../../extension/censo/census-sync-horizon-runtime.js';
+import '../../../extension/censo/capture-read-recovery.js';
+import '../../../extension/censo/rayen-sync-bundle-runtime.js';
+import '../../../extension/fichamedico/fichamedico-isolation-normalization.js';
+import '../../../extension/fichamedico/fichamedico-treating-physician-sources.js';
+import '../../../extension/fichamedico/fichamedico-treating-physician-normalization.js';
+import '../../../extension/fichamedico/fichamedico-diagnosis-coding.js';
+import '../../../extension/fichamedico/fichamedico-normalization.js';
+import '../../../extension/fichamedico/fichamedico-read-resilience.js';
+import '../../../extension/fichamedico/fichamedico-capture-cache.js';
+import '../../../extension/fichamedico/fichamedico-census-runtime.js';
+import '../../../extension/fichamedico/fichamedico-worker-census-runtime.js';
+import '../../../extension/fichamedico/fichamedico-history-read-model.js';
+import '../../../extension/fichamedico/fichamedico-device-evidence-runtime.js';
+import '../../../extension/contratos/clinical-read-error-contract.js';
+import '../../../extension/fichamedico/fichamedico-clinical-client.js';
+import '../../../extension/salud/health-check.js';
+import '../../../extension/clinico/encounter-navigation.js';
+import '../../../extension/salud/connection-relay-recovery.js';
+import '../../../extension/fichamedico/fichamedico-transport-runtime.js';
+import '../../../extension/gestion-camas/gestion-camas-session-verification.js';
+
+const FICHA_ORIGIN = 'https://fichamedico.rayensalud.cl';
+const BACKEND_ORIGIN = 'https://fichamedicoback.rayensalud.cl';
+
+const globals = globalThis as typeof globalThis & {
+  HhrFichaMedicoCensusRuntime: { read: (input: Record<string, unknown>) => Promise<Record<string, any>> };
+  HhrFichaMedicoNormalization: Record<string, unknown>;
+  HhrFichaMedicoDiagnosisCoding: Record<string, unknown>;
+  HhrFichaMedicoTreatingPhysicianNormalization: Record<string, unknown>;
+  HhrFichaMedicoReadResilience: {
+    describeSessionStatus: (input: Record<string, unknown>) => { ready: boolean; message: string };
+    retryTransientRead: (
+      read: () => Promise<unknown>,
+      options?: { signal?: AbortSignal; delayMs?: number; maxRetries?: number }
+    ) => Promise<unknown>;
+  };
+  HhrFichaMedicoWorkerCensusRuntime: {
+    create: (deps: Record<string, unknown>) => {
+      readWithFallback: (readMain: () => Promise<Record<string, any>>) => Promise<Record<string, any>>;
+      readFromWorker: () => Promise<Record<string, any>>;
+      shouldFallback: (result: Record<string, any>) => boolean;
+    };
+  };
+  HhrRayenSyncBundleRuntime: {
+    capture: (input: Record<string, unknown>) => Promise<Record<string, any>>;
+  };
+  HhrFichaMedicoClinicalClient: {
+    create: (deps: Record<string, unknown>) => {
+      readJson: (opts: Record<string, unknown>) => Promise<{ data: unknown; status: number }>;
+    };
+  };
+  HhrFichaMedicoTransportRuntime: {
+    create: (deps: Record<string, unknown>) => {
+      handleSnapshotRequest: () => Promise<Record<string, any>>;
+      getFetchInfo: (sender?: Record<string, unknown>) => Promise<Record<string, any>>;
+    };
+  };
+  HhrExtensionHealth: Record<string, unknown>;
+  HhrEncounterNavigation: Record<string, unknown>;
+  HhrGestionCamasSessionVerification: {
+    create: (deps: Record<string, unknown>) => (
+      record: Record<string, unknown>,
+      timeoutMs?: number,
+      retryChanged?: boolean
+    ) => Promise<Record<string, any>>;
+  };
+};
+
+const sessionReply = () => ({
+  ok: true,
+  status: 200,
+  json: async () => ({
+    ok: true,
+    session: {
+      token: 'HSP synthetic-token',
+      facilityId: 1342,
+      healthCarePractitionerId: 7936,
+      healthCarePractitionerRoleId: 2,
+      role: 'Médico',
+      fullName: 'Profesional Sintético',
+    },
+  }),
+});
+
+describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('usa /api/encounter/list/filter con sus parámetros base cuando no hubo lista previa y al re-anclar tras un corte', async () => {
+    const requestedUrls: string[] = [];
+    const harness = createFichaMainHarness(async (raw: string) => {
+      if (raw === '/api/auth/session') return sessionReply();
+      requestedUrls.push(raw);
+      const url = new URL(raw);
+      if (url.searchParams.get('stale') === '1') throw new TypeError('Failed to fetch');
+      if (url.pathname === '/api/encounter/list/filter') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => (url.searchParams.get('filterType') === '3' ? [{ id: 142070 }] : []),
+        };
+      }
+      if (url.pathname.includes('/patientHeaderData/')) {
+        return { ok: true, status: 200, json: async () => ({ preferredIdentifierCode: '10.000.113-6', firstGivenName: 'Ana' }) };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    const direct = await harness.sendRuntime({ type: 'RAYEN_READ' });
+    expect(direct.error).toBeUndefined();
+    expect(direct.snapshot.isComplete).toBe(true);
+    const firstList = new URL(requestedUrls.find(u => u.includes('filterType=3')) || '');
+    expect(firstList.pathname).toBe('/api/encounter/list/filter');
+    expect(firstList.searchParams.get('encounterEventTypeId')).toBe('1');
+    expect(firstList.searchParams.get('healthCarePractitionerTid')).toBe('0');
+
+    await harness
+      .triggerPageFetch(
+        `${BACKEND_ORIGIN}/api/encounter/list/filter?facilityId=1342&healthCarePractitionerId=7936&healthCarePractitionerRoleId=2&stale=1`,
+        'HSP synthetic-token'
+      )
+      .catch(() => undefined);
+    const healed = await harness.sendRuntime({ type: 'RAYEN_READ' });
+    expect(healed.error).toBeUndefined();
+    expect(healed.snapshot.isComplete).toBe(true);
+    expect(requestedUrls.some(u => u.includes('stale=1'))).toBe(true);
+    expect(requestedUrls.filter(u => new URL(u).pathname === '/api/encounter/list/filter').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('limpia el bloqueo de lectura de la pestaña cuando el worker completa el censo por respaldo', async () => {
+    const harness = createFichaMainHarness(async (raw: string) => {
+      if (raw === '/api/auth/session') return sessionReply();
+      throw new TypeError('Failed to fetch');
+    });
+
+    const failed = await harness.sendRuntime({ type: 'RAYEN_READ' });
+    expect(failed.error).toContain('Failed to fetch');
+    const blocked = await harness.sendRuntime({ type: 'RAYEN_EXTENSION_HEALTH_PING' });
+    expect(blocked.ready).toBe(false);
+    expect(blocked.message).toContain('fallo de red');
+
+    const cleared = await harness.sendRuntime({ type: 'RAYEN_FM_CLEAR_READ_BLOCK' });
+    expect(cleared).toEqual({ ok: true });
+    const recovered = await harness.sendRuntime({ type: 'RAYEN_EXTENSION_HEALTH_PING' });
+    expect(recovered.ready).toBe(true);
+  });
+
+  it('reintenta una vez lecturas por paciente ante microcortes o HTTP 503 sin reintentar HTTP 500 ni bloquear abortos', async () => {
+    let headerCalls = 0;
+    let diagCalls = 0;
+    let http500Calls = 0;
+    const readWith = async (apiGet: (url: string) => Promise<unknown>) =>
+      globals.HhrFichaMedicoCensusRuntime.read({
+        getVerifiedClinicalContext: async () => ({
+          base: new URL(`${BACKEND_ORIGIN}/api/encounter/list/filter`),
+          apiOrigin: BACKEND_ORIGIN,
+          listSource: 'medical',
+          identity: { facilityId: '1342', practitionerId: '7936', practitionerRoleId: '2', isNursing: false },
+        }),
+        apiGet,
+        getAuth: () => 'HSP synthetic-token',
+        readClinicalCached: (_k: string, fn: () => Promise<unknown>) => fn(),
+        normalization: globals.HhrFichaMedicoNormalization,
+        headerUrl: (base: URL, id: number) => `${base.origin}/api/encounter/patientHeaderData/${id}/false`,
+        diagnosisUrl: (base: URL, id: number, p: string) => `${base.origin}/api/encounter/entrySummary/diagnosisEntry/${id}/0/2/${p}`,
+        isolationUrl: (base: URL, id: number) => `${base.origin}/api/encounter/${id}/isolationEncounter/0/getAll`,
+        diagnosisCatalogCacheTtlMs: 60_000,
+        physicianNormalization: globals.HhrFichaMedicoTreatingPhysicianNormalization,
+        diagnosisCodingRuntime: globals.HhrFichaMedicoDiagnosisCoding,
+        documentRoot: null,
+      });
+
+    const recovered = await readWith(async url => {
+      if (url.includes('filterType=3')) return [{ id: 101 }];
+      if (url.includes('patientHeaderData')) {
+        headerCalls += 1;
+        if (headerCalls === 1) throw new TypeError('Failed to fetch');
+        return { preferredIdentifierCode: '10.000.113-6', firstGivenName: 'Ana' };
+      }
+      if (url.includes('diagnosisEntry')) {
+        diagCalls += 1;
+        if (diagCalls === 1) throw Object.assign(new Error('HTTP 503 en /diag'), { status: 503 });
+        return [];
+      }
+      return [];
+    });
+    expect(recovered.isComplete).toBe(true);
+    expect(headerCalls).toBe(2);
+    expect(diagCalls).toBe(2);
+
+    const nonRetryable = await readWith(async url => {
+      if (url.includes('filterType=3')) return [{ id: 102 }];
+      if (url.includes('patientHeaderData')) {
+        http500Calls += 1;
+        throw Object.assign(new Error('500 en /header'), { status: 500 });
+      }
+      return [];
+    });
+    expect(nonRetryable.isComplete).toBe(false);
+    expect(http500Calls).toBe(1);
+
+    const controller = new AbortController();
+    const pending = globals.HhrFichaMedicoReadResilience.retryTransientRead(
+      async () => {
+        setTimeout(() => controller.abort(), 15);
+        throw new TypeError('Failed to fetch');
+      },
+      { signal: controller.signal, delayMs: 30_000, maxRetries: 1 }
+    );
+    await expect(pending).rejects.toThrow('Failed to fetch');
+  });
+
+  it('el service worker completa el censo por respaldo directo cuando la pestaña falla por red o relé, sin relajar identidad ni sesión', async () => {
+    const clearMainReadBlock = vi.fn().mockResolvedValue(undefined);
+    const storage = new Map<string, unknown>();
+    const verifiedInfo = {
+      token: 'HSP synthetic-worker-token',
+      apiOrigin: BACKEND_ORIGIN,
+      listUrl: '',
+      listSource: 'medical',
+      facId: '1342',
+      practitionerId: '7936',
+      practitionerRoleId: '2',
+      role: 'Médico',
+      isNursing: false,
+      identityVerified: true,
+    };
+    const fetchWithTimeout = vi.fn(async (raw: string) => {
+      const url = new URL(raw);
+      if (url.pathname === '/api/encounter/list/filter') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => (url.searchParams.get('filterType') === '3' ? [{ id: 501, diagnosisId: 4405, diagnosisName: 'Neumonía' }] : []),
+        };
+      }
+      if (url.pathname.includes('/patientHeaderData/501/')) {
+        return { ok: true, status: 200, json: async () => ({ preferredIdentifierCode: '10.000.113-6', firstGivenName: 'Ana', haoDiagId: 4405, haoDiagName: 'Neumonía' }) };
+      }
+      if (url.pathname === '/api/core/diagnosisClassify') {
+        return { ok: true, status: 200, json: async () => [{ id: 4405, name: 'Neumonía', internalCode: 'J15' }] };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+    const getFetchInfo = vi.fn().mockResolvedValue({ info: verifiedInfo });
+    const workerCensus = globals.HhrFichaMedicoWorkerCensusRuntime.create({
+      getFetchInfo,
+      fetchWithTimeout,
+      storageLocal: {
+        get: async (key: string) => (storage.has(key) ? { [key]: storage.get(key) } : {}),
+        set: async (entries: Record<string, unknown>) => {
+          for (const [k, v] of Object.entries(entries)) storage.set(k, v);
+        },
+      },
+      clearMainReadBlock,
+    });
+
+    const mainOk = await workerCensus.readWithFallback(async () => ({ snapshot: { isComplete: true, encounters: [] } }));
+    expect(mainOk.fromWorkerFallback).toBeUndefined();
+    expect(getFetchInfo).not.toHaveBeenCalled();
+
+    const sessionExpired = await workerCensus.readWithFallback(async () => ({
+      error: 'No se pudo leer Rayen. Detalle: La sesión clínica cambió o venció.',
+    }));
+    expect(sessionExpired.error).toContain('venció');
+    expect(getFetchInfo).not.toHaveBeenCalled();
+
+    const rescued = await workerCensus.readWithFallback(async () => ({
+      error: 'No se pudo leer Rayen. Detalle: Failed to fetch al consultar https://fichamedicoback.rayensalud.cl/api/encounter/list/filter',
+    }));
+    expect(rescued.fromWorkerFallback).toBe(true);
+    expect(rescued.snapshot.isComplete).toBe(true);
+    expect(rescued.snapshot.encounters[0]).toMatchObject({ encounterId: '501', diagnosisCode: 'J15' });
+    expect(clearMainReadBlock).toHaveBeenCalledOnce();
+    expect(storage.has('hhr:diagnosis-catalog:v1')).toBe(true);
+
+    getFetchInfo.mockResolvedValueOnce({ info: { ...verifiedInfo, identityVerified: false } });
+    const mainErr = { error: 'No se pudo leer Rayen. Detalle: Failed to fetch' };
+    const unverified = await workerCensus.readWithFallback(async () => mainErr);
+    expect(unverified).toEqual(mainErr);
+
+    getFetchInfo.mockResolvedValueOnce({ error: 'La sesión clínica cambió o venció.' });
+    const expiredDuringFallback = await workerCensus.readWithFallback(async () => mainErr);
+    expect(expiredDuringFallback).toEqual({ error: 'La sesión clínica cambió o venció.' });
+
+    getFetchInfo.mockResolvedValueOnce({ info: { ...verifiedInfo, isNursing: true, listSource: 'nursing' } });
+    fetchWithTimeout.mockImplementation(async (raw: string) => {
+      const url = new URL(raw);
+      if (url.pathname === '/api/encounter/noveltyNurseList/1342') {
+        return { ok: true, status: 200, json: async () => [{ id: 601 }] };
+      }
+      if (url.pathname.includes('/patientHeaderData/601/')) {
+        return { ok: true, status: 200, json: async () => ({ preferredIdentifierCode: '10.000.113-6', firstGivenName: 'Luis' }) };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+    const nurseRescued = await workerCensus.readWithFallback(async () => ({
+      error: 'Tiempo de espera agotado leyendo Rayen.',
+      timeoutStage: 'ficha_tab_relay',
+    }));
+    expect(nurseRescued.fromWorkerFallback).toBe(true);
+    expect(nurseRescued.snapshot.encounters[0]).toMatchObject({ encounterId: '601' });
+  });
+
+  it('el coordinador acepta el respaldo del worker mientras Ficha solo marca readBlocked y conserva el presupuesto ampliado de 20 s', async () => {
+    const readBlocked = {
+      fichaMedico: {
+        status: 'stale',
+        message: globals.HhrFichaMedicoReadResilience.describeSessionStatus({ sessionReady: true, readBlocked: true }).message,
+      },
+      gestionCamas: { status: 'ready', message: 'Gestión de Camas disponible.' },
+    };
+    const ready = {
+      fichaMedico: { status: 'ready', message: 'Ficha Médico disponible.' },
+      gestionCamas: { status: 'ready', message: 'Gestión de Camas disponible.' },
+    };
+    const snapshot = {
+      snapshot: { capturedAt: '2026-07-24T10:00:00.000Z', facilityId: 1342, encounters: [], isComplete: true },
+      fromWorkerFallback: true,
+    };
+    const report = { ok: true, rows: [], facilityId: 1342, capturedAt: '2026-07-24T10:00:10.000Z' };
+
+    const healths = [ready, readBlocked];
+    const ok = await globals.HhrRayenSyncBundleRuntime.capture({
+      dateStart: '2026-07-24',
+      dateEnd: '2026-07-25',
+      readHealth: async () => healths.shift() ?? readBlocked,
+      readSnapshot: async () => snapshot,
+      readReport: async () => report,
+      readFichaScope: async () => '1342:3:5',
+      now: () => new Date('2026-07-24T18:00:00.000Z'),
+    });
+    expect(ok.ok).toBe(true);
+    expect(ok.bundle).not.toHaveProperty('fromWorkerFallback');
+
+    const scopes = ['1342:3:5', '1342:9:5'];
+    const changed = await globals.HhrRayenSyncBundleRuntime.capture({
+      dateStart: '2026-07-24',
+      dateEnd: '2026-07-25',
+      readHealth: async () => readBlocked,
+      readSnapshot: async () => snapshot,
+      readReport: async () => report,
+      readFichaScope: async () => scopes.shift() ?? '',
+      now: () => new Date('2026-07-24T18:00:00.000Z'),
+    });
+    expect(changed.error).toContain('acceso de Ficha Médico cambió');
+
+    let monotonic = 0;
+    const readSnapshotSlow = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        monotonic += 12_000;
+        return { error: 'No se pudo leer Rayen. Detalle: HTTP 503 en https://fichamedicoback.rayensalud.cl/api/encounter/list/filter' };
+      })
+      .mockResolvedValueOnce(snapshot);
+    const retried = await globals.HhrRayenSyncBundleRuntime.capture({
+      dateStart: '2026-07-24',
+      dateEnd: '2026-07-25',
+      readHealth: async () => ready,
+      readSnapshot: readSnapshotSlow,
+      readReport: async () => report,
+      readFichaScope: async () => '1342:3:5',
+      monotonicNow: () => monotonic,
+      retryDelayMs: 0,
+      now: () => new Date('2026-07-24T18:00:00.000Z'),
+    });
+    expect(retried.ok).toBe(true);
+    expect(readSnapshotSlow).toHaveBeenCalledTimes(2);
+    expect(retried.bundle.captureRetries).toBe(1);
+  });
+
+  it('repara un receptor ausente en Ficha Médico durante RAYEN_READ y getFetchInfo directo', async () => {
+    let readAttempt = 0;
+    let infoAttempt = 0;
+    const recoverMissingReceiver = vi.fn(async () => ({ injected: true }));
+    const chrome = {
+      tabs: {
+        query: vi.fn(async () => [{ id: 11, active: true, lastAccessed: 100 }]),
+        sendMessage: vi.fn(async (_tabId: number, msg: { type: string }) => {
+          if (msg.type === 'RAYEN_EXTENSION_HEALTH_PING') return { ready: true };
+          if (msg.type === 'RAYEN_READ') {
+            readAttempt += 1;
+            if (readAttempt === 1) throw new Error('Could not establish connection. Receiving end does not exist.');
+            return { snapshot: { encounters: [] } };
+          }
+          if (msg.type === 'RAYEN_FM_GET_FETCH_INFO') {
+            infoAttempt += 1;
+            if (infoAttempt === 1) throw new Error('Receiving end does not exist.');
+            return { info: { token: 'HSP ok', apiOrigin: BACKEND_ORIGIN } };
+          }
+          return {};
+        }),
+        update: vi.fn(async () => ({})),
+        create: vi.fn(async () => ({})),
+      },
+      windows: { update: vi.fn(async () => ({})) },
+    };
+    const transport = globals.HhrFichaMedicoTransportRuntime.create({
+      chrome,
+      extensionHealth: globals.HhrExtensionHealth,
+      encounterNavigation: globals.HhrEncounterNavigation,
+      withTimeout: async (p: Promise<unknown>) => p,
+      tabMessageTimeoutMs: 50_000,
+      healthProbeTimeoutMs: 5_000,
+      recoverMissingReceiver,
+    });
+
+    await expect(transport.handleSnapshotRequest()).resolves.toEqual({ snapshot: { encounters: [] } });
+    await expect(
+      transport.getFetchInfo({ tab: { id: 11, url: `${FICHA_ORIGIN}/dashboard/encounter-list/1` } })
+    ).resolves.toEqual({ info: { token: 'HSP ok', apiOrigin: BACKEND_ORIGIN } });
+    expect(recoverMissingReceiver).toHaveBeenCalledTimes(2);
+  });
+
+  it('reintenta una vez GETs transitorios en el cliente clínico y en la verificación de Gestión de Camas', async () => {
+    const fetchClient = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ok: true }) })
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ok: 'after-503' }) })
+      .mockRejectedValueOnce(Object.assign(new Error('Tiempo de espera agotado'), { code: 'source_timeout' }));
+    const client = globals.HhrFichaMedicoClinicalClient.create({
+      resolveFetchInfo: async () => ({ info: { token: 'HSP t', apiOrigin: BACKEND_ORIGIN } }),
+      fetchWithTimeout: fetchClient,
+      defaultTimeoutMs: 15_000,
+      retryDelayMs: 0,
+    });
+    await expect(client.readJson({ path: '/api/test' })).resolves.toEqual({ data: { ok: true }, status: 200 });
+    await expect(client.readJson({ path: '/api/test' })).resolves.toEqual({ data: { ok: 'after-503' }, status: 200 });
+    await expect(client.readJson({ path: '/api/test' })).rejects.toMatchObject({ kind: 'network' });
+    expect(fetchClient).toHaveBeenCalledTimes(5);
+
+    const gcFetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, status: 200 });
+    const revokeVerification = vi.fn(async () => true);
+    const verify = globals.HhrGestionCamasSessionVerification.create({
+      fetchWithTimeout: gcFetch,
+      backendRequestTimeoutMs: 5_000,
+      beginVerification: async (r: Record<string, unknown>) => ({ ...r, verificationEpoch: 2 }),
+      revokeVerification,
+      markVerified: async (r: Record<string, unknown>) => ({ ...r, lastVerifiedAt: 123 }),
+      classifyRejection: async () => 'expired',
+      reverifyChanged: async () => ({ changed: true }),
+      retryDelayMs: 0,
+    });
+    const gcRes = await verify({ apiBase: 'https://hospbackend.rayensalud.cl', facId: '1342', token: 'Bearer t' }, 5_000);
+    expect(gcRes.record?.lastVerifiedAt).toBe(123);
+    expect(gcFetch).toHaveBeenCalledTimes(2);
+    expect(revokeVerification).not.toHaveBeenCalled();
+  });
+
+  it('content-hhr-sync-bundle reintenta una vez ante despertar frío del service worker y no ante contexto invalidado', async () => {
+    vi.useFakeTimers();
+    let attempt = 0;
+    const sendMessage = vi.fn(async () => {
+      attempt += 1;
+      if (attempt === 1) throw new Error('Could not establish connection. Receiving end does not exist.');
+      if (attempt === 2) return { ok: true, snapshot: { isComplete: true }, bundle: { id: 'b1' } };
+      throw new Error('Extension context invalidated.');
+    });
+    const relay = createSyncBundleRelayHarness(sendMessage);
+
+    relay.dispatch({
+      type: 'HHR_RAYEN_REQUEST_SYNC_BUNDLE',
+      requestId: 'req-wake',
+      dateStart: '2026-12-01',
+      dateEnd: '2026-12-02',
+    });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(relay.posted[0]).toMatchObject({ type: 'HHR_RAYEN_CENSUS_SNAPSHOT', requestId: 'req-wake' });
+
+    relay.dispatch({
+      type: 'HHR_RAYEN_REQUEST_SYNC_BUNDLE',
+      requestId: 'req-inv',
+      dateStart: '2026-12-01',
+      dateEnd: '2026-12-02',
+    });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(sendMessage).toHaveBeenCalledTimes(3);
+    expect(relay.posted[1]).toMatchObject({ type: 'HHR_RAYEN_IMPORT_ERROR', requestId: 'req-inv' });
+  });
+
+  it('background.js rescata un SNAPSHOT_REQUEST cuando MAIN-world falla por red y limpia readBlocked', async () => {
+    const sentMessages: Array<{ tabId: number; type: string }> = [];
+    const fichaTab = { id: 7, active: true, lastAccessed: 100, url: `${FICHA_ORIGIN}/dashboard/encounter-list/1` };
+    const runtime = loadWorker({
+      afterImport(name: string, context: Record<string, any>) {
+        if (name !== 'contratos/message-contract.js') return;
+        const baseChrome = context.chrome;
+        context.chrome = new Proxy(baseChrome, {
+          get(target, prop) {
+            if (prop === 'tabs') {
+              return {
+                query: async ({ url }: { url?: string }) => (String(url || '').includes('fichamedico') ? [fichaTab] : []),
+                sendMessage: async (tabId: number, msg: { type: string }) => {
+                  sentMessages.push({ tabId, type: msg.type });
+                  if (msg.type === 'RAYEN_READ') {
+                    return {
+                      error: 'No se pudo leer Rayen. Detalle: Failed to fetch al consultar https://fichamedicoback.rayensalud.cl/api/encounter/list/filter',
+                    };
+                  }
+                  if (msg.type === 'RAYEN_FM_GET_FETCH_INFO') {
+                    return {
+                      info: {
+                        token: 'HSP worker-e2e',
+                        apiOrigin: BACKEND_ORIGIN,
+                        facId: 1342,
+                        practitionerId: 3,
+                        practitionerRoleId: 5,
+                        role: 'Médico',
+                        isNursing: false,
+                        listSource: 'medical',
+                        identityVerified: true,
+                      },
+                    };
+                  }
+                  return { ok: true };
+                },
+                update: async () => ({}),
+                create: async () => ({}),
+                onRemoved: { addListener: () => {} },
+                onUpdated: { addListener: () => {} },
+                onActivated: { addListener: () => {} },
+              };
+            }
+            return target[prop as string];
+          },
+        });
+        context.fetch = async (raw: string) => {
+          const url = new URL(raw);
+          const jsonResponse = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+          if (url.pathname === '/api/encounter/list/filter') {
+            return jsonResponse(
+              url.searchParams.get('filterType') === '3'
+                ? [{ id: 801, bed: 'M1', room: 'Sala 1', episodeNumber: 88, diagnosisId: 4408, diagnosisName: 'Neumonía' }]
+                : []
+            );
+          }
+          if (url.pathname.includes('/patientHeaderData/801/')) {
+            return jsonResponse({
+              preferredIdentifierCode: '10.000.114-4',
+              firstGivenName: 'Sofía',
+              haoDiagId: 4408,
+              haoDiagName: 'Neumonía',
+            });
+          }
+          if (url.pathname === '/api/core/diagnosisClassify') {
+            return jsonResponse([{ id: 4408, name: 'Neumonía', internalCode: 'J18' }]);
+          }
+          return jsonResponse([]);
+        };
+      },
+    });
+
+    const hhrSender = { id: 'extension', frameId: 0, url: 'https://hhr-censo.web.app/', origin: 'https://hhr-censo.web.app', tab: { id: 99 } };
+    const response = (await runtime.send({ type: runtime.types.SNAPSHOT_REQUEST }, hhrSender)) as Record<string, any>;
+    expect(response.error).toBeUndefined();
+    expect(response.snapshot?.isComplete).toBe(true);
+    expect(response.snapshot?.encounters).toHaveLength(1);
+    expect(response.snapshot?.encounters[0]).toMatchObject({ encounterId: '801', diagnosisCode: 'J18' });
+    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_READ')).toBe(true);
+    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_FM_GET_FETCH_INFO')).toBe(true);
+    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_FM_CLEAR_READ_BLOCK')).toBe(true);
+  });
+});

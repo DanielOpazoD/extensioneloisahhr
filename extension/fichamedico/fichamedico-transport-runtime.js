@@ -41,11 +41,18 @@
     assertFunction(encounterNavigation?.orderEncounterTabs, 'encounterNavigation.orderEncounterTabs');
     assertFunction(encounterNavigation?.buildEncounterUrl, 'encounterNavigation.buildEncounterUrl');
 
+    const sendRawMessage = (tabId, message) => tabs.sendMessage(tabId, message);
     const sendHealthProbe = root.HhrConnectionRelayRecovery.createHealthProbe({
-      sendMessage: tabs.sendMessage.bind(tabs), withTimeout,
+      sendMessage: sendRawMessage, withTimeout,
       timeoutMs: healthProbeTimeoutMs,
       recoverMissingReceiver: deps.recoverMissingReceiver,
       timeoutMessage: 'La pestaña no respondió a la verificación de conexión.',
+    });
+    const sendTabMessage = root.HhrConnectionRelayRecovery.createMessageSender({
+      sendMessage: sendRawMessage, withTimeout,
+      timeoutMs: tabMessageTimeoutMs,
+      recoverMissingReceiver: deps.recoverMissingReceiver,
+      timeoutMessage: 'La pestaña de Ficha Médico no respondió dentro del tiempo esperado.',
     });
 
     const responsiveTabs = async ordered => {
@@ -80,11 +87,7 @@
       let lastError = 'Sin respuesta de la pestaña.', lastTimeoutStage;
       for (const tab of ordered) {
         try {
-          const response = await withTimeout(
-            tabs.sendMessage(tab.id, message),
-            tabMessageTimeoutMs,
-            'La pestaña de Ficha Médico no respondió dentro del tiempo esperado.'
-          );
+          const response = await sendTabMessage(tab.id, message);
           if (response && !response.error) {
             maybeProtectSourceTab(urlMatch, matchingTabs, tab.id);
             return response;
@@ -172,11 +175,7 @@
 
     const readDirectFetchInfo = async directTabId => {
       try {
-        const direct = await withTimeout(
-          tabs.sendMessage(directTabId, { type: 'RAYEN_FM_GET_FETCH_INFO' }),
-          tabMessageTimeoutMs,
-          'La pestaña de Ficha Médico no respondió dentro del tiempo esperado.'
-        );
+        const direct = await sendTabMessage(directTabId, { type: 'RAYEN_FM_GET_FETCH_INFO' });
         if (direct && direct.info && direct.info.token && direct.info.apiOrigin) {
           return { info: direct.info };
         }
