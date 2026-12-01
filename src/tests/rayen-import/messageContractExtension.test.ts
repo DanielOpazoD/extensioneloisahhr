@@ -40,7 +40,9 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(84);
+    expect(values).toHaveLength(85);
+    expect(contract.types.LOAD_CENTER_BUNDLE).toBe('RAYEN_LOAD_CENTER_BUNDLE');
+    expect(contract.validateRuntimeMessage({ type: contract.types.LOAD_CENTER_BUNDLE }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.CLINICAL_CHECKLIST, encId: '42', request: { action: 'templates' } }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_RETURN_CONTEXT, action: 'return', entryKeys: [] }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_RETURN_CONTEXT }).ok).toBe(false);
