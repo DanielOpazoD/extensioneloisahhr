@@ -35,6 +35,8 @@ jobs:
       - run: npm ci
       - name: Check every object a file uses is loaded in its world
         run: npm run check:load-order
+      - name: Check boundary contracts match runtime exports and worker routes
+        run: npm run check:contracts
       - name: Check no line or file grew harder to read
         run: npm run check:shape
       - name: Check no test reads more words in the source

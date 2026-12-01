@@ -1,12 +1,12 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readExtensionAsset, readExtensionManifest } from '../support/extensionAssets.js';
+import { loadWorker } from '../support/workerHarness.js';
 
-const workerSource = readFileSync(path.resolve('extension/estado/extension-worker-status.js'), 'utf8');
-const currentManifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8'));
+const workerSource = readExtensionAsset('estado/extension-worker-status.js');
+const currentManifest = readExtensionManifest();
 const renderWorker = (sendMessage: () => Promise<unknown>) => {
   const worker = { textContent: '', dataset: { state: '' } };
   vm.runInNewContext(workerSource, {
@@ -30,8 +30,8 @@ afterEach(() => {
 
 describe('extension version popup', () => {
   it('shows the packaged content identity separately from the version and rejects stale labels', () => {
-    const identitySource = readFileSync(path.resolve('extension/estado/build-identity.js'), 'utf8');
-    const popupSource = readFileSync(path.resolve('extension/estado/extension-status.js'), 'utf8');
+    const identitySource = readExtensionAsset('estado/build-identity.js');
+    const popupSource = readExtensionAsset('estado/extension-status.js');
     for (const matching of [true, false]) {
       const elements = {
         'extension-version': { textContent: '', title: '' },
@@ -57,12 +57,11 @@ describe('extension version popup', () => {
     'renders the loaded manifest version, including a future release %s',
     version => {
       const manifest = {
-        ...JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')),
+        ...readExtensionManifest(),
         ...(version ? { version } : {}),
       };
-      const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
-      const source = readFileSync(path.resolve('extension/estado/extension-status.js'), 'utf8');
-      const html = readFileSync(path.resolve('extension/extension-status.html'), 'utf8');
+      const source = readExtensionAsset('estado/extension-status.js');
+      const html = readExtensionAsset('extension-status.html');
       const versionElement = { textContent: '' };
       const getElementById = vi.fn((id: string) =>
         id === 'extension-version' ? versionElement : null
@@ -78,6 +77,9 @@ describe('extension version popup', () => {
         { filename: 'estado/extension-status.js' }
       );
 
+      const worker = loadWorker();
+      expect(worker.context.HhrPatientDocumentManagerRuntime).toBeDefined();
+      expect(worker.types.PATIENT_DOCUMENT_MANAGER_REQUEST).toBe('RAYEN_PATIENT_DOCUMENT_MANAGER_REQUEST');
       expect(manifest.action).toEqual({
         default_title: 'Puente Eloísa → HHR',
         default_icon: manifest.icons,
@@ -87,7 +89,6 @@ describe('extension version popup', () => {
       expect(html).toContain('src="estado/extension-release-status.js"');
       expect(html).toContain('id="worker-status"');
       expect(html).toContain('src="estado/extension-worker-status.js"');
-      expect(background).toContain("'patient-document-manager'");
       expect(versionElement.textContent).toBe(`v${manifest.version}`);
       expect(documentObject.title).toBe(`Puente Eloísa → HHR · v${manifest.version}`);
     }

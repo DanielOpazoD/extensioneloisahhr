@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadWorker } from '../support/workerHarness.js';
 
+import '../../../extension/centro/hhr-clinical-write-client-runtime.js';
 import '../../../extension/clinico/clinical-write-recovery-policy.js';
 import '../../../extension/clinico/clinical-write-runtime.js';
 
@@ -41,14 +41,6 @@ type RecoveryHandler = (request: {
 
 const generationId = '12121212-3434-4567-8abc-121212121212';
 const recoveryToken = '98989898-7676-4545-8abc-989898989898';
-const backgroundSource = readFileSync(
-  new URL('../../../extension/background.js', import.meta.url),
-  'utf8'
-);
-const contentSource = readFileSync(
-  new URL('../../../extension/centro/hhr-clinical-write-client-runtime.js', import.meta.url),
-  'utf8'
-);
 type RuntimeOwner = {
   create: (dependencies: Record<string, unknown>) => {
     recover: RecoveryHandler;
@@ -185,7 +177,48 @@ describe('extension clinical write recovery', () => {
   });
 
   it('uses the same recovery-token field in content and background routing', async () => {
-    expect(contentSource).toContain("['recoveryToken']: recoveryPreview.challenge");
+    const sentMessages: Array<Record<string, unknown>> = [];
+    const clientRuntime = (globalThis as unknown as {
+      HhrClinicalWriteClientRuntime: {
+        create: (deps: Record<string, unknown>) => {
+          releaseClinicalWriteProtection: (
+            key: string,
+            protection: { generationId: string }
+          ) => Promise<Record<string, unknown>>;
+        };
+      };
+    }).HhrClinicalWriteClientRuntime.create({
+      chromeApi: { runtime: { sendMessage: vi.fn() } },
+      windowRef: { setTimeout, clearTimeout },
+      helper: { formatDateTimeLabel: (v: string) => v },
+      runtimeMessages: { CLINICAL_WRITE_RECOVERY_REQUEST: 'RAYEN_CLINICAL_WRITE_RECOVERY_REQUEST' },
+      sendMessage: async (msg: Record<string, unknown>) => {
+        sentMessages.push(msg);
+        if (msg.phase === 'preview') {
+          return {
+            ok: true,
+            recoveryPreview: {
+              challenge: 'tok-abc',
+              review: { kind: 'handoff', present: true, value: 'Estable' },
+            },
+          };
+        }
+        return { ok: true };
+      },
+      requestPageConfirmation: async () => true,
+      showPageNotice: () => {},
+      setRouteChangeState: () => {},
+    });
+
+    await clientRuntime.releaseClinicalWriteProtection('handoff:141437', { generationId: 'gen-1' });
+    const confirmMessage = sentMessages.find(msg => msg.phase === 'confirm');
+    expect(confirmMessage).toEqual(
+      expect.objectContaining({
+        type: 'RAYEN_CLINICAL_WRITE_RECOVERY_REQUEST',
+        recoveryToken: 'tok-abc',
+      })
+    );
+
     const spy = vi.fn().mockResolvedValue({ ok: true });
     const worker = loadWorker({
       afterImport(name: string, context: Record<string, any>) {
@@ -201,13 +234,7 @@ describe('extension clinical write recovery', () => {
         }
       },
     });
-    await worker.send({
-      type: worker.types.CLINICAL_WRITE_RECOVERY_REQUEST,
-      key: 'handoff:141437',
-      generationId: 'gen-1',
-      phase: 'confirm',
-      recoveryToken: 'tok-abc',
-    });
+    await worker.send(confirmMessage);
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ recoveryToken: 'tok-abc' }));
   });
 

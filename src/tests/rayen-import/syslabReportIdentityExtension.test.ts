@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-import { TextDecoder, TextEncoder } from 'node:util';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../../../extension/syslab/lab-result-parser.js';
 import '../../../extension/syslab/lab-viewer.js';
+import { loadSyslabBridge } from '../support/syslabBridgeHarness.js';
 
-const source = readFileSync('extension/syslab/syslab-bridge.js', 'utf8');
 interface BridgeResponse {
   ok?: boolean;
   error?: string;
@@ -14,45 +11,8 @@ interface BridgeResponse {
   exams?: unknown[];
 }
 
-const loadBridge = (pages: string[] = [], page = document) => {
-  let listener: (message: unknown, sender: unknown, reply: (value: unknown) => void) => void;
-  const context: Record<string, unknown> = {
-    HhrLabViewer: (globalThis as typeof globalThis & { HhrLabViewer: unknown }).HhrLabViewer,
-    document: page,
-    DOMParser,
-    location: { href: 'http://10.4.69.90/syslab/' },
-    URL,
-    TextDecoder,
-    Uint8Array,
-    AbortController,
-    setTimeout,
-    clearTimeout,
-    addEventListener: vi.fn(),
-    chrome: {
-      runtime: {
-        getURL: () => 'chrome-extension://test/',
-        onMessage: {
-          addListener: (callback: typeof listener) => {
-            listener = callback;
-          },
-        },
-      },
-    },
-    fetch: vi.fn().mockImplementation(async (url: string) => ({
-      ok: true,
-      url: 'http://10.4.69.90/syslab/detalleexamenes.php?id=123',
-      headers: { get: (key: string) => (key === 'content-type' ? 'text/html' : null) },
-      arrayBuffer: async () =>
-        new TextEncoder().encode(pages[Number(new URL(url).searchParams.get('id')) - 123]).buffer,
-    })),
-  };
-  context.window = context;
-  context.self = context;
-  context.parent = context;
-  vm.runInNewContext(source, context);
-  return (message: unknown) =>
-    new Promise<BridgeResponse>(resolve => listener(message, {}, value => resolve(value as BridgeResponse)));
-};
+const loadBridge = (pages: string[] = [], page = document) =>
+  loadSyslabBridge(pages, page) as (message: unknown) => Promise<BridgeResponse>;
 
 const readReport = (input: string | string[]) => {
   const pages = Array.isArray(input) ? input : [input];

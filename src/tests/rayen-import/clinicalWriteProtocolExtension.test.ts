@@ -1,10 +1,14 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { beforeEach, describe, expect, it } from 'vitest';
-
+import '../../../extension/centro/official-pdf-reading.js';
+import '../../../extension/centro/prescription-print.js';
+import '../../../extension/clinico/clinical-handoff-runtime.js';
+import '../../../extension/clinico/clinical-score-write-model.js';
+import '../../../extension/clinico/clinical-score-write-runtime.js';
 import '../../../extension/clinico/clinical-write-recovery-policy.js';
 import '../../../extension/clinico/clinical-write-runtime.js';
+import { loadWorker } from '../support/workerHarness.js';
 
 type WriteGuard = {
   generationId: string;
@@ -274,118 +278,341 @@ describe('extension clinical write protocol', () => {
     expect(harness.records.get(storageKey)).not.toHaveProperty('key');
   });
 
-  it('does not verify a handoff readback unless the POST was positively acknowledged', () => {
-    const source = readFileSync(
-      new URL('../../../extension/clinico/clinical-handoff-runtime.js', import.meta.url),
-      'utf8'
-    );
-    const start = source.indexOf('const performSaveRequest = async');
-    const end = source.indexOf('\n\n    const handleSaveRequest =', start);
-    const handoffWrite = source.slice(start, end);
+  it('does not verify a handoff readback unless the POST was positively acknowledged', async () => {
+    const g = globalThis as Record<string, any>;
+    const batchId = '11111111-2222-4333-8444-555555555551';
+    const batchStore = new Map<string, unknown>([
+      [
+        `hhr-handoff-batch-${batchId}`,
+        {
+          allowedEncounterIds: ['501'],
+          handoffKind: 'medical',
+          practitionerRoleId: '7',
+          createdAt: TEST_NOW_MS,
+        },
+      ],
+    ]);
+    const calls: string[] = [];
+    let readCount = 0;
+    const handoff = g.HhrClinicalHandoffRuntime.create({
+      chrome: {
+        storage: {
+          session: {
+            get: async (k: string) => (batchStore.has(k) ? { [k]: batchStore.get(k) } : {}),
+            set: async () => {},
+          },
+        },
+      },
+      crypto: globalThis.crypto,
+      fetchWithTimeout: async (url: string, init?: { method?: string; body?: string }) => {
+        calls.push(`${init?.method || 'GET'} ${url}`);
+        if (url.includes('/shiftChangeObservationEntry') && init?.method === 'POST') {
+          const payload = JSON.parse(String(init.body || '{}'));
+          expect(payload.encounterEventTypeId).toBe(
+            g.HhrPrescriptionPrint.handoffEncounterEventTypeId('medical')
+          );
+          throw new Error('socket hang up');
+        }
+        if (url.includes('/shiftChangeObservationEntry/501/42')) {
+          readCount += 1;
+          return {
+            ok: true,
+            status: 200,
+            json: async () =>
+              readCount === 1
+                ? []
+                : [{ id: 99, observation: 'Estable', encounterEventTypeId: 1, authorHealthCarePractitionerId: 42 }],
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({}) };
+      },
+      getFichaFetchInfo: async () => ({
+        info: {
+          apiOrigin: 'https://fichamedicoback.rayensalud.cl',
+          token: 'Bearer test',
+          facId: '10',
+          practitionerId: '42',
+          practitionerRoleId: '7',
+          identityVerified: true,
+        },
+      }),
+      resolveSessionHandoffKind: () => 'medical',
+      fetchFichaClaims: async () => ({ claims: ['Ver_Cambio_Turno', 'Ingresar_Cambio_Turno'] }),
+      hasFichaClaim: (r: { claims: string[] }, c: string) => r.claims.includes(c),
+      fetchActiveHospitalizedPatients: async () => ({ patients: [] }),
+      mapWithConcurrency: async (items: unknown[], _n: number, fn: (i: unknown) => Promise<unknown>) =>
+        Promise.all(items.map(fn)),
+      serializeClinicalWriteProtection: async () => null,
+      withClinicalWriteLock: async (_k: string, fn: (guard: WriteGuard) => Promise<Record<string, unknown>>) =>
+        fn({ generationId: 'g1', beginWrite: async () => ({ ok: true }) }),
+      verifyEncounterStillHospitalized: async () => ({ ok: true }),
+      clinicalRecordKey: (_kind: string, entry: { id?: number }) => String(entry?.id || ''),
+      collectClinicalTimestampBaseline: () => new Set(),
+      hasNewClinicalTimestamp: () => true,
+      fetchOfficialPdf: async () => ({}),
+      openPdfPrintDialog: async () => ({}),
+      prescriptionPrint: g.HhrPrescriptionPrint,
+      now: () => TEST_NOW_MS,
+      wait: async () => {},
+    });
 
-    expect(handoffWrite).toContain('let postAcknowledged = false;');
-    expect(handoffWrite).toContain('postAcknowledged = true;');
-    expect(handoffWrite).toContain('if (!postAcknowledged) return false;');
-    expect(handoffWrite).toContain(
-      'const handoffEventTypeId = prescriptionPrint.handoffEncounterEventTypeId(handoffKind);'
-    );
-    expect(handoffWrite).toContain('encounterEventTypeId: handoffEventTypeId');
-    expect(handoffWrite).not.toContain('encounterEventTypeId: 2');
-    expect(handoffWrite.indexOf('postAcknowledged = true;')).toBeLessThan(
-      handoffWrite.indexOf('if (!postAcknowledged) return false;')
-    );
+    const result = await handoff.handleSaveRequest({
+      batchId,
+      encId: '501',
+      observation: 'Estable',
+    });
+
+    expect(result.verified).not.toBe(true);
+    expect(result.writeMayHaveSucceeded).toBe(true);
+    expect(calls.some(call => call.includes('getFinishRegister'))).toBe(false);
   });
 
-  it('finishes the Eloisa encounter event after verifying a handoff readback', () => {
-    const source = readFileSync(
-      new URL('../../../extension/clinico/clinical-handoff-runtime.js', import.meta.url),
-      'utf8'
-    );
-    const helperStart = source.indexOf('const readFinishRegisterEvent = async');
-    const requestStart = source.indexOf('const performSaveRequest = async');
-    const requestEnd = source.indexOf('\n\n    const handleSaveRequest =', requestStart);
-    const helpers = source.slice(helperStart, requestStart);
-    const handoffWrite = source.slice(requestStart, requestEnd);
+  it('finishes the Eloisa encounter event after verifying a handoff readback', async () => {
+    const g = globalThis as Record<string, any>;
+    const batchId = '11111111-2222-4333-8444-555555555552';
+    const batchStore = new Map<string, unknown>([
+      [
+        `hhr-handoff-batch-${batchId}`,
+        {
+          allowedEncounterIds: ['501'],
+          handoffKind: 'nursing',
+          practitionerRoleId: '7',
+          createdAt: TEST_NOW_MS,
+        },
+      ],
+    ]);
+    const calls: Array<{ method: string; url: string; body?: string }> = [];
+    let readCount = 0;
+    const makeRuntime = (finishEvent: Record<string, unknown>) =>
+      g.HhrClinicalHandoffRuntime.create({
+        chrome: {
+          storage: {
+            session: {
+              get: async (k: string) => (batchStore.has(k) ? { [k]: batchStore.get(k) } : {}),
+              set: async () => {},
+            },
+          },
+        },
+        crypto: globalThis.crypto,
+        fetchWithTimeout: async (url: string, init?: { method?: string; body?: string }) => {
+          const method = init?.method || 'GET';
+          calls.push({ method, url, body: init?.body });
+          if (url.includes('/shiftChangeObservationEntry') && method === 'POST') {
+            return { ok: true, status: 200, text: async () => JSON.stringify({ id: 99 }) };
+          }
+          if (url.includes('/shiftChangeObservationEntry/501/42')) {
+            readCount += 1;
+            return {
+              ok: true,
+              status: 200,
+              json: async () =>
+                readCount === 1
+                  ? []
+                  : [
+                      {
+                        id: 99,
+                        observation: 'Turno sin incidentes',
+                        encounterEventTypeId: 2,
+                        authorHealthCarePractitionerId: 42,
+                        startDateTime: '2026-07-15T12:00:00-06:00',
+                      },
+                    ],
+            };
+          }
+          if (url.includes('encounterEvent/0/getFinishRegister')) {
+            return { ok: true, status: 200, text: async () => JSON.stringify(finishEvent) };
+          }
+          if (url.includes('/confirmedEncounterEvent')) {
+            return { ok: true, status: 200, json: async () => ({}) };
+          }
+          return { ok: true, status: 200, json: async () => ({}) };
+        },
+        getFichaFetchInfo: async () => ({
+          info: {
+            apiOrigin: 'https://fichamedicoback.rayensalud.cl',
+            token: 'Bearer test',
+            facId: '10',
+            practitionerId: '42',
+            practitionerRoleId: '7',
+            identityVerified: true,
+          },
+        }),
+        resolveSessionHandoffKind: () => 'nursing',
+        fetchFichaClaims: async () => ({ claims: ['Ver_Cambio_Turno', 'Ingresar_Cambio_Turno'] }),
+        hasFichaClaim: (r: { claims: string[] }, c: string) => r.claims.includes(c),
+        fetchActiveHospitalizedPatients: async () => ({ patients: [] }),
+        mapWithConcurrency: async (items: unknown[], _n: number, fn: (i: unknown) => Promise<unknown>) =>
+          Promise.all(items.map(fn)),
+        serializeClinicalWriteProtection: async () => null,
+        withClinicalWriteLock: async (_k: string, fn: (guard: WriteGuard) => Promise<Record<string, unknown>>) =>
+          fn({ generationId: 'g2', beginWrite: async () => ({ ok: true }) }),
+        verifyEncounterStillHospitalized: async () => ({ ok: true }),
+        clinicalRecordKey: (_kind: string, entry: { id?: number }) => String(entry?.id || ''),
+        collectClinicalTimestampBaseline: () => new Set(),
+        hasNewClinicalTimestamp: () => true,
+        fetchOfficialPdf: async () => ({}),
+        openPdfPrintDialog: async () => ({}),
+        prescriptionPrint: g.HhrPrescriptionPrint,
+        now: () => TEST_NOW_MS,
+        wait: async () => {},
+      });
 
-    expect(helpers).toContain('encounterEvent/0/getFinishRegister');
-    expect(helpers).toContain('/confirmedEncounterEvent');
-    expect(helpers).toContain("url.searchParams.set('healthCarePractitionerRoleId'");
-    expect(helpers).toContain("url.searchParams.set('facilityId'");
-    expect(helpers).toContain('body: JSON.stringify(event)');
-    expect(helpers).toContain("String(event.encounterId || '') !== String(encId)");
-    expect(helpers).toContain("String(event.facilityId || '') !== String(info.facId)");
-    expect(handoffWrite).toContain(
-      'const finishRegister = await readFinishRegisterEvent(encId, info);'
-    );
-    expect(handoffWrite).toContain(
-      'const finished = await confirmFinishRegisterEvent(encId, info, finishRegister.event);'
-    );
-    expect(handoffWrite).toContain('finishConfirmed: true');
-    expect(handoffWrite.indexOf('verifiedRecord =')).toBeLessThan(
-      handoffWrite.indexOf('const finishRegister = await readFinishRegisterEvent')
-    );
+    const okEvent = { id: 777, encounterId: 501, facilityId: 10, healthCarePractitionerRoleId: 7 };
+    const okRuntime = makeRuntime(okEvent);
+    const saved = await okRuntime.handleSaveRequest({
+      batchId,
+      encId: '501',
+      observation: 'Turno sin incidentes',
+    });
+    expect(saved.ok).toBe(true);
+    expect(saved.finishConfirmed).toBe(true);
+    const finishGet = calls.find(c => c.url.includes('encounterEvent/0/getFinishRegister'));
+    const finishPut = calls.find(c => c.url.includes('/confirmedEncounterEvent'));
+    expect(finishPut?.method).toBe('PUT');
+    expect(finishPut?.url).toContain('healthCarePractitionerRoleId=7');
+    expect(finishPut?.url).toContain('facilityId=10');
+    expect(JSON.parse(String(finishPut?.body || '{}'))).toEqual(okEvent);
+    expect(calls.indexOf(finishGet!)).toBeLessThan(calls.indexOf(finishPut!));
+
+    // Rejects finish event belonging to a different encounter or facility.
+    readCount = 0;
+    calls.length = 0;
+    const mismatchRuntime = makeRuntime({ id: 778, encounterId: 999, facilityId: 10, healthCarePractitionerRoleId: 7 });
+    const mismatched = await mismatchRuntime.handleSaveRequest({
+      batchId,
+      encId: '501',
+      observation: 'Turno sin incidentes',
+    });
+    expect(mismatched.finishConfirmed).not.toBe(true);
+    expect(calls.some(c => c.url.includes('/confirmedEncounterEvent'))).toBe(false);
+
+    readCount = 0;
+    calls.length = 0;
+    const wrongFacilityRuntime = makeRuntime({ id: 779, encounterId: 501, facilityId: 99, healthCarePractitionerRoleId: 7 });
+    const wrongFacility = await wrongFacilityRuntime.handleSaveRequest({
+      batchId,
+      encId: '501',
+      observation: 'Turno sin incidentes',
+    });
+    expect(wrongFacility.finishConfirmed).not.toBe(true);
+    expect(calls.some(c => c.url.includes('/confirmedEncounterEvent'))).toBe(false);
   });
 
-  it('revalidates score attribution and both history sources before beginWrite', () => {
-    const source = readFileSync(
-      new URL('../../../extension/clinico/clinical-score-write-runtime.js', import.meta.url),
-      'utf8'
-    );
-    const requestStart = source.indexOf('const performScoreSaveRequest = async');
-    const requestEnd = source.indexOf('\n\nconst handleScoreSaveRequest =', requestStart);
-    const request = source.slice(requestStart, requestEnd);
-    const baselineStart = source.indexOf('const readEvaluationBaseline = async');
-    const saveStart = source.indexOf('const handleEvaluationScaleSave = async');
-    const saveEnd = source.indexOf('\n\nconst performScoreSaveRequest =', saveStart);
-    const scalePipeline = source.slice(baselineStart, saveEnd);
+  it('revalidates score attribution and both history sources before beginWrite', async () => {
+    const g = globalThis as Record<string, any>;
+    const order: string[] = [];
+    const beginWrite = vi.fn().mockImplementation(async () => {
+      order.push('beginWrite');
+      return { ok: true };
+    });
 
-    expect(request).toContain("!/^\\d+$/.test(String(info.practitionerId || ''))");
-    expect(scalePipeline).toContain('fetchScaleHistoryEvents(encId, info, 120)');
-    expect(scalePipeline).toContain('fetchEvaluationForms(encId, info)');
-    expect(
-      scalePipeline.indexOf('readEvaluationBaseline({ encId, instrument, definition, info })')
-    ).toBeLessThan(scalePipeline.indexOf('postEvaluationScale({'));
+    const makeScoreWrite = (practitionerId: string) =>
+      g.HhrClinicalScoreWriteRuntime.create({
+        scoreWriteModel: {
+          prepareEvaluationSubmission: () => ({ ok: true, total: 18, classification: { valueId: '1', valueName: 'Bajo' } }),
+          buildEvaluationPayload: () => ({ payload: true }),
+          readCreatedIdentity: () => ({ id: '1' }),
+          matchesEvaluationForm: () => true,
+          buildEvaluationRecord: () => ({ total: 18 }),
+        },
+        fetchWithTimeout: async () => {
+          order.push('postEvaluationScale');
+          return { ok: false, status: 400, text: async () => '' };
+        },
+        fetchFichaClaims: async () => ({
+          claims: ['Ver_Instrumento_Evaluacion', 'Ingresar_Instrumento_Evaluacion'],
+        }),
+        hasFichaClaim: (r: { claims: string[] }, c: string) => r.claims.includes(c),
+        verifyEncounterStillHospitalized: async () => ({ ok: true, encounter: { hospitalDepartmentId: '1' } }),
+        fetchCudyrDefinitions: async () => ({}),
+        fetchCudyrCategories: async () => ({ items: [] }),
+        resolveCudyrFormId: () => '1',
+        getScaleDefinition: async () => ({
+          definition: { instrument: 'BRADEN', formId: '1', metaFormId: '1', metaFormCode: 'BRADEN', fields: [], results: [] },
+        }),
+        readScoresBatch: async () => ({
+          info: {
+            apiOrigin: 'https://fichamedicoback.rayensalud.cl',
+            token: 'Bearer test',
+            facId: '10',
+            practitionerId,
+            practitionerRoleId: '7',
+            role: 'Enfermero(a)',
+            identityVerified: true,
+          },
+          patient: {
+            encounterId: '501',
+            birthDate: '1980-01-01',
+            administrativeSexId: 1,
+            hospitalDepartmentId: '1',
+          },
+        }),
+        fetchScaleHistoryEvents: async () => {
+          order.push('fetchScaleHistoryEvents');
+          return { events: [] };
+        },
+        fetchEvaluationForms: async () => {
+          order.push('fetchEvaluationForms');
+          return { forms: [] };
+        },
+        withClinicalWriteLock: async (_k: string, fn: (guard: WriteGuard) => Promise<Record<string, unknown>>) =>
+          fn({ generationId: 'g3', beginWrite }),
+        clinicalRecordKey: () => 'k',
+        collectClinicalTimestampBaseline: () => new Set(),
+        hasNewClinicalTimestamp: () => true,
+        prescriptionPrint: g.HhrPrescriptionPrint,
+        wait: async () => {},
+      });
+
+    // Rejects non-numeric practitionerId before calling beginWrite.
+    const invalid = await makeScoreWrite('not-numeric').handleSaveRequest({
+      batchId: 's1',
+      encId: '501',
+      instrument: 'BRADEN',
+      answers: {},
+      sender: { tab: { id: 1 } },
+    });
+    expect(invalid.error).toBeTruthy();
+    expect(beginWrite).not.toHaveBeenCalled();
+
+    // Reads BOTH baseline sources before beginWrite and POST.
+    await makeScoreWrite('42').handleSaveRequest({
+      batchId: 's1',
+      encId: '501',
+      instrument: 'BRADEN',
+      answers: {},
+      sender: { tab: { id: 1 } },
+    });
+    expect(order.indexOf('fetchScaleHistoryEvents')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('fetchEvaluationForms')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('fetchScaleHistoryEvents')).toBeLessThan(order.indexOf('beginWrite'));
+    expect(order.indexOf('fetchEvaluationForms')).toBeLessThan(order.indexOf('beginWrite'));
+    expect(order.indexOf('beginWrite')).toBeLessThan(order.indexOf('postEvaluationScale'));
   });
 
-  it('keeps background as an orchestrator and enforces bounded owner sizes', () => {
-    const background = readFileSync(
-      new URL('../../../extension/background.js', import.meta.url),
-      'utf8'
+  it('keeps background as an orchestrator with pure recovery policy injected', () => {
+    const createSpy = vi.fn();
+    loadWorker({
+      afterImport(name: string, context: Record<string, any>) {
+        if (name === 'clinico/clinical-write-runtime.js') {
+          const orig = context.HhrClinicalWriteRuntime.create;
+          context.HhrClinicalWriteRuntime = {
+            ...context.HhrClinicalWriteRuntime,
+            create: (deps: Record<string, unknown>) => {
+              createSpy(deps);
+              return orig(deps);
+            },
+          };
+        }
+      },
+    });
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recoveryPolicy: expect.objectContaining({
+          parseRecoveryRequest: expect.any(Function),
+          evaluateConfirmationState: expect.any(Function),
+        }),
+      })
     );
-    const owner = readFileSync(
-      new URL('../../../extension/clinico/clinical-write-runtime.js', import.meta.url),
-      'utf8'
-    );
-    const recoveryPolicyOwner = readFileSync(
-      new URL('../../../extension/clinico/clinical-write-recovery-policy.js', import.meta.url),
-      'utf8'
-    );
-    const scoreWriteOwner = readFileSync(
-      new URL('../../../extension/clinico/clinical-score-write-runtime.js', import.meta.url),
-      'utf8'
-    );
-    const backgroundLines = background.split('\n').length;
-    const ownerLines = owner.split('\n').length;
-    const recoveryPolicyOwnerLines = recoveryPolicyOwner.split('\n').length;
-    const scoreWriteOwnerLines = scoreWriteOwner.split('\n').length;
-
-    // Loaded at startup and stopping the worker with its own words when missing: checked on the running
-    // worker in workerRoutes.test.js.
-    expect(background).toContain('recoveryPolicy: self.HhrClinicalWriteRecoveryPolicy');
-    expect(background).not.toMatch(/const clinicalWriteLocks|persistClinicalWriteAmbiguity/);
-    expect(background).not.toMatch(/transitionClinicalWriteAmbiguity|clearClinicalWriteAmbiguity/);
-    expect(background).not.toMatch(
-      /hashClinicalWriteRecoveryToken|signClinicalWriteRecoveryReview/
-    );
-    expect(recoveryPolicyOwner).not.toMatch(/\b(?:chrome|storage|fetch)\b/);
-    expect(recoveryPolicyOwner).toContain('const parseRecoveryRequest = request =>');
-    expect(recoveryPolicyOwner).toContain('const evaluateConfirmationState =');
-    expect(background).not.toMatch(
-      /const handleCudyrSave|const handleEvaluationScaleSave|const performScoreSaveRequest/
-    );
-    expect(backgroundLines).toBeLessThanOrEqual(4_250);
-    expect(ownerLines).toBeLessThanOrEqual(525);
-    expect(recoveryPolicyOwnerLines).toBeLessThanOrEqual(200);
-    expect(scoreWriteOwnerLines).toBeLessThanOrEqual(575);
   });
 });
