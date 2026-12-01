@@ -4,6 +4,13 @@
     visibility:hidden; pointer-events:none;
   }
 
+  html[data-hhr-ficha-theme="compact"][data-hhr-pending-room] [data-hhr-summary-pencil] {
+    translate:0 calc(-1 * var(--hhr-pending-room));
+    > [data-hhr-summary-actions="open"] {
+      max-block-size:calc(100dvb - var(--hhr-pending-room) - 3rem);
+    }
+  }
+
   /* Keep the native menu next to its trigger, with a single surface and one line per command. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions="open"].MuiSpeedDial-actions {
     position:absolute; inset-block-end:100%; inset-inline-end:0; box-sizing:border-box; align-items:stretch;
@@ -54,7 +61,7 @@
       inline-size:34px; block-size:34px; padding:0;
       border:1px solid var(--hhr-ficha-line); border-radius:50%;
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer;
-      font:400 1.375rem/1 var(--hhr-ficha-sans); transform:translate(-100%, -100%);
+      font:400 1.375rem/1 var(--hhr-ficha-sans); transform:translate(-100%, calc(-100% - var(--hhr-note-lift,0px)));
       @supports (position-anchor:--hhr-note-corner) {
         position-anchor:--hhr-note-corner; left:calc(anchor(right) - var(--hhr-note-end,6px)); top:calc(anchor(bottom) - 6px);
       }

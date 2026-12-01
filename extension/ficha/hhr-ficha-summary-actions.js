@@ -16,14 +16,32 @@
       if (!evolution?.dialogs().length) evolution?.summaryNewNoteAction(card, menu)?.click();
     }
 
+    // On narrow screens Centro HHR and the native pencil both float above the note.
+    function unobstructedBottom(right, bottom) {
+      const pending = document.documentElement.hasAttribute('data-hhr-pending-room');
+      if (innerWidth > 560 && !pending) return bottom;
+      const size = matchMedia('(pointer:coarse)').matches ? 44 : 34;
+      const controls = [trigger, document.getElementById('hhr-clinical-operations-bar')];
+      if (pending) controls.push(document.querySelector('[data-hhr-pending-changes="host"]'));
+      const obstacles = controls.filter(el => el?.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+        .map(el => el.getBoundingClientRect()).sort((a, b) => b.top - a.top);
+      for (const box of obstacles) {
+        if (right > box.left && right - size < box.right && bottom > box.top && bottom - size < box.bottom) bottom = box.top - 6;
+      }
+      return bottom;
+    }
+
     function placeNewEvolution(top = 0) {
       tabsBottom = top;
       if (!shortcut) return;
       const rect = card?.isConnected && (!round?.hasAttribute('data-hhr-round-arriving') ||
         getComputedStyle(card).visibility === 'visible') && card.getBoundingClientRect();
-      const visible = rect?.width && rect.bottom <= innerHeight && rect.bottom - 54 >= top &&
+      const bottom = rect && unobstructedBottom(rect.left + card.clientLeft + card.clientWidth - 6, rect.bottom - 6);
+      const visible = rect?.width && rect.bottom <= innerHeight && bottom - 48 >= Math.max(top, rect.top) &&
         rect.right >= 50 && rect.right <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
       if (visible) {
+        const lift = rect.bottom - 6 - bottom + 'px';
+        if (shortcut.style.getPropertyValue('--hhr-note-lift') !== lift) shortcut.style.setProperty('--hhr-note-lift', lift);
         if (anchored) {
           const inset = card.offsetWidth - card.clientLeft - card.clientWidth + 6 + 'px';
           if (shortcut.style.getPropertyValue('--hhr-note-end') !== inset) shortcut.style.setProperty('--hhr-note-end', inset);
@@ -46,6 +64,7 @@
     function paint() {
       marks.begin();
       if (trigger?.isConnected) {
+        marks.set(menu.parentElement, 'data-hhr-summary-pencil', '');
         const expanded = trigger.getAttribute('aria-expanded') === 'true';
         marks.set(menu, 'data-hhr-summary-actions', expanded ? 'open' : 'closed');
         // The bar reserves its place until the native shade finishes fading out.
