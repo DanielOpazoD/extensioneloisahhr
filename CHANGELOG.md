@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.335
+
+- Extrae los formateadores clínicos puros (`contratos/clinical-formatters.js`, 6 KB) y retira `official-pdf-reading.js` y `prescription-print.js` de los content scripts de Ficha Médico, reduciendo en ~64 KB (-1.417 líneas) la carga inicial de cada pestaña de Eloísa.
+- Divide `centro/prescription-print.js` (980 → 448 líneas) extrayendo la derivación de escalas clínicas, nutrición y entrega de turno a `clinico/clinical-scales-derivation.js`, sacándolo de las líneas base de forma (`check:shape`) y mapa de Eloísa (`check:eloisa-map`), y registra `HhrClinicalFormattersApi` en `check:contracts`.
+- Evita trabajo innecesario en pestañas en segundo plano agregando guardia `document.hidden` en los temporizadores de 60 s del lector y la pila de evoluciones.
+
 ## 0.48.334
 
 - Unifica los 9 observadores globales del DOM en Ficha Médico en un concentrador compartido con conteo de referencias y aislamiento de errores (`ficha/hhr-dom-observer-hub.js`, 3 observadores compartidos en total), reduciendo trabajo repetido ante mutaciones de la interfaz.

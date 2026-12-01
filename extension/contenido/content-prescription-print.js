@@ -9,7 +9,7 @@
 (() => {
   'use strict';
 
-  const helper = globalThis.HhrPrescriptionPrint;
+  const helper = globalThis.HhrClinicalFormatters;
   const labHelper = globalThis.HhrLabViewer;
   const ui = globalThis.HhrUI;
   const centerStyles = globalThis.HhrCenterStyles;

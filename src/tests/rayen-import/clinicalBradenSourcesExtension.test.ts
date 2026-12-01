@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/centro/official-pdf-reading.js';
+import '../../../extension/clinico/clinical-scales-derivation.js';
 import '../../../extension/centro/prescription-print.js';
 import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/fichamedico/fichamedico-history-read-model.js';

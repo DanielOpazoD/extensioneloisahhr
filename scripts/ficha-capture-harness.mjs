@@ -27,7 +27,7 @@ export async function fichaAssets(revision) {
     source, version:manifest.version,
     styles:entry.css.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name))),
     // Shared utilities, Eloísa map, and observer hub first, in manifest order.
-    scripts:entry.js.filter(name => /^(shared-text-dom\.js$|eloisa-map\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
+    scripts:entry.js.filter(name => /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
       .test(fileName(name))),
   };
 }

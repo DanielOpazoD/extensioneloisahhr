@@ -68,6 +68,8 @@ const sandbox = {
   RegExp,
   Date,
   Math,
+  URL,
+  Intl,
   ArrayBuffer,
   Uint8Array,
   setTimeout,
@@ -79,6 +81,8 @@ sandbox.globalThis = sandbox;
 const contractFiles = [
   'extension/contratos/clinical-read-error-contract.js',
   'extension/contratos/shared-text-dom.js',
+  'extension/contratos/eloisa-map.js',
+  'extension/contratos/clinical-formatters.js',
   'extension/contratos/hhr-origin-policy.js',
   'extension/contratos/offscreen-contract.js',
   'extension/contratos/message-contract.js',
@@ -92,6 +96,7 @@ for (const file of contractFiles) {
 
 const checks = [
   ['HhrClinicalReadErrorsApi', sandbox.HhrClinicalReadErrors],
+  ['HhrClinicalFormattersApi', sandbox.HhrClinicalFormatters],
   ['HhrSharedUtilsApi', sandbox.HhrSharedUtils],
   ['HhrAppOriginsApi', sandbox.HhrAppOrigins],
   ['HhrOffscreenContractConfig', sandbox.HhrOffscreenContract],

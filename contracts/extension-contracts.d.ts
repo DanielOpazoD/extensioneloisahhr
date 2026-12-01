@@ -50,6 +50,23 @@ export interface HhrSharedUtilsApi {
   el(tag: string, attributes?: Record<string, unknown>, text?: string): HTMLElement;
 }
 
+export interface HhrClinicalFormattersApi {
+  resolveNursingEncounterId(value: unknown): string;
+  resolveEncounterId(value: unknown): string;
+  isNursingRouteUrl(value: unknown): boolean;
+  toIsoDate(value: unknown): string;
+  toDateTime(value: unknown): string;
+  normalizeClinicalDateTime(value: unknown): string;
+  formatDateLabel(isoDate: unknown): string;
+  formatDateTimeLabel(value: unknown): string;
+  toPrescriptionDate(value: unknown): string;
+  formatAgeLabel(birthDate: unknown, referenceValue?: unknown): string;
+  formatRun(value: unknown): string;
+  isTrueFlag(value: unknown): boolean;
+  normalizedAuthor(value: unknown): string;
+  authorKey(name: unknown): string;
+}
+
 export interface HhrAppOriginsApi {
   has(origin: unknown): boolean;
   matchesUrl(url: unknown): boolean;
@@ -188,6 +205,7 @@ export interface WorkerRouteEntry {
 
 declare global {
   var HhrClinicalReadErrors: HhrClinicalReadErrorsApi;
+  var HhrClinicalFormatters: HhrClinicalFormattersApi;
   var HhrSharedUtils: HhrSharedUtilsApi;
   var HhrAppOrigins: HhrAppOriginsApi;
   var HhrOffscreenContract: HhrOffscreenContractConfig;

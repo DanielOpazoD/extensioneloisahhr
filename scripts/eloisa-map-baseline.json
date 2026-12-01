@@ -8,9 +8,6 @@
   "extension/centro/hhr-discharge-actions-runtime.js": [
     "la ruta de una ficha"
   ],
-  "extension/centro/prescription-print.js": [
-    "la ruta de una ficha"
-  ],
   "extension/clinico/clinical-report-runtime.js": [
     "la ruta de una ficha"
   ],

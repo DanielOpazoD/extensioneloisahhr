@@ -1,247 +1,48 @@
 /**
- * prescription-print.js (UMD: content script + service worker + Vitest)
+ * prescription-print.js (UMD: service worker + Vitest)
  *
- * Pure helpers for the nursing prescription-print affordance. Keeping URL and
- * history normalization here lets us test the clinical selection contract
- * without a browser or a Rayen session.
+ * Prescription grouping, clinical report URLs, and hospitalized batch summaries.
+ * Shared formatters live in contratos/clinical-formatters.js; scale/handoff/CUDYR
+ * derivations live in clinico/clinical-scales-derivation.js; official PDF parsing
+ * lives in centro/official-pdf-reading.js.
  */
 (function (root) {
   'use strict';
 
-  var FICHA_ORIGIN = 'https://fichamedico.rayensalud.cl';
-  var NURSE_ROUTE_RE = /^\/dashboard\/encounter-list-nurse\/(\d+)\/?$/;
-  var ENCOUNTER_ROUTE_RE = /^\/dashboard\/encounter-list(?:-nurse)?\/(\d+)(?:\/.*)?$/;
-  var ENCOUNTER_QUERY_ROUTE_RE = /^\/dashboard\/encounter-list(?:-nurse)?\/?$/;
   var INDICATIONS_REPORT_FILE = 'Reporte_Indicaciones_Paciente.pdf';
   var PRESCRIPTION_REPORT_FILE = 'Reporte_Receta_Medica.pdf';
   var REGIMEN_REPORT_FILE = 'Reporte_Regimen.pdf';
-  var EASTER_TIME_ZONE = 'Pacific/Easter';
 
-  var resolveNursingEncounterId = function (value) {
-    try {
-      var url = new URL(String(value || ''), FICHA_ORIGIN);
-      if (url.origin !== FICHA_ORIGIN) return '';
-      var match = url.pathname.match(NURSE_ROUTE_RE);
-      return match ? match[1] : '';
-    } catch (_error) {
-      return '';
-    }
+  var fmt = root.HhrClinicalFormatters;
+  var scales = root.HhrClinicalScalesDerivation;
+  var toIsoDate = fmt.toIsoDate;
+  var toDateTime = fmt.toDateTime;
+  var normalizeClinicalDateTime = fmt.normalizeClinicalDateTime;
+  var formatDateLabel = fmt.formatDateLabel;
+  var toPrescriptionDate = fmt.toPrescriptionDate;
+  var formatRun = fmt.formatRun;
+  var isTrueFlag = fmt.isTrueFlag;
+  var normalizedAuthor = fmt.normalizedAuthor;
+  var authorKey = fmt.authorKey;
+
+  var prescriptionEmissionKey = function (value) {
+    var normalized = String(normalizeClinicalDateTime(value) || value || 'sin-fecha');
+    var epoch = Date.parse(normalized);
+    return Number.isNaN(epoch) ? encodeURIComponent(normalized) : String(epoch);
   };
 
-  // Nursing profiles are not guaranteed to keep the `-nurse` route after every internal
-  // navigation. Resolve the clinical episode from either supported work-list route, while the
-  // content script independently verifies the visible nursing role before adding the control.
-  var resolveEncounterId = function (value) {
-    try {
-      var url = new URL(String(value || ''), FICHA_ORIGIN);
-      if (url.origin !== FICHA_ORIGIN) return '';
-      var match = url.pathname.match(ENCOUNTER_ROUTE_RE);
-      var queryId =
-        url.searchParams.get('encId') ||
-        url.searchParams.get('enc_id') ||
-        url.searchParams.get('encounterId');
-      if (match) {
-        return /^\d+$/.test(String(queryId || '')) && String(queryId) !== match[1]
-          ? ''
-          : match[1];
-      }
-      if (!ENCOUNTER_QUERY_ROUTE_RE.test(url.pathname)) return '';
-      if (/^\d+$/.test(String(queryId || ''))) return String(queryId);
-      return '';
-    } catch (_error) {
-      return '';
-    }
+  var resolvePrescriptionEmissionDateTime = function (group, officialDateTime) {
+    return group && group.printDateSource === 'indication' && group.printDateTime
+      ? group.printDateTime
+      : officialDateTime || '';
   };
 
-  var isNursingRouteUrl = function (value) {
-    try {
-      var url = new URL(String(value || ''), FICHA_ORIGIN);
-      return url.origin === FICHA_ORIGIN && /\/dashboard\/encounter-list-nurse(?:\/|$)/.test(url.pathname);
-    } catch (_error) {
-      return false;
-    }
-  };
-
-  var toIsoDate = function (value) {
-    var text = String(value || '').trim();
-    var match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!match) return '';
-    var date = new Date(match[1] + '-' + match[2] + '-' + match[3] + 'T12:00:00Z');
-    return Number.isNaN(date.getTime()) ? '' : match[1] + '-' + match[2] + '-' + match[3];
-  };
-
-  var toDateTime = function (value) {
-    var normalized = String(value || '').trim();
-    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(normalized) ? normalized : '';
-  };
-
-  var formatDateLabel = function (isoDate) {
-    var normalized = toIsoDate(isoDate);
-    if (!normalized) return '';
-    var parts = normalized.split('-');
-    return parts[2] + '-' + parts[1] + '-' + parts[0];
-  };
-
-  var formatDateTimeLabel = function (value) {
-    var normalized = toDateTime(value);
-    if (!normalized) return formatDateLabel(value);
-    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) {
-      var instant = new Date(normalized);
-      if (!Number.isNaN(instant.getTime())) {
-        var parts = new Intl.DateTimeFormat('en-GB', {
-          timeZone: EASTER_TIME_ZONE,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          hourCycle: 'h23',
-        }).formatToParts(instant);
-        var part = function (type) {
-          var found = parts.find(function (item) { return item.type === type; });
-          return found ? found.value : '';
-        };
-        return part('day') + '-' + part('month') + '-' + part('year') +
-          ' ' + part('hour') + ':' + part('minute');
-      }
-    }
-    // clinical-clock-allow raw-offset-clock: Offset-bearing values return through Intl above; remaining prescription text is local wall time.
-    return formatDateLabel(normalized) + ' ' + normalized.slice(11, 16);
-  };
-
-  var toPrescriptionDate = function (value) {
-    var normalized = normalizeClinicalDateTime(value);
-    if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) return toIsoDate(normalized);
-    var instant = new Date(normalized);
-    if (Number.isNaN(instant.getTime())) return '';
-    var parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: EASTER_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(instant);
-    return ['year', 'month', 'day'].map(function (type) {
-      return parts.find(function (part) { return part.type === type; }).value;
-    }).join('-');
-  };
-
-  var formatAgeLabel = function (birthDate, referenceValue) {
-    var birthMatch = String(birthDate || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!birthMatch) return '';
-    var birthYear = Number(birthMatch[1]);
-    var birthMonth = Number(birthMatch[2]);
-    var birthDay = Number(birthMatch[3]);
-    if (birthMonth < 1 || birthMonth > 12 || birthDay < 1 ||
-        birthDay > new Date(Date.UTC(birthYear, birthMonth, 0)).getUTCDate()) return '';
-
-    var referenceParts = null;
-    var referenceText = String(referenceValue || '').trim();
-    var localReference = referenceText.match(/^(\d{4})-(\d{2})-(\d{2})(?!.*(?:Z|[+-]\d{2}:?\d{2})$)/i);
-    if (localReference) {
-      referenceParts = [Number(localReference[1]), Number(localReference[2]), Number(localReference[3])];
-    } else {
-      var referenceDate = referenceValue instanceof Date
-        ? referenceValue
-        : referenceText ? new Date(referenceText) : new Date();
-      if (Number.isNaN(referenceDate.getTime())) return '';
-      var dateParts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: EASTER_TIME_ZONE,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-      }).formatToParts(referenceDate);
-      var datePart = function (type) {
-        var found = dateParts.find(function (item) { return item.type === type; });
-        return found ? Number(found.value) : 0;
-      };
-      referenceParts = [datePart('year'), datePart('month'), datePart('day')];
-    }
-    var year = referenceParts[0];
-    var month = referenceParts[1];
-    var day = referenceParts[2];
-    if (!year || !month || !day) return '';
-    var years = year - birthYear;
-    var months = month - birthMonth;
-    var days = day - birthDay;
-    if (days < 0) {
-      months -= 1;
-      days += new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
-    }
-    if (months < 0) {
-      years -= 1;
-      months += 12;
-    }
-    if (years < 0) return '';
-    return years + (years === 1 ? ' año, ' : ' años, ') +
-      months + (months === 1 ? ' mes, ' : ' meses, ') +
-      days + (days === 1 ? ' día' : ' días');
-  };
-
-  var normalizeClinicalDateTime = function (value) {
-    var normalized = String(value || '').trim();
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(normalized)) return normalized;
-    var display = normalized.match(
-      /^(\d{1,2})-(\d{1,2})-(\d{4})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/
-    );
-    if (!display) return '';
-    return display[3] + '-' + display[2].padStart(2, '0') + '-' + display[1].padStart(2, '0') +
-      'T' + display[4].padStart(2, '0') + ':' + display[5] + ':' + (display[6] || '00');
-  };
-
-  var formatRun = function (value) {
-    var raw = String(value || '').trim();
-    if (!raw || /[^0-9kK.\-\s]/.test(raw)) return '';
-    var normalized = raw.replace(/[^0-9kK]/g, '').toUpperCase();
-    if (normalized.length < 2 || normalized.length > 9) return '';
-    var body = normalized.slice(0, -1);
-    var verifier = normalized.slice(-1);
-    if (!/^\d{1,8}$/.test(body) || !/^(?:\d|K)$/.test(verifier)) return '';
-    var sum = 0;
-    var multiplier = 2;
-    for (var index = body.length - 1; index >= 0; index -= 1) {
-      sum += Number(body[index]) * multiplier;
-      multiplier = multiplier === 7 ? 2 : multiplier + 1;
-    }
-    var remainder = 11 - (sum % 11);
-    var expectedVerifier = remainder === 11 ? '0' : remainder === 10 ? 'K' : String(remainder);
-    if (verifier !== expectedVerifier) return '';
-    var grouped = '';
-    while (body.length > 3) {
-      grouped = '.' + body.slice(-3) + grouped;
-      body = body.slice(0, -3);
-    }
-    return body + grouped + '-' + verifier;
-  };
-
-  var isTrueFlag = function (value) {
-    var normalized = String(value == null ? '' : value).trim().toLowerCase();
-    return value === true || value === 1 || normalized === 'true' || normalized === '1' || normalized === 's';
-  };
-
-  var normalizedAuthor = function (value) {
-    return String(value || '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      // Some Downton history rows prepend the publication timestamp to the professional
-      // name (for example "16-07-2026 08:26 Nicole Palma"). The application date already
-      // has its own column, so keep the author field limited to the actual professional.
-      .replace(
-        /^(?:(?:\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}-\d{1,2}-\d{1,2})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?)?\s*(?:[·|,;–—-]\s*)?)+/,
-        ''
-      )
-      .trim();
-  };
-
-  var authorKey = function (name) {
-    return normalizedAuthor(name)
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'sin-profesional';
-  };
-  var prescriptionEmissionKey = function (value) { var normalized = String(normalizeClinicalDateTime(value) || value || 'sin-fecha'); var epoch = Date.parse(normalized); return Number.isNaN(epoch) ? encodeURIComponent(normalized) : String(epoch); };
-  var resolvePrescriptionEmissionDateTime = function (group, officialDateTime) { return group && group.printDateSource === 'indication' && group.printDateTime ? group.printDateTime : officialDateTime || ''; };
   // Pharmacy ISO stamps without offsets are UTC; clinical display labels keep their local clock.
   var prescriptionPublishDateTime = function (value) {
     var stamp = String(value || '').trim();
     return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(stamp) ? stamp + 'Z' : stamp;
   };
+
   var deriveProfessionalPrescriptionGroups = function (events) {
     var latestRows = new Map();
     for (var i = 0; i < (Array.isArray(events) ? events.length : 0); i += 1) {
@@ -316,8 +117,10 @@
       var normalizedName = authorKey(row.author);
       var resolvedRun = row.professionalRun || '';
       var runIdentity = String(resolvedRun || '').replace(/[^0-9kK]/g, '').toUpperCase();
-      var key = (runIdentity ? 'professional-run:' + runIdentity.toLowerCase() : 'professional:' + normalizedName) +
-        '-emission-' + prescriptionEmissionKey(row.dateTime);
+      var baseKey = runIdentity
+        ? 'professional-run:' + runIdentity.toLowerCase()
+        : 'professional:' + normalizedName;
+      var key = baseKey + '-emission-' + prescriptionEmissionKey(row.dateTime);
       var group = groupsByKey.get(key) || {
         key: key,
         professional: row.author,
@@ -350,7 +153,8 @@
     return Array.from(groupsByKey.values())
       .map(function (group) {
         group.medications.sort(function (a, b) {
-          return (a.date || '').localeCompare(b.date || '') || a.medication.localeCompare(b.medication);
+          return (a.date || '').localeCompare(b.date || '') ||
+            a.medication.localeCompare(b.medication);
         });
         return {
           key: group.key,
@@ -358,13 +162,19 @@
           professionalRun: group.professionalRun,
           prescriberVerified: group.prescriberVerified,
           count: group.medications.length,
-          externalCount: group.medications.filter(function (medication) { return medication.external; }).length,
+          externalCount: group.medications.filter(function (med) { return med.external; }).length,
           latestDate: group.latestDate,
           latestDateTime: group.latestDateTime,
           medications: group.medications,
         };
       })
-      .sort(function (a, b) { return (Date.parse(normalizeClinicalDateTime(b.latestDateTime)) || 0) - (Date.parse(normalizeClinicalDateTime(a.latestDateTime)) || 0) || a.professional.localeCompare(b.professional); });
+      .sort(function (a, b) {
+        return (
+          (Date.parse(normalizeClinicalDateTime(b.latestDateTime)) || 0) -
+          (Date.parse(normalizeClinicalDateTime(a.latestDateTime)) || 0) ||
+          a.professional.localeCompare(b.professional)
+        );
+      });
   };
 
   // The history report is the best source for authorship and validation chronology, but some
@@ -403,7 +213,8 @@
     (Array.isArray(professionalGroups) ? professionalGroups : []).forEach(function (group) {
       (Array.isArray(group.medications) ? group.medications : []).forEach(function (medication) {
         var medicationId = String(medication && medication.id || '').trim();
-        if (!medication || !medication.external || !/^\d+$/.test(medicationId) || seenIds.has(medicationId)) return;
+        if (!medication || !medication.external ||
+            !/^\d+$/.test(medicationId) || seenIds.has(medicationId)) return;
         seenIds.add(medicationId);
         externalGroups.push({
           key: 'external:' + medicationId,
@@ -418,8 +229,11 @@
           validationDate: group.validationDate || '',
           validationDateTime: group.validationDateTime || '',
           printDate: medication.date || group.latestDate || group.validationDate || '',
-          printDateTime: medication.dateTime || group.latestDateTime || group.validationDateTime || '',
-          printDateSource: medication.dateTime || group.latestDateTime ? 'indication' : 'validation',
+          printDateTime: medication.dateTime || group.latestDateTime ||
+            group.validationDateTime || '',
+          printDateSource: medication.dateTime || group.latestDateTime
+            ? 'indication'
+            : 'validation',
           medications: [{ ...medication }],
         });
       });
@@ -437,7 +251,9 @@
       var dateTime = toDateTime(value);
       if (!normalizedName || !dateTime) return;
       var key = authorKey(normalizedName);
-      if (dateTime > (latestByProfessional.get(key) || '')) latestByProfessional.set(key, dateTime);
+      if (dateTime > (latestByProfessional.get(key) || '')) {
+        latestByProfessional.set(key, dateTime);
+      }
       var runKey = String(formatRun(run || '') || '').replace(/[^0-9kK]/g, '').toUpperCase();
       if (runKey && dateTime > (latestByRun.get(runKey) || '')) latestByRun.set(runKey, dateTime);
     };
@@ -447,8 +263,10 @@
       var validator = event.healthCarePractitionerValidator;
       if (validator && typeof validator === 'object') {
         remember(
-          validator.healthCarePractitionerName || validator.fullName || validator.HCP_NAME || validator.name,
-          validator.creationDatetime || validator.stringTimestamp || validator.timestamp || event.publishDatetime,
+          validator.healthCarePractitionerName || validator.fullName ||
+            validator.HCP_NAME || validator.name,
+          validator.creationDatetime || validator.stringTimestamp ||
+            validator.timestamp || event.publishDatetime,
           validator.preferredIdentifierCode || validator.healthCarePractitionerIdentifierCode ||
             validator.PREFERRED_IDENTIFIER_CODE || validator.HCP_IDENTIFIER_CODE
         );
@@ -459,10 +277,14 @@
 
     if (currentValidation && typeof currentValidation === 'object') {
       remember(
-        currentValidation.healthCarePractitionerName || currentValidation.fullName || currentValidation.name,
-        currentValidation.creationDatetime || currentValidation.stringTimestamp || currentValidation.timestamp,
-        currentValidation.preferredIdentifierCode || currentValidation.healthCarePractitionerIdentifierCode ||
-          currentValidation.PREFERRED_IDENTIFIER_CODE || currentValidation.HCP_IDENTIFIER_CODE
+        currentValidation.healthCarePractitionerName || currentValidation.fullName ||
+          currentValidation.name,
+        currentValidation.creationDatetime || currentValidation.stringTimestamp ||
+          currentValidation.timestamp,
+        currentValidation.preferredIdentifierCode ||
+          currentValidation.healthCarePractitionerIdentifierCode ||
+          currentValidation.PREFERRED_IDENTIFIER_CODE ||
+          currentValidation.HCP_IDENTIFIER_CODE
       );
     }
 
@@ -474,15 +296,13 @@
     });
     return safeGroups.map(function (group) {
       var nameKey = authorKey(group.professional);
-      var runKey = String(formatRun(group.professionalRun || '') || '').replace(/[^0-9kK]/g, '').toUpperCase();
+      var runKey = String(formatRun(group.professionalRun || '') || '')
+        .replace(/[^0-9kK]/g, '').toUpperCase();
       var identityValidation = runKey ? latestByRun.get(runKey) : '';
       var unambiguousNameValidation = nameCounts.get(nameKey) === 1
         ? latestByProfessional.get(nameKey)
         : '';
-      // Prefer the stronger RUN match. Eloisa's validation response, however, frequently omits
-      // the validator RUN even though the medication row includes it. In that case an exact,
-      // unambiguous normalized name is the only available attribution and is safe to use. A name
-      // shared by two groups never receives this fallback.
+      // Prefer RUN match; fall back to exact unambiguous name when Eloisa omits validator RUN.
       var validationDateTime = identityValidation || unambiguousNameValidation || '';
       var indicationDateTime = normalizeClinicalDateTime(group.latestDateTime) || '';
       var printDateTime = indicationDateTime || validationDateTime || '';
@@ -532,7 +352,9 @@
     var safeEncounter = /^\d+$/.test(String(encId || '')) ? String(encId) : '';
     var safePractitioner = /^\d+$/.test(String(hcpId || '')) ? String(hcpId) : '';
     var safePatient = /^\d+$/.test(String(patientId || '')) ? String(patientId) : '';
-    var safeReport = /^[A-Za-z0-9_-]+\.pdf$/.test(String(reportName || '')) ? String(reportName) : '';
+    var safeReport = /^[A-Za-z0-9_-]+\.pdf$/.test(String(reportName || ''))
+      ? String(reportName)
+      : '';
     if (!safeEncounter || !safePractitioner || !safePatient || !safeReport) return '';
     var origin;
     try {
@@ -551,23 +373,13 @@
 
   var buildPrescriptionReportUrl = function (apiOrigin, encId, hcpId, patientId) {
     return buildClinicalReportUrl(
-      apiOrigin,
-      PRESCRIPTION_REPORT_FILE,
-      encId,
-      hcpId,
-      patientId,
-      ''
+      apiOrigin, PRESCRIPTION_REPORT_FILE, encId, hcpId, patientId, ''
     );
   };
 
   var buildIndicationsReportUrl = function (apiOrigin, encId, hcpId, patientId) {
     return buildClinicalReportUrl(
-      apiOrigin,
-      INDICATIONS_REPORT_FILE,
-      encId,
-      hcpId,
-      patientId,
-      ''
+      apiOrigin, INDICATIONS_REPORT_FILE, encId, hcpId, patientId, ''
     );
   };
 
@@ -583,258 +395,6 @@
     var url = new URL('/api/report/' + REGIMEN_REPORT_FILE, origin);
     url.searchParams.set('fac_id', safeFacility);
     return url.toString();
-  };
-
-  var deriveScaleHistory = function (events, forms, scaleName) {
-    var candidates = [];
-    var isArchived = function (value) { return isTrueFlag(value); };
-    var scalePattern = /downton/i.test(String(scaleName || '')) ? /downton/i : /braden/i;
-    var isRequestedScale = function (value) { return scalePattern.test(String(value || '')); };
-    var rowLabel = function (row) { return String(row && (row.LABEL || row.label || row.id) || ''); };
-    var rowValue = function (row) {
-      if (!row) return '';
-      var value = row.VALUE != null ? row.VALUE : row.value != null ? row.value : row.valueName;
-      return value == null ? '' : String(value).trim();
-    };
-    var findTotal = function (rows) {
-      return rows.find(function (row) {
-        var label = rowLabel(row);
-        return /(^|_)puntaje$/i.test(label.trim()) || /^puntaje$/i.test(label.trim());
-      });
-    };
-    var findSeverity = function (rows) {
-      return rows.find(function (row) {
-        return /severidad|resultadoscore/i.test(rowLabel(row));
-      });
-    };
-    var addCandidate = function (rows, dateTime, author, source, tieBreaker) {
-      var activeRows = (Array.isArray(rows) ? rows : []).filter(function (row) {
-        return row && !isArchived(row.ARCHIVED || row.archived);
-      });
-      var totalRow = findTotal(activeRows);
-      var totalText = rowValue(totalRow).replace(',', '.');
-      var total = totalText === '' ? NaN : Number(totalText);
-      if (!Number.isFinite(total)) return;
-      var severityRow = findSeverity(activeRows);
-      candidates.push({
-        total: total,
-        severity: String(
-          severityRow && (severityRow.VALUE_NAME || severityRow.valueName || severityRow.VALUE || severityRow.value) || ''
-        ).trim(),
-        dateTime: normalizeClinicalDateTime(dateTime),
-        author: normalizedAuthor(author),
-        source: source,
-        tieBreaker: Number(tieBreaker) || 0,
-        eventId: /^\d+$/.test(String(tieBreaker || '')) ? String(tieBreaker) : '',
-      });
-    };
-
-    for (var i = 0; i < (Array.isArray(events) ? events.length : 0); i += 1) {
-      var event = events[i] || {};
-      var eventRows = (Array.isArray(event.evaluationInstrumentsResume)
-        ? event.evaluationInstrumentsResume
-        : []).filter(function (row) { return row && isRequestedScale(row.FORM_NAME); });
-      if (eventRows.length === 0) continue;
-      var eventAuthorRow = eventRows.find(function (row) { return row.PUBLISH_DATE_HCP_NAME; }) || {};
-      addCandidate(
-        eventRows,
-        event.publishDatetime,
-        eventAuthorRow.PUBLISH_DATE_HCP_NAME || eventAuthorRow.HCP_NAME,
-        'history',
-        event.encounterEventId || event.id
-      );
-    }
-
-    for (var j = 0; j < (Array.isArray(forms) ? forms.length : 0); j += 1) {
-      var form = forms[j] || {};
-      if (!isRequestedScale(form.nameForm || form.FORM_NAME)) continue;
-      if (isArchived(form.archived || form.ARCHIVED) || isTrueFlag(form.deleted || form.DELETED)) continue;
-      var formRows = Array.isArray(form.metaCampList) ? form.metaCampList : [];
-      var formTotal = findTotal(formRows) || {};
-      addCandidate(
-        formRows,
-        formTotal.createDatetime || form.createDateTime || form.startDateTime,
-        form.authorHealthCarePractitionerName,
-        'form',
-        form.encounterEventId
-      );
-    }
-
-    candidates.sort(function (a, b) {
-      return b.dateTime.localeCompare(a.dateTime) || b.tieBreaker - a.tieBreaker;
-    });
-    var unique = [];
-    candidates.forEach(function (candidate) {
-      // History and form-summary endpoints can expose the same encounter event with
-      // different timezone notation. Prefer the shared event id; otherwise compare
-      // the clinical wall time so an offset-only difference does not duplicate it.
-      var wallDateTime = String(candidate.dateTime || '').slice(0, 19);
-      var currentIndex = unique.findIndex(function (existing) {
-        if (candidate.eventId && existing.eventId) return candidate.eventId === existing.eventId;
-        var sameWallTime = wallDateTime && wallDateTime === String(existing.dateTime || '').slice(0, 19);
-        if (!sameWallTime || candidate.total !== existing.total) return false;
-        var compatibleSeverity = !candidate.severity || !existing.severity ||
-          candidate.severity === existing.severity;
-        var compatibleAuthor = !candidate.author || !existing.author ||
-          authorKey(candidate.author) === authorKey(existing.author);
-        return compatibleSeverity && compatibleAuthor;
-      });
-      var current = currentIndex >= 0 ? unique[currentIndex] : null;
-      var completeness = Number(Boolean(candidate.severity)) + Number(Boolean(candidate.author));
-      var currentCompleteness = current
-        ? Number(Boolean(current.severity)) + Number(Boolean(current.author))
-        : -1;
-      if (!current) {
-        unique.push(candidate);
-      } else if (candidate.source === 'history' || current.source === 'history') {
-        var authoritative = candidate.source === 'history' ? candidate : current;
-        var complement = authoritative === candidate ? current : candidate;
-        unique[currentIndex] = {
-          ...authoritative,
-          severity: authoritative.severity || complement.severity,
-          author: authoritative.author || complement.author,
-          eventId: authoritative.eventId || complement.eventId,
-        };
-      } else if (completeness > currentCompleteness) {
-        unique[currentIndex] = candidate;
-      }
-    });
-    return unique
-      .sort(function (a, b) {
-        return b.dateTime.localeCompare(a.dateTime) || b.tieBreaker - a.tieBreaker;
-      })
-      .map(function (candidate) {
-        return {
-          total: candidate.total,
-          severity: candidate.severity,
-          dateTime: candidate.dateTime,
-          author: candidate.author,
-          source: candidate.source,
-        };
-      });
-  };
-
-  var deriveLatestBraden = function (events, forms) {
-    return deriveScaleHistory(events, forms, 'BRADEN')[0] || null;
-  };
-
-  var deriveLatestNutritionOrder = function (entry) {
-    var rows = Array.isArray(entry) ? entry : entry && typeof entry === 'object' ? [entry] : [];
-    var active = rows
-      .filter(function (row) {
-        return row && !isTrueFlag(row.archived || row.ARCHIVED) && !isTrueFlag(row.deleted || row.DELETED);
-      })
-      .map(function (row) {
-        return {
-          diet: String(row.dietName || row.DIET_type || row.dietType || '').trim(),
-          observation: String(row.observation || row.OBSERVATION || '').replace(/\s+/g, ' ').trim(),
-          dateTime: normalizeClinicalDateTime(
-            row.startDateTime || row.PUBLISH_DATETIME || row.createDateTime || ''
-          ),
-          author: normalizedAuthor(
-            row.authorHealthCarePractitionerName || row.HCP_LEGAL || row.HCPR_NAME || ''
-          ),
-          id: String(row.guid || row.id || row.encounterEventId || ''),
-        };
-      })
-      .filter(function (row) { return row.diet; })
-      .sort(function (a, b) { return b.dateTime.localeCompare(a.dateTime); });
-    return active[0] || null;
-  };
-
-  var resolveHandoffKind = function (role, practitionerRoleId) {
-    var roleName = String(role || '').trim();
-    var normalizedRole = roleName.toLowerCase().replace(/\s+/g, ' ');
-    var nameKind = /^(m[eé]dico|m[eé]dico cirujano|cirujano)$/.test(normalizedRole)
-      ? 'medical'
-      : /^enfermer(?:a|o|a\(o\)|o\(a\))?$/.test(normalizedRole)
-        ? 'nursing'
-        : '';
-    var rawRoleId = String(practitionerRoleId == null ? '' : practitionerRoleId).trim();
-    var roleId = Number(rawRoleId);
-    var idKind = roleId === 1 ? 'medical' : roleId === 2 ? 'nursing' : '';
-    if (rawRoleId) return idKind && (!roleName || nameKind === idKind) ? idKind : '';
-    return nameKind;
-  };
-
-  var handoffEncounterEventTypeId = function (kind) {
-    if (kind === 'medical') return 1;
-    if (kind === 'nursing') return 2;
-    return 0;
-  };
-
-  var shiftChangeKind = function (row) {
-    if (!row || typeof row !== 'object') return '';
-    var rawEventTypeId = row.encounterEventTypeId;
-    if (rawEventTypeId !== undefined && rawEventTypeId !== null && String(rawEventTypeId).trim()) {
-      var eventTypeId = Number(rawEventTypeId);
-      if (eventTypeId === 1) return 'medical';
-      if (eventTypeId === 2) return 'nursing';
-      return '';
-    }
-    var roleName = row.authorHealthCarePractitionerRoleName || row.healthCarePractitionerRoleName ||
-      row.HCPR_NAME || row.roleName || '';
-    var roleId = row.authorHealthCarePractitionerRoleId || row.healthCarePractitionerRoleId ||
-      row.HCPR_ID || row.roleId || '';
-    return resolveHandoffKind(roleName, roleId);
-  };
-
-  var entryMatchesHandoffKind = function (row, kind) {
-    if (!kind) return true;
-    return shiftChangeKind(row) === kind;
-  };
-
-  var deriveLatestShiftChange = function (entries, options) {
-    var rows = Array.isArray(entries) ? entries : entries && typeof entries === 'object' ? [entries] : [];
-    var kind = options && options.kind || 'nursing';
-    var active = rows
-      .filter(function (row) {
-        return row && entryMatchesHandoffKind(row, kind) &&
-          !isTrueFlag(row.archived || row.ARCHIVED) && !isTrueFlag(row.deleted || row.DELETED);
-      })
-      .map(function (row) {
-        return {
-          id: String(row.id || ''),
-          guid: String(row.guid || ''),
-          encounterEventId: String(row.encounterEventId || ''),
-          observation: String(row.observation || row.OBSERVATION || '').replace(/\s+/g, ' ').trim(),
-          dateTime: normalizeClinicalDateTime(
-            row.startDateTime || row.PUBLISH_DATETIME || row.createDateTime || ''
-          ),
-          author: normalizedAuthor(
-            row.authorHealthCarePractitionerName || row.HCP_LEGAL || row.HCP_NAME || ''
-          ),
-          authorRole: String(
-            row.authorHealthCarePractitionerRoleName || row.healthCarePractitionerRoleName ||
-              row.HCPR_NAME || ''
-          ).replace(/\s+/g, ' ').trim(),
-          handoffKind: shiftChangeKind(row),
-          isSigned: isTrueFlag(row.isSigned),
-          requiresValidation: isTrueFlag(row.requiresValidation),
-        };
-      })
-      .filter(function (row) { return row.observation; })
-      .sort(function (a, b) {
-        return b.dateTime.localeCompare(a.dateTime) || Number(b.id || 0) - Number(a.id || 0);
-      });
-    return active[0] || null;
-  };
-
-  var calculateCudyrCategory = function (fields) {
-    var rows = Array.isArray(fields) ? fields : [];
-    var dependency = rows
-      .filter(function (row) { return Number(row.typeId) === 1; })
-      .reduce(function (sum, row) { return sum + Number(row.value || 0); }, 0);
-    var risk = rows
-      .filter(function (row) { return Number(row.typeId) === 2; })
-      .reduce(function (sum, row) { return sum + Number(row.value || 0); }, 0);
-    var dependencyClass = dependency <= 6 ? 3 : dependency <= 12 ? 2 : 1;
-    var riskClass = risk <= 5 ? 'D' : risk <= 11 ? 'C' : risk <= 18 ? 'B' : 'A';
-    return {
-      dependency: dependency,
-      risk: risk,
-      value: riskClass + dependencyClass,
-    };
   };
 
   var buildPrescriptionFilename = function (encId, professional, printFormat) {
@@ -906,7 +466,9 @@
   };
 
   var isPrescriptionBatchSessionValid = function (batch, sessionKey, now) {
-    if (!batch || !sessionKey || String(batch.sessionKey || '') !== String(sessionKey)) return false;
+    if (!batch || !sessionKey || String(batch.sessionKey || '') !== String(sessionKey)) {
+      return false;
+    }
     var expiresAt = Number(batch.expiresAt || 0);
     return !(expiresAt > 0 && Number(now == null ? Date.now() : now) >= expiresAt);
   };
@@ -929,24 +491,25 @@
     return 'Regimenes_hospitalizados_BRADEN_' + safeDate + '.pdf';
   };
 
-  // What it reads from Eloísa's official PDFs: centro/official-pdf-reading.js, loaded before this file.
+  // Official PDF parsing lives in centro/official-pdf-reading.js, loaded before this file.
   var officialPdf = root.HhrOfficialPdfReading.create({ formatRun: formatRun });
 
   var api = {
     INDICATIONS_REPORT_FILE: INDICATIONS_REPORT_FILE,
     PRESCRIPTION_REPORT_FILE: PRESCRIPTION_REPORT_FILE,
     REGIMEN_REPORT_FILE: REGIMEN_REPORT_FILE,
-    resolveNursingEncounterId: resolveNursingEncounterId,
-    resolveEncounterId: resolveEncounterId,
-    isNursingRouteUrl: isNursingRouteUrl,
+    resolveNursingEncounterId: fmt.resolveNursingEncounterId,
+    resolveEncounterId: fmt.resolveEncounterId,
+    isNursingRouteUrl: fmt.isNursingRouteUrl,
     toIsoDate: toIsoDate,
     toDateTime: toDateTime,
     formatDateLabel: formatDateLabel,
-    formatDateTimeLabel: formatDateTimeLabel,
-    formatAgeLabel: formatAgeLabel,
+    formatDateTimeLabel: fmt.formatDateTimeLabel,
+    formatAgeLabel: fmt.formatAgeLabel,
     formatRun: formatRun,
     derivePrescriptionDates: derivePrescriptionDates,
-    deriveProfessionalPrescriptionGroups: deriveProfessionalPrescriptionGroups, resolvePrescriptionEmissionDateTime: resolvePrescriptionEmissionDateTime,
+    deriveProfessionalPrescriptionGroups: deriveProfessionalPrescriptionGroups,
+    resolvePrescriptionEmissionDateTime: resolvePrescriptionEmissionDateTime,
     applyCurrentMedicationMetadata: applyCurrentMedicationMetadata,
     deriveExternalPrescriptionGroups: deriveExternalPrescriptionGroups,
     applyProfessionalValidationDates: applyProfessionalValidationDates,
@@ -957,14 +520,14 @@
     buildPrescriptionReportUrl: buildPrescriptionReportUrl,
     buildIndicationsReportUrl: buildIndicationsReportUrl,
     buildRegimenReportUrl: buildRegimenReportUrl,
-    deriveScaleHistory: deriveScaleHistory,
-    deriveLatestBraden: deriveLatestBraden,
-    deriveLatestNutritionOrder: deriveLatestNutritionOrder,
-    resolveHandoffKind: resolveHandoffKind,
-    handoffEncounterEventTypeId: handoffEncounterEventTypeId,
-    entryMatchesHandoffKind: entryMatchesHandoffKind,
-    deriveLatestShiftChange: deriveLatestShiftChange,
-    calculateCudyrCategory: calculateCudyrCategory,
+    deriveScaleHistory: scales.deriveScaleHistory,
+    deriveLatestBraden: scales.deriveLatestBraden,
+    deriveLatestNutritionOrder: scales.deriveLatestNutritionOrder,
+    resolveHandoffKind: scales.resolveHandoffKind,
+    handoffEncounterEventTypeId: scales.handoffEncounterEventTypeId,
+    entryMatchesHandoffKind: scales.entryMatchesHandoffKind,
+    deriveLatestShiftChange: scales.deriveLatestShiftChange,
+    calculateCudyrCategory: scales.calculateCudyrCategory,
     buildPrescriptionFilename: buildPrescriptionFilename,
     activeHospitalizedEncounters: activeHospitalizedEncounters,
     buildHospitalizedPrescriptionSummary: buildHospitalizedPrescriptionSummary,

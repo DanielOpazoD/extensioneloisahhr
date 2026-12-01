@@ -5,7 +5,7 @@
   document.querySelectorAll('[data-hhr-checklist="' + chrome.runtime.id + '"]').forEach(el => el.remove());
 
   const key = 'hhr-clinical-checklists-enabled';
-  const route = () => globalThis.HhrPrescriptionPrint.resolveEncounterId(location.href);
+  const route = () => globalThis.HhrClinicalFormatters.resolveEncounterId(location.href);
   const evo = globalThis.HhrChecklistEvolution;
   const braden = globalThis.HhrChecklistBraden;
   const falls = globalThis.HhrChecklistFalls;
