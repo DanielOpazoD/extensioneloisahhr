@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.324
+
+- Evolución conserva una altura mínima de lectura cuando faltan entregas de turno o alertas. El botón circular «+» abre una nota nueva desde la esquina inferior derecha.
+- La flecha de la barra verde abre los datos del paciente en tres secciones compactas, con las etiquetas y los valores alineados.
+- En la barra blanca, el menú «Informes del día» reúne el resumen diario del paciente y la impresión de indicaciones del día. El resumen conserva su selector de fecha. La impresión del recetón sigue en Fármacos.
+- «Gestión de visitas» abre y enfoca el campo «Observación de visita». Cambiar el interruptor conserva el texto escrito.
+- «Mostrar suspendidos» muestra un ojo abierto cuando los registros están visibles y un ojo tachado cuando están ocultos.
+
 ## 0.48.323
 
 - La barra conserva el verde de Eloísa con un degradado suave. El código aparece como «Cama: Neo2» y la edad se lee en un tamaño menor.
