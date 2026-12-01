@@ -599,6 +599,7 @@ it('a ficha that opens loading is drawn once it is still, never piece by piece (
     // Still loading after a second: the round waits.
     vi.advanceTimersByTime(1000);
     expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    main.insertAdjacentHTML('beforeend', loading); // A separate panel can keep loading after the round is ready.
     // The last section arrives: the round is drawn once it has not changed for 200 ms.
     main.querySelector('#waiting').innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root">Sin registros</div></div>';
     layout.refresh(main);

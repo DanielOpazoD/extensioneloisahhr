@@ -318,19 +318,18 @@
   function create() {
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
     let arrival = null;
-    function arrive(main, round) {
+    function arrive(round) {
       if (!round || arrival?.round !== round || arrival.page !== location.pathname) {
         if (arrival) { clearTimeout(arrival.timer); arrival.round.removeAttribute(ARRIVING); }
         // Only a ficha that opens loading waits: one already drawn (a return, another tab) is shown as it is.
-        arrival = round ? { round, main, page:location.pathname, since:Date.now(), shape:'', still:0, done:!main.querySelector(LOADING) } : null;
+        arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!round.querySelector(LOADING) } : null;
         if (!arrival || arrival.done) return;
         round.setAttribute(ARRIVING, '');
       }
-      if (arrival.done) return;
-      clearTimeout(arrival.timer);
+      if (arrival.done || arrival.timer) return;
       const look = () => {
-        const { round: held, main: page } = arrival;
-        const loading = Boolean(page.querySelector(LOADING));
+        const held = arrival.round;
+        const loading = Boolean(held.querySelector(LOADING));
         const shape = loading + ' ' + held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
         const now = Date.now();
         if (shape !== arrival.shape) { arrival.shape = shape; arrival.still = now; }
@@ -524,7 +523,7 @@
       for (const el of previous.keys()) if (!next.has(el)) el.removeAttribute(attribute);
       for (const [el, value] of next) if (previous.get(el) !== value) el.setAttribute(attribute, value);
       hold(next);
-      arrive(main, [...next].find(([, role]) => role === 'frame')?.[0] || null);
+      arrive([...next].find(([, role]) => role === 'frame')?.[0] || null);
       const changed = previous.size !== next.size || [...next].some(([el, role]) => previous.get(el) !== role);
       previous = next;
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
