@@ -76,7 +76,8 @@ const read = page => page.evaluate(() => {
       if (!note) return false;
       const surface = getComputedStyle(note, '::after');
       const rect = note.getBoundingClientRect();
-      return surface.visibility === 'visible' && surface.content === '""' && surface.inset === '0px' &&
+      return getComputedStyle(note, '::before').borderInlineEndWidth === '0px' &&
+        surface.visibility === 'visible' && surface.content === '""' && surface.inset === '0px' &&
         Math.abs(parseFloat(surface.width) - rect.width) <= 2 && Math.abs(parseFloat(surface.height) - rect.height) <= 2;
     })(),
     links:[...document.querySelectorAll('.rail .MuiTypography-caption')].filter(shown).length,

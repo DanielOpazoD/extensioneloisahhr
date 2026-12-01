@@ -10,7 +10,8 @@
     const anchored = globalThis.CSS?.supports('position-anchor: --hhr-note-corner');
 
     function openNewEvolution() {
-      if (shortcut?.hidden || !card?.isConnected || episodeOf(location) !== episode || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
+      if (shortcut?.hidden || !card?.isConnected || episodeOf(location) !== episode ||
+          document.documentElement.matches('[data-hhr-summary-actions-cover],[data-hhr-ficha-settling]')) return;
       const evolution = globalThis.HhrChecklistEvolution;
       if (!evolution?.dialogs().length) evolution?.summaryNewNoteAction(card, menu)?.click();
     }

@@ -2,7 +2,7 @@
 
 ## 0.48.328
 
-- El botón circular de nueva evolución acompaña la esquina de su tarjeta desde que aparece, incluso al cambiar su tamaño. Respeta la carga, los paneles superpuestos y el foco al volver del editor.
+- El botón circular de nueva evolución acompaña la esquina de su tarjeta desde que aparece, incluso al cambiar su tamaño. Respeta la carga, los paneles superpuestos y el foco al volver del editor. La maqueta dibuja sus renglones sin superponer el separador de columnas.
 
 ## 0.48.327
 
