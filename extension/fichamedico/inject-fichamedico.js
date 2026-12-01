@@ -719,6 +719,18 @@
       }
       const base = context && context.base;
       const safeIdentity = context && context.identity;
+      const domHints = context && data.includeDomHints === true
+        ? (() => {
+            try {
+              const physicianDom = globalThis.HhrFichaMedicoTreatingPhysicianDom;
+              return {
+                assignedPhysicians: physicianDom?.assignedFromDocument?.(document) || [],
+                physicianByEncounterId: physicianDom?.assignedByEncounterFromDocument?.(document) || {},
+                documentTypesByEncounterId: normalization.documentTypesByEncounterFromDocument?.(document) || {},
+              };
+            } catch (_) { return undefined; }
+          })()
+        : undefined;
       bridgeRuntime.post(
         {
           type: 'RAYEN_FM_FETCHINFO_RESULT',
@@ -739,6 +751,7 @@
                 professionalRun: safeIdentity.professionalRun,
                 expiresAt: safeIdentity.expiresAt,
                 identityVerified: true,
+                ...(domHints ? { domHints } : {}),
               }
             : null,
           error: context ? null : contextError || 'No se pudo verificar la sesión de Ficha Médico.',

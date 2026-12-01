@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFichaMainHarness, createSyncBundleRelayHarness } from '../support/fichaMainHarness.js';
 import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/clinico/clinical-history-coverage.js';
 import '../../../extension/censo/census-sync-horizon-runtime.js';
@@ -19,7 +20,6 @@ import '../../../extension/fichamedico/fichamedico-census-runtime.js';
 import '../../../extension/fichamedico/fichamedico-worker-census-runtime.js';
 import '../../../extension/fichamedico/fichamedico-history-read-model.js';
 import '../../../extension/fichamedico/fichamedico-device-evidence-runtime.js';
-import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/fichamedico/fichamedico-clinical-client.js';
 import '../../../extension/salud/health-check.js';
 import '../../../extension/clinico/encounter-navigation.js';
@@ -491,8 +491,9 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
     expect(relay.posted[1]).toMatchObject({ type: 'HHR_RAYEN_IMPORT_ERROR', requestId: 'req-inv' });
   });
 
-  it('background.js rescata un SNAPSHOT_REQUEST cuando MAIN-world falla por red y limpia readBlocked', async () => {
-    const sentMessages: Array<{ tabId: number; type: string }> = [];
+  it('background.js lee el censo por vía primaria del worker con pistas DOM sin usar RAYEN_READ y cae a MAIN solo en pestañas antiguas', async () => {
+    const sentMessages: Array<{ tabId: number; type: string; includeDomHints?: boolean }> = [];
+    let legacyTab = false;
     const fichaTab = { id: 7, active: true, lastAccessed: 100, url: `${FICHA_ORIGIN}/dashboard/encounter-list/1` };
     const runtime = loadWorker({
       afterImport(name: string, context: Record<string, any>) {
@@ -503,17 +504,16 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
             if (prop === 'tabs') {
               return {
                 query: async ({ url }: { url?: string }) => (String(url || '').includes('fichamedico') ? [fichaTab] : []),
-                sendMessage: async (tabId: number, msg: { type: string }) => {
-                  sentMessages.push({ tabId, type: msg.type });
+                sendMessage: async (tabId: number, msg: { type: string; includeDomHints?: boolean }) => {
+                  sentMessages.push({ tabId, type: msg.type, includeDomHints: msg.includeDomHints });
                   if (msg.type === 'RAYEN_READ') {
-                    return {
-                      error: 'No se pudo leer Rayen. Detalle: Failed to fetch al consultar https://fichamedicoback.rayensalud.cl/api/encounter/list/filter',
-                    };
+                    return { snapshot: { isComplete: true, encounters: [{ encounterId: '999', source: 'legacy-main' }] } };
                   }
                   if (msg.type === 'RAYEN_FM_GET_FETCH_INFO') {
+                    if (legacyTab) return { info: { token: 'HSP legacy', apiOrigin: BACKEND_ORIGIN } };
                     return {
                       info: {
-                        token: 'HSP worker-e2e',
+                        token: 'HSP worker-primary',
                         apiOrigin: BACKEND_ORIGIN,
                         facId: 1342,
                         practitionerId: 3,
@@ -522,6 +522,11 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
                         isNursing: false,
                         listSource: 'medical',
                         identityVerified: true,
+                        domHints: {
+                          assignedPhysicians: [{ practitionerId: '42', displayName: 'Dra. Hint' }],
+                          physicianByEncounterId: { '801': { practitionerId: '42', displayName: 'Dra. Hint' } },
+                          documentTypesByEncounterId: { '801': { documentType: 'Pasaporte', identifier: 'PA999888' } },
+                        },
                       },
                     };
                   }
@@ -549,7 +554,7 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
           }
           if (url.pathname.includes('/patientHeaderData/801/')) {
             return jsonResponse({
-              preferredIdentifierCode: '10.000.114-4',
+              preferredIdentifierCode: 'PA999888',
               firstGivenName: 'Sofía',
               haoDiagId: 4408,
               haoDiagName: 'Neumonía',
@@ -567,10 +572,74 @@ describe('Resiliencia de conexión y captura Eloísa ↔ HHR', () => {
     const response = (await runtime.send({ type: runtime.types.SNAPSHOT_REQUEST }, hhrSender)) as Record<string, any>;
     expect(response.error).toBeUndefined();
     expect(response.snapshot?.isComplete).toBe(true);
-    expect(response.snapshot?.encounters).toHaveLength(1);
-    expect(response.snapshot?.encounters[0]).toMatchObject({ encounterId: '801', diagnosisCode: 'J18' });
-    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_READ')).toBe(true);
-    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_FM_GET_FETCH_INFO')).toBe(true);
+    expect(response.snapshot?.encounters[0]).toMatchObject({
+      encounterId: '801',
+      diagnosisCode: 'J18',
+      treatingPhysicianName: 'Dra. Hint',
+      documentType: 'Pasaporte',
+    });
+    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_READ')).toBe(false);
+    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_FM_GET_FETCH_INFO' && m.includeDomHints === true)).toBe(true);
     expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_FM_CLEAR_READ_BLOCK')).toBe(true);
+
+    legacyTab = true;
+    const legacyResponse = (await runtime.send({ type: runtime.types.SNAPSHOT_REQUEST }, hhrSender)) as Record<string, any>;
+    expect(legacyResponse.snapshot?.encounters[0]).toMatchObject({ encounterId: '999', source: 'legacy-main' });
+    expect(sentMessages.some(m => m.tabId === 7 && m.type === 'RAYEN_READ')).toBe(true);
+
+    const pushed = (await runtime.send({ type: runtime.types.EXTENSION_HEALTH_REQUEST, push: true }, hhrSender)) as Record<string, any>;
+    expect(pushed.error).toBeUndefined();
+    expect(typeof pushed.pushed).toBe('number');
+  });
+
+  it('fichaMedicoClinicalClient aplica techo de concurrencia y deduplica GETs idénticos en vuelo sin cachear respuestas cerradas', async () => {
+    let active = 0;
+    let peak = 0;
+    let callCount = 0;
+    const resolvers: Array<() => void> = [];
+    const fetchWithTimeout = vi.fn(async (url: string) => {
+      callCount += 1;
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise<void>(resolve => resolvers.push(resolve));
+      active -= 1;
+      return { ok: true, status: 200, json: async () => ({ url, n: callCount, nested: { ok: true } }) };
+    });
+    const client = globals.HhrFichaMedicoClinicalClient.create({
+      resolveFetchInfo: async () => ({ info: { token: 'HSP dedup', apiOrigin: BACKEND_ORIGIN } }),
+      fetchWithTimeout,
+      defaultTimeoutMs: 15_000,
+      maxConcurrent: 2,
+      retryDelayMs: 0,
+    });
+
+    const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+    const p1 = client.readJson({ path: '/api/same' });
+    const p2 = client.readJson({ path: '/api/same' });
+    const p3 = client.readJson({ path: '/api/a' });
+    const p4 = client.readJson({ path: '/api/b' });
+    await flush();
+    expect(peak).toBe(2);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    resolvers.shift()?.();
+    await flush();
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(3);
+    while (resolvers.length) {
+      resolvers.shift()?.();
+      await flush();
+    }
+    const [r1, r2, r3, r4] = await Promise.all([p1, p2, p3, p4]);
+    expect(r1.data).toEqual(r2.data);
+    r1.data.nested.ok = false;
+    expect(r2.data.nested.ok).toBe(true);
+    expect(r3.data.url).toContain('/api/a');
+    expect(r4.data.url).toContain('/api/b');
+
+    const freshPromise = client.readJson({ path: '/api/same' });
+    await flush();
+    resolvers.shift()?.();
+    const fresh = await freshPromise;
+    expect(fresh.data.n).toBe(4);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(4);
   });
 });

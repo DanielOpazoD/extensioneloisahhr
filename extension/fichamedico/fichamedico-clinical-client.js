@@ -10,24 +10,33 @@
   const FORM_CODIGO_KEEP = new Set(['INSTRUMENTO', 'VITAL_SIGNS']);
   const SCALE_FORM_RE = /braden|downton/i;
   const NURSING_WORKLISTS = ['noveltyNurseList', 'uneventfulNurseList', 'incomeNurseList'];
-  const TRANSIENT_NETWORK_RE = /failed to fetch|networkerror|load failed/i;
-  const TRANSIENT_HTTP_STATUS = new Set([429, 502, 503, 504]);
   const DEFAULT_RETRY_DELAY_MS = 350;
-  const isTransientNetworkError = error =>
-    error?.code !== 'source_timeout' && TRANSIENT_NETWORK_RE.test(errorMessage(error));
-  const waitMs = delay =>
-    delay > 0 && typeof setTimeout === 'function'
-      ? new Promise(resolve => setTimeout(resolve, delay))
-      : Promise.resolve();
-  const errorMessage = error =>
-    String((error && error.message) || error || 'error desconocido');
+  const DEFAULT_MAX_CONCURRENT = 6;
+  const readErrors = root.HhrClinicalReadErrors;
+  const errorMessage = error => readErrors.errorMessage(error);
+
+  const cloneResultData = (data, responseType) => {
+    if (data == null) return data;
+    if (responseType === 'arrayBuffer') return typeof data.slice === 'function' ? data.slice(0) : data;
+    if (typeof structuredClone === 'function') { try { return structuredClone(data); } catch {} }
+    return data;
+  };
+  const createConcurrencyGate = limit => {
+    const cap = Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_MAX_CONCURRENT;
+    let active = 0; const queue = [];
+    return async task => {
+      if (active >= cap) await new Promise(resolve => queue.push(resolve));
+      active += 1;
+      try { return await task(); } finally { active -= 1; const next = queue.shift(); if (next) next(); }
+    };
+  };
 
   const assertFunction = (value, name) => {
     if (typeof value !== 'function') throw new Error(`Falta la dependencia ${name}.`);
     return value;
   };
 
-  const clinicalReadError = root.HhrClinicalReadErrors.create;
+  const clinicalReadError = readErrors.create;
 
   const create = dependencies => {
     const deps = dependencies || {};
@@ -40,6 +49,8 @@
     const retryDelayMs = Number.isFinite(deps.retryDelayMs) && deps.retryDelayMs >= 0
       ? deps.retryDelayMs
       : DEFAULT_RETRY_DELAY_MS;
+    const runScheduled = createConcurrencyGate(deps.maxConcurrent);
+    const inFlightGets = new Map();
 
     const resolveSession = async ({ info, sender, required = [], invalidMessage } = {}) => {
       const result = info ? { info } : await resolveFetchInfo(sender);
@@ -90,41 +101,17 @@
       return url.toString();
     };
 
-    const request = async ({
-      info,
-      path,
-      query,
-      responseType,
-      cache,
-      timeoutMs = defaultTimeoutMs,
-      timeoutMessage = 'Tiempo de espera agotado consultando Ficha Médico.',
-    }) => {
-      const session = await resolveSession({ info });
-      if (session.error) throw clinicalReadError('session', session.error);
-      const url = buildUrl({ info: session.info, path, query });
-      const fetchOptions = {
-        headers: {
-          Authorization: session.info.token,
-          Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json',
-        },
-        credentials: 'omit',
-        ...(cache ? { cache } : {}),
-      };
+    const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage }) => {
       let response;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          response = await fetchWithTimeout(url, fetchOptions, timeoutMs, timeoutMessage);
+          response = await runScheduled(() => fetchWithTimeout(url, fetchOptions, timeoutMs, timeoutMessage));
         } catch (cause) {
-          if (attempt === 0 && isTransientNetworkError(cause)) {
-            await waitMs(retryDelayMs);
-            continue;
-          }
+          if (attempt === 0 && readErrors.isTransientNetworkError(cause)) { await readErrors.waitAbortable(retryDelayMs); continue; }
           throw clinicalReadError('network', errorMessage(cause), { cause });
         }
-        const status = Number(response && response.status) || 0;
-        if (attempt === 0 && response && !response.ok && TRANSIENT_HTTP_STATUS.has(status)) {
-          await waitMs(retryDelayMs);
-          continue;
+        if (attempt === 0 && response && !response.ok && readErrors.isTransientHttpStatus(response.status)) {
+          await readErrors.waitAbortable(retryDelayMs); continue;
         }
         break;
       }
@@ -132,21 +119,35 @@
         const status = Number(response && response.status) || 0;
         throw clinicalReadError('http', 'HTTP ' + status, { status });
       }
-      if (responseType !== 'arrayBuffer' && Number(response.status) === 204) {
-        return { data: null, status: 204 };
-      }
+      if (responseType !== 'arrayBuffer' && Number(response.status) === 204) return { data: null, status: 204 };
       try {
-        const data = responseType === 'arrayBuffer'
-          ? await response.arrayBuffer()
-          : await response.json();
+        const data = responseType === 'arrayBuffer' ? await response.arrayBuffer() : await response.json();
         return { data, status: Number(response.status) || 200 };
       } catch (cause) {
-        throw clinicalReadError(
-          responseType === 'arrayBuffer' ? 'invalid-buffer' : 'invalid-json',
-          errorMessage(cause),
-          { cause }
-        );
+        throw clinicalReadError(responseType === 'arrayBuffer' ? 'invalid-buffer' : 'invalid-json', errorMessage(cause), { cause });
       }
+    };
+    const request = async ({
+      info, path, query, responseType, cache, dedupe = true,
+      timeoutMs = defaultTimeoutMs, timeoutMessage = 'Tiempo de espera agotado consultando Ficha Médico.',
+    }) => {
+      const session = await resolveSession({ info });
+      if (session.error) throw clinicalReadError('session', session.error);
+      const url = buildUrl({ info: session.info, path, query });
+      const fetchOptions = {
+        headers: { Authorization: session.info.token, Accept: responseType === 'arrayBuffer' ? 'application/pdf' : 'application/json' },
+        credentials: 'omit', ...(cache ? { cache } : {}),
+      };
+      if (dedupe === false) return executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage });
+      const key = `${responseType}\0${session.info.token}\0${url}`;
+      let shared = inFlightGets.get(key);
+      if (!shared) {
+        shared = executeRequest({ url, fetchOptions, responseType, timeoutMs, timeoutMessage })
+          .finally(() => { if (inFlightGets.get(key) === shared) inFlightGets.delete(key); });
+        inFlightGets.set(key, shared);
+      }
+      const outcome = await shared;
+      return { data: cloneResultData(outcome.data, responseType), status: outcome.status };
     };
 
     const readJson = options => request({ ...options, responseType: 'json' });
@@ -549,6 +550,7 @@
       nursingWorklists: Object.freeze([...NURSING_WORKLISTS]),
       resolveSession,
       buildUrl,
+      runScheduled,
       readJson,
       readBuffer,
       fetchDeviceReportBuffer,

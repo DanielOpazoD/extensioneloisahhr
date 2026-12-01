@@ -2,13 +2,9 @@
 (function (root) {
   'use strict';
   // Retry only fast network failures, never permissions, malformed evidence or exhausted reads.
-  const isTransientRead = result => {
-    if (!result?.error || result.snapshot || result.ok === true || result.timeoutStage) return false;
-    const detail = String(result.error).split('Detalle:').pop().normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if (/401|403|permission|unauthor|forbidden|sesion|identidad|invalido|cancel|abort|tiempo de espera|timeout/.test(detail)) return false;
-    return /failed to fetch|networkerror|load failed|fallo de red|http\s*(?:429|502|503|504)\b|(?:^|\s)(?:429|502|503|504)\s+en\b/.test(detail);
-  };
+  const isTransientRead = result =>
+    Boolean(result?.error && !result.snapshot && result.ok !== true && !result.timeoutStage) &&
+    root.HhrClinicalReadErrors.isTransientErrorMessage(result.error);
   const readSafely = async read => {
     try { return await read(); }
     catch (error) { return { error: String(error?.message || error) }; }

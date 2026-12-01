@@ -173,22 +173,21 @@
     const cloneFetchInfoResult = result =>
       result && result.info ? { info: Object.freeze({ ...result.info }) } : result;
 
-    const readDirectFetchInfo = async directTabId => {
+    const readDirectFetchInfo = async (directTabId, includeDomHints = false) => {
       try {
-        const direct = await sendTabMessage(directTabId, { type: 'RAYEN_FM_GET_FETCH_INFO' });
-        if (direct && direct.info && direct.info.token && direct.info.apiOrigin) {
-          return { info: direct.info };
-        }
+        const msg = includeDomHints ? { type: 'RAYEN_FM_GET_FETCH_INFO', includeDomHints: true } : { type: 'RAYEN_FM_GET_FETCH_INFO' };
+        const direct = await sendTabMessage(directTabId, msg);
+        if (direct && direct.info && direct.info.token && direct.info.apiOrigin) return { info: direct.info };
         return { error: (direct && direct.error) || 'La pestaña emisora no entregó una sesión clínica válida.' };
       } catch (_error) {
         return { error: 'No se pudo verificar la sesión de la pestaña emisora. Recárgala e inicia sesión nuevamente.' };
       }
     };
 
-    const readSharedFetchInfo = async () => {
+    const readSharedFetchInfo = async (includeDomHints = false) => {
+      const msg = includeDomHints ? { type: 'RAYEN_FM_GET_FETCH_INFO', includeDomHints: true } : { type: 'RAYEN_FM_GET_FETCH_INFO' };
       const infoResponse = await sendToMatchingTab(
-        FICHAMEDICO_MATCH,
-        { type: 'RAYEN_FM_GET_FETCH_INFO' },
+        FICHAMEDICO_MATCH, msg,
         'No hay una pestaña de Ficha Médico abierta. Ábrela e inicia sesión.',
         'No se pudo obtener la sesión de Ficha Médico. Recarga la página (Cmd+R) y reintenta.'
       );
@@ -201,12 +200,13 @@
     };
 
     const getFetchInfo = async sender => {
-      const directTabId = senderTabId(sender);
-      if (directTabId != null) return readDirectFetchInfo(directTabId);
+      const includeDomHints = Boolean(sender && sender.includeDomHints === true);
+      const targetSender = sender && 'sender' in sender ? sender.sender : sender;
+      const directTabId = senderTabId(targetSender);
+      if (directTabId != null) return readDirectFetchInfo(directTabId, includeDomHints);
+      if (includeDomHints) return cloneFetchInfoResult(await readSharedFetchInfo(true));
       if (!inflightSharedFetchInfo) {
-        inflightSharedFetchInfo = readSharedFetchInfo().finally(() => {
-          inflightSharedFetchInfo = null;
-        });
+        inflightSharedFetchInfo = readSharedFetchInfo(false).finally(() => { inflightSharedFetchInfo = null; });
       }
       return cloneFetchInfoResult(await inflightSharedFetchInfo);
     };

@@ -2,69 +2,13 @@
 (function (root) {
   'use strict';
 
-  // Chrome «Failed to fetch», Firefox «NetworkError when attempting to fetch resource.»,
-  // Safari «Load failed». Message-based on purpose: `instanceof TypeError` breaks across realms.
-  const NETWORK_FAILURE_RE = /failed to fetch|networkerror|load failed/i;
-  const TRANSIENT_HTTP_STATUS = new Set([429, 502, 503, 504]);
-  const TRANSIENT_HTTP_RE = /\bhttp\s*(?:429|502|503|504)\b/i;
-
-  const errorMessage = error => String((error && error.message) || error);
-
-  const isAbortLike = error => Boolean(
-    error && (
-      error.name === 'AbortError' ||
-      error.code === 'HHR_CAPTURE_ABORTED' ||
-      error.code === 'source_timeout'
-    )
-  );
-
-  const isNetworkFailure = error => !isAbortLike(error) && NETWORK_FAILURE_RE.test(errorMessage(error));
-
-  const isTransientHttpFailure = error => {
-    if (isAbortLike(error)) return false;
-    const status = Number(error && error.status);
-    if (TRANSIENT_HTTP_STATUS.has(status)) return true;
-    return TRANSIENT_HTTP_RE.test(errorMessage(error));
-  };
-
-  const isTransientReadError = error => isNetworkFailure(error) || isTransientHttpFailure(error);
-
-  const waitAbortable = (ms, signal) => {
-    if (!Number.isFinite(ms) || ms <= 0 || typeof setTimeout !== 'function') return Promise.resolve();
-    if (signal && signal.aborted) return Promise.resolve();
-    return new Promise(resolve => {
-      const finish = () => {
-        if (signal && typeof signal.removeEventListener === 'function') {
-          signal.removeEventListener('abort', onAbort);
-        }
-        resolve();
-      };
-      const onAbort = () => {
-        clearTimeout(timer);
-        finish();
-      };
-      const timer = setTimeout(finish, ms);
-      if (signal && typeof signal.addEventListener === 'function') {
-        signal.addEventListener('abort', onAbort, { once: true });
-      }
-    });
-  };
-
-  const retryTransientRead = async (read, { signal, delayMs = 350, maxRetries = 1 } = {}) => {
-    let attempt = 0;
-    while (true) {
-      try {
-        return await read();
-      } catch (error) {
-        if (attempt >= maxRetries || (signal && signal.aborted) || !isTransientReadError(error)) {
-          throw error;
-        }
-        attempt += 1;
-        await waitAbortable(delayMs, signal);
-        if (signal && signal.aborted) throw error;
-      }
-    }
-  };
+  const readErrors = root.HhrClinicalReadErrors;
+  const errorMessage = error => readErrors.errorMessage(error);
+  const isNetworkFailure = error => readErrors.isTransientNetworkError(error);
+  const isTransientHttpFailure = error => readErrors.isTransientHttpError(error);
+  const isTransientReadError = error => readErrors.isTransientReadError(error);
+  const waitAbortable = (ms, signal) => readErrors.waitAbortable(ms, signal);
+  const retryTransientRead = (read, options) => readErrors.retryTransient(read, options);
 
   /**
    * Keeps the original message (HHR classifies on it) and names the endpoint without its query
