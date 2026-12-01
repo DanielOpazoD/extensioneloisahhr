@@ -1068,7 +1068,10 @@ async function verifyShapes(browser, assets, directory) {
   // One ring for the keyboard (owner, 29-11-2026), on the tools of a row as on Eloísa's own switches.
   await page.keyboard.press('Shift');
   const rings = await page.evaluate(() => ['#medicationEntrySection tbody td:last-child button', '#freeIndicationEntrySection .MuiCardHeader-root button, #freeIndicationEntrySection .MuiCardHeader-root input']
-    .map(selector => { const control = document.querySelector(selector); control.focus(); const look = getComputedStyle(control);
+    .map(selector => { const control = document.querySelector(selector); control.focus();
+      const surface = control.closest('label[data-hhr-reading-toggle="suspended"]') || control;
+      if (surface !== control && getComputedStyle(control).outlineStyle !== 'none') return 'doble';
+      const look = getComputedStyle(surface);
       const ring = [look.outlineStyle, look.outlineWidth, look.outlineColor].join(' '); control.blur(); return ring; }));
   assert.ok(rings.every(ring => ring === rings[0]) && /^solid 2px rgb\(8, 107, 99\)$/.test(rings[0]), 'Un solo anillo de foco: ' + JSON.stringify(rings));
   const validator = await page.evaluate(async () => {
