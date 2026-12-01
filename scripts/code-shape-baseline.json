@@ -174,10 +174,10 @@
   "wide": 2
  },
  "ficha/hhr-ficha-themes.css": {
-  "wide": 28,
-  "lines": 925,
-  "important": 177,
-  "has": 58
+  "wide": 1,
+  "lines": 854,
+  "important": 151,
+  "has": 23
  },
  "ficha/hhr-ficha-tokens.css": {
   "wide": 14
