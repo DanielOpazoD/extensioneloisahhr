@@ -55,6 +55,7 @@
   uiLifecycle.claim();
   globalThis.__hhrPrescriptionPrintInjected = true;
   let active = true;
+  const speedTiming = globalThis.HhrEloisaSpeed.watch();
   const historyNavigation = globalThis.HhrHistoryDateNavigation?.create({
     onNoveltyUnavailable: () => showPageNotice('No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }),
   });
@@ -593,7 +594,7 @@
       }
       else if (activeModule === 'settings') {
         root.dataset.fichaTheme = fichaTheme || '';
-        globalThis.HhrCenterSettings.render({ root, operationsBar: document.getElementById(OPERATIONS_BAR_ID) });
+        globalThis.HhrCenterSettings.render({ root, operationsBar: document.getElementById(OPERATIONS_BAR_ID), speedTiming });
       }
       else if (activeModule === 'home') renderHomeCenter(root, targetEncId);
       else renderConnectionCenter(root, targetEncId);
@@ -738,9 +739,6 @@
           </div>
         </div>
         <span class="divider" aria-hidden="true"></span>
-        <button class="speed hhr-ops-speed" type="button" data-speed="none">
-          <span class="speed-dot" aria-hidden="true"></span><span class="speed-value">—</span>
-        </button>
         <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
           <span class="avatar-wrap" aria-hidden="true">
             <span class="avatar hhr-ops-avatar">HHR</span>
@@ -773,8 +771,6 @@
       );
       ui.enableBarTooltips(shadow, bar);
       ui.enableRovingFocus(shadow);
-      // How fast Eloísa answers this page, and its last hour: centro/hhr-eloisa-speed.js.
-      globalThis.HhrEloisaSpeed.mount({ root: shadow, host: bar, pill: shadow.querySelector('.hhr-ops-speed'), cost: globalThis.HhrExtensionCost });
       bar.__hhrUi = ui.createOperationsBarController({
         root: shadow, host: bar, storageArea: chrome.storage?.local,
         onOpenBrand: () => centerShellRuntime.openCenterModule(undefined, bar.dataset.encounterId, brandButton),
@@ -987,7 +983,7 @@
     }
     active = false;
     uiLifecycle.runEach([
-      stopSupersession, () => cancelAnimationFrame(presenting), () => lateFrame?.disconnect(), () => observer.disconnect(),
+      stopSupersession, speedTiming.stop, () => cancelAnimationFrame(presenting), () => lateFrame?.disconnect(), () => observer.disconnect(),
       () => [onWorklistPrint, onWorklistEdit, onWorklistCopyRun].forEach(listener => document.removeEventListener('click', listener, true)),
       () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
         .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),

@@ -644,6 +644,7 @@ try {
         ".hhr-ops-handoff",
         ".hhr-ops-vitals",
         ".hhr-ops-scores",
+        ".hhr-ops-speed",
       ].every((selector) => !bar?.shadowRoot?.querySelector(selector)),
     };
   });
@@ -689,6 +690,30 @@ try {
       .evaluate((element) => element.scrollHeight <= element.clientHeight),
     true,
   );
+  await home.getByRole('button', {name:'Ajustes', exact:true}).click();
+  const general = home.getByRole('tab', {name:'General', exact:true});
+  const speedTab = home.getByRole('tab', {name:'Velocidad de Eloísa', exact:true});
+  await home.getByRole('tabpanel', {name:'General'}).waitFor();
+  assert.equal(await home.getByRole('heading', {name:'Última hora'}).isVisible(), false);
+  await general.press('ArrowRight');
+  assert.ok(await speedTab.evaluate(tab => tab === document.activeElement && tab.getAttribute('aria-selected') === 'true'), 'Pestaña interna de velocidad con teclado (DEC-057)');
+  const speed = home.getByRole('tabpanel', {name:'Velocidad de Eloísa'});
+  assert.equal(await speed.locator('svg rect').count(), 60);
+  assert.match(await speed.locator('.speed-own').textContent(), /^Extensión:/);
+  const settingsViewport = page.viewportSize();
+  for (const size of [settingsViewport, {width:390, height:720}]) {
+    await page.setViewportSize(size);
+    const [tabsBox, panelBox] = await Promise.all([
+      home.getByRole('tablist', {name:'Ajustes de Centro HHR'}).boundingBox(), speed.boundingBox(),
+    ]);
+    assert.ok(tabsBox.height >= 32 && tabsBox.height <= 80 && tabsBox.y + tabsBox.height <= panelBox.y + 1,
+      'Los controles de Ajustes se sitúan en su propia fila antes del panel (DEC-057)');
+  }
+  await page.setViewportSize(settingsViewport);
+  if (process.env.RUNNER_TEMP) await home.locator('.hhr-center-dialog').screenshot({path:process.env.RUNNER_TEMP + '/ajustes-velocidad.png'});
+  await speedTab.press('Home');
+  assert.ok(await home.getByRole('tabpanel', {name:'General'}).isVisible());
+  await home.locator('.hhr-center-nav-button[data-module="home"]').click();
   for (const [label, module, selector] of [
     ['Abrir recetas', 'recipes', '.hhr-recipes-toolbar'],
     ['Ver resultados', 'lab', '.hhr-lab-filter'],

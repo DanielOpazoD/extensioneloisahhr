@@ -1,4 +1,4 @@
-// The speed of Eloísa in the extension bar: which answers count, the median, the colour and the words.
+// Eloísa's speed in Centro HHR settings: which answers count, the median, the colour and the words.
 import { describe, expect, it } from 'vitest';
 import '../../../extension/centro/hhr-eloisa-speed.js';
 
@@ -34,7 +34,7 @@ describe('velocidad de Eloísa', () => {
     expect(speed.summarize(many, now)).toMatchObject({count: 30, level: 'fast', slowest: 500});
   });
 
-  it('lo dice con números en la barra y con palabras al pasar el mouse', () => {
+  it('dice la mediana reciente en segundos y explica cómo se obtuvo', () => {
     const view = speed.describe({level: 'slow', count: 12, median: 2350, slowest: 12400});
     expect(view).toEqual({
       text: '2,4 s', title: 'Eloísa está lenta',
@@ -43,16 +43,6 @@ describe('velocidad de Eloísa', () => {
       label: 'Eloísa está lenta: 2,4 s de mediana, lento.',
     });
     expect(speed.describe({level: 'none', count: 0}).text).toBe('—');
-  });
-
-  it('pone el color y el texto en la pastilla', () => {
-    document.body.innerHTML = '<span class="speed"><span class="speed-dot"></span><span class="speed-value"></span></span>';
-    const element = document.querySelector('.speed');
-    speed.render(element, {level: 'very-slow', count: 1, median: 4200, slowest: 4200});
-    expect(element.dataset.speed).toBe('very-slow');
-    expect(element.querySelector('.speed-value').textContent).toBe('4,2 s');
-    expect(element.dataset.tip).toBe('Eloísa está muy lenta');
-    expect(element.getAttribute('aria-label')).toBe('Eloísa está muy lenta: 4,2 s de mediana, muy lento.');
   });
 
   it('se actualiza con cada respuesta y cuando las viejas salen de la ventana', () => {
@@ -110,30 +100,23 @@ describe('velocidad de Eloísa', () => {
     expect(doc.querySelectorAll('line')).toHaveLength(2);
   });
 
-  it('abre el panel de la última hora, copia el resumen y se cierra con Escape', async () => {
-    document.body.innerHTML = '<div id="bar"></div>';
-    const host = document.getElementById('bar'), root = host.attachShadow({mode: 'open'});
-    root.innerHTML = '<button class="speed" type="button"><span class="speed-dot"></span><span class="speed-value"></span></button>';
-    const pill = root.querySelector('.speed');
+  it('muestra el historial recogido antes de abrir Ajustes y permite copiarlo (DEC-057)', async () => {
+    document.body.innerHTML = '<section role="tabpanel" id="speed"></section>';
+    const panel = document.getElementById('speed');
     let deliver, copied = '';
     class Observer { constructor(callback) { deliver = entries => callback({getEntries: () => entries}); } observe() {} disconnect() {} }
     const now = Date.UTC(2026, 10, 28, 15, 40, 30);
-    const bar = speed.mount({root, host, pill, Observer, performanceApi: {timeOrigin: now - 1000}, now: () => now,
-      setTimer: () => 1, clearTimer: () => {}, copy: async text => { copied = text; }});
+    const timing = speed.watch(null, {Observer, performanceApi: {timeOrigin: now - 1000}, now: () => now,
+      setTimer: () => 1, clearTimer: () => {}});
     deliver([entry(4200, {end: 500})]);
-    expect(pill.querySelector('.speed-value').textContent).toBe('4,2 s');
-    pill.click();
-    const panel = root.querySelector('.speed-panel');
-    expect(panel.hidden).toBe(false);
-    expect(pill.getAttribute('aria-expanded')).toBe('true');
+    const fill = speed.mountPanel(panel, timing, null, async text => { copied = text; });
+    fill();
+    expect(panel.querySelector('.speed-recent').textContent).toMatch(/4,2 s/);
     expect(panel.querySelectorAll('rect[data-level="very-slow"]')).toHaveLength(1);
     panel.querySelector('.speed-copy').click();
     await Promise.resolve();
     expect(copied).toMatch(/^Velocidad de Eloísa medida en un equipo del hospital, 28-11-2026 10:40–10:40:/);
     expect(panel.querySelector('.speed-copied').textContent).toBe('Copiado. Puedes pegarlo en el reporte a Rayen.');
-    root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
-    expect(panel.hidden).toBe(true);
-    expect(pill.getAttribute('aria-expanded')).toBe('false');
-    bar.stop();
+    timing.stop();
   });
 });

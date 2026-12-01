@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.323
+
+- La barra conserva el verde de Eloísa con un degradado suave. El código aparece como «Cama: Neo2» y la edad se lee en un tamaño menor.
+- La edad muestra días antes de los 30 días, meses y días antes del año, años y meses hasta antes de los 4 años y solo años a partir de los 4.
+- Alertas vuelve a mostrar «Gestión de visitas» junto a «No reanimación», con los controles de Eloísa.
+- «Velocidad de Eloísa» pasa de la barra a una pestaña de Ajustes de Centro HHR. Conserva el gráfico de la última hora, los tiempos de la extensión y «Copiar resumen».
+
 ## 0.48.322
 
 - El menú del lápiz usa una viñeta discreta por acción. Toda la fila responde al puntero y conserva el foco visible.

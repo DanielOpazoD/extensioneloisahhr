@@ -337,7 +337,6 @@
           }
           else if (control.closest('#alertEntrySection') && /^(?:no reanimación|gestión de visitas)$/i.test(name)) {
             label(control, 'data-hhr-reading-toggle', 'alert');
-            // The owner asked for the summary without «Gestión de Visitas» (27-11-2026).
             if (/^gestión de visitas$/i.test(name)) label(control, 'data-hhr-visits-toggle', '');
             if (/^no reanimación$/i.test(name) && control.querySelectorAll('input[type="checkbox"]').length === 1) {
               label(control, 'data-hhr-resuscitation-toggle', '');

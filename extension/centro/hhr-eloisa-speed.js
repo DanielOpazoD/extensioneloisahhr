@@ -1,11 +1,9 @@
 /**
- * How fast Eloísa answers this page, for the extension bar: a number and a colour, so the team can see when
- * Eloísa is slow and not blame the extension. The bar has room only for the dot and the seconds; the tooltip and
- * the screen reader say it is Eloísa.
+ * How fast Eloísa answers this page, shown in the speed tab in Centro HHR settings.
  *
  * It reads what Chrome already times for every request the page makes (Resource Timing): the requests to
  * Eloísa's servers (*.rayensalud.cl) made with fetch or XHR. It sends nothing, changes no request and keeps
- * only durations and when they ended, in memory, for the last few minutes.
+ * only durations and when they ended, in memory, for the last hour.
  */
 (() => {
   'use strict';
@@ -46,7 +44,7 @@
     return (value < 10 ? value.toFixed(1).replace('.', ',') : String(Math.round(value))) + ' s';
   };
 
-  /** What the bar shows: the short text, the tooltip and the sentence read by a screen reader. */
+  /** Words and times for the recent median. */
   function describe(summary) {
     const level = LEVELS[summary.level];
     if (summary.level === 'none') {
@@ -58,17 +56,6 @@
       'Es lo que tardan los servidores de Eloísa y la red en responder a esta página, no la extensión.';
     return {text: seconds(summary.median), title: level.title, note,
       label: `${level.title}: ${seconds(summary.median)} de mediana, ${level.word}.`};
-  }
-
-  function render(element, summary) {
-    if (!element) return;
-    const view = describe(summary);
-    element.dataset.speed = summary.level;
-    element.dataset.tip = view.title;
-    element.dataset.tipNote = view.note;
-    element.setAttribute('aria-label', view.label);
-    const value = element.querySelector('.speed-value');
-    if (value && value.textContent !== view.text) value.textContent = view.text;
   }
 
   const MINUTE_MS = 60 * 1000;
@@ -132,13 +119,14 @@
    * Starts timing. Calls `onChange(summary)` when an answer arrives and as old ones age out, and keeps the last hour
    * by minute. Returns `{stop, hour}`.
    */
-  function watch(onChange, {
+  function watch(onChange = null, {
     Observer = globalThis.PerformanceObserver, performanceApi = globalThis.performance, now = () => Date.now(),
     setTimer = (callback, ms) => setInterval(callback, ms), clearTimer = id => clearInterval(id),
   } = {}) {
     const samples = [], minutes = new Map();
     let last = '';
     const update = () => {
+      if (!onChange) return;
       const summary = summarize(samples, now());
       const key = JSON.stringify(summary);
       if (key !== last) { last = key; onChange(summary); }
@@ -169,68 +157,42 @@
     const timer = setTimer(() => { if (!globalThis.document?.hidden) add([]); }, 15000);
     const seen = () => { if (!globalThis.document?.hidden) add([]); };
     globalThis.document?.addEventListener('visibilitychange', seen);
-    return {stop: () => { observer?.disconnect(); clearTimer(timer); globalThis.document?.removeEventListener('visibilitychange', seen); },
-      hour: () => hour(minutes, now())};
+    return {
+      stop: () => { observer?.disconnect(); clearTimer(timer); globalThis.document?.removeEventListener('visibilitychange', seen); },
+      recent: () => summarize(samples, now()),
+      hour: () => hour(minutes, now()),
+    };
   }
 
-  /**
-   * The pill of the bar: its number and colour, and the panel of the last hour it opens. `root` is the bar's shadow
-   * root, `host` the bar.
-   */
-  function mount({root, host, pill, cost = null, copy = text => navigator.clipboard.writeText(text), now = () => Date.now(), ...options}) {
-    if (!pill) return null;
-    const timing = watch(summary => render(pill, summary), {now, ...options});
-    const panel = document.createElement('div');
-    panel.className = 'speed-panel';
-    panel.id = 'hhr-speed-panel';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'Velocidad de Eloísa en la última hora');
-    panel.hidden = true;
-    panel.innerHTML = '<strong>Velocidad de Eloísa · última hora</strong><div class="speed-chart"></div>' +
+  /** Every visit to the settings tab reads the accumulated timings from the current page. */
+  function mountPanel(panel, timing, cost, copy = text => navigator.clipboard.writeText(text)) {
+    panel.innerHTML = '<div class="speed-panel"><p class="speed-recent"></p><h3>Última hora</h3><div class="speed-chart"></div>' +
       '<div class="speed-axis"><span>hace 60 min</span><span>ahora</span></div><p class="speed-summary"></p>' +
-      '<p class="speed-own"></p><button type="button" class="speed-copy">Copiar resumen</button><p class="speed-copied" role="status"></p>' +
-      '<small>Solo esta pestaña; se borra al cerrarla. Verde bajo 1 s, ámbar hasta 3 s, rojo sobre 3 s.</small>';
-    pill.after(panel);
-    pill.setAttribute('aria-controls', panel.id);
-    pill.setAttribute('aria-expanded', 'false');
+      '<p class="speed-own"></p><button type="button" class="hhr-center-action speed-copy" hidden>Copiar resumen</button>' +
+      '<p class="speed-copied" role="status"></p>' +
+      '<small>Medición de esta pestaña. Verde bajo 1 s, ámbar de 1 a menos de 3 s y rojo desde 3 s.</small></div>';
     let report = '';
     const fill = () => {
       const bars = timing.hour(), text = hourReport(bars);
+      panel.querySelector('.speed-recent').textContent = describe(timing.recent()).note;
       panel.querySelector('.speed-chart').innerHTML = chart(bars);
       panel.querySelector('.speed-summary').textContent = text.summary;
       // What the extension itself took, measured on this page (centro/hhr-extension-cost.js).
       panel.querySelector('.speed-own').textContent = cost ? cost.describe(cost.page.summary()) : '';
       panel.querySelector('.speed-copy').hidden = !text.report;
       panel.querySelector('.speed-copied').textContent = '';
+      panel.tabIndex = text.report ? -1 : 0;
       report = text.report;
     };
-    const close = (restoreFocus = false) => {
-      if (panel.hidden) return;
-      panel.hidden = true;
-      pill.setAttribute('aria-expanded', 'false');
-      if (restoreFocus) pill.focus();
-    };
-    const open = () => {
-      fill();
-      panel.hidden = false;
-      panel.classList.toggle('is-above', host.getBoundingClientRect().bottom + 190 > window.innerHeight);
-      pill.setAttribute('aria-expanded', 'true');
-    };
-    pill.addEventListener('click', () => panel.hidden ? open() : close());
-    root.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); close(true); }
-    });
     panel.querySelector('.speed-copy').addEventListener('click', async () => {
       const status = panel.querySelector('.speed-copied');
       try { await copy(report); status.textContent = 'Copiado. Puedes pegarlo en el reporte a Rayen.'; } catch {
         status.textContent = 'No se pudo copiar: ' + report;
       }
     });
-    document.addEventListener('pointerdown', event => { if (!event.composedPath().includes(host)) close(); });
-    root.addEventListener('click', event => { if (!event.target.closest('.speed, .speed-panel')) close(); });
-    return {stop: timing.stop, open, close};
+    return fill;
   }
 
-  globalThis.HhrEloisaSpeed = Object.freeze({WINDOW_MS, FAST_MS, SLOW_MS, sample, summarize, describe, render, watch, hour, hourReport,
-    chart, mount});
+  globalThis.HhrEloisaSpeed = Object.freeze({WINDOW_MS, FAST_MS, SLOW_MS, sample, summarize, describe, watch, hour, hourReport,
+    chart, mountPanel});
 })();

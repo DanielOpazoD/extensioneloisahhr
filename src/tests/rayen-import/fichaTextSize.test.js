@@ -1,6 +1,7 @@
 // «Tamaño de letra de la ficha» in Centro HHR · Ajustes: «Compacta» or «Cómoda», one mark on the root of the page.
 import { expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import '../../../extension/centro/hhr-eloisa-speed.js';
 
 // DEC-017 (docs/decisiones.md)
 it('llega en Compacta, guarda Cómoda desde Ajustes, marca la página y sigue el cambio hecho en otra pestaña', async () => {
@@ -18,11 +19,12 @@ it('llega en Compacta, guarda Cómoda desde Ajustes, marca la página y sigue el
   vi.stubGlobal('HhrFavoriteLinks', { create:() => document.createElement('div') });
   vi.stubGlobal('HhrNursingHandoffPreference', { get:() => false, load:async () => {}, set:async () => {} });
   const marked = () => document.documentElement.hasAttribute('data-hhr-text-comfortable');
+  const speedTiming = globalThis.HhrEloisaSpeed.watch();
   try {
     for (const file of ['ficha/hhr-ficha-text-size.js', 'ficha/hhr-ficha-themes.js', 'centro/hhr-center-settings.js']) {
       Function(readFileSync('extension/' + file, 'utf8'))();
     }
-    globalThis.HhrCenterSettings.render({ root });
+    globalThis.HhrCenterSettings.render({ root, speedTiming });
     const select = root.querySelector('#hhr-setting-text-size');
     await vi.waitFor(() => expect(select.disabled).toBe(false));
     expect([[...select.options].map(option => option.textContent), select.value, marked()]).toEqual([['Compacta', 'Cómoda'], 'compact', false]);
@@ -35,6 +37,7 @@ it('llega en Compacta, guarda Cómoda desde Ajustes, marca la página y sigue el
     changed({ [key]:{ newValue:'enorme' } }, 'local');
     expect([globalThis.HhrFichaTextSize.get(), marked()]).toEqual(['compact', false]);
   } finally {
+    speedTiming.stop();
     root.remove();
     document.documentElement.removeAttribute('data-hhr-text-comfortable');
     delete globalThis.HhrFichaTextSize;

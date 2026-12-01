@@ -84,8 +84,8 @@ Centro HHR (barra y panel), Recetas e indicaciones, Laboratorio (Syslab y solici
 Leído el 28-11-2026 de un HAR que el responsable grabó en su equipo. Recorrió la lista de enfermería, una ficha, su
 Resumen, el formulario de alergias, la pestaña Alta y Ejecución de cuidados. De ese archivo se tomaron solo las
 rutas (con los números cambiados por `N`), los nombres de los campos y los tiempos. Ningún valor. El HAR no se
-guarda en el repositorio. La API está en `fichamedicoback.rayensalud.cl`, que el monitor de velocidad de la barra
-cuenta.
+guarda en el repositorio. La API está en `fichamedicoback.rayensalud.cl`, que la pestaña «Velocidad de Eloísa» de Ajustes
+mide.
 
 | Pantalla o proceso | Rutas | Qué trae |
 | --- | --- | --- |

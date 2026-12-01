@@ -27,17 +27,17 @@ describe('costo de la extensión', () => {
   });
 
   it('el panel de velocidad muestra lo de Eloísa y lo de la extensión', () => {
-    document.body.innerHTML = '<div id="bar"></div>';
-    const host = document.getElementById('bar'), root = host.attachShadow({mode: 'open'});
-    root.innerHTML = '<button class="speed" type="button"><span class="speed-dot"></span><span class="speed-value"></span></button>';
+    document.body.innerHTML = '<section id="speed"></section>';
+    const panel = document.getElementById('speed');
     class Observer { observe() {} disconnect() {} }
     const meter = cost.create();
     meter.measure(() => {});
-    const view = globalThis.HhrEloisaSpeed.mount({root, host, pill: root.querySelector('.speed'), Observer, performanceApi: {timeOrigin: 0},
-      setTimer: () => 1, clearTimer: () => {}, cost: {describe: cost.describe, page: meter}});
-    root.querySelector('.speed').click();
-    expect(root.querySelector('.speed-own').textContent).toMatch(/^Extensión: 1 pasada en el último minuto/);
-    view.stop();
+    const speed = globalThis.HhrEloisaSpeed;
+    const timing = speed.watch(null, {Observer, performanceApi: {timeOrigin: 0}, setTimer: () => 1, clearTimer: () => {}});
+    speed.mountPanel(panel, timing, {describe: cost.describe, page: meter})();
+    expect(panel.querySelector('.speed-own').textContent).toMatch(/^Extensión: 1 pasada en el último minuto/);
+    expect(panel.querySelector('.speed-copy').hidden).toBe(true);
+    timing.stop();
   });
 
   it('las palabras de la conexión no cambian al mudarse de archivo', () => {
