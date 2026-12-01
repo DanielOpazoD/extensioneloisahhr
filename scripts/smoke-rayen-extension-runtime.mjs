@@ -700,6 +700,16 @@ try {
   const speed = home.getByRole('tabpanel', {name:'Velocidad de Eloísa'});
   assert.equal(await speed.locator('svg rect').count(), 60);
   assert.match(await speed.locator('.speed-own').textContent(), /^Extensión:/);
+  const settingsViewport = page.viewportSize();
+  for (const size of [settingsViewport, {width:390, height:720}]) {
+    await page.setViewportSize(size);
+    const [tabsBox, panelBox] = await Promise.all([
+      home.getByRole('tablist', {name:'Ajustes de Centro HHR'}).boundingBox(), speed.boundingBox(),
+    ]);
+    assert.ok(tabsBox.height >= 32 && tabsBox.height <= 80 && tabsBox.y + tabsBox.height <= panelBox.y + 1,
+      'Los controles de Ajustes se sitúan en su propia fila antes del panel (DEC-057)');
+  }
+  await page.setViewportSize(settingsViewport);
   if (process.env.RUNNER_TEMP) await home.locator('.hhr-center-dialog').screenshot({path:process.env.RUNNER_TEMP + '/ajustes-velocidad.png'});
   await speedTab.press('Home');
   assert.ok(await home.getByRole('tabpanel', {name:'General'}).isVisible());
