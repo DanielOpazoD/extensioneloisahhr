@@ -6,24 +6,35 @@
   function create() {
     const marks = globalThis.HhrFichaMarks.owner('summary-actions');
     let menu = null, trigger = null, backdrop = null;
-    let card = null, episode = '', shortcut = null;
+    let card = null, episode = '', shortcut = null, round = null, tabsBottom = 0;
+    const anchored = globalThis.CSS?.supports('position-anchor: --hhr-note-corner');
 
     function openNewEvolution() {
-      if (!card?.isConnected || episodeOf(location) !== episode || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
+      if (shortcut?.hidden || !card?.isConnected || episodeOf(location) !== episode || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
       const evolution = globalThis.HhrChecklistEvolution;
       if (!evolution?.dialogs().length) evolution?.summaryNewNoteAction(card, menu)?.click();
     }
 
     function placeNewEvolution(top = 0) {
+      tabsBottom = top;
       if (!shortcut) return;
-      const rect = card?.getBoundingClientRect();
+      const rect = card?.isConnected && (!round?.hasAttribute('data-hhr-round-arriving') ||
+        getComputedStyle(card).visibility === 'visible') && card.getBoundingClientRect();
       const visible = rect?.width && rect.bottom <= innerHeight && rect.bottom - 54 >= top &&
         rect.right >= 50 && rect.right <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
+      if (visible) {
+        if (anchored) {
+          const inset = card.offsetWidth - card.clientLeft - card.clientWidth + 6 + 'px';
+          if (shortcut.style.getPropertyValue('--hhr-note-end') !== inset) shortcut.style.setProperty('--hhr-note-end', inset);
+        } else {
+          shortcut.style.left = rect.left + card.clientLeft + card.clientWidth - 6 + 'px';
+          shortcut.style.top = rect.bottom - 6 + 'px';
+        }
+      }
       if (shortcut.hidden === Boolean(visible)) shortcut.hidden = !visible;
-      if (!visible) return;
-      shortcut.style.left = rect.left + card.clientLeft + card.clientWidth - 6 + 'px';
-      shortcut.style.top = rect.bottom - 6 + 'px';
     }
+
+    const arrivalObserver = new MutationObserver(() => placeNewEvolution(tabsBottom));
 
     function paintedShade() {
       if (!backdrop || backdrop.hidden || backdrop.style.visibility === 'hidden' || !backdrop.getClientRects().length) return false;
@@ -75,6 +86,12 @@
         globalThis.HhrChecklistEvolution?.summaryNewNoteAction(nextCard, menu);
       card = available ? nextCard : null;
       episode = card ? id : '';
+      const nextRound = card?.closest('[data-hhr-round="frame"]') || null;
+      if (round !== nextRound) {
+        arrivalObserver.disconnect();
+        round = nextRound;
+        if (round) arrivalObserver.observe(round, {attributes:true, attributeFilter:['data-hhr-round-arriving']});
+      }
       if (card && !shortcut) {
         shortcut = document.createElement('button');
         shortcut.id = 'hhr-summary-new-evolution';
