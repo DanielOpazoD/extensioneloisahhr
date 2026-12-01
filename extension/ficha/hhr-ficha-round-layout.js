@@ -284,7 +284,7 @@
       if (printing) marks.set(printing, 'print');
       // These are the actual CSS grid items after display:contents. Preserve
       // unrelated MUI columns, including controls next to a promoted section.
-      const pendingInstruments = !main.querySelector('#encounterFormEntrySection') && stand(frame, 'instrumentos de evaluacion');
+      const pendingInstruments = stand(frame, 'instrumentos de evaluacion');
       let leading = true;
       function markPeers(parent) {
         for (const child of parent.children) {
