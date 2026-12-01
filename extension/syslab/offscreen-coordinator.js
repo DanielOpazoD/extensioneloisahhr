@@ -50,10 +50,11 @@
       }
       if (!Array.isArray(contexts)) throw error('OFFSCREEN_DISCOVERY_FAILED');
       const url = chrome.runtime.getURL(contract.documentPath);
-      if (contexts.length > 1 || contexts.some(context => context.documentUrl !== url)) {
+      const topLevel = contexts.filter(context => context && (context.frameId == null || context.frameId === 0));
+      if (topLevel.length > 1 || topLevel.some(context => context.documentUrl !== url)) {
         throw error('OFFSCREEN_FOREIGN_DOCUMENT');
       }
-      return contexts[0] || null;
+      return topLevel[0] || null;
     }
     function valid(response, requestId, documentId) {
       return response?.version === contract.version && response.requestId === requestId &&

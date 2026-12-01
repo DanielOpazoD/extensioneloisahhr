@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import vm from 'node:vm';
 import { verifyRoundReturn } from './smoke-worklist-return.mjs';
 import { verifyEditShortcut } from './smoke-worklist-editor.mjs';
 import { verifyWorklistOverlays } from './smoke-worklist-overlays.mjs';
@@ -228,11 +229,16 @@ export const nativeWorklistFixture = pathname => {
 };
 
 export const verifyNativeWorklists = async (context, origin, worker) => {
-  await worker.evaluate(async () => {
+  const pdfSandbox = { Uint8Array, ArrayBuffer, DataView, TextEncoder, TextDecoder, console };
+  pdfSandbox.self = pdfSandbox;
+  pdfSandbox.globalThis = pdfSandbox;
+  vm.runInNewContext(await readFile(path.resolve('extension/vendor/pdf-lib.min.js'), 'utf8'), pdfSandbox);
+  const fixturePdf = await pdfSandbox.PDFLib.PDFDocument.create();
+  fixturePdf.addPage();
+  const fixturePdfBytes = Array.from(await fixturePdf.save());
+  await worker.evaluate(async rawPdfBytes => {
     self.HhrExtensionRuntime.ensurePdf();
-    const pdf = await self.PDFLib.PDFDocument.create();
-    pdf.addPage();
-    const bytes = await pdf.save();
+    const bytes = new Uint8Array(rawPdfBytes);
     self.__worklistOriginalFetch = self.fetch;
     self.__worklistReports = [];
     self.__worklistBirthsRequests = 0;
@@ -293,7 +299,7 @@ export const verifyNativeWorklists = async (context, origin, worker) => {
       }
       return new Response('', {status:404});
     };
-  });
+  }, fixturePdfBytes);
   try {
     await verifyLists(context, origin, worker);
     await verifyRoundReturn(context, origin);

@@ -117,7 +117,7 @@
       if (context.error) return context;
       var buffer;
       try {
-        buffer = deps.getPrescriptionPdf().generateProfessionalPrescriptionPdf({
+        buffer = await deps.getPrescriptionPdf().generateProfessionalPrescriptionPdf({
           patient: context.patient,
           professional: group.professional,
           professionalRun: group.professionalRun,

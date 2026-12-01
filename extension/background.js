@@ -1,14 +1,14 @@
 /** MV3 composition root: authorized clinical reads, reports and HHR/Rayen message routing. */
 'use strict';
 
-// MV3 requires initial imports. Excel/PDF stay here until their separate offscreen migrations.
+// MV3 requires initial imports. Heavy Excel/PDF vendors load on demand in syslab-offscreen.html.
 importScripts(
   'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'estado/build-identity.js', 'contratos/hhr-origin-policy.js',
   'exalab/exalab-background.js', 'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
   'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
   'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
   'entrega-enfermeria/nursing-handoff-pilot.js', 'listas/rapa-nui-weather.js', 'listas/hhr-daily-births.js', 'estado/extension-release-check.js',
-  'centro/hhr-request-forms.js', 'centro/hhr-imaging-print.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js',
+  'centro/hhr-request-forms.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js',
   'clinico/clinical-history-coverage.js', 'censo/census-sync-horizon-runtime.js', 'censo/hospitalized-roster-runtime.js', 'censo/capture-read-recovery.js',
   'censo/rayen-sync-bundle-runtime.js', 'censo/sync-bundle-cancellation-runtime.js', 'salud/connection-relay-recovery.js',
   'fichamedico/fichamedico-transport-runtime.js', 'fichamedico/fichamedico-history-read-model.js', 'fichamedico/fichamedico-device-evidence-runtime.js',
@@ -40,10 +40,9 @@ importScripts(
   'documentos/audit-history-segments.js', 'documentos/audit-day-annex.js', 'documentos/audit-history-reconstruction.js',
   'documentos/audit-documents-runtime.js', 'clinico/clinical-report-runtime.js', 'documentos/document-preview-jobs.js', 'centro/official-pdf-reading.js',
   'clinico/clinical-batch-print-runtime.js', 'centro/prescription-print.js', 'syslab/lab-result-parser.js', 'syslab/lab-viewer.js',
-  'contratos/offscreen-contract.js', 'syslab/offscreen-coordinator.js', 'syslab/syslab-login-window.js', 'syslab/syslab-session-transport.js',
-  'syslab/syslab-pdf-filename.js', 'syslab/syslab-pdf-bundle.js', 'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'vendor/xlsx.full.min.js',
-  'documentos/report-parser.js', 'vendor/jspdf.umd.min.js', 'vendor/pdf-lib.min.js', 'centro/prescription-pdf.js', 'documentos/epicrisis-pdf.js',
-  'centro/exam-request-pdf.js', 'documentos/pdf-print.js',
+  'contratos/offscreen-contract.js', 'syslab/offscreen-coordinator.js', 'documentos/offscreen-document-client.js',
+  'syslab/syslab-login-window.js', 'syslab/syslab-session-transport.js', 'syslab/syslab-pdf-filename.js', 'syslab/syslab-pdf-bundle.js',
+  'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'clinico/worker-clinical-handlers.js', 'salud/worker-routes.js',
   'fichamedico/fichamedico-isolation-normalization.js', 'fichamedico/fichamedico-treating-physician-sources.js', 'fichamedico/fichamedico-diagnosis-coding.js',
   'fichamedico/fichamedico-treating-physician-normalization.js', 'fichamedico/fichamedico-normalization.js', 'fichamedico/fichamedico-read-resilience.js',
   'fichamedico/fichamedico-capture-cache.js', 'fichamedico/fichamedico-census-runtime.js', 'fichamedico/fichamedico-worker-census-runtime.js',
@@ -365,6 +364,10 @@ const base64ToArrayBuffer = value => {
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes.buffer;
 };
+const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
+const offscreenDocuments = self.HhrOffscreenDocumentClient.create({
+  offscreenCoordinator, bufferToBase64, base64ToArrayBuffer,
+});
 
 const egresoReportRuntime = self.HhrGestionCamasEgresoReportRuntime.create({
   downloads: chrome.downloads,
@@ -374,8 +377,8 @@ const egresoReportRuntime = self.HhrGestionCamasEgresoReportRuntime.create({
   markSessionVerified: markGestionCamasSessionVerified,
   fetchWithTimeout,
   ensureSpreadsheet: self.HhrExtensionRuntime.ensureSpreadsheet,
-  parseWorkbook: self.RayenReportParser.parseWorkbook,
-  spreadsheet: self.XLSX,
+  parseWorkbook: offscreenDocuments.parseWorkbook,
+  spreadsheet: null,
   bufferToBase64,
 });
 const { request: handleReportRequest, save: handleReportSave } = egresoReportRuntime;
@@ -401,126 +404,6 @@ const handleSyncBundleRequest = (message, sender) =>
     )
   );
 
-const handleDeviceReportRequest = async args => {
-  const result = await fetchDeviceEvidence(args);
-  if (result.error) return { error: result.error };
-  if (Array.isArray(result.entries)) {
-    return { ok: true, entries: result.entries, source: 'json' };
-  }
-  const bytes = new Uint8Array(result.buffer);
-  const firstHex = Array.from(bytes.slice(0, 8))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join(' ');
-  return {
-    ok: true,
-    length: result.buffer.byteLength,
-    firstHex,
-    base64: bufferToBase64(result.buffer),
-    source: 'pdf',
-  };
-};
-
-// Diagnostic / de-risk: save the device-report PDF to disk and return the resolved path.
-const handleDeviceReportSave = async args => {
-  const result = await fetchDeviceReportBuffer(args);
-  if (result.error) return { error: result.error };
-  const dataUrl = 'data:application/pdf;base64,' + bufferToBase64(result.buffer);
-  const filename = `Resumen_diario_${args.encId}_${args.fecha}.pdf`;
-  try {
-    const id = await chrome.downloads.download({
-      url: dataUrl,
-      filename,
-      saveAs: false,
-      conflictAction: 'overwrite',
-    });
-    const path = await new Promise(resolve => {
-      const poll = () =>
-        chrome.downloads.search({ id }, items => {
-          const item = items && items[0];
-          if (item && (item.state === 'complete' || item.state === 'interrupted')) resolve(item.filename);
-          else setTimeout(poll, 200);
-        });
-      poll();
-    });
-    return { ok: true, id, path, length: result.buffer.byteLength };
-  } catch (error) {
-    return { error: 'No se pudo guardar el PDF: ' + String((error && error.message) || error) };
-  }
-};
-
-// Fetch one patient's clinical forms from Ficha Médico's encounter-form-entry endpoint. The trailing
-// `0` (formCodigo) segment returns ALL forms; we keep only the ones HHR uses — INSTRUMENTO (Braden UPP
-// / Downton scales) and VITAL_SIGNS (latest vitals: PA, FC, SatO2, Temp, FR, EVA) — to stay lean. The
-// practitionerId is the logged-in viewer (from the list URL).
-const handleScalesReportRequest = async ({ encId, sender }) => {
-  await patientFlowRuntime.authorizationReady;
-  if (!patientFlowRuntime.canRequestClinicalEpisode(sender, encId)) {
-    return { error: 'Las escalas no fueron autorizadas para el episodio de esta pestaña.', errorCode: 'episode_not_authorized' };
-  }
-  const infoResult = await resolveFichaClinicalSession({ sender });
-  return infoResult.error ? { error: infoResult.error, errorCode: 'session_required' } : fetchScalesReportWithInfo(encId, infoResult.info);
-};
-
-// Fill an official imaging-request template (solicitud / encuesta de contraste / consentimiento)
-// with the patient header, the requesting physician and the user's interactive marks, then open
-// the standard print tab. Ported from HHR's imagingRequestPdfService (pdf-lib, Helvetica 10,
-// uppercase, % marks converted to bottom-left PDF coordinates).
-const handleImagingFormPrintRequest = async ({ encId, localOrder, doc, physician, marks, sender, preview = false }) => {
-  const template = self.HhrRequestForms && self.HhrRequestForms.IMAGING_DOCUMENTS[String(doc || '')];
-  if (!Object.hasOwn(self.HhrRequestForms.IMAGING_DOCUMENTS, doc)) return { error: 'Documento de imagenología desconocido.' };
-  let patient = {};
-  let formattedRun;
-  if (localOrder) {
-    if (sender?.id !== chrome.runtime.id || sender.frameId !== 0 ||
-        !sender.url?.startsWith('https://fichamedico.rayensalud.cl/') ||
-        !['blank', 'manual'].includes(localOrder.source)) return { error: 'Origen de orden no válido.' };
-    if (localOrder.source === 'manual') {
-      for (const [key, limit] of Object.entries({ name: 160, run: 16, birthDate: 10, diagnosis: 180 })) {
-        const value = localOrder.patient?.[key];
-        if (value != null && (typeof value !== 'string' || value.length > limit)) return { error: 'Datos personalizados no válidos.' };
-        patient[key] = value?.trim() || '';
-      }
-      if (!Object.values(patient).some(Boolean)) return { error: 'Completa un dato o elige Sin identificación.' };
-    }
-  } else {
-    const context = await getClinicalReportContext(encId, null, null, sender);
-    if (context.error) return context;
-    patient = context.patient || {};
-    formattedRun = (patient.documentType !== 'Pasaporte' && self.HhrPrescriptionPrint.formatRun(patient.run)) || String(patient.run || '');
-  }
-  const view = self.HhrRequestForms.buildPatientView(patient, formattedRun);
-  try {
-    const templateResponse = await fetchWithTimeout(chrome.runtime.getURL(template.pdf));
-    if (!templateResponse.ok) return { error: 'No se pudo leer la plantilla del formulario.' };
-    const bytes = await self.HhrImagingPrint.fill(template, await templateResponse.arrayBuffer(), view, physician, marks);
-    return openPdfPrintDialog({
-      buffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      preview, sender,
-      filename: template.id + '-imagenologia.pdf',
-    });
-  } catch (error) {
-    return { error: 'No se pudo generar el formulario: ' + String((error && error.message) || error) };
-  }
-};
-
-// Fetch one patient's clinical history report ("panel de historial") and return ONLY the events
-// that carry an evaluation-instruments resume (Braden/Downton), slimmed to the fields HHR needs.
-// Unlike encounterFormEntry (which returns stale startDateTimes and misses same-day re-applications),
-// each history event's `publishDatetime` is the real application timestamp — so HHR can pick the last
-// score APPLIED ON the census day being synced. The client bounds the lookback from that census day.
-const handleHistoryScalesRequest = async ({ encId, censusDate, lookbackDays }) => {
-  const infoResult = await resolveFichaClinicalSession();
-  if (infoResult.error) return infoResult;
-  return fetchHistoryScales({ encId, censusDate, lookbackDays, info: infoResult.info });
-};
-
-// Fetch medication indication history and keep it inside the extension. The page UI receives only
-// the active groups already normalized by prescriber and issuance time; print requests re-fetch the source instead of
-// trusting rows sent back by the DOM.
-// Eloisa's history report does not consistently include `is_external`. Read the same active
-// medication endpoint that feeds the on-screen table and reconcile only its stable entry id with
-// the history response. This is read-only and uses the event type already authorized for the
-// signed-in clinical role.
 const fetchBradenHistoryEvents = (encId, knownInfo) => fetchScaleHistoryEvents(encId, knownInfo, 30);
 
 const clinicalPanelRuntime = self.HhrClinicalPanelRuntime.create({
@@ -554,11 +437,11 @@ const clinicalReportRuntime = self.HhrClinicalReportRuntime.create({
   bufferToBase64,
   base64ToArrayBuffer,
   extensionRuntime: self.HhrExtensionRuntime,
-  pdfPrint: self.HhrPdfPrint,
+  pdfPrint: offscreenDocuments.pdfPrint,
   prescriptionPrint: self.HhrPrescriptionPrint,
-  prescriptionPdf: self.HhrPrescriptionPdf,
-  epicrisisPdf: self.HhrEpicrisisPdf,
-  pdfLib: self.PDFLib,
+  prescriptionPdf: offscreenDocuments.prescriptionPdf,
+  epicrisisPdf: offscreenDocuments.epicrisisPdf,
+  pdfLib: null,
   checkWorklistChartAccess,
   prepareDocumentPreview: options => documentPreviewJobs.prepare(options),
   now: () => Date.now(),
@@ -582,9 +465,10 @@ const {
   handleNursingMedicalEpicrisisPrintRequest,
   createCompletePrescriptionPdf,
 } = clinicalReportRuntime;
-// Built where everything it reads with exists (fetchOfficialPdf and openPdfPrintDialog come from the line above).
-const { handleExamRequestCombinePrint } = self.HhrExamRequestCombinePrint.create({ getFichaFetchInfo, mapWithConcurrency,
-  getClinicalReportContext, fetchOfficialPdf, openPdfPrintDialog });
+const { handleExamRequestCombinePrint } = self.HhrExamRequestCombinePrint.create({
+  getFichaFetchInfo, mapWithConcurrency, getClinicalReportContext, fetchOfficialPdf, openPdfPrintDialog,
+  examRequestPdf: offscreenDocuments.examRequestPdf,
+});
 const documentPreviewJobs = self.HhrDocumentPreviewJobs.create({
   chromeApi: chrome, cryptoApi: crypto, bufferToBase64, base64ToArrayBuffer,
   openPdfPrintDialog, now: () => Date.now(),
@@ -593,8 +477,9 @@ const documentPreviewJobs = self.HhrDocumentPreviewJobs.create({
 const auditDocumentsRuntime = self.HhrAuditDocumentsRuntime.create({
   chromeApi: chrome, getFetchInfo: () => getFichaFetchInfo(), fetchWithTimeout, fetchOfficialPdf,
   mapWithConcurrency, bufferToBase64, zipWriter: self.HhrZipStoreWriter, now: () => Date.now(),
-  isHhrTabUrl: url => self.HhrAppOrigins.matchesUrl(url), historySegments: self.HhrAuditHistorySegments, pdfLib: self.PDFLib,
-  historyReconstruction: self.HhrAuditHistoryReconstruction, dayAnnex: self.HhrAuditDayAnnex, getJsPDF: () => self.jspdf && self.jspdf.jsPDF,
+  isHhrTabUrl: url => self.HhrAppOrigins.matchesUrl(url), historySegments: self.HhrAuditHistorySegments,
+  historyReconstruction: self.HhrAuditHistoryReconstruction, dayAnnex: self.HhrAuditDayAnnex,
+  mergePdfs: offscreenDocuments.mergeRawPdfs, renderAnnex: offscreenDocuments.renderDayAnnex,
 });
 
 const fetchStatisticalDischargeReport = self.HhrGestionCamasStatisticalReportFetcher.create({
@@ -616,43 +501,24 @@ const { read: handleStatisticalDischargeEvidenceRead } =
   });
 
 const { collectClinicalTimestampBaseline, hasNewClinicalTimestamp, clinicalRecordKey } = self.HhrClinicalTimestamps;
-
-const authorizeClinicalWriteRecovery = async ({ kind, encId, requiredHandoffKind }) => {
-  const infoResult = await getFichaFetchInfo();
-  if (infoResult.error) return infoResult;
-  const info = infoResult.info;
-  const sessionHandoffKind = resolveSessionHandoffKind(info);
-  const roleMatchesRecovery = kind === 'handoff'
-    ? sessionHandoffKind === requiredHandoffKind
-    : sessionHandoffKind === 'nursing';
-  if (!info.identityVerified || !/^\d+$/.test(String(info.practitionerRoleId || '')) ||
-      !roleMatchesRecovery) {
-    return {
-      error: kind === 'handoff'
-        ? 'No se pudo verificar una sesión médica o de enfermería.'
-        : 'No se pudo verificar una sesión activa de enfermería.',
-    };
-  }
-  const activeEncounter = await verifyEncounterStillHospitalized(encId, info);
-  if (activeEncounter.error) return activeEncounter;
-  const claimsResult = await fetchFichaClaims(info);
-  if (claimsResult.error) return claimsResult;
-  if (kind === 'handoff') {
-    if (!hasFichaClaim(claimsResult, 'Ver_Cambio_Turno')) {
-      return { error: 'El perfil no tiene permiso para verificar entregas de turno.' };
-    }
-  } else if (!hasFichaClaim(claimsResult, 'Ver_Instrumento_Evaluacion')) {
-    return { error: 'El perfil no tiene permiso para verificar instrumentos.' };
-  }
-  return { info };
-};
+const clinicalHandlers = self.HhrWorkerClinicalHandlers.create({
+  chromeApi: chrome, fetchWithTimeout, bufferToBase64, fetchDeviceEvidence, fetchDeviceReportBuffer,
+  fetchScalesReportWithInfo, fetchHistoryScales, resolveFichaClinicalSession, getClinicalReportContext,
+  getFichaFetchInfo, verifyEncounterStillHospitalized, fetchFichaClaims: info => fetchFichaClaims(info),
+  hasFichaClaim: (claims, name) => hasFichaClaim(claims, name),
+  resolveSessionHandoffKind: info => resolveSessionHandoffKind(info),
+  patientFlowRuntime, requestForms: self.HhrRequestForms, prescriptionPrint: self.HhrPrescriptionPrint,
+  imagingPrint: offscreenDocuments.imagingPrint, openPdfPrintDialog,
+  getClinicalHandoffRuntime: () => clinicalHandoffRuntime,
+  getClinicalScoreWriteRuntime: () => clinicalScoreWriteRuntime,
+});
 const clinicalWriteRuntime = self.HhrClinicalWriteRuntime.create({
   chrome,
   storage: chrome.storage.local,
   crypto: globalThis.crypto,
   now: () => Date.now(),
-  authorizeRecovery: authorizeClinicalWriteRecovery,
-  readRecoveryReview: request => readClinicalWriteRecoveryReview(request),
+  authorizeRecovery: clinicalHandlers.authorizeClinicalWriteRecovery,
+  readRecoveryReview: request => clinicalHandlers.readClinicalWriteRecoveryReview(request),
   recoveryPolicy: self.HhrClinicalWriteRecoveryPolicy,
 });
 
@@ -746,13 +612,6 @@ const clinicalScoreWriteRuntime = self.HhrClinicalScoreWriteRuntime.create({
 });
 const handleScoreSaveRequest = clinicalScoreWriteRuntime.handleSaveRequest;
 
-const readClinicalWriteRecoveryReview = async ({ kind, encId, instrument, info }) => {
-  if (kind === 'handoff') {
-    return clinicalHandoffRuntime.readRecoveryReview({ encId, info });
-  }
-  return clinicalScoreWriteRuntime.readRecoveryReview({ encId, instrument, info });
-};
-
 const clinicalBatchPrintRuntime = self.HhrClinicalBatchPrintRuntime.create({
   chrome,
   crypto,
@@ -770,9 +629,9 @@ const clinicalBatchPrintRuntime = self.HhrClinicalBatchPrintRuntime.create({
   fetchIndicationsReportBuffer,
   openPdfPrintDialog,
   extensionRuntime: self.HhrExtensionRuntime,
-  pdfPrint: self.HhrPdfPrint,
+  pdfPrint: offscreenDocuments.pdfPrint,
   prescriptionPrint: self.HhrPrescriptionPrint,
-  prescriptionPdf: self.HhrPrescriptionPdf,
+  prescriptionPdf: offscreenDocuments.prescriptionPdf,
   now: () => Date.now(),
 });
 
@@ -787,15 +646,16 @@ const {
 
 // The prescription menu of Centro HHR: centro/prescription-print-runtime.js.
 const prescriptionPrintRuntime = self.HhrPrescriptionPrintRuntime.create({
-  prescriptionPrint: self.HhrPrescriptionPrint, getPrescriptionPdf: () => self.HhrPrescriptionPdf,
+  prescriptionPrint: self.HhrPrescriptionPrint, getPrescriptionPdf: () => offscreenDocuments.prescriptionPdf,
   ensurePdf: () => self.HhrExtensionRuntime.ensurePdf(), resolveSession: () => resolveFichaClinicalSession(),
   getFichaFetchInfo: () => getFichaFetchInfo(), getClinicalReportContext, fetchPrescriptionEvents, fetchTreatmentValidation,
   fetchCurrentMedicationEntries, fetchPrescriptionReportBuffer, fetchIndicationsReportBuffer, createCompletePrescriptionPdf,
   openPdfPrintDialog, downloadPdfBuffer,
 });
 const { handlePrescriptionOptionsRequest, handlePrescriptionPrintRequest, handleIndicationsPrintRequest } = prescriptionPrintRuntime;
-const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
-const syslabRuntime = self.HhrSyslabPdfBundle.createRuntime({ chrome, downloadPdfBuffer, withTimeout, offscreenCoordinator });
+const syslabRuntime = self.HhrSyslabPdfBundle.createRuntime({
+  chrome, downloadPdfBuffer, withTimeout, offscreenCoordinator, pdfOperations: offscreenDocuments.syslabPdfOps,
+});
 const clinicalAuthorizationKey = async sender => {
   const session = await resolveFichaClinicalSession({ sender });
   if (session.error) throw new Error(session.error);
@@ -810,7 +670,6 @@ const clinicalAntecedentsRuntime = self.HhrClinicalAntecedents.create({
   fetchImpl: fetch, openTab: options => chrome.tabs.create(options),
   downloadDau: urgencyDauRuntime.download, prepareDauLogin: urgencyDauRuntime.prepareLogin, getAuthorizationKey: clinicalAuthorizationKey,
 });
-const runtimeRoute = (handle, fallback) => Object.freeze({ handle, fallback });
 const releaseCheck = self.HhrExtensionReleaseCheck.create({
   storage: chrome.storage.local, request: (...args) => fetch(...args), installed: chrome.runtime.getManifest().version,
 });
@@ -826,7 +685,8 @@ const episodeReadOptions = Object.freeze({
   clinicalDayAt: self.HhrClinicalDayRuntime.clinicalDayAt, classify: self.HhrClinicalReadErrors.classify,
 });
 const handlePatientClinicalBundleRequest = self.HhrPatientClinicalBundleRuntime.create({
-  readDevices: handleDeviceReportRequest, readHistory: handleHistoryScalesRequest, readForms: handleScalesReportRequest,
+  readDevices: clinicalHandlers.handleDeviceReportRequest, readHistory: clinicalHandlers.handleHistoryScalesRequest,
+  readForms: clinicalHandlers.handleScalesReportRequest,
   readAlerts: self.HhrFichaMedicoAlertEntryRuntime.create(episodeReadOptions).fetchAlertEntries,
   readFluidBalance: self.HhrFichaMedicoFluidBalanceRuntime.create(episodeReadOptions).fetchFluidBalance,
 });
@@ -844,360 +704,41 @@ const evolutionNotes = self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
 });
-const runtimeMessageRoutes = Object.freeze({
-  [RUNTIME_MESSAGES.HOSPITALIZED_ROSTER_REQUEST]: runtimeRoute(self.HhrHospitalizedRosterRuntime.create({
+const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
+  messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
+  treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
+  nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
+  fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
+  hospitalizedRoster: self.HhrHospitalizedRosterRuntime.create({
     resolveSession: resolveFichaClinicalSession, fetchActiveEncounterRows,
     normalizeHospitalizedEncounter: fichaMedicoPatientContext.normalizeHospitalizedEncounter,
     activeHospitalizedEncounters: self.HhrPrescriptionPrint.activeHospitalizedEncounters,
-  }), 'No se pudo leer la lista de hospitalizados.'),
-  [RUNTIME_MESSAGES.EVOLUTION_NOTES_REQUEST]: runtimeRoute(evolutionNotes.handle, 'No se pudieron leer las evoluciones.'),
-  [RUNTIME_MESSAGES.CLINICAL_CHECKLIST]: runtimeRoute(clinicalChecklists.handle, 'No se pudo conectar la pauta con HHR.'),
-  [RUNTIME_MESSAGES.TREATMENT_VALIDATION]: runtimeRoute(self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient,
-    authorize: authorizeEpisode }).handle, 'No se pudo leer la validación.'),
-  [RUNTIME_MESSAGES.NURSE_TEMPLATES]: runtimeRoute(self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode), 'Sin plantillas.'),
-  [RUNTIME_MESSAGES.FICHA_MEMORY]: runtimeRoute(self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode), 'Sin memoria.'),
-  [RUNTIME_MESSAGES.RAPA_NUI_WEATHER]: runtimeRoute(self.HhrRapaNuiWeather.fetchForecast, 'Pronóstico no disponible.'),
-  [RUNTIME_MESSAGES.DAILY_BIRTHS]: runtimeRoute(() => self.HhrDailyBirths.read(), 'Nacimientos no disponibles.'),
-  [RUNTIME_MESSAGES.EXTENSION_RELEASE_STATUS]: runtimeRoute(releaseCheck.status, 'Versión publicada no disponible.'),
-  [RUNTIME_MESSAGES.NURSING_HANDOFF_TABLE]: runtimeRoute(nursingHandoffPilot.table, 'No se pudo comprobar la conexión a HHR.'),
-  [RUNTIME_MESSAGES.NURSING_HANDOFF_OPEN]: runtimeRoute(nursingHandoffPilot.start, 'No se pudo abrir la entrega.'),
-  [RUNTIME_MESSAGES.NURSING_HANDOFF_EDITOR]: runtimeRoute(nursingHandoffPilot.operate, 'No se pudo acceder a la entrega.'),
-  [RUNTIME_MESSAGES.EXTENSION_HEALTH_REQUEST]: runtimeRoute(
-    message => (message?.push === true ? healthHeartbeat.pushNow('hhr-resumed') : handleExtensionHealth(message)),
-    'No se pudo verificar el estado de la extensión.'
-  ),
-  [RUNTIME_MESSAGES.EXTENSION_RUNTIME_CONTEXT_REQUEST]: runtimeRoute(
-    (_message, sender) => runtimeGenerationRuntime.getContextForSender(chrome.runtime.getManifest().version, sender),
-    'No se pudo identificar la generación vigente de la extensión.'
-  ),
-  [RUNTIME_MESSAGES.CONNECTION_REPAIR_REQUEST]: runtimeRoute(
-    healthHeartbeat.pushAfter(() => connectionRepairRuntime.repair(), 'connection-repair', result => result?.report),
-    'No se pudo preparar una conexión limpia con Eloísa.'
-  ),
-  [RUNTIME_MESSAGES.GC_SESSION_CAPTURED]: runtimeRoute(
-    healthHeartbeat.pushAfter(
-      (message, sender) => captureGestionCamasSession(message.info, sender),
-      'gc-captured'
-    ),
-    'No se pudo conservar la sesión temporal de Gestión de Camas.'
-  ),
-  [RUNTIME_MESSAGES.GC_DOCUMENT_READY]: runtimeRoute(
-    healthHeartbeat.pushAfter(
-      (_message, sender) => handleGestionCamasDocumentReady(sender),
-      'gc-document-ready'
-    ),
-    'No se pudo restaurar el intento de conexión de Gestión de Camas.'
-  ),
-  [RUNTIME_MESSAGES.GC_CONNECT_REQUEST]: runtimeRoute(
-    message => handleConnectGestionCamas({ renew: message.renew === true }),
-    'No se pudo abrir Gestión de Camas.'
-  ),
-  [RUNTIME_MESSAGES.GC_DISCONNECT_REQUEST]: runtimeRoute(
-    healthHeartbeat.pushAfter(() => { recentBedsSlot.clear(); return handleDisconnectGestionCamas(); }, 'gc-disconnected'),
-    'No se pudo olvidar la conexión de Gestión de Camas.'
-  ),
-    // instead of leaving HHR's button enabled until the next heartbeat.
-  [RUNTIME_MESSAGES.SNAPSHOT_REQUEST]: runtimeRoute(
-    healthHeartbeat.pushAfter((_message, sender) => readAuthorizedSnapshot(sender), 'snapshot-read'),
-    'No se pudo leer el censo de Ficha Médico.'
-  ),
-  // La sincronización de HHR entra por aquí (no por SNAPSHOT_REQUEST): tras la captura,
-  // empujar la salud para que un fallo de lectura deshabilite el botón de inmediato.
-  [RUNTIME_MESSAGES.SYNC_BUNDLE_REQUEST]: runtimeRoute(
-    healthHeartbeat.pushAfter(
-      (message, sender) => handleSyncBundleRequest(message, sender),
-      'sync-bundle'
-    ),
-    'No se pudo capturar Ficha Médico y Gestión de Camas en una misma sincronización.'
-  ),
-  [RUNTIME_MESSAGES.SYNC_BUNDLE_CANCEL]: runtimeRoute(
-    message => syncBundleCancellation.cancel(message.requestId),
-    'No se pudo cancelar la captura sincronizada.'
-  ),
-  [RUNTIME_MESSAGES.OPEN_ENCOUNTER_REQUEST]: runtimeRoute(
-    message => handleOpenEncounter(message.encId, message.routeHint),
-    'No se pudo abrir el episodio clínico.'
-  ),
-  [RUNTIME_MESSAGES.PATIENT_DOCUMENT_MANAGER_REQUEST]: runtimeRoute(
-    (message, sender) => patientDocumentManagerRuntime.handleRequest({ ...message, sender }), 'No se pudo consultar el Gestor documental.'),
-  [RUNTIME_MESSAGES.EGRESO_LOOKUP_REQUEST]: runtimeRoute(
-    async (message, sender) => ({ ...(await handleEgresoLookup(message.runs, message.targets, sender)), reqId: message.reqId }),
-    'No se pudo consultar el egreso.'
-  ),
-  ...self.HhrGestionCamasMonthlyCudyrRuntime.routes({
-    types: RUNTIME_MESSAGES, route: runtimeRoute, monthly: monthlyCudyrReports,
+  }),
+  fetchForecast: self.HhrRapaNuiWeather.fetchForecast, readDailyBirths: () => self.HhrDailyBirths.read(),
+  releaseCheck, nursingHandoffPilot, worklistReturnHandle: self.HhrWorklistReturnState.handle,
+  worklistPatientEditor, clinicalReportRuntime, handleExtensionHealth,
+  getRuntimeContextForSender: sender => runtimeGenerationRuntime.getContextForSender(chrome.runtime.getManifest().version, sender),
+  connectionRepairRuntime, captureGestionCamasSession, handleGestionCamasDocumentReady,
+  handleConnectGestionCamas, handleDisconnectGestionCamas, recentBedsSlot, auditDocumentsRuntime,
+  patientFlowRuntime, urgencyAuth, readAuthorizedSnapshot, handleSyncBundleRequest,
+  syncBundleCancellation, handleOpenEncounter, handleEgresoLookup,
+  monthlyCudyrRoutes: route => self.HhrGestionCamasMonthlyCudyrRuntime.routes({
+    types: RUNTIME_MESSAGES, route, monthly: monthlyCudyrReports,
     readDischarges: handleReportRequest, saveDischarges: handleReportSave,
   }),
-  [RUNTIME_MESSAGES.STATISTICAL_DISCHARGE_REPORT_REQUEST]: runtimeRoute(
-    message => handleStatisticalDischargeReportDownload({ encId: message.encId }),
-    'No se pudo descargar el informe estadístico de egreso.'
-  ),
-  [RUNTIME_MESSAGES.STATISTICAL_DISCHARGE_EVIDENCE_REQUEST]: runtimeRoute(
-    (message, sender) => handleStatisticalDischargeEvidenceRead({ encId: message.encId, sender }),
-    'No se pudo leer el informe estadístico de egreso.'
-  ),
-  [RUNTIME_MESSAGES.DEVICE_REPORT_REQUEST]: runtimeRoute(
-    message => handleDeviceReportRequest({ encId: message.encId, fecha: message.fecha, acceptEntries: message.acceptEntries === true }),
-    'No se pudo leer el reporte de dispositivos.'
-  ),
-  [RUNTIME_MESSAGES.HHR_SESSION_CHANGED]: runtimeRoute(async (_message, sender) => {
-    auditDocumentsRuntime.cancelAll();
-    try { return await patientFlowRuntime.revokeAuthorization(sender); } finally { await urgencyAuth.revoke(sender); }
-  }, ''),
-  [RUNTIME_MESSAGES.PATIENT_FLOW_REPORT_REQUEST]: patientFlowRuntime.route,
-  [RUNTIME_MESSAGES.DEVICE_REPORT_SAVE]: runtimeRoute(
-    message => handleDeviceReportSave({ encId: message.encId, fecha: message.fecha }),
-    'No se pudo guardar el reporte de dispositivos.'
-  ),
-  [RUNTIME_MESSAGES.SCALES_REPORT_REQUEST]: runtimeRoute(
-    (message, sender) => handleScalesReportRequest({ encId: message.encId, sender }),
-    'No se pudo leer el reporte de escalas.'
-  ),
-  [RUNTIME_MESSAGES.PATIENT_HEADER_REQUEST]: runtimeRoute(
-    (message, sender) => handlePatientHeaderRequest({ encId: message.encId, sender }),
-    'No se pudo identificar al paciente.'
-  ),
-  [RUNTIME_MESSAGES.MANUAL_PATIENT_CODE_REQUEST]: runtimeRoute(
-    (message, sender) => handleManualPatientCodeRequest({ encId: message.encId, sender }), 'No se pudo preparar el código manual del paciente.'),
-  [RUNTIME_MESSAGES.CENSUS_LIST_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleCensusListRequest({ currentEncId: message.currentEncId, sender }),
-    'No se pudo leer el censo de hospitalizados.'
-  ),
-  [RUNTIME_MESSAGES.VITALS_CENSUS_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleVitalsCensusRequest({ currentEncId: message.currentEncId, sender }),
-    'No se pudieron leer los signos vitales del censo.'
-  ),
-  [RUNTIME_MESSAGES.DOCUMENT_PREVIEW_REQUEST]: runtimeRoute(
-    (message, sender) => documentPreviewJobs.handle(message, sender),
-    'No se pudo abrir el documento preparado.'
-  ),
-  [RUNTIME_MESSAGES.LOCAL_IMAGING_FORM_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) => handleImagingFormPrintRequest({
-      localOrder: { source: message.source, patient: message.patient },
-      doc: message.doc, physician: message.physician, marks: message.marks, sender,
-    }), 'No se pudo imprimir el formulario de imagenología.'
-  ),
-  [RUNTIME_MESSAGES.IMAGING_FORM_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleImagingFormPrintRequest({
-        encId: message.encId,
-        doc: message.doc,
-        physician: message.physician,
-        marks: message.marks,
-        sender, preview: message.preview,
-      }),
-    'No se pudo imprimir el formulario de imagenología.'
-  ),
-  [RUNTIME_MESSAGES.HISTORY_SCALES_REQUEST]: runtimeRoute(
-    message =>
-      handleHistoryScalesRequest({
-        encId: message.encId,
-        censusDate: message.censusDate,
-        lookbackDays: message.lookbackDays,
-      }),
-    'No se pudo leer el historial de escalas.'
-  ),
-  [RUNTIME_MESSAGES.PATIENT_CLINICAL_BUNDLE_REQUEST]: runtimeRoute(
-    (message, sender) => handlePatientClinicalBundleRequest({ ...message, sender }),
-    'No se pudo leer el paquete clínico del paciente.'
-  ),
-  [RUNTIME_MESSAGES.CLINICAL_PANEL_REQUEST]: runtimeRoute(
-    (message, sender) => handleClinicalPanelRequest({ ...message, sender }),
-    'No se pudo cargar el panel clínico.'
-  ),
-  [RUNTIME_MESSAGES.CLINICAL_ANTECEDENTS_REQUEST]: runtimeRoute(
-    (message, sender) => clinicalAntecedentsRuntime.handleRequest({ ...message, sender }),
-    'No se pudieron consultar los antecedentes.'
-  ),
-  [RUNTIME_MESSAGES.LAB_SEARCH_REQUEST]: runtimeRoute(
-    (message, sender) => syslabRuntime.search({ ...message, sender }),
-    'No se pudieron buscar los exámenes de laboratorio.'
-  ),
-  [RUNTIME_MESSAGES.SYSLAB_STATUS_REQUEST]: runtimeRoute(
-    message => syslabRuntime.currentSession({ verifyNetwork: message.verifyNetwork === true }),
-    'No se pudo comprobar la conexión con Syslab.'
-  ),
-  [RUNTIME_MESSAGES.SYSLAB_LOGIN_REQUEST]: runtimeRoute(
-    message =>
-      syslabRuntime.login({ username: message.username, password: message.password }),
-    'No se pudo iniciar sesión en Syslab.'
-  ),
-  [RUNTIME_MESSAGES.LAB_DETAILS_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      syslabRuntime.details({ batchId: message.batchId, examIds: message.examIds, sender }),
-    'No se pudieron analizar los informes de laboratorio.'
-  ),
-  [RUNTIME_MESSAGES.LAB_PDF_OPEN_REQUEST]: runtimeRoute(
-    (message, sender) => syslabRuntime.openPdf({ ...message, sender }),
-    'No se pudo abrir el informe de laboratorio.'
-  ),
-  [RUNTIME_MESSAGES.LAB_PDF_BUNDLE_DOWNLOAD_REQUEST]: runtimeRoute(
-    (message, sender) => syslabRuntime.downloadPdfBundle({ ...message, sender }),
-    'No se pudieron descargar los informes de laboratorio.'
-  ),
-  [RUNTIME_MESSAGES.PRESCRIPTION_OPTIONS_REQUEST]: runtimeRoute(
-    message => handlePrescriptionOptionsRequest({ encId: message.encId }),
-    'No se pudieron preparar las opciones de receta.'
-  ),
-  [RUNTIME_MESSAGES.PRESCRIPTION_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handlePrescriptionPrintRequest({
-        encId: message.encId,
-        selectionKey: message.selectionKey,
-        printFormat: message.printFormat,
-        preview: message.preview, sender,
-      }),
-    'No se pudo generar la receta.'
-  ),
-  [RUNTIME_MESSAGES.EPICRISIS_CORRECTED_PRINT_REQUEST]: runtimeRoute(
-    message =>
-      handleCorrectedEpicrisisPrintRequest({
-        pdfBase64: message.pdfBase64,
-        patientRun: message.patientRun,
-      }),
-    'No se pudo preparar el alta médica corregida.'
-  ),
-  [RUNTIME_MESSAGES.NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleNursingMedicalEpicrisisPrintRequest({ ...message, sender }),
-    'No se pudo imprimir la epicrisis médica.'
-  ),
-  [RUNTIME_MESSAGES.AUDIT_DOCUMENTS_REQUEST]: runtimeRoute(
-    (message, sender) => auditDocumentsRuntime.handleRequest({ ...message, sender }),
-    'No se pudieron descargar los documentos para auditoría.'
-  ),
-  [RUNTIME_MESSAGES.AUDIT_DOCUMENTS_CANCEL]: runtimeRoute(
-    message => auditDocumentsRuntime.cancel(message.requestId),
-    'No se pudo cancelar la descarga para auditoría.'
-  ),
-  [RUNTIME_MESSAGES.EXAM_REQUEST_COMBINE_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleExamRequestCombinePrint({
-        encId: message.encId,
-        diteIds: message.diteIds,
-        requests: message.requests,
-        sender,
-      }),
-    'No se pudieron combinar las solicitudes de laboratorio.'
-  ),
-  [RUNTIME_MESSAGES.HOSPITALIZED_PRESCRIPTION_OPTIONS_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleHospitalizedPrescriptionOptionsRequest({
-        currentEncId: message.currentEncId,
-        sender,
-      }),
-    'No se pudieron revisar las recetas de pacientes hospitalizados.'
-  ),
-  [RUNTIME_MESSAGES.HOSPITALIZED_PRESCRIPTION_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleHospitalizedPrescriptionPrintRequest({
-        batchId: message.batchId,
-        encIds: message.encIds,
-        printFormat: message.printFormat,
-        preview: message.preview,
-        sender,
-      }),
-    'No se pudo generar la impresión de pacientes hospitalizados.'
-  ),
-  [RUNTIME_MESSAGES.WORKLIST_RETURN_CONTEXT]: runtimeRoute(self.HhrWorklistReturnState.handle, 'No se pudo recuperar la posición de la lista.'),
-  [RUNTIME_MESSAGES.WORKLIST_PATIENT_EDIT]: runtimeRoute(worklistPatientEditor.start, 'No se pudo abrir Gestión de Camas.'),
-  [RUNTIME_MESSAGES.WORKLIST_EDITOR_READY]: runtimeRoute(worklistPatientEditor.resume, 'No se pudo abrir el editor de Gestión de Camas.'),
-  [RUNTIME_MESSAGES.WORKLIST_DOCUMENT_PRINT_REQUEST]: runtimeRoute(
-    (message, sender) => clinicalReportRuntime.printWorklistDocument({ ...message, sender }),
-    'No se pudo imprimir el documento de este episodio.'
-  ),
-  [RUNTIME_MESSAGES.INDICATIONS_PRINT_REQUEST]: runtimeRoute(
-    message => handleIndicationsPrintRequest({ encId: message.encId }),
-    'No se pudieron preparar las indicaciones.'
-  ),
-  [RUNTIME_MESSAGES.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST]: runtimeRoute(
-    message =>
-      handleHospitalizedIndicationsOptionsRequest({ currentEncId: message.currentEncId }),
-    'No se pudieron revisar las indicaciones de pacientes hospitalizados.'
-  ),
-  [RUNTIME_MESSAGES.HOSPITALIZED_INDICATIONS_PRINT_REQUEST]: runtimeRoute(
-    message =>
-      handleHospitalizedIndicationsPrintRequest({
-        batchId: message.batchId,
-        encIds: message.encIds,
-      }),
-    'No se pudo generar la impresión de indicaciones.'
-  ),
-  [RUNTIME_MESSAGES.HOSPITALIZED_REGIMEN_OPTIONS_REQUEST]: runtimeRoute(
-    message =>
-      handleHospitalizedRegimenOptionsRequest({ currentEncId: message.currentEncId }),
-    'No se pudieron revisar los regímenes hospitalizados.'
-  ),
-  [RUNTIME_MESSAGES.HOSPITALIZED_REGIMEN_PRINT_REQUEST]: runtimeRoute(
-    () => handleHospitalizedRegimenPrintRequest(),
-    'No se pudo generar el reporte de regímenes.'
-  ),
-  [RUNTIME_MESSAGES.HANDOFF_OPTIONS_REQUEST]: runtimeRoute(
-    message => handleHandoffOptionsRequest({ currentEncId: message.currentEncId }),
-    'No se pudo cargar la entrega de turno.'
-  ),
-  [RUNTIME_MESSAGES.HANDOFF_SAVE_REQUEST]: runtimeRoute(
-    message =>
-      handleHandoffSaveRequest({
-        batchId: message.batchId,
-        encId: message.encId,
-        observation: message.observation,
-      }),
-    'No se pudo completar el guardado de la entrega de turno.'
-  ),
-  [RUNTIME_MESSAGES.HANDOFF_REPORT_REQUEST]: runtimeRoute(
-    message => handleHandoffReportRequest({ nurseStationId: message.nurseStationId }),
-    'No se pudo preparar el reporte de turno.'
-  ),
-  [RUNTIME_MESSAGES.SCORES_OPTIONS_REQUEST]: runtimeRoute(
-    (message, sender) => handleScoresOptionsRequest({ currentEncId: message.currentEncId, sender }),
-    'No se pudieron cargar los instrumentos clínicos.'
-  ),
-  [RUNTIME_MESSAGES.SCORE_FORM_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleScoreFormRequest({
-        batchId: message.batchId,
-        encId: message.encId,
-        instrument: message.instrument,
-        sender,
-      }),
-    'No se pudo cargar el formulario clínico.'
-  ),
-  [RUNTIME_MESSAGES.SCORE_SAVE_REQUEST]: runtimeRoute(
-    (message, sender) =>
-      handleScoreSaveRequest({
-        batchId: message.batchId,
-        encId: message.encId,
-        instrument: message.instrument,
-        answers: message.answers, sender,
-      }),
-    'No se pudo completar el guardado del instrumento.'
-  ),
-  [RUNTIME_MESSAGES.CLINICAL_WRITE_ACK]: runtimeRoute(
-    message =>
-      acknowledgeClinicalWrite({
-        key: message.key,
-        generationId: message.generationId,
-        receiptId: message.receiptId,
-      }),
-    'No se pudo confirmar localmente el guardado clínico.'
-  ),
-  [RUNTIME_MESSAGES.CLINICAL_WRITE_RECOVERY_REQUEST]: runtimeRoute(
-    message =>
-      handleClinicalWriteRecoveryRequest({
-        key: message.key,
-        generationId: message.generationId,
-        phase: message.phase,
-        recoveryToken: message.recoveryToken,
-      }),
-    'No se pudo revisar el estado del guardado clínico.'
-  ),
-  [RUNTIME_MESSAGES.CUDYR_CATEGORIES_REQUEST]: runtimeRoute(
-    message => handleCudyrCategoriesRequest({ expectedEncounterIds: message?.expectedEncounterIds }),
-    'No se pudo consultar CUDYR.'
-  ),
+  handleStatisticalDischargeReportDownload, handleStatisticalDischargeEvidenceRead,
+  handleCudyrCategoriesRequest, patientDocumentManagerRuntime, handlePatientHeaderRequest,
+  handleManualPatientCodeRequest, handleCensusListRequest, handleVitalsCensusRequest,
+  handlePatientClinicalBundleRequest, handleClinicalPanelRequest, clinicalAntecedentsRuntime,
+  syslabRuntime, documentPreviewJobs, handlePrescriptionOptionsRequest, handlePrescriptionPrintRequest,
+  handleCorrectedEpicrisisPrintRequest, handleNursingMedicalEpicrisisPrintRequest,
+  handleExamRequestCombinePrint, handleHospitalizedPrescriptionOptionsRequest,
+  handleHospitalizedPrescriptionPrintRequest, handleIndicationsPrintRequest,
+  handleHospitalizedIndicationsOptionsRequest, handleHospitalizedIndicationsPrintRequest,
+  handleHospitalizedRegimenOptionsRequest, handleHospitalizedRegimenPrintRequest,
+  handleHandoffOptionsRequest, handleHandoffSaveRequest, handleHandoffReportRequest,
+  handleScoresOptionsRequest, handleScoreFormRequest, handleScoreSaveRequest,
+  acknowledgeClinicalWrite, handleClinicalWriteRecoveryRequest,
 });
 
 chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes));

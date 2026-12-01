@@ -417,7 +417,7 @@
         const localIso = new Date(
           generatedAt.getTime() - generatedAt.getTimezoneOffset() * 60 * 1000
         ).toISOString().slice(0, 19);
-        integrated = prescriptionPdf.generateIntegratedRegimenPdf({ patients, generatedAt: localIso });
+        integrated = await prescriptionPdf.generateIntegratedRegimenPdf({ patients, generatedAt: localIso });
       } catch (error) {
         return {
           error: 'No se pudo generar el régimen integrado: ' +

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 
 import { chromium } from "playwright";
 import { unzipSync } from "fflate";
@@ -1012,7 +1013,14 @@ try {
   sessionExpired = true;
   const signedOutFixture = await requestHhrHealth(hhrPage, { verifySessions: true });
   assert.notEqual(signedOutFixture.report.fichaMedico.status, 'ready');
-  await reloadedWorker.evaluate(async () => {
+  const xlsxSandbox = {};
+  vm.runInNewContext(await readFile(path.join(extensionPath, "vendor/xlsx.full.min.js"), "utf8"), xlsxSandbox);
+  const fixtureWorkbook = xlsxSandbox.XLSX.utils.book_new();
+  xlsxSandbox.XLSX.utils.book_append_sheet(fixtureWorkbook, xlsxSandbox.XLSX.utils.aoa_to_sheet([
+    ['N° Ident.', 'Nombre paciente', 'Destino de alta'], ['10000000-8', 'Paciente sintético', 'Domicilio'],
+  ]), 'Altas');
+  const reportBytes = Array.from(new Uint8Array(xlsxSandbox.XLSX.write(fixtureWorkbook, { type: 'array', bookType: 'biff8' })));
+  await reloadedWorker.evaluate(async rawReportBytes => {
     const [sourceTab] = await chrome.tabs.query({
       url: "https://hospitalizado.rayensalud.cl/*",
     });
@@ -1032,11 +1040,7 @@ try {
     globalThis.__hhrGcReportRequests = 0;
     globalThis.__hhrGcProbeAvailable = true;
     HhrExtensionRuntime.ensureSpreadsheet();
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-      ['N° Ident.', 'Nombre paciente', 'Destino de alta'], ['10000000-8', 'Paciente sintético', 'Domicilio'],
-    ]), 'Altas');
-    const report = XLSX.write(workbook, { type: 'array', bookType: 'biff8' });
+    const report = new Uint8Array(rawReportBytes);
     globalThis.__hhrGcOriginalFetch = globalThis.fetch;
     globalThis.fetch = (input, init) => {
       if (!String(input).startsWith("https://hospbackend.rayensalud.cl/"))
@@ -1053,7 +1057,7 @@ try {
         }),
       );
     };
-  });
+  }, reportBytes);
   await context.route("https://hospbackend.rayensalud.cl/**", route =>
     route.fulfill({ body: "[]", headers: {
       "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization",

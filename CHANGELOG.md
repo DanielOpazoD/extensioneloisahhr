@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.333
+
+- Traslada las librerías pesadas de Excel y PDF (`xlsx`, `jspdf`, `pdf-lib` y sus generadores, ~1,9 MB) fuera del arranque en frío del service worker hacia el documento compartido `syslab-offscreen.html`, reduciendo en ~65 % el peso de cada despertar MV3 (de 2.932 KB a 1.031 KB).
+- Extrae los manejadores clínicos (`clinico/worker-clinical-handlers.js`) y la tabla de rutas por dominio (`salud/worker-routes.js`) desde `background.js`, dejándolo en 745 líneas (fuera de la línea base de archivos largos).
+
 ## 0.48.332
 
 - La captura del censo Eloísa → HHR corre ahora directamente desde el service worker como vía primaria (sin consultas cross-origin CORS desde la pestaña), tomando de la pestaña solo la sesión verificada y las pistas visibles de médico tratante y tipo de documento.

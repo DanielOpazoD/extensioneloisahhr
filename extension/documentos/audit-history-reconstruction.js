@@ -22,17 +22,24 @@
     !result.buffer && !result.fatal && !result.permanent && (result.status == null || result.status >= 500);
 
   const create = dependencies => {
-    const { fetchOfficialPdf, fetchWithTimeout, pdfLib, getJsPDF, dayAnnex, historySegments } = dependencies || {};
+    const {
+      fetchOfficialPdf, fetchWithTimeout, pdfLib, getJsPDF, dayAnnex, historySegments,
+      mergePdfs: injectedMergePdfs, renderAnnex: injectedRenderAnnex,
+    } = dependencies || {};
+    const hasMerger = typeof injectedMergePdfs === 'function' || Boolean(pdfLib && pdfLib.PDFDocument);
+    const hasRenderer = typeof injectedRenderAnnex === 'function' ||
+      (typeof getJsPDF === 'function' && Boolean(dayAnnex && typeof dayAnnex.render === 'function'));
     if (
       typeof fetchOfficialPdf !== 'function' || typeof fetchWithTimeout !== 'function' ||
-      !pdfLib || !pdfLib.PDFDocument || typeof getJsPDF !== 'function' ||
-      !dayAnnex || typeof dayAnnex.buildModel !== 'function' || typeof dayAnnex.render !== 'function' ||
+      !hasMerger || !hasRenderer ||
+      !dayAnnex || typeof dayAnnex.buildModel !== 'function' ||
       !historySegments || typeof historySegments.halves !== 'function' || typeof historySegments.dayOf !== 'function'
     ) {
       throw new Error('No se pudo inicializar la reconstrucción del historial.');
     }
 
     const mergePdfs = async buffers => {
+      if (typeof injectedMergePdfs === 'function') return injectedMergePdfs(buffers);
       const merged = await pdfLib.PDFDocument.create();
       for (const buffer of buffers) {
         const source = await pdfLib.PDFDocument.load(buffer, { ignoreEncryption: true });
@@ -69,14 +76,17 @@
       }
     };
 
-    const buildAnnex = ({ history, day, patient, nowMs }) => {
+    const buildAnnex = async ({ history, day, patient, nowMs }) => {
       if (history.error) return { error: history.error };
       try {
         const model = dayAnnex.buildModel({ events: history.events, day });
         const records = model.sections.reduce((sum, section) => sum + section.entries.length, 0);
+        if (typeof injectedRenderAnnex === 'function') {
+          return { buffer: await injectedRenderAnnex({ model, patient, generatedAt: nowMs }), records };
+        }
         const JsPDF = getJsPDF();
         if (typeof JsPDF !== 'function') return { error: 'No se pudo cargar el generador de PDF.' };
-        return { buffer: dayAnnex.render({ JsPDF, model, patient, generatedAt: nowMs }), records };
+        return { buffer: await dayAnnex.render({ JsPDF, model, patient, generatedAt: nowMs }), records };
       } catch (error) {
         return { error: 'No se pudo armar el anexo: ' + String((error && error.message) || error) };
       }
@@ -88,7 +98,7 @@
         enc_id: item.encId, fecha: day, fac_id: item.facilityId,
       }, 'el resumen diario del paciente');
       if (summary.fatal) return { fatal: true, error: summary.error };
-      const annex = buildAnnex({ history, day, patient, nowMs });
+      const annex = await buildAnnex({ history, day, patient, nowMs });
       return {
         buffers: [summary.buffer, annex.buffer].filter(Boolean),
         status: {
