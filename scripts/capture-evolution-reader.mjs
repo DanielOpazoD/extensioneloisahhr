@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { extensionSource, fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
-import { pencil, addPencilFixture } from './fixtures/summary-pencil.mjs';
+import { addPencilFixture } from './fixtures/summary-pencil.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import '../extension/clinico/clinical-assessment-clock.js';
 import '../extension/clinico/clinical-checklist-note-format.js';
@@ -61,6 +61,34 @@ const recent = [
       '#Escala-Caídas-en-adultos\nFecha: 13-04-2026\nPuntaje: 14 / 30\nRiesgo de caídas: Alto'),
   ]},
 ];
+// Hit the row as a person does. A locator click on the native button would pass even if
+// the invisible target were still only 46px wide and most of the caption did nothing.
+async function verifyPencilTargets(page, menu, trigger) {
+  const rows = menu.locator('.MuiSpeedDialAction-staticTooltip');
+  await page.evaluate(() => { window.fixtureWrite = true; });
+  for (const row of await rows.all()) {
+    const name = await row.locator('.MuiSpeedDialAction-staticTooltipLabel').textContent();
+    for (const at of ['bullet', 'label', 'end', 'keyboard']) {
+      await trigger.click();
+      const button = row.getByRole('menuitem', {name, exact:true});
+      await button.scrollIntoViewIfNeeded();
+      if (at === 'keyboard') {
+        await button.press('Enter');
+      } else {
+        const panel = await menu.boundingBox(), line = await row.boundingBox();
+        const x = at === 'bullet' ? 17 : at === 'end' ? panel.width - 10 : panel.width / 2;
+        await page.mouse.click(panel.x + x, line.y + line.height / 2);
+      }
+      const dialog = page.getByRole('dialog', {name, exact:true});
+      await dialog.waitFor({timeout:3000});
+      assert.equal(await page.locator('dialog[open]').count(), 1);
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+    }
+  }
+  await page.evaluate(() => { window.fixtureWrite = false; });
+}
+
 async function capturePencil(browser, assets, directory) {
   for (const [width, height] of [[1440,900], [390,380]]) {
     const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:1});
@@ -77,7 +105,7 @@ async function capturePencil(browser, assets, directory) {
       card.querySelector('.MuiCardHeader-action').append(alternate);
       body.querySelector('.MuiTypography-caption').textContent = 'Evolución: texto escrito en una nota ficticia.';
     });
-    await addPencilFixture(page, evolutionName);
+    const actionCount = await addPencilFixture(page, evolutionName);
     await mountFicha(page, assets, {});
     await settle(page);
     const note = page.locator('#evolution');
@@ -187,7 +215,7 @@ async function capturePencil(browser, assets, directory) {
           element.scrollHeight > element.clientHeight, Math.max(...axis) - Math.min(...axis) <= 1];
       });
       assert.deepEqual(limits, [true, true, width < 500, true], 'El menú se mantiene junto al lápiz y sus rótulos comparten un eje (DEC-038)');
-      assert.equal(await menu.getByRole('menuitem').count(), pencil.length);
+      assert.equal(await menu.getByRole('menuitem').count(), actionCount);
       assert.ok(await bar.evaluate((element, width) => {
         const box = element.getBoundingClientRect();
         element.querySelector('button').focus();
@@ -217,6 +245,7 @@ async function capturePencil(browser, assets, directory) {
       await page.mouse.up();
       assert.equal(await page.evaluate(() => window.fixturePencilAction), evolutionName, 'Pulsar al final de la fila activa el botón de Eloísa');
       await bar.waitFor({state:'visible'});
+      await verifyPencilTargets(page, menu, trigger);
       if (width === 1440) {
         await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
         await trigger.click();

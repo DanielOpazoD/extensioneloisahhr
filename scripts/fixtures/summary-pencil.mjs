@@ -1,11 +1,19 @@
 // Native summary pencil and its click handler on the synthetic hospital chart.
-export const pencil = [
+const nursing = [
   ['Ingresos y Egresos','INE'], ['Instrumentos de evaluación','IE'], ['Alergias, RAM y Eventos adversos','ARE'], ['Exámenes físicos','EF'],
   ['Indicaciones - Procedimientos','IP'], ['Indicaciones - Fármacos','IF'], ['Prestaciones','PR'], ['Dispositivos invasivos','DI'],
   ['Signos vitales','SV'], ['Evolución','EV'],
 ];
 
+const medical = [
+  ['Ingresos y Egresos','INE'], ['Solicitud de intervención quirúrgica','SIQ'], ['Instrumentos de evaluación','IE'],
+  ['Alergias, RAM y Eventos adversos','ARE'], ['Solicitud examen','SE'], ['Orden de atención','OA'],
+  ['Solicitud de interconsulta','SI'], ['Diagnóstico','DG'], ['Indicaciones - Procedimientos','IP'],
+  ['Indicaciones - Fármacos','IF'], ['Reposo y régimen','RR'], ['Examen físico','EF'], ['Evolución','EV'],
+];
+
 export async function addPencilFixture(page, evolutionName) {
+  const pencil = evolutionName === 'Evolución' ? medical : nursing;
   await page.addStyleTag({content:`
     .fixture-pencil-shade { position:fixed; inset:0; z-index:1050; background:rgb(0 0 0 / 48%); transition:opacity 275ms; }
     .fixture-pencil-shade[data-closed] { pointer-events:none; }
@@ -14,8 +22,8 @@ export async function addPencilFixture(page, evolutionName) {
     .fixture-pencil .MuiSpeedDial-fab { pointer-events:auto; inline-size:40px; block-size:40px; border-radius:50%; background:#e64a19; color:white; }
     .fixture-pencil .MuiSpeedDial-actions { position:absolute; inset-inline-end:0; inset-block-end:100%; display:flex; flex-direction:column-reverse; }
     .fixture-pencil .MuiSpeedDial-actionsClosed { visibility:hidden; }
-    .fixture-pencil .MuiSpeedDialAction-staticTooltip { position:relative; display:flex; align-items:center; justify-content:end; }
-    .fixture-pencil .MuiSpeedDialAction-staticTooltipLabel { position:absolute; inset-inline-end:100%; white-space:nowrap; font-size:14px;
+    .fixture-pencil .MuiSpeedDialAction-staticTooltip { width:46px; height:46px; position:relative; display:flex; align-items:center; justify-content:end; }
+    .fixture-pencil .MuiSpeedDialAction-staticTooltipLabel { width:max-content; position:absolute; inset-inline-end:100%; white-space:nowrap; font-size:14px;
       padding:6px 12px; background:white; color:#555; border-radius:4px; box-shadow:0 2px 2px #0003; }
     .fixture-pencil .MuiSpeedDialAction-fab { pointer-events:auto; margin:3px 0 3px 10px; inline-size:40px; block-size:40px; border-radius:50%;
       background:#ff792d; color:white; box-shadow:0 2px 4px #0004; }
@@ -57,7 +65,8 @@ export async function addPencilFixture(page, evolutionName) {
       toggle(false);
       if (/^(Evolución|Valoración)$/.test(window.fixturePencilAction)) {
         if (window.fixtureOpenNote) { window.fixtureOpenNote(); return; }
-        if (!window.fixtureWrite) return;
+      }
+      if (window.fixtureWrite) {
         const dialog = document.createElement('dialog');
         dialog.setAttribute('aria-label', window.fixturePencilAction);
         dialog.append(document.createElement('textarea'));
@@ -79,4 +88,5 @@ export async function addPencilFixture(page, evolutionName) {
     bar.removeAttribute('aria-hidden');
     bar.append(Object.assign(document.createElement('button'), {textContent:'Centro HHR'}));
   }, pencil.map(([label, abbreviation]) => [label === 'Evolución' ? evolutionName : label, abbreviation]));
+  return pencil.length;
 }
