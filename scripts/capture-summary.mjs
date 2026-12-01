@@ -788,6 +788,17 @@ async function verifyFixedTableHeads(page, directory) {
     assert.ok(Math.abs(pinned.top) <= 1 && pinned.shadow === '1',
       `El encabezado de ${name} se fija bajo las pestañas y dibuja su sombra (DEC-048): ${JSON.stringify(pinned)}`);
     await page.screenshot({path:path.join(directory, `1440-encabezado-${name}.png`), animations:'disabled'});
+    const restored = await page.locator(`#${id} tbody tr:first-child button:enabled`).first().evaluate(button => {
+      const header = button.closest('table').tHead;
+      const gap = () => button.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+      const before = gap();
+      button.focus();
+      const after = gap();
+      button.blur();
+      return {before, after};
+    });
+    assert.ok(restored.before < 0 && restored.after >= 0,
+      `El foco de ${name} queda visible debajo del encabezado (DEC-048): ${JSON.stringify(restored)}`);
     await head.evaluate(el => scrollTo({top:scrollY + el.closest('table').getBoundingClientRect().bottom + 25, behavior:'instant'}));
     await settle(page);
     const after = await readHead();

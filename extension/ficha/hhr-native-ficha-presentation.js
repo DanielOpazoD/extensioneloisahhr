@@ -614,6 +614,8 @@
       cancelAnimationFrame(frame);
       update();
     };
+    const revealFocus = event => round.revealTableControl(event.target);
+    window.addEventListener('focusin', revealFocus);
     window.addEventListener('scroll', schedule, true);
     window.addEventListener('resize', schedule);
     return Object.freeze({ refresh, dispose: () => {
@@ -621,6 +623,7 @@
       disposed = true; cancelAnimationFrame(frame); reset(); transitions?.dispose();
       actions?.refresh(null);
       delete document.documentElement.dataset.hhrFichaTheme;
+      window.removeEventListener('focusin', revealFocus);
       window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule);
     } });
   };

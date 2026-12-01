@@ -30,7 +30,7 @@
     .MuiCard-root, .MuiCardContent-root, .MuiPaper-root, .MuiTableContainer-root { overflow:clip; }
     table:not(:is(table,dialog,[role="dialog"]) *) > thead {
       position:sticky; inset-block-start:var(--hhr-table-top,0px); z-index:3;
-      container:hhr-treatment-head / scroll-state;
+      container-name:hhr-treatment-head; container-type:scroll-state;
       &::after {
         content:''; position:absolute; inset:100% 0 auto; block-size:5px; pointer-events:none;
         background:linear-gradient(rgb(17 38 34 / 14%), transparent); opacity:var(--hhr-table-shadow-visible,0);
