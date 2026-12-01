@@ -164,10 +164,39 @@ async function capturePencil(browser, assets, directory) {
       const shortcut = page.getByRole('button', {name:'Nueva evolución', exact:true});
       await note.evaluate(card => card.scrollIntoView({block:'end'}));
       await shortcut.waitFor();
+      const round = note.locator('xpath=ancestor::*[@data-hhr-round="frame"][1]');
+      await round.evaluate(el => el.setAttribute('data-hhr-round-arriving', ''));
+      if (width === 1440) await shortcut.waitFor({state:'hidden'});
+      else assert.ok(await shortcut.isVisible(), 'En una columna la nota ya visible conserva su acción');
+      await round.evaluate(el => el.removeAttribute('data-hhr-round-arriving'));
+      await shortcut.waitFor();
+      const drift = await note.evaluate(card => {
+        const button = document.getElementById('hhr-summary-new-evolution');
+        const gap = () => card.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+        const before = gap(), originalTop = card.getBoundingClientRect().top;
+        const position = card.style.position, top = card.style.top;
+        card.style.position = 'relative';
+        card.style.top = '15px';
+        const result = {distance:card.getBoundingClientRect().top - originalTop, drift:Math.abs(gap() - before)};
+        card.style.top = top;
+        card.style.position = position;
+        return result;
+      });
+      assert.equal(drift.distance, 15, 'La tarjeta de prueba se desplazó 15 px');
+      assert.ok(drift.drift <= 1, 'El botón acompaña a la tarjeta antes del siguiente fotograma');
       const [card, button] = await Promise.all([note.boundingBox(), shortcut.boundingBox()]);
       assert.ok(button.x + button.width <= card.x + card.width && card.x + card.width - (button.x + button.width) <= 24
         && card.y + card.height - (button.y + button.height) <= 8 && button.y + button.height < card.y + card.height,
       'Nueva evolución se alinea en el pie, a la derecha de la tarjeta (DEC-052)');
+      const overlapping = await note.evaluate(card => {
+        const corner = document.getElementById('hhr-summary-new-evolution').getBoundingClientRect();
+        return [...card.querySelectorAll('button')].some(button => {
+          const box = button.getBoundingClientRect();
+          return box.width && box.height && box.left < corner.right && box.right > corner.left &&
+            box.top < corner.bottom && box.bottom > corner.top;
+        });
+      });
+      assert.equal(overlapping, false, 'El botón de nueva evolución deja libres los controles nativos');
       const corner = await shortcut.evaluate(el => [el.textContent.trim(), getComputedStyle(el).borderRadius,
         parseFloat(getComputedStyle(document.querySelector('#evolution')).borderBottomWidth)]);
       assert.ok(corner[0] === '+' && corner[1] === '50%' && corner[2] < 2 && Math.abs(button.width - button.height) < 1,

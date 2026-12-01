@@ -1,4 +1,5 @@
 @media screen {
+  html[data-hhr-ficha-settling] #hhr-summary-new-evolution,
   html[data-hhr-summary-actions-cover] :is(#hhr-clinical-operations-bar,#hhr-summary-new-evolution) {
     visibility:hidden; pointer-events:none;
   }
@@ -41,8 +42,12 @@
 
   html[data-hhr-ficha-theme="compact"] {
     [data-hhr-new-evolution] {
-      --hhr-evo-corner:42px;
+      anchor-name:--hhr-note-corner; --hhr-evo-corner:42px;
       > [data-hhr-evo-stack] article, .MuiCardContent-root [data-hhr-note-text] { padding-inline-end:var(--hhr-evo-corner); }
+      /* Eloísa sometimes keeps the amendment tools at the bottom of the card. */
+      > .MuiCardContent-root > .MuiStack-root > .MuiStack-root + .MuiStack-root > .MuiStack-root {
+        padding-inline-end:var(--hhr-evo-corner);
+      }
     }
     #hhr-summary-new-evolution:not([hidden]) {
       position:fixed; z-index:4; display:grid; place-items:center; box-sizing:border-box;
@@ -50,6 +55,9 @@
       border:1px solid var(--hhr-ficha-line); border-radius:50%;
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer;
       font:400 1.375rem/1 var(--hhr-ficha-sans); transform:translate(-100%, -100%);
+      @supports (position-anchor:--hhr-note-corner) {
+        position-anchor:--hhr-note-corner; left:calc(anchor(right) - var(--hhr-note-end,6px)); top:calc(anchor(bottom) - 6px);
+      }
       &:hover { background:var(--hhr-ficha-action-hover); border-color:currentColor; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
