@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.330
+
+- En el menú del lápiz de Eloísa, toda la fila activa el formulario de la opción elegida. La viñeta, el texto y el extremo derecho comparten el mismo botón nativo.
+
 ## 0.48.329
 
 - El «+» de Evolución evita los controles flotantes en pantallas estrechas. El lápiz de Eloísa sigue accesible cuando hay cambios pendientes, también para recuperar una nota tras una firma rechazada.

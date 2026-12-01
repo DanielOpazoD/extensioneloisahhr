@@ -21,7 +21,8 @@
 
     > .MuiSpeedDialAction-staticTooltip {
       position:relative; display:grid; grid-template-columns:minmax(0,1fr); align-items:center;
-      flex:0 0 auto; min-block-size:32px; min-inline-size:0;
+      /* Eloísa sets the tooltip wrapper to 46px, which also bounds its absolute button. */
+      box-sizing:border-box; inline-size:100%; flex:0 0 auto; min-block-size:32px; min-inline-size:0;
       & + .MuiSpeedDialAction-staticTooltip { border-block-end:1px solid var(--hhr-ficha-line-soft); }
       &::before {
         content:''; position:absolute; z-index:1; inset-inline-start:10px; inset-block-start:50%;
@@ -33,7 +34,7 @@
       &:is(:hover,:focus-within) .MuiSpeedDialAction-staticTooltipLabel { color:var(--hhr-ficha-action); }
     }
     .MuiSpeedDialAction-staticTooltipLabel {
-      position:relative; inset:auto; z-index:1; margin:0; padding:7px 10px 7px 26px; transform:none;
+      inline-size:auto; min-inline-size:0; position:relative; inset:auto; z-index:1; margin:0; padding:7px 10px 7px 26px; transform:none;
       background:transparent; box-shadow:none; color:var(--hhr-ficha-ink); opacity:1; pointer-events:none;
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
     }
