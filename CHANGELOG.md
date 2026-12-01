@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.336
+
+- Carga bajo demanda los 21 módulos del modal de Centro HHR (`contratos/center-bundle-contract.js` + ruta `RAYEN_LOAD_CENTER_BUNDLE` validada por origen estricto `https://fichamedico.rayensalud.cl`), reduciendo en ~298 KB la carga inicial de JS (`1.165 KB → 867 KB`) y evitando inyectar los 64 KB de CSS del modal en `<head>` mientras el usuario no abra Centro HHR.
+- Divide `contenido/content-prescription-print.js` (`1.009 → 747` líneas, 0 líneas anchas) extrayendo `centro/hhr-center-primitives.js` (avisos, confirmaciones, filtro de pacientes y trampa de foco) y `centro/hhr-operations-bar-runtime.js` (barra flotante en Shadow DOM y pantalla Inicio), retirando el último archivo `.js` sobre 800 líneas de `code-shape-baseline.json`.
+- Amplía `check:load-order` (24 mundos incluyendo `centro diferido`), `check:contracts` (8 interfaces / 61 miembros / 77 rutas) y `check:release` para custodiar el bundle diferido en cada publicación.
+
 ## 0.48.335
 
 - Extrae los formateadores clínicos puros (`contratos/clinical-formatters.js`, 6 KB) y retira `official-pdf-reading.js` y `prescription-print.js` de los content scripts de Ficha Médico, reduciendo en ~64 KB (-1.417 líneas) la carga inicial de cada pestaña de Eloísa.
