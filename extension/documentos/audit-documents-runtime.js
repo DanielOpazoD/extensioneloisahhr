@@ -212,13 +212,15 @@
     const {
       chromeApi, getFetchInfo, fetchWithTimeout, fetchOfficialPdf, mapWithConcurrency,
       bufferToBase64, zipWriter, now, isHhrTabUrl, historySegments, historyReconstruction, dayAnnex, pdfLib,
-      getJsPDF, retryDelayMs = RETRY_DELAY_MS,
+      getJsPDF, mergePdfs, renderAnnex, retryDelayMs = RETRY_DELAY_MS,
     } = dependencies || {};
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     if (!hasDependencies(dependencies)) {
       throw new Error('No se pudo inicializar la descarga de documentos para auditoría.');
     }
-    const reconstruction = historyReconstruction.create({ fetchOfficialPdf, fetchWithTimeout, pdfLib, getJsPDF, dayAnnex, historySegments });
+    const reconstruction = historyReconstruction.create({
+      fetchOfficialPdf, fetchWithTimeout, pdfLib, getJsPDF, dayAnnex, historySegments, mergePdfs, renderAnnex,
+    });
 
     /** The exact requesting document: if the tab navigated meanwhile, the parts go nowhere. */
     const deliveryTarget = sender => ({

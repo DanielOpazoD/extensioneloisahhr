@@ -51,7 +51,7 @@
       if (result.error) return { error: result.error };
       try {
         ensureSpreadsheet();
-        const rows = parseWorkbook(spreadsheet, new Uint8Array(result.buffer));
+        const rows = await parseWorkbook(spreadsheet, new Uint8Array(result.buffer));
         return {
           ok: true,
           rows,

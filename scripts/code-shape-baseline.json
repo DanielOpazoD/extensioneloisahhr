@@ -1,8 +1,4 @@
 {
- "background.js": {
-  "wide": 0,
-  "lines": 1204
- },
  "censo/capture-read-recovery.js": {
   "wide": 1
  },

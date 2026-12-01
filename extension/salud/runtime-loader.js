@@ -1,7 +1,7 @@
 /**
  * Verifies runtimes registered during the initial MV3 service-worker evaluation.
- * Chrome forbids importScripts() of new files after installation, so this module must never try
- * to load a dependency lazily from a message handler.
+ * Heavy Excel/PDF vendors live in the shared offscreen document; the worker verifies either
+ * its offscreen client or direct modules (unit tests).
  */
 (function (root) {
   'use strict';
@@ -14,11 +14,15 @@
     }
   };
 
+  var hasOffscreenClient = function () {
+    return Boolean(root.HhrOffscreenDocumentClient && typeof root.HhrOffscreenDocumentClient.create === 'function');
+  };
+
   var ensurePdf = function () {
     requireGroup(
       'PDF',
       function () {
-        return Boolean(
+        return hasOffscreenClient() || Boolean(
           root.HhrPrescriptionPdf &&
           root.HhrPdfPrint &&
           root.HhrExamRequestPrintUi &&
@@ -31,7 +35,7 @@
   var ensureSpreadsheet = function () {
     requireGroup(
       'XLS',
-      function () { return Boolean(root.XLSX && root.RayenReportParser); }
+      function () { return hasOffscreenClient() || Boolean(root.XLSX && root.RayenReportParser); }
     );
   };
 

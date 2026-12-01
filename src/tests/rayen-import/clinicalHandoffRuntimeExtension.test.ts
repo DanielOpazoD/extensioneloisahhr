@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
+import { loadWorker } from '../support/workerHarness.js';
 
 const runtimeSource = readFileSync(path.resolve('extension/clinico/clinical-handoff-runtime.js'), 'utf8');
 const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
@@ -152,12 +153,38 @@ const seedBatch = (dependencies: RuntimeDependencies, overrides = {}) => {
 };
 
 describe('clinical handoff runtime owner', () => {
-  it('loads before routing, fails closed and removes the inline owner from background', () => {
+  it('loads before routing, fails closed and removes the inline owner from background', async () => {
     // Loaded at startup and stopping the worker with its own words when missing: checked on the running
     // worker in workerRoutes.test.js.
-    expect(backgroundSource).toContain(
-      'return clinicalHandoffRuntime.readRecoveryReview({ encId, info });'
-    );
+    let capturedReadRecoveryReview: ((req: Record<string, unknown>) => Promise<unknown>) | null = null;
+    const readHandoffReview = vi.fn().mockResolvedValue({ ok: true, entries: [] });
+    loadWorker({
+      afterImport(name: string, context: Record<string, any>) {
+        if (name === 'clinico/clinical-write-runtime.js') {
+          const orig = context.HhrClinicalWriteRuntime.create;
+          context.HhrClinicalWriteRuntime = {
+            ...context.HhrClinicalWriteRuntime,
+            create: (deps: Record<string, any>) => {
+              capturedReadRecoveryReview = deps.readRecoveryReview;
+              return orig(deps);
+            },
+          };
+        }
+        if (name === 'clinico/clinical-handoff-runtime.js') {
+          const orig = context.HhrClinicalHandoffRuntime.create;
+          context.HhrClinicalHandoffRuntime = {
+            ...context.HhrClinicalHandoffRuntime,
+            create: (deps: Record<string, any>) => ({
+              ...orig(deps),
+              readRecoveryReview: readHandoffReview,
+            }),
+          };
+        }
+      },
+    });
+    expect(typeof capturedReadRecoveryReview).toBe('function');
+    await capturedReadRecoveryReview!({ kind: 'handoff', encId: '141', info: { token: 't' } });
+    expect(readHandoffReview).toHaveBeenCalledWith({ encId: '141', info: { token: 't' } });
     expect(backgroundSource).not.toContain('const fetchShiftChangeEntries = async');
     expect(backgroundSource).not.toContain('const readHandoffBatch = async');
     expect(backgroundSource).not.toContain('const performHandoffSaveRequest = async');

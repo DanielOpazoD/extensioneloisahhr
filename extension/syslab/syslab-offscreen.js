@@ -1,4 +1,4 @@
-/** Shared hidden document composition root. Syslab keeps the same iframe/session. */
+/** Shared hidden document composition root: Syslab iframe + on-demand Excel/PDF workers. */
 (() => {
   'use strict';
 
@@ -6,9 +6,15 @@
     frame: document.getElementById('hhr-syslab-frame'),
     window,
   });
+  const docHandlers = self.HhrOffscreenDocumentWorker
+    ? self.HhrOffscreenDocumentWorker.createHandlers()
+    : {};
   const router = self.HhrOffscreenRouter.create({
     chrome,
-    handlers: { syslab: (message, context) => transport.request(message, context) },
+    handlers: {
+      syslab: (message, context) => transport.request(message, context),
+      ...docHandlers,
+    },
   });
   window.addEventListener('pagehide', () => {
     router.dispose();

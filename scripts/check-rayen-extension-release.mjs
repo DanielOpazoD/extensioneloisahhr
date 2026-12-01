@@ -246,16 +246,28 @@ const mandatoryStartupRuntimes = [
   "salud/runtime-loader.js",
   "centro/official-pdf-reading.js",
   "centro/prescription-print.js",
-  "centro/prescription-pdf.js",
-  "documentos/pdf-print.js",
-  "documentos/report-parser.js",
-  "vendor/jspdf.umd.min.js",
-  "vendor/pdf-lib.min.js",
-  "vendor/xlsx.full.min.js",
+  "documentos/offscreen-document-client.js",
+  "clinico/worker-clinical-handlers.js",
+  "salud/worker-routes.js",
 ];
 const mandatoryHtmlScripts = new Map([
   ["print-pdf.html", ["documentos/print-pdf.js"]],
   ["exalab-connect.html", ["contratos/hhr-origin-policy.js", "exalab/exalab-connect.js"]],
+  [
+    "syslab-offscreen.html",
+    [
+      "vendor/xlsx.full.min.js",
+      "documentos/report-parser.js",
+      "vendor/jspdf.umd.min.js",
+      "vendor/pdf-lib.min.js",
+      "documentos/pdf-print.js",
+      "documentos/epicrisis-pdf.js",
+      "centro/prescription-pdf.js",
+      "centro/exam-request-pdf.js",
+      "centro/hhr-imaging-print.js",
+      "documentos/offscreen-document-worker.js",
+    ],
+  ],
 ]);
 
 const vendorLockPath = path.join(extensionDir, "vendor-lock.json");

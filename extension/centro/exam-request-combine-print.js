@@ -6,7 +6,7 @@
  */
 (root => {
   'use strict';
-  function create({ getFichaFetchInfo, mapWithConcurrency, getClinicalReportContext, fetchOfficialPdf, openPdfPrintDialog }) {
+  function create({ getFichaFetchInfo, mapWithConcurrency, getClinicalReportContext, fetchOfficialPdf, openPdfPrintDialog, examRequestPdf }) {
     const resolveFichaEncounterId = rawUrl => {
       try {
         const parsed = new URL(String(rawUrl || ''));
@@ -117,7 +117,8 @@
 
       let compactBuffer;
       try {
-        compactBuffer = self.HhrExamRequestPdf.generateIntegratedExamRequestPdf({
+        const generator = examRequestPdf || self.HhrExamRequestPdf;
+        compactBuffer = await generator.generateIntegratedExamRequestPdf({
           requests: officialRequests,
           encounterId: String(encId),
         });

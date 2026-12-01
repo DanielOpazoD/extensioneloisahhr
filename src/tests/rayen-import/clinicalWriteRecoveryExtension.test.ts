@@ -2,7 +2,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadWorker } from '../support/workerHarness.js';
 
 import '../../../extension/clinico/clinical-write-recovery-policy.js';
 import '../../../extension/clinico/clinical-write-runtime.js';
@@ -183,9 +184,31 @@ describe('extension clinical write recovery', () => {
     ({ recovery, runtime, state } = loadRecovery());
   });
 
-  it('uses the same recovery-token field in content and background routing', () => {
+  it('uses the same recovery-token field in content and background routing', async () => {
     expect(contentSource).toContain("['recoveryToken']: recoveryPreview.challenge");
-    expect(backgroundSource).toContain('recoveryToken: message.recoveryToken');
+    const spy = vi.fn().mockResolvedValue({ ok: true });
+    const worker = loadWorker({
+      afterImport(name: string, context: Record<string, any>) {
+        if (name === 'clinico/clinical-write-runtime.js') {
+          const orig = context.HhrClinicalWriteRuntime.create;
+          context.HhrClinicalWriteRuntime = {
+            ...context.HhrClinicalWriteRuntime,
+            create: (...args: unknown[]) => ({
+              ...orig(...args),
+              recover: spy,
+            }),
+          };
+        }
+      },
+    });
+    await worker.send({
+      type: worker.types.CLINICAL_WRITE_RECOVERY_REQUEST,
+      key: 'handoff:141437',
+      generationId: 'gen-1',
+      phase: 'confirm',
+      recoveryToken: 'tok-abc',
+    });
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ recoveryToken: 'tok-abc' }));
   });
 
   it('does not preview an ambiguous write during the consistency window', async () => {

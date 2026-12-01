@@ -479,7 +479,7 @@
 
       try {
         return {
-          buffer: prescriptionPdf.generateProfessionalPrescriptionPdf({
+          buffer: await prescriptionPdf.generateProfessionalPrescriptionPdf({
             patient: officialContent.patient,
             professional: officialContent.professional,
             professionalRun: officialContent.professionalRun,

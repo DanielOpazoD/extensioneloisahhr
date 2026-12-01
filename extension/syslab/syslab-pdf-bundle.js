@@ -9,10 +9,15 @@
   const emitProgress = (onProgress, progress) =>
     Promise.resolve(typeof onProgress === 'function' ? onProgress(progress) : undefined);
   const create = dependencies => {
-    const { pdfFilename, pdfLib, downloadPdfBuffer, normalizeRutBody } = dependencies || {};
+    const { pdfFilename, pdfLib, pdfOperations, downloadPdfBuffer, normalizeRutBody } = dependencies || {};
+    const hasPdfOps = Boolean(
+      pdfOperations &&
+      typeof pdfOperations.countPages === 'function' &&
+      typeof pdfOperations.mergeBase64Pdfs === 'function'
+    );
     if (
       !pdfFilename || typeof pdfFilename.build !== 'function' ||
-      !pdfLib || !pdfLib.PDFDocument ||
+      (!hasPdfOps && (!pdfLib || !pdfLib.PDFDocument)) ||
       typeof downloadPdfBuffer !== 'function' ||
       typeof normalizeRutBody !== 'function'
     ) {
@@ -41,7 +46,9 @@
       rutDisplay,
       onProgress,
     }) => {
-      const output = await pdfLib.PDFDocument.create();
+      const output = hasPdfOps ? null : await pdfLib.PDFDocument.create();
+      const validatedBase64s = [];
+      let pageCount = 0;
       const deadline = Date.now() + BUNDLE_TIMEOUT_MS;
       for (let index = 0; index < exams.length; index += 1) {
         const exam = exams[index];
@@ -49,7 +56,7 @@
           phase: 'validating',
           completed: index,
           total: exams.length,
-          pageCount: output.getPageCount(),
+          pageCount,
         });
         const remainingMs = Math.max(1_000, deadline - Date.now());
         const link = batch.linksByExamId && batch.linksByExamId[exam.id];
@@ -84,14 +91,21 @@
           };
         }
         try {
-          const source = await pdfLib.PDFDocument.load(base64ToBytes(validation.pdfBase64));
-          const pages = await output.copyPages(source, source.getPageIndices());
-          pages.forEach(page => output.addPage(page));
+          if (hasPdfOps) {
+            base64ToBytes(validation.pdfBase64);
+            pageCount += await pdfOperations.countPages(validation.pdfBase64);
+            validatedBase64s.push(validation.pdfBase64);
+          } else {
+            const source = await pdfLib.PDFDocument.load(base64ToBytes(validation.pdfBase64));
+            const pages = await output.copyPages(source, source.getPageIndices());
+            pages.forEach(page => output.addPage(page));
+            pageCount = output.getPageCount();
+          }
           await emitProgress(onProgress, {
             phase: 'validating',
             completed: index + 1,
             total: exams.length,
-            pageCount: output.getPageCount(),
+            pageCount,
           });
         } catch (_error) {
           return { error: 'Uno de los informes de Syslab no contiene un PDF válido.' };
@@ -102,17 +116,20 @@
         phase: 'merging',
         completed: exams.length,
         total: exams.length,
-        pageCount: output.getPageCount(),
+        pageCount,
       });
+      const mergedBuffer = hasPdfOps
+        ? (await pdfOperations.mergeBase64Pdfs(validatedBase64s)).buffer
+        : await output.save();
       const filename = pdfFilename.build({ exams, rutDisplay });
       await emitProgress(onProgress, {
         phase: 'downloading',
         completed: exams.length,
         total: exams.length,
-        pageCount: output.getPageCount(),
+        pageCount,
       });
       const downloaded = await downloadPdfBuffer({
-        buffer: await output.save(),
+        buffer: mergedBuffer,
         filename,
       });
       return downloaded && downloaded.ok
@@ -121,7 +138,7 @@
             downloadId: downloaded.downloadId,
             filename,
             reportCount: exams.length,
-            pageCount: output.getPageCount(),
+            pageCount,
           }
         : { error: downloaded && downloaded.error || 'No se pudo descargar el PDF combinado.' };
     };
@@ -174,7 +191,7 @@
 
     return Object.freeze({ buildFilename: pdfFilename.build, createHandler, download });
   };
-  const createRuntime = ({ chrome, downloadPdfBuffer, withTimeout, offscreenCoordinator }) =>
+  const createRuntime = ({ chrome, downloadPdfBuffer, withTimeout, offscreenCoordinator, pdfOperations }) =>
     root.HhrSyslabRuntime.create({
       chrome, offscreenCoordinator,
       labViewer: root.HhrLabViewer,
@@ -182,6 +199,7 @@
       syslabPdfBundle: create({
         pdfFilename: root.HhrSyslabPdfFilename,
         pdfLib: root.PDFLib,
+        pdfOperations,
         downloadPdfBuffer,
         normalizeRutBody: root.HhrLabViewer.normalizeRutBody,
       }),
