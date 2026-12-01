@@ -241,20 +241,29 @@ export async function captureDesktopRound(page, directory, width, verifyLayout, 
   assert.equal(await history.evaluate(el => el === document.activeElement),true);
   const alerts = page.locator('#alertEntrySection');
   const noResuscitation = alerts.getByRole('checkbox',{name:'No reanimación'});
-  // The owner asked for the summary without «Gestión de Visitas» (27-11-2026): it is not drawn nor reached.
-  const visits = alerts.locator('label[data-hhr-visits-toggle]');
-  assert.equal(await visits.count(), 1, 'Gestión de Visitas se reconoce');
-  assert.equal(await visits.isVisible(), false, 'Gestión de Visitas no se muestra');
+  const visits = alerts.getByRole('checkbox',{name:'Gestión de Visitas'});
+  assert.equal(await visits.count(), 1);
+  const toggleRow = await visits.evaluate(box => {
+    const form = box.closest('form'), a = form.querySelector('[data-hhr-resuscitation-toggle]').getBoundingClientRect();
+    const b = box.closest('label').getBoundingClientRect();
+    return Math.abs(a.y - b.y) <= 2 && b.x >= a.right;
+  });
+  assert.ok(toggleRow, 'Los interruptores nativos se alinean en el pie de Alertas (DEC-056)');
   assert.equal(await noResuscitation.isChecked(),false);
   await alerts.getByRole('button',{name:'Archivar alerta'}).last().press('Tab');
   assert.equal(await noResuscitation.evaluate(el => el === document.activeElement),true);
   await noResuscitation.press('Space');
   assert.equal(await noResuscitation.isChecked(),true);
   await noResuscitation.press('Tab');
+  assert.ok(await visits.evaluate(el => el === document.activeElement));
+  await visits.press('Space');
+  assert.equal(await visits.isChecked(), false);
+  assert.equal(await noResuscitation.isChecked(), true);
+  await visits.press('Tab');
   const openAlert = alerts.locator('[data-hhr-entry-open]');
   if (await openAlert.isVisible()) {
     assert.ok(!await alerts.locator('input:not([type=checkbox])').isVisible(), 'Nueva alerta empieza en modo lectura');
-    assert.ok(await openAlert.evaluate(el => el === document.activeElement), 'Tab desde No reanimación llega a Nueva alerta');
+    assert.ok(await openAlert.evaluate(el => el === document.activeElement), 'Tab desde Gestión de visitas llega a Nueva alerta');
     await openAlert.press('Enter');
   } else if (reading && verifyLayout) assert.fail('Falta el botón para escribir una alerta');
   const alertText = alerts.getByRole('textbox');
@@ -276,7 +285,7 @@ export async function captureDesktopRound(page, directory, width, verifyLayout, 
     }
     assert.ok(await alerts.getByRole('button',{name:'Archivar alerta'}).first().isVisible());
     assert.ok(await alerts.getByText('Pauta de seguimiento pendiente para el próximo turno.').isVisible());
-    assert.equal(await visits.isChecked(),true);
+    assert.equal(await visits.isChecked(),false);
   }
   if (round && verifyLayout) {
     const select = page.getByRole('combobox',{name:'Estado de la orden'});

@@ -31,14 +31,19 @@
     }).catch(() => {});
   };
 
-  const render = ({ root, operationsBar }) => {
+  const render = ({ root, operationsBar, speedTiming }) => {
     const preferences = globalThis.HhrCenterPreferences;
     const main = root.querySelector('.hhr-center-main');
     main.innerHTML = `<div class="hhr-center-toolbar hhr-settings-toolbar">
         <h2 class="hhr-center-heading">Ajustes</h2>
         <a class="hhr-center-action" href="https://github.com/DanielOpazoD/extensioneloisahhr/releases/latest/download/eloisa-hhr.zip" target="_blank" rel="noopener noreferrer">Descargar ZIP</a>
       </div>
-      <div class="hhr-center-content"><p class="hhr-settings-release" role="status" data-release-status></p><div class="hhr-settings-list">
+      <div class="hhr-settings-tabs" role="tablist" aria-label="Ajustes de Centro HHR">
+        <button type="button" role="tab" id="hhr-settings-general-tab" aria-selected="true">General</button>
+        <button type="button" role="tab" id="hhr-settings-speed-tab" aria-selected="false" tabindex="-1">Velocidad de Eloísa</button>
+      </div>
+      <div class="hhr-center-content" role="tabpanel" aria-labelledby="hhr-settings-general-tab">
+        <p class="hhr-settings-release" role="status" data-release-status></p><div class="hhr-settings-list">
         <div class="hhr-setting-row"><label for="hhr-setting-mode">Presentación</label><select id="hhr-setting-mode" class="hhr-center-select" data-setting="mode">
           <option value="floating">Cuadro centrado</option><option value="docked">Panel lateral</option>
         </select></div>
@@ -59,7 +64,31 @@
         <small role="status" data-handoff-status></small>
         <label class="hhr-setting-row"><span>Pautas clínicas en Evolución</span><input type="checkbox" data-checklist-enabled disabled></label>
         <small role="status" data-checklist-status></small>
-      </div></div>`;
+      </div></div>
+      <div class="hhr-center-content" role="tabpanel" aria-labelledby="hhr-settings-speed-tab" hidden></div>`;
+    const tabs = [...main.querySelectorAll('.hhr-settings-tabs [role="tab"]')];
+    const panels = [...main.querySelectorAll('[role="tabpanel"]')];
+    const showSpeed = globalThis.HhrEloisaSpeed.mountPanel(panels[1], speedTiming, globalThis.HhrExtensionCost);
+    const select = index => {
+      tabs.forEach((tab, at) => {
+        tab.setAttribute('aria-selected', String(index === at));
+        tab.tabIndex = index === at ? 0 : -1;
+        panels[at].hidden = index !== at;
+      });
+      if (index === 1) showSpeed();
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(index));
+      tab.addEventListener('keydown', event => {
+        const destinations = { ArrowLeft:(index + tabs.length - 1) % tabs.length, ArrowRight:(index + 1) % tabs.length,
+          Home:0, End:tabs.length - 1 };
+        const next = destinations[event.key];
+        if (typeof next !== 'number') return;
+        event.preventDefault();
+        select(next);
+        tabs[next].focus();
+      });
+    });
     main.querySelector('.hhr-settings-list').append(globalThis.HhrFavoriteLinks.create());
     showRelease(main.querySelector('[data-release-status]'));
     const theme = main.querySelector('#hhr-setting-ficha-theme');

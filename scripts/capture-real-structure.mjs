@@ -106,6 +106,44 @@ try {
     'Cada observación ocupa dos líneas, y hace cuánto se lee al final, junto a archivar, como en Alertas: ' + JSON.stringify(seen.handoff));
   if (nurse) assert.equal(seen.handoffFlag, 'rgb(79, 122, 166)', 'La entrega de turno lleva su marca azul junto al título (DEC-018)');
   await page.screenshot({ path: path.join(directory, '1440-resumen-real-' + name + '.png'), fullPage: true });
+  if (revision === 'WORKTREE') {
+    await page.addStyleTag({content:`
+      .MuiAppBar-root[id="menu-app-bar-element"] {background-color:#1e796f; color:white; position:relative; z-index:30}
+      .MuiToolbar-root {display:flex; align-items:center; min-height:64px; gap:12px; padding:4px 16px}
+      .MuiToolbar-root > .MuiStack-root {min-width:0}
+      .MuiToolbar-root > .MuiStack-root:first-of-type {flex:1 1 auto}
+      #menu-app-bar-element .MuiStack-root:not([data-hhr-bar]) {flex-direction:row; align-items:center}
+      #menu-app-bar-element button {background:transparent; border:0; color:inherit}
+      #menu-app-bar-element p {margin:0}
+    `});
+    await page.evaluate(() => {
+      window.HhrFichaPatientBar.setAge('4 años, 3 meses, 7 días');
+      const location = document.querySelector('[data-hhr-bar-field="location"]');
+      location.lastElementChild.textContent = ': AMQI Neo 2 Neo2';
+      window.fichaFixture.refresh();
+    });
+    const header = page.locator('[data-hhr-patient-header]');
+    const patientDetails = await header.evaluate(bar => {
+      const age = bar.querySelector('[data-hhr-bar-age]'), bed = bar.querySelector('[data-hhr-bed-caption]');
+      return {
+        age:getComputedStyle(age, '::after').content, smaller:parseFloat(getComputedStyle(age, '::after').fontSize) < parseFloat(getComputedStyle(age).fontSize),
+        bed:getComputedStyle(bed, '::after').content, gradient:getComputedStyle(bar).backgroundImage.startsWith('linear-gradient'),
+      };
+    });
+    assert.deepEqual(patientDetails, {age:'"(4 años)"', smaller:true, bed:'"Cama: Neo2"', gradient:true}, 'Cabecera con edad y cama abreviadas (DEC-055)');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({width, height:900});
+      await settle(page);
+      assert.ok(await header.evaluate(bar => {
+        const inside = element => {
+          const box = element.getBoundingClientRect();
+          return box.left >= 0 && box.right <= innerWidth && box.height > 0;
+        };
+        return ['[data-hhr-bed-caption]', '[data-hhr-bar-age]'].every(selector => inside(bar.querySelector(selector)));
+      }), 'La cama queda a la vista con ' + width + ' px');
+      await header.screenshot({path:path.join(directory, width + '-cabecera-' + name + '.png')});
+    }
+  }
   await page.close();
   }
   console.log('Estructura real de Eloísa ' + assets.version + ': verificada en ' + pages.map(item => item.name).join(' y ') + '.');

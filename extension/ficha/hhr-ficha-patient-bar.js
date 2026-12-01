@@ -11,13 +11,39 @@
 (() => {
   'use strict';
   if (globalThis.HhrFichaPatientBar) return;
-  const PATIENT = globalThis.HhrEloisaMap.select.barPatient;
+  const { select, episodeOf } = globalThis.HhrEloisaMap;
+  const clock = globalThis.HhrClinicalAssessmentClock;
   const FIELDS = new Map([['run', 'run'], ['numero de identificacion', 'id'], ['ubicacion', 'location'], ['fecha de ingreso', 'admission'],
     ['horas', 'hours'], ['dias', 'days'], ['edad', 'age']]);
   // What a click copies, and what it says it copies.
   const COPIED = new Map([['run', 'Copiar RUN'], ['id', 'Copiar identificación']]);
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
   const valueOf = span => String(span?.textContent || '').replace(/^\s*:\s*/, '').trim();
+  const unit = (number, singular, plural) => number + ' ' + (number === 1 ? singular : plural);
+
+  function formatAge(text, birthDate, now = new Date()) {
+    const original = String(text || '').replace(/\s+/g, ' ').trim();
+    const matched = plain(original).match(/^(?:(\d+) anos?(?:,? )?)?(?:(\d+) mes(?:es)?(?:,? )?)?(?:(\d+) dias?)?$/);
+    if (!Number(matched?.[1])) {
+      const birth = clock?.birthDayOf(birthDate);
+      const elapsed = birth ? (clock.calendarDay(clock.hospitalDateTimeNow(now).date) - birth) / 86400000 : null;
+      if (elapsed !== null && elapsed >= 0 && elapsed < 30) return unit(elapsed, 'día', 'días');
+    }
+    if (!original || !matched) return original;
+    const years = Number(matched[1] || 0), months = Number(matched[2] || 0), days = Number(matched[3] || 0);
+    const yearsLabel = unit(years, 'año', 'años'), monthsLabel = unit(months, 'mes', 'meses');
+    if (years >= 4) return yearsLabel;
+    if (years) return months ? yearsLabel + ', ' + monthsLabel : yearsLabel;
+    const daysLabel = unit(days, 'día', 'días');
+    if (!months) return daysLabel;
+    return days ? monthsLabel + ', ' + daysLabel : monthsLabel;
+  }
+
+  function bedAtLocation(location, knownBed) {
+    if (knownBed && (location === knownBed || location.endsWith(' ' + knownBed))) return knownBed;
+    // In both native headers the abbreviated bed follows the service and room (e.g. AMQI Neo 2 Neo2).
+    return /(?:^|\s)([A-Za-z]+\d[A-Za-z0-9]*)$/.exec(location)?.[1] || '';
+  }
   const marks = globalThis.HhrFichaMarks.owner('patient-bar');
   // The tools of the bar, known by the names Eloísa gives them (read on saved pages 30-11-2026): one family of line
   // icons in their place (owner, 30-11-2026: «mejores íconos»). Their buttons, menus and badges stay hers.
@@ -27,32 +53,40 @@
   // script lends, the one the requests of laboratory use): «(71 años)». Read only.
   // How many documents the Gestor documental holds for the patient (owner, 30-11-2026), a number on its folder: read
   // once per episode, and again when its window closes, where one may have been added. Only the number is read.
-  let age = '', lastOn = false, readHeader = null, ageFor = null, readCount = null, documents = 0, recount = false;
-  function readAge(on) {
-    const encounter = on ? globalThis.HhrEloisaMap.episodeOf(location.pathname) : null;
+  let age = '', bed = '', lastOn = false, readHeader = null, ageFor = null, readCount = null, documents = 0, recount = false;
+  function readDetails(on) {
+    const encounter = on ? episodeOf(location.pathname) : null;
     const dialog = Boolean(document.querySelector('[role="dialog"]'));
     if (encounter === ageFor && !(recount && !dialog)) return;
     const again = encounter === ageFor;
     ageFor = encounter; recount = false;
-    if (!again) { age = ''; documents = 0; }
+    if (!again) { age = ''; bed = ''; documents = 0; }
     if (!encounter) return;
     const ask = (reader, use) => typeof reader === 'function' && Promise.resolve(reader(encounter))
-      .then(result => { if (ageFor === encounter && result && !result.error && result.ok !== false) use(result); }).catch(() => {});
-    if (!again) ask(readHeader, result => setAge(result.patient?.age || ''));
+      .then(result => {
+        if (ageFor === encounter && episodeOf(location) === encounter && result && !result.error && result.ok !== false) use(result);
+      }).catch(() => {});
+    if (!again) ask(readHeader, ({patient}) => {
+      bed = String(patient?.bed || '').trim();
+      age = formatAge(patient?.age, patient?.birthDate);
+      refresh(lastOn);
+    });
     ask(readCount, result => { const next = Number(result.count) || 0; if (next !== documents) { documents = next; refresh(lastOn); } });
   }
 
   function refresh(on) {
     lastOn = on;
-    readAge(on);
+    readDetails(on);
     const set = marks.set;
     marks.begin();
-    const patient = on ? document.querySelector(PATIENT) : null;
+    const patient = on ? document.querySelector(select.barPatient) : null;
     if (patient) {
       set(patient, 'data-hhr-bar', 'patient');
-      const name = patient.querySelector(':scope > .MuiStack-root:first-child p.MuiTypography-root');
+      const bar = patient.closest(select.bar);
+      set(bar, 'data-hhr-patient-header', '');
+      const name = bar?.querySelector(select.barName);
       if (name && age) set(name, 'data-hhr-bar-age', '(' + age + ')');
-      for (const button of document.querySelectorAll('#menu-app-bar-element button[aria-label]')) {
+      for (const button of bar?.querySelectorAll('button[aria-label]') || []) {
         const tool = TOOLS.get(plain(button.getAttribute('aria-label')));
         if (tool) set(button, 'data-hhr-bar-tool', tool);
         if (tool === 'documents' && documents > 0) set(button, 'data-hhr-bar-count', documents > 99 ? '99+' : String(documents));
@@ -62,6 +96,10 @@
         const value = label.nextElementSibling;
         if (!field || !value || !valueOf(value)) continue;
         set(label.parentElement, 'data-hhr-bar-field', field);
+        if (field === 'location') {
+          const bedLabel = bedAtLocation(valueOf(value), bed);
+          if (bedLabel) set(label.parentElement, 'data-hhr-bed-caption', 'Cama: ' + bedLabel);
+        }
         if (COPIED.has(field)) {
           set(value, 'role', 'button');
           set(value, 'tabindex', '0');
@@ -103,7 +141,7 @@
 
   /** The patient's age as the header says it («71 años»), or '' while unknown. */
   function setAge(text) {
-    const next = String(text || '').replace(/\s+/g, ' ').trim();
+    const next = formatAge(text);
     if (next === age) return;
     age = next;
     refresh(lastOn);
@@ -120,5 +158,5 @@
   // Opening the Gestor documental: its count is read again once its window is gone.
   document.addEventListener('click', event => { if (event.target.closest?.('[data-hhr-bar-tool="documents"]')) recount = true; }, true);
 
-  globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, useHeader, clear: () => refresh(false) });
+  globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, formatAge, useHeader, clear: () => refresh(false) });
 })();

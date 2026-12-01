@@ -644,6 +644,7 @@ try {
         ".hhr-ops-handoff",
         ".hhr-ops-vitals",
         ".hhr-ops-scores",
+        ".hhr-ops-speed",
       ].every((selector) => !bar?.shadowRoot?.querySelector(selector)),
     };
   });
@@ -689,6 +690,20 @@ try {
       .evaluate((element) => element.scrollHeight <= element.clientHeight),
     true,
   );
+  await home.getByRole('button', {name:'Ajustes', exact:true}).click();
+  const general = home.getByRole('tab', {name:'General', exact:true});
+  const speedTab = home.getByRole('tab', {name:'Velocidad de Eloísa', exact:true});
+  await home.getByRole('tabpanel', {name:'General'}).waitFor();
+  assert.equal(await home.getByRole('heading', {name:'Última hora'}).isVisible(), false);
+  await general.press('ArrowRight');
+  assert.ok(await speedTab.evaluate(tab => tab === document.activeElement && tab.getAttribute('aria-selected') === 'true'), 'Pestaña interna de velocidad con teclado (DEC-057)');
+  const speed = home.getByRole('tabpanel', {name:'Velocidad de Eloísa'});
+  assert.equal(await speed.locator('svg rect').count(), 60);
+  assert.match(await speed.locator('.speed-own').textContent(), /^Extensión:/);
+  if (process.env.RUNNER_TEMP) await home.locator('.hhr-center-dialog').screenshot({path:process.env.RUNNER_TEMP + '/ajustes-velocidad.png'});
+  await speedTab.press('Home');
+  assert.ok(await home.getByRole('tabpanel', {name:'General'}).isVisible());
+  await home.locator('.hhr-center-nav-button[data-module="home"]').click();
   for (const [label, module, selector] of [
     ['Abrir recetas', 'recipes', '.hhr-recipes-toolbar'],
     ['Ver resultados', 'lab', '.hhr-lab-filter'],

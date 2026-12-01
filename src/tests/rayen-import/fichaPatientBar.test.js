@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/message-contract.js';
+import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/ficha/hhr-ficha-patient-bar.js';
 
 const pair = (label, value) => `<div class="MuiStack-root"><span class="MuiTypography-caption">${label}</span><span class="MuiTypography-caption">: ${value}</span></div>`;
@@ -11,19 +12,23 @@ it('marca el paciente y sus datos, copia el RUN con un clic y devuelve la barra 
   document.body.innerHTML = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
     '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
     '<div class="MuiStack-root">' + pair('RUN', '11111111') + pair('Diagnóstico', 'Dato de prueba') + '</div>' +
-    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI R1') + pair('Fecha de Ingreso', '12-11-2026') + '</div></div></div></header>';
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI Neo 2 Neo2') + pair('Fecha de Ingreso', '12-11-2026') + '</div></div></div></header>';
   const writeText = vi.fn(async () => {});
   vi.stubGlobal('navigator', { clipboard: { writeText } });
   const bar = globalThis.HhrFichaPatientBar;
   bar.refresh(true);
   const fields = [...document.querySelectorAll('[data-hhr-bar-field]')].map(el => el.getAttribute('data-hhr-bar-field'));
   expect(fields).toEqual(['run', 'location', 'admission']);
+  const location = document.querySelector('[data-hhr-bar-field="location"]');
+  expect(location.dataset.hhrBedCaption).toBe('Cama: Neo2');
+  expect(location.textContent).toBe('Ubicación: AMQI Neo 2 Neo2');
   const run = document.querySelector('[data-hhr-copy-run]');
   expect([run.getAttribute('role'), run.getAttribute('tabindex'), run.title]).toEqual(['button', '0', 'Copiar RUN']);
   run.click();
   await vi.waitFor(() => expect(run.hasAttribute('data-hhr-copied')).toBe(true));
   expect(writeText).toHaveBeenCalledWith('11111111');
   bar.clear();
+  expect(location.hasAttribute('data-hhr-bed-caption')).toBe(false);
   expect(document.querySelector('[data-hhr-bar],[data-hhr-bar-field],[data-hhr-copy-run],[role],[tabindex],[title]')).toBeNull();
 });
 
@@ -56,7 +61,7 @@ it('dibuja la identificación sin su rótulo, nombra la fecha de la sala, pone l
   const bar = globalThis.HhrFichaPatientBar;
   // The age comes from the patient's header, read once for the episode of the page.
   history.replaceState(null, '', '/dashboard/encounter-list-nurse/7');
-  const readHeader = vi.fn(async () => ({ patient: { age: '71 años' } }));
+  const readHeader = vi.fn(async () => ({ patient: { age: '71 años, 2 meses, 3 días', bed: 'R1' } }));
   // The count of documents goes through the ficha's way to the worker, only the number.
   const send = vi.fn(async () => ({ ok: true, count: 3 }));
   bar.useHeader(readHeader, send);
@@ -66,6 +71,14 @@ it('dibuja la identificación sin su rótulo, nombra la fecha de la sala, pone l
   expect(readHeader).toHaveBeenCalledTimes(1);
   expect(readHeader).toHaveBeenCalledWith('7');
   expect(send).toHaveBeenCalledWith({ type: 'RAYEN_PATIENT_DOCUMENT_MANAGER_REQUEST', encId: '7', operation: 'count' });
+  const location = document.querySelector('[data-hhr-bar-field="location"]');
+  expect(location.dataset.hhrBedCaption).toBe('Cama: R1');
+  location.lastElementChild.textContent = ': AMQI Nuevo H2C1';
+  bar.refresh(true);
+  expect(location.dataset.hhrBedCaption).toBe('Cama: H2C1');
+  location.lastElementChild.textContent = ': Sin ubicación';
+  bar.refresh(true);
+  expect(location.hasAttribute('data-hhr-bed-caption')).toBe(false);
   expect(document.querySelector('[data-hhr-bar-tool="documents"]').getAttribute('data-hhr-bar-count')).toBe('3');
   expect(document.querySelector('[data-hhr-copy-run]').getAttribute('data-hhr-bar-text')).toBe('XQ12K34ZW');
   const since = document.querySelector('[data-hhr-bar-field="since"]');
@@ -79,4 +92,17 @@ it('dibuja la identificación sin su rótulo, nombra la fecha de la sala, pone l
   expect(document.querySelector('[data-hhr-bar-text],[data-hhr-bar-age],[data-hhr-bar-tool],[data-hhr-bar-field]')).toBeNull();
   bar.useHeader(null);
   history.replaceState(null, '', '/');
+});
+
+it('acorta la edad de la cabecera en los cortes de paciente pediátrico y recién nacido (DEC-055)', () => {
+  const { formatAge } = globalThis.HhrFichaPatientBar;
+  expect([
+    '4 años, 0 meses, 1 día', '3 años, 10 meses, 24 días', '1 año, 1 mes, 2 días', '1 año, 0 meses, 0 días',
+    '0 años, 8 meses, 1 día', '0 años, 2 meses, 0 días', '0 años, 0 meses, 12 días', '0 días', 'Sin dato',
+  ].map(age => formatAge(age))).toEqual([
+    '4 años', '3 años, 10 meses', '1 año, 1 mes', '1 año', '8 meses, 1 día', '2 meses', '12 días', '0 días', 'Sin dato',
+  ]);
+  expect(formatAge('0 años, 1 mes, 0 días', '2026-02-05', new Date('2026-03-06T02:00:00Z'))).toBe('28 días');
+  expect(formatAge('0 años, 1 mes, -2 días', '2026-01-31', new Date('2026-03-01T13:00:00Z'))).toBe('29 días');
+  expect(formatAge('0 años, 1 mes, 2 días', '2026-02-05', new Date('2026-03-07T13:00:00Z'))).toBe('1 mes, 2 días');
 });

@@ -97,7 +97,7 @@
  },
  "contenido/content-prescription-print.js": {
   "wide": 0,
-  "lines": 1014
+  "lines": 1010
  },
  "contenido/content-worklist-editor-destination.js": {
   "wide": 1
@@ -173,8 +173,8 @@
  },
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 9,
-  "important": 36,
-  "has": 21
+  "important": 35,
+  "has": 18
  },
  "ficha/hhr-ficha-reading-labels.js": {
   "wide": 0,
@@ -197,8 +197,8 @@
  },
  "ficha/hhr-ficha-themes.css": {
   "wide": 29,
-  "lines": 948,
-  "important": 180,
+  "lines": 947,
+  "important": 179,
   "has": 58
  },
  "ficha/hhr-ficha-tokens.css": {

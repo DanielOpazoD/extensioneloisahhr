@@ -191,45 +191,6 @@
     .exam-item[aria-disabled="true"] {
       opacity:.42; cursor:not-allowed;
     }
-    .speed {
-      display:flex; align-items:center; gap:4px; height:24px; padding:0 7px 0 6px; border-radius:999px; background:#f3f6f5;
-      color:var(--hhr-ink-700); font-size:11px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:default;
-    }
-    .speed:focus-visible { outline:2px solid var(--hhr-teal-600, #0b6e66); outline-offset:1px; }
-    .speed-dot { width:8px; height:8px; border-radius:50%; background:#a9b3b1; }
-    .speed[data-speed="fast"] .speed-dot { background:var(--hhr-green-600); }
-    .speed[data-speed="slow"] { background:#fff8e6; color:var(--hhr-amber-ink); }
-    .speed[data-speed="slow"] .speed-dot { background:var(--hhr-amber-600); }
-    .speed[data-speed="very-slow"] { background:#fdecea; color:var(--hhr-red-ink); }
-    .speed[data-speed="very-slow"] .speed-dot { background:var(--hhr-red-600); }
-    .speed { border:0; cursor:pointer; }
-    .speed:hover,.speed[aria-expanded="true"] { filter:brightness(.96); }
-    .speed-panel {
-      position:absolute; top:calc(100% + 8px); right:0; z-index:6; width:264px; padding:10px 12px; border:1px solid rgba(16,42,67,.14);
-      border-radius:11px; background:#fff; box-shadow:0 14px 34px rgba(7,27,49,.2); color:var(--hhr-ink-700); font-size:11.5px;
-    }
-    .speed-panel[hidden] { display:none; }
-    .speed-panel.is-above { top:auto; bottom:calc(100% + 8px); }
-    .speed-panel strong { display:block; margin-bottom:8px; color:var(--hhr-ink-900); font-size:12px; }
-    .speed-panel svg { display:block; }
-    .speed-bar[data-level="fast"] { fill:var(--hhr-green-600); }
-    .speed-bar[data-level="slow"] { fill:var(--hhr-amber-600); }
-    .speed-bar[data-level="very-slow"] { fill:var(--hhr-red-600); }
-    .speed-bar[data-level="none"] { fill:#cfd8d5; }
-    .speed-limit { stroke:#dfe6e3; stroke-dasharray:2 2; }
-    .speed-axis { display:flex; justify-content:space-between; margin-top:3px; color:#7a8884; font-size:10px; }
-    .speed-summary { margin:8px 0; line-height:1.35; }
-    .speed-own { margin:0 0 8px; color:#5b6b67; line-height:1.35; }
-    .speed-own:empty { display:none; }
-    .speed-copy {
-      height:26px; padding:0 10px; border:1px solid #b6d9cd; border-radius:7px; background:#e5f3ef; color:var(--hhr-teal-ink); font-size:11px;
-      font-weight:650; cursor:pointer;
-    }
-    .speed-copied:empty { display:none; }
-    .speed-copied { margin:6px 0 0; color:var(--hhr-teal-ink); }
-    .speed-panel small { display:block; margin-top:8px; color:#7a8884; font-size:10px; line-height:1.35; }
-    /* The bar stays within 336 px: while it offers a new version, the notice takes the place of the speed. */
-    :host(.is-collapsed) .speed,:host([data-update]) .speed,:host(.is-collapsed) .speed-panel { display:none; }
     .session {
       display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:9px; cursor:pointer; text-align:left;
       transition:background-color .16s ease;
@@ -381,7 +342,7 @@
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       if (root.host?.classList.contains('is-collapsed') || !root.querySelector('.exams-menu')?.hidden) return;
       const items = Array.from(
-        root.querySelectorAll('.brand, .modules > button:not(:disabled):not(.is-disabled), .speed, .session, .update, .collapse')
+        root.querySelectorAll('.brand, .modules > button:not(:disabled):not(.is-disabled), .session, .update, .collapse')
       ).filter(item => window.getComputedStyle(item).display !== 'none');
       const index = items.indexOf(root.activeElement);
       if (index === -1 || items.length < 2) return;
