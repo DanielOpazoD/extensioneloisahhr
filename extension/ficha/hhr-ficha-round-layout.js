@@ -284,6 +284,7 @@
       if (printing) marks.set(printing, 'print');
       // These are the actual CSS grid items after display:contents. Preserve
       // unrelated MUI columns, including controls next to a promoted section.
+      const pendingInstruments = stand(frame, 'instrumentos de evaluacion');
       let leading = true;
       function markPeers(parent) {
         for (const child of parent.children) {
@@ -295,7 +296,8 @@
           else if (!role) {
             const wrapper = wrappedEmpty(child);
             if (wrapper) marks.set(wrapper, 'bridge');
-            marks.set(child, leading && !wrapper && !child.querySelector(EMPTY_CARD) ? 'before' : 'peer');
+            const placeholder = pendingInstruments && child.childElementCount === 1 && child.firstElementChild === pendingInstruments;
+            marks.set(child, leading && !placeholder && !wrapper && !child.querySelector(EMPTY_CARD) ? 'before' : 'peer');
           }
         }
       }

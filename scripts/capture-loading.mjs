@@ -71,7 +71,14 @@ const read = page => page.evaluate(() => {
     frame:frame.getAttribute('data-hhr-round'), columns:frame.hasAttribute('data-hhr-round-columns'), top:Math.round(frame.getBoundingClientRect().top + scrollY),
     // While a ficha first arrives its round is not drawn: a still shape keeps its place (owner, 29-11-2026).
     arriving:frame.hasAttribute('data-hhr-round-arriving'), drawn:[...frame.children].filter(child => getComputedStyle(child).visibility === 'visible').length,
-    shape:getComputedStyle(frame).maskImage.includes('svg'),
+    shape:(() => {
+      const note = frame.querySelector('[data-hhr-round="note"]');
+      if (!note) return false;
+      const surface = getComputedStyle(note, '::after');
+      const rect = note.getBoundingClientRect();
+      return surface.visibility === 'visible' && surface.content === '""' && surface.inset === '0px' &&
+        Math.abs(parseFloat(surface.width) - rect.width) <= 2 && Math.abs(parseFloat(surface.height) - rect.height) <= 2;
+    })(),
     links:[...document.querySelectorAll('.rail .MuiTypography-caption')].filter(shown).length,
     note:(card => card && box(card))(document.querySelector('#evolution')), signs:(card => card && box(card))(document.querySelector('section#vitalSignsEntry')),
     // Where the round puts the note and the signs, loaded or not.
@@ -87,7 +94,10 @@ try {
     const open = async () => {
       const page = await browser.newPage({viewport:{width, height}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
       page.on('pageerror', error => errors.push(error.message));
-      await page.setContent(summaryPage({}) + skeleton);
+      await page.route('https://ficha.example.test/**', route => route.fulfill({
+        contentType:'text/html', body:summaryPage({}) + skeleton,
+      }));
+      await page.goto('https://ficha.example.test/dashboard/encounter-list/1');
       await page.evaluate(hold);
       return page;
     };
@@ -149,7 +159,7 @@ try {
       const near = (a, b, slack) => a && b && a.every((value, at) => Math.abs(value - b[at]) <= slack[at]);
       // In this fictional page the daily row keeps a line of its own once it arrives (30 px), and a diagnosis with
       // two rows is 24 px taller than its placeholder: the note is that much lower, in the same column and size.
-      assert.ok(near(mounted.noteSlot, wholeSettled.noteSlot, [1, 60, 1, 60]), 'La nota llega al lugar y con el tamaño que su marcador le guardaba: ' + JSON.stringify([mounted.noteSlot, wholeSettled.noteSlot]));
+      assert.ok(near(mounted.noteSlot, wholeSettled.noteSlot, [1, 25, 1, 40]), 'La nota llega al lugar y con el tamaño que su marcador le guardaba: ' + JSON.stringify([mounted.noteSlot, wholeSettled.noteSlot]));
       assert.ok(near(mounted.signsSlot, wholeSettled.signsSlot, [1, 80, 1, 30]), 'Los signos llegan al lugar que su marcador les guardaba: ' + JSON.stringify([mounted.signsSlot, wholeSettled.signsSlot]));
       // One pass, in the task that drew the cards: the frame that paints them already shows them in place.
       assert.ok(partial.frame === 'frame' && partial.columns && partial.waiting === 'none' && !partial.row && partial.reports && !partial.rail && !partial.overflow,
@@ -167,6 +177,20 @@ try {
       // The page never grows past what Eloísa would draw, and it ends close to where it started.
       assert.ok(Math.max(first.page, mounted.page, partialSettled.page, wholeSettled.page) < native.page * .62, 'La página no pasa por la altura de Eloísa en ningún momento de la carga: ' +
         JSON.stringify([first.page, mounted.page, partialSettled.page, wholeSettled.page, native.page]));
+    }
+    if (revision === 'WORKTREE') {
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.reload();
+      await page.evaluate(hold);
+      await mountFicha(page, assets, {theme:'compact'});
+      const refreshing = await read(page);
+      assert.ok(refreshing.arriving && refreshing.shape && refreshing.drawn === 0);
+      assert.equal(await page.locator('[data-hhr-round="note"]').evaluate(slot =>
+        getComputedStyle(slot, '::after').animationName), 'none');
+      await page.evaluate(arrive, null);
+      await page.waitForFunction(() => !document.querySelector('[data-hhr-round-arriving]'));
+      const reloaded = await read(page);
+      assert.deepEqual(reloaded.note, drawn.note, 'Recargar devuelve la tarjeta al mismo tamaño y posición');
     }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
