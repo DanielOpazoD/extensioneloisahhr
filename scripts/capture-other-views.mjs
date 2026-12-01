@@ -584,20 +584,27 @@ try {
       const group = (name, rows) => `<h6 class="MuiTypography-root">${name}</h6>` + rows.map(args => pair(...args)).join('');
       document.body.insertAdjacentHTML('beforeend', `<div class="MuiModal-root"><div class="MuiDialog-paper" role="dialog">
         <button class="MuiIconButton-root" aria-label="close">×</button><div class="MuiDialogContent-root">` +
-        group('Información General', [['Nombre','Paciente de prueba'],['Pasaporte','TEST-7']]) +
-        group('Información de contacto', [['Teléfono fijo','Sin información']]) +
-        group('Información de hospitalización', [['Diagnóstico','Diagnóstico ficticio para verificar el ajuste de una línea larga']]) +
+        group('Información General', [['Nombre','Paciente de prueba'],['Pasaporte','TEST-7'],['Edad','37 años'],['Género','Desconocido']]) +
+        group('Información de contacto', [['Teléfono fijo','Sin información'],['Teléfono movil','Sin información']]) +
+        group('Información de hospitalización', [['Diagnóstico','Diagnóstico ficticio para verificar el ajuste de una línea larga'],['Discapacidad','Sin discapacidad'],['Ubicación','AMQI Neo2']]) +
         '</div></div></div>');
     });
     const info = page.getByRole('dialog', {name:'Datos del paciente'});
     await info.waitFor();
-    assert.equal(await info.locator('[data-hhr-detail-row]').count(), 4);
-    const grid = await info.locator('[data-hhr-detail-row]').evaluateAll(rows => rows.map(row =>
-      [getComputedStyle(row).display, Math.round(row.lastElementChild.getBoundingClientRect().left)]));
-    assert.ok(grid.every(([display, x]) => display === 'grid' && x === grid[0][1]));
+    const top = async locator => (await locator.boundingBox()).y;
+    const patient = info.getByRole('heading',{name:'Paciente de prueba'});
+    const diagnosis = info.locator('[data-hhr-detail-row="diagnosis"]');
+    const bed = info.locator('[data-hhr-detail-row="bed"]');
+    assert.ok(await top(patient) < await top(info.getByText('TEST-7')));
+    assert.equal(await top(info.getByText('TEST-7')), await top(info.getByText('37 años')));
+    assert.ok(await top(diagnosis) < await top(bed) && await top(bed) < await top(info.getByText('Sin discapacidad')));
+    assert.ok(await top(info.getByText('Sin discapacidad')) < await top(info.getByRole('heading',{name:'Contacto'})));
+    assert.ok((await info.ariaSnapshot()).includes('Sin teléfonos registrados'));
     await info.getByRole('button',{name:'Cerrar datos del paciente'}).focus();
-    assert.equal(await info.getByRole('heading').count(), 3);
     await info.screenshot({path:path.join(directory,'datos-del-paciente.png')});
+    await info.getByText('Sin información', {exact:true}).first().evaluate(el => { el.textContent = '555 0100'; });
+    await info.getByText('555 0100').waitFor();
+    assert.equal(await info.locator('[data-hhr-detail-row="empty-phones"]').count(), 0);
     await page.close();
   }
 } finally {

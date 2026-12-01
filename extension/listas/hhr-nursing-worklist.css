@@ -242,3 +242,10 @@ html[data-hhr-worklist-page] .hhr-worklist-sort:focus-visible { outline: 2px sol
 html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   content: '↓' / ''; color: var(--hhr-ficha-action, #285f59); font-weight: 600;
 }
+
+@media screen {
+  tr[data-hhr-sector-start] > td {
+    border-block-start:7px solid #f1f5f3;
+    box-shadow:inset 0 1px #becfc8;
+  }
+}

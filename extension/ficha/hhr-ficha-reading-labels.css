@@ -60,6 +60,7 @@
         > [data-hhr-reading-toggle="alert"] { flex:0 1 auto; max-inline-size:100%; margin:0; min-height:28px; }
         > :not([data-hhr-reading-toggle="alert"],[data-hhr-entry-open]) { flex:0 0 100%; min-inline-size:0; }
         > [data-hhr-resuscitation-toggle] { margin-inline-start:-6px; }
+        > [data-hhr-entry-prompt="Observación de visita"] { margin-block-start:4px; }
       }
       /* «No reanimación» reads like the other switches of the view: a small switch, its name at 12 px and its
          state after it. On, its name takes the alarm ink and the weight of a title, with no box of its own
@@ -201,15 +202,15 @@
     }
     [data-hhr-entry-open]:has(+ [data-hhr-entry-folded]:not(:focus-within) [data-hhr-entry-field]:placeholder-shown):has(+ [data-hhr-entry-folded] button:disabled) {
       display:inline-flex !important; align-items:center; justify-content:center; align-self:start;
-      width:fit-content; min-height:var(--hhr-ficha-button,26px); padding:0 var(--hhr-entry-open-inline,10px); margin:0;
-      border:1px solid var(--hhr-ficha-button-line,#c4d8d1); border-radius:var(--hhr-ficha-button-radius,6px); background:transparent; color:var(--hhr-ficha-action);
+      width:fit-content; min-height:var(--hhr-entry-target,32px); padding:0 var(--hhr-entry-open-inline,10px); margin:0;
+      border:0; border-radius:var(--hhr-ficha-button-radius,6px); background:transparent; color:var(--hhr-ficha-action);
       font:600 .75rem/1.35 var(--hhr-ficha-sans); cursor:pointer;
       &::before {
         content:''; flex:none; inline-size:var(--hhr-entry-open-icon,11px); block-size:var(--hhr-entry-open-icon,11px); margin-inline-end:5px; background:currentColor;
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/svg%3E") center / contain no-repeat;
       }
       @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
-      &:hover { background:var(--hhr-ficha-action-hover); border-color:#9dbfb5; }
+      &:hover { background:var(--hhr-ficha-action-hover); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
   }
@@ -228,7 +229,7 @@
     /* Stay on the heading line while focused: a jump between press and release would lose the click. */
     [data-hhr-entry-open] {
       /* Smaller than a button of the round: the sizes of the button are lent through its variables. */
-      --hhr-ficha-button:var(--hhr-ficha-control); --hhr-entry-open-inline:7px; --hhr-entry-open-icon:9px;
+      --hhr-entry-open-inline:7px; --hhr-entry-open-icon:9px;
       position:absolute; inset-block-start:var(--hhr-ficha-card-pad); inset-inline-end:var(--hhr-ficha-inset);
       font-size:0 !important;
       @supports (inset-block-start:anchor(center)) {
@@ -240,6 +241,16 @@
   }
   html[data-hhr-ficha-theme="compact"] #shiftChangeEntrySection > .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-title):has([data-hhr-entry-open]) > .MuiCardContent-root {
     padding-block:0 4px;
+  }
+  html[data-hhr-ficha-theme="compact"] #shiftChangeObservation[data-hhr-empty-handoff] {
+    --hhr-ficha-summary-heading:max(36px,var(--hhr-entry-target,32px));
+    > .MuiCardHeader-root { padding-block:2px; }
+  }
+}
+@media screen and (any-pointer:coarse) {
+  html[data-hhr-ficha-theme="compact"] :is(#shiftChangeEntrySection,#alertEntrySection) {
+    --hhr-entry-target:44px;
+    [data-hhr-entry-suffix] { min-block-size:44px; }
   }
 }
 

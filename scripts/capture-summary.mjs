@@ -368,7 +368,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(lined.whole && lined.disclosures === 0, 'Una alerta se lee entera, sin «Ver más» ni flecha (DEC-001): ' + JSON.stringify(lined));
   assert.ok(lined.indications.every(Number.isFinite) && Math.abs(lined.indications[0] - lined.indications[1]) <= 2, 'La indicación de Indicaciones libres empieza donde la de Fármacos: ' + lined.indications);
   assert.equal(lined.starts.length, 1, '«Solicitante» empieza en el mismo lugar en Fármacos e Indicaciones libres: ' + lined.starts);
-  assert.ok(lined.corners.every(corner => corner && corner[1] <= 1 && corner[2] === 28 && corner[3] === '"Agregar" / ""') &&
+  assert.ok(lined.corners.every(corner => corner && corner[1] <= 1 && corner[2] === 32 && corner[3] === '"Agregar" / ""') &&
     lined.corners[0][0] === lined.corners[1][0], '«+ Agregar» en la esquina superior derecha de ambas tarjetas, igual y pequeño (DEC-018): ' + JSON.stringify(lined.corners));
   const share = shown.handoff.width / (shown.handoff.width + shown.note.width);
   assert.ok(Math.abs(share - (page.viewportSize().width >= 1360 ? 5 / 12 : 4 / 12)) < .02, 'La entrega de turno y Alertas tienen su ancho: ' + share.toFixed(3));
@@ -929,6 +929,9 @@ async function verifyShapes(browser, assets, directory) {
     badges.every(badge => Math.abs(badge.height - 18) <= .5 && badge.font === '11px/600' && badge.radius === '4px'),
   'SOS y los estados de Procedimientos tienen las mismas medidas (DEC-044): ' + JSON.stringify(badges));
   await page.screenshot({path:path.join(directory, '1440-resumen-compacto.png'), animations:'disabled'});
+  const procedureCells = page.locator('#procedureEntrySection table').first().locator('tbody > tr').first().locator('td');
+  const alignment = await procedureCells.evaluateAll(cells => cells.map(cell => getComputedStyle(cell).verticalAlign));
+  assert.ok(alignment.length >= 7 && alignment.every(value => value === 'top'), 'Procedimientos comienza cada celda en el primer renglón');
   await verifyFixedTableHeads(page, directory);
   await page.locator('#freeIndicationEntrySection').evaluate(section => section.scrollIntoView({block:'center'}));
   await page.screenshot({path:path.join(directory, '1440-tablas-compactas.png'), animations:'disabled'});

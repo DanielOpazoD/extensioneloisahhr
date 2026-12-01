@@ -113,8 +113,12 @@
   chunks.push([['hhr-continuous-worklists-v1'], {}, require => {
     const modules = require.m;
     if (!modules || !Object.isExtensible(modules)) return;
-    for (const route of routes) {
-      const wrap = factory => typeof factory === 'function' ? bindRoute(factory, route) : factory;
+    const units = globalThis.HhrMedicationUnits;
+    for (const route of [...routes, ...(units?.modules || []).map(id => ({id}))]) {
+      const wrap = factory => {
+        if (typeof factory !== 'function') return factory;
+        return route.path ? bindRoute(factory, route) : units.bind(factory, route.id);
+      };
       if (Object.hasOwn(modules, route.id)) {
         modules[route.id] = wrap(modules[route.id]);
       } else {

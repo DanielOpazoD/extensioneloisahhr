@@ -5,10 +5,6 @@
   const reader = globalThis.HhrFichaEvolutionReader;
   const DAYS = 14, MOST = 8;
   const MEDICAL = /^m[eé]dic/i, NURSING = /enfermer/i;
-  const hospitalDay = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' });
-  const dayOf = instant => hospitalDay.format(instant).replace(/\//g, '-');
-  // «hoy», «ayer» or the date, as every byline of the ficha (DEC-007).
-  const dayWord = (day, now = Date.now()) => day === dayOf(now) ? 'hoy' : day === dayOf(now - 864e5) ? 'ayer' : day;
   const roleWord = role => MEDICAL.test(role) ? 'Médico' : NURSING.test(role) ? 'Enfermería' : String(role || '').replace(/\([oa]\)/gi, '').trim();
   const plain = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -36,7 +32,7 @@
     // Eloísa can reuse the same wording in separate notes. Use its visible signature when available.
     const shown = shownOf(byline);
     const matches = shown ? candidates.filter(note => note.time === shown.time && plain(note.author) === plain(shown.author) &&
-      (note.day === shown.day || dayWord(note.day) === shown.day)) : candidates;
+      (note.day === shown.day || reader.dayLabels().get(note.day)?.toLowerCase() === shown.day)) : candidates;
     return matches.length === 1 ? matches[0] : null;
   }
 
@@ -47,7 +43,7 @@
     const role = document.createElement('strong');
     role.textContent = roleWord(note.role);
     const when = document.createElement('span');
-    when.textContent = [dayWord(note.day), note.time, note.author].filter(Boolean).join(' · ');
+    when.textContent = [note.time, note.author].filter(Boolean).join(' · ');
     if (note.day) when.title = note.day + ' ' + note.time;
     head.append(role, when);
     const text = document.createElement('p');
@@ -63,9 +59,17 @@
     stack.tabIndex = 0;
     const marks = globalThis.HhrFichaMarks.owner('evolution-stack');
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
-    let episode = null, key = '', request = 0, notes = null, drawn = [];
+    let episode = null, key = '', request = 0, notes = null, drawn = [], drawnDay = '';
+
+    let timer;
+    const updateDay = () => {
+      if (episode && stack.isConnected && drawnDay !== reader.hospitalDay()) refresh(episode);
+    };
 
     function detach() {
+      clearInterval(timer);
+      timer = null;
+      window.removeEventListener('focus', updateDay);
       stack.remove();
       marks.clear();
       drawn = [];
@@ -105,11 +109,17 @@
       const editing = content.querySelector('form,input,textarea,[contenteditable],[role="textbox"]');
       const primary = editing || summary.hasAttribute('data-hhr-instrument-current') ? null : currentNote(preview, byline, notes);
       const chosen = choose(notes, { nursing: isNursingFicha(location), primary });
-      if (chosen.length !== drawn.length || chosen.some((note, index) => note !== drawn[index])) {
-        stack.replaceChildren(...chosen.map(noteRow));
+      const today = reader.hospitalDay();
+      if (drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => note !== drawn[index])) {
+        stack.replaceChildren(...reader.datedRows(chosen, noteRow, today));
+        drawnDay = today;
         drawn = chosen;
       }
       if (stack.previousElementSibling !== content) content.after(stack);
+      if (!timer) {
+        timer = setInterval(updateDay, 60_000);
+        window.addEventListener('focus', updateDay);
+      }
 
       marks.begin();
       marks.set(summary, 'data-hhr-evo-stacked', '');

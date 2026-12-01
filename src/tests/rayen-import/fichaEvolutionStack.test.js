@@ -4,6 +4,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
+import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 import '../../../extension/ficha/hhr-ficha-evolution-stack.js';
 
@@ -49,9 +50,16 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
   const rows = [...card.querySelectorAll('[data-hhr-evo-stack] article')].map(item =>
     [item.querySelector('strong').textContent, item.querySelector('header > span').textContent, item.querySelector('p').textContent]);
   expect(rows.slice(0, 2)).toEqual([
-    ['Enfermería', 'hoy · 22:13 · Constanza Salinas', 'Nota de enfermería de hoy.'],
-    ['Médico', 'hoy · 12:10 · Pedro Moreno', 'Evolución médica de hoy.'],
+    ['Enfermería', '22:13 · Constanza Salinas', 'Nota de enfermería de hoy.'],
+    ['Enfermería', '20:00 · Nicole Palma', 'Otra nota de enfermería.'],
   ]);
+  const days = () => [...card.querySelectorAll('.hhr-evo-day')].map(node => node.textContent);
+  expect(days()).toEqual(['Hoy · 29-11-2026', 'Ayer · 28-11-2026', '26-11-2026']);
+  vi.setSystemTime(new Date('2026-11-30T06:00:00Z'));
+  view.refresh('7');
+  expect(days()).toEqual(['Ayer · 29-11-2026', '28-11-2026', '26-11-2026']);
+  vi.setSystemTime(new Date('2026-11-30T03:00:00Z'));
+  view.refresh('7');
   const preview = card.querySelector('.MuiCardContent-root p');
   expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
   expect(rows.some(row => row[2] === 'Nota tachada.')).toBe(false);

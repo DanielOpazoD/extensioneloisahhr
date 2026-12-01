@@ -57,6 +57,18 @@
     return rows.sort((a, b) => rank(a) - rank(b));
   }
 
+  function sectorRows(jsx, rows) {
+    let previous;
+    return rows.map(row => {
+      const rank = row.props.children[0]?.props?.['data-hhr-bed-order'];
+      // The existing bed order reserves 19 for an unrecognized location. Do not infer its neighbours' sector.
+      const sector = !rank || rank === 19 ? null : [4, 6, 18, Infinity].find(limit => rank <= limit);
+      const boundary = sector && previous && sector !== previous;
+      previous = sector;
+      return boundary ? jsx(row.type, { ...row.props, 'data-hhr-sector-start': '' }, row.key ?? undefined) : row;
+    });
+  }
+
   function compactLocation(jsx, cell) {
     const parts = cell.props.children;
     if (!Array.isArray(parts)) return cell;
@@ -143,7 +155,7 @@
       }, 'sort-' + kind);
       const columns = props.columns.map(column => column.id === 'location' ? { ...column, label: head('bed', column.label) }
         : column.id === 'stay' ? { ...column, label: head('stay', column.label) } : column);
-      return jsx(type, { ...props, columns, children: chosen === 'stay' ? byStay(props.children) : props.children });
+      return jsx(type, { ...props, columns, children: chosen === 'stay' ? byStay(props.children) : sectorRows(jsx, props.children) });
     });
     return sortable.get(React);
   }
@@ -308,5 +320,5 @@
     });
     return { ...props, columns: nextColumns, children: orderRows(adaptedRows) };
   };
-  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, renderNovelty, sortedTable, order, byStay });
+  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, sectorRows, renderNovelty, sortedTable, order, byStay });
 })();

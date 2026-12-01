@@ -350,8 +350,8 @@ try {
   await settle(page);
   assert.ok(longNote.toolbar && longNote.toolsInLine === 0 && longNote.gap !== null && longNote.gap <= 60 && Math.abs(longNote.card - longNote.alerts) <= 1,
     'Con la pila, las herramientas de la nota siguen en su ⋮, la pila sigue a la nota sin líneas vacías y la tarjeta conserva su altura: ' + JSON.stringify(longNote));
-  assert.ok(briefNote.first === 'Enfermería' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
-    'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y empieza por la última de enfermería (DEC-023): ' + JSON.stringify(briefNote));
+  assert.ok(briefNote.first === 'Médico' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
+    'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y muestra las seleccionadas por hora (DEC-060): ' + JSON.stringify(briefNote));
   const minimum = await page.evaluate(async () => {
     const clear = [...document.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root:first-child, #shiftChangeObservation .MuiCardContent-root > .MuiBox-root:first-child')];
     const saved = clear.map(list => [...list.childNodes]);
@@ -360,11 +360,14 @@ try {
     document.dispatchEvent(new Event('fixture-refresh')); await paint();
     const card = document.querySelector('#evolution');
     const height = card.getBoundingClientRect().height;
+    const handoff = document.querySelector('#shiftChangeObservation');
+    const handoffHeight = handoff.getBoundingClientRect().height;
     clear.forEach((list,i) => list.replaceChildren(...saved[i]));
     document.dispatchEvent(new Event('fixture-refresh')); await paint();
-    return height;
+    return {height, handoffHeight};
   });
-  assert.ok(minimum >= 288, 'La pila de Evolución conserva su mínimo con ambas listas vacías (DEC-058): ' + minimum);
+  assert.ok(minimum.handoffHeight >= 32 && minimum.handoffHeight <= 42, 'Entrega vacía: ' + minimum.handoffHeight);
+  assert.ok(minimum.height >= 288, 'La pila de Evolución conserva su mínimo con ambas listas vacías (DEC-058): ' + minimum);
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
   const preview = page.locator('#evolution [data-hhr-evolution-block] > .MuiTypography-caption');
   const current = notes[14].find(note => note.id === '41');
@@ -483,6 +486,7 @@ try {
   const reader = page.getByRole('dialog', {name:'Evoluciones del episodio'});
   const filters = reader.getByRole('group', {name:'Evoluciones por profesión'});
   const shown = reader.locator('.hhr-evo-reader-note');
+  const dayHeads = reader.locator('.hhr-evo-day');
   const heads = () => shown.locator('header').evaluateAll(list => list.map(head => [...head.children].map(part => part.textContent).join(' | ')));
   await open.focus();
   await page.keyboard.press('Enter');
@@ -490,8 +494,10 @@ try {
   // The owner asked to read the evolutions of other professionals without going to Historial.
   assert.equal(await page.getByRole('tab', {name:'Resumen', exact:true}).getAttribute('aria-selected'), 'true', 'El lector se abre sobre el Resumen: no cambia de pestaña');
   assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]], 'Lee una vez los últimos 14 días del episodio abierto');
-  assert.deepEqual(await heads(), ['Médico | Tomás Ejemplo | 15-04-2026 · 09:12', 'Enfermera(o) | Elena Ejemplo | 15-04-2026 · 07:40', 'Kinesiólogo(a) | Rosa Ejemplo | 14-04-2026 · 16:05',
-    'Médico | Tomás Ejemplo | 14-04-2026 · 08:30 | Enmendada', 'Enfermera(o) | Elena Ejemplo | 14-04-2026 · 08:10 | Tachada', 'Enfermera(o) | Marta Ejemplo | 13-04-2026 · 00:10'],
+  assert.deepEqual((await dayHeads.allTextContents()).map(day => day.split(' · ').at(-1)),
+    ['15-04-2026', '14-04-2026', '13-04-2026'], 'Cada fecha encabeza una sola vez sus notas (DEC-060)');
+  assert.deepEqual(await heads(), ['Médico | 09:12 | Tomás Ejemplo', 'Enfermera(o) | 07:40 | Elena Ejemplo', 'Kinesiólogo(a) | 16:05 | Rosa Ejemplo',
+    'Médico | 08:30 | Tomás Ejemplo | Enmendada', 'Enfermera(o) | 08:10 | Elena Ejemplo | Tachada', 'Enfermera(o) | 00:10 | Marta Ejemplo'],
     'Cada evolución dice su profesión, su autor, su día y su hora, y si fue enmendada o tachada');
   assert.deepEqual(await filters.getByRole('button').evaluateAll(list => list.map(choice => choice.textContent + ' ' + choice.getAttribute('aria-pressed'))),
     ['Todas6 true', 'Enfermera(o)3 false', 'Kinesiólogo(a)1 false', 'Médico2 false'], 'Las profesiones presentes se eligen en una línea, con su número de notas');

@@ -1,0 +1,65 @@
+// Eloísa renders the medication row and its expandable text in two lazy modules.
+// Give the renderer inline spans so selection, copying, printing and native disclosure keep its exact text.
+(() => {
+  'use strict';
+  const rowModule = 39741, textModule = 98207;
+  const token = /(?<![\p{L}\d.,])(?:cada[ \t]+)?\d+(?:[.,]\d+)?[ \t]+(?:mg|mcg|µg|μg|g|kg|ml|dl|l|mmol|mEq|UI|%|h|horas?|minutos?|días?)(?![\p{L}\d])/giu;
+  let context;
+
+  function parts(jsx, text) {
+    const matches = [...text.matchAll(token)];
+    if (!matches.length) return text;
+    const children = [];
+    let at = 0;
+    for (const match of matches) {
+      children.push(text.slice(at, match.index), jsx('span', { 'data-hhr-dose-token':'', children:match[0] }, match.index));
+      at = match.index + match[0].length;
+    }
+    children.push(text.slice(at));
+    return jsx('span', { children });
+  }
+
+  function runtime(id, native, require) {
+    return { ...native, jsxs(type, props, ...rest) {
+      const cells = props?.children;
+      if (!Array.isArray(cells)) return native.jsxs(type, props, ...rest);
+      if (id === rowModule && props.hover && cells.length === 6) {
+        const stack = cells[1]?.props?.children;
+        const name = stack?.props?.children?.[0];
+        const dose = cells[2]?.props?.children;
+        if (name?.props?.variant === 'caption' && typeof name.props.children === 'string' &&
+            typeof dose?.props?.text === 'string' && Object.hasOwn(dose.props, 'requiresValidation')) {
+          const React = require(12115);
+          const clone = React.cloneElement;
+          const children = cells.slice();
+          const formatted = parts(native.jsx, name.props.children);
+          if (formatted !== name.props.children) {
+            const names = [clone(name, { children:formatted }), ...stack.props.children.slice(1)];
+            children[1] = clone(cells[1], { children:clone(stack, { children:names }) });
+          }
+          context ||= React.createContext(false);
+          children[2] = clone(cells[2], { children:native.jsx(context.Provider, { value:true, children:dose }) });
+          props = { ...props, children };
+        }
+      } else if (id === textModule && context && props.variant === 'caption' && typeof cells[0] === 'string') {
+        const text = cells[0];
+        if (text.search(token) >= 0) {
+          const value = native.jsx(context.Consumer, { children:active => active ? parts(native.jsx, text) : text }, 'units');
+          props = { ...props, children:[value, ...cells.slice(1)] };
+        }
+      }
+      return native.jsxs(type, props, ...rest);
+    } };
+  }
+
+  function bind(factory, id) {
+    return function(module, exports, require) {
+      const scoped = new Proxy(require, { apply(target, receiver, args) {
+        const value = Reflect.apply(target, receiver, args);
+        return args[0] === 95155 && typeof value?.jsxs === 'function' ? runtime(id, value, require) : value;
+      } });
+      return factory.call(this, module, exports, scoped);
+    };
+  }
+  globalThis.HhrMedicationUnits = Object.freeze({ modules:[rowModule, textModule], bind });
+})();

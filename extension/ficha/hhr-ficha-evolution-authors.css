@@ -289,12 +289,12 @@
       .hhr-scores-table .hhr-score-hour { display:block; }
       .hhr-scores-table .hhr-score-time-separator { display:none; }
     }
-    .hhr-evo-reader-note { padding:10px 0 12px; border-block-end:1px solid var(--hhr-ficha-line-soft);
+    .hhr-evo-reader-note { padding:6px 0 8px;
       &:last-child { border-block-end:0; }
       > header { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-block-end:4px; }
       strong { font:600 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
       header > span { color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
-      time { margin-inline-start:auto; color:var(--hhr-ficha-muted); white-space:nowrap;
+      time { color:var(--hhr-ficha-muted); white-space:nowrap;
         font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums; }
       mark { padding:0 6px; border-radius:var(--hhr-ficha-radius-small); background:#fff0d8; color:#775119;
         font:600 .6875rem/1.6 var(--hhr-ficha-sans); }
@@ -347,5 +347,13 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoi
     > [data-hhr-evo-extra="remind"] { --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
 viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E\
 %3Ccircle cx='12' cy='13' r='7'/%3E%3Cpath d='M12 10v3l2 2M5 4L3 6M19 4l2 2'/%3E%3C/svg%3E"); }
+  }
+}
+
+@media screen {
+  :is([data-hhr-evo-stack],.hhr-evo-reader-feed) > .hhr-evo-day {
+    margin:6px 0 0; padding:8px 0 2px; border-block-start:1px solid var(--hhr-ficha-line);
+    color:var(--hhr-ficha-ink-soft); font:600 .75rem/1.4 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+    &:first-child { margin:0; padding-block-start:4px; border:0; }
   }
 }

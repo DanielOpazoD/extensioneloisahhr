@@ -31,6 +31,26 @@
   const scoreColumns = ['Escala', 'Fecha de valoración', 'Puntaje', 'Riesgo', 'Próxima valoración'];
   const instrumentColumns = [...scoreColumns, 'Profesional', 'Acciones'];
   const hospitalDay = () => globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
+  const localDate = iso => iso.split('-').reverse().join('-');
+  function dayLabels(today = hospitalDay()) {
+    const yesterday = globalThis.HhrClinicalAssessmentClock.nextValuationDate(today, -1);
+    return new Map([[localDate(today), 'Hoy'], [localDate(yesterday), 'Ayer']]);
+  }
+  function datedRows(notes, render, today) {
+    const labels = dayLabels(today);
+    const result = [];
+    let previous;
+    for (const note of [...notes].sort((a, b) => (b.instant ?? -Infinity) - (a.instant ?? -Infinity))) {
+      const day = note.day || '';
+      if (previous !== day) {
+        const label = labels.get(day);
+        result.push(el('h3', 'hhr-evo-day', label ? label + ' · ' + day : day || 'Fecha sin registrar'));
+        previous = day;
+      }
+      result.push(render(note));
+    }
+    return result;
+  }
   const asTime = ({date, time}) => {
     const node = Object.assign(el('time'), {dateTime: date + (time ? 'T' + time : '')});
     node.append(el('span', 'hhr-score-date', date.split('-').reverse().join('-')));
@@ -138,11 +158,14 @@
     let scoreList, scorePager, scoreRange, earlierPage, laterPage;
     let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
     let firstScore = 0, pastLastScore = 0;
-    let scoresDay = '', dayTimer = null;
+    let scoresDay = '', notesDay = '', dayTimer = null;
 
     const scoresVisible = () => dialog && !scoreFeed.hidden && scoreDetail.hidden && scores.length;
     const resizeScores = () => { if (scoresVisible()) drawScorePage(); };
-    const refreshScoresDay = () => { if (scoresVisible() && scoresDay !== hospitalDay()) drawScorePage(); };
+    const refreshDay = () => {
+      if (scoresVisible() && scoresDay !== hospitalDay()) drawScorePage();
+      if (dialog && !showingScores && !feed.hidden && notesDay !== hospitalDay()) drawEvolutions();
+    };
 
     function clearScores() {
       scoreList.replaceChildren();
@@ -160,7 +183,7 @@
       initialScore = null;
       feed.replaceChildren();
       window.removeEventListener('resize', resizeScores);
-      window.removeEventListener('focus', refreshScoresDay);
+      window.removeEventListener('focus', refreshDay);
       clearInterval(dayTimer);
       clearScores();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
@@ -260,19 +283,20 @@
       }));
       if (focused !== null) [...filters.children].find(choice => choice.dataset.role === focused)?.focus({ preventScroll: true });
       const shown = notes.filter(note => !selected || roleOf(note) === selected);
-      feed.replaceChildren(...shown.map(note => {
+      notesDay = hospitalDay();
+      feed.replaceChildren(...datedRows(shown, note => {
         const item = el('article', 'hhr-evo-reader-note');
         if (note.crossedOut) item.dataset.state = 'void';
         const head = el('header');
         head.append(el('strong', '', roleOf(note)));
+        head.append(el('time', '', note.time || 'Sin hora legible'));
         if (note.author) head.append(el('span', '', note.author));
-        head.append(el('time', '', note.day ? note.day + ' · ' + note.time : 'Sin hora legible'));
         for (const [on, label] of flagsOf(note)) {
           if (on) head.append(el('mark', '', label));
         }
         item.append(head, el('p', '', note.text));
         return item;
-      }));
+      }, notesDay));
       feed.hidden = !shown.length;
     }
     function draw() {
@@ -375,8 +399,8 @@
       document.body.append(dialog);
       if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
       window.addEventListener('resize', resizeScores);
-      window.addEventListener('focus', refreshScoresDay);
-      dayTimer = setInterval(refreshScoresDay, 60_000);
+      window.addEventListener('focus', refreshDay);
+      dayTimer = setInterval(refreshDay, 60_000);
       leave.focus({ preventScroll: true });
       load(days);
       return true;
@@ -388,5 +412,7 @@
       refresh(encounter) { if (dialog && encounter !== episode) close(); },
     };
   }
-  globalThis.HhrFichaEvolutionReader = Object.freeze({ create, readable, comparable, previewOf, partition, scoresTable, scoreRow, hospitalDay });
+  globalThis.HhrFichaEvolutionReader = Object.freeze({
+    create, readable, comparable, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
+  });
 })();
