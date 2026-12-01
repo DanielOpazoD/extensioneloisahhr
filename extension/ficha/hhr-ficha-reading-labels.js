@@ -75,6 +75,10 @@
     { id:'alertEntrySection', field:'Nueva alerta', placeholder:'Escribir alerta…', action:'Agregar alerta', suffix:'alerta', open:'Agregar alerta' },
   ];
 
+  const visitEntry = { ...entrySections[1], field:'Observación de visita', placeholder:'Escribir observación de visita…',
+    action:'Agregar observación de visita', suffix:'observación de visita' };
+  const visitSelector = '[data-hhr-visits-toggle] input[type="checkbox"]';
+
   function matchesNativeNames(element, name, source, required = false) {
     const labelledBy = source(element, 'aria-labelledby')?.trim();
     const labels = [...Array.from(element.labels || [], label => label.textContent),
@@ -155,11 +159,13 @@
     // next keys. A focus that was already there when the editor came back, after a narrow window
     // or a change of view, is the person's.
     let wanted = !arriving && row.contains(document.activeElement);
+    const form = field.form;
+    const visitControl = () => entry.id === 'alertEntrySection' && form?.querySelector(visitSelector);
     const born = performance.now();
     const update = () => {
       const inside = row.contains(document.activeElement);
       if (!inside) wanted = false;
-      const folded = action.disabled && field.value === '' && !wanted;
+      const folded = action.disabled && field.value === '' && !wanted && !visitControl()?.checked;
       row.toggleAttribute('data-hhr-entry-folded', folded);
       if (folded && inside) {
         document.activeElement.blur();
@@ -220,8 +226,8 @@
   }
 
   function entryFields(main, mark, source, editors) {
-    for (const entry of entrySections) {
-      const section = main.querySelector('#' + entry.id);
+    for (const destination of entrySections) {
+      const section = main.querySelector('#' + destination.id);
       if (!section) continue;
       const fields = [...section.querySelectorAll('textarea,input:not([type]),input[type=text]')]
         .filter(el => !el.closest(outsideSummary));
@@ -229,6 +235,7 @@
         !el.closest(outsideSummary) && /^agregar$/i.test(el.textContent.trim()));
       if (fields.length !== 1 || actions.length !== 1 || fields[0].form !== actions[0].form) continue;
       const field = fields[0], action = actions[0];
+      const entry = destination.id === visitEntry.id && field.form?.querySelector(visitSelector)?.checked ? visitEntry : destination;
       const observationLabel = /^observaci[oó]n(?:es)?\s*[:*]?$/i;
       const placeholder = source(field, 'placeholder');
       if (!matchesNativeNames(field, observationLabel, source) ||
@@ -310,6 +317,12 @@
     // Its marks on Eloísa's nodes, given back as Eloísa had them when a pass no longer gives them (ficha/hhr-ficha-marks.js).
     const marks = globalThis.HhrFichaMarks.owner('reading-labels');
     let openedAt = performance.now(), seenFields = new WeakSet();
+    function visitsChanged(event) {
+      const toggle = event.target;
+      if (!toggle.matches(visitSelector)) return;
+      refresh(watchedMain, episode);
+      if (toggle.checked) toggle.form?.querySelector('[aria-label="Observación de visita"]:enabled')?.focus({preventScroll:true});
+    }
     const observer = new MutationObserver(() => refresh(watchedMain, episode));
     const refresh = (main, encounter) => {
       observer.disconnect();
@@ -326,7 +339,6 @@
       globalThis.HhrFichaMarks?.run(main);
       for (const button of opened.keys()) if (!button.isConnected || !main) opened.delete(button);
       if (main) {
-        entryFields(main, label, source, desktop ? nextEditors : null);
         for (const control of main.querySelectorAll('label:has(input[type="checkbox"])')) {
           if (control.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const name = control.textContent.trim();
@@ -343,6 +355,7 @@
             }
           }
         }
+        entryFields(main, label, source, desktop ? nextEditors : null);
         // «Imprimir selección (n órdenes)», over the table of exam requests: the owner asked for the summary
         // without it. Each order keeps its own print action in its row.
         for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
@@ -573,7 +586,7 @@
       for (const field of main?.querySelectorAll(entryInputs) || []) {
         const first = !seenFields.has(field);
         seenFields.add(field);
-        if (!first || desktop !== false || field !== document.activeElement || lastInput >= openedAt) continue;
+        if (!first || field !== document.activeElement || lastInput >= openedAt || field.value) continue;
         field.blur();
         const scroller = pageScroller(field);
         if (scroller?.scrollTop) scroller.scrollTop = 0;
@@ -586,7 +599,11 @@
         editors.get(row).refresh();
       }
       episode = encounter;
-      watchedMain = desktop ? main : null;
+      if (watchedMain !== main) {
+        watchedMain?.removeEventListener('change', visitsChanged);
+        watchedMain = main;
+        main?.addEventListener('change', visitsChanged);
+      }
       // Rayen can add feedback or mark an existing control invalid without replacing it.
       if (desktop) for (const {id} of entrySections) {
         const section = main.querySelector('#' + id);

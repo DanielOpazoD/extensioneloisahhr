@@ -1,0 +1,166 @@
+/* The two native reports on the compact summary. Eloísa owns their forms, validation and print actions. */
+(() => {
+  'use strict';
+  const { words, episodeOf } = globalThis.HhrEloisaMap;
+  const hiddenContext = 'dialog,[role="dialog"],[hidden],[inert],main [aria-hidden="true"]';
+
+  function dailyRow(main) {
+    const labels = [...main.querySelectorAll('form label')].filter(label =>
+      /^resumen diario (?:del? )?paciente$/i.test(words(label)) && !label.closest(hiddenContext));
+    if (labels.length !== 1) return null;
+    const field = labels[0].control, form = field?.form, row = form?.closest('.MuiGrid-item');
+    if (!row || !field.matches('input') || form.querySelectorAll('input:not([type="hidden"])').length !== 1) return null;
+    if (![...form.querySelectorAll('button')].some(button => /^impri(?:mir|miendo)/i.test(words(button)))) return null;
+    const actions = form.parentElement;
+    // Hide the complete line only when the other items are its byline and the native evolution print shortcut.
+    return actions.parentElement === row && [...row.children].every(el => el === actions || el.matches('p.MuiTypography-root')) &&
+      [...actions.children].every(el => el === form || el.matches('hr,[data-hhr-print-caption="Evolución"]')) ? row : form;
+  }
+
+  function ordersButton(main) {
+    const buttons = [...main.querySelectorAll('.MuiGrid-item > button:only-child')].filter(button => {
+      const label = button.getAttribute('aria-label') || button.querySelector('svg[aria-label]')?.getAttribute('aria-label') || words(button);
+      return /^imprimir indicaciones$/i.test(label.trim()) && !button.closest(hiddenContext);
+    });
+    return buttons.length === 1 ? buttons[0] : null;
+  }
+
+  function create(repack) {
+    const marks = globalThis.HhrFichaMarks.owner('daily-reports');
+    const trigger = document.createElement('button'), popup = document.createElement('div'), list = document.createElement('div');
+    trigger.type = 'button';
+    trigger.id = 'hhr-daily-reports';
+    trigger.textContent = '•••';
+    trigger.title = 'Informes del día';
+    trigger.setAttribute('aria-label', trigger.title);
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-controls', 'hhr-daily-reports-menu');
+    popup.id = 'hhr-daily-reports-menu';
+    popup.popover = 'auto';
+    trigger.popoverTargetElement = popup;
+    list.setAttribute('focusgroup', 'menu nomemory');
+    const fallback = !('focusGroup' in HTMLElement.prototype);
+    if (fallback) list.setAttribute('role', 'menu');
+    list.setAttribute('aria-labelledby', trigger.id);
+    const item = name => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      if (fallback) { button.setAttribute('role', 'menuitem'); button.tabIndex = -1; }
+      list.append(button);
+      return button;
+    };
+    const summary = item('Resumen diario del paciente'), print = item('Imprimir indicaciones del día');
+    popup.append(list);
+    let primary, daily, orders, route, opened = false;
+    const live = () => route === location.pathname && primary?.isConnected;
+    const items = () => [summary, print].filter(button => !button.hidden && !button.disabled);
+    const menuOpen = () => popup.matches(':popover-open');
+    function paint() {
+      marks.begin();
+      marks.set(primary, 'data-hhr-report-tabs', '');
+      marks.set(daily, 'data-hhr-daily-report', opened ? 'open' : 'closed');
+      marks.set(orders?.parentElement, 'data-hhr-orders-report', '');
+      marks.end();
+    }
+    function closeDaily() {
+      if (opened) { opened = false; paint(); repack(); }
+    }
+    function choose(event) {
+      if (!live()) return;
+      popup.hidePopover();
+      if (event.currentTarget === print) {
+        const main = orders?.closest('main');
+        if (main?.isConnected && !orders.matches(':disabled,[aria-disabled="true"]') && ordersButton(main) === orders) orders.click();
+      } else if (daily?.isConnected) {
+        opened = true; paint(); repack();
+        daily.scrollIntoView({block:'nearest'});
+        daily.querySelector('input:not([type="hidden"])')?.focus({preventScroll:true});
+      }
+    }
+    summary.addEventListener('click', choose);
+    print.addEventListener('click', choose);
+    popup.addEventListener('beforetoggle', event => {
+      trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+      if (event.newState === 'open') closeDaily();
+    });
+    function pageKey(event) {
+      if (!live() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (event.key === 'Escape' && opened && daily?.contains(target)) {
+        event.preventDefault(); closeDaily(); trigger.focus();
+      } else if (target === trigger && ['ArrowDown','ArrowUp'].includes(event.key)) {
+        event.preventDefault();
+        if (!menuOpen()) trigger.click();
+        items().at(event.key === 'ArrowUp' ? -1 : 0)?.focus();
+      } else if (event.key === 'Tab' && !event.shiftKey && primary.contains(target) && target.matches('[role="tab"][aria-selected="true"]')) {
+        event.preventDefault(); trigger.focus();
+      } else if (event.key === 'Tab' && (target === trigger || popup.contains(target))) {
+        if (menuOpen()) popup.hidePopover();
+        const selected = primary.querySelector('[role="tab"][aria-selected="true"]');
+        if (selected) {
+          selected.focus({preventScroll:true});
+          if (event.shiftKey) event.preventDefault();
+        }
+      } else if (fallback && popup.contains(target) && ['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
+        event.preventDefault();
+        const all = items(), at = all.indexOf(target), key = event.key;
+        const next = key === 'Home' ? 0 : key === 'End' ? all.length - 1 : (at + (key === 'ArrowDown' ? 1 : -1) + all.length) % all.length;
+        all[next]?.focus();
+      }
+    }
+    function outside(event) {
+      if (opened && !daily?.contains(event.target) && !event.target.closest('.MuiPopper-root,.MuiPopover-root,.MuiModal-root,[role="dialog"]')) closeDaily();
+    }
+    function place() {
+      if (!primary || !trigger.isConnected) return;
+      const tabs = [...primary.querySelectorAll('[role="tab"]')].filter(tab => tab.getClientRects().length);
+      const line = primary.getBoundingClientRect();
+      if (!tabs.length || !line.width) { clear(); return; }
+      const style = getComputedStyle(trigger), size = parseFloat(style.width);
+      const bar = document.getElementById('hhr-clinical-operations-bar')?.getBoundingClientRect();
+      const overlaps = bar?.width && bar.top < line.bottom && bar.bottom > line.top && bar.left > line.left && bar.left < line.right;
+      const limit = Math.min(line.right, innerWidth, overlaps ? bar.left - 4 : Infinity);
+      const reserve = Math.ceil(line.right - limit + size + 8) + 'px';
+      if (primary.style.getPropertyValue('--hhr-reports-space') !== reserve) primary.style.setProperty('--hhr-reports-space', reserve);
+      const left = Math.max(line.left, Math.min(tabs.at(-1).getBoundingClientRect().right + 6, limit - size - 2));
+      trigger.style.left = left + 'px';
+      trigger.style.top = line.top + (line.height - parseFloat(style.height)) / 2 + 'px';
+      const covered = primary.closest('[aria-hidden="true"],[inert]') || document.documentElement.hasAttribute('data-hhr-summary-actions-cover');
+      trigger.hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
+      if (!CSS.supports('top:anchor(bottom)')) {
+        popup.style.setProperty('--hhr-reports-top', line.bottom + 'px');
+        popup.style.setProperty('--hhr-reports-left', Math.max(6, Math.min(left, innerWidth - 262)) + 'px');
+      }
+      if (trigger.hidden && menuOpen()) popup.hidePopover();
+    }
+    function clear() {
+      if (trigger.isConnected) {
+        if (menuOpen()) popup.hidePopover();
+        trigger.remove(); popup.remove();
+        document.removeEventListener('keydown', pageKey);
+        document.removeEventListener('pointerdown', outside, true);
+      }
+      primary?.style.removeProperty('--hhr-reports-space');
+      opened = false; primary = daily = orders = route = null; marks.clear();
+    }
+    function refresh(main, tabs, encounter) {
+      if (!main || !tabs || (episodeOf(location) && episodeOf(location) !== String(encounter))) { clear(); return; }
+      const row = dailyRow(main), button = ordersButton(main);
+      if (!row && !button) { clear(); return; }
+      if (route !== location.pathname || primary !== tabs || daily !== row) closeDaily();
+      primary = tabs; daily = row; orders = button; route = location.pathname;
+      summary.hidden = !row; summary.autofocus = Boolean(row);
+      print.hidden = !button; print.autofocus = !row; print.disabled = Boolean(button?.matches(':disabled,[aria-disabled="true"]'));
+      if (!trigger.isConnected) {
+        trigger.setAttribute('aria-expanded', 'false');
+        document.body.append(trigger, popup);
+        document.addEventListener('keydown', pageKey);
+        document.addEventListener('pointerdown', outside, true);
+      }
+      paint();
+    }
+    return { refresh, place, clear };
+  }
+  globalThis.HhrFichaDailyReports = Object.freeze({ create });
+})();

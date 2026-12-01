@@ -79,6 +79,25 @@
     }
   }
 
+  // The green header opens a read-only MUI dialog with three groups of native label/value rows.
+  function patientDetails(paper) {
+    const content = paper.querySelector(select.signatureContent);
+    if (!content) return;
+    const headings = [...content.querySelectorAll(':scope > h6')];
+    const names = [/^informaci[oó]n general$/i, /^informaci[oó]n de contacto$/i, /^informaci[oó]n de hospitalizaci[oó]n$/i];
+    if (headings.length !== names.length || !headings.every((heading, i) => names[i].test(words(heading)))) return;
+    const close = paper.querySelector(':scope > button.MuiIconButton-root');
+    if (!close) return;
+    formMarks.set(paper, 'data-hhr-patient-details', '');
+    formMarks.set(paper, 'aria-label', 'Datos del paciente');
+    formMarks.set(close, 'aria-label', 'Cerrar datos del paciente');
+    for (const row of content.children) {
+      if (row.matches('.MuiStack-root') && row.children.length === 2 && words(row.firstElementChild).endsWith(':')) {
+        formMarks.set(row, 'data-hhr-detail-row', '');
+      }
+    }
+  }
+
   function markResearchProtocol(paper) {
     if (!paper.querySelector(select.dialogText) || !globalThis.HhrChecklistEvolution.evolutionDialog(paper)) return;
     const name = /^protocolo de investigaci[oó]n$/i;
@@ -386,6 +405,7 @@
     for (const paper of document.querySelectorAll(select.dialogPaper)) {
       mark(paper);
       if (theme === 'compact') {
+        patientDetails(paper);
         signature(paper);
         if (paper.hasAttribute('data-hhr-form-dialog') && globalThis.HhrChecklistEvolution.evolutionDialog(paper)) {
           for (const row of formActionRows(paper)) formMarks.set(row, 'data-hhr-form-footer', '');

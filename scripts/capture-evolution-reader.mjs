@@ -168,6 +168,10 @@ async function capturePencil(browser, assets, directory) {
       assert.ok(button.x + button.width <= card.x + card.width && card.x + card.width - (button.x + button.width) <= 24
         && card.y + card.height - (button.y + button.height) <= 8 && button.y + button.height < card.y + card.height,
       'Nueva evolución se alinea en el pie, a la derecha de la tarjeta (DEC-052)');
+      const corner = await shortcut.evaluate(el => [el.textContent.trim(), getComputedStyle(el).borderRadius,
+        parseFloat(getComputedStyle(document.querySelector('#evolution')).borderBottomWidth)]);
+      assert.ok(corner[0] === '+' && corner[1] === '50%' && corner[2] < 2 && Math.abs(button.width - button.height) < 1,
+        'Nueva evolución es un círculo con + sin pie horizontal (DEC-052)');
       await page.evaluate(() => { window.fixtureWrite = true; });
       await shortcut.press('Enter');
       const editor = page.getByRole('dialog', {name:evolutionName, exact:true});
@@ -348,6 +352,19 @@ try {
     'Con la pila, las herramientas de la nota siguen en su ⋮, la pila sigue a la nota sin líneas vacías y la tarjeta conserva su altura: ' + JSON.stringify(longNote));
   assert.ok(briefNote.first === 'Enfermería' && briefNote.height > 150 && briefNote.shown >= 2 && Math.abs(briefNote.card - briefNote.alerts) <= 1,
     'Con una nota breve, la pila llena la tarjeta, que termina donde terminan Alertas, y empieza por la última de enfermería (DEC-023): ' + JSON.stringify(briefNote));
+  const minimum = await page.evaluate(async () => {
+    const clear = [...document.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root:first-child, #shiftChangeObservation .MuiCardContent-root > .MuiBox-root:first-child')];
+    const saved = clear.map(list => [...list.childNodes]);
+    const paint = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    clear.forEach(list => list.replaceChildren());
+    document.dispatchEvent(new Event('fixture-refresh')); await paint();
+    const card = document.querySelector('#evolution');
+    const height = card.getBoundingClientRect().height;
+    clear.forEach((list,i) => list.replaceChildren(...saved[i]));
+    document.dispatchEvent(new Event('fixture-refresh')); await paint();
+    return height;
+  });
+  assert.ok(minimum >= 288, 'La pila de Evolución conserva su mínimo con ambas listas vacías (DEC-058): ' + minimum);
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
   const preview = page.locator('#evolution [data-hhr-evolution-block] > .MuiTypography-caption');
   const current = notes[14].find(note => note.id === '41');

@@ -578,6 +578,26 @@ try {
     await assertQuality(page, 'Confirmación de Eloísa', assert, '#confirm .MuiDialog-paper');
     await page.evaluate(() => document.getElementById('form').remove());
     await page.screenshot({path:path.join(directory, '1440-confirmacion.png')});
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('.MuiModal-root')) el.remove();
+      const pair = (label, value) => `<div class="MuiStack-root"><p>${label}:</p><p>${value}</p></div>`;
+      const group = (name, rows) => `<h6 class="MuiTypography-root">${name}</h6>` + rows.map(args => pair(...args)).join('');
+      document.body.insertAdjacentHTML('beforeend', `<div class="MuiModal-root"><div class="MuiDialog-paper" role="dialog">
+        <button class="MuiIconButton-root" aria-label="close">×</button><div class="MuiDialogContent-root">` +
+        group('Información General', [['Nombre','Paciente de prueba'],['Pasaporte','TEST-7']]) +
+        group('Información de contacto', [['Teléfono fijo','Sin información']]) +
+        group('Información de hospitalización', [['Diagnóstico','Diagnóstico ficticio para verificar el ajuste de una línea larga']]) +
+        '</div></div></div>');
+    });
+    const info = page.getByRole('dialog', {name:'Datos del paciente'});
+    await info.waitFor();
+    assert.equal(await info.locator('[data-hhr-detail-row]').count(), 4);
+    const grid = await info.locator('[data-hhr-detail-row]').evaluateAll(rows => rows.map(row =>
+      [getComputedStyle(row).display, Math.round(row.lastElementChild.getBoundingClientRect().left)]));
+    assert.ok(grid.every(([display, x]) => display === 'grid' && x === grid[0][1]));
+    await info.getByRole('button',{name:'Cerrar datos del paciente'}).focus();
+    assert.equal(await info.getByRole('heading').count(), 3);
+    await info.screenshot({path:path.join(directory,'datos-del-paciente.png')});
     await page.close();
   }
 } finally {

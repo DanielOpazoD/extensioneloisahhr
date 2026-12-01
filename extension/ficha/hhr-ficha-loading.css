@@ -38,7 +38,10 @@
     /* Its content takes the room the card keeps, where the shape of what comes is drawn. */
     display:flex; flex-direction:column;
     > .MuiCardContent-root { flex:1 1 auto; }
-    [data-hhr-round="note"] & { min-block-size:calc(var(--hhr-ficha-note-lines) * 1.45 * var(--hhr-ficha-text-body) + 2.9375rem) !important; border-inline-start:3px solid var(--hhr-ficha-line); }
+    [data-hhr-round="note"] & {
+      min-block-size:max(var(--hhr-ficha-note-min),var(--hhr-ficha-note-lines) * 1.45 * var(--hhr-ficha-text-body) + 2.9375rem) !important;
+      border-inline-start:3px solid var(--hhr-ficha-line);
+    }
     /* A note is lines of text, as far down as its room; the signs, two rows of short values. */
     [data-hhr-round="note"] & > .MuiCardContent-root {
       --hhr-skeleton-lines:repeating-linear-gradient(to bottom, var(--hhr-ficha-line-soft) 0 8px, transparent 8px 19px);

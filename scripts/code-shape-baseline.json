@@ -153,7 +153,7 @@
   "has": 15
  },
  "ficha/hhr-ficha-loading.css": {
-  "wide": 3,
+  "wide": 2,
   "important": 8,
   "has": 11
  },
@@ -196,9 +196,9 @@
   "wide": 2
  },
  "ficha/hhr-ficha-themes.css": {
-  "wide": 29,
-  "lines": 947,
-  "important": 179,
+  "wide": 28,
+  "lines": 931,
+  "important": 177,
   "has": 58
  },
  "ficha/hhr-ficha-tokens.css": {

@@ -378,7 +378,7 @@
   }
 }
 
-/* «Mostrar suspendidos» is one icon wherever a section offers it: the owner asked for it in place of the
+/* «Mostrar suspendidos» follows its native checkbox with an eye icon wherever a section offers it: the owner asked for it in place of the
    switch and its words. It is Eloísa's own checkbox, in its place: the icon covers it, takes its click and
    its focus, and reads pressed while the suspended ones are shown. Its words stay as its name. */
 @media screen {
@@ -389,8 +389,7 @@
     :is(.MuiFormControlLabel-label,.MuiTypography-root) { inline-size:0; overflow:hidden; font-size:0 !important; line-height:0 !important; }
     /* The switch keeps its place in the line, as large as the icon. Its track and its thumb are not drawn;
        its checkbox is, as the surface of the icon: it shows the keyboard focus and reads pressed by itself.
-       No rule here looks into the label with :has(): one that did changed the order in which Chrome hands
-       the Tab key through the round (measured 26-11-2026). */
+       Its mask changes with the native :checked state, including after a re-render. */
     .MuiSwitch-root { position:relative; flex:none; inline-size:100% !important; block-size:100% !important; margin:0 !important; padding:0 !important; zoom:1; }
     .MuiSwitch-root > :not(.MuiSwitch-switchBase,.PrivateSwitchBase-root) { opacity:0; }
     .MuiSwitch-root > :is(.MuiSwitch-switchBase,.PrivateSwitchBase-root) {
@@ -404,12 +403,16 @@
         @media (forced-colors:active) { &:checked { outline:2px solid Highlight; } }
       }
     }
-    &::before { content:''; position:absolute; inset:0; z-index:1; margin:auto; inline-size:16px; block-size:16px; background:currentColor; mask:var(--hhr-filter-icon, var(--hhr-icon-suspended)) center / contain no-repeat; pointer-events:none; }
-    &[data-hhr-plan-filter="hidden"] { --hhr-filter-icon:var(--hhr-icon-hidden); }
+    .MuiSwitch-root > :is(.MuiSwitch-switchBase,.PrivateSwitchBase-root) > input {
+      background:currentColor; color:inherit; mask:var(--hhr-filter-closed,var(--hhr-icon-eye-off)) center / 16px no-repeat;
+      &:checked { background:currentColor; mask-image:var(--hhr-icon-eye); }
+    }
+    &[data-hhr-plan-filter="hidden"] { --hhr-filter-closed:var(--hhr-icon-eye); }
+    &:focus-within { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
-    @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
+    @media (forced-colors:active) { input { forced-color-adjust:none; color:ButtonText; } }
     /* On the line of a section without records it is as high as that line. */
-    [data-hhr-reading="status-card"] & { inline-size:20px; block-size:20px; &::before { inline-size:14px; block-size:14px; } }
+    [data-hhr-reading="status-card"] & { inline-size:20px; block-size:20px; input { mask-size:14px; } }
   }
   /* «Imprimir selección» of the exam requests is not drawn, nor the line that only held it. */
   html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection :is([data-hhr-print-selection], .MuiBox-root:has(> [data-hhr-print-selection]:only-child)) { display:none !important; }
@@ -626,25 +629,10 @@
 
 /* The frame is named twice in the selectors below, for their weight: they once waited for the line of
    section links before the round, and must still win over the columns of the round. */
-/* The daily date and its print action stay in view while the summary scrolls: the row has no line
-   of its own. It rides at the end of the line of tabs, beside the floating Centro HHR bar. Should
-   that line have no room, it rides on the section links: they scroll under it and the last of them
-   still stops clear of it. */
-@media screen and (min-width:1100px) {
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round] > .MuiGrid-item[data-hhr-round="before"][data-hhr-ficha-dock] {
-    position:fixed; z-index:26;
-    /* An out-of-flow item would otherwise be the last stop of the round for the Tab key. */
-    reading-order:-1;
-    inset-block-start:var(--hhr-dock-top); inset-inline-end:var(--hhr-dock-right);
-    box-sizing:border-box; block-size:var(--hhr-dock-height); min-height:0 !important;
-    inline-size:max-content; max-inline-size:none;
-    display:flex; align-items:center; justify-content:flex-end; gap:8px;
-    /* On the line of tabs it takes that line's surface and paints above it. */
-    margin:0; padding:0 6px 0 10px !important; background:transparent;
-    z-index:var(--hhr-dock-layer,26);
-    > [data-hhr-update-label] { margin:0; white-space:nowrap; }
-    > :not([data-hhr-update-label]) { display:inline-flex; align-items:center; gap:6px; }
-  }
+/* The native reports leave the summary while their compact menu is available. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] main :is([data-hhr-daily-report="closed"],[data-hhr-orders-report]) { display:none !important; }
+  [data-hhr-daily-report="open"] { scroll-margin-block-start:8rem; }
 }
 /* The daily form at the height of a line of text, on the section line or in its own row: also in a narrow
    window, where it opens the column (27-11-2026; it was Eloísa's large field there). */
@@ -670,10 +658,6 @@
       font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
     }
     .MuiOutlinedInput-notchedOutline legend { max-inline-size:0 !important; }
-    /* Docked on a line without room for the name, the field keeps it for a screen reader only. */
-    &[data-hhr-ficha-dock="short"] .MuiInputLabel-root {
-      position:absolute !important; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%);
-    }
     :is(form,.MuiStack-root) { align-items:center; gap:6px; }
     form { margin:0; }
     .MuiInputBase-root { block-size:var(--hhr-ficha-control); min-height:0; font-size:var(--hhr-ficha-text-body); }

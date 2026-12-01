@@ -219,7 +219,7 @@ it('mantiene los interruptores de cada alerta con el mismo foco, orden y estado'
   expect(main.querySelector('input:disabled').checked).toBe(false);
   expect(visit.checked).toBe(true);
   expect(visit.closest('label').hasAttribute('data-hhr-reading-toggle')).toBe(true);
-  // The owner asked for the summary without «Gestión de Visitas»: it is marked to be left out of sight.
+  // The marker identifies the native visits switch next to «No reanimación».
   expect([...main.querySelectorAll('[data-hhr-visits-toggle]')].map(label => label.textContent)).toEqual(['Gestión de Visitas']);
   labels.clear();
   expect(main.querySelector('[data-hhr-reading-toggle="alert"]')).toBeNull();
@@ -247,9 +247,9 @@ it('distingue los destinos nativos, conserva borradores y restaura las etiquetas
   expect(handoff.getAttribute('aria-label')).toBe('Observación de entrega');
   expect(handoff.placeholder).toBe('Escribir entrega…');
   expect(main.querySelector('button:disabled').getAttribute('aria-label')).toBe('Agregar a entrega');
-  expect(field.getAttribute('aria-label')).toBe('Nueva alerta');
+  expect(field.getAttribute('aria-label')).toBe('Observación de visita');
   expect(field.hasAttribute('aria-labelledby')).toBe(false);
-  expect(button.getAttribute('aria-label')).toBe('Agregar alerta');
+  expect(button.getAttribute('aria-label')).toBe('Agregar observación de visita');
   expect(main.querySelector('[data-hhr-entry-prompt]').contains(field)).toBe(true);
   expect(main.querySelectorAll('[data-hhr-resuscitation-toggle]')).toHaveLength(1);
   expect(main.querySelector('dialog button').hasAttribute('aria-label')).toBe(false);

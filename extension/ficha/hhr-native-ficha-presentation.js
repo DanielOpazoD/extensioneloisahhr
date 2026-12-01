@@ -6,7 +6,8 @@
   const SECTIONS = globalThis.HhrEloisaSections;
   const css = `
     [data-hhr-ficha-primary] {
-      padding:2px 12px !important; min-height:40px !important; box-sizing:border-box; background:#fff; border-bottom:1px solid #dce5e2;
+      padding:2px var(--hhr-reports-space,12px) 2px 12px !important; min-height:40px !important; box-sizing:border-box;
+      background:#fff; border-bottom:1px solid #dce5e2;
     }
     [data-hhr-ficha-primary] [role="tab"] {
       min-height:34px !important; min-width:0 !important; padding:4px 12px !important; border:0; border-radius:7px; font-size:13px;
@@ -234,7 +235,7 @@
     }
     @media print { .hhr-ficha-vitals { display:none; } }
     @media(max-width:600px) {
-      [data-hhr-ficha-primary] { padding:2px 4px !important; }
+      [data-hhr-ficha-primary] { padding:2px var(--hhr-reports-space,4px) 2px 4px !important; }
       [data-hhr-ficha-primary] [role="tab"] { padding:4px 9px !important; font-size:12px; }
     }
   `;
@@ -251,8 +252,7 @@
     const links = new Map();
     let primary = null, row = null, slot = null, style = null;
     let lastTarget = null, frame = 0, disposed = false;
-    // The native date and print row, while it rides on the line of tabs or on the section links.
-    let dailyRow = null, docked = false, tabsChecked = false, tabsCovered = false;
+    const reports = globalThis.HhrFichaDailyReports?.create(() => round.repack());
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     let noteEncounter = null, noteDisclosure = null, keepNoteFolded = false;
     const noteReader = globalThis.HhrFichaNoteReader.create();
@@ -350,97 +350,11 @@
       resizeObserver?.disconnect();
       links.forEach((item, element) => removeLink(element, item));
       [...marked.keys()].forEach(unmark);
-      undock();
-      dailyRow = null;
+      reports?.clear();
       if (row) ['top', 'left', 'width'].forEach(key => row.style.removeProperty('--hhr-section-' + key));
       slot?.style.removeProperty('--hhr-section-height');
       primary = null; row = null; slot = null; lastTarget = null;
     };
-    const dockProperties = ['--hhr-dock-top', '--hhr-dock-right', '--hhr-dock-height', '--hhr-dock-layer'];
-    function undock() {
-      if (!docked) return;
-      docked = false;
-      for (const name of ['data-hhr-ficha-dock', 'data-hhr-ficha-dock-line']) dailyRow?.removeAttribute(name);
-      for (const name of dockProperties) dailyRow?.style.removeProperty(name);
-    }
-    // Only the recognized daily row: a byline and the form «Resumen diario paciente» with its date
-    // field and «Imprimir». Eloísa adds a calendar button inside the field and a second print icon.
-    function findDailyRow(main) {
-      const item = main.querySelector('[data-hhr-round="frame"]')?.firstElementChild;
-      if (!item?.matches('.MuiGrid-item[data-hhr-round="before"]') || !item.querySelector(':scope > [data-hhr-update-label]')) return null;
-      const controls = [...item.querySelectorAll('input,select,textarea,button,a[href],[role="button"],[contenteditable]')];
-      const fields = controls.filter(el => el.matches('input')), buttons = controls.filter(el => el.matches('button'));
-      const field = fields[0];
-      const named = normalize([field?.getAttribute('aria-label'), ...Array.from(field?.labels || [], label => label.textContent)].join(' '));
-      if (fields.length !== 1 || !field.form || !field.matches('input[type="date"],input[type="text"],input:not([type])') ||
-          controls.length !== 1 + buttons.length || buttons.length < 1 || buttons.length > 3 || !/resumen diario/.test(named) ||
-          !buttons.some(button => button.form === field.form && normalize(button.textContent) === 'imprimir') ||
-          item.querySelector('table,img,.MuiCard-root,[aria-live],[role="alert"],[role="status"]')) return null;
-      return item;
-    }
-    // On a desktop the daily row has no line of its own. It rides at the end of the line of tabs, beside
-    // the floating Centro HHR bar. Where that line scrolls away, or would paint over it, the row keeps
-    // its native place: the section links it once rode on are not shown with the round.
-    function positionDailyRow() {
-      const fits = () => {
-        if (!dailyRow?.isConnected || !desktop?.matches || tabsCovered) return null;
-        const parts = [...dailyRow.children].filter(el => el.getClientRects().length);
-        if (!parts.length) return null;
-        const width = parts.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0) + 8 * (parts.length - 1);
-        // The name of the field is read before it while the line has room. Short of it, the row docks
-        // without the name rather than give up the line: the field keeps it for a screen reader.
-        const name = dailyRow.querySelector('form .MuiInputLabel-root');
-        const named = name && dailyRow.getAttribute('data-hhr-ficha-dock') !== 'short';
-        const nameWidth = name ? (named ? name.getBoundingClientRect().width : name.scrollWidth) + 6 : 0;
-        const whole = named || !name ? width : width + nameWidth;
-        // The column of the ficha: the row ends where its cards end. Eloísa draws the line of section
-        // links after the round, so the column is read from what holds the round.
-        const column = (slot?.isConnected ? slot : dailyRow.parentElement.parentElement).getBoundingClientRect();
-        // The floating Centro HHR bar hangs over the end of the line. Stop short of it.
-        const bar = document.getElementById('hhr-clinical-operations-bar');
-        const cover = bar?.getClientRects().length ? bar.getBoundingClientRect() : null;
-        const limit = cover && cover.left < column.right && cover.right > column.left ? Math.min(column.right, cover.left - 10) : column.right;
-        // Only a line of tabs that stays in view: one that scrolls away would take the date with it.
-        const strip = primary?.isConnected ? primary.closest('.MuiAppBar-root') || primary : null;
-        const head = strip && /^(fixed|sticky)$/.test(getComputedStyle(strip).position) ? strip : null;
-        const tabs = head ? [...primary.querySelectorAll('[role="tab"]')].filter(el => el.getClientRects().length) : [];
-        if (!tabs.length) return null;
-        const box = head.getBoundingClientRect(), end = Math.max(...tabs.map(tab => tab.getBoundingClientRect().right));
-        const short = Boolean(name) && end + 28 + whole > limit;
-        const taken = short ? whole - nameWidth : whole;
-        if (end + 28 + taken > limit || box.height < 30) return null;
-        const layer = Number.parseInt(getComputedStyle(head).zIndex, 10);
-        return {box, limit, short, head, layer:Number.isFinite(layer) ? layer + 1 : null};
-      };
-      const room = fits();
-      if (!room) {
-        // Give the row its line back before the next paint.
-        if (docked) { undock(); round.repack(); }
-        return;
-      }
-      const set = (element, name, value) => {
-        if (value === null) element.style.removeProperty(name);
-        else if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
-      };
-      const attr = (element, name, value) => { if (element.getAttribute(name) !== value) element.setAttribute(name, value); };
-      set(dailyRow, '--hhr-dock-top', room.box.top + 'px');
-      set(dailyRow, '--hhr-dock-right', Math.max(0, document.documentElement.clientWidth - room.limit) + 'px');
-      set(dailyRow, '--hhr-dock-height', room.box.height + 'px');
-      set(dailyRow, '--hhr-dock-layer', room.layer ? String(room.layer) : null);
-      attr(dailyRow, 'data-hhr-ficha-dock-line', 'tabs');
-      attr(dailyRow, 'data-hhr-ficha-dock', room.short ? 'short' : '');
-      const settled = docked;
-      docked = true;
-      // The round no longer has a leading line of its own.
-      if (!settled) round.repack();
-      // Eloísa could give the line of tabs a layer of its own. If that line paints over the date, the
-      // row leaves it for good: it is checked once, and never while a dialog covers the page.
-      if (tabsChecked || document.querySelector('[role="dialog"],.MuiBackdrop-root')) return;
-      tabsChecked = true;
-      const field = dailyRow.querySelector('form input'), spot = field?.getBoundingClientRect();
-      const top = spot && document.elementFromPoint(spot.left + spot.width / 2, spot.top + spot.height / 2);
-      if (top && !dailyRow.contains(top) && room.head.contains(top)) { tabsCovered = true; positionDailyRow(); }
-    }
     const positionRow = () => {
       const bounds = slot.getBoundingClientRect();
       const header = primary.closest('.MuiAppBar-root') || primary;
@@ -458,7 +372,7 @@
       const tabsBottom = rail ? positionRow() : (primary.closest('.MuiAppBar-root') || primary).getBoundingClientRect().bottom;
       actions?.placeNewEvolution(tabsBottom);
       round.placeTableHeads(tabsBottom);
-      positionDailyRow();
+      reports?.place();
       if (!rail) return;
       const boundary = row.getBoundingClientRect().bottom + 14;
       const targets = [...links.entries()].flatMap(([element, item]) => {
@@ -549,9 +463,12 @@
       surfaces.refresh(main, theme === 'compact');
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
-      const noteWithFooter = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
-      if (noteWithFooter) resizeObserver?.observe(noteWithFooter);
+      const noteWithShortcut = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
+      if (noteWithShortcut) resizeObserver?.observe(noteWithShortcut);
       labels.refresh(compact, encounterId);
+      reports?.refresh(compact, primary, encounterId);
+      const operations = compact && document.getElementById('hhr-clinical-operations-bar');
+      if (operations) resizeObserver?.observe(operations);
       const disclosure = compact?.querySelector('#evolution [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
       const readableDisclosure = disclosure?.getClientRects().length &&
         !disclosure.closest('form,dialog,[role=dialog],main [inert],[hidden],main [aria-hidden=true]') &&
@@ -577,21 +494,12 @@
           element.closest('.MuiGrid-container')?.parentElement?.nextElementSibling?.matches('[data-hhr-round="frame"]')));
       const nextRow = caption?.closest('.MuiGrid-container');
       if (row && row !== nextRow) {
-        undock(); dailyRow = null;
         links.forEach((item, element) => removeLink(element, item));
         unmark(row); unmark(slot);
         ['top', 'left', 'width'].forEach(key => row.style.removeProperty('--hhr-section-' + key));
         slot?.style.removeProperty('--hhr-section-height'); lastTarget = null;
       }
       row = nextRow || null; slot = row?.parentElement || null;
-      // The daily row belongs to the round, which is laid out while the ficha still loads: it does not
-      // wait for the line of section links.
-      const nextDaily = compact ? findDailyRow(compact) : null;
-      if (nextDaily !== dailyRow) { undock(); dailyRow = nextDaily; tabsChecked = tabsCovered = false; }
-      // Collapsing or expanding the floating bar changes the room on this line.
-      const floating = dailyRow && document.getElementById('hhr-clinical-operations-bar');
-      if (floating) resizeObserver?.observe(floating);
-      if (dailyRow) resizeObserver?.observe(dailyRow.parentElement);
       if (!row || !slot) {
         summaryDensity.refresh(encounterId, null, isSummary);
         cancelAnimationFrame(frame);

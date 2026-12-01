@@ -258,7 +258,7 @@ it('pairs two empty requests on the last line, stacks the alerts under the hando
   }
 });
 
-it('does not reserve a line of the round for a leading row docked on the section links', () => {
+it('does not reserve a line of the round for a daily report hidden behind the reports menu', () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
   vi.spyOn(Element.prototype,'getClientRects').mockReturnValue([{width:10,height:10}]);
@@ -271,14 +271,14 @@ it('does not reserve a line of the round for a leading row docked on the section
     desktop.refresh(main);
     expect(daily.dataset.hhrRound).toBe('before');
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('2');
-    // The caller docks or releases the row and needs the lines right before the next paint.
-    daily.setAttribute('data-hhr-ficha-dock','');
+    // The menu hides the original row and reveals it again to choose a date.
+    const rects = vi.spyOn(daily, 'getClientRects').mockReturnValue([]);
     desktop.repack();
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('1');
-    daily.removeAttribute('data-hhr-ficha-dock');
+    rects.mockReturnValue([{width:10,height:10}]);
     desktop.repack();
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('2');
-    daily.setAttribute('data-hhr-ficha-dock','');
+    rects.mockReturnValue([]);
     desktop.clear();
     desktop.refresh(main);
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('1');

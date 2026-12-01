@@ -164,7 +164,7 @@ export const summaryAlerts = [
   ['Enfermera(o) Elena  Ejemplo Prueba', 'Evaluación de riesgo de prueba 12/04 ---- repetir la evaluación de la simulación con su pauta de seguimiento completa.', '3 días'],
 ];
 const alerts = list => section('alertEntrySection', 'alertEntries', 'Alertas', `<div class="MuiBox-root alerts-list">${list.map(alertRow).join('')}</div>
-  <form class="MuiStack-root" onsubmit="return false">${toggle('No reanimación')}${toggle('Gestión de Visitas', true)}
+  <form class="MuiStack-root" onsubmit="return false">${toggle('No reanimación')}${toggle('Gestión de Visitas')}
     <div class="MuiStack-root"><div class="MuiBox-root">${textField('Observaciones', 'fixture-alert')}</div>
     <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained Mui-disabled" disabled>Agregar</button></div></form>`);
 
@@ -289,6 +289,7 @@ const floatingBar = `<div id="hhr-clinical-operations-bar" aria-hidden="true"><s
   #hhr-clinical-operations-bar i{flex:none;width:26px;height:24px;border-radius:8px;background:#e3efec}#hhr-clinical-operations-bar i:first-of-type{background:#2f8f84}
   #hhr-clinical-operations-bar b{flex:1;height:10px;border-radius:5px;background:#e3e9e7}
   @media(max-width:1280px){#hhr-clinical-operations-bar{width:250px}#hhr-clinical-operations-bar b{display:none}}
+@media(max-width:560px){#hhr-clinical-operations-bar{top:auto;bottom:16px;left:16px;right:auto}}
 </style><i></i><i></i><i></i><i></i><i></i><b></b><i></i></div>`;
 
 /** The page. `alertList` and `diagnoses` replace the default lists (an empty array is an empty card);

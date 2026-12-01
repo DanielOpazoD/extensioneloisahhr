@@ -1,0 +1,38 @@
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-report-tabs] {
+    .MuiTabs-scroller, > [role="tablist"], > div:only-child:not(.MuiTabs-scroller) {
+      min-inline-size:0; max-inline-size:100%; overflow-x:auto; scrollbar-width:none;
+    }
+    [role="tab"] { flex-shrink:0; white-space:nowrap; }
+  }
+  #hhr-daily-reports {
+    position:fixed; z-index:1201;
+    inline-size:32px; block-size:28px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-button-radius);
+    background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); padding:0; cursor:pointer;
+    font:600 .75rem/1 var(--hhr-ficha-sans); letter-spacing:.08em;
+    &:is(:hover,[aria-expanded="true"]) { background:var(--hhr-ficha-action-hover); }
+  }
+  #hhr-daily-reports-menu {
+    position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:4px;
+    inline-size:min(16rem,calc(100vw - 12px)); border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    color:var(--hhr-ficha-ink); background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    top:var(--hhr-reports-top); left:var(--hhr-reports-left);
+    @supports (top:anchor(bottom)) {
+      top:calc(anchor(bottom) + 4px); left:clamp(6px,anchor(left),100vw - 16rem - 6px);
+    }
+    button {
+      display:block; box-sizing:border-box; inline-size:100%; min-block-size:36px; border:0; border-radius:var(--hhr-ficha-radius-small);
+      padding:6px 10px; text-align:start; background:transparent; color:inherit; cursor:pointer;
+      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      &:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+      &:disabled { color:var(--hhr-ficha-muted); cursor:default; }
+    }
+  }
+  #hhr-daily-reports:focus-visible, #hhr-daily-reports-menu button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+  :is(#hhr-daily-reports,#hhr-daily-reports-menu button)[hidden], html[data-hhr-summary-actions-cover] #hhr-daily-reports { display:none; }
+  @media (pointer:coarse) {
+    #hhr-daily-reports { inline-size:44px; min-block-size:36px; }
+    #hhr-daily-reports-menu button { min-block-size:44px; }
+  }
+}
+@media print { #hhr-daily-reports, #hhr-daily-reports-menu { display:none; } }

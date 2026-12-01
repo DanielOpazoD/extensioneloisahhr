@@ -106,3 +106,35 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
     > :last-child:not([data-hhr-bar="patient"]) { grid-column:1 / -1; justify-self:end; min-inline-size:0; }
   }
 }
+
+/* The read-only details opened by the chevron in Eloísa's header. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-patient-details] {
+    position:relative; inline-size:min(30rem,calc(100vw - 1.5rem)); max-inline-size:none; max-block-size:calc(100dvh - 2rem);
+    margin:12px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    color:var(--hhr-ficha-ink); background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    > button {
+      position:absolute; z-index:1; inset:8px 8px auto auto; inline-size:32px; block-size:32px; color:var(--hhr-ficha-action);
+      background:var(--hhr-ficha-surface); border-radius:50%;
+      &:hover { background:var(--hhr-ficha-action-hover); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
+      svg { inline-size:18px; block-size:18px; }
+    }
+    .MuiDialogContent-root {
+      padding:16px 18px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+      > h6 {
+        margin:12px 0 5px; padding-block-start:10px; border-block-start:1px solid var(--hhr-ficha-line);
+        color:var(--hhr-ficha-action); font:600 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      }
+      > h6:first-child {
+        margin-block-start:0; padding:0 32px 0 0; border:0;
+        color:var(--hhr-ficha-ink); font-size:1rem;
+      }
+    }
+    [data-hhr-detail-row] {
+      display:grid; grid-template-columns:minmax(6rem,35%) minmax(0,1fr); gap:8px; align-items:baseline; padding-block:2px;
+      > * { min-inline-size:0; margin:0; overflow-wrap:anywhere; color:var(--hhr-ficha-ink); font:400 .8125rem/1.4 var(--hhr-ficha-sans); }
+      > :first-child { color:var(--hhr-ficha-muted); }
+    }
+  }
+}

@@ -256,6 +256,14 @@ export async function captureDesktopRound(page, directory, width, verifyLayout, 
   assert.equal(await noResuscitation.isChecked(),true);
   await noResuscitation.press('Tab');
   assert.ok(await visits.evaluate(el => el === document.activeElement));
+  // DEC-056: enabling visits opens the observation even while its native submit is disabled.
+  await visits.press('Space');
+  assert.ok(await visits.isChecked());
+  const observation = alerts.getByRole('textbox',{name:'Observación de visita'});
+  await observation.waitFor();
+  assert.ok(await observation.evaluate(el => el === document.activeElement));
+  await visits.focus();
+  assert.ok(await observation.isVisible());
   await visits.press('Space');
   assert.equal(await visits.isChecked(), false);
   assert.equal(await noResuscitation.isChecked(), true);
@@ -270,6 +278,10 @@ export async function captureDesktopRound(page, directory, width, verifyLayout, 
   assert.equal(await alertText.evaluate(el => el === document.activeElement),true);
   await alertText.fill('Aviso de prueba');
   assert.equal(await alertText.inputValue(),'Aviso de prueba');
+  await visits.press('Space');
+  assert.equal(await observation.inputValue(),'Aviso de prueba');
+  await visits.press('Space');
+  assert.equal(await alerts.getByRole('textbox', {name:'Nueva alerta'}).inputValue(),'Aviso de prueba');
   assert.equal(await handoff.inputValue(),draft);
   if (reading && verifyLayout) {
     for (const [field, expected] of [[handoff,draft],[alertText,'Aviso de prueba']]) {
@@ -345,9 +357,7 @@ async function checkFocusedEntryRefresh(page) {
   assert.ok(await open.isVisible());
 }
 
-// With the round laid out the line of section links is not shown, as the owner asked. The daily date and
-// its print action ride on the line of tabs where that line stays in view. In this page it scrolls away
-// with the summary, so the row keeps its native place over the note, without the byline it repeats.
+// Daily reports stay behind the menu beside the tabs until the native date and print action are requested.
 async function checkDailyRow(page) {
   const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   const refresh = async () => {
@@ -362,7 +372,6 @@ async function checkDailyRow(page) {
     const reachable = el => { const {left,top,width,height} = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(left + width / 2, top + height / 2)); };
     return {
       links:document.querySelector('[data-hhr-ficha-sections]').getClientRects().length, slot:box(document.querySelector('[data-hhr-ficha-section-slot]')).height,
-      docked:row.hasAttribute('data-hhr-ficha-dock'), position:getComputedStyle(row).position, row:box(row), stamp:box(row.querySelector('[data-hhr-update-label]')),
       date:box(date), print:box(print), reachable:reachable(date) && reachable(print), note:box(document.querySelector('#evolution')),
     };
   });
@@ -370,15 +379,19 @@ async function checkDailyRow(page) {
   await refresh();
   const shown = await measure();
   assert.ok(shown.links === 0 && shown.slot === 0, 'Con la ronda, la línea de enlaces de sección no se muestra ni deja su hueco');
-  assert.ok(!shown.docked && shown.position !== 'fixed' && shown.note.top >= shown.row.bottom - 1 && shown.reachable,
-    'Donde la línea de pestañas se desplaza con la ficha, la fila diaria conserva su lugar sobre la nota: ' + JSON.stringify(shown));
-  assert.ok(shown.stamp.width <= 1 && shown.date.width > 80 && shown.print.width > 30 && shown.print.left >= shown.date.right,
-    'La firma repetida de la nota no se muestra junto a la fecha, e «Imprimir» sigue a la fecha sin taparla');
-
+  assert.equal(shown.date.width, 0, 'La fecha solo aparece al pedir el resumen diario');
+  const reports = page.getByRole('button', {name:'Informes del día'});
+  await reports.click();
+  await page.getByRole('menuitem', {name:'Resumen diario del paciente'}).click();
+  const opened = await measure();
+  assert.ok(opened.date.width > 80 && opened.print.width > 30 && opened.print.left >= opened.date.right && opened.reachable,
+    'El informe reúne el selector de fecha y su acción nativa de impresión');
+  await page.keyboard.press('Escape');
+  assert.ok(await reports.evaluate(el => el === document.activeElement));
   // Leaving the compact view returns the row, the links, their styles and every «once» mark to Eloísa.
   const leftovers = () => page.evaluate(() => ({
-    marks:document.querySelectorAll('[data-hhr-ficha-dock],[data-hhr-ficha-docked],[data-hhr-vital-shared],[data-hhr-update-repeat],[data-hhr-actions-heading]').length,
-    styles:document.querySelectorAll('[style*="--hhr-dock"]').length, position:getComputedStyle(document.querySelector('.toolbar')).position,
+    marks:document.querySelectorAll('[data-hhr-daily-report],[data-hhr-orders-report],#hhr-daily-reports,[data-hhr-vital-shared],[data-hhr-update-repeat],[data-hhr-actions-heading]').length,
+    styles:document.querySelectorAll('[style*="--hhr-reports-space"]').length, position:getComputedStyle(document.querySelector('.toolbar')).position,
   }));
   assert.ok((await leftovers()).marks > 3, 'La vista compacta deja sus marcas mientras está activa');
   await page.evaluate(() => { document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})); });
@@ -388,11 +401,10 @@ async function checkDailyRow(page) {
   await refresh();
   const again = await measure();
   assert.ok(again.links === 0 && Math.abs(again.note.top - shown.note.top) < 1, 'Al volver a la vista compacta, la ficha queda igual');
-  return false;
 }
 
 async function checkReadingRound(page, directory, width, verifyLayout) {
-  const dailyDocked = verifyLayout && await checkDailyRow(page, width);
+  if (verifyLayout) await checkDailyRow(page);
   const rail = page.locator('[data-hhr-ficha-sections]');
   // With the round laid out, the section links are not shown. Without it, they keep their line.
   const railShown = await rail.evaluate(el => el.getClientRects().length > 0);
@@ -461,12 +473,6 @@ async function checkReadingRound(page, directory, width, verifyLayout) {
   assert.equal(vitals.pam,'PAM:87');
   // Every section without records is read under «Sin datos»: nothing folds them and nothing unfolds them.
   assert.equal(await page.getByRole('button',{name:/vacías/i}).count(), 0, 'No queda un botón para ver u ocultar secciones vacías');
-  if (verifyLayout && railShown) {
-    // Docked or in its native place, the date is the next stop after the section links.
-    await rail.locator('[data-hhr-ficha-link]:visible').last().press('Tab');
-    assert.ok(await page.getByLabel('Resumen diario paciente').evaluate(el => el === document.activeElement),
-      'Después de los enlaces, Tab llega a la fecha del resumen' + (dailyDocked ? ' acoplada en la misma línea' : ''));
-  }
   if (railShown) {
     const navOrders = rail.getByRole('link',{name:'Órdenes de atención'});
     await navOrders.press('Enter');

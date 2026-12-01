@@ -134,22 +134,16 @@ const read = page => page.evaluate(() => {
         rights:[...new Set(cards.map(card => Math.round(innerWidth - card.getBoundingClientRect().right)))].sort((a, b) => a - b),
         gaps:peers.slice(1).map((card, at) => Math.round(box(card).top - box(peers[at]).bottom)),
         edges:[...new Set(peers.map(card => Math.round(card.getBoundingClientRect().left) + '/' + Math.round(innerWidth - card.getBoundingClientRect().right)))],
-        // The daily row has no line of its own: where it rides and what a pointer finds on it. The section links are not shown.
-        dock:(row => row && (() => {
-          const place = row.getBoundingClientRect(), head = one('[role="tablist"]').closest('.MuiAppBar-root').getBoundingClientRect(), links = one('[data-hhr-ficha-sections]');
-          const bar = document.getElementById('hhr-clinical-operations-bar')?.getBoundingClientRect(), field = row.querySelector('form input').getBoundingClientRect();
-          const submit = row.querySelector('button[type="submit"]').getBoundingClientRect(), calendar = row.querySelector('.MuiInputAdornment-root button').getBoundingClientRect(), control = row.querySelector('.MuiInputBase-root').getBoundingClientRect();
-          return {line:row.getAttribute('data-hhr-ficha-dock-line'), short:row.getAttribute('data-hhr-ficha-dock') === 'short', position:getComputedStyle(row).position,
-            onTabs:place.top >= head.top - 1 && place.bottom <= head.bottom + 1,
-            afterTabs:Math.round(place.left - Math.max(...[...document.querySelectorAll('[role="tab"]')].map(tab => tab.getBoundingClientRect().right))), beforeBar:bar ? Math.round(bar.left - place.right) : null,
-            reachable:row.contains(document.elementFromPoint(field.left + field.width / 2, field.top + field.height / 2)),
-            links:Boolean(links.getClientRects().length), slot:Math.round(one('[data-hhr-ficha-section-slot]').getBoundingClientRect().height),
-            // The line the round starts on: the second while the row keeps the first.
-            lead:frame.style.getPropertyValue('--hhr-round-line'),
-            // The date is read whole in its field, with its calendar inside it and «Imprimir» after it.
-            date:[Math.round(field.width), row.querySelector('form input').scrollWidth <= row.querySelector('form input').clientWidth],
-            order:[calendar.left >= field.right - 1 && calendar.right <= control.right + 1, Math.round(submit.left - control.right)]};
-        })())(one('.frame > .daily')),
+        dock:(row => {
+          const button = one('#hhr-daily-reports'), last = [...document.querySelectorAll('[role="tab"]')].at(-1);
+          const place = button?.getBoundingClientRect(), head = last.getBoundingClientRect();
+          const bar = one('#hhr-clinical-operations-bar')?.getBoundingClientRect();
+          return {line:row.dataset.hhrDailyReport || null, lead:frame.style.getPropertyValue('--hhr-round-line'),
+            hidden:!row.getClientRects().length, onTabs:place && Math.abs(place.top + place.height/2 - head.top - head.height/2) < 3,
+            afterTabs:place && Math.round(place.left - head.right), beforeBar:place && bar && Math.round(bar.left - place.right),
+            reachable:place && button.contains(document.elementFromPoint(place.left + place.width/2,place.top + place.height/2)),
+            links:Boolean(one('[data-hhr-ficha-sections]').getClientRects().length), slot:Math.round(one('[data-hhr-ficha-section-slot]').getBoundingClientRect().height)};
+        })(one('.frame > .daily')),
         statusTitle:(title => getComputedStyle(title).fontSize + ' ' + getComputedStyle(title).fontWeight)(one('#ramEntry .MuiCardHeader-title')),
         families:[...new Set(texts.map(el => getComputedStyle(el).fontFamily.split(',')[0].trim()))],
         weights:[...new Set(texts.map(el => getComputedStyle(el).fontWeight))].sort(),
@@ -198,7 +192,7 @@ const read = page => page.evaluate(() => {
           void second; void track;
           // «Mostrar suspendidos» is drawn as an icon: its box, the room it leaves after the state, its words and its hint.
           const filter = one('#noPharmaEntry .MuiCardHeader-action label'), words = filter.querySelector('.MuiFormControlLabel-label, .MuiTypography-root') || filter.lastElementChild;
-          return {end:Math.round(card.right - label.right), gap:Math.round(label.left - message.right), box:[Math.round(label.width), Math.round(label.height)], icon:getComputedStyle(filter, '::before').maskImage !== 'none',
+          return {end:Math.round(card.right - label.right), gap:Math.round(label.left - message.right), box:[Math.round(label.width), Math.round(label.height)], icon:getComputedStyle(filter.querySelector('input')).maskImage !== 'none',
             words:Math.round(words.getBoundingClientRect().width), name:filter.textContent.trim(), hint:filter.title, head:(el => [Math.round(el.width), Math.round(el.height)])(freeLabel),
             freeEnd:Math.round(free.right - freeLabel.right), afterMessage:label.left > message.right,
             oneLine:Math.abs((label.top + label.bottom) / 2 - (message.top + message.bottom) / 2) < 6};
@@ -297,11 +291,11 @@ async function verifySummary(page, width, native, off, sans) {
     assert.ok(line.mark === 'status-card' && line.height <= 44 && line.title === look.statusTitle, `Una sección sin permiso es una línea breve, como RAM: ${id} ${JSON.stringify(line)}`);
   }
   // The owner asked for the summary without the line of section links, and for the daily row not to be a line of it.
-  // The row rides on the line of tabs, between them and the floating bar.
-  const {daily, group, dock} = look;
+  // The reports trigger sits between the last native tab and Centro HHR.
+  const {group, dock} = look;
   assert.ok(!dock.links && dock.slot === 0, 'La línea de enlaces de sección no se muestra ni deja su hueco: ' + JSON.stringify([dock.links, dock.slot]));
-  assert.ok(dock.line === 'tabs' && dock.position === 'fixed' && dock.onTabs && dock.afterTabs >= 12 && dock.beforeBar >= 8 && dock.reachable,
-    'La fila diaria va en la línea de pestañas, entre ellas y la barra flotante: ' + JSON.stringify(dock));
+  assert.ok(dock.line === 'closed' && dock.hidden && dock.onTabs && dock.afterTabs >= 2 && dock.beforeBar >= 8 && dock.reachable,
+    'Informes del día queda después de Alta y antes de Centro HHR (DEC-059): ' + JSON.stringify(dock));
   // Names, as the owner asked: a first name and a first surname for every professional, and the diagnosis without its hour.
   // Eloísa's own text, with the whole name, stays in the page.
   const naming = await page.evaluate(() => {
@@ -335,13 +329,7 @@ async function verifySummary(page, width, native, off, sans) {
       [...document.querySelectorAll('[data-hhr-round-tile]')].map(tile => [Math.round(tile.getBoundingClientRect().top), Math.round((tile.querySelector('.MuiCardHeader-title,[data-hhr-reading="empty-section-title"]') || tile).getBoundingClientRect().top), tile.getAttribute('data-hhr-round-tile')]))}));
   assert.ok(grouped.toggle === 0 && grouped.shown.every(Boolean), 'Toda sección vacía se lee bajo «Sin datos», sin botón que la pliegue: ' + JSON.stringify(grouped));
   // Eloísa gives the field 180 px: «Imprimir» was drawn over the date. Each control follows the one before.
-  assert.ok(dock.order[0] && dock.order[1] >= 4 && dock.order[1] <= 12, 'El calendario queda dentro del campo de fecha e «Imprimir» lo sigue sin taparlo: ' + dock.order);
-  assert.equal(dock.lead, '1', 'y el resumen empieza en la línea que la fila ocupaba');
-  assert.ok(dock.date[0] >= 100 && dock.date[0] <= 120 && dock.date[1], 'El campo de la fila diaria mide lo que una fecha y la muestra entera: ' + dock.date);
-  assert.ok(daily.byline.width <= 1 && daily.byline.height <= 1, 'La fila diaria no muestra quién actualizó el resumen');
-  if (dock.short) assert.ok(daily.name.width <= 1, 'Sin sitio para su nombre, el campo lo conserva solo para el lector de pantalla');
-  else assert.ok(!daily.clipped && daily.name.width > 100 && daily.name.right <= daily.field.left && Math.abs((daily.name.top + daily.name.bottom) / 2 - (daily.field.top + daily.field.bottom) / 2) <= 2,
-    'El nombre del campo del resumen diario se lee entero, antes del campo: ' + JSON.stringify(daily));
+  assert.equal(dock.lead, '1', 'El menú libera la fila del informe diario');
   // What has no records, or cannot be seen, closes the summary together: a heading and a short line for each section.
   // The owner asked for «Sin datos» in as few lines as can hold it: one group per state, its state said once,
   // then the names of its sections one after the other, wrapping under the first name.
@@ -494,13 +482,8 @@ async function verifySummary(page, width, native, off, sans) {
   // The cards under the round start and end on its edges.
   for (const card of [diagnosis.card, medication.card]) assert.ok(near(card.left, shown.note.left) && near(card.right, shown.alerts.right), 'Las tarjetas bajo la ronda comparten sus bordes');
 
-  // «Imprimir indicaciones» is an icon alone on a line. It rides on the heading of Fármacos, after the title.
-  assert.equal(print.position, 'absolute');
-  assert.ok(near((print.top + print.bottom) / 2, (medication.title.top + medication.title.bottom) / 2, 1) && near(print.left, medication.title.right + 14, 1) &&
-    print.right <= medication.actions.left - 8, `El botón sigue al título de Fármacos, en su línea, y no toca las herramientas de la tarjeta: ${print.left - medication.title.right}`);
-  assert.equal(print.colour, 'rgb(40, 95, 89)', 'El botón lleva el verde de lo que se puede pulsar');
-  assert.deepEqual([print.caption.split('"')[1], print.name, print.named, Math.round(print.height)], ['Imprimir indicaciones', 'Imprimir indicaciones', false, 26],
-    'El botón dice el nombre que Eloísa le da en su icono, sin un nombre añadido');
+  assert.equal(print.width, 0, 'La impresión nativa del día está en el menú');
+  assert.equal(print.name, 'Imprimir indicaciones');
   assert.ok(near(medication.card.top - roundEnd, gap0), 'La línea del icono no deja un hueco sobre Fármacos: ' + (medication.card.top - roundEnd));
 
   // The controls of Eloísa at the height of a line, with their words.
@@ -669,10 +652,11 @@ async function verifySummary(page, width, native, off, sans) {
   }
   // After the group «Sin datos», which has no control of its own, the cards under the round. The title of Fármacos folds
   // its card (owner, 29-11-2026): it is a stop of its own, where it is seen, after «Imprimir indicaciones».
-  assert.deepEqual(order.slice(0, 4).map(([name]) => name), ['Imprimir indicaciones', 'Fármacos', 'validar tratamiento', 'checkbox'],
+  assert.deepEqual(order.slice(0, 4).map(([name]) => name), ['Fármacos', 'validar tratamiento', 'checkbox', 'Imprimir recetón'],
     'Tab sigue el orden en que se ven (DEC-015): ' + order.map(([name]) => name));
   assert.equal(order[0][1], 'solid', 'El botón muestra el foco del teclado');
-  await page.locator('#fixture-print').press('Enter');
+  await page.getByRole('button',{name:'Informes del día'}).click();
+  await page.getByRole('menuitem',{name:'Imprimir indicaciones del día'}).press('Enter');
   assert.equal(await page.locator('#fixture-print').getAttribute('data-fixture-print'), 'clicked', 'El botón sigue imprimiendo');
   await page.evaluate(() => document.activeElement.blur());
   // «Agregar alerta» opens the field that was folded and gives it the focus; leaving it empty folds it again.
@@ -752,7 +736,7 @@ async function verifySummary(page, width, native, off, sans) {
   await refresh(page);
   const veiled = await read(page);
   assert.deepEqual([veiled.columns, veiled.roles, veiled.marks, veiled.look.dock.line, veiled.look.dock.lead, Math.round(veiled.medication.card.top), veiled.pageWidth],
-    [true, shown.roles, again.marks, 'tabs', '1', Math.round(shown.medication.card.top), width], 'Con el menú de Eloísa abierto el resumen conserva su forma, sus marcas y su fila diaria');
+    [true, shown.roles, again.marks, 'closed', '1', Math.round(shown.medication.card.top), width], 'Con el menú de Eloísa abierto el resumen conserva su forma, sus marcas y su fila diaria');
   await page.evaluate(() => { document.querySelector('main').removeAttribute('aria-hidden'); document.body.removeAttribute('aria-hidden'); });
   await refresh(page);
 }
@@ -809,6 +793,45 @@ async function verifyFixedTableHeads(page, directory) {
 }
 
 // The other shapes Eloísa draws, each in a page of its own at 1440 px.
+async function verifyDailyMenu(page) {
+  const reports = page.getByRole('button',{name:'Informes del día'});
+  const daily = page.locator('.daily form input');
+  const medication = page.locator('#fixture-print');
+  const menu = page.getByRole('menu', {name:'Informes del día'});
+  assert.ok(await reports.isVisible() && await daily.isHidden() && await medication.isHidden());
+  await page.evaluate(() => {
+    window.fixtureReports = [];
+    const push = name => () => window.fixtureReports.push(name);
+    document.querySelector('#fixture-print').addEventListener('click',push('indicaciones'));
+    document.querySelector('[data-hhr-print-caption="Imprimir recetón"]').addEventListener('click',push('recetón'));
+    document.querySelector('.daily form').addEventListener('submit', event => {
+      event.preventDefault();
+      window.fixtureReports.push(event.target.querySelector('input').value);
+    });
+  });
+  await reports.click();
+  await menu.waitFor();
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Resumen diario del paciente','Imprimir indicaciones del día']);
+  const menuBox = await menu.boundingBox();
+  assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= page.viewportSize().width + 1);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.fixtureReports), ['indicaciones']);
+  await reports.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await daily.waitFor();
+  assert.ok(await daily.evaluate(el => el === document.activeElement));
+  await daily.fill('14/04/2026');
+  await page.locator('.daily form button[type="submit"]').click();
+  await daily.press('Escape');
+  assert.ok(await daily.isHidden());
+  assert.ok(await reports.evaluate(el => el === document.activeElement));
+  assert.deepEqual(await page.evaluate(() => window.fixtureReports), ['indicaciones','14/04/2026']);
+  await reports.click();
+  await page.keyboard.press('Escape');
+  assert.ok(await menu.isHidden() && await reports.evaluate(el => el === document.activeElement));
+}
+
 async function verifyShapes(browser, assets, directory) {
   const open = async options => {
     const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
@@ -870,12 +893,12 @@ async function verifyShapes(browser, assets, directory) {
     const bar = find('#hhr-clinical-operations-bar'), line = find('[data-hhr-ficha-primary]').getBoundingClientRect();
     Object.assign(bar.style, {top:`${line.top}px`, height:`${line.height}px`, right:`${innerWidth - line.right}px`, boxShadow:'none'});
     bar.setAttribute('data-hhr-ops-docked', '');
-    const divider = getComputedStyle(bar, '::before'), date = find('.daily form .MuiInputBase-root'), print = find('.daily form button[type="submit"]');
+    const divider = getComputedStyle(bar, '::before'), reports = find('#hhr-daily-reports');
     return { page:style(document.body).backgroundColor, cards, tables,
       frame:[frame.borderTopWidth, frame.borderTopColor, frame.gridColumn, frame.pointerEvents],
       seams:[vertical.borderRightWidth, horizontal.borderTopWidth],
       pair:Math.abs(center(titles[0]) - center(titles[1])), headings:titles.map(el => style(el).fontSize + '/' + style(el).fontWeight),
-      controls:[date, print].map(el => Math.round(el.getBoundingClientRect().height)), toolbar:[date, print, bar].map(center),
+      controls:[reports].map(el => Math.round(el.getBoundingClientRect().height)), toolbar:[reports, bar].map(center),
       divider:[divider.borderLeftWidth, divider.blockSize, divider.borderLeftColor] };
   });
   assert.ok(polish.page === 'rgb(242, 245, 243)' && polish.cards.every(([surface]) => surface === 'rgb(255, 255, 255)') &&
@@ -886,7 +909,7 @@ async function verifyShapes(browser, assets, directory) {
   assert.deepEqual(polish.tables, Array(3).fill(['rgb(237, 243, 240)', '1px', 'rgb(225, 233, 230)', 'rgb(33, 33, 33)', 'rgb(74, 74, 74)']),
     'Fármacos, Indicaciones libres y Procedimientos comparten banda, reglas y contraste (DEC-043)');
   assert.ok(polish.controls.every(height => height === 28) && Math.max(...polish.toolbar) - Math.min(...polish.toolbar) <= 1 &&
-    polish.divider.join('|') === '1px|16px|rgb(220, 229, 226)', 'La fecha, Imprimir y Centro HHR comparten eje y separador (DEC-043): ' + JSON.stringify(polish));
+    polish.divider.join('|') === '1px|16px|rgb(220, 229, 226)', 'El acceso a informes y Centro HHR comparten eje y separador (DEC-043): ' + JSON.stringify(polish));
   const wrapped = await page.locator('#shiftChangeObservation').evaluate(card => {
     const title = card.querySelector('.MuiCardHeader-title'), button = card.querySelector('[data-hhr-entry-open]');
     title.style.maxInlineSize = '11rem';
@@ -1110,20 +1133,12 @@ async function verifyShapes(browser, assets, directory) {
   });
   assert.deepEqual(evolutionPrint, {proxy:true, name:'Imprimir evolución', drawn:0, native:0, rule:0, pressed:1, menu:1},
     'La impresión de la evolución va en el menú ⋮ de su tarjeta y pulsa el icono de Eloísa, que deja la fila diaria: ' + JSON.stringify(evolutionPrint));
-  const prints = await page.evaluate(() => [['#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button.MuiIconButton-root', 'Imprimir recetón'],
-    ['#fixture-print', 'Imprimir indicaciones']].map(([selector, name]) => {
-    const button = document.querySelector(selector);
-    if (!button) return {missing:selector};
-    const box = button.getBoundingClientRect(), look = getComputedStyle(button);
-    return {says:getComputedStyle(button, '::after').content, name:button.querySelector('svg').getAttribute('aria-label'), own:button.hasAttribute('aria-label'),
-      height:Math.round(box.height), colour:look.color, size:getComputedStyle(button, '::after').fontSize, whole:button.scrollWidth <= button.clientWidth + 1};
-  }));
-  assert.deepEqual(prints.map(({says, name, own}) => [says, name, own]), [['"Imprimir recetón" / ""', 'Imprimir recetón', false],
-    ['"Imprimir indicaciones" / ""', 'Imprimir indicaciones', false]], 'Cada impresión dice qué imprime, y su nombre sigue siendo el de Eloísa: ' + JSON.stringify(prints));
-  assert.equal(new Set(prints.map(({height, colour, size, whole}) => [height, colour, size, whole].join())).size, 1, 'y todas se leen igual: ' + JSON.stringify(prints));
+  const receton = page.locator('#medicationEntrySection [data-hhr-print-caption="Imprimir recetón"]');
+  assert.ok(await receton.isVisible(), 'El recetón conserva su acceso en Fármacos');
+  assert.ok(await page.locator('#fixture-print').isHidden(), 'La impresión de indicaciones del día se abre desde el menú');
   // «Filtrar» of Balance Hídrico is measured with its filter open.
   if (await page.getAttribute('[data-hhr-balance-filter]', 'aria-expanded') === 'false') await page.click('[data-hhr-balance-filter]');
-  const buttons = await page.evaluate(() => [['Imprimir', '.frame > .daily form .MuiButton-root'], ['Validar tratamiento', '#medicationEntrySection .MuiCardHeader-action .MuiButton-root'],
+  const buttons = await page.evaluate(() => [['Validar tratamiento', '#medicationEntrySection .MuiCardHeader-action .MuiButton-root'],
     ['Filtrar', '#inputOutputHydricBalanceEntrySection .MuiButton-root'], ['Agregar', '#shiftChangeObservation [data-hhr-entry-open]'], ['Agregar alerta', '#alertEntrySection [data-hhr-entry-open]']].map(([name, selector]) => {
     const button = document.querySelector(selector), look = getComputedStyle(button), box = button.getBoundingClientRect();
     // A button whose words are shortened is read by the words it draws.
@@ -1137,33 +1152,22 @@ async function verifyShapes(browser, assets, directory) {
     'y medidas que mantienen cada acción alineada con su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.
   const filter = page.locator('#medicationEntrySection .MuiCardHeader-action label[data-hhr-reading-toggle="suspended"]');
-  const pressed = () => filter.evaluate(label => [label.querySelector('input').checked, getComputedStyle(label.querySelector('input')).backgroundColor]);
+  const pressed = () => filter.evaluate(label => [label.querySelector('input').checked, getComputedStyle(label.querySelector('input')).maskImage]);
   const idle = await pressed();
   await filter.click();
   const on = await pressed();
   await filter.locator('input').press('Space');
   assert.ok(!idle[0] && on[0] && on[1] !== idle[1] && !(await pressed())[0], 'El icono de suspendidos se activa con un clic, se lee pulsado y se apaga con el teclado: ' + JSON.stringify([idle, on]));
   await page.close();
-  // In a narrower window the row keeps the line of tabs and gives up the name of its field.
-  page = await open();
-  await page.setViewportSize({width:1150, height:800});
-  await page.evaluate(() => { window.dispatchEvent(new Event('resize')); });
-  await refresh(page);
-  let {dock} = (await read(page)).look;
-  assert.ok(dock.line === 'tabs' && dock.short && dock.onTabs && dock.afterTabs >= 12 && dock.beforeBar >= 8 && dock.reachable && dock.lead === '1',
-    'A 1150 px la fila sigue en la línea de pestañas, sin el nombre de su campo: ' + JSON.stringify(dock));
-  await page.close();
-  // Should Eloísa paint its line of tabs over the content, the date would be under it: the row keeps its native place.
-  page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
-  await page.setContent(summaryPage());
-  await page.addStyleTag({content:'main > .MuiStack-root { position:relative; z-index:1; }'});
-  await settle(page);
-  await mountFicha(page, assets, {theme:'compact'});
-  await refresh(page);
-  ({dock} = (await read(page)).look);
-  assert.ok(dock.line === null && dock.position !== 'fixed' && dock.reachable && dock.lead === '2' && !dock.links && dock.order[0] && dock.order[1] >= 4,
-    'Bajo una línea de pestañas que la taparía, la fila conserva su lugar, a la vista: ' + JSON.stringify(dock));
-  await page.close();
+  // The reports remain reachable with a narrower screen and a host stacking context behind the tab bar.
+  for (const width of [1150, 768, 390]) {
+    page = await open();
+    await page.setViewportSize({width, height:800});
+    await page.addStyleTag({content:'main > .MuiStack-root { position:relative; z-index:1; }'});
+    await refresh(page);
+    await verifyDailyMenu(page);
+    await page.close();
+  }
   // The ficha opened from Gestión de cuidados, as read on the page on 26-11-2026: the note card is titled «Valoración»,
   // a paragraph «Evolución:» names the note before it, it has one tool, and Dispositivos invasivos has its own table.
   // The owner asked for the same note card as the medical ficha, and for a clean, compact table of devices.
