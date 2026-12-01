@@ -188,6 +188,15 @@ async function capturePencil(browser, assets, directory) {
       assert.ok(button.x + button.width <= card.x + card.width && card.x + card.width - (button.x + button.width) <= 24
         && card.y + card.height - (button.y + button.height) <= 8 && button.y + button.height < card.y + card.height,
       'Nueva evolución se alinea en el pie, a la derecha de la tarjeta (DEC-052)');
+      const overlapping = await note.evaluate(card => {
+        const corner = document.getElementById('hhr-summary-new-evolution').getBoundingClientRect();
+        return [...card.querySelectorAll('button')].some(button => {
+          const box = button.getBoundingClientRect();
+          return box.width && box.height && box.left < corner.right && box.right > corner.left &&
+            box.top < corner.bottom && box.bottom > corner.top;
+        });
+      });
+      assert.equal(overlapping, false, 'El botón de nueva evolución deja libres los controles nativos');
       const corner = await shortcut.evaluate(el => [el.textContent.trim(), getComputedStyle(el).borderRadius,
         parseFloat(getComputedStyle(document.querySelector('#evolution')).borderBottomWidth)]);
       assert.ok(corner[0] === '+' && corner[1] === '50%' && corner[2] < 2 && Math.abs(button.width - button.height) < 1,

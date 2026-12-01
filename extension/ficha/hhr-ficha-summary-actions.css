@@ -44,6 +44,10 @@
     [data-hhr-new-evolution] {
       anchor-name:--hhr-note-corner; --hhr-evo-corner:42px;
       > [data-hhr-evo-stack] article, .MuiCardContent-root [data-hhr-note-text] { padding-inline-end:var(--hhr-evo-corner); }
+      /* Eloísa sometimes keeps the amendment tools at the bottom of the card. */
+      > .MuiCardContent-root > .MuiStack-root > .MuiStack-root + .MuiStack-root > .MuiStack-root {
+        padding-inline-end:var(--hhr-evo-corner);
+      }
     }
     #hhr-summary-new-evolution:not([hidden]) {
       position:fixed; z-index:4; display:grid; place-items:center; box-sizing:border-box;
