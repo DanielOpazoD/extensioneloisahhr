@@ -10,6 +10,11 @@
   'use strict';
   if (root.HhrEloisaMap) return;
   const ORIGIN = 'https://fichamedico.rayensalud.cl';
+  const BACKEND = 'https://fichamedicoback.rayensalud.cl';
+  const SIGNATURE_RESULT = 'hhr:fichamedico-signature-result';
+  const ENCOUNTER_EVENT = /^\/api\/encounter\/([1-9]\d{0,15})\/encounterEvent\/([1-9]\d{0,15})(\/confirmedEncounterEvent)?$/;
+  const ADD_EVOLUTION = /^\/api\/encounter\/entrySummary\/observationEntry\/([1-9]\d{0,15})$/;
+  const EDIT_UNSIGNED_EVOLUTION = /^\/api\/encounter\/([1-9]\d{0,15})\/encounterEvent\/([1-9]\d{0,15})\/observationEntry\/[1-9]\d{0,15}\/updatedCurrentEntry$/;
   // A ficha: /dashboard/encounter-list/<episode> (medical) or /dashboard/encounter-list-nurse/<episode> (nursing).
   const EPISODE_PATH = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
   // The page of a ficha, whole route: /dashboard/encounter-list[-nurse]/<episode>[/…]; and the lists themselves.
@@ -49,6 +54,7 @@
     pendingChanges: '.MuiSnackbar-root > .MuiSnackbarContent-root[role="alert"]',
     pendingChangesMessage: ':scope > .MuiSnackbarContent-message',
     pendingChangesActions: ':scope > .MuiSnackbarContent-action',
+    pendingDiscardDialog: '[aria-labelledby="alert-dialog-discard-ence-title"]',
     // The SpeedDial of new forms, and the menu opened by the summary's ⋮.
     summaryActionsMenu: '#summarybuttonform-actions[role="menu"]',
     summaryFormLabels: '[id^="summarybuttonform-action-"][id$="-label"]',
@@ -64,7 +70,21 @@
   }
 
   root.HhrEloisaMap = Object.freeze({
-    ORIGIN, EPISODE_PATH, select, formActionRows,
+    ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, formActionRows,
+    /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
+    pendingWrite(input, method) {
+      let url;
+      try { url = new URL(input, ORIGIN); } catch { return null; }
+      if (url.origin !== BACKEND) return null;
+      const draft = (method === 'POST' && ADD_EVOLUTION.exec(url.pathname)) || (method === 'PUT' && EDIT_UNSIGNED_EVOLUTION.exec(url.pathname));
+      if (draft) return { episode: draft[1], event: draft[2] || '', operation: 'stage' };
+      const match = ENCOUNTER_EVENT.exec(url.pathname);
+      if (!match) return null;
+      const [, episode, event, confirmation] = match;
+      if (method === 'PUT' && confirmation && url.searchParams.has('healthCarePractitionerRoleId')) return { episode, event, operation: 'sign' };
+      if (method === 'DELETE' && !confirmation && url.searchParams.has('tid')) return { episode, event, operation: 'discard' };
+      return null;
+    },
     barDiagnosisLabel: doc => [...doc.querySelectorAll(select.barLabels)].find(label => /^diagn[oó]stico$/i.test(words(label))),
     isNutritionFormTitle: el => /^formularios (?:de )?nutrici[oó]n$/i.test(words(el)),
     /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */

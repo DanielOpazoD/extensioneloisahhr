@@ -8,7 +8,7 @@
  * - The last visit to a ficha: fingerprints of what it showed (short hashes the page computes, never its text),
  *   so the next visit can mark what is new. Forgotten after 30 days.
  * - The draft of an evolution being written: its text, so that a closed or reloaded window can give it back.
- *   Forgotten when the note is saved, when it is discarded, and after 24 hours.
+ *   Forgotten when the same draft is confirmed or discarded, and after 24 hours.
  * - Personal reminders (owner, 29-11-2026): a text, the bed and the time, for one patient. Any page of Eloísa asks
  *   which are due and says them inside the page; no notification of the system (no new permission). Forgotten when
  *   marked done, and a week after their time.
@@ -82,10 +82,14 @@
         case 'draft': return change(person, entry => ({ draft: entry.drafts[encId] || null }));
         case 'keep': return change(person, (entry, at) => {
           const text = String(message.text || '').slice(0, MAX_TEXT);
-          if (text.trim()) entry.drafts[encId] = { at, text }; else delete entry.drafts[encId];
+          const id = typeof message.id === 'string' && /^[a-f\d-]{36}$/.test(message.id) ? message.id : undefined;
+          if (text.trim()) entry.drafts[encId] = { at, text, ...(id && { id }) }; else delete entry.drafts[encId];
           return {};
         });
-        case 'forget': return change(person, entry => { delete entry.drafts[encId]; return {}; });
+        case 'forget': return change(person, entry => {
+          if (message.id === undefined || entry.drafts[encId]?.id === message.id) delete entry.drafts[encId];
+          return {};
+        });
         case 'remind': return change(person, (entry, at) => {
           const text = String(message.text || '').replace(/\s+/g, ' ').trim().slice(0, 200), when = Number(message.at);
           if (!text || !Number.isFinite(when) || when < at - 60000 || when > at + REMINDER_AHEAD_MS) throw userError('Escribe qué recordar y cuándo.');

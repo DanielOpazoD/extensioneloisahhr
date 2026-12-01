@@ -163,65 +163,160 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const fixtureUrl = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' + (hasTouch ? '-nurse' : '') + '/1';
-    await page.route('**/*', route => route.request().url() === fixtureUrl
-      ? route.fulfill({contentType:'text/html; charset=utf-8', body:summaryPage()}) : route.abort());
+    const origin = new URL(fixtureUrl).origin;
+    const stageUrl = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/observationEntry/1';
+    const signatureUrl = 'https://fichamedicoback.rayensalud.cl/api/encounter/1/encounterEvent/54/confirmedEncounterEvent?healthCarePractitionerRoleId=1&facilityId=1';
+    const headers = {'access-control-allow-origin':origin, 'access-control-allow-methods':'POST, PUT', 'access-control-allow-headers':'Content-Type'};
+    let deliverResponse;
+    const nextSignature = () => new Promise(resolve => { deliverResponse = resolve; });
+    await page.route('**/*', route => {
+      const request = route.request();
+      if (request.url() === fixtureUrl) return route.fulfill({contentType:'text/html; charset=utf-8', body:summaryPage()});
+      if (![signatureUrl, stageUrl].includes(request.url())) return route.abort();
+      if (request.method() === 'OPTIONS') return route.fulfill({status:204, headers});
+      if (request.url() === stageUrl) return route.fulfill({status:200, headers, json:{status:'success', encounterEventId:54}});
+      return new Promise(done => deliverResponse(async status => {
+        await route.fulfill({status, headers, json:{status:status === 200 ? 'success' : 'error'}});
+        done();
+      }));
+    });
     await page.goto(fixtureUrl);
     await page.evaluate(html => document.getElementById('menu-app-bar-element').insertAdjacentHTML('afterbegin', html), signaturePatientBar);
     await page.addStyleTag({content:nativeConfirmationStyle});
     await mountFicha(page, assets);
-    await page.evaluate(({bar, review, signing}) => {
+    if (verifyWorktree) {
+      for (const file of ['ficha/hhr-ficha-signature-main.js', 'ficha/ficha-memory-runtime.js']) {
+        await page.addScriptTag({content:await assets.source(file)});
+      }
+      await page.evaluate(() => {
+        const saved = {};
+        const chrome = {storage:{local:{get:async key => ({[key]:saved[key]}), set:async value => Object.assign(saved, value)}}};
+        const { handle } = window.HhrFichaMemoryRuntime.create({chrome, authorize:async () => true,
+          resolveSession:async () => ({info:{practitionerId:'Profesional ficticio'}})});
+        const sender = () => ({tab:{id:1,url:location.href}});
+        window.chrome ||= {};
+        window.chrome.runtime = {id:'fixture', sendMessage:async (message, reply) => reply({ok:true, ...await handle(message, sender())})};
+        window.fixtureReadDraft = () => handle({action:'draft',encId:'1'}, sender());
+      });
+    }
+    const editorTitle = hasTouch ? 'Valoración' : 'Evolución';
+    await page.evaluate(({bar, review, signing, stageUrl, signatureUrl, editorTitle, remount, initialPending}) => {
       const stack = document.querySelector('main > .MuiStack-root');
-      stack.insertAdjacentHTML('beforeend', bar);
-      const nativeBar = stack.lastElementChild;
-      const [discard, finish] = nativeBar.querySelectorAll('button');
       const actions = window.fixtureConfirmActions = [];
-      window.fixturePendingButtons = [discard, finish];
-      discard.onclick = () => { actions.push('descartar'); nativeBar.remove(); };
-      finish.onclick = () => {
-        actions.push('terminar');
-        document.body.insertAdjacentHTML('beforeend', review);
-        const portal = document.body.lastElementChild;
-        const [back, sign] = portal.querySelectorAll('button');
-        const close = action => { actions.push(action); portal.remove(); finish.focus(); };
-        back.onclick = () => close('volver');
-        sign.onclick = () => {
-          actions.push('firmar');
-          const [modified, unchanged] = [...portal.querySelector('.MuiDialogContent-root').children].map(group => group.lastElementChild);
-          const entries = [...modified.children];
-          unchanged.prepend(...entries);
-          sign.disabled = true;
-          sign.innerHTML = signing;
-          window.fixtureSignatureResult = accepted => {
-            if (accepted) close('firmada');
-            else {
-              modified.append(...entries);
-              sign.textContent = 'Firmar';
-              sign.disabled = false;
+      let nativeBar;
+      function showPending() {
+        if (nativeBar?.isConnected) return;
+        stack.insertAdjacentHTML('beforeend', bar);
+        nativeBar = stack.lastElementChild;
+        const [discard, finish] = nativeBar.querySelectorAll('button');
+        window.fixturePendingButtons = [discard, finish];
+        discard.onclick = () => {
+          actions.push('descartar');
+          document.body.insertAdjacentHTML('beforeend', '<div class="MuiModal-root"><div class="MuiDialog-paper" role="dialog" aria-labelledby="alert-dialog-discard-ence-title">' +
+            '<h2 id="alert-dialog-discard-ence-title">¿Cancelar registro?</h2><div class="MuiDialogActions-root"><button>Cancelar</button><button>Confirmar</button></div></div></div>');
+          const portal = document.body.lastElementChild;
+          portal.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;z-index:1500';
+          portal.querySelector('button').onclick = () => portal.remove();
+        };
+        finish.onclick = () => {
+          actions.push('terminar');
+          document.body.insertAdjacentHTML('beforeend', review);
+          const portal = document.body.lastElementChild;
+          const [back, sign] = portal.querySelectorAll('button');
+          back.onclick = () => {
+            actions.push('volver');
+            portal.remove();
+            // MUI restores focus before Compacto removes the overlay marks. The next render may replace the bar.
+            finish.focus();
+            if (remount) {
+              nativeBar.remove();
+              requestAnimationFrame(showPending);
             }
           };
+          sign.onclick = async () => {
+            actions.push('firmar');
+            const [modified, unchanged] = [...portal.querySelector('.MuiDialogContent-root').children].map(group => group.lastElementChild);
+            unchanged.prepend(...modified.children);
+            sign.disabled = true;
+            sign.innerHTML = signing;
+            let accepted = false;
+            try {
+              const response = await fetch(signatureUrl, {method:'PUT'});
+              if (response.ok) { await response.json(); accepted = true; }
+            } catch { /* The native confirmation reports a failed request. */ }
+            // Observed native resetStore closes the modal in finally, for both server outcomes.
+            portal.remove();
+            if (accepted) {
+              actions.push('firmada');
+              nativeBar.remove();
+            } else {
+              actions.push('rechazada');
+              const toast = document.createElement('div');
+              toast.setAttribute('role','alert');
+              toast.textContent = 'Ha ocurrido un error';
+              toast.className = 'fixture-native-signature-error';
+              document.body.append(toast);
+            }
+          };
+          portal.querySelector('[role="dialog"]').focus();
         };
-        portal.querySelector('[role="dialog"]').focus();
+        window.fichaFixture.refresh();
+      }
+      window.fixtureOpenNote = () => {
+        document.body.insertAdjacentHTML('beforeend', '<div class="MuiModal-root"><div class="MuiDialog-paper fixture-draft" role="dialog">' +
+          '<div class="MuiStack-root"><h2 class="MuiDialogTitle-root">' + editorTitle + '</h2></div><hr class="MuiDivider-root">' +
+          '<form class="MuiDialogContent-root"><textarea aria-label="Texto de la nota"></textarea><button type="submit">Agregar</button></form></div></div>');
+        const portal = document.body.lastElementChild;
+        portal.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;z-index:1500';
+        portal.querySelector('form').onsubmit = async event => {
+          event.preventDefault();
+          const response = await fetch(stageUrl, {method:'POST'});
+          await response.json();
+          portal.querySelector('textarea').value = '';
+          portal.remove();
+          showPending();
+        };
       };
-      // The app refreshes the summary after a native update and the dialog observer sees its portal independently.
-      window.fichaFixture.refresh();
-    }, {bar:pendingChangesBar(), review:signatureReview(), signing:signingLabel});
+      if (initialPending) showPending();
+    }, {bar:pendingChangesBar(), review:signatureReview(), signing:signingLabel, stageUrl, signatureUrl, editorTitle,
+      remount:hasTouch, initialPending:!verifyWorktree});
+    const draftText = 'Borrador ficticio para la prueba de firma.\nÚltima línea antes del envío.';
+    const editor = page.locator('.fixture-draft');
+    const field = editor.getByRole('textbox', {name:'Texto de la nota'});
+    const storedDraft = () => page.evaluate(() => window.fixtureReadDraft());
+    const stageNote = async () => {
+      await editor.getByRole('button', {name:'Agregar',exact:true}).click();
+      await editor.waitFor({state:'hidden'});
+      await page.waitForFunction(async text => {
+        const {draft} = await window.fixtureReadDraft();
+        return draft?.text === text && draft.id === window.HhrFichaDrafts.stagedFor('1')?.id;
+      }, draftText);
+    };
+    if (verifyWorktree) {
+      await page.evaluate(() => window.fixtureOpenNote());
+      await field.fill(draftText);
+      await stageNote();
+    }
     await settle(page);
     const bar = page.locator('.fixture-pending .MuiSnackbarContent-root');
-    const finish = bar.getByRole('button', {name:'Terminar', exact:true});
+    const finish = bar.getByRole('button', {name:verifyWorktree ? 'Revisar firma' : 'Terminar', exact:true});
     if (verifyWorktree) {
       const fit = await bar.evaluate((el, touch) => {
-        const bounds = el.getBoundingClientRect();
+        const bounds = el.getBoundingClientRect(), host = el.parentElement.getBoundingClientRect();
         const buttons = [...el.querySelectorAll('button')];
         const message = el.querySelector('.MuiSnackbarContent-message');
         const target = touch ? 44 : 32;
-        return { fits:bounds.left >= 0 && bounds.right <= innerWidth && bounds.height <= (touch ? 95 : 50),
+        const reserved = parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
+        return {fits:bounds.left >= 0 && bounds.right <= innerWidth && Math.abs(host.bottom - innerHeight) <= 1 && reserved >= host.height,
           target:buttons.every(button => button.getBoundingClientRect().height >= target),
           horizontal:buttons.every(button => Math.abs(button.getBoundingClientRect().top - buttons[0].getBoundingClientRect().top) < 1),
-          copy:getComputedStyle(message, '::before').content,
-          native:buttons.every((button, index) => button === window.fixturePendingButtons[index]) };
+          copy:[el.getAttribute('aria-label'), getComputedStyle(message, '::before').content],
+          review:getComputedStyle(buttons[1], '::before').content,
+          native:buttons.every((button, index) => button === window.fixturePendingButtons[index])};
       }, hasTouch);
-      assert.ok(fit.fits && fit.target && fit.horizontal && fit.native && /¿Confirmar los cambios\?/.test(fit.copy),
-        'La pregunta breve deja sitio para Descartar y Terminar en la barra nativa (DEC-039): ' + JSON.stringify(fit));
+      assert.ok(fit.fits && fit.target && fit.horizontal && fit.native && /Cambios pendientes/.test(fit.copy[1]) &&
+        fit.copy[0] === 'Cambios pendientes' && /Revisar firma/.test(fit.review),
+      'La barra de cambios reserva su sitio y anuncia la acción de revisión (DEC-039): ' + JSON.stringify(fit));
     }
     await bar.screenshot({path:path.join(directory, width + '-confirmar-cambios.png')});
     await finish.press('Enter');
@@ -274,41 +369,71 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       await disclosure.click();
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'true');
       await paper.screenshot({path:path.join(directory, width + '-confirmar-firma-detalle.png')});
-      await back.click();
-      await settle(page);
-      assert.ok(await bar.isVisible(), 'Volver devuelve la barra de cambios a su lugar');
+      await page.keyboard.press('Tab');
+      assert.equal(await back.evaluate(el => el === document.activeElement), true, 'Volver se alcanza desde el detalle con Tab');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.activeElement.getAttribute('aria-label') === 'Revisar firma');
+      assert.equal(await finish.evaluate(el => el.matches(':focus-visible')), true, 'Volver recupera el foco visible en la barra (DEC-051)');
       assert.ok(await page.locator('#hhr-clinical-operations-bar').isVisible(), 'Centro HHR reaparece al cerrar la firma');
-      await finish.click();
+      assert.equal((await storedDraft()).draft.text, draftText, 'Volver conserva el borrador');
+
+      await page.keyboard.press('Enter');
       await settle(page);
       assert.equal(await disclosure.getAttribute('aria-expanded'), 'false', 'Una nueva firma vuelve a abrir con el detalle plegado');
       assert.equal(await sign.getAttribute('type'), 'submit');
+      const before = await paper.boundingBox(), beforeBack = await back.boundingBox();
+      const request = nextSignature();
       await sign.click();
+      const respond = await request;
       await settle(page);
       const signing = dialog.getByRole('button', {name:'Firmando', exact:true});
-      const unchangedWhileSigning = dialog.getByRole('button', {name:`${unchangedSections.length + 1} secciones sin cambios`});
-      assert.ok(await signing.isDisabled() && await signing.getByRole('progressbar').isVisible());
+      assert.ok(await signing.isDisabled() && await signing.getByRole('progressbar', {name:'Firmando'}).isVisible());
       assert.equal(await paper.getAttribute('data-hhr-signature'), 'paper', 'La firma mantiene la vista compacta en «Firmando» (DEC-041)');
       assert.equal(await dialog.getAttribute('aria-description'), contextText, 'El contexto sigue visible durante la firma');
-      assert.equal(await unchangedWhileSigning.getAttribute('aria-expanded'), 'false');
-      assert.equal(await dialog.getByText('Modificaste:', {exact:true}).isVisible(), false, 'El bloque vacío cede su espacio');
+      assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+      const reviewed = dialog.getByRole('group', {name:'Evolución', exact:true});
+      assert.equal(await reviewed.evaluate(el => getComputedStyle(el, '::before').content.includes('Evolución')), true,
+        'El resumen visible y su nombre accesible conservan lo revisado (DEC-041)');
+      const busy = await paper.boundingBox(), busyBack = await back.boundingBox();
+      assert.ok(Math.abs(before.y - busy.y) <= 1 && Math.abs(before.height - busy.height) <= 1 &&
+        Math.abs(beforeBack.x - busyBack.x) <= 1, 'El envío conserva el cuadro y las acciones en sus posiciones ' +
+          JSON.stringify({before, busy, beforeBack, busyBack}));
       assert.equal(await bar.isVisible(), false, 'El aviso anterior sigue oculto durante la firma');
+      assert.equal((await storedDraft()).draft.text, draftText, 'El borrador sigue intacto mientras se espera la respuesta');
       await paper.screenshot({path:path.join(directory, width + '-firmando.png')});
+      await disclosure.press('Space');
+      assert.deepEqual((await entries.getByRole('listitem').allTextContents()).map(name => name.trim()), unchangedSections,
+        'Durante el envío, Evolución sigue fuera de la lista sin cambios');
+      await disclosure.press('Space');
       await page.addScriptTag({content:await assets.source('ficha/hhr-ficha-dialogs.js')});
       await settle(page);
       assert.equal(await dialog.getAttribute('aria-description'), contextText, 'Una reinyección anuncia el contexto una vez (DEC-042)');
-      assert.ok(await signing.isDisabled(), 'La reinyección conserva el estado nativo en curso');
-      await page.evaluate(() => window.fixtureSignatureResult(false));
+      assert.ok(await signing.isDisabled() && await reviewed.isVisible(), 'La reinyección conserva el estado de firma y el resumen');
+      await respond(409);
+      await dialog.waitFor({state:'hidden'});
+      await page.locator('.hhr-signature-result').filter({hasText:'No se pudo confirmar la firma.'}).waitFor();
+      assert.equal((await storedDraft()).draft.text, draftText, 'Cerrar por un rechazo deja el borrador guardado (DEC-051)');
+      assert.ok((await page.locator('.hhr-signature-result').innerText()).includes('Puedes recuperar el borrador al abrir ' + editorTitle));
+      await bar.getByRole('button', {name:'Descartar cambios',exact:true}).click();
+      await page.getByRole('button', {name:'Cancelar',exact:true}).click();
+      assert.equal((await storedDraft()).draft.text, draftText, 'Cancelar el descarte deja el borrador guardado');
+
+      await page.evaluate(() => window.fixtureOpenNote());
+      await editor.getByRole('button', {name:'Recuperar borrador'}).click();
+      assert.equal(await field.inputValue(), draftText, 'La recuperación devuelve el texto íntegro al editor');
+      await stageNote();
+      await finish.click();
       await settle(page);
-      assert.ok(await sign.isEnabled() && await disclosure.isVisible(), 'Si Eloísa vuelve a permitir firmar, conserva la confirmación');
+      const retry = nextSignature();
       await sign.click();
-      await settle(page);
-      await page.evaluate(() => window.fixtureSignatureResult(true));
-      await settle(page);
-      assert.equal(await paper.count(), 0, 'El cierre nativo deja la ficha a la vista');
-      assert.equal(await page.locator('html').getAttribute('data-hhr-signature-active'), null);
-      await bar.getByRole('button', {name:'Descartar'}).click();
-      assert.deepEqual(await page.evaluate(() => window.fixtureConfirmActions), ['terminar', 'volver', 'terminar', 'firmar', 'firmar', 'firmada', 'descartar'],
-        'Eloísa conserva cada acción del flujo, incluido un reintento tras su respuesta');
+      const accept = await retry;
+      await accept(200);
+      await dialog.waitFor({state:'hidden'});
+      await page.locator('.hhr-signature-result').filter({hasText:'Evolución firmada.'}).waitFor();
+      await page.waitForFunction(async () => !(await window.fixtureReadDraft()).draft);
+      assert.deepEqual(await page.evaluate(() => window.fixtureConfirmActions),
+        ['terminar', 'volver', 'terminar', 'firmar', 'rechazada', 'descartar', 'terminar', 'firmar', 'firmada'],
+        'Eloísa ejecuta sus acciones una vez por intento y la respuesta de éxito retira el borrador enviado');
       await page.evaluate(({review, other}) => {
         document.querySelector('main > .MuiStack-root').insertAdjacentHTML('beforeend', other);
         document.body.insertAdjacentHTML('beforeend', review);
@@ -330,7 +455,7 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
         window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
       });
       await settle(page);
-      assert.equal(await dialog.getAttribute('aria-description'), null, 'Un cuadro abierto no toma el contexto del siguiente episodio (DEC-042)');
+      assert.equal(await paper.getAttribute('aria-description'), null, 'Un cuadro abierto no toma el contexto del siguiente episodio (DEC-042)');
       await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
       await settle(page);
       assert.equal(await paper.getAttribute('aria-labelledby'), 'fixture-native-dialog-id');

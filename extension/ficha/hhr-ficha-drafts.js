@@ -3,7 +3,8 @@
  * («Valoración» in Gestión de cuidados), its text is kept on this computer, for the professional who writes it and
  * that patient only (ficha/ficha-memory-runtime.js). If the window is closed or the page reloads before saving,
  * opening it again offers «Recuperar borrador», which writes the text back as typing does, or «Descartar».
- * Saving the note in Eloísa forgets it; so does «Descartar», and so do 24 hours.
+ * Saving in the editor prepares an unsigned note. The backup is retired only after Eloísa confirms
+ * the pending event or its discard, when that result can be linked to the same draft, or after 24 hours.
  *
  * The offer is the one node this module adds, at the top of Eloísa's window, after its heading.
  */
@@ -12,14 +13,17 @@
   if (globalThis.HhrFichaDrafts) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
   const NOTE = /^(?:evoluci[oó]n|valoraci[oó]n)$/i;
-  const SAVE = /^(?:guardar|grabar|firmar|aceptar)\b/i;
+  const SAVE = /^(?:agregar|modificar|guardar|grabar|firmar|aceptar)\b/i;
   const KEEP_MS = 700;
   const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
-  const ask = message => new Promise(resolve => {
+  const request = message => new Promise(resolve => {
     try {
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError || !answer?.ok ? null : answer));
     } catch (_error) { resolve(null); }
   });
+  // Keep the last input ahead of a signature receipt, even if the worker takes time to authorize it.
+  let requests = Promise.resolve();
+  const ask = message => (requests = requests.then(() => request(message)));
   const encIdOf = (place = location) => globalThis.HhrEloisaMap.episodeOf(place);
   const { select } = globalThis.HhrEloisaMap;
   const fieldOf = paper => paper.querySelector(select.dialogText);
@@ -31,6 +35,23 @@
   };
 
   const open = new Map();
+  let staged = null;
+
+  function keep(state, text) {
+    if (!text.trim()) {
+      if (state.id) void ask({ action: 'forget', encId: state.encId, id: state.id });
+      return null;
+    }
+    state.id = crypto.randomUUID();
+    const { encId, id, label } = state;
+    return { encId, id, label, ready: ask({ action: 'keep', encId, id, text }) };
+  }
+
+  function finish(draft) {
+    if (!draft) return;
+    if (staged === draft) staged = null;
+    void ask({ action: 'forget', encId: draft.encId, id: draft.id });
+  }
   function write(field, text) {
     field.focus();
     field.setSelectionRange(0, field.value.length);
@@ -51,27 +72,28 @@
     const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
     const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
     take.addEventListener('click', () => { bar.remove(); write(field, draft.text); });
-    drop.addEventListener('click', () => { bar.remove(); void ask({ action: 'forget', encId }); field.focus(); });
+    drop.addEventListener('click', () => { bar.remove(); void ask({ action: 'forget', encId, id: draft.id }); field.focus(); });
     bar.append(said, take, drop);
     const heading = paper.querySelector(':scope > .MuiDivider-root') || paper.firstElementChild;
     heading?.after(bar);
   }
   // With the view off («Eloísa original») nothing is kept nor offered: Eloísa as Rayen draws it.
-  const viewOn = () => document.documentElement.hasAttribute('data-hhr-ficha-theme');
+  const viewOn = () => Boolean(document.documentElement.dataset.hhrFichaTheme && document.documentElement.dataset.hhrFichaTheme !== 'off');
   function watch(paper) {
     const encId = encIdOf();
     if (!viewOn()) return;
     if (!encId || open.has(paper) || !isNote(paper)) return;
-    const state = { encId, timer: 0, saved: 0 };
+    const state = { encId, label: words(paper.querySelector(select.dialogTitle)), timer: 0 };
     open.set(paper, state);
     ask({ action: 'draft', encId }).then(answer => { if (answer?.draft && paper.isConnected) offer(paper, encId, answer.draft); });
   }
-  // A window that leaves right after its save button was pressed was saved: its draft goes. Any other way out keeps it.
   function leave() {
     for (const [paper, state] of open) {
       if (paper.isConnected) continue;
-      clearTimeout(state.timer);
-      if (Date.now() - state.saved < 8_000) void ask({ action: 'forget', encId: state.encId });
+      if (state.timer) {
+        clearTimeout(state.timer);
+        keep(state, state.text);
+      }
       open.delete(paper);
     }
   }
@@ -86,18 +108,23 @@
     if (!state || event.target !== fieldOf(paper)) return;
     paper.querySelector('.hhr-draft-offer')?.remove();
     clearTimeout(state.timer);
-    const text = event.target.value;
-    state.timer = setTimeout(() => void ask({ action: 'keep', encId: state.encId, text }), KEEP_MS);
+    state.text = event.target.value;
+    state.timer = setTimeout(() => { state.timer = 0; keep(state, state.text); }, KEEP_MS);
   }, true);
+  function submit(paper) {
+    const state = open.get(paper);
+    if (!state || state.encId !== encIdOf() || !viewOn()) return;
+    clearTimeout(state.timer);
+    state.timer = 0;
+    staged = null;
+    const draft = keep(state, fieldOf(paper)?.value || '');
+    if (draft) globalThis.HhrFichaDialogs?.stageDraft?.(draft);
+  }
+  document.addEventListener('submit', event => submit(event.target.closest?.(select.dialogPaper)), true);
   document.addEventListener('click', event => {
     const button = event.target.closest?.('button');
-    const paper = button?.closest('.MuiDialog-paper');
-    const state = paper && open.get(paper);
-    if (!state || !SAVE.test(words(button))) return;
-    // The last words go before the save, in case the window closes at once.
-    clearTimeout(state.timer);
-    state.saved = Date.now();
-    void ask({ action: 'keep', encId: state.encId, text: fieldOf(paper)?.value || '' });
+    if (!button || (button.form && button.type === 'submit') || !SAVE.test(words(button))) return;
+    submit(button.closest(select.dialogPaper));
   }, true);
   function start() {
     new MutationObserver(soon).observe(document.body, { childList: true });
@@ -105,5 +132,9 @@
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
-  globalThis.HhrFichaDrafts = Object.freeze({ scan, ago });
+  globalThis.HhrFichaDrafts = Object.freeze({
+    scan, ago, finish,
+    stagedFor: encId => staged?.encId === encId && staged.path === location.pathname ? staged : null,
+    staged: (draft, event) => { if (draft.encId === encIdOf()) staged = { ...draft, event, path: location.pathname }; },
+  });
 })();

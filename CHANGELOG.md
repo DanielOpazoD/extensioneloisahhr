@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.321
+
+- «Cambios pendientes» reserva su espacio al pie del Resumen compacto. «Revisar firma» abre la confirmación y «Volver» devuelve el foco a ese botón.
+- «Firmando» mantiene visibles el paciente, el diagnóstico y las secciones revisadas. El resultado se muestra cuando responde Eloísa.
+- Un rechazo conserva el texto para recuperarlo en Evolución o Valoración. Una firma confirmada retira el borrador asociado al envío.
+
 ## 0.48.320
 
 - En el Resumen de escritorio, Evolución, Entrega de turno y Alertas comparten un marco con dos separadores interiores. Las notas de Evolución usan el mismo ancho de lectura.

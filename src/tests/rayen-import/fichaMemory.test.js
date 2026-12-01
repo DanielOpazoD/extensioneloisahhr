@@ -87,14 +87,14 @@ it('marca lo nuevo desde la última visita, nada en la primera, y la marca se va
   window.history.replaceState(null, '', '/');
 });
 
-it('guarda lo que se escribe en Evolución, lo ofrece al reabrir la ventana y lo olvida al guardar', async () => {
+it('ofrece al reabrir el texto de Evolución y conserva el borrador al cerrar el editor para firmar', async () => {
   window.history.replaceState(null, '', '/dashboard/encounter-list/101');
   document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
   const store = {};
   const sent = [];
   vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
     sent.push(message.action);
-    if (message.action === 'keep') store[message.encId] = { at: Date.now() - 12 * 60000, text: message.text };
+    if (message.action === 'keep') store[message.encId] = { at: Date.now() - 12 * 60000, text: message.text, id: message.id };
     if (message.action === 'forget') delete store[message.encId];
     reply({ ok: true, draft: store[message.encId] || null });
   } } });
@@ -117,14 +117,27 @@ it('guarda lo que se escribe en Evolución, lo ofrece al reabrir la ventana y lo
   expect(document.querySelector('.hhr-draft-offer').previousElementSibling.matches('hr')).toBe(true);
   [...document.querySelectorAll('.hhr-draft-offer button')].find(button => button.textContent === 'Recuperar borrador').click();
   expect(document.querySelector('textarea').value).toBe('Paciente de prueba, sin cambios.');
-  // Saved in Eloísa: the window goes and the draft with it.
+  // Closing the editor, including after a rejected request, does not confirm a signature.
+  document.querySelector('textarea').value = 'Última línea antes de firmar.';
   document.querySelector('.MuiDialog-paper > button').click();
   document.body.innerHTML = '';
   drafts.scan();
-  await vi.waitFor(() => expect(store['101']).toBeUndefined());
-  expect(sent).toContain('forget');
+  await vi.waitFor(() => expect(store['101'].text).toBe('Última línea antes de firmar.'));
+  expect(sent).not.toContain('forget');
   document.documentElement.removeAttribute('data-hhr-ficha-theme');
   window.history.replaceState(null, '', '/');
+});
+
+it('una confirmación tardía no borra un borrador posterior, incluso si el texto coincide (DEC-051)', async () => {
+  const { memory } = runtime();
+  const text = 'Texto repetido de una plantilla de prueba.';
+  const first = '15581a71-52e8-4db0-8034-317cd0e3f5f8', next = '25581a71-52e8-4db0-8034-317cd0e3f5f8';
+  await memory.handle({ action:'keep', encId:'101', id:first, text }, tab('101'));
+  await memory.handle({ action:'keep', encId:'101', id:next, text }, tab('101'));
+  await memory.handle({ action:'forget', encId:'101', id:first }, tab('101'));
+  expect((await memory.handle({ action:'draft', encId:'101' }, tab('101'))).draft).toMatchObject({ id:next, text });
+  await memory.handle({ action:'forget', encId:'101', id:next }, tab('101'));
+  expect(await memory.handle({ action:'draft', encId:'101' }, tab('101'))).toEqual({ draft:null });
 });
 
 // DEC-014 (docs/decisiones.md)
