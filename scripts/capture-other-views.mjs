@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
 import { date, dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signaturePatient, signaturePatientBar,
   signatureReview, signingLabel, unchangedSections } from './other-views-visual-fixture.mjs';
+import { addPencilFixture } from './fixtures/summary-pencil.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
 
@@ -183,6 +184,8 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
     await page.goto(fixtureUrl);
     await page.evaluate(html => document.getElementById('menu-app-bar-element').insertAdjacentHTML('afterbegin', html), signaturePatientBar);
     await page.addStyleTag({content:nativeConfirmationStyle});
+    const editorTitle = hasTouch ? 'Valoración' : 'Evolución';
+    if (verifyWorktree) await addPencilFixture(page, editorTitle);
     await mountFicha(page, assets);
     if (verifyWorktree) {
       for (const file of ['ficha/hhr-ficha-signature-main.js', 'ficha/ficha-memory-runtime.js']) {
@@ -199,7 +202,6 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
         window.fixtureReadDraft = () => handle({action:'draft',encId:'1'}, sender());
       });
     }
-    const editorTitle = hasTouch ? 'Valoración' : 'Evolución';
     await page.evaluate(({bar, review, signing, stageUrl, signatureUrl, editorTitle, remount, initialPending}) => {
       const stack = document.querySelector('main > .MuiStack-root');
       const actions = window.fixtureConfirmActions = [];
@@ -262,7 +264,9 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
         };
         window.fichaFixture.refresh();
       }
+      window.fixtureOpenCount = 0;
       window.fixtureOpenNote = () => {
+        window.fixtureOpenCount++;
         document.body.insertAdjacentHTML('beforeend', '<div class="MuiModal-root"><div class="MuiDialog-paper fixture-draft" role="dialog">' +
           '<div class="MuiStack-root"><h2 class="MuiDialogTitle-root">' + editorTitle + '</h2></div><hr class="MuiDivider-root">' +
           '<form class="MuiDialogContent-root"><textarea aria-label="Texto de la nota"></textarea><button type="submit">Agregar</button></form></div></div>');
@@ -284,6 +288,19 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
     const editor = page.locator('.fixture-draft');
     const field = editor.getByRole('textbox', {name:'Texto de la nota'});
     const storedDraft = () => page.evaluate(() => window.fixtureReadDraft());
+    const openNote = async (fromPencil, expectedCount) => {
+      if (fromPencil) {
+        await page.getByRole('button', {name:'Acciones del resumen'}).click();
+        await page.getByRole('menuitem', {name:editorTitle, exact:true}).click();
+      } else {
+        await page.locator('#evolution').evaluate(el => el.scrollIntoView({block:'end'}));
+        await page.getByRole('button', {name:'Nueva evolución', exact:true}).click();
+      }
+      await field.waitFor();
+      assert.equal(await editor.count(), 1);
+      assert.equal(await page.evaluate(() => window.fixtureOpenCount), expectedCount);
+      assert.equal(await field.inputValue(), '', 'El borrador anterior solo se recupera a petición');
+    };
     const stageNote = async () => {
       await editor.getByRole('button', {name:'Agregar',exact:true}).click();
       await editor.waitFor({state:'hidden'});
@@ -293,7 +310,7 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       }, draftText);
     };
     if (verifyWorktree) {
-      await page.evaluate(() => window.fixtureOpenNote());
+      await openNote(!hasTouch, 1);
       await field.fill(draftText);
       await stageNote();
     }
@@ -418,7 +435,7 @@ async function captureConfirmations(browser, assets, directory, verifyWorktree) 
       await page.getByRole('button', {name:'Cancelar',exact:true}).click();
       assert.equal((await storedDraft()).draft.text, draftText, 'Cancelar el descarte deja el borrador guardado');
 
-      await page.evaluate(() => window.fixtureOpenNote());
+      await openNote(hasTouch, 2);
       await editor.getByRole('button', {name:'Recuperar borrador'}).click();
       assert.equal(await field.inputValue(), draftText, 'La recuperación devuelve el texto íntegro al editor');
       await stageNote();
