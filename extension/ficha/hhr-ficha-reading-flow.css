@@ -73,9 +73,16 @@
       container:hhr-reading-scroll / scroll-state;
       &::after {
         content:''; display:block; flex:none; position:sticky; inset-block-end:0; z-index:1;
-        block-size:8px; margin-block-start:-8px; pointer-events:none;
-        background:linear-gradient(to top, rgb(17 38 34 / 14%), transparent); opacity:var(--hhr-scroll-hint-visible,0);
+        block-size:var(--hhr-scroll-hint-size,8px); margin-block-start:calc(-1 * var(--hhr-scroll-hint-size,8px));
+        pointer-events:none; opacity:var(--hhr-scroll-hint-visible,0);
+        background:var(--hhr-scroll-hint-bg, linear-gradient(to top, rgb(17 38 34 / 14%), transparent));
       }
+    }
+    html[data-hhr-ficha-theme="compact"] :is(#evolution[data-hhr-evo-stacked], #evolution [data-hhr-note-scroll]) {
+      --hhr-scroll-hint-size:18px;
+      --hhr-scroll-hint-bg:
+        linear-gradient(to top, var(--hhr-ficha-surface) 0%, rgb(255 255 255 / 82%) 42%, transparent 100%),
+        linear-gradient(to top, rgb(17 38 34 / 12%) 0%, transparent 55%);
     }
 
     @container hhr-reading-scroll scroll-state(scrollable: block-end) {

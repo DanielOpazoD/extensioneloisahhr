@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.350
+
+- Corrige el diseño del Resumen compacto cuando **Signos vitales aún no tiene registros** (típico en pacientes recién ingresados, `00 h`) en `ficha/hhr-ficha-round-layout.js` y `ficha/hhr-ficha-round-layout.css`:
+  - Mantiene el bloque **«Sin datos»** en su mismo lugar y formato agrupado compacto (`Sin registros` / `Sin permiso`, con `Exámenes`, `Cirugía` y `Signos vitales` dentro del grupo) junto a `Reposo` y `Régimen` —arriba de `Fármacos`— en vez de desplazar las secciones vacías al pie de la página con el fallback antiguo.
+  - Elimina el fondo blanco residual en `Examen físico` y el icono de suspendidos desplazado en `Procedimientos`, y cubre el caso sin signos ni cuidados a ancho completo (`data-hhr-round-side="tiles full"`).
+- Corrige el recorte del texto en el borde inferior del cuadro de **Evolución** (`ficha/hhr-ficha-evolution-stack.css` y `ficha/hhr-ficha-reading-flow.css`): agrega un margen de recorte inferior de superficie (`8 px`) sobre `#evolution[data-hhr-evo-stacked]` y atenúa suavemente la pista de desplazamiento (`18 px`, conservando `DEC-049`) para que la última línea visible nunca toque ni sobrepase el borde redondeado del cuadro.
+
 ## 0.48.349
 
 - Incorpora el optimizador de red **Ola B** en `salud/hhr-eloisa-chart-warmup-main.js` y el canal de precalentamiento de un solo uso (`warm` / `clearWarm` / `onRequestEvent`) en `salud/hhr-eloisa-net-optimizer-main.js` (`world: MAIN`, `document_start`, 100 % reversible con **«Eloísa original»**) para romper la cascada serial de `2,04 s` al abrir una ficha clínica sin riesgo de datos clínicos obsoletos:

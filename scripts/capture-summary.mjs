@@ -453,6 +453,53 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(requests.length === 2 && requests.every(request => request.top >= shown.signs.top && request.left >= shown.signs.right - 1 && request.right <= shown.alerts.right + 1 && request.height <= 30),
     'Las solicitudes sin registros se leen con las demás secciones sin datos: ' + JSON.stringify(requests));
 
+  // A newly admitted patient without vital signs yet still reads «Sin datos» beside Reposo/Régimen, above Fármacos,
+  // never dropped to the bottom of the page with ungrouped cards.
+  const withoutVitals = await page.evaluate(async () => {
+    const vitals = document.querySelector('#vitalSignsEntry.MuiCard-root'), content = vitals?.querySelector('.MuiCardContent-root');
+    const subheader = vitals?.querySelector('.MuiCardHeader-subheader');
+    const savedNodes = [...(content?.childNodes || [])], savedSub = subheader?.textContent || '';
+    const paint = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const emptyMsg = document.createElement('p');
+    emptyMsg.className = 'MuiTypography-root MuiTypography-body2';
+    emptyMsg.textContent = 'No se presentan signos vitales registrados para este paciente';
+    if (subheader) subheader.textContent = '';
+    content.replaceChildren(emptyMsg);
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => setTimeout(resolve, 160));
+    await paint();
+    const frame = document.querySelector('[data-hhr-round="frame"]');
+    const care = document.querySelector('[data-hhr-round="care"],[data-hhr-round="care-card"]');
+    const meds = document.querySelector('#medicationEntrySection');
+    const tiles = [...document.querySelectorAll('[data-hhr-round-tile]')];
+    const boxes = tiles.map(el => el.getBoundingClientRect());
+    const result = {
+      side: frame?.getAttribute('data-hhr-round-side'),
+      hasSigns: Boolean(document.querySelector('[data-hhr-round="vitals"]')),
+      under: frame?.style.getPropertyValue('--hhr-round-under'),
+      vitalsTiled: Boolean(vitals?.closest('[data-hhr-round-tile]')),
+      requestsTiled: [...document.querySelectorAll('[data-hhr-round="empty-request"]')].every(el => el.hasAttribute('data-hhr-round-tile')),
+      count: tiles.length,
+      aboveMeds: boxes.length > 0 && Math.max(...boxes.map(b => b.bottom)) < meds.getBoundingClientRect().top,
+      rightOfCare: boxes.length > 0 && Math.min(...boxes.map(b => b.left)) >= care.getBoundingClientRect().right - 1,
+      surfaces: [...new Set(tiles.map(el => getComputedStyle(el.querySelector('[data-hhr-reading="status-card"]') || el).backgroundColor))],
+    };
+    if (subheader) subheader.textContent = savedSub;
+    content.replaceChildren(...savedNodes);
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => setTimeout(resolve, 160));
+    await paint();
+    return result;
+  });
+  assert.ok(
+    withoutVitals.side === 'care tiles' && !withoutVitals.hasSigns && withoutVitals.under === '0px' &&
+      withoutVitals.vitalsTiled && withoutVitals.requestsTiled &&
+      withoutVitals.aboveMeds && withoutVitals.rightOfCare && withoutVitals.surfaces.length === 1 &&
+      withoutVitals.surfaces[0] === 'rgba(0, 0, 0, 0)',
+    'Sin signos vitales registrados, «Sin datos» sigue junto a Reposo/Régimen y arriba de Fármacos sin tarjetas blancas: ' +
+      JSON.stringify(withoutVitals)
+  );
+
   // The diagnosis says why the patient is here: it opens the round, above the note, one line each.
   const roundEnd = Math.max(careLine.bottom, group.bottom), {diagnosis, medication, print} = shown;
   assert.ok(near(shown.note.top - diagnosis.card.bottom, gap0) && diagnosis.card.top < shown.note.top, `Diagnóstico abre la ronda: ${diagnosis.card.bottom} y ${shown.note.top}`);

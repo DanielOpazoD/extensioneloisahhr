@@ -242,9 +242,10 @@
           grid-column:1 / 7; margin-block-start:calc(var(--hhr-round-under,0px) + var(--hhr-round-offset,0px)) !important;
         }
         &::before {
-          grid-column:7 / -1 !important; grid-row:var(--hhr-round-signs); align-self:start;
+          grid-row:var(--hhr-round-signs); align-self:start;
           box-sizing:border-box; block-size:1.25rem; margin-block-start:0 !important;
         }
+        &:not([data-hhr-round-side~="full"])::before { grid-column:7 / -1 !important; }
         /* Each section is its name, placed by the script one after the other on the lines of its group:
            the group says its state once, before its first name. */
         [data-hhr-round="empty-request"],
@@ -298,6 +299,10 @@
             order:-1; inline-size:6rem; flex:none;
           }
           &[data-hhr-round-tile="lead"][data-hhr-round-state="denied"] [data-hhr-reading="status-denied"]::after { content:'Sin permiso' / ''; }
+        }
+        &[data-hhr-round-side~="full"] [data-hhr-round="empty-request"],
+        &[data-hhr-round-side~="full"] > [data-hhr-round="peer"][data-hhr-round-empty][data-hhr-round-empty] {
+          grid-column:1 / -1;
         }
         [data-hhr-round="empty-request"] { display:block; }
         /* In half the line the nine measurements read as five and four, never with one left alone on a third row. */

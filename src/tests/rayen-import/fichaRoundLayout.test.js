@@ -586,6 +586,45 @@ it('reads empty signs and a wrapped empty Instrumentos under «Sin datos»', () 
   expect(original).not.toBe(marked);
 });
 
+it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales está vacío (y a ancho completo sin cuidados)', () => {
+  const realMatch = window.matchMedia, realResize = globalThis.ResizeObserver;
+  const realRect = HTMLElement.prototype.getBoundingClientRect;
+  let localLayout = null;
+  try {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    localLayout = globalThis.HhrFichaRoundLayout.create();
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.dataset?.hhrRound === 'frame') return { top: 0, left: 40, right: 1400, bottom: 800, width: 1360, height: 800 };
+      if (this.dataset?.hhrRound === 'care') return { top: 400, left: 40, right: 719, bottom: 440, width: 679, height: 40 };
+      if (this.dataset?.hhrRoundTile || this.querySelector?.('[data-hhr-reading="status-card"]')) {
+        return { top: 420, left: 736, right: 860, bottom: 442, width: 124, height: 22 };
+      }
+      return { top: 0, left: 0, right: 200, bottom: 40, width: 200, height: 40 };
+    };
+    const main = realSummary();
+    document.getElementById('vitals').setAttribute('data-hhr-reading', 'status-card');
+    document.getElementById('encounterFormEntrySection').querySelector('.MuiCard-root').setAttribute('data-hhr-reading', 'status-card');
+    localLayout.refresh(main);
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(frame.getAttribute('data-hhr-round-side')).toBe('care tiles');
+    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('0px');
+    expect(document.getElementById('vitals').closest('[data-hhr-round-tile]')?.getAttribute('data-hhr-round-tile')).toBe('lead');
+    expect(document.getElementById('encounterFormEntrySection').closest('[data-hhr-round-tile]')?.getAttribute('data-hhr-round-tile')).toBe('item');
+
+    // Sin signos ni bloque de cuidados, «Sin datos» ocupa la fila completa arriba de Fármacos.
+    main.querySelector('[data-hhr-round="care"]').remove();
+    localLayout.refresh(main);
+    expect(frame.getAttribute('data-hhr-round-side')).toBe('tiles full');
+    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('0px');
+  } finally {
+    localLayout?.clear();
+    HTMLElement.prototype.getBoundingClientRect = realRect;
+    window.matchMedia = realMatch;
+    globalThis.ResizeObserver = realResize;
+  }
+});
+
 it('a ficha that opens loading is drawn once it is still, never piece by piece (owner, 29-11-2026; DEC-022)', () => {
   vi.useFakeTimers();
   try {
