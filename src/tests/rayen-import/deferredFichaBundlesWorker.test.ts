@@ -1,0 +1,90 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+
+import { fichaSender, loadWorker } from '../support/workerHarness.js';
+
+describe('deferred Ficha Médico bundles in service worker', () => {
+  const createTrackedWorker = () => {
+    const cssCalls: Array<Record<string, unknown>> = [];
+    const scriptCalls: Array<Record<string, unknown>> = [];
+    const worker = loadWorker();
+    const baseChrome = worker.context.chrome;
+    worker.context.chrome = new Proxy(baseChrome, {
+      get(target, prop) {
+        if (prop === 'runtime') return { id: 'extension', getManifest: () => ({ version: '0.0.0' }) };
+        if (prop === 'scripting') {
+          return {
+            insertCSS: vi.fn(async (spec: Record<string, unknown>) => {
+              cssCalls.push(spec);
+            }),
+            executeScript: vi.fn(async (spec: Record<string, unknown>) => {
+              scriptCalls.push(spec);
+              return [];
+            }),
+          };
+        }
+        return target[prop];
+      },
+    });
+    return { worker, cssCalls, scriptCalls };
+  };
+
+  it('loads default center bundle and named templates, checklists, and nursing-handoff bundles with CSS before JS', async () => {
+    const { worker, cssCalls, scriptCalls } = createTrackedWorker();
+    const sender = fichaSender('141336', 42);
+
+    const center = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE }, sender);
+    expect(center).toMatchObject({ ok: true, bundle: 'center' });
+    expect(cssCalls).toHaveLength(0);
+    expect(scriptCalls[0]).toMatchObject({
+      target: { tabId: 42, frameIds: [0] },
+      world: 'ISOLATED',
+    });
+
+    const templates = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'templates' }, sender);
+    expect(templates).toEqual({ ok: true, bundle: 'templates', count: 10 });
+    expect(cssCalls).toHaveLength(0);
+    expect((scriptCalls[1].files as string[]).at(-1)).toBe('plantillas/hhr-nurse-templates-picker.js');
+
+    const checklists = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'checklists' }, sender);
+    expect(checklists).toEqual({ ok: true, bundle: 'checklists', count: 6 });
+    expect(cssCalls[0]).toEqual({
+      target: { tabId: 42, frameIds: [0] },
+      files: ['clinico/clinical-checklist.css'],
+    });
+    expect((scriptCalls[2].files as string[]).at(-1)).toBe('clinico/clinical-checklist-dialog.js');
+
+    const handoff = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'nursing-handoff' }, sender);
+    expect(handoff).toEqual({ ok: true, bundle: 'nursing-handoff', count: 1 });
+    expect(cssCalls[1]).toEqual({
+      target: { tabId: 42, frameIds: [0] },
+      files: ['entrega-enfermeria/nursing-handoff-dialog.css'],
+    });
+    expect(scriptCalls[3].files).toEqual(['entrega-enfermeria/nursing-handoff-dialog.js']);
+  });
+
+  it('rejects unknown bundle names and unauthorized origins fail-closed', async () => {
+    const { worker, cssCalls, scriptCalls } = createTrackedWorker();
+
+    const unknown = await worker.send(
+      { type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'arbitrary-script' },
+      fichaSender('141336', 42)
+    );
+    expect(unknown).toEqual({ ok: false, error: 'Paquete diferido no reconocido.' });
+
+    const foreign = await worker.send(
+      { type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'templates' },
+      { id: 'extension', frameId: 0, url: 'https://hospitalizado.rayensalud.cl/', tab: { id: 42 } }
+    );
+    expect(foreign).toEqual({ ok: false, error: 'Origen no autorizado para cargar paquetes diferidos.' });
+
+    const badPayload = await worker.send(
+      { type: worker.types.LOAD_CENTER_BUNDLE, bundle: 123 as unknown as string },
+      fichaSender('141336', 42)
+    );
+    expect(badPayload).toMatchObject({ code: 'INVALID_MESSAGE' });
+
+    expect(cssCalls).toHaveLength(0);
+    expect(scriptCalls).toHaveLength(0);
+  });
+});

@@ -3,6 +3,9 @@
   if (globalThis.__hhrNursingHandoffMounted) return;
   globalThis.__hhrNursingHandoffMounted = true;
   const { types } = HhrRayenMessageContract;
+  if (typeof getComputedStyle === 'function' && !getComputedStyle(document.documentElement).getPropertyValue('--hhr-handoff-css').trim()) {
+    void chrome.runtime.sendMessage({ type: types.LOAD_CENTER_BUNDLE, bundle: 'nursing-handoff' }).catch(() => {});
+  }
   const extensionOrigin = chrome.runtime.getURL('').slice(0, -1);
   const editorUrl = chrome.runtime.getURL('nursing-handoff-editor.html');
   const sourcePath = /^\/dashboard\/encounter-list-nurse\/?$/;
@@ -461,17 +464,12 @@
     return start => { openedAt = start; };
   }
 
-  document.addEventListener('click', async event => {
-    if (!event.isTrusted || globalThis.HhrNursingHandoffPreference?.get() === false || !sourcePath.test(location.pathname)) return;
-    const toggle = event.target.closest?.('[data-hhr-handoff-toggle]');
-    const panel = toggle?.closest('.hhr-hospitalized-panel');
-    if (panel && 'IntersectionObserver' in window && toggle.ariaExpanded !== 'true') {
-      if (tables.has(panel)) tables.get(panel)(event.timeStamp);
-      else tables.set(panel, watchTable(panel, event.timeStamp));
+  async function handleInteraction({ toggle, panel, wasCollapsed, button, timeStamp }) {
+    if (panel && 'IntersectionObserver' in window && wasCollapsed) {
+      if (tables.has(panel)) tables.get(panel)(timeStamp);
+      else tables.set(panel, watchTable(panel, timeStamp));
     }
-    const button = event.target.closest?.('button[data-hhr-handoff-episode]');
     if (!button || !button.closest('.hhr-hospitalized-panel')) return;
-    event.stopPropagation();
     if (active) return;
 
     const dialog = document.createElement('dialog');
@@ -523,5 +521,22 @@
     } else {
       status.textContent = opened?.error || 'No se pudo abrir la entrega.';
     }
+  }
+
+  globalThis.HhrNursingHandoffDialog = Object.freeze({ handleInteraction });
+
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || globalThis.HhrNursingHandoffPreference?.get() === false || !sourcePath.test(location.pathname)) return;
+    const toggle = event.target.closest?.('[data-hhr-handoff-toggle]');
+    const panel = toggle?.closest('.hhr-hospitalized-panel') || null;
+    const button = event.target.closest?.('button[data-hhr-handoff-episode]');
+    if (button && button.closest('.hhr-hospitalized-panel')) event.stopPropagation();
+    void handleInteraction({
+      toggle,
+      panel,
+      wasCollapsed: Boolean(toggle && toggle.ariaExpanded !== 'true'),
+      button,
+      timeStamp: event.timeStamp,
+    });
   }, true);
 })();

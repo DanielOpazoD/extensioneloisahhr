@@ -1,3 +1,4 @@
+:root { --hhr-handoff-css: 1; }
 .hhr-nursing-handoff-dialog {
   box-sizing: border-box;
   width: min(600px, calc(100% - 32px));

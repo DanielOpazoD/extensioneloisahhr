@@ -74,9 +74,17 @@ export interface HhrAppOriginsApi {
   matchesPattern(url: unknown, pattern: unknown): boolean;
 }
 
+export interface HhrDeferredBundleEntry {
+  readonly files: readonly string[];
+  readonly css: readonly string[];
+  isLoaded(scope?: Record<string, unknown>): boolean;
+}
+
 export interface HhrCenterBundleContractApi {
   readonly ALLOWED_ORIGIN: string;
   readonly files: readonly string[];
+  readonly bundles: Readonly<Record<string, HhrDeferredBundleEntry>>;
+  getBundle(name?: unknown): HhrDeferredBundleEntry | null;
   isLoaded(scope?: Record<string, unknown>): boolean;
   isAllowedSenderUrl(url: unknown): boolean;
 }

@@ -10,9 +10,17 @@ import '../../../extension/centro/hhr-ui.js';
 import '../../../extension/centro/hhr-center-primitives.js';
 import '../../../extension/centro/hhr-operations-bar-runtime.js';
 
+type BundleEntry = {
+  files: readonly string[];
+  css: readonly string[];
+  isLoaded: (scope?: Record<string, unknown>) => boolean;
+};
+
 type BundleContract = {
   ALLOWED_ORIGIN: string;
   files: readonly string[];
+  bundles: Readonly<Record<string, BundleEntry>>;
+  getBundle: (name?: unknown) => BundleEntry | null;
   isLoaded: (scope?: Record<string, unknown>) => boolean;
   isAllowedSenderUrl: (url: unknown) => boolean;
 };
@@ -75,18 +83,39 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     ).toBe(true);
 
     const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts?: Array<{ matches?: string[]; run_at?: string; js?: string[] }>;
+      content_scripts?: Array<{ matches?: string[]; run_at?: string; js?: string[]; css?: string[] }>;
     };
-    const fichaIdle =
-      manifest.content_scripts?.find(
-        entry =>
-          entry.matches?.includes('https://fichamedico.rayensalud.cl/*') &&
-          entry.run_at === 'document_idle'
-      )?.js || [];
-    for (const file of api.files) {
-      expect(existsSync(path.resolve('extension', file))).toBe(true);
-      expect(fichaIdle).not.toContain(file);
+    const fichaEntry = manifest.content_scripts?.find(
+      entry =>
+        entry.matches?.includes('https://fichamedico.rayensalud.cl/*') &&
+        entry.run_at === 'document_idle'
+    );
+    const fichaIdle = fichaEntry?.js || [];
+    const fichaIdleCss = fichaEntry?.css || [];
+    expect(Object.keys(api.bundles).sort()).toEqual(['center', 'checklists', 'nursing-handoff', 'templates']);
+    expect(api.getBundle()).toBe(api.bundles.center);
+    expect(api.getBundle('templates')).toBe(api.bundles.templates);
+    expect(api.getBundle('checklists')).toBe(api.bundles.checklists);
+    expect(api.getBundle('nursing-handoff')).toBe(api.bundles['nursing-handoff']);
+    expect(api.getBundle('unknown-bundle')).toBeNull();
+    expect(api.getBundle('__proto__')).toBeNull();
+
+    for (const bundle of Object.values(api.bundles)) {
+      for (const file of bundle.files) {
+        expect(existsSync(path.resolve('extension', file))).toBe(true);
+        expect(fichaIdle).not.toContain(file);
+      }
+      for (const sheet of bundle.css) {
+        expect(existsSync(path.resolve('extension', sheet))).toBe(true);
+        expect(fichaIdleCss).not.toContain(sheet);
+      }
     }
+    expect(api.bundles.templates.isLoaded({})).toBe(false);
+    expect(api.bundles.templates.isLoaded({ HhrNurseTemplatesPicker: {} })).toBe(true);
+    expect(api.bundles.checklists.isLoaded({})).toBe(false);
+    expect(api.bundles.checklists.isLoaded({ hhrClinicalChecklistDialogInstalled: true })).toBe(true);
+    expect(api.bundles['nursing-handoff'].isLoaded({})).toBe(false);
+    expect(api.bundles['nursing-handoff'].isLoaded({ __hhrNursingHandoffMounted: true })).toBe(true);
   });
 
   it('renders notices, confirmations, patient filters, and async-styled feedback modals without eager center CSS', async () => {

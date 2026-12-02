@@ -712,16 +712,20 @@ const evolutionNotes = self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
 });
-const handleLoadCenterBundle = async sender => {
+const handleLoadCenterBundle = async (message, sender) => {
   const contract = self.HhrCenterBundleContract;
   const tabId = sender?.tab?.id;
   const senderUrl = sender?.url || sender?.tab?.url;
   if (!contract || sender?.id !== chrome.runtime.id || !Number.isInteger(tabId) || !contract.isAllowedSenderUrl(senderUrl)) {
-    return { ok: false, error: 'Origen no autorizado para cargar Centro HHR.' };
+    return { ok: false, error: 'Origen no autorizado para cargar paquetes diferidos.' };
   }
+  const bundleName = typeof message?.bundle === 'string' && message.bundle.trim() ? message.bundle.trim() : 'center';
+  const bundle = contract.getBundle(bundleName);
+  if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
   const target = Number.isInteger(sender?.frameId) ? { tabId, frameIds: [sender.frameId] } : { tabId };
-  await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...contract.files] });
-  return { ok: true, count: contract.files.length };
+  if (bundle.css.length) await chrome.scripting.insertCSS({ target, files: [...bundle.css] });
+  await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...bundle.files] });
+  return { ok: true, bundle: bundleName, count: bundle.files.length };
 };
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,

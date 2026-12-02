@@ -108,7 +108,7 @@ for (const relayKey of declaredRelayKeys) {
   }
 }
 
-// 5. Lazy on-demand Centro HHR bundle injected into Ficha Médico ISOLATED on first click.
+// 5. Lazy on-demand Ficha Médico bundles injected into ISOLATED on first interaction.
 const centerBundleSandbox = { URL };
 centerBundleSandbox.self = centerBundleSandbox;
 centerBundleSandbox.globalThis = centerBundleSandbox;
@@ -116,12 +116,17 @@ vm.runInNewContext(await source('contratos/center-bundle-contract.js'), centerBu
   filename: 'contratos/center-bundle-contract.js',
 });
 const fichaIsolated = worlds.find(world => world.name === 'ISOLATED · https://fichamedico.rayensalud.cl/*');
-const lazyCenterFiles = centerBundleSandbox.HhrCenterBundleContract?.files || [];
-if (fichaIsolated && lazyCenterFiles.length) {
-  worlds.push({
-    name: 'centro diferido · https://fichamedico.rayensalud.cl/*',
-    files: [...fichaIsolated.files, ...lazyCenterFiles],
-  });
+const deferredBundles = centerBundleSandbox.HhrCenterBundleContract?.bundles || {};
+if (fichaIsolated) {
+  for (const [bundleName, bundle] of Object.entries(deferredBundles)) {
+    const lazyFiles = bundle?.files || [];
+    if (lazyFiles.length) {
+      worlds.push({
+        name: `diferido (${bundleName}) · https://fichamedico.rayensalud.cl/*`,
+        files: [...fichaIsolated.files, ...lazyFiles],
+      });
+    }
+  }
 }
 
 for (const world of worlds) {
