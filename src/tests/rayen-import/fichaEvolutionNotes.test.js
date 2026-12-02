@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
-Function(readFileSync('extension/ficha/ficha-evolution-notes.js', 'utf8'))();
+Function(readExtensionAsset('ficha/ficha-evolution-notes.js'))();
 const { create, project, windows } = globalThis.HhrFichaEvolutionNotes;
 
 const history = [

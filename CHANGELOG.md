@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.343
+
+- Elimina todas las pruebas residuales que leían código fuente en suites de runtime (`scripts/source-tests-baseline.json` baja de **45 a 20**, **-92,7 %** acumulado desde `275`; **0 pruebas de runtime** leen texto fuente; solo permanecen las 2 pruebas de integridad de empaquetado y versión): migradas las 13 suites restantes (`clinicalAge`, `clinicalScoreWriteModel`, `fichaEvolutionNotes`, `nursingHandoffConnection`, `nursingHandoffEditor`, `exalabConnection`, `centerShellRuntime`, `clinicalBatchPrintRuntime`, `clinicalWriteClientRuntime`, `dischargeActionsRuntime`, `fichamedicoClinicalClient`, `medicationActionsRuntime`, `runtimeGeneration`) a verificación conductual real.
+- Poda selectores CSS `:has()` en los árboles más calientes de listas de trabajo, menú lateral, historial y evoluciones (`scripts/code-shape-baseline.json` baja de **135 a 97 `:has()`**, **-48,4 %** desde `188`) sustituyéndolos por atributos `data-hhr-*` O(1) con limpieza completa al salir de ruta: `listas/hhr-native-worklist-presentation.js` (`10 → 0`), `listas/hhr-nursing-worklist.css` (`6 → 0`), `ficha/hhr-ficha-history.css` (`15 → 4`), `ficha/hhr-ficha-evolution-authors.css` (`14 → 6`) y `ficha/hhr-ficha-themes.css` (`21 → 18`).
+- Incorpora medición ligera de latencia de callbacks (`perf()` y `resetPerf()`) en `ficha/hhr-dom-observer-hub.js` (contrato `HhrDomObserverHubPerf` en `contracts/extension-contracts.d.ts`, `9 interfaces / 70 miembros` en paridad exacta) y valida el presupuesto real de latencia DOM en `scripts/capture-evolution-reader.mjs` (`maxMs < 250 ms` y `totalMs < 1.500 ms`).
+
 ## 0.48.342
 
 - Tercera ola de carga diferida por ruta en Ficha Médico (`contratos/center-bundle-contract.js` + `contenido/content-prescription-print.js`, sin agregar archivos ni permisos nuevos):

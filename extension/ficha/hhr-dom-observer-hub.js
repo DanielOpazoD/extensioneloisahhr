@@ -9,6 +9,25 @@
     ? cancelAnimationFrame(id)
     : clearTimeout(id));
 
+  const nowMs = () => root.performance?.now?.() ?? Date.now();
+  let perfCallbacks = 0;
+  let perfTotalMs = 0;
+  let perfMaxMs = 0;
+
+  const invoke = (sub, records) => {
+    const start = nowMs();
+    try {
+      sub.callback(records);
+    } catch (error) {
+      console.error('[HHR] Error en observador DOM:', error);
+    } finally {
+      const elapsed = Math.max(0, nowMs() - start);
+      perfCallbacks += 1;
+      perfTotalMs += elapsed;
+      if (elapsed > perfMaxMs) perfMaxMs = elapsed;
+    }
+  };
+
   const deliver = (sub, records) => {
     if (!sub.active) return;
     if (sub.coalesce === 'raf') {
@@ -16,11 +35,11 @@
       sub.frameId = scheduleFrame(() => {
         sub.frameId = null;
         if (!sub.active) return;
-        try { sub.callback(); } catch (error) { console.error('[HHR] Error en observador DOM:', error); }
+        invoke(sub);
       });
       return;
     }
-    try { sub.callback(records); } catch (error) { console.error('[HHR] Error en observador DOM:', error); }
+    invoke(sub, records);
   };
 
   const stopSub = (set, sub, sync) => {
@@ -166,10 +185,24 @@
     activeObservers: (treeTarget ? 1 : 0) + (bodyTarget ? 1 : 0) + (attrTarget ? 1 : 0),
   });
 
+  const perf = () => ({
+    callbacks: perfCallbacks,
+    totalMs: Math.round(perfTotalMs * 10) / 10,
+    maxMs: Math.round(perfMaxMs * 10) / 10,
+  });
+
+  const resetPerf = () => {
+    perfCallbacks = 0;
+    perfTotalMs = 0;
+    perfMaxMs = 0;
+  };
+
   root.HhrDomObserverHub = Object.freeze({
     watchTree,
     watchBodyChildren,
     watchRootAttribute,
     stats,
+    perf,
+    resetPerf,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

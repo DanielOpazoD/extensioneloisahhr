@@ -1,9 +1,8 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
-const source = (name: string) =>
-  readFileSync(new URL(`../../../extension/${name}`, import.meta.url), 'utf8');
+import { readExtensionAsset } from '../support/extensionAssets.js';
+const source = (name: string) => readExtensionAsset(name);
 const pair = 'a'.repeat(43);
 const page = (
   origin = 'https://hhr-hospitalizados.app',

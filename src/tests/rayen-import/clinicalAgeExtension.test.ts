@@ -1,16 +1,13 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 type BuildClinicalAge = (birthDate: string, referenceDate: Date) => string;
 
 const loadBuildClinicalAge = (): BuildClinicalAge => {
-  const source = readFileSync(
-    new URL('../../../extension/clinico/clinical-score-write-runtime.js', import.meta.url),
-    'utf8'
-  );
+  const source = readExtensionAsset('clinico/clinical-score-write-runtime.js');
   const context = vm.createContext({});
   vm.runInContext(source, context, { filename: 'clinico/clinical-score-write-runtime.js' });
   return (

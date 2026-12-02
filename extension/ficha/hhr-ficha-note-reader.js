@@ -13,11 +13,13 @@
       }
       owned.clear();
       source?.removeAttribute('data-hhr-note-scroll');
+      source?.parentElement?.removeAttribute('data-hhr-note-scrollable');
     }
     function measure() {
       if (!source) return;
       if (!source.clientHeight || source.scrollHeight <= source.clientHeight + 1) { clearScroll(); return; }
       source.toggleAttribute('data-hhr-note-scroll', true);
+      source.parentElement?.toggleAttribute('data-hhr-note-scrollable', true);
       for (const [name, value] of Object.entries(attributes)) {
         if (!source.hasAttribute(name)) { source.setAttribute(name, value); owned.add(name); }
       }

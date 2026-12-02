@@ -9,7 +9,7 @@
     min-height:28px; padding:3px 9px; border:1px solid transparent; border-radius:5px; background:transparent;
     color:var(--hhr-ficha-action); cursor:pointer; font:600 0.8rem/1.35 var(--hhr-ficha-sans);
   }
-  html[data-hhr-ficha-theme="compact"] #evolution .MuiCardHeader-action:has(> .hhr-evo-entry) {
+  html[data-hhr-ficha-theme="compact"] #evolution .MuiCardHeader-action[data-hhr-evo-entry-host] {
     display:inline-flex; flex-flow:row nowrap; align-items:center; align-self:center; gap:4px; margin:0;
   }
   .hhr-evo-entry { background:#edf5f2; white-space:nowrap; }
@@ -23,7 +23,7 @@
     @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
   }
   /* Its native icon leaves the daily row, with the rule before it: the row prints the daily summary. */
-  html[data-hhr-ficha-theme="compact"] :is([data-hhr-print-caption="Evolución"], hr.MuiDivider-vertical:has(+ [data-hhr-print-caption="Evolución"])) {
+  html[data-hhr-ficha-theme="compact"] :is([data-hhr-print-caption="Evolución"], hr[data-hhr-print-caption-sep="Evolución"]) {
     display:none !important;
   }
   .hhr-evo-back { min-height:24px; padding:2px 6px; white-space:nowrap; font-size:.75rem; }
@@ -41,7 +41,7 @@
      control that folds it again, in the ficha opened from either worklist. Eloísa's «Leer menos» stays in
      the page, out of sight and out of the way of the keyboard. Its «Leer más» is shown whenever the note
      is cut: it is the way to read the rest. */
-  html[data-hhr-ficha-theme="compact"] #evolution [data-hhr-evolution-block] > .MuiBox-root:has(> button[data-hhr-note-disclosure="less"]:only-child) {
+  html[data-hhr-ficha-theme="compact"] #evolution [data-hhr-evolution-block] > .MuiBox-root[data-hhr-disclosure-box="less"] {
     position:absolute !important; inline-size:1px !important; block-size:1px !important; margin:0 !important; overflow:hidden; visibility:hidden !important;
   }
 }
@@ -56,12 +56,12 @@
     [data-hhr-note-scroll]:focus-visible {
       outline:2px solid #087269; outline-offset:1px; border-radius:2px;
     }
-    [data-hhr-evolution-block]:not([data-hhr-evo-duplicate]):has(> [data-hhr-note-scroll]) {
+    [data-hhr-evolution-block][data-hhr-note-scrollable]:not([data-hhr-evo-duplicate]) {
       display:grid; grid-template-columns:minmax(0,1fr) auto;
       align-items:center; reading-flow:grid-rows;
       /* The rule marks where the visible excerpt ends and Eloísa's disclosure begins. */
       > [data-hhr-note-text] { grid-column:1 / -1; border-block-end:1px solid var(--hhr-ficha-line-soft); }
-      > .MuiBox-root:has(> button[data-hhr-note-disclosure]:only-child) { grid-area:2 / 2; margin-block-start:2px; }
+      > .MuiBox-root[data-hhr-disclosure-box] { grid-area:2 / 2; margin-block-start:2px; }
     }
     > .MuiCardHeader-root { align-items:center; flex-wrap:wrap; gap:2px 12px; }
     > .MuiCardHeader-root > .MuiCardHeader-content:has(> [data-hhr-update-label]) {
@@ -79,7 +79,7 @@
       @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
     }
     /* Leave the native disclosure in the reading flow, beside the end of its own note. */
-    [data-hhr-evolution-block] > .MuiBox-root:has(> button[data-hhr-note-disclosure]:only-child) {
+    [data-hhr-evolution-block] > .MuiBox-root[data-hhr-disclosure-box] {
       display:inline-flex; width:auto; vertical-align:middle;
       > button { margin:0; background:transparent; }
       > button:hover { background:#e7f2ee; }
@@ -88,7 +88,7 @@
       }
     }
   }
-  html[data-hhr-ficha-theme="compact"] #observationEntrySection:has(> [data-hhr-evo-toolbar]) {
+  html[data-hhr-ficha-theme="compact"] #observationEntrySection[data-hhr-evo-container] {
     container: hhr-evolution / inline-size;
   }
   @supports (reading-flow:grid-rows) {
@@ -130,7 +130,7 @@
             > [data-hhr-evolution-block] {
               display:contents !important;
               > [data-hhr-note-text] { grid-column:1 / -1; min-width:0; margin:0; border-block-end:0 !important; }
-              > .MuiBox-root:has(> button[data-hhr-note-disclosure]:only-child) {
+              > .MuiBox-root[data-hhr-disclosure-box] {
                 grid-area:auto; grid-row:1; order:3; display:inline-flex; align-self:center; margin:0;
                 > button[data-hhr-note-disclosure] {
                   inline-size:28px; min-inline-size:28px !important; min-height:28px !important; margin:0; padding:0 !important; border-radius:5px; background:transparent;

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 const flush = async () => {
   for (let round = 0; round < 8; round++) await Promise.resolve();
@@ -15,7 +15,7 @@ afterEach(() => {
 it('conserva el turno nocturno, espera la confirmación y mantiene ambos textos al pasar al siguiente turno', async () => {
   vi.useFakeTimers();
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-  document.body.innerHTML = readFileSync('extension/nursing-handoff-editor.html', 'utf8').split('<body>')[1].split('</body>')[0];
+  document.body.innerHTML = readExtensionAsset('nursing-handoff-editor.html').split('<body>')[1].split('</body>')[0];
   vi.stubGlobal('HhrRayenMessageContract', { types: { NURSING_HANDOFF_EDITOR:'test' } });
   vi.stubGlobal('ResizeObserver', class { observe() {} });
   const night = { date:'2026-11-19', shift:'night', version:'a'.repeat(64), text:'Nota inicial' };
@@ -32,7 +32,7 @@ it('conserva el turno nocturno, espera la confirmación y mantiene ambos textos 
     return server;
   });
   vi.stubGlobal('chrome', { runtime:{ sendMessage } });
-  Function(readFileSync('extension/entrega-enfermeria/nursing-handoff-editor.js', 'utf8'))();
+  Function(readExtensionAsset('entrega-enfermeria/nursing-handoff-editor.js'))();
 
   const id = value => document.getElementById(value);
   const type = text => {

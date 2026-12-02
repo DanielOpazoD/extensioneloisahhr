@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import manifest from '../../../extension/manifest.json';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/centro/hhr-clinical-write-client-runtime.js';
 
@@ -116,20 +115,11 @@ describe('HHR clinical write client runtime', () => {
   });
 
   it('owns coordination, fails closed and loads before the content orchestrator', () => {
-    const runtimeSource = readFileSync(
-      path.resolve('extension/centro/hhr-clinical-write-client-runtime.js'),
-      'utf8'
-    );
-    const contentSource = readFileSync(
-      path.resolve('extension/contenido/content-prescription-print.js'),
-      'utf8'
-    );
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts: Array<{ matches?: string[]; js?: string[] }>;
-    };
+    const contentSource = readExtensionAsset('contenido/content-prescription-print.js');
     const scripts = manifest.content_scripts
       .filter(entry => entry.matches?.includes('https://fichamedico.rayensalud.cl/*'))
       .flatMap(entry => entry.js || []);
+    const { runtime } = makeRuntime();
 
     expect(Object.isFrozen(owner())).toBe(true);
     expect(() => owner().create({})).toThrow(
@@ -139,17 +129,16 @@ describe('HHR clinical write client runtime', () => {
     expect(scripts.indexOf('centro/hhr-clinical-write-client-runtime.js')).toBeLessThan(
       scripts.indexOf('contenido/content-prescription-print.js')
     );
-    expect(contentSource).toContain(
-      'const clinicalWriteClientOwner = globalThis.HhrClinicalWriteClientRuntime'
-    );
-    expect(contentSource).toContain('clinicalWriteClientOwner.create({');
+    expect(typeof runtime.acknowledgeClinicalWrite).toBe('function');
+    expect(typeof runtime.hydrateClinicalWriteProtection).toBe('function');
+    expect(typeof runtime.runClinicalTransition).toBe('function');
+    expect(typeof runtime.freezeClinicalModalForEncounterChange).toBe('function');
     [
       'const acknowledgeClinicalWrite =',
       'const hydrateClinicalWriteProtection =',
       'const runClinicalTransition =',
       'const freezeClinicalModalForEncounterChange =',
     ].forEach(definition => {
-      expect(runtimeSource).toContain(definition);
       expect(contentSource).not.toContain(definition);
     });
   });

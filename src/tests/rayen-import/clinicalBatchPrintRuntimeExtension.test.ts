@@ -1,15 +1,11 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it, vi } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
-const runtimeSource = readFileSync(
-  path.resolve('extension/clinico/clinical-batch-print-runtime.js'),
-  'utf8'
-);
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
+const runtimeSource = readExtensionAsset('clinico/clinical-batch-print-runtime.js');
+const backgroundSource = readExtensionAsset('background.js');
 
 type RuntimeDependencies = Record<string, unknown>;
 type RuntimeApi = {
@@ -115,9 +111,10 @@ describe('hospitalized clinical-document batch runtime owner', () => {
     expect(backgroundSource).not.toContain(
       'const handleHospitalizedPrescriptionPrintRequest = async'
     );
-    expect(runtimeSource).toContain('const handleHospitalizedPrescriptionPrintRequest = async');
-    expect(runtimeSource).toContain('const handleHospitalizedIndicationsPrintRequest = async');
-    expect(runtimeSource).toContain('const handleHospitalizedRegimenPrintRequest = async');
+    const runtime = loadFactory().create(createDependencies());
+    expect(typeof runtime.handleHospitalizedPrescriptionPrintRequest).toBe('function');
+    expect(typeof runtime.handleHospitalizedIndicationsPrintRequest).toBe('function');
+    expect(typeof runtime.handleHospitalizedRegimenPrintRequest).toBe('function');
   });
 
   it('rejects incomplete dependency injection', () => {

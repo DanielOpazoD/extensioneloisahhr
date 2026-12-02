@@ -196,6 +196,13 @@
              !brand.parentElement.textContent.trim()) {
         brand = brand.parentElement;
       }
+      const brandHost = brand?.parentElement && brand.parentElement !== drawer &&
+        brand.parentElement.matches('header,div,section') ? brand.parentElement : undefined;
+      if (record.brandHost !== brandHost) {
+        record.brandHost?.removeAttribute('data-hhr-drawer-brand-host');
+        if (brandHost) brandHost.setAttribute('data-hhr-drawer-brand-host', '');
+        record.brandHost = brandHost;
+      }
       if (record.brand !== brand) {
         if (record.brand) record.resize.unobserve(record.brand);
         record.brand?.removeAttribute('data-hhr-drawer-brand');
@@ -205,10 +212,27 @@
         }
         record.brand = brand;
       }
+      const logoLink = brand && logo && brand.contains(logo) ? logo.closest('a') : undefined;
+      const validLogoLink = logoLink && brand.contains(logoLink) ? logoLink : undefined;
+      if (record.logoLink !== validLogoLink) {
+        record.logoLink?.removeAttribute('data-hhr-drawer-logo-link');
+        if (validLogoLink) validLogoLink.setAttribute('data-hhr-drawer-logo-link', '');
+        record.logoLink = validLogoLink;
+      }
       if (record.logo !== (brand ? logo : undefined)) {
         record.logo?.removeAttribute('data-hhr-drawer-logo');
         if (brand) logo?.setAttribute('data-hhr-drawer-logo', '');
         record.logo = brand ? logo : undefined;
+      }
+      for (const node of drawer.querySelectorAll('[data-hhr-menu-item],[data-hhr-menu-list]')) {
+        node.removeAttribute('data-hhr-menu-item');
+        node.removeAttribute('data-hhr-menu-list');
+      }
+      for (const icon of drawer.querySelectorAll('[data-hhr-menu-icon]')) {
+        const li = icon.parentElement?.matches('li') ? icon.parentElement : null;
+        if (!li) continue;
+        li.setAttribute('data-hhr-menu-item', '');
+        if (li.parentElement?.matches('ul,ol')) li.parentElement.setAttribute('data-hhr-menu-list', '');
       }
       paintBrandBand(drawer, brand);
     };
@@ -263,14 +287,20 @@
         document.addEventListener('visibilitychange', tickWhenSeen);
       }
     };
-    const removeDecoration = (drawer, { weather, tools, native, brand, logo, resize }) => {
+    const removeDecoration = (drawer, { weather, tools, native, brand, brandHost, logo, logoLink, resize }) => {
       resize.disconnect();
       paintBrandBand(drawer);
       tools.remove();
       weather.card.remove();
       drawer.removeAttribute('data-hhr-drawer-enhanced');
       brand?.removeAttribute('data-hhr-drawer-brand');
+      brandHost?.removeAttribute('data-hhr-drawer-brand-host');
       logo?.removeAttribute('data-hhr-drawer-logo');
+      logoLink?.removeAttribute('data-hhr-drawer-logo-link');
+      for (const node of drawer.querySelectorAll('[data-hhr-menu-item],[data-hhr-menu-list]')) {
+        node.removeAttribute('data-hhr-menu-item');
+        node.removeAttribute('data-hhr-menu-list');
+      }
       native.forEach(node => node.removeAttribute('data-hhr-drawer-native-clock'));
       records.delete(drawer);
     };

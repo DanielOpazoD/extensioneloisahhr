@@ -143,6 +143,31 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(hub.stats()).toEqual(baseline);
   });
 
+  it('tracks observer callback latency and resets budget counters cleanly', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchBodyChildren: (cb: () => void) => () => void;
+        perf: () => { callbacks: number; totalMs: number; maxMs: number };
+        resetPerf: () => void;
+      };
+    }).HhrDomObserverHub;
+
+    hub.resetPerf();
+    expect(hub.perf()).toEqual({ callbacks: 0, totalMs: 0, maxMs: 0 });
+
+    cleanups.push(hub.watchBodyChildren(() => {}));
+    document.body.append(document.createElement('section'));
+    await flushMicrotasks();
+
+    const measured = hub.perf();
+    expect(measured.callbacks).toBeGreaterThanOrEqual(1);
+    expect(measured.totalMs).toBeGreaterThanOrEqual(0);
+    expect(measured.maxMs).toBeLessThan(200);
+
+    hub.resetPerf();
+    expect(hub.perf()).toEqual({ callbacks: 0, totalMs: 0, maxMs: 0 });
+  });
+
   it('isolates subscriber errors on shared channels so sibling watchers keep running', async () => {
     const hub = (globalThis as unknown as {
       HhrDomObserverHub: {

@@ -81,14 +81,29 @@
       const next = item?.matches('.MuiGrid-item') && grid?.matches('.MuiGrid-container') ? grid : null;
       if (timelineGrid && timelineGrid !== next) {
         timelineGrid.removeAttribute('data-hhr-history-grid');
-        timelineGrid.querySelectorAll(':scope > [data-hhr-history-item]').forEach(el => el.removeAttribute('data-hhr-history-item'));
+        for (const el of timelineGrid.querySelectorAll('[data-hhr-history-item],[data-hhr-history-filters],[data-hhr-history-field]')) {
+          el.removeAttribute('data-hhr-history-item');
+          el.removeAttribute('data-hhr-history-filters');
+          el.removeAttribute('data-hhr-history-field');
+        }
       }
       timelineGrid = next;
       if (!next) return;
       next.toggleAttribute('data-hhr-history-grid', true);
       for (const child of next.children) child.toggleAttribute('data-hhr-history-item', child === item);
+      const first = next.firstElementChild;
+      const isFilters = Boolean(first?.matches('.MuiGrid-item') && first.querySelector('form') && !first.contains(timeline));
+      for (const child of next.children) {
+        child.toggleAttribute('data-hhr-history-filters', isFilters && child === first);
+      }
+      if (isFilters) {
+        for (const ctrl of first.querySelectorAll('.MuiFormControl-root')) {
+          ctrl.toggleAttribute('data-hhr-history-field', Boolean(ctrl.querySelector(':scope > .MuiInputLabel-root')));
+        }
+      }
     };
-    let newBadges = new Set();
+    let newBadges = new Set(), newBadgeCards = new Set(), dayHeads = new Set();
+    let avatarMarks = new Map(), kvMarks = new Set(), kvStacks = new Set();
     let inlineEvents = new Set(), names = new Map(), quietLines = new Map(), times = new Map();
     // What Eloísa draws in its own grey or light weight is read once per node: the view's own style must not make it forget.
     const nativeLook = new WeakMap();
@@ -134,6 +149,16 @@
       clearHighlight();
       newBadges.forEach(chip => chip.removeAttribute('data-hhr-history-new'));
       newBadges.clear();
+      newBadgeCards.forEach(card => card.removeAttribute('data-hhr-history-has-new'));
+      newBadgeCards.clear();
+      dayHeads.forEach(head => head.removeAttribute('data-hhr-history-day-head'));
+      dayHeads.clear();
+      avatarMarks.forEach((_kind, av) => av.removeAttribute('data-hhr-history-avatar'));
+      avatarMarks = new Map();
+      kvMarks.forEach(span => span.removeAttribute('data-hhr-history-kv'));
+      kvMarks.clear();
+      kvStacks.forEach(stack => stack.removeAttribute('data-hhr-history-kv-stack'));
+      kvStacks.clear();
       rail?.removeAttribute('data-hhr-history-rail');
       tab?.removeAttribute('data-hhr-history-tab');
       horizontalScroll?.removeAttribute('data-hhr-history-scroll');
@@ -330,6 +355,7 @@
       // Every card of the timeline is an event, whichever box holds it.
       const boxes = [...timeline.children].filter(el => el.matches('.MuiBox-root'));
       const nextInline = new Map(), nextFlat = new Set(), nextNames = new Map(), nextQuiet = new Map(), nextTimes = new Map();
+      const nextAvatars = new Map(), nextKv = new Set(), nextKvStacks = new Set();
       for (const box of boxes) {
         for (const card of box.querySelectorAll(':scope > .MuiCard-root')) {
           const header = card.querySelector(':scope > .MuiCardHeader-root');
@@ -344,6 +370,16 @@
           if (category && header?.querySelector('.MuiCardHeader-title') && /^\d{1,2}:\d{2}(?:\s*(?:h|hrs?))?\.?$/i.test(time?.textContent.trim()) &&
               !header.querySelector('button,a,input,[tabindex]') && !category.children.length) {
             nextInline.set(card, category.textContent.trim());
+            const avatar = header.querySelector('.MuiCardHeader-avatar');
+            if (avatar) nextAvatars.set(avatar, avatar.querySelector('img,svg') ? 'media' : 'letter');
+            for (const span of card.querySelectorAll('.MuiStack-root > span.MuiTypography-root')) {
+              const kids = span.children;
+              if (kids.length >= 2 && kids[kids.length - 1].matches('span.MuiTypography-root') &&
+                  kids[kids.length - 2].matches('span.MuiTypography-root')) {
+                nextKv.add(span);
+                if (span.parentElement) nextKvStacks.add(span.parentElement);
+              }
+            }
             // «08:15 hrs» reads «08:15»: the hour of the margin needs no word (owner, 28-11-2026).
             const clock = /^(\d{1,2}:\d{2})\s*(?:h|hrs?)\.?$/i.exec(time.textContent.trim())?.[1];
             if (clock) nextTimes.set(time, clock);
@@ -391,6 +427,19 @@
       for (const stack of flatStacks) if (!nextFlat.has(stack)) stack.removeAttribute('data-hhr-history-flat');
       for (const stack of nextFlat) if (!flatStacks.has(stack)) stack.setAttribute('data-hhr-history-flat', '');
       flatStacks = nextFlat;
+      for (const av of avatarMarks.keys()) if (!nextAvatars.has(av)) av.removeAttribute('data-hhr-history-avatar');
+      for (const [av, kind] of nextAvatars) if (av.getAttribute('data-hhr-history-avatar') !== kind) av.setAttribute('data-hhr-history-avatar', kind);
+      avatarMarks = nextAvatars;
+      for (const span of kvMarks) if (!nextKv.has(span)) span.removeAttribute('data-hhr-history-kv');
+      for (const span of nextKv) if (!kvMarks.has(span)) span.setAttribute('data-hhr-history-kv', '');
+      kvMarks = nextKv;
+      for (const stack of kvStacks) if (!nextKvStacks.has(stack)) stack.removeAttribute('data-hhr-history-kv-stack');
+      for (const stack of nextKvStacks) if (!kvStacks.has(stack)) stack.setAttribute('data-hhr-history-kv-stack', '');
+      kvStacks = nextKvStacks;
+      const nextDayHeads = new Set(groups.map(group => group.element.firstElementChild).filter(Boolean));
+      dayHeads.forEach(head => { if (!nextDayHeads.has(head)) head.removeAttribute('data-hhr-history-day-head'); });
+      nextDayHeads.forEach(head => { if (!dayHeads.has(head)) head.setAttribute('data-hhr-history-day-head', ''); });
+      dayHeads = nextDayHeads;
       // A day runs from its dated box to the box before the next one.
       const dated = new Set(groups.map(group => group.element));
       const nextEdges = new Map();
@@ -432,6 +481,10 @@
         if (!newBadges.has(chip)) chip.setAttribute('data-hhr-history-new', '');
       });
       newBadges = nextBadges;
+      const nextBadgeCards = new Set([...nextBadges].map(chip => chip.closest('.MuiCard-root')).filter(Boolean));
+      newBadgeCards.forEach(card => { if (!nextBadgeCards.has(card)) card.removeAttribute('data-hhr-history-has-new'); });
+      nextBadgeCards.forEach(card => { if (!newBadgeCards.has(card)) card.setAttribute('data-hhr-history-has-new', ''); });
+      newBadgeCards = nextBadgeCards;
       const mounted = !host;
       if (mounted) mount(timeline, tabList);
       markGrid(timeline);
