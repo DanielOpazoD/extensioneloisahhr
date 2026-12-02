@@ -22,9 +22,100 @@
     return kind ? (/^est/i.test(kind[1]) ? 'Estándar' : 'Única') : name;
   };
   const controls = 'a,button,input,select,textarea,[role="button"],[tabindex]';
+  const formFields = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
+  const dangerAction = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|omitir|quitar|archivar)\b/i;
+  const pickerNodes = '.MuiPickersLayout-root,.MuiDateCalendar-root,.MuiTimeClock-root,.MuiMultiSectionDigitalClock-root,.MuiYearCalendar-root';
+  const skippedChild = 'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"]';
   // The switch above the cards: one checkbox with its label and nothing else.
   const isFilter = element => !element.matches('.MuiCard-root') && !element.querySelector('.MuiCard-root,table') &&
     element.querySelectorAll(controls).length === 1 && Boolean(element.querySelector('input[type="checkbox"]'));
+  const directText = el => [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
+  const textLeaves = (root, exclude = 'button,svg') => {
+    const out = [];
+    const consider = el => {
+      if (exclude && el.closest(exclude)) return;
+      if (directText(el)) out.push(el);
+    };
+    consider(root);
+    for (const el of root.querySelectorAll('*')) consider(el);
+    return out;
+  };
+  const isForeignPaper = paper => {
+    if (paper.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal,.MuiModal-hidden,[hidden],[aria-hidden="true"]')) return true;
+    if (paper.hasAttribute('data-hhr-patient-details') || paper.hasAttribute('data-hhr-signature')) return true;
+    if (paper.matches('[aria-labelledby="alert-dialog-discard-ence-title"]')) return true;
+    if (paper.querySelector('#form-dialog-title') || paper.querySelector(pickerNodes)) return true;
+    const h6s = [...paper.querySelectorAll(':scope > .MuiDialogContent-root > h6')];
+    if (h6s.length === 3 && /^informaci[oó]n general$/i.test(h6s[0].textContent.trim())) return true;
+    const sigTitle = paper.querySelector(':scope > .MuiStack-root:first-child > h6.MuiTypography-root');
+    if (sigTitle && /^confirmar firma$/i.test(sigTitle.textContent.trim())) return true;
+    return false;
+  };
+  const detailButtonRole = button => {
+    const id = button.querySelector('svg[data-testid]')?.getAttribute('data-testid') || '';
+    const name = nativeName(button, false);
+    if (/delete/i.test(id) || /^(?:eliminar|borrar)\b/i.test(name)) return 'delete';
+    if (/edit|create/i.test(id) || /^(?:editar|modificar)\b/i.test(name)) return 'edit';
+    if (/morevert/i.test(id) || /^(?:m[aá]s|opciones)\b/i.test(name)) return 'more';
+    if (/close/i.test(id) || /^(?:cerrar|close)\b/i.test(name)) return 'close';
+    return '';
+  };
+  const onlyIconButtons = el => {
+    const btns = [...el.querySelectorAll('button.MuiIconButton-root')];
+    return btns.length > 0 && btns.length === el.querySelectorAll(controls).length && !textLeaves(el, 'button,svg').length;
+  };
+  const classifyDetail = paper => {
+    let root = paper;
+    const childrenOf = el => [...el.children].filter(child => !child.matches(skippedChild));
+    for (let depth = 0; depth < 3; depth++) {
+      if (root.querySelector(':scope > .MuiDialogTitle-root, :scope > .MuiDialogContent-root')) break;
+      const kids = childrenOf(root);
+      if (kids.length !== 1) break;
+      root = kids[0];
+    }
+    const kids = childrenOf(root);
+    const header = root.querySelector(':scope > .MuiDialogTitle-root') || kids.find(el => !el.matches('button.MuiIconButton-root') && !onlyIconButtons(el));
+    if (!header) return null;
+    const body = root.querySelector(':scope > .MuiDialogContent-root') ||
+      kids.slice(kids.indexOf(header) + 1).find(el => !el.matches('button.MuiIconButton-root') && !onlyIconButtons(el));
+    if (!body || !body.textContent.trim()) return null;
+    const floating = kids.filter(el => el !== header && el !== body && (el.matches('button.MuiIconButton-root') || onlyIconButtons(el)));
+    const buttons = [...header.querySelectorAll('button.MuiIconButton-root'),
+      ...floating.flatMap(el => el.matches('button.MuiIconButton-root') ? [el] : [...el.querySelectorAll('button.MuiIconButton-root')])];
+    const leaves = textLeaves(header, 'button,svg');
+    const title = leaves[0] || null;
+    const subtitle = leaves.slice(1).find(el => /\d{1,2}:\d{2}/.test(el.textContent)) || leaves[1] || null;
+    if (!title || (!buttons.length && !(subtitle && /\d{1,2}:\d{2}/.test(subtitle.textContent)))) return null;
+    const innerButtons = [...header.querySelectorAll('button.MuiIconButton-root')];
+    let actions = null;
+    if (innerButtons.length >= 2) {
+      const parent = innerButtons[0].parentElement;
+      if (parent && parent !== header && innerButtons.every(btn => parent.contains(btn)) && !textLeaves(parent, 'button,svg').length) actions = parent;
+    }
+    let heading = null;
+    if (title !== header && title.parentElement && title.parentElement !== header &&
+        (!subtitle || title.parentElement.contains(subtitle)) && !title.parentElement.querySelector('button')) {
+      heading = title.parentElement;
+    }
+    const headerRow = heading && actions && heading.parentElement === actions.parentElement && heading.parentElement !== header ? heading.parentElement : null;
+    const rows = [], seenRows = new Set();
+    for (const icon of body.querySelectorAll('svg')) {
+      if (icon.closest('button')) continue;
+      let row = icon.parentElement;
+      while (row && row !== body && row.parentElement && row.parentElement !== body) {
+        const up = row.parentElement;
+        const svgs = [...up.querySelectorAll('svg')].filter(el => !el.closest('button'));
+        if (svgs.length > 1) break;
+        row = up;
+      }
+      if (!row || row === body || seenRows.has(row)) continue;
+      const lines = textLeaves(row, 'button,svg');
+      if (!lines.length) continue;
+      seenRows.add(row);
+      rows.push({row, icon, lines});
+    }
+    return {header, headerRow, heading, title, subtitle, actions, floating, buttons, body, rows};
+  };
 
   // A scheduling card: a header and one table whose first heading is «Indicación» beside the hours.
   function schedule(card) {
@@ -57,17 +148,21 @@
     const hourCell = headings[1];
     const days = [...(hourCell?.querySelectorAll(':scope > .MuiStack-root > .MuiBox-root') || [])];
     const hours = days.flatMap(day => [...day.querySelectorAll(':scope > .MuiStack-root > *')]);
+    const slotContainers = rows.map(row => row.cells[row.cells.length - 1]?.querySelector(':scope > .MuiBox-root') || null).filter(Boolean);
     const slots = rows.map(row => [...(row.cells[row.cells.length - 1]?.querySelectorAll(':scope > .MuiBox-root > .MuiStack-root') || [])]);
     const grid = hours.length && days.length && rows.length && !(rows.length === 1 && rows[0].cells.length === 1) &&
-      slots.every(list => list.length === hours.length) ? {cell:hourCell, row:hourCell.firstElementChild, days, hours, slots:slots.flat()} : null;
+      slots.every(list => list.length === hours.length)
+      ? {cell:hourCell, row:hourCell.firstElementChild, days, hours, slotContainers, slots:slots.flat()} : null;
+    const indicationHead = headings[0];
+    const empty = rows.length === 1 && rows[0].cells.length === 1 && rows[0].cells[0].colSpan > 1;
+    const indicationCells = empty ? [] : rows.map(row => row.cells[select ? 1 : 0]).filter(Boolean);
     // An indication whose second line repeats its name (Eloísa does so for free indications).
-    const repeats = rows.map(row => row.cells[select ? 1 : 0]).filter(Boolean).map(cell => {
+    const repeats = indicationCells.map(cell => {
       const [name, again] = [...cell.children];
       return name && again && cell.children.length === 2 && again.textContent.trim() && again.textContent.trim() === name.textContent.trim() ? again : null;
     }).filter(Boolean);
-    return {table, select, grid, repeats, tools:onlyButtons && card.children.length === 3 ? tools : null, buttons:onlyButtons ? buttons : [],
-      selection:onlyButtons && count.length ? {count:count[0], cancel:cancel[0]} : null,
-      empty:rows.length === 1 && rows[0].cells.length === 1 && rows[0].cells[0].colSpan > 1};
+    return {table, select, grid, indicationHead, indicationCells, repeats, tools:onlyButtons && card.children.length === 3 ? tools : null,
+      buttons:onlyButtons ? buttons : [], selection:onlyButtons && count.length ? {count:count[0], cancel:cancel[0]} : null, empty};
   }
 
   const create = () => {
@@ -76,9 +171,19 @@
       if (element.getAttribute(name) !== value) element.setAttribute(name, value);
       next.set(element, (next.get(element) || new Set()).add(name));
     };
-    let sizedBefore = new Set();
+    const markButtons = (next, scope) => {
+      for (const button of scope.querySelectorAll('.MuiButton-root')) {
+        const words = button.textContent.replace(/\s+/g, ' ').trim();
+        if (words && words === words.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(words)) {
+          const lower = words.toLocaleLowerCase('es');
+          set(next, button, attribute + '-words', lower[0].toLocaleUpperCase('es') + lower.slice(1));
+        }
+        if (words && dangerAction.test(words)) set(next, button, attribute + '-danger');
+      }
+    };
+    let sizedBefore = new Set(), sizedDaysBefore = new Set();
     function refresh(main) {
-      const next = new Map(), named = new Set(), sized = new Set();
+      const next = new Map(), named = new Set(), sized = new Set(), sizedDays = new Set();
       const cards = main ? [...main.querySelectorAll('.MuiCard-root')].filter(card => !card.closest('dialog,[role="dialog"],[hidden],main [aria-hidden="true"]')) : [];
       const found = cards.map(card => [card, schedule(card)]).filter(([, plan]) => plan);
       // The view is the stack that holds the scheduling cards and, at most, the switch above them.
@@ -106,20 +211,26 @@
           if (label.querySelector('input[type="checkbox"]')) filterOf(label);
         }
         if (plan.empty) set(next, plan.table, attribute + '-empty');
-        // The hours are a narrow grid: each hour as wide as its time on one line, the rest of the line for
-        // what is indicated (the owner found 100 px and more per hour wasteful, 27-11-2026). The card says how
-        // many hours it has, so that the column of hours takes just their width.
+        if (plan.indicationHead) set(next, plan.indicationHead, attribute + '-indication', 'head');
+        for (const cell of plan.indicationCells) set(next, cell, attribute + '-indication', 'cell');
+        // Narrow indication column so the schedule grid gets visual priority; each day takes a proportional
+        // share of the grid matching its hour count, keeping every hour and slot aligned (owner, 02-12-2026).
         if (plan.grid) {
-          const {row, days, hours, slots} = plan.grid;
+          const {row, days, hours, slotContainers, slots} = plan.grid;
           if (card.style.getPropertyValue('--hhr-plan-hours') !== String(hours.length)) card.style.setProperty('--hhr-plan-hours', String(hours.length));
           sized.add(card);
           set(next, row, attribute + '-days');
+          for (const container of slotContainers) set(next, container, attribute + '-slots');
           for (const day of days) {
-            set(next, day, attribute + '-day', String(day.querySelectorAll(':scope > .MuiStack-root > *').length));
-            // «Sáb (28/11/2026)» reads «Sáb 28/11»: the year is the one of the page; Eloísa's words stay for a screen reader.
-            const label = [...day.querySelectorAll(':scope > :first-child, :scope > :first-child *')].find(el => !el.children.length && /\(\d{2}\/\d{2}\/\d{4}\)$/.test(el.textContent.trim()));
-            const short = label && /^(.+?)\s*\((\d{2})\/(\d{2})\/\d{4}\)$/.exec(label.textContent.trim());
-            if (short) set(next, label, attribute + '-day-label', short[1] + ' ' + short[2] + '/' + short[3]);
+            const count = String(day.querySelectorAll(':scope > .MuiStack-root > *').length);
+            set(next, day, attribute + '-day', count);
+            if (day.style.getPropertyValue('--hhr-plan-day-hours') !== count) day.style.setProperty('--hhr-plan-day-hours', count);
+            sizedDays.add(day);
+            // «Sáb (28/11/2026)» or «Ayer (1/12/2026)» reads «Sáb 28/11» / «Ayer 01/12»: Eloísa's text stays for SR.
+            const label = [...day.querySelectorAll(':scope > :first-child, :scope > :first-child *')].find(
+              el => !el.children.length && /\(\d{1,2}\/\d{1,2}\/\d{4}\)$/.test(el.textContent.trim()));
+            const short = label && /^(.+?)\s*\((\d{1,2})\/(\d{1,2})\/\d{4}\)$/.exec(label.textContent.trim());
+            if (short) set(next, label, attribute + '-day-label', short[1] + ' ' + short[2].padStart(2, '0') + '/' + short[3].padStart(2, '0'));
           }
           for (const hour of hours) {
             set(next, hour, attribute + '-hour');
@@ -166,34 +277,80 @@
           }
         }
       }
-      // The windows that plan an indication, and the menu of the other plannings, take the view's language.
-      // They hang from the page, not from the plan: they are read only while the plan is shown.
+      // All dialogs, schedule-mark detail popups, and menus opened while Plan de tratamiento is shown
+      // adopt the compact visual language. They hang from body portals, so they are read only while found.
       if (found.length) {
-        for (const paper of document.querySelectorAll('.MuiDialog-paper')) {
-          const title = paper.querySelector(':scope > .MuiDialogTitle-root');
-          if (!title || !/^(planificaci[oó]n|planificar)\b/i.test(title.textContent.trim()) || !paper.querySelector('form')) continue;
-          set(next, paper, attribute + '-dialog');
-          for (const box of paper.querySelectorAll('form > .MuiBox-root:last-child')) {
-            if (box.querySelector(':scope > button[type="submit"]')) set(next, box, attribute + '-submit');
-          }
-          for (const ctrl of paper.querySelectorAll('.MuiFormControl-root')) {
-            if (ctrl.querySelector(':scope > .MuiInputLabel-root')) set(next, ctrl, attribute + '-field');
-          }
-          for (const button of paper.querySelectorAll('.MuiButton-root')) {
-            const words = button.textContent.replace(/\s+/g, ' ').trim();
-            if (words && words === words.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(words)) {
-              const lower = words.toLocaleLowerCase('es');
-              set(next, button, attribute + '-words', lower[0].toLocaleUpperCase('es') + lower.slice(1));
+        let openPlanDialog = false;
+        for (const paper of document.querySelectorAll('.MuiDialog-paper, .MuiPopover-paper')) {
+          if (isForeignPaper(paper)) continue;
+          const isMenuOrList = paper.matches('.MuiMenu-paper, .MuiPopover-paper') &&
+            Boolean(paper.querySelector('[role="menu"], [role="menuitem"], [role="listbox"]'));
+          if (isMenuOrList) continue;
+          const hasForm = Boolean(paper.querySelector('form') || paper.querySelector(formFields));
+          const dialogRoot = paper.closest('.MuiDialog-root');
+          if (hasForm) {
+            openPlanDialog = true;
+            set(next, paper, attribute + '-dialog', 'form');
+            if (dialogRoot) set(next, dialogRoot, attribute + '-backdrop');
+            const header = paper.querySelector(':scope > .MuiDialogTitle-root') ||
+              ([...paper.children].find(el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root') && !el.querySelector(formFields)) || null);
+            if (header) set(next, header, attribute + '-form', 'header');
+            for (const close of paper.querySelectorAll(':scope > .MuiIconButton-root')) set(next, close, attribute + '-form', 'close');
+            if (header) for (const btn of header.querySelectorAll('.MuiIconButton-root')) set(next, btn, attribute + '-form', 'close');
+            for (const box of paper.querySelectorAll('form > .MuiBox-root:last-child')) {
+              if (box.querySelector(':scope > button[type="submit"]')) set(next, box, attribute + '-submit');
             }
+            for (const ctrl of paper.querySelectorAll('.MuiFormControl-root')) {
+              if (ctrl.querySelector(':scope > .MuiInputLabel-root')) set(next, ctrl, attribute + '-field');
+            }
+            markButtons(next, paper);
+            continue;
           }
+          if (paper.matches('.MuiDialog-paper') && paper.querySelector(':scope > .MuiDialogActions-root')) {
+            set(next, paper, attribute + '-confirm');
+            if (dialogRoot) set(next, dialogRoot, attribute + '-backdrop');
+            for (const close of paper.querySelectorAll(':scope > .MuiIconButton-root')) set(next, close, attribute + '-form', 'close');
+            continue;
+          }
+          const detail = classifyDetail(paper);
+          if (!detail) continue;
+          openPlanDialog = true;
+          set(next, paper, attribute + '-dialog', 'detail');
+          if (dialogRoot) set(next, dialogRoot, attribute + '-backdrop');
+          set(next, detail.header, attribute + '-detail', 'header');
+          if (detail.headerRow) set(next, detail.headerRow, attribute + '-detail', 'header-row');
+          if (detail.floating.length) set(next, detail.header, attribute + '-detail-floating');
+          if (detail.heading) set(next, detail.heading, attribute + '-detail', 'heading');
+          set(next, detail.title, attribute + '-detail', 'title');
+          if (detail.subtitle) set(next, detail.subtitle, attribute + '-detail', 'subtitle');
+          if (detail.actions) set(next, detail.actions, attribute + '-detail', 'actions');
+          for (const item of detail.floating) {
+            if (!item.matches('button.MuiIconButton-root')) set(next, item, attribute + '-detail', 'floating-actions');
+          }
+          for (const btn of detail.buttons) {
+            set(next, btn, attribute + '-detail', 'action');
+            const role = detailButtonRole(btn);
+            if (role) set(next, btn, attribute + '-detail-role', role);
+          }
+          set(next, detail.body, attribute + '-detail', 'body');
+          for (const {row, icon, lines} of detail.rows) {
+            set(next, row, attribute + '-detail', 'row');
+            set(next, icon, attribute + '-detail', 'icon');
+            set(next, lines[0], attribute + '-detail', 'primary');
+            for (const extra of lines.slice(1)) set(next, extra, attribute + '-detail', 'secondary');
+          }
+          markButtons(next, detail.body);
         }
         for (const menu of document.querySelectorAll('.MuiMenu-paper, .MuiPopover-paper')) {
-          const items = [...menu.querySelectorAll('[role="menuitem"]')].map(item => item.textContent.trim());
-          if (items.length && items.some(text => /^planifica/i.test(text))) set(next, menu, attribute + '-menu');
+          if (isForeignPaper(menu) || menu.closest('[data-hhr-daily-reports-menu]')) continue;
+          if (menu.querySelector('[role="menuitem"]')) set(next, menu, attribute + '-menu', 'menu');
+          else if (openPlanDialog && menu.querySelector('[role="listbox"]')) set(next, menu, attribute + '-menu', 'list');
         }
       }
       for (const card of sizedBefore) if (!sized.has(card)) card.style.removeProperty('--hhr-plan-hours');
+      for (const day of sizedDaysBefore) if (!sizedDays.has(day)) day.style.removeProperty('--hhr-plan-day-hours');
       sizedBefore = sized;
+      sizedDaysBefore = sizedDays;
       for (const [element, names] of marks) for (const name of names) if (!next.get(element)?.has(name)) element.removeAttribute(name);
       for (const button of hints) if (!named.has(button)) button.removeAttribute('title');
       marks.clear(); next.forEach((names, element) => marks.set(element, names));

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.355
+
+- **Plan de tratamiento: primera columna más angosta y prioridad visual a la programación horaria** (`ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-062`):
+  - Acota la columna «Indicación» a `14–16 rem` (`224–256 px`) con separador vertical suave para que los campos de programación horaria ocupen la mayor parte del ancho de la tarjeta (~76–82 %) y se repartan proporcionalmente por día (`--hhr-plan-day-hours`) con alineación exacta entre encabezados y casillas (mínimo `3,75 rem` por hora antes de desplazar horizontalmente).
+  - Corrige la abreviación de días con fecha de un dígito (`Ayer (1/12/2026)` → `Ayer 01/12`) y unifica el peso tipográfico de las indicaciones de cuidados.
+- **Unificación visual de todos los cuadros emergentes, menús y listas del Plan de tratamiento** (`ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-themes.css`, `DEC-062`):
+  - Rediseña el cuadro emergente de detalle de cada hora programada (tanto `Dialog` como `Popover`), reemplazando la barra verde sólida de Eloísa por un encabezado blanco con separador fino, título de `15 px`, marca horaria tabular de `12 px`, botones de acción de `28 px` con iconos de contorno de `16 px` (realce rojo suave en eliminar) y filas de detalle de `13 / 12 px`.
+  - Extiende el estilo Compacto a todos los diálogos secundarios del Plan (edición, suspensión, omisión, ejecución, eliminación de series con radios y confirmaciones con foco seguro), así como a los menús de opciones (`⋮`) y listas desplegables (`listbox`) asociados, 100 % reversibles al volver a **«Eloísa original»**.
+
 ## 0.48.354
 
 - Reduce el costo de recálculo de estilos de Chrome eliminando **48 selectores `:has()` estructurales** en la ruta caliente de la ficha clínica (`97` → `49` en todo el repositorio, fijando la nueva línea base en `scripts/code-shape-baseline.json`):
