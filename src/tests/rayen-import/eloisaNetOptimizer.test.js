@@ -47,7 +47,9 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/sync/555`).kind).toBe('bypass');
     expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/discardHighPrescription/555`).kind).toBe('bypass');
     expect(optimizerApi.classifyRequest('https://formulariosclinicosback.rayensalud.cl/api/FormCache/setPhysicalFormsCache?tid=1').kind).toBe('bypass');
-    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/555/getPatientEncounterHistoryReportServer/false/1/1/2`).kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/555/getPatientEncounterHistoryReportServer/false/1/1/2`).kind).toBe('coalesce');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/555/download/epicrisis.pdf`).kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest(`${BACK}/ReportServer/export`).kind).toBe('bypass');
     expect(optimizerApi.classifyRequest('/api/auth/session', { cache: 'no-store' }).kind).toBe('bypass');
     expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/555/event`, { method: 'POST' }).kind).toBe('mutation');
     expect(optimizerApi.classifyRequest('https://api.open-meteo.com/v1/forecast').kind).toBe('passthrough');

@@ -50,7 +50,17 @@
     /^\/api\/carePlan(?:Medication|Procedure|AssignedCare|FreeIndication)\/\{encId\}(?:\/\d+)*$/i,
   ]);
 
+  const HISTORY_TEMPLATE_PATTERNS = Object.freeze([
+    /^\/api\/encounter\/\{encId\}\/getPatientEncounterHistoryReportServer\/[^/?#]+(?:\/[^/?#]+)*$/i,
+    /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/\{encId\}(?:\/\d+)*$/i,
+  ]);
+
   const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], [id*="care-plan"]';
+  const HISTORY_TAB_SELECTOR = '[data-testid="encounter-event-tab-history"], #encounter-event-tab-history';
+  const MAX_HISTORY_TEMPLATES = 6;
+  const HEADER_HINT_TYPE = 'HHR_PATIENT_HEADER_HINT';
+  const SYNC_OK_TYPE = 'HHR_ENCOUNTER_SYNC_OK';
+  const WARMUP_ENCOUNTER_TYPE = 'HHR_WARMUP_ENCOUNTER';
 
   /** Converts a concrete episode URL into an `{encId}` template if it matches an allowlisted read-only route. */
   function extractTemplate(url, encId) {
@@ -84,6 +94,9 @@
     }
     if (CARE_PLAN_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
       return { bucket: 'carePlan', pathKey: pathTemplate, template: fullTemplate };
+    }
+    if (HISTORY_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
+      return { bucket: 'history', pathKey: pathTemplate, template: fullTemplate };
     }
     return null;
   }
@@ -128,17 +141,37 @@
     return urls;
   }
 
+  function extractHeaderHint(encId, rawText) {
+    if (!POSITIVE_ID_RE.test(String(encId || '')) || typeof rawText !== 'string' || !rawText) return null;
+    try {
+      const parsed = JSON.parse(rawText);
+      const header = parsed && typeof parsed === 'object'
+        ? (parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed)
+        : null;
+      if (!header) return null;
+      const bed = String(header.bedShortName || header.bedName || '').trim().slice(0, 24);
+      const birthDate = String(header.birthDate || '').trim().slice(0, 32);
+      const est = Number(header.estimatedAge);
+      const ageUnit = String(header.ageUnit || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+      const estimatedAge = Number.isFinite(est) && est > 0 ? est : 0;
+      if (!bed && !birthDate && !estimatedAge) return null;
+      return { encId: String(encId), bed, birthDate, estimatedAge, ageUnit };
+    } catch { return null; }
+  }
+
   /** Creates an isolated chart warm-up controller attached to an optimizer instance. */
   function createWarmup({
     optimizer,
     eloisaMap,
     getLocation = () => globalThis.location,
     now = () => Date.now(),
+    postMessage = null,
   }) {
     const ctx = { facId: '', hcpId: '', roleId: '', tid: '' };
     const preSyncTemplates = new Set();
     const postSyncTemplates = new Set();
     const carePlanTemplates = new Map();
+    const historyTemplates = new Map();
     let activeEncId = '';
     let syncCompletedForEnc = '';
     let lastPreSyncEnc = '';
@@ -147,6 +180,8 @@
     let lastPostSyncAt = 0;
     let lastCarePlanEnc = '';
     let lastCarePlanAt = 0;
+    let lastHistoryEnc = '';
+    let lastHistoryAt = 0;
 
     const resetSession = () => {
       ctx.facId = '';
@@ -156,6 +191,7 @@
       preSyncTemplates.clear();
       postSyncTemplates.clear();
       carePlanTemplates.clear();
+      historyTemplates.clear();
       activeEncId = '';
       syncCompletedForEnc = '';
       lastPreSyncEnc = '';
@@ -164,6 +200,13 @@
       lastPostSyncAt = 0;
       lastCarePlanEnc = '';
       lastCarePlanAt = 0;
+      lastHistoryEnc = '';
+      lastHistoryAt = 0;
+    };
+
+    const emitHint = payload => {
+      if (typeof postMessage !== 'function') return;
+      try { postMessage(payload); } catch { /* never break fetch */ }
     };
 
     const currentRouteEncId = () => {
@@ -208,6 +251,10 @@
       } else if (learned.bucket === 'carePlan') {
         if (carePlanTemplates.has(learned.pathKey) || carePlanTemplates.size < MAX_CARE_PLAN_TEMPLATES) {
           carePlanTemplates.set(learned.pathKey, learned.template);
+        }
+      } else if (learned.bucket === 'history') {
+        if (historyTemplates.has(learned.pathKey) || historyTemplates.size < MAX_HISTORY_TEMPLATES) {
+          historyTemplates.set(learned.pathKey, learned.template);
         }
       }
     };
@@ -271,6 +318,39 @@
       return launched;
     };
 
+    const warmHistory = encId => {
+      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
+      const ts = now();
+      if (lastHistoryEnc === encId && ts - lastHistoryAt < DEDUPE_TRIGGER_MS) return 0;
+      lastHistoryEnc = encId;
+      lastHistoryAt = ts;
+
+      const urls = historyTemplates.size > 0
+        ? [...historyTemplates.values()].map(tpl => materialize(tpl, encId))
+        : [
+            `${BACK_ORIGIN}/api/encounter/RolesHistoryEntry/${encId}/7`,
+            `${BACK_ORIGIN}/api/encounter/categoryEntryListHistory/${encId}/7`,
+          ];
+      let launched = 0;
+      for (const url of urls) {
+        if (optimizer.warm(url, { tag: encId })) launched += 1;
+      }
+      return launched;
+    };
+
+    const publishHeaderHint = (encId, event) => {
+      if (typeof postMessage !== 'function') return;
+      const deliver = text => {
+        const hint = extractHeaderHint(encId, text);
+        if (hint) emitHint({ type: HEADER_HINT_TYPE, ...hint });
+      };
+      if (typeof event.bodyText === 'string') {
+        deliver(event.bodyText);
+      } else if (typeof event.readText === 'function') {
+        Promise.resolve(event.readText()).then(deliver).catch(() => {});
+      }
+    };
+
     const onRouteChange = place => {
       const nextEnc = String(eloisaMap?.positiveEpisodeOf?.(place ?? getLocation()) || '');
       if (nextEnc) {
@@ -303,6 +383,10 @@
       }
 
       if (event.phase === 'ok') {
+        const headerOk = HEADER_PATH_RE.exec(url.pathname);
+        if (headerOk && isActiveChart(headerOk[1])) {
+          publishHeaderHint(headerOk[1], event);
+        }
         const syncMatch = SYNC_PATH_RE.exec(url.pathname);
         if (syncMatch) {
           const encId = syncMatch[1];
@@ -310,6 +394,7 @@
             activeEncId = encId;
             syncCompletedForEnc = encId;
             warmPostSync(encId);
+            emitHint({ type: SYNC_OK_TYPE, encId });
           }
           return;
         }
@@ -325,6 +410,7 @@
       preTemplates: preSyncTemplates.size,
       postTemplates: postSyncTemplates.size,
       carePlanTemplates: carePlanTemplates.size,
+      historyTemplates: historyTemplates.size,
       active: Boolean(activeEncId),
     });
 
@@ -332,6 +418,7 @@
       warmPreSync,
       warmPostSync,
       warmCarePlan,
+      warmHistory,
       onRouteChange,
       reset: resetSession,
       stop: unsubscribe,
@@ -349,9 +436,10 @@
       optimizer,
       eloisaMap,
       getLocation: () => page.location,
+      postMessage: payload => page.postMessage(payload, page.location.origin),
     });
 
-    // Warm on primary pointerdown of worklist chart links or the Care Plan tab (~80-120 ms before click).
+    // Warm on primary pointerdown of worklist chart links or Care Plan / History tabs (~80-120 ms before click).
     page.document?.addEventListener('pointerdown', event => {
       try {
         if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -368,9 +456,23 @@
         if (target.closest(CARE_PLAN_TAB_SELECTOR)) {
           const encId = eloisaMap.positiveEpisodeOf(page.location);
           if (encId) activeController.warmCarePlan(encId);
+          return;
+        }
+        if (target.closest(HISTORY_TAB_SELECTOR)) {
+          const encId = eloisaMap.positiveEpisodeOf(page.location);
+          if (encId) activeController.warmHistory(encId);
         }
       } catch { /* never interfere with native pointer events */ }
     }, { capture: true, passive: true });
+
+    // Allow ISOLATED-world navigation aids (e.g. bedside prev/next switcher) to hint pre-sync warm-up.
+    page.addEventListener('message', event => {
+      if (event.source !== page || event.origin !== page.location.origin) return;
+      const data = event.data;
+      if (!data || data.type !== WARMUP_ENCOUNTER_TYPE) return;
+      const encId = String(data.encId || '');
+      if (POSITIVE_ID_RE.test(encId)) activeController.warmPreSync(encId, { includeHeader: true });
+    });
 
     // Observe SPA transitions into/out of a ficha cleanly without altering History behavior.
     const hist = page.history;
@@ -395,10 +497,11 @@
 
   globalThis.HhrEloisaChartWarmup = Object.freeze({
     extractTemplate,
+    extractHeaderHint,
     buildPostSyncSeed,
     createWarmup,
     stats: () => activeController ? activeController.stats() : Object.freeze({
-      hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, active: false,
+      hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, historyTemplates: 0, active: false,
     }),
   });
 })();

@@ -14,17 +14,44 @@
   const decorators = new WeakMap();
   globalThis.HhrFichaMarks.pass('evolution-instruments', main => globalThis.HhrFichaInstruments.markSummary(main));
 
-  // The summary, note stack and dialogs can ask during the same frame. Share only the pending read.
+  // The summary, note stack and dialogs can ask during the same frame or right after sync warm-up.
+  // Share pending reads and keep a short memory-only warm slot (10 s) invalidated on reload/episode switch.
+  const WARM_NOTES_TTL_MS = 10_000;
   function shareReads(readNotes) {
     const pending = new Map();
-    return (encounter, days) => {
+    let warmed = null;
+    const read = (encounter, days) => {
       const key = encounter + ':' + days;
+      if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) {
+        return warmed.promise;
+      }
       if (!pending.has(key)) {
         const request = Promise.resolve().then(() => readNotes(encounter, days)).finally(() => pending.delete(key));
         pending.set(key, request);
       }
       return pending.get(key);
     };
+    read.warm = (encounter, days = DAYS) => {
+      if (!encounter || typeof readNotes !== 'function') return;
+      const key = encounter + ':' + days;
+      if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) return;
+      if (pending.has(key)) return;
+      const promise = Promise.resolve().then(() => readNotes(encounter, days))
+        .then(result => {
+          if (!result || result.error || result.ok === false) {
+            if (warmed?.promise === promise) warmed = null;
+          }
+          return result;
+        })
+        .catch(error => {
+          if (warmed?.promise === promise) warmed = null;
+          throw error;
+        });
+      warmed = { key, at: Date.now(), promise };
+      void promise.catch(() => {});
+    };
+    read.invalidate = () => { warmed = null; };
+    return read;
   }
 
   function classifiedPreview(preview, sources) {
@@ -182,12 +209,23 @@
     const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
     const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
     const instruments = create({ readNotes: shared });
-    const onVisible = () => { if (!document.hidden) instruments.reload(); };
+    let lastEpisode = null;
+    const onVisible = () => { if (!document.hidden) { shared.invalidate(); instruments.reload(); } };
     window.addEventListener('focus', onVisible);
     window.addEventListener('pageshow', onVisible);
     document.addEventListener('visibilitychange', onVisible);
     return {
+      warm(encounter) {
+        if (!encounter) return;
+        if (lastEpisode && lastEpisode !== encounter) shared.invalidate();
+        lastEpisode = encounter;
+        shared.warm(encounter, DAYS);
+      },
       refresh(encounter, theme, main) {
+        if (encounter !== lastEpisode) {
+          if (lastEpisode) shared.invalidate();
+          lastEpisode = encounter;
+        }
         instruments.refresh(theme && theme !== 'off' ? encounter : null, main);
         const compact = theme === 'compact' ? encounter : null;
         authors.refresh(compact);
@@ -197,6 +235,7 @@
         window.removeEventListener('focus', onVisible);
         window.removeEventListener('pageshow', onVisible);
         document.removeEventListener('visibilitychange', onVisible);
+        shared.invalidate();
         instruments.clear();
         stack.clear();
         if (!superseded) authors.clear();

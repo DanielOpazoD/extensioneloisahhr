@@ -250,7 +250,78 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
       preTemplates: 0,
       postTemplates: 0,
       carePlanTemplates: 0,
+      historyTemplates: 0,
       active: false,
     });
+  });
+
+  it('calienta Historial con semillas de filtros, aprende sus rutas reales y emite pistas cosméticas sin PHI (Ola C)', async () => {
+    let pathname = '/dashboard/encounter-list/555';
+    const authHeaders = { Authorization: 'HSP tok-1' };
+    const requested = [];
+    const posted = [];
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      requested.push(s);
+      if (s.includes('/patientHeaderData/555/false')) {
+        return Promise.resolve(jsonResponse({
+          bedShortName: 'H1C2',
+          birthDate: '1989-06-15',
+          estimatedAge: 37,
+          ageUnit: 'años',
+          firstGivenName: 'No Debe Propagarse',
+          preferredIdentifierCode: '11111111-1',
+          principalDiagName: 'Privado',
+        }));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      postMessage: payload => posted.push(payload),
+    });
+
+    // 1. patientHeaderData 200 OK emite pista cosmética (solo encId, bed, birthDate, estimatedAge, ageUnit).
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/555/false`, { headers: authHeaders });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(posted).toContainEqual({
+      type: 'HHR_PATIENT_HEADER_HINT',
+      encId: '555',
+      bed: 'H1C2',
+      birthDate: '1989-06-15',
+      estimatedAge: 37,
+      ageUnit: 'años',
+    });
+    const headerMsg = posted.find(m => m.type === 'HHR_PATIENT_HEADER_HINT');
+    expect(Object.keys(headerMsg).sort()).toEqual(['ageUnit', 'bed', 'birthDate', 'encId', 'estimatedAge', 'type']);
+
+    // 2. encounter/sync 200 OK emite HHR_ENCOUNTER_SYNC_OK.
+    await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
+    expect(posted).toContainEqual({ type: 'HHR_ENCOUNTER_SYNC_OK', encId: '555' });
+
+    // 3. warmHistory antes de aprender usa semillas RolesHistoryEntry + categoryEntryListHistory (7 días).
+    requested.length = 0;
+    expect(warmup.warmHistory('555')).toBe(2);
+    expect(requested).toContain(`${BACK}/api/encounter/RolesHistoryEntry/555/7`);
+    expect(requested).toContain(`${BACK}/api/encounter/categoryEntryListHistory/555/7`);
+
+    // 4. Al visitar Historial aprende reporte real y lo materializa para el siguiente episodio 777.
+    await opt.fetch(`${BACK}/api/encounter/555/getPatientEncounterHistoryReportServer/true/all/all/7`, { headers: authHeaders });
+    await opt.fetch(`${BACK}/api/encounter/RolesHistoryEntry/555/7`, { headers: authHeaders });
+    await opt.fetch(`${BACK}/api/encounter/categoryEntryListHistory/555/7`, { headers: authHeaders });
+    expect(warmup.stats().historyTemplates).toBe(3);
+
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list/777';
+    expect(warmup.warmHistory('777')).toBe(3);
+    expect(requested).toContain(`${BACK}/api/encounter/777/getPatientEncounterHistoryReportServer/true/all/all/7`);
+    expect(requested).toContain(`${BACK}/api/encounter/RolesHistoryEntry/777/7`);
+    expect(requested).toContain(`${BACK}/api/encounter/categoryEntryListHistory/777/7`);
   });
 });

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.352
+
+- Acelera el arranque, cambio de pestañas y asentamiento final de la ficha clínica (**Ola C**):
+  - **Precalentamiento anticipado del bundle `ficha-view`** (`ficha/hhr-ficha-loading-stage.js`): solicita `LOAD_CENTER_BUNDLE('ficha-view')` en `document_start` al abrir o recargar una ficha y en `pointerdown` primario sobre cualquier enlace de paciente en la lista de trabajo (respetando **«Eloísa original»**), para que la presentación compacta ya esté inyectada cuando Eloísa termine de montar el Resumen.
+  - **Cero llamadas redundantes a `patientHeaderData` y evoluciones precalentadas en paralelo** (`salud/hhr-eloisa-net-optimizer-main.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-instruments.js`, `contenido/content-prescription-print.js`):
+    - Reutiliza en memoria la pista cosmética de edad y cama del `patientHeaderData` `200 OK` de Eloísa (sin propagar nombre, RUN ni diagnóstico, con respaldo en `hhr-ficha-loading-stage.js` ante cargas en frío y fallback intacto a `readHeader`), ahorrando una lectura duplicada al service worker por ficha.
+    - Al resolver `encounter/sync/<id>` `200 OK`, precalienta en paralelo las evoluciones de 14 días (`EVOLUTION_NOTES_REQUEST`) compartidas por la pila de evolución y los instrumentos, con ranura en memoria de `10 s` invalidada ante recarga o cambio de episodio.
+    - Extiende el precalentamiento de un solo uso en `pointerdown` a la pestaña **Historial** (`RolesHistoryEntry`, `categoryEntryListHistory` y `getPatientEncounterHistoryReportServer` aprendido por sesión) y expone `HHR_WARMUP_ENCOUNTER` para precalentar episodios vecinos.
+  - **Asentamiento exacto de la ronda sin sobreespera de sondeo** (`ficha/hhr-ficha-round-layout.js`): reemplaza el intervalo fijo de `60 ms` por temporización exacta del tiempo restante hasta los `200 ms` de quietud (`DEC-022`), disparada de forma reactiva desde `pack()`.
+
 ## 0.48.351
 
 - Unifica la apertura y recarga de la ficha en Compacto en un **único estado visual de carga** (`DEC-061`), eliminando el logo pulsante de Eloísa y las transiciones encadenadas previas:

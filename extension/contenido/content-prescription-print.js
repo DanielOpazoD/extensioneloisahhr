@@ -335,6 +335,8 @@
         }),
       };
       globalThis.HhrFichaPatientBar?.useHeader(fetchPatientHeaderView, sendMessage);
+      const currentEnc = currentRouteEncounterId();
+      if (currentEnc && fichaTheme !== 'off') fichaView.evolutions?.warm?.(currentEnc);
       return fichaView;
     };
     const loadDeferredRoute = (bundle, getPromise, setPromise, onReady) => {
@@ -626,6 +628,16 @@
     };
     watchText();
 
+    const onWarmupSignal = event => {
+      if (!active || !uiLifecycle.owns() || event.source !== window || event.origin !== window.location.origin) return;
+      if (event.data?.type !== 'HHR_ENCOUNTER_SYNC_OK' || fichaTheme === 'off') return;
+      const encId = String(event.data.encId || '');
+      if (encId && encId === currentRouteEncounterId()) {
+        if (fichaView) fichaView.evolutions?.warm?.(encId);
+        else void ensureFichaView();
+      }
+    };
+    window.addEventListener('message', onWarmupSignal);
     window.addEventListener('popstate', scheduleEnsureButton);
     window.addEventListener('hashchange', scheduleEnsureButton);
     window.addEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton);
@@ -655,6 +667,7 @@
           .forEach(listener => document.removeEventListener('click', listener, true)),
         () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
           .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
+        () => window.removeEventListener('message', onWarmupSignal),
         () => {
           window.removeEventListener('resize', onResize);
           document.removeEventListener('visibilitychange', onVisibilityChange);

@@ -41,7 +41,7 @@
   const SIDE_EFFECT_PATH_RE =
     /\/(?:sync|discard\w*|save\w*|confirm\w*|update\w*|delete\w*|create\w*|logout|signout)(?:\/|$)/i;
   const SETTER_PATH_RE = /\/set[A-Z]\w*(?:\/|$)/; // Case-sensitive: skips /setPhysicalFormsCache, keeps /setting.
-  const BINARY_PATH_RE = /(?:\/(?:pdf|download|report)\b|ReportServer|\.pdf$)/i;
+  const BINARY_PATH_RE = /(?:\/(?:pdf|download|report|ReportServer)\b|\.pdf$)/i;
 
   // Strict allowlist of non-PHI facility/role catalogs verified against live Eloísa traffic.
   const STATIC_METADATA_PATHS = Object.freeze([
@@ -511,7 +511,12 @@
           if (inFlight.get(flightKey) === entry) inFlight.delete(flightKey);
           if (response && (response.status === 401 || response.status === 403)) clearAll();
           if (settleWaiters(entry, response) > 0) {
-            if (response?.ok) emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true });
+            if (response?.ok) {
+              emitRequestEvent({
+                phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true,
+                readText: () => { const c = safeClone(response); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
+              });
+            }
             return;
           }
           if (wEpoch !== warmEpoch || !response || !response.ok || response.status !== 200 ||
@@ -663,7 +668,7 @@
           if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
           if (typeof warmHit.body === 'string') {
             metrics.warmedHits += 1;
-            emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true });
+            emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true, bodyText: warmHit.body });
             return Promise.resolve(buildCachedResponse(warmHit, ResponseCtor));
           }
           if (warmHit.pending) {
@@ -674,7 +679,7 @@
                 if (callerSignal?.aborted) throw abortError(callerSignal);
                 if (!text || text.length > MAX_WARM_BYTES) return nativeFetch.apply(origThis, origArgs);
                 metrics.warmedHits += 1;
-                emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true });
+                emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true, bodyText: text });
                 return buildCachedResponse({ ...warmHit, body: text }, ResponseCtor);
               },
               () => {
@@ -686,7 +691,12 @@
         }
       }
       const onFreshCoalesce = res => {
-        if (res?.ok) emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: false });
+        if (res?.ok) {
+          emitRequestEvent({
+            phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: false,
+            readText: () => { const c = safeClone(res); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
+          });
+        }
       };
       return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce);
     };
