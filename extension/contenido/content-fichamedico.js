@@ -13,9 +13,26 @@
 
   const previousRelay = globalThis.__hhrFichaMedicoRelayInstalled;
   try { chrome.runtime.onMessage.removeListener?.(previousRelay?.runtimeListener); } catch (_) {}
+  try { window.removeEventListener('hhr-extension-degradation', previousRelay?.degradationListener); } catch (_) {}
   const relayClaim = { runtime: chrome.runtime, runtimeId: chrome.runtime.id };
   globalThis.__hhrFichaMedicoRelayInstalled = relayClaim;
   const ownsRelay = () => globalThis.__hhrFichaMedicoRelayInstalled === relayClaim;
+
+  const forwardedDegradations = new Set();
+  const onDegradation = event => {
+    if (!ownsRelay()) return;
+    const code = typeof event?.detail?.code === 'string' ? event.detail.code.trim() : '';
+    if (!code || forwardedDegradations.size >= 10 || forwardedDegradations.has(code)) return;
+    forwardedDegradations.add(code);
+    try {
+      Promise.resolve(chrome.runtime.sendMessage({
+        type: runtimeMessages.REPORT_DEGRADATION,
+        code,
+      })).catch(() => {});
+    } catch (_) {}
+  };
+  window.addEventListener('hhr-extension-degradation', onDegradation);
+  relayClaim.degradationListener = onDegradation;
 
   // Diagnostic marker on the shared DOM so page-context checks can confirm this
   // ISOLATED content script actually injected on fichamedico.

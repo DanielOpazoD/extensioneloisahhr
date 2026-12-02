@@ -286,6 +286,14 @@
         return this.state.failed ? jsx(SourceFailure, {}) : this.props.children;
       }
     }
+    class WorklistBoundary extends React.Component {
+      state = { failed: false };
+      static getDerivedStateFromError() { return { failed: true }; }
+      componentDidCatch() { globalThis.HhrWorklistPrintColumn?.reportDegradation?.('worklist_nursing_fallback'); }
+      render() {
+        return this.state.failed ? this.props.fallback() : this.props.children;
+      }
+    }
     function SourcePanel({ registry, index, children }) {
       const tables = React.useSyncExternalStore(registry.subscribe, registry.get, registry.get);
       // Keep each native loader mounted for refreshes, but remove its empty layout from the table's flow.
@@ -362,15 +370,18 @@
       const scope = session?.facilityId
         ? [session.facilityId, session.healthCarePractitionerId, session.healthCarePractitionerRoleId].join('-')
         : 'discharge';
-      return jsx(Worklists, { type, props, dischargePanel: panels[3], active, loaded, onIncompatible: setUseNative,
-        onChange: (_, value) => {
-          const query = new URLSearchParams(params);
-          query.set('tab', String(value));
-          query.delete('page');
-          resetPage(1);
-          router.replace(location.pathname + '?' + query);
-        },
-      }, scope);
+      return jsx(WorklistBoundary, {
+        fallback: () => jsx(type, props),
+        children: jsx(Worklists, { type, props, dischargePanel: panels[3], active, loaded, onIncompatible: setUseNative,
+          onChange: (_, value) => {
+            const query = new URLSearchParams(params);
+            query.set('tab', String(value));
+            query.delete('page');
+            resetPage(1);
+            router.replace(location.pathname + '?' + query);
+          },
+        }, scope),
+      });
     }
     return {
       navigation: { ...navigation, useSearchParams },

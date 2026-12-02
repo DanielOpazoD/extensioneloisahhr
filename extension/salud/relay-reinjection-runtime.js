@@ -122,7 +122,7 @@
     return { requiredFiles: Object.keys(RELAYS), resolveRelay };
   };
 
-  const createOperations = ({ chromeApi, withTimeout, timeoutMs, log, requiredFiles, resolveRelay }) => {
+  const createOperations = ({ chromeApi, withTimeout, timeoutMs, log, onDegradation, requiredFiles, resolveRelay }) => {
     const inject = (injection, message) => withTimeout(
       chromeApi.scripting.executeScript(injection),
       timeoutMs,
@@ -234,6 +234,7 @@
         return { injected: true };
       } catch (error) {
         if (isUninjectableTabError(error)) {
+          try { onDegradation?.('tab_uninjectable'); } catch (_) {}
           return { injected: false, reason: 'tab_uninjectable' };
         }
         log('[HHR] No se pudo reparar el relé de la pestaña:', error);
@@ -346,10 +347,11 @@
     withTimeout,
     timeoutMs,
     onReinjected,
+    onDegradation,
     log = (...args) => console.warn(...args),
   }) => {
     const { requiredFiles, resolveRelay } = createManifestResolver(chromeApi);
-    const operations = createOperations({ chromeApi, withTimeout, timeoutMs, log, requiredFiles, resolveRelay });
+    const operations = createOperations({ chromeApi, withTimeout, timeoutMs, log, onDegradation, requiredFiles, resolveRelay });
 
     const notify = count => {
       if (typeof onReinjected !== 'function') return;

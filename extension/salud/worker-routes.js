@@ -46,6 +46,10 @@
         (_message, sender) => ctx.handleExtensionDiagnostic(sender),
         'No se pudo generar el diagnóstico técnico.'
       ),
+      [M.REPORT_DEGRADATION]: runtimeRoute(
+        (message, sender) => ctx.handleReportDegradation(message, sender),
+        'No se pudo registrar el evento de degradación.'
+      ),
       [M.CONNECTION_REPAIR_REQUEST]: runtimeRoute(
         hb.pushAfter(() => ctx.connectionRepairRuntime.repair(), 'connection-repair', result => result?.report),
         'No se pudo preparar una conexión limpia con Eloísa.'

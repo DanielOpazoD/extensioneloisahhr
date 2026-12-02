@@ -90,12 +90,19 @@ export interface HhrCenterBundleContractApi {
 }
 
 export interface HhrExtensionDiagnosticSnapshotApi {
+  readonly ALLOWED_DEGRADATION_CODES: readonly string[];
   build(options?: Record<string, unknown>): Record<string, unknown>;
   format(snapshot: Record<string, unknown>): string;
   classifyCensusError(result: Record<string, unknown> | null | undefined): string | null;
   createTracker(options?: Record<string, unknown>): {
     trackCensus<T>(readOperation: () => Promise<T>): Promise<T>;
     handleRequest(sender?: Record<string, unknown>): Promise<Record<string, unknown>>;
+    recordDegradation(code: unknown): boolean;
+    handleDegradationReport(
+      message?: Record<string, unknown>,
+      sender?: Record<string, unknown>
+    ): Promise<Record<string, unknown>>;
+    getDegradations(): readonly Record<string, unknown>[];
     getLastCensus(): Record<string, unknown> | null;
   };
 }

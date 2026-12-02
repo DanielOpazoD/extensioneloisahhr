@@ -22,42 +22,55 @@
     }
   }
 
+  const reportDegradation = code => globalThis.HhrWorklistPrintColumn?.reportDegradation?.(code);
+  const isReactModule = mod =>
+    typeof mod?.useSyncExternalStore === 'function' && typeof mod?.createElement === 'function';
+
   const withWorklistRows = (jsx, route, nurse, react) => (type, props, ...rest) => {
-    if (nurse && type === 'div' && props?.children === 'Error al cargar los datos') {
-      return jsx(nurse.failure, { type, props }, rest[0]);
-    }
-    if (typeof type === 'function' && props && location.pathname.replace(/\/$/, '') === route.path) {
-      if (Array.isArray(props.columns)) {
-        if (nurse && props.isLoading === true) return jsx(nurse.loading, { type, props }, rest[0]);
-        if (type !== nurse?.table.A) {
-          const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
-          const wasAdapted = adapted !== props;
-          props = adapted;
-          // A list with «Estadía» can be ordered by days (owner, 29-11-2026): its table is drawn by a small component.
-          const React = wasAdapted && Array.isArray(props.children) && props.columns.some(column => column.id === 'stay') && react?.();
-          const sorted = typeof React?.useSyncExternalStore === 'function' && globalThis.HhrWorklistPrintColumn.sortedTable?.(React, jsx);
-          if (sorted) return jsx(sorted, { type, props }, rest[0]);
-        }
-      } else if (route.id === 25587 && Array.isArray(props.encounterList)) {
-        const list = props.encounterList;
-        // Interconsultas groups its patients by service and paginates each group.
-        const encounters = list.some(group => Array.isArray(group?.patientList))
-          ? list.map(group => Array.isArray(group?.patientList)
-            ? { ...group, patientList: WorklistRows.from(group.patientList) } : group)
-          : WorklistRows.from(list);
-        props = { ...props, encounterList: encounters };
-      } else if (route.id === 61188) {
-        const key = ['incomeEncounterList', 'noveltyEncounterList', 'uneventfulEncounterList', 'recoveredEncounterList']
-          .find(name => Array.isArray(props[name]));
-        if (key) {
-          props = { ...props, [key]: WorklistRows.from(props[key]) };
-          if (key === 'noveltyEncounterList' && nurse) {
-            return jsx(nurse.novelty.Provider, { value: props[key], children: jsx(type, props, ...rest) }, rest[0]);
+    try {
+      if (nurse && type === 'div' && props?.children === 'Error al cargar los datos') {
+        return jsx(nurse.failure, { type, props }, rest[0]);
+      }
+      if (typeof type === 'function' && props && location.pathname.replace(/\/$/, '') === route.path) {
+        if (Array.isArray(props.columns)) {
+          if (nurse && props.isLoading === true) return jsx(nurse.loading, { type, props }, rest[0]);
+          if (type !== nurse?.table.A) {
+            const rawProps = props;
+            const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
+            const wasAdapted = adapted !== props;
+            props = adapted;
+            // A list with «Estadía» can be ordered by days (owner, 29-11-2026): its table is drawn by a small component.
+            const needsStaySort = wasAdapted && Array.isArray(props.children) &&
+              props.columns.some(column => column.id === 'stay');
+            const React = needsStaySort && react?.();
+            if (needsStaySort && react && !isReactModule(React)) reportDegradation('webpack_drift');
+            const sorted = isReactModule(React) && globalThis.HhrWorklistPrintColumn.sortedTable?.(React, jsx);
+            if (sorted) return jsx(sorted, { type, props, rawProps }, rest[0]);
+          }
+        } else if (route.id === 25587 && Array.isArray(props.encounterList)) {
+          const list = props.encounterList;
+          // Interconsultas groups its patients by service and paginates each group.
+          const encounters = list.some(group => Array.isArray(group?.patientList))
+            ? list.map(group => Array.isArray(group?.patientList)
+              ? { ...group, patientList: WorklistRows.from(group.patientList) } : group)
+            : WorklistRows.from(list);
+          props = { ...props, encounterList: encounters };
+        } else if (route.id === 61188) {
+          const key = ['incomeEncounterList', 'noveltyEncounterList', 'uneventfulEncounterList', 'recoveredEncounterList']
+            .find(name => Array.isArray(props[name]));
+          if (key) {
+            props = { ...props, [key]: WorklistRows.from(props[key]) };
+            if (key === 'noveltyEncounterList' && nurse) {
+              return jsx(nurse.novelty.Provider, { value: props[key], children: jsx(type, props, ...rest) }, rest[0]);
+            }
           }
         }
       }
+      return jsx(type, props, ...rest);
+    } catch {
+      reportDegradation('worklist_jsx_fallback');
+      return jsx(type, props, ...rest);
     }
-    return jsx(type, props, ...rest);
   };
 
   function bindRoute(factory, route) {
@@ -67,8 +80,10 @@
         if (nurse !== undefined) return nurse;
         try {
           nurse = globalThis.HhrNursingWorklist?.create(require, () => exports.default) || null;
+          if (!nurse && globalThis.HhrNursingWorklist) reportDegradation('webpack_drift');
         } catch {
           // Private modules can move between Rayen builds. Leave native imports intact.
+          reportDegradation('webpack_drift');
           nurse = null;
         }
         return nurse;
@@ -93,7 +108,14 @@
             if (id === 20063) return adapter.navigation;
             if (id === 65672) return adapter.table;
             return { ...result, jsx: withWorklistRows(result.jsx, route, adapter),
-              jsxs: (...args) => adapter.layout(result.jsxs, ...args) };
+              jsxs: (...args) => {
+                try { return adapter.layout(result.jsxs, ...args); }
+                catch { reportDegradation('worklist_nursing_fallback'); return result.jsxs(...args); }
+              } };
+          }
+          if (id === jsxModule && typeof result?.jsx !== 'function') {
+            reportDegradation('webpack_drift');
+            return result;
           }
           if (id !== jsxModule || typeof result?.jsx !== 'function' ||
               typeof globalThis.HhrWorklistPrintColumn?.adapt !== 'function') return result;
