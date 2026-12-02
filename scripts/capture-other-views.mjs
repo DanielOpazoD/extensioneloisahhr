@@ -5,8 +5,8 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
-import { date, dischargeDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar, signaturePatient, signaturePatientBar,
-  signatureReview, signingLabel, unchangedSections } from './other-views-visual-fixture.mjs';
+import { date, dischargeAutocompletePopper, dischargeDialog, dischargeSecondaryDialog, nativeConfirmationStyle, otherViewPage, pendingChangesBar,
+  signaturePatient, signaturePatientBar, signatureReview, signingLabel, unchangedSections } from './other-views-visual-fixture.mjs';
 import { addPencilFixture } from './fixtures/summary-pencil.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
@@ -135,24 +135,80 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
         'Los campos de una línea, el calendario y el selector comparten tamaño (DEC-045): ' + JSON.stringify(form));
       await dialog.locator('#fixture-form-date').evaluate(field => field.closest('.MuiTextField-root').remove());
       assert.equal(await dialog.getByRole('tab').count(), 3);
+      const rxPolish = await dialog.evaluate(paper => {
+        const style = el => getComputedStyle(el), box = el => el.getBoundingClientRect();
+        const header = paper.querySelector('[data-hhr-discharge-part="header"]');
+        const anthro = paper.querySelector('[data-hhr-discharge-part="anthropometry"]');
+        const footer = paper.querySelector('[data-hhr-form-footer]');
+        return {
+          headerBg: style(header).backgroundColor,
+          anthroBg: anthro && style(anthro).backgroundColor,
+          anthroImc: style(paper.querySelector('[data-hhr-discharge-part="anthro-imc"]')).fontSize,
+          anthroBtn: Math.round(box(paper.querySelector('[data-hhr-discharge-part="anthro-action"]')).height),
+          switches: [...paper.querySelectorAll('.MuiSwitch-root')].map(el => Math.round(box(el).height)),
+          switchLabels: [...new Set([...paper.querySelectorAll('.MuiFormControlLabel-label')].map(el => style(el).fontSize))],
+          duplicateChars: paper.querySelectorAll('[data-hhr-chars]').length,
+          footerVisible: box(footer).bottom <= innerHeight,
+        };
+      });
+      assert.equal(rxPolish.headerBg, 'rgb(255, 255, 255)', 'El encabezado de Indicaciones es blanco compacto (DEC-065)');
+      assert.equal(rxPolish.anthroBg, 'rgb(242, 246, 244)', 'La franja antropométrica usa la banda suave de Compacto (DEC-065)');
+      assert.equal(rxPolish.anthroImc, '13px', 'IMC usa la escala del cuerpo de Compacto (DEC-065)');
+      assert.equal(rxPolish.anthroBtn, 28, 'El icono de edición antropométrica mide 28 px (DEC-065)');
+      assert.ok(rxPolish.switches.every(height => height <= 29) && rxPolish.switchLabels.join() === '13px',
+        'Los interruptores dentro del cuadro son compactos y de 13 px (DEC-065): ' + JSON.stringify(rxPolish));
+      assert.equal(rxPolish.duplicateChars, 0, 'No duplica el contador de caracteres cuando Eloísa ya muestra 0/4000 (DEC-065)');
+      assert.ok(rxPolish.footerVisible, 'El pie con el botón Agregar cabe visible dentro de la ventana (DEC-065)');
       if (width === 390) {
         await dialog.evaluate(paper => paper.style.setProperty('--hhr-ficha-sans', 'monospace'));
         const wide = await readDischargeDialog(dialog);
         assert.ok(wide.fits && wide.labels, 'Indicaciones cabe con una letra más ancha: ' + JSON.stringify(wide));
       }
+      if (width === 1440) {
+        await page.evaluate(({secondary, popper}) => {
+          document.querySelector('.fixture-rx').remove();
+          document.body.insertAdjacentHTML('beforeend', secondary + popper);
+        }, {secondary: dischargeSecondaryDialog(), popper: dischargeAutocompletePopper()});
+        await settle(page);
+        await page.screenshot({path:path.join(directory, '1440-alta-dialogo-secundario.png')});
+        const secondary = page.getByRole('dialog');
+        const secLayout = await readDischargeDialog(secondary);
+        assert.ok(secLayout.scope === 'dialog' && secLayout.fits && secLayout.labels,
+          'Los demás diálogos de Alta siguen el mismo estilo compacto (DEC-065): ' + JSON.stringify(secLayout));
+        const secForm = await readCompactForm(secondary);
+        assert.deepEqual(secForm.surface, formSurface, 'Diálogo secundario de Alta comparte borde, sombra e inset (DEC-065)');
+        assert.deepEqual(secForm.footer, ['9px', '1px', 'flex-end', control], 'Diálogo secundario de Alta comparte el pie (DEC-065)');
+        const secExtras = await page.evaluate(() => {
+          const paper = document.querySelector('.fixture-secondary .MuiDialog-paper');
+          const menu = document.querySelector('.fixture-rx-popper .MuiAutocomplete-paper');
+          const style = el => getComputedStyle(el);
+          return {
+            headerBg: style(paper.querySelector('[data-hhr-discharge-part="header"]')).backgroundColor,
+            words: [...paper.querySelectorAll('[data-hhr-discharge-words]')].map(b => b.getAttribute('data-hhr-discharge-words')),
+            menuAttr: menu.getAttribute('data-hhr-discharge-menu'),
+            menuRadius: style(menu).borderTopLeftRadius,
+            optionHeight: Math.round(menu.querySelector('[role="option"]').getBoundingClientRect().height),
+            optionSize: style(menu.querySelector('[role="option"]')).fontSize,
+          };
+        });
+        assert.deepEqual(secExtras, {headerBg:'rgb(255, 255, 255)', words:['Cancelar', 'Guardar'], menuAttr:'list',
+          menuRadius:'8px', optionHeight:32, optionSize:'13px'}, 'Diálogo secundario y lista desplegable de Alta usan estilo Compacto (DEC-065)');
+        await page.evaluate(() => {
+          document.querySelector('.fixture-secondary').remove();
+          document.querySelector('.fixture-rx-popper').remove();
+          document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root MuiModal-root fixture-rx"><div class="MuiDialog-container">
+            <div class="MuiPaper-root MuiDialog-paper" role="dialog"><div class="MuiStack-root"><h6 class="MuiTypography-root">Confirmar firma</h6>
+            <p class="MuiTypography-root">Fecha y hora: 02-12-2026</p></div><div class="MuiDialogContent-root"><p>Resumen</p></div></div></div></div>`);
+        });
+        await settle(page);
+        assert.equal(await page.getByRole('dialog').getAttribute('data-hhr-discharge'), null,
+          'Confirmar firma mantiene su propia presentación y no toma marcas de Alta (DEC-065)');
+      }
       await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
       await settle(page);
-      assert.equal(await page.locator('[data-hhr-discharge]').count(), 0, 'Al desactivar Compacto se retiran las marcas de Alta');
+      assert.equal(await page.locator('[data-hhr-discharge],[data-hhr-discharge-part],[data-hhr-discharge-menu]').count(), 0,
+        'Al desactivar Compacto se retiran todas las marcas de Alta');
       assert.equal(await page.locator('[data-hhr-form-footer]').count(), 0, 'El pie de Alta recupera su estilo nativo al salir de Compacto (DEC-045)');
-      if (width === 1440) {
-        await page.evaluate(html => {
-          document.querySelector('.fixture-rx').remove();
-          document.body.insertAdjacentHTML('beforeend', html);
-          document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'compact'}));
-        }, dischargeDialog('Observaciones'));
-        await settle(page);
-        assert.equal(await page.getByRole('dialog').getAttribute('data-hhr-discharge'), null, 'Los demás diálogos mantienen su aspecto');
-      }
     }
     await page.close();
   }

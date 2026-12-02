@@ -66,6 +66,68 @@ describe('diálogos de Eloísa', () => {
     expect(document.querySelector('#b [data-hhr-confirm]')).toBeNull();
   });
 
+  it('no duplica el contador de caracteres si Eloísa ya muestra uno nativo como 0/4000 (DEC-065)', () => {
+    document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
+      <div class="MuiStack-root"><h2 id="form-dialog-title" class="MuiDialogTitle-root">Indicaciones - Fármacos</h2></div>
+      <div class="MuiDialogContent-root">
+        <div class="MuiFormControl-root" id="native-count"><textarea>Tomar con agua.</textarea><p class="MuiFormHelperText-root">15/4000</p></div>
+        <div class="MuiFormControl-root" id="plain-hint"><textarea>Nota breve.</textarea><p class="MuiFormHelperText-root">Actualizado 02/12/2026</p></div>
+      </div></div>`);
+    const paper = document.querySelector('.MuiDialog-paper');
+    dialogs().mark(paper);
+    expect(document.getElementById('native-count').hasAttribute('data-hhr-chars')).toBe(false);
+    expect(document.getElementById('plain-hint').dataset.hhrChars).toBe('11 caracteres');
+    const nativeField = document.querySelector('#native-count textarea');
+    nativeField.value = 'Tomar con agua tibia.';
+    nativeField.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(document.getElementById('native-count').hasAttribute('data-hhr-chars')).toBe(false);
+  });
+
+  it('unifica todos los diálogos, confirmaciones y listas de Alta y limpia marcas al salir (DEC-065)', async () => {
+    await import('../../../extension/ficha/hhr-ficha-discharge.js?' + Math.random());
+    document.body.insertAdjacentHTML('beforeend', `
+      <main data-hhr-ficha-view="discharge"><div class="MuiPaper-root"><div class="MuiStepper-root"></div></div><div class="MuiPaper-root"></div></main>
+      <div class="MuiDialog-root" id="rx"><div class="MuiDialog-paper" role="dialog">
+        <div class="MuiStack-root"><h2 id="form-dialog-title">Indicaciones - Fármacos</h2><div class="MuiStack-root"><button class="MuiIconButton-root">×</button></div></div>
+        <div class="MuiDialogContent-root"><div class="MuiStack-root">
+          <div class="MuiStack-root"><p>Última actualización 02/12/2026</p><form class="MuiStack-root">
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Peso[kg]</label><input value="74"></div>
+            <p>IMC: 26,2</p><button class="MuiIconButton-root" aria-label="Editar">✎</button></form></div>
+          <div class="MuiTabs-root"><button role="tab">Medicamento</button><button role="tab">Dilución</button><button role="tab">Indicaciones Libres</button></div>
+          <form><textarea></textarea><div><button class="MuiButton-root">AGREGAR</button></div></form>
+        </div></div></div></div>
+      <div class="MuiDialog-root" id="nopharma"><div class="MuiDialog-paper" role="dialog">
+        <h2 class="MuiDialogTitle-root">Producto no Farmacológico</h2><button class="MuiIconButton-root">×</button>
+        <div class="MuiDialogContent-root"><form><input value="2"></form></div>
+        <div class="MuiDialogActions-root"><button class="MuiButton-root">ELIMINAR</button><button class="MuiButton-root">GUARDAR</button></div></div></div>
+      <div class="MuiDialog-root" id="confirm"><div class="MuiDialog-paper" role="dialog">
+        <h2 class="MuiDialogTitle-root">¿Descartar alta médica?</h2>
+        <div class="MuiDialogActions-root"><button class="MuiButton-root">DESCARTAR</button><button class="MuiButton-root">CANCELAR</button></div></div></div>
+      <div class="MuiPopper-root MuiAutocomplete-popper"><div class="MuiAutocomplete-paper"><ul role="listbox"><li role="option">Ibuprofeno</li></ul></div></div>
+      <div class="MuiDialog-root" id="sig"><div class="MuiDialog-paper" role="dialog">
+        <div class="MuiStack-root"><h6 class="MuiTypography-root">Confirmar firma</h6><p>Fecha y hora: 02-12-2026</p></div>
+        <div class="MuiDialogContent-root"><p>Evolución</p></div></div></div>`);
+    globalThis.HhrFichaDischarge.refresh(document.querySelector('main'));
+    expect(document.querySelector('#rx .MuiDialog-paper').getAttribute('data-hhr-discharge')).toBe('prescription-dialog');
+    expect(document.querySelector('#rx [data-hhr-discharge-part="anthropometry"]')).not.toBeNull();
+    expect(document.querySelector('#rx [data-hhr-discharge-part="anthro-meta"]')?.textContent).toContain('Última actualización');
+    expect(document.querySelector('#rx [data-hhr-discharge-part="anthro-imc"]')?.textContent).toBe('IMC: 26,2');
+    expect(document.querySelector('#rx [data-hhr-discharge-part="anthro-action"]')).not.toBeNull();
+    expect(document.querySelector('#rx [data-hhr-discharge-has-footer]')).not.toBeNull();
+    expect(document.querySelector('#rx .MuiButton-root').getAttribute('data-hhr-discharge-words')).toBe('Agregar');
+    expect(document.querySelector('#nopharma .MuiDialog-paper').getAttribute('data-hhr-discharge')).toBe('dialog');
+    expect(document.querySelector('#nopharma [data-hhr-discharge-part="close"]')).not.toBeNull();
+    expect(document.querySelector('#nopharma .MuiDialogActions-root').hasAttribute('data-hhr-form-footer')).toBe(true);
+    expect(document.querySelector('#nopharma button.MuiButton-root').hasAttribute('data-hhr-discharge-danger')).toBe(true);
+    expect(document.querySelector('#confirm .MuiDialog-paper').getAttribute('data-hhr-discharge')).toBe('confirm-dialog');
+    expect(document.querySelector('#confirm [data-hhr-discharge-words]')).toBeNull();
+    expect(document.querySelector('.MuiAutocomplete-paper').getAttribute('data-hhr-discharge-menu')).toBe('list');
+    expect(document.querySelector('#sig .MuiDialog-paper').getAttribute('data-hhr-discharge')).toBeNull();
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    globalThis.HhrFichaDischarge.refresh(null);
+    expect(document.querySelector('[data-hhr-discharge],[data-hhr-discharge-part],[data-hhr-discharge-menu],[data-hhr-form-footer]')).toBeNull();
+  });
+
   it('con la vista desactivada no marca nada', () => {
     document.documentElement.dataset.hhrFichaTheme = 'off';
     document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper"><h2 class="MuiDialogTitle-root">¿Eliminar?</h2>

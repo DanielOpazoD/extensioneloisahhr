@@ -46,6 +46,14 @@
   };
   const set = (el, name, value) => { if (el && el.getAttribute(name) !== value) el.setAttribute(name, value); };
   const counterHost = field => field.closest('.MuiFormControl-root') || field.parentElement;
+  const NATIVE_COUNTER = /(?:^|\s)\d[\d.,]*\s*\/\s*\d[\d.,]*(?:\s|$)/;
+  const hasNativeCounter = host => Boolean(host && [...host.querySelectorAll('.MuiFormHelperText-root')].some(el => NATIVE_COUNTER.test(words(el))));
+  const syncCharCount = field => {
+    const host = counterHost(field);
+    if (!host) return;
+    if (hasNativeCounter(host)) host.removeAttribute('data-hhr-chars');
+    else set(host, 'data-hhr-chars', count(field));
+  };
 
   function mark(paper) {
     if (!compact() || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
@@ -57,7 +65,7 @@
       if (!opened.has(paper)) opened.set(paper, new Date());
       const patient = words(document.querySelector(select.barName));
       set(title, 'data-hhr-form-context', [patient, time(opened.get(paper))].filter(Boolean).join(' · '));
-      for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) set(counterHost(field), 'data-hhr-chars', count(field));
+      for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) syncCharCount(field);
       return;
     }
     const actions = paper.querySelector(':scope > .MuiDialogActions-root');
@@ -491,7 +499,7 @@
   }
   function watchPortals() {
     inside.disconnect();
-    const modals = document.body.querySelectorAll(':scope > .MuiModal-root');
+    const modals = document.body.querySelectorAll(':scope > .MuiModal-root, :scope > .MuiAutocomplete-popper');
     for (const modal of modals) {
       inside.observe(modal, { childList:true, subtree:true, characterData:true, attributes:true,
         attributeFilter:['class', 'aria-hidden', 'hidden', 'disabled'] });
@@ -500,14 +508,15 @@
     if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
   const onBodyPortals = records => {
-    const portals = records.flatMap(record => [...record.addedNodes]).filter(node => node.nodeType === 1 && node.matches('.MuiModal-root'));
+    const portals = records.flatMap(record => [...record.addedNodes])
+      .filter(node => node.nodeType === 1 && node.matches('.MuiModal-root, .MuiAutocomplete-popper'));
     if (!portals.length && !records.some(record => record.removedNodes.length)) return;
     watchPortals();
     later();
   };
   const onInput = event => {
     const field = event.target;
-    if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) set(counterHost(field), 'data-hhr-chars', count(field));
+    if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) syncCharCount(field);
   };
   function dispose() {
     stopBodyWatch?.();
