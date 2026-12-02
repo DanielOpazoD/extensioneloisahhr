@@ -46,8 +46,6 @@
   ]);
 
   const checklistsFiles = Object.freeze([
-    'clinico/clinical-checklist-braden-templates.js',
-    'clinico/clinical-checklist-braden.js',
     'clinico/clinical-checklist-falls-view.js',
     'clinico/clinical-checklist-actions.js',
     'clinico/clinical-checklist-assessment-view.js',

@@ -47,7 +47,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect((scriptCalls[1].files as string[]).at(-1)).toBe('plantillas/hhr-nurse-templates-picker.js');
 
     const checklists = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'checklists' }, sender);
-    expect(checklists).toEqual({ ok: true, bundle: 'checklists', count: 6 });
+    expect(checklists).toEqual({ ok: true, bundle: 'checklists', count: 4 });
     expect(cssCalls[0]).toEqual({
       target: { tabId: 42, frameIds: [0] },
       files: ['clinico/clinical-checklist.css'],

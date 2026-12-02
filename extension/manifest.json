@@ -287,6 +287,8 @@
         "ficha/hhr-ficha-care-plan.js",
         "clinico/clinical-assessment-clock.js",
         "clinico/clinical-checklist-note-format.js",
+        "clinico/clinical-checklist-braden-templates.js",
+        "clinico/clinical-checklist-braden.js",
         "clinico/clinical-braden-notes.js",
         "clinico/clinical-checklist-falls.js",
         "ficha/hhr-ficha-evolution-reader.js",
