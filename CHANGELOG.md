@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.346
+
+- Da holgura real bajo el techo de 800 líneas a los cuatro archivos troncales que quedaban cerca del límite, moviendo bloques cohesivos a sus hermanos existentes (y un solo módulo nuevo para gráficos/análisis de laboratorio):
+  - `contenido/content-prescription-print.js`: **796 → 693 líneas** (`-103` líneas y `-4,5 KB` de JS eager), moviendo la composición diferida de Centro HHR (`createBundle`) a `centro/hhr-center-panel-runtime.js` (`163 → 319` líneas, dentro del paquete diferido `center`).
+  - `clinico/clinical-checklist-dialog.js`: **793 → 676 líneas** (`-117` líneas), moviendo campos, recibo y cambio de versión a `clinico/clinical-checklist-assessment-view.js` (`35 → 191` líneas).
+  - `centro/hhr-lab-center.js`: **792 → 562 líneas** (`-230` líneas), extrayendo el render puro DOM/SVG de análisis y tendencias Syslab a `centro/hhr-lab-analysis-view.js` (`245` líneas, en el paquete diferido `center`).
+  - `background.js`: **789 → 716 líneas** (`-73` líneas), consolidando `withTimeout`, `fetchWithTimeout`, codificación Base64 y `createDeferredBundleLoader` en `salud/runtime-loader.js` (`48 → 157` líneas).
+
 ## 0.48.345
 
 - Unifica los 4 `MutationObserver` globales restantes de Ficha Médico sobre `ficha/hhr-dom-observer-hub.js` (`centro/hhr-prescription-ui-lifecycle.js`, `ficha/hhr-ficha-transitions.js`, `clinico/clinical-checklist-evolution.js` y `entrega-enfermeria/nursing-handoff-dialog.js`), manteniendo aislamiento de errores y presupuesto de latencia (`perf()`) compartidos, con fallback limpio en pruebas aisladas.

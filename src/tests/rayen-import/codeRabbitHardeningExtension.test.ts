@@ -33,6 +33,7 @@ import '../../../extension/fichamedico/fichamedico-normalization.js';
 import '../../../extension/syslab/syslab-runtime.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
+import '../../../extension/centro/hhr-lab-analysis-view.js';
 import '../../../extension/centro/hhr-lab-center.js';
 import '../../../extension/centro/hhr-request-forms.js';
 import '../../../extension/centro/hhr-imaging-request-view.js';

@@ -24,6 +24,7 @@
     'centro/hhr-hospitalized-documents-center.js',
     'centro/hhr-lab-request-patient.js',
     'centro/hhr-lab-selection-runtime.js',
+    'centro/hhr-lab-analysis-view.js',
     'centro/hhr-lab-center.js',
     'centro/hhr-request-forms.js',
     'centro/hhr-imaging-request-view.js',

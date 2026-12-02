@@ -39,9 +39,118 @@
     );
   };
 
+  var withTimeout = function (promise, timeoutMs, message) {
+    return new Promise(function (resolve, reject) {
+      var timeout = setTimeout(function () {
+        reject(Object.assign(new Error(message), { code: 'HHR_TIMEOUT' }));
+      }, timeoutMs);
+      Promise.resolve(promise).then(
+        function (value) { clearTimeout(timeout); resolve(value); },
+        function (error) { clearTimeout(timeout); reject(error); }
+      );
+    });
+  };
+
+  var fetchWithTimeout = async function (
+    url,
+    options,
+    timeoutMs,
+    timeoutMessage
+  ) {
+    var ms = timeoutMs == null ? 45000 : timeoutMs;
+    var msg = timeoutMessage || 'Tiempo de espera agotado consultando Eloísa. Reintenta la operación.';
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, ms);
+    try {
+      return await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw Object.assign(new Error(msg), { code: 'source_timeout' });
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+
+  // Base64-encode an ArrayBuffer in chunks (btoa chokes on huge apply() arg lists).
+  var bufferToBase64 = function (buffer) {
+    var bytes = new Uint8Array(buffer);
+    var binary = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  };
+
+  var base64ToArrayBuffer = function (value) {
+    var text = String(value || '').replace(/\s/g, '');
+    if (!text || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) {
+      throw new Error('El PDF de alta recibido no es válido.');
+    }
+    var binary = atob(text);
+    var bytes = new Uint8Array(binary.length);
+    for (var index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    return bytes.buffer;
+  };
+
+  var createDeferredBundleLoader = function (options) {
+    var getChrome = options.getChrome;
+    var getContract = options.getContract;
+    var onDegradation = options.onDegradation;
+    var pendingBundleLoads = new Map();
+    return async function (message, sender) {
+      var chromeApi = getChrome();
+      var contract = getContract();
+      var tabId = sender && sender.tab && sender.tab.id;
+      var senderUrl = (sender && sender.url) || (sender && sender.tab && sender.tab.url);
+      if (
+        !contract ||
+        (sender && sender.id) !== (chromeApi && chromeApi.runtime && chromeApi.runtime.id) ||
+        !Number.isInteger(tabId) ||
+        !contract.isAllowedSenderUrl(senderUrl)
+      ) {
+        return { ok: false, error: 'Origen no autorizado para cargar paquetes diferidos.' };
+      }
+      var bundleName = typeof (message && message.bundle) === 'string' && message.bundle.trim()
+        ? message.bundle.trim()
+        : 'center';
+      var bundle = contract.getBundle(bundleName);
+      if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
+      var frameId = Number.isInteger(sender && sender.frameId) ? sender.frameId : 0;
+      var target = Number.isInteger(sender && sender.frameId) ? { tabId: tabId, frameIds: [sender.frameId] } : { tabId: tabId };
+      var key = tabId + ':' + frameId + ':' + bundleName;
+      if (pendingBundleLoads.has(key)) return pendingBundleLoads.get(key);
+      var task = (async function () {
+        try {
+          if (bundle.css.length) await chromeApi.scripting.insertCSS({ target: target, files: bundle.css.slice() });
+          await chromeApi.scripting.executeScript({ target: target, world: 'ISOLATED', files: bundle.files.slice() });
+          return { ok: true, bundle: bundleName, count: bundle.files.length };
+        } catch (error) {
+          var msg = String((error && error.message) || error || '');
+          if (/no tab with id|tab was closed|frame was removed|showing error page|cannot access contents/i.test(msg)) {
+            return { ok: false, reason: 'tab_uninjectable' };
+          }
+          if (typeof onDegradation === 'function') onDegradation('lazy_bundle_failed');
+          return { ok: false, error: 'No se pudo cargar el paquete solicitado.' };
+        }
+      })().finally(function () {
+        if (pendingBundleLoads.get(key) === task) pendingBundleLoads.delete(key);
+      });
+      pendingBundleLoads.set(key, task);
+      return task;
+    };
+  };
+
   root.HhrExtensionRuntime = {
     ensurePdf: ensurePdf,
     ensureSpreadsheet: ensureSpreadsheet,
+    withTimeout: withTimeout,
+    fetchWithTimeout: fetchWithTimeout,
+    bufferToBase64: bufferToBase64,
+    base64ToArrayBuffer: base64ToArrayBuffer,
+    createDeferredBundleLoader: createDeferredBundleLoader,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = root.HhrExtensionRuntime;
