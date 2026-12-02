@@ -21,6 +21,9 @@
       });
     };
     const clear = () => {
+      if (main) {
+        main.querySelectorAll('[data-hhr-care-form]').forEach(el => el.removeAttribute('data-hhr-care-form'));
+      }
       if (main?.hasAttribute('data-hhr-care-owns-view')) {
         main.removeAttribute('data-hhr-ficha-view');
         main.removeAttribute('data-hhr-care-owns-view');
@@ -40,6 +43,9 @@
         page.setAttribute('data-hhr-care-owns-view', '');
         // Said on the root as well, which the sheets ask instead of looking through the page for main.
         documentRef.documentElement.setAttribute('data-hhr-care-owns-view', '');
+      }
+      for (const form of page.querySelectorAll('form.MuiStack-root')) {
+        form.toggleAttribute('data-hhr-care-form', Boolean(form.querySelector(':scope > h6')));
       }
     }
 

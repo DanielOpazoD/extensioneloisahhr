@@ -70,8 +70,18 @@
           const label = chip.querySelector(':scope > .MuiChip-label');
           if (!label || chip.closest('td') !== cell) continue;
           const name = normalize(label.textContent);
-          if (/^SOS$/i.test(name)) marks.set(chip, 'order-marker-sos');
-          if (/^(?:Antimic\.?|Antimicrobiano)$/i.test(name)) marks.set(chip, 'order-marker-antimicrobial');
+          let markedChip = false;
+          if (/^SOS$/i.test(name)) { marks.set(chip, 'order-marker-sos'); markedChip = true; }
+          if (/^(?:Antimic\.?|Antimicrobiano)$/i.test(name)) { marks.set(chip, 'order-marker-antimicrobial'); markedChip = true; }
+          if (markedChip) {
+            const chipStack = chip.parentElement;
+            const rowStack = chipStack?.parentElement;
+            if (rowStack?.parentElement === cell && rowStack.matches('.MuiStack-root') &&
+                chipStack.matches('.MuiStack-root:last-child') &&
+                chipStack.previousElementSibling?.matches('.MuiTypography-root:first-child')) {
+              marks.set(rowStack, 'order-marker-stack');
+            }
+          }
         }
         if (!textColumns.test(heading)) continue;
         const buttons = [...cell.querySelectorAll('button')].filter(button => button.closest('td') === cell);

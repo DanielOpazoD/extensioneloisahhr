@@ -64,7 +64,7 @@
       > .MuiBox-root[data-hhr-disclosure-box] { grid-area:2 / 2; margin-block-start:2px; }
     }
     > .MuiCardHeader-root { align-items:center; flex-wrap:wrap; gap:2px 12px; }
-    > .MuiCardHeader-root > .MuiCardHeader-content:has(> [data-hhr-update-label]) {
+    > .MuiCardHeader-root > .MuiCardHeader-content[data-hhr-has-update-label] {
       display:flex; flex:1 1 18rem; flex-wrap:wrap; align-items:baseline; gap:2px 10px; min-width:0;
     }
     > .MuiCardHeader-root > .MuiCardHeader-action { margin-inline-start:auto; }
@@ -108,7 +108,7 @@
           > .MuiCardHeader-content { min-width:0; flex:1 1 10rem; overflow-wrap:anywhere; }
         }
         /* A header that only has its title and actions lends them to the card grid. */
-        > .MuiCardHeader-root:not(:has(> :not(.MuiCardHeader-content,.MuiCardHeader-action))) {
+        > .MuiCardHeader-root[data-hhr-evo-header-grid] {
           display:contents;
           > .MuiCardHeader-content { grid-area:1 / 1; }
           > .MuiCardHeader-action {
@@ -125,7 +125,7 @@
           /* One note with Eloísa's «Leer más / Leer menos»: the text takes the lines under the heading and
              nothing is drawn under it. A note still cut shows «Leer más» with the other actions, after the
              writing tools, in its place of Eloísa's tree and with its handler. */
-          > :first-child:has(> [data-hhr-evolution-block]:only-child > [data-hhr-note-text]):has(> [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child) {
+          > :first-child[data-hhr-evo-inline-disclosure] {
             display:contents;
             > [data-hhr-evolution-block] {
               display:contents !important;
@@ -308,7 +308,7 @@
       > span[data-hhr-notice] { flex:0 1 auto; color:var(--hhr-ficha-attention-ink); }
       > [hidden] { display:none; } }
     /* Nothing to list yet: the message takes the place of the notes. */
-    &:has(.hhr-evo-reader-feed[hidden]):has(.hhr-evo-reader-scores[hidden]) > footer {
+    &[data-hhr-evo-reader-empty] > footer {
       flex:1 1 auto; align-items:flex-start; border-block-start:0; padding-block-start:24px;
     }
     [hidden] { display:none !important; }

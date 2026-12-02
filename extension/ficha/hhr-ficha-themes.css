@@ -113,7 +113,7 @@
       > .MuiBox-root { font-size:.75rem; }
       > :is(sub,sup,span,strong,b,em):not(.MuiBox-root) { font-size:0 !important; }
     }
-    [data-hhr-reading="vital-label"] > .MuiBox-root:has(> .MuiTypography-caption:empty:only-child) { display:none; }
+    [data-hhr-reading="vital-label"] > .MuiBox-root[data-hhr-empty-vital-box] { display:none; }
     [data-hhr-reading="vital-value"] :is(h5,span) { font-weight:inherit; }
     [data-hhr-vital-elapsed] { font-size:0 !important; &::after { content:attr(data-hhr-vital-elapsed) / ""; font-size:.6875rem; line-height:1.15; } }
     @media (min-width:1100px) {
@@ -267,7 +267,7 @@
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
       & + * { margin-inline-start:auto; }
     }
-    .MuiFormControl-root:has(> .MuiInputLabel-root) {
+    .MuiFormControl-root[data-hhr-daily-field] {
       display:inline-flex; flex:none; flex-direction:row; align-items:center; gap:6px;
       inline-size:auto; min-inline-size:0; max-inline-size:none;
     }
@@ -318,11 +318,11 @@
     td :is(.MuiSelect-select,select:not([multiple],[size])):not([data-hhr-state]) {
       padding-block:3px; min-height:20px; font-size:.8125rem;
     }
-    td .MuiInputBase-root:has(.MuiSelect-select) { height:auto !important; min-height:26px; }
+    td .MuiInputBase-root[data-hhr-select-input] { height:auto !important; min-height:26px; }
     td .MuiFormControl-root { margin-block:0; }
   }
   html[data-hhr-ficha-theme="compact"] #invasiveDeviceEntrySection
-    table:not(:is(dialog,[role=dialog],table) *) :is(th, td:has(> .MuiTypography-caption:only-child)) {
+    table:not(:is(dialog,[role=dialog],table) *) :is(th, td[data-hhr-caption-cell]) {
     white-space:nowrap;
   }
   /* Inset cards align first/last cell to their inner edge; full-bleed desktop tables keep round-bleed edges. */
@@ -402,7 +402,7 @@
     [data-hhr-reading="status-card"] & { inline-size:20px; block-size:20px; input { mask-size:14px; } }
   }
   html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection
-    :is([data-hhr-print-selection], .MuiBox-root:has(> [data-hhr-print-selection]:only-child)) {
+    :is([data-hhr-print-selection], .MuiBox-root[data-hhr-print-selection-wrap]) {
     display:none !important;
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
@@ -447,12 +447,12 @@
         &::after { content:'Médico validador:' / ''; font-size:var(--hhr-ficha-text-meta); }
       }
       > .MuiTypography-root + .MuiTypography-root { margin-inline-start:4px; color:var(--hhr-ficha-ink-soft); }
-      &:has(> .MuiTypography-root:last-child:empty) > .MuiTypography-root:first-child::after {
+      &[data-hhr-validator-empty] > .MuiTypography-root:first-child::after {
         content:'Tratamiento sin validar' / 'Tratamiento sin validar';
       }
     }
     :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) {
-      td .MuiInputBase-root:has([role="combobox"]) {
+      td .MuiInputBase-root[data-hhr-combo-input] {
         block-size:auto; min-block-size:26px; font-size:var(--hhr-ficha-text-body);
         [role="combobox"] { min-block-size:0; padding-block:3px; }
         &:not([data-hhr-state-box]) {
@@ -493,7 +493,7 @@
       color:var(--hhr-ficha-tool);
       &:hover { color:var(--hhr-ficha-action); }
     }
-    td :is(button:disabled, button.Mui-disabled):has(> svg[data-testid="SpeakerNotesIcon"]) { visibility:hidden; }
+    td :is(button:disabled, button.Mui-disabled)[data-hhr-note-icon-btn] { visibility:hidden; }
     [data-hhr-round="care-value"] .MuiChip-root {
       block-size:16px; border-radius:4px; background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
@@ -514,8 +514,8 @@
     font-size:0 !important; &::after { content:'Indicación' / ''; font-size:.75rem; }
   }
   html[data-hhr-ficha-theme="compact"]
-    #inputOutputHydricBalanceEntrySection:has(> .MuiCard-root:only-child > .MuiCardContent-root > [data-hhr-balance="empty"])
-    > .MuiCard-root {
+    #inputOutputHydricBalanceEntrySection
+    > .MuiCard-root[data-hhr-balance-card="empty"][data-hhr-balance-card="empty"] {
     display:flex; flex-flow:row wrap; align-items:center; gap:6px 12px;
     padding:5px var(--hhr-ficha-inset) 5px !important;
     > .MuiCardHeader-root, > .MuiCardContent-root { display:contents; }
@@ -525,7 +525,7 @@
       order:2; flex:0 1 auto; flex-flow:row wrap; align-items:center; gap:6px 8px; margin:0; min-inline-size:0;
       > .MuiBox-root { flex:0 1 auto; inline-size:auto; block-size:auto; min-inline-size:0; }
       .MuiFormControl-root { inline-size:11rem; min-inline-size:0; }
-      .MuiFormControl-root:has(.MuiSelect-select) { inline-size:9.5rem; }
+      .MuiFormControl-root[data-hhr-balance-select] { inline-size:9.5rem; }
       .MuiSelect-select { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
     }
     > .MuiCardContent-root > [data-hhr-balance] {
@@ -574,8 +574,10 @@
     svg { color:inherit; fill:currentColor; }
     @media (forced-colors:active) { border-color:ButtonText; }
   }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] .MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined):not(:has(svg)),
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round] > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root:not(:has(svg)) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
+    .MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined)[data-hhr-text-button],
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round]
+    > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root[data-hhr-text-button] {
     display:inline-block; block-size:var(--hhr-ficha-button); line-height:calc(var(--hhr-ficha-button) - 2px) !important;
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-vital-flag] { color:var(--hhr-ficha-ink) !important; }
@@ -609,9 +611,7 @@
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-diagnosis] { display:none !important; }
 
   /* Confirmation dialogs (no form controls) match the quiet compact style. */
-  html[data-hhr-ficha-theme="compact"] .MuiDialog-root .MuiDialog-paper:has(> .MuiDialogActions-root):not(
-    :has(input:not([type="hidden"]),textarea,select,[role="combobox"],[contenteditable="true"],table)
-  ) {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-root .MuiDialog-paper[data-hhr-confirm-dialog] {
     inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)) !important; margin:16px !important;
     border-radius:var(--hhr-ficha-radius); box-shadow:0 16px 40px rgb(7 27 49 / 22%); color:var(--hhr-ficha-ink);
     > .MuiDialogTitle-root {
@@ -643,7 +643,7 @@
       }
     }
   }
-  html[data-hhr-ficha-theme="compact"] .MuiDialog-root:has(.MuiDialog-paper > .MuiDialogActions-root) > .MuiBackdrop-root {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-root[data-hhr-dialog-actions] > .MuiBackdrop-root {
     background-color:rgb(17 38 34 / 32%);
   }
 
@@ -673,7 +673,7 @@
   }
   html[data-hhr-ficha-theme="compact"] :is([data-hhr-reading="orders"],[data-hhr-reading="care-orders"])
     table[data-hhr-narrow-table="head"]:not(:is(dialog,[role="dialog"],table) *) {
-    > thead > tr:has(> th:nth-child(5)) > th[data-hhr-reading="order-instructions"] { width:40%; }
+    > thead > tr[data-hhr-wide-head] > th[data-hhr-reading="order-instructions"] { width:40%; }
     > tbody:not(:focus-within) > tr:hover, > tbody > tr:focus-within {
       > td { background-color:#f4f8f6; }
       @media (forced-colors:active) { outline:1px solid Highlight; outline-offset:-1px; }

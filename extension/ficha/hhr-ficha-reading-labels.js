@@ -339,7 +339,13 @@
       globalThis.HhrFichaMarks?.run(main);
       for (const button of opened.keys()) if (!button.isConnected || !main) opened.delete(button);
       if (main) {
-        for (const control of main.querySelectorAll('label:has(input[type="checkbox"])')) {
+        const checkboxLabels = new Set();
+        for (const box of main.querySelectorAll('label input[type="checkbox"]')) {
+          const control = box.closest('label');
+          if (control && main.contains(control)) checkboxLabels.add(control);
+        }
+        const alertToggles = [];
+        for (const control of checkboxLabels) {
           if (control.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const name = control.textContent.trim();
           if (/^mostrar suspendidos$/i.test(name)) {
@@ -349,18 +355,42 @@
           }
           else if (control.closest('#alertEntrySection') && /^(?:no reanimación|gestión de visitas)$/i.test(name)) {
             label(control, 'data-hhr-reading-toggle', 'alert');
+            alertToggles.push(control);
             if (/^gestión de visitas$/i.test(name)) label(control, 'data-hhr-visits-toggle', '');
             if (/^no reanimación$/i.test(name) && control.querySelectorAll('input[type="checkbox"]').length === 1) {
               label(control, 'data-hhr-resuscitation-toggle', '');
             }
           }
         }
+        for (const toggle of alertToggles) {
+          const stack = toggle.parentElement;
+          if (stack?.matches('.MuiStack-root') && toggle.nextElementSibling && alertToggles.includes(toggle.nextElementSibling)) {
+            label(stack, 'data-hhr-alert-toggles', '');
+          }
+          const content = toggle.closest('#alertEntrySection > .MuiCard-root > .MuiCardContent-root');
+          if (content && content.children.length >= 2 && content.firstElementChild?.matches('.MuiBox-root') &&
+              content.firstElementChild.nextElementSibling === content.lastElementChild &&
+              content.lastElementChild.contains(toggle)) {
+            label(content, 'data-hhr-alert-split', '');
+          }
+        }
+        for (const box of main.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root')) {
+          if (box.querySelector(':scope > .MuiStack-root .MuiIconButton-sizeSmall')) label(box, 'data-hhr-alert-list', '');
+        }
         entryFields(main, label, source, desktop ? nextEditors : null);
+        for (const row of nextEditors.keys()) {
+          const card = row.closest('#shiftChangeEntrySection > .MuiCard-root, #alertEntrySection > .MuiCard-root');
+          if (card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) label(card, 'data-hhr-entry-card', '');
+        }
         // «Imprimir selección (n órdenes)», over the table of exam requests: the owner asked for the summary
         // without it. Each order keeps its own print action in its row.
         for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
           const printsSelection = /^imprimir selecci[oó]n\b/i.test(button.textContent.trim());
-          if (!button.closest('table,dialog,[role=dialog]') && printsSelection) label(button, 'data-hhr-print-selection', '');
+          if (!button.closest('table,dialog,[role=dialog]') && printsSelection) {
+            label(button, 'data-hhr-print-selection', '');
+            const wrap = button.parentElement;
+            if (wrap?.matches('.MuiBox-root') && wrap.childElementCount === 1) label(wrap, 'data-hhr-print-selection-wrap', '');
+          }
         }
         // Each print says what it prints, in one look: an icon and its words (read on the page 27-11-2026).
         // Eloísa names the icon of the daily row only «Imprimir»: it prints the report of the evolution.
@@ -369,7 +399,8 @@
           button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
         const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
           button.querySelector(':scope > svg[data-testid="LocalPrintshopRoundedIcon"]');
-        const dailyPrint = main.querySelector('.MuiGrid-item > .MuiStack-root:has(> form input) > hr.MuiDivider-vertical + button:last-child');
+        const dailyPrint = [...main.querySelectorAll('.MuiGrid-item > .MuiStack-root > hr.MuiDivider-vertical + button:last-child')]
+          .find(button => button.parentElement?.querySelector(':scope > form input')) || null;
         if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
           label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
           if (dailyPrint.previousElementSibling?.matches('hr.MuiDivider-vertical')) {
@@ -400,6 +431,10 @@
           // The diagnosis says who confirmed it and on which day: the owner asked for it without the hour.
           const day = dayWord(read.date);
           label(el, 'data-hhr-update-label', el.closest('#diagnosisEntrySection') ? day + ' · ' + read.author : day + ' · ' + read.time + ' · ' + read.author);
+          if (el.parentElement?.matches('.MuiCardHeader-content')) label(el.parentElement, 'data-hhr-has-update-label', '');
+          if (el.parentElement?.matches('.MuiGrid-item') && el.parentElement.querySelector('input') && el.parentElement.querySelector('button')) {
+            label(el.parentElement, 'data-hhr-daily-row-item', '');
+          }
           if (day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
         }
         // A state reads as one tag in every table (owner, 29-11-2026): Eloísa writes it as a word in some columns and as
@@ -448,10 +483,36 @@
         // Fármacos without a validation says «Tratamiento sin validar» (hhr-ficha-themes.css): a state that asks for attention.
         for (const line of main.querySelectorAll('[data-hhr-reading="order-validator"]')) {
           const value = line.lastElementChild;
+          if (value?.matches('.MuiTypography-root:empty')) label(line, 'data-hhr-validator-empty', '');
           if (line.children.length <= 1 || !value || value.textContent.trim()) continue;
           label(line, 'data-hhr-state', 'attention');
           const validate = line.closest('[data-hhr-reading="orders"]')?.querySelector('[data-hhr-reading="order-validate"]');
           if (validate?.getClientRects().length) label(line, 'data-hhr-validator-adjacent', '');
+        }
+        // Structural marks replacing hot table/form/button :has() selectors in hhr-ficha-themes.css.
+        for (const selectInput of main.querySelectorAll('td .MuiInputBase-root .MuiSelect-select')) {
+          const root = selectInput.closest('.MuiInputBase-root');
+          if (root) label(root, 'data-hhr-select-input', '');
+        }
+        for (const combo of main.querySelectorAll('td .MuiInputBase-root [role="combobox"]')) {
+          const root = combo.closest('.MuiInputBase-root');
+          if (root) label(root, 'data-hhr-combo-input', '');
+        }
+        for (const icon of main.querySelectorAll('td button > svg[data-testid="SpeakerNotesIcon"]')) {
+          if (icon.parentElement) label(icon.parentElement, 'data-hhr-note-icon-btn', '');
+        }
+        for (const cell of main.querySelectorAll('#invasiveDeviceEntrySection td')) {
+          if (cell.childElementCount === 1 && cell.firstElementChild.matches('.MuiTypography-caption')) {
+            label(cell, 'data-hhr-caption-cell', '');
+          }
+        }
+        for (const ctrl of main.querySelectorAll('.MuiFormControl-root')) {
+          if (!ctrl.closest('dialog,[role=dialog]') && ctrl.querySelector(':scope > .MuiInputLabel-root')) {
+            label(ctrl, 'data-hhr-daily-field', '');
+          }
+        }
+        for (const btn of main.querySelectorAll('.MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined), .MuiGrid-item form .MuiButton-root')) {
+          if (!btn.closest('dialog,[role=dialog]') && !btn.querySelector('svg')) label(btn, 'data-hhr-text-button', '');
         }
         // An alert and an observation of the handoff are one row of Eloísa (read on saved pages 29-11-2026): who wrote it
         // and the message, then how long ago and the archive action. Both read as one row (owner, 29-11-2026).
@@ -509,6 +570,13 @@
         const idle = main.querySelector('#inputOutputHydricBalanceEntrySection > .MuiCard-root > .MuiCardContent-root > p.MuiTypography-root:last-child');
         if (idle && !idle.children.length && /^no se presentan registros de balance h[ií]drico\b/i.test(idle.textContent.trim())) {
           label(idle, 'data-hhr-balance', 'empty');
+          const balanceCard = idle.parentElement?.parentElement;
+          if (balanceCard?.matches('.MuiCard-root:only-child')) {
+            label(balanceCard, 'data-hhr-balance-card', 'empty');
+            for (const selectCtrl of balanceCard.querySelectorAll('.MuiFormControl-root')) {
+              if (selectCtrl.querySelector('.MuiSelect-select')) label(selectCtrl, 'data-hhr-balance-select', '');
+            }
+          }
           const filters = idle.parentElement.querySelector(':scope > .MuiStack-root');
           if (filters?.querySelector('button')) nextFold = {stack:filters, sentence:idle};
         }

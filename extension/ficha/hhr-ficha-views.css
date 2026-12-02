@@ -45,7 +45,7 @@
   /* Ejecución de cuidados: the filters as a card of the view, as in Historial, and each hour a card
      with its table at the rhythm of the summary. */
   html:is([data-hhr-ficha-theme="compact"], html[data-hhr-care-owns-view]) main[data-hhr-ficha-view="care-execution"] {
-    form.MuiStack-root:has(> h6) {
+    form.MuiStack-root[data-hhr-care-form] {
       gap:10px !important; padding:10px var(--hhr-ficha-inset) 14px;
       > h6 { margin:0; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
       > p { margin:4px 0 0; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }

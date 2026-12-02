@@ -17,7 +17,7 @@
       [data-hhr-history-timeline] > .MuiBox-root > .MuiCard-root > .MuiCardHeader-root { margin-block-end:0 !important; }
     }
     @media screen {
-      [data-hhr-history-timeline] > .MuiBox-root > :first-child:has(> .MuiChip-root:only-child) {
+      [data-hhr-history-timeline] > .MuiBox-root > [data-hhr-history-chip-head] {
         position:sticky; top:var(--hhr-history-top,0px); z-index:1; width:fit-content; max-width:100%; margin-inline:auto; }
       [data-hhr-history-inline] {
         display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 10px;
@@ -33,7 +33,7 @@
       [data-hhr-history-inline] [data-hhr-history-flat] { display:contents; }
       [data-hhr-history-flat] > p:first-child { order:-3; margin:0; }
       [data-hhr-history-flat] > :not(:first-child) { flex:1 0 100%; min-width:0; }
-      [data-hhr-history-inline="evolution"]:has(+ [data-hhr-history-inline="evolution"]),
+      [data-hhr-history-inline="evolution"][data-hhr-history-evo-joined],
       [data-hhr-history-inline="evolution"] + [data-hhr-history-inline="evolution"] {
         margin-block:0 !important; box-shadow:none !important; border-radius:0 !important; padding-block:4px !important;
       }
@@ -102,9 +102,9 @@
         }
       }
     };
-    let newBadges = new Set(), newBadgeCards = new Set(), dayHeads = new Set();
-    let avatarMarks = new Map(), kvMarks = new Set(), kvStacks = new Set();
-    let inlineEvents = new Set(), names = new Map(), quietLines = new Map(), times = new Map();
+    let newBadges = new Set(), newBadgeCards = new Set(), dayHeads = new Set(), chipHeads = new Set();
+    let avatarMarks = new Map(), kvMarks = new Set(), kvEmptyMarks = new Set(), kvStacks = new Set();
+    let inlineEvents = new Set(), joinedEvos = new Set(), names = new Map(), quietLines = new Map(), times = new Map();
     // What Eloísa draws in its own grey or light weight is read once per node: the view's own style must not make it forget.
     const nativeLook = new WeakMap();
     const lookOf = line => {
@@ -153,10 +153,14 @@
       newBadgeCards.clear();
       dayHeads.forEach(head => head.removeAttribute('data-hhr-history-day-head'));
       dayHeads.clear();
+      chipHeads.forEach(head => head.removeAttribute('data-hhr-history-chip-head'));
+      chipHeads.clear();
       avatarMarks.forEach((_kind, av) => av.removeAttribute('data-hhr-history-avatar'));
       avatarMarks = new Map();
       kvMarks.forEach(span => span.removeAttribute('data-hhr-history-kv'));
       kvMarks.clear();
+      kvEmptyMarks.forEach(span => span.removeAttribute('data-hhr-history-kv-empty'));
+      kvEmptyMarks.clear();
       kvStacks.forEach(stack => stack.removeAttribute('data-hhr-history-kv-stack'));
       kvStacks.clear();
       rail?.removeAttribute('data-hhr-history-rail');
@@ -170,6 +174,8 @@
         card.removeAttribute('data-hhr-history-kind');
       });
       inlineEvents.clear();
+      joinedEvos.forEach(card => card.removeAttribute('data-hhr-history-evo-joined'));
+      joinedEvos.clear();
       for (const line of names.keys()) line.removeAttribute('data-hhr-author');
       names = new Map();
       for (const line of times.keys()) line.removeAttribute('data-hhr-history-time');
@@ -355,7 +361,7 @@
       // Every card of the timeline is an event, whichever box holds it.
       const boxes = [...timeline.children].filter(el => el.matches('.MuiBox-root'));
       const nextInline = new Map(), nextFlat = new Set(), nextNames = new Map(), nextQuiet = new Map(), nextTimes = new Map();
-      const nextAvatars = new Map(), nextKv = new Set(), nextKvStacks = new Set();
+      const nextAvatars = new Map(), nextKv = new Set(), nextKvEmpty = new Set(), nextKvStacks = new Set();
       for (const box of boxes) {
         for (const card of box.querySelectorAll(':scope > .MuiCard-root')) {
           const header = card.querySelector(':scope > .MuiCardHeader-root');
@@ -377,6 +383,7 @@
               if (kids.length >= 2 && kids[kids.length - 1].matches('span.MuiTypography-root') &&
                   kids[kids.length - 2].matches('span.MuiTypography-root')) {
                 nextKv.add(span);
+                if (kids[kids.length - 1].matches(':empty')) nextKvEmpty.add(span);
                 if (span.parentElement) nextKvStacks.add(span.parentElement);
               }
             }
@@ -421,6 +428,16 @@
         if (kind) { if (card.getAttribute('data-hhr-history-kind') !== kind) card.setAttribute('data-hhr-history-kind', kind); }
         else card.removeAttribute('data-hhr-history-kind');
       }
+      const nextJoined = new Set();
+      for (const card of nextInline.keys()) {
+        if (card.getAttribute('data-hhr-history-inline') === 'evolution' &&
+            card.nextElementSibling?.getAttribute('data-hhr-history-inline') === 'evolution') {
+          nextJoined.add(card);
+        }
+      }
+      joinedEvos.forEach(card => { if (!nextJoined.has(card)) card.removeAttribute('data-hhr-history-evo-joined'); });
+      nextJoined.forEach(card => { if (!joinedEvos.has(card)) card.setAttribute('data-hhr-history-evo-joined', ''); });
+      joinedEvos = nextJoined;
       for (const [line, look] of quietLines) if (nextQuiet.get(line) !== look) line.removeAttribute('data-hhr-history-' + look);
       for (const [line, look] of nextQuiet) if (!line.hasAttribute('data-hhr-history-' + look)) line.setAttribute('data-hhr-history-' + look, '');
       quietLines = nextQuiet;
@@ -433,6 +450,9 @@
       for (const span of kvMarks) if (!nextKv.has(span)) span.removeAttribute('data-hhr-history-kv');
       for (const span of nextKv) if (!kvMarks.has(span)) span.setAttribute('data-hhr-history-kv', '');
       kvMarks = nextKv;
+      for (const span of kvEmptyMarks) if (!nextKvEmpty.has(span)) span.removeAttribute('data-hhr-history-kv-empty');
+      for (const span of nextKvEmpty) if (!kvEmptyMarks.has(span)) span.setAttribute('data-hhr-history-kv-empty', '');
+      kvEmptyMarks = nextKvEmpty;
       for (const stack of kvStacks) if (!nextKvStacks.has(stack)) stack.removeAttribute('data-hhr-history-kv-stack');
       for (const stack of nextKvStacks) if (!kvStacks.has(stack)) stack.setAttribute('data-hhr-history-kv-stack', '');
       kvStacks = nextKvStacks;
@@ -440,6 +460,11 @@
       dayHeads.forEach(head => { if (!nextDayHeads.has(head)) head.removeAttribute('data-hhr-history-day-head'); });
       nextDayHeads.forEach(head => { if (!dayHeads.has(head)) head.setAttribute('data-hhr-history-day-head', ''); });
       dayHeads = nextDayHeads;
+      const nextChipHeads = new Set(boxes.map(box => box.firstElementChild).filter(head =>
+        head && head.childElementCount === 1 && head.firstElementChild.matches('.MuiChip-root')));
+      chipHeads.forEach(head => { if (!nextChipHeads.has(head)) head.removeAttribute('data-hhr-history-chip-head'); });
+      nextChipHeads.forEach(head => { if (!chipHeads.has(head)) head.setAttribute('data-hhr-history-chip-head', ''); });
+      chipHeads = nextChipHeads;
       // A day runs from its dated box to the box before the next one.
       const dated = new Set(groups.map(group => group.element));
       const nextEdges = new Map();

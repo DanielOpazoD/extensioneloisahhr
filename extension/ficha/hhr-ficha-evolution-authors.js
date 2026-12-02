@@ -137,9 +137,12 @@
     let previous = new Map();
     let authorButtons = new Map();
     let toolbarCard = null;
+    let headerGrid = null;
     let toolMarks = new Map();
     let hiddenTools = [];
     let moreBox = null;
+    let filteredBoxes = new Set();
+    let noCardBoxes = new Set();
     function releaseTool(button) {
       button.removeAttribute('data-hhr-evo-action');
       button.removeAttribute('data-hhr-evo-caption');
@@ -180,6 +183,12 @@
       if (moreBox && moreBox !== box) moreBox.removeAttribute('data-hhr-evo-more-box');
       if (box && !box.hasAttribute('data-hhr-evo-more-box')) box.setAttribute('data-hhr-evo-more-box', '');
       moreBox = box || null;
+      const nextHeader = next?.querySelector(':scope > .MuiCardHeader-root');
+      const gridHead = nextHeader && [...nextHeader.children].every(child => child.matches('.MuiCardHeader-content,.MuiCardHeader-action'))
+        ? nextHeader : null;
+      if (headerGrid && headerGrid !== gridHead) headerGrid.removeAttribute('data-hhr-evo-header-grid');
+      if (gridHead && !gridHead.hasAttribute('data-hhr-evo-header-grid')) gridHead.setAttribute('data-hhr-evo-header-grid', '');
+      headerGrid = gridHead;
       if (next === toolbarCard) return;
       toolbarCard?.removeAttribute('data-hhr-evo-toolbar');
       toolbarCard?.parentElement?.removeAttribute('data-hhr-evo-container');
@@ -189,9 +198,24 @@
       }
       toolbarCard = next;
     }
+    function syncHistoryBoxes(timeline) {
+      const nextFiltered = new Set(), nextNoCards = new Set();
+      for (const box of timeline?.querySelectorAll(':scope > .MuiBox-root') || []) {
+        const kids = [...box.children];
+        if (kids.length && kids.every(child => child.hasAttribute(filtered))) nextFiltered.add(box);
+        if (!kids.some(child => child.matches('.MuiCard-root') && !child.hasAttribute(filtered))) nextNoCards.add(box);
+      }
+      for (const box of filteredBoxes) if (!nextFiltered.has(box)) box.removeAttribute('data-hhr-history-all-filtered');
+      for (const box of nextFiltered) if (!filteredBoxes.has(box)) box.setAttribute('data-hhr-history-all-filtered', '');
+      filteredBoxes = nextFiltered;
+      for (const box of noCardBoxes) if (!nextNoCards.has(box)) box.removeAttribute('data-hhr-history-no-cards');
+      for (const box of nextNoCards) if (!noCardBoxes.has(box)) box.setAttribute('data-hhr-history-no-cards', '');
+      noCardBoxes = nextNoCards;
+    }
     function unfilter() {
       for (const el of previous.keys()) el.removeAttribute(filtered);
       previous.clear();
+      syncHistoryBoxes(null);
       selected = '';
       bar.remove();
       group.replaceChildren();
@@ -332,6 +356,7 @@
       for (const el of previous.keys()) if (!next.has(el)) el.removeAttribute(filtered);
       for (const [el, kind] of next) if (previous.get(el) !== kind) el.setAttribute(filtered, kind);
       previous = next;
+      syncHistoryBoxes(timeline);
       const choices = timeline ? ['', ...names] : [];
       if (choices.length !== authorButtons.size || choices.some(name => !authorButtons.has(name))) {
         const buttons = new Map();

@@ -317,9 +317,26 @@
     // (hhr-ficha-views.css) presents them by the name of the view on main; their nodes stay Eloísa's.
     const views = {'encounter-event-tab-discharge':'discharge', 'encounter-event-tab-care-plan-execute':'care-execution'};
     let viewMain = null;
+    let inlineDisclosureHost = null;
+    let summaryGrid = null;
+    const setInlineDisclosureHost = next => {
+      if (inlineDisclosureHost && inlineDisclosureHost !== next) inlineDisclosureHost.removeAttribute('data-hhr-evo-inline-disclosure');
+      inlineDisclosureHost = next || null;
+      if (inlineDisclosureHost && !inlineDisclosureHost.hasAttribute('data-hhr-evo-inline-disclosure')) {
+        inlineDisclosureHost.setAttribute('data-hhr-evo-inline-disclosure', '');
+      }
+    };
+    const setSummaryGrid = next => {
+      if (summaryGrid && summaryGrid !== next) summaryGrid.removeAttribute('data-hhr-summary-grid');
+      summaryGrid = next || null;
+      if (summaryGrid && !summaryGrid.hasAttribute('data-hhr-summary-grid')) summaryGrid.setAttribute('data-hhr-summary-grid', '');
+    };
     const setView = (main, name) => {
       const next = main && name ? main : null;
-      if (viewMain && viewMain !== next) viewMain.removeAttribute('data-hhr-ficha-view');
+      if (viewMain && viewMain !== next) {
+        viewMain.removeAttribute('data-hhr-ficha-view');
+        viewMain.querySelectorAll('[data-hhr-care-form]').forEach(el => el.removeAttribute('data-hhr-care-form'));
+      }
       // A name this copy did not give (an older copy of the extension left it on the page) is not
       // the view on screen: the Resumen read as Alta until the page was reloaded (28-11-2026).
       document.querySelectorAll('main[data-hhr-ficha-view]').forEach(element => {
@@ -327,6 +344,11 @@
       });
       viewMain = next;
       if (viewMain && viewMain.getAttribute('data-hhr-ficha-view') !== name) viewMain.setAttribute('data-hhr-ficha-view', name);
+      if (viewMain) {
+        for (const form of viewMain.querySelectorAll('form.MuiStack-root')) {
+          form.toggleAttribute('data-hhr-care-form', name === 'care-execution' && Boolean(form.querySelector(':scope > h6')));
+        }
+      }
       globalThis.HhrFichaDischarge?.refresh(name === 'discharge' ? viewMain : null);
     };
     // Eloísa's green bar says the diagnosis again, cut; the summary opens with it. The owner asked
@@ -342,6 +364,8 @@
     };
     const reset = () => {
       setView(null);
+      setInlineDisclosureHost(null);
+      setSummaryGrid(null);
       setBarDiagnosis(false);
       recognition(null, false, null);
       noteReader.refresh(null, null);
@@ -503,6 +527,10 @@
       setNoteDisclosure(readableDisclosure, encounterId);
       const paragraph = readableDisclosure?.parentElement.previousElementSibling;
       noteReader.refresh(paragraph?.matches('.MuiTypography-caption') ? paragraph : null, encounterId);
+      const disclosureBlock = disclosure?.closest('[data-hhr-evolution-block]');
+      const disclosureHost = disclosureBlock && disclosureBlock.parentElement?.childElementCount === 1 &&
+        disclosureBlock.querySelector(':scope > [data-hhr-note-text]') ? disclosureBlock.parentElement : null;
+      setInlineDisclosureHost(disclosureHost);
       round.refresh(compact);
       const planMain = theme === 'compact' && tab.id === 'encounter-event-tab-care-plan' ? document.querySelector('main') : null;
       carePlan.refresh(planMain);
@@ -528,6 +556,7 @@
       }
       row = nextRow || null; slot = row?.parentElement || null;
       if (!row || !slot) {
+        setSummaryGrid(null);
         summaryDensity.refresh(encounterId, null, isSummary);
         cancelAnimationFrame(frame);
         update();
@@ -536,6 +565,10 @@
       resizeObserver?.observe(slot);
       mark(row, 'data-hhr-ficha-sections');
       mark(slot, 'data-hhr-ficha-section-slot', slot.nextElementSibling?.matches('[data-hhr-round="frame"]') ? 'round' : '');
+      const nextGrid = slot.nextElementSibling?.matches('.MuiGrid-container') &&
+        slot.nextElementSibling.querySelector(':scope > .MuiGrid-item #observationEntrySection')
+        ? slot.nextElementSibling : null;
+      setSummaryGrid(nextGrid);
       [...links.entries()].filter(([element]) => !row.contains(element)).forEach(([element, item]) => removeLink(element, item));
       row.querySelectorAll('.MuiTypography-caption').forEach(element => {
         const id = SECTIONS.linkTarget(normalize(element.textContent));

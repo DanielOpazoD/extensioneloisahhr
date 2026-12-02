@@ -133,8 +133,16 @@
             if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) set(next, mark, attribute + '-mark');
           }
         }
-        if (plan.select) set(next, plan.table, attribute + '-select');
-        if (plan.tools) set(next, plan.tools, attribute, 'tools');
+        if (plan.select) {
+          set(next, plan.table, attribute + '-select');
+          for (const span of plan.table.querySelectorAll('th:first-child > span, td:first-child > span')) {
+            if (span.querySelector(':scope > input[type="checkbox"]')) set(next, span, attribute + '-check');
+          }
+        }
+        if (plan.tools) {
+          set(next, card, attribute + '-has-tools');
+          set(next, plan.tools, attribute, 'tools');
+        }
         if (plan.selection) {
           set(next, plan.tools, attribute + '-selection');
           set(next, plan.selection.count, attribute + '-count');
@@ -144,7 +152,10 @@
         for (const button of plan.tools ? plan.buttons : []) {
           const name = nativeName(button, hints.has(button));
           const menu = !name && button.querySelector('svg[data-testid^="MoreVert"]');
-          if (name && name.length <= 28) set(next, button, attribute + '-caption', shortCaption(name));
+          if (name && name.length <= 28) {
+            set(next, button, attribute + '-caption', shortCaption(name));
+            if (button.parentElement?.matches('.MuiStack-root')) set(next, button.parentElement, attribute + '-captions');
+          }
           if (name && shortCaption(name) !== name) set(next, button.parentElement, attribute + '-planning');
           // A button without a tooltip of its own shows its name on hover. One that Eloísa already
           // names for a screen reader is not described twice.
@@ -162,6 +173,12 @@
           const title = paper.querySelector(':scope > .MuiDialogTitle-root');
           if (!title || !/^(planificaci[oó]n|planificar)\b/i.test(title.textContent.trim()) || !paper.querySelector('form')) continue;
           set(next, paper, attribute + '-dialog');
+          for (const box of paper.querySelectorAll('form > .MuiBox-root:last-child')) {
+            if (box.querySelector(':scope > button[type="submit"]')) set(next, box, attribute + '-submit');
+          }
+          for (const ctrl of paper.querySelectorAll('.MuiFormControl-root')) {
+            if (ctrl.querySelector(':scope > .MuiInputLabel-root')) set(next, ctrl, attribute + '-field');
+          }
           for (const button of paper.querySelectorAll('.MuiButton-root')) {
             const words = button.textContent.replace(/\s+/g, ' ').trim();
             if (words && words === words.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(words)) {
