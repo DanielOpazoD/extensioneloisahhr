@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.347
+
+- Incorpora un perfilador de red **estrictamente 0-PHI por ruta normalizada** en `centro/hhr-eloisa-speed.js` (botón **«Copiar perfil de rutas (0-PHI)»** en Centro HHR → Ajustes → *Velocidad de Eloísa*, conservando intacto el botón «Copiar resumen» para reportes a Rayen):
+  - Sanitiza todas las URLs de `*.rayensalud.cl` eliminando query strings, fragmentos, IDs numéricos, UUIDs y tokens (`normalizeRoute`).
+  - Mide pico de concurrencia simultánea (`burstMax`), consultas idénticas duplicadas en vuelo (`inFlightDuplicates`), frecuencia de catálogos `/api/core/*`, protocolos observados y el ranking de rutas por tiempo acumulado y repetición (`profileReport`).
+
 ## 0.48.346
 
 - Da holgura real bajo el techo de 800 líneas a los cuatro archivos troncales que quedaban cerca del límite, moviendo bloques cohesivos a sus hermanos existentes (y un solo módulo nuevo para gráficos/análisis de laboratorio):

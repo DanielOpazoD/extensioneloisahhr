@@ -18,6 +18,31 @@
     'very-slow': {title: 'Eloísa está muy lenta', word: 'muy lento'},
   };
 
+  const HOST_ALIASES = Object.freeze({
+    'fichamedicoback.rayensalud.cl': 'back',
+    'fichamedico.rayensalud.cl': 'front',
+    'formulariosclinicosback.rayensalud.cl': 'forms',
+    'saludteintegrachileapi.rayensalud.cl': 'sti',
+    'hospbackend.rayensalud.cl': 'hosp',
+  });
+  const CATALOG_PATH_RE = /\/api\/core\/|\/bedManagement\/nurseStation\b/i;
+
+  /** Normalizes a Rayen URL into a strictly 0-PHI route key (no query string, no IDs/UUIDs/tokens). */
+  function normalizeRoute(rawUrl) {
+    let parsed;
+    try { parsed = new URL(String(rawUrl || '')); } catch { return null; }
+    if (!/(^|\.)rayensalud\.cl$/.test(parsed.hostname)) return null;
+    const host = HOST_ALIASES[parsed.hostname] || parsed.hostname.split('.')[0];
+    const cleanPath = parsed.pathname.split('/').map(seg => {
+      if (!seg) return '';
+      if (/\d/.test(seg) || seg.length >= 24 || /%[0-9a-f]{2}/i.test(seg) || /[^a-zA-Z0-9._-]/.test(seg)) {
+        return 'N';
+      }
+      return seg;
+    }).join('/').slice(0, 96);
+    return `${host}:${cleanPath || '/'}`;
+  }
+
   /** An entry of the page's Resource Timing that is an answer of Eloísa, as {at, ms}; otherwise null. */
   function sample(entry, timeOrigin) {
     if (!entry || !['fetch', 'xmlhttprequest'].includes(entry.initiatorType)) return null;
@@ -115,15 +140,64 @@
       line(FAST_MS) + line(SLOW_MS) + columns + '</svg>';
   }
 
+  const fmtMs = ms => (ms < 1000 ? `${Math.round(ms)} ms` : seconds(ms));
+
+  /** Peak concurrent in-flight requests across a bounded list of {start, end} intervals. */
+  function peakConcurrency(spans) {
+    if (!spans.length) return 0;
+    const events = [];
+    for (const span of spans) {
+      events.push([span.start, 1], [span.end, -1]);
+    }
+    events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let active = 0, peak = 0;
+    for (const [, delta] of events) {
+      active += delta;
+      if (active > peak) peak = active;
+    }
+    return peak;
+  }
+
+  /** Formats a strictly 0-PHI route-level network profile for diagnosing load bottlenecks. */
+  function profileReport(profile) {
+    if (!profile || !profile.totalRequests) return '';
+    const protoText = profile.protocols.length ? profile.protocols.join(', ') : 'sin visibilidad cross-origin';
+    const lines = [
+      'Perfil de red Eloísa (0-PHI, última hora):',
+      `- Consultas: ${profile.totalRequests} | Pico simultáneo: ${profile.burstMax} | ` +
+        `Duplicadas en vuelo: ${profile.inFlightDuplicates} | Catálogos /api/core/*: ${profile.catalogRequests} | ` +
+        `Protocolos: ${protoText}`,
+    ];
+    if (profile.byTotalMs.length) {
+      lines.push('- Top rutas por tiempo acumulado:');
+      profile.byTotalMs.slice(0, 12).forEach((row, index) => {
+        const dup = row.dups ? ` · dup:${row.dups}` : '';
+        lines.push(
+          `  ${index + 1}. ${row.route} · ${row.count}× · med ${fmtMs(row.median)} · ` +
+            `máx ${fmtMs(row.max)} · total ${fmtMs(row.totalMs)}${dup}`
+        );
+      });
+    }
+    if (profile.byCount.length) {
+      lines.push('- Top rutas más repetidas:');
+      profile.byCount.slice(0, 6).forEach((row, index) => {
+        lines.push(`  ${index + 1}. ${row.route} · ${row.count}× · med ${fmtMs(row.median)}`);
+      });
+    }
+    return lines.join('\n');
+  }
+
   /**
    * Starts timing. Calls `onChange(summary)` when an answer arrives and as old ones age out, and keeps the last hour
-   * by minute. Returns `{stop, hour}`.
+   * by minute plus a strictly 0-PHI normalized route profile. Returns `{stop, recent, hour, profile}`.
    */
   function watch(onChange = null, {
     Observer = globalThis.PerformanceObserver, performanceApi = globalThis.performance, now = () => Date.now(),
     setTimer = (callback, ms) => setInterval(callback, ms), clearTimer = id => clearInterval(id),
   } = {}) {
-    const samples = [], minutes = new Map();
+    const samples = [], minutes = new Map(), routes = new Map(), protocols = new Set(), spans = [];
+    const lastEndByUrl = new Map();
+    let totalRequests = 0, inFlightDuplicates = 0, catalogRequests = 0;
     let last = '';
     const update = () => {
       if (!onChange) return;
@@ -131,11 +205,40 @@
       const key = JSON.stringify(summary);
       if (key !== last) { last = key; onChange(summary); }
     };
+    const recordRoute = (entry, item) => {
+      const route = normalizeRoute(entry.name);
+      if (!route) return;
+      totalRequests += 1;
+      if (CATALOG_PATH_RE.test(route)) catalogRequests += 1;
+      if (entry.nextHopProtocol) protocols.add(String(entry.nextHopProtocol));
+      const start = Number.isFinite(entry.startTime) ? entry.startTime : Math.max(0, entry.responseEnd - item.ms);
+      const end = Number.isFinite(entry.responseEnd) ? entry.responseEnd : start + item.ms;
+      spans.push({start, end});
+      if (spans.length > 250) spans.shift();
+      const prevEnd = lastEndByUrl.get(entry.name);
+      const overlapped = Number.isFinite(prevEnd) && start < prevEnd;
+      if (overlapped) inFlightDuplicates += 1;
+      lastEndByUrl.set(entry.name, Math.max(prevEnd || 0, end));
+      if (lastEndByUrl.size > 160) lastEndByUrl.delete(lastEndByUrl.keys().next().value);
+      let stat = routes.get(route);
+      if (!stat) {
+        if (routes.size >= 120) routes.delete(routes.keys().next().value);
+        stat = {route, count: 0, totalMs: 0, max: 0, dups: 0, durations: []};
+        routes.set(route, stat);
+      }
+      stat.count += 1;
+      stat.totalMs += item.ms;
+      if (item.ms > stat.max) stat.max = item.ms;
+      if (overlapped) stat.dups += 1;
+      if (stat.durations.length >= 80) stat.durations.shift();
+      stat.durations.push(item.ms);
+    };
     const add = entries => {
       for (const entry of entries) {
         const item = sample(entry, performanceApi.timeOrigin);
         if (!item) continue;
         samples.push(item);
+        recordRoute(entry, item);
         const minute = Math.floor(item.at / MINUTE_MS), values = minutes.get(minute) || [];
         if (values.length < 200) values.push(item.ms);
         minutes.set(minute, values);
@@ -144,6 +247,25 @@
       while (samples.length && (samples[0].at < cutoff || samples.length > MAX_SAMPLES)) samples.shift();
       for (const minute of minutes.keys()) if (minute <= oldest) minutes.delete(minute);
       update();
+    };
+    const profile = () => {
+      const rows = [...routes.values()].map(stat => ({
+        route: stat.route,
+        count: stat.count,
+        median: median(stat.durations),
+        max: stat.max,
+        totalMs: stat.totalMs,
+        dups: stat.dups,
+      }));
+      return {
+        totalRequests,
+        burstMax: peakConcurrency(spans),
+        inFlightDuplicates,
+        catalogRequests,
+        protocols: [...protocols].sort(),
+        byTotalMs: [...rows].sort((a, b) => b.totalMs - a.totalMs),
+        byCount: [...rows].sort((a, b) => b.count - a.count || b.totalMs - a.totalMs),
+      };
     };
     let observer = null;
     try {
@@ -161,6 +283,7 @@
       stop: () => { observer?.disconnect(); clearTimer(timer); globalThis.document?.removeEventListener('visibilitychange', seen); },
       recent: () => summarize(samples, now()),
       hour: () => hour(minutes, now()),
+      profile,
     };
   }
 
@@ -168,10 +291,12 @@
   function mountPanel(panel, timing, cost, copy = text => navigator.clipboard.writeText(text)) {
     panel.innerHTML = '<div class="speed-panel"><p class="speed-recent"></p><h3>Última hora</h3><div class="speed-chart"></div>' +
       '<div class="speed-axis"><span>hace 60 min</span><span>ahora</span></div><p class="speed-summary"></p>' +
-      '<p class="speed-own"></p><button type="button" class="hhr-center-action speed-copy" hidden>Copiar resumen</button>' +
-      '<p class="speed-copied" role="status"></p>' +
+      '<p class="speed-own"></p><div class="speed-actions">' +
+      '<button type="button" class="hhr-center-action speed-copy" hidden>Copiar resumen</button>' +
+      '<button type="button" class="hhr-center-action speed-copy-profile" hidden>Copiar perfil de rutas (0-PHI)</button>' +
+      '</div><p class="speed-copied" role="status"></p>' +
       '<small>Medición de esta pestaña. Verde bajo 1 s, ámbar de 1 a menos de 3 s y rojo desde 3 s.</small></div>';
-    let report = '';
+    let report = '', routeText = '';
     const fill = () => {
       const bars = timing.hour(), text = hourReport(bars);
       panel.querySelector('.speed-recent').textContent = describe(timing.recent()).note;
@@ -180,6 +305,8 @@
       // What the extension itself took, measured on this page (centro/hhr-extension-cost.js).
       panel.querySelector('.speed-own').textContent = cost ? cost.describe(cost.page.summary()) : '';
       panel.querySelector('.speed-copy').hidden = !text.report;
+      routeText = typeof timing.profile === 'function' ? profileReport(timing.profile()) : '';
+      panel.querySelector('.speed-copy-profile').hidden = !routeText;
       panel.querySelector('.speed-copied').textContent = '';
       panel.tabIndex = text.report ? -1 : 0;
       report = text.report;
@@ -190,9 +317,15 @@
         status.textContent = 'No se pudo copiar: ' + report;
       }
     });
+    panel.querySelector('.speed-copy-profile').addEventListener('click', async () => {
+      const status = panel.querySelector('.speed-copied');
+      try { await copy(routeText); status.textContent = 'Perfil de rutas (0-PHI) copiado al portapapeles.'; } catch {
+        status.textContent = 'No se pudo copiar el perfil de rutas.';
+      }
+    });
     return fill;
   }
 
-  globalThis.HhrEloisaSpeed = Object.freeze({WINDOW_MS, FAST_MS, SLOW_MS, sample, summarize, describe, watch, hour, hourReport,
-    chart, mountPanel});
+  globalThis.HhrEloisaSpeed = Object.freeze({WINDOW_MS, FAST_MS, SLOW_MS, normalizeRoute, sample, summarize, describe,
+    watch, hour, hourReport, profileReport, chart, mountPanel});
 })();

@@ -138,8 +138,9 @@
     #hhr-prescription-print-modal .speed-bar[data-level="none"] { fill:#cfd8d5; }
     #hhr-prescription-print-modal .speed-limit { stroke:#dfe6e3; stroke-dasharray:2 2; }
     #hhr-prescription-print-modal .speed-axis { display:flex; justify-content:space-between; margin-block:4px 8px; font-size:.75rem; }
+    #hhr-prescription-print-modal .speed-actions { display:flex; flex-wrap:wrap; gap:6px; }
     #hhr-prescription-print-modal :is(.speed-own,.speed-copied):empty,
-    #hhr-prescription-print-modal .speed-copy[hidden] { display:none; }
+    #hhr-prescription-print-modal :is(.speed-copy,.speed-copy-profile)[hidden] { display:none; }
     #hhr-prescription-print-modal .speed-panel .speed-copied { margin-block:6px 0; color:var(--hhr-teal-ink); }
     #hhr-prescription-print-modal .hhr-settings-release {
       max-width: 34rem; margin: 0 0 8px; box-sizing: border-box; font-size: 12px; line-height: 1.45; color: var(--hhr-ink-700);

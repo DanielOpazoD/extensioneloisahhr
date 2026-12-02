@@ -117,6 +117,43 @@ describe('velocidad de Eloísa', () => {
     await Promise.resolve();
     expect(copied).toMatch(/^Velocidad de Eloísa medida en un equipo del hospital, 28-11-2026 10:40–10:40:/);
     expect(panel.querySelector('.speed-copied').textContent).toBe('Copiado. Puedes pegarlo en el reporte a Rayen.');
+    panel.querySelector('.speed-copy-profile').click();
+    await Promise.resolve();
+    expect(copied).toContain('Perfil de red Eloísa (0-PHI, última hora):');
+    expect(copied).toContain('sti:/api/encounter/N');
+    timing.stop();
+  });
+
+  it('normaliza rutas 0-PHI y mide ráfagas, catálogos y duplicados en vuelo', () => {
+    expect(speed.normalizeRoute('https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/diagnosisEntry/141336/0/2/7941?search=Juan%20Perez')).toBe(
+      'back:/api/encounter/entrySummary/diagnosisEntry/N/N/N/N'
+    );
+    expect(speed.normalizeRoute('https://fichamedicoback.rayensalud.cl/api/core/allergies?facilityId=112107')).toBe(
+      'back:/api/core/allergies'
+    );
+    expect(speed.normalizeRoute('https://fonts.example.com/a.css')).toBeNull();
+
+    let deliver;
+    class Observer { constructor(callback) { deliver = entries => callback({getEntries: () => entries}); } observe() {} disconnect() {} }
+    const timing = speed.watch(null, {Observer, performanceApi: {timeOrigin: 0}, now: () => 5000,
+      setTimer: () => 1, clearTimer: () => {}});
+    deliver([
+      {name: 'https://fichamedicoback.rayensalud.cl/api/encounter/patientHeaderData/141336/false', initiatorType: 'fetch', startTime: 100, responseEnd: 600, duration: 500, nextHopProtocol: 'h2'},
+      {name: 'https://fichamedicoback.rayensalud.cl/api/encounter/patientHeaderData/141336/false', initiatorType: 'fetch', startTime: 150, responseEnd: 620, duration: 470, nextHopProtocol: 'h2'},
+      {name: 'https://fichamedicoback.rayensalud.cl/api/core/allergies', initiatorType: 'fetch', startTime: 120, responseEnd: 320, duration: 200, nextHopProtocol: 'h2'},
+    ]);
+    const prof = timing.profile();
+    expect(prof.totalRequests).toBe(3);
+    expect(prof.burstMax).toBe(3);
+    expect(prof.inFlightDuplicates).toBe(1);
+    expect(prof.catalogRequests).toBe(1);
+    expect(prof.protocols).toEqual(['h2']);
+    const report = speed.profileReport(prof);
+    expect(report).toContain('Pico simultáneo: 3');
+    expect(report).toContain('Duplicadas en vuelo: 1');
+    expect(report).toContain('Catálogos /api/core/*: 1');
+    expect(report).toContain('back:/api/encounter/patientHeaderData/N/false');
+    expect(report).not.toContain('141336');
     timing.stop();
   });
 });
