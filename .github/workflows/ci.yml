@@ -85,13 +85,23 @@ jobs:
           node-version: 22.22.0
           cache: npm
       - run: npm ci
-      # The browser is kept between runs: only the system libraries are installed each time.
+      # Cache Chromium by the installed Playwright version (not package-lock.json, which changes every extension release).
+      - name: Read Playwright version
+        id: pw-version
+        run: echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Keep the test browser
+        id: pw-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - run: npm run test:runtime
       - run: npm run test:dau
   captures:
@@ -113,22 +123,26 @@ jobs:
           node-version: 22.22.0
           cache: npm
       - run: npm ci
-      # The browser is kept between runs: only the system libraries are installed each time.
+      # Cache Chromium by the installed Playwright version (not package-lock.json, which changes every extension release).
+      - name: Read Playwright version
+        id: pw-version
+        run: echo "version=$(node -p "require('./node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Keep the test browser
+        id: pw-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps chromium
+          key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.version }}
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - name: Verify the compact summary on the shapes Eloísa draws
         if: matrix.shard == 'summary'
         run: node scripts/capture-summary.mjs WORKTREE "$RUNNER_TEMP/ficha-resumen"
-      - name: Verify keyboard and layout in the compact desktop summary
-        if: matrix.shard == 'views'
-        run: node scripts/capture-medical-round.mjs WORKTREE "$RUNNER_TEMP/ficha-escritorio" lectura
-      - name: Verify long admissions, bedside columns and full prescriptions
-        if: matrix.shard == 'views'
-        run: node scripts/capture-medical-round.mjs WORKTREE "$RUNNER_TEMP/ficha-ingreso" ingreso
       - name: Verify the compact history timeline and its notes by professional
         if: matrix.shard == 'views'
         run: node scripts/capture-history.mjs WORKTREE "$RUNNER_TEMP/ficha-historial"
@@ -138,9 +152,6 @@ jobs:
       - name: Verify Alta and Ejecución de cuidados read like the summary
         if: matrix.shard == 'views'
         run: node scripts/capture-other-views.mjs WORKTREE "$RUNNER_TEMP/ficha-vistas"
-      - name: Verify the view over the structure of a real Resumen
-        if: matrix.shard == 'views'
-        run: node scripts/capture-real-structure.mjs WORKTREE "$RUNNER_TEMP/ficha-estructura-real"
       - name: Compare the captures with the base, for review
         if: github.event_name == 'pull_request' && (matrix.shard == 'summary' || matrix.shard == 'views')
         continue-on-error: true
@@ -154,6 +165,15 @@ jobs:
           path: ${{ runner.temp }}/capturas-diferencias
           if-no-files-found: ignore
           retention-days: 14
+      - name: Verify keyboard and layout in the compact desktop summary
+        if: matrix.shard == 'flow'
+        run: node scripts/capture-medical-round.mjs WORKTREE "$RUNNER_TEMP/ficha-escritorio" lectura
+      - name: Verify long admissions, bedside columns and full prescriptions
+        if: matrix.shard == 'flow'
+        run: node scripts/capture-medical-round.mjs WORKTREE "$RUNNER_TEMP/ficha-ingreso" ingreso
+      - name: Verify the view over the structure of a real Resumen
+        if: matrix.shard == 'flow'
+        run: node scripts/capture-real-structure.mjs WORKTREE "$RUNNER_TEMP/ficha-estructura-real"
       - name: Verify the medical worklist reads like the care worklist
         if: matrix.shard == 'flow'
         run: node scripts/capture-medical-worklist.mjs WORKTREE "$RUNNER_TEMP/lista-medica"
