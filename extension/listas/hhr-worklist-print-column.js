@@ -51,19 +51,21 @@
   }
 
   function orderRows(rows) {
-    const rank = row => row.props.children[0]?.props?.['data-hhr-bed-order'] ?? 19;
+    if (!Array.isArray(rows)) return rows;
+    const rank = row => row?.props?.children?.[0]?.props?.['data-hhr-bed-order'] ?? 19;
     return rows.sort((a, b) => rank(a) - rank(b));
   }
 
   function sectorRows(jsx, rows) {
+    if (!Array.isArray(rows)) return rows;
     let previous;
     return rows.map(row => {
-      const rank = row.props.children[0]?.props?.['data-hhr-bed-order'];
+      const rank = row?.props?.children?.[0]?.props?.['data-hhr-bed-order'];
       // The existing bed order reserves 19 for an unrecognized location. Do not infer its neighbours' sector.
       const sector = !rank || rank === 19 ? null : [4, 6, 18, Infinity].find(limit => rank <= limit);
       const boundary = sector && previous && sector !== previous;
       previous = sector;
-      return boundary ? jsx(row.type, { ...row.props, 'data-hhr-sector-start': '' }, row.key ?? undefined) : row;
+      return boundary && row?.type ? jsx(row.type, { ...row.props, 'data-hhr-sector-start': '' }, row.key ?? undefined) : row;
     });
   }
 
@@ -140,8 +142,12 @@
       },
     });
   })();
-  const stayOf = row => row.props.children.find(cell => Number.isFinite(cell?.props?.['data-hhr-stay-hours']))?.props['data-hhr-stay-hours'] ?? -1;
-  const byStay = rows => rows.map((row, at) => [row, at]).sort(([a, i], [b, j]) => stayOf(b) - stayOf(a) || i - j).map(([row]) => row);
+  const stayOf = row => (Array.isArray(row?.props?.children)
+    ? row.props.children.find(cell => Number.isFinite(cell?.props?.['data-hhr-stay-hours']))?.props['data-hhr-stay-hours']
+    : undefined) ?? -1;
+  const byStay = rows => Array.isArray(rows)
+    ? rows.map((row, at) => [row, at]).sort(([a, i], [b, j]) => stayOf(b) - stayOf(a) || i - j).map(([row]) => row)
+    : rows;
   const sortable = new WeakMap();
   function sortedTable(React, jsx) {
     if (!sortable.has(React)) sortable.set(React, function HhrSortedTable({ type, props }) {
@@ -151,9 +157,14 @@
         title: kind === 'stay' ? 'Ordenar por días de estadía, la más larga primero' : 'Ordenar por cama', onClick: () => order.set(kind),
         children: label,
       }, 'sort-' + kind);
-      const columns = props.columns.map(column => column.id === 'location' ? { ...column, label: head('bed', column.label) }
-        : column.id === 'stay' ? { ...column, label: head('stay', column.label) } : column);
-      return jsx(type, { ...props, columns, children: chosen === 'stay' ? byStay(props.children) : sectorRows(jsx, props.children) });
+      const columns = Array.isArray(props.columns)
+        ? props.columns.map(column => column.id === 'location' ? { ...column, label: head('bed', column.label) }
+          : column.id === 'stay' ? { ...column, label: head('stay', column.label) } : column)
+        : props.columns;
+      const children = Array.isArray(props.children)
+        ? (chosen === 'stay' ? byStay(props.children) : sectorRows(jsx, props.children))
+        : props.children;
+      return jsx(type, { ...props, columns, children });
     });
     return sortable.get(React);
   }

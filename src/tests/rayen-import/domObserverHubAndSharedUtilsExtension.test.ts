@@ -216,4 +216,62 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(mainCall?.files).toContain('contratos/shared-text-dom.js');
     expect(mainCall?.files).toContain('contratos/clinical-read-error-contract.js');
   });
+
+  it('omite pestañas en página de error de Chrome sin saturar la consola ni bloquear la sesión', async () => {
+    const { context } = loadWorker();
+    const warnings: unknown[][] = [];
+    const mockChrome = {
+      runtime: { getManifest: () => manifest },
+      tabs: {
+        get: async (tabId: number) => ({
+          id: tabId,
+          url: tabId === 99
+            ? 'http://localhost:3000/'
+            : 'https://fichamedico.rayensalud.cl/clinical',
+        }),
+        query: async ({ url }: { url: string[] }) => (
+          url.some(pattern => pattern.includes('localhost:3000'))
+            ? [{ id: 99, url: 'http://localhost:3000/' }]
+            : []
+        ),
+        sendMessage: async () => {
+          throw new Error('Could not establish connection. Receiving end does not exist.');
+        },
+      },
+      scripting: {
+        executeScript: async ({ target }: { target: { tabId: number } }) => {
+          if (target.tabId === 99) {
+            throw new Error('Frame with ID 0 is showing error page');
+          }
+          throw new Error('Unexpected scripting failure');
+        },
+      },
+    };
+
+    const runtime = context.HhrRelayReinjectionRuntime.create({
+      chromeApi: mockChrome,
+      withTimeout: <T>(promise: Promise<T>) => promise,
+      timeoutMs: 2000,
+      log: (...args: unknown[]) => warnings.push(args),
+    });
+
+    const skipped = await runtime.reinjectTab({
+      tabId: 99,
+      requiredFile: 'contenido/content-hhr.js',
+    });
+    expect(skipped).toEqual({ injected: false, reason: 'tab_uninjectable' });
+    expect(warnings).toHaveLength(0);
+
+    const repair = await runtime.repairMissingRelay('contenido/content-hhr.js');
+    expect(repair).toEqual({ injectedTabs: 0, failedTabs: 0, complete: true });
+    expect(warnings).toHaveLength(0);
+
+    // Genuine scripting errors still warn and surface as failed.
+    const failed = await runtime.reinjectTab({
+      tabId: 7,
+      requiredFile: 'contenido/content-fichamedico.js',
+    });
+    expect(failed).toEqual({ injected: false, reason: 'injection_failed' });
+    expect(warnings).toHaveLength(1);
+  });
 });

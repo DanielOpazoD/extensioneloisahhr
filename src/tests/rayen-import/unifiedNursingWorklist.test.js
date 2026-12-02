@@ -365,3 +365,80 @@ it('ordena una lista con Estadía por cama, como siempre, o por días de estadí
   host.remove();
   vi.unstubAllGlobals();
 });
+
+it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o sin arreglo de filas', async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const kept = new Map();
+  vi.stubGlobal('localStorage', { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) });
+  history.replaceState(null, '', '/dashboard/encounter-list');
+  for (const file of ['contratos/eloisa-map.js', 'listas/hhr-worklist-print-column.js', 'listas/hhr-continuous-worklist-main.js']) {
+    Function(readExtensionAsset(file))();
+  }
+  const { sortedTable, sectorRows, byStay, orderRows, order } = globalThis.HhrWorklistPrintColumn;
+  const jsx = runtime.jsx;
+
+  expect(sectorRows(jsx, undefined)).toBeUndefined();
+  expect(byStay(undefined)).toBeUndefined();
+  expect(orderRows(undefined)).toBeUndefined();
+
+  const columns = ['location', 'patient', 'ges', 'stay'].map(id => ({ id, label: id === 'stay' ? 'Estadía' : id }));
+  const Table = ({ columns: cols, children, isLoading }) => createElement(
+    'table',
+    { 'data-loading': isLoading ? '1' : '0' },
+    createElement('thead', null, createElement('tr', null, cols.map(column => createElement('th', { key: column.id }, column.label)))),
+    createElement('tbody', null, children ?? createElement('tr', { 'data-empty': '1' }, createElement('td', null, 'Cargando'))),
+  );
+
+  // Direct HhrSortedTable invocation with undefined children must not crash in either sort mode.
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  for (const mode of ['bed', 'stay']) {
+    await act(async () => {
+      order.set(mode);
+      root.render(jsx(sortedTable(React, jsx), { type: Table, props: { columns, isLoading: true } }));
+    });
+    expect(host.querySelector('tbody [data-empty="1"]')).not.toBeNull();
+  }
+
+  // End-to-end through hhr-continuous-worklist-main.js on /dashboard/encounter-list:
+  // loading table (children: undefined) -> populated rows -> sort toggle works cleanly.
+  const mocks = { 12115: React, 95155: runtime };
+  const req = id => mocks[id];
+  req.m = {};
+  self.webpackChunk_N_E.at(-1)[2](req);
+  let setLoadingState;
+  req.m[25587] = (_module, exports, local) => {
+    const localJsx = local(95155);
+    exports.default = function MedicalWorklist() {
+      const [loading, setLoading] = useState(true);
+      setLoadingState = setLoading;
+      if (loading) {
+        return localJsx.jsx(Table, { columns, isLoading: true });
+      }
+      const makeRow = (id, bed, stay) => jsx('tr', { children: [
+        jsx('td', { children: ['AMQI', jsx('br', {}), 'Sala', jsx('br', {}), bed] }),
+        jsx('td', { children: jsx('a', { href: '/dashboard/encounter-list/' + id, children: 'Paciente ' + id }) }),
+        jsx('td', { children: 'GES' }),
+        jsx('td', { children: [stay, jsx('br', {}), '01-11-2026'] }),
+      ] }, id);
+      return localJsx.jsx(Table, {
+        columns,
+        listLenght: 2,
+        children: [makeRow('10', 'R1', '2 días'), makeRow('11', 'H2C1', '9 días')],
+      });
+    };
+  };
+  const mod = { exports: {} };
+  req.m[25587](mod, mod.exports, req);
+  order.set('bed');
+  await act(async () => root.render(createElement(mod.exports.default)));
+  expect(host.querySelector('table')?.getAttribute('data-loading')).toBe('1');
+  expect(host.querySelector('[data-hhr-sort]')).toBeNull();
+
+  await act(async () => setLoadingState(false));
+  expect(host.querySelector('table')?.getAttribute('data-loading')).toBe('0');
+  expect([...host.querySelectorAll('tbody a')].map(link => link.textContent)).toEqual(['Paciente 10', 'Paciente 11']);
+  await act(async () => host.querySelector('[data-hhr-sort="stay"]').click());
+  expect([...host.querySelectorAll('tbody a')].map(link => link.textContent)).toEqual(['Paciente 11', 'Paciente 10']);
+});
