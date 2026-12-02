@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.349
+
+- Incorpora el optimizador de red **Ola B** en `salud/hhr-eloisa-chart-warmup-main.js` y el canal de precalentamiento de un solo uso (`warm` / `clearWarm` / `onRequestEvent`) en `salud/hhr-eloisa-net-optimizer-main.js` (`world: MAIN`, `document_start`, 100 % reversible con **«Eloísa original»**) para romper la cascada serial de `2,04 s` al abrir una ficha clínica sin riesgo de datos clínicos obsoletos:
+  - **Pre-sync en `t = 0`** (`pointerdown` primario sobre un enlace de ficha, transición SPA `pushState`/`replaceState` o inicio de `patientHeaderData` en la ficha activa, ignorando barridos de censo en lista): precalienta en paralelo `patientHeaderData`, `dischargeStatus` e `isolationEncounter` antes de que arranque `encounter/sync/<id>`.
+  - **Post-sync estricto** (disparado en el milisegundo exacto en que `GET /api/encounter/sync/<id>` resuelve `200 OK`): lanza en paralelo `entrySummary/*`, `encounterFormEntry/*`, `lastEncounterEvent`, `getEstimatedDischarge`, `getFinishRegister` y `getPatientMedicalProblem` durante los `~618 ms` de montaje React previos a la Etapa 5, garantizando datos frescos posteriores a `sync`.
+  - **Auto-aprendizaje por sesión (Médico y Enfermería)**: aprende las plantillas `GET` de solo lectura efectivamente usadas por el perfil activo (excluyendo consultas con `dateTimeFrom`/`dateTimeTo` y cualquier ruta con efectos laterales) y precalienta las 4 consultas de Plan de tratamiento en `pointerdown` de la pestaña, respetando el `limit` elegido en Ajustes.
+  - **Consumo estricto de un solo uso (`TTL = 12 s`, solo en memoria)**: cada respuesta precalentada se entrega una única vez y se elimina al instante; las llamadas concurrentes se acoplan sobre el vuelo existente sin duplicarse, y cualquier escritura (`POST`/`PUT`/`PATCH`/`DELETE`), salida de ficha, `401/403` o cambio de sesión invalida y aborta de inmediato todo precalentamiento pendiente.
+
 ## 0.48.348
 
 - Incorpora el optimizador de red **Ola A** en `salud/hhr-eloisa-net-optimizer-main.js` (`world: MAIN`, `document_start`, antes de `hhr-plan-page-size-main.js` e `inject-fichamedico.js`, 100 % reversible con el interruptor **«Eloísa original»**) para eliminar tráfico redundante de Eloísa sin retener jamás datos clínicos vencidos:
