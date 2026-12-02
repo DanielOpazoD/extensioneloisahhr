@@ -17,6 +17,11 @@
   const EDIT_UNSIGNED_EVOLUTION = /^\/api\/encounter\/([1-9]\d{0,15})\/encounterEvent\/([1-9]\d{0,15})\/observationEntry\/[1-9]\d{0,15}\/updatedCurrentEntry$/;
   // A ficha: /dashboard/encounter-list/<episode> (medical) or /dashboard/encounter-list-nurse/<episode> (nursing).
   const EPISODE_PATH = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
+  const EXACT_EPISODE_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/(\d+)\/?$/;
+  const ROUTE_PATH = /^\/dashboard\/(encounter-list(?:-nurse)?)(?:\/\d+)?\/?$/;
+  const ENCOUNTER_LINK = /\/dashboard\/encounter-list(?:-nurse)?(?:\/|\?)/;
+  const CHART_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/([1-9]\d*)(?:\/|$)/;
+  const CHART_DESTINATION = /^(\/dashboard\/encounter-list(?:-nurse)?)\/([1-9]\d*)\/?(?:\?referralGuid=[^#]*)?$/;
   // The page of a ficha, whole route: /dashboard/encounter-list[-nurse]/<episode>[/…]; and the lists themselves.
   const FICHA_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/\d+(?:\/.*)?$/;
   const WORKLIST_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/?$/;
@@ -89,6 +94,21 @@
     isNutritionFormTitle: el => /^formularios (?:de )?nutrici[oó]n$/i.test(words(el)),
     /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */
     episodeOf: place => EPISODE_PATH.exec(pathOf(place))?.[1] || '',
+    /** Positive numeric episode id from an href or path, or ''. */
+    positiveEpisodeOf: place => {
+      const id = EPISODE_PATH.exec(pathOf(place))?.[1] || '';
+      return /^[1-9]\d*$/.test(id) ? id : '';
+    },
+    /** Exact episode id from /dashboard/encounter-list[-nurse]/<digits>[/], rejecting subpaths. */
+    exactEpisodeOf: place => EXACT_EPISODE_PATH.exec(pathOf(place))?.[1] || '',
+    /** Positive episode id from a chart pathname (/dashboard/encounter-list[-nurse]/<id>[/...]). */
+    chartEpisodeOf: place => CHART_PATH.exec(pathOf(place))?.[1] || '',
+    /** Canonical route prefix ('/dashboard/encounter-list' or '-nurse') for a worklist or exact episode path. */
+    routeOf: place => { const m = ROUTE_PATH.exec(pathOf(place)); return m ? '/dashboard/' + m[1] : ''; },
+    /** Whether a raw href points to a medical or nursing encounter list or episode. */
+    isEncounterLink: href => ENCOUNTER_LINK.test(String(href || '')),
+    /** Parses a worklist chart link href into [match, route, positiveEpisodeId] or null. */
+    chartDestination: href => (typeof href === 'string' ? CHART_DESTINATION.exec(href) : null),
     /** Whether a route (a Location, a URL or a path) is the page of a ficha, or one of the lists of patients. */
     isFicha: place => FICHA_PATH.test(pathOf(place)),
     isNursingFicha: place => FICHA_PATH.test(pathOf(place)) && pathOf(place).startsWith('/dashboard/encounter-list-nurse/'),

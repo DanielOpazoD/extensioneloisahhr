@@ -204,9 +204,9 @@
     };
 
     const printWorklistDocument = async ({ encId, documentKind, expectedPatientId, sender }) => {
-      const worklistUrl = /^https:\/\/fichamedico\.rayensalud\.cl\/dashboard\/encounter-list(?:-nurse)?\/?(?:[?#].*)?$/;
+      const isWorklistUrl = url => Boolean(url && root.HhrEloisaMap.isFichaMedico(url) && root.HhrEloisaMap.isWorklist(url));
       if (!Number.isInteger(sender?.tab?.id) || sender.frameId !== 0 ||
-          !worklistUrl.test(sender.tab.url) || !worklistUrl.test(sender.url) ||
+          !isWorklistUrl(sender.tab.url) || !isWorklistUrl(sender.url) ||
           !/^[1-9]\d*$/.test(encId) || !['indications', 'prescription'].includes(documentKind)) {
         return { error: 'Elige un documento desde la fila del episodio en la lista de Eloísa.' };
       }

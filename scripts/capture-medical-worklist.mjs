@@ -11,6 +11,7 @@ import path from 'node:path';
 const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-medical-worklist.mjs <ref|WORKTREE> <directorio>');
 const source = extensionSource(revision);
+const eloisaMap = await source('contratos/eloisa-map.js').catch(() => '');
 const [adapter, presentation] = await Promise.all(['listas/hhr-worklist-print-column.js', 'listas/hhr-native-worklist-presentation.js'].map(source));
 
 // Invented patients. The second and the fourth are new, as Eloísa marks them.
@@ -100,6 +101,7 @@ try {
     await page.setContent(html);
     // The worklist pages load the ficha's tokens too (manifest), and the lists read in them.
     if (revision === 'WORKTREE') await page.addStyleTag({content:await source('ficha/hhr-ficha-tokens.css')});
+    if (eloisaMap) await page.addScriptTag({content:eloisaMap});
     await page.addScriptTag({content:adapter});
     await page.addScriptTag({content:presentation});
     await page.evaluate(`(${draw})(${JSON.stringify(patients)}, '/dashboard/encounter-list')`);

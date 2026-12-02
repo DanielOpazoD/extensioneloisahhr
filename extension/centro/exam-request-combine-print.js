@@ -7,18 +7,8 @@
 (root => {
   'use strict';
   function create({ getFichaFetchInfo, mapWithConcurrency, getClinicalReportContext, fetchOfficialPdf, openPdfPrintDialog, examRequestPdf }) {
-    const resolveFichaEncounterId = rawUrl => {
-      try {
-        const parsed = new URL(String(rawUrl || ''));
-        if (parsed.hostname !== 'fichamedico.rayensalud.cl') return '';
-        const match = parsed.pathname.match(
-          /^\/dashboard\/encounter-list(?:-nurse)?\/(\d+)\/?$/
-        );
-        return match ? match[1] : '';
-      } catch (_error) {
-        return '';
-      }
-    };
+    const resolveFichaEncounterId = rawUrl =>
+      (root.HhrEloisaMap.isFichaMedico(rawUrl) ? root.HhrEloisaMap.exactEpisodeOf(rawUrl) : '');
 
     const buildExamRequestReportUrl = ({ apiOrigin, encId, diteId }) => {
       if (!/^\d+$/.test(String(encId || '')) || !/^\d+$/.test(String(diteId || ''))) return '';

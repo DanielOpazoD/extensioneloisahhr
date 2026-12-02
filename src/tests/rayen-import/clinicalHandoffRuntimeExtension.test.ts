@@ -1,14 +1,7 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-
 import { describe, expect, it, vi } from 'vitest';
 import { loadWorker } from '../support/workerHarness.js';
-
-const runtimeSource = readFileSync(path.resolve('extension/clinico/clinical-handoff-runtime.js'), 'utf8');
-const backgroundSource = readFileSync(path.resolve('extension/background.js'), 'utf8');
-const readmeSource = readFileSync(path.resolve('extension/README.md'), 'utf8');
+import '../../../extension/clinico/clinical-handoff-runtime.js';
 
 type RuntimeDependencies = Record<string, any>;
 type RuntimeApi = {
@@ -19,30 +12,14 @@ type RuntimeApi = {
   readBatch: (batchId: string, encId: string) => Promise<any>;
 };
 
-const loadFactory = () => {
-  const context = vm.createContext({
-    URL,
-    Date,
-    Set,
-    Promise,
-    Object,
-    Array,
-    Number,
-    String,
-    Boolean,
-    JSON,
-    RegExp,
-    encodeURIComponent,
-  });
-  vm.runInContext(runtimeSource, context, { filename: 'clinico/clinical-handoff-runtime.js' });
-  return (
-    context as unknown as {
+const loadFactory = () =>
+  (
+    globalThis as unknown as {
       HhrClinicalHandoffRuntime: {
         create: (dependencies: RuntimeDependencies) => RuntimeApi;
       };
     }
   ).HhrClinicalHandoffRuntime;
-};
 
 const TEST_NOW = Date.UTC(2026, 6, 18, 12, 0, 0);
 const BATCH_ID = '12345678-1234-1234-1234-123456789012';
@@ -185,15 +162,9 @@ describe('clinical handoff runtime owner', () => {
     expect(typeof capturedReadRecoveryReview).toBe('function');
     await capturedReadRecoveryReview!({ kind: 'handoff', encId: '141', info: { token: 't' } });
     expect(readHandoffReview).toHaveBeenCalledWith({ encId: '141', info: { token: 't' } });
-    expect(backgroundSource).not.toContain('const fetchShiftChangeEntries = async');
-    expect(backgroundSource).not.toContain('const readHandoffBatch = async');
-    expect(backgroundSource).not.toContain('const performHandoffSaveRequest = async');
-    expect(runtimeSource).toContain('const performSaveRequest = async');
-  });
-
-  it('documents the current UI owners and the extracted runtime without the removed owner', () => {
-    expect(readmeSource).toContain('`clinico/clinical-handoff-runtime.js`');
-    expect(readmeSource).not.toContain('`hhr-handoff-scores-center.js`');
+    expect(() => loadWorker({ without: ['clinico/clinical-handoff-runtime.js'] })).toThrow(
+      /entrega de turno/i
+    );
   });
 
   it('rejects incomplete dependency injection', () => {

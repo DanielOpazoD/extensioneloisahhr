@@ -18,16 +18,9 @@
   };
 
   var resolveEncounterRouteBase = function (currentUrl) {
-    try {
-      var url = new URL(String(currentUrl || ''));
-      var routeMatch = url.pathname.match(
-        /^\/dashboard\/(encounter-list(?:-nurse)?)(?:\/\d+)?\/?$/
-      );
-      if (url.origin === FICHAMEDICO_ORIGIN && routeMatch) {
-        return FICHAMEDICO_ORIGIN + '/dashboard/' + routeMatch[1] + '/';
-      }
-    } catch (_error) {
-      // Missing or malformed tab URLs fall back to the canonical medical route.
+    if (root.HhrEloisaMap.isFichaMedico(currentUrl)) {
+      var route = root.HhrEloisaMap.routeOf(currentUrl);
+      if (route) return FICHAMEDICO_ORIGIN + route + '/';
     }
     return ENCOUNTER_ROUTE_BASE;
   };

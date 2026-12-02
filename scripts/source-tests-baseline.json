@@ -3,8 +3,6 @@
  "rayen-import/centerShellRuntimeExtension.test.ts": 1,
  "rayen-import/clinicalAgeExtension.test.ts": 1,
  "rayen-import/clinicalBatchPrintRuntimeExtension.test.ts": 3,
- "rayen-import/clinicalHandoffRuntimeExtension.test.ts": 5,
- "rayen-import/clinicalPanelRuntimeExtension.test.ts": 6,
  "rayen-import/clinicalScoreWriteModelExtension.test.ts": 1,
  "rayen-import/clinicalWriteClientRuntimeExtension.test.ts": 2,
  "rayen-import/dischargeActionsRuntimeExtension.test.ts": 2,
@@ -12,13 +10,8 @@
  "rayen-import/extensionReleaseDependencyGraph.test.ts": 19,
  "rayen-import/fichaEvolutionNotes.test.js": 1,
  "rayen-import/fichamedicoClinicalClientExtension.test.ts": 3,
- "rayen-import/fichamedicoPatientContextExtension.test.ts": 6,
- "rayen-import/gestionCamasConnectionIndicatorExtension.test.ts": 4,
- "rayen-import/imagingCenterRuntimeExtension.test.ts": 6,
  "rayen-import/medicationActionsRuntimeExtension.test.ts": 3,
- "rayen-import/messageContractExtension.test.ts": 6,
  "rayen-import/nursingHandoffConnection.test.js": 1,
  "rayen-import/nursingHandoffEditor.test.js": 3,
- "rayen-import/prescriptionCenterRuntimeExtension.test.ts": 4,
  "rayen-import/runtimeGenerationExtension.test.ts": 2
 }

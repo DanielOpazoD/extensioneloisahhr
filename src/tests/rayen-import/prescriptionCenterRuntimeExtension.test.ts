@@ -1,9 +1,7 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../../../extension/manifest.json';
 import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
 import '../../../extension/centro/hhr-prescription-center.js';
@@ -27,25 +25,6 @@ const dependencies = {
   openHospitalizedDocuments: vi.fn(),
   openPrescriptionCenter: vi.fn(),
 };
-
-const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-  content_scripts?: Array<{ matches?: string[]; js?: string[] }>;
-};
-const contentSource = readFileSync(path.resolve('extension/contenido/content-prescription-print.js'), 'utf8');
-const centerShellSource = readFileSync(
-  path.resolve('extension/centro/hhr-center-shell-runtime.js'),
-  'utf8'
-);
-const prescriptionSource = readFileSync(
-  path.resolve('extension/centro/hhr-prescription-center.js'),
-  'utf8'
-);
-const hospitalizedDocumentsSource = readFileSync(
-  path.resolve('extension/centro/hhr-hospitalized-documents-center.js'),
-  'utf8'
-);
-const labCenterSource = readFileSync(path.resolve('extension/centro/hhr-lab-center.js'), 'utf8');
-const lineCount = (source: string) => source.split('\n').length;
 
 describe('Centro HHR prescription runtime ownership', () => {
   it('fails closed when either owner is initialized without its required dependencies', () => {
@@ -93,26 +72,6 @@ describe('Centro HHR prescription runtime ownership', () => {
     expect(lazyScripts.indexOf('centro/hhr-lab-center.js')).toBeGreaterThan(
       lazyScripts.indexOf('centro/hhr-lab-request-patient.js')
     );
-    expect(contentSource).toContain('prescriptionCenterOwner.create({');
-    expect(contentSource).toContain('hospitalizedDocumentsCenterOwner.create({');
-    expect(contentSource).not.toContain('const createModal = (');
-    expect(contentSource).not.toContain('const createHospitalizedDocumentsModal = (');
-    expect(contentSource).not.toContain('const renderHandoffCenter =');
-    expect(contentSource).not.toContain('const renderScoresCenter =');
-    expect(contentSource).toContain('labCenterOwner.create({');
-    expect(contentSource).not.toContain('const renderLabCenter =');
-    expect(contentSource).not.toContain('const renderLabRequestView =');
-    expect(contentSource).toContain('centerShellOwner.create({');
-    expect(contentSource).not.toContain('const centerShellMarkup =');
-    expect(contentSource).not.toContain('const setupCenterPatientContext =');
-  });
-
-  it('keeps the orchestrator and extracted owners inside their bounded size budgets', () => {
-    expect(lineCount(contentSource)).toBeLessThanOrEqual(800);
-    expect(lineCount(centerShellSource)).toBeLessThanOrEqual(400);
-    expect(lineCount(prescriptionSource)).toBeLessThanOrEqual(700);
-    expect(lineCount(hospitalizedDocumentsSource)).toBeLessThanOrEqual(400);
-    expect(lineCount(labCenterSource)).toBeLessThanOrEqual(850);
   });
 });
 

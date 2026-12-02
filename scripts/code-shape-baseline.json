@@ -162,10 +162,8 @@
   "wide": 5
  },
  "ficha/hhr-ficha-round-layout.css": {
-  "wide": 9,
-  "important": 92,
-  "fakeIds": 4,
-  "has": 26
+  "wide": 0,
+  "important": 92
  },
  "ficha/hhr-ficha-round-layout.js": {
   "wide": 4
@@ -175,9 +173,8 @@
  },
  "ficha/hhr-ficha-themes.css": {
   "wide": 1,
-  "lines": 854,
   "important": 151,
-  "has": 23
+  "has": 21
  },
  "ficha/hhr-ficha-tokens.css": {
   "wide": 14
@@ -197,10 +194,6 @@
  "ficha/hhr-history-date-navigation.js": {
   "wide": 4,
   "has": 2
- },
- "ficha/hhr-native-ficha-presentation.js": {
-  "wide": 4,
-  "has": 25
  },
  "fichamedico/fichamedico-census-runtime.js": {
   "wide": 1

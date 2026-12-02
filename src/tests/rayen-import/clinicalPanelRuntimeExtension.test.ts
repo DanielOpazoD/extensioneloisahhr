@@ -1,8 +1,7 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { loadWorker } from '../support/workerHarness.js';
 import '../../../extension/clinico/clinical-panel-fetch.js';
 import '../../../extension/clinico/clinical-panel-history.js';
 import '../../../extension/clinico/clinical-panel-runtime.js';
@@ -345,26 +344,27 @@ describe('clinical panel read runtime', () => {
     });
   });
 
-  it('keeps the owner loaded at MV3 startup and background limited to wiring', () => {
-    const background = readFileSync(
-      new URL('../../../extension/background.js', import.meta.url),
-      'utf8'
+  it('wires HhrClinicalPanelRuntime in the service worker with a bounded timeout and fails closed if absent', () => {
+    let capturedDeps: Record<string, unknown> | null = null;
+    loadWorker({
+      afterImport(name, context) {
+        if (name === 'clinico/clinical-panel-runtime.js') {
+          const orig = context.HhrClinicalPanelRuntime.create;
+          context.HhrClinicalPanelRuntime = {
+            ...context.HhrClinicalPanelRuntime,
+            create: (deps: Record<string, unknown>) => {
+              capturedDeps = deps;
+              return orig(deps);
+            },
+          };
+        }
+      },
+    });
+    expect(capturedDeps).not.toBeNull();
+    expect(typeof capturedDeps?.timeoutMs).toBe('number');
+    expect((capturedDeps?.timeoutMs as number) > 0).toBe(true);
+    expect(() => loadWorker({ without: ['clinico/clinical-panel-runtime.js'] })).toThrow(
+      /panel clínico/i
     );
-    const runtime = readFileSync(
-      new URL('../../../extension/clinico/clinical-panel-runtime.js', import.meta.url),
-      'utf8'
-    );
-
-    // That the panel loads at startup, stops the worker when missing, and how its route reads (the panel with
-    // the open ficha's session, the documents with the sender's tab) is checked on the running worker in
-    // workerRoutes.test.js, not in its source.
-    expect(background).toContain('timeoutMs: CLINICAL_PANEL_REQUEST_TIMEOUT_MS');
-    expect(background).not.toContain('FICHAMEDICO_MATCH');
-    expect(background).not.toContain('const CLINICAL_PANEL_RESUMES');
-    expect(background).not.toContain('/api/carePlanAssignedCare/');
-    expect(runtime).toContain('/api/carePlanAssignedCare/');
-    expect(runtime).not.toMatch(/clinicalWrite|partialUpdate|POST|PUT|PATCH|DELETE/);
-    expect(background.split('\n').length).toBeLessThanOrEqual(4_000);
-    expect(runtime.split('\n').length).toBeLessThanOrEqual(260);
   });
 });

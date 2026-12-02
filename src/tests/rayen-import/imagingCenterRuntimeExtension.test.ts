@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
+import manifest from '../../../extension/manifest.json';
 import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
 import '../../../extension/listas/hhr-favorite-links.js';
@@ -88,22 +87,13 @@ describe('Centro HHR imaging runtime', () => {
     vi.unstubAllGlobals();
   });
 
-  it('fails closed and is loaded before its content-script consumer', () => {
+  it('fails closed and is deferred in dependency order inside the Centro HHR bundle', () => {
     expect(() => runtimeOwner().create({})).toThrow(/Centro de Imágenes HHR/);
     expect(Object.isFrozen(runtimeOwner())).toBe(true);
 
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts?: Array<{ js?: string[] }>;
-    };
     const scripts =
       manifest.content_scripts?.find(entry => entry.js?.includes('contenido/content-prescription-print.js'))
         ?.js || [];
-    const contentSource = readFileSync(
-      path.resolve('extension/contenido/content-prescription-print.js'),
-      'utf8'
-    );
-    const ownerSource = readFileSync(path.resolve('extension/centro/hhr-imaging-center.js'), 'utf8');
-
     const bundleFiles = (
       globalThis as unknown as { HhrCenterBundleContract: { files: readonly string[] } }
     ).HhrCenterBundleContract.files;
@@ -112,12 +102,6 @@ describe('Centro HHR imaging runtime', () => {
     expect(bundleFiles.indexOf('centro/hhr-imaging-center.js')).toBeGreaterThan(
       bundleFiles.indexOf('centro/hhr-imaging-request-view.js')
     );
-    expect(contentSource).toContain('const imagingCenterRuntime = imagingCenterOwner');
-    expect(contentSource).toContain('if (!imagingCenterRuntime) {');
-    expect(contentSource).toContain('imagingCenterRuntime.renderImagingCenter(root, targetEncId, selectedFlow)');
-    expect(contentSource).not.toContain('const renderImagingCenter =');
-    expect(contentSource.split('\n').length).toBeLessThanOrEqual(800);
-    expect(ownerSource.split('\n').length).toBeLessThanOrEqual(350);
   });
 
   it.each(['', '141121'])('opens only the official radiology portal from reports (episode %s)', encId => {

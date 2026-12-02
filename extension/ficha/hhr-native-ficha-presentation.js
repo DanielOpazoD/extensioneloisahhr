@@ -35,31 +35,32 @@
     @media screen {
       [data-hhr-ficha-sections] { padding-block:3px !important; gap:3px; }
       [data-hhr-ficha-link] { padding:3px 8px; }
-      .MuiAppBar-root:has(> [data-hhr-ficha-primary]:only-child) { height:auto !important; min-height:40px !important; }
+      .MuiAppBar-root[data-hhr-ficha-appbar="primary-only"] { height:auto !important; min-height:40px !important; }
       [data-hhr-ficha-summary-grid] { display:flex !important; flex-flow:row wrap !important; container-type:inline-size;
         align-items:start; gap:var(--hhr-ficha-gap,8px) !important; width:100%; margin:0 !important; box-sizing:border-box; }
       [data-hhr-ficha-summary-grid] > * { flex:1 1 100% !important; min-width:0; max-width:100% !important; box-sizing:border-box; }
       [data-hhr-ficha-summary-grid] > .MuiGrid-item { padding:0 !important; }
       @container (min-width:44rem) {
-        [data-hhr-ficha-summary-grid] > :is([data-hhr-ficha-summary-card],.MuiGrid-item):where(:not([data-hhr-ficha-summary-card="wide"],:has(> [data-hhr-ficha-summary-card="wide"]))) {
+        [data-hhr-ficha-summary-grid]
+          > :is([data-hhr-ficha-summary-card],.MuiGrid-item):where(:not([data-hhr-ficha-summary-card="wide"],[data-hhr-summary-item="wide"])) {
           flex-basis:calc((100% - var(--hhr-ficha-gap,8px)) / 2) !important;
         }
       }
       @container (min-width:65rem) {
-        [data-hhr-ficha-summary-grid] > :is([data-hhr-ficha-summary-card="brief"],.MuiGrid-item:has(> [data-hhr-ficha-summary-card="brief"])) {
+        [data-hhr-ficha-summary-grid] > :is([data-hhr-ficha-summary-card="brief"],.MuiGrid-item[data-hhr-summary-item="brief"]) {
           flex-basis:calc((100% - 2 * var(--hhr-ficha-gap,8px)) / 3) !important;
         }
       }
-      [data-hhr-ficha-summary-card="brief"]:not(:has(> .MuiCard-root)),
+      [data-hhr-ficha-summary-card="brief"][data-hhr-summary-card-shape="bare"],
       [data-hhr-ficha-summary-card="brief"] > .MuiCard-root:only-child {
         display:flex; flex-wrap:wrap; align-items:baseline; column-gap:.65em; row-gap:2px; padding:6px 10px !important; }
       [data-hhr-ficha-summary-card] > .MuiCard-root:only-child :is(h2,h3,h4).MuiCardHeader-title { margin:0; }
       [data-hhr-ficha-summary-card="regular"] > p { margin-block:3px; }
-      [data-hhr-ficha-summary-card]:has(> .MuiCard-root:only-child) { padding:0 !important; }
+      [data-hhr-ficha-summary-card][data-hhr-summary-card-shape="only-card"] { padding:0 !important; }
       [data-hhr-ficha-summary-card="brief"] :is(h2,h3,h4,.MuiCardHeader-root,.MuiCardContent-root) { margin-block:0 !important; }
       [data-hhr-ficha-summary-card="brief"] > :is(p,div:not(.MuiCard-root)),[data-hhr-ficha-summary-card="brief"] > .MuiCard-root > .MuiCardContent-root {
         min-width:0; overflow-wrap:anywhere; }
-      [data-hhr-ficha-summary-card] > .MuiCard-root:has(> .MuiCardHeader-root):is(:has(> .MuiCardActions-root > button:only-child:is([aria-label*="imprimir" i],[title*="imprimir" i])),:has(> .MuiCardActions-root > button:only-child [data-testid^="Print"])) {
+      [data-hhr-ficha-summary-card] > .MuiCard-root[data-hhr-summary-print-card] {
         display:grid; grid-template-columns:minmax(0,1fr) auto;
         > .MuiCardHeader-root { grid-column:1; grid-row:1; }
         > .MuiCardActions-root { grid-column:2; grid-row:1; align-self:center; }
@@ -68,7 +69,7 @@
       [data-hhr-visible-medications]::after { content:" (" attr(data-hhr-visible-medications) ")"; font-weight:normal; }
       [data-hhr-ficha-summary-card] > .MuiCard-root > .MuiCardHeader-root { align-items:center; }
       [data-hhr-ficha-summary-card] > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-action { margin:0; align-self:center; }
-      [data-hhr-ficha-summary-card] .MuiCardContent-root > .MuiStack-root > .MuiCard-root:has(~ .MuiCard-root),
+      [data-hhr-ficha-summary-card] .MuiCardContent-root > .MuiStack-root > .MuiCard-root[data-hhr-summary-stack-multi],
       [data-hhr-ficha-summary-card] .MuiCardContent-root > .MuiStack-root > .MuiCard-root ~ .MuiCard-root {
         box-shadow:none; border-radius:0; }
       [data-hhr-ficha-summary-card] .MuiCardContent-root > .MuiStack-root > .MuiCard-root ~ .MuiCard-root {
@@ -93,7 +94,10 @@
         :is(h2,h3,h4,h5,h6,p,ul):not(:is(dialog,[role=dialog]) *) { margin-block:1px !important; }
         .MuiStack-root:not(:is(dialog,[role=dialog]) *) { row-gap:3px !important; }
       }
-      :is(#medicationEntrySection,#freeIndicationEntrySection,#diagnosisEntrySection,#vitalSignsEntry,#restEntrySection,#nutritionOrderEntrySection)[data-hhr-ficha-summary-card] {
+      :is(
+        #medicationEntrySection, #freeIndicationEntrySection, #diagnosisEntrySection,
+        #vitalSignsEntry, #restEntrySection, #nutritionOrderEntrySection
+      )[data-hhr-ficha-summary-card] {
         :is(th,td,.MuiListItem-root):not(:is(dialog,[role=dialog]) *) {
           height:auto !important; padding:var(--hhr-ficha-cell-y,3px) 7px !important; line-height:1.3 !important;
         }
@@ -118,19 +122,18 @@
       }
       @container (min-width:44rem) {
         [data-hhr-ficha-reading-pair] > :first-child,
-        [data-hhr-ficha-summary-grid] > #alertEntrySection:has(+ #observationEntrySection) {
+        [data-hhr-ficha-summary-grid] > #alertEntrySection[data-hhr-alert-before-obs] {
           flex:0 0 clamp(11rem,24%,20rem) !important;
         }
         [data-hhr-ficha-reading-pair] > :last-child,
         [data-hhr-ficha-summary-grid] > #alertEntrySection + #observationEntrySection { flex:1 1 55% !important; }
       }
-      [data-hhr-ficha-reading-pair]:has(> :first-child[data-hhr-brief-alert]) > *,
-      [data-hhr-ficha-reading-pair]:has(> :first-child [data-hhr-brief-alert]) > *,
-      [data-hhr-ficha-summary-grid] > #alertEntrySection[data-hhr-brief-alert]:has(+ #observationEntrySection),
+      [data-hhr-ficha-reading-pair][data-hhr-reading-pair-brief] > *,
+      [data-hhr-ficha-summary-grid] > #alertEntrySection[data-hhr-brief-alert][data-hhr-alert-before-obs],
       [data-hhr-ficha-summary-grid] > #alertEntrySection[data-hhr-brief-alert] + #observationEntrySection {
         flex:1 1 100% !important;
       }
-      #alertEntrySection[data-hhr-brief-alert]:not(:has(> .MuiCard-root)),
+      #alertEntrySection[data-hhr-brief-alert][data-hhr-alert-bare],
       #alertEntrySection[data-hhr-brief-alert] > .MuiCard-root:only-child {
         display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px;
         :is(.MuiCardHeader-root,.MuiCardContent-root) { margin:0 !important; padding-block:2px !important; }
@@ -152,16 +155,16 @@
         td :is(.MuiButton-root,.MuiIconButton-root):not(:is(dialog,[role=dialog]) *) {
           padding:2px 4px !important; min-height:24px !important; line-height:1.2 !important; }
       }
-      [data-hhr-reading="diagnosis"] .MuiCardHeader-root:not(:has(button,input,.MuiCardHeader-avatar,.MuiCardHeader-action)) {
+      [data-hhr-reading="diagnosis"] .MuiCardHeader-root[data-hhr-diag-plain-header] {
         display:flex; flex-flow:row wrap; align-items:baseline; gap:2px 10px;
         > .MuiCardHeader-content { display:flex; flex-wrap:wrap; align-items:baseline; gap:inherit; }
       }
-      [data-hhr-reading="orders"] td[data-hhr-reading="narrow"]:has(.MuiIconButton-root) {
+      [data-hhr-reading="orders"] td[data-hhr-reading="narrow"][data-hhr-orders-narrow-icon] {
         white-space:nowrap;
         .MuiIconButton-root { min-inline-size:24px; }
       }
       @media(max-width:48rem) {
-        [data-hhr-reading="orders"]:has(table thead th:nth-child(5)) {
+        [data-hhr-reading="orders"][data-hhr-orders-wide-table] {
           min-inline-size:0; max-inline-size:100%; overflow-x:auto;
           table { min-inline-size:44rem; }
         }
@@ -184,10 +187,11 @@
         > * { min-width:0; max-width:100%; grid-column:1 / -1; }
         > [data-hhr-reading="vital-label"] { grid-column:1; }
         > [data-hhr-reading="vital-value"] { grid-column:2; }
-        > [data-hhr-reading="vital-pam"]:has(+ [data-hhr-reading="vital-time"]) { grid-column:1; }
+        > [data-hhr-reading="vital-pam"][data-hhr-vital-pam-next] { grid-column:1; }
         > [data-hhr-reading="vital-pam"] + [data-hhr-reading="vital-time"] { grid-column:2; }
       }
-      [data-hhr-reading="vital-grid"] :is([data-hhr-reading="vital-label"],[data-hhr-reading="vital-pam"],[data-hhr-reading="vital-time"],[data-hhr-reading="vital-value"]) {
+      [data-hhr-reading="vital-grid"]
+        :is([data-hhr-reading="vital-label"],[data-hhr-reading="vital-pam"],[data-hhr-reading="vital-time"],[data-hhr-reading="vital-value"]) {
         margin:0 !important; padding:0 !important; line-height:1.15 !important;
         font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
       }
@@ -215,21 +219,21 @@
       .hhr-ficha-vitals small { display:block; font-size:.6875rem; font-weight:normal; }
       .hhr-ficha-vitals button { min-height:26px; font:inherit; color:var(--hhr-ficha-focus); background:transparent;
         border:1px solid #cdded8; border-radius:6px; cursor:pointer; }
-      #observationEntrySection .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-subheader) {
-        > .MuiCardHeader-root:not(:has(button,a,input)) {
+      #observationEntrySection .MuiCard-root[data-hhr-obs-card] {
+        > .MuiCardHeader-root[data-hhr-obs-header="plain"] {
           display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin:0 !important;
           .MuiCardHeader-content { display:contents; }
           .MuiCardHeader-action { order:-1; margin:0; }
         }
         > .MuiCardContent-root { padding-block-start:0 !important; }
-        &:has(+ .MuiCard-root > .MuiCardHeader-root .MuiCardHeader-subheader),
-        & + .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-subheader) {
+        &[data-hhr-obs-card-prev],
+        & + .MuiCard-root[data-hhr-obs-card] {
           margin-block:0 !important; border-radius:0; box-shadow:none;
         }
-        & + .MuiCard-root:has(> .MuiCardHeader-root .MuiCardHeader-subheader) { border-top:1px solid #dce5e2; }
+        & + .MuiCard-root[data-hhr-obs-card] { border-top:1px solid #dce5e2; }
       }
       #evolution [data-hhr-evolution-block] + [data-hhr-evolution-block],
-      #evolution .MuiStack-root:has(> [data-hhr-evolution-block]) + .MuiStack-root:has(> [data-hhr-evolution-block]) {
+      #evolution .MuiStack-root[data-hhr-evolution-stack] + .MuiStack-root[data-hhr-evolution-stack] {
         border-top:1px solid #dce5e2; padding-block-start:4px; }
       #evolution [data-hhr-evolution-block] > .MuiTypography-caption { display:inline; margin-inline-end:6px; }
     }
@@ -409,14 +413,30 @@
     };
     const enhanceEvolution = () => {
       const next = new Set();
-      const add = (element, attribute) => { mark(element, attribute); next.add(element); };
+      const add = (element, attribute, value = '') => { mark(element, attribute, value); next.add(element); };
       const summary = document.getElementById('evolution');
       // The ficha opened from Gestión de cuidados titles the same card «Valoración» (read 26-11-2026).
       if (summary?.getClientRects().length && /^(?:Evolución|Valoración)$/.test(summary.querySelector('.MuiCardHeader-title')?.textContent.trim() || '')) {
         summary.querySelectorAll('.MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root').forEach(block => {
           if (block.querySelector(':scope > .MuiTypography-caption') && block.querySelector(':scope > .MuiBox-root') &&
-              !block.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) add(block, 'data-hhr-evolution-block');
+              !block.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
+            add(block, 'data-hhr-evolution-block');
+            if (block.parentElement?.matches('.MuiStack-root')) add(block.parentElement, 'data-hhr-evolution-stack');
+          }
         });
+      }
+      const obsSection = document.getElementById('observationEntrySection');
+      if (obsSection) {
+        const obsCards = [...obsSection.querySelectorAll('.MuiCard-root')].filter(card =>
+          card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader')
+        );
+        const obsCardSet = new Set(obsCards);
+        for (const card of obsCards) {
+          add(card, 'data-hhr-obs-card');
+          const header = card.querySelector(':scope > .MuiCardHeader-root');
+          if (header && !header.querySelector('button,a,input')) add(header, 'data-hhr-obs-header', 'plain');
+          if (obsCardSet.has(card.nextElementSibling)) add(card, 'data-hhr-obs-card-prev');
+        }
       }
       document.querySelectorAll('.MuiCard-root > .MuiCardContent-root').forEach(body => {
         if (!body.parentElement.getClientRects().length || body.closest('#hhr-prescription-print-modal') ||
@@ -429,7 +449,9 @@
         });
       });
       for (const [element, attrs] of [...marked.entries()]) {
-        if ([...attrs].some(attr => attr.startsWith('data-hhr-evolution-')) && !next.has(element)) unmark(element);
+        if ([...attrs].some(attr => attr.startsWith('data-hhr-evolution-') || attr.startsWith('data-hhr-obs-')) && !next.has(element)) {
+          unmark(element);
+        }
       }
     };
     const refresh = (encounterId, theme = 'compact') => {
@@ -454,7 +476,12 @@
       resizeObserver?.disconnect();
       if (primary) resizeObserver?.observe(primary);
       if (!style) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
-      if (primary) mark(primary, 'data-hhr-ficha-primary');
+      if (primary) {
+        mark(primary, 'data-hhr-ficha-primary');
+        if (primary.parentElement?.matches('.MuiAppBar-root') && primary.parentElement.childElementCount === 1) {
+          mark(primary.parentElement, 'data-hhr-ficha-appbar', 'primary-only');
+        }
+      }
       enhanceEvolution();
       setView(theme === 'compact' ? document.querySelector('main') : null, views[tab.id]);
       setBarDiagnosis(theme === 'compact');
@@ -507,7 +534,8 @@
         return;
       }
       resizeObserver?.observe(slot);
-      mark(row, 'data-hhr-ficha-sections'); mark(slot, 'data-hhr-ficha-section-slot');
+      mark(row, 'data-hhr-ficha-sections');
+      mark(slot, 'data-hhr-ficha-section-slot', slot.nextElementSibling?.matches('[data-hhr-round="frame"]') ? 'round' : '');
       [...links.entries()].filter(([element]) => !row.contains(element)).forEach(([element, item]) => removeLink(element, item));
       row.querySelectorAll('.MuiTypography-caption').forEach(element => {
         const id = SECTIONS.linkTarget(normalize(element.textContent));
