@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.343';
+  const INJECT_VERSION = '0.48.344';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -95,72 +95,15 @@
   const NURSING_CONTEXT_KEY = 'hhr:fichamedico:nursing-context';
   let capturedAuth = null;
   let capturedListUrl = null;
-  const normalization = globalThis.HhrFichaMedicoNormalization;
+  const sessionHelpers = globalThis.HhrFichaMedicoSessionDomHelpers;
   let capturedApiOrigin = null;
   let sessionBindingRevision = 0;
   let lastSessionFailureReason = 'session_expired';
   let epicrisisCapture = null;
   const epicrisisPdfCandidates = new Map();
-  const CLINICAL_READ_CACHE_TTL_MS = 30 * 1000;
-  const DIAGNOSIS_CATALOG_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
-  const CLINICAL_READ_CACHE_MAX_ENTRIES = 300;
-  const clinicalReadCache = new Map();
-  // Kept separate from clinicalReadCache: the CIE-10 lookup table is origin-static (no PHI)
-  // so session refreshes and the 300-entry clinical LRU must never evict it.
-  const diagnosisCatalogCache = new Map();
-  let activeCatalogSession = null;
-  const clearClinicalReadCache = () => clinicalReadCache.clear();
-  const seedPersistedDiagnosisCatalog = (apiOrigin, now) => {
-    const coding = globalThis.HhrFichaMedicoDiagnosisCoding;
-    const raw = activeCatalogSession && activeCatalogSession.persisted;
-    if (!coding || typeof coding.parsePersistedDiagnosisCatalog !== 'function' || !raw) return null;
-    const parsed = coding.parsePersistedDiagnosisCatalog(raw, apiOrigin, now, DIAGNOSIS_CATALOG_CACHE_TTL_MS);
-    if (!parsed) return null;
-    const entry = { expiresAt: parsed.expiresAt, promise: Promise.resolve({ codes: parsed.codes, fromPersisted: true }) };
-    diagnosisCatalogCache.set(apiOrigin, entry);
-    return entry;
-  };
-  const readDiagnosisCatalog = (apiOrigin, fetchCatalog, forceRefresh = false) => {
-    const now = Date.now();
-    const cached = forceRefresh ? null : diagnosisCatalogCache.get(apiOrigin);
-    if (cached && cached.expiresAt > now) return cached.promise;
-    if (cached) diagnosisCatalogCache.delete(apiOrigin);
-    if (!forceRefresh) {
-      const seeded = seedPersistedDiagnosisCatalog(apiOrigin, now);
-      if (seeded) return seeded.promise;
-    }
-    const session = activeCatalogSession;
-    const coding = globalThis.HhrFichaMedicoDiagnosisCoding;
-    const promise = Promise.resolve().then(fetchCatalog).then(codes => {
-      if (session && coding && typeof coding.serializeDiagnosisCatalog === 'function') {
-        session.update = coding.serializeDiagnosisCatalog(codes, apiOrigin, now, DIAGNOSIS_CATALOG_CACHE_TTL_MS);
-      }
-      return { codes, fromPersisted: false };
-    });
-    const entry = { expiresAt: now + DIAGNOSIS_CATALOG_CACHE_TTL_MS, promise };
-    diagnosisCatalogCache.set(apiOrigin, entry);
-    promise.catch(() => {
-      if (diagnosisCatalogCache.get(apiOrigin) === entry) diagnosisCatalogCache.delete(apiOrigin);
-    });
-    return promise;
-  };
-  const readClinicalCached = (key, reader, now = Date.now(), ttlMs = CLINICAL_READ_CACHE_TTL_MS) => {
-    const cached = clinicalReadCache.get(key);
-    if (cached && cached.expiresAt > now) return cached.promise;
-    if (cached) clinicalReadCache.delete(key);
-    for (const [cachedKey, entry] of clinicalReadCache) {
-      if (entry.expiresAt <= now) clinicalReadCache.delete(cachedKey);
-    }
-    while (clinicalReadCache.size >= CLINICAL_READ_CACHE_MAX_ENTRIES) {
-      clinicalReadCache.delete(clinicalReadCache.keys().next().value);
-    }
-    const promise = Promise.resolve().then(reader);
-    const entry = { expiresAt: now + ttlMs, promise };
-    clinicalReadCache.set(key, entry);
-    promise.catch(() => {
-      if (clinicalReadCache.get(key) === entry) clinicalReadCache.delete(key);
-    });
-    return promise;
+  let mainCensusBridge = null;
+  const clearClinicalReadCache = () => {
+    mainCensusBridge?.clearCache();
   };
 
   const originalCreateObjectURL = typeof URL.createObjectURL === 'function'
@@ -311,43 +254,6 @@
         : 'La sesión clínica de Ficha Médico no está disponible.',
     }),
   };
-  const CAPTURE_ABORT_CODE = 'HHR_CAPTURE_ABORTED';
-  const DEFAULT_CAPTURE_DEADLINE_MS = 43000;
-  let activeCaptureSignal = null;
-  const createCaptureAbortError = () => {
-    const error = new Error('Tiempo de espera agotado leyendo Rayen.');
-    error.code = CAPTURE_ABORT_CODE;
-    error.timeoutStage = 'ficha_main_relay';
-    return error;
-  };
-  const isCaptureAbortError = (error, signal) =>
-    Boolean((signal && signal.aborted) || (error && (error.code === CAPTURE_ABORT_CODE || error.name === 'AbortError')));
-  const resolveCaptureDeadlineMs = deadlineMs =>
-    Number.isFinite(deadlineMs) && deadlineMs > 0
-      ? Math.min(Math.round(deadlineMs), DEFAULT_CAPTURE_DEADLINE_MS)
-      : DEFAULT_CAPTURE_DEADLINE_MS;
-  const apiGet = async (url, auth, signal) => {
-    if (signal && signal.aborted) throw createCaptureAbortError();
-    let res;
-    try {
-      // Auth is 100% via the HSP header; credentials:'omit' avoids the CORS credential trap.
-      res = await origFetch(url, {
-        headers: { Authorization: auth },
-        credentials: 'omit',
-        ...(signal ? { signal } : {}),
-      });
-    } catch (error) {
-      if (isCaptureAbortError(error, signal)) throw createCaptureAbortError();
-      throw resilience.isNetworkFailure(error) ? resilience.describeNetworkFailure(error, url) : error;
-    }
-    if (signal && signal.aborted) throw createCaptureAbortError();
-    if (!res.ok) {
-      const cleanUrl = url.replace(/\?.*/, '');
-      const prefix = [429, 502, 503, 504].includes(res.status) ? `HTTP ${res.status}` : String(res.status);
-      throw Object.assign(new Error(`${prefix} en ${cleanUrl}`), { status: res.status });
-    }
-    return res.json();
-  };
 
   // Read only the non-secret clinical identity fields required to authorize writes. The full
   // session object can contain credentials and identifiers that the extension does not need, so
@@ -421,7 +327,7 @@
 
       const session = payload && payload.ok !== false ? payload.session : null;
       const sessionToken = String((session && session.token) || '');
-      const expiresAt = normalization.normalizeSessionExpiry(session, payload);
+      const expiresAt = sessionHelpers.normalizeSessionExpiry(session, payload);
       if (sessionUnavailable(session, sessionToken, expiresAt)) {
         lastSessionFailureReason = 'session_expired';
         clearClinicalBinding();
@@ -434,7 +340,7 @@
         lastSessionFailureReason = 'session_unverified';
         return null;
       }
-      const role = normalization.normalizeSessionRole(session);
+      const role = sessionHelpers.normalizeSessionRole(session);
       const previousAuth = capturedAuth;
       const tokenMatchesCapturedAuth = !previousAuth || previousAuth === sessionToken;
       if (previousAuth && previousAuth !== sessionToken) {
@@ -513,84 +419,25 @@
     if (!document.hidden) refreshSessionBinding();
   });
   refreshSessionBinding();
-  const headerUrl = (base, encId) =>
-    `${base.origin}/api/encounter/patientHeaderData/${encId}/false`;
-  // Fail closed: without the practitioner id of the signed-in user the diagnosis catalogue of
-  // another professional would be read. Never substitute a hardcoded id.
-  const diagnosisUrl = (base, encId, practitionerId) => {
-    if (!/^\d+$/.test(String(practitionerId || ''))) {
-      throw new Error('La sesión de Ficha Médico no expone el identificador del profesional; recarga la pestaña.');
-    }
-    return `${base.origin}/api/encounter/entrySummary/diagnosisEntry/${encId}/0/2/${practitionerId}`;
-  };
-  const isolationUrl = (base, encId) => `${base.origin}/api/encounter/${encodeURIComponent(encId)}/isolationEncounter/0/getAll`;
-  // One self-heal attempt on a network failure of the census list: the captured list URL /
-  // API origin may belong to a backend that no longer answers this tab, while the session
-  // endpoint (same-origin) still does. Rebinding to the default origin re-runs the verified
-  // context with a fresh token; if that also fails, the failure is remembered so the health
-  // probe stops reporting this tab as ready until a read succeeds again (02-09).
-  const censusReader = resilience.createSelfHealingReader({
-    readOnce: () => readCensusOnce(),
-    // Reports whether the binding actually changed: with the default origin and no captured
-    // list there is nothing to re-anchor, and the reader then skips the (useless) retry.
-    rebind: () => {
-      const changed = capturedListUrl !== null || capturedApiOrigin !== DEFAULT_API_ORIGIN;
-      capturedListUrl = null;
-      capturedApiOrigin = DEFAULT_API_ORIGIN;
-      return changed;
-    },
-  });
-  const readCensus = () => censusReader.read();
-  const runCensusRead = async (persistedCatalog, deadlineMs) => {
-    const previousSession = activeCatalogSession;
-    const previousSignal = activeCaptureSignal;
-    const session = { persisted: persistedCatalog || null, update: null };
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = controller
-      ? setTimeout(() => controller.abort(), resolveCaptureDeadlineMs(deadlineMs))
-      : null;
-    activeCatalogSession = session;
-    activeCaptureSignal = controller ? controller.signal : null;
-    try {
-      const snapshot = await readCensus();
-      if (controller && controller.signal.aborted) throw createCaptureAbortError();
-      return { snapshot, diagnosisCatalogUpdate: session.update };
-    } finally {
-      if (timer != null) clearTimeout(timer);
-      activeCatalogSession = previousSession;
-      activeCaptureSignal = previousSignal;
-    }
-  };
-  const buildReadResultMessage = (reqId, bridge, result) => {
-    const message = {
-      type: 'RAYEN_EXT_READ_RESULT',
-      reqId,
-      ...bridgeRuntime.metadata(bridge),
-      snapshot: result.snapshot,
-    };
-    if (result.diagnosisCatalogUpdate) message.diagnosisCatalogUpdate = result.diagnosisCatalogUpdate;
-    return message;
-  };
-  const buildReadErrorMessage = (reqId, bridge, error) => ({
-    type: 'RAYEN_EXT_READ_RESULT',
-    reqId,
-    ...bridgeRuntime.metadata(bridge),
-    error: String((error && error.message) || error),
-    ...(error && error.timeoutStage ? { timeoutStage: error.timeoutStage } : {}),
-  });
-
-  const readCensusOnce = () => {
-    const signal = activeCaptureSignal;
-    const scopedApiGet = (url, auth) => apiGet(url, auth, signal);
-    return globalThis.HhrFichaMedicoCensusRuntime.read({
-      getVerifiedClinicalContext, apiGet: scopedApiGet, getAuth: () => capturedAuth, readClinicalCached,
-      readDiagnosisCatalog, normalization, headerUrl, diagnosisUrl, isolationUrl,
-      diagnosisCatalogCacheTtlMs: DIAGNOSIS_CATALOG_CACHE_TTL_MS,
-      physicianNormalization: globalThis.HhrFichaMedicoTreatingPhysicianNormalization,
-      diagnosisCodingRuntime: globalThis.HhrFichaMedicoDiagnosisCoding,
+  const ensureMainCensusBridge = () => {
+    if (mainCensusBridge) return mainCensusBridge;
+    const factory = globalThis.HhrFichaMedicoMainCensusBridge?.create;
+    if (typeof factory !== 'function') return null;
+    mainCensusBridge = factory({
+      origFetch,
+      resilience,
+      getVerifiedClinicalContext,
+      getAuth: () => capturedAuth,
+      rebindCaptureContext: () => {
+        const changed = capturedListUrl !== null || capturedApiOrigin !== DEFAULT_API_ORIGIN;
+        capturedListUrl = null;
+        capturedApiOrigin = DEFAULT_API_ORIGIN;
+        return changed;
+      },
+      bridgeRuntime,
       documentRoot: document,
-      signal,
     });
+    return mainCensusBridge;
   };
   // Vigencia real de la sesión (Eloísa: `expirationDate`, sesiones de 24 h): HHR la muestra en
   // el monitor y bloquea el arranque si no alcanza a cubrir la corrida. Nunca se inventa.
@@ -642,11 +489,21 @@
           error: 'Esta pestaña pertenece a una generación anterior de la extensión.',
       });
       if (!bridge) return;
+      const censusBridge = ensureMainCensusBridge();
+      if (!censusBridge) {
+        window.postMessage({
+          type: 'RAYEN_EXT_READ_RESULT',
+          reqId,
+          ...bridgeRuntime.metadata(bridge),
+          error: 'El lector de respaldo de Ficha Médico no está cargado en esta pestaña.',
+        }, window.location.origin);
+        return;
+      }
       try {
-        const result = await runCensusRead(data.persistedDiagnosisCatalog, data.deadlineMs);
-        window.postMessage(buildReadResultMessage(reqId, bridge, result), window.location.origin);
+        const result = await censusBridge.runCensusRead(data.persistedDiagnosisCatalog, data.deadlineMs);
+        window.postMessage(censusBridge.buildReadResultMessage(reqId, bridge, result), window.location.origin);
       } catch (error) {
-        window.postMessage(buildReadErrorMessage(reqId, bridge, error), window.location.origin);
+        window.postMessage(censusBridge.buildReadErrorMessage(reqId, bridge, error), window.location.origin);
       }
       return;
     }
@@ -654,7 +511,7 @@
     if (data.type === 'RAYEN_FM_CLEAR_READ_BLOCK') {
       const bridge = bridgeRuntime.accept(data, 'RAYEN_FM_CLEAR_READ_BLOCK_RESULT', { ok: false });
       if (!bridge) return;
-      if (typeof censusReader.clearReadBlock === 'function') censusReader.clearReadBlock();
+      mainCensusBridge?.clearReadBlock();
       window.postMessage(
         { type: 'RAYEN_FM_CLEAR_READ_BLOCK_RESULT', reqId: data.reqId, ok: true, ...bridgeRuntime.metadata(bridge) },
         window.location.origin
@@ -676,7 +533,7 @@
       const sessionReady = Boolean(identity && capturedAuth && capturedApiOrigin);
       const status = resilience.describeSessionStatus({
         sessionReady,
-        readBlocked: censusReader.isReadBlocked(),
+        readBlocked: Boolean(mainCensusBridge?.isReadBlocked()),
         failureReason: lastSessionFailureReason,
       });
       window.postMessage(
@@ -726,7 +583,7 @@
               return {
                 assignedPhysicians: physicianDom?.assignedFromDocument?.(document) || [],
                 physicianByEncounterId: physicianDom?.assignedByEncounterFromDocument?.(document) || {},
-                documentTypesByEncounterId: normalization.documentTypesByEncounterFromDocument?.(document) || {},
+                documentTypesByEncounterId: sessionHelpers.documentTypesByEncounterFromDocument?.(document) || {},
               };
             } catch (_) { return undefined; }
           })()

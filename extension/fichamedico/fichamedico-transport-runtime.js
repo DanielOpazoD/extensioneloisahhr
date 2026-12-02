@@ -80,6 +80,32 @@
       }
     };
 
+    const pendingMainFallback = new Map();
+    const ensureMainCensusFallback = async tabId => {
+      const files = root.HhrCenterBundleContract?.mainCensusFallbackFiles;
+      const scripting = chromeApi?.scripting;
+      if (!Number.isInteger(tabId) || !Array.isArray(files) || !files.length || typeof scripting?.executeScript !== 'function') return;
+      if (pendingMainFallback.has(tabId)) return pendingMainFallback.get(tabId);
+      const task = (async () => {
+        try {
+          const [probe] = await withTimeout(
+            scripting.executeScript({
+              target: { tabId, allFrames: false }, world: 'MAIN',
+              func: () => Boolean(globalThis.HhrFichaMedicoMainCensusBridge && globalThis.HhrFichaMedicoCensusRuntime),
+            }),
+            healthProbeTimeoutMs, 'No se pudo comprobar el lector de respaldo de Ficha Médico.'
+          );
+          if (probe?.result === true) return;
+          await withTimeout(
+            scripting.executeScript({ target: { tabId, allFrames: false }, world: 'MAIN', files: [...files] }),
+            tabMessageTimeoutMs, 'No se pudo cargar el lector de respaldo de Ficha Médico.'
+          );
+        } catch (_error) { /* Leave RAYEN_READ to report or retry on another responsive tab. */ }
+      })().finally(() => { if (pendingMainFallback.get(tabId) === task) pendingMainFallback.delete(tabId); });
+      pendingMainFallback.set(tabId, task);
+      return task;
+    };
+
     const sendToMatchingTab = async (urlMatch, message, noTabError, noAnswerError) => {
       const matchingTabs = await tabs.query({ url: urlMatch });
       if (!matchingTabs.length) return { error: noTabError };
@@ -87,6 +113,7 @@
       let lastError = 'Sin respuesta de la pestaña.', lastTimeoutStage;
       for (const tab of ordered) {
         try {
+          if (message?.type === 'RAYEN_READ') await ensureMainCensusFallback(tab.id);
           const response = await sendTabMessage(tab.id, message);
           if (response && !response.error) {
             maybeProtectSourceTab(urlMatch, matchingTabs, tab.id);
@@ -114,59 +141,39 @@
 
     const handleOpenEncounter = async (encId, routeHint) => {
       const normalizedEncounterId = encounterNavigation.normalizeEncounterId(encId);
-      if (!normalizedEncounterId) {
-        return { ok: false, reused: false, error: 'El episodio clínico no es válido.' };
-      }
-
+      if (!normalizedEncounterId) return { ok: false, reused: false, error: 'El episodio clínico no es válido.' };
       try {
         const matchingTabs = await tabs.query({ url: FICHAMEDICO_MATCH });
-        const orderedTabs = encounterNavigation.orderEncounterTabs(matchingTabs);
-        const existingTab = orderedTabs[0];
+        const existingTab = encounterNavigation.orderEncounterTabs(matchingTabs)[0];
         const reused = Boolean(existingTab && existingTab.id != null);
         const targetUrl = encounterNavigation.buildEncounterUrl(
           normalizedEncounterId, existingTab && existingTab.url, routeHint);
         const tab = reused
           ? await tabs.update(existingTab.id, { url: targetUrl, active: true })
           : await tabs.create({ url: targetUrl, active: true });
-
         if (tab && tab.windowId != null) {
-          try {
-            await windows.update(tab.windowId, { focused: true });
-          } catch (_error) {
-            // Opening the encounter succeeded; foregrounding its window remains best-effort.
-          }
+          try { await windows.update(tab.windowId, { focused: true }); } catch (_error) { /* Best-effort focus. */ }
         }
         return { ok: true, reused };
       } catch (error) {
-        return {
-          ok: false,
-          reused: false,
-          error: 'No se pudo abrir Ficha Médico: ' + String((error && error.message) || error),
-        };
+        return { ok: false, reused: false, error: 'No se pudo abrir Ficha Médico: ' + String((error && error.message) || error) };
       }
     };
 
     const health = (runtimeGeneration, targetTabIds) =>
       extensionHealth.resolveTabs(tabs, FICHAMEDICO_MATCH, targetTabIds).then(matchingTabs =>
         extensionHealth.probeTabs({
-          tabs: matchingTabs,
-          sendMessage: sendHealthProbe,
+          tabs: matchingTabs, sendMessage: sendHealthProbe, preferExpiryPublisher: true,
           missingMessage: 'Abre Ficha Médico e inicia sesión para sincronizar.',
           staleMessage: 'Abre una pestaña nueva de Ficha Médico para activar la extensión vigente.',
-          preferExpiryPublisher: true,
-          healthMessage: {
-            type: 'RAYEN_EXTENSION_HEALTH_PING',
-            ...(runtimeGeneration ? { runtimeGeneration } : {}),
-          },
+          healthMessage: { type: 'RAYEN_EXTENSION_HEALTH_PING', ...(runtimeGeneration ? { runtimeGeneration } : {}) },
         })
       );
 
     const senderTabId = sender => {
       const tabId = sender && sender.tab && sender.tab.id;
       const tabUrl = String((sender && sender.tab && sender.tab.url) || (sender && sender.url) || '');
-      return tabId != null && tabUrl.startsWith('https://fichamedico.rayensalud.cl/')
-        ? tabId
-        : null;
+      return tabId != null && tabUrl.startsWith('https://fichamedico.rayensalud.cl/') ? tabId : null;
     };
 
     let inflightSharedFetchInfo = null;
@@ -211,13 +218,7 @@
       return cloneFetchInfoResult(await inflightSharedFetchInfo);
     };
 
-    return Object.freeze({
-      sendToMatchingTab,
-      handleSnapshotRequest,
-      handleOpenEncounter,
-      health,
-      getFetchInfo,
-    });
+    return Object.freeze({ sendToMatchingTab, handleSnapshotRequest, handleOpenEncounter, health, getFetchInfo });
   };
 
   const api = Object.freeze({ create });

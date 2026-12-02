@@ -24,6 +24,7 @@ import '../../../extension/gestion-camas/gestion-camas-egreso-lookup.js';
 import '../../../extension/clinico/clinical-handoff-runtime.js';
 import '../../../extension/clinico/clinical-batch-print-runtime.js';
 import '../../../extension/fichamedico/fichamedico-patient-context.js';
+import '../../../extension/fichamedico/fichamedico-session-dom-helpers.js';
 import '../../../extension/fichamedico/fichamedico-isolation-normalization.js';
 import '../../../extension/fichamedico/fichamedico-treating-physician-sources.js';
 import '../../../extension/fichamedico/fichamedico-treating-physician-normalization.js';

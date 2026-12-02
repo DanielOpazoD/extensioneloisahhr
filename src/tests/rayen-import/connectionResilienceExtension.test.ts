@@ -3,12 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFichaMainHarness, createSyncBundleRelayHarness } from '../support/fichaMainHarness.js';
 import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/clinico/clinical-history-coverage.js';
 import '../../../extension/censo/census-sync-horizon-runtime.js';
 import '../../../extension/censo/capture-read-recovery.js';
 import '../../../extension/censo/rayen-sync-bundle-runtime.js';
+import '../../../extension/fichamedico/fichamedico-session-dom-helpers.js';
 import '../../../extension/fichamedico/fichamedico-isolation-normalization.js';
 import '../../../extension/fichamedico/fichamedico-treating-physician-sources.js';
 import '../../../extension/fichamedico/fichamedico-treating-physician-normalization.js';

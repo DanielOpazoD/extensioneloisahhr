@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.344
+
+- Reduce el peso síncrono de `world: MAIN` en `document_start` de Ficha Médico de **22 a 16 scripts** (**162,8 KB → 123,2 KB**, **-39,6 KB / -24,3 %**) y acelera la reinyección de `contenido/content-fichamedico.js` (`16 → 10` scripts `MAIN`), difiriendo los 8 módulos de lectura/normalización de censo de respaldo (`HhrCenterBundleContract.mainCensusFallbackFiles`) para que se inyecten bajo demanda en `MAIN` únicamente si se invoca la ruta de respaldo `RAYEN_READ` (`fichamedico/fichamedico-transport-runtime.js`).
+- Extrae `fichamedico/fichamedico-session-dom-helpers.js` (compartido sin duplicación entre `MAIN document_start` y `fichamedico/fichamedico-normalization.js`, que baja de `305` a `193` líneas) y `fichamedico/fichamedico-main-census-bridge.js` desde `fichamedico/inject-fichamedico.js` (que baja de `766` a `624` líneas).
+- Conecta también la impresión por lote de hospitalizados (`clinicalBatchPrintRuntime` en `background.js`) al censo primario del service worker (`fichaWorkerCensusRuntime.readPrimary`) en lugar de depender de `RAYEN_READ` en la pestaña.
+- Amplía `check:load-order` (**30 mundos**, incluyendo el paquete diferido `MAIN` `fichamedico-census-fallback`), `check:contracts` (**9 interfaces / 71 miembros**) y `check:release` (valida todas las carpetas declaradas en `contratos/center-bundle-contract.js`).
+
 ## 0.48.343
 
 - Elimina todas las pruebas residuales que leían código fuente en suites de runtime (`scripts/source-tests-baseline.json` baja de **45 a 20**, **-92,7 %** acumulado desde `275`; **0 pruebas de runtime** leen texto fuente; solo permanecen las 2 pruebas de integridad de empaquetado y versión): migradas las 13 suites restantes (`clinicalAge`, `clinicalScoreWriteModel`, `fichaEvolutionNotes`, `nursingHandoffConnection`, `nursingHandoffEditor`, `exalabConnection`, `centerShellRuntime`, `clinicalBatchPrintRuntime`, `clinicalWriteClientRuntime`, `dischargeActionsRuntime`, `fichamedicoClinicalClient`, `medicationActionsRuntime`, `runtimeGeneration`) a verificación conductual real.
