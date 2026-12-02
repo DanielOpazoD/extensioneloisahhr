@@ -18,16 +18,17 @@ const toggle = label => `<label class="MuiFormControlLabel-root"><span class="Mu
   `<span class="MuiSwitch-thumb"></span></span><span class="MuiSwitch-track"></span></span><span class="MuiTypography-root MuiFormControlLabel-label">${label}</span></label>`;
 const button = (label, kind = 'contained', disabled = false) => `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-${kind}${disabled ? ' Mui-disabled' : ''}"${disabled ? ' disabled' : ''}>${label}</button>`;
 
-const text = (id, label, {value = '', lines = 0, disabled = false} = {}) => {
+const text = (id, label, {value = '', lines = 0, disabled = false, helper = ''} = {}) => {
   const required = label.endsWith('*') ? ' required' : '';
   const kind = disabled ? ' Mui-disabled' : '';
   const control = lines
     ? `<textarea id="${id}" class="MuiInputBase-input MuiOutlinedInput-input" style="height:${lines * 19}px"${required}>${value}</textarea>
        <textarea class="MuiInputBase-input MuiOutlinedInput-input" aria-hidden="true" tabindex="-1" style="position:absolute;height:0;visibility:hidden"></textarea>`
     : `<input id="${id}" class="MuiInputBase-input MuiOutlinedInput-input${kind}" value="${value}"${required}${disabled ? ' disabled' : ''}>`;
+  const note = helper ? `<p class="MuiFormHelperText-root">${helper}</p>` : '';
   return `<div class="MuiFormControl-root MuiTextField-root"><label for="${id}" class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-outlined${value ? ' MuiInputLabel-shrink' : ''}">${label}</label>
     <div class="MuiInputBase-root MuiOutlinedInput-root${lines ? ' MuiInputBase-multiline' : ''}${kind}">${control}
-    <fieldset class="MuiOutlinedInput-notchedOutline"><legend><span>${label}</span></legend></fieldset></div></div>`;
+    <fieldset class="MuiOutlinedInput-notchedOutline"><legend><span>${label}</span></legend></fieldset></div>${note}</div>`;
 };
 const dischargeRow = (field, tool = '') => `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 MuiGrid-grid-md-10 discharge-field">
   <div class="MuiGrid-root MuiGrid-container"><div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-11 MuiGrid-grid-md-11">${field}</div>
@@ -63,17 +64,43 @@ const discharge = active => `<div class="MuiStack-root"><div class="MuiBox-root"
 
 export const dischargeDialog = (lastTab = 'Indicaciones Libres') => `<div class="MuiDialog-root MuiModal-root fixture-rx">
   <div class="MuiDialog-container"><div class="MuiPaper-root MuiDialog-paper MuiDialog-paperScrollPaper MuiDialog-paperWidthMd" role="dialog" aria-labelledby="form-dialog-title">
-  <div class="MuiStack-root"><h2 class="MuiDialogTitle-root MuiTypography-root" id="form-dialog-title">Registro de indicaciones</h2><div class="MuiStack-root">
+  <div class="MuiStack-root fixture-rx-head"><h2 class="MuiDialogTitle-root MuiTypography-root" id="form-dialog-title">Indicaciones - Fármacos</h2><div class="MuiStack-root">
     ${['Minimizar','Maximizar','Cerrar'].map((name, index) => `<button type="button" class="MuiIconButton-root" aria-label="${name}"${index === 1 ? ' disabled' : ''}>${['−','□','×'][index]}</button>`).join('')}</div></div>
   <hr class="MuiDivider-root"><div class="MuiDialogContent-root"><div class="MuiStack-root">
-    <div class="MuiStack-root"><p class="MuiTypography-root">Datos de referencia</p><form class="MuiStack-root fixture-rx-row">
-      ${text('weight', 'Peso[kg]', {value:'74'})}${text('height', 'Talla[cms]', {value:'168'})}</form></div>
+    <div class="MuiStack-root"><p class="MuiTypography-root fixture-rx-updated">Última actualización 02/12/2026</p><form class="MuiStack-root fixture-rx-row">
+      ${text('weight', 'Peso[kg]', {value:'74', disabled:true})}${text('height', 'Talla[cms]', {value:'168', disabled:true})}
+      <p class="MuiTypography-root">IMC: 26,2</p>
+      <button type="button" class="MuiIconButton-root" aria-label="Editar antropometría"><svg class="MuiSvgIcon-root" data-testid="EditIcon" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75z"/></svg></button></form></div>
     <div class="MuiTabs-root"><div class="MuiTabs-scroller MuiTabs-fixed"><div class="MuiTabs-flexContainer" role="tablist">
     ${['Medicamento','Dilución',lastTab].map((tab, index) => `<button class="MuiTab-root${index ? '' : ' Mui-selected'}" role="tab" aria-selected="${!index}">${tab}</button>`).join('')}</div></div></div>
     <div class="MuiStack-root"><form class="MuiStack-root fixture-rx-fields">
-      <div class="MuiStack-root fixture-rx-row">${select('type', 'Tipo de prescripción', 'Estándar')}${text('drug', 'Medicamento *')}${text('duration', 'Por *')}</div>
-      ${text('comments', 'Indicaciones específicas', {lines:1})}<div class="MuiBox-root actions">${button('Agregar', 'contained', true)}</div></form></div>
+      <div class="MuiStack-root fixture-rx-row">${select('type', 'Tipo de prescripción', 'Estándar')}${toggle('Todos')}</div>
+      ${text('drug', 'Medicamento *')}
+      <div class="MuiStack-root fixture-rx-row">${text('duration', 'Por *', {helper:'Días · 0/2'})}${toggle('Permanente')}</div>
+      ${toggle('Medicamento externo al hospital')}
+      ${text('comments', 'Indicaciones específicas', {lines:1, helper:'0/4000'})}
+      <div class="MuiBox-root actions">${button('Agregar', 'contained', true)}</div></form></div>
   </div></div></div></div></div>`;
+
+export const dischargeSecondaryDialog = () => `<div class="MuiDialog-root MuiModal-root fixture-rx fixture-secondary">
+  <div class="MuiBackdrop-root" aria-hidden="true"></div>
+  <div class="MuiDialog-container"><div class="MuiPaper-root MuiDialog-paper MuiDialog-paperScrollPaper MuiDialog-paperWidthSm" role="dialog" aria-labelledby="nopharma-title">
+  <h2 class="MuiDialogTitle-root MuiTypography-root fixture-rx-head" id="nopharma-title">Producto no Farmacológico</h2>
+  <button type="button" class="MuiIconButton-root" aria-label="Cerrar">×</button>
+  <div class="MuiDialogContent-root"><form class="MuiStack-root fixture-rx-fields">
+    ${select('nopharma-kind', 'Tipo de producto', 'Insumo médico')}
+    ${text('nopharma-qty', 'Cantidad *', {value:'2'})}
+    ${toggle('Entrega domiciliaria')}
+    ${text('nopharma-note', 'Indicaciones', {lines:1, helper:'0/500'})}
+  </form></div>
+  <div class="MuiDialogActions-root">${button('CANCELAR', 'text')}${button('GUARDAR', 'contained')}</div>
+  </div></div></div>`;
+
+export const dischargeAutocompletePopper = () => `<div class="MuiPopper-root MuiAutocomplete-popper fixture-rx-popper" role="presentation">
+  <div class="MuiPaper-root MuiAutocomplete-paper"><ul class="MuiAutocomplete-listbox" role="listbox">
+    <li class="MuiAutocomplete-option" role="option" aria-selected="true">Ibuprofeno 400 mg Comprimidos</li>
+    <li class="MuiAutocomplete-option" role="option" aria-selected="false">Paracetamol 500 mg Comprimidos</li>
+  </ul></div></div>`;
 
 const hours = [['01:00', 1], ['05:00', 2], ['08:00', 2]];
 const execution = `<div class="MuiStack-root"><div class="MuiGrid-root MuiGrid-container execution">
@@ -132,12 +159,18 @@ export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html la
   .MuiButton-text{background:none;color:#218b80}.actions{display:flex;justify-content:flex-end;margin-top:24px}
   .fixture-rx{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.4)}
   .fixture-rx .MuiDialog-container{display:flex;align-items:center;justify-content:center;height:100%}
-  .fixture-rx .MuiDialog-paper{display:flex;flex-direction:column;width:900px;margin:32px;max-height:calc(100% - 64px);overflow:auto;background:white}
+  .fixture-rx .MuiDialog-paper{position:relative;display:flex;flex-direction:column;width:900px;margin:32px;max-height:calc(100% - 64px);overflow:auto;background:white}
+  .fixture-rx .fixture-rx-head{background:#f5f5f5}
+  .fixture-rx .fixture-rx-updated{text-align:right;font-size:14px}
   .fixture-rx .MuiDialogTitle-root{margin:0;font-size:20px}.fixture-rx hr{width:100%;margin:0;border:0;border-top:1px solid #ddd}
   .fixture-rx .MuiDialogContent-root{padding:24px;overflow:auto}.fixture-rx p{margin:0 0 8px}
-  .fixture-rx .fixture-rx-row{flex-direction:row;flex-wrap:wrap;gap:12px}.fixture-rx-row .MuiFormControl-root{flex:1 1 8rem}
+  .fixture-rx .MuiDialogActions-root{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px}
+  .fixture-rx .fixture-rx-row{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px}.fixture-rx-row .MuiFormControl-root{flex:1 1 8rem}
   .fixture-rx .MuiTabs-flexContainer{display:flex}.fixture-rx .MuiTab-root{border:0;background:none;font:inherit;min-height:48px;text-transform:uppercase}
   .fixture-rx .MuiTab-root.Mui-selected{border-bottom:2px solid #218b80}.fixture-rx .fixture-rx-fields{gap:12px}
+  .fixture-rx-popper{position:fixed;inset-block-start:120px;inset-inline-start:120px;z-index:40}
+  .fixture-rx-popper .MuiAutocomplete-listbox{list-style:none;margin:0;padding:8px 0}
+  .fixture-rx-popper .MuiAutocomplete-option{display:flex;align-items:center;min-height:40px;padding:6px 16px;font-size:16px}
   .execution{gap:16px;flex-wrap:nowrap}.filters{flex:0 0 283px}.list{flex:1;min-width:0}.filters form{gap:16px;padding:16px}.filters p{margin:0}
   .list>.MuiStack-root{gap:16px}.list p{margin:0 0 8px}.head{flex-direction:row;align-items:center;justify-content:space-between;padding:8px 16px}.head p{margin:0;color:rgb(128,128,128);font-size:14px}
   table{width:100%;border-collapse:collapse}th,td{padding:16px 0 16px 4px;border-bottom:1px solid #e0e0e0;font-size:14px;text-align:left}th{font-weight:500}

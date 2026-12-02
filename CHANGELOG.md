@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.359
+
+- **Unificación visual de todos los cuadros de diálogo de la sección Alta** (`ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `DEC-065`):
+  - Extiende el estilo Compacto a todos los diálogos abiertos desde Alta —no solo «Indicaciones - Fármacos», sino también diálogos secundarios de formulario o detalle (p. ej. Producto no Farmacológico), confirmaciones, menús y listas desplegables/autocompletado— manteniendo intactos los diálogos ajenos (Confirmar firma, Datos del paciente y el editor de Evolución/Valoración) y limpiando el 100 % de las marcas al volver a **«Eloísa original»**.
+  - Limpia el encabezado con fondo blanco de `15 px`, separador fino y controles de ventana de `28 px`; contiene la franja antropométrica (`Última actualización`, `Peso[kg]`, `Talla[cms]`, `IMC` tabular e icono de edición de contorno de `16 px`) en una banda suave; compacta interruptores (`Todos`, `Permanente`, `Medicamento externo al hospital`), casillas, radios y botones en minúsculas; y fija el pie de acciones para evitar cortes en pantallas bajas.
+  - Corrige el contador duplicado de caracteres (`0/4000` y `0 / 4.000`) omitiendo `data-hhr-chars` cuando Eloísa ya muestra un contador nativo en `.MuiFormHelperText-root`.
+
 ## 0.48.358
 
 - **Alergias y RAM siempre visibles en la barra verde** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-eloisa-sections.js`, `DEC-063`):
