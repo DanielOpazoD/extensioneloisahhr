@@ -146,8 +146,11 @@ Cuando Eloísa muestra en el Resumen una sección que el catálogo no tiene,
 primer y el último día) en `chrome.storage.local` (`hhr-eloisa-unknown-sections-v1`), y la ventana de estado lo
 muestra. Es la señal de que Eloísa cambió: se lee la sección y se agrega al catálogo.
 
-El CI corre en tres trabajos a la vez (unitarias y paquete, extensión en Chromium, capturas de las vistas) y
-`extension-ci`, la comprobación que piden `main` y la publicación, pasa solo si los tres pasaron.
+El CI corre en paralelo: pruebas unitarias y paquete (`unit`), extensión en Chromium (`runtime`) y capturas visuales
+(`captures`, repartidas en 3 shards `summary`/`views`/`flow` y filtradas mediante `scripts/ci-captures-scope.mjs` en
+PRs que no tocan vistas ni capturas; en `main` siempre corren los tres shards). `extension-ci`, la comprobación que
+piden `main` y la publicación, exige `scope`, `unit`, `runtime` y que `captures` pase (o haya sido omitido de forma
+explícita en un PR sin cambios visuales).
 
 ## Plan de mejora técnica (27-11-2026)
 

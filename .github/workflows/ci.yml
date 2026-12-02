@@ -9,10 +9,29 @@ permissions:
 concurrency:
   group: extension-ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-# Three jobs run side by side: the unit tests and the package, the extension running in Chromium, and the
-# captures of the compact views. `extension-ci` is the check main and the publication ask for: it passes
-# only when the three passed (a skipped job would otherwise count as passed).
+# Three test suites run in parallel: unit+package, runtime Chromium extension smoke, and visual captures
+# (sharded into 3 balanced runners and skipped only on PRs whose diff touches no UI/capture files;
+# pushes to main always run all shards). `extension-ci` is the required check for main and publication.
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      run_captures: ${{ steps.classify.outputs.run_captures }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.22.0
+      - name: Decide whether visual captures apply to this change
+        id: classify
+        run: node scripts/ci-captures-scope.mjs
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   unit:
     runs-on: ubuntu-24.04
     steps:
@@ -76,7 +95,13 @@ jobs:
       - run: npm run test:runtime
       - run: npm run test:dau
   captures:
+    needs: [scope]
+    if: needs.scope.outputs.run_captures == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [summary, views, flow]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -95,49 +120,66 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
+      - name: Verify the compact summary on the shapes Eloísa draws
+        if: matrix.shard == 'summary'
+        run: node scripts/capture-summary.mjs WORKTREE "$RUNNER_TEMP/ficha-resumen"
       - name: Verify keyboard and layout in the compact desktop summary
+        if: matrix.shard == 'views'
         run: node scripts/capture-medical-round.mjs WORKTREE "$RUNNER_TEMP/ficha-escritorio" lectura
       - name: Verify long admissions, bedside columns and full prescriptions
+        if: matrix.shard == 'views'
         run: node scripts/capture-medical-round.mjs WORKTREE "$RUNNER_TEMP/ficha-ingreso" ingreso
       - name: Verify the compact history timeline and its notes by professional
+        if: matrix.shard == 'views'
         run: node scripts/capture-history.mjs WORKTREE "$RUNNER_TEMP/ficha-historial"
       - name: Verify the compact treatment plan keeps hours, states and native names
+        if: matrix.shard == 'views'
         run: node scripts/capture-care-plan.mjs WORKTREE "$RUNNER_TEMP/ficha-plan"
       - name: Verify Alta and Ejecución de cuidados read like the summary
+        if: matrix.shard == 'views'
         run: node scripts/capture-other-views.mjs WORKTREE "$RUNNER_TEMP/ficha-vistas"
-      - name: Verify the compact summary on the shapes Eloísa draws
-        run: node scripts/capture-summary.mjs WORKTREE "$RUNNER_TEMP/ficha-resumen"
       - name: Verify the view over the structure of a real Resumen
+        if: matrix.shard == 'views'
         run: node scripts/capture-real-structure.mjs WORKTREE "$RUNNER_TEMP/ficha-estructura-real"
       - name: Compare the captures with the base, for review
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && (matrix.shard == 'summary' || matrix.shard == 'views')
         continue-on-error: true
         run: node scripts/capture-diff.mjs "${{ github.event.pull_request.base.sha }}" "$RUNNER_TEMP" "$RUNNER_TEMP/capturas-diferencias"
       - name: Keep the differences
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && (matrix.shard == 'summary' || matrix.shard == 'views')
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: capturas-diferencias
+          name: capturas-diferencias-${{ matrix.shard }}
           path: ${{ runner.temp }}/capturas-diferencias
           if-no-files-found: ignore
           retention-days: 14
       - name: Verify the medical worklist reads like the care worklist
+        if: matrix.shard == 'flow'
         run: node scripts/capture-medical-worklist.mjs WORKTREE "$RUNNER_TEMP/lista-medica"
       - name: Verify the reader of evolutions on the summary
+        if: matrix.shard == 'flow'
         run: node scripts/capture-evolution-reader.mjs WORKTREE "$RUNNER_TEMP/lector-evoluciones"
       - name: Verify the summary arrives in the compact view while it loads
+        if: matrix.shard == 'flow'
         run: node scripts/capture-loading.mjs WORKTREE "$RUNNER_TEMP/ficha-carga"
       - name: Verify a change of module reads as one page
+        if: matrix.shard == 'flow'
         run: node scripts/capture-transitions.mjs WORKTREE "$RUNNER_TEMP/ficha-transiciones"
   extension-ci:
     if: always()
-    needs: [unit, runtime, captures]
+    needs: [scope, unit, runtime, captures]
     runs-on: ubuntu-24.04
     steps:
-      - name: The three jobs passed
+      - name: All required jobs passed
         run: |
-          echo "unit=${{ needs.unit.result }} runtime=${{ needs.runtime.result }} captures=${{ needs.captures.result }}"
+          echo "scope=${{ needs.scope.result }} run_captures=${{ needs.scope.outputs.run_captures }} unit=${{ needs.unit.result }} runtime=${{ needs.runtime.result }} captures=${{ needs.captures.result }}"
+          test "${{ needs.scope.result }}" = success
           test "${{ needs.unit.result }}" = success
           test "${{ needs.runtime.result }}" = success
-          test "${{ needs.captures.result }}" = success
+          if [ "${{ needs.scope.outputs.run_captures }}" = "true" ]; then
+            test "${{ needs.captures.result }}" = success
+          else
+            test "${{ github.event_name }}" = "pull_request"
+            test "${{ needs.captures.result }}" = skipped
+          fi
