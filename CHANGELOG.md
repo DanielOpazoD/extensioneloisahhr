@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.348
+
+- Incorpora el optimizador de red **Ola A** en `salud/hhr-eloisa-net-optimizer-main.js` (`world: MAIN`, `document_start`, antes de `hhr-plan-page-size-main.js` e `inject-fichamedico.js`, 100 % reversible con el interruptor **«Eloísa original»**) para eliminar tráfico redundante de Eloísa sin retener jamás datos clínicos vencidos:
+  - **Coalescing en vuelo (`TTL = 0 ms`)** para consultas `GET` idénticas simultáneas en `*.rayensalud.cl`, con aislamiento de `AbortSignal` por llamador y clonación síncrona de `Response` (elimina el 100 % de duplicados simultáneos en Plan de tratamiento, `3× core/setting`, `3× login/claim/getAllInApp` y ráfagas de arranque de `/api/auth/session`).
+  - **Caché de sesión 0-PHI (`10 min`)** en memoria y `sessionStorage` de pestaña exclusivamente para catálogos estáticos de establecimiento y permisos (`core/setting`, `login/claim/getAllInApp`, `core/hospitalDepartment/facility`, `core/healthCarePractitioner/healthCarePractitionerRole`, `core/periodicitySchemaFacility`, `encounter/informedConsent`, `bedManagement/nurseStation` y catálogos `/api/core/*` de alergias/RAM), acelerando también recargas `F5`.
+  - **Caché en memoria (`2 min`, invalidada ante cualquier escritura)** para la cuota global de adjuntos `evolutionaryfileblob/getTotalUsed` (`1,6–2,7 s` por ficha).
+  - **Micro-caché en memoria (`4 s`, nunca persistida)** para `GET /api/auth/session`, respetando estrictamente `cache: 'no-store' | 'reload'` (preservando lecturas autoritativas de `inject-fichamedico.js`), omitiendo rutas de efectos laterales (`sync`, `discard*`, `set*`) y limpiando toda caché ante cambio de token, `401/403`, ruta `/auth` o mutaciones.
+
 ## 0.48.347
 
 - Incorpora un perfilador de red **estrictamente 0-PHI por ruta normalizada** en `centro/hhr-eloisa-speed.js` (botón **«Copiar perfil de rutas (0-PHI)»** en Centro HHR → Ajustes → *Velocidad de Eloísa*, conservando intacto el botón «Copiar resumen» para reportes a Rayen):
