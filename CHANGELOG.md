@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.353
+
+- **Navegación cama por cama en la barra verde** (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-patient-switcher.css`):
+  - Agrega controles compactos `‹` y `›` junto al nombre del paciente para recorrer la ronda en orden del censo activo (mostrando la cama vecina en el tooltip y deshabilitando limpiamente los extremos), además del atajo `Alt+Shift+←` / `Alt+Shift+→` protegido contra campos de edición, diálogos abiertos y avisos de cambios pendientes sin firmar de Eloísa.
+  - Al apuntar o enfocar `‹`, `›` o cualquier paciente del selector desplegable, envía `HHR_WARMUP_ENCOUNTER` al optimizador en `MAIN` para precalentar en paralelo cabecera, estado de alta y aislamientos antes del clic.
+- **Carga calma en recargas `F5` de lista de trabajo y cambios lentos de pestaña** (`ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`):
+  - Extiende el estado único de carga (`DEC-061`) a `/dashboard/encounter-list` y `/dashboard/encounter-list-nurse` (ocultando el splash `logo-simple.png`, la barra lineal y los esqueletos de tabla bajo una silueta calma de tabla hasta que llegan las filas reales; `0 ms` si la tabla ya está dibujada y 100 % inactivo en **«Eloísa original»**).
+  - En cambios lentos a pestañas secundarias (`Plan de tratamiento`, `Historial`, `Antecedentes`) que siguen cargando tras `180 ms`, muestra una silueta discreta bajo las pestañas sin parpadear en cambios rápidos ni bloquear diálogos.
+
 ## 0.48.352
 
 - Acelera el arranque, cambio de pestañas y asentamiento final de la ficha clínica (**Ola C**):

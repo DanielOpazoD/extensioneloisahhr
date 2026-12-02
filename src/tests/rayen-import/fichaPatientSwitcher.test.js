@@ -74,3 +74,113 @@ it('dice cuando la lista no está disponible y no toma el nombre fuera de una fi
   switcher.refresh('', true);
   expect(document.querySelector('[data-hhr-patient-switch]')).toBeNull();
 });
+
+it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar y deshabilita los extremos', async () => {
+  const three = [
+    { encounterId: '101', name: 'Primero', room: 'H1', bed: 'H1C1' },
+    { encounterId: '102', name: 'Segundo', room: 'H1', bed: 'H1C2' },
+    { encounterId: '103', name: 'Tercero', room: 'H2', bed: 'H2C1' },
+  ];
+  window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+  document.body.innerHTML = bar;
+  const readRoster = vi.fn(async () => ({ ok: true, patients: three }));
+  const postWarmup = vi.fn();
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({ readRoster, postWarmup, navigate });
+  switcher.refresh('102', true);
+
+  const prev = document.querySelector('[data-hhr-round-step="prev"]');
+  const next = document.querySelector('[data-hhr-round-step="next"]');
+  expect(prev).not.toBeNull();
+  expect(next).not.toBeNull();
+
+  // Al apuntar a › carga el censo una vez, rellena enlaces y precalienta el episodio 103.
+  next.dispatchEvent(new Event('pointerenter'));
+  await vi.waitFor(() => expect(next.getAttribute('href')).toBe('/dashboard/encounter-list/103'));
+  expect(prev.getAttribute('href')).toBe('/dashboard/encounter-list/101');
+  expect(prev.title).toBe('Anterior · H1C1 (Alt+Shift+←)');
+  expect(next.title).toBe('Siguiente · H2C1 (Alt+Shift+→)');
+  expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '103' });
+
+  // Clic en › navega al siguiente episodio.
+  next.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/103');
+
+  // En el primer paciente, ‹ queda deshabilitado; en el último, › queda deshabilitado.
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  switcher.refresh('101', true);
+  expect(prev.getAttribute('aria-disabled')).toBe('true');
+  expect(prev.title).toBe('Primer paciente de la ronda');
+  expect(next.getAttribute('href')).toBe('/dashboard/encounter-list/102');
+
+  window.history.replaceState(null, '', '/dashboard/encounter-list/103');
+  switcher.refresh('103', true);
+  expect(next.getAttribute('aria-disabled')).toBe('true');
+  expect(next.title).toBe('Último paciente de la ronda');
+
+  // Al apuntar a un paciente en la lista desplegable también precalienta ese episodio, nunca el actual.
+  postWarmup.mockClear();
+  document.querySelector('[data-hhr-patient-switch]').click();
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-hhr-switch-patient]')).toHaveLength(3));
+  const items = [...document.querySelectorAll('[data-hhr-switch-patient]')];
+  items[2].dispatchEvent(new Event('pointerenter'));
+  expect(postWarmup).not.toHaveBeenCalled();
+  items[0].dispatchEvent(new Event('pointerenter'));
+  expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '101' });
+
+  switcher.clear();
+  expect(document.querySelector('[data-hhr-round-nav],[data-hhr-patient-name-row]')).toBeNull();
+});
+
+it('permite Alt+Shift+Flechas entre camas y se bloquea en campos de texto, diálogos o cambios pendientes sin firmar', async () => {
+  const three = [
+    { encounterId: '101', name: 'Primero', room: 'H1', bed: 'H1C1' },
+    { encounterId: '102', name: 'Segundo', room: 'H1', bed: 'H1C2' },
+    { encounterId: '103', name: 'Tercero', room: 'H2', bed: 'H2C1' },
+  ];
+  window.history.replaceState(null, '', '/dashboard/encounter-list/102');
+  document.body.innerHTML = bar + '<main><textarea id="draft"></textarea></main>';
+  const readRoster = vi.fn(async () => ({ ok: true, patients: three }));
+  const postWarmup = vi.fn();
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({ readRoster, postWarmup, navigate });
+  switcher.refresh('102', true);
+
+  // 1. Bloqueado cuando el foco está en un textarea.
+  const draft = document.getElementById('draft');
+  draft.focus();
+  draft.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  await Promise.resolve();
+  expect(navigate).not.toHaveBeenCalled();
+  draft.blur();
+
+  // 2. Bloqueado cuando existe un snackbar de cambios pendientes sin firmar de Eloísa.
+  const snackbar = document.createElement('div');
+  snackbar.className = 'MuiSnackbar-root';
+  snackbar.innerHTML = '<div class="MuiSnackbarContent-root" role="alert">Tienes cambios pendientes</div>';
+  document.body.append(snackbar);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  await Promise.resolve();
+  expect(navigate).not.toHaveBeenCalled();
+  snackbar.remove();
+
+  // 3. Bloqueado cuando hay un diálogo abierto.
+  const dlg = document.createElement('div');
+  dlg.setAttribute('role', 'dialog');
+  document.body.append(dlg);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  await Promise.resolve();
+  expect(navigate).not.toHaveBeenCalled();
+  dlg.remove();
+
+  // 4. Libre: Alt+Shift+ArrowRight avanza al episodio 103 y Alt+Shift+ArrowLeft retrocede al 101.
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/103'));
+  expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '103' });
+
+  navigate.mockClear();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/101'));
+
+  switcher.clear();
+});

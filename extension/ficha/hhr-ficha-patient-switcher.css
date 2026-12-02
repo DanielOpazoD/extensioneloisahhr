@@ -6,6 +6,21 @@
     &:hover { text-decoration-style:solid; }
     &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-patient-name-row] {
+    display:flex; flex-direction:row; align-items:center; gap:6px; min-inline-size:0;
+  }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round-nav] {
+    display:inline-flex; align-items:center; gap:2px; flex:0 0 auto;
+    a[data-hhr-round-step] {
+      display:inline-flex; align-items:center; justify-content:center;
+      inline-size:24px; block-size:24px; border-radius:6px;
+      color:rgba(255,255,255,.88); text-decoration:none;
+      background:rgba(255,255,255,.08);
+      &:hover:not([aria-disabled="true"]) { background:rgba(255,255,255,.2); color:#fff; }
+      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+      &[aria-disabled="true"] { opacity:.35; cursor:default; }
+    }
+  }
   [data-hhr-patient-switcher] {
     position:fixed; z-index:2147483100; inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
     box-sizing:border-box; inline-size:min(380px, calc(100vw - 16px)); max-block-size:min(70vh, 560px);

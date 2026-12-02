@@ -150,7 +150,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(document.getElementById('splash-bg').hasAttribute('data-hhr-ficha-splash')).toBe(false);
 
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
-    setPath('/dashboard/encounter-list');
+    setPath('/dashboard/reports');
     expect(stage.start()).toBe(false);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
   });
@@ -279,5 +279,77 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     });
     stage.start();
     expect(sendOff).not.toHaveBeenCalled();
+  });
+
+  it('extiende el estado único de carga a recargas F5 de lista de trabajo y respeta Eloísa original', () => {
+    vi.useFakeTimers();
+    setPath('/dashboard/encounter-list');
+    document.body.innerHTML =
+      '<div class="MuiBox-root" id="wl-splash"><div class="MuiBox-root">' +
+      '<img src="/images/logo-simple.png" alt="Espere un momento por favor...">' +
+      '</div></div>';
+
+    // En Eloísa original no interviene en la lista de trabajo.
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'off' } });
+    expect(stage.start()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    stage.dispose();
+
+    // En Compacto reemplaza el splash por la silueta calma de tabla hasta que lleguen filas reales.
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    expect(stage.start()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist');
+    expect(document.getElementById('wl-splash').hasAttribute('data-hhr-ficha-splash')).toBe(true);
+    expect(document.querySelector('#hhr-ficha-loading-stage .hhr-loading-worklist')).not.toBeNull();
+
+    // Aparece la barra verde pero sigue el progreso de la tabla -> modo worklist-body.
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"></header>' +
+      '<main><span role="progressbar" class="MuiLinearProgress-root"></span></main>';
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-body');
+
+    // Llegan las filas reales y desaparece el progreso -> se retira de inmediato.
+    document.querySelector('main').innerHTML = '<table><tbody><tr><td>H1C1</td></tr></tbody></table>';
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
+  it('muestra silueta discreta en cambios lentos de pestaña secundaria (>180 ms) sin parpadear en cambios rápidos', () => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"></header>' +
+      '<main><header class="MuiAppBar-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>' +
+      '<button role="tab" id="encounter-event-tab-history" aria-selected="false">Historial</button>' +
+      '</div></header><section id="summary-ok"><p>Listo</p></section></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    expect(stage.start()).toBe(false);
+
+    // 1. Cambio rápido (sin loader pendiente a los 180 ms): nunca muestra silueta.
+    const historyTab = document.getElementById('encounter-event-tab-history');
+    historyTab.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 20);
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+
+    // 2. Cambio lento (MuiLinearProgress sigue visible a los 180 ms): entra a tab-body y se retira al terminar.
+    const prog = document.createElement('span');
+    prog.className = 'MuiLinearProgress-root';
+    document.querySelector('main').append(prog);
+    historyTab.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS - 10);
+    expect(stage.isActive()).toBe(false);
+    vi.advanceTimersByTime(20);
+    expect(stage.isActive()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('tab-body');
+
+    prog.remove();
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
   });
 });

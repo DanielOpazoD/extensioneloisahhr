@@ -121,33 +121,53 @@
    hide Eloísa's pulsing logo splash, tab skeletons and linear progress bar, and hold one
    unchanging quiet Resumen silhouette until the real cards finish settling. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] {
+  html[data-hhr-ficha-theme="compact"],
+  html[data-hhr-ficha-loading="worklist"],
+  html[data-hhr-ficha-loading="worklist-body"] {
     img:is([src*="logo-simple"], [alt*="Espere un momento"]) { display:none; }
     [data-hhr-ficha-splash] { visibility:hidden; opacity:0; pointer-events:none; }
     main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
     main .MuiLinearProgress-root:not(:is(dialog, [role="dialog"]) *) { display:none; }
   }
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"],
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"] body {
+  html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]),
+  html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]) body {
     background-color:var(--hhr-ficha-page, #f2f5f3);
   }
   #hhr-ficha-loading-stage { display:none; }
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading] #hhr-ficha-loading-stage {
+  html[data-hhr-ficha-loading] #hhr-ficha-loading-stage {
     display:block; position:fixed; pointer-events:none; box-sizing:border-box; overflow:hidden;
     background:var(--hhr-ficha-page, #f2f5f3);
     padding-inline:max(var(--hhr-ficha-page-margin, 32px), calc((100% - var(--hhr-ficha-page-max, 1440px)) / 2));
     padding-block-end:var(--hhr-ficha-inset, 16px);
     animation:hhr-loading-stage-cap 4.5s step-end forwards;
   }
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"] #hhr-ficha-loading-stage {
+  html[data-hhr-ficha-loading="full"] #hhr-ficha-loading-stage {
     inset:0; z-index:10000;
     padding-block-start:calc(var(--hhr-loading-bar, 96px) + var(--hhr-ficha-block-gap, 12px));
   }
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="body"] #hhr-ficha-loading-stage {
+  html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage {
+    inset:0; z-index:10000;
+    padding-block-start:calc(var(--hhr-loading-bar, 64px) + 16px);
+  }
+  html:is([data-hhr-ficha-loading="body"], [data-hhr-ficha-loading="tab-body"]) #hhr-ficha-loading-stage {
     inset:var(--hhr-loading-bar, 96px) 0 0 0; z-index:850;
     padding-block-start:var(--hhr-ficha-block-gap, 12px);
   }
+  html[data-hhr-ficha-loading="worklist-body"] #hhr-ficha-loading-stage {
+    inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:850;
+    padding-block-start:16px;
+  }
   #hhr-ficha-loading-stage {
+    .hhr-loading-worklist { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; }
+    .hhr-loading-toolbar { block-size:44px; }
+    .hhr-loading-table {
+      display:grid; gap:10px; padding:14px 16px;
+      .hhr-loading-row {
+        block-size:14px; border-radius:4px; background:var(--hhr-ficha-line-soft, #e1e9e6);
+        &:nth-child(odd) { inline-size:min(92%, 68rem); }
+        &:nth-child(even) { inline-size:min(78%, 58rem); }
+      }
+    }
     .hhr-loading-grid { display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--hhr-ficha-block-gap, 12px); }
     .hhr-loading-side, .hhr-loading-care { display:none; }
     .hhr-loading-card {
