@@ -120,7 +120,7 @@
  "ficha/hhr-ficha-evolution-authors.css": {
   "wide": 3,
   "important": 23,
-  "has": 14
+  "has": 6
  },
  "ficha/hhr-ficha-evolution-authors.js": {
   "wide": 1
@@ -128,7 +128,7 @@
  "ficha/hhr-ficha-history.css": {
   "wide": 6,
   "important": 47,
-  "has": 15
+  "has": 4
  },
  "ficha/hhr-ficha-loading.css": {
   "wide": 2,
@@ -174,7 +174,7 @@
  "ficha/hhr-ficha-themes.css": {
   "wide": 1,
   "important": 151,
-  "has": 21
+  "has": 18
  },
  "ficha/hhr-ficha-tokens.css": {
   "wide": 14
@@ -217,16 +217,14 @@
   "wide": 2
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "wide": 4,
-  "has": 10
+  "wide": 4
  },
  "listas/hhr-nursing-novelty.js": {
   "wide": 1
  },
  "listas/hhr-nursing-worklist.css": {
   "wide": 2,
-  "important": 20,
-  "has": 6
+  "important": 20
  },
  "listas/hhr-nursing-worklist.js": {
   "wide": 1

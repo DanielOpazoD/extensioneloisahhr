@@ -1,12 +1,11 @@
 // @vitest-environment node
 
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import vm from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
-const source = readFileSync(path.resolve('extension/clinico/clinical-score-write-model.js'), 'utf8');
+const source = readExtensionAsset('clinico/clinical-score-write-model.js');
 
 type ScoreWriteModel = {
   prepareEvaluationSubmission: (input: Record<string, unknown>) => Record<string, unknown>;

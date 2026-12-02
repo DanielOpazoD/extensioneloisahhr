@@ -1,7 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import manifest from '../../../extension/manifest.json';
 
 import '../../../extension/salud/runtime-generation.js';
 import '../../../extension/salud/bridge-generation-main.js';
@@ -71,9 +70,6 @@ const createFixture = () => {
 
 describe('runtime generation (extension)', () => {
   it('loads different bridge owners in MAIN and ISOLATED worlds', () => {
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts: Array<{ js?: string[]; world?: string }>;
-    };
     const mainFiles = new Set(
       manifest.content_scripts
         .filter(entry => entry.world === 'MAIN')

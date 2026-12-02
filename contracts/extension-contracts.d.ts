@@ -183,6 +183,12 @@ export interface HhrDomObserverHubStats {
   activeObservers: number;
 }
 
+export interface HhrDomObserverHubPerf {
+  callbacks: number;
+  totalMs: number;
+  maxMs: number;
+}
+
 export interface HhrDomObserverHubApi {
   watchTree(callback: (records?: MutationRecord[]) => void, options?: HhrDomObserverHubOptions): () => void;
   watchBodyChildren(
@@ -195,6 +201,8 @@ export interface HhrDomObserverHubApi {
     options?: Pick<HhrDomObserverHubOptions, 'coalesce'>
   ): () => void;
   stats(): HhrDomObserverHubStats;
+  perf(): HhrDomObserverHubPerf;
+  resetPerf(): void;
 }
 
 export interface FichaSessionInfo {

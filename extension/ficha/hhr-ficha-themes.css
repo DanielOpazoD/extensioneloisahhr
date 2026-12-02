@@ -474,14 +474,14 @@
     :is(#procedureEntrySection,#diagnosisTestEntrySection) td {
       .MuiFormControl-root, .MuiInputBase-root { min-inline-size:0 !important; }
       [role="combobox"]:not([data-hhr-state]) { box-sizing:border-box; min-inline-size:7.5rem !important; }
-      > .MuiBox-root:has(> .MuiBox-root > button[data-hhr-note-disclosure]:only-child) {
+      > .MuiBox-root[data-hhr-disclosure-host] {
         display:flex; align-items:baseline; gap:2px 6px; min-inline-size:0;
         > .MuiTypography-root { display:block; flex:0 1 auto; min-inline-size:0; }
         > .MuiBox-root { flex:none; margin-inline-start:auto; }
-        &:has(button[data-hhr-note-disclosure="more"]) > .MuiTypography-root {
+        &[data-hhr-disclosure-host="more"] > .MuiTypography-root {
           overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
         }
-        &:has(button[data-hhr-note-disclosure="less"]) { align-items:last baseline; }
+        &[data-hhr-disclosure-host="less"] { align-items:last baseline; }
       }
     }
     /* Tool icon inks, empty disabled comments, and Régimen chip styling. */

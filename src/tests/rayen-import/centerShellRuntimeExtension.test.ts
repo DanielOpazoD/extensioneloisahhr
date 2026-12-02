@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import manifest from '../../../extension/manifest.json';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
@@ -204,9 +203,6 @@ describe('Centro HHR shared shell runtime', () => {
   });
 
   it('defers shell loading via center-bundle-contract and stays within its explicit line budget', () => {
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts?: Array<{ js?: string[] }>;
-    };
     const scripts =
       (manifest.content_scripts || []).find(entry =>
         entry.js?.includes('contenido/content-prescription-print.js')
@@ -214,7 +210,7 @@ describe('Centro HHR shared shell runtime', () => {
     const bundleFiles = (
       globalThis as unknown as { HhrCenterBundleContract: { files: readonly string[] } }
     ).HhrCenterBundleContract.files;
-    const source = readFileSync(path.resolve('extension/centro/hhr-center-shell-runtime.js'), 'utf8');
+    const source = readExtensionAsset('centro/hhr-center-shell-runtime.js');
 
     expect(scripts.indexOf('contratos/center-bundle-contract.js')).toBeGreaterThan(-1);
     expect(scripts).not.toContain('centro/hhr-center-shell-runtime.js');

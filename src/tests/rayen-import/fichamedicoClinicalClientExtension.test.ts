@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/clinico/clinical-history-coverage.js';
@@ -495,14 +495,8 @@ describe('Ficha Médico read-only clinical client', () => {
   });
 
   it('keeps background as wiring and the read client free of writes or persistence', () => {
-    const background = readFileSync(
-      new URL('../../../extension/background.js', import.meta.url),
-      'utf8'
-    );
-    const source = readFileSync(
-      new URL('../../../extension/fichamedico/fichamedico-clinical-client.js', import.meta.url),
-      'utf8'
-    );
+    const background = readExtensionAsset('background.js');
+    const source = readExtensionAsset('fichamedico/fichamedico-clinical-client.js');
 
     // Loaded at startup and stopping the worker with its own words when missing: checked on the running
     // worker in workerRoutes.test.js.

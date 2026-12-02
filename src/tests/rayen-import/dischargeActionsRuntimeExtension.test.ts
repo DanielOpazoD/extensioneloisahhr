@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import manifest from '../../../extension/manifest.json';
+import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/centro/hhr-discharge-actions-runtime.js';
 
@@ -95,20 +94,11 @@ describe('HHR discharge actions runtime', () => {
   });
 
   it('owns the discharge flows, fails closed and loads before its consumer', () => {
-    const runtimeSource = readFileSync(
-      path.resolve('extension/centro/hhr-discharge-actions-runtime.js'),
-      'utf8'
-    );
-    const contentSource = readFileSync(
-      path.resolve('extension/contenido/content-prescription-print.js'),
-      'utf8'
-    );
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts: Array<{ matches?: string[]; js?: string[] }>;
-    };
+    const contentSource = readExtensionAsset('contenido/content-prescription-print.js');
     const scripts = manifest.content_scripts
       .filter(entry => entry.matches?.includes('https://fichamedico.rayensalud.cl/*'))
       .flatMap(entry => entry.js || []);
+    const { runtime } = makeRuntime();
 
     expect(Object.isFrozen(owner())).toBe(true);
     expect(() => owner().create({})).toThrow(
@@ -118,17 +108,15 @@ describe('HHR discharge actions runtime', () => {
     expect(scripts.indexOf('centro/hhr-discharge-actions-runtime.js')).toBeLessThan(
       scripts.indexOf('contenido/content-prescription-print.js')
     );
-    expect(contentSource).toContain(
-      'const dischargeActionsOwner = globalThis.HhrDischargeActionsRuntime'
-    );
-    expect(contentSource).toContain('dischargeActionsOwner.create({');
+    expect(typeof runtime.ensureCorrectedDischargePrintItems).toBe('function');
+    expect(typeof runtime.ensureNursingMedicalEpicrisisPrintItem).toBe('function');
+    expect(typeof runtime.dispose).toBe('function');
     [
       'const runFromPatientRow =',
       'const waitForEpicrisisCapture =',
       'const requestCorrectedDischargePrint =',
       'const requestNursingMedicalEpicrisisPrint =',
     ].forEach(definition => {
-      expect(runtimeSource).toContain(definition);
       expect(contentSource).not.toContain(definition);
     });
   });

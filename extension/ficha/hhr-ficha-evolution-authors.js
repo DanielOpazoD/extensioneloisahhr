@@ -182,7 +182,11 @@
       moreBox = box || null;
       if (next === toolbarCard) return;
       toolbarCard?.removeAttribute('data-hhr-evo-toolbar');
+      toolbarCard?.parentElement?.removeAttribute('data-hhr-evo-container');
       next?.setAttribute('data-hhr-evo-toolbar', '');
+      if (next?.parentElement?.id === 'observationEntrySection') {
+        next.parentElement.setAttribute('data-hhr-evo-container', '');
+      }
       toolbarCard = next;
     }
     function unfilter() {
@@ -239,6 +243,7 @@
     function clear() {
       notesReader?.close();
       markToolbar(null);
+      entry.parentElement?.removeAttribute('data-hhr-evo-entry-host');
       entry.remove();
       print.remove();
       unfilter();
@@ -269,12 +274,29 @@
         const host = inHistory ? timeline : summary?.querySelector('.MuiCardHeader-action') ||
           summary?.querySelector('.MuiCardHeader-content');
         if (host && historyTab && !historyTab.matches(':disabled,[aria-disabled="true"]') && rendered(host)) {
-          if (entry.parentElement !== host) host.prepend(entry);
+          if (entry.parentElement !== host) {
+            if (entry.parentElement?.hasAttribute('data-hhr-evo-entry-host')) {
+              entry.parentElement.removeAttribute('data-hhr-evo-entry-host');
+            }
+            host.prepend(entry);
+          }
+          if (host.matches('.MuiCardHeader-action') && !host.hasAttribute('data-hhr-evo-entry-host')) {
+            host.setAttribute('data-hhr-evo-entry-host', '');
+          }
           const native = inHistory ? null : dailyPrint();
           if (native && host.matches('.MuiCardHeader-action')) { if (print.previousElementSibling !== entry) entry.after(print); }
           else print.remove();
-        } else { entry.remove(); print.remove(); }
+        } else {
+          if (entry.parentElement?.hasAttribute('data-hhr-evo-entry-host')) {
+            entry.parentElement.removeAttribute('data-hhr-evo-entry-host');
+          }
+          entry.remove();
+          print.remove();
+        }
         return;
+      }
+      if (entry.parentElement?.hasAttribute('data-hhr-evo-entry-host')) {
+        entry.parentElement.removeAttribute('data-hhr-evo-entry-host');
       }
       entry.remove();
       print.remove();

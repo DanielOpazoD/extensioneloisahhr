@@ -37,15 +37,15 @@
 }
 /* Only the drawer paints the lower rule, including outside narrower native wrappers. */
 [data-hhr-drawer-brand],
-[data-hhr-drawer-enhanced] :is(header,div,section):has(> [data-hhr-drawer-brand]),
-[data-hhr-drawer-brand] a:has(img[data-hhr-drawer-logo]) {
+[data-hhr-drawer-enhanced] [data-hhr-drawer-brand-host],
+[data-hhr-drawer-brand] a[data-hhr-drawer-logo-link] {
   border-block-end-color:transparent !important;
   box-shadow:none !important;
 }
-[data-hhr-drawer-enhanced] :is([data-hhr-drawer-brand],header:has(> [data-hhr-drawer-brand])) + hr:empty:not([tabindex],[contenteditable]) {
+[data-hhr-drawer-enhanced] :is([data-hhr-drawer-brand],header[data-hhr-drawer-brand-host]) + hr:empty:not([tabindex],[contenteditable]) {
   display:none;
 }
-[data-hhr-drawer-brand] a:has(img[data-hhr-drawer-logo]) { display:inline-flex; inline-size:auto !important; }
+[data-hhr-drawer-brand] a[data-hhr-drawer-logo-link] { display:inline-flex; inline-size:auto !important; }
 img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:auto !important; object-fit:contain; }
 [data-hhr-drawer-brand]::after {
   content:''; width:34px; height:40px; flex:none; background:center / contain no-repeat var(--hhr-sidebar-moa);
@@ -55,8 +55,8 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
   display:flex; flex-direction:column; gap:3px;
   color:#2c4943; font:12px/1.4 system-ui,sans-serif;
 }
-[data-hhr-drawer-enhanced] li:has(> [data-hhr-menu-icon]) { list-style:none; margin:0 !important; padding:0 !important; }
-[data-hhr-drawer-enhanced] :is(ul,ol):has(> li > [data-hhr-menu-icon]) { margin-block:6px 0; padding-inline:0; list-style:none; }
+[data-hhr-drawer-enhanced] li[data-hhr-menu-item] { list-style:none; margin:0 !important; padding:0 !important; }
+[data-hhr-drawer-enhanced] [data-hhr-menu-list] { margin-block:6px 0; padding-inline:0; list-style:none; }
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon],
 .hhr-drawer-shortcut {
   box-sizing:border-box; display:flex; align-items:center; gap:9px; min-height:36px;

@@ -370,7 +370,12 @@
         const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
           button.querySelector(':scope > svg[data-testid="LocalPrintshopRoundedIcon"]');
         const dailyPrint = main.querySelector('.MuiGrid-item > .MuiStack-root:has(> form input) > hr.MuiDivider-vertical + button:last-child');
-        if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
+        if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
+          label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
+          if (dailyPrint.previousElementSibling?.matches('hr.MuiDivider-vertical')) {
+            label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
+          }
+        }
         for (const button of main.querySelectorAll('#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button')) {
           if (printed(button) && /^imprimir recet[oó]n$/i.test(iconName(button))) label(button, 'data-hhr-print-caption', 'Imprimir recetón');
         }
@@ -570,7 +575,15 @@
             }
             // Once open, should Eloísa cut it again (a new read of the list), it is opened again.
             if (whole && text === 'leer menos' && opened.has(button)) opened.set(button, null);
-            label(button, 'data-hhr-note-disclosure', text === 'leer más' ? 'more' : whole ? 'whole' : 'less');
+            const disclosureKind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
+            label(button, 'data-hhr-note-disclosure', disclosureKind);
+            const box = button.parentElement;
+            if (box?.matches('.MuiBox-root') && box.childElementCount === 1) {
+              label(box, 'data-hhr-disclosure-box', disclosureKind);
+              if (box.parentElement?.matches('.MuiBox-root')) {
+                label(box.parentElement, 'data-hhr-disclosure-host', disclosureKind);
+              }
+            }
           }
         }
       }

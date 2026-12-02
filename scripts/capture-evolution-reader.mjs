@@ -732,6 +732,11 @@ try {
   assert.ok(noteFits, 'Una nota larga se puede leer completa dentro del diálogo');
   await returnToScores.click();
   assert.deepEqual(await indices(), first);
+  const observerPerf = await page.evaluate(() => window.HhrDomObserverHub?.perf?.() || null);
+  if (observerPerf) {
+    assert.ok(observerPerf.maxMs < 250 && observerPerf.totalMs < 1500,
+      'Presupuesto de latencia del observador DOM excedido: ' + JSON.stringify(observerPerf));
+  }
   if (errors.length) throw Error(errors.join('\n'));
   await page.close();
 } finally {
