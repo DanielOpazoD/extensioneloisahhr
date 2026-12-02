@@ -420,7 +420,7 @@
       redraw = undefined;
       if (!panel.isConnected || !sourcePath.test(location.pathname)) {
         observer.disconnect();
-        changes.disconnect();
+        stopChanges();
         connection.remove();
         controls.remove();
         if (batchSave) clearTimeout(batchSave.timeout);
@@ -452,11 +452,19 @@
         drain();
       }
     };
-    const changes = new MutationObserver(records => {
+    const onChanges = records => {
       if (panel.isConnected && !records.some(record => panel.contains(record.target))) return;
       if (redraw === undefined) redraw = requestAnimationFrame(reconcile);
-    });
-    changes.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded'] });
+    };
+    const stopChanges = globalThis.HhrDomObserverHub
+      ? globalThis.HhrDomObserverHub.watchTree(onChanges, { childList: true, attributes: ['aria-expanded'] })
+      : (() => {
+          const changes = new MutationObserver(onChanges);
+          changes.observe(document.body, {
+            childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded'],
+          });
+          return () => changes.disconnect();
+        })();
     window.addEventListener('message', receiveRow);
     window.addEventListener('focus', reconnect);
     chrome.runtime.onMessage.addListener(receiveAccess);

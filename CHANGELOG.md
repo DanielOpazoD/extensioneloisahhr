@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.345
+
+- Unifica los 4 `MutationObserver` globales restantes de Ficha Médico sobre `ficha/hhr-dom-observer-hub.js` (`centro/hhr-prescription-ui-lifecycle.js`, `ficha/hhr-ficha-transitions.js`, `clinico/clinical-checklist-evolution.js` y `entrega-enfermeria/nursing-handoff-dialog.js`), manteniendo aislamiento de errores y presupuesto de latencia (`perf()`) compartidos, con fallback limpio en pruebas aisladas.
+- Protege `syncTree()` y `syncAttr()` en `ficha/hhr-dom-observer-hub.js` drenando `takeRecords()` antes de reconfigurar `attributeFilter`, evitando perder mutaciones en vuelo cuando un suscriptor efímero se registra o se desuscribe.
+
 ## 0.48.344
 
 - Reduce el peso síncrono de `world: MAIN` en `document_start` de Ficha Médico de **22 a 16 scripts** (**162,8 KB → 123,2 KB**, **-39,6 KB / -24,3 %**) y acelera la reinyección de `contenido/content-fichamedico.js` (`16 → 10` scripts `MAIN`), difiriendo los 8 módulos de lectura/normalización de censo de respaldo (`HhrCenterBundleContract.mainCensusFallbackFiles`) para que se inyecten bajo demanda en `MAIN` únicamente si se invoca la ruta de respaldo `RAYEN_READ` (`fichamedico/fichamedico-transport-runtime.js`).

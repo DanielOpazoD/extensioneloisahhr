@@ -32,17 +32,25 @@
       removeOrphans();
       return true;
     };
+    const canUseHub = () => Boolean(root.HhrDomObserverHub && root.document === globalThis.document);
     const waitForModalClosure = initialize => {
       root.__hhrPrescriptionPrintWaiter?.disconnect();
       if (!modal()) return;
-      const observer = new MutationObserver(() => {
+      let stop = () => {};
+      const check = () => {
         if (modal()) return;
-        observer.disconnect();
+        stop();
         root.__hhrPrescriptionPrintWaiter = null;
         initialize();
-      });
-      observer.observe(root.document.documentElement, { childList: true, subtree: true });
-      root.__hhrPrescriptionPrintWaiter = observer;
+      };
+      if (canUseHub()) {
+        stop = root.HhrDomObserverHub.watchTree(check, { childList: true });
+      } else {
+        const observer = new MutationObserver(check);
+        observer.observe(root.document.documentElement, { childList: true, subtree: true });
+        stop = () => observer.disconnect();
+      }
+      root.__hhrPrescriptionPrintWaiter = { disconnect: stop };
     };
     // Every bar of another instance goes, not only the first one by id: an older copy that never
     // learnt to leave (0.48.252 and before) could put its bar back after this one took the page.
@@ -63,15 +71,22 @@
     const watchSupersession = onSuperseded => {
       const page = root.document.documentElement;
       let done = false;
-      const observer = new MutationObserver(() => {
+      let stop = () => {};
+      const check = () => {
         const current = page.getAttribute(ACTIVE);
         if (done || !current || current === id) return;
         done = true;
-        observer.disconnect();
+        stop();
         onSuperseded();
-      });
-      observer.observe(page, { attributes: true, attributeFilter: [ACTIVE] });
-      return () => { done = true; observer.disconnect(); };
+      };
+      if (canUseHub()) {
+        stop = root.HhrDomObserverHub.watchRootAttribute(ACTIVE, check);
+      } else {
+        const observer = new MutationObserver(check);
+        observer.observe(page, { attributes: true, attributeFilter: [ACTIVE] });
+        stop = () => observer.disconnect();
+      }
+      return () => { done = true; stop(); };
     };
     return Object.freeze({
       version, preparePrevious, waitForModalClosure, takeBar, watchSupersession,

@@ -24,7 +24,7 @@
       const done = waiting;
       waiting = null;
       win.clearTimeout(done.timer);
-      done.observer?.disconnect();
+      done.stop?.();
       if (root.hasAttribute('data-hhr-ficha-settling')) {
         root.removeAttribute('data-hhr-ficha-settling');
         // The new module fades in from the veil, once.
@@ -46,9 +46,19 @@
         const settle = () => win.setTimeout(() => { if (waiting?.target === target) release(); }, 0);
         if (selected()) settle();
         else {
-          const observer = new MutationObserver(() => { if (selected()) { observer.disconnect(); settle(); } });
-          observer.observe(doc.body, { attributes: true, attributeFilter: ['aria-selected'], subtree: true });
-          waiting.observer = observer;
+          let stop = () => {};
+          const check = () => { if (selected()) { stop(); settle(); } };
+          if (doc === globalThis.document && globalThis.HhrDomObserverHub) {
+            stop = globalThis.HhrDomObserverHub.watchTree(check, {
+              childList: false,
+              attributes: ['aria-selected'],
+            });
+          } else {
+            const observer = new MutationObserver(check);
+            observer.observe(doc.body, { attributes: true, attributeFilter: ['aria-selected'], subtree: true });
+            stop = () => observer.disconnect();
+          }
+          waiting.stop = stop;
         }
       }
     });
