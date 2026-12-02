@@ -198,8 +198,12 @@
 
   function waitFor(isCurrent, find, trigger) {
     return new Promise(resolve => {
+      let finished = false;
+      let stop = () => {};
       const finish = value => {
-        observer.disconnect();
+        if (finished) return;
+        finished = true;
+        stop();
         clearTimeout(timer);
         resolve(value);
       };
@@ -208,14 +212,20 @@
         const found = find();
         if (found) finish(found);
       };
-      const observer = new MutationObserver(check);
       const timer = setTimeout(() => finish(isCurrent() ? find() : null), 3500);
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['open', 'hidden', 'inert', 'aria-hidden', 'aria-expanded', 'class'],
-      });
+      const watchedAttrs = ['open', 'hidden', 'inert', 'aria-hidden', 'aria-expanded', 'class'];
+      if (globalThis.HhrDomObserverHub) {
+        stop = globalThis.HhrDomObserverHub.watchTree(check, { childList: true, attributes: watchedAttrs });
+      } else {
+        const observer = new MutationObserver(check);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: watchedAttrs,
+        });
+        stop = () => observer.disconnect();
+      }
       trigger.click();
       check();
     });

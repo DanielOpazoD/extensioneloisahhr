@@ -192,6 +192,68 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(consoleSpy).toHaveBeenCalled();
   });
 
+  it('preserves pending mutations across dynamic attributeFilter reconfigurations and routes lifecycle watchers through the hub', async () => {
+    await import('../../../extension/centro/hhr-prescription-ui-lifecycle.js');
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchTree: (cb: (records?: MutationRecord[]) => void, opts?: Record<string, unknown>) => () => void;
+        stats: () => { tree: number; body: number; rootAttributes: number; activeObservers: number };
+      };
+      HhrPrescriptionUiLifecycle: {
+        create: (chromeApi: unknown) => {
+          waitForModalClosure: (cb: () => void) => void;
+          watchSupersession: (cb: () => void) => () => void;
+          claim: () => void;
+        };
+      };
+    }).HhrDomObserverHub;
+    const lifecycleFactory = (globalThis as unknown as {
+      HhrPrescriptionUiLifecycle: {
+        create: (chromeApi: unknown) => {
+          waitForModalClosure: (cb: () => void) => void;
+          watchSupersession: (cb: () => void) => () => void;
+          claim: () => void;
+        };
+      };
+    }).HhrPrescriptionUiLifecycle;
+
+    const baseline = hub.stats();
+    let seenChildMutation = 0;
+    cleanups.push(hub.watchTree(() => { seenChildMutation += 1; }, { childList: true }));
+
+    // Mutate synchronously, then immediately attach a subscriber with a new attributeFilter
+    // (which reconfigures the shared MutationObserver via syncTree): the in-flight mutation must not be lost.
+    const marker = document.createElement('div');
+    document.body.append(marker);
+    cleanups.push(hub.watchTree(() => {}, { childList: false, attributes: ['aria-selected'] }));
+    await flushMicrotasks();
+    expect(seenChildMutation).toBeGreaterThanOrEqual(1);
+
+    // Lifecycle watchers subscribe to the shared hub and clean up back to zero.
+    const modal = document.createElement('div');
+    modal.id = 'hhr-prescription-print-modal';
+    document.body.append(modal);
+    const chromeMock = { runtime: { getManifest: () => ({ version: '0.48.345' }) } };
+    const lifecycle = lifecycleFactory.create(chromeMock);
+    let modalClosed = false;
+    let superseded = false;
+    lifecycle.claim();
+    lifecycle.waitForModalClosure(() => { modalClosed = true; });
+    const stopSupersession = lifecycle.watchSupersession(() => { superseded = true; });
+    cleanups.push(stopSupersession);
+
+    expect(hub.stats().rootAttributes).toBe(baseline.rootAttributes + 1);
+    modal.remove();
+    document.documentElement.setAttribute('data-hhr-ui-active-instance', 'newer-copy');
+    await flushMicrotasks();
+    expect(modalClosed).toBe(true);
+    expect(superseded).toBe(true);
+
+    while (cleanups.length) cleanups.pop()?.();
+    document.documentElement.removeAttribute('data-hhr-ui-active-instance');
+    expect(hub.stats()).toEqual(baseline);
+  });
+
   it('loads consolidated salud runtimes in worker and reinjects Ficha Médico MAIN with shared contracts', async () => {
     const executed: Array<{ world?: string; files?: string[] }> = [];
     const { context } = loadWorker();

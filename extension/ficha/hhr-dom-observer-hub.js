@@ -85,6 +85,7 @@
     const key = sorted.join(',');
     if (treeTarget === target && treeConfigKey === key) return;
     treeObserver ||= new MutationObserver(dispatchTree);
+    const pending = treeObserver.takeRecords();
     treeObserver.disconnect();
     const options = sorted.length
       ? { childList: true, subtree: true, attributes: true, attributeFilter: sorted }
@@ -92,6 +93,7 @@
     treeObserver.observe(target, options);
     treeTarget = target;
     treeConfigKey = key;
+    if (pending.length) queueMicrotask(() => dispatchTree(pending));
   };
 
   const watchTree = (callback, { childList = true, attributes = [], coalesce = 'none' } = {}) => {
@@ -165,10 +167,12 @@
     const key = names.join(',');
     if (attrTarget === target && attrConfigKey === key) return;
     attrObserver ||= new MutationObserver(dispatchAttr);
+    const pending = attrObserver.takeRecords();
     attrObserver.disconnect();
     attrObserver.observe(target, { attributes: true, attributeFilter: names, attributeOldValue: true });
     attrTarget = target;
     attrConfigKey = key;
+    if (pending.length) queueMicrotask(() => dispatchAttr(pending));
   };
 
   const watchRootAttribute = (attributeName, callback, { coalesce = 'none' } = {}) => {
