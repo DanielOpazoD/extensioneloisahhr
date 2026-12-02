@@ -1,0 +1,341 @@
+// Behavioral tests for extension/salud/hhr-eloisa-net-optimizer-main.js (Ola A:
+// in-flight GET coalescing, static non-PHI metadata cache, and /api/auth/session micro-cache).
+import { describe, expect, it, vi } from 'vitest';
+import '../../../extension/salud/hhr-eloisa-net-optimizer-main.js';
+
+const optimizerApi = globalThis.HhrEloisaNetOptimizer;
+const BACK = 'https://fichamedicoback.rayensalud.cl';
+const FRONT = 'https://fichamedico.rayensalud.cl';
+
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    get length() { return map.size; },
+    key: index => [...map.keys()][index] ?? null,
+    getItem: key => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(String(key), String(value)); },
+    removeItem: key => { map.delete(key); },
+    clear: () => { map.clear(); },
+    keys: () => [...map.keys()],
+  };
+}
+
+function jsonResponse(payload, { status = 200, statusText = 'OK', contentType = 'application/json; charset=utf-8' } = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    statusText,
+    headers: { 'content-type': contentType },
+  });
+}
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+describe('optimizador de red Eloísa (Ola A)', () => {
+  it('clasifica rutas seguras, metadatos estáticos, sesión y bypass de efectos laterales', () => {
+    expect(optimizerApi.classifyRequest('/api/auth/session').kind).toBe('session');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/core/setting?facilityId=10`).kind).toBe('static');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/login/claim/getAllInApp?facilityId=10&hcpId=20`).kind).toBe('static');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/informedConsent/10`).kind).toBe('static');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/bedManagement/nurseStation`).kind).toBe('static');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/core/notification/count?facilityId=10`).kind).toBe('coalesce');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/carePlanMedication/555?limit=14`).kind).toBe('coalesce');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/entrySummary/alertEntry/555/2/20`).kind).toBe('coalesce');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/sync/555`).kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/discardHighPrescription/555`).kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest('https://formulariosclinicosback.rayensalud.cl/api/FormCache/setPhysicalFormsCache?tid=1').kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/555/getPatientEncounterHistoryReportServer/false/1/1/2`).kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest('/api/auth/session', { cache: 'no-store' }).kind).toBe('bypass');
+    expect(optimizerApi.classifyRequest(`${BACK}/api/encounter/555/event`, { method: 'POST' }).kind).toBe('mutation');
+    expect(optimizerApi.classifyRequest('https://api.open-meteo.com/v1/forecast').kind).toBe('passthrough');
+  });
+
+  it('fusiona GET clínicos simultáneos en vuelo (TTL = 0 ms) y entrega copias independientes sin retener datos vencidos', async () => {
+    const gate = deferred();
+    let calls = 0;
+    const nativeFetch = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) return gate.promise;
+      return Promise.resolve(jsonResponse({ version: calls, items: ['nuevo'] }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+
+    const url = `${BACK}/api/carePlanFreeIndication/555?isSuspended=false&limit=14&page=1`;
+    const headers = { Authorization: 'HSP tok-a' };
+    const p1 = opt.fetch(url, { headers });
+    const p2 = opt.fetch(url, { headers });
+    const p3 = opt.fetch(url, { headers });
+
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(opt.stats()).toMatchObject({ coalesced: 2, inFlight: 1 });
+
+    gate.resolve(jsonResponse({ version: 1, items: ['vigente'] }));
+    const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+    expect(await Promise.all([r1.json(), r2.json(), r3.json()])).toEqual([
+      { version: 1, items: ['vigente'] },
+      { version: 1, items: ['vigente'] },
+      { version: 1, items: ['vigente'] },
+    ]);
+    expect(opt.stats().inFlight).toBe(0);
+
+    // Una nueva consulta posterior SIEMPRE va fresca al servidor (cero caché clínica obsoleta).
+    const r4 = await opt.fetch(url, { headers });
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+    expect(await r4.json()).toEqual({ version: 2, items: ['nuevo'] });
+  });
+
+  it('aísla AbortSignal por llamador: cancelar uno no aborta al otro, y cancelar todos aborta el fetch subyacente', async () => {
+    const gate = deferred();
+    let capturedSignal = null;
+    const nativeFetch = vi.fn((_url, init) => {
+      capturedSignal = init?.signal || null;
+      return gate.promise;
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+
+    const url = `${BACK}/api/carePlanMedication/555?limit=14`;
+    const c1 = new AbortController();
+    const c2 = new AbortController();
+    const p1 = opt.fetch(url, { headers: { Authorization: 'HSP tok-a' }, signal: c1.signal });
+    const p2 = opt.fetch(url, { headers: { Authorization: 'HSP tok-a' }, signal: c2.signal });
+
+    c1.abort();
+    await expect(p1).rejects.toMatchObject({ name: 'AbortError' });
+    expect(capturedSignal?.aborted).toBe(false);
+
+    gate.resolve(jsonResponse({ ok: true }));
+    expect(await (await p2).json()).toEqual({ ok: true });
+
+    // Si todos los llamadores abortan, también se aborta el fetch compartido.
+    const gate2 = deferred();
+    let secondSignal = null;
+    nativeFetch.mockImplementationOnce((_url, init) => {
+      secondSignal = init?.signal || null;
+      return gate2.promise;
+    });
+    const c3 = new AbortController();
+    const p3 = opt.fetch(url, { headers: { Authorization: 'HSP tok-a' }, signal: c3.signal });
+    c3.abort();
+    await expect(p3).rejects.toMatchObject({ name: 'AbortError' });
+    expect(secondSignal?.aborted).toBe(true);
+  });
+
+  it('cachea metadatos estáticos en memoria y sessionStorage por 10 min y acelera recargas F5', async () => {
+    let clock = 10_000;
+    const sessionStore = createMemoryStorage();
+    const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({ facility: 10, flags: { ok: true } })));
+
+    const firstTab = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sessionStore,
+      now: () => clock,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list' }),
+    });
+    const url = `${BACK}/api/core/setting?facilityId=10`;
+    const headers = { Authorization: 'HSP tok-a' };
+
+    // 3 simultáneas en arranque -> 1 consulta de red.
+    const boot = await Promise.all([
+      firstTab.fetch(url, { headers }),
+      firstTab.fetch(url, { headers }),
+      firstTab.fetch(url, { headers }),
+    ]);
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(await boot[0].json()).toEqual({ facility: 10, flags: { ok: true } });
+    // Permitir que el clon asíncrono termine de poblar memoria y sessionStorage.
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Nueva consulta en la misma sesión -> hit de memoria.
+    const hit1 = await firstTab.fetch(url, { headers });
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(await hit1.json()).toEqual({ facility: 10, flags: { ok: true } });
+    expect(firstTab.stats().staticHits).toBe(1);
+
+    // Simula F5 (nueva instancia compartiendo el mismo sessionStorage de la pestaña).
+    clock += 60_000;
+    const reloadedTab = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sessionStore,
+      now: () => clock,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list' }),
+    });
+    const hitReload = await reloadedTab.fetch(url, { headers });
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(await hitReload.json()).toEqual({ facility: 10, flags: { ok: true } });
+    expect(reloadedTab.stats().staticHits).toBe(1);
+
+    // Al vencer los 10 min, vuelve al servidor.
+    clock += optimizerApi.STATIC_TTL_MS + 1;
+    await reloadedTab.fetch(url, { headers });
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('micro-cachea /api/auth/session 4 s solo en memoria, respeta cache: no-store y nunca persiste credenciales', async () => {
+    let clock = 50_000;
+    const sessionStore = createMemoryStorage();
+    const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({
+      ok: true,
+      session: { token: 'secret-token', facilityId: 10 },
+    })));
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sessionStore,
+      now: () => clock,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list' }),
+    });
+
+    const first = await opt.fetch('/api/auth/session');
+    expect(await first.json()).toMatchObject({ ok: true });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(sessionStore.keys()).toEqual([]);
+
+    // Dentro de 4 s -> hit en memoria.
+    clock += 2_000;
+    const cached = await opt.fetch('/api/auth/session');
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(await cached.json()).toMatchObject({ ok: true });
+    expect(opt.stats().sessionHits).toBe(1);
+
+    // Lectura autoritativa con cache: 'no-store' (inject-fichamedico.js) SIEMPRE va al servidor.
+    await opt.fetch('/api/auth/session', { cache: 'no-store' });
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+    expect(opt.stats().bypassed).toBe(1);
+
+    // Pasados 4 s -> vuelve al servidor.
+    clock += optimizerApi.SESSION_TTL_MS;
+    await opt.fetch('/api/auth/session');
+    expect(nativeFetch).toHaveBeenCalledTimes(3);
+
+    // Respuesta vacía o expirada jamás queda cacheada.
+    nativeFetch.mockResolvedValueOnce(jsonResponse({}));
+    clock += optimizerApi.SESSION_TTL_MS + 1;
+    await opt.fetch('/api/auth/session');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await opt.fetch('/api/auth/session');
+    expect(nativeFetch).toHaveBeenCalledTimes(5);
+  });
+
+  it('invalida toda la caché ante cambio de token, 401/403, ruta /auth y escrituras, y obedece «Eloísa original»', async () => {
+    let pathname = '/dashboard/encounter-list';
+    const localStore = createMemoryStorage();
+    const sessionStore = createMemoryStorage();
+    const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({ ok: true })));
+    const writeSpy = vi.fn();
+
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      localStorageRef: localStore,
+      sessionStorageRef: sessionStore,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    opt.onWrite(writeSpy);
+
+    const settingUrl = `${BACK}/api/core/setting?facilityId=10`;
+    await opt.fetch(settingUrl, { headers: { Authorization: 'HSP tok-user-1' } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(sessionStore.keys().length).toBe(1);
+
+    // Cambio de profesional en el mismo equipo -> limpia memoria y sessionStorage.
+    await opt.fetch(settingUrl, { headers: { Authorization: 'HSP tok-user-2' } });
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Un 401 limpia inmediatamente todo.
+    nativeFetch.mockResolvedValueOnce(jsonResponse({ error: 'unauthorized' }, { status: 401 }));
+    await opt.fetch(`${BACK}/api/encounter/list/filter`, { headers: { Authorization: 'HSP tok-user-2' } });
+    expect(opt.stats().staticEntries).toBe(0);
+    expect(sessionStore.keys().length).toBe(0);
+
+    // Re-puebla y verifica limpieza al entrar a /auth.
+    await opt.fetch(settingUrl, { headers: { Authorization: 'HSP tok-user-2' } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(sessionStore.keys().length).toBe(1);
+    pathname = '/auth';
+    await opt.fetch(settingUrl, { headers: { Authorization: 'HSP tok-user-2' } });
+    expect(sessionStore.keys().length).toBe(0);
+
+    // Escritura notifica a listeners y en /api/core/* limpia estáticos.
+    pathname = '/dashboard/encounter-list';
+    await opt.fetch(`${BACK}/api/encounter/555/save`, {
+      method: 'POST',
+      headers: { Authorization: 'HSP tok-user-2' },
+    });
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+
+    // Interruptor «Eloísa original» desactiva el optimizador al instante.
+    await opt.fetch(settingUrl, { headers: { Authorization: 'HSP tok-user-2' } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const beforeDisable = nativeFetch.mock.calls.length;
+    localStore.setItem('hhr-eloisa-original', '1');
+    expect(opt.stats().enabled).toBe(false);
+    await opt.fetch(settingUrl, { headers: { Authorization: 'HSP tok-user-2' } });
+    expect(nativeFetch).toHaveBeenCalledTimes(beforeDisable + 1);
+  });
+
+  it('evita carreras de repoblación si clear() ocurre mientras se lee el clon de respuesta', async () => {
+    const bodyGate = deferred();
+    const slowRes = {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: new Headers({ 'content-type': 'application/json' }),
+      clone: () => ({ text: () => bodyGate.promise }),
+      json: () => Promise.resolve({ setting: 1 }),
+    };
+    const nativeFetch = vi.fn(() => Promise.resolve(slowRes));
+    const sessionStore = createMemoryStorage();
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sessionStore,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list' }),
+    });
+
+    await opt.fetch(`${BACK}/api/core/setting?facilityId=10`, { headers: { Authorization: 'HSP tok-1' } });
+    // Limpieza antes de que termine cloned.text()
+    opt.clear();
+    bodyGate.resolve(JSON.stringify({ setting: 1 }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(opt.stats().staticEntries).toBe(0);
+    expect(sessionStore.keys().length).toBe(0);
+  });
+
+  it('cachea evolutionaryfileblob/getTotalUsed solo en memoria 2 min y lo invalida ante cualquier escritura', async () => {
+    let clock = 100_000;
+    const sessionStore = createMemoryStorage();
+    const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({ totalUsed: 42 })));
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sessionStore,
+      now: () => clock,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+    const url = `${BACK}/api/evolutionaryfileblob/getTotalUsed`;
+    const headers = { Authorization: 'HSP tok-1' };
+
+    expect(optimizerApi.classifyRequest(url).kind).toBe('quota');
+    await opt.fetch(url, { headers });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(sessionStore.keys()).toEqual([]);
+
+    // Segunda ficha dentro de 2 min -> hit en memoria (evita 1,6-2,7 s).
+    clock += 60_000;
+    const cached = await opt.fetch(url, { headers });
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(await cached.json()).toEqual({ totalUsed: 42 });
+
+    // Cualquier escritura invalida inmediatamente la cuota.
+    await opt.fetch(`${BACK}/api/evolutionaryfileblob/upload`, { method: 'POST', headers });
+    await opt.fetch(url, { headers });
+    expect(nativeFetch).toHaveBeenCalledTimes(3);
+  });
+});
