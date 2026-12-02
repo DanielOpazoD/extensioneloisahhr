@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/centro/hhr-lab-request-patient.js';
+import '../../../extension/centro/hhr-lab-analysis-view.js';
 import '../../../extension/centro/hhr-lab-center.js';
 
 type Runtime = {

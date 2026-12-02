@@ -146,38 +146,9 @@ const runtimeGenerationRuntime = self.HhrRuntimeGeneration.create({ chromeApi: c
 runtimeGenerationRuntime.start();
 const getRuntimeContext = () => runtimeGenerationRuntime.getContext(chrome.runtime.getManifest().version);
 
-const withTimeout = (promise, timeoutMs, message) => new Promise((resolve, reject) => {
-  const timeout = setTimeout(() => reject(Object.assign(new Error(message), { code: 'HHR_TIMEOUT' })), timeoutMs);
-  Promise.resolve(promise).then(
-    value => {
-      clearTimeout(timeout);
-      resolve(value);
-    },
-    error => {
-      clearTimeout(timeout);
-      reject(error);
-    }
-  );
-});
-
-const fetchWithTimeout = async (
-  url, options,
-  timeoutMs = BACKEND_REQUEST_TIMEOUT_MS,
-  timeoutMessage = 'Tiempo de espera agotado consultando Eloísa. Reintenta la operación.'
-) => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...(options || {}), signal: controller.signal });
-  } catch (error) {
-    if (controller.signal.aborted) {
-      throw Object.assign(new Error(timeoutMessage), { code: 'source_timeout' });
-    }
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-  }
-};
+const withTimeout = self.HhrExtensionRuntime.withTimeout;
+const fetchWithTimeout = (url, options, timeoutMs = BACKEND_REQUEST_TIMEOUT_MS, timeoutMessage) =>
+  self.HhrExtensionRuntime.fetchWithTimeout(url, options, timeoutMs, timeoutMessage);
 
 let relayReinjectionRuntime = null;
 const fichaMedicoTransportRuntime = self.HhrFichaMedicoTransportRuntime.create({
@@ -345,16 +316,7 @@ const { request: handleEgresoLookup } = self.HhrGestionCamasEgresoQueryRuntime.c
   fetchWithTimeout,
   authorizeVerifiedEncounter: sender => patientFlowRuntime.captureVerifiedEncounter(sender),
 });
-// Base64-encode an ArrayBuffer in chunks (btoa chokes on huge apply() arg lists).
-const bufferToBase64 = buffer => {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-};
+const { bufferToBase64, base64ToArrayBuffer } = self.HhrExtensionRuntime;
 const patientFlowRuntime = self.HhrFichaMedicoPatientFlowRuntime.create({ clinicalClient: fichaMedicoClinicalClient, bufferToBase64 });
 const waitMs = delay => new Promise(resolve => setTimeout(resolve, delay));
 const recentBedsSlot = self.HhrGestionCamasActiveBeds.createRecentBedsSlot({ ttlMs: 10_000, now: () => Date.now() });
@@ -367,14 +329,6 @@ const readSnapshotWithClinicalCribs = () => self.HhrGestionCamasClinicalCribs.en
   gestionCamasRuntime, fetchWithTimeout, recentBedsSlot.store
 );
 const readAuthorizedSnapshot = sender => patientFlowRuntime.authorizeSnapshotResponse(sender, readSnapshotWithClinicalCribs());
-
-const base64ToArrayBuffer = value => {
-  const text = String(value || '').replace(/\s/g, '');
-  if (!text || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) throw new Error('El PDF de alta recibido no es válido.');
-  const binary = atob(text); const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes.buffer;
-};
 const offscreenDocuments = self.HhrOffscreenDocumentClient.create({
   offscreenCoordinator, bufferToBase64, base64ToArrayBuffer,
 });
@@ -714,38 +668,11 @@ const evolutionNotes = self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
 });
-const pendingBundleLoads = new Map();
-const handleLoadCenterBundle = async (message, sender) => {
-  const contract = self.HhrCenterBundleContract;
-  const tabId = sender?.tab?.id;
-  const senderUrl = sender?.url || sender?.tab?.url;
-  if (!contract || sender?.id !== chrome.runtime.id || !Number.isInteger(tabId) || !contract.isAllowedSenderUrl(senderUrl)) {
-    return { ok: false, error: 'Origen no autorizado para cargar paquetes diferidos.' };
-  }
-  const bundleName = typeof message?.bundle === 'string' && message.bundle.trim() ? message.bundle.trim() : 'center';
-  const bundle = contract.getBundle(bundleName);
-  if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
-  const frameId = Number.isInteger(sender?.frameId) ? sender.frameId : 0;
-  const target = Number.isInteger(sender?.frameId) ? { tabId, frameIds: [sender.frameId] } : { tabId };
-  const key = `${tabId}:${frameId}:${bundleName}`;
-  if (pendingBundleLoads.has(key)) return pendingBundleLoads.get(key);
-  const task = (async () => {
-    try {
-      if (bundle.css.length) await chrome.scripting.insertCSS({ target, files: [...bundle.css] });
-      await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...bundle.files] });
-      return { ok: true, bundle: bundleName, count: bundle.files.length };
-    } catch (error) {
-      const msg = String(error?.message || error || '');
-      if (/no tab with id|tab was closed|frame was removed|showing error page|cannot access contents/i.test(msg)) {
-        return { ok: false, reason: 'tab_uninjectable' };
-      }
-      extensionDiagnosticTracker.recordDegradation('lazy_bundle_failed');
-      return { ok: false, error: 'No se pudo cargar el paquete solicitado.' };
-    }
-  })().finally(() => { if (pendingBundleLoads.get(key) === task) pendingBundleLoads.delete(key); });
-  pendingBundleLoads.set(key, task);
-  return task;
-};
+const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoader({
+  getChrome: () => chrome,
+  getContract: () => self.HhrCenterBundleContract,
+  onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
+});
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,

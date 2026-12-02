@@ -4,6 +4,7 @@ import '../../../extension/centro/hhr-request-drafts.js';
 import '../../../extension/centro/hhr-read-recovery.js';
 import '../../../extension/centro/hhr-request-forms.js';
 import '../../../extension/centro/hhr-lab-request-patient.js';
+import '../../../extension/centro/hhr-lab-analysis-view.js';
 import '../../../extension/centro/hhr-lab-center.js';
 import '../../../extension/centro/hhr-lab-selection-runtime.js';
 import '../../../extension/centro/hhr-imaging-request-view.js';

@@ -159,5 +159,162 @@
     preferences.load();
     apply();
   };
-  globalThis.HhrCenterPanelRuntime = Object.freeze({ attach });
+  const createBundle = ({
+    modalId,
+    operationsBarId,
+    closeModal,
+    ensureStyles,
+    getClinicalGuard,
+    runClinicalTransition,
+    trapModalFocus,
+    currentRouteEncounterId,
+    normalizedText,
+    sendMessage,
+    runtimeMessages,
+    helper,
+    setLiveRegion,
+    attachPatientListFilter,
+    fetchPatientHeaderView,
+    invalidateConnectionState,
+    operationsBarRuntime,
+    renderConnectionCenter,
+    getFichaTheme,
+    speedTiming,
+    clearActiveOperationsModule,
+    setActiveOperationsModule,
+  }) => {
+    const centerShellOwner = globalThis.HhrCenterShellRuntime;
+    const prescriptionCenterOwner = globalThis.HhrPrescriptionCenterRuntime;
+    const hospitalizedDocumentsCenterOwner = globalThis.HhrHospitalizedDocumentsCenterRuntime;
+    const labCenterOwner = globalThis.HhrLabCenterRuntime;
+    const imagingCenterOwner = globalThis.HhrImagingCenterRuntime;
+    const labHelper = globalThis.HhrLabViewer;
+    const requestForms = globalThis.HhrRequestForms;
+    if (
+      !centerShellOwner ||
+      !prescriptionCenterOwner ||
+      !hospitalizedDocumentsCenterOwner ||
+      !labCenterOwner ||
+      !requestForms
+    ) {
+      throw new Error('No se pudieron inicializar los módulos de Centro HHR.');
+    }
+
+    let createModal;
+    let createHospitalizedDocumentsModal;
+    const createOperationsCenterModal = (module, encId, returnFocusTarget = null, existingRoot = null, flow) => {
+      if (existingRoot && typeof existingRoot.__hhrConnectionDispose === 'function') {
+        invalidateConnectionState(existingRoot);
+      }
+      const focusReturnTarget = existingRoot && existingRoot.__hhrFocusReturnTarget
+        ? existingRoot.__hhrFocusReturnTarget
+        : returnFocusTarget || document.activeElement;
+      const activeModule = ['connection', 'lab', 'imaging', 'home', 'settings'].includes(module) ? module : 'home';
+      const root = prepareCenterModalRoot({
+        existingRoot,
+        activeModule,
+        encId,
+        focusReturnTarget,
+      });
+      if (!root) return;
+      if (flow === 'results' || flow === 'request') root.dataset.labFlow = flow;
+      const renderModule = (targetEncId, selectedFlow) => {
+        if (activeModule === 'lab') {
+          if (root.dataset.labFlow === 'results') labCenterRuntime.renderLabCenter(root, targetEncId);
+          else labCenterRuntime.renderLabRequestView(root, targetEncId);
+        } else if (activeModule === 'imaging') {
+          if (!imagingCenterRuntime) {
+            root.querySelector('.hhr-center-main').innerHTML =
+              '<div class="hhr-center-toolbar"><h2 class="hhr-center-heading">Imágenes</h2></div>' +
+              '<div class="hhr-center-content"><div class="hhr-rx-error">' +
+              'El Centro de Imágenes no quedó cargado. Recarga la extensión y la pestaña.</div></div>';
+            return;
+          }
+          imagingCenterRuntime.renderImagingCenter(root, targetEncId, selectedFlow);
+        } else if (activeModule === 'settings') {
+          root.dataset.fichaTheme = getFichaTheme() || '';
+          globalThis.HhrCenterSettings?.render({
+            root,
+            operationsBar: document.getElementById(operationsBarId),
+            speedTiming,
+          });
+        } else if (activeModule === 'home') {
+          operationsBarRuntime.renderHomeCenter(root, targetEncId);
+        } else {
+          renderConnectionCenter(root, targetEncId);
+        }
+      };
+      setupCenterPatientContext(root, activeModule, encId, renderModule);
+      renderModule(encId);
+    };
+
+    const centerShellRuntime = centerShellOwner.create({
+      modalId,
+      closeModal,
+      ensureStyles,
+      getClinicalGuard,
+      runClinicalTransition,
+      trapModalFocus,
+      currentRouteEncounterId,
+      normalizedText,
+      sendMessage,
+      runtimeMessages,
+      openPrescriptionCenter: (...args) => createModal(...args),
+      openHospitalizedDocuments: (...args) => createHospitalizedDocumentsModal(...args),
+      openOperationsCenter: (...args) => createOperationsCenterModal(...args),
+      onCenterDismiss: clearActiveOperationsModule,
+      onCenterModuleChange: setActiveOperationsModule,
+    });
+    const { prepareCenterModalRoot, setupCenterPatientContext } = centerShellRuntime;
+
+    createModal = prescriptionCenterOwner.create({
+      helper,
+      runtimeMessages,
+      currentRouteEncounterId,
+      prepareCenterModalRoot,
+      runClinicalTransition,
+      normalizedText,
+      sendMessage,
+      setLiveRegion,
+      attachPatientListFilter,
+      openHospitalizedDocuments: (...args) => createHospitalizedDocumentsModal(...args),
+    }).open;
+    createHospitalizedDocumentsModal = hospitalizedDocumentsCenterOwner.create({
+      helper,
+      runtimeMessages,
+      prepareCenterModalRoot,
+      runClinicalTransition,
+      normalizedText,
+      sendMessage,
+      setLiveRegion,
+      attachPatientListFilter,
+      openPrescriptionCenter: (...args) => createModal(...args),
+    }).open;
+
+    const labCenterRuntime = labCenterOwner.create({
+      labHelper,
+      labRequestPatient: globalThis.HhrLabRequestPatient,
+      requestForms,
+      runtimeMessages,
+      runClinicalTransition,
+      normalizedText,
+      sendMessage,
+      setLiveRegion,
+      fetchPatientHeaderView,
+    });
+
+    const imagingCenterRuntime = imagingCenterOwner
+      ? imagingCenterOwner.create({
+          requestForms,
+          runtimeMessages,
+          sendMessage,
+          setLiveRegion,
+          fetchPatientHeaderView,
+        })
+      : null;
+
+    return Object.freeze({ centerShellRuntime });
+  };
+
+  globalThis.HhrCenterPanelRuntime = Object.freeze({ attach, createBundle });
 })();

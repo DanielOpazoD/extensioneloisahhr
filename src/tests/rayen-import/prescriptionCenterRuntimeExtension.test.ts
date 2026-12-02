@@ -6,6 +6,7 @@ import '../../../extension/contratos/center-bundle-contract.js';
 import '../../../extension/centro/hhr-center-shell-runtime.js';
 import '../../../extension/centro/hhr-prescription-center.js';
 import '../../../extension/centro/hhr-hospitalized-documents-center.js';
+import '../../../extension/centro/hhr-lab-analysis-view.js';
 import '../../../extension/centro/hhr-lab-center.js';
 
 type RuntimeOwner = {
