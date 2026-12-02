@@ -10,8 +10,8 @@
     return Object.freeze({
       // --- Ficha UI, worklists, templates & utility routes ---
       [M.LOAD_CENTER_BUNDLE]: runtimeRoute(
-        (_message, sender) => ctx.handleLoadCenterBundle(sender),
-        'No se pudo cargar Centro HHR.'
+        (message, sender) => ctx.handleLoadCenterBundle(message, sender),
+        'No se pudo cargar el paquete solicitado.'
       ),
       [M.HOSPITALIZED_ROSTER_REQUEST]: runtimeRoute(ctx.hospitalizedRoster, 'No se pudo leer la lista de hospitalizados.'),
       [M.EVOLUTION_NOTES_REQUEST]: runtimeRoute(ctx.evolutionNotes.handle, 'No se pudieron leer las evoluciones.'),

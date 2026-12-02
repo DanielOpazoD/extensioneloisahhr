@@ -334,7 +334,15 @@
       removeEventListener('resize', onScroll);
       host.remove();
     }
-    return { open, close, dispose, reload: () => load(true) };
+    function syncField(field, hadInput = false) {
+      if (!field || !owned() || !writable(field)) return;
+      onFocus({ target: field });
+      if (hadInput) {
+        const range = trigger(field);
+        if (range) open(field, range);
+      }
+    }
+    return { open, close, dispose, syncField, reload: () => load(true) };
   }
 
   globalThis.HhrNurseTemplatesPicker = Object.freeze({ create, trigger, insert, writable });

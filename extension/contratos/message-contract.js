@@ -84,6 +84,7 @@
   });
   const fieldRules = Object.freeze({
     [types.CLINICAL_CHECKLIST]: { encId: 'id', request: 'object', actor: 'string?', document: 'string?', hhrTabId: 'number?' },
+    [types.LOAD_CENTER_BUNDLE]: { bundle: 'string?' },
     [types.TREATMENT_VALIDATION]: { encId: 'id' },
     [types.NURSE_TEMPLATES]: {
       action: 'string', item: 'object?', id: 'string?', rut: 'string?', password: 'string?', encId: 'id?', field: 'string?', value: 'string?',

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.339
+
+- Extiende la carga bajo demanda de Ficha Médico (`contratos/center-bundle-contract.js` + `RAYEN_LOAD_CENTER_BUNDLE` con selección de paquete por lista blanca e inyección `insertCSS` + `executeScript`) a tres flujos adicionales:
+  - **`templates`** (`plantillas/`, 10 módulos JS, ~79 KB): cargado recién al enfocar o escribir en un campo editable mediante `plantillas/hhr-nurse-templates-entry.js`.
+  - **`checklists`** (`clinico/clinical-checklist-*`, 4 módulos UI JS + `clinical-checklist.css`, ~55 KB): cargado solo cuando `hhr-clinical-checklists-enabled` está activo en una ficha o al invocar un instrumento mediante `clinico/clinical-checklist-loader.js` (manteniendo los lectores de Braden/caídas disponibles para el lector de evoluciones).
+  - **`nursing-handoff`** (`entrega-enfermeria/nursing-handoff-dialog.js` + `.css`, ~27 KB): cargado recién al primer clic de usuario en la tabla o botón de entrega de enfermería mediante `entrega-enfermeria/nursing-handoff-loader.js`.
+- Reduce el peso inicial de Ficha Médico `document_idle` en otros **-122,9 KB** de JS (`875,6 KB → 752,7 KB`, `86 → 73` scripts; **-38,8 %** acumulado desde los `1.229 KB` originales) y **-15,6 KB** de CSS eager.
+- Amplía `check:load-order` (**27 mundos**, 792 archivos), `check:contracts` (9 interfaces / 67 miembros), `check:release` y agrega pruebas conductuales del worker (`deferredFichaBundlesWorker.test.ts`).
+
 ## 0.48.338
 
 - Centraliza las últimas 8 copias locales de rutas de ficha/lista en `contratos/eloisa-map.js` (`exactEpisodeOf`, `positiveEpisodeOf`, `chartEpisodeOf`, `routeOf`, `isEncounterLink`, `chartDestination`), llevando `scripts/eloisa-map-baseline.json` a **0 archivos con copias propias**.

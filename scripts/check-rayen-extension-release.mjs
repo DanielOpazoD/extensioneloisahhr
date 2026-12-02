@@ -241,10 +241,12 @@ validateFileReferences(
 const centerBundleContractPath = path.join(extensionDir, "contratos/center-bundle-contract.js");
 if (isRegularFile(centerBundleContractPath)) {
   const bundleFiles = [
-    ...readFileSync(centerBundleContractPath, "utf8").matchAll(/'((?:centro|syslab)\/[^']+\.js)'/g),
+    ...readFileSync(centerBundleContractPath, "utf8").matchAll(
+      /'((?:centro|syslab|plantillas|clinico|entrega-enfermeria)\/[^']+\.(?:js|css))'/g
+    ),
   ].map((match) => match[1]);
   if (!bundleFiles.length) {
-    fail("contratos/center-bundle-contract.js no declara los archivos diferidos de Centro HHR.");
+    fail("contratos/center-bundle-contract.js no declara los archivos diferidos de Ficha Médico.");
   }
   validateFileReferences("contratos/center-bundle-contract.js", bundleFiles);
 }

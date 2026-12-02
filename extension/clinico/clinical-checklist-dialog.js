@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (globalThis.hhrClinicalChecklistDialogInstalled) return;
+  if (globalThis.hhrClinicalChecklistDialogInstalled || !globalThis.HhrChecklistActions || !globalThis.HhrChecklistBraden) return;
   globalThis.hhrClinicalChecklistDialogInstalled = true;
   document.querySelectorAll('[data-hhr-checklist="' + chrome.runtime.id + '"]').forEach(el => el.remove());
 

@@ -23,9 +23,16 @@ export async function fichaAssets(revision) {
   const source = extensionSource(revision);
   const manifest = JSON.parse(await source('manifest.json'));
   const entry = manifest.content_scripts.find(group => group.js?.some(name => /^hhr-native-ficha-presentation\.js$/.test(fileName(name))));
+  const styles = entry.css.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name)));
+  if (!styles.some(name => fileName(name) === 'clinical-checklist.css')) {
+    try {
+      await source('clinico/clinical-checklist.css');
+      styles.push('clinico/clinical-checklist.css');
+    } catch {}
+  }
   return {
     source, version:manifest.version,
-    styles:entry.css.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name))),
+    styles,
     // Shared utilities, Eloísa map, and observer hub first, in manifest order.
     scripts:entry.js.filter(name => /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
       .test(fileName(name))),
