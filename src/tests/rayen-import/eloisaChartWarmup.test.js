@@ -1,0 +1,256 @@
+// Behavioral tests for Ola B: one-shot warm-up channel (hhr-eloisa-net-optimizer-main.js)
+// and pre-sync / post-sync self-learning chart warm-up (hhr-eloisa-chart-warmup-main.js).
+import { describe, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/salud/hhr-eloisa-net-optimizer-main.js';
+import '../../../extension/salud/hhr-eloisa-chart-warmup-main.js';
+
+const optimizerApi = globalThis.HhrEloisaNetOptimizer;
+const warmupApi = globalThis.HhrEloisaChartWarmup;
+const eloisaMap = globalThis.HhrEloisaMap;
+
+const BACK = 'https://fichamedicoback.rayensalud.cl';
+const FRONT = 'https://fichamedico.rayensalud.cl';
+
+function jsonResponse(payload, { status = 200, statusText = 'OK' } = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    statusText,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+}
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () => {
+  it('entrega respuestas precalentadas en modo estricto de un solo uso y fusiona llamadas aún en vuelo', async () => {
+    const authHeaders = { Authorization: 'HSP tok-1', Accept: 'application/json' };
+    const gate = deferred();
+    const calls = [];
+    const nativeFetch = vi.fn((url, init) => {
+      calls.push(String(url));
+      if (String(url).includes('slowCard')) return gate.promise;
+      return Promise.resolve(jsonResponse({ url: String(url), seq: calls.length, method: init?.method || 'GET' }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+
+    // Captura de cabeceras reales de Eloísa en el primer GET autenticado.
+    await opt.fetch(`${BACK}/api/core/setting?facilityId=10`, { headers: authHeaders });
+
+    // Nunca calienta rutas de efectos laterales ni hosts externos.
+    expect(opt.warm(`${BACK}/api/encounter/sync/555`, { tag: '555' })).toBe(false);
+    expect(opt.warm(`${BACK}/api/encounter/discardHighPrescription/555`, { tag: '555' })).toBe(false);
+    expect(opt.warm('https://api.open-meteo.com/v1/forecast', { tag: '555' })).toBe(false);
+
+    // Caso 1: warm-up que termina ANTES de que Eloísa pida la URL -> hit 0 ms de un solo uso.
+    const fastUrl = `${BACK}/api/encounter/dischargeStatus/555`;
+    expect(opt.warm(fastUrl, { tag: '555' })).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const firstHit = await opt.fetch(fastUrl, { headers: authHeaders });
+    expect(await firstHit.json()).toMatchObject({ url: fastUrl, seq: 2 });
+    expect(opt.stats().warmedHits).toBe(1);
+    expect(opt.stats().warmEntries).toBe(0);
+
+    // Segunda lectura de la misma URL SIEMPRE va fresca al servidor (cero reutilización).
+    const secondRead = await opt.fetch(fastUrl, { headers: authHeaders });
+    expect(await secondRead.json()).toMatchObject({ url: fastUrl, seq: 3 });
+
+    // Caso 2: warm-up AÚN en vuelo cuando Eloísa llega -> se acopla sin duplicar request.
+    const slowUrl = `${BACK}/api/encounter/entrySummary/slowCard/555/2/20`;
+    expect(opt.warm(slowUrl, { tag: '555' })).toBe(true);
+    const callerPromise = opt.fetch(slowUrl, { headers: authHeaders });
+    expect(calls.filter(u => u === slowUrl)).toHaveLength(1);
+    gate.resolve(jsonResponse({ slow: true }));
+    expect(await (await callerPromise).json()).toEqual({ slow: true });
+    expect(opt.stats().warmedHits).toBe(2);
+  });
+
+  it('invalida y aborta warm-ups no consumidos ante escrituras o salida de ficha', async () => {
+    const authHeaders = { Authorization: 'HSP tok-1' };
+    const gate = deferred();
+    let warmSignal = null;
+    const nativeFetch = vi.fn((url, init) => {
+      if (String(url).includes('alertEntry')) {
+        warmSignal = init?.signal || null;
+        return gate.promise;
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+
+    await opt.fetch(`${BACK}/api/core/setting?facilityId=10`, { headers: authHeaders });
+    const readyUrl = `${BACK}/api/encounter/dischargeStatus/555`;
+    const inflightUrl = `${BACK}/api/encounter/entrySummary/alertEntry/555/2/20`;
+    opt.warm(readyUrl, { tag: '555' });
+    opt.warm(inflightUrl, { tag: '555' });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(opt.stats().warmEntries).toBe(1);
+
+    // Una escritura POST limpia warmBuffer y aborta los warm-ups sin llamadores reales.
+    await opt.fetch(`${BACK}/api/encounter/555/save`, { method: 'POST', headers: authHeaders });
+    expect(opt.stats().warmEntries).toBe(0);
+    expect(warmSignal?.aborted).toBe(true);
+
+    // La lectura posterior va fresca al servidor.
+    const callsBefore = nativeFetch.mock.calls.length;
+    await opt.fetch(readyUrl, { headers: authHeaders });
+    expect(nativeFetch).toHaveBeenCalledTimes(callsBefore + 1);
+  });
+
+  it('respeta orden clínico estricto: pre-sync antes de sync/N y entrySummary/* únicamente tras resolver sync/N', async () => {
+    let pathname = '/dashboard/encounter-list';
+    const authHeaders = { Authorization: 'HSP tok-1' };
+    const requested = [];
+    const syncGate = deferred();
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      requested.push(s);
+      if (s.includes('/api/encounter/sync/')) return syncGate.promise;
+      return Promise.resolve(jsonResponse({ ok: true, url: s }));
+    });
+
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+
+    // Arranque de lista de trabajo: cosecha pasiva de facId, hcpId, roleId, tid.
+    await opt.fetch(
+      `${BACK}/api/encounter/list/filter?facilityId=10&healthCarePractitionerId=20&healthCarePractitionerRoleId=2&healthCarePractitionerTid=1`,
+      { headers: authHeaders }
+    );
+    expect(warmup.stats().hasContext).toBe(true);
+
+    // 1. pointerdown en enlace de ficha 555 -> SOLO dispara pre-sync, JAMÁS sync ni entrySummary.
+    const preCount = warmup.warmPreSync('555', { includeHeader: true });
+    expect(preCount).toBe(3);
+    expect(requested.some(u => u.includes('/patientHeaderData/555/false'))).toBe(true);
+    expect(requested.some(u => u.includes('/dischargeStatus/555'))).toBe(true);
+    expect(requested.some(u => u.includes('/isolationEncounter/1/getAll'))).toBe(true);
+    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
+    expect(requested.some(u => u.includes('/encounter/sync/'))).toBe(false);
+
+    // 2. Eloísa navega y dispara sync/555 (aún pendiente -> todavía 0 entrySummary).
+    pathname = '/dashboard/encounter-list/555';
+    const syncPromise = opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
+    expect(requested.some(u => u.includes('/entrySummary/'))).toBe(false);
+
+    // 3. Al resolver sync/555 con 200 OK -> dispara warm-up post-sync en paralelo.
+    syncGate.resolve(jsonResponse({ synced: true }));
+    await syncPromise;
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(requested.some(u => u.includes('/entrySummary/encounterFormEntry/555/2/VITAL_SIGNS/20'))).toBe(true);
+    expect(requested.some(u => u.includes('/facility/10/patient/getPatientMedicalProblem?encId=555'))).toBe(true);
+    expect(requested.some(u => u.includes('/encounter/lastEncounterEvent/555'))).toBe(true);
+
+    // 4. Cuando Eloísa llega a Etapa 5, VITAL_SIGNS se sirve en 0 ms desde warmBuffer sin nueva red.
+    const callsBeforeStage5 = nativeFetch.mock.calls.length;
+    const vitalsUrl = `${BACK}/api/encounter/entrySummary/encounterFormEntry/555/2/VITAL_SIGNS/20`;
+    const vitalsRes = await opt.fetch(vitalsUrl, { headers: authHeaders });
+    expect(nativeFetch).toHaveBeenCalledTimes(callsBeforeStage5);
+    expect(await vitalsRes.json()).toMatchObject({ ok: true, url: vitalsUrl });
+  });
+
+  it('auto-aprende rutas reales del perfil en la primera ficha, excluye consultas con fechas y evita dispararse en barridos de censo', async () => {
+    let pathname = '/dashboard/encounter-list';
+    const authHeaders = { Authorization: 'HSP tok-1' };
+    const requested = [];
+    const nativeFetch = vi.fn(url => {
+      requested.push(String(url));
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+
+    await opt.fetch(`${BACK}/api/core/setting?facilityId=10`, { headers: authHeaders });
+
+    // En lista de trabajo, un barrido de censo (patientHeaderData/999) NO dispara warm-up.
+    const callsBeforeSweep = requested.length;
+    await opt.fetch(`${BACK}/api/encounter/patientHeaderData/999/false`, { headers: authHeaders });
+    expect(requested.length).toBe(callsBeforeSweep + 1);
+    expect(requested.some(u => u.includes('/dischargeStatus/999'))).toBe(false);
+
+    // Ficha 555 en enfermería: aprende rutas reales de enfermería y descarta dateTimeFrom.
+    pathname = '/dashboard/encounter-list-nurse/555';
+    warmup.onRouteChange(pathname);
+    await opt.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
+    await opt.fetch(`${BACK}/api/encounter/entrySummary/customNurseCard/555/3/88`, { headers: authHeaders });
+    await opt.fetch(
+      `${BACK}/api/encounter/entrySummary/inputOutputHydricBalanceEntry/555/3/88?dateTimeFrom=2026-12-01&dateTimeTo=2026-12-02`,
+      { headers: authHeaders }
+    );
+    expect(warmup.stats().postTemplates).toBeGreaterThanOrEqual(1);
+
+    // Segunda ficha 777: materializa la plantilla aprendida de enfermería, nunca la de dateTimeFrom.
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list-nurse/777';
+    warmup.onRouteChange(pathname);
+    await opt.fetch(`${BACK}/api/encounter/sync/777`, { headers: authHeaders });
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(requested).toContain(`${BACK}/api/encounter/entrySummary/customNurseCard/777/3/88`);
+    expect(requested.some(u => u.includes('inputOutputHydricBalanceEntry'))).toBe(false);
+  });
+
+  it('aprende Plan de tratamiento reemplazando el limit al cambiar horas y limpia todo al cambiar de sesión', async () => {
+    let pathname = '/dashboard/encounter-list/555';
+    const authHeaders = { Authorization: 'HSP tok-1' };
+    const requested = [];
+    const nativeFetch = vi.fn(url => {
+      requested.push(String(url));
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warmup = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+
+    await opt.fetch(`${BACK}/api/carePlanMedication/555?isSuspended=false&limit=14&page=1`, { headers: authHeaders });
+    await opt.fetch(`${BACK}/api/carePlanMedication/555?isSuspended=false&limit=10&page=1`, { headers: authHeaders });
+    expect(warmup.stats().carePlanTemplates).toBe(1);
+
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list/777';
+    expect(warmup.warmCarePlan('777')).toBe(1);
+    expect(requested).toEqual([`${BACK}/api/carePlanMedication/777?isSuspended=false&limit=10&page=1`]);
+
+    // Cambio de profesional / clear() limpia plantillas y contexto aprendido.
+    opt.clear();
+    expect(warmup.stats()).toEqual({
+      hasContext: false,
+      preTemplates: 0,
+      postTemplates: 0,
+      carePlanTemplates: 0,
+      active: false,
+    });
+  });
+});
