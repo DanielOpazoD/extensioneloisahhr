@@ -2,6 +2,7 @@
 // with the styles and content scripts that a given revision declares in its manifest.
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 /** Reads one extension file from a git revision, or from the working tree with WORKTREE. A revision from
  * before the folders of 0.48.243 kept every file in the root of extension/: `ficha/x.css` is `x.css` there. */
@@ -22,8 +23,24 @@ const fileName = file => file.split('/').pop();
 export async function fichaAssets(revision) {
   const source = extensionSource(revision);
   const manifest = JSON.parse(await source('manifest.json'));
-  const entry = manifest.content_scripts.find(group => group.js?.some(name => /^hhr-native-ficha-presentation\.js$/.test(fileName(name))));
-  const styles = entry.css.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name)));
+  const entry = manifest.content_scripts.find(group =>
+    group.js?.some(name => /^(?:hhr-native-ficha-presentation|content-prescription-print)\.js$/.test(fileName(name)))
+  );
+  let deferredFichaJs = [];
+  let deferredFichaCss = [];
+  try {
+    const contractCode = await source('contratos/center-bundle-contract.js');
+    const sandbox = { URL };
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(contractCode, sandbox);
+    const fichaBundle = sandbox.HhrCenterBundleContract?.bundles?.['ficha-view'];
+    deferredFichaJs = [...(fichaBundle?.files || [])];
+    deferredFichaCss = [...(fichaBundle?.css || [])];
+  } catch {}
+  const allCss = [...new Set([...(entry.css || []), ...deferredFichaCss])];
+  const allJs = [...new Set([...(entry.js || []), ...deferredFichaJs])];
+  const styles = allCss.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name)));
   if (!styles.some(name => fileName(name) === 'clinical-checklist.css')) {
     try {
       await source('clinico/clinical-checklist.css');
@@ -34,7 +51,7 @@ export async function fichaAssets(revision) {
     source, version:manifest.version,
     styles,
     // Shared utilities, Eloísa map, and observer hub first, in manifest order.
-    scripts:entry.js.filter(name => /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
+    scripts:allJs.filter(name => /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
       .test(fileName(name))),
   };
 }

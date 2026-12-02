@@ -61,6 +61,25 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       files: ['entrega-enfermeria/nursing-handoff-dialog.css'],
     });
     expect(scriptCalls[3].files).toEqual(['entrega-enfermeria/nursing-handoff-dialog.js']);
+
+    const worklist = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'worklist' }, sender);
+    expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 3 });
+    expect(scriptCalls[4].files).toEqual([
+      'listas/hhr-worklist-drawer.js',
+      'listas/worklist-return-navigation.js',
+      'listas/hhr-native-worklist-presentation.js',
+    ]);
+
+    // Concurrent calls for the same tab + route bundle coalesce into a single CSS + JS injection.
+    const [fichaA, fichaB] = await Promise.all([
+      worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
+      worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
+    ]);
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 36 });
+    expect(fichaB).toEqual(fichaA);
+    expect(cssCalls).toHaveLength(3);
+    expect((cssCalls[2].files as string[])).toHaveLength(18);
+    expect(scriptCalls).toHaveLength(6);
   });
 
   it('rejects unknown bundle names and unauthorized origins fail-closed', async () => {

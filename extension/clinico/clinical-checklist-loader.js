@@ -27,8 +27,11 @@
     }
     if (loading) return loading;
     const type = globalThis.HhrRayenMessageContract?.types?.LOAD_CENTER_BUNDLE || 'RAYEN_LOAD_CENTER_BUNDLE';
-    loading = chrome.runtime
-      .sendMessage({ type, bundle: 'checklists' })
+    const readyDeps = globalThis.HhrChecklistBraden
+      ? Promise.resolve({ ok: true })
+      : chrome.runtime.sendMessage({ type, bundle: 'ficha-view' });
+    loading = readyDeps
+      .then(() => chrome.runtime.sendMessage({ type, bundle: 'checklists' }))
       .then(result => {
         const ok = Boolean(result?.ok && globalThis.hhrClinicalChecklistDialogInstalled);
         if (ok) stop();

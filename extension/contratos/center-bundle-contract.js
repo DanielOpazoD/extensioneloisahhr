@@ -62,6 +62,72 @@
     'entrega-enfermeria/nursing-handoff-dialog.css',
   ]);
 
+  const worklistFiles = Object.freeze([
+    'listas/hhr-worklist-drawer.js',
+    'listas/worklist-return-navigation.js',
+    'listas/hhr-native-worklist-presentation.js',
+  ]);
+
+  const fichaViewFiles = Object.freeze([
+    'ficha/hhr-history-date-navigation.js',
+    'ficha/hhr-ficha-order-details.js',
+    'ficha/hhr-ficha-validator.js',
+    'ficha/hhr-ficha-reading-surfaces.js',
+    'ficha/hhr-ficha-vital-strip.js',
+    'ficha/hhr-ficha-summary-density.js',
+    'ficha/hhr-ficha-professional-name.js',
+    'ficha/hhr-ficha-marks.js',
+    'ficha/hhr-ficha-news.js',
+    'ficha/hhr-ficha-folds.js',
+    'ficha/hhr-ficha-reading-labels.js',
+    'ficha/hhr-ficha-round-layout.js',
+    'ficha/hhr-ficha-care-plan.js',
+    'clinico/clinical-assessment-clock.js',
+    'clinico/clinical-checklist-note-format.js',
+    'clinico/clinical-checklist-braden-templates.js',
+    'clinico/clinical-checklist-braden.js',
+    'clinico/clinical-braden-notes.js',
+    'clinico/clinical-checklist-falls.js',
+    'ficha/hhr-ficha-evolution-reader.js',
+    'ficha/hhr-ficha-evolution-stack.js',
+    'ficha/hhr-ficha-evolution-authors.js',
+    'ficha/hhr-ficha-instruments.js',
+    'ficha/hhr-ficha-note-reader.js',
+    'ficha/hhr-ficha-patient-switcher.js',
+    'ficha/hhr-ficha-patient-bar.js',
+    'ficha/hhr-ficha-transitions.js',
+    'ficha/hhr-eloisa-sections.js',
+    'ficha/hhr-ficha-section-report.js',
+    'ficha/hhr-ficha-discharge.js',
+    'ficha/hhr-ficha-summary-actions.js',
+    'ficha/hhr-ficha-daily-reports.js',
+    'ficha/hhr-native-ficha-presentation.js',
+    'clinico/clinical-checklist-evolution.js',
+    'ficha/hhr-ficha-dialogs.js',
+    'ficha/hhr-ficha-drafts.js',
+  ]);
+
+  const fichaViewCss = Object.freeze([
+    'ficha/hhr-ficha-history.css',
+    'ficha/hhr-ficha-care-plan.css',
+    'ficha/hhr-ficha-patient-switcher.css',
+    'ficha/hhr-ficha-patient-bar.css',
+    'ficha/hhr-ficha-order-details.css',
+    'ficha/hhr-ficha-table-axes.css',
+    'ficha/hhr-ficha-reading-labels.css',
+    'ficha/hhr-ficha-dialogs.css',
+    'ficha/hhr-ficha-discharge.css',
+    'ficha/hhr-ficha-summary-actions.css',
+    'ficha/hhr-ficha-daily-reports.css',
+    'ficha/hhr-ficha-round-layout.css',
+    'ficha/hhr-ficha-evolution-authors.css',
+    'ficha/hhr-ficha-evolution-stack.css',
+    'ficha/hhr-ficha-reading-flow.css',
+    'ficha/hhr-ficha-instruments.css',
+    'ficha/hhr-ficha-folds.css',
+    'ficha/hhr-ficha-transitions.css',
+  ]);
+
   const emptyCss = Object.freeze([]);
 
   const isCenterLoaded = (scope = root) => Boolean(
@@ -95,6 +161,22 @@
       files: nursingHandoffFiles,
       css: nursingHandoffCss,
       isLoaded: (scope = root) => Boolean(scope && scope.__hhrNursingHandoffMounted),
+    }),
+    worklist: Object.freeze({
+      files: worklistFiles,
+      css: emptyCss,
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrNativeWorklistPresentation),
+    }),
+    'ficha-view': Object.freeze({
+      files: fichaViewFiles,
+      css: fichaViewCss,
+      isLoaded: (scope = root) => Boolean(
+        scope &&
+          scope.HhrNativeFichaPresentation &&
+          scope.HhrHistoryDateNavigation &&
+          scope.HhrFichaInstruments &&
+          scope.HhrFichaDialogs
+      ),
     }),
   });
 

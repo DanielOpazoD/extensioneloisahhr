@@ -58,14 +58,9 @@
     });
     const readEvolutionNotes = (encId, lookbackDays) =>
       sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays });
-    const evolutions = globalThis.HhrFichaInstruments.createPresentation(readEvolutionNotes);
-    const nativePresentation = globalThis.HhrNativeFichaPresentation?.create();
     // Ejecución de cuidados as Eloísa lays it out, in the type of the view: ficha/hhr-care-execution.js.
     const careExecution = globalThis.HhrCareExecution.create();
     const viewSwitch = globalThis.HhrViewSwitch.mount();
-    const patientSwitcher = globalThis.HhrFichaPatientSwitcher?.create({
-      readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
-    });
     // «Eloísa original» (centro/hhr-view-switch.js) leaves the lists as Eloísa draws them.
     const createWorklistPresentation = () => globalThis.HhrNativeWorklistPresentation?.create({
       returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
@@ -73,6 +68,9 @@
       fetchDailyBirths: () => chrome.runtime.sendMessage({ type: runtimeMessages.DAILY_BIRTHS }),
     });
     let worklistPresentation = createWorklistPresentation();
+    let worklistBundlePromise = null;
+    let fichaView = null;
+    let fichaViewPromise = null;
 
     const BUTTON_ID = 'hhr-prescription-print-button';
     const INDICATIONS_BUTTON_ID = 'hhr-indications-print-button';
@@ -124,13 +122,6 @@
       setRouteChangeState,
       createFeedbackModal,
     } = primitives;
-
-    const historyNavigation = globalThis.HhrHistoryDateNavigation?.create({
-      onNoveltyUnavailable: () => showPageNotice(
-        'No se encontró una publicación médica en el historial cargado.',
-        { title: 'Historial' }
-      ),
-    });
 
     // The compact view reports unrecognized Eloísa views once per patient/view.
     const unrecognizedViews = { 'Resumen': 'el Resumen', 'Plan de tratamiento': 'el Plan de tratamiento' };
@@ -329,7 +320,50 @@
         view: globalThis.HhrRequestForms?.buildPatientView(patient, patient.formattedRun) || null,
       };
     };
-    globalThis.HhrFichaPatientBar?.useHeader(fetchPatientHeaderView, sendMessage);
+    const initFichaView = () => {
+      if (fichaView || !centerBundleContract.getBundle('ficha-view')?.isLoaded(globalThis)) return fichaView;
+      fichaView = {
+        evolutions: globalThis.HhrFichaInstruments?.createPresentation(readEvolutionNotes),
+        nativePresentation: globalThis.HhrNativeFichaPresentation?.create(),
+        patientSwitcher: globalThis.HhrFichaPatientSwitcher?.create({
+          readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
+        }),
+        historyNavigation: globalThis.HhrHistoryDateNavigation?.create({
+          onNoveltyUnavailable: () => showPageNotice(
+            'No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }
+          ),
+        }),
+      };
+      globalThis.HhrFichaPatientBar?.useHeader(fetchPatientHeaderView, sendMessage);
+      return fichaView;
+    };
+    const loadDeferredRoute = (bundle, getPromise, setPromise, onReady) => {
+      let promise = getPromise();
+      if (!promise) {
+        promise = sendMessage({ type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle })
+          .then(result => {
+            const ready = result?.ok ? onReady() : null;
+            if (ready && active && uiLifecycle.owns()) scheduleEnsureButton();
+            return ready;
+          })
+          .catch(() => null)
+          .finally(() => setPromise(null));
+        setPromise(promise);
+      }
+      return promise;
+    };
+    const ensureFichaView = () => (fichaView || initFichaView()
+      ? Promise.resolve(fichaView)
+      : loadDeferredRoute('ficha-view', () => fichaViewPromise, p => { fichaViewPromise = p; }, initFichaView));
+    const ensureWorklistBundle = () => {
+      if (fichaTheme === 'off') return Promise.resolve(null);
+      if (worklistPresentation) return Promise.resolve(worklistPresentation);
+      if (globalThis.HhrNativeWorklistPresentation) return Promise.resolve(worklistPresentation = createWorklistPresentation());
+      return loadDeferredRoute('worklist', () => worklistBundlePromise, p => { worklistBundlePromise = p; },
+        () => (fichaTheme !== 'off' && globalThis.HhrNativeWorklistPresentation
+          ? (worklistPresentation ||= createWorklistPresentation()) : null));
+    };
+    initFichaView();
 
     // Lazy Centro HHR initialization: ~310 KB of modal workflows + 64 KB CSS stay unloaded until first click.
     let centerBundle = null;
@@ -523,7 +557,7 @@
       refreshOperationsConnectionBadge,
       getLatestHealthPushReport: () => latestHealthPushReport,
       isActive: () => active,
-      isWorklistPath: pathname => Boolean(worklistPresentation?.isWorklist(pathname)),
+      isWorklistPath: pathname => globalThis.HhrEloisaMap.isWorklist(pathname),
       isLabAvailable: () => Boolean(globalThis.HhrLabViewer || runtimeMessages.LOAD_CENTER_BUNDLE),
     });
     const { ensureOperationsBar, updateOperationsBarPosition } = operationsBarRuntime;
@@ -553,10 +587,17 @@
         }
       }
       const encId = helper.resolveEncounterId(window.location.href);
-      if (fichaTheme !== null) nativePresentation?.refresh(encId, fichaTheme);
-      historyNavigation?.refresh(encId);
-      evolutions.refresh(encId, fichaTheme, page);
-      patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
+      if (encId && !fichaView) void ensureFichaView();
+      if (fichaView) {
+        if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme);
+        fichaView.historyNavigation?.refresh(encId);
+        fichaView.evolutions.refresh(encId, fichaTheme, page);
+        fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
+      }
+      const onWorklist = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
+      if ((onWorklist || document.querySelector('.MuiDrawer-anchorLeft')) && fichaTheme !== 'off' && !worklistPresentation) {
+        void ensureWorklistBundle();
+      }
       worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
       careExecution.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
       resized = false;
@@ -630,7 +671,8 @@
     const stopTheme = globalThis.HhrFichaThemes.observe(theme => {
       fichaTheme = theme;
       if (theme === 'off') { worklistPresentation?.dispose(); worklistPresentation = null; }
-      else worklistPresentation ||= createWorklistPresentation();
+      else if (globalThis.HhrNativeWorklistPresentation) worklistPresentation ||= createWorklistPresentation();
+      else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
       const root = document.getElementById(MODAL_ID);
       if (root) {
         root.dataset.fichaTheme = theme;
@@ -647,9 +689,13 @@
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
         return;
       }
+      if (!worklistPresentation && fichaTheme !== 'off' &&
+          (globalThis.HhrEloisaMap.isWorklist(pathname) || document.querySelector('.MuiDrawer-anchorLeft'))) {
+        void ensureWorklistBundle();
+      }
       worklistPresentation?.refresh(pathname, records);
       const bar = document.getElementById(OPERATIONS_BAR_ID);
-      if (bar && (worklistPresentation?.isWorklist(pathname) || bar.hasAttribute('data-hhr-ops-awaiting-layout'))) {
+      if (bar && (globalThis.HhrEloisaMap.isWorklist(pathname) || bar.hasAttribute('data-hhr-ops-awaiting-layout'))) {
         updateOperationsBarPosition(bar);
       }
       if (records.some(record => {
@@ -718,10 +764,10 @@
         },
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime.dispose(), stopTheme, () => textObserver.disconnect(),
-        () => evolutions.dispose(superseded),
+        () => fichaView?.evolutions.dispose(superseded),
         ...(superseded ? [] : [
-          () => patientSwitcher?.clear(), () => historyNavigation?.dispose(),
-          () => viewSwitch.dispose(), () => nativePresentation?.dispose(),
+          () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
+          () => viewSwitch.dispose(), () => fichaView?.nativePresentation.dispose(),
           () => careExecution.clear(), () => worklistPresentation?.dispose(),
         ]),
         () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
@@ -735,6 +781,8 @@
     const runtime = { dispose: () => dispose() };
     const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
     globalThis.__hhrPrescriptionPrintRuntime = runtime;
+    if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
+    else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
     scheduleEnsureButton();
     [400, 1500].forEach(delay => window.setTimeout(() => {
       if (active && uiLifecycle.owns()) {
