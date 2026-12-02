@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.342
+
+- Tercera ola de carga diferida por ruta en Ficha Médico (`contratos/center-bundle-contract.js` + `contenido/content-prescription-print.js`, sin agregar archivos ni permisos nuevos):
+  - **`worklist`** (`listas/hhr-worklist-drawer.js`, `worklist-return-navigation.js`, `hhr-native-worklist-presentation.js`, ~61 KB JS): cargado solo en rutas de lista de trabajo o al abrir el cajón lateral `.MuiDrawer-anchorLeft`.
+  - **`ficha-view`** (36 módulos JS + 18 hojas CSS exclusivas de ficha clínica, ~427 KB JS + ~188 KB CSS): cargado solo al abrir una ficha clínica (`resolveEncounterId`), manteniendo `hhr-ficha-reminders`, avisos y `hhr-care-execution` disponibles en toda Eloísa.
+- Reduce el peso inicial eager de Ficha Médico `document_idle` de **752,7 KB a 264,8 KB de JS** (`73 → 34` scripts, **-64,8 %**; **-78,5 %** acumulado desde `1.229 KB`) y de **266,1 KB a 77,9 KB de CSS** (`25 → 7` hojas, **-70,7 %**).
+- Coalesce de cargas concurrentes por `(tabId, frameId, bundle)` y manejo silencioso de pestañas cerradas o navegadas durante la inyección (`tab_uninjectable`) en `background.js`; orden garantizado `ficha-view → checklists` en `clinico/clinical-checklist-loader.js`.
+- Actualiza `scripts/check-load-order.mjs` (**29 mundos**), `scripts/ficha-capture-harness.mjs` y las pruebas de paquetes diferidos.
+
 ## 0.48.341
 
 - Blinda los hooks `MAIN` sobre React/Webpack de Eloísa para que un error o cambio de estructura jamás tumbe la página clínica («Oops, algo salió mal.»):

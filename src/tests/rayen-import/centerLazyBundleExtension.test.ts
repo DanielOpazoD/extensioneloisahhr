@@ -92,11 +92,15 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     );
     const fichaIdle = fichaEntry?.js || [];
     const fichaIdleCss = fichaEntry?.css || [];
-    expect(Object.keys(api.bundles).sort()).toEqual(['center', 'checklists', 'nursing-handoff', 'templates']);
+    expect(Object.keys(api.bundles).sort()).toEqual([
+      'center', 'checklists', 'ficha-view', 'nursing-handoff', 'templates', 'worklist',
+    ]);
     expect(api.getBundle()).toBe(api.bundles.center);
     expect(api.getBundle('templates')).toBe(api.bundles.templates);
     expect(api.getBundle('checklists')).toBe(api.bundles.checklists);
     expect(api.getBundle('nursing-handoff')).toBe(api.bundles['nursing-handoff']);
+    expect(api.getBundle('worklist')).toBe(api.bundles.worklist);
+    expect(api.getBundle('ficha-view')).toBe(api.bundles['ficha-view']);
     expect(api.getBundle('unknown-bundle')).toBeNull();
     expect(api.getBundle('__proto__')).toBeNull();
 
@@ -116,6 +120,15 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.bundles.checklists.isLoaded({ hhrClinicalChecklistDialogInstalled: true })).toBe(true);
     expect(api.bundles['nursing-handoff'].isLoaded({})).toBe(false);
     expect(api.bundles['nursing-handoff'].isLoaded({ __hhrNursingHandoffMounted: true })).toBe(true);
+    expect(api.bundles.worklist.isLoaded({})).toBe(false);
+    expect(api.bundles.worklist.isLoaded({ HhrNativeWorklistPresentation: {} })).toBe(true);
+    expect(api.bundles['ficha-view'].isLoaded({})).toBe(false);
+    expect(api.bundles['ficha-view'].isLoaded({
+      HhrNativeFichaPresentation: {},
+      HhrHistoryDateNavigation: {},
+      HhrFichaInstruments: {},
+      HhrFichaDialogs: {},
+    })).toBe(true);
   });
 
   it('renders notices, confirmations, patient filters, and async-styled feedback modals without eager center CSS', async () => {

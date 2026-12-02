@@ -118,12 +118,14 @@ vm.runInNewContext(await source('contratos/center-bundle-contract.js'), centerBu
 const fichaIsolated = worlds.find(world => world.name === 'ISOLATED · https://fichamedico.rayensalud.cl/*');
 const deferredBundles = centerBundleSandbox.HhrCenterBundleContract?.bundles || {};
 if (fichaIsolated) {
+  const fichaViewFiles = deferredBundles['ficha-view']?.files || [];
   for (const [bundleName, bundle] of Object.entries(deferredBundles)) {
     const lazyFiles = bundle?.files || [];
     if (lazyFiles.length) {
+      const prereqs = bundleName === 'checklists' ? fichaViewFiles : [];
       worlds.push({
         name: `diferido (${bundleName}) · https://fichamedico.rayensalud.cl/*`,
-        files: [...fichaIsolated.files, ...lazyFiles],
+        files: [...fichaIsolated.files, ...prereqs, ...lazyFiles],
       });
     }
   }

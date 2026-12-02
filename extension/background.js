@@ -713,6 +713,7 @@ const evolutionNotes = self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
 });
+const pendingBundleLoads = new Map();
 const handleLoadCenterBundle = async (message, sender) => {
   const contract = self.HhrCenterBundleContract;
   const tabId = sender?.tab?.id;
@@ -723,15 +724,26 @@ const handleLoadCenterBundle = async (message, sender) => {
   const bundleName = typeof message?.bundle === 'string' && message.bundle.trim() ? message.bundle.trim() : 'center';
   const bundle = contract.getBundle(bundleName);
   if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
+  const frameId = Number.isInteger(sender?.frameId) ? sender.frameId : 0;
   const target = Number.isInteger(sender?.frameId) ? { tabId, frameIds: [sender.frameId] } : { tabId };
-  try {
-    if (bundle.css.length) await chrome.scripting.insertCSS({ target, files: [...bundle.css] });
-    await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...bundle.files] });
-    return { ok: true, bundle: bundleName, count: bundle.files.length };
-  } catch (error) {
-    extensionDiagnosticTracker.recordDegradation('lazy_bundle_failed');
-    throw error;
-  }
+  const key = `${tabId}:${frameId}:${bundleName}`;
+  if (pendingBundleLoads.has(key)) return pendingBundleLoads.get(key);
+  const task = (async () => {
+    try {
+      if (bundle.css.length) await chrome.scripting.insertCSS({ target, files: [...bundle.css] });
+      await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...bundle.files] });
+      return { ok: true, bundle: bundleName, count: bundle.files.length };
+    } catch (error) {
+      const msg = String(error?.message || error || '');
+      if (/no tab with id|tab was closed|frame was removed|showing error page|cannot access contents/i.test(msg)) {
+        return { ok: false, reason: 'tab_uninjectable' };
+      }
+      extensionDiagnosticTracker.recordDegradation('lazy_bundle_failed');
+      return { ok: false, error: 'No se pudo cargar el paquete solicitado.' };
+    }
+  })().finally(() => { if (pendingBundleLoads.get(key) === task) pendingBundleLoads.delete(key); });
+  pendingBundleLoads.set(key, task);
+  return task;
 };
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
