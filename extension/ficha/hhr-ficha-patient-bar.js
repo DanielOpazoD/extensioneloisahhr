@@ -21,9 +21,31 @@
   const valueOf = span => String(span?.textContent || '').replace(/^\s*:\s*/, '').trim();
   const unit = (number, singular, plural) => number + ' ' + (number === 1 ? singular : plural);
 
+  function ageFromBirthDate(birthDate, now = new Date()) {
+    const birth = clock?.birthDayOf(birthDate);
+    if (!birth) return '';
+    const today = clock.calendarDay(clock.hospitalDateTimeNow(now).date);
+    if (!today || birth > today) return '';
+    const elapsed = Math.floor((today - birth) / 86400000);
+    if (elapsed < 30) return unit(elapsed, 'día', 'días');
+    let years = today.getUTCFullYear() - birth.getUTCFullYear();
+    let months = today.getUTCMonth() - birth.getUTCMonth();
+    let days = today.getUTCDate() - birth.getUTCDate();
+    if (days < 0) {
+      months -= 1;
+      const prevMonthDays = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0)).getUTCDate();
+      days += prevMonthDays;
+    }
+    if (months < 0) { years -= 1; months += 12; }
+    if (years >= 4) return unit(years, 'año', 'años');
+    if (years > 0) return months > 0 ? unit(years, 'año', 'años') + ', ' + unit(months, 'mes', 'meses') : unit(years, 'año', 'años');
+    return days > 0 ? unit(months, 'mes', 'meses') + ', ' + unit(days, 'día', 'días') : unit(months, 'mes', 'meses');
+  }
+
   function formatAge(text, birthDate, now = new Date()) {
     const original = String(text || '').replace(/\s+/g, ' ').trim();
     const matched = plain(original).match(/^(?:(\d+) anos?(?:,? )?)?(?:(\d+) mes(?:es)?(?:,? )?)?(?:(\d+) dias?)?$/);
+    if (!original && birthDate) return ageFromBirthDate(birthDate, now);
     if (!Number(matched?.[1])) {
       const birth = clock?.birthDayOf(birthDate);
       const elapsed = birth ? (clock.calendarDay(clock.hospitalDateTimeNow(now).date) - birth) / 86400000 : null;
@@ -54,6 +76,31 @@
   // How many documents the Gestor documental holds for the patient (owner, 30-11-2026), a number on its folder: read
   // once per episode, and again when its window closes, where one may have been added. Only the number is read.
   let age = '', bed = '', lastOn = false, readHeader = null, ageFor = null, readCount = null, documents = 0, recount = false;
+  let headerHint = null;
+  function applyHeaderHint(data, { silent = false } = {}) {
+    if (!data || typeof data !== 'object') return false;
+    const encId = String(data.encId || '');
+    if (!/^[1-9]\d{0,15}$/.test(encId)) return false;
+    const nextBed = typeof data.bed === 'string' ? data.bed.trim().slice(0, 24) : '';
+    const nextBirth = typeof data.birthDate === 'string' ? data.birthDate.trim().slice(0, 32) : '';
+    const est = Number(data.estimatedAge);
+    const estUnit = typeof data.ageUnit === 'string' ? data.ageUnit.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+    const fallbackText = Number.isFinite(est) && est > 0 && estUnit && !/^0+$/.test(estUnit) ? est + ' ' + estUnit : '';
+    const nextAge = formatAge('', nextBirth) || formatAge(fallbackText);
+    if (!nextAge && !nextBed) return false;
+    headerHint = { encId, age: nextAge, bed: nextBed };
+    if (!silent && episodeOf(location.pathname) === encId) {
+      if (nextBed) bed = nextBed;
+      if (nextAge) age = nextAge;
+      if (lastOn) refresh(true);
+    }
+    return true;
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    if (event.data?.type === 'HHR_PATIENT_HEADER_HINT') applyHeaderHint(event.data);
+  });
+
   function readDetails(on) {
     const encounter = on ? episodeOf(location.pathname) : null;
     const dialog = Boolean(document.querySelector('[role="dialog"]'));
@@ -62,15 +109,25 @@
     ageFor = encounter; recount = false;
     if (!again) { age = ''; bed = ''; documents = 0; }
     if (!encounter) return;
+    if (!again && (!headerHint || headerHint.encId !== encounter)) {
+      const buffered = globalThis.HhrFichaLoadingStage?.live?.latestHeaderHint?.();
+      if (buffered?.encId === encounter) applyHeaderHint(buffered, { silent: true });
+    }
     const ask = (reader, use) => typeof reader === 'function' && Promise.resolve(reader(encounter))
       .then(result => {
         if (ageFor === encounter && episodeOf(location) === encounter && result && !result.error && result.ok !== false) use(result);
       }).catch(() => {});
-    if (!again) ask(readHeader, ({patient}) => {
-      bed = String(patient?.bed || '').trim();
-      age = formatAge(patient?.age, patient?.birthDate);
-      refresh(lastOn);
-    });
+    const hintMatches = !again && headerHint && headerHint.encId === encounter && Boolean(headerHint.age);
+    if (hintMatches) {
+      bed = headerHint.bed;
+      age = headerHint.age;
+    } else if (!again) {
+      ask(readHeader, ({patient}) => {
+        bed = String(patient?.bed || '').trim();
+        age = formatAge(patient?.age, patient?.birthDate);
+        refresh(lastOn);
+      });
+    }
     ask(readCount, result => { const next = Number(result.count) || 0; if (next !== documents) { documents = next; refresh(lastOn); } });
   }
 
@@ -154,6 +211,7 @@
     readHeader = header;
     readCount = typeof send === 'function' && type ? encId => send({ type, encId, operation: 'count' }) : null;
     ageFor = null;
+    if (!header) headerHint = null;
   };
   // Opening the Gestor documental: its count is read again once its window is gone.
   document.addEventListener('click', event => { if (event.target.closest?.('[data-hhr-bar-tool="documents"]')) recount = true; }, true);

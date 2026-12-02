@@ -105,4 +105,38 @@ it('acorta la edad de la cabecera en los cortes de paciente pediátrico y recié
   expect(formatAge('0 años, 1 mes, 0 días', '2026-02-05', new Date('2026-03-06T02:00:00Z'))).toBe('28 días');
   expect(formatAge('0 años, 1 mes, -2 días', '2026-01-31', new Date('2026-03-01T13:00:00Z'))).toBe('29 días');
   expect(formatAge('0 años, 1 mes, 2 días', '2026-02-05', new Date('2026-03-07T13:00:00Z'))).toBe('1 mes, 2 días');
+  // Sin texto de edad, calcula directo desde birthDate con los mismos cortes DEC-055.
+  expect(formatAge('', '2026-02-15', new Date('2026-03-01T13:00:00Z'))).toBe('14 días');
+  expect(formatAge('', '2025-10-05', new Date('2026-03-07T13:00:00Z'))).toBe('5 meses, 2 días');
+  expect(formatAge('', '2024-01-05', new Date('2026-03-07T13:00:00Z'))).toBe('2 años, 2 meses');
+  expect(formatAge('', '1989-06-15', new Date('2026-12-02T13:00:00Z'))).toBe('37 años');
+});
+
+it('reutiliza la pista cosmética HHR_PATIENT_HEADER_HINT para edad y cama sin duplicar readHeader', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-02T14:00:00Z'), toFake: ['Date'] });
+  document.body.innerHTML = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI H2C1') + '</div>' +
+    '<button aria-label="Gestor documental"><svg></svg></button></div></div></header>';
+  history.replaceState(null, '', '/dashboard/encounter-list/88');
+  const readHeader = vi.fn(async () => ({ patient: { age: '99 años', bed: 'FALLBACK' } }));
+  const send = vi.fn(async () => ({ ok: true, count: 2 }));
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.useHeader(readHeader, send);
+
+  window.dispatchEvent(new MessageEvent('message', {
+    source: window,
+    origin: window.location.origin,
+    data: { type: 'HHR_PATIENT_HEADER_HINT', encId: '88', bed: 'H2C1', birthDate: '1989-06-15', estimatedAge: 37, ageUnit: 'años' },
+  }));
+  bar.refresh(true);
+
+  expect(document.querySelector('p.MuiTypography-root').getAttribute('data-hhr-bar-age')).toBe('(37 años)');
+  expect(document.querySelector('[data-hhr-bar-field="location"]').dataset.hhrBedCaption).toBe('Cama: H2C1');
+  expect(readHeader).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-bar-tool="documents"]').getAttribute('data-hhr-bar-count')).toBe('2'));
+
+  bar.clear();
+  bar.useHeader(null);
+  history.replaceState(null, '', '/');
 });

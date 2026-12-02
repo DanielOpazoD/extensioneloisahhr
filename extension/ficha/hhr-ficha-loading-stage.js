@@ -71,6 +71,8 @@
     win = globalThis,
     map = globalThis.HhrEloisaMap,
     themes = globalThis.HhrFichaThemes,
+    chromeApi = globalThis.chrome,
+    runtimeMessages = globalThis.HhrRayenMessageContract?.types,
     now = () => Date.now(),
   } = {}) {
     const root = doc.documentElement;
@@ -83,10 +85,30 @@
     let sawNativeLoader = false;
     let sawRoundArriving = false;
     let fromRouteChange = false;
+    let fichaBundleRequested = false;
+    let latestHint = null;
     let graceTimer = 0;
     let capTimer = 0;
     let observer = null;
     let markedSplashes = new Set();
+
+    const warmFichaBundle = () => {
+      if (disposed || fichaBundleRequested || win.HhrNativeFichaPresentation) return false;
+      if (themes?.cached?.() === 'off') return false;
+      const loadType = runtimeMessages?.LOAD_CENTER_BUNDLE;
+      const send = chromeApi?.runtime?.sendMessage;
+      if (!loadType || typeof send !== 'function') return false;
+      fichaBundleRequested = true;
+      try {
+        Promise.resolve(send.call(chromeApi.runtime, { type: loadType, bundle: 'ficha-view' }))
+          .then(result => { if (result && result.ok === false) fichaBundleRequested = false; })
+          .catch(() => { fichaBundleRequested = false; });
+        return true;
+      } catch {
+        fichaBundleRequested = false;
+        return false;
+      }
+    };
 
     const currentEpisodeKey = () => {
       const path = win.location?.pathname || '';
@@ -239,6 +261,7 @@
     const start = ({ force = false, routeChange = false } = {}) => {
       if (disposed) return false;
       const key = currentEpisodeKey();
+      if (key) warmFichaBundle();
       if (!key || !isCompactActive({ allowCached: routeChange })) {
         if (active) finish({ remember: false });
         return false;
@@ -275,6 +298,7 @@
       const key = currentEpisodeKey();
       if (!key) {
         completedEpisode = '';
+        latestHint = null;
         if (active) finish({ remember: false });
         return;
       }
@@ -284,16 +308,41 @@
       }
     };
 
+    const onPointerDown = event => {
+      if (disposed || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target?.closest?.('a[href]');
+      if (!link) return;
+      if (map?.chartDestination?.(link.getAttribute('href') || '')) warmFichaBundle();
+    };
+
+    const onWindowMessage = event => {
+      if (disposed || event.source !== win || event.origin !== win.location?.origin) return;
+      const data = event.data;
+      if (data?.type !== 'HHR_PATIENT_HEADER_HINT' || !/^[1-9]\d{0,15}$/.test(String(data.encId || ''))) return;
+      latestHint = {
+        encId: String(data.encId),
+        bed: typeof data.bed === 'string' ? data.bed.trim().slice(0, 24) : '',
+        birthDate: typeof data.birthDate === 'string' ? data.birthDate.trim().slice(0, 32) : '',
+        estimatedAge: Number.isFinite(Number(data.estimatedAge)) ? Number(data.estimatedAge) : null,
+        ageUnit: typeof data.ageUnit === 'string' ? data.ageUnit.trim().slice(0, 24) : '',
+      };
+    };
+
     const onReady = () => { if (active) sync(); };
     doc.addEventListener('DOMContentLoaded', onReady);
+    doc.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+    win.addEventListener('message', onWindowMessage);
     win.addEventListener('hhr:fichamedico-locationchange', onRouteChange);
     win.addEventListener('popstate', onRouteChange);
     win.addEventListener('hashchange', onRouteChange);
 
     const dispose = () => {
       disposed = true;
+      latestHint = null;
       finish({ remember: false });
       doc.removeEventListener('DOMContentLoaded', onReady);
+      doc.removeEventListener('pointerdown', onPointerDown, true);
+      win.removeEventListener('message', onWindowMessage);
       win.removeEventListener('hhr:fichamedico-locationchange', onRouteChange);
       win.removeEventListener('popstate', onRouteChange);
       win.removeEventListener('hashchange', onRouteChange);
@@ -302,6 +351,8 @@
     return Object.freeze({
       start,
       sync,
+      warmFichaBundle,
+      latestHeaderHint: () => latestHint,
       dispose,
       isActive: () => active,
     });

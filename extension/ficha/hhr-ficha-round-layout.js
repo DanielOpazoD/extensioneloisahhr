@@ -320,29 +320,33 @@
   function create() {
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
     let arrival = null;
+    function settleArrival() {
+      if (!arrival || arrival.done) return;
+      if (arrival.timer) { clearTimeout(arrival.timer); arrival.timer = 0; }
+      const held = arrival.round;
+      const loading = Boolean(held.querySelector(LOADING));
+      const shape = loading + ' ' + held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
+      const now = Date.now();
+      if (shape !== arrival.shape) { arrival.shape = shape; arrival.still = now; }
+      const capLeft = ARRIVAL_MOST - (now - arrival.since);
+      const stillLeft = STILL - (now - arrival.still);
+      if ((!loading && stillLeft <= 0) || capLeft <= 0) {
+        arrival.done = true;
+        held.removeAttribute(ARRIVING);
+        return;
+      }
+      const nextWait = loading ? Math.min(200, capLeft) : Math.max(16, Math.min(stillLeft, capLeft));
+      arrival.timer = setTimeout(settleArrival, nextWait);
+    }
     function arrive(round) {
       if (!round || arrival?.round !== round || arrival.page !== location.pathname) {
         if (arrival) { clearTimeout(arrival.timer); arrival.round.removeAttribute(ARRIVING); }
         // Only a ficha that opens loading waits: one already drawn (a return, another tab) is shown as it is.
-        arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!round.querySelector(LOADING) } : null;
+        arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!round.querySelector(LOADING), timer:0 } : null;
         if (!arrival || arrival.done) return;
         round.setAttribute(ARRIVING, '');
       }
-      if (arrival.done || arrival.timer) return;
-      const look = () => {
-        const held = arrival.round;
-        const loading = Boolean(held.querySelector(LOADING));
-        const shape = loading + ' ' + held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
-        const now = Date.now();
-        if (shape !== arrival.shape) { arrival.shape = shape; arrival.still = now; }
-        if ((!loading && now - arrival.still >= STILL) || now - arrival.since >= ARRIVAL_MOST) {
-          arrival.done = true;
-          held.removeAttribute(ARRIVING);
-          return;
-        }
-        arrival.timer = setTimeout(look, 60);
-      };
-      look();
+      if (!arrival.done) settleArrival();
     }
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     // Updating margins does not resize the observed border boxes. Repack before paint.
@@ -465,6 +469,7 @@
         x += box.width; line = Math.max(line, box.height);
       }
       set(frame, '--hhr-round-under', hasSigns ? signs.getBoundingClientRect().height + gap + 'px' : '0px');
+      if (arrival && !arrival.done) settleArrival();
     }
     function resetColumns() {
       if (pending) cancelAnimationFrame(pending);

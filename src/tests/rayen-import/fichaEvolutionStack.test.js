@@ -6,7 +6,9 @@ import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
+import '../../../extension/ficha/hhr-ficha-evolution-authors.js';
 import '../../../extension/ficha/hhr-ficha-evolution-stack.js';
+import '../../../extension/ficha/hhr-ficha-instruments.js';
 
 const stack = globalThis.HhrFichaEvolutionStack;
 const note = (id, day, time, role, author, text, extra = {}) => ({ id, instant: Date.parse(day.split('-').reverse().join('-') + 'T' + time), day, time, role, author, note: text, ...extra });
@@ -83,4 +85,36 @@ it('una lectura fallida no dibuja nada', async () => {
   await new Promise(resolve => setTimeout(resolve, 0));
   view.refresh('7');
   expect(document.querySelector('[data-hhr-evo-stack]')).toBeNull();
+});
+
+it('precalienta las evoluciones de 14 días al sincronizar y reutiliza esa lectura entre pila e instrumentos', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-30T03:00:00Z'), toFake: ['Date'] });
+  history.replaceState(null, '', '/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader" data-hhr-update-label="hoy · 12:10 · Pedro Moreno"></span></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Evolución médica de hoy.</p></div></div></section></div>' +
+    '<section id="encounterFormEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Sin registros</p></div></div></section></main>';
+  const readNotes = vi.fn(async encId => ({ ok: true, encId, notes }));
+  const presentation = globalThis.HhrFichaInstruments.createPresentation(readNotes);
+  try {
+    // 1. warm('7') dispara exactamente una lectura de 14 días antes del pintado de la ficha.
+    presentation.warm('7');
+    await Promise.resolve();
+    expect(readNotes).toHaveBeenCalledTimes(1);
+    expect(readNotes).toHaveBeenCalledWith('7', 14);
+
+    // 2. refresh('7', 'compact', main) reutiliza la lectura precalentada para stack e instrumentos sin duplicar red.
+    presentation.refresh('7', 'compact', document.querySelector('main'));
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+    expect(readNotes).toHaveBeenCalledTimes(1);
+
+    // 3. Al cambiar de episodio invalida la ranura y lee fresco para el episodio 8.
+    history.replaceState(null, '', '/dashboard/encounter-list/8');
+    presentation.warm('8');
+    await Promise.resolve();
+    expect(readNotes).toHaveBeenCalledTimes(2);
+    expect(readNotes).toHaveBeenLastCalledWith('8', 14);
+  } finally {
+    presentation.dispose(false);
+  }
 });

@@ -222,4 +222,62 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       else delete document.readyState;
     }
   });
+
+  it('precalienta el bundle ficha-view en document_start y en pointerdown de enlaces de lista, y guarda la última pista cosmética', () => {
+    const sendMessage = vi.fn(async () => ({ ok: true }));
+    const runtimeMessages = { LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE' };
+
+    // En ruta de ficha con Compacto: solicita ficha-view de inmediato una sola vez.
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    stage = globalThis.HhrFichaLoadingStage.create({
+      themes: { cached: () => 'compact' },
+      chromeApi: { runtime: { sendMessage } },
+      runtimeMessages,
+    });
+    stage.start();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-view' });
+
+    // Guarda en memoria la pista cosmética recibida antes de que el bundle termine de inyectar.
+    window.dispatchEvent(new MessageEvent('message', {
+      source: window,
+      origin: window.location.origin,
+      data: { type: 'HHR_PATIENT_HEADER_HINT', encId: '42', bed: 'H1C1', birthDate: '1989-06-15', estimatedAge: 37, ageUnit: 'años' },
+    }));
+    expect(stage.latestHeaderHint()).toEqual({
+      encId: '42',
+      bed: 'H1C1',
+      birthDate: '1989-06-15',
+      estimatedAge: 37,
+      ageUnit: 'años',
+    });
+
+    // Al volver a lista de pacientes, limpia la pista y precalienta en pointerdown sobre enlace a ficha.
+    stage.dispose();
+    const sendOnList = vi.fn(async () => ({ ok: true }));
+    setPath('/dashboard/encounter-list');
+    document.body.innerHTML = '<main><a id="go-chart" href="/dashboard/encounter-list/77">Abrir</a></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({
+      themes: { cached: () => 'compact' },
+      chromeApi: { runtime: { sendMessage: sendOnList } },
+      runtimeMessages,
+    });
+    stage.start();
+    expect(sendOnList).not.toHaveBeenCalled();
+    document.getElementById('go-chart').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(sendOnList).toHaveBeenCalledTimes(1);
+    expect(sendOnList).toHaveBeenCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-view' });
+
+    // En Eloísa original ('off') nunca precalienta el bundle de ficha.
+    stage.dispose();
+    const sendOff = vi.fn(async () => ({ ok: true }));
+    setPath('/dashboard/encounter-list/77');
+    stage = globalThis.HhrFichaLoadingStage.create({
+      themes: { cached: () => 'off' },
+      chromeApi: { runtime: { sendMessage: sendOff } },
+      runtimeMessages,
+    });
+    stage.start();
+    expect(sendOff).not.toHaveBeenCalled();
+  });
 });
