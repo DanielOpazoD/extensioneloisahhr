@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.341
+
+- Blinda los hooks `MAIN` sobre React/Webpack de Eloísa para que un error o cambio de estructura jamás tumbe la página clínica («Oops, algo salió mal.»):
+  - En `listas/hhr-worklist-print-column.js`, envuelve `HhrSortedTable` en `HhrWorklistBoundary` con degradación automática a la tabla nativa sin modificar.
+  - En `listas/hhr-nursing-worklist.js`, envuelve `Worklists` en `WorklistBoundary` con fallback al layout nativo de Eloísa.
+  - En `listas/hhr-continuous-worklist-main.js` y `ficha/hhr-medication-units-main.js`, agrega `try/catch` fail-safe en los adaptadores JSX y verificación estructural de los módulos React/JSX de Webpack (degradando silenciosamente a Eloísa nativo ante deriva de IDs).
+- Incorpora un registro circular de degradaciones **estrictamente 0-PHI** (lista blanca de códigos técnicos + contador + marca temporal, persistido en `chrome.storage.session`) en `estado/extension-diagnostic-snapshot.js` y la ruta `RAYEN_REPORT_DEGRADATION`, visible al pulsar **«Copiar diagnóstico técnico»** en el popup.
+
 ## 0.48.340
 
 - Corrige el cierre inesperado («Oops, algo salió mal.» — `TypeError: Cannot read properties of undefined (reading 'map')` en `sectorRows` / `HhrSortedTable`) en la Lista de trabajo Médico cuando Eloísa renderiza la tabla en carga o sin un arreglo de filas: `listas/hhr-continuous-worklist-main.js` solo envuelve tablas efectivamente adaptadas con arreglo de filas y `listas/hhr-worklist-print-column.js` protege `HhrSortedTable`, `sectorRows`, `byStay` y `orderRows` ante entradas no-arreglo o filas incompletas.

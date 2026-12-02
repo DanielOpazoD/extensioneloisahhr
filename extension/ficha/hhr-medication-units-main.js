@@ -19,36 +19,53 @@
     return jsx('span', { children });
   }
 
+  const reportDegradation = code => {
+    const shared = globalThis.HhrWorklistPrintColumn?.reportDegradation;
+    if (typeof shared === 'function') { shared(code); return; }
+    try {
+      globalThis.window?.dispatchEvent?.(new CustomEvent('hhr-extension-degradation', { detail: { code } }));
+    } catch { /* Non-DOM contexts ignore event dispatch. */ }
+  };
+
   function runtime(id, native, require) {
     return { ...native, jsxs(type, props, ...rest) {
-      const cells = props?.children;
-      if (!Array.isArray(cells)) return native.jsxs(type, props, ...rest);
-      if (id === rowModule && props.hover && cells.length === 6) {
-        const stack = cells[1]?.props?.children;
-        const name = stack?.props?.children?.[0];
-        const dose = cells[2]?.props?.children;
-        if (name?.props?.variant === 'caption' && typeof name.props.children === 'string' &&
-            typeof dose?.props?.text === 'string' && Object.hasOwn(dose.props, 'requiresValidation')) {
-          const React = require(12115);
-          const clone = React.cloneElement;
-          const children = cells.slice();
-          const formatted = parts(native.jsx, name.props.children);
-          if (formatted !== name.props.children) {
-            const names = [clone(name, { children:formatted }), ...stack.props.children.slice(1)];
-            children[1] = clone(cells[1], { children:clone(stack, { children:names }) });
+      try {
+        const cells = props?.children;
+        if (!Array.isArray(cells)) return native.jsxs(type, props, ...rest);
+        if (id === rowModule && props.hover && cells.length === 6) {
+          const stack = cells[1]?.props?.children;
+          const name = stack?.props?.children?.[0];
+          const dose = cells[2]?.props?.children;
+          if (name?.props?.variant === 'caption' && typeof name.props.children === 'string' &&
+              typeof dose?.props?.text === 'string' && Object.hasOwn(dose.props, 'requiresValidation')) {
+            const React = require(12115);
+            if (typeof React?.cloneElement !== 'function' || typeof React?.createContext !== 'function') {
+              reportDegradation('webpack_drift');
+              return native.jsxs(type, props, ...rest);
+            }
+            const clone = React.cloneElement;
+            const children = cells.slice();
+            const formatted = parts(native.jsx, name.props.children);
+            if (formatted !== name.props.children) {
+              const names = [clone(name, { children:formatted }), ...stack.props.children.slice(1)];
+              children[1] = clone(cells[1], { children:clone(stack, { children:names }) });
+            }
+            context ||= React.createContext(false);
+            children[2] = clone(cells[2], { children:native.jsx(context.Provider, { value:true, children:dose }) });
+            props = { ...props, children };
           }
-          context ||= React.createContext(false);
-          children[2] = clone(cells[2], { children:native.jsx(context.Provider, { value:true, children:dose }) });
-          props = { ...props, children };
+        } else if (id === textModule && context && props.variant === 'caption' && typeof cells[0] === 'string') {
+          const text = cells[0];
+          if (text.search(token) >= 0) {
+            const value = native.jsx(context.Consumer, { children:active => active ? parts(native.jsx, text) : text }, 'units');
+            props = { ...props, children:[value, ...cells.slice(1)] };
+          }
         }
-      } else if (id === textModule && context && props.variant === 'caption' && typeof cells[0] === 'string') {
-        const text = cells[0];
-        if (text.search(token) >= 0) {
-          const value = native.jsx(context.Consumer, { children:active => active ? parts(native.jsx, text) : text }, 'units');
-          props = { ...props, children:[value, ...cells.slice(1)] };
-        }
+        return native.jsxs(type, props, ...rest);
+      } catch {
+        reportDegradation('medication_units_fallback');
+        return native.jsxs(type, props, ...rest);
       }
-      return native.jsxs(type, props, ...rest);
     } };
   }
 

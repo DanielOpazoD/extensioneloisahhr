@@ -18,6 +18,18 @@
     'source_unavailable',
     'unexpected',
   ]);
+  const ALLOWED_DEGRADATION_CODES = Object.freeze([
+    'worklist_jsx_fallback',
+    'worklist_sorted_fallback',
+    'worklist_nursing_fallback',
+    'medication_units_fallback',
+    'webpack_drift',
+    'lazy_bundle_failed',
+    'tab_uninjectable',
+  ]);
+  const ALLOWED_DEGRADATION_SET = new Set(ALLOWED_DEGRADATION_CODES);
+  const DEGRADATIONS_STORAGE_KEY = 'hhrDiagnosticDegradationsV1';
+  const MAX_DEGRADATIONS = 10;
   const SAFE_TOKEN_RE = /^[a-z0-9_-]{1,40}$/i;
 
   const safeEnum = (value, allowed, fallback) => {
@@ -76,6 +88,24 @@
     });
   };
 
+  const sanitizeDegradations = entries => {
+    if (!Array.isArray(entries)) return Object.freeze([]);
+    const byCode = new Map();
+    for (const raw of entries) {
+      const code = String(raw?.code || '').trim().toLowerCase();
+      if (!ALLOWED_DEGRADATION_SET.has(code)) continue;
+      const count = Math.max(1, safeNonNegativeInt(raw?.count ?? 1));
+      const lastAt = safeIsoTime(raw?.lastAt);
+      const prev = byCode.get(code);
+      byCode.set(code, Object.freeze({
+        code,
+        count: prev ? prev.count + count : count,
+        lastAt: lastAt || prev?.lastAt || null,
+      }));
+    }
+    return Object.freeze([...byCode.values()].slice(-MAX_DEGRADATIONS));
+  };
+
   const classifyCensusError = result => {
     if (!result || result.snapshot) return null;
     const text = String(result.error || '').toLowerCase();
@@ -94,6 +124,7 @@
     health = {},
     offscreen = {},
     lastCensus = null,
+    degradations = [],
     now = Date.now,
   } = {}) => {
     const identity = root.HhrExtensionBuildIdentity?.withIdentity(manifest, runtimeContext) || {};
@@ -121,6 +152,7 @@
       }),
       offscreen: sanitizeOffscreen(offscreen),
       lastCensus: sanitizeCensus(lastCensus),
+      degradations: sanitizeDegradations(degradations),
     });
   };
 
@@ -135,6 +167,10 @@
       ? `${census.mode} · ${census.outcome}${census.errorCode ? ' (' + census.errorCode + ')' : ''}` +
         ` · ${census.durationMs} ms` + (census.at ? ` · ${census.at}` : '')
       : 'sin lecturas en esta sesión del worker';
+    const degradations = Array.isArray(snapshot.degradations) ? snapshot.degradations : [];
+    const degradationLine = degradations.length
+      ? degradations.map(item => `${item.code} ×${item.count}${item.lastAt ? ' (' + item.lastAt + ')' : ''}`).join(', ')
+      : 'ninguna';
     return [
       'Diagnóstico técnico Eloísa → HHR (0 PHI)',
       `Versión: v${snapshot.version} · Paquete: ${snapshot.buildId} · Protocolo: v${snapshot.protocolVersion}`,
@@ -145,6 +181,7 @@
       `Offscreen: ${off.ready ? 'activo' : 'en espera'} (gen=${off.generation}, ok=${off.completed},` +
         ` err=${off.failed}, timeout=${off.timedOut}, pend=${off.pending})`,
       `Último censo: ${censusLine}`,
+      `Degradaciones: ${degradationLine}`,
     ].join('\n');
   };
 
@@ -157,6 +194,57 @@
     now = Date.now,
   } = {}) => {
     let lastCensus = null;
+    let degradations = [];
+    let hydrated = false;
+
+    const hydrateDegradations = async () => {
+      if (hydrated) return;
+      hydrated = true;
+      const session = chromeApi?.storage?.session;
+      if (!session || typeof session.get !== 'function') return;
+      try {
+        const stored = await session.get(DEGRADATIONS_STORAGE_KEY);
+        const persisted = sanitizeDegradations(stored?.[DEGRADATIONS_STORAGE_KEY]);
+        if (persisted.length) degradations = [...sanitizeDegradations([...persisted, ...degradations])];
+      } catch { /* Non-fatal if session storage is unavailable. */ }
+    };
+
+    const persistDegradations = () => {
+      const session = chromeApi?.storage?.session;
+      if (!session || typeof session.set !== 'function') return;
+      try {
+        Promise.resolve(session.set({ [DEGRADATIONS_STORAGE_KEY]: degradations })).catch(() => {});
+      } catch { /* Ignore persistence errors. */ }
+    };
+
+    const recordDegradation = code => {
+      const normalized = String(code || '').trim().toLowerCase();
+      if (!ALLOWED_DEGRADATION_SET.has(normalized)) return false;
+      const at = safeIsoTime(now());
+      const existing = degradations.find(item => item.code === normalized);
+      const next = existing
+        ? [...degradations.filter(item => item.code !== normalized), Object.freeze({ code: normalized, count: existing.count + 1, lastAt: at })]
+        : [...degradations, Object.freeze({ code: normalized, count: 1, lastAt: at })];
+      degradations = next.slice(-MAX_DEGRADATIONS);
+      persistDegradations();
+      return true;
+    };
+
+    const isAllowedReporter = sender => {
+      if (sender?.id !== chromeApi?.runtime?.id) return false;
+      const url = String(sender?.url || sender?.tab?.url || '');
+      const ownPrefix = chromeApi?.runtime?.getURL?.('') || '';
+      if (ownPrefix && url.startsWith(ownPrefix)) return true;
+      if (root.HhrCenterBundleContract?.isAllowedSenderUrl?.(url)) return true;
+      return Boolean(root.HhrAppOrigins?.matchesRelayUrl?.(url));
+    };
+
+    const handleDegradationReport = async (message, sender) => {
+      if (!isAllowedReporter(sender)) return { ok: false, recorded: false };
+      await hydrateDegradations();
+      const recorded = recordDegradation(message?.code);
+      return { ok: true, recorded };
+    };
 
     const trackCensus = async readOperation => {
       const startedAt = now();
@@ -191,6 +279,7 @@
           error: 'El diagnóstico técnico sólo está disponible desde el panel de la extensión.',
         };
       }
+      await hydrateDegradations();
       const [runtimeContext, health] = await Promise.all([
         getRuntimeContext(),
         readHealth().catch(() => ({})),
@@ -202,15 +291,24 @@
         health,
         offscreen: typeof getOffscreenDiagnostics === 'function' ? getOffscreenDiagnostics() : {},
         lastCensus,
+        degradations,
         now,
       });
       return { ok: true, diagnostic, text: format(diagnostic) };
     };
 
-    return Object.freeze({ trackCensus, handleRequest, getLastCensus: () => sanitizeCensus(lastCensus) });
+    return Object.freeze({
+      trackCensus,
+      handleRequest,
+      recordDegradation,
+      handleDegradationReport,
+      getDegradations: () => sanitizeDegradations(degradations),
+      getLastCensus: () => sanitizeCensus(lastCensus),
+    });
   };
 
   root.HhrExtensionDiagnosticSnapshot = Object.freeze({
+    ALLOWED_DEGRADATION_CODES,
     build,
     format,
     classifyCensusError,

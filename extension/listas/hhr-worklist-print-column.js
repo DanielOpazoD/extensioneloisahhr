@@ -142,6 +142,15 @@
       },
     });
   })();
+  const reportedDegradations = new Set();
+  function reportDegradation(code) {
+    if (typeof code !== 'string' || !code || reportedDegradations.has(code)) return;
+    reportedDegradations.add(code);
+    try {
+      globalThis.window?.dispatchEvent?.(new CustomEvent('hhr-extension-degradation', { detail: { code } }));
+    } catch { /* Non-DOM test contexts ignore event dispatch. */ }
+  }
+
   const stayOf = row => (Array.isArray(row?.props?.children)
     ? row.props.children.find(cell => Number.isFinite(cell?.props?.['data-hhr-stay-hours']))?.props['data-hhr-stay-hours']
     : undefined) ?? -1;
@@ -150,22 +159,38 @@
     : rows;
   const sortable = new WeakMap();
   function sortedTable(React, jsx) {
-    if (!sortable.has(React)) sortable.set(React, function HhrSortedTable({ type, props }) {
-      const chosen = React.useSyncExternalStore(order.subscribe, order.get, order.get);
-      const head = (kind, label) => jsx('button', {
-        type: 'button', className: 'hhr-worklist-sort', 'data-hhr-sort': kind, 'aria-pressed': String(chosen === kind),
-        title: kind === 'stay' ? 'Ordenar por días de estadía, la más larga primero' : 'Ordenar por cama', onClick: () => order.set(kind),
-        children: label,
-      }, 'sort-' + kind);
-      const columns = Array.isArray(props.columns)
-        ? props.columns.map(column => column.id === 'location' ? { ...column, label: head('bed', column.label) }
-          : column.id === 'stay' ? { ...column, label: head('stay', column.label) } : column)
-        : props.columns;
-      const children = Array.isArray(props.children)
-        ? (chosen === 'stay' ? byStay(props.children) : sectorRows(jsx, props.children))
-        : props.children;
-      return jsx(type, { ...props, columns, children });
-    });
+    if (!sortable.has(React)) {
+      function HhrSortedTable({ type, props }) {
+        const chosen = React.useSyncExternalStore(order.subscribe, order.get, order.get);
+        const head = (kind, label) => jsx('button', {
+          type: 'button', className: 'hhr-worklist-sort', 'data-hhr-sort': kind, 'aria-pressed': String(chosen === kind),
+          title: kind === 'stay' ? 'Ordenar por días de estadía, la más larga primero' : 'Ordenar por cama', onClick: () => order.set(kind),
+          children: label,
+        }, 'sort-' + kind);
+        const columns = Array.isArray(props.columns)
+          ? props.columns.map(column => column.id === 'location' ? { ...column, label: head('bed', column.label) }
+            : column.id === 'stay' ? { ...column, label: head('stay', column.label) } : column)
+          : props.columns;
+        const children = Array.isArray(props.children)
+          ? (chosen === 'stay' ? byStay(props.children) : sectorRows(jsx, props.children))
+          : props.children;
+        return jsx(type, { ...props, columns, children });
+      }
+      if (typeof React?.Component === 'function') {
+        class HhrWorklistBoundary extends React.Component {
+          constructor(props) { super(props); this.state = { failed: false }; }
+          static getDerivedStateFromError() { return { failed: true }; }
+          componentDidCatch() { reportDegradation('worklist_sorted_fallback'); }
+          render() {
+            const { type, props, rawProps } = this.props;
+            return this.state.failed ? jsx(type, rawProps || props) : jsx(HhrSortedTable, { type, props });
+          }
+        }
+        sortable.set(React, HhrWorklistBoundary);
+      } else {
+        sortable.set(React, HhrSortedTable);
+      }
+    }
     return sortable.get(React);
   }
 
@@ -329,5 +354,7 @@
     });
     return { ...props, columns: nextColumns, children: orderRows(adaptedRows) };
   };
-  globalThis.HhrWorklistPrintColumn = Object.freeze({ adapt, orderRows, sectorRows, renderNovelty, sortedTable, order, byStay });
+  globalThis.HhrWorklistPrintColumn = Object.freeze({
+    adapt, orderRows, sectorRows, renderNovelty, sortedTable, order, byStay, reportDegradation,
+  });
 })();

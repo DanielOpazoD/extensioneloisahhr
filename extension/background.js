@@ -326,9 +326,16 @@ const healthHeartbeat = self.HhrHealthHeartbeatRuntime.create({
 });
 healthHeartbeat.start();
 self.HhrHealthTabEventsRuntime.create({ chromeApi: chrome, pushHealth: healthHeartbeat.pushNow }).start();
+const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
+const extensionDiagnosticTracker = self.HhrExtensionDiagnosticSnapshot.createTracker({
+  chromeApi: chrome, protocolVersion: EXTENSION_PROTOCOL_VERSION,
+  getRuntimeContext, readHealth: () => healthReportCache.read(),
+  getOffscreenDiagnostics: () => offscreenCoordinator.getDiagnostics(),
+});
 relayReinjectionRuntime = self.HhrRelayReinjectionRuntime.create({
   chromeApi: chrome, withTimeout, timeoutMs: HEALTH_PROBE_TIMEOUT_MS,
   onReinjected: () => healthHeartbeat.pushNow('relays-reinjected'),
+  onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
 }); relayReinjectionRuntime.start();
 const { request: handleEgresoLookup } = self.HhrGestionCamasEgresoQueryRuntime.create({
   resolveSession: resolveGestionCamasSession,
@@ -367,12 +374,6 @@ const base64ToArrayBuffer = value => {
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes.buffer;
 };
-const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
-const extensionDiagnosticTracker = self.HhrExtensionDiagnosticSnapshot.createTracker({
-  chromeApi: chrome, protocolVersion: EXTENSION_PROTOCOL_VERSION,
-  getRuntimeContext, readHealth: () => healthReportCache.read(),
-  getOffscreenDiagnostics: () => offscreenCoordinator.getDiagnostics(),
-});
 const offscreenDocuments = self.HhrOffscreenDocumentClient.create({
   offscreenCoordinator, bufferToBase64, base64ToArrayBuffer,
 });
@@ -723,13 +724,19 @@ const handleLoadCenterBundle = async (message, sender) => {
   const bundle = contract.getBundle(bundleName);
   if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
   const target = Number.isInteger(sender?.frameId) ? { tabId, frameIds: [sender.frameId] } : { tabId };
-  if (bundle.css.length) await chrome.scripting.insertCSS({ target, files: [...bundle.css] });
-  await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...bundle.files] });
-  return { ok: true, bundle: bundleName, count: bundle.files.length };
+  try {
+    if (bundle.css.length) await chrome.scripting.insertCSS({ target, files: [...bundle.css] });
+    await chrome.scripting.executeScript({ target, world: 'ISOLATED', files: [...bundle.files] });
+    return { ok: true, bundle: bundleName, count: bundle.files.length };
+  } catch (error) {
+    extensionDiagnosticTracker.recordDegradation('lazy_bundle_failed');
+    throw error;
+  }
 };
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
+  handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
   nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
   fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
