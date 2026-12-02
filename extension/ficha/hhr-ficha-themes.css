@@ -615,7 +615,7 @@
     inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)) !important; margin:16px !important;
     border-radius:var(--hhr-ficha-radius); box-shadow:0 16px 40px rgb(7 27 49 / 22%); color:var(--hhr-ficha-ink);
     > .MuiDialogTitle-root {
-      padding:18px 20px 6px !important; color:var(--hhr-ficha-ink);
+      padding:18px 20px 6px !important; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       &, .MuiTypography-root { margin:0; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans) !important; }
     }
     > .MuiDialogContent-root { padding:0 20px !important; }

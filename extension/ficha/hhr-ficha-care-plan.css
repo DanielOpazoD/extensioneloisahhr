@@ -124,14 +124,24 @@
     /* In the ficha of Gestión de cuidados a column of checkboxes selects the rows: as narrow as its box,
        with the reading edge of the card before it. The indication is the column after it. */
     table[data-hhr-plan-select] :is(th,td):first-child {
-      inline-size:1px; padding-inline:calc(var(--hhr-ficha-inset) - 5px) 0;
+      inline-size:2.25rem; padding-inline:calc(var(--hhr-ficha-inset) - 5px) 0;
       .MuiCheckbox-root, > span[data-hhr-plan-check] { padding:3px; }
       svg { inline-size:18px; block-size:18px; font-size:1.125rem; }
     }
     table[data-hhr-plan-select] :is(th,td):nth-child(2) { padding-inline-start:6px; }
-    /* Eloísa's page controls held the first column open. Smaller, they no longer do: the
-       indication keeps that width in a narrow window, where the hours would take the rest. */
-    table:not([data-hhr-plan-select]) th:first-child, table[data-hhr-plan-select] th:nth-child(2) { min-inline-size:14rem; }
+    /* Keep the indication column compact so the scheduling fields carry primary visual weight
+       (owner, 02-12-2026), while keeping page controls readable and unwrapped. */
+    table:not([data-hhr-plan-select]) th:first-child,
+    table[data-hhr-plan-select] th:nth-child(2) { min-inline-size:14rem; }
+    [data-hhr-plan-indication="head"] {
+      padding-inline-end:8px;
+      .MuiStack-root { gap:2px; align-items:center; }
+      > .MuiStack-root { row-gap:2px; column-gap:4px; flex-wrap:wrap; }
+    }
+    [data-hhr-plan-indication="cell"] {
+      padding-inline-end:10px; overflow-wrap:break-word;
+      > p:first-child { font-weight:var(--hhr-ficha-weight-strong); }
+    }
     /* An indication is what is read; its posology explains it. */
     :is(table:not([data-hhr-plan-select]) td:first-child, table[data-hhr-plan-select] td:nth-child(2)) {
       > .MuiStack-root { gap:0; }
@@ -153,16 +163,30 @@
     table[data-hhr-plan-empty] td { padding-block:5px; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
     /* Without rows, the hours of the heading have nothing to situate: the heading keeps «Indicación» and its pages. */
     table[data-hhr-plan-empty] thead th:last-child > * { display:none; }
-    /* The hours are a narrow grid (27-11-2026): each hour 5 rem, its time on one line; the column of hours
-       is as wide as its hours and the indication takes the rest of the line. A day says «Sáb 28/11». */
+    /* Narrow first column, expanded schedule grid (owner, 02-12-2026): fixed table layout bounds the indication
+       column to 14–16 rem so scheduling columns fill the rest of the card proportionally, keeping 0 px alignment
+       between every day/hour heading and every slot (minimum 3.75 rem per hour before horizontal scroll). */
     &[style*="--hhr-plan-hours"] {
-      /* «20:00» needs less than «08:00 p. m.»: 3.75 rem a hour, so more hours fit (owner, 28-11-2026). */
       --hhr-plan-hour:3.75rem;
-      /* Eloísa writes 1000 px on the cell of hours: the grid's own width wins over it. */
-      table :is(th,td):last-child { inline-size:calc(var(--hhr-plan-hours) * var(--hhr-plan-hour)); padding-inline:0; }
-      [data-hhr-plan-days] { inline-size:auto; justify-content:flex-start; }
-      [data-hhr-plan-day] { flex:none; inline-size:auto; min-inline-size:0; }
-      :is([data-hhr-plan-hour],[data-hhr-plan-slot]) { flex:none; inline-size:var(--hhr-plan-hour); min-inline-size:0; max-inline-size:none; }
+      --hhr-plan-indication:clamp(14rem, 19cqi, 16rem);
+      --hhr-plan-select-w:0px;
+      table {
+        table-layout:fixed;
+        inline-size:max(100%, calc(var(--hhr-plan-select-w) + var(--hhr-plan-indication) + var(--hhr-plan-hours) * var(--hhr-plan-hour)));
+      }
+      table[data-hhr-plan-select] { --hhr-plan-select-w:2.25rem; }
+      [data-hhr-plan-indication] { border-inline-end:1px solid var(--hhr-ficha-line-soft); }
+      [data-hhr-plan-indication="head"] { inline-size:var(--hhr-plan-indication); }
+      /* Eloísa writes 1000 px on the cell of hours: auto fills the remaining width inside fixed table layout. */
+      table :is(th,td):last-child { inline-size:auto; padding-inline:0; }
+      [data-hhr-plan-days] { display:flex; inline-size:100%; justify-content:flex-start; }
+      [data-hhr-plan-day] {
+        flex:var(--hhr-plan-day-hours, 1) 1 0%; inline-size:auto; min-inline-size:0;
+        > :first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:2px; }
+        > .MuiStack-root { display:flex; inline-size:100%; }
+      }
+      [data-hhr-plan-slots] { display:flex; inline-size:100%; }
+      :is([data-hhr-plan-hour],[data-hhr-plan-slot]) { flex:1 1 0%; inline-size:auto; min-inline-size:0; max-inline-size:none; }
       [data-hhr-plan-hour] { text-align:center; white-space:nowrap; }
       /* A new day starts with a hairline in the heading, drawn without taking room from its hours. */
       [data-hhr-plan-day] + [data-hhr-plan-day] { box-shadow:inset 1px 0 var(--hhr-ficha-line); }
@@ -192,36 +216,173 @@
     [data-hhr-plan-repeat] { display:none; }
     [data-hhr-plan-mark] {
       background:var(--hhr-ficha-band); border-color:var(--hhr-ficha-line);
+      &:hover { background:var(--hhr-ficha-action-hover); }
     }
     [data-hhr-plan-day] .MuiTypography-caption:not([data-hhr-plan-day-label], [data-hhr-plan-hour-24]) { color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }
     /* The native foot has no content. It keeps its place only when it says something. */
     table tfoot:not(:has(td:not(:empty), th:not(:empty))) { display:none; }
   }
 
-  /* The windows that plan an indication read like the view: a white heading with its title at 15 px and its
-     close, fields with their name above and a line around their value, «Listo» as the one button, in words
-     (27-11-2026, the owner asked for better buttons and forms). Eloísa's fields, rules and checks stay. */
-  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-plan-dialog] {
-    inline-size:min(34rem, calc(100vw - 32px)); max-inline-size:none; border-radius:var(--hhr-ficha-radius);
-    box-shadow:0 16px 40px rgb(7 27 49 / 22%); color:var(--hhr-ficha-ink);
-    > .MuiDialogTitle-root {
-      padding:14px 52px 10px 20px; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
-      border-block-end:1px solid var(--hhr-ficha-line-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
-    }
-    > .MuiDialogTitle-root + .MuiIconButton-root {
-      inset-block-start:8px; inset-inline-end:10px; inline-size:28px; block-size:28px; padding:4px;
+  /* Backdrop shared by Plan de tratamiento modals. */
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-root[data-hhr-plan-backdrop] > .MuiBackdrop-root {
+    background-color:rgb(17 38 34 / 32%);
+  }
+
+  /* Confirmation dialogs opened from Plan de tratamiento keep clean white headers and visible close icons. */
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-plan-confirm] {
+    border:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    > .MuiDialogTitle-root { background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); }
+    [data-hhr-plan-form="close"] {
+      inset-block-start:8px; inset-inline-end:10px; inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
       color:var(--hhr-ficha-ink-soft); border-radius:var(--hhr-ficha-button-radius);
-      svg { inline-size:18px; block-size:18px; }
-      &:hover { background:var(--hhr-ficha-action-hover); }
+      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
-    > .MuiDialogContent-root { padding:14px 20px 16px; border:0; }
+  }
+
+  /* Schedule-mark detail popups (Dialog or Popover): white header with hairline rule, 15 px title,
+     12 px tabular timestamp, 28 px quiet outline tools (destructive hover on delete), and 13 px rows. */
+  html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper,.MuiPopover-paper)[data-hhr-plan-dialog="detail"] {
+    box-sizing:border-box; inline-size:min(26rem, calc(100vw - 32px)); max-inline-size:calc(100vw - 32px);
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); overflow:hidden;
+    [data-hhr-plan-detail="header"] {
+      display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+      margin:0; padding:12px 12px 10px var(--hhr-ficha-inset);
+      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+      border-block-end:1px solid var(--hhr-ficha-line-soft);
+      &[data-hhr-plan-detail-floating] { padding-inline-end:132px; }
+    }
+    [data-hhr-plan-detail="header-row"] {
+      display:flex; flex-direction:row; align-items:flex-start; justify-content:space-between; gap:10px;
+      inline-size:100%; min-inline-size:0; margin:0; padding:0;
+    }
+    [data-hhr-plan-detail="heading"] {
+      display:flex; flex-direction:column; gap:2px; flex:1 1 auto; min-inline-size:0; margin:0; padding:0;
+    }
+    [data-hhr-plan-detail="title"] {
+      margin:0; padding:0; color:var(--hhr-ficha-ink); overflow-wrap:break-word;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
+    }
+    [data-hhr-plan-detail="subtitle"] {
+      margin:2px 0 0; padding:0; color:var(--hhr-ficha-muted); font-variant-numeric:tabular-nums;
+      font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+    }
+    [data-hhr-plan-detail="heading"] > [data-hhr-plan-detail="subtitle"] { margin-block-start:0; }
+    [data-hhr-plan-detail="actions"], [data-hhr-plan-detail="floating-actions"] {
+      display:flex; flex:none; flex-direction:row; align-items:center; gap:2px; margin:0; padding:0;
+    }
+    [data-hhr-plan-detail="floating-actions"] {
+      position:absolute; inset-block-start:9px; inset-inline-end:10px;
+    }
+    [data-hhr-plan-detail="action"] {
+      flex:none; inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
+      border-radius:var(--hhr-ficha-button-radius); background:transparent; color:var(--hhr-ficha-ink-soft);
+      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+      &:active { background:var(--hhr-ficha-action-pressed); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+      &[data-hhr-plan-detail-role="delete"]:hover {
+        background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent); color:var(--hhr-ficha-alarm);
+      }
+      > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-testid^="Delete"],[data-testid^="MoreVert"]) {
+        background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
+        > * { visibility:hidden; }
+        @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
+      }
+      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"]) { --hhr-family-icon:var(--hhr-icon-edit); }
+      > svg[data-testid^="Delete"] { --hhr-family-icon:var(--hhr-icon-delete); }
+      > svg[data-testid^="MoreVert"] { --hhr-family-icon:var(--hhr-icon-more); }
+    }
+    [data-hhr-plan-detail="body"] {
+      display:flex; flex-direction:column; gap:10px; margin:0; padding:12px var(--hhr-ficha-inset) 14px;
+      border:0; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+      > .MuiStack-root { gap:10px; }
+      .MuiDivider-root { margin-block:2px; border-color:var(--hhr-ficha-line-soft); }
+      .MuiChip-root {
+        block-size:var(--hhr-ficha-tag-height); border-radius:var(--hhr-ficha-radius-small);
+        background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
+        > .MuiChip-label { padding-inline:var(--hhr-ficha-tag-inset); font:inherit; }
+      }
+    }
+    [data-hhr-plan-detail="row"] {
+      display:flex; flex-direction:row; align-items:flex-start; gap:10px; margin:0; padding:0;
+      > .MuiStack-root, > .MuiBox-root { gap:2px; min-inline-size:0; }
+    }
+    [data-hhr-plan-detail="icon"] {
+      flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem;
+      margin-block-start:2px; color:var(--hhr-ficha-tool);
+      &:is([data-testid^="Person"],[data-testid^="AccountCircle"]) {
+        background:currentColor; mask:var(--hhr-icon-person) center / contain no-repeat;
+        > * { visibility:hidden; }
+        @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
+      }
+    }
+    [data-hhr-plan-detail="primary"] {
+      margin:0; color:var(--hhr-ficha-ink); font-variant-numeric:tabular-nums;
+      font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
+    }
+    [data-hhr-plan-detail="secondary"] {
+      margin:2px 0 0; color:var(--hhr-ficha-ink-soft); font-variant-numeric:tabular-nums;
+      font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+    }
+    .MuiButton-root {
+      min-inline-size:0; min-block-size:30px; padding:3px 12px; border-radius:var(--hhr-ficha-button-radius); box-shadow:none;
+      text-transform:none; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+      &[data-hhr-plan-words] {
+        font-size:0;
+        &::after { content:attr(data-hhr-plan-words) / ''; font-size:var(--hhr-ficha-text-body); }
+      }
+    }
+  }
+
+  /* All form & action dialogs in Plan de tratamiento (standard/single planning, edit, suspend, omit,
+     execute, delete series): white header at 15 px, quiet close icon, 32 px inputs with labels above,
+     compact radios/checkboxes/toggles, and sentence-case buttons. Eloísa's rules and checks stay. */
+  html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper,.MuiPopover-paper)[data-hhr-plan-dialog="form"] {
+    box-sizing:border-box; inline-size:min(34rem, calc(100vw - 32px)); max-inline-size:calc(100vw - 32px);
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
+    > .MuiDialogTitle-root, [data-hhr-plan-form="header"] {
+      margin:0; padding:12px 48px 10px var(--hhr-ficha-inset);
+      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+      border-block-end:1px solid var(--hhr-ficha-line-soft);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
+      :is(h1,h2,h3,h4,h5,h6,p,.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
+    }
+    > .MuiDialogTitle-root + .MuiIconButton-root, [data-hhr-plan-form="close"] {
+      inset-block-start:8px; inset-inline-end:10px;
+      inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
+      color:var(--hhr-ficha-ink-soft); border-radius:var(--hhr-ficha-button-radius);
+      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    }
+    > .MuiDialogContent-root { padding:14px var(--hhr-ficha-inset) 16px; border:0; background:var(--hhr-ficha-surface); }
+    > .MuiDialogActions-root {
+      gap:8px; padding:10px var(--hhr-ficha-inset); border-block-start:1px solid var(--hhr-ficha-line-soft);
+      background:var(--hhr-ficha-surface);
+    }
     form { gap:12px; }
     form > * { margin:0; }
-    form > .MuiBox-root[data-hhr-plan-submit] { display:flex; justify-content:flex-end; }
+    form > .MuiBox-root[data-hhr-plan-submit] {
+      display:flex; justify-content:flex-end; align-items:center; gap:8px;
+      margin-block-start:4px; padding-block-start:10px; border-block-start:1px solid var(--hhr-ficha-line-soft);
+    }
     .MuiFormControl-root[data-hhr-plan-field] { display:flex; flex-direction:column; gap:3px; margin:0; }
+    .MuiFormLabel-root:not(.MuiInputLabel-root) {
+      margin-block-end:4px; color:var(--hhr-ficha-ink-soft);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+    }
     .MuiInputLabel-root {
       position:static; transform:none; max-inline-size:none;
       color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+      &.Mui-focused { color:var(--hhr-ficha-action); }
       &.Mui-error { color:var(--hhr-ficha-alarm); }
     }
     .MuiOutlinedInput-notchedOutline {
@@ -229,23 +390,49 @@
       legend { display:none; }
     }
     .Mui-error .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-alarm); }
-    .MuiInputBase-root { min-block-size:32px; font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink); border-radius:var(--hhr-ficha-button-radius); }
-    .MuiInputBase-root:not(.MuiInputBase-multiline) { block-size:32px; }
+    .MuiInputBase-root {
+      min-block-size:var(--hhr-ficha-form-control); color:var(--hhr-ficha-ink); border-radius:var(--hhr-ficha-button-radius);
+      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+    }
+    .MuiInputBase-root:not(.MuiInputBase-multiline) { block-size:var(--hhr-ficha-form-control); }
+    .MuiInputBase-multiline { padding:6px 10px; }
     .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }
     .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
     :is(.MuiInputBase-input,.MuiSelect-select) { box-sizing:border-box; min-block-size:0; padding-block:5px; padding-inline-start:10px; font-style:normal; }
+    .MuiInputBase-multiline textarea { padding:0; line-height:1.45; }
     ::placeholder, .MuiSelect-select em { color:var(--hhr-ficha-muted); opacity:1; font-style:normal; }
     .MuiInputAdornment-root .MuiIconButton-root {
       padding:5px; color:var(--hhr-ficha-ink-soft);
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     }
-    .MuiSelect-icon { color:var(--hhr-ficha-ink-soft); }
+    .MuiSelect-icon { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); color:var(--hhr-ficha-ink-soft); }
     .MuiFormHelperText-root { margin:2px 0 0; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-tag)/1.3 var(--hhr-ficha-sans); }
+    .MuiFormControlLabel-root { margin-inline-start:-4px; }
     .MuiFormControlLabel-label { color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
-    .MuiCheckbox-root { padding:4px; svg { inline-size:20px; block-size:20px; } }
+    .MuiRadioGroup-root { gap:2px; &:not(.MuiRadioGroup-row) { display:flex; flex-direction:column; } }
+    :is(.MuiCheckbox-root,.MuiRadio-root) {
+      padding:4px; color:var(--hhr-ficha-ink-soft); accent-color:var(--hhr-ficha-action);
+      &.Mui-checked { color:var(--hhr-ficha-action); }
+      svg { inline-size:18px; block-size:18px; }
+    }
+    .MuiSwitch-root { zoom:.8; }
+    .MuiToggleButtonGroup-root { gap:4px; flex-wrap:wrap; }
+    .MuiToggleButton-root {
+      min-block-size:var(--hhr-ficha-control); padding:2px 8px;
+      border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+      color:var(--hhr-ficha-ink-soft); text-transform:none;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+      &.Mui-selected { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-action); color:var(--hhr-ficha-action); }
+    }
+    .MuiChip-root {
+      block-size:22px; border-radius:var(--hhr-ficha-radius-small);
+      background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans);
+    }
     /* Each button in words, not in capitals; the one that confirms with a line, as every action of the view. */
     .MuiButton-root {
-      min-inline-size:0; min-block-size:30px; padding:3px 12px; border-radius:var(--hhr-ficha-button-radius); box-shadow:none;
+      box-sizing:border-box; min-inline-size:0; block-size:auto; min-block-size:var(--hhr-ficha-form-control);
+      padding:4px 12px; border-radius:var(--hhr-ficha-button-radius); box-shadow:none;
       text-transform:none; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
       /* Eloísa writes its buttons in capitals («LISTO»): the reader gives their words in sentence case. */
@@ -260,13 +447,31 @@
       &:hover { background:var(--hhr-ficha-action-hover); }
       &.Mui-disabled { border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); }
     }
+    .MuiButton-outlined {
+      border:1px solid var(--hhr-ficha-button-line); color:var(--hhr-ficha-action);
+      &:hover { background:var(--hhr-ficha-action-hover); }
+    }
     .MuiButton-text { color:var(--hhr-ficha-action); &:hover { background:var(--hhr-ficha-action-hover); } }
+    .MuiButton-root[data-hhr-plan-danger] {
+      color:var(--hhr-ficha-alarm);
+      &:hover { background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent); }
+      &.MuiButton-contained, &.MuiButton-outlined { border-color:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent); }
+    }
   }
-  /* The menu of the other plannings: rows of a line at the size of the view. */
+  /* Menus and dropdown option lists opened from Plan de tratamiento: crisp border, compact 32 px rows. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-plan-menu] {
-    border-radius:var(--hhr-ficha-radius); box-shadow:0 10px 28px rgb(7 27 49 / 18%);
-    [role="menu"] { padding-block:4px; }
-    [role="menuitem"] { min-block-size:32px; padding:4px 14px; color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
-    [role="menuitem"]:hover { background:var(--hhr-ficha-action-hover); }
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    :is([role="menu"],[role="listbox"]) { padding-block:4px; }
+    :is([role="menuitem"],[role="option"]) {
+      min-block-size:32px; padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
+      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      &:hover { background:var(--hhr-ficha-action-hover); }
+      &[aria-selected="true"], &.Mui-selected {
+        background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
+      }
+      .MuiListItemIcon-root { min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
+      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+    }
   }
 }

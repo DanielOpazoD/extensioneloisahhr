@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle, wideSans } from './ficha-capture-harness.mjs';
-import { carePlanPage, careFichaChosenCards, careFichaPlanCards, planCards, planDays, planDays14, planDialog } from './care-plan-visual-fixture.mjs';
+import { carePlanPage, careFichaChosenCards, careFichaPlanCards, planActionMenu, planCards, planDays, planDays14, planDetailDialog, planDialog, planSeriesDeleteDialog } from './care-plan-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
 
 const hours = planDays.flatMap(([, list]) => list);
@@ -67,21 +67,23 @@ async function verifyPlan(page, width, native) {
   // One row under what this machine measures (6 and 9 or 10): a wider font of another platform wraps one name more.
   assert.ok(shown.summary.visibleRows >= (width < 1400 ? 5 : 8), 'La primera pantalla muestra la mayoría de las indicaciones: ' + shown.summary.visibleRows);
 
-  // The hours are a narrow grid: 60 px each, «20:00» on one line, each over its own box, the column of
-  // hours as wide as its hours; a scheduled hour reads in the band of the headings (27-11-2026).
+  // Narrow indication column, expanded schedule grid (owner, 02-12-2026): every hour stays >= 60 px on one
+  // line («20:00»), aligned to its slot within 1 px, and the scheduling column owns the majority of the card.
   const grid = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-plan="card"]')].filter(card => card.querySelector('[data-hhr-plan-slot]')).map(card => {
     const at = el => el.getBoundingClientRect(), hours = [...card.querySelectorAll('[data-hhr-plan-hour]')], slots = [...card.querySelector('tbody tr').querySelectorAll('[data-hhr-plan-slot]')];
     const marks = [...card.querySelectorAll('[data-hhr-plan-mark]')].map(mark => getComputedStyle(mark).backgroundColor);
-    const column = at(card.querySelector('thead th:last-child'));
-    return {widths:[...new Set(hours.map(hour => Math.round(at(hour).width)))], lines:[...new Set(hours.map(hour => Math.round(at(hour).height)))], column:Math.round(column.width), count:hours.length,
+    const column = at(card.querySelector('thead th:last-child')), indication = at(card.querySelector('[data-hhr-plan-indication="head"]'));
+    return {widths:[...new Set(hours.map(hour => Math.round(at(hour).width)))], lines:[...new Set(hours.map(hour => Math.round(at(hour).height)))],
+      column:Math.round(column.width), indication:Math.round(indication.width), cardWidth:Math.round(at(card).width), count:hours.length,
       padding:getComputedStyle(card).paddingLeft, aligned:hours.every((hour, i) => Math.abs(at(hour).left - at(slots[i]).left) <= 1 && Math.abs(at(hour).width - at(slots[i]).width) <= 1),
       marks:[...new Set(marks)], days:[...card.querySelectorAll('[data-hhr-plan-day-label]')].map(label => getComputedStyle(label, '::after').content),
       clock:[...card.querySelectorAll('[data-hhr-plan-hour-24]')].map(label => getComputedStyle(label, '::after').content.split(' / ')[0])};
   }));
-  assert.ok(grid.length >= 3 && grid.every(card => card.widths.join() === '60' && card.lines.every(h => h <= 20) && Math.abs(card.column - card.count * 60) <= 2 &&
+  assert.ok(grid.length >= 3 && grid.every(card => card.widths.length === 1 && card.widths[0] >= 60 && card.lines.every(h => h <= 20) &&
+    card.indication >= 224 && card.indication <= 272 && card.column >= Math.round(card.cardWidth * .72) &&
     card.clock.length === card.count && card.clock.every(time => /^"([01]\d|2[0-3]):\d{2}"$/.test(time)) &&
     card.padding === '0px' && card.aligned && card.marks.join() === 'rgb(242, 246, 244)' && card.days.map(day => day.split(' / ')[0]).join() === '"Ayer 14/04","Hoy 15/04"'),
-    'Las horas son una grilla angosta (60 px, «20:00», una línea), cada una sobre su casilla, y el día se lee «Hoy 15/04»: ' + JSON.stringify(grid));
+    'La columna de indicación es angosta (224–272 px) y la programación prioriza las horas alineadas (DEC-062): ' + JSON.stringify(grid));
   // A free indication that repeats its name on its second line reads it once.
   const repeat = await page.evaluate(() => { const again = document.querySelector('[data-hhr-plan-repeat]'); return again && [again.getClientRects().length, again.previousElementSibling.getClientRects().length]; });
   assert.deepEqual(repeat, [0, 1], 'El nombre repetido de una indicación libre se lee una vez');
@@ -298,11 +300,15 @@ try {
       const wide = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-plan="card"]')].filter(card => card.querySelector('[data-hhr-plan-slot]')).map(card => {
         const at = el => el.getBoundingClientRect(), hours = [...card.querySelectorAll('[data-hhr-plan-hour]')], slots = [...card.querySelector('tbody tr').querySelectorAll('[data-hhr-plan-slot]')];
         return {count:hours.length, right:Math.round(at(hours.at(-1)).right - at(card).right), lines:Math.max(...hours.map(hour => Math.round(at(hour).height))),
-          aligned:hours.every((hour, i) => Math.abs(at(hour).left - at(slots[i]).left) <= 1), indication:Math.round(at(card.querySelector('thead th:nth-last-child(2)')).width)};
+          aligned:hours.every((hour, i) => Math.abs(at(hour).left - at(slots[i]).left) <= 1),
+          indication:Math.round(at(card.querySelector('thead th:nth-last-child(2)')).width),
+          schedule:Math.round(at(card.querySelector('thead th:last-child')).width),
+          hourWidth:Math.round(at(hours[0]).width)};
       }).concat([{page:document.documentElement.scrollWidth}]));
       const cards = wide.filter(card => card.count);
-      assert.ok(cards.length >= 3 && cards.every(card => card.count === 14 && card.right <= 1 && card.lines <= 20 && card.aligned && card.indication >= 224) && wide.at(-1).page === 1440,
-        'Con catorce horas la grilla sigue en una línea, alineada y dentro de la ventana: ' + JSON.stringify(wide));
+      assert.ok(cards.length >= 3 && cards.every(card => card.count === 14 && card.right <= 1 && card.lines <= 20 && card.aligned &&
+        card.indication >= 224 && card.indication <= 272 && card.schedule >= 1000 && card.hourWidth >= 70) && wide.at(-1).page === 1440,
+        'Con catorce horas la indicación queda angosta (224–272 px) y la programación ocupa el resto alineada: ' + JSON.stringify(wide));
       await page.screenshot({path:path.join(directory, '1440-plan-14-horas.png')});
       await page.close();
     }
@@ -340,6 +346,71 @@ try {
       'La ventana de planificación se lee como la vista: título blanco de 15 px, campos de 32 px con su nombre encima, «Listo»: ' + JSON.stringify(dialog));
     await chosen.page.screenshot({path:path.join(directory, '1440-plan-planificacion.png')});
     await chosen.page.close();
+
+    // Schedule-mark detail popup (owner, 02-12-2026): white header, 15 px title, 12 px timestamp,
+    // 28 px quiet outline tools (16 px icons, destructive delete hover), and 13/12 px body rows + menu.
+    {
+      const detail = await read(careFichaPlanCards);
+      await detail.page.evaluate(([d, m]) => { document.body.insertAdjacentHTML('beforeend', d + m); }, [planDetailDialog, planActionMenu]);
+      await detail.page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
+      await settle(detail.page);
+      const shownDetail = await detail.page.evaluate(() => {
+        const paper = document.querySelector('[data-hhr-plan-dialog="detail"]');
+        const header = paper?.querySelector('[data-hhr-plan-detail="header"]');
+        const title = paper?.querySelector('[data-hhr-plan-detail="title"]');
+        const subtitle = paper?.querySelector('[data-hhr-plan-detail="subtitle"]');
+        const buttons = [...(paper?.querySelectorAll('[data-hhr-plan-detail="action"]') || [])];
+        const primary = paper?.querySelector('[data-hhr-plan-detail="primary"]');
+        const secondary = paper?.querySelector('[data-hhr-plan-detail="secondary"]');
+        const icons = [...(paper?.querySelectorAll('[data-hhr-plan-detail="icon"]') || [])];
+        const menu = document.querySelector('[data-hhr-plan-menu="menu"]');
+        const menuItem = menu?.querySelector('[role="menuitem"]');
+        const at = el => el.getBoundingClientRect();
+        return paper && {
+          radius:getComputedStyle(paper).borderRadius, border:getComputedStyle(paper).borderTopColor,
+          header:[getComputedStyle(header).backgroundColor, getComputedStyle(header).borderBottomWidth],
+          title:[getComputedStyle(title).color, getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight],
+          subtitle:[getComputedStyle(subtitle).color, getComputedStyle(subtitle).fontSize],
+          buttons:buttons.map(btn => [Math.round(at(btn).width), Math.round(at(btn).height), Math.round(at(btn.querySelector('svg')).width), btn.getAttribute('data-hhr-plan-detail-role')]),
+          body:[getComputedStyle(primary).fontSize, getComputedStyle(primary).color, getComputedStyle(secondary).fontSize],
+          rowIcons:icons.map(svg => Math.round(at(svg).width)),
+          menu:menu && [getComputedStyle(menu).borderRadius, getComputedStyle(menuItem).fontSize, Math.round(at(menuItem).height)],
+        };
+      });
+      assert.ok(shownDetail && shownDetail.radius === '8px' && shownDetail.header.join() === 'rgb(255, 255, 255),1px' &&
+        shownDetail.title.join() === 'rgb(33, 33, 33),15px,600' && shownDetail.subtitle.join() === 'rgb(102, 102, 102),12px' &&
+        shownDetail.buttons.length === 4 && shownDetail.buttons.every(([w, h, icon]) => w === 28 && h === 28 && icon === 16) &&
+        shownDetail.buttons.map(([, , , role]) => role).join() === 'edit,delete,more,close' &&
+        shownDetail.body.join() === '13px,rgb(33, 33, 33),12px' && shownDetail.rowIcons.join() === '16,16' &&
+        shownDetail.menu && shownDetail.menu[0] === '8px' && shownDetail.menu[1] === '13px' && shownDetail.menu[2] <= 34,
+        'El cuadro de detalle de una hora programada y su menú adoptan el estilo compacto (DEC-062): ' + JSON.stringify(shownDetail));
+      await detail.page.screenshot({path:path.join(directory, '1440-plan-detalle.png')});
+      await detail.page.close();
+    }
+
+    // Secondary Plan de tratamiento form dialog (e.g. Eliminar programación with radio scope).
+    {
+      const series = await read(careFichaPlanCards);
+      await series.page.evaluate(html => document.body.insertAdjacentHTML('beforeend', html), planSeriesDeleteDialog);
+      await series.page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
+      await settle(series.page);
+      const shownSeries = await series.page.evaluate(() => {
+        const paper = document.querySelector('[data-hhr-plan-dialog="form"]');
+        const title = paper?.querySelector('.MuiDialogTitle-root');
+        const danger = paper?.querySelector('[data-hhr-plan-danger]');
+        const cancel = paper?.querySelector('.MuiButton-text');
+        return paper && {
+          header:[getComputedStyle(title).backgroundColor, getComputedStyle(title).fontSize],
+          cancel:getComputedStyle(cancel, '::after').content.split(' / ')[0],
+          danger:[getComputedStyle(danger, '::after').content.split(' / ')[0], getComputedStyle(danger).color],
+        };
+      });
+      assert.ok(shownSeries && shownSeries.header.join() === 'rgb(255, 255, 255),15px' &&
+        shownSeries.cancel === '"Cancelar"' && shownSeries.danger.join() === '"Eliminar",rgb(198, 40, 40)',
+        'Los cuadros secundarios del Plan (eliminar serie con radios) adoptan el estilo compacto: ' + JSON.stringify(shownSeries));
+      await series.page.screenshot({path:path.join(directory, '1440-plan-eliminar-serie.png')});
+      await series.page.close();
+    }
   }
 } finally {
   await browser.close();

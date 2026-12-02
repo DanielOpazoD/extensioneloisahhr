@@ -155,3 +155,95 @@ it('no escribe en la página cuando nada cambió', async () => {
   observer.disconnect();
   expect(records).toHaveLength(0);
 });
+
+it('acorta días de un dígito, reparte proporcionalmente los días y limpia sus variables al apagar', () => {
+  const head = `<div class="MuiStack-root"><div class="MuiBox-root"><div><span>Ayer (1/12/2026)</span></div>` +
+    `<div class="MuiStack-root"><div><span>10:00 p. m.</span></div></div></div>` +
+    `<div class="MuiBox-root"><div><span>Hoy (2/12/2026)</span></div>` +
+    `<div class="MuiStack-root"><div><span>07:00 a. m.</span></div><div><span>10:00 a. m.</span></div></div></div></div>`;
+  const row = `<tr><td><p>Indicación</p></td><td><div class="MuiBox-root">` +
+    `<div class="MuiStack-root"></div><div class="MuiStack-root"></div><div class="MuiStack-root"></div></div></td></tr>`;
+  const main = mount(card({body:row}).replace('<th></th>', `<th>${head}</th>`));
+  plan.refresh(main);
+  const days = [...main.querySelectorAll('[data-hhr-plan-day]')];
+  expect(days.map(day => [day.getAttribute('data-hhr-plan-day'), day.style.getPropertyValue('--hhr-plan-day-hours')]))
+    .toEqual([['1', '1'], ['2', '2']]);
+  expect([...main.querySelectorAll('[data-hhr-plan-day-label]')].map(el => el.getAttribute('data-hhr-plan-day-label')))
+    .toEqual(['Ayer 01/12', 'Hoy 02/12']);
+  expect(main.querySelector('[data-hhr-plan-indication="head"]')).not.toBeNull();
+  expect(main.querySelector('[data-hhr-plan-indication="cell"]')).not.toBeNull();
+  expect(main.querySelector('[data-hhr-plan-slots]')).not.toBeNull();
+  plan.clear();
+  expect(days.map(day => day.style.getPropertyValue('--hhr-plan-day-hours'))).toEqual(['', '']);
+  expect(main.querySelectorAll('[data-hhr-plan-indication],[data-hhr-plan-slots],[data-hhr-plan-day-label]')).toHaveLength(0);
+});
+
+it('reconoce cuadros de detalle de hora programada (Dialog y Popover) y limpia sus marcas (DEC-062)', () => {
+  const main = mount(card());
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="MuiDialog-root"><div class="MuiDialog-paper" id="detail-dlg">
+      <div class="MuiDialogTitle-root"><div class="MuiStack-root">
+        <div class="MuiBox-root"><h2>Indicación de prueba</h2><p>22:00 02-12-2026</p></div>
+        <div class="MuiStack-root">
+          <button class="MuiIconButton-root"><svg data-testid="EditIcon"></svg></button>
+          <button class="MuiIconButton-root"><svg data-testid="DeleteIcon"></svg></button>
+          <button class="MuiIconButton-root"><svg data-testid="MoreVertIcon"></svg></button>
+          <button class="MuiIconButton-root"><svg data-testid="CloseIcon"></svg></button>
+        </div></div></div>
+      <div class="MuiDialogContent-root"><div class="MuiStack-root">
+        <div class="MuiStack-root"><svg data-testid="AccessTimeIcon"></svg><div><p>mar., 1 de diciembre, 10:00 p. m. - Permanente</p><p>Cada 12 horas</p></div></div>
+        <div class="MuiStack-root"><svg data-testid="PersonIcon"></svg><div><p>Profesional de prueba</p></div></div>
+      </div></div></div></div>
+    <div class="MuiPopover-root"><div class="MuiPopover-paper" id="detail-pop">
+      <div class="MuiBox-root"><p>Otra indicación</p><p>07:00 01-12-2026</p>
+        <button class="MuiIconButton-root"><svg data-testid="CloseIcon"></svg></button></div>
+      <div class="MuiBox-root"><div class="MuiStack-root"><svg data-testid="AccessTimeIcon"></svg><p>Cada 24 horas</p></div></div>
+    </div></div>`);
+  plan.refresh(main);
+  const dlg = document.getElementById('detail-dlg');
+  const pop = document.getElementById('detail-pop');
+  expect(dlg.getAttribute('data-hhr-plan-dialog')).toBe('detail');
+  expect(dlg.closest('.MuiDialog-root').hasAttribute('data-hhr-plan-backdrop')).toBe(true);
+  expect(dlg.querySelector('[data-hhr-plan-detail="title"]').textContent).toBe('Indicación de prueba');
+  expect(dlg.querySelector('[data-hhr-plan-detail="subtitle"]').textContent).toBe('22:00 02-12-2026');
+  expect([...dlg.querySelectorAll('[data-hhr-plan-detail="action"]')].map(btn => btn.getAttribute('data-hhr-plan-detail-role')))
+    .toEqual(['edit', 'delete', 'more', 'close']);
+  expect(dlg.querySelectorAll('[data-hhr-plan-detail="row"]')).toHaveLength(2);
+  expect(dlg.querySelectorAll('[data-hhr-plan-detail="primary"]')).toHaveLength(2);
+  expect(dlg.querySelectorAll('[data-hhr-plan-detail="secondary"]')).toHaveLength(1);
+  expect(pop.getAttribute('data-hhr-plan-dialog')).toBe('detail');
+  plan.clear();
+  expect(document.querySelectorAll('[data-hhr-plan-dialog],[data-hhr-plan-detail],[data-hhr-plan-backdrop]')).toHaveLength(0);
+});
+
+it('estiliza diálogos secundarios, menús y listas del Plan sin tocar diálogos ajenos', () => {
+  const main = mount(card());
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="MuiDialog-root"><div class="MuiDialog-paper" id="series">
+      <h2 class="MuiDialogTitle-root">Eliminar programación</h2>
+      <div class="MuiDialogContent-root"><form><input type="radio" name="s" checked>
+        <div class="MuiBox-root"><button class="MuiButton-root">CANCELAR</button><button type="submit" class="MuiButton-root">ELIMINAR</button></div>
+      </form></div></div></div>
+    <div class="MuiDialog-root"><div class="MuiDialog-paper" id="confirm">
+      <h2 class="MuiDialogTitle-root">¿Eliminar planificación?</h2>
+      <div class="MuiDialogActions-root"><button class="MuiButton-root">Cancelar</button><button class="MuiButton-root">Eliminar</button></div>
+    </div></div>
+    <div class="MuiDialog-root"><div class="MuiDialog-paper" id="foreign-evo">
+      <h2 id="form-dialog-title" class="MuiDialogTitle-root">Evolución</h2><textarea></textarea></div></div>
+    <div class="MuiDialog-root"><div class="MuiDialog-paper" id="foreign-sig">
+      <div class="MuiStack-root"><h6 class="MuiTypography-root">Confirmar firma</h6></div><div class="MuiDialogContent-root"><p>Resumen</p></div></div></div>
+    <div class="MuiPopover-paper" id="menu"><ul role="menu"><li role="menuitem">Ejecutar</li><li role="menuitem">Omitir</li></ul></div>
+    <div class="MuiPopover-paper" id="list"><ul role="listbox"><li role="option">Cada 8 horas</li></ul></div>
+    <div class="MuiPopover-paper" id="picker"><div class="MuiDateCalendar-root"><p>Diciembre</p></div></div>`);
+  plan.refresh(main);
+  expect(document.getElementById('series').getAttribute('data-hhr-plan-dialog')).toBe('form');
+  expect(document.querySelector('#series [data-hhr-plan-danger]').getAttribute('data-hhr-plan-words')).toBe('Eliminar');
+  expect(document.getElementById('confirm').hasAttribute('data-hhr-plan-confirm')).toBe(true);
+  expect(document.getElementById('confirm').hasAttribute('data-hhr-plan-dialog')).toBe(false);
+  expect(document.getElementById('foreign-evo').hasAttribute('data-hhr-plan-dialog')).toBe(false);
+  expect(document.getElementById('foreign-sig').hasAttribute('data-hhr-plan-dialog')).toBe(false);
+  expect(document.getElementById('menu').getAttribute('data-hhr-plan-menu')).toBe('menu');
+  expect(document.getElementById('list').getAttribute('data-hhr-plan-menu')).toBe('list');
+  expect(document.getElementById('picker').hasAttribute('data-hhr-plan-dialog')).toBe(false);
+  expect(document.getElementById('picker').hasAttribute('data-hhr-plan-menu')).toBe(false);
+});

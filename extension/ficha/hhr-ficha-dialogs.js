@@ -51,7 +51,8 @@
     if (!compact() || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
     const title = paper.querySelector(select.dialogTitle);
     const fields = paper.querySelectorAll('textarea:not([aria-hidden="true"]), input:not([type="hidden"]):not([type="checkbox"]), select, [role="combobox"]');
-    if (title && fields.length) {
+    const planForm = Boolean(document.querySelector('[data-hhr-plan="card"]')) && !paper.querySelector('#form-dialog-title');
+    if (title && fields.length && !planForm) {
       set(paper, 'data-hhr-form-dialog', '');
       if (!opened.has(paper)) opened.set(paper, new Date());
       const patient = words(document.querySelector(select.barName));

@@ -12,6 +12,9 @@ const paths = {
   CheckRoundedIcon:'<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   TimerOffIcon:'<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 2h6M4 4l16 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   CloseIcon:'<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  EditIcon:'<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
+  DeleteIcon:'<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
+  PersonIcon:'<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>',
   ChevronLeftRoundedIcon:'<path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   ChevronRightRoundedIcon:'<path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
 };
@@ -71,13 +74,64 @@ export const careFichaChosenCards = careFichaPlanCards.map(item => ({...item, ch
 const field = (id, name, value) => `<div class="MuiBox-root"><div class="MuiFormControl-root MuiFormControl-fullWidth"><label id="${id}-label" class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-shrink">${name}</label>
   <div class="MuiInputBase-root MuiOutlinedInput-root"><div id="mui-component-select-${id}" role="combobox" tabindex="0" aria-labelledby="${id}-label" class="MuiSelect-select MuiSelect-outlined MuiInputBase-input">${value}</div>
   <input aria-hidden="true" tabindex="-1" class="MuiSelect-nativeInput" value=""><fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline"><legend><span>${name}</span></legend></fieldset></div></div></div>`;
-export const planDialog = `<div class="MuiDialog-root" role="presentation"><div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="dialog-title">
+export const planDialog = `<div class="MuiDialog-root" role="presentation"><div class="MuiBackdrop-root"></div><div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="dialog-title">
   <h2 id="dialog-title" class="MuiTypography-root MuiTypography-h6 MuiDialogTitle-root">Planificación estandar</h2>
   <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="close">${icon('CloseIcon')}</button>
   <div class="MuiDialogContent-root MuiDialogContent-dividers"><form class="MuiStack-root" onsubmit="return false">
     ${field('periodicity', 'Periodicidad', 'Seleccione una opción')}${field('rule', 'Regla de administración', 'Seleccione una opción')}${field('start', 'Hora de inicio', 'Seleccione una opción')}
     <div class="MuiBox-root"><button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained Mui-disabled" disabled>LISTO</button></div>
   </form></div></div></div>`;
+
+// Schedule-mark detail dialog (matching Eloísa's teal-header event popup when clicking ✓ / 🕒).
+export const planDetailDialog = `<div class="MuiDialog-root" role="presentation"><div class="MuiBackdrop-root"></div>
+  <div class="MuiPaper-root MuiDialog-paper detail-popup" role="dialog" aria-labelledby="plan-detail-title">
+    <div class="MuiDialogTitle-root detail-header">
+      <div class="MuiStack-root detail-header-row">
+        <div class="MuiBox-root detail-heading">
+          <h2 id="plan-detail-title" class="MuiTypography-root MuiTypography-h6">Preparación de prueba A 500 mg comprimido</h2>
+          <p class="MuiTypography-root MuiTypography-body2">22:00 02-12-2026</p>
+        </div>
+        <div class="MuiStack-root detail-tools">
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Editar">${icon('EditIcon')}</button>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Eliminar">${icon('DeleteIcon')}</button>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Más opciones">${icon('MoreVertIcon')}</button>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Cerrar">${icon('CloseIcon')}</button>
+        </div>
+      </div>
+    </div>
+    <div class="MuiDialogContent-root detail-body">
+      <div class="MuiStack-root detail-list">
+        <div class="MuiStack-root detail-row">${icon('AccessTimeRoundedIcon')}
+          <div class="MuiBox-root"><p class="MuiTypography-root MuiTypography-body1">mar., 1 de diciembre, 10:00 p. m. - Permanente</p>
+            <p class="MuiTypography-root MuiTypography-body2">Cada 12 horas</p></div></div>
+        <div class="MuiStack-root detail-row">${icon('PersonIcon')}
+          <div class="MuiBox-root"><p class="MuiTypography-root MuiTypography-body1">Profesional de prueba</p></div></div>
+      </div>
+    </div>
+  </div></div>`;
+
+// Secondary Plan de tratamiento dialog with radios and destructive action + action menu.
+export const planSeriesDeleteDialog = `<div class="MuiDialog-root" role="presentation"><div class="MuiBackdrop-root"></div>
+  <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="series-delete-title">
+    <h2 id="series-delete-title" class="MuiTypography-root MuiTypography-h6 MuiDialogTitle-root">Eliminar programación</h2>
+    <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Cerrar">${icon('CloseIcon')}</button>
+    <div class="MuiDialogContent-root"><form class="MuiStack-root" onsubmit="return false">
+      <div class="MuiFormControl-root"><label class="MuiFormLabel-root">Alcance de la eliminación</label>
+        <div class="MuiRadioGroup-root" role="radiogroup">
+          <label class="MuiFormControlLabel-root"><span class="MuiRadio-root Mui-checked"><input type="radio" name="scope" value="one" checked></span><span class="MuiFormControlLabel-label">Solo esta programación</span></label>
+          <label class="MuiFormControlLabel-root"><span class="MuiRadio-root"><input type="radio" name="scope" value="next"></span><span class="MuiFormControlLabel-label">Esta y las siguientes</span></label>
+          <label class="MuiFormControlLabel-root"><span class="MuiRadio-root"><input type="radio" name="scope" value="all"></span><span class="MuiFormControlLabel-label">Todas las programaciones</span></label>
+        </div></div>
+      <div class="MuiBox-root"><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-text">CANCELAR</button>
+        <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained">ELIMINAR</button></div>
+    </form></div></div></div>`;
+
+export const planActionMenu = `<div class="MuiPopover-root" role="presentation"><div class="MuiPaper-root MuiMenu-paper MuiPopover-paper action-menu">
+  <ul class="MuiList-root MuiMenu-list" role="menu">
+    <li class="MuiMenuItem-root" role="menuitem" tabindex="0">Ejecutar administración</li>
+    <li class="MuiMenuItem-root" role="menuitem" tabindex="-1">Omitir horario</li>
+    <li class="MuiMenuItem-root" role="menuitem" tabindex="-1">Ver historial</li>
+  </ul></div></div>`;
 
 // In Gestión de cuidados a chosen row opens a bar: how many are chosen, «Cancelar» and the tools, named on the
 // button, on a salmon band of 72 px (read on the page 27-11-2026).
@@ -132,9 +186,18 @@ export const carePlanPage = (cards = planCards, days = null) => `<!doctype html>
   .selection{flex-direction:row;justify-content:space-between;align-items:center;margin-top:8px;padding:16px;border-radius:8px;background:rgb(241,216,208)}
   .selection>.MuiStack-root{flex-direction:row;align-items:center;gap:16px}.selection h6{margin:0;color:rgb(230,74,25);font-size:16px;font-weight:400}
   .selection .MuiButton-text{text-transform:uppercase;font-size:13px}
-  .MuiDialog-root{position:fixed;inset:0;z-index:1300;background:rgba(0,0,0,.5)}.MuiSelect-nativeInput{position:absolute;bottom:0;left:0;width:100%;opacity:0;pointer-events:none}
+  .MuiDialog-root{position:fixed;inset:0;z-index:1300}.MuiBackdrop-root{position:fixed;inset:0;background:rgba(0,0,0,.5)}.MuiSelect-nativeInput{position:absolute;bottom:0;left:0;width:100%;opacity:0;pointer-events:none}
   .MuiDialog-paper{position:fixed;top:120px;left:50%;transform:translateX(-50%);width:600px;border-radius:12px;background:white;box-shadow:0 11px 15px rgba(0,0,0,.2);overflow:hidden}
   .MuiDialogTitle-root{margin:0;padding:16px 120px 16px 16px;background:rgb(21,149,136);color:white;font-size:20px;font-weight:500}
+  .detail-popup{width:540px;border-radius:16px}.detail-header{padding:20px 16px;background:rgb(21,149,136);color:white}
+  .detail-header-row{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:12px}
+  .detail-heading h2{margin:0;font-size:22px;font-weight:500;color:white}.detail-heading p{margin:4px 0 0;font-size:16px;color:white}
+  .detail-tools{flex-direction:row;gap:4px}.detail-tools .MuiIconButton-root{color:white}
+  .detail-body{padding:20px 24px}.detail-list{gap:16px}.detail-row{flex-direction:row;align-items:flex-start;gap:16px;color:rgba(0,0,0,.6)}
+  .detail-row svg{width:24px;height:24px;fill:currentColor;flex:none}.detail-row p{margin:0;font-size:17px;line-height:1.45}
+  .MuiPopover-root{position:fixed;inset:0;z-index:1350;pointer-events:none}
+  .action-menu{position:fixed;top:164px;left:calc(50% + 148px);min-width:190px;background:white;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.2);pointer-events:auto}
+  .action-menu ul{list-style:none;margin:0;padding:8px 0}.action-menu li{padding:10px 16px;font-size:16px;cursor:pointer}
   .MuiDialog-paper>.MuiIconButton-root{position:absolute;top:8px;right:8px;color:white}
   .MuiDialogContent-root{padding:16px 24px;border-top:1px solid rgba(0,0,0,.12);border-bottom:1px solid rgba(0,0,0,.12)}
   .MuiDialog-paper form{display:flex;flex-direction:column;gap:16px}.MuiDialog-paper .MuiFormControl-root{position:relative;display:flex;flex-direction:column}
