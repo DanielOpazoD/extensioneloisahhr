@@ -242,7 +242,7 @@ const centerBundleContractPath = path.join(extensionDir, "contratos/center-bundl
 if (isRegularFile(centerBundleContractPath)) {
   const bundleFiles = [
     ...readFileSync(centerBundleContractPath, "utf8").matchAll(
-      /'((?:centro|syslab|plantillas|clinico|entrega-enfermeria)\/[^']+\.(?:js|css))'/g
+      /'((?:centro|syslab|plantillas|clinico|entrega-enfermeria|listas|ficha|fichamedico)\/[^']+\.(?:js|css))'/g
     ),
   ].map((match) => match[1]);
   if (!bundleFiles.length) {

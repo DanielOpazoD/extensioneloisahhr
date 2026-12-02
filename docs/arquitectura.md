@@ -106,13 +106,13 @@ La extensión no tiene un sistema de módulos: cada archivo publica un objeto (`
 manifiesto, o `importScripts` del worker, decide dónde y en qué orden se carga. Dos comprobaciones sin
 dependencias corren primero en CI:
 
-- `npm run check:load-order` ([script](../scripts/check-load-order.mjs)) lee los 29 mundos de ejecución (service worker,
+- `npm run check:load-order` ([script](../scripts/check-load-order.mjs)) lee los 30 mundos de ejecución (service worker,
   content scripts del manifiesto, páginas HTML incluyendo `syslab-offscreen.html`, paquetes de reinyección en
-  `salud/relay-reinjection-runtime.js` y los 6 paquetes diferidos — `center`, `templates`, `checklists`, `nursing-handoff`, `worklist` y `ficha-view` — declarados en `contratos/center-bundle-contract.js`) y falla si un archivo usa un miembro de un objeto que ningún archivo de su mundo
+  `salud/relay-reinjection-runtime.js`, los 6 paquetes diferidos `ISOLATED` — `center`, `templates`, `checklists`, `nursing-handoff`, `worklist` y `ficha-view` — y el paquete diferido `MAIN` `fichamedico-census-fallback` declarados en `contratos/center-bundle-contract.js`) y falla si un archivo usa un miembro de un objeto que ningún archivo de su mundo
   define. Una lectura que tolera la ausencia (`HhrX?.`, `HhrX ?? …`) no cuenta.
 - `npm run check:contracts` ([script](../scripts/check-contracts.mjs)) comprueba en cada PR que
   [`contracts/extension-contracts.d.ts`](../contracts/extension-contracts.d.ts) mantiene paridad exacta (miembro por
-  miembro, 9 interfaces / 70 miembros) con los contratos publicados en runtime, que todas las 79 rutas en `salud/worker-routes.js` existen en
+  miembro, 9 interfaces / 71 miembros) con los contratos publicados en runtime, que todas las 79 rutas en `salud/worker-routes.js` existen en
   `contratos/message-contract.js` y que `contracts/bridge-protocol.json` coincide con `background.js`.
 
 ### Alcance de `https://*.netlify.app/*` en el manifiesto

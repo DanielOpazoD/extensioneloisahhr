@@ -522,6 +522,50 @@ describe('Ficha Médico transport runtime', () => {
     expect(chrome.tabs.update).not.toHaveBeenCalledWith(3, expect.anything());
   });
 
+  it('injects the deferred MAIN census fallback bundle on RAYEN_READ and skips scripting on normal getFetchInfo', async () => {
+    await import('../../../extension/contratos/center-bundle-contract.js');
+    const executeScript = vi.fn(async (spec: { func?: () => boolean; files?: string[] }) => {
+      if (spec.func) return [{ result: injected }];
+      injected = true;
+      return [];
+    });
+    let injected = false;
+    const chrome = { ...makeChrome(), scripting: { executeScript } };
+    chrome.tabs.query.mockResolvedValue([{ id: 12, active: true, lastAccessed: 900 }]);
+    chrome.tabs.sendMessage.mockImplementation(async (_tabId, message) => {
+      if (message.type === 'RAYEN_EXTENSION_HEALTH_PING') return { ready: true };
+      if (message.type === 'RAYEN_FM_GET_FETCH_INFO') {
+        return { info: { token: 'HSP tok', apiOrigin: 'https://fichamedicoback.rayensalud.cl' } };
+      }
+      return { snapshot: { encounters: [] } };
+    });
+    const { runtime } = createRuntime(chrome);
+
+    // Normal getFetchInfo (worker-primary census) never injects MAIN fallback scripts.
+    await expect(runtime.getFetchInfo()).resolves.toMatchObject({ info: { token: 'HSP tok' } });
+    expect(executeScript).not.toHaveBeenCalled();
+
+    // First RAYEN_READ fallback probes and injects the deferred MAIN census files once.
+    await expect(runtime.handleSnapshotRequest()).resolves.toEqual({ snapshot: { encounters: [] } });
+    expect(executeScript).toHaveBeenCalledTimes(2);
+    expect(executeScript).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        target: { tabId: 12, allFrames: false },
+        world: 'MAIN',
+        files: expect.arrayContaining([
+          'fichamedico/fichamedico-normalization.js',
+          'fichamedico/fichamedico-census-runtime.js',
+          'fichamedico/fichamedico-main-census-bridge.js',
+        ]),
+      })
+    );
+
+    // Second RAYEN_READ sees the fallback already loaded and skips re-injection.
+    await expect(runtime.handleSnapshotRequest()).resolves.toEqual({ snapshot: { encounters: [] } });
+    expect(executeScript).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps the owner loaded before background wiring and both files within budget', () => {
     const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
     const owner = readFileSync(path.resolve('extension/fichamedico/fichamedico-transport-runtime.js'), 'utf8');

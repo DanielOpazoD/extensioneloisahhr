@@ -81,6 +81,8 @@ const createAbortHarness = (
 
   for (const file of [
     'contratos/shared-text-dom.js',
+    'contratos/eloisa-map.js',
+    'fichamedico/fichamedico-session-dom-helpers.js',
     'fichamedico/fichamedico-isolation-normalization.js',
     'fichamedico/fichamedico-diagnosis-coding.js',
     'fichamedico/fichamedico-normalization.js',
@@ -88,6 +90,7 @@ const createAbortHarness = (
     'fichamedico/fichamedico-read-resilience.js',
     'fichamedico/fichamedico-capture-cache.js',
     'fichamedico/fichamedico-census-runtime.js',
+    'fichamedico/fichamedico-main-census-bridge.js',
     'salud/bridge-generation-main.js',
     'salud/connection-relay-recovery.js',
     'fichamedico/inject-fichamedico.js',

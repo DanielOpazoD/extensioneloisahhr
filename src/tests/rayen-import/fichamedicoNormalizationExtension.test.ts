@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/fichamedico/fichamedico-session-dom-helpers.js';
 import '../../../extension/fichamedico/fichamedico-isolation-normalization.js';
 import '../../../extension/fichamedico/fichamedico-treating-physician-dom.js';
 import '../../../extension/fichamedico/fichamedico-treating-physician-sources.js';

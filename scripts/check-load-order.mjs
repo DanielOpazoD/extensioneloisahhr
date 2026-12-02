@@ -116,6 +116,7 @@ vm.runInNewContext(await source('contratos/center-bundle-contract.js'), centerBu
   filename: 'contratos/center-bundle-contract.js',
 });
 const fichaIsolated = worlds.find(world => world.name === 'ISOLATED · https://fichamedico.rayensalud.cl/*');
+const fichaMain = worlds.find(world => world.name === 'MAIN · https://fichamedico.rayensalud.cl/*');
 const deferredBundles = centerBundleSandbox.HhrCenterBundleContract?.bundles || {};
 if (fichaIsolated) {
   const fichaViewFiles = deferredBundles['ficha-view']?.files || [];
@@ -129,6 +130,13 @@ if (fichaIsolated) {
       });
     }
   }
+}
+const mainCensusFallback = centerBundleSandbox.HhrCenterBundleContract?.mainCensusFallbackFiles || [];
+if (fichaMain && mainCensusFallback.length) {
+  worlds.push({
+    name: 'diferido MAIN (fichamedico-census-fallback) · https://fichamedico.rayensalud.cl/*',
+    files: [...fichaMain.files, ...mainCensusFallback],
+  });
 }
 
 for (const world of worlds) {

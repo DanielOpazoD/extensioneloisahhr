@@ -84,6 +84,7 @@ export interface HhrCenterBundleContractApi {
   readonly ALLOWED_ORIGIN: string;
   readonly files: readonly string[];
   readonly bundles: Readonly<Record<string, HhrDeferredBundleEntry>>;
+  readonly mainCensusFallbackFiles: readonly string[];
   getBundle(name?: unknown): HhrDeferredBundleEntry | null;
   isLoaded(scope?: Record<string, unknown>): boolean;
   isAllowedSenderUrl(url: unknown): boolean;

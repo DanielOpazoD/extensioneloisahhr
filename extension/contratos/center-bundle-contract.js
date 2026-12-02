@@ -128,6 +128,17 @@
     'ficha/hhr-ficha-transitions.css',
   ]);
 
+  const mainCensusFallbackFiles = Object.freeze([
+    'fichamedico/fichamedico-isolation-normalization.js',
+    'fichamedico/fichamedico-treating-physician-sources.js',
+    'fichamedico/fichamedico-treating-physician-normalization.js',
+    'fichamedico/fichamedico-diagnosis-coding.js',
+    'fichamedico/fichamedico-normalization.js',
+    'fichamedico/fichamedico-capture-cache.js',
+    'fichamedico/fichamedico-census-runtime.js',
+    'fichamedico/fichamedico-main-census-bridge.js',
+  ]);
+
   const emptyCss = Object.freeze([]);
 
   const isCenterLoaded = (scope = root) => Boolean(
@@ -198,6 +209,7 @@
     ALLOWED_ORIGIN,
     files: centerFiles,
     bundles,
+    mainCensusFallbackFiles,
     getBundle,
     isLoaded: isCenterLoaded,
     isAllowedSenderUrl,
