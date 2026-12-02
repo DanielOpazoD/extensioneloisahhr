@@ -30,9 +30,11 @@
       if (Array.isArray(props.columns)) {
         if (nurse && props.isLoading === true) return jsx(nurse.loading, { type, props }, rest[0]);
         if (type !== nurse?.table.A) {
-          props = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
+          const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
+          const wasAdapted = adapted !== props;
+          props = adapted;
           // A list with «Estadía» can be ordered by days (owner, 29-11-2026): its table is drawn by a small component.
-          const React = props.columns.some(column => column.id === 'stay') && react?.();
+          const React = wasAdapted && Array.isArray(props.children) && props.columns.some(column => column.id === 'stay') && react?.();
           const sorted = typeof React?.useSyncExternalStore === 'function' && globalThis.HhrWorklistPrintColumn.sortedTable?.(React, jsx);
           if (sorted) return jsx(sorted, { type, props }, rest[0]);
         }

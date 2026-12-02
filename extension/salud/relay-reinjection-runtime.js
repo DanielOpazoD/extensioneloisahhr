@@ -210,6 +210,10 @@
       }
     };
 
+    const isUninjectableTabError = error =>
+      /showing error page|cannot access contents|no tab with id|tab was closed|frame was removed/i
+        .test(String(error?.message || error || ''));
+
     const reinjectTab = async ({ tabId, requiredFile }) => {
       const normalizedTabId = Number(tabId);
       if (!Number.isInteger(normalizedTabId) || !requiredFile) {
@@ -229,6 +233,9 @@
         await injectRelay(relay, normalizedTabId, requiredFile);
         return { injected: true };
       } catch (error) {
+        if (isUninjectableTabError(error)) {
+          return { injected: false, reason: 'tab_uninjectable' };
+        }
         log('[HHR] No se pudo reparar el relé de la pestaña:', error);
         return { injected: false, reason: 'injection_failed' };
       }
@@ -269,7 +276,7 @@
         if (!(relay.isolatedEntry.matches || []).some(pattern => matchesPattern(tab.url, pattern))) continue;
         const result = await reinjectTab({ tabId: tab.id, requiredFile });
         if (result.injected) injectedTabs += 1;
-        else failedTabs += 1;
+        else if (result.reason !== 'tab_uninjectable') failedTabs += 1;
       }
       return { injectedTabs, failedTabs, complete: failedTabs === 0 };
     };
@@ -300,7 +307,7 @@
         const checks = await Promise.all(tabs.map(tab => verifyOrReinject(tab, requiredFile, relay)));
         return {
           injectedTabs: checks.filter(result => result.injected).length,
-          failedTabs: checks.filter(result => !result.injected && !result.healthy).length,
+          failedTabs: checks.filter(result => !result.injected && !result.healthy && result.reason !== 'tab_uninjectable').length,
         };
       }));
       const injectedTabs = results.reduce((total, result) => total + result.injectedTabs, 0);

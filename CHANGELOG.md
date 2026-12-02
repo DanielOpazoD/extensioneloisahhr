@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.340
+
+- Corrige el cierre inesperado («Oops, algo salió mal.» — `TypeError: Cannot read properties of undefined (reading 'map')` en `sectorRows` / `HhrSortedTable`) en la Lista de trabajo Médico cuando Eloísa renderiza la tabla en carga o sin un arreglo de filas: `listas/hhr-continuous-worklist-main.js` solo envuelve tablas efectivamente adaptadas con arreglo de filas y `listas/hhr-worklist-print-column.js` protege `HhrSortedTable`, `sectorRows`, `byStay` y `orderRows` ante entradas no-arreglo o filas incompletas.
+- Evita el ruido repetitivo en la consola del service worker (`Frame with ID 0 is showing error page` en `salud/relay-reinjection-runtime.js`): las pestañas en página de error de Chrome o cerradas se omiten limpiamente como `tab_uninjectable` sin saturar `console.warn` ni bloquear el cierre de la reinyección de sesión (si la pestaña vuelve a cargar, `tabs.onUpdated` la repara automáticamente).
+
 ## 0.48.339
 
 - Extiende la carga bajo demanda de Ficha Médico (`contratos/center-bundle-contract.js` + `RAYEN_LOAD_CENTER_BUNDLE` con selección de paquete por lista blanca e inyección `insertCSS` + `executeScript`) a tres flujos adicionales:
