@@ -4,8 +4,16 @@
 // (one read, the service worker owns it); the name keeps its words and its place.
 (() => {
   'use strict';
-  const NAME = globalThis.HhrEloisaMap.select.barName;
+  const { select } = globalThis.HhrEloisaMap;
+  const NAME = select.barName;
+  const PENDING_CHANGES = select.pendingChanges;
   const fresh = 60_000;
+  const WARMUP_TTL_MS = 4_000;
+  const EDITABLE = 'input,textarea,select,[contenteditable="true"],[contenteditable=""]';
+  const CHEVRON_LEFT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+  const CHEVRON_RIGHT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
   const { plain, el } = globalThis.HhrSharedUtils;
   // The address of the same view for another episode: the last number of the path is the episode.
   const hrefFor = (encounterId, path = location.pathname) => /\/\d+\/?$/.test(path) ? path.replace(/\/\d+(\/?)$/, '/' + encounterId + '$1') : null;
@@ -13,9 +21,81 @@
   // asked for that code alone (27-11-2026). Without a bed, the room.
   const placeOf = patient => String(patient.bed || '').trim() || String(patient.room || '').trim();
   const searchable = patient => [patient.name, patient.room, patient.bed].map(part => String(part || '')).join(' ');
+  const isEditable = node => Boolean(node && typeof node.closest === 'function' && node.closest(EDITABLE));
 
-  function create({ readRoster } = {}) {
-    let name = null, popover = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
+  function create({
+    readRoster,
+    postWarmup = payload => window.postMessage(payload, window.location.origin),
+    navigate = href => window.location.assign(href),
+  } = {}) {
+    let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null;
+    let popover = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
+    let lastWarmedEnc = '', lastWarmedAt = 0;
+
+    const warmEncounter = encId => {
+      const id = String(encId || '');
+      if (!/^[1-9]\d{0,15}$/.test(id) || id === current || typeof postWarmup !== 'function') return;
+      const now = Date.now();
+      if (lastWarmedEnc === id && now - lastWarmedAt < WARMUP_TTL_MS) return;
+      lastWarmedEnc = id;
+      lastWarmedAt = now;
+      try { postWarmup({ type: 'HHR_WARMUP_ENCOUNTER', encId: id }); } catch { /* ignore */ }
+    };
+
+    const neighbors = () => {
+      if (!roster || !current) return { prev: null, next: null, known: false };
+      const index = roster.findIndex(patient => String(patient.encounterId) === current);
+      if (index < 0) return { prev: null, next: null, known: true };
+      return {
+        prev: index > 0 ? roster[index - 1] : null,
+        next: index < roster.length - 1 ? roster[index + 1] : null,
+        known: true,
+      };
+    };
+
+    const applyNavLink = (link, dir, patient, known) => {
+      if (!link) return;
+      const isPrev = dir === 'prev';
+      const shortcut = isPrev ? 'Alt+Shift+←' : 'Alt+Shift+→';
+      const verb = isPrev ? 'Anterior' : 'Siguiente';
+      if (!known) {
+        link.setAttribute('href', '#');
+        link.removeAttribute('aria-disabled');
+        link.removeAttribute('data-hhr-round-enc');
+        link.setAttribute('tabindex', '0');
+        const label = isPrev ? 'Paciente anterior' : 'Paciente siguiente';
+        link.setAttribute('aria-label', label);
+        link.setAttribute('title', `${label} (${shortcut})`);
+        return;
+      }
+      if (!patient) {
+        link.removeAttribute('href');
+        link.removeAttribute('data-hhr-round-enc');
+        link.setAttribute('aria-disabled', 'true');
+        link.setAttribute('tabindex', '-1');
+        const edge = isPrev ? 'Primer paciente de la ronda' : 'Último paciente de la ronda';
+        link.setAttribute('aria-label', edge);
+        link.setAttribute('title', edge);
+        return;
+      }
+      const encId = String(patient.encounterId);
+      const href = hrefFor(encId);
+      if (href) link.setAttribute('href', href);
+      link.setAttribute('data-hhr-round-enc', encId);
+      link.removeAttribute('aria-disabled');
+      link.setAttribute('tabindex', '0');
+      const place = placeOf(patient);
+      const suffix = place ? ' · ' + place : '';
+      link.setAttribute('aria-label', `${verb}${suffix}`);
+      link.setAttribute('title', `${verb}${suffix} (${shortcut})`);
+    };
+
+    const syncNav = () => {
+      if (!nav) return;
+      const { prev, next, known } = neighbors();
+      applyNavLink(prevLink, 'prev', prev, known);
+      applyNavLink(nextLink, 'next', next, known);
+    };
 
     const close = (restore = true) => {
       if (!popover) return;
@@ -40,11 +120,67 @@
           if (!answer?.ok || !Array.isArray(answer.patients)) throw new Error(answer?.error || 'La lista de hospitalizados no está disponible.');
           roster = answer.patients.filter(patient => /^\d+$/.test(String(patient.encounterId || '')));
           readAt = Date.now();
+          syncNav();
           return roster;
         })
         .finally(() => { reading = null; });
       return reading;
     }
+
+    const warmDirection = dir => {
+      load().then(() => {
+        const pair = neighbors();
+        const target = dir === 'prev' ? pair.prev : pair.next;
+        if (target) warmEncounter(target.encounterId);
+      }).catch(() => {});
+    };
+
+    const stepDirection = async dir => {
+      try { await load(); } catch { return false; }
+      const pair = neighbors();
+      const target = dir === 'prev' ? pair.prev : pair.next;
+      const href = target ? hrefFor(target.encounterId) : null;
+      if (!href) return false;
+      warmEncounter(target.encounterId);
+      navigate(href);
+      return true;
+    };
+
+    const createNavLink = (dir, icon) => {
+      const link = el('a', { href: '#', 'data-hhr-round-step': dir });
+      link.innerHTML = icon;
+      const onHover = () => warmDirection(dir);
+      link.addEventListener('pointerenter', onHover);
+      link.addEventListener('focus', onHover);
+      link.addEventListener('click', event => {
+        if (link.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        const encId = link.getAttribute('data-hhr-round-enc');
+        const href = link.getAttribute('href');
+        if (encId && href && href !== '#') {
+          warmEncounter(encId);
+          navigate(href);
+          return;
+        }
+        void stepDirection(dir);
+      });
+      return link;
+    };
+
+    const mountNav = () => {
+      if (!name?.parentElement) return;
+      if (!nav) {
+        nav = el('span', { 'data-hhr-round-nav': '', role: 'group', 'aria-label': 'Recorrer pacientes de la ronda' });
+        prevLink = createNavLink('prev', CHEVRON_LEFT);
+        nextLink = createNavLink('next', CHEVRON_RIGHT);
+        nav.append(prevLink, nextLink);
+      }
+      nameRow = name.parentElement;
+      nameRow.setAttribute('data-hhr-patient-name-row', '');
+      if (nav.previousElementSibling !== name) name.after(nav);
+      syncNav();
+    };
 
     function render(list, status, query) {
       const words = plain(query).split(' ').filter(Boolean);
@@ -53,6 +189,9 @@
         const href = hrefFor(patient.encounterId);
         const link = el('a', { href: href || '#', 'data-hhr-switch-patient': '' });
         if (String(patient.encounterId) === current) link.setAttribute('aria-current', 'page');
+        const warmItem = () => warmEncounter(patient.encounterId);
+        link.addEventListener('pointerenter', warmItem);
+        link.addEventListener('focus', warmItem);
         link.append(el('span', { class: 'hhr-switch-place' }, placeOf(patient) || '—'), el('span', { class: 'hhr-switch-name' }, patient.name || 'Paciente sin nombre'));
         const item = el('li'); item.append(link);
         return item;
@@ -106,11 +245,26 @@
       await show();
     }
 
+    const isBlockedForShortcut = target =>
+      isEditable(target) || isEditable(document.activeElement) ||
+      Boolean(popover || document.querySelector('dialog[open],[role="dialog"]') || document.querySelector(PENDING_CHANGES));
+
+    const onGlobalKey = event => {
+      if (!name || event.defaultPrevented || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (isBlockedForShortcut(event.target)) return;
+      event.preventDefault();
+      void stepDirection(event.key === 'ArrowLeft' ? 'prev' : 'next');
+    };
+
     const onClick = event => { event.preventDefault(); event.stopPropagation(); open(); };
     // Pointing at the name already reads the list, so it is there when the name is pressed.
     const warm = () => { load().catch(() => {}); };
     const onKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
     const release = () => {
+      document.removeEventListener('keydown', onGlobalKey);
+      if (nav) { nav.remove(); nav = null; prevLink = null; nextLink = null; }
+      if (nameRow) { nameRow.removeAttribute('data-hhr-patient-name-row'); nameRow = null; }
       if (!name) return;
       name.removeEventListener('click', onClick);
       name.removeEventListener('keydown', onKey);
@@ -138,7 +292,11 @@
           name.addEventListener('keydown', onKey);
           name.addEventListener('pointerenter', warm);
           name.addEventListener('focus', warm);
+          document.addEventListener('keydown', onGlobalKey);
+          mountNav();
         }
+      } else if (name) {
+        mountNav();
       }
     }
     return Object.freeze({ refresh, clear: () => { close(false); release(); }, hrefFor });

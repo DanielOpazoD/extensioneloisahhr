@@ -10,9 +10,13 @@
   const STAGE_ID = 'hhr-ficha-loading-stage';
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
+  const MAX_TAB_MS = 2500;
   const GRACE_MS = 140;
+  const TAB_DEBOUNCE_MS = 180;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
+  const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
+  const TAB_LOADER = '.MuiLinearProgress-root, .MuiSkeleton-root, .MuiCircularProgress-root';
   const REAL_TAB = '[role="tab"][id^="encounter-event-tab-"]';
   const SUMMARY_CONTENT = '.MuiCard-root, section[id], table, [role="alert"], .MuiAlert-root';
 
@@ -34,6 +38,13 @@
     );
   }
 
+  function hasVisibleLoader(main, selector) {
+    if (!main) return false;
+    return [...main.querySelectorAll(selector)].some(
+      el => !el.closest('dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root')
+    );
+  }
+
   function hasNonScriptBodyContent(doc) {
     if (!doc.body) return false;
     for (const el of doc.body.children) {
@@ -49,10 +60,20 @@
     return false;
   }
 
-  function createStageElement(doc) {
+  function createStageElement(doc, kind = 'ficha') {
     const stage = doc.createElement('div');
     stage.id = STAGE_ID;
+    stage.dataset.hhrStageKind = kind;
     stage.setAttribute('aria-hidden', 'true');
+    if (kind === 'worklist' || kind === 'tab') {
+      const rows = '<div class="hhr-loading-row"></div>'.repeat(6);
+      stage.innerHTML =
+        '<div class="hhr-loading-worklist">' +
+          (kind === 'worklist' ? '<div class="hhr-loading-card hhr-loading-toolbar"></div>' : '') +
+          '<div class="hhr-loading-card hhr-loading-table">' + rows + '</div>' +
+        '</div>';
+      return stage;
+    }
     stage.innerHTML =
       '<div class="hhr-loading-grid">' +
         '<div class="hhr-loading-card hhr-loading-note"></div>' +
@@ -78,6 +99,7 @@
     const root = doc.documentElement;
     let active = false;
     let disposed = false;
+    let routeKind = '';
     let episodeKey = '';
     let completedEpisode = '';
     let startedAt = 0;
@@ -89,6 +111,7 @@
     let latestHint = null;
     let graceTimer = 0;
     let capTimer = 0;
+    let tabTimer = 0;
     let observer = null;
     let markedSplashes = new Set();
 
@@ -110,13 +133,20 @@
       }
     };
 
-    const currentEpisodeKey = () => {
+    const currentRoute = () => {
       const path = win.location?.pathname || '';
-      return map?.isFicha(path) ? path : '';
+      if (map?.isFicha(path)) return { kind: 'ficha', key: path };
+      if (map?.isWorklist(path)) return { kind: 'worklist', key: path };
+      return null;
     };
 
-    const isCompactActive = ({ allowCached = false } = {}) => {
-      if (!currentEpisodeKey()) return false;
+    const isThemeAllowed = (kind, { allowCached = false } = {}) => {
+      if (!kind) return false;
+      if (kind === 'worklist') {
+        const cached = themes?.cached?.();
+        if (cached) return cached !== 'off';
+        return root.getAttribute('data-hhr-ficha-theme') === 'compact';
+      }
       const attr = root.getAttribute('data-hhr-ficha-theme');
       if (attr) return attr === 'compact';
       if (!allowCached) return false;
@@ -131,6 +161,7 @@
     const clearTimers = () => {
       if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
       if (capTimer) { win.clearTimeout(capTimer); capTimer = 0; }
+      if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
     };
 
     const clearSplashes = () => {
@@ -146,20 +177,25 @@
       clearTimers();
       stopObserver();
       clearSplashes();
+      const finishedKind = routeKind;
       active = false;
+      routeKind = '';
       sawNativeLoader = false;
       sawRoundArriving = false;
       fromRouteChange = false;
       roundSeenAt = 0;
-      if (remember && episodeKey) completedEpisode = episodeKey;
+      if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
       root.removeAttribute(ROOT_ATTR);
       root.style.removeProperty('--hhr-loading-bar');
       doc.getElementById(STAGE_ID)?.remove();
     };
 
-    const ensureStageMounted = () => {
+    const ensureStageMounted = (kind = 'ficha') => {
       if (!doc.body) return;
-      if (!doc.getElementById(STAGE_ID)) doc.body.append(createStageElement(doc));
+      const existing = doc.getElementById(STAGE_ID);
+      if (existing && existing.dataset.hhrStageKind === kind) return;
+      existing?.remove();
+      doc.body.append(createStageElement(doc, kind));
     };
 
     const syncSplashes = () => {
@@ -180,16 +216,85 @@
       return next.size > 0;
     };
 
-    const readBarBottom = (header, tabsBar) => {
+    const readBarBottom = (header, tabsBar, fallback = 96) => {
       const target = tabsBar || header;
       const rect = target?.getBoundingClientRect?.();
       const bottom = rect ? Math.round(rect.bottom) : 0;
-      return bottom >= 72 && bottom <= 140 ? bottom : 96;
+      return bottom >= 48 && bottom <= 140 ? bottom : fallback;
+    };
+
+    const syncTabBody = () => {
+      const route = currentRoute();
+      if (!route || route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
+        finish({ remember: false });
+        return;
+      }
+      if (now() - startedAt >= MAX_TAB_MS) {
+        finish({ remember: false });
+        return;
+      }
+      const main = doc.querySelector('main');
+      const header = doc.getElementById('menu-app-bar-element');
+      const realTab = doc.querySelector(REAL_TAB);
+      const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
+      const loadingNow = hasVisibleLoader(main, TAB_LOADER);
+      if (loadingNow) {
+        if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
+        if (root.getAttribute(ROOT_ATTR) !== 'tab-body') root.setAttribute(ROOT_ATTR, 'tab-body');
+        root.style.setProperty('--hhr-loading-bar', readBarBottom(header, tabsBar, 96) + 'px');
+        ensureStageMounted('tab');
+        return;
+      }
+      finish({ remember: false });
+    };
+
+    const syncWorklist = route => {
+      if (route.kind !== 'worklist' || route.key !== episodeKey || !isThemeAllowed('worklist')) {
+        finish({ remember: false });
+        return;
+      }
+      if (now() - startedAt >= MAX_TOTAL_MS) {
+        finish({ remember: true });
+        return;
+      }
+      const hasSplash = syncSplashes();
+      const main = doc.querySelector('main');
+      const header = doc.getElementById('menu-app-bar-element');
+      const linearProgress = hasVisibleProgress(main);
+      const tableSkeletons = hasVisibleLoader(main, WORKLIST_SKELETON);
+      const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
+      if (hasSplash || linearProgress || tableSkeletons) sawNativeLoader = true;
+      const loadingNow = emptyDoc || hasSplash || linearProgress || tableSkeletons;
+      if (loadingNow) {
+        if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
+        const chromeReady = Boolean(header && !hasSplash);
+        const mode = chromeReady ? 'worklist-body' : 'worklist';
+        if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
+        if (chromeReady) root.style.setProperty('--hhr-loading-bar', readBarBottom(header, null, 64) + 'px');
+        else root.style.removeProperty('--hhr-loading-bar');
+        ensureStageMounted('worklist');
+        return;
+      }
+      if ((!sawNativeLoader && !fromRouteChange) ||
+          Boolean(main?.querySelector('table tbody tr, [role="alert"], .MuiAlert-root'))) {
+        finish({ remember: true });
+        return;
+      }
+      if (!graceTimer) {
+        graceTimer = win.setTimeout(() => {
+          graceTimer = 0;
+          if (!disposed && active) finish({ remember: true });
+        }, GRACE_MS);
+      }
     };
 
     const sync = () => {
       if (disposed || !active) return;
-      if (!isCompactActive() || currentEpisodeKey() !== episodeKey) {
+      if (routeKind === 'tab') { syncTabBody(); return; }
+      const route = currentRoute();
+      if (!route) { finish({ remember: false }); return; }
+      if (routeKind === 'worklist') { syncWorklist(route); return; }
+      if (route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
         finish({ remember: false });
         return;
       }
@@ -234,11 +339,11 @@
         const mode = chromeReady ? 'body' : 'full';
         if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
         if (chromeReady) {
-          root.style.setProperty('--hhr-loading-bar', readBarBottom(header, tabsBar) + 'px');
+          root.style.setProperty('--hhr-loading-bar', readBarBottom(header, tabsBar, 96) + 'px');
         } else {
           root.style.removeProperty('--hhr-loading-bar');
         }
-        ensureStageMounted();
+        ensureStageMounted('ficha');
         return;
       }
 
@@ -258,35 +363,38 @@
       }
     };
 
+    const attachObserver = () => {
+      if (typeof win.MutationObserver !== 'function') return;
+      observer = new win.MutationObserver(() => sync());
+      observer.observe(root, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected'],
+      });
+    };
+
     const start = ({ force = false, routeChange = false } = {}) => {
       if (disposed) return false;
-      const key = currentEpisodeKey();
-      if (key) warmFichaBundle();
-      if (!key || !isCompactActive({ allowCached: routeChange })) {
+      const route = currentRoute();
+      if (route?.kind === 'ficha') warmFichaBundle();
+      if (!route || !isThemeAllowed(route.kind, { allowCached: routeChange })) {
         if (active) finish({ remember: false });
         return false;
       }
-      if (!force && (key === completedEpisode || (active && key === episodeKey))) {
+      if (!force && (route.key === completedEpisode || (active && route.key === episodeKey && routeKind === route.kind))) {
         if (active) sync();
         return active;
       }
       finish({ remember: false });
-      episodeKey = key;
+      routeKind = route.kind;
+      episodeKey = route.key;
       startedAt = now();
       fromRouteChange = Boolean(routeChange);
       active = true;
-      root.setAttribute(ROOT_ATTR, 'full');
-      ensureStageMounted();
-
-      if (typeof win.MutationObserver === 'function') {
-        observer = new win.MutationObserver(() => sync());
-        observer.observe(root, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ['data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected'],
-        });
-      }
+      root.setAttribute(ROOT_ATTR, route.kind === 'worklist' ? 'worklist' : 'full');
+      ensureStageMounted(route.kind);
+      attachObserver();
       capTimer = win.setTimeout(() => {
         if (!disposed && active) finish({ remember: true });
       }, MAX_TOTAL_MS);
@@ -294,15 +402,35 @@
       return active;
     };
 
+    const startTabBody = key => {
+      if (disposed || active) return false;
+      const route = currentRoute();
+      if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
+      const main = doc.querySelector('main');
+      if (!hasVisibleLoader(main, TAB_LOADER)) return false;
+      routeKind = 'tab';
+      episodeKey = key;
+      startedAt = now();
+      active = true;
+      attachObserver();
+      capTimer = win.setTimeout(() => {
+        if (!disposed && active) finish({ remember: false });
+      }, MAX_TAB_MS);
+      syncTabBody();
+      return active;
+    };
+
     const onRouteChange = () => {
-      const key = currentEpisodeKey();
-      if (!key) {
+      if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
+      const route = currentRoute();
+      if (!route) {
         completedEpisode = '';
         latestHint = null;
         if (active) finish({ remember: false });
         return;
       }
-      if (key !== episodeKey) {
+      if (route.kind !== 'ficha') latestHint = null;
+      if (route.key !== episodeKey) {
         completedEpisode = '';
         start({ force: true, routeChange: true });
       }
@@ -313,6 +441,20 @@
       const link = event.target?.closest?.('a[href]');
       if (!link) return;
       if (map?.chartDestination?.(link.getAttribute('href') || '')) warmFichaBundle();
+    };
+
+    const onTabClick = event => {
+      if (disposed || active || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const tab = event.target?.closest?.(REAL_TAB);
+      if (!tab || tab.id === 'encounter-event-tab-summary' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      const route = currentRoute();
+      if (!route || route.kind !== 'ficha' || !isThemeAllowed('ficha')) return;
+      if (tabTimer) win.clearTimeout(tabTimer);
+      const expectedKey = route.key;
+      tabTimer = win.setTimeout(() => {
+        tabTimer = 0;
+        startTabBody(expectedKey);
+      }, TAB_DEBOUNCE_MS);
     };
 
     const onWindowMessage = event => {
@@ -331,6 +473,7 @@
     const onReady = () => { if (active) sync(); };
     doc.addEventListener('DOMContentLoaded', onReady);
     doc.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
+    doc.addEventListener('click', onTabClick, { capture: true, passive: true });
     win.addEventListener('message', onWindowMessage);
     win.addEventListener('hhr:fichamedico-locationchange', onRouteChange);
     win.addEventListener('popstate', onRouteChange);
@@ -342,6 +485,7 @@
       finish({ remember: false });
       doc.removeEventListener('DOMContentLoaded', onReady);
       doc.removeEventListener('pointerdown', onPointerDown, true);
+      doc.removeEventListener('click', onTabClick, true);
       win.removeEventListener('message', onWindowMessage);
       win.removeEventListener('hhr:fichamedico-locationchange', onRouteChange);
       win.removeEventListener('popstate', onRouteChange);
@@ -369,6 +513,8 @@
     SPLASH_ATTR,
     MAX_TOTAL_MS,
     MAX_ROUND_MS,
+    MAX_TAB_MS,
     GRACE_MS,
+    TAB_DEBOUNCE_MS,
   });
 })();
