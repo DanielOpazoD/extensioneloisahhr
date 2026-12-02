@@ -392,6 +392,7 @@
             if (table.tHead?.rows.length !== 1) continue;
             const head = [...table.tHead.rows[0].cells], rows = [...table.rows];
             if (rows.some(row => row.cells.length !== head.length || [...row.cells].some(c => c.colSpan !== 1 || c.rowSpan !== 1))) continue;
+            if (head.length >= 5) setMeta(meta, table.tHead.rows[0], 'data-hhr-wide-head', '');
             head.forEach((th,index) => {
               const heading = label(th);
               if (compact && kind === 'orders' && !table.closest('dialog,[role=dialog],td')) {
@@ -458,6 +459,13 @@
       }
       for (const [el,kind] of next) {
         if (previous.get(el) !== kind) el.setAttribute('data-hhr-reading',kind);
+        if (kind === 'vital-label') {
+          for (const box of el.querySelectorAll(':scope > .MuiBox-root')) {
+            if (box.childElementCount === 1 && box.firstElementChild.matches('.MuiTypography-caption:empty')) {
+              setMeta(meta, box, 'data-hhr-empty-vital-box', '');
+            }
+          }
+        }
         if (kind === 'vital-history' && !el.hasAttribute('title')) {
           el.title = 'Ver historial completo';
           el.setAttribute('data-hhr-history-hint','');

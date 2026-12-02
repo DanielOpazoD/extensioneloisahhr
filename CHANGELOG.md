@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.354
+
+- Reduce el costo de recálculo de estilos de Chrome eliminando **48 selectores `:has()` estructurales** en la ruta caliente de la ficha clínica (`97` → `49` en todo el repositorio, fijando la nueva línea base en `scripts/code-shape-baseline.json`):
+  - Reemplaza `:has()` de contenedores, tablas, diálogos y línea de tiempo por marcas `data-hhr-*` asignadas en O(1) dentro de los pases JS existentes (con limpieza automática al salir de Compacto) en `ficha/hhr-ficha-themes.css` (`18` → `2`), `ficha/hhr-ficha-reading-labels.css` (`18` → `7`), `ficha/hhr-ficha-reading-labels.js` (`2` → `0`), `ficha/hhr-ficha-care-plan.css` (`6` → `1`), `ficha/hhr-ficha-evolution-authors.css` (`6` → `0`), `ficha/hhr-ficha-history.css` (`4` → `0`), `ficha/hhr-history-date-navigation.js` (`2` → `0`), `ficha/hhr-ficha-order-details.css` (`1` → `0`) y `ficha/hhr-ficha-views.css` (`1` → `0`).
+  - Conserva intactas las reglas CSS previas a JS de `ficha/hhr-ficha-loading.css` y los selectores de estado vivo en hojas de formularios (`:checked`, `:placeholder-shown`, `:disabled`, `tfoot` dinámico).
+
 ## 0.48.353
 
 - **Navegación cama por cama en la barra verde** (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-patient-switcher.css`):

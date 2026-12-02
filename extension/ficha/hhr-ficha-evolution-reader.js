@@ -322,6 +322,7 @@
         if (scores.length) drawScorePage();
         else clearScores();
       } else drawEvolutions();
+      dialog.toggleAttribute('data-hhr-evo-reader-empty', feed.hidden && scoreFeed.hidden);
     }
     async function load(window) {
       const turn = ++request, target = episode;

@@ -7,15 +7,15 @@
     > .MuiBox-root { margin:0 !important; background:var(--hhr-ficha-surface); }
     /* With «Ver evoluciones», a box whose events are all filtered leaves no line and no gap: Eloísa
        gives each event a box, and there can be hundreds. Its date stays measurable, as that filter needs. */
-    > .MuiBox-root:not([data-hhr-history-edge~="start"]):has(> :not([data-hhr-evolution-filtered])) { border-block-start:1px solid var(--hhr-ficha-line-soft); }
+    > .MuiBox-root:not([data-hhr-history-edge~="start"], [data-hhr-history-all-filtered]) { border-block-start:1px solid var(--hhr-ficha-line-soft); }
     > .MuiBox-root[data-hhr-history-edge~="start"] {
       border-start-start-radius:var(--hhr-ficha-radius); border-start-end-radius:var(--hhr-ficha-radius);
     }
-    > .MuiBox-root[data-hhr-history-edge~="start"] ~ .MuiBox-root[data-hhr-history-edge~="start"]:has(> :not([data-hhr-evolution-filtered])) { margin-block-start:8px !important; }
+    > .MuiBox-root[data-hhr-history-edge~="start"] ~ .MuiBox-root[data-hhr-history-edge~="start"]:not([data-hhr-history-all-filtered]) { margin-block-start:8px !important; }
     > .MuiBox-root[data-hhr-history-edge~="end"] {
       border-end-start-radius:var(--hhr-ficha-radius); border-end-end-radius:var(--hhr-ficha-radius);
     }
-    > .MuiBox-root:not(:has(> .MuiCard-root:not([data-hhr-evolution-filtered]))) > [data-hhr-history-day-head] { border-block-end:0; }
+    > .MuiBox-root[data-hhr-history-no-cards] > [data-hhr-history-day-head] { border-block-end:0; }
     /* The day heads its surface and, as in every view, stays under the tabs while its box passes. */
     > .MuiBox-root > [data-hhr-history-day-head] {
       display:flex; justify-content:flex-start; box-sizing:border-box; width:auto; max-width:none;
@@ -84,7 +84,7 @@
         > span:first-child { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
         /* Eloísa draws the value in a light weight (300): it is what is read, at the weight of the text. */
         > span:last-child { color:var(--hhr-ficha-ink); font-weight:400; }
-        &:has(> span:last-child:empty) { display:none; }
+        &[data-hhr-history-kv-empty] { display:none; }
       }
       .MuiStack-root[data-hhr-history-kv-stack] {
         display:flex; flex-flow:row wrap; align-items:baseline; gap:0 14px;

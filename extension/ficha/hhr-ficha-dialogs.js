@@ -435,6 +435,13 @@
         if (paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') && paper.getClientRects().length) {
           formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
         }
+        if (paper.querySelector(':scope > .MuiDialogActions-root')) {
+          const dialogRoot = paper.closest('.MuiDialog-root');
+          if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-actions', '');
+          if (!paper.querySelector('input:not([type="hidden"]),textarea,select,[role="combobox"],[contenteditable="true"],table')) {
+            formMarks.set(paper, 'data-hhr-confirm-dialog', '');
+          }
+        }
         patientDetails(paper);
         signature(paper);
         if (paper.hasAttribute('data-hhr-form-dialog') && globalThis.HhrChecklistEvolution.evolutionDialog(paper)) {

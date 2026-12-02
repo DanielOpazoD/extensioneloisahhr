@@ -17,7 +17,7 @@
     }
     /* A marker follows the last word of its name, as a word of the same line. As a column of its own
        beside the name it took the room of the name and broke a long one into one more line. */
-    td > .MuiStack-root:has(> .MuiTypography-root:first-child + .MuiStack-root:last-child > .MuiChip-root[data-hhr-reading^="order-marker-"]) {
+    td > .MuiStack-root[data-hhr-reading="order-marker-stack"] {
       display:block !important;
       > .MuiStack-root { display:inline-flex !important; flex-wrap:wrap; vertical-align:middle; gap:4px; }
     }
