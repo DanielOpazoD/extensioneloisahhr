@@ -158,7 +158,7 @@
     let scoreList, scorePager, scoreRange, earlierPage, laterPage;
     let scoreDetail, detailTitle, detailAuthor, detailText, detailBack, detailIndex;
     let firstScore = 0, pastLastScore = 0;
-    let scoresDay = '', notesDay = '', dayTimer = null;
+    let scoresDay = '', notesDay = '', stopDayWatch = null;
 
     const scoresVisible = () => dialog && !scoreFeed.hidden && scoreDetail.hidden && scores.length;
     const resizeScores = () => { if (scoresVisible()) drawScorePage(); };
@@ -184,7 +184,8 @@
       feed.replaceChildren();
       window.removeEventListener('resize', resizeScores);
       window.removeEventListener('focus', refreshDay);
-      clearInterval(dayTimer);
+      stopDayWatch?.();
+      stopDayWatch = null;
       clearScores();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
       opener = null;
@@ -401,7 +402,13 @@
       if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
       window.addEventListener('resize', resizeScores);
       window.addEventListener('focus', refreshDay);
-      dayTimer = setInterval(() => { if (!document.hidden) refreshDay(); }, 60_000);
+      stopDayWatch?.();
+      stopDayWatch = globalThis.HhrDomObserverHub?.watchDayChange
+        ? globalThis.HhrDomObserverHub.watchDayChange(refreshDay)
+        : (() => {
+          const id = setInterval(() => { if (!document.hidden) refreshDay(); }, 60_000);
+          return () => clearInterval(id);
+        })();
       leave.focus({ preventScroll: true });
       load(days);
       return true;

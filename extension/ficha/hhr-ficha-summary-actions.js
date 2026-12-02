@@ -53,7 +53,13 @@
       if (shortcut.hidden === Boolean(visible)) shortcut.hidden = !visible;
     }
 
-    const arrivalObserver = new MutationObserver(() => placeNewEvolution(tabsBottom));
+    const observeNode = (node, cb, opts) => {
+      if (globalThis.HhrDomObserverHub?.watchElement) return globalThis.HhrDomObserverHub.watchElement(node, cb, opts);
+      const fallback = new MutationObserver(cb);
+      fallback.observe(node, opts);
+      return () => fallback.disconnect();
+    };
+    let stopArrival = null;
 
     function paintedShade() {
       if (!backdrop || backdrop.hidden || backdrop.style.visibility === 'hidden' || !backdrop.getClientRects().length) return false;
@@ -76,7 +82,8 @@
       marks.end();
     }
 
-    const observer = new MutationObserver(paint);
+    let stopControlWatches = [];
+    const clearControlWatches = () => { while (stopControlWatches.length) stopControlWatches.pop()(); };
     function refresh(main) {
       const nextMenu = main?.querySelector(select.summaryActionsMenu);
       const nextTrigger = nextMenu?.previousElementSibling;
@@ -84,15 +91,15 @@
       const valid = nextTrigger?.matches('button[aria-expanded]') && nextTrigger.getAttribute('aria-controls') === nextMenu.id;
       const nextBackdrop = valid && shade?.matches('.MuiBackdrop-root') ? shade : null;
       if (menu !== (valid ? nextMenu : null) || trigger !== (valid ? nextTrigger : null) || backdrop !== nextBackdrop) {
-        observer.disconnect();
+        clearControlWatches();
         backdrop?.removeEventListener('transitionend', paint);
         backdrop?.removeEventListener('transitioncancel', paint);
         menu = valid ? nextMenu : null;
         trigger = valid ? nextTrigger : null;
         backdrop = nextBackdrop;
-        if (trigger) observer.observe(trigger, { attributes:true, attributeFilter:['aria-expanded'] });
+        if (trigger) stopControlWatches.push(observeNode(trigger, paint, { attributes: true, attributeFilter: ['aria-expanded'] }));
         if (backdrop) {
-          observer.observe(backdrop, { attributes:true, attributeFilter:['style','class','hidden'] });
+          stopControlWatches.push(observeNode(backdrop, paint, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] }));
           backdrop.addEventListener('transitionend', paint);
           backdrop.addEventListener('transitioncancel', paint);
         }
@@ -108,9 +115,12 @@
       episode = card ? id : '';
       const nextRound = card?.closest('[data-hhr-round="frame"]') || null;
       if (round !== nextRound) {
-        arrivalObserver.disconnect();
+        stopArrival?.();
+        stopArrival = null;
         round = nextRound;
-        if (round) arrivalObserver.observe(round, {attributes:true, attributeFilter:['data-hhr-round-arriving']});
+        if (round) {
+          stopArrival = observeNode(round, () => placeNewEvolution(tabsBottom), { attributes: true, attributeFilter: ['data-hhr-round-arriving'] });
+        }
       }
       if (card && !shortcut) {
         shortcut = document.createElement('button');

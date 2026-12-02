@@ -72,6 +72,8 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.isLoaded({})).toBe(false);
     expect(
       api.isLoaded({
+        HhrClinicalWriteClientRuntime: {},
+        HhrConnectionCenterRuntime: {},
         HhrCenterStyles: {},
         HhrCenterShellRuntime: {},
         HhrPrescriptionCenterRuntime: {},

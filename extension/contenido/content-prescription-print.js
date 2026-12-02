@@ -13,10 +13,9 @@
   const sharedUtils = globalThis.HhrSharedUtils;
   const centerBundleContract = globalThis.HhrCenterBundleContract;
   const ui = globalThis.HhrUI;
-  const clinicalWriteClientOwner = globalThis.HhrClinicalWriteClientRuntime;
   const dischargeActionsOwner = globalThis.HhrDischargeActionsRuntime;
   const medicationActionsOwner = globalThis.HhrMedicationActionsRuntime;
-  const connectionCenterOwner = globalThis.HhrConnectionCenterRuntime;
+  const connectionBadgeOwner = globalThis.HhrConnectionBadgeRuntime;
   const centerPrimitivesOwner = globalThis.HhrCenterPrimitives;
   const operationsBarOwner = globalThis.HhrOperationsBarRuntime;
   // Imaging interaction contracts (owned by hhr-imaging-center.js):
@@ -31,10 +30,9 @@
     !sharedUtils ||
     !centerBundleContract ||
     !ui ||
-    !clinicalWriteClientOwner ||
     !dischargeActionsOwner ||
     !medicationActionsOwner ||
-    !connectionCenterOwner ||
+    !connectionBadgeOwner ||
     !centerPrimitivesOwner ||
     !operationsBarOwner ||
     !runtimeMessages ||
@@ -207,21 +205,27 @@
     };
     document.addEventListener('click', onWorklistPrint, true);
 
-    const clinicalWriteClientRuntime = clinicalWriteClientOwner.create({
-      chromeApi: chrome,
-      windowRef: window,
-      helper,
-      runtimeMessages,
-      sendMessage,
-      requestPageConfirmation,
-      showPageNotice,
-      setRouteChangeState,
-    });
-    const {
-      freezeClinicalModalForEncounterChange,
-      getClinicalGuard,
-      runClinicalTransition,
-    } = clinicalWriteClientRuntime;
+    let clinicalWriteClientRuntime = null;
+    const ensureClinicalWriteClient = () => {
+      if (clinicalWriteClientRuntime) return clinicalWriteClientRuntime;
+      const owner = globalThis.HhrClinicalWriteClientRuntime;
+      if (typeof owner?.create !== 'function') {
+        throw new Error('No se pudo inicializar el coordinador de escrituras clínicas HHR.');
+      }
+      clinicalWriteClientRuntime = owner.create({
+        chromeApi: chrome,
+        windowRef: window,
+        helper,
+        runtimeMessages,
+        sendMessage,
+        requestPageConfirmation,
+        showPageNotice,
+        setRouteChangeState,
+      });
+      return clinicalWriteClientRuntime;
+    };
+    const getClinicalGuard = modal =>
+      clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() };
 
     const dischargeActionsRuntime = dischargeActionsOwner.create({
       documentRef: document,
@@ -249,21 +253,39 @@
 
     let latestHealthPushReport = null;
     const healthPushOrdering = globalThis.HhrHealthPushOrderingRuntime.createReceiver();
-    const connectionCenterRuntime = connectionCenterOwner.create({
-      documentRef: document,
-      windowRef: window,
+    const connectionBadgeRuntime = connectionBadgeOwner.create({
       runtimeMessages,
       sendMessage,
-      setLiveRegion,
       connectionInitials: globalThis.HhrConnectionLabels.initials,
       connectionTimeLabel: globalThis.HhrConnectionLabels.timeLabel,
-      operationsBarId: OPERATIONS_BAR_ID,
     });
-    const {
-      renderConnectionCenter,
-      refreshOperationsConnectionBadge,
-      invalidateConnectionState,
-    } = connectionCenterRuntime;
+    let connectionCenterRuntime = null;
+    const ensureConnectionCenter = () => {
+      if (connectionCenterRuntime) return connectionCenterRuntime;
+      const owner = globalThis.HhrConnectionCenterRuntime;
+      if (typeof owner?.create !== 'function') {
+        throw new Error('No se pudo inicializar el runtime de conexiones HHR.');
+      }
+      connectionCenterRuntime = owner.create({
+        documentRef: document,
+        windowRef: window,
+        runtimeMessages,
+        sendMessage,
+        setLiveRegion,
+        connectionInitials: globalThis.HhrConnectionLabels.initials,
+        connectionTimeLabel: globalThis.HhrConnectionLabels.timeLabel,
+        operationsBarId: OPERATIONS_BAR_ID,
+      });
+      return connectionCenterRuntime;
+    };
+    const refreshOperationsConnectionBadge = (bar, force = false, knownReport = null) =>
+      connectionBadgeRuntime.refreshOperationsConnectionBadge(bar, force, knownReport);
+    const renderConnectionCenter = (root, encId) =>
+      ensureConnectionCenter().renderConnectionCenter(root, encId);
+    const invalidateConnectionState = root => {
+      connectionCenterRuntime?.invalidateConnectionState(root);
+      connectionBadgeRuntime.invalidateBadge();
+    };
 
     let handoffReceipt = 0;
     const onRuntimeMessage = (message, _sender, sendResponse) => {
@@ -378,13 +400,14 @@
       if (typeof centerPanelOwner?.createBundle !== 'function') {
         throw new Error('No se pudieron inicializar los módulos de Centro HHR.');
       }
+      const writeClient = ensureClinicalWriteClient();
       centerBundle = centerPanelOwner.createBundle({
         modalId: MODAL_ID,
         operationsBarId: OPERATIONS_BAR_ID,
         closeModal,
         ensureStyles: ensureCenterStylesSync,
-        getClinicalGuard,
-        runClinicalTransition,
+        getClinicalGuard: writeClient.getClinicalGuard,
+        runClinicalTransition: writeClient.runClinicalTransition,
         trapModalFocus,
         currentRouteEncounterId,
         normalizedText,
@@ -525,7 +548,7 @@
         } else if (typeof modal.__hhrDismiss === 'function') {
           const guard = getClinicalGuard(modal);
           if (guard.pending.size) {
-            freezeClinicalModalForEncounterChange(modal);
+            clinicalWriteClientRuntime?.freezeClinicalModalForEncounterChange(modal);
           } else {
             if (guard.dirty.size) {
               showPageNotice(
@@ -615,16 +638,21 @@
       { attributes: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime'] }
     );
 
-    const textObserver = new MutationObserver(records =>
-      globalThis.HhrExtensionCost.page.measure(() => onMutations(records))
-    );
+    let stopTextWatch = null;
     let textRoot = null;
     const watchText = () => {
       const main = document.querySelector('main');
       if (main === textRoot) return;
-      textObserver.disconnect();
+      stopTextWatch?.();
+      stopTextWatch = null;
       textRoot = main;
-      if (main) textObserver.observe(main, { characterData: true, subtree: true });
+      if (main) {
+        stopTextWatch = globalThis.HhrDomObserverHub.watchElement(
+          main,
+          records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
+          { characterData: true, subtree: true }
+        );
+      }
     };
     watchText();
 
@@ -673,7 +701,8 @@
           document.removeEventListener('visibilitychange', onVisibilityChange);
         },
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
-        () => connectionCenterRuntime.dispose(), stopTheme, () => textObserver.disconnect(),
+        () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(),
+        stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },
         () => fichaView?.evolutions.dispose(superseded),
         ...(superseded ? [] : [
           () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),

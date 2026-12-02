@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.356
+
+- **Reducción de carga JS eager en cada página de Eloísa (~90 KB menos en `document_idle`) y corrección de inyección `document_start`** (`manifest.json`, `contratos/center-bundle-contract.js`, `contratos/eloisa-map-main.js`, `salud/relay-reinjection-runtime.js`, `contenido/content-prescription-print.js`):
+  - Elimina la carga duplicada de `contratos/message-contract.js`, `contratos/eloisa-map.js` y `ficha/hhr-ficha-themes.js` entre `document_start` y `document_idle` (`-30,3 KB`), asegurando la paridad de reinyección en `salud/relay-reinjection-runtime.js`.
+  - Separa la ruta del mapa de Eloísa en mundo `MAIN` (`contratos/eloisa-map-main.js`, con paridad byte a byte verificada por `check:contracts` y guardia anti-colisión `MAIN`/`ISOLATED` en `check:load-order`), corrigiendo el recorte silencioso de Chromium cuando una misma ruta aparece en ambos mundos en `document_start` y garantizando `HhrEloisaMap` desde el primer frame para `hhr-ficha-themes.js` y `hhr-ficha-loading-stage.js` (`DEC-061`).
+  - Difiere `centro/hhr-clinical-write-client-runtime.js` (`-10,2 KB`) y el panel completo de conexiones (`salud/hhr-connection-action-model.js`, `salud/hhr-connection-repair-controls.js`, `salud/hhr-connection-center-runtime.js`, `-28,2 KB`) al bundle bajo demanda `center`, dejando en el arranque únicamente el indicador liviano `salud/hhr-connection-badge-runtime.js` (`~2,5 KB`).
+  - Separa los auxiliares DOM de solicitud de exámenes (`centro/exam-request-dom.js`, `~1,8 KB`) del extractor PDF del service worker (`centro/exam-request-print.js`, `15 KB`) y mueve `contenido/content-exam-request-print.js` al bundle diferido `ficha-view`.
+- **Consolidación de observadores DOM y temporizadores de cambio de día en `ficha/hhr-dom-observer-hub.js`** (`contracts/extension-contracts.d.ts`, `ficha/hhr-dom-observer-hub.js`):
+  - Incorpora `watchElement()` (multiplexado por nodo/configuración con conteo de referencias y desconexión automática en cero) y migra los observadores sueltos de `contenido/content-prescription-print.js`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-round-layout.js` y `ficha/hhr-ficha-summary-actions.js`.
+  - Incorpora `watchDayChange()` basado en un único `setTimeout` calculado hasta la medianoche de Rapa Nui (`Pacific/Easter`) más despertar al volver a la pestaña, reemplazando los sondeos `setInterval(..., 60_000)` de `ficha/hhr-ficha-evolution-reader.js` y `ficha/hhr-ficha-evolution-stack.js`.
+
 ## 0.48.355
 
 - **Plan de tratamiento: primera columna más angosta y prioridad visual a la programación horaria** (`ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-062`):

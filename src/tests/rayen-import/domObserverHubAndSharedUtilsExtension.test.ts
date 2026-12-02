@@ -192,6 +192,68 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(consoleSpy).toHaveBeenCalled();
   });
 
+  it('multiplexes scoped element observers and Rapa Nui midnight rollover watchers via HhrDomObserverHub', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchElement: (
+          target: Node,
+          cb: (records?: MutationRecord[]) => void,
+          opts?: Record<string, unknown>
+        ) => () => void;
+        watchDayChange: (cb: (dayKey?: string) => void) => () => void;
+        stats: () => {
+          tree: number;
+          body: number;
+          rootAttributes: number;
+          scoped: number;
+          dayWatchers: number;
+          activeObservers: number;
+        };
+      };
+    }).HhrDomObserverHub;
+
+    const baseline = hub.stats();
+    const host = document.createElement('section');
+    document.body.append(host);
+    let hitsA = 0;
+    let hitsB = 0;
+    const stopA = hub.watchElement(host, () => { hitsA += 1; }, { childList: true, subtree: true });
+    const stopB = hub.watchElement(host, () => { hitsB += 1; }, { childList: true, subtree: true });
+    cleanups.push(stopA, stopB);
+
+    expect(hub.stats().scoped).toBe(baseline.scoped + 2);
+    // Both subscribers targeting the same node and options share a single MutationObserver.
+    expect(hub.stats().activeObservers).toBe(baseline.activeObservers + 1);
+
+    host.append(document.createElement('p'));
+    await flushMicrotasks();
+    expect(hitsA).toBe(1);
+    expect(hitsB).toBe(1);
+
+    stopA();
+    expect(hub.stats().scoped).toBe(baseline.scoped + 1);
+    expect(hub.stats().activeObservers).toBe(baseline.activeObservers + 1);
+    stopB();
+    expect(hub.stats().scoped).toBe(baseline.scoped);
+    expect(hub.stats().activeObservers).toBe(baseline.activeObservers);
+
+    // Day-rollover watcher shares a single timer across subscribers and cleans up cleanly at zero.
+    const stopDay1 = hub.watchDayChange(() => {});
+    const stopDay2 = hub.watchDayChange(() => {});
+    cleanups.push(stopDay1, stopDay2);
+    expect(hub.stats().dayWatchers).toBe(baseline.dayWatchers + 2);
+    stopDay1();
+    stopDay2();
+    expect(hub.stats().dayWatchers).toBe(baseline.dayWatchers);
+
+    // No duplicate scripts between document_start and document_idle for Ficha Médico ISOLATED world.
+    const fichaIsolated = (manifest.content_scripts || []).filter(
+      entry => !entry.world && (entry.matches || []).includes('https://fichamedico.rayensalud.cl/*')
+    );
+    const allFiles = fichaIsolated.flatMap(entry => entry.js || []);
+    expect(new Set(allFiles).size).toBe(allFiles.length);
+  });
+
   it('preserves pending mutations across dynamic attributeFilter reconfigurations and routes lifecycle watchers through the hub', async () => {
     await import('../../../extension/centro/hhr-prescription-ui-lifecycle.js');
     const hub = (globalThis as unknown as {

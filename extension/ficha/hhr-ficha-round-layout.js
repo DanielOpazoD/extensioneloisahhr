@@ -351,9 +351,15 @@
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     // Updating margins does not resize the observed border boxes. Repack before paint.
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(pack) : null;
-    // A card can insert another control from its own ResizeObserver, after
-    // this observer measured it. Reconcile that content change before paint.
-    const content = new MutationObserver(pack);
+    // A card can insert another control from its own ResizeObserver, after this observer measured it.
+    let stopContent = [];
+    const clearContentWatches = () => { while (stopContent.length) stopContent.pop()(); };
+    const watchContent = item => {
+      const opts = { childList: true, subtree: true };
+      const hub = globalThis.HhrDomObserverHub?.watchElement;
+      if (hub) { stopContent.push(hub(item, pack, opts)); return; }
+      const fb = new MutationObserver(pack); fb.observe(item, opts); stopContent.push(() => fb.disconnect());
+    };
     function schedule() {
       if (frame && !pending) pending = requestAnimationFrame(() => { pending = 0; pack(); });
     }
@@ -475,7 +481,7 @@
       if (pending) cancelAnimationFrame(pending);
       pending = 0;
       resize?.disconnect();
-      content.disconnect();
+      clearContentWatches();
       if (frame) {
         desktop?.removeEventListener('change', schedule);
         frame.removeAttribute('data-hhr-round-columns');
@@ -759,7 +765,7 @@
       // The signs head a column of their own: what is under them follows their height.
       for (const item of [...stacks.flat(), ...(signs ? [signs] : [])]) {
         resize.observe(item, {box:'border-box'});
-        content.observe(item, {childList:true, subtree:true});
+        watchContent(item);
       }
       pack();
     }

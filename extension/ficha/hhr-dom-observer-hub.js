@@ -182,11 +182,192 @@
     return () => stopSub(attrSubs, sub, syncAttr);
   };
 
+  // Channel 4: ref-counted scoped observers per (target, configKey) so ficha modules share observers.
+  const scopedTargets = new WeakMap();
+  const activeScopedBuckets = new Set();
+
+  const scopedKey = ({ childList, subtree, attributes, attributeFilter, characterData }) => {
+    const attrs = Array.isArray(attributeFilter) && attributeFilter.length
+      ? [...new Set(attributeFilter)].sort().join(',')
+      : '';
+    return `${childList ? 1 : 0}:${subtree ? 1 : 0}:${attributes ? 1 : 0}:${attrs}:${characterData ? 1 : 0}`;
+  };
+
+  const watchElement = (target, callback, {
+    childList = false,
+    subtree = false,
+    attributes = false,
+    attributeFilter = null,
+    characterData = false,
+    coalesce = 'none',
+  } = {}) => {
+    if (!target || typeof callback !== 'function') return () => {};
+    const useAttrs = Boolean(attributes || (Array.isArray(attributeFilter) && attributeFilter.length));
+    const filter = Array.isArray(attributeFilter) && attributeFilter.length
+      ? [...new Set(attributeFilter)].sort()
+      : null;
+    const key = scopedKey({
+      childList: Boolean(childList),
+      subtree: Boolean(subtree),
+      attributes: useAttrs,
+      attributeFilter: filter,
+      characterData: Boolean(characterData),
+    });
+    let byConfig = scopedTargets.get(target);
+    if (!byConfig) {
+      byConfig = new Map();
+      scopedTargets.set(target, byConfig);
+    }
+    let bucket = byConfig.get(key);
+    if (!bucket) {
+      const subs = new Set();
+      const observer = new MutationObserver(records => {
+        for (const item of [...subs]) deliver(item, records);
+      });
+      const options = {
+        ...(childList ? { childList: true } : {}),
+        ...(subtree ? { subtree: true } : {}),
+        ...(useAttrs ? { attributes: true } : {}),
+        ...(filter ? { attributeFilter: filter } : {}),
+        ...(characterData ? { characterData: true } : {}),
+      };
+      observer.observe(target, options);
+      bucket = { subs, observer };
+      byConfig.set(key, bucket);
+      activeScopedBuckets.add(bucket);
+    }
+    const sub = { callback, coalesce, active: true, frameId: null };
+    bucket.subs.add(sub);
+    return () => {
+      if (!sub.active) return;
+      sub.active = false;
+      if (sub.frameId !== null) {
+        cancelFrame(sub.frameId);
+        sub.frameId = null;
+      }
+      bucket.subs.delete(sub);
+      if (!bucket.subs.size) {
+        bucket.observer.disconnect();
+        activeScopedBuckets.delete(bucket);
+        byConfig.delete(key);
+      }
+    };
+  };
+
+  // Channel 5: shared Rapa Nui midnight rollover watcher replacing 60-second setInterval polling.
+  const DAY_TZ = 'Pacific/Easter';
+  const MAX_DAY_WAIT_MS = 6 * 60 * 60 * 1000;
+  const daySubs = new Set();
+  let dayTimer = 0;
+  let lastDayKey = '';
+  let dayListening = false;
+
+  const calendarParts = (date, timeZone = DAY_TZ) => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(date);
+      const get = type => Number(parts.find(part => part.type === type)?.value || 0);
+      const y = parts.find(part => part.type === 'year')?.value || '0000';
+      const m = parts.find(part => part.type === 'month')?.value || '00';
+      const d = parts.find(part => part.type === 'day')?.value || '00';
+      return { key: `${y}-${m}-${d}`, hour: get('hour'), minute: get('minute'), second: get('second') };
+    } catch {
+      const iso = date.toISOString();
+      return {
+        key: iso.slice(0, 10),
+        hour: date.getUTCHours(),
+        minute: date.getUTCMinutes(),
+        second: date.getUTCSeconds(),
+      };
+    }
+  };
+
+  const msUntilMidnight = (now = new Date()) => {
+    const { hour, minute, second } = calendarParts(now);
+    const elapsedSec = hour * 3600 + minute * 60 + second;
+    const remainingMs = Math.max(1000, (86400 - elapsedSec) * 1000 - now.getMilliseconds() + 1000);
+    return Math.min(remainingMs, MAX_DAY_WAIT_MS);
+  };
+
+  const notifyDayChange = (force = false) => {
+    if (!daySubs.size) return;
+    const current = calendarParts(new Date()).key;
+    if (!force && current === lastDayKey) return;
+    lastDayKey = current;
+    for (const sub of [...daySubs]) invoke(sub, current);
+  };
+
+  const scheduleDayTick = () => {
+    clearTimeout(dayTimer);
+    dayTimer = 0;
+    if (!daySubs.size) return;
+    dayTimer = setTimeout(() => {
+      dayTimer = 0;
+      notifyDayChange(false);
+      scheduleDayTick();
+    }, msUntilMidnight());
+  };
+
+  const onDayWake = () => {
+    if (document?.hidden) return;
+    notifyDayChange(false);
+    scheduleDayTick();
+  };
+
+  const syncDayWatchers = () => {
+    if (!daySubs.size) {
+      clearTimeout(dayTimer);
+      dayTimer = 0;
+      if (dayListening) {
+        document?.removeEventListener('visibilitychange', onDayWake);
+        root.removeEventListener?.('focus', onDayWake);
+        dayListening = false;
+      }
+      return;
+    }
+    if (!lastDayKey) lastDayKey = calendarParts(new Date()).key;
+    if (!dayListening) {
+      document?.addEventListener('visibilitychange', onDayWake);
+      root.addEventListener?.('focus', onDayWake);
+      dayListening = true;
+    }
+    if (!dayTimer) scheduleDayTick();
+  };
+
+  const watchDayChange = callback => {
+    if (typeof callback !== 'function') return () => {};
+    const sub = { callback, active: true, frameId: null };
+    daySubs.add(sub);
+    syncDayWatchers();
+    return () => {
+      if (!sub.active) return;
+      sub.active = false;
+      daySubs.delete(sub);
+      syncDayWatchers();
+    };
+  };
+
+  const scopedCount = () => {
+    let total = 0;
+    for (const bucket of activeScopedBuckets) total += bucket.subs.size;
+    return total;
+  };
+
   const stats = () => ({
     tree: treeSubs.size,
     body: bodySubs.size,
     rootAttributes: attrSubs.size,
-    activeObservers: (treeTarget ? 1 : 0) + (bodyTarget ? 1 : 0) + (attrTarget ? 1 : 0),
+    scoped: scopedCount(),
+    dayWatchers: daySubs.size,
+    activeObservers: (treeTarget ? 1 : 0) + (bodyTarget ? 1 : 0) + (attrTarget ? 1 : 0) + activeScopedBuckets.size,
   });
 
   const perf = () => ({
@@ -205,6 +386,8 @@
     watchTree,
     watchBodyChildren,
     watchRootAttribute,
+    watchElement,
+    watchDayChange,
     stats,
     perf,
     resetPerf,

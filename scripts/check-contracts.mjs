@@ -136,6 +136,11 @@ for (const [iface, runtimeObj] of checks) {
   }
 }
 
+// 1b. Verify MAIN-world mirror of eloisa-map.js stays byte-for-byte identical to the canonical source.
+if (await readText('extension/contratos/eloisa-map.js') !== await readText('extension/contratos/eloisa-map-main.js')) {
+  errors.push('extension/contratos/eloisa-map-main.js debe ser copia exacta de extension/contratos/eloisa-map.js.');
+}
+
 // 2. Verify every route constant M.<KEY> referenced in worker-routes.js exists in message-contract.js.
 const routesSource = await readText('extension/salud/worker-routes.js');
 const messageTypes = sandbox.HhrRayenMessageContract?.types || {};

@@ -119,16 +119,18 @@ describe('HHR clinical write client runtime', () => {
     const scripts = manifest.content_scripts
       .filter(entry => entry.matches?.includes('https://fichamedico.rayensalud.cl/*'))
       .flatMap(entry => entry.js || []);
+    const bundleContract = readExtensionAsset('contratos/center-bundle-contract.js');
     const { runtime } = makeRuntime();
 
     expect(Object.isFrozen(owner())).toBe(true);
     expect(() => owner().create({})).toThrow(
       'No se pudo inicializar el coordinador de escrituras clínicas HHR.'
     );
-    expect(scripts.indexOf('centro/hhr-clinical-write-client-runtime.js')).toBeGreaterThanOrEqual(0);
-    expect(scripts.indexOf('centro/hhr-clinical-write-client-runtime.js')).toBeLessThan(
-      scripts.indexOf('contenido/content-prescription-print.js')
+    expect(bundleContract.indexOf("'centro/hhr-clinical-write-client-runtime.js'")).toBeGreaterThanOrEqual(0);
+    expect(bundleContract.indexOf("'centro/hhr-clinical-write-client-runtime.js'")).toBeLessThan(
+      bundleContract.indexOf("'centro/hhr-center-panel-runtime.js'")
     );
+    expect(scripts.includes('centro/hhr-clinical-write-client-runtime.js')).toBe(false);
     expect(typeof runtime.acknowledgeClinicalWrite).toBe('function');
     expect(typeof runtime.hydrateClinicalWriteProtection).toBe('function');
     expect(typeof runtime.runClinicalTransition).toBe('function');

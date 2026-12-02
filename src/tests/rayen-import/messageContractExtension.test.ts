@@ -405,8 +405,19 @@ describe('shared Rayen runtime-message contract', () => {
       'contenido/content-prescription-print.js',
     ]);
 
+    const runOrder = ['document_start', 'document_end', 'document_idle'];
+    const worlds = new Map<string, string[]>();
     for (const entry of manifest.content_scripts || []) {
-      const scripts = entry.js || [];
+      const key = `${entry.world || 'ISOLATED'}|${(entry.matches || []).join(',')}`;
+      const list = worlds.get(key) || [];
+      const order = runOrder.indexOf(entry.run_at || 'document_idle');
+      list.push(...(entry.js || []).map(script => `${order}:${script}`));
+      worlds.set(key, list);
+    }
+    for (const scriptsWithOrder of worlds.values()) {
+      const scripts = scriptsWithOrder
+        .sort((a, b) => Number(a[0]) - Number(b[0]))
+        .map(item => item.slice(2));
       if (!scripts.some(script => runtimeCallers.has(script))) continue;
       expect(scripts[0]).toBe('contratos/message-contract.js');
     }
