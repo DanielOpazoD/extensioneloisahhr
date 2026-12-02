@@ -39,10 +39,31 @@
   let comparison;
   let linkRequired = false;
   let polling = 0;
+  const patientBox = document.querySelector('.patient');
+  const patientName = byId('patient');
+  const slotBadge = byId('slot');
+  const notesBox = document.querySelector('.notes');
+  const mainEl = document.querySelector('main');
+  const footerEl = document.querySelector('footer');
+  const syncUiState = () => {
+    const hasConflict = !conflict.hidden;
+    const hasCurrentShift = !currentShift.hidden;
+    const statusEmpty = !status.textContent;
+    const hasError = status.dataset.tone === 'error';
+    const isLoading = edit.hidden && status.dataset.tone === 'pending';
+    patientBox?.toggleAttribute('data-empty', !patientName?.textContent && !slotBadge?.textContent);
+    notesBox?.toggleAttribute('data-empty', edit.hidden && conflict.hidden);
+    notesBox?.toggleAttribute('data-conflict', hasConflict);
+    mainEl?.toggleAttribute('data-conflict', hasConflict);
+    mainEl?.toggleAttribute('data-loading', isLoading);
+    footerEl?.toggleAttribute('data-empty', statusEmpty && !hasCurrentShift);
+    footerEl?.toggleAttribute('data-comparing-empty', !hasCurrentShift && !hasError);
+  };
   const dirty = () => base && note.value !== base.text.replace(/\r\n?/g, '\n');
   const show = (text, tone = '') => {
     status.textContent = text;
     status.dataset.tone = tone;
+    syncUiState();
   };
   const pinSlot = value => {
     if (slot || !/^\d{4}-\d{2}-\d{2}$/.test(value?.date) ||
@@ -53,6 +74,7 @@
     const capitalized = label.charAt(0).toUpperCase() + label.slice(1);
     byId('slot').textContent = capitalized + ' · ' + (shift === 'day' ? 'Día' : 'Noche');
     byId('slot').title = date;
+    syncUiState();
   };
   const send = (action, data = {}) => chrome.runtime.sendMessage({
     type: HhrRayenMessageContract.types.NURSING_HANDOFF_EDITOR, id, action, ...data,
@@ -80,6 +102,7 @@
     save.disabled = saving || !available || !ready || Boolean(remote) || !changed || Boolean(comparing());
     disconnect.disabled = saving;
     note.readOnly = saving || ended;
+    syncUiState();
     if (inline) {
       const state = { dirty: changed, canSave: !save.disabled, editable: ready && available && !edit.hidden && !note.readOnly && !comparing(), conflict: Boolean(remote), slot };
       const signature = JSON.stringify(state);
@@ -417,6 +440,8 @@
     byId('patient').textContent = context.name;
     available = true;
     show(inline ? '' : 'Cargando entrega…', 'pending');
+    syncUiState();
     void follow(++polling);
   })();
+  syncUiState();
 })();

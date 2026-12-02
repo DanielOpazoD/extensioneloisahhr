@@ -129,7 +129,7 @@ it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar
   expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '101' });
 
   switcher.clear();
-  expect(document.querySelector('[data-hhr-round-nav],[data-hhr-patient-name-row]')).toBeNull();
+  expect(document.querySelector('[data-hhr-round-nav],[data-hhr-round-nav-host]')).toBeNull();
 });
 
 it('permite Alt+Shift+Flechas entre camas y se bloquea en campos de texto, diálogos o cambios pendientes sin firmar', async () => {

@@ -65,6 +65,13 @@
           </section>`;
   };
 
+  const syncDetails = scope => {
+    const box = scope?.querySelector?.('.hhr-request-details');
+    if (!box) return;
+    box.toggleAttribute('data-has-items', [...box.children].some(el => !el.hidden));
+    box.toggleAttribute('data-has-route', Boolean(box.querySelector('.hhr-patientbar-route:not([hidden])')));
+  };
+
   /**
    * Controlador de la sección. `readEpisodePatient` entrega los datos ya cargados desde
    * Eloísa (o null mientras no existan), de modo que este módulo no consulta la red.
@@ -146,6 +153,11 @@
         identifier.hidden = !id;
       }
       if (manualFields) manualFields.hidden = !usesManualPatient();
+      for (const chip of main.querySelectorAll('.hhr-labreq-chip')) {
+        const input = chip.querySelector('input[type="radio"],input[type="checkbox"]');
+        if (input) chip.classList.toggle('is-checked', input.checked);
+      }
+      syncDetails(main);
       refreshSummary();
     };
 
@@ -160,5 +172,13 @@
     return { source, printablePatient, usesManualPatient, usesLocalPatient, refresh, summaryText };
   };
 
-  root.HhrLabRequestPatient = Object.freeze({ sectionHtml, printActionsHtml, pickerButtonHtml, routeNoticeHtml, createController, hasEpisode });
+  root.HhrLabRequestPatient = Object.freeze({
+    sectionHtml,
+    printActionsHtml,
+    pickerButtonHtml,
+    routeNoticeHtml,
+    createController,
+    hasEpisode,
+    syncDetails,
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : self);

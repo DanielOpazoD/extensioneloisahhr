@@ -17,6 +17,7 @@ try {
     await page.setContent('<main>'+visualSummary+'</main>');
     // Every file is in ficha/; a tag from before 0.48.243 kept it in the root, and the harness finds it there.
     if (await has('ficha/hhr-ficha-themes.css')) await page.addStyleTag({content:await source('ficha/hhr-ficha-themes.css')});
+    if (await has('ficha/hhr-ficha-controls.css')) await page.addStyleTag({content:await source('ficha/hhr-ficha-controls.css')});
     const newer = await has('ficha/hhr-ficha-round-layout.js');
     const orders = await has('ficha/hhr-ficha-order-details.js');
     const plan = await has('ficha/hhr-ficha-care-plan.js');
@@ -24,7 +25,7 @@ try {
     const extra = [...(newer ? ['hhr-ficha-round-layout','hhr-ficha-reading-labels'] : []), ...(orders ? ['hhr-ficha-order-details'] : [])];
     for (const file of extra) await page.addStyleTag({content:await source('ficha/'+file+'.css')});
     // What the manifest loads before these modules, when the revision has it.
-    for (const base of ['contratos/shared-text-dom.js', 'contratos/eloisa-map.js', 'ficha/hhr-dom-observer-hub.js', 'ficha/hhr-ficha-marks.js']) {
+    for (const base of ['contratos/shared-text-dom.js', 'contratos/eloisa-map.js', 'ficha/hhr-dom-observer-hub.js', 'ficha/hhr-ficha-marks.js', 'ficha/hhr-ficha-round-map.js']) {
       if (await has(base)) await page.addScriptTag({content:await source(base)});
     }
     for (const name of [...extra,...(orders ? ['hhr-ficha-note-reader'] : []),...(plan ? ['hhr-ficha-care-plan'] : []),'hhr-ficha-reading-surfaces','hhr-ficha-vital-strip','hhr-ficha-summary-density',...(catalog ? ['hhr-eloisa-sections'] : []),...(await has('ficha/hhr-ficha-section-report.js') ? ['hhr-ficha-section-report'] : []),'hhr-native-ficha-presentation']) {

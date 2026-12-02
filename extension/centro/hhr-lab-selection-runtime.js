@@ -90,6 +90,7 @@
     const closeEditor = () => {
       const returnFocus = editor.contains(document.activeElement);
       editor.hidden = true;
+      host.removeAttribute('data-group-editing');
       if (returnFocus) (saveButton.disabled ? search : saveButton).focus();
     };
     host.addEventListener('click', async event => {
@@ -103,7 +104,7 @@
         group.keys.forEach(key => { const item = known.get(key); if (item) item.input.checked = true; });
         render(); onChange(group.keys);
       } else if (action === 'save') {
-        editor.hidden = false; name.value = ''; name.focus();
+        editor.hidden = false; host.setAttribute('data-group-editing', ''); name.value = ''; name.focus();
       } else if (action === 'cancel') closeEditor();
       else if (action === 'confirm') {
         const title = name.value.trim();

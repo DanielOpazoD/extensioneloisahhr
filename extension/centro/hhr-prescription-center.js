@@ -221,6 +221,7 @@
           const card = document.createElement('div'); card.className = 'hhr-rx-option-card';
           const label = document.createElement('label'); label.className = 'hhr-rx-option';
           if (disabled) card.classList.add('is-disabled');
+          if (checked) card.classList.add('is-checked');
           const input = document.createElement('input');
           input.type = 'radio'; input.name = 'hhr-prescription-selection'; input.value = key;
           input.checked = checked; input.disabled = disabled;
@@ -536,6 +537,9 @@
         const availableCheckboxes = () => Array.from(list.querySelectorAll('input:not(:disabled)'));
         const selectedCheckboxes = () => Array.from(list.querySelectorAll('input:checked'));
         const updateSelection = () => {
+          list.querySelectorAll('.hhr-rx-patient').forEach(row => {
+            row.classList.toggle('is-checked', Boolean(row.querySelector('input')?.checked));
+          });
           const count = selectedCheckboxes().length;
           selectedText.textContent =
             count === 1 ? '1 paciente seleccionado' : count + ' pacientes seleccionados';

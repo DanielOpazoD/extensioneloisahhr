@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.357
+
+- **Desacople de módulos al borde del techo de 800 líneas y reducción de `!important` en CSS** (`ficha/hhr-ficha-round-map.js`, `ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-controls.css`, `manifest.json`, `contratos/center-bundle-contract.js`):
+  - Extrae el reconocedor puro de lectura del DOM de la ronda a `ficha/hhr-ficha-round-map.js` (`322` líneas, `0` líneas anchas), bajando `ficha/hhr-ficha-round-layout.js` de `796` a `508` líneas (`0` líneas anchas).
+  - Separa los controles, botones unificados, selectores de estado y foco en `ficha/hhr-ficha-controls.css` (`209` líneas con **`0` `!important`**, `0` `:has()` y `0` líneas anchas), bajando `ficha/hhr-ficha-themes.css` de `779` a `575` líneas y de `151` a `134` `!important` (`-17`).
+- **Eliminación de los 27 selectores `:has()` de UI propia de la extensión (`49` → `22` en todo el repositorio)** (`entrega-enfermeria/nursing-handoff-editor.*`, `centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-lab-request-styles.js`, `contenido/content-exam-request-print.js`, `scripts/code-shape-baseline.json`):
+  - Reemplaza los `13` `:has()` del editor de entrega de enfermería por marcas explícitas de estado (`data-empty`, `data-conflict`, `data-loading`, `data-comparing-empty`) sincronizadas por `syncUiState()`.
+  - Reemplaza los `13` `:has()` de Centro HHR (`hhr-center-styles.js`, `hhr-center-workspace-styles.js`, `hhr-lab-request-styles.js`) y el `:has()` de combinación de órdenes de exámenes por clases `.is-checked`, `:focus-within` y marcas estructurales (`data-imaging-summary`, `data-group-editing`, `data-has-items`, `data-has-route`).
+- **Corrección de colisión de atributo DOM**: renombra `data-hhr-patient-name-row` en `ficha/hhr-ficha-patient-switcher.*` a `data-hhr-round-nav-host` para no superponerse con `listas/hhr-native-worklist-presentation.js`.
+
 ## 0.48.356
 
 - **Reducción de carga JS eager en cada página de Eloísa (~90 KB menos en `document_idle`) y corrección de inyección `document_start`** (`manifest.json`, `contratos/center-bundle-contract.js`, `contratos/eloisa-map-main.js`, `salud/relay-reinjection-runtime.js`, `contenido/content-prescription-print.js`):

@@ -10,7 +10,7 @@ p { margin: 0; }
   display: flex; flex-wrap: wrap; column-gap: 1rem; align-items: baseline; justify-content: space-between;
   margin-block: .8rem 1rem; padding: .5rem .65rem; border-radius: .5rem; background: #edf6f2;
 }
-.patient:has(#patient:empty):has(#slot:empty), .notes:has(form[hidden]):has(#conflict[hidden]) { display: none; }
+.patient[data-empty], .notes[data-empty] { display: none; }
 #patient { font-weight: 650; }
 .notes { display: grid; gap: .85rem; }
 label { display: block; font-size: .87rem; font-weight: 600; margin-block-end: .3rem; }
@@ -49,31 +49,31 @@ footer { margin-block-start: .75rem; }
 #save { margin-inline-start: auto; }
 
 @media (min-width: 550px) {
-  .notes:has(#conflict:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .notes[data-conflict] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .hhr-handoff-row { background:transparent; font-size:13px; line-height:1.25; }
 .hhr-handoff-row main { padding:3px 5px; }
 .hhr-handoff-row header, .hhr-handoff-row .patient, .hhr-handoff-row #save { display:none; }
 .hhr-handoff-row label[for="comparison-note"],
-.hhr-handoff-row main:not(:has(#conflict:not([hidden]))) label[for="note"] {
+.hhr-handoff-row main:not([data-conflict]) label[for="note"] {
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
 }
 .hhr-handoff-row .notes { gap:4px; }
 .hhr-handoff-row .notes textarea { min-height:37px; height:37px; padding:4px 7px; border-radius:5px; }
 .hhr-handoff-row .notes #comparison-note { background:#f4f7f6; border-color:#d1ded9; }
-.hhr-handoff-row .notes:has(#conflict:not([hidden])) textarea { height:86px; }
+.hhr-handoff-row .notes[data-conflict] textarea { height:86px; }
 .hhr-handoff-row #status { font-size:.75rem; }
 .hhr-handoff-row #status[data-tone="ok"] { font-weight:600; }
 .hhr-handoff-row footer { min-height:0; margin-block-start:2px; gap:4px; }
-.hhr-handoff-row footer:has(#status:empty):not(:has(#current-shift:not([hidden]))) { display:none; }
+.hhr-handoff-row footer[data-empty] { display:none; }
 .hhr-handoff-row footer button { font-size:.75rem; padding:2px 7px; }
 .hhr-handoff-row[data-comparing] :is(#edit, #conflict, #recovery) { display:none; }
 .hhr-handoff-row[data-comparing] .notes { display:block; }
 .hhr-handoff-row[data-comparing] #status:is([data-tone="draft"], [data-tone="ok"]) { display:none; }
-.hhr-handoff-row[data-comparing] footer:not(:has(#current-shift:not([hidden]))):not(:has([data-tone="error"])) { display:none; }
+.hhr-handoff-row[data-comparing] footer[data-comparing-empty] { display:none; }
 
-.hhr-handoff-row main:has(#edit[hidden]):has(#status[data-tone="pending"])::before {
+.hhr-handoff-row main[data-loading]::before {
   content:''; display:block; height:36px; border-radius:5px;
   background:linear-gradient(90deg,#edf4f1 60%,#f5f9f7 60%);
 }

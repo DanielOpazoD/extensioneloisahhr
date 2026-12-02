@@ -39,7 +39,7 @@
       #${MODAL_ID} p { margin:0; color:#5f6f6d; font-size:13px; line-height:1.45; }
       #${MODAL_ID} .hhr-exam-list { display:grid; gap:9px; padding:16px 22px; }
       #${MODAL_ID} label { display:grid; grid-template-columns:auto 1fr; gap:11px; align-items:start; padding:12px; border:1px solid #dbe5e3; border-radius:11px; cursor:pointer; }
-      #${MODAL_ID} label:has(input:checked) { border-color:#2b9b8c; background:#f0faf8; }
+      #${MODAL_ID} label.is-checked { border-color:#2b9b8c; background:#f0faf8; }
       #${MODAL_ID} input { width:18px; height:18px; accent-color:#157f72; }
       #${MODAL_ID} strong { display:block; font-size:14px; }
       #${MODAL_ID} small { display:block; margin-top:3px; color:#60706e; }
@@ -102,6 +102,9 @@
 
     const selection = () => Array.from(list.querySelectorAll('input:checked')).map(input => input.value);
     const refresh = () => {
+      list.querySelectorAll('label').forEach(label => {
+        label.classList.toggle('is-checked', Boolean(label.querySelector('input')?.checked));
+      });
       const result = ui.validateSelection(selection());
       submit.disabled = !result.valid;
       feedback.textContent = result.message;

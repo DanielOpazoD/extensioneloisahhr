@@ -62,7 +62,7 @@
         display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border: 1px solid #d7e0de;
         border-radius: 999px; background: #fff; color: #46534f; cursor: pointer; font-size: 11px; font-weight: 600;
       }
-      #hhr-prescription-print-modal .hhr-labreq-chip:has(input:checked) { border-color: var(--hhr-teal-500); background: #e8f4f1; color: var(--hhr-teal-ink); }
+      #hhr-prescription-print-modal .hhr-labreq-chip.is-checked { border-color: var(--hhr-teal-500); background: #e8f4f1; color: var(--hhr-teal-ink); }
       #hhr-prescription-print-modal .hhr-labreq-chip input { width: 13px; height: 13px; margin: 0; accent-color: var(--hhr-teal-500); }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip { border:0; border-radius:4px; padding:2px 4px; gap:3px; }
       #hhr-prescription-print-modal .hhr-labreq-meta .hhr-labreq-chip:focus-within { outline:2px solid var(--hhr-teal-ink); outline-offset:1px; }

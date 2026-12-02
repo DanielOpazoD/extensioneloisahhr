@@ -143,6 +143,18 @@
 
     };
 
+    const CHECKED_HOST = '.hhr-rx-option-card,.hhr-rx-format-option,.hhr-rx-patient,.hhr-lab-exam-row,.hhr-labreq-chip';
+    const syncCheckedHosts = (scope, target) => {
+      if (target && target.type === 'checkbox') {
+        target.closest(CHECKED_HOST)?.classList.toggle('is-checked', target.checked);
+        return;
+      }
+      for (const host of scope.querySelectorAll(CHECKED_HOST)) {
+        const input = host.querySelector('input[type="radio"],input[type="checkbox"]');
+        if (input) host.classList.toggle('is-checked', input.checked);
+      }
+    };
+
     const prepareCenterModalRoot = ({ existingRoot = null, activeModule, encId, focusReturnTarget }) => {
       if (!existingRoot && !closeModal()) return null;
       if (existingRoot) globalThis.HhrRequestDrafts?.checkpoint(existingRoot);
@@ -152,6 +164,10 @@
       const isNew = !existingRoot;
       if (isNew) {
         root.id = modalId;
+        root.addEventListener('change', event => {
+          const target = event.target;
+          if (target?.matches?.('input[type="radio"],input[type="checkbox"]')) syncCheckedHosts(root, target);
+        });
         root.__hhrFocusReturnTarget = focusReturnTarget;
         root.__hhrDismiss = () => runClinicalTransition(root, () => {
           if (typeof root.__hhrConnectionDispose === 'function') {
