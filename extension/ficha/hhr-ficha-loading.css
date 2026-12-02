@@ -116,6 +116,7 @@
 }
 @keyframes hhr-arrival-light { from { background-position:100% 0; } to { background-position:0 0; } }
 @keyframes hhr-loading-stage-cap { to { visibility:hidden; opacity:0; } }
+@keyframes hhr-loading-stage-fade { from { opacity:1; } to { opacity:0; } }
 
 /* One continuous loading state in Compacto (owner, 02-12-2026; DEC-061):
    hide Eloísa's pulsing logo splash, tab skeletons and linear progress bar, and hold one
@@ -134,26 +135,35 @@
     background-color:var(--hhr-ficha-page, #f2f5f3);
   }
   #hhr-ficha-loading-stage { display:none; }
-  html[data-hhr-ficha-loading] #hhr-ficha-loading-stage {
+  html[data-hhr-ficha-loading] #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading] {
     display:block; position:fixed; pointer-events:none; box-sizing:border-box; overflow:hidden;
     background:var(--hhr-ficha-page, #f2f5f3);
     padding-inline:max(var(--hhr-ficha-page-margin, 32px), calc((100% - var(--hhr-ficha-page-max, 1440px)) / 2));
     padding-block-end:var(--hhr-ficha-inset, 16px);
     animation:hhr-loading-stage-cap 4.5s step-end forwards;
   }
-  html[data-hhr-ficha-loading="full"] #hhr-ficha-loading-stage {
+  #hhr-ficha-loading-stage[data-hhr-loading-fading] {
+    animation:hhr-loading-stage-fade 120ms ease-out forwards;
+    @media (prefers-reduced-motion:reduce) { display:none; animation:none; }
+  }
+  html[data-hhr-ficha-loading="full"] #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="full"] {
     inset:0; z-index:10000;
     padding-block-start:calc(var(--hhr-loading-bar, 96px) + var(--hhr-ficha-block-gap, 12px));
   }
-  html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage {
+  html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist"] {
     inset:0; z-index:10000;
     padding-block-start:calc(var(--hhr-loading-bar, 64px) + 16px);
   }
-  html:is([data-hhr-ficha-loading="body"], [data-hhr-ficha-loading="tab-body"]) #hhr-ficha-loading-stage {
+  html:is([data-hhr-ficha-loading="body"], [data-hhr-ficha-loading="tab-body"]) #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading]:is([data-hhr-stage-mode="body"], [data-hhr-stage-mode="tab-body"]) {
     inset:var(--hhr-loading-bar, 96px) 0 0 0; z-index:850;
     padding-block-start:var(--hhr-ficha-block-gap, 12px);
   }
-  html[data-hhr-ficha-loading="worklist-body"] #hhr-ficha-loading-stage {
+  html[data-hhr-ficha-loading="worklist-body"] #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-body"] {
     inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:850;
     padding-block-start:16px;
   }

@@ -16,7 +16,7 @@
     /* The stacks of pairs lend them to the second line; whatever else they hold stays on it too. */
     > div.MuiStack-root:not(:first-child) { display:contents; }
     > div.MuiStack-root:not(:first-child) > * { grid-row:2; }
-    > :is(button, form) { grid-row:1 / span 2; align-self:center; }
+    > :is(button:not([data-hhr-bar-allergy]), form) { grid-row:1 / span 2; align-self:center; }
     [data-hhr-bar-field] {
       display:inline-flex; align-items:baseline; gap:0; margin:0;
       > span { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap; }
@@ -53,6 +53,25 @@
       content:attr(data-hhr-bar-age); margin-inline-start:.45em;
       font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); color:#e5f7f2; white-space:nowrap;
     }
+    [data-hhr-bar-allergy] {
+      grid-row:2; display:inline-flex; align-items:center; gap:4px;
+      box-sizing:border-box; block-size:20px; margin:0; padding:0 7px;
+      border:1px solid rgb(255 255 255 / 55%); border-radius:999px;
+      background:#fdecea; color:#8c1d18; cursor:pointer; white-space:nowrap;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
+      &::before {
+        content:''; flex:none; inline-size:11px; block-size:11px; background:currentColor;
+        mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Cpath d='M12 3 2.5 20h19z'/%3E%3Cpath d='M12 9v5M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+      &:hover { background:#fff; }
+      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+      @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
+    }
+  }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-allergy-flash] > .MuiCard-root {
+    outline:2px solid var(--hhr-ficha-alarm); outline-offset:2px;
   }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
      icon keeps its place, unseen; its badge (the isolations) stays. */

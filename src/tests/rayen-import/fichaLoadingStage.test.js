@@ -117,12 +117,15 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     stage.sync();
     expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
 
-    // 5. Desaparecen los marcadores y se levanta data-hhr-round-arriving: el estado único se retira de inmediato
+    // 5. Desaparecen los marcadores y se levanta data-hhr-round-arriving: libera la interactividad al instante
+    //    y disuelve la silueta suavemente en 120 ms antes de retirar el nodo del DOM.
     frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Evolución</p></div></div>';
     frame.removeAttribute('data-hhr-round-arriving');
     stage.sync();
     expect(stage.isActive()).toBe(false);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')?.hasAttribute('data-hhr-loading-fading')).toBe(true);
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.FADE_MS);
     expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
 
     // No vuelve a aparecer en el mismo episodio ante refrescos posteriores
@@ -181,7 +184,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       '<button role="tab" id="encounter-event-tab-history" aria-selected="true">Historial</button>' +
       '</div></header><section><div>Publicaciones</div></section></main>';
     stage.sync();
-    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.GRACE_MS + 10);
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.GRACE_MS + globalThis.HhrFichaLoadingStage.FADE_MS + 10);
     expect(stage.isActive()).toBe(false);
     expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
   });
@@ -194,7 +197,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     stage = globalThis.HhrFichaLoadingStage.create();
     stage.start();
     expect(stage.isActive()).toBe(true);
-    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.MAX_TOTAL_MS + 50);
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.MAX_TOTAL_MS + globalThis.HhrFichaLoadingStage.FADE_MS + 50);
     expect(stage.isActive()).toBe(false);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
     expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
@@ -309,12 +312,31 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     stage.sync();
     expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-body');
 
-    // Llegan las filas reales y desaparece el progreso -> se retira de inmediato.
+    // Llegan las filas reales y desaparece el progreso -> libera interacción al instante y se disuelve en 120 ms.
     document.querySelector('main').innerHTML = '<table><tbody><tr><td>H1C1</td></tr></tbody></table>';
     stage.sync();
     expect(stage.isActive()).toBe(false);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')?.hasAttribute('data-hhr-loading-fading')).toBe(true);
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.FADE_MS);
     expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
+  it('desactiva la disolución de 120 ms cuando prefers-reduced-motion está activo y al salir a Eloísa original', () => {
+    vi.useFakeTimers();
+    const matchMedia = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML =
+      '<div class="MuiBox-root"><img src="/images/logo-simple.png" alt="Espere un momento por favor..."></div>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    expect(stage.start()).toBe(true);
+    document.body.innerHTML = '<header id="menu-app-bar-element"></header><main><div data-hhr-round="frame"><p>Listo</p></div></main>';
+    stage.sync();
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.GRACE_MS);
+    expect(stage.isActive()).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('muestra silueta discreta en cambios lentos de pestaña secundaria (>180 ms) sin parpadear en cambios rápidos', () => {

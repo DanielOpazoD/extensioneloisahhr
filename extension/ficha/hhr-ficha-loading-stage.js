@@ -7,11 +7,13 @@
 
   const ROOT_ATTR = 'data-hhr-ficha-loading';
   const SPLASH_ATTR = 'data-hhr-ficha-splash';
+  const FADE_ATTR = 'data-hhr-loading-fading';
   const STAGE_ID = 'hhr-ficha-loading-stage';
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
   const MAX_TAB_MS = 2500;
   const GRACE_MS = 140;
+  const FADE_MS = 120;
   const TAB_DEBOUNCE_MS = 180;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
@@ -112,6 +114,7 @@
     let graceTimer = 0;
     let capTimer = 0;
     let tabTimer = 0;
+    let fadeTimer = 0;
     let observer = null;
     let markedSplashes = new Set();
 
@@ -173,11 +176,20 @@
       if (observer) { observer.disconnect(); observer = null; }
     };
 
-    const finish = ({ remember = true } = {}) => {
+    const clearFade = () => {
+      if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
+      const existing = doc.getElementById(STAGE_ID);
+      if (existing?.hasAttribute(FADE_ATTR)) existing.remove();
+    };
+
+    const finish = ({ remember = true, fade = false } = {}) => {
       clearTimers();
       stopObserver();
       clearSplashes();
       const finishedKind = routeKind;
+      const prevMode = root.getAttribute(ROOT_ATTR);
+      const prevBar = root.style.getPropertyValue('--hhr-loading-bar');
+      const wasPainted = Boolean(sawNativeLoader || fromRouteChange || finishedKind === 'tab');
       active = false;
       routeKind = '';
       sawNativeLoader = false;
@@ -187,11 +199,27 @@
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
       root.removeAttribute(ROOT_ATTR);
       root.style.removeProperty('--hhr-loading-bar');
-      doc.getElementById(STAGE_ID)?.remove();
+      const stageEl = doc.getElementById(STAGE_ID);
+      const reducedMotion = Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+      if (fade && !disposed && wasPainted && stageEl && prevMode && !reducedMotion) {
+        if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
+        stageEl.dataset.hhrStageMode = prevMode;
+        if (prevBar) stageEl.style.setProperty('--hhr-loading-bar', prevBar);
+        else stageEl.style.removeProperty('--hhr-loading-bar');
+        stageEl.setAttribute(FADE_ATTR, '');
+        fadeTimer = win.setTimeout(() => {
+          fadeTimer = 0;
+          if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove();
+        }, FADE_MS);
+        return;
+      }
+      if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
+      stageEl?.remove();
     };
 
     const ensureStageMounted = (kind = 'ficha') => {
       if (!doc.body) return;
+      clearFade();
       const existing = doc.getElementById(STAGE_ID);
       if (existing && existing.dataset.hhrStageKind === kind) return;
       existing?.remove();
@@ -230,7 +258,7 @@
         return;
       }
       if (now() - startedAt >= MAX_TAB_MS) {
-        finish({ remember: false });
+        finish({ remember: false, fade: true });
         return;
       }
       const main = doc.querySelector('main');
@@ -245,7 +273,7 @@
         ensureStageMounted('tab');
         return;
       }
-      finish({ remember: false });
+      finish({ remember: false, fade: true });
     };
 
     const syncWorklist = route => {
@@ -254,7 +282,7 @@
         return;
       }
       if (now() - startedAt >= MAX_TOTAL_MS) {
-        finish({ remember: true });
+        finish({ remember: true, fade: true });
         return;
       }
       const hasSplash = syncSplashes();
@@ -277,13 +305,13 @@
       }
       if ((!sawNativeLoader && !fromRouteChange) ||
           Boolean(main?.querySelector('table tbody tr, [role="alert"], .MuiAlert-root'))) {
-        finish({ remember: true });
+        finish({ remember: true, fade: true });
         return;
       }
       if (!graceTimer) {
         graceTimer = win.setTimeout(() => {
           graceTimer = 0;
-          if (!disposed && active) finish({ remember: true });
+          if (!disposed && active) finish({ remember: true, fade: true });
         }, GRACE_MS);
       }
     };
@@ -301,7 +329,7 @@
 
       const elapsed = now() - startedAt;
       if (elapsed >= MAX_TOTAL_MS || (roundSeenAt && now() - roundSeenAt >= MAX_ROUND_MS)) {
-        finish({ remember: true });
+        finish({ remember: true, fade: true });
         return;
       }
 
@@ -350,7 +378,7 @@
       // Settled round or already-rendered page (e.g. smoke fixture): lift immediately.
       if ((!sawNativeLoader && !fromRouteChange) ||
           (sawRoundArriving && !roundArriving && !cardSkeletons)) {
-        finish({ remember: true });
+        finish({ remember: true, fade: true });
         return;
       }
 
@@ -358,7 +386,7 @@
       if (!graceTimer) {
         graceTimer = win.setTimeout(() => {
           graceTimer = 0;
-          if (!disposed && active) finish({ remember: true });
+          if (!disposed && active) finish({ remember: true, fade: true });
         }, GRACE_MS);
       }
     };
@@ -396,7 +424,7 @@
       ensureStageMounted(route.kind);
       attachObserver();
       capTimer = win.setTimeout(() => {
-        if (!disposed && active) finish({ remember: true });
+        if (!disposed && active) finish({ remember: true, fade: true });
       }, MAX_TOTAL_MS);
       sync();
       return active;
@@ -414,7 +442,7 @@
       active = true;
       attachObserver();
       capTimer = win.setTimeout(() => {
-        if (!disposed && active) finish({ remember: false });
+        if (!disposed && active) finish({ remember: false, fade: true });
       }, MAX_TAB_MS);
       syncTabBody();
       return active;
@@ -511,10 +539,12 @@
     STAGE_ID,
     ROOT_ATTR,
     SPLASH_ATTR,
+    FADE_ATTR,
     MAX_TOTAL_MS,
     MAX_ROUND_MS,
     MAX_TAB_MS,
     GRACE_MS,
+    FADE_MS,
     TAB_DEBOUNCE_MS,
   });
 })();

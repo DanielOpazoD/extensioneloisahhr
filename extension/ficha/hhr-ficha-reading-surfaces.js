@@ -435,6 +435,22 @@
         }
       }
       orderDetails.refresh(orderCells, next);
+      const atbRows = new Set();
+      for (const [el, kind] of next) {
+        if (kind === 'order-marker-antimicrobial') {
+          const row = el.closest('tr');
+          if (row) atbRows.add(row);
+        }
+      }
+      if (atbRows.size) {
+        for (const [el, kind] of next) {
+          if (kind !== 'time-symbol') continue;
+          const days = Number(el.textContent.trim());
+          if (days >= 7 && atbRows.has(el.closest('tr'))) {
+            setMeta(meta, el, 'data-hhr-atb-days', 'prolonged');
+          }
+        }
+      }
       for (const [el,kind] of previous) {
         if (kind === 'vital-history' && !next.has(el) && el.hasAttribute('data-hhr-history-hint')) {
           if (el.title === 'Ver historial completo') el.removeAttribute('title');

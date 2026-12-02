@@ -21,8 +21,8 @@
       display:block !important;
       > .MuiStack-root { display:inline-flex !important; flex-wrap:wrap; vertical-align:middle; gap:4px; }
     }
-    [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:#704200; --hhr-marker-surface:#fffaf0; }
-    [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e8f5f1; }
+    [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:var(--hhr-ficha-ink-soft); --hhr-marker-surface:var(--hhr-ficha-band); }
+    [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e2f3ef; }
     /* «Antimic» reads «ATB», as the team writes it (owner, 28-11-2026); Eloísa's word stays for a screen reader. */
     .MuiChip-root[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
       display:block; font-size:0; line-height:0; text-box:normal;
@@ -30,6 +30,13 @@
         content:'ATB' / ''; display:inline-block; color:inherit;
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
       }
+    }
+    /* Stewardship: antimicrobial courses >= 7 d get a quiet warm highlight while keeping optical column alignment. */
+    [data-hhr-reading="time-symbol"][data-hhr-atb-days="prolonged"] {
+      width:fit-content; margin-inline-start:auto; margin-inline-end:-6px; padding:1px 5px;
+      border:1px solid color-mix(in srgb, #704200 28%, transparent); border-radius:var(--hhr-ficha-radius-small);
+      background:#fff4e0; color:#704200; font-weight:var(--hhr-ficha-weight-strong);
+      &::after { color:inherit; font-weight:400; }
     }
   }
 }

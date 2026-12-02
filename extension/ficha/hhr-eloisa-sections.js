@@ -39,10 +39,10 @@
     {id:'invasiveDeviceEntrySection', name:'Dispositivos invasivos (sección)', view:'shared', links:[]},
     {id:'inputOutputHydricBalanceEntrySection', name:'Balance hídrico', view:'shared', links:[]},
     {id:'noPharmaEntrySection', name:'No farmacológico', view:'shared', links:[]},
-    // Read from Eloísa's code. The view keeps Alergias, RAM and Eventos adversos in sight when empty, by their
-    // title; none has a presentation of its own yet.
-    {id:'allergyEntrySection', name:'Alergias', view:'native', links:[]},
-    {id:'ramEntrySection', name:'RAM', view:'native', links:[]},
+    // Read from Eloísa's code. Alergias and RAM project an alert pill into the green patient bar when populated;
+    // Eventos adversos stays untouched.
+    {id:'allergyEntrySection', name:'Alergias', view:'shared', links:[]},
+    {id:'ramEntrySection', name:'RAM', view:'shared', links:[]},
     {id:'adverseEventEntrySection', name:'Eventos adversos', view:'native', links:[]},
     {id:'obstetricGynecologicalExaminationEntrySection', name:'Examen gíneco-obstétrico', view:'native', links:[]},
     {id:'medicalServiceEntrySection', name:'Servicio médico', view:'native', links:[]},

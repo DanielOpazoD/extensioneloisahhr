@@ -279,18 +279,36 @@ try {
     const stepReduced = await readStage();
     assert.equal(stepReduced.noteAnim, 'none', 'Con movimiento reducido la silueta única queda quieta (DEC-061)');
 
-    // Paso 4: la ronda se asienta y el estado único desaparece
-    await page.evaluate(() => {
+    // Paso 4: con movimiento normal, al asentarse se disuelve en 120 ms sin bloquear puntero y luego se retira.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const fading = await page.evaluate(() => {
       const frame = document.querySelector('[data-hhr-round="frame"]');
       frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Evolución lista</p></div></div>';
       frame.removeAttribute('data-hhr-round-arriving');
       document.querySelector('main .MuiLinearProgress-root')?.remove();
       window.HhrFichaLoadingStage.live.sync();
+      const stage = document.getElementById('hhr-ficha-loading-stage');
+      const style = stage ? getComputedStyle(stage) : null;
+      return {
+        mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+        fading: Boolean(stage?.hasAttribute('data-hhr-loading-fading')),
+        pointerEvents: style?.pointerEvents || null,
+        animName: style?.animationName || null,
+        animDuration: style?.animationDuration || null,
+      };
     });
+    assert.deepEqual(fading, {
+      mode: null,
+      fading: true,
+      pointerEvents: 'none',
+      animName: 'hhr-loading-stage-fade',
+      animDuration: '0.12s',
+    }, 'Al asentarse el Resumen, la silueta se disuelve en 120 ms sin retrasar la interactividad (DEC-061)');
+    await page.waitForTimeout(180);
     await settle(page);
     const stepDone = await readStage();
     assert.ok(stepDone.mode === null && !stepDone.stageVisible,
-      'Al asentarse el Resumen, el estado único de carga desaparece (DEC-061): ' + JSON.stringify(stepDone));
+      'Tras la disolución de 120 ms, el estado único de carga desaparece por completo (DEC-061): ' + JSON.stringify(stepDone));
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }
