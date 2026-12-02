@@ -12,6 +12,7 @@
     display:block;
     --hhr-stack-size:max(var(--hhr-note-min),var(--hhr-round-floor,0px));
     block-size:var(--hhr-stack-size); max-block-size:var(--hhr-stack-size);
+    border-block-end:8px solid var(--hhr-ficha-surface);
     overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#809c95 transparent;
     > .MuiCardHeader-root {
       display:flex; position:sticky; inset-block-start:0; z-index:1;
@@ -24,7 +25,7 @@
     > [data-hhr-evo-current-content] > .MuiStack-root { display:contents; }
     /* Named with the card twice, against the rule of the note alone. */
     &#evolution [data-hhr-evolution-block] > [data-hhr-note-text] { min-block-size:0; max-block-size:none; overflow:visible; }
-    > [data-hhr-evo-stack] { margin:0; padding:0 var(--hhr-ficha-inset) 6px; }
+    > [data-hhr-evo-stack] { margin:0; padding:0 var(--hhr-ficha-inset) 10px; }
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-evo-stack] {
     &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }

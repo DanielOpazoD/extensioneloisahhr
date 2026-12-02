@@ -408,11 +408,14 @@
       // to a row, in the order Eloísa gives them. Every item sits on the same line of the grid: this
       // stacks each column, so that neither card is stretched to the height of the other column.
       const drawn = el => el.getBoundingClientRect().height > 0;
-      const tiles = signs ? [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
+      const hasSigns = Boolean(signs && drawn(signs));
+      const tiles = [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
         el.querySelector(EMPTY_CARD))]
-        .filter(drawn).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1) : [];
-      const care = signs && stacks[2].some(drawn) ? 1 : 0;
-      const side = [care && 'care', tiles.length && 'tiles'].filter(Boolean).join(' ');
+        .filter(drawn).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+      const hasCare = stacks[2].some(drawn);
+      const fullTiles = !hasSigns && !hasCare && tiles.length > 0;
+      const care = hasCare && (hasSigns || tiles.length > 0) ? 1 : 0;
+      const side = [care && 'care', tiles.length && 'tiles', fullTiles && 'full'].filter(Boolean).join(' ');
       const release = tile => {
         for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
         for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
@@ -434,9 +437,13 @@
       });
       // Positions are read once every tile has its own width. The first line starts under the heading.
       const gap = parseFloat(getComputedStyle(frame).rowGap) || 0;
+      const colGap = parseFloat(getComputedStyle(frame).columnGap) || 0;
       const inset = parseFloat(getComputedStyle(frame).getPropertyValue('--hhr-round-inset')) || 16;
-      const start = signs.getBoundingClientRect().right + (parseFloat(getComputedStyle(frame).columnGap) || 0);
-      const end = frame.getBoundingClientRect().right - inset;
+      const frameBox = frame.getBoundingClientRect();
+      const start = hasSigns
+        ? signs.getBoundingClientRect().right + colGap
+        : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
+      const end = frameBox.right - inset;
       const step = 16;
       let top = tiles.length ? parseFloat(getComputedStyle(frame, '::before').height) || 20 : 0;
       let x = 0, line = 0, indent = inset;
@@ -457,7 +464,7 @@
         set(tile, '--hhr-round-tile-x', x + 'px');
         x += box.width; line = Math.max(line, box.height);
       }
-      set(frame, '--hhr-round-under', signs.getBoundingClientRect().height + gap + 'px');
+      set(frame, '--hhr-round-under', hasSigns ? signs.getBoundingClientRect().height + gap + 'px' : '0px');
     }
     function resetColumns() {
       if (pending) cancelAnimationFrame(pending);

@@ -321,16 +321,23 @@ try {
       getComputedStyle(card.querySelector(':scope > .MuiCardHeader-root')).position === 'sticky';
     const opacity = () => getComputedStyle(card, '::after').opacity;
     const initialShadow = opacity();
+    const clip = {
+      borderBottom: parseFloat(getComputedStyle(card).borderBottomWidth) || 0,
+      afterHeight: parseFloat(getComputedStyle(card, '::after').height) || 0,
+      insetClip: card.clientHeight < card.offsetHeight,
+    };
     card.scrollTop = card.scrollHeight;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const finalShadow = opacity();
     stack.replaceChildren(...items);
     card.scrollTop = 0;
-    return { before, after, scrolls, shadows:[initialShadow, finalShadow] };
+    return { before, after, scrolls, shadows:[initialShadow, finalShadow], clip };
   });
   assert.ok(Math.abs(crowded.after - crowded.before) <= 1 && crowded.scrolls,
     'Con muchas evoluciones, la tarjeta conserva su altura y se recorre por dentro, con su encabezado fijo (DEC-023): ' + JSON.stringify(crowded));
   assert.deepEqual(crowded.shadows, ['1','0'], 'La pista de Evolución desaparece al leer la última nota (DEC-049)');
+  assert.ok(crowded.clip.borderBottom >= 6 && crowded.clip.insetClip && crowded.clip.afterHeight >= 16,
+    'El texto de Evolución se recorta antes del borde inferior y se atenúa con la pista de desplazamiento: ' + JSON.stringify(crowded.clip));
   await page.locator('[data-hhr-round="note"]').screenshot({path:path.join(directory, 'evolucion-con-pila.png')});
   await content.evaluate(block => { block.replaceChildren(...window.fixtureNote); delete window.fixtureNote; });
   await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
