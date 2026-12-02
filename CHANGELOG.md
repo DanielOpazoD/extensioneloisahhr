@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.48.358
+
+- **Alergias y RAM siempre visibles en la barra verde** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-eloisa-sections.js`, `DEC-063`):
+  - Detecta Alergias o RAM registradas en el Resumen sin realizar llamadas HTTP adicionales ni persistir datos en almacenamiento, y proyecta una píldora discreta de alto contraste junto a la cama en la barra verde (con resumen en el tooltip y salto directo a la sección al hacer clic, volviendo automáticamente a Resumen si se está en otra pestaña).
+  - Conserva la etiqueta en memoria dentro del mismo episodio al desplazarse por `Fármacos` o cambiar a `Plan de tratamiento`, limpiándola de inmediato al cambiar de paciente o al volver a **«Eloísa original»**.
+- **Micro-jerarquía de stewardship en `Fármacos`** (`ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-order-details.css`, `DEC-064`):
+  - Diferencia visualmente el chip **`ATB`** (tinte teal suave) del chip **`SOS`** (tono neutro de menor jerarquía).
+  - Resalta de manera discreta los días de tratamiento cuando un antimicrobiano lleva `≥ 7 d` (`data-hhr-atb-days="prolonged"`), manteniendo cifras tabulares, contraste `≥ 4,5:1` y la paleta cerrada de la vista.
+- **Disolución suave (`120 ms`) del estado único de carga (`DEC-061`)** (`ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`):
+  - Desvanece la silueta de carga en `120 ms` con `pointer-events: none` tras liberar de inmediato la interactividad de la ficha (retiro instantáneo en `0 ms` bajo `prefers-reduced-motion: reduce` o al volver a **«Eloísa original»**).
+
 ## 0.48.357
 
 - **Desacople de módulos al borde del techo de 800 líneas y reducción de `!important` en CSS** (`ficha/hhr-ficha-round-map.js`, `ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-controls.css`, `manifest.json`, `contratos/center-bundle-contract.js`):

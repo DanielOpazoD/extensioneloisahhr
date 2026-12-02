@@ -193,3 +193,21 @@ it('materializa el texto de una indicación libre bajo el encabezado «Indicatio
   expect(main.querySelector('section.MuiCard-root td').textContent).toContain('Instrucción C…');
   clear();
 });
+
+it('resalta los días de tratamiento solo en antimicrobianos con 7 o más días y limpia al salir (DEC-064)', () => {
+  const marker = days => '<div class="MuiBox-root"><svg data-testid="ChangeHistoryRoundedIcon"></svg><div class="MuiBox-root"><span>' + days + '</span></div></div>';
+  const chip = text => '<div class="MuiChip-root"><span class="MuiChip-label">' + text + '</span></div>';
+  document.body.innerHTML = '<main><section id="medicationEntrySection"><h3>Fármacos</h3><table><thead><tr><th>Tiempo</th><th>Indication</th></tr></thead><tbody>' +
+    '<tr><td>' + marker('10') + '</td><td><div class="MuiStack-root"><span>Ceftriaxona</span><div class="MuiStack-root">' + chip('Antimic.') + '</div></div></td></tr>' +
+    '<tr><td>' + marker('7') + '</td><td><div class="MuiStack-root"><span>Vancomicina</span><div class="MuiStack-root">' + chip('Antimicrobiano') + '</div></div></td></tr>' +
+    '<tr><td>' + marker('6') + '</td><td><div class="MuiStack-root"><span>Ampicilina</span><div class="MuiStack-root">' + chip('Antimic.') + '</div></div></td></tr>' +
+    '<tr><td>' + marker('12') + '</td><td><div class="MuiStack-root"><span>Paracetamol</span><div class="MuiStack-root">' + chip('SOS') + '</div></div></td></tr>' +
+    '</tbody></table></section></main>';
+  const reader = globalThis.HhrFichaReadingSurfaces.create();
+  const main = document.querySelector('main');
+  reader.refresh(main, true);
+  expect([...main.querySelectorAll('tbody td:first-child > div')].map(el => el.getAttribute('data-hhr-atb-days')))
+    .toEqual(['prolonged', 'prolonged', null, null]);
+  reader.clear();
+  expect(main.querySelector('[data-hhr-atb-days]')).toBeNull();
+});

@@ -970,11 +970,32 @@ async function verifyShapes(browser, assets, directory) {
     return {text:el.textContent.trim(), height:el.matches('[role="combobox"]') ? visibleHeight : el.getBoundingClientRect().height,
       font:look.fontSize + '/' + look.fontWeight, radius:look.borderTopLeftRadius.split(' ')[0], surface:look.backgroundColor };
   }));
-  assert.deepEqual(badges.map(({text, surface}) => [text, surface]), [['SOS', 'rgb(255, 250, 240)'], ['Solicitada', 'rgb(242, 246, 244)'], ['Realizada', 'rgb(232, 243, 238)']],
-    'El texto y el color permiten distinguir SOS, Solicitada y Realizada (DEC-044)');
+  assert.deepEqual(badges.map(({text, surface}) => [text, surface]), [['SOS', 'rgb(242, 246, 244)'], ['Solicitada', 'rgb(242, 246, 244)'], ['Realizada', 'rgb(232, 243, 238)']],
+    'SOS usa tono neutro para ceder jerarquía a ATB, y Procedimientos distingue Solicitada y Realizada (DEC-044, DEC-064)');
   assert.ok(badges.length === 3 &&
     badges.every(badge => Math.abs(badge.height - 18) <= .5 && badge.font === '11px/600' && badge.radius === '4px'),
   'SOS y los estados de Procedimientos tienen las mismas medidas (DEC-044): ' + JSON.stringify(badges));
+  const stewardship = await page.evaluate(() => {
+    const atbChip = document.querySelector('[data-hhr-reading="order-marker-antimicrobial"]');
+    const sosChip = document.querySelector('[data-hhr-reading="order-marker-sos"]');
+    const prolonged = [...document.querySelectorAll('[data-hhr-atb-days="prolonged"]')];
+    return {
+      atbSurface: atbChip && getComputedStyle(atbChip).backgroundColor,
+      atbInk: atbChip && getComputedStyle(atbChip).color,
+      sosSurface: sosChip && getComputedStyle(sosChip).backgroundColor,
+      prolongedDays: prolonged.map(el => el.textContent.trim()),
+      prolongedSurface: prolonged[0] && getComputedStyle(prolonged[0]).backgroundColor,
+      prolongedInk: prolonged[0] && getComputedStyle(prolonged[0]).color,
+    };
+  });
+  assert.deepEqual(stewardship, {
+    atbSurface: 'rgb(226, 243, 239)',
+    atbInk: 'rgb(21, 87, 84)',
+    sosSurface: 'rgb(242, 246, 244)',
+    prolongedDays: ['9'],
+    prolongedSurface: 'rgb(255, 244, 224)',
+    prolongedInk: 'rgb(112, 66, 0)',
+  }, 'Micro-jerarquía de stewardship en Fármacos: ATB teal vs SOS neutro y realce en antimicrobiano >= 7 d (DEC-064)');
   await page.screenshot({path:path.join(directory, '1440-resumen-compacto.png'), animations:'disabled'});
   const procedureCells = page.locator('#procedureEntrySection table').first().locator('tbody > tr').first().locator('td');
   const alignment = await procedureCells.evaluateAll(cells => cells.map(cell => getComputedStyle(cell).verticalAlign));

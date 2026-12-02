@@ -140,3 +140,71 @@ it('reutiliza la pista cosmética HHR_PATIENT_HEADER_HINT para edad y cama sin d
   bar.useHeader(null);
   history.replaceState(null, '', '/');
 });
+
+it('proyecta Alergias y RAM activas junto a la cama en la barra verde, persiste entre pestañas del mismo episodio y navega al hacer clic (DEC-063)', () => {
+  vi.useFakeTimers();
+  const bar = globalThis.HhrFichaPatientBar;
+  const headerHtml = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + '</div>' +
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI R1') + pair('Fecha de Ingreso', '01-12-2026') + '</div></div></div></header>';
+  history.replaceState(null, '', '/dashboard/encounter-list/501');
+
+  // 1. Estados vacíos, negativos o en skeleton no muestran etiqueta.
+  document.body.innerHTML = headerHtml + '<main>' +
+    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>No presenta alergias registradas</p></div></div></section>' +
+    '<section id="ramEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></section>' +
+    '</main>';
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+
+  // 2. Con Alergias y RAM en tabla, proyecta la píldora justo junto a la cama con resumen en tooltip.
+  document.body.innerHTML = headerHtml + '<main>' +
+    '<button role="tab" id="encounter-event-tab-summary">Resumen</button>' +
+    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<table><tbody><tr><td>01-12-2026</td><td>Penicilina</td><td>Rash cutáneo</td></tr>' +
+    '<tr><td>01-12-2026</td><td>AINEs</td><td>Broncoespasmo</td></tr></tbody></table></div></div></section>' +
+    '<section id="ramEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<table><tbody><tr><td>Dipirona</td><td>Hipotensión</td></tr></tbody></table></div></div></section>' +
+    '</main>';
+  bar.refresh(true);
+  const pill = document.querySelector('[data-hhr-bar-allergy]');
+  expect(pill).not.toBeNull();
+  expect(pill.textContent).toBe('Alergias (2) · RAM');
+  expect(pill.title).toContain('Penicilina, AINEs');
+  expect(pill.title).toContain('Dipirona');
+  expect(pill.previousElementSibling.getAttribute('data-hhr-bar-field')).toBe('location');
+
+  // 3. Clic en Resumen desplaza a la sección y aplica realce temporal.
+  const allergySection = document.getElementById('allergyEntrySection');
+  allergySection.scrollIntoView = vi.fn();
+  pill.click();
+  expect(allergySection.scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(allergySection.hasAttribute('data-hhr-allergy-flash')).toBe(true);
+  vi.advanceTimersByTime(1600);
+  expect(allergySection.hasAttribute('data-hhr-allergy-flash')).toBe(false);
+
+  // 4. Al cambiar a Plan de tratamiento (sin #allergyEntrySection en DOM) en el mismo episodio, persiste la etiqueta.
+  const tabClicks = vi.fn();
+  document.querySelector('main').innerHTML = '<button role="tab" id="encounter-event-tab-summary">Resumen</button><div id="plan">Plan</div>';
+  document.getElementById('encounter-event-tab-summary').addEventListener('click', tabClicks);
+  bar.refresh(true);
+  const persisted = document.querySelector('[data-hhr-bar-allergy]');
+  expect(persisted?.textContent).toBe('Alergias (2) · RAM');
+  persisted.click();
+  expect(tabClicks).toHaveBeenCalledTimes(1);
+
+  // 5. Al navegar a otro episodio sin alergias, se limpia de inmediato (sin arrastrar el episodio previo).
+  history.replaceState(null, '', '/dashboard/encounter-list/502');
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+
+  // 6. Al salir a Eloísa original se retira sin dejar residuos.
+  document.querySelector('main').innerHTML =
+    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Látex</p></div></div></section>';
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-bar-allergy]')?.textContent).toBe('Alergias');
+  bar.clear();
+  expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
+  history.replaceState(null, '', '/');
+});

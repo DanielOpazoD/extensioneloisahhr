@@ -77,6 +77,144 @@
   // once per episode, and again when its window closes, where one may have been added. Only the number is read.
   let age = '', bed = '', lastOn = false, readHeader = null, ageFor = null, readCount = null, documents = 0, recount = false;
   let headerHint = null;
+  // Active Alergias / RAM detected in the Resumen DOM, cached in memory per episode (0 HTTP, 0 storage).
+  const EMPTY_ALLERGY_RE = new RegExp(
+    '^(?:no (?:se )?(?:presenta(?:n)?|registra(?:n)?|refiere(?:n)?|tiene|posee|hay)|' +
+    'sin (?:registros?|alergias?|ram|datos?|antecedentes?)|' +
+    'ningun[oa]?|niega(?: alergias?| ram)?|no aplica|no tiene permisos?|sin permiso)\\b',
+    'i'
+  );
+  const PURE_DATE_RE = /^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}(?:[,\s]+\d{1,2}:\d{2})?$/;
+  let allergyCache = null;
+  let allergyChip = null;
+  let pendingJumpTimer = 0;
+  let flashTimer = 0;
+  let flashedSection = null;
+
+  function clipLabel(value) {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    return text.length > 44 ? text.slice(0, 43).trimEnd() + '…' : text;
+  }
+
+  function isSectionHidden(el) {
+    return !el || Boolean(el.closest('dialog,[role="dialog"],[hidden],main [inert],main [aria-hidden="true"]'));
+  }
+
+  function isLoadingCard(section) {
+    const body = section.querySelector('.MuiCard-root > .MuiCardContent-root');
+    if (!body?.firstElementChild?.matches('.MuiSkeleton-root')) return false;
+    return [...body.children].every(el => el.matches('.MuiSkeleton-root'));
+  }
+
+  function readAllergySection(sectionId) {
+    const section = document.getElementById(sectionId);
+    if (isSectionHidden(section) || isLoadingCard(section)) return null;
+    if (section.matches('[data-hhr-reading="status-card"]') ||
+        section.querySelector(':scope > [data-hhr-reading="status-card"]')) {
+      return { count: 0, items: [] };
+    }
+    const body = section.querySelector('.MuiCard-root > .MuiCardContent-root') || section;
+    const rawBody = plain(body.textContent);
+    if (!rawBody || EMPTY_ALLERGY_RE.test(rawBody)) return { count: 0, items: [] };
+
+    const tableRows = [...body.querySelectorAll('table tbody tr')].filter(row => {
+      const text = plain(row.textContent);
+      return Boolean(text) && !EMPTY_ALLERGY_RE.test(text);
+    });
+    if (body.querySelector('table')) {
+      const items = tableRows.slice(0, 4).map(row => {
+        const cells = [...row.cells].map(c => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        const preferred = cells.find(c => !PURE_DATE_RE.test(c) && !/^\d+$/.test(c)) || cells[0] || '';
+        return clipLabel(preferred);
+      }).filter(Boolean);
+      return { count: tableRows.length, items };
+    }
+
+    const items = [];
+    const seen = new Set();
+    const candidates = body.querySelectorAll('.MuiListItem-root, li, .MuiChip-label, p, span.MuiTypography-root, div.MuiTypography-root');
+    for (const node of candidates) {
+      if (node.closest('button,[role="button"],.MuiCardHeader-root,[aria-hidden="true"]')) continue;
+      if ([...candidates].some(other => other !== node && node.contains(other))) continue;
+      const text = node.textContent.replace(/\s+/g, ' ').trim();
+      const norm = plain(text);
+      if (!norm || norm === '-' || norm === '—' || EMPTY_ALLERGY_RE.test(norm) || /^ultima actualizacion\b/.test(norm)) continue;
+      if (seen.has(norm)) continue;
+      seen.add(norm);
+      items.push(clipLabel(text));
+    }
+    return { count: items.length, items: items.slice(0, 4) };
+  }
+
+  function syncAllergyState(on, encounter) {
+    if (!on) {
+      allergyCache = null;
+      return null;
+    }
+    const key = encounter || location.pathname || '__page__';
+    if (!allergyCache || allergyCache.key !== key) {
+      allergyCache = { key, allergies: { count: 0, items: [] }, rams: { count: 0, items: [] } };
+    }
+    const nextAllergies = readAllergySection('allergyEntrySection');
+    const nextRams = readAllergySection('ramEntrySection');
+    if (nextAllergies) allergyCache.allergies = nextAllergies;
+    if (nextRams) allergyCache.rams = nextRams;
+    return allergyCache;
+  }
+
+  function clearAllergyJump() {
+    if (pendingJumpTimer) { clearTimeout(pendingJumpTimer); pendingJumpTimer = 0; }
+    if (flashTimer) { clearTimeout(flashTimer); flashTimer = 0; }
+    if (flashedSection) { flashedSection.removeAttribute('data-hhr-allergy-flash'); flashedSection = null; }
+  }
+
+  function scrollToAllergyTarget(preferredId) {
+    const target = document.getElementById(preferredId) ||
+      document.getElementById('allergyEntrySection') ||
+      document.getElementById('ramEntrySection');
+    if (!target || isSectionHidden(target)) return false;
+    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    target.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+    clearAllergyJump();
+    flashedSection = target;
+    target.setAttribute('data-hhr-allergy-flash', '');
+    flashTimer = setTimeout(() => {
+      flashTimer = 0;
+      if (flashedSection) { flashedSection.removeAttribute('data-hhr-allergy-flash'); flashedSection = null; }
+    }, 1500);
+    return true;
+  }
+
+  function navigateToAllergies() {
+    const preferredId = allergyCache?.allergies?.count > 0 ? 'allergyEntrySection' : 'ramEntrySection';
+    if (scrollToAllergyTarget(preferredId)) return;
+    const summaryTab = document.getElementById('encounter-event-tab-summary');
+    if (!summaryTab) return;
+    const expectedKey = allergyCache?.key || '';
+    summaryTab.click();
+    let attempts = 0;
+    const retry = () => {
+      pendingJumpTimer = 0;
+      if (!lastOn || (expectedKey && allergyCache?.key !== expectedKey)) return;
+      if (scrollToAllergyTarget(preferredId)) return;
+      if (++attempts < 15) pendingJumpTimer = setTimeout(retry, 100);
+    };
+    pendingJumpTimer = setTimeout(retry, 80);
+  }
+
+  function formatAllergyBadge(state) {
+    const a = state.allergies.count;
+    const r = state.rams.count;
+    const parts = [];
+    if (a > 0) parts.push(a > 1 ? `Alergias (${a})` : 'Alergias');
+    if (r > 0) parts.push(r > 1 ? `RAM (${r})` : 'RAM');
+    const label = parts.join(' · ');
+    const tipParts = [];
+    if (a > 0) tipParts.push('Alergias' + (state.allergies.items.length ? ': ' + state.allergies.items.join(', ') : ''));
+    if (r > 0) tipParts.push('RAM' + (state.rams.items.length ? ': ' + state.rams.items.join(', ') : ''));
+    const title = tipParts.join(' | ') + ' — Clic para ir a la sección';
+    return { label, title };
+  }
   function applyHeaderHint(data, { silent = false } = {}) {
     if (!data || typeof data !== 'object') return false;
     const encId = String(data.encId || '');
@@ -175,6 +313,31 @@
         const admission = patient.querySelector('[data-hhr-bar-field="admission"] > span:last-child');
         if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
+      const allergyState = syncAllergyState(on, ageFor);
+      if (allergyState && (allergyState.allergies.count > 0 || allergyState.rams.count > 0)) {
+        if (!allergyChip) {
+          allergyChip = document.createElement('button');
+          allergyChip.type = 'button';
+          allergyChip.setAttribute('data-hhr-bar-allergy', '');
+          allergyChip.addEventListener('click', navigateToAllergies);
+        }
+        const { label, title } = formatAllergyBadge(allergyState);
+        if (allergyChip.textContent !== label) allergyChip.textContent = label;
+        if (allergyChip.title !== title) allergyChip.title = title;
+        allergyChip.setAttribute('aria-label', title);
+        const locationField = patient.querySelector('[data-hhr-bar-field="location"]');
+        if (locationField) {
+          if (allergyChip.previousElementSibling !== locationField) locationField.after(allergyChip);
+        } else if (allergyChip.parentElement !== patient) {
+          patient.append(allergyChip);
+        }
+      } else {
+        allergyChip?.remove();
+      }
+    } else {
+      syncAllergyState(false, null);
+      clearAllergyJump();
+      allergyChip?.remove();
     }
     // What is not marked now goes back as Eloísa had it: a title of hers stays hers (ficha/hhr-ficha-marks.js).
     marks.end();
