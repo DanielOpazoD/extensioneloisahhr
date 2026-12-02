@@ -11,13 +11,17 @@
       patient?.name || (encId ? 'Identificando paciente…' : 'Sin paciente seleccionado');
     bar.querySelector('.hhr-patientbar-meta').textContent = bulk ? 'Impresión por lote' :
       [patient?.formattedRun || patient?.run, patient?.bed, patient?.service].filter(Boolean).join(' · ');
-    if (bulk || !encId) bar.querySelector('.hhr-patientbar-route').hidden = true;
+    if (bulk || !encId) {
+      bar.querySelector('.hhr-patientbar-route').hidden = true;
+      globalThis.HhrLabRequestPatient?.syncDetails?.(root);
+    }
   };
   const refreshRoute = (root, routeId) => {
     const badge = root.querySelector('.hhr-patientbar-route');
     if (!badge) return;
     const selected = root.dataset.hhrContextEncounter;
     badge.hidden = !selected || !routeId || selected === String(routeId);
+    globalThis.HhrLabRequestPatient?.syncDetails?.(root);
   };
   const setOrderEpisode = (root, encId) => {
     root.dataset.hhrContextEncounter = String(encId || '');

@@ -177,7 +177,7 @@
         nav.append(prevLink, nextLink);
       }
       nameRow = name.parentElement;
-      nameRow.setAttribute('data-hhr-patient-name-row', '');
+      nameRow.setAttribute('data-hhr-round-nav-host', '');
       if (nav.previousElementSibling !== name) name.after(nav);
       syncNav();
     };
@@ -264,7 +264,7 @@
     const release = () => {
       document.removeEventListener('keydown', onGlobalKey);
       if (nav) { nav.remove(); nav = null; prevLink = null; nextLink = null; }
-      if (nameRow) { nameRow.removeAttribute('data-hhr-patient-name-row'); nameRow = null; }
+      if (nameRow) { nameRow.removeAttribute('data-hhr-round-nav-host'); nameRow = null; }
       if (!name) return;
       name.removeEventListener('click', onClick);
       name.removeEventListener('keydown', onKey);

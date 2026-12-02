@@ -75,7 +75,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 38 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 39 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(3);
     expect((cssCalls[2].files as string[])).toHaveLength(18);

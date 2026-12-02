@@ -1,310 +1,17 @@
-// Mark native layout branches without moving React-owned controls.
+// Apply native round layout marks, desktop column packing, and arrival settling without moving React-owned controls.
 (() => {
   'use strict';
-  // A card Eloísa drew with nothing in it: its section holds only the status of the read.
-  // An empty card Eloísa wraps once more (Instrumentos de evaluación, read 28-11-2026) loses that wrapper, a bridge.
-  const EMPTY_CARD = ':scope > section > [data-hhr-reading="status-card"]:only-child, :scope > [data-hhr-reading="status-card"]:only-child, ' +
-    ':scope > [data-hhr-round="bridge"] > [data-hhr-reading="status-card"]:only-child, ' +
-    ':scope > [data-hhr-round="bridge"] > section > [data-hhr-reading="status-card"]:only-child';
-  const wrappedEmpty = item => {
-    const wrapper = item.children.length === 1 ? item.firstElementChild : null;
-    if (!wrapper?.matches('.MuiGrid-item') || wrapper.children.length !== 1) return null;
-    const inner = wrapper.firstElementChild, card = inner.matches('section') && inner.children.length === 1 ? inner.firstElementChild : inner;
-    return card.matches('[data-hhr-reading="status-card"]') ? wrapper : null;
-  };
   const attribute = 'data-hhr-round';
-  // What the sheet of the round asks about these marks, answered once per refresh on the frame itself. Asked
-  // with :has() of the frame, Chrome looked through the whole round, Fármacos and its tables, each time the
-  // style of the frame changed, which the packing does on every resize. Each name stands for one :has().
-  const HOLDS = 'data-hhr-round-holds';
-  const CARE = ':is([data-hhr-round="care"],[data-hhr-round="care-card"])';
-  const LEAD = ':is([data-hhr-round="note"],[data-hhr-round="handoff"])';
-  const FRAME_HOLDS = [
-    ['care-item', ':scope > ' + CARE],
-    ['lead-first', ':scope > :first-child' + LEAD],
-    ['lead-second', ':scope > :first-child:not([data-hhr-round]) + ' + LEAD],
-    ['care-rows', ':scope > ' + CARE + ' :is([data-hhr-round="care-row"],[data-hhr-round="care-card"])'],
-    ['empty-peer', ':scope > [data-hhr-round="peer"] [data-hhr-reading="status-card"]'],
-    ['diagnosis', ':scope > [data-hhr-round="diagnosis"]'],
-    ['print', ':scope > [data-hhr-round="print"]'],
-  ];
-  // Marks the round reads anywhere inside it: every one of them is a mark of the layout, inside the frame.
-  const FRAME_ROLES = [['vitals', ['vitals']], ['alerts', ['alerts']], ['care', ['care', 'care-card']], ['empty-request', ['empty-request']]];
-  // The item right before the round that holds nothing but a grid: Eloísa's line of section links.
-  const RAIL = 'data-hhr-round-rail';
-  // main, when the round opens it: the frame in the first Stack of the page.
-  const PAGE = 'data-hhr-round-page';
-  const isLayout = node => node.matches(':is(div,section):not(.MuiCard-root,.MuiPaper-root,[role],[tabindex],[contenteditable],[hidden],[aria-hidden],[aria-label],[aria-labelledby])');
-  const hasOwnText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
-  const controls = 'a,button,input,select,textarea,summary,[tabindex],[contenteditable],[onclick],[role=button],[role=link]';
-  // A hidden part of the summary is not a section of the round. The whole page hidden from a screen reader is
-  // another matter: Eloísa's menu, or any of its windows, marks everything behind it `aria-hidden` while
-  // it is open, and the round behind stays as it was. Only what is hidden inside `main` counts.
-  function surface(main, selector) {
-    const matches = [...main.querySelectorAll(selector)].filter(el => !el.closest('dialog,[role=dialog],[hidden],main [inert],main [aria-hidden=true]'));
-    const painted = matches.find(el => el.getClientRects().length);
-    if (painted) return painted;
-    // A duplicate for printing or a hidden panel must not become visible when
-    // its wrapper takes part in the grid. A folded HHR request may be reopened.
-    return matches.find(node => {
-      for (let el = node; el !== main; el = el.parentElement) {
-        if (!el.matches('[data-hhr-round="date"]') && getComputedStyle(el).display === 'none') return false;
-      }
-      return true;
-    });
-  }
-
-  // While a section loads, Eloísa draws a card in its place: its title and grey bars (read 26-11-2026).
-  // It stands for the section in the round, so the page is laid out before its data arrives and
-  // each section then appears where it is read.
-  const plain = globalThis.HhrSharedUtils.plain;
-  function stand(main, ...titles) {
-    for (const bar of main.querySelectorAll('.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child')) {
-      const body = bar.parentElement, card = body.parentElement;
-      if ([...body.children].some(el => !el.matches('.MuiSkeleton-root')) || !card.getClientRects().length ||
-          card.closest('dialog,[role=dialog],[hidden],main [inert],main [aria-hidden=true]')) continue;
-      const title = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
-      if (title && titles.includes(plain(title.textContent))) return card;
-    }
-    return null;
-  }
-
-  // A wrapper is disposable for layout only if every other child is the hidden
-  // discharge card. Stop at independent content, actions or the edge of main.
-  function branchOf(section, main, hidden) {
-    const branch = [section];
-    let node = section;
-    while (node.parentElement && node.parentElement !== main) {
-      const parent = node.parentElement;
-      if (!isLayout(parent) || [...parent.children].some(child => child !== node && child !== hidden) ||
-          hasOwnText(parent)) break;
-      branch.push(parent);
-      node = parent;
-    }
-    return branch;
-  }
-
-  // A nested MUI row sometimes contains both a reading card and an independent
-  // printing control. Expose its layout slots to CSS, keeping the control and its
-  // React parents intact. Never flatten an arbitrary card, form or text block.
-  function placement(section, frame, hidden) {
-    if (!section || section === frame || !frame.contains(section)) return null;
-    const branch = branchOf(section, frame, hidden);
-    const item = branch.at(-1), bridges = [];
-    for (let el = item.parentElement; el !== frame; el = el.parentElement) {
-      if (!isLayout(el) || hasOwnText(el) || (el.children.length > 1 &&
-          ![...el.children].every(child => child === hidden || child.matches('.MuiGrid-item,.MuiGrid-container,section.MuiBox-root')))) return null;
-      bridges.push(el);
-    }
-    return {item, branch, bridges};
-  }
-
-  // Keep two adjacent read-only instructions together. Each instruction can
-  // also be rendered alone or in its own full-width MUI slot.
-  function careSections(frame, rest, diet) {
-    const sections = [rest,diet].filter(el => el && !el.querySelector(controls));
-    if (sections.length === 2) {
-      const parents = sections.map(el => branchOf(el, frame).at(-1).parentElement);
-      if (parents[0] === parents[1] && parents[0] !== frame && isLayout(parents[0]) && parents[0].children.length === 2) {
-        return [parents[0]];
-      }
-    }
-    return sections;
-  }
-
-  function leadingLabel(row, text) {
-    const label = row?.firstElementChild;
-    return label?.matches('strong,b,span,p') && !label.childElementCount &&
-      label.textContent.trim() === text && row.textContent.trim() !== text &&
-      [...row.childNodes].find(n => n.textContent.trim()) === label ? label : null;
-  }
-
-  // Keep each instruction, its free text and its own byline in the native card.
-  function careRow(section, name) {
-    const card = section.matches('.MuiCard-root') ? section : section.querySelector('.MuiCard-root');
-    if (!card || (card !== section && branchOf(card, section).at(-1).parentElement !== section)) return null;
-    const heading = card?.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-content > .MuiCardHeader-title');
-    const body = card?.querySelector(':scope > .MuiCardContent-root');
-    if (heading?.textContent.trim() !== name || !body || card.children.length !== 2) return null;
-    const header = heading.parentElement.parentElement;
-    if ([...header.children].some(el => el !== heading.parentElement &&
-        (!el.matches('.MuiCardHeader-action') || el.textContent.trim() ||
-         [...el.querySelectorAll('*')].some(child => !isLayout(child) || child.hasAttribute('aria-label')))) ||
-        [...heading.parentElement.children].some(el => el !== heading && !el.matches('.MuiCardHeader-subheader'))) return null;
-
-    // Eloísa can put its two label/value lines inside an extra Stack.
-    let lines = body;
-    while (lines.children.length === 1 && lines.firstElementChild.matches('div.MuiStack-root,div.MuiBox-root') &&
-        ![...lines.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) {
-      if (lines.firstElementChild.firstElementChild?.textContent.trim() === name + ':') break;
-      lines = lines.firstElementChild;
-    }
-    const [value, observation] = lines.children;
-    if (!value || lines.children.length > 2 ||
-        [...lines.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) return null;
-    const label = leadingLabel(value, name + ':');
-    if (!label) {
-      // A solitary read-only status needs the same compact row as an instruction.
-      if (observation || value.querySelector(controls + ',img,svg,[role],[aria-live],[aria-busy=true],table') ||
-          !/^no (?:se )?presenta(?:n)? .+registrad[oa]s?(?: para este paciente)?\.?$/i.test(value.textContent.trim())) return null;
-      return [[card, 'care-row'], [value, 'care-empty']];
-    }
-    const marks = [[card, 'care-row'], [value, 'care-value'], [label, 'care-label']];
-    if (observation?.textContent.trim()) {
-      const prefix = leadingLabel(observation, 'Observación:');
-      const valueText = observation.textContent.slice(prefix ? observation.textContent.indexOf(prefix.textContent) + prefix.textContent.length : 0).trim();
-      const isPlaceholder = valueText === '-' && !observation.matches('[title],[aria-label]') &&
-        !observation.querySelector('img,svg,[title],[aria-label],time');
-      marks.push([observation, isPlaceholder ? 'care-placeholder' : 'care-observation']);
-      if (prefix) marks.push([prefix, 'care-label']);
-    }
-    return marks;
-  }
-
-  // The line that holds nothing but the icon «Imprimir indicaciones», when the card of Fármacos is
-  // the next thing drawn after it. With anything else in between, the line stays where Eloísa put it.
-  function printLine(frame, marks) {
-    const flow = parent => [...parent.children].flatMap(child => marks.get(child) === 'bridge' ? flow(child) : [child]);
-    const items = flow(frame);
-    const at = items.findIndex(item => {
-      const button = item.children.length === 1 && item.firstElementChild;
-      return button && item.matches('.MuiGrid-item') && !marks.has(item) && button.matches('button.MuiIconButton-root:enabled') &&
-        !hasOwnText(item) && item.querySelectorAll(controls).length === 1 &&
-        button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label').trim().toLowerCase() === 'imprimir indicaciones';
-    });
-    if (at < 0) return null;
-    // A folded empty section is not drawn. Anything else between the line and the card is.
-    // The name of an empty Reposo under «Sin datos» is the view's own and is not drawn in the flow.
-    const next = items.slice(at + 1).find(item => !marks.has(item) && !item.hasAttribute('data-hhr-round-proxy') && getComputedStyle(item).display !== 'none');
-    // The button takes the room after the title. A byline there, which Eloísa does not write today, keeps it.
-    // Eloísa can wrap the card in a second section of its own, #dilutionEntrySection.
-    const heading = next?.querySelector(':scope > #medicationEntrySection > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content,' +
-      ':scope > #medicationEntrySection > #dilutionEntrySection:only-child > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content');
-    return heading?.querySelector(':scope > .MuiCardHeader-title') && !heading.querySelector(':scope > .MuiCardHeader-subheader')?.textContent.trim() ? items[at] : null;
-  }
-
-  function diagnosisTable(section) {
-    const card = section.querySelector(':scope > .MuiCard-root');
-    const tables = card?.querySelectorAll(':scope > .MuiCardContent-root table') || [];
-    const headings = tables.length === 1 && tables[0].tHead?.rows.length === 1 ? [...tables[0].tHead.rows[0].cells] : [];
-    return Boolean(card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) && card.children.length === 2 &&
-      headings.length > 2 && headings[1].textContent.trim() === 'Diagnóstico';
-  }
-
-  function layout(main) {
-    const marks = new Map();
-    if (!main) return marks;
-    // The discharge card also occurs on its own or before the note finishes loading.
-    const date = surface(main, '#estimatedDischargeSection') || surface(main, '#estimatedDischarge');
-    // Without a note yet (a nursing ficha before its first Valoración, read 28-11-2026) Eloísa draws the card
-    // #evolution alone, without its section.
-    const note = surface(main, '#observationEntrySection') || surface(main, '#evolution.MuiPaper-root') || stand(main, 'evolucion', 'valoracion');
-    let hidden = date && branchOf(date, main).at(-1);
-    // The discharge card shares the column of the note. Until it loads its place is an empty item.
-    const vacant = !hidden && note?.closest('.MuiGrid-item')?.previousElementSibling;
-    if (vacant && vacant.matches('.MuiGrid-item') && !vacant.childElementCount && !vacant.textContent.trim()) hidden = vacant;
-    if (hidden) marks.set(hidden, 'date');
-    const handoff = surface(main, '#shiftChangeEntrySection') || stand(main, 'observaciones de entrega de turno');
-    if (!note || !handoff) return marks;
-    const vitals = surface(main, '#vitalSignsEntry') || stand(main, 'signos vitales'), alerts = surface(main, '#alertEntrySection') || stand(main, 'alertas');
-    // Without an order, Reposo is its card alone: Eloísa adds the section once there is one.
-    const rest = surface(main, '#restEntrySection') || surface(main, '#rest.MuiCard-root') || stand(main, 'reposo');
-    const diet = surface(main, '#nutritionOrderEntrySection') || stand(main, 'regimen');
-    const requests = ['exam','surgery'].map(kind => surface(main, '[data-hhr-empty-request="' + kind + '"]')).filter(Boolean);
-    const nodes = [note, handoff, vitals, alerts, rest, diet, ...requests].filter(Boolean);
-    // Find the smallest shared native grid that can expose these cards. An
-    // optional section inside a different view cannot invalidate a usable grid.
-    let frame, left, right, score = 0;
-    for (let grid = note.parentElement.closest('.MuiGrid-container'); grid && main.contains(grid);
-         grid = grid.parentElement.closest('.MuiGrid-container')) {
-      if (!grid.contains(handoff)) continue;
-      const noteSlot = placement(note, grid, hidden), handoffSlot = placement(handoff, grid, hidden);
-      if (!noteSlot || !handoffSlot || noteSlot.item === handoffSlot.item) continue;
-      if (grid.querySelector('[data-hhr-ficha-sections],[role=tablist]')) continue;
-      const count = nodes.filter(node => grid.contains(node)).length;
-      if (count > score) {
-        frame = grid; left = noteSlot; right = handoffSlot; score = count;
-      }
-      if (count === nodes.length) break;
-    }
-    if (!frame) return marks;
-    function markSlot(slot, role) {
-      for (const wrapper of slot.bridges) marks.set(wrapper, 'bridge');
-      for (const wrapper of slot.branch.slice(1, -1)) marks.set(wrapper, role === 'note' || role === 'handoff' ? 'spacer' : 'inner');
-      marks.set(slot.item, role);
-    }
-    marks.set(frame, 'frame');
-    markSlot(left, 'note'); markSlot(right, 'handoff');
-    // Signs without a measurement are an empty section: they read under «Sin datos», not as the band of signs.
-    const signsEmpty = vitals?.matches('[data-hhr-reading="status-card"]') || vitals?.querySelector(':scope > [data-hhr-reading="status-card"]');
-    const signs = !signsEmpty && placement(vitals, frame, hidden), notices = placement(alerts, frame, hidden);
-    if (signs) markSlot(signs, 'vitals');
-    if (notices) markSlot(notices, 'alerts');
-    // Reposo without an order says so in a sentence (marked a status card). It keeps its place in the block
-    // it shares with Régimen, out of sight, and is read under «Sin datos» with the other empty sections.
-    const restEmpty = Boolean(rest && (rest.matches('[data-hhr-reading="status-card"]') || rest.querySelector('[data-hhr-reading="status-card"]')));
-    const grouped = careSections(frame, frame.contains(rest) ? rest : null, frame.contains(diet) ? diet : null);
-    for (const section of grouped) {
-      const slot = placement(section, frame, hidden);
-      if (!slot) continue;
-      markSlot(slot, 'care');
-      const rows = [];
-      for (const [node, name] of [[rest, 'Reposo'], [diet, 'Régimen']]) {
-        if (!node || !section.contains(node)) continue;
-        if (node === rest && restEmpty) {
-          const own = branchOf(rest, section).at(-1);
-          if (own !== section) marks.set(own, 'care-hidden');
-          continue;
-        }
-        const row = careRow(node, name);
-        if (row) {
-          rows.push(node);
-          for (const [el, role] of row) marks.set(el, el === slot.item ? 'care-card' : role);
-        }
-      }
-      if (rows.length === 2) {
-        const stamps = rows.map(node => node.querySelector('.MuiCardHeader-subheader[data-hhr-update-label]'));
-        if (stamps.every(el => el && !el.childElementCount) && stamps[0].textContent && stamps[0].textContent === stamps[1].textContent) {
-          marks.set(stamps[0], 'same-stamp');
-          marks.set(stamps[1], 'shared-stamp');
-        }
-      }
-    }
-    for (const request of requests) {
-      const slot = placement(request, frame, hidden);
-      if (slot) markSlot(slot, 'empty-request');
-    }
-    if (signs || notices) {
-      // The diagnosis says why the patient is here. Its card opens the ones under the round when it
-      // is the table Eloísa draws: a heading and one table whose second column is «Diagnóstico».
-      const diagnosis = surface(main, '#diagnosisEntrySection'), loading = !diagnosis && stand(main, 'diagnostico');
-      const reason = loading ? placement(loading, frame, hidden) : diagnosis && diagnosisTable(diagnosis) && placement(diagnosis, frame, hidden);
-      if (reason && !reason.bridges.length) markSlot(reason, 'diagnosis');
-      const printing = printLine(frame, marks);
-      if (printing) marks.set(printing, 'print');
-      // These are the actual CSS grid items after display:contents. Preserve
-      // unrelated MUI columns, including controls next to a promoted section.
-      const pendingInstruments = stand(frame, 'instrumentos de evaluacion');
-      let leading = true;
-      function markPeers(parent) {
-        for (const child of parent.children) {
-          const role = marks.get(child);
-          if (role === 'bridge') markPeers(child);
-          else if (role === 'note' || role === 'handoff') leading = false;
-          // An empty card goes with the others under «Sin datos», wherever Eloísa draws it
-          // (Instrumentos de evaluación comes before the note).
-          else if (!role) {
-            const wrapper = wrappedEmpty(child);
-            if (wrapper) marks.set(wrapper, 'bridge');
-            const placeholder = pendingInstruments && child.childElementCount === 1 && child.firstElementChild === pendingInstruments;
-            marks.set(child, leading && !placeholder && !wrapper && !child.querySelector(EMPTY_CARD) ? 'before' : 'peer');
-          }
-        }
-      }
-      markPeers(frame);
-    }
-    return marks;
-  }
+  const {
+    EMPTY_CARD,
+    HOLDS,
+    CARE,
+    FRAME_HOLDS,
+    FRAME_ROLES,
+    RAIL,
+    PAGE,
+    layout,
+  } = globalThis.HhrFichaRoundMap;
 
   // Sibling cards belong to React. Keep them in place on the lines of a shared CSS grid: the
   // note with the handoff and the alerts beside it, the signs, the care instructions with the
@@ -401,7 +108,9 @@
       // What the list of alerts needs to be read whole: the card around it and its rows, read from the rows
       // themselves, never from the height the list has been given.
       const list = fill?.querySelector('#alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child');
-      const listed = list && list.childElementCount ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top : 0;
+      const listed = list && list.childElementCount
+        ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top
+        : 0;
       if (list) set(fill, '--hhr-round-need', Math.ceil(fill.getBoundingClientRect().height - list.getBoundingClientRect().height + listed) + 'px');
       else fill?.style.removeProperty('--hhr-round-need');
       const beside = stacks[1].filter(item => item !== fill).reduce((sum, item) => sum + item.getBoundingClientRect().height, 0);
@@ -439,7 +148,10 @@
       // one after the other, wrapping under the first name. The owner asked for the group in two lines.
       const denied = tile => Boolean(tile.querySelector('[data-hhr-reading="status-denied"]'));
       const ordered = [...tiles.filter(tile => !denied(tile)), ...tiles.filter(denied)];
-      const attr = (el, name, value) => { if (value === null) el.removeAttribute(name); else if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
+      const attr = (el, name, value) => {
+        if (value === null) el.removeAttribute(name);
+        else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+      };
       ordered.forEach((tile, at) => {
         const state = denied(tile) ? 'denied' : 'none';
         attr(tile, 'data-hhr-round-tile', !at || denied(ordered[at - 1]) !== denied(tile) ? 'lead' : 'item');

@@ -6,7 +6,7 @@
     &:hover { text-decoration-style:solid; }
     &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-patient-name-row] {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round-nav-host] {
     display:flex; flex-direction:row; align-items:center; gap:6px; min-inline-size:0;
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-nav] {

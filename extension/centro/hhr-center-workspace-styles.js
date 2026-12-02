@@ -66,7 +66,7 @@
     #hhr-prescription-print-modal .hhr-labreq-selection-tools { display: flex; min-width: 0; max-width: 100%; align-items: center; flex-wrap: wrap; gap: 4px; }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools select { width: auto; min-width: min(105px, 100%); max-width: min(24ch, 100%); }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools button:disabled,
-    #hhr-prescription-print-modal .hhr-labreq-selection:has(.hhr-labreq-group-editor:not([hidden])) [data-group="save"] { display: none; }
+    #hhr-prescription-print-modal .hhr-labreq-selection[data-group-editing] [data-group="save"] { display: none; }
     #hhr-prescription-print-modal .hhr-labreq-selected { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }
     #hhr-prescription-print-modal .hhr-labreq-selection > :is(.hhr-labreq-selected,.hhr-labreq-search-summary,.hhr-labreq-group-editor) { flex-basis: 100%; }
     #hhr-prescription-print-modal .hhr-labreq-selection > div:empty { display: none; }
@@ -185,7 +185,7 @@
     #hhr-prescription-print-modal .hhr-request-source {
       color:var(--hhr-teal-ink); font-weight:600; overflow-wrap:anywhere;
     }
-    #hhr-prescription-print-modal .hhr-request-details:has(> :not([hidden])) { margin-inline-end:8px; }
+    #hhr-prescription-print-modal .hhr-request-details[data-has-items] { margin-inline-end:8px; }
     #hhr-prescription-print-modal .hhr-request-actions button { white-space:nowrap; }
     @container hhr-center (max-width: 760px) {
       #hhr-prescription-print-modal .hhr-center-nav { display: flex; flex-direction: row; padding: 3px; border-right: 0; border-bottom: 1px solid #e0e6e5; }

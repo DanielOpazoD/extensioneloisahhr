@@ -188,6 +188,7 @@
           const checkbox = document.createElement('input');
           checkbox.type = 'checkbox';
           checkbox.checked = selected.has(exam.id);
+          row.classList.toggle('is-checked', checkbox.checked);
           checkbox.disabled = isAnalyzing || (!checkbox.checked && selected.size >= LAB_MAX_SELECTED_EXAMS);
           checkbox.addEventListener('change', () => {
             const selectionBefore = selected.has(exam.id);
@@ -444,6 +445,11 @@
         const label = count === 1 ? '1 examen' : count + ' exámenes';
         if (counter.textContent !== label) counter.textContent = label;
         counter.hidden = count === 0;
+        labRequestPatient.syncDetails(main);
+        main.querySelectorAll('.hhr-labreq-chip').forEach(chip => {
+          const input = chip.querySelector('input[type="radio"],input[type="checkbox"]');
+          if (input) chip.classList.toggle('is-checked', input.checked);
+        });
         printButton.disabled = !printablePatient();
       };
       const manualKeys = ['name', 'run', 'birthDate', 'ficha', 'diagnosis'];

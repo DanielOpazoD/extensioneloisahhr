@@ -6,6 +6,7 @@ import '../../../extension/ficha/hhr-ficha-reading-surfaces.js';
 import '../../../extension/ficha/hhr-ficha-vital-strip.js';
 import '../../../extension/ficha/hhr-ficha-summary-density.js';
 import '../../../extension/ficha/hhr-ficha-reading-labels.js';
+import '../../../extension/ficha/hhr-ficha-round-map.js';
 import '../../../extension/ficha/hhr-ficha-round-layout.js';
 import '../../../extension/ficha/hhr-ficha-care-plan.js';
 import '../../../extension/ficha/hhr-ficha-note-reader.js';

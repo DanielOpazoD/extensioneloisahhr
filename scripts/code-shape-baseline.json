@@ -12,12 +12,7 @@
   "wide": 1
  },
  "centro/hhr-center-styles.js": {
-  "wide": 4,
-  "has": 10
- },
- "centro/hhr-center-workspace-styles.js": {
-  "wide": 0,
-  "has": 2
+  "wide": 2
  },
  "centro/hhr-discharge-actions-runtime.js": {
   "wide": 1
@@ -38,8 +33,7 @@
   "wide": 3
  },
  "centro/hhr-lab-request-styles.js": {
-  "wide": 1,
-  "has": 1
+  "wide": 1
  },
  "centro/hhr-lab-selection-runtime.js": {
   "wide": 1
@@ -71,8 +65,7 @@
   "wide": 1
  },
  "contenido/content-exam-request-print.js": {
-  "wide": 4,
-  "has": 1
+  "wide": 4
  },
  "contenido/content-hhr-patient-documents.js": {
   "wide": 5
@@ -95,10 +88,6 @@
  },
  "entrega-enfermeria/nursing-handoff-dialog.js": {
   "wide": 1
- },
- "entrega-enfermeria/nursing-handoff-editor.css": {
-  "wide": 0,
-  "has": 13
  },
  "entrega-enfermeria/nursing-handoff-editor.js": {
   "wide": 1
@@ -158,15 +147,12 @@
   "wide": 0,
   "important": 92
  },
- "ficha/hhr-ficha-round-layout.js": {
-  "wide": 4
- },
  "ficha/hhr-ficha-summary-density.js": {
   "wide": 2
  },
  "ficha/hhr-ficha-themes.css": {
   "wide": 1,
-  "important": 151,
+  "important": 134,
   "has": 2
  },
  "ficha/hhr-ficha-tokens.css": {

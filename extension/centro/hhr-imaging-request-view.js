@@ -10,7 +10,7 @@
           </div>
           ${globalThis.HhrLabRequestPatient.printActionsHtml('imaging')}
         </div>
-        <div class="hhr-center-content">
+        <div class="hhr-center-content hhr-imaging-content">
           ${globalThis.HhrLabRequestPatient.sectionHtml(encId, true)}
           <div class="hhr-imaging-patient-summary" hidden>
             <div class="hhr-imaging-patient-identity"><strong class="hhr-imaging-patient-name"></strong><span class="hhr-imaging-patient-id" hidden></span></div>
@@ -76,6 +76,7 @@
       const identity = patient.printablePatient();
       patientFields.hidden = collapsed && Boolean(identity);
       summary.hidden = !patientFields.hidden;
+      main.toggleAttribute('data-imaging-summary', !summary.hidden);
       name.textContent = summary.hidden ? '' : identity.name || identity.run ||
         (patient.source() === 'blank' ? 'Sin identificación' : 'Datos personalizados');
       name.title = name.textContent;

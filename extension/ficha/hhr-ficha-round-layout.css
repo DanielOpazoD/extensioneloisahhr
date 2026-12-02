@@ -117,7 +117,7 @@
           .MuiChip-root { block-size:auto; min-block-size:20px; }
           .MuiChip-label { font-size:var(--hhr-ficha-text-body); line-height:1.4; }
         }
-        .MuiIconButton-root:not(:is(dialog,[role=dialog]) *) { inline-size:28px; block-size:28px; padding:4px !important; }
+        .MuiIconButton-root:not([data-hhr-print-caption]):not(:is(dialog,[role=dialog]) *) { inline-size:28px; block-size:28px; padding:4px !important; }
         .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
       /* What has no records, or cannot be seen, closes the summary together: under one heading, three to

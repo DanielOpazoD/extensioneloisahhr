@@ -85,6 +85,7 @@
     'ficha/hhr-ficha-news.js',
     'ficha/hhr-ficha-folds.js',
     'ficha/hhr-ficha-reading-labels.js',
+    'ficha/hhr-ficha-round-map.js',
     'ficha/hhr-ficha-round-layout.js',
     'ficha/hhr-ficha-care-plan.js',
     'clinico/clinical-assessment-clock.js',

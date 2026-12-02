@@ -131,7 +131,7 @@
       }
       #hhr-prescription-print-modal .hhr-rx-option { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; cursor: pointer; }
       #hhr-prescription-print-modal .hhr-rx-option-card:hover { background: #f5faf8; }
-      #hhr-prescription-print-modal .hhr-rx-option-card:has(input:checked) { background: #eaf6f2; }
+      #hhr-prescription-print-modal .hhr-rx-option-card.is-checked { background: #eaf6f2; }
       #hhr-prescription-print-modal .hhr-rx-option-card.is-disabled { cursor: not-allowed; opacity: .62; background: transparent; }
       #hhr-prescription-print-modal input[type="radio"], #hhr-prescription-print-modal input[type="checkbox"] {
         width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--hhr-teal-500);
@@ -153,7 +153,7 @@
       }
       #hhr-prescription-print-modal .hhr-rx-format-option:focus-within { box-shadow: var(--hhr-focus-ring); }
       #hhr-prescription-print-modal .hhr-rx-format-option:hover { color: var(--hhr-teal-ink); }
-      #hhr-prescription-print-modal .hhr-rx-format-option:has(input:checked) {
+      #hhr-prescription-print-modal .hhr-rx-format-option.is-checked {
         background: #e1f1ec; color: var(--hhr-teal-ink); box-shadow: inset 0 0 0 1px #b7d9d0;
       }
       #hhr-prescription-print-modal .hhr-rx-date { display: block; font-size: 13px; font-weight: 550; line-height: 1.25; color: var(--hhr-ink-900); }
@@ -196,7 +196,7 @@
       }
       #hhr-prescription-print-modal .hhr-rx-patient:last-child { border-bottom: 0; }
       #hhr-prescription-print-modal .hhr-rx-patient:hover { background: #f7fbfa; }
-      #hhr-prescription-print-modal .hhr-rx-patient:has(input:checked) { background: #effaf7; box-shadow: inset 3px 0 0 #15978b; }
+      #hhr-prescription-print-modal .hhr-rx-patient.is-checked { background: #effaf7; box-shadow: inset 3px 0 0 #15978b; }
       #hhr-prescription-print-modal .hhr-rx-patient.is-disabled { cursor: default; background: #fafbfb; opacity: .62; }
       #hhr-prescription-print-modal .hhr-rx-patient.hhr-rx-patient-summary { grid-template-columns: minmax(0,1fr) auto; cursor: default; }
       #hhr-prescription-print-modal .hhr-rx-patient.hhr-rx-patient-summary:hover { background: #fff; }
@@ -373,7 +373,7 @@
         box-shadow: inset 0 0 0 1px #e1e9e6; }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-format-option { align-items: center; padding: 5px 14px; }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-meta { display: none; }
-      #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-format-option:has(input:focus-visible) {
+      #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-format-option:focus-within {
         outline: 2px solid var(--hhr-teal-ink); outline-offset: 2px;
       }
       #hhr-prescription-print-modal .hhr-center-heading {
@@ -442,7 +442,7 @@
       }
       #hhr-prescription-print-modal .hhr-lab-exam-row:last-child { border-bottom: 0; }
       #hhr-prescription-print-modal .hhr-lab-exam-row:hover { background: #f7fbfa; }
-      #hhr-prescription-print-modal .hhr-lab-exam-row:has(input:checked) { background: #effaf7; box-shadow: inset 3px 0 0 var(--hhr-teal-500); }
+      #hhr-prescription-print-modal .hhr-lab-exam-row.is-checked { background: #effaf7; box-shadow: inset 3px 0 0 var(--hhr-teal-500); }
       #hhr-prescription-print-modal .hhr-lab-exam-row input { width: 16px; height: 16px; accent-color: var(--hhr-teal-500); }
       #hhr-prescription-print-modal .hhr-lab-exam-title { color: var(--hhr-ink-900); font-size: 12px; font-weight: 650; }
       #hhr-prescription-print-modal .hhr-lab-exam-names { margin-top: 2px; color: #667370; font-size: 10.5px; line-height: 1.4; }
@@ -519,17 +519,17 @@
       #hhr-prescription-print-modal .hhr-imaging-reports a {
         display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; text-decoration: none;
       }
-      #hhr-prescription-print-modal .hhr-center-content:has(.hhr-imaging-stage) { display: flex; flex-direction: column; }
-      #hhr-prescription-print-modal .hhr-center-content:has(.hhr-imaging-stage) > :not(.hhr-imaging-stage) { flex: none; }
+      #hhr-prescription-print-modal .hhr-center-content.hhr-imaging-content { display: flex; flex-direction: column; }
+      #hhr-prescription-print-modal .hhr-center-content.hhr-imaging-content > :not(.hhr-imaging-stage) { flex: none; }
       #hhr-prescription-print-modal .hhr-imaging-feedback:empty { display: none; }
       #hhr-prescription-print-modal .hhr-imaging-patient-summary { display: flex; align-items: center; gap: 8px; min-height: 28px; }
       #hhr-prescription-print-modal .hhr-imaging-patient-identity { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
       #hhr-prescription-print-modal .hhr-imaging-patient-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       #hhr-prescription-print-modal .hhr-imaging-patient-id { color: var(--hhr-ink-700); white-space: nowrap; }
-      #hhr-prescription-print-modal .hhr-center-main:has(.hhr-imaging-patient-summary:not([hidden])) .hhr-request-details :is(.hhr-request-id,.hhr-request-source) {
+      #hhr-prescription-print-modal .hhr-center-main[data-imaging-summary] .hhr-request-details :is(.hhr-request-id,.hhr-request-source) {
         display: none;
       }
-      #hhr-prescription-print-modal .hhr-center-main:has(.hhr-imaging-patient-summary:not([hidden])) .hhr-request-details:not(:has(.hhr-patientbar-route:not([hidden]))) {
+      #hhr-prescription-print-modal .hhr-center-main[data-imaging-summary] .hhr-request-details:not([data-has-route]) {
         display: none;
       }
       #hhr-prescription-print-modal .hhr-imaging-edit { flex: none; }

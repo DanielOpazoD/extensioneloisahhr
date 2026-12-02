@@ -107,7 +107,7 @@
         }
       }
       :is(#medicationEntrySection,#freeIndicationEntrySection)[data-hhr-ficha-summary-card] {
-        .MuiIconButton-root:not(:is(dialog,[role=dialog]) *) {
+        .MuiIconButton-root:not([data-hhr-print-caption]):not(:is(dialog,[role=dialog]) *) {
           inline-size:24px !important; block-size:24px !important; padding:4px !important;
           svg { inline-size:var(--hhr-ficha-icon,16px) !important; block-size:var(--hhr-ficha-icon,16px) !important; }
         }

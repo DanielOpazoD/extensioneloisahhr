@@ -174,6 +174,9 @@
         const availableInputs = () => Array.from(list.querySelectorAll('input'));
         const selectedInputs = () => Array.from(list.querySelectorAll('input:checked'));
         const updateSelection = () => {
+          list.querySelectorAll('.hhr-rx-patient').forEach(row => {
+            row.classList.toggle('is-checked', Boolean(row.querySelector('input')?.checked));
+          });
           const count = selectedInputs().length;
           selectedText.textContent =
             count === 1 ? '1 paciente seleccionado' : count + ' pacientes seleccionados';

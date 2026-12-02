@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/ficha/hhr-ficha-round-map.js';
 import '../../../extension/ficha/hhr-ficha-round-layout.js';
 
 const slot = (id, content) => '<div class="MuiGrid-item MuiGrid-grid-xs-12"><section id="'+id+'">'+content+'</section></div>';

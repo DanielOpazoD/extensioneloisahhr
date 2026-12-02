@@ -38,6 +38,7 @@
       input.name = name;
       input.value = value;
       input.checked = value === checkedFormat;
+      if (input.checked) label.classList.add('is-checked');
       const details = document.createElement('span');
       const optionTitle = document.createElement('span');
       optionTitle.className = 'hhr-rx-date';
@@ -64,6 +65,9 @@
     host.replaceChildren(formatTitle, formats);
     host.hidden = false;
     formats.addEventListener('change', () => {
+      formats.querySelectorAll('.hhr-rx-format-option').forEach(option => {
+        option.classList.toggle('is-checked', Boolean(option.querySelector('input')?.checked));
+      });
       const selected = formats.querySelector('input:checked');
       if (selected) globalThis.HhrCenterPreferences?.save({ printFormat: selected.value });
     });

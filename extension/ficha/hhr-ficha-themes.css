@@ -219,8 +219,8 @@
         box-sizing:border-box; block-size:30px; min-height:0; padding-block:0; font-size:inherit; line-height:30px;
       }
       .MuiButton-root {
-        min-block-size:0; block-size:30px; padding-block:0; box-shadow:none;
-        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/30px var(--hhr-ficha-sans); text-transform:none;
+        block-size:30px; padding:0 10px; box-shadow:none;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); text-transform:none;
       }
       > .MuiCardContent-root > p {
         margin-block:6px 0 !important; color:var(--hhr-ficha-muted);
@@ -257,40 +257,6 @@
       background-color:var(--hhr-ficha-table-band); color:var(--hhr-ficha-ink-soft); font-size:.75rem; font-weight:600;
       :is(p,.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
     }
-  }
-
-  /* Daily form row at the height of a single text line (also on narrow windows). */
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round]
-    > .MuiGrid-item[data-hhr-round-before="daily-form"] {
-    min-height:30px !important;
-    > [data-hhr-update-label] {
-      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
-      & + * { margin-inline-start:auto; }
-    }
-    .MuiFormControl-root[data-hhr-daily-field] {
-      display:inline-flex; flex:none; flex-direction:row; align-items:center; gap:6px;
-      inline-size:auto; min-inline-size:0; max-inline-size:none;
-    }
-    .MuiInputLabel-root {
-      position:static; transform:none; max-inline-size:none; overflow:visible;
-      padding:0; background:none; color:var(--hhr-ficha-ink-soft); white-space:nowrap; pointer-events:auto;
-      font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
-    }
-    .MuiOutlinedInput-notchedOutline legend { max-inline-size:0 !important; }
-    :is(form,.MuiStack-root) { align-items:center; gap:6px; }
-    form { margin:0; }
-    .MuiInputBase-root {
-      flex:none; block-size:var(--hhr-ficha-control); min-height:0; font-size:var(--hhr-ficha-text-body);
-    }
-    .MuiInputBase-input {
-      box-sizing:border-box; flex:none; inline-size:6.75rem; min-inline-size:6.75rem;
-      block-size:var(--hhr-ficha-control); padding-block:2px; font-size:inherit;
-    }
-    input:not(.MuiInputBase-input) { box-sizing:border-box; min-height:26px; padding-block:1px; }
-    button { --hhr-ficha-button:var(--hhr-ficha-control); min-height:var(--hhr-ficha-control); padding-block:2px; }
-    .MuiIconButton-root { inline-size:28px; block-size:28px; padding:4px; }
-    .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
-    .MuiDivider-vertical { block-size:18px; align-self:center; margin:0; }
   }
 }
 
@@ -334,13 +300,6 @@
       :is(th,td):first-child { padding-inline-start:0 !important; }
       :is(th,td):last-child { padding-inline-end:0 !important; }
       td { color:var(--hhr-ficha-ink); }
-    }
-    > .MuiCard-root .MuiButton-contained:not(:is(dialog,[role=dialog],td) *) {
-      display:inline-block; min-inline-size:0; min-block-size:26px; padding:2px 10px;
-      border-radius:var(--hhr-ficha-radius); box-shadow:none; white-space:nowrap;
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/22px var(--hhr-ficha-sans); text-transform:none;
-      &::first-letter { text-transform:uppercase; }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
   }
 
@@ -405,100 +364,17 @@
     :is([data-hhr-print-selection], .MuiBox-root[data-hhr-print-selection-wrap]) {
     display:none !important;
   }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
-    :is(tbody > tr, #alertEntrySection .MuiCardContent-root .MuiStack-root):not(:hover, :focus-within)
-    .MuiIconButton-root:enabled:not(:is(dialog,[role=dialog]) *) {
-    color:#8a9692;
-  }
-
-  /* Summary controls: uniform height, quiet state selects, treatment days, validator & note disclosures. */
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
-    [data-hhr-reading-toggle]:not([data-hhr-reading-toggle="suspended"]) .MuiSwitch-root { zoom:.75; }
-    .MuiCardHeader-action .MuiFormControlLabel-root:last-child { margin-inline-end:0; }
-    :is(
-      #medicationEntrySection, #dilutionEntrySection, #noPharmaEntrySection, #freeIndicationEntrySection
-    ) > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-action .MuiButton-root,
-    > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root {
-      display:inline-block; min-inline-size:0; min-block-size:26px; padding:2px 10px;
-      border-radius:var(--hhr-ficha-radius); box-shadow:none; white-space:nowrap;
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/22px var(--hhr-ficha-sans); text-transform:none;
-      &::first-letter { text-transform:uppercase; }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-    }
-    @media (min-width:1100px) { th[data-hhr-reading="order-posology"] { min-inline-size:20rem; } }
-    [data-hhr-reading^="time-symbol"] {
-      zoom:1; display:flex; align-items:baseline; justify-content:flex-end;
-      color:var(--hhr-ficha-ink-soft); white-space:nowrap;
-      block-size:auto !important; min-block-size:0 !important;
-      > * { margin:0 !important; }
-      font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
-      svg { display:none; }
-      .MuiTypography-root { color:inherit; font:inherit; }
-      &::after { content:'\a0 d' / ' días'; color:var(--hhr-ficha-muted); }
-      &[data-hhr-reading="time-symbol-one"]::after { content:'\a0 d' / ' día'; }
-    }
-    [data-hhr-reading="order-requester"] { color:var(--hhr-ficha-muted); white-space:nowrap; inline-size:6.5rem; }
-    [data-hhr-reading="order-validator"] {
-      margin:0 0 4px !important; padding:0; color:var(--hhr-ficha-muted);
-      font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
-      > .MuiTypography-root { margin:0; color:inherit; font:inherit; }
-      > .MuiTypography-root:first-child {
-        font-size:0;
-        &::after { content:'Médico validador:' / ''; font-size:var(--hhr-ficha-text-meta); }
-      }
-      > .MuiTypography-root + .MuiTypography-root { margin-inline-start:4px; color:var(--hhr-ficha-ink-soft); }
-      &[data-hhr-validator-empty] > .MuiTypography-root:first-child::after {
-        content:'Tratamiento sin validar' / 'Tratamiento sin validar';
-      }
-    }
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) {
-      td .MuiInputBase-root[data-hhr-combo-input] {
-        block-size:auto; min-block-size:26px; font-size:var(--hhr-ficha-text-body);
-        [role="combobox"] { min-block-size:0; padding-block:3px; }
-        &:not([data-hhr-state-box]) {
-          margin-inline-start:-6px; background:transparent;
-          [role="combobox"] { padding-inline-start:6px; color:var(--hhr-ficha-ink); }
-        }
-      }
-      td [role="combobox"] {
-        ~ .MuiOutlinedInput-notchedOutline { border-color:transparent; transition:none; }
-        ~ .MuiSelect-icon { visibility:hidden; }
-      }
-      :is(tr:hover, tr:focus-within) td [role="combobox"],
-      td [role="combobox"][aria-expanded="true"] {
-        ~ .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line,#c4d8d1) !important; }
-        ~ .MuiSelect-icon { visibility:visible; color:var(--hhr-ficha-action); }
-      }
-      @media (forced-colors:active) { td [role="combobox"] ~ .MuiSelect-icon { visibility:visible; } }
-    }
-    :is(#procedureEntrySection,#diagnosisTestEntrySection) td {
-      .MuiFormControl-root, .MuiInputBase-root { min-inline-size:0 !important; }
-      [role="combobox"]:not([data-hhr-state]) { box-sizing:border-box; min-inline-size:7.5rem !important; }
-      > .MuiBox-root[data-hhr-disclosure-host] {
-        display:flex; align-items:baseline; gap:2px 6px; min-inline-size:0;
-        > .MuiTypography-root { display:block; flex:0 1 auto; min-inline-size:0; }
-        > .MuiBox-root { flex:none; margin-inline-start:auto; }
-        &[data-hhr-disclosure-host="more"] > .MuiTypography-root {
-          overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
-        }
-        &[data-hhr-disclosure-host="less"] { align-items:last baseline; }
-      }
-    }
-    /* Tool icon inks, empty disabled comments, and Régimen chip styling. */
-    :is(
-      #alertEntrySection .MuiIconButton-root:enabled,
-      .MuiInputAdornment-root .MuiIconButton-root:enabled,
-      button[data-hhr-balance-filter]
-    ):not(:is(dialog,[role=dialog]) *) {
-      color:var(--hhr-ficha-tool);
-      &:hover { color:var(--hhr-ficha-action); }
-    }
-    td :is(button:disabled, button.Mui-disabled)[data-hhr-note-icon-btn] { visibility:hidden; }
-    [data-hhr-round="care-value"] .MuiChip-root {
-      block-size:16px; border-radius:4px; background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
-      > .MuiChip-label { padding-inline:5px; font:inherit; }
-    }
+  /* Treatment-day badge overrides Eloísa's inline height/margin-top styles. */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] [data-hhr-reading^="time-symbol"] {
+    zoom:1; display:flex; align-items:baseline; justify-content:flex-end;
+    color:var(--hhr-ficha-ink-soft); white-space:nowrap;
+    block-size:auto !important; min-block-size:0 !important;
+    > * { margin:0 !important; }
+    font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+    svg { display:none; }
+    .MuiTypography-root { color:inherit; font:inherit; }
+    &::after { content:'\a0 d' / ' días'; color:var(--hhr-ficha-muted); }
+    &[data-hhr-reading="time-symbol-one"]::after { content:'\a0 d' / ' día'; }
   }
 
   /* Section rail hidden on compact round, compact author names, Indicación label, empty Balance Hídrico. */
@@ -557,53 +433,7 @@
   html[data-hhr-ficha-theme="compact"] main :is([data-hhr-daily-report="closed"],[data-hhr-orders-report]) { display:none !important; }
   [data-hhr-daily-report="open"] { scroll-margin-block-start:8rem; }
 
-  /* Unified summary action buttons, non-red vital flags, labelled print icons and outline icon family. */
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] :is(.MuiButton-contained,.MuiButton-outlined):not(:is(dialog,[role=dialog],td,th) *),
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round] > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root {
-    box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; min-inline-size:0;
-    min-block-size:var(--hhr-ficha-button) !important; padding:0 10px !important;
-    border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius) !important;
-    background:transparent; color:var(--hhr-ficha-action); box-shadow:none;
-    font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans) !important;
-    text-transform:none; white-space:nowrap;
-    &::first-letter { text-transform:uppercase; }
-    &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:#9dbfb5; }
-    &:active:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-pressed); }
-    &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-    &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); cursor:default; }
-    svg { color:inherit; fill:currentColor; }
-    @media (forced-colors:active) { border-color:ButtonText; }
-  }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
-    .MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined)[data-hhr-text-button],
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round]
-    > .MuiGrid-item[data-hhr-round="before"] form .MuiButton-root[data-hhr-text-button] {
-    display:inline-block; block-size:var(--hhr-ficha-button); line-height:calc(var(--hhr-ficha-button) - 2px) !important;
-  }
   html[data-hhr-ficha-theme="compact"] [data-hhr-vital-flag] { color:var(--hhr-ficha-ink) !important; }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] :is(button,#hhr-print-caption)[data-hhr-print-caption]:not(:is(dialog,[role=dialog],td,th) *) {
-    box-sizing:border-box; display:inline-flex; align-items:center; gap:5px;
-    inline-size:auto !important; block-size:26px !important; padding:0 8px 0 6px !important;
-    border-radius:var(--hhr-ficha-radius); background:transparent; color:var(--hhr-ficha-action); white-space:nowrap;
-    > svg { inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word); font-size:.875rem; }
-    &::after { content:attr(data-hhr-print-caption) / ''; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans); }
-    &:hover { background:var(--hhr-ficha-action-hover); }
-    &:active { background:var(--hhr-ficha-action-pressed); }
-    &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-  }
-  html[data-hhr-ficha-theme="compact"] main :is(
-    svg[data-testid="LocalPrintshopRoundedIcon"], svg[data-testid="PrintRoundedIcon"], svg[data-testid="ArchiveRoundedIcon"],
-    svg[data-testid="CancelIcon"], svg[data-testid="SpeakerNotesIcon"], svg[data-testid="NoteAddIcon"]
-  ):not(:is(dialog,[role=dialog]) *) {
-    background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
-    > * { visibility:hidden; }
-    &:is([data-testid="LocalPrintshopRoundedIcon"], [data-testid="PrintRoundedIcon"]) { --hhr-family-icon:var(--hhr-icon-print); }
-    &[data-testid="ArchiveRoundedIcon"] { --hhr-family-icon:var(--hhr-icon-archive); }
-    &[data-testid="CancelIcon"] { --hhr-family-icon:var(--hhr-icon-cancel); }
-    &[data-testid="SpeakerNotesIcon"] { --hhr-family-icon:var(--hhr-icon-notes); }
-    &[data-testid="NoteAddIcon"] { --hhr-family-icon:var(--hhr-icon-note-add); }
-    @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
-  }
   html[data-hhr-ficha-theme="compact"] [data-hhr-vital-rounded] {
     font-size:0 !important;
     &::after { content:attr(data-hhr-vital-rounded) / ""; font-size:.75rem; font-weight:var(--hhr-ficha-weight-strong); line-height:1.15; }
@@ -612,15 +442,15 @@
 
   /* Confirmation dialogs (no form controls) match the quiet compact style. */
   html[data-hhr-ficha-theme="compact"] .MuiDialog-root .MuiDialog-paper[data-hhr-confirm-dialog] {
-    inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)) !important; margin:16px !important;
+    inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)); margin:16px;
     border-radius:var(--hhr-ficha-radius); box-shadow:0 16px 40px rgb(7 27 49 / 22%); color:var(--hhr-ficha-ink);
     > .MuiDialogTitle-root {
-      padding:18px 20px 6px !important; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
-      &, .MuiTypography-root { margin:0; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans) !important; }
+      padding:18px 20px 6px; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+      &, .MuiTypography-root { margin:0; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
     }
     > .MuiDialogContent-root { padding:0 20px !important; }
     .MuiDialogContentText-root, > .MuiDialogContent-root > .MuiTypography-root {
-      margin:0; color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.5 var(--hhr-ficha-sans) !important;
+      margin:0; color:var(--hhr-ficha-ink-soft) !important; font:400 var(--hhr-ficha-text-body)/1.5 var(--hhr-ficha-sans) !important;
     }
     > .MuiDialogActions-root {
       gap:8px; padding:16px 20px !important;
@@ -646,43 +476,9 @@
   html[data-hhr-ficha-theme="compact"] .MuiDialog-root[data-hhr-dialog-actions] > .MuiBackdrop-root {
     background-color:rgb(17 38 34 / 32%);
   }
-
-  /* Tabular figures for quantities, proportional figures for dates/IDs, and visible focus ring. */
-  html[data-hhr-ficha-theme="compact"] :is(main, #menu-app-bar-element, [data-hhr-patient-switcher]) { font-variant-numeric:tabular-nums; }
-  html[data-hhr-ficha-theme="compact"] main [data-hhr-figure] { font-variant-numeric:proportional-nums; letter-spacing:0; }
-  html[data-hhr-ficha-theme="compact"] main [data-hhr-figure][data-hhr-date-age] {
-    font-size:0; white-space:nowrap;
-    &::after { content:attr(data-hhr-date-age) / ''; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
-  }
-  html[data-hhr-ficha-theme="compact"] main :is(
-    button, a[href], [role="button"], [role="combobox"], [role="tab"], [role="checkbox"],
-    [role="switch"], [role="menuitem"], select, textarea, input:not([type="checkbox"], [type="radio"], [type="hidden"]), summary
-  ):focus-visible,
-  html[data-hhr-ficha-theme="compact"] main .Mui-focusVisible:is(.MuiButtonBase-root, .MuiSwitch-switchBase, .MuiCheckbox-root) {
-    outline:2px solid var(--hhr-ficha-focus); outline-offset:1px;
-  }
 }
 
 @media screen and (min-width:1100px) {
-  html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-sections] {
-    align-items:center; column-gap:2px; background:var(--hhr-ficha-rail);
-    [data-hhr-ficha-link] {
-      box-sizing:border-box; padding-block:2px; border-radius:6px; line-height:20px;
-      &[aria-current="location"] { border-color:#a8cfc5; background:#e5f2ee; color:var(--hhr-ficha-focus); }
-    }
-  }
-  html[data-hhr-ficha-theme="compact"] :is([data-hhr-reading="orders"],[data-hhr-reading="care-orders"])
-    table[data-hhr-narrow-table="head"]:not(:is(dialog,[role="dialog"],table) *) {
-    > thead > tr[data-hhr-wide-head] > th[data-hhr-reading="order-instructions"] { width:40%; }
-    > tbody:not(:focus-within) > tr:hover, > tbody > tr:focus-within {
-      > td { background-color:#f4f8f6; }
-      @media (forced-colors:active) { outline:1px solid Highlight; outline-offset:-1px; }
-    }
-    > tbody > tr > td :is(button,a[href],select,[role="button"],[role="combobox"]):focus-visible {
-      outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px;
-      @media (forced-colors:active) { outline-color:Highlight; }
-    }
-  }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="empty-request"] {
     min-width:0; overflow-wrap:anywhere;
     &[data-hhr-empty-request="exam"], [data-hhr-empty-request="exam"] { --hhr-request-label:"Exámenes"; }
