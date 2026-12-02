@@ -26,6 +26,10 @@ export async function fichaAssets(revision) {
   const entry = manifest.content_scripts.find(group =>
     group.js?.some(name => /^(?:hhr-native-ficha-presentation|content-prescription-print)\.js$/.test(fileName(name)))
   );
+  const startEntry = manifest.content_scripts.find(group =>
+    group.world !== 'MAIN' && group.run_at === 'document_start' &&
+    group.matches?.some(match => entry.matches?.includes(match))
+  );
   let deferredFichaJs = [];
   let deferredFichaCss = [];
   try {
@@ -38,7 +42,7 @@ export async function fichaAssets(revision) {
     deferredFichaJs = [...(fichaBundle?.files || [])];
     deferredFichaCss = [...(fichaBundle?.css || [])];
   } catch {}
-  const allCss = [...new Set([...(entry.css || []), ...deferredFichaCss])];
+  const allCss = [...new Set([...(startEntry?.css || []), ...(entry.css || []), ...deferredFichaCss])];
   const allJs = [...new Set([...(entry.js || []), ...deferredFichaJs])];
   const styles = allCss.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name)));
   if (!styles.some(name => fileName(name) === 'clinical-checklist.css')) {

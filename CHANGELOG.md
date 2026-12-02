@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.351
+
+- Unifica la apertura y recarga de la ficha en Compacto en un **único estado visual de carga** (`DEC-061`), eliminando el logo pulsante de Eloísa y las transiciones encadenadas previas:
+  - Carga `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-loading.css` y `ficha/hhr-ficha-loading-stage.js` en `document_start`, y aplica síncronamente la vista guardada desde `localStorage` en `ficha/hhr-ficha-themes.js` (respetando **«Eloísa original»**).
+  - Oculta el splash de logo de Eloísa (`logo-simple.png`), los 5 bloques grises de pestañas en carga y la barra lineal indeterminada (`MuiLinearProgress`), manteniendo una sola silueta quieta del Resumen en la misma posición exacta (`0 px` de salto) mientras llegan cabecera, pestañas y tarjetas —sin saltos intermedios aunque `Diagnóstico` o `Signos vitales` lleguen vacíos— y liberándola de inmediato al asentarse la ficha (con tope automático de seguridad en JS y CSS).
+
 ## 0.48.350
 
 - Corrige el diseño del Resumen compacto cuando **Signos vitales aún no tiene registros** (típico en pacientes recién ingresados, `00 h`) en `ficha/hhr-ficha-round-layout.js` y `ficha/hhr-ficha-round-layout.css`:

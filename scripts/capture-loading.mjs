@@ -196,6 +196,104 @@ try {
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }
+  if (revision === 'WORKTREE') {
+    const page = await browser.newPage({viewport:{width:1280, height:800}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('https://ficha.example.test/**', route => route.fulfill({
+      contentType:'text/html',
+      body:'<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body>' +
+        '<div class="MuiBox-root" id="splash-wrap" style="position:absolute;inset:0;z-index:9999;background:#f1f1f1;display:flex;align-items:center;justify-content:center">' +
+        '<div class="MuiBox-root"><img id="eloisa-logo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" ' +
+        'alt="Espere un momento por favor..." width="110" height="110"></div></div></body></html>',
+    }));
+    await page.goto('https://ficha.example.test/dashboard/encounter-list/1');
+    await page.addStyleTag({content:await assets.source('ficha/hhr-ficha-tokens.css')});
+    await page.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
+    await page.evaluate(() => document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact'));
+    await page.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
+    await page.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
+    await settle(page);
+
+    const readStage = () => page.evaluate(() => {
+      const logo = document.getElementById('eloisa-logo');
+      const splash = document.getElementById('splash-wrap');
+      const stage = document.getElementById('hhr-ficha-loading-stage');
+      const note = stage?.querySelector('.hhr-loading-note');
+      const tabSkel = document.querySelector('main header.MuiAppBar-root .MuiSkeleton-root');
+      const prog = document.querySelector('main .MuiLinearProgress-root');
+      const rect = el => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+      return {
+        mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+        stageVisible: Boolean(stage && getComputedStyle(stage).display === 'block'),
+        noteBox: rect(note),
+        noteAnim: note ? getComputedStyle(note).animationName : null,
+        logoDisplay: logo ? getComputedStyle(logo).display : null,
+        splashHidden: splash ? getComputedStyle(splash).visibility === 'hidden' : null,
+        tabSkelHidden: tabSkel ? getComputedStyle(tabSkel).visibility === 'hidden' : null,
+        progDisplay: prog ? getComputedStyle(prog).display : null,
+      };
+    });
+
+    const stepSplash = await readStage();
+    await page.screenshot({path:path.join(directory, '1280-estado-unico-splash.png')});
+    assert.ok(stepSplash.mode === 'full' && stepSplash.stageVisible && stepSplash.logoDisplay === 'none' && stepSplash.splashHidden,
+      'Con el splash de Eloísa el logo queda oculto y se muestra el único estado de carga (DEC-061): ' + JSON.stringify(stepSplash));
+
+    // Paso 2: 5 skeletons de pestañas + barra lineal de progreso (sin cambiar la silueta)
+    await page.evaluate(() => {
+      document.body.innerHTML =
+        '<style>.MuiLinearProgress-root{display:block;height:4px;background:#159588}</style>' +
+        '<header id="menu-app-bar-element" style="position:fixed;inset:0 0 auto;height:64px;background:#0f7b6c;z-index:900"></header>' +
+        '<main><header class="MuiAppBar-root" style="position:fixed;inset:64px 0 auto;height:32px;background:#fff;z-index:900">' +
+        '<span class="MuiSkeleton-root" style="display:inline-block;width:130px;height:24px;background:#ccc"></span></header>' +
+        '<span role="progressbar" class="MuiLinearProgress-root"></span></main>';
+      window.HhrFichaLoadingStage.live.sync();
+    });
+    await settle(page);
+    const stepTabsLoading = await readStage();
+    assert.ok(stepTabsLoading.mode === 'full' && stepTabsLoading.stageVisible && stepTabsLoading.tabSkelHidden && stepTabsLoading.progDisplay === 'none' &&
+      stepTabsLoading.noteBox.join() === stepSplash.noteBox.join(),
+      'Los skeletons de pestañas y la barra lineal quedan ocultos sin mover la silueta (DEC-061): ' + JSON.stringify([stepSplash.noteBox, stepTabsLoading]));
+
+    // Paso 3: pestañas reales + LinearProgress + ronda llegando (misma posición exacta, sin saltos)
+    await page.evaluate(() => {
+      document.querySelector('main header.MuiAppBar-root').innerHTML =
+        '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true" style="height:32px;border:0;background:none">Resumen</button></div>';
+      const frame = document.createElement('div');
+      frame.setAttribute('data-hhr-round', 'frame');
+      frame.setAttribute('data-hhr-round-arriving', '');
+      frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>';
+      document.querySelector('main').append(frame);
+      window.HhrFichaLoadingStage.live.sync();
+    });
+    await settle(page);
+    const stepBody = await readStage();
+    await page.screenshot({path:path.join(directory, '1280-estado-unico-cuerpo.png')});
+    assert.ok(stepBody.mode === 'body' && stepBody.stageVisible && stepBody.progDisplay === 'none' &&
+      stepBody.noteBox.join() === stepSplash.noteBox.join(),
+      'Al aparecer cabecera y pestañas, la silueta de carga mantiene su posición exacta (0 px de salto) mientras llegan las tarjetas (DEC-061): ' +
+        JSON.stringify([stepSplash.noteBox, stepBody]));
+
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const stepReduced = await readStage();
+    assert.equal(stepReduced.noteAnim, 'none', 'Con movimiento reducido la silueta única queda quieta (DEC-061)');
+
+    // Paso 4: la ronda se asienta y el estado único desaparece
+    await page.evaluate(() => {
+      const frame = document.querySelector('[data-hhr-round="frame"]');
+      frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Evolución lista</p></div></div>';
+      frame.removeAttribute('data-hhr-round-arriving');
+      document.querySelector('main .MuiLinearProgress-root')?.remove();
+      window.HhrFichaLoadingStage.live.sync();
+    });
+    await settle(page);
+    const stepDone = await readStage();
+    assert.ok(stepDone.mode === null && !stepDone.stageVisible,
+      'Al asentarse el Resumen, el estado único de carga desaparece (DEC-061): ' + JSON.stringify(stepDone));
+    if (errors.length) throw Error(errors.join('\n'));
+    await page.close();
+  }
 } finally {
   await browser.close();
 }

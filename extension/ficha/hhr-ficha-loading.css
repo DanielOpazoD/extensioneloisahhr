@@ -115,3 +115,83 @@
   }
 }
 @keyframes hhr-arrival-light { from { background-position:100% 0; } to { background-position:0 0; } }
+@keyframes hhr-loading-stage-cap { to { visibility:hidden; opacity:0; } }
+
+/* One continuous loading state in Compacto (owner, 02-12-2026; DEC-061):
+   hide Eloísa's pulsing logo splash, tab skeletons and linear progress bar, and hold one
+   unchanging quiet Resumen silhouette until the real cards finish settling. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] {
+    img:is([src*="logo-simple"], [alt*="Espere un momento"]) { display:none; }
+    [data-hhr-ficha-splash] { visibility:hidden; opacity:0; pointer-events:none; }
+    main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
+    main .MuiLinearProgress-root:not(:is(dialog, [role="dialog"]) *) { display:none; }
+  }
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"],
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"] body {
+    background-color:var(--hhr-ficha-page, #f2f5f3);
+  }
+  #hhr-ficha-loading-stage { display:none; }
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading] #hhr-ficha-loading-stage {
+    display:block; position:fixed; pointer-events:none; box-sizing:border-box; overflow:hidden;
+    background:var(--hhr-ficha-page, #f2f5f3);
+    padding-inline:max(var(--hhr-ficha-page-margin, 32px), calc((100% - var(--hhr-ficha-page-max, 1440px)) / 2));
+    padding-block-end:var(--hhr-ficha-inset, 16px);
+    animation:hhr-loading-stage-cap 4.5s step-end forwards;
+  }
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"] #hhr-ficha-loading-stage {
+    inset:0; z-index:10000;
+    padding-block-start:calc(var(--hhr-loading-bar, 96px) + var(--hhr-ficha-block-gap, 12px));
+  }
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="body"] #hhr-ficha-loading-stage {
+    inset:var(--hhr-loading-bar, 96px) 0 0 0; z-index:850;
+    padding-block-start:var(--hhr-ficha-block-gap, 12px);
+  }
+  #hhr-ficha-loading-stage {
+    .hhr-loading-grid { display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--hhr-ficha-block-gap, 12px); }
+    .hhr-loading-side, .hhr-loading-care { display:none; }
+    .hhr-loading-card {
+      box-sizing:border-box;
+      border:1px solid var(--hhr-ficha-line, #dce5e2);
+      border-radius:var(--hhr-ficha-radius, 8px);
+      background:var(--hhr-ficha-surface, #fff);
+      @media (prefers-reduced-motion:no-preference) {
+        background:linear-gradient(
+          100deg, var(--hhr-ficha-surface, #fff) 40%, #edf3f0 50%, var(--hhr-ficha-surface, #fff) 60%
+        ) 100% 0 / 260% 100%;
+        animation:hhr-arrival-light 1.6s ease-in-out infinite;
+      }
+    }
+    .hhr-loading-note {
+      position:relative; min-block-size:var(--hhr-ficha-note-min, clamp(18rem, 40dvh, 23rem));
+      &::before {
+        content:''; position:absolute; z-index:1; pointer-events:none;
+        inset:var(--hhr-ficha-inset, 16px) auto auto var(--hhr-ficha-inset, 16px);
+        inline-size:min(74%, 40rem); block-size:68px;
+        background:
+          linear-gradient(var(--hhr-ficha-line, #dce5e2), var(--hhr-ficha-line, #dce5e2)) 0 2px / 6rem 8px,
+          linear-gradient(var(--hhr-ficha-line-soft, #e1e9e6), var(--hhr-ficha-line-soft, #e1e9e6)) 0 32px / 100% 6px,
+          linear-gradient(var(--hhr-ficha-line-soft, #e1e9e6), var(--hhr-ficha-line-soft, #e1e9e6)) 0 51px / 78% 6px;
+        background-repeat:no-repeat;
+      }
+    }
+    .hhr-loading-orders { block-size:150px; }
+  }
+  @media (min-width:1100px) {
+    #hhr-ficha-loading-stage {
+      .hhr-loading-grid { grid-template-columns:repeat(12, minmax(0, 1fr)); }
+      .hhr-loading-note { grid-column:1 / 9; }
+      .hhr-loading-side {
+        display:grid; grid-column:9 / -1; grid-template-rows:44px 1fr; gap:var(--hhr-ficha-block-gap, 12px);
+      }
+      .hhr-loading-care { display:block; grid-column:1 / 7; block-size:64px; }
+      .hhr-loading-orders { grid-column:1 / -1; }
+    }
+  }
+  @media (min-width:1360px) {
+    #hhr-ficha-loading-stage {
+      .hhr-loading-note { grid-column:1 / 8; }
+      .hhr-loading-side { grid-column:8 / -1; }
+    }
+  }
+}
