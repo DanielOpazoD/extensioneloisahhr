@@ -9,16 +9,7 @@
   };
 
   var resolveEncounterId = function (rawUrl) {
-    try {
-      var parsed = new URL(String(rawUrl || ''));
-      if (parsed.hostname !== 'fichamedico.rayensalud.cl') return '';
-      var match = parsed.pathname.match(
-        /^\/dashboard\/encounter-list(?:-nurse)?\/(\d+)\/?$/
-      );
-      return match ? match[1] : '';
-    } catch (_error) {
-      return '';
-    }
+    return root.HhrEloisaMap.isFichaMedico(rawUrl) ? root.HhrEloisaMap.exactEpisodeOf(rawUrl) : '';
   };
 
   var findExamRequestTable = function (documentRef) {

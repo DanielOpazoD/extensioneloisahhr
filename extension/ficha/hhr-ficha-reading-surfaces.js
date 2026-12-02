@@ -341,8 +341,20 @@
         for (const [card,kind] of cards) {
           if (statusCards.some(el => el === card || (card.contains(el) && !card.querySelector('table')))) continue;
           next.set(card,kind);
+          if (kind === 'diagnosis') {
+            for (const header of card.querySelectorAll('.MuiCardHeader-root')) {
+              if (!header.querySelector('button,input,.MuiCardHeader-avatar,.MuiCardHeader-action')) {
+                setMeta(meta, header, 'data-hhr-diag-plain-header', '');
+              }
+            }
+          }
           if (kind === 'vitals') {
             markTiles(card,next,compact,elapsed,older,sources,labelsToShorten,shared,flagged,meta);
+            for (const [el, mark] of next) {
+              if (mark === 'vital-pam' && el.nextElementSibling && next.get(el.nextElementSibling) === 'vital-time') {
+                setMeta(meta, el, 'data-hhr-vital-pam-next', '');
+              }
+            }
             const historyButtons = [];
             if (compact) for (const button of card.querySelectorAll('button')) {
               if (label(button) === 'ver historial completo' && !button.closest('dialog,[role=dialog]')) {
@@ -361,6 +373,9 @@
             }
           }
           if (kind !== 'orders' && kind !== 'care-orders') continue;
+          if (kind === 'orders' && card.querySelector('table thead th:nth-child(5)')) {
+            setMeta(meta, card, 'data-hhr-orders-wide-table', '');
+          }
           // Fármacos opens with who validated the treatment: «Medico Validador:» and its value, two captions.
           const validator = compact && kind === 'orders' ? card.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child:not(:only-child)') : null;
           if (validator?.children.length === 2 && [...validator.children].every(el => el.matches('span.MuiTypography-caption') && !el.childElementCount) &&
@@ -403,6 +418,9 @@
               for (const row of rows) {
                 const cell = row.cells[index];
                 next.set(cell,'narrow');
+                if (kind === 'orders' && cell.tagName === 'TD' && cell.querySelector('.MuiIconButton-root')) {
+                  setMeta(meta, cell, 'data-hhr-orders-narrow-icon', '');
+                }
                 const marker = cell.firstElementChild;
                 if (heading === 'tiempo' && marker && cell.childElementCount === 1 &&
                     marker.matches('div,span,svg') && !marker.querySelector('button,a,[tabindex]') &&

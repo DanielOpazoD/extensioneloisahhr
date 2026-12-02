@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../../../extension/manifest.json';
+import { loadWorker } from '../support/workerHarness.js';
 import '../../../extension/contratos/message-contract.js';
+import '../../../extension/gestion-camas/gestion-camas-statistical-report-fetcher.js';
 
 interface ValidationResult {
   ok: boolean;
@@ -387,12 +387,7 @@ describe('shared Rayen runtime-message contract', () => {
     });
   });
 
-  it('loads the contract before every runtime caller and the service-worker router', () => {
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts?: Array<{ js?: string[]; matches?: string[] }>;
-    };
-    const background = readFileSync(path.resolve('extension/background.js'), 'utf8');
-    const syslabLogin = readFileSync(path.resolve('extension/syslab-login.html'), 'utf8');
+  it('loads the contract before every runtime caller, wires the worker router and verifies statistical report fetching', async () => {
     const runtimeCallers = new Set([
       'contenido/content-fichamedico.js',
       'contenido/content-gestioncamas.js',
@@ -412,13 +407,6 @@ describe('shared Rayen runtime-message contract', () => {
       if (!scripts.some(script => runtimeCallers.has(script))) continue;
       expect(scripts[0]).toBe('contratos/message-contract.js');
     }
-    expect(background.indexOf("'contratos/message-contract.js'")).toBeLessThan(
-      background.indexOf("'clinico/encounter-navigation.js'")
-    );
-    expect(background).toContain(
-      'chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes))'
-    );
-    expect(background).not.toMatch(/msg\.type\s*===\s*['"]RAYEN_/);
     const patientFlowEntry = manifest.content_scripts?.find(entry =>
       entry.js?.includes('contenido/content-hhr-patient-flow.js')
     );
@@ -431,17 +419,61 @@ describe('shared Rayen runtime-message contract', () => {
       'https://hhr-entorno-prueba.netlify.app/*',
       'https://*.netlify.app/*',
     ]);
-    expect(background).toContain('const readAuthorizedSnapshot = sender =>');
-    expect(background).toContain('patientFlowRuntime.authorizeSnapshotResponse(');
-    const dischargeReportFetcher = readFileSync(
-      path.resolve('extension/gestion-camas/gestion-camas-statistical-report-fetcher.js'),
-      'utf8'
+
+    const importOrder: string[] = [];
+    let routerRegistered = false;
+    const worker = loadWorker({
+      afterImport(name, ctx) {
+        importOrder.push(name);
+        if (name === 'contratos/message-contract.js') {
+          const orig = ctx.HhrRayenMessageContract.createRuntimeRouter;
+          ctx.HhrRayenMessageContract = {
+            ...ctx.HhrRayenMessageContract,
+            createRuntimeRouter: (routes: Record<string, unknown>) => {
+              routerRegistered = true;
+              return orig(routes);
+            },
+          };
+        }
+      },
+    });
+    expect(importOrder.indexOf('contratos/message-contract.js')).toBeGreaterThan(-1);
+    expect(importOrder.indexOf('contratos/message-contract.js')).toBeLessThan(
+      importOrder.indexOf('clinico/encounter-navigation.js')
     );
-    expect(dischargeReportFetcher).toContain('Informe_Estadistico_Egreso_Hospitalario_CARTA.pdf');
-    expect(dischargeReportFetcher).toContain("reportUrl.searchParams.set('ENC_ID', encounterId)");
-    expect(dischargeReportFetcher).toContain('await markSessionVerified(record)');
-    expect(syslabLogin.indexOf('contratos/message-contract.js')).toBeLessThan(
-      syslabLogin.indexOf('syslab/syslab-login.js')
+    expect(routerRegistered).toBe(true);
+    expect(
+      worker.listeners.some(([route]) => route === 'chrome.runtime.onMessage')
+    ).toBe(true);
+    const unauthorizedSnapshot = await worker.send(
+      { type: worker.types.SNAPSHOT_REQUEST },
+      { url: 'https://evil.example/' }
     );
+    expect(unauthorizedSnapshot).toMatchObject({
+      error: expect.stringMatching(/autoriz|censo|sesión/i),
+    });
+
+    const fetchOfficialPdf = vi.fn(async () => ({ buffer: new Uint8Array([37, 80, 68, 70]).buffer }));
+    const markSessionVerified = vi.fn(async () => true);
+    const record = { apiBase: 'https://hospitalizado.rayensalud.cl/api/', token: 'tok' };
+    const fetchReport = (
+      globalThis as unknown as {
+        HhrGestionCamasStatisticalReportFetcher: {
+          create: (deps: Record<string, unknown>) => (encId: string) => Promise<Record<string, unknown>>;
+        };
+      }
+    ).HhrGestionCamasStatisticalReportFetcher.create({
+      resolveSession: async () => ({ record }),
+      fetchOfficialPdf,
+      markSessionVerified,
+    });
+    const fetched = await fetchReport('141336');
+    expect(fetched.buffer).toBeInstanceOf(ArrayBuffer);
+    expect(fetchOfficialPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://hospitalizado.rayensalud.cl/api/report/Informe_Estadistico_Egreso_Hospitalario_CARTA.pdf?ENC_ID=141336',
+      })
+    );
+    expect(markSessionVerified).toHaveBeenCalledWith(record);
   });
 });

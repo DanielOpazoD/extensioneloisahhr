@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
+import manifest from '../../../extension/manifest.json';
 import '../../../extension/salud/hhr-connection-action-model.js';
 import '../../../extension/salud/hhr-connection-presentation.js';
 import '../../../extension/salud/health-push-ordering-runtime.js';
@@ -345,10 +344,6 @@ describe('indicador de conexiones en Gestión de Camas', () => {
   });
 
   it('queda cableado después del modelo compartido y expone el logo en Gestión de Camas', () => {
-    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8')) as {
-      content_scripts: Array<{ matches: string[]; js: string[] }>;
-      web_accessible_resources: Array<{ resources: string[]; matches: string[] }>;
-    };
     const scripts =
       manifest.content_scripts.find(
         entry =>

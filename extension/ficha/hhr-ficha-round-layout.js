@@ -536,7 +536,13 @@
     function markRoundSurfaces(round) {
       const attrs = new Map();
       if (round) {
-        for (const child of round.children) {
+        const directChildren = [...round.children];
+        const noteIdx = directChildren.findIndex(el => el.getAttribute(attribute) === 'note');
+        const handoffIdx = directChildren.findIndex(el => el.getAttribute(attribute) === 'handoff');
+        const leadStop = noteIdx >= 0 && handoffIdx >= 0 ? Math.min(noteIdx, handoffIdx) : -1;
+        for (let i = 0; i < directChildren.length; i += 1) {
+          const child = directChildren[i];
+          if (i < leadStop) setSurfaceAttr(attrs, child, 'data-hhr-round-lead-before', '');
           if (child.matches('.MuiGrid-item') && child.childElementCount === 1 &&
               ROUND_SECTION_IDS.has(child.firstElementChild.id)) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-item', 'section');
@@ -546,19 +552,85 @@
               child.querySelector(':scope > [data-hhr-update-label]') && child.querySelector('form input')) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
           }
-          if ((role === 'peer' || role === 'empty-request') && child.querySelector(
-            ':scope > section > [data-hhr-reading="status-card"]:only-child, ' +
-            ':scope > [data-hhr-reading="status-card"]:only-child'
-          )) {
-            setSurfaceAttr(attrs, child, 'data-hhr-round-empty', '');
+          if ((role === 'peer' || role === 'empty-request') && child.querySelector(EMPTY_CARD)) {
+            setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
           }
           if (role === 'note') {
             for (const cell of child.querySelectorAll('.MuiGrid-item')) {
-              if (cell.querySelector('#observationEntrySection')) {
-                setSurfaceAttr(attrs, cell, 'data-hhr-round-note-cell', '');
+              if (cell.querySelector('#observationEntrySection')) setSurfaceAttr(attrs, cell, 'data-hhr-round-note-cell', '');
+            }
+          }
+        }
+        for (const care of round.querySelectorAll(CARE)) {
+          if (care.querySelector('[data-hhr-round="care-row"]')) setSurfaceAttr(attrs, care, 'data-hhr-round-care', 'rows');
+          for (const grid of care.querySelectorAll('.MuiGrid-container')) {
+            const tokens = [];
+            if (grid.querySelector(':scope > .MuiGrid-item [data-hhr-round="care-row"]')) {
+              tokens.push('rows');
+              for (const item of grid.children) {
+                if (item.matches('.MuiGrid-item') && item.querySelector('[data-hhr-round="care-empty"]')) {
+                  setSurfaceAttr(attrs, item, 'data-hhr-round-care-item', 'empty');
+                }
+              }
+            }
+            if (grid.querySelector(':scope > [data-hhr-round="care-hidden"]')) tokens.push('hidden');
+            if (tokens.length) setSurfaceAttr(attrs, grid, 'data-hhr-round-care-grid', tokens.join(' '));
+          }
+        }
+        for (const grid of round.querySelectorAll('.MuiGrid-container')) {
+          if (!attrs.get(grid)?.has('data-hhr-round-care-grid') && grid.querySelector(':scope > [data-hhr-round="care-hidden"]')) {
+            setSurfaceAttr(attrs, grid, 'data-hhr-round-care-grid', 'hidden');
+          }
+        }
+        for (const card of round.querySelectorAll('[data-hhr-round="care-card"], [data-hhr-round="care-row"]')) {
+          if (card.querySelector('.MuiCardHeader-subheader[data-hhr-update-label]:not([data-hhr-round="same-stamp"])')) {
+            setSurfaceAttr(attrs, card, 'data-hhr-round-care-stamp', '');
+          }
+          for (const wrap of card.querySelectorAll('.MuiCardContent-root :is(.MuiStack-root,.MuiBox-root)')) {
+            if (wrap.querySelector(':scope > [data-hhr-round="care-value"]')) {
+              setSurfaceAttr(attrs, wrap, 'data-hhr-round-care-wrap', 'value');
+            }
+          }
+          for (const box of card.querySelectorAll(':is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > .MuiBox-root')) {
+            if (box.childElementCount === 1 && box.firstElementChild.matches('.MuiTypography-root')) {
+              setSurfaceAttr(attrs, box, 'data-hhr-round-care-wrap', 'inline-text');
+            }
+          }
+        }
+        for (const statusCard of round.querySelectorAll('[data-hhr-reading="status-card"]')) {
+          const action = statusCard.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-action');
+          if (action?.querySelector('[data-hhr-reading-toggle="suspended"]')) {
+            setSurfaceAttr(attrs, action, 'data-hhr-round-action', 'suspended');
+          }
+          for (const kid of statusCard.children) {
+            if (kid.querySelector('[data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]')) {
+              setSurfaceAttr(attrs, kid, 'data-hhr-round-status-slot', '');
+            }
+          }
+        }
+        const vitalGrid = round.querySelector('[data-hhr-round="vitals"] #vitalSignsEntry [data-hhr-reading="vital-grid"]');
+        if (vitalGrid) {
+          const tiles = [...vitalGrid.children].filter(el => el.matches('[data-hhr-reading="vital-tile"]'));
+          const tokens = [];
+          if (tiles.length >= 9) tokens.push('ge9');
+          if (tiles.length === 9 && tiles[0]?.querySelector('[data-hhr-reading="vital-pam"]')) tokens.push('pam9');
+          if (tokens.length) setSurfaceAttr(attrs, vitalGrid, 'data-hhr-round-vital-grid', tokens.join(' '));
+        }
+        for (const block of round.querySelectorAll('[data-hhr-round="note"] #evolution [data-hhr-evolution-block]:not([data-hhr-evo-duplicate])')) {
+          if (block.querySelector(':scope > [data-hhr-note-text]')) {
+            setSurfaceAttr(attrs, block, 'data-hhr-round-note-block', '');
+            for (const box of block.children) {
+              if (box.matches('.MuiBox-root') && box.childElementCount === 1 && box.firstElementChild.matches('button[data-hhr-note-disclosure]')) {
+                setSurfaceAttr(attrs, box, 'data-hhr-round-note-toggle', '');
               }
             }
           }
+        }
+        for (const stack of round.querySelectorAll('[data-hhr-round="diagnosis"] #diagnosisEntrySection > .MuiCard-root td > .MuiStack-root')) {
+          if (stack.querySelector(':scope > .MuiBox-root + .MuiTypography-root')) setSurfaceAttr(attrs, stack, 'data-hhr-round-diag-stack', '');
+        }
+        for (const stack of round.querySelectorAll('[data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiStack-root')) {
+          if (stack.querySelector('[data-hhr-reading-toggle="alert"]')) setSurfaceAttr(attrs, stack, 'data-hhr-round-alert-toggle', '');
         }
         const med = round.querySelector('#medicationEntrySection');
         if (med && med.childElementCount === 1 && med.firstElementChild.id === 'dilutionEntrySection' &&

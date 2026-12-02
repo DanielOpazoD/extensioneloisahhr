@@ -5,9 +5,7 @@
     ['indications', 'Imprimir indicaciones vigentes de hoy', 'M8 5H5v15h14V5h-3 M9 3h6v4H9z M8 11h8 M8 15h6'],
     ['prescription', 'Imprimir última receta completa', 'M6 17V4h4a4 4 0 0 1 0 8H6 M9 12l9 9 M19 12l-7 9'],
   ];
-  const chartDestination = href => typeof href === 'string'
-    ? /^(\/dashboard\/encounter-list(?:-nurse)?)\/([1-9]\d*)\/?(?:\?referralGuid=[^#]*)?$/.exec(href)
-    : null;
+  const chartDestination = href => globalThis.HhrEloisaMap.chartDestination(href);
 
   function encounterForRow(cells, discharge, route) {
     // Medical discharges have no chart link. Their native discharge actions

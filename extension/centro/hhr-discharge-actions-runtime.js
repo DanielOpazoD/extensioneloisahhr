@@ -61,9 +61,7 @@
     const encounterIdFromPatientRow = row => {
       if (!row) return '';
       const link = Array.from(row.querySelectorAll('a[href]')).find(anchor =>
-        /\/dashboard\/encounter-list(?:-nurse)?(?:\/|\?)/.test(
-          String(anchor.getAttribute('href') || '')
-        )
+        globalThis.HhrEloisaMap.isEncounterLink(anchor.getAttribute('href'))
       );
       if (!link) return '';
       const direct = String(link.getAttribute('href') || '').match(

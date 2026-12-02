@@ -10,13 +10,11 @@
     operations.set(tabId, next);
     return next.finally(() => { if (operations.get(tabId) === next) operations.delete(tabId); });
   };
-  const listPath = raw => {
-    try {
-      const url = new URL(raw);
-      const path = url.pathname.replace(/\/$/, '');
-      return url.origin === 'https://fichamedico.rayensalud.cl' && /^\/dashboard\/encounter-list(?:-nurse)?$/.test(path) ? path : '';
-    } catch { return ''; }
-  };
+  const listPath = raw => (
+    self.HhrEloisaMap.isFichaMedico(raw) && self.HhrEloisaMap.isWorklist(raw)
+      ? self.HhrEloisaMap.routeOf(raw)
+      : ''
+  );
 
   const apply = async (message, key, path) => {
     if (message.action === 'remember') {
@@ -48,8 +46,11 @@
     return inTab(tabId, () => apply(message, keyFor(tabId), path));
   };
   const clearTab = tabId => inTab(tabId, () => chrome.storage.session.remove(keyFor(tabId)));
+  const isReturnUrl = url =>
+    self.HhrEloisaMap.isFichaMedico(url) &&
+    (self.HhrEloisaMap.isWorklist(url) || /^[1-9]\d*$/.test(self.HhrEloisaMap.exactEpisodeOf(url)));
   chrome.tabs.onUpdated?.addListener((tabId, { url }) => {
-    if (url && !/^https:\/\/fichamedico\.rayensalud\.cl\/dashboard\/encounter-list(?:-nurse)?(?:\/[1-9]\d*)?\/?(?:[?#]|$)/.test(url)) return clearTab(tabId);
+    if (url && !isReturnUrl(url)) return clearTab(tabId);
   });
   chrome.tabs.onRemoved?.addListener(clearTab);
   self.HhrWorklistReturnState = Object.freeze({ handle });

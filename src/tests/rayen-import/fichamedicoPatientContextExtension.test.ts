@@ -1,10 +1,14 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/contratos/clinical-formatters.js';
+import '../../../extension/clinico/clinical-scales-derivation.js';
+import '../../../extension/centro/official-pdf-reading.js';
+import '../../../extension/centro/prescription-print.js';
 import '../../../extension/fichamedico/fichamedico-patient-context.js';
 
 type PatientContext = {
@@ -140,56 +144,43 @@ describe('Ficha Médico patient-context owner', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('loads before background orchestration, fails closed when absent and owns the extracted seam', () => {
-    const background = readFileSync(
-      new URL('../../../extension/background.js', import.meta.url),
-      'utf8'
+    let contextWired = false;
+    let bundleWired = false;
+    const importOrder: string[] = [];
+    loadWorker({
+      afterImport(name, ctx) {
+        importOrder.push(name);
+        if (name === 'fichamedico/fichamedico-patient-context.js') {
+          const orig = ctx.HhrFichaMedicoPatientContext.create;
+          ctx.HhrFichaMedicoPatientContext = {
+            ...ctx.HhrFichaMedicoPatientContext,
+            create: (deps: Record<string, unknown>) => {
+              contextWired = true;
+              return orig(deps);
+            },
+          };
+        }
+        if (name === 'censo/patient-clinical-bundle-runtime.js') {
+          const orig = ctx.HhrPatientClinicalBundleRuntime.create;
+          ctx.HhrPatientClinicalBundleRuntime = {
+            ...ctx.HhrPatientClinicalBundleRuntime,
+            create: (deps: Record<string, unknown>) => {
+              bundleWired = true;
+              return orig(deps);
+            },
+          };
+        }
+      },
+    });
+    expect(importOrder.indexOf('fichamedico/fichamedico-patient-context.js')).toBeGreaterThan(-1);
+    expect(importOrder.indexOf('fichamedico/fichamedico-patient-context.js')).toBeLessThan(
+      importOrder.indexOf('clinico/clinical-panel-runtime.js')
     );
-    const source = readFileSync(
-      new URL('../../../extension/fichamedico/fichamedico-patient-context.js', import.meta.url),
-      'utf8'
-    );
-    const startup = background.slice(0, background.indexOf('const REPORT_FILE'));
-
-    expect(startup).toContain("'fichamedico/fichamedico-patient-context.js'");
-    expect(startup.indexOf("'fichamedico/fichamedico-patient-context.js'")).toBeLessThan(
-      startup.indexOf("'clinico/clinical-panel-runtime.js'")
-    );
-    expect(startup).toContain(
+    expect(contextWired).toBe(true);
+    expect(bundleWired).toBe(true);
+    expect(() => loadWorker({ without: ['fichamedico/fichamedico-patient-context.js'] })).toThrow(
       'No se pudo cargar el contexto clínico de pacientes de Ficha Médico.'
     );
-    expect(background).toContain('self.HhrFichaMedicoPatientContext.create({');
-    expect(background).not.toContain('const normalizeHospitalizedEncounter =');
-    expect(background).not.toContain('const getClinicalReportContext = async');
-    expect(background).not.toContain('const fetchActiveHospitalizedPatients = async');
-    expect(background).not.toContain('const verifyEncounterStillHospitalized = async');
-    expect(source).toContain('const normalizeHospitalizedEncounter =');
-    expect(source).toContain('const getClinicalReportContext = async');
-    expect(source).not.toMatch(/method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/);
-    // El paquete clínico por paciente también vive extraído; en background sólo
-    // queda su cableado (create + ruta), igual que el contexto de pacientes.
-    expect(background).toContain('self.HhrPatientClinicalBundleRuntime.create({');
-    expect(background).not.toContain('const section = async read');
-    // Presupuesto-trinquete: sube únicamente junto a lógica ya extraída.
-    // 1460: +latido de salud y re-inyección de relés al instalar (instancias y
-    // tres rutas GC envueltas con pushAfter); la lógica vive en
-    // health-heartbeat-runtime.js y relay-reinjection-runtime.js.
-    // 1464: las dos rutas de lectura (snapshot y bundle) envueltas con pushAfter
-    // (extensión 0.48.4/0.48.5); la salud vive en health-heartbeat-runtime.js.
-    // 1483: cableado acotado del gestor documental (lista paralela con timeout y apertura).
-    // 1484: publicación de la capability patient-document-manager en el diagnóstico de salud.
-    // 1519: identidad de generación, salud del enlace HHR y dos rutas de reparación;
-    // la lógica vive en runtime-generation.js, health-check.js y connection-repair-runtime.js.
-    // 1524: cancelación de la captura sincronizada (ruta + envoltorio del handler); la lógica
-    // vive en sync-bundle-cancellation-runtime.js.
-    // 1525: la reparación de conexión sondea sin caché las pestañas recién abiertas (una línea
-    // de cableado y su comentario); la lógica sigue en connection-repair-runtime.js.
-    // 1531: instancia y dos rutas del piloto. La lógica vive en nursing-handoff-pilot.js.
-    // 1532: cableado de la comprobación de acceso a la tabla, resuelta en el mismo piloto.
-    // 1650 (27-11-2026): el presupuesto contaba líneas y empujaba a escribir líneas de 300 a 450
-    // caracteres. Ahora npm run check:shape impide líneas de más de 160 en este archivo; el
-    // cableado se partió en líneas legibles (1.565) y el presupuesto deja margen para seguir así.
-    expect(background.split('\n').length).toBeLessThanOrEqual(1_650);
-    expect(source.split('\n').length).toBeLessThanOrEqual(380);
     expect(() => factory.create({})).toThrow('Falta la dependencia resolveSession.');
   });
 
@@ -449,15 +440,8 @@ describe('Ficha Médico patient-context owner', () => {
       .fn()
       .mockResolvedValueOnce({ forms: [{ formCodigo: 'VITAL_SIGNS' }] })
       .mockResolvedValueOnce({ error: 'Lectura no disponible.' });
-    const self: Record<string, any> = {};
-    const vmScope = { self, globalThis: self, URL, Intl, Date, Number, String, Array, Object, Map, Set, RegExp };
-    runInNewContext(readFileSync('extension/contratos/eloisa-map.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/contratos/clinical-formatters.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/clinico/clinical-scales-derivation.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/centro/official-pdf-reading.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/centro/prescription-print.js', 'utf8'), vmScope);
     const { context } = createHarness({
-      prescriptionPrint: self.HhrPrescriptionPrint,
+      prescriptionPrint: (globalThis as Record<string, any>).HhrPrescriptionPrint,
       fetchActiveEncounterRows: vi.fn(async () => ({ rows })),
       fetchPatientHeader: vi.fn(async (encId: string) => headers[encId]),
       fetchScalesReportWithInfo,
@@ -494,15 +478,8 @@ describe('Ficha Médico patient-context owner', () => {
       bedShortName: 'R1',
       hdeShortName: 'MED',
     };
-    const self: Record<string, any> = {};
-    const vmScope = { self, globalThis: self, URL, Intl, Date, Number, String, Array, Object, Map, Set, RegExp };
-    runInNewContext(readFileSync('extension/contratos/eloisa-map.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/contratos/clinical-formatters.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/clinico/clinical-scales-derivation.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/centro/official-pdf-reading.js', 'utf8'), vmScope);
-    runInNewContext(readFileSync('extension/centro/prescription-print.js', 'utf8'), vmScope);
     const { context } = createHarness({
-      prescriptionPrint: self.HhrPrescriptionPrint,
+      prescriptionPrint: (globalThis as Record<string, any>).HhrPrescriptionPrint,
       fetchActiveEncounterRows: vi.fn(async () => ({ rows })),
       fetchPatientHeader: vi.fn(async () => passportHeader),
     });

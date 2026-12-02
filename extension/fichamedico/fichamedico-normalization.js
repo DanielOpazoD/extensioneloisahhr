@@ -81,8 +81,6 @@
     'preferredPeridentId',
     'peridentId',
   ];
-  const ENCOUNTER_HREF_RE = /\/dashboard\/encounter-list(?:-nurse)?\/([1-9]\d*)(?:[/?#]|$)/;
-  const CHART_PATH_RE = /^\/dashboard\/encounter-list(?:-nurse)?\/([1-9]\d*)(?:\/|$)/;
   const PASSPORT_LINE_RE = /^\s*(?:pasaporte|passport)\s*:\s*(\S.*?)\s*$/i;
   const canonicalIdentifier = value => text(value).replace(/[.\-\s]/g, '').toUpperCase();
   const hasNonRutLetter = value => {
@@ -181,8 +179,7 @@
     if (/^[1-9]\d*$/.test(attrId)) return attrId;
     const link = typeof row.querySelector === 'function' ? row.querySelector('a[href*="/dashboard/encounter-list"]') : null;
     const href = text(link && link.getAttribute && link.getAttribute('href'));
-    const match = ENCOUNTER_HREF_RE.exec(href);
-    return match ? match[1] : '';
+    return globalThis.HhrEloisaMap.positiveEpisodeOf(href);
   };
   const patientCellForRow = (row, columnIndex) => {
     if (columnIndex >= 0 && row.cells && row.cells[columnIndex]) return row.cells[columnIndex];
@@ -222,12 +219,12 @@
       (root.location && root.location.pathname) ||
         (root.defaultView && root.defaultView.location && root.defaultView.location.pathname)
     );
-    const chartMatch = CHART_PATH_RE.exec(pathname);
-    if (chartMatch && typeof root.querySelector === 'function') {
+    const chartEpisode = globalThis.HhrEloisaMap.chartEpisodeOf(pathname);
+    if (chartEpisode && typeof root.querySelector === 'function') {
       const appBar =
         root.querySelector('header.MuiAppBar-root#menu-app-bar-element') ||
         root.querySelector('header.MuiAppBar-root');
-      recordEntry(chartMatch[1], passportFromContainer(appBar));
+      recordEntry(chartEpisode, passportFromContainer(appBar));
     }
     const result = {};
     for (const [encounterId, entry] of evidence.entries()) {

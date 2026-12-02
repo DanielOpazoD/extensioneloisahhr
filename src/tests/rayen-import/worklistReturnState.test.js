@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import vm from 'node:vm';
 import { expect, it } from 'vitest';
 
+const eloisaMapSource = readFileSync('extension/contratos/eloisa-map.js', 'utf8');
 const source = readFileSync('extension/listas/worklist-return-state.js', 'utf8');
 const url = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse';
 const sender = { url, id: 'extension', frameId: 0, tab: { id: 7 } };
@@ -13,13 +14,15 @@ const snapshot = { entryKey: 'list-a', episode: '2013', query: 'sintético', tab
 function setup() {
   const state = new Map();
   const events = {};
-  const self = {};
   const chrome = { runtime: { id: 'extension' }, tabs: Object.fromEntries(['onRemoved', 'onUpdated'].map(type =>
     [type, { addListener: handler => { events[type] = handler; } }])),
     storage: { session: { set: async data => Object.entries(data).forEach(([key,value]) => state.set(key,value)),
       get: async key => ({ [key]: state.get(key) }), remove: async key => { state.delete(key); } } } };
-  vm.runInNewContext(source, { self, chrome, URL, crypto: { randomUUID } });
-  return { handle: self.HhrWorklistReturnState.handle, events, state };
+  const context = vm.createContext({ chrome, URL, crypto: { randomUUID } });
+  context.self = context;
+  vm.runInContext(eloisaMapSource, context, { filename: 'contratos/eloisa-map.js' });
+  vm.runInContext(source, context, { filename: 'listas/worklist-return-state.js' });
+  return { handle: context.HhrWorklistReturnState.handle, events, state };
 }
 
 const back = { action: 'return', entryKeys: ['list-a'], fromEpisode: '2013' };

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
 const extensionSource = (file: string) => readFileSync(path.resolve('extension', file), 'utf8');
+const eloisaMapSource = extensionSource('contratos/eloisa-map.js');
 const runtimeSource = extensionSource('clinico/clinical-report-runtime.js');
 const hospitalizationReportSearchSource = extensionSource(
   'documentos/hospitalization-report-search-runtime.js'
@@ -22,6 +23,7 @@ const loadFactory = () => {
     TextDecoder,
     encodeURIComponent,
   });
+  vm.runInContext(eloisaMapSource, context, { filename: 'contratos/eloisa-map.js' });
   vm.runInContext(hospitalizationReportSearchSource, context, {
     filename: 'documentos/hospitalization-report-search-runtime.js',
   });

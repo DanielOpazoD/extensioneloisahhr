@@ -66,6 +66,24 @@
     let activeSections = new Set();
 
     let pair, countTitle, alert;
+    let previousMeta = new Map();
+    const setMeta = (meta, el, name, value) => {
+      if (!el) return;
+      let attrs = meta.get(el);
+      if (!attrs) { attrs = new Map(); meta.set(el, attrs); }
+      attrs.set(name, value);
+    };
+    const syncMeta = nextMeta => {
+      for (const [el, prevMap] of previousMeta) {
+        const nextMap = nextMeta.get(el);
+        for (const attr of prevMap.keys()) if (!nextMap || !nextMap.has(attr)) el.removeAttribute(attr);
+      }
+      for (const [el, nextMap] of nextMeta) {
+        const prevMap = previousMeta.get(el);
+        for (const [attr, value] of nextMap) if (!prevMap || prevMap.get(attr) !== value) el.setAttribute(attr, value);
+      }
+      previousMeta = nextMeta;
+    };
 
     const vitals = globalThis.HhrFichaVitalStrip.create();
     function updateCount(section) {
@@ -78,17 +96,43 @@
     }
 
     function updateGrids() {
+      const meta = new Map();
       const sections = new Set(sectionIds.map(id => document.getElementById(id)).filter(el => el?.closest('main')));
       for (const el of activeSections) if (!sections.has(el)) el.removeAttribute('data-hhr-ficha-summary-card');
       for (const el of sections) {
         const size = el.id === 'observationEntrySection' || el.querySelector('table') ? 'wide' :
           shortReading(el) ? 'brief' : 'regular';
         if (el.getAttribute('data-hhr-ficha-summary-card') !== size) el.setAttribute('data-hhr-ficha-summary-card', size);
+        if (el.parentElement?.matches('.MuiGrid-item') && (size === 'wide' || size === 'brief')) {
+          setMeta(meta, el.parentElement, 'data-hhr-summary-item', size);
+        }
+        const directCard = el.querySelector(':scope > .MuiCard-root');
+        if (!directCard) setMeta(meta, el, 'data-hhr-summary-card-shape', 'bare');
+        else if (el.childElementCount === 1 && el.firstElementChild === directCard) {
+          setMeta(meta, el, 'data-hhr-summary-card-shape', 'only-card');
+        }
+        for (const card of el.querySelectorAll(':scope > .MuiCard-root')) {
+          if (card.querySelector(':scope > .MuiCardHeader-root') && card.querySelector(
+            ':scope > .MuiCardActions-root > button:only-child:is([aria-label*="imprimir" i],[title*="imprimir" i]), ' +
+            ':scope > .MuiCardActions-root > button:only-child [data-testid^="Print"]'
+          )) {
+            setMeta(meta, card, 'data-hhr-summary-print-card', '');
+          }
+        }
+        for (const stackCard of el.querySelectorAll('.MuiCardContent-root > .MuiStack-root > .MuiCard-root')) {
+          for (let sib = stackCard.nextElementSibling; sib; sib = sib.nextElementSibling) {
+            if (sib.matches('.MuiCard-root')) { setMeta(meta, stackCard, 'data-hhr-summary-stack-multi', ''); break; }
+          }
+        }
       }
       const nextAlert = document.getElementById('alertEntrySection');
       if (alert !== nextAlert) alert?.removeAttribute('data-hhr-brief-alert');
       alert = sections.has(nextAlert) ? nextAlert : null;
       alert?.toggleAttribute('data-hhr-brief-alert', singleBriefAlert(alert));
+      if (alert) {
+        if (alert.nextElementSibling?.id === 'observationEntrySection') setMeta(meta, alert, 'data-hhr-alert-before-obs', '');
+        if (!alert.querySelector(':scope > .MuiCard-root')) setMeta(meta, alert, 'data-hhr-alert-bare', '');
+      }
       vitals.refresh([...sections].find(el => el.id === 'vitalSignsEntry'));
       const meds = document.getElementById('medicationEntrySection');
       updateCount(sections.has(meds) ? meds : null);
@@ -98,6 +142,12 @@
         pair?.removeAttribute('data-hhr-ficha-reading-pair');
         nextPair?.setAttribute('data-hhr-ficha-reading-pair', '');
         pair = nextPair;
+      }
+      if (pair) {
+        const first = pair.firstElementChild;
+        if (first?.matches('[data-hhr-brief-alert]') || first?.querySelector('[data-hhr-brief-alert]')) {
+          setMeta(meta, pair, 'data-hhr-reading-pair-brief', '');
+        }
       }
       const items = new Set([...sections].map(el =>
         el.parentElement.matches('.MuiGrid-item') && el.parentElement.children.length === 1 ? el.parentElement : el
@@ -110,9 +160,11 @@
       for (const grid of grids) if (!next.has(grid)) grid.removeAttribute('data-hhr-ficha-summary-grid');
       for (const grid of next) grid.toggleAttribute('data-hhr-ficha-summary-grid', true);
       grids = next;
+      syncMeta(meta);
     }
 
     function clear() {
+      syncMeta(new Map());
       vitals.clear();
       alert?.removeAttribute('data-hhr-brief-alert'); alert = null;
       pair?.removeAttribute('data-hhr-ficha-reading-pair');

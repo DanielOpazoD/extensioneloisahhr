@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.338
+
+- Centraliza las últimas 8 copias locales de rutas de ficha/lista en `contratos/eloisa-map.js` (`exactEpisodeOf`, `positiveEpisodeOf`, `chartEpisodeOf`, `routeOf`, `isEncounterLink`, `chartDestination`), llevando `scripts/eloisa-map-baseline.json` a **0 archivos con copias propias**.
+- Elimina todos los `:has()` y los últimos 4 ids ficticios (`:not(#hhr-…)`) de `ficha/hhr-ficha-round-layout.css` (`26 → 0` `:has()`, `4 → 0` ids ficticios, `9 → 0` líneas anchas), todos los `:has()` de `ficha/hhr-native-ficha-presentation.js` (`25 → 0`, `4 → 0` líneas anchas) y reduce `ficha/hhr-ficha-themes.css` de 854 a 779 líneas (**0 archivos > 800 líneas en toda la extensión**), bajando los `:has()` totales de 188 a 135 (-28 %) con todas las capturas visuales en verde.
+- Migra 7 suites de runtime (`clinicalPanelRuntime`, `fichamedicoPatientContext`, `imagingCenterRuntime`, `messageContract`, `clinicalHandoffRuntime`, `gestionCamasConnectionIndicator`, `prescriptionCenterRuntime`) a verificación conductual mediante `loadWorker()` y ejecución directa, reduciendo `scripts/source-tests-baseline.json` de 82 a **45** (-45 %; -84 % acumulado desde 275).
+
 ## 0.48.337
 
 - Agrega el botón **«Copiar diagnóstico técnico»** en el popup (`extension-status.html`) respaldado por una lista blanca estricta sin datos clínicos (0 PHI) (`estado/extension-diagnostic-snapshot.js` + ruta `RAYEN_EXTENSION_DIAGNOSTIC_REQUEST` restringida exclusivamente a páginas propias de la extensión): incluye versión, identificador del paquete, protocolo, generación del worker, estado resumido de Ficha Médico/Camas/HHR, contadores de `syslab-offscreen` y modo/duración/código del último censo.
