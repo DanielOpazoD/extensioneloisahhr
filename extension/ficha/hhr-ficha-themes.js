@@ -14,11 +14,24 @@
   // (listas/hhr-continuous-worklist-main.js), which cannot read the extension's storage.
   const beforeKey = 'hhr-ficha-theme-before-original-v1';
   const ORIGINAL_FLAG = 'hhr-eloisa-original';
+  const THEME_CACHE = 'hhr-ficha-theme-cache-v1';
   const mirror = theme => {
     try {
-      if (theme === 'off') globalThis.localStorage?.setItem(ORIGINAL_FLAG, '1');
-      else globalThis.localStorage?.removeItem(ORIGINAL_FLAG);
+      if (theme === 'off') {
+        globalThis.localStorage?.setItem(ORIGINAL_FLAG, '1');
+        globalThis.localStorage?.removeItem(THEME_CACHE);
+      } else {
+        globalThis.localStorage?.removeItem(ORIGINAL_FLAG);
+        globalThis.localStorage?.setItem(THEME_CACHE, theme);
+      }
     } catch (_error) { /* A page without storage keeps the lists as they load. */ }
+  };
+  const readCachedTheme = () => {
+    try {
+      if (globalThis.localStorage?.getItem(ORIGINAL_FLAG) === '1') return 'off';
+      const cached = globalThis.localStorage?.getItem(THEME_CACHE);
+      return cached && choices.has(cached) ? cached : 'compact';
+    } catch (_error) { return 'compact'; }
   };
 
   function observe(listener) {
@@ -49,11 +62,17 @@
   const ficha = { test: path => Boolean(globalThis.HhrEloisaMap?.isFicha(path)) };
   const page = globalThis.document;
   if (page?.readyState === 'loading' && ficha.test(globalThis.location?.pathname || '')) {
+    const root = page.documentElement;
+    const early = readCachedTheme();
+    if (early !== 'off' && !root.hasAttribute('data-hhr-ficha-theme')) {
+      root.setAttribute('data-hhr-ficha-theme', early);
+    }
     chrome.storage.local.get(key).then(result => {
-      const theme = normalize(result[key]), root = page.documentElement;
-      if (theme !== 'off' && !root.hasAttribute('data-hhr-ficha-theme') && ficha.test(location.pathname)) {
-        root.setAttribute('data-hhr-ficha-theme', theme);
-      }
+      const theme = normalize(result[key]);
+      mirror(theme);
+      if (!ficha.test(location.pathname)) return;
+      if (theme === 'off') root.removeAttribute('data-hhr-ficha-theme');
+      else if (root.getAttribute('data-hhr-ficha-theme') !== theme) root.setAttribute('data-hhr-ficha-theme', theme);
     }).catch(() => {});
   }
   const save = value => chrome.storage.local.set({ [key]: normalize(value) });
@@ -68,5 +87,5 @@
     const before = normalize(stored[beforeKey]);
     return save(before === 'off' ? 'compact' : before);
   }
-  globalThis.HhrFichaThemes = Object.freeze({ choices: () => [...choices], observe, save, setOriginal });
+  globalThis.HhrFichaThemes = Object.freeze({ choices: () => [...choices], observe, save, setOriginal, cached: readCachedTheme });
 })();

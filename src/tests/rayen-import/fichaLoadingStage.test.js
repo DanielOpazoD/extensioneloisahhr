@@ -1,0 +1,225 @@
+// One continuous loading state for a Compacto ficha (DEC-061):
+// eliminates Eloísa's pulsing logo splash, tab skeletons, linear progress bar and intermediate card jumps.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-ficha-loading-stage.js';
+
+const themesSource = readFileSync(path.resolve('extension/ficha/hhr-ficha-themes.js'), 'utf8');
+
+function fakeChrome(initial = {}) {
+  const data = { ...initial };
+  const listeners = new Set();
+  return {
+    data,
+    storage: {
+      local: {
+        get: async keys => Object.fromEntries([].concat(keys).map(key => [key, data[key]])),
+        set: async values => {
+          const changes = Object.fromEntries(
+            Object.entries(values).map(([key, value]) => [key, { oldValue: data[key], newValue: value }])
+          );
+          Object.assign(data, values);
+          listeners.forEach(listener => listener(changes, 'local'));
+        },
+      },
+      onChanged: {
+        addListener: listener => listeners.add(listener),
+        removeListener: listener => listeners.delete(listener),
+      },
+    },
+  };
+}
+
+function installLocalStorage() {
+  const items = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: key => (items.has(key) ? items.get(key) : null),
+      setItem: (key, value) => items.set(key, String(value)),
+      removeItem: key => items.delete(key),
+      clear: () => items.clear(),
+    },
+  });
+  return items;
+}
+
+const setPath = pathname => window.history.replaceState({}, '', pathname);
+
+describe('estado único de carga en ficha Compacta (DEC-061)', () => {
+  let stage;
+
+  beforeEach(() => {
+    installLocalStorage();
+    document.body.innerHTML = '';
+    document.documentElement.removeAttribute('data-hhr-ficha-theme');
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    document.documentElement.style.removeProperty('--hhr-loading-bar');
+    setPath('/dashboard/encounter-list/42');
+  });
+
+  afterEach(() => {
+    stage?.dispose();
+    stage = null;
+    vi.useRealTimers();
+    delete globalThis.chrome;
+    document.body.innerHTML = '';
+    document.documentElement.removeAttribute('data-hhr-ficha-theme');
+    document.documentElement.removeAttribute('data-hhr-ficha-loading');
+    document.documentElement.style.removeProperty('--hhr-loading-bar');
+  });
+
+  it('mantiene un único estado continuo desde el logo de Eloísa hasta el Resumen quieto sin saltos (DEC-061)', () => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    // 1. Eloísa monta su splash con logo-simple.png
+    document.body.innerHTML =
+      '<div class="MuiBox-root" id="splash-bg"><div class="MuiBox-root">' +
+      '<img src="/_next/image?url=%2Fimages%2Flogo-simple.png&w=256&q=75" alt="Espere un momento por favor..." width="110" height="110">' +
+      '</div></div>';
+
+    stage = globalThis.HhrFichaLoadingStage.create();
+    expect(stage.start()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+    expect(document.getElementById('splash-bg').hasAttribute('data-hhr-ficha-splash')).toBe(true);
+    const stageEl = document.getElementById('hhr-ficha-loading-stage');
+    expect(stageEl).not.toBeNull();
+
+    // 2. Eloísa reemplaza el splash por barra verde + 5 skeletons de pestañas + LinearProgress
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"></header>' +
+      '<main><header class="MuiAppBar-root"><div class="MuiStack-root">' +
+      '<span class="MuiSkeleton-root MuiSkeleton-rounded"></span>'.repeat(5) +
+      '</div></header><span role="progressbar" class="MuiLinearProgress-root"></span></main>';
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+    expect(document.getElementById('hhr-ficha-loading-stage')).not.toBeNull();
+
+    // 3. Aparecen las pestañas reales pero sigue LinearProgress (y luego cuerpo vacío mientras carga patient)
+    document.querySelector('main header.MuiAppBar-root').innerHTML =
+      '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div>';
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
+    expect(document.documentElement.style.getPropertyValue('--hhr-loading-bar')).toBe('96px');
+
+    document.querySelector('.MuiLinearProgress-root').remove();
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
+
+    // 4. Monta el Resumen con marcadores y data-hhr-round-arriving (mientras secciones vacías van llegando)
+    const frame = document.createElement('div');
+    frame.setAttribute('data-hhr-round', 'frame');
+    frame.setAttribute('data-hhr-round-arriving', '');
+    frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>';
+    document.querySelector('main').append(frame);
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
+
+    // 5. Desaparecen los marcadores y se levanta data-hhr-round-arriving: el estado único se retira de inmediato
+    frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Evolución</p></div></div>';
+    frame.removeAttribute('data-hhr-round-arriving');
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+
+    // No vuelve a aparecer en el mismo episodio ante refrescos posteriores
+    expect(stage.start()).toBe(false);
+  });
+
+  it('se retira de inmediato en una página ya dibujada sin marcadores ni splash', () => {
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML = '<main><h2>Fármacos</h2><button>Validar</button></main>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    stage.start();
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
+  it('en Eloísa original o fuera de ficha no interviene ni oculta el splash nativo', () => {
+    document.body.innerHTML =
+      '<div class="MuiBox-root" id="splash-bg"><div class="MuiBox-root">' +
+      '<img src="/_next/image?url=%2Fimages%2Flogo-simple.png" alt="Espere un momento por favor...">' +
+      '</div></div>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'off' } });
+    expect(stage.start()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('splash-bg').hasAttribute('data-hhr-ficha-splash')).toBe(false);
+
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    setPath('/dashboard/encounter-list');
+    expect(stage.start()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+  });
+
+  it('se activa al navegar desde la lista de pacientes a una ficha vía SPA y se retira si abre otra pestaña', () => {
+    vi.useFakeTimers();
+    setPath('/dashboard/encounter-list');
+    document.body.innerHTML = '<main><table><tbody><tr><td>Lista</td></tr></tbody></table></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    expect(stage.start()).toBe(false);
+
+    // Clic en un paciente: cambia la ruta antes de que React desmonte la lista
+    setPath('/dashboard/encounter-list/99');
+    window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+    expect(stage.isActive()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-theme')).toBe('compact');
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+
+    // React monta el splash y luego cae directo a Historial (sin Resumen)
+    document.body.innerHTML =
+      '<div class="MuiBox-root" id="sp"><img src="/images/logo-simple.png" alt="Espere un momento por favor..."></div>';
+    stage.sync();
+    expect(document.getElementById('sp').hasAttribute('data-hhr-ficha-splash')).toBe(true);
+
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"></header>' +
+      '<main><header class="MuiAppBar-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-history" aria-selected="true">Historial</button>' +
+      '</div></header><section><div>Publicaciones</div></section></main>';
+    stage.sync();
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.GRACE_MS + 10);
+    expect(stage.isActive()).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
+  it('siempre libera la pantalla al cumplirse el tope máximo aunque Eloísa siga cargando', () => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML =
+      '<div class="MuiBox-root"><img src="/images/logo-simple.png" alt="Espere un momento por favor..."></div>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    stage.start();
+    expect(stage.isActive()).toBe(true);
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.MAX_TOTAL_MS + 50);
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
+  it('hhr-ficha-themes aplica síncronamente Compacto en document_start sin esperar chrome.storage y respeta Eloísa original', async () => {
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'readyState');
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'loading' });
+    try {
+      // Con Compacto guardado en caché local: se marca síncronamente antes del primer pintado.
+      localStorage.setItem('hhr-ficha-theme-cache-v1', 'compact');
+      globalThis.chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'compact' });
+      new Function(themesSource)();
+      expect(document.documentElement.getAttribute('data-hhr-ficha-theme')).toBe('compact');
+
+      // Con Eloísa original en localStorage: no marca el tema.
+      document.documentElement.removeAttribute('data-hhr-ficha-theme');
+      localStorage.setItem('hhr-eloisa-original', '1');
+      localStorage.removeItem('hhr-ficha-theme-cache-v1');
+      globalThis.chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'off' });
+      new Function(themesSource)();
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-theme')).toBe(false);
+    } finally {
+      if (desc) Object.defineProperty(document, 'readyState', desc);
+      else delete document.readyState;
+    }
+  });
+});
