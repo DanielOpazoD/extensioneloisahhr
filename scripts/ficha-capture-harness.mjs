@@ -43,7 +43,7 @@ export async function fichaAssets(revision) {
     deferredFichaCss = [...(fichaBundle?.css || [])];
   } catch {}
   const allCss = [...new Set([...(startEntry?.css || []), ...(entry.css || []), ...deferredFichaCss])];
-  const allJs = [...new Set([...(entry.js || []), ...deferredFichaJs])];
+  const allJs = [...new Set([...(startEntry?.js || []), ...(entry.js || []), ...deferredFichaJs])];
   const styles = allCss.filter(name => /^(hhr-ficha-|clinical-checklist\.css$)/.test(fileName(name)));
   if (!styles.some(name => fileName(name) === 'clinical-checklist.css')) {
     try {
@@ -55,8 +55,12 @@ export async function fichaAssets(revision) {
     source, version:manifest.version,
     styles,
     // Shared utilities, Eloísa map, and observer hub first, in manifest order.
-    scripts:allJs.filter(name => /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
-      .test(fileName(name))),
+    scripts:allJs.filter(name => {
+      const base = fileName(name);
+      return base !== 'hhr-ficha-loading-stage.js' && base !== 'hhr-ficha-text-size.js' &&
+        /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
+          .test(base);
+    }),
   };
 }
 

@@ -139,6 +139,26 @@ if (fichaMain && mainCensusFallback.length) {
   });
 }
 
+// 2b. Guard against Chromium's cross-world run_at deduplication quirk (crbug/1457040):
+// the same JS path listed in both MAIN and ISOLATED entries with the same run_at is silently skipped in ISOLATED.
+const byRunAt = new Map();
+for (const entry of manifest.content_scripts) {
+  const world = entry.world || 'ISOLATED';
+  const at = entry.run_at || 'document_idle';
+  for (const match of entry.matches || []) {
+    const key = `${match}|${at}`;
+    const seen = byRunAt.get(key) || new Map();
+    for (const file of entry.js || []) {
+      const prev = seen.get(file);
+      if (prev && prev !== world) {
+        problems.push(`manifest (${match}, ${at}): ${file} aparece en ${prev} y ${world}; Chromium omite el segundo mundo.`);
+      }
+      seen.set(file, world);
+    }
+    byRunAt.set(key, seen);
+  }
+}
+
 for (const world of worlds) {
   const texts = new Map();
   for (const file of world.files) texts.set(file, await source(file).catch(() => { problems.push(`${world.name}: ${file} no existe`); return ''; }));

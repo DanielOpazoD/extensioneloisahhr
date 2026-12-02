@@ -1,0 +1,127 @@
+/**
+ * Where things are in Eloísa (owner, 29-11-2026): one place that knows the route of a ficha, the green bar, the
+ * title of a card, a column by its name. When Rayen changes one of them, it is changed here and every module follows.
+ *
+ * Read on saved pages (structure only, scripts/inspect/saved.mjs) and on the page itself. Pure: no DOM is touched
+ * and nothing runs on load, so it can be loaded in every world (content scripts, page, service worker), as the
+ * message contract beside it. scripts/check-eloisa-map.mjs keeps modules from writing their own copies again.
+ */
+(function (root) {
+  'use strict';
+  if (root.HhrEloisaMap) return;
+  const ORIGIN = 'https://fichamedico.rayensalud.cl';
+  const BACKEND = 'https://fichamedicoback.rayensalud.cl';
+  const SIGNATURE_RESULT = 'hhr:fichamedico-signature-result';
+  const ENCOUNTER_EVENT = /^\/api\/encounter\/([1-9]\d{0,15})\/encounterEvent\/([1-9]\d{0,15})(\/confirmedEncounterEvent)?$/;
+  const ADD_EVOLUTION = /^\/api\/encounter\/entrySummary\/observationEntry\/([1-9]\d{0,15})$/;
+  const EDIT_UNSIGNED_EVOLUTION = /^\/api\/encounter\/([1-9]\d{0,15})\/encounterEvent\/([1-9]\d{0,15})\/observationEntry\/[1-9]\d{0,15}\/updatedCurrentEntry$/;
+  // A ficha: /dashboard/encounter-list/<episode> (medical) or /dashboard/encounter-list-nurse/<episode> (nursing).
+  const EPISODE_PATH = /\/dashboard\/encounter-list(?:-nurse)?\/(\d{1,16})(?:[/?#]|$)/;
+  const EXACT_EPISODE_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/(\d+)\/?$/;
+  const ROUTE_PATH = /^\/dashboard\/(encounter-list(?:-nurse)?)(?:\/\d+)?\/?$/;
+  const ENCOUNTER_LINK = /\/dashboard\/encounter-list(?:-nurse)?(?:\/|\?)/;
+  const CHART_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/([1-9]\d*)(?:\/|$)/;
+  const CHART_DESTINATION = /^(\/dashboard\/encounter-list(?:-nurse)?)\/([1-9]\d*)\/?(?:\?referralGuid=[^#]*)?$/;
+  // The page of a ficha, whole route: /dashboard/encounter-list[-nurse]/<episode>[/…]; and the lists themselves.
+  const FICHA_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/\d+(?:\/.*)?$/;
+  const WORKLIST_PATH = /^\/dashboard\/encounter-list(?:-nurse)?\/?$/;
+  const pathOf = place => {
+    if (!place) return '';
+    if (typeof place === 'string') { try { return new URL(place, ORIGIN).pathname; } catch (_error) { return ''; } }
+    return String(place.pathname ?? '');
+  };
+
+  const select = Object.freeze({
+    // The green bar; its first stack holds the patient: the name, then pairs «label» «: value».
+    bar: '#menu-app-bar-element',
+    barPatient: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root',
+    barName: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root > .MuiStack-root:first-child p.MuiTypography-root',
+    // The label of each pair of the bar («RUN», «Diagnóstico», «Ubicación»…), the value after it.
+    barLabels: '#menu-app-bar-element .MuiToolbar-root .MuiStack-root > span.MuiTypography-root:first-child',
+    // The sections of the summary, each with its card, its title and its byline («Última actualización: …»).
+    section: '[id$="EntrySection"]',
+    cardTitle: '.MuiCardHeader-title',
+    cardByline: '.MuiCardHeader-subheader',
+    evaluationInstruments: '#encounterFormEntry',
+    evolutionCard: '#evolution',
+    evolutionLeadLabel: ':scope > .MuiCardContent-root > p.MuiTypography-root:first-child',
+    evolutionCaption: ':scope > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root > .MuiTypography-caption',
+    evolutionStandaloneText: ':scope > .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child',
+    // Eloísa's windows: the paper, its title (a form names it form-dialog-title) and its text field.
+    dialogPaper: '.MuiDialog-paper',
+    dialogTitle: '#form-dialog-title, .MuiDialogTitle-root, h2',
+    dialogText: 'textarea:not([aria-hidden="true"])',
+    // The signature confirmation and the pending-changes snackbar (saved ficha, 30-11-2026).
+    signatureTitle: ':scope > .MuiStack-root:first-child > h6.MuiTypography-root',
+    signatureContent: ':scope > .MuiDialogContent-root',
+    signatureGroup: ':scope > .MuiGrid-container',
+    signatureActions: ':scope > .MuiStack-root:last-child',
+    pendingChanges: '.MuiSnackbar-root > .MuiSnackbarContent-root[role="alert"]',
+    pendingChangesMessage: ':scope > .MuiSnackbarContent-message',
+    pendingChangesActions: ':scope > .MuiSnackbarContent-action',
+    pendingDiscardDialog: '[aria-labelledby="alert-dialog-discard-ence-title"]',
+    // The SpeedDial of new forms, and the menu opened by the summary's ⋮.
+    summaryActionsMenu: '#summarybuttonform-actions[role="menu"]',
+    summaryFormLabels: '[id^="summarybuttonform-action-"][id$="-label"]',
+    cardMenu: '.MuiMenu-root:not(.MuiModal-hidden) [role="menu"]',
+  });
+
+  const words = el => String(el?.textContent || '').replace(/\s+/g, ' ').trim();
+
+  function formActionRows(paper) {
+    const rows = paper.querySelectorAll(':scope > .MuiDialogActions-root, :scope > form > :last-child, .MuiDialogContent-root form > :last-child');
+    const fields = 'input:not([type="hidden"]), textarea, select, [role="combobox"], [contenteditable="true"]';
+    return [...rows].filter(row => !row.matches(fields) && row.querySelector('button.MuiButton-root') && !row.querySelector(fields));
+  }
+
+  root.HhrEloisaMap = Object.freeze({
+    ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, formActionRows,
+    /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
+    pendingWrite(input, method) {
+      let url;
+      try { url = new URL(input, ORIGIN); } catch { return null; }
+      if (url.origin !== BACKEND) return null;
+      const draft = (method === 'POST' && ADD_EVOLUTION.exec(url.pathname)) || (method === 'PUT' && EDIT_UNSIGNED_EVOLUTION.exec(url.pathname));
+      if (draft) return { episode: draft[1], event: draft[2] || '', operation: 'stage' };
+      const match = ENCOUNTER_EVENT.exec(url.pathname);
+      if (!match) return null;
+      const [, episode, event, confirmation] = match;
+      if (method === 'PUT' && confirmation && url.searchParams.has('healthCarePractitionerRoleId')) return { episode, event, operation: 'sign' };
+      if (method === 'DELETE' && !confirmation && url.searchParams.has('tid')) return { episode, event, operation: 'discard' };
+      return null;
+    },
+    barDiagnosisLabel: doc => [...doc.querySelectorAll(select.barLabels)].find(label => /^diagn[oó]stico$/i.test(words(label))),
+    isNutritionFormTitle: el => /^formularios (?:de )?nutrici[oó]n$/i.test(words(el)),
+    /** The episode of a ficha's address (a Location, a URL or a string), or '' outside a ficha. */
+    episodeOf: place => EPISODE_PATH.exec(pathOf(place))?.[1] || '',
+    /** Positive numeric episode id from an href or path, or ''. */
+    positiveEpisodeOf: place => {
+      const id = EPISODE_PATH.exec(pathOf(place))?.[1] || '';
+      return /^[1-9]\d*$/.test(id) ? id : '';
+    },
+    /** Exact episode id from /dashboard/encounter-list[-nurse]/<digits>[/], rejecting subpaths. */
+    exactEpisodeOf: place => EXACT_EPISODE_PATH.exec(pathOf(place))?.[1] || '',
+    /** Positive episode id from a chart pathname (/dashboard/encounter-list[-nurse]/<id>[/...]). */
+    chartEpisodeOf: place => CHART_PATH.exec(pathOf(place))?.[1] || '',
+    /** Canonical route prefix ('/dashboard/encounter-list' or '-nurse') for a worklist or exact episode path. */
+    routeOf: place => { const m = ROUTE_PATH.exec(pathOf(place)); return m ? '/dashboard/' + m[1] : ''; },
+    /** Whether a raw href points to a medical or nursing encounter list or episode. */
+    isEncounterLink: href => ENCOUNTER_LINK.test(String(href || '')),
+    /** Parses a worklist chart link href into [match, route, positiveEpisodeId] or null. */
+    chartDestination: href => (typeof href === 'string' ? CHART_DESTINATION.exec(href) : null),
+    /** Whether a route (a Location, a URL or a path) is the page of a ficha, or one of the lists of patients. */
+    isFicha: place => FICHA_PATH.test(pathOf(place)),
+    isNursingFicha: place => FICHA_PATH.test(pathOf(place)) && pathOf(place).startsWith('/dashboard/encounter-list-nurse/'),
+    isWorklist: place => WORKLIST_PATH.test(pathOf(place)),
+    /** Whether an address is a page of Eloísa's Ficha Médico. */
+    isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },
+    /** The index of the first column whose heading matches `name` (a RegExp or exact words), or -1. */
+    columnIndex(table, name) {
+      const heads = [...(table?.tHead?.rows[0]?.cells || [])].map(words);
+      return heads.findIndex(head => name instanceof RegExp ? name.test(head) : head === name);
+    },
+    /** The rows of a table's body. */
+    rowsOf: table => [...(table?.tBodies?.[0]?.rows || [])],
+    words,
+  });
+})(globalThis);

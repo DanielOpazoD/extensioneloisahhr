@@ -323,9 +323,12 @@
       refresh(watchedMain, episode);
       if (toggle.checked) toggle.form?.querySelector('[aria-label="Observación de visita"]:enabled')?.focus({preventScroll:true});
     }
-    const observer = new MutationObserver(() => refresh(watchedMain, episode));
+    let stopSectionWatches = [];
+    const clearSectionWatches = () => {
+      while (stopSectionWatches.length) stopSectionWatches.pop()();
+    };
     const refresh = (main, encounter) => {
-      observer.disconnect();
+      clearSectionWatches();
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
       const nextEditors = new Map();
       let nextFold = null;
@@ -692,9 +695,20 @@
         main?.addEventListener('change', visitsChanged);
       }
       // Rayen can add feedback or mark an existing control invalid without replacing it.
-      if (desktop) for (const {id} of entrySections) {
-        const section = main.querySelector('#' + id);
-        if (section) observer.observe(section, {subtree:true, childList:true, attributes:true, characterData:true});
+      if (desktop) {
+        const opts = { subtree: true, childList: true, attributes: true, characterData: true };
+        const onSectionMutation = () => refresh(watchedMain, episode);
+        for (const {id} of entrySections) {
+          const section = main.querySelector('#' + id);
+          if (!section) continue;
+          if (globalThis.HhrDomObserverHub?.watchElement) {
+            stopSectionWatches.push(globalThis.HhrDomObserverHub.watchElement(section, onSectionMutation, opts));
+          } else {
+            const fallback = new MutationObserver(onSectionMutation);
+            fallback.observe(section, opts);
+            stopSectionWatches.push(() => fallback.disconnect());
+          }
+        }
       }
     };
     return { refresh, clear:() => refresh(null) };

@@ -9,6 +9,10 @@
   const ALLOWED_ORIGIN = 'https://fichamedico.rayensalud.cl';
 
   const centerFiles = Object.freeze([
+    'centro/hhr-clinical-write-client-runtime.js',
+    'salud/hhr-connection-action-model.js',
+    'salud/hhr-connection-repair-controls.js',
+    'salud/hhr-connection-center-runtime.js',
     'centro/hhr-lab-request-styles.js',
     'centro/hhr-center-styles.js',
     'centro/hhr-center-preferences.js',
@@ -106,6 +110,8 @@
     'clinico/clinical-checklist-evolution.js',
     'ficha/hhr-ficha-dialogs.js',
     'ficha/hhr-ficha-drafts.js',
+    'centro/exam-request-dom.js',
+    'contenido/content-exam-request-print.js',
   ]);
 
   const fichaViewCss = Object.freeze([
@@ -144,6 +150,8 @@
 
   const isCenterLoaded = (scope = root) => Boolean(
     scope &&
+      scope.HhrClinicalWriteClientRuntime &&
+      scope.HhrConnectionCenterRuntime &&
       scope.HhrCenterStyles &&
       scope.HhrCenterShellRuntime &&
       scope.HhrPrescriptionCenterRuntime &&

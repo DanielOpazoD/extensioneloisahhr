@@ -10,13 +10,14 @@ const COPIES = [
   ['la ruta de una ficha', /encounter-list\(\?:-nurse\)\?/],
   ['la barra verde', /#menu-app-bar-element \.MuiToolbar-root/],
 ];
-const MAP = 'extension/contratos/eloisa-map.js', BASELINE = 'scripts/eloisa-map-baseline.json';
+const MAPS = new Set(['extension/contratos/eloisa-map.js', 'extension/contratos/eloisa-map-main.js']);
+const BASELINE = 'scripts/eloisa-map-baseline.json';
 const files = (function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(dir, entry.name);
     return entry.isDirectory() ? (entry.name === 'vendor' ? [] : walk(file)) : /\.(?:js|css)$/.test(entry.name) ? [file] : [];
   });
-})('extension').filter(file => file !== MAP);
+})('extension').filter(file => !MAPS.has(file));
 const found = {};
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');

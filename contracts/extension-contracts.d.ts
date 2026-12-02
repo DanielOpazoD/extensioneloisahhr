@@ -181,7 +181,18 @@ export interface HhrDomObserverHubStats {
   tree: number;
   body: number;
   rootAttributes: number;
+  scoped: number;
+  dayWatchers: number;
   activeObservers: number;
+}
+
+export interface HhrDomObserverHubElementOptions {
+  childList?: boolean;
+  subtree?: boolean;
+  attributes?: boolean;
+  attributeFilter?: string[] | null;
+  characterData?: boolean;
+  coalesce?: 'none' | 'raf';
 }
 
 export interface HhrDomObserverHubPerf {
@@ -201,6 +212,12 @@ export interface HhrDomObserverHubApi {
     callback: (records?: MutationRecord[]) => void,
     options?: Pick<HhrDomObserverHubOptions, 'coalesce'>
   ): () => void;
+  watchElement(
+    target: Node,
+    callback: (records?: MutationRecord[]) => void,
+    options?: HhrDomObserverHubElementOptions
+  ): () => void;
+  watchDayChange(callback: (dayKey?: string) => void): () => void;
   stats(): HhrDomObserverHubStats;
   perf(): HhrDomObserverHubPerf;
   resetPerf(): void;

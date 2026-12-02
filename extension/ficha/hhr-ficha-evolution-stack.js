@@ -61,14 +61,14 @@
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     let episode = null, key = '', request = 0, notes = null, drawn = [], drawnDay = '';
 
-    let timer;
+    let stopDayWatch = null;
     const updateDay = () => {
       if (episode && stack.isConnected && drawnDay !== reader.hospitalDay()) refresh(episode);
     };
 
     function detach() {
-      clearInterval(timer);
-      timer = null;
+      stopDayWatch?.();
+      stopDayWatch = null;
       window.removeEventListener('focus', updateDay);
       stack.remove();
       marks.clear();
@@ -116,8 +116,13 @@
         drawn = chosen;
       }
       if (stack.previousElementSibling !== content) content.after(stack);
-      if (!timer) {
-        timer = setInterval(() => { if (!document.hidden) updateDay(); }, 60_000);
+      if (!stopDayWatch) {
+        stopDayWatch = globalThis.HhrDomObserverHub?.watchDayChange
+          ? globalThis.HhrDomObserverHub.watchDayChange(updateDay)
+          : (() => {
+            const id = setInterval(() => { if (!document.hidden) updateDay(); }, 60_000);
+            return () => clearInterval(id);
+          })();
         window.addEventListener('focus', updateDay);
       }
 
