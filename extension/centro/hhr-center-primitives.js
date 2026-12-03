@@ -11,25 +11,27 @@
   const NOTICE_CSS = `
     #hhr-clinical-page-notices {
       position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; display: grid; gap: 8px;
-      width: min(390px, calc(100vw - 36px)); font-family: Arial, sans-serif;
+      width: min(390px, calc(100vw - 36px));
+      font-family: var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
     }
     #hhr-clinical-page-notices .hhr-page-notice {
-      padding: 11px 13px; border: 1px solid #d8e3e0; border-left: 4px solid #15968b; border-radius: 9px;
-      background: #fff; color: #263633; box-shadow: 0 10px 30px rgba(7,27,49,.22); font-size: 13px; line-height: 1.4;
+      padding: 10px 12px; border: 1px solid #dce5e2; border-left: 3px solid #31877c; border-radius: 8px;
+      background: #fff; color: #212121; box-shadow: 0 12px 36px rgba(17,38,34,.18); font-size: 13px; line-height: 1.4;
     }
-    #hhr-clinical-page-notices .hhr-page-notice.is-error { border-left-color: #c74a43; background: #fff8f7; }
-    #hhr-clinical-page-notices .hhr-page-notice strong { display: block; margin-bottom: 3px; font-size: 13.5px; }
-    #hhr-clinical-page-notices .hhr-page-notice > span { white-space: pre-line; }
+    #hhr-clinical-page-notices .hhr-page-notice.is-error { border-left-color: #c62828; background: #fff; }
+    #hhr-clinical-page-notices .hhr-page-notice strong { display: block; margin-bottom: 3px; color: #212121; font-size: 13px; font-weight: 600; }
+    #hhr-clinical-page-notices .hhr-page-notice > span { white-space: pre-line; color: #4a4a4a; }
     #hhr-clinical-page-notices .hhr-page-notice-actions {
-      display: flex; justify-content: flex-end; gap: 7px; margin-top: 10px;
+      display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px;
     }
     #hhr-clinical-page-notices button {
-      min-height: 31px; padding: 5px 11px; border: 1px solid #cbd7d4; border-radius: 7px; background: #fff;
-      color: #3b4b48; cursor: pointer; font: inherit; font-weight: 600;
+      min-height: 30px; padding: 0 12px; border: 1px solid #c4d8d1; border-radius: 6px; background: transparent;
+      color: #285f59; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
     }
-    #hhr-clinical-page-notices button.is-primary { border-color: #15968b; background: #15968b; color: #fff; }
+    #hhr-clinical-page-notices button:hover { background: #e8f2ef; }
+    #hhr-clinical-page-notices button.is-primary { border-color: #285f59; background: #285f59; color: #fff; }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] {
-      padding: 16px 18px 14px; border: 1px solid #dce5e2; border-radius: 8px; box-shadow: 0 16px 40px rgba(7,27,49,.22);
+      padding: 16px 18px 14px; border: 1px solid #dce5e2; border-radius: 8px; box-shadow: 0 12px 36px rgba(17,38,34,.18);
     }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] strong {
       margin-bottom: 6px; color: #212121; font-size: 15px; font-weight: 600;
@@ -45,9 +47,9 @@
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button.is-primary {
       border-color: #c4d8d1; background: transparent; color: #285f59;
     }
-    #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:hover { background: #edf5f2; }
+    #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:hover { background: #e8f2ef; }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:focus-visible {
-      outline: 2px solid #176f63; outline-offset: 1px;
+      outline: 2px solid #086b63; outline-offset: 1px;
     }
   `;
 

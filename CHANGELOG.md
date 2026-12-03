@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.361
+
+- **Unificación minimalista de todos los cuadros emergentes propios de la extensión** (`centro/hhr-center-styles.js`, `centro/hhr-center-primitives.js`, `clinico/clinical-checklist.css`, `entrega-enfermeria/nursing-handoff-dialog.css`, `entrega-enfermeria/nursing-handoff-editor.css`, `ficha/hhr-ficha-reminders.css`, `plantillas/hhr-nurse-templates-styles.js`, `ficha/hhr-ficha-evolution-authors.css`, `ficha/hhr-ficha-patient-switcher.css`, `listas/hhr-nursing-worklist.css`, `DEC-067`):
+  - Alinea **Centro HHR** y sus avisos flotantes (`#hhr-clinical-page-notices`) al lenguaje visual de Compacto: radio de `8 px`, borde de `1 px`, sombra flotante estándar (`rgb(17 38 34 / 18%)`), telón al `32 %` sin desenfoque pesado, título de `15 px / 600`, botón de cierre de `28 px` y tipografía `Inter`.
+  - Alinea **Pautas clínicas** (Braden, Braden Q, Caídas adulto/pediátrico, preservando el ajuste sin desplazamiento en `1280 × 720` de `DEC-053`), **Entrega de turno de enfermería**, **Recordatorios personales**, **Plantillas de enfermería**, **Lector de evoluciones / Scores**, **Selector de pacientes** y **«Un día como hoy»** a la misma geometría, paleta `--hhr-ficha-*` y encabezados blancos limpios.
+
 ## 0.48.360
 
 - **Unificación global de cuadros emergentes nativos de Eloísa en la ficha** (`ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-themes.css`, `DEC-066`):

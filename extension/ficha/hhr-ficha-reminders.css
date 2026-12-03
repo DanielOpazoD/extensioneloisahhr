@@ -3,7 +3,9 @@
 @media screen {
   :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page]) {
     .hhr-reminder-dialog {
-      inline-size:min(28rem, calc(100vw - 32px)); padding:18px 20px; border:0; border-radius:12px; box-shadow:0 18px 48px rgb(7 27 49 / 20%);
+      inline-size:min(28rem, calc(100vw - 32px)); padding:14px 16px;
+      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+      background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
       &::backdrop { background:rgb(17 38 34 / 32%); }
       h2 { margin:0; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
@@ -11,7 +13,8 @@
       .hhr-reminder-note { margin:2px 0 12px; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
       label { display:grid; gap:4px; color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); }
       input {
-        box-sizing:border-box; block-size:32px; padding:4px 8px; border:1px solid var(--hhr-ficha-button-line); border-radius:8px;
+        box-sizing:border-box; block-size:var(--hhr-ficha-form-control); padding:4px 8px;
+        border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
         font:inherit; color:var(--hhr-ficha-ink);
       }
       input:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
@@ -36,8 +39,9 @@
       position:fixed; inset-inline-start:16px; inset-block-end:16px; z-index:1300; display:grid; gap:8px; inline-size:min(20rem, calc(100vw - 32px));
     }
     .hhr-reminder-card {
-      padding:10px 12px; border-inline-start:3px solid var(--hhr-ficha-accent); border-radius:10px; background:#fff;
-      box-shadow:0 8px 24px rgb(7 27 49 / 18%); color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+      padding:10px 12px; border:1px solid var(--hhr-ficha-line); border-inline-start:3px solid var(--hhr-ficha-accent);
+      border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface);
+      box-shadow:var(--hhr-ficha-floating-shadow); color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       strong { display:block; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
       p { margin:2px 0 6px; overflow-wrap:anywhere; }
       .hhr-reminder-card-actions { display:flex; flex-wrap:wrap; gap:4px 10px; }

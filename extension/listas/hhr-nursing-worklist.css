@@ -152,21 +152,25 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 .hhr-favorite-links a:is(:hover,:focus-visible) { background:#e6f3ef; border-color:#9ec9bd; }
 [data-hhr-daily-births-dialog] {
   box-sizing:border-box; width:min(416px, calc(100% - 24px)); max-height:min(550px, calc(100% - 24px));
-  padding:0; overflow:hidden; border:1px solid #d7e5df; border-radius:14px; margin:auto;
-  color:#28453f; background:#fff; box-shadow:0 14px 45px #214b4138; font:13px/1.4 system-ui,sans-serif;
+  padding:0; overflow:hidden; border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px); margin:auto;
+  color:var(--hhr-ficha-ink, #212121); background:var(--hhr-ficha-surface, #fff);
+  box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+  font:400 var(--hhr-ficha-text-body, 13px)/1.4 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
 }
 [data-hhr-daily-births-dialog][open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
-[data-hhr-daily-births-dialog]::backdrop { background:#132e2945; }
+[data-hhr-daily-births-dialog]::backdrop { background:rgb(17 38 34 / 32%); }
 [data-hhr-daily-births-dialog] header {
-  display:grid; grid-template-columns:1fr auto; gap:3px 8px; align-items:center; padding:13px 16px 11px;
-  background:linear-gradient(135deg,#eaf6f0,#f8fbfa); border-bottom:1px solid #deebe5;
+  display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center; padding:10px 16px;
+  background:var(--hhr-ficha-surface, #fff); border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
 }
-[data-hhr-daily-births-dialog] h2 { margin:0; font-size:18px; letter-spacing:-.025em; }
+[data-hhr-daily-births-dialog] h2 { margin:0; font-size:15px; font-weight:600; color:var(--hhr-ficha-ink, #212121); }
 [data-hhr-daily-births-dialog] header button {
-  grid-column:2; grid-row:1; width:28px; height:28px; border:0; border-radius:6px; color:#335d54;
-  background:#eef5f2; font:20px/1 system-ui,sans-serif; cursor:pointer;
+  grid-column:2; grid-row:1; display:inline-flex; align-items:center; justify-content:center;
+  width:28px; height:28px; padding:0; border:0; border-radius:var(--hhr-ficha-button-radius, 6px);
+  color:var(--hhr-ficha-ink-soft, #4a4a4a); background:transparent; font:20px/1 var(--hhr-ficha-sans, Inter,system-ui,sans-serif); cursor:pointer;
 }
-.hhr-daily-births-date { grid-column:1; margin:0; color:#4c6b62; font-size:12px; }
+[data-hhr-daily-births-dialog] header button:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59); }
+.hhr-daily-births-date { grid-column:1; margin:0; color:var(--hhr-ficha-muted, #666); font-size:12px; }
 .hhr-daily-body { overflow:auto; overscroll-behavior:contain; padding:9px 15px 12px; }
 .hhr-daily-body section + section { margin-block-start:8px; }
 .hhr-daily-body h3 { margin:0; font-size:13px; }

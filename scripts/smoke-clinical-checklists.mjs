@@ -96,6 +96,11 @@ async function verifyCompactBraden(page, modal) {
     assert.ok(layout.scrollHeight <= layout.clientHeight + 1 && layout.bounds.every(([,height,top,bottom,left,right]) =>
       height > 0 && top >= 0 && bottom <= 720 && left >= 0 && right <= 1280),
     'Braden muestra la matriz, las observaciones y las acciones sin desplazamiento en 1280 × 720 (DEC-053): ' + JSON.stringify(layout));
+    const checklistLook = await modal.evaluate(dialog => {
+      const s = getComputedStyle(dialog), h = getComputedStyle(dialog.querySelector('h2'));
+      return [s.borderTopLeftRadius, s.borderTopWidth, h.fontSize + '/' + h.fontWeight];
+    });
+    assert.deepEqual(checklistLook, ['8px', '1px', '15px/600'], 'Pautas clínicas comparten borde, radio y título de Compacto (DEC-067): ' + JSON.stringify(checklistLook));
     const expected = await preview.locator('pre').textContent();
     await copy.press('Enter');
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
