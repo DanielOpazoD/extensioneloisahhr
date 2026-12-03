@@ -17,7 +17,7 @@ import '../extension/clinico/clinical-checklist-falls.js';
 const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-evolution-reader.mjs <ref|WORKTREE> <directorio>');
 
-// An invented history, as Eloísa's report writes it: mainland wall clocks without offset.
+// An invented history, as Eloísa's report writes it: naive wall clocks already in Rapa Nui time (DEC-072).
 const entry = (id, at, role, [first, last], note, more = {}) => ({id, OBE_NOTES:note, OBE_PUBLISH_DATETIME:at, HCPR_NAME:role, HCP_FGN:first, HCP_FFN:last, ...more});
 function assessment(index, points, fecha, piel = '') {
   const template = globalThis.HhrBradenTemplates[index];
@@ -42,22 +42,22 @@ const pediatricFalls = falls.buildEvolutionText(falls.templates[1], {
   caidas: 'si', antecedentes: ['ninguno'], conciencia: 'no',
 });
 const recent = [
-  {publishDatetime:'2026-04-15T11:12:35', evolutionResume:[entry(41, '2026-04-15T11:12:35', 'Médico', ['Tomás', 'Ejemplo'], 'Evolución médica de prueba.\nPlan de la ronda: mantener conducta de la simulación.')]},
-  {publishDatetime:'2026-04-15T09:40:00', evolutionResume:[entry(40, '2026-04-15T09:40:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], '<p>Turno de noche de prueba sin incidentes.</p><p>PAM &lt;65 no registrada; diuresis conservada.</p>')]},
-  {publishDatetime:'2026-04-14T18:05:00', evolutionResume:[entry(39, '2026-04-14T18:05:00', 'Kinesiólogo(a)', ['Rosa', 'Ejemplo'], 'Marcha asistida de prueba, tolera 20 m. Satura >94 % con FiO2 <30 %.')]},
-  {publishDatetime:'2026-04-14T10:30:00', evolutionResume:[entry(38, '2026-04-14T10:30:00', 'Médico', ['Tomás', 'Ejemplo'], long, {OBE_AMENDED:true}),
-    entry(37, '2026-04-14T10:10:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], 'Nota de prueba anulada por su autora.', {IS_CROSSED_OUT:true})]},
-  {publishDatetime:'2026-04-13T02:10:00', evolutionResume:[entry(36, '2026-04-13T02:10:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], 'Ingreso de enfermería de prueba: paciente ficticio orientado.')]},
+  {publishDatetime:'2026-04-15T09:12:35', evolutionResume:[entry(41, '2026-04-15T09:12:35', 'Médico', ['Tomás', 'Ejemplo'], 'Evolución médica de prueba.\nPlan de la ronda: mantener conducta de la simulación.')]},
+  {publishDatetime:'2026-04-15T07:40:00', evolutionResume:[entry(40, '2026-04-15T07:40:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], '<p>Turno de noche de prueba sin incidentes.</p><p>PAM &lt;65 no registrada; diuresis conservada.</p>')]},
+  {publishDatetime:'2026-04-14T16:05:00', evolutionResume:[entry(39, '2026-04-14T16:05:00', 'Kinesiólogo(a)', ['Rosa', 'Ejemplo'], 'Marcha asistida de prueba, tolera 20 m. Satura >94 % con FiO2 <30 %.')]},
+  {publishDatetime:'2026-04-14T08:30:00', evolutionResume:[entry(38, '2026-04-14T08:30:00', 'Médico', ['Tomás', 'Ejemplo'], long, {OBE_AMENDED:true}),
+    entry(37, '2026-04-14T08:10:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], 'Nota de prueba anulada por su autora.', {IS_CROSSED_OUT:true})]},
+  {publishDatetime:'2026-04-13T00:10:00', evolutionResume:[entry(36, '2026-04-13T00:10:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], 'Ingreso de enfermería de prueba: paciente ficticio orientado.')]},
   {evolutionResume:[
-    entry(51, '2026-04-15T13:00:00', 'Enfermera(o)', ['Elena', 'Ejemplo'],
+    entry(51, '2026-04-15T11:00:00', 'Enfermera(o)', ['Elena', 'Ejemplo'],
       assessment(0, 15, '2026-04-14', 'Piel íntegra en la simulación.')),
-    entry(52, '2026-04-15T11:45:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], assessment(1, 7, '2026-04-15')),
-    entry(53, '2026-04-15T10:15:00', 'Enfermera(o)', ['Marta', 'Ejemplo'],
+    entry(52, '2026-04-15T09:45:00', 'Enfermera(o)', ['Elena', 'Ejemplo'], assessment(1, 7, '2026-04-15')),
+    entry(53, '2026-04-15T08:15:00', 'Enfermera(o)', ['Marta', 'Ejemplo'],
       assessment(0, 16, '2026-04-14').replace('Fecha: 14-04-2026', 'Fecha: 14-04-2026\nHora: 08:00'), {ARCHIVED:true}),
-    entry(54, '2026-04-15T12:10:00', 'Médico', ['Tomás', 'Ejemplo'],
+    entry(54, '2026-04-15T10:10:00', 'Médico', ['Tomás', 'Ejemplo'],
       '<p>Texto de la nota médica con escala.</p>' + adultFalls.split('\n').map(line => '<p>' + line + '</p>').join('')),
-    entry(55, '2026-04-15T11:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], pediatricFalls),
-    entry(56, '2026-04-15T11:05:00', 'Médico', ['Tomás', 'Ejemplo'],
+    entry(55, '2026-04-15T09:00:00', 'Enfermera(o)', ['Marta', 'Ejemplo'], pediatricFalls),
+    entry(56, '2026-04-15T09:05:00', 'Médico', ['Tomás', 'Ejemplo'],
       '#Escala-Caídas-en-adultos\nFecha: 13-04-2026\nPuntaje: 14 / 30\nRiesgo de caídas: Alto'),
   ]},
 ];
@@ -282,7 +282,7 @@ try {
     ['41', '15-04-2026', '09:12', 'Médico', 'Tomás Ejemplo'], ['40', '15-04-2026', '07:40', 'Enfermera(o)', 'Elena Ejemplo'],
     ['39', '14-04-2026', '16:05', 'Kinesiólogo(a)', 'Rosa Ejemplo'], ['38', '14-04-2026', '08:30', 'Médico', 'Tomás Ejemplo'],
     ['37', '14-04-2026', '08:10', 'Enfermera(o)', 'Elena Ejemplo'], ['36', '13-04-2026', '00:10', 'Enfermera(o)', 'Marta Ejemplo'],
-  ], 'El historial se lee de la más reciente a la más antigua, con la hora continental convertida a la de Rapa Nui');
+  ], 'El historial se lee de la más reciente a la más antigua, conservando la hora local de Rapa Nui sin desfase de -2 h (DEC-072)');
   await mountFicha(page, assets, {notes});
   for (let turn = 0; turn < 4; turn++) { await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh'))); await settle(page); }
 

@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.366
+
+- **Horario exacto de Rapa Nui en todas las evoluciones y primera evolución sin duplicar** (`ficha/ficha-evolution-notes.js`, `ficha/hhr-ficha-evolution-stack.js`, `ficha/hhr-ficha-evolution-reader.js`, `DEC-072`):
+  - Corrige el desfase de **−2 horas** que afectaba todas las evoluciones (médicas, de enfermería y del resto de profesiones, tanto en la pila del Resumen como en el lector «Ver evoluciones»): las marcas sin offset (`OBE_PUBLISH_DATETIME` / `publishDatetime`) que entrega el historial de Eloísa ya vienen en hora local de Rapa Nui (`Pacific/Easter`) y ahora se leen sin restar 2 horas (incluidas las de madrugada entre `00:00` y `01:59`, que antes retrocedían al día anterior), mientras las marcas con offset explícito (`Z` o `±HH:MM`) siguen convirtiéndose con `Intl`.
+  - Elimina la repetición de la primera evolución en la tarjeta **Evolución** (en ficha médica y en Gestión de cuidados / Valoración): al coincidir la hora con la cabecera nativa de Eloísa y blindar el emparejamiento frente a nombres completos (`HCP_LEGAL`) vs. abreviados, cruce de minuto (±1 min), entidades HTML, rótulos `Evolución:`/`Valoración:` y vistas truncadas con «Leer más», la nota actual se muestra una sola vez al inicio en el formato unificado.
+
 ## 0.48.365
 
 - **Signos vitales sin solapamiento de «· Exámenes», Examen Físico Enfermera y Balance Hídrico en estilo Compacto** (`ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-table-axes.css`, `DEC-071`):

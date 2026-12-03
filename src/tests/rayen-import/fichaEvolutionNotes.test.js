@@ -5,15 +5,17 @@ Function(readExtensionAsset('ficha/ficha-evolution-notes.js'))();
 const { create, project, windows } = globalThis.HhrFichaEvolutionNotes;
 
 const history = [
-  { publishDatetime: '2026-11-26T11:12:00', evolutionResume: [
-    { id: 5, OBE_NOTES: 'Nota médica ficticia', OBE_PUBLISH_DATETIME: '2026-11-26T11:12:35', HCPR_NAME: 'Médico', HCP_FGN: 'Tomás', HCP_FFN: 'Ejemplo' },
+  { publishDatetime: '2026-11-26T09:12:00', evolutionResume: [
+    { id: 5, OBE_NOTES: 'Nota médica ficticia', OBE_PUBLISH_DATETIME: '2026-11-26T09:12:35', HCPR_NAME: 'Médico', HCP_FGN: 'Tomás', HCP_FFN: 'Ejemplo' },
   ] },
   { publishDatetime: '2026-07-01T10:00:00', evolutionResume: [
     { id: 6, OBE_NOTES: 'Nota de invierno', OBE_PUBLISH_DATETIME: '2026-07-01T10:00:00', HCPR_NAME: 'Enfermera(o)', HCP_LEGAL: 'Elena Ejemplo', OBE_AMENDED: true },
-    { id: 5, OBE_NOTES: 'Nota médica ficticia', OBE_PUBLISH_DATETIME: '2026-11-26T11:12:35' },
+    { id: 5, OBE_NOTES: 'Nota médica ficticia', OBE_PUBLISH_DATETIME: '2026-11-26T09:12:35' },
   ] },
   { evolutionResume: [
-    { id: 7, OBE_NOTES: 'Con desfase', OBE_PUBLISH_DATETIME: '2026-11-26T15:00:00Z', HCPR_NAME: 'Kinesiólogo(a)', IS_CROSSED_OUT: 1 },
+    { id: 7, OBE_NOTES: 'Con desfase UTC', OBE_PUBLISH_DATETIME: '2026-11-26T15:00:00Z', HCPR_NAME: 'Kinesiólogo(a)', IS_CROSSED_OUT: 1 },
+    { id: 10, OBE_NOTES: 'Con desfase continental', OBE_PUBLISH_DATETIME: '2026-11-26T10:40:00-03:00', HCPR_NAME: 'Médico', HCP_FGN: 'Tomás', HCP_FFN: 'Ejemplo' },
+    { id: 11, OBE_NOTES: 'Madrugada local', OBE_PUBLISH_DATETIME: '2026-11-26T00:35:00', HCPR_NAME: 'Enfermera(o)', HCP_FGN: 'Marta', HCP_FFN: 'Ejemplo' },
     { id: 8, OBE_NOTES: '   ' },
     { id: 9, OBE_NOTES: 'Sin hora legible', OBE_PUBLISH_DATETIME: 'ayer' },
   ] },
@@ -22,11 +24,13 @@ const history = [
 ];
 
 describe('lectura de evoluciones para la tarjeta Evolución', () => {
-  it('convierte la hora continental a la de Rapa Nui con Intl, en verano y en invierno, y ordena de la más reciente a la más antigua', () => {
+  it('conserva la hora local de Rapa Nui en marcas sin desfase (verano, invierno y madrugada), convierte marcas con offset vía Intl y ordena descendente (DEC-072)', () => {
     expect(project(history).map(note => [note.id, note.day, note.time, note.role, note.author])).toEqual([
       ['7', '26-11-2026', '10:00', 'Kinesiólogo(a)', ''],
       ['5', '26-11-2026', '09:12', 'Médico', 'Tomás Ejemplo'],
-      ['6', '01-07-2026', '08:00', 'Enfermera(o)', 'Elena Ejemplo'],
+      ['10', '26-11-2026', '08:40', 'Médico', 'Tomás Ejemplo'],
+      ['11', '26-11-2026', '00:35', 'Enfermera(o)', 'Marta Ejemplo'],
+      ['6', '01-07-2026', '10:00', 'Enfermera(o)', 'Elena Ejemplo'],
       ['9', '', '', '', ''],
     ]);
   });
@@ -72,7 +76,7 @@ describe('lectura de evoluciones para la tarjeta Evolución', () => {
     const open = reader();
     const answer = await open.handle({ encId: '77', lookbackDays: 60 }, sender('77'));
     expect(answer).toMatchObject({ ok: true, encId: '77', days: 60, older: 365 });
-    expect(answer.notes).toHaveLength(4);
+    expect(answer.notes).toHaveLength(6);
     expect(JSON.stringify(answer)).not.toContain('ficticio');
     expect(open.readJson).toHaveBeenCalledWith(expect.objectContaining({
       path: '/api/encounter/77/getPatientEncounterHistoryReportServer/false/0/0/-60', info: { token: 'ficticio' },

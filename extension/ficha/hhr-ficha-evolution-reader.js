@@ -13,16 +13,19 @@
   // Eloísa may keep a note with the marks of its editor. Only those marks are removed: a «<» the
   // author wrote, as in «PAM <65», is text and stays.
   const MARKUP = /<\/?(?:p|div|span|br|strong|b|em|i|u|ul|ol|li|h[1-6]|font|table|tbody|tr|td)(?:\s[^<>]*)?\/?>/gi;
-  const ENTITIES = { '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+  const ENTITIES = {
+    '&nbsp;': ' ', '&#160;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&apos;': "'",
+  };
   const readable = note => String(note || '')
     .replace(/<br(?:\s[^<>]*)?\/?>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n').replace(MARKUP, '')
-    .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, entity => ENTITIES[entity])
+    .replace(/&(?:nbsp|#160|amp|lt|gt|quot|#39|#x27|apos);/gi, entity => ENTITIES[entity.toLowerCase()] ?? entity)
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const comparable = text => readable(text).normalize('NFC').replace(/\s+/g, ' ').trim();
   function previewOf(node) {
     const rendered = comparable(node.innerHTML), plain = comparable(node.textContent);
     const ellipsis = /(?:\.{3}|…)$/;
-    const prefix = ellipsis.test(rendered) ? rendered.replace(ellipsis, '').trimEnd() : '';
+    const cutText = ellipsis.test(rendered) ? rendered : ellipsis.test(plain) ? plain : '';
+    const prefix = cutText ? cutText.replace(ellipsis, '').trimEnd() : '';
     return { rendered, plain, prefix: prefix.length >= 30 ? prefix : '' };
   }
   const roleOf = note => note.role || 'Sin profesión';

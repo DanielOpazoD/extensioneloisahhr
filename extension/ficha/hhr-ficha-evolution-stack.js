@@ -7,6 +7,9 @@
   const MEDICAL = /^m[eé]dic/i, NURSING = /enfermer/i;
   const roleWord = role => MEDICAL.test(role) ? 'Médico' : NURSING.test(role) ? 'Enfermería' : String(role || '').replace(/\([oa]\)/gi, '').trim();
   const plain = globalThis.HhrSharedUtils.plain;
+  const shortName = raw => globalThis.HhrFichaProfessionalName?.short(raw) ?? String(raw || '').trim().replace(/\s+/g, ' ');
+  const EXACT_DAY = /^(\d{2}-\d{2}-\d{4})\b/;
+  const CLOCK_MINUTE = /^(\d{2}):(\d{2})$/;
 
   /** Keep the current note first, then the latest from the other profession and the earlier notes. */
   function choose(notes, { nursing, primary = null }) {
@@ -20,20 +23,74 @@
   function shownOf(byline) {
     const label = byline?.getAttribute('data-hhr-update-label') || '';
     const [day, time, ...names] = label.split(' · ');
-    return names.length && /^\d{1,2}:\d{2}$/.test(time) ? { day, time:time.padStart(5, '0'), author:names.join(' · ') } : null;
+    if (!names.length || !/^\d{1,2}:\d{2}$/.test(time)) return null;
+    const titleDay = EXACT_DAY.exec(byline?.getAttribute('title') || '')?.[1] || '';
+    const exactDay = EXACT_DAY.test(day) ? day : titleDay;
+    return { day, exactDay, time: time.padStart(5, '0'), author: names.join(' · ') };
+  }
+
+  function sameAuthor(noteAuthor, shownAuthor) {
+    const a = plain(noteAuthor), b = plain(shownAuthor);
+    if (!a || !b) return false;
+    if (a === b || plain(shortName(noteAuthor)) === b) return true;
+    const at = a.split(' '), bt = b.split(' ');
+    return at.length > bt.length && bt.length >= 2 && at[0] === bt[0] &&
+      at.slice(-bt.length + 1).join(' ') === bt.slice(1).join(' ');
+  }
+
+  function minuteStamp(day, time) {
+    const dm = EXACT_DAY.exec(day || ''), tm = CLOCK_MINUTE.exec(time || '');
+    if (!dm || !tm) return null;
+    const [dd, mm, yyyy] = dm[1].split('-').map(Number);
+    return Math.floor(Date.UTC(yyyy, mm - 1, dd, Number(tm[1]), Number(tm[2])) / 60_000);
+  }
+
+  function resolvedDay(shown, labels) {
+    if (shown.exactDay) return shown.exactDay;
+    for (const [day, word] of labels) {
+      if (word.toLowerCase() === shown.day) return day;
+    }
+    return '';
+  }
+
+  function sameDay(note, shown, labels) {
+    return Boolean(note.day) && (
+      note.day === shown.day ||
+      (shown.exactDay && note.day === shown.exactDay) ||
+      labels.get(note.day)?.toLowerCase() === shown.day
+    );
+  }
+
+  function withinOneMinute(note, shown, labels) {
+    const noteMin = minuteStamp(note.day, note.time);
+    const shownMin = minuteStamp(resolvedDay(shown, labels), shown.time);
+    return noteMin !== null && shownMin !== null && Math.abs(noteMin - shownMin) <= 1;
+  }
+
+  function hasCutControl(preview) {
+    const host = preview.parentElement;
+    if (!host) return false;
+    if (host.querySelector('[data-hhr-note-disclosure="more"]')) return true;
+    return [...host.querySelectorAll('button')].some(btn => /^(?:leer|ver)\s+m[aá]s$/i.test(btn.textContent.trim()));
   }
 
   function currentNote(preview, byline, notes) {
     if (!preview) return null;
     const { rendered, plain: literal, prefix } = reader.previewOf(preview);
     const full = notes.filter(note => note.comparable === rendered || note.comparable === literal);
-    const cut = preview.parentElement.querySelector('[data-hhr-note-disclosure="more"]');
-    const candidates = full.length || !cut || !prefix ? full : notes.filter(note => note.comparable.startsWith(prefix));
+    const candidates = full.length || !prefix || !hasCutControl(preview)
+      ? full
+      : notes.filter(note => note.comparable.startsWith(prefix));
     // Eloísa can reuse the same wording in separate notes. Use its visible signature when available.
     const shown = shownOf(byline);
-    const matches = shown ? candidates.filter(note => note.time === shown.time && plain(note.author) === plain(shown.author) &&
-      (note.day === shown.day || reader.dayLabels().get(note.day)?.toLowerCase() === shown.day)) : candidates;
-    return matches.length === 1 ? matches[0] : null;
+    if (!shown) return candidates.length === 1 ? candidates[0] : null;
+    const labels = reader.dayLabels();
+    const byAuthor = candidates.filter(note => sameAuthor(note.author, shown.author));
+    const exact = byAuthor.filter(note => note.time === shown.time && sameDay(note, shown, labels));
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) return null;
+    const near = byAuthor.filter(note => withinOneMinute(note, shown, labels));
+    return near.length === 1 ? near[0] : null;
   }
 
   function noteRow(note) {
@@ -134,7 +191,9 @@
         marks.set(caption ? caption.parentElement : preview, duplicate, '');
         marks.set(byline, duplicate, '');
         const label = content.querySelector(':scope > p.MuiTypography-root:first-child');
-        if (label !== preview && /^evoluci[oó]n:?$/i.test(label?.textContent.trim() || '')) marks.set(label, duplicate, '');
+        if (label !== preview && /^(?:evoluci[oó]n|valoraci[oó]n):?$/i.test(label?.textContent.trim() || '')) {
+          marks.set(label, duplicate, '');
+        }
       }
       marks.end();
     }
