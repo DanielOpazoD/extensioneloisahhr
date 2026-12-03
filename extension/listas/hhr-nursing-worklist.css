@@ -252,4 +252,129 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
     border-block-start:7px solid #f1f5f3;
     box-shadow:inset 0 1px #becfc8;
   }
+
+  /* Native worklist dialogs (CUDYR in Gestión de cuidados) match Compacto's 8 px bordered surface (DEC-069). */
+  html[data-hhr-worklist-page] .MuiDialog-root > .MuiBackdrop-root {
+    background-color:rgb(17 38 34 / 32%);
+  }
+
+  html[data-hhr-worklist-page] :is(.MuiDialog-paper[role="dialog"], [role="dialog"][aria-label="CUDYR"]):not(
+    #hhr-prescription-print-modal,
+    .hhr-nursing-handoff-dialog,
+    .hhr-checklist-dialog,
+    [data-hhr-daily-births-dialog],
+    [data-hhr-templates-ui]
+  ) {
+    box-sizing:border-box;
+    border:1px solid var(--hhr-ficha-line, #dce5e2);
+    border-radius:var(--hhr-ficha-radius, 8px);
+    background:var(--hhr-ficha-surface, #fff);
+    box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+    color:var(--hhr-ficha-ink, #212121);
+    font-family:var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+    .MuiDialogTitle-root {
+      margin:0; padding:10px var(--hhr-ficha-inset, 16px);
+      background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-ink, #212121);
+      border-block-end:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-title, .9375rem)/1.3
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+    }
+    .MuiDialogContent-root {
+      padding:12px var(--hhr-ficha-inset, 16px);
+      background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-ink, #212121);
+      font:400 var(--hhr-ficha-text-body, .8125rem)/1.45
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+      overscroll-behavior-block:contain;
+    }
+    .MuiDialogActions-root {
+      padding:var(--hhr-ficha-form-footer-pad, 9px) var(--hhr-ficha-inset, 16px) 10px;
+      gap:8px; border-block-start:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
+      background:var(--hhr-ficha-surface, #fff);
+    }
+    .MuiFormControlLabel-root { margin:0; gap:4px; align-items:center; }
+    .MuiFormControlLabel-label {
+      color:var(--hhr-ficha-ink, #212121);
+      font:400 var(--hhr-ficha-text-body, .8125rem)/1.35
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+    }
+    .MuiFormLabel-root:not(.MuiInputLabel-root) {
+      color:var(--hhr-ficha-ink-soft, #4a4a4a);
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.35
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+    }
+    :is(.MuiCheckbox-root, .MuiRadio-root) {
+      padding:4px; color:var(--hhr-ficha-ink-soft, #4a4a4a); accent-color:var(--hhr-ficha-action, #285f59);
+      &.Mui-checked { color:var(--hhr-ficha-action, #285f59); }
+      svg { inline-size:18px; block-size:18px; }
+    }
+    .MuiInputBase-root {
+      min-block-size:var(--hhr-ficha-form-control, 32px);
+      border-radius:var(--hhr-ficha-button-radius, 6px);
+      font:400 var(--hhr-ficha-text-body, .8125rem)/1.4
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+      color:var(--hhr-ficha-ink, #212121);
+    }
+    :is(.MuiInputBase-input, .MuiSelect-select):not(textarea) {
+      box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:6px;
+    }
+    .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line, #c4d8d1); }
+    .MuiChip-root {
+      display:inline-flex; align-items:center; inline-size:fit-content;
+      box-sizing:border-box; block-size:auto; min-block-size:var(--hhr-ficha-tag-height, 18px);
+      border-radius:var(--hhr-ficha-radius-small, 4px);
+      background:var(--hhr-ficha-band, #f2f6f4); color:var(--hhr-ficha-ink-soft, #4a4a4a);
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, .6875rem)/1.2
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+      > .MuiChip-label { padding-inline:var(--hhr-ficha-tag-inset, 6px); font:inherit; }
+    }
+    table {
+      inline-size:100%; border-collapse:collapse;
+      :is(th, td) {
+        padding:5px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
+        color:var(--hhr-ficha-ink, #212121); vertical-align:middle;
+        font:400 var(--hhr-ficha-text-body, .8125rem)/1.4
+          var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+      }
+      th {
+        border-block:1px solid var(--hhr-ficha-line, #dce5e2);
+        background:var(--hhr-ficha-band, #f2f6f4); color:var(--hhr-ficha-ink-soft, #4a4a4a);
+        font-size:var(--hhr-ficha-text-meta, .75rem);
+        font-weight:var(--hhr-ficha-weight-strong, 600);
+      }
+      tbody tr:last-child > td { border-block-end:0; }
+    }
+    .MuiIconButton-root {
+      inline-size:var(--hhr-ficha-control, 28px); block-size:var(--hhr-ficha-control, 28px);
+      padding:0; border-radius:var(--hhr-ficha-button-radius, 6px);
+      color:var(--hhr-ficha-ink-soft, #4a4a4a); background:transparent;
+      svg { inline-size:var(--hhr-ficha-icon, 16px); block-size:var(--hhr-ficha-icon, 16px); }
+      &:hover:not(:disabled, .Mui-disabled) {
+        background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59);
+      }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
+    }
+    .MuiButton-root {
+      box-sizing:border-box; min-inline-size:0; min-block-size:var(--hhr-ficha-form-control, 32px);
+      padding-inline:12px; border-radius:var(--hhr-ficha-button-radius, 6px);
+      box-shadow:none; text-transform:none;
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-body, .8125rem)/1.35
+        var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
+    }
+    :is(.MuiButton-contained, .MuiButton-outlined) {
+      border:1px solid var(--hhr-ficha-button-line, #c4d8d1);
+      background:transparent; color:var(--hhr-ficha-action, #285f59);
+      &:hover:not(:disabled, .Mui-disabled) {
+        background:var(--hhr-ficha-action-hover, #e8f2ef); border-color:#9dbfb5;
+      }
+      &:is(:disabled, .Mui-disabled) {
+        border-color:var(--hhr-ficha-line-soft, #e1e9e6); color:var(--hhr-ficha-disabled, #98a39f);
+      }
+    }
+    .MuiButton-text {
+      color:var(--hhr-ficha-action, #285f59); background:transparent;
+      &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+      &:is(:disabled, .Mui-disabled) { color:var(--hhr-ficha-disabled, #98a39f); }
+    }
+  }
 }

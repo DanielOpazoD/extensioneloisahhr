@@ -35,8 +35,8 @@ Estados: **transformada** (la vista tiene un lector y su presentación propia), 
 | Resumen, en la ficha médica y en la de Gestión de cuidados | Transformada (la ronda) | `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-round-layout.*`, `ficha/hhr-ficha-reading-*`; [capturas](visual/resumen-escritorio/README.md) |
 | Plan de tratamiento | Transformada; pide a Eloísa las horas que caben (7 a 14) o las elegidas en Ajustes | `ficha/hhr-ficha-care-plan.*`, `ficha/hhr-plan-hours.js`, `ficha/hhr-plan-page-size-main.js`; [capturas](visual/plan-tratamiento/README.md) |
 | Historial | Transformada, con navegador de fechas | `ficha/hhr-history-date-navigation.js`, `ficha/hhr-ficha-history.css`; [capturas](visual/historial/README.md) |
-| Alta: asistente de tres pasos | **Parcial**: solo CSS | `ficha/hhr-ficha-views.css` |
-| Antecedentes | **Sin tocar**: en la ficha leída no tenía contenido (CHANGELOG) | — |
+| Alta: asistente de tres pasos | Transformada: asistente, campos, tabla de Receta de Alta y cuadros de diálogo en Compacto | `ficha/hhr-ficha-discharge.*`, `ficha/hhr-ficha-views.css` |
+| Antecedentes | Transformada: tarjetas, tablas y controles en Compacto | `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-views.css` |
 | Barra verde | Parcial: el nombre abre la lista de pacientes y oculta el diagnóstico. Aislamiento y gestor documental sin cambio | `ficha/hhr-ficha-patient-switcher.*` |
 | Cambio de pestaña | Transformada (transición) | `ficha/hhr-ficha-transitions.*` |
 | Pautas (Braden, Braden Q, caídas adulto y pediátrica) | Datos: el Centro HHR las calcula, guarda su historial y programa la reevaluación; se escriben en Eloísa como texto | `clinico/clinical-score-*.js` |

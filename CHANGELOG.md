@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.362
+
+- **Compactación de las tablas de «Receta de Alta»** (`ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `DEC-068`):
+  - Alinea las tablas internas de `Fármacos`, `Producto no farmacológico` e `Indicaciones libres` dentro de Alta al ritmo visual de `Fármacos` del Resumen: traduce el encabezado «Indication» a **«Indicación»**, reemplaza el triángulo grande de «Tiempo» por cifras tabulares compactas (`0 d`, `1 d`), normaliza la etiqueta `Alta` (y `ATB`/`SOS`) a `18 px` / `4 px` / `11 px` en línea junto al medicamento, expande o muestra «LEER MÁS» en minúsculas discretas (`Leer más`) y estiliza los títulos y botones de fila.
+- **Vista dedicada para «Antecedentes» y modal «CUDYR» en listas** (`ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-views.css`, `listas/hhr-nursing-worklist.css`, `DEC-069`):
+  - Registra la pestaña `encounter-event-tab-antecedents` como `main[data-hhr-ficha-view="antecedents"]` con tarjetas sin sombra y borde de `1 px`, títulos `15 px / 600`, tablas compactas de `13 px`, etiquetas `18 px` y controles de `26/28 px`.
+  - Aplica la geometría minimalista de Compacto (`8 px`, borde `1 px`, sombra flotante estándar, telón al `32 %`, controles de `28/32 px`) al modal nativo «CUDYR» y demás diálogos nativos abiertos desde las listas de trabajo (Gestión de cuidados y lista médica), preservando intacto el alto de las filas de la lista y la reversibilidad total en **«Eloísa original»**.
+
 ## 0.48.361
 
 - **Unificación minimalista de todos los cuadros emergentes propios de la extensión** (`centro/hhr-center-styles.js`, `centro/hhr-center-primitives.js`, `clinico/clinical-checklist.css`, `entrega-enfermeria/nursing-handoff-dialog.css`, `entrega-enfermeria/nursing-handoff-editor.css`, `ficha/hhr-ficha-reminders.css`, `plantillas/hhr-nurse-templates-styles.js`, `ficha/hhr-ficha-evolution-authors.css`, `ficha/hhr-ficha-patient-switcher.css`, `listas/hhr-nursing-worklist.css`, `DEC-067`):
