@@ -204,6 +204,7 @@
         const chipText = words(chip);
         const kind = /^alta$/i.test(chipText) ? 'alta'
           : /^(?:antimic\.?|antimicrobiano)$/i.test(chipText) ? 'atb'
+          : /^extern[oa]$/i.test(chipText) ? 'external'
           : /^sos$/i.test(chipText) ? 'sos' : 'quiet';
         marks.set(chip, 'data-hhr-discharge-chip', kind);
         const chipStack = chip.parentElement;

@@ -42,7 +42,9 @@
     // Only the read-only note, followed by its own row of icon buttons.
     // Leave unfamiliar structures and in-place editors in their native layout.
     // The stack of earlier notes the view puts after the content (ficha/hhr-ficha-evolution-stack.js) is not Eloísa's.
-    const own = card?.matches('.MuiCard-root') ? [...card.children].filter(el => !el.matches('[data-hhr-evo-stack]')) : [];
+    const own = card?.matches('.MuiCard-root')
+      ? [...card.children].filter(el => !el.matches('[data-hhr-evo-stack],[data-hhr-evo-native-head]'))
+      : [];
     if (own.length !== 2 || !own[0].matches('.MuiCardHeader-root') || !own[1].matches('.MuiCardContent-root')) return false;
     const iconButton = el => el.matches('button') && text(el).length <= 1;
     const headButtons = own[0].querySelectorAll('.MuiCardHeader-action button:not(.hhr-evo-entry)');

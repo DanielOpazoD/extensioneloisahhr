@@ -76,7 +76,7 @@ export const summaryMedications = [
   [9, 'Preparación de prueba D 2 g', [], '1 cápsula cada 24 horas en ayunas por 30 días - oral', 'Registrar la tolerancia de prueba.'],
   [7, 'Preparación de prueba E 500 mg comprimido recubierto', [], '1 comprimido cada 12 horas por 14 días - oral, con agua', 'Suspender si el caso lo indica.'],
   [7, 'Preparación de prueba F1', ['SOS'], '1 comprimido cada 6 horas si lo requiere - oral, máximo 4', 'Avisar al equipo de la simulación.'],
-  [5, 'Preparación de prueba G 100 mcg aero', [], '2 inhalaciones cada 6 horas con aerocámara - inhalatoria', 'Enjuagar después de usar.'],
+  [5, 'Preparación de prueba G 100 mcg aero', ['Externo'], '2 inhalaciones cada 6 horas con aerocámara - inhalatoria', 'Enjuagar después de usar.'],
   [5, 'Preparación de prueba H 10 mg/mL1', [], '10 gotas cada 8 horas - oral', ''],
   [4, 'Preparación de prueba I 25 mg compr', [], '1 comprimido cada 24 horas por la noche durante 10 días - oral', 'Controlar el registro ficticio antes de la dosis de la noche.'],
   [4, 'Preparación de prueba J 2 mg compri', [], '1 comprimido cada 12 horas - sublingual', 'Mantener bajo la lengua hasta disolver, sin tragar agua.'],

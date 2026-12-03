@@ -122,6 +122,8 @@ export async function captureAdmissionRound(page, directory, width, verify) {
       captions:tools.map(tool => getComputedStyle(tool,'::after').content),
       inside:box(tools.at(-1)).right <= box(card).right + 1,
       heading:box(card.querySelector('.MuiCardHeader-title')), byline:box(card.querySelector('[data-hhr-update-label]')),
+      nativeHead:(head => head && {box:box(head), day:head.querySelector('.hhr-evo-day')?.textContent,
+        role:head.querySelector('strong')?.textContent, meta:head.querySelector('header > span')?.textContent})(card.querySelector('[data-hhr-evo-native-head]')),
       tucked:['Enmendar','Ver enmendados'].map(name => card.querySelector(`button:has(> svg[aria-label="${name}"])`).getClientRects().length),
     };
   });
@@ -131,8 +133,9 @@ export async function captureAdmissionRound(page, directory, width, verify) {
   assert.deepEqual(toolbar.captions.slice(1), ['none','none'], 'Las pautas y el menú son un icono cada uno: solo lo que abre una lectura lleva una palabra');
   // Amend and the amended ones are items of Eloísa's ⋮ (owner, 28-11-2026).
   assert.deepEqual(toolbar.tucked, [0, 0], 'Enmendar y Ver enmendados van en el menú ⋮, no en la tarjeta');
-  assert.ok(toolbar.byline.top < toolbar.heading.bottom && toolbar.byline.left >= toolbar.heading.right,
-    'La fecha y el profesional siguen al título en su misma línea');
+  assert.ok(toolbar.byline.width === 0 && toolbar.nativeHead && toolbar.nativeHead.box.top >= toolbar.heading.bottom - 1 &&
+    toolbar.nativeHead.day && toolbar.nativeHead.role === 'Médico' && /\d{2}:\d{2} · /.test(toolbar.nativeHead.meta),
+  'El título muestra solo «Evolución» y la fecha, hora y autoría de la primera evolución usan el formato unificado (DEC-073)');
   const focusStart = page.getByRole('button',{name:'Ver evoluciones',exact:true});
   await focusStart.focus();
   const noteOwnsFocusedScroller = () => noteText.evaluate(text => {

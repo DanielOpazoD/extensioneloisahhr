@@ -356,7 +356,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
 }
 
 @media screen {
-  :is([data-hhr-evo-stack],.hhr-evo-reader-feed) > .hhr-evo-day {
+  :is([data-hhr-evo-stack],[data-hhr-evo-native-head],.hhr-evo-reader-feed) > .hhr-evo-day {
     margin:6px 0 0; padding:8px 0 2px; border-block-start:1px solid var(--hhr-ficha-line);
     color:var(--hhr-ficha-ink-soft); font:600 .75rem/1.4 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
     &:first-child { margin:0; padding-block-start:4px; border:0; }

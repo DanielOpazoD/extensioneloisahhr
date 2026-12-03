@@ -211,3 +211,18 @@ it('resalta los días de tratamiento solo en antimicrobianos con 7 o más días 
   reader.clear();
   expect(main.querySelector('[data-hhr-atb-days]')).toBeNull();
 });
+
+it('compacta la etiqueta Externo en Fármacos tanto en MuiChip como en MuiBox y limpia al salir (DEC-073)', () => {
+  document.body.innerHTML = '<main><section id="medicationEntrySection"><h3>Fármacos</h3><table><thead><tr><th>Tiempo</th><th>Indication</th></tr></thead><tbody>' +
+    '<tr><td>1</td><td><div class="MuiStack-root"><span class="MuiTypography-root">Fármaco A</span><div class="MuiStack-root"><div class="MuiChip-root"><span class="MuiChip-label">Externo</span></div></div></div></td></tr>' +
+    '<tr><td>1</td><td><div class="MuiStack-root"><span class="MuiTypography-root">Fármaco B</span><div class="MuiBox-root"><span class="MuiTypography-root">Externo</span></div></div></td></tr>' +
+    '</tbody></table></section></main>';
+  const reader = globalThis.HhrFichaReadingSurfaces.create();
+  const main = document.querySelector('main');
+  reader.refresh(main, true);
+  const externals = [...main.querySelectorAll('[data-hhr-reading="order-marker-external"]')];
+  expect(externals.map(el => el.textContent.trim())).toEqual(['Externo', 'Externo']);
+  expect(main.querySelectorAll('[data-hhr-reading="order-marker-stack"],[data-hhr-reading="order-marker-inline"]')).toHaveLength(2);
+  reader.clear();
+  expect(main.querySelector('[data-hhr-reading="order-marker-external"]')).toBeNull();
+});

@@ -996,6 +996,25 @@ async function verifyShapes(browser, assets, directory) {
     prolongedSurface: 'rgb(255, 244, 224)',
     prolongedInk: 'rgb(112, 66, 0)',
   }, 'Micro-jerarquía de stewardship en Fármacos: ATB teal vs SOS neutro y realce en antimicrobiano >= 7 d (DEC-064)');
+  const externalChip = await page.locator('[data-hhr-reading="order-marker-external"]').evaluate(el => {
+    const look = getComputedStyle(el);
+    return {
+      text: el.textContent.trim(),
+      height: Math.round(el.getBoundingClientRect().height),
+      font: look.fontSize + '/' + look.fontWeight,
+      radius: look.borderTopLeftRadius.split(' ')[0],
+      surface: look.backgroundColor,
+      ink: look.color,
+    };
+  });
+  assert.deepEqual(externalChip, {
+    text: 'Externo',
+    height: 18,
+    font: '11px/600',
+    radius: '4px',
+    surface: 'rgb(237, 243, 249)',
+    ink: 'rgb(74, 74, 74)',
+  }, 'La etiqueta Externo en Fármacos usa tamaño compacto minimalista de 18 px (DEC-073)');
   await page.screenshot({path:path.join(directory, '1440-resumen-compacto.png'), animations:'disabled'});
   const procedureCells = page.locator('#procedureEntrySection table').first().locator('tbody > tr').first().locator('td');
   const alignment = await procedureCells.evaluateAll(cells => cells.map(cell => getComputedStyle(cell).verticalAlign));

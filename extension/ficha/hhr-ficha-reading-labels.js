@@ -11,8 +11,21 @@
   function readStamp(text) {
     const parts = stampPattern.exec(text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''));
     if (!parts) return null;
-    return { date:parts[1], time:parts[2].padStart(5, '0'), author:shortName(parts[3].replace(role, '')) };
+    const roleMatch = role.exec(parts[3]);
+    return {
+      date: parts[1],
+      time: parts[2].padStart(5, '0'),
+      role: roleMatch ? roleMatch[0].trim() : '',
+      author: shortName(parts[3].replace(role, '')),
+    };
   }
+  const evoRoleLabel = (rawRole, nursing) => {
+    const clean = String(rawRole || '').replace(/\([oa]\)/gi, '').trim();
+    if (/^m[eé]dic|^dra?\.$/i.test(clean)) return 'Médico';
+    if (/enfermer/i.test(clean)) return 'Enfermería';
+    if (clean) return clean[0].toLocaleUpperCase('es') + clean.slice(1);
+    return nursing ? 'Enfermería' : 'Médico';
+  };
   // One way of saying when (owner, 29-11-2026): today and yesterday in a word, an older day in full. The hospital's
   // day is the one of Pacific/Easter. The exact date stays on hover.
   const hospitalDay = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' });
@@ -313,7 +326,11 @@
     // The alerts and handoffs this view opened, each with the text it had when it was opened. Without the
     // view, those still open are cut again, as Eloísa drew them.
     const opened = new Map();
-    let editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null;
+    let editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null, nativeEvoHead = null;
+    const clearNativeEvoHead = () => {
+      nativeEvoHead?.remove();
+      nativeEvoHead = null;
+    };
     // Its marks on Eloísa's nodes, given back as Eloísa had them when a pass no longer gives them (ficha/hhr-ficha-marks.js).
     const marks = globalThis.HhrFichaMarks.owner('reading-labels');
     let openedAt = performance.now(), seenFields = new WeakSet();
@@ -592,7 +609,50 @@
           el.parentElement.querySelector('form input'));
         const note = main.querySelector('#evolution > .MuiCardHeader-root .MuiCardHeader-subheader');
         const labelOf = el => marks.value(el, 'data-hhr-update-label');
-        if (daily && shown(note) && labelOf(daily) && labelOf(daily) === labelOf(note)) label(daily, 'data-hhr-update-repeat', 'note');
+        const { select } = globalThis.HhrEloisaMap;
+        const noteCard = main.querySelector(select.evolutionCard);
+        const noteTitle = noteCard?.querySelector(select.cardTitle);
+        const titleText = noteTitle?.textContent.trim() || '';
+        const noteContent = noteCard?.querySelector(':scope > .MuiCardContent-root');
+        const noteBody = noteCard && (noteCard.querySelector(select.evolutionCaption) || noteCard.querySelector(select.evolutionStandaloneText));
+        const noteEditing = Boolean(noteContent?.querySelector('form,input,textarea,[contenteditable],[role="textbox"]'));
+        const noteStamp = note && !note.querySelector('a,button,input,[tabindex]') ? readStamp(note.textContent) : null;
+        // Title reads «Evolución» alone; date, hour and author move above the first note in the stack format (DEC-073).
+        if (noteContent && noteBody && noteStamp && !noteEditing && /^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText)) {
+          label(note, 'data-hhr-evo-header-stamp', '');
+          if (!nativeEvoHead) {
+            nativeEvoHead = document.createElement('div');
+            nativeEvoHead.setAttribute('data-hhr-evo-native-head', '');
+            const dayEl = document.createElement('h3');
+            dayEl.className = 'hhr-evo-day';
+            const headEl = document.createElement('header');
+            headEl.append(document.createElement('strong'), document.createElement('span'));
+            nativeEvoHead.append(dayEl, headEl);
+          }
+          const exactDate = noteStamp.date.replace(/\//g, '-');
+          const relDay = dayWord(exactDate);
+          const dayHeading = relDay === 'hoy' ? 'Hoy · ' + exactDate : relDay === 'ayer' ? 'Ayer · ' + exactDate : exactDate;
+          const nursing = /^valoraci[oó]n$/i.test(titleText) || Boolean(globalThis.HhrEloisaMap?.isNursingFicha?.(location));
+          const roleText = evoRoleLabel(noteStamp.role, nursing);
+          const metaText = [noteStamp.time, noteStamp.author].filter(Boolean).join(' · ');
+          const dayEl = nativeEvoHead.firstElementChild;
+          const headEl = nativeEvoHead.lastElementChild;
+          const roleEl = headEl.firstElementChild;
+          const whenEl = headEl.lastElementChild;
+          if (dayEl.textContent !== dayHeading) dayEl.textContent = dayHeading;
+          if (roleEl.textContent !== roleText) roleEl.textContent = roleText;
+          if (whenEl.textContent !== metaText) whenEl.textContent = metaText;
+          const fullStamp = exactDate + ' ' + noteStamp.time;
+          if (whenEl.title !== fullStamp) whenEl.title = fullStamp;
+          if (nativeEvoHead.nextElementSibling !== noteContent) noteContent.before(nativeEvoHead);
+        } else {
+          clearNativeEvoHead();
+        }
+        const noteMovedVisible = Boolean(note && shown(noteCard) &&
+          (marks.value(note, 'data-hhr-evo-header-stamp') !== undefined || note.hasAttribute('data-hhr-evo-duplicate')));
+        if (daily && (shown(note) || noteMovedVisible) && labelOf(daily) && labelOf(daily) === labelOf(note)) {
+          label(daily, 'data-hhr-update-repeat', 'note');
+        }
         let above = null;
         for (const section of main.querySelectorAll('#medicationEntrySection,#freeIndicationEntrySection,#procedureOrderEntrySection')) {
           if (!shown(section)) continue;
@@ -613,14 +673,10 @@
         }
         // Gestión de cuidados titles the nurse's note «Valoración»; it reads «Evolución», as in the medical ficha
         // (owner, 29-11-2026). Only the card: Eloísa's word stays in the page for a screen reader.
-        const { select } = globalThis.HhrEloisaMap;
-        const noteCard = main.querySelector(select.evolutionCard);
-        const noteTitle = noteCard?.querySelector(select.cardTitle);
-        const titleText = noteTitle?.textContent.trim() || '';
         if (/^valoraci[oó]n$/i.test(titleText)) label(noteTitle, 'data-hhr-title-words', 'Evolución');
         const duplicateTitle = noteCard?.querySelector(select.evolutionLeadLabel);
         if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText) && duplicateTitle && !duplicateTitle.children.length &&
-            /^evoluci[oó]n\s*:?$/i.test(duplicateTitle.textContent.trim()) && noteCard.querySelector(select.evolutionCaption)) {
+            /^(?:evoluci[oó]n|valoraci[oó]n)\s*:?$/i.test(duplicateTitle.textContent.trim()) && noteCard.querySelector(select.evolutionCaption)) {
           label(duplicateTitle, 'data-hhr-evo-lead-label', '');
         }
         // The editor of an evolution (Evolución, or Valoración in Gestión de cuidados) reads at the size of the ficha.
@@ -659,6 +715,7 @@
         }
       }
       marks.end();
+      if (!main) clearNativeEvoHead();
       if (fold && fold.stack !== nextFold?.stack) { fold.clear(); fold = null; }
       if (nextFold) { fold ||= createFold(nextFold.stack); fold.refresh(nextFold.sentence); }
       for (const [row, editor] of editors) {

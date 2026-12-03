@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.367
+
+- **Etiqueta «Externo» minimalista, barra de extensión detrás del menú lateral y cabecera unificada de Evolución** (`ficha/hhr-ficha-order-details.js`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `centro/hhr-ui.js`, `ficha/hhr-ficha-daily-reports.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-evolution-stack.js`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-evolution-authors.js`, `ficha/hhr-ficha-evolution-authors.css`, `DEC-073`):
+  - Compacta la etiqueta **«Externo»** en **Fármacos** (y en **Receta de Alta**) al mismo formato minimalista de `18 px`, radio `4 px`, `11 px / 600` y tinte suave en línea junto al nombre del medicamento, tanto si Eloísa la dibuja como `MuiChip` o como `MuiBox`.
+  - Ajusta el `z-index` de la barra flotante de extensión (`1250 → 1150`) y del botón de informes del día (`1201 → 1151`) para mantenerse sobre el AppBar (`1100`) pero **detrás del menú lateral izquierdo** de Eloísa (`MuiDrawer`, `1200`), pasando a segundo plano bajo el telón oscuro al abrir la barra lateral.
+  - Deja únicamente **«Evolución»** en el título de la tarjeta (tanto en ficha médica como en Gestión de cuidados) y presenta siempre la fecha, hora y autoría de la primera evolución en el mismo formato unificado (`Hoy/Ayer · dd-mm-aaaa` + `Médico/Enfermería  HH:MM · Autor`) que el resto de las evoluciones, incluso antes de cargar la pila o cuando la nota actual no coincide con la ventana de 14 días.
+
 ## 0.48.366
 
 - **Horario exacto de Rapa Nui en todas las evoluciones y primera evolución sin duplicar** (`ficha/ficha-evolution-notes.js`, `ficha/hhr-ficha-evolution-stack.js`, `ficha/hhr-ficha-evolution-reader.js`, `DEC-072`):

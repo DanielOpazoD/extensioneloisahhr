@@ -119,6 +119,10 @@
             &:is([data-hhr-discharge-chip="alta"],[data-hhr-discharge-chip="atb"]) {
               background:var(--hhr-ficha-complete-band); color:var(--hhr-ficha-complete-ink);
             }
+            &[data-hhr-discharge-chip="external"] {
+              background:#edf3f9; color:var(--hhr-ficha-ink-soft);
+              border-color:color-mix(in srgb, #2b6cb0 30%, transparent);
+            }
             &[data-hhr-discharge-chip="atb"] > .MuiChip-label {
               display:block; font-size:0; line-height:0; text-box:normal;
               &::after {

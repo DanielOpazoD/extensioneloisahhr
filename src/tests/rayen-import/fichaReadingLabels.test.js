@@ -660,3 +660,45 @@ it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; le
   }
 });
 
+it('deja solo «Evolución» en el título y unifica fecha, hora y autoría de la primera evolución en médica y enfermería (DEC-073)', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-03T14:00:00Z'), toFake: ['Date'] });
+  const main = document.createElement('main');
+  const buildCard = (title, stampText) => '<section id="observationEntrySection"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">' + title + '</span>' +
+    '<span class="MuiCardHeader-subheader">' + stampText + '</span></div></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Nota clínica ficticia.</p></div></div></section>';
+  main.innerHTML = buildCard('Evolución', 'Última actualización: 02-12-2026, 17:19:10, Médico Tomás Ejemplo');
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    expect(main.querySelector('#evolution .MuiCardHeader-subheader').hasAttribute('data-hhr-evo-header-stamp')).toBe(true);
+    const head = main.querySelector('#evolution > [data-hhr-evo-native-head]');
+    expect(head?.nextElementSibling?.matches('.MuiCardContent-root')).toBe(true);
+    expect([
+      head.querySelector('.hhr-evo-day').textContent,
+      head.querySelector('strong').textContent,
+      head.querySelector('header > span').textContent,
+    ]).toEqual(['Ayer · 02-12-2026', 'Médico', '17:19 · Tomás Ejemplo']);
+
+    // En Gestión de cuidados («Valoración» → «Evolución») usa el mismo formato unificado con rol Enfermería.
+    main.innerHTML = buildCard('Valoración', 'Última actualización: 03-12-2026, 08:40:00, Enfermera(o) Elena Ejemplo');
+    labels.refresh(main);
+    expect(main.querySelector('#evolution .MuiCardHeader-title').getAttribute('data-hhr-title-words')).toBe('Evolución');
+    expect(main.querySelector('#evolution .MuiCardHeader-subheader').hasAttribute('data-hhr-evo-header-stamp')).toBe(true);
+    const nurseHead = main.querySelector('#evolution > [data-hhr-evo-native-head]');
+    expect([
+      nurseHead.querySelector('.hhr-evo-day').textContent,
+      nurseHead.querySelector('strong').textContent,
+      nurseHead.querySelector('header > span').textContent,
+    ]).toEqual(['Hoy · 03-12-2026', 'Enfermería', '08:40 · Elena Ejemplo']);
+
+    labels.clear();
+    expect(main.querySelector('[data-hhr-evo-native-head],[data-hhr-evo-header-stamp]')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+    vi.useRealTimers();
+  }
+});
+
