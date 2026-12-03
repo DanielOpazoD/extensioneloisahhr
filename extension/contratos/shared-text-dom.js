@@ -1,6 +1,7 @@
 /** Canonical text-folding and lightweight DOM helpers shared across extension worlds. */
 (function (root) {
   'use strict';
+  if (root.HhrSharedUtils) return;
 
   const DIACRITICS_RE = /[\u0300-\u036f]/g;
 

@@ -1,6 +1,7 @@
 /** Pure clinical URL, RUN, date/time, age, and author formatters shared across worlds. */
 (function (root) {
   'use strict';
+  if (root.HhrClinicalFormatters) return;
 
   var FICHA_ORIGIN = 'https://fichamedico.rayensalud.cl';
   var NURSE_ROUTE_RE = /^\/dashboard\/encounter-list-nurse\/(\d+)\/?$/;

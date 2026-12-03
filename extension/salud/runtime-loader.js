@@ -125,7 +125,9 @@
       var task = (async function () {
         try {
           if (bundle.css.length) await chromeApi.scripting.insertCSS({ target: target, files: bundle.css.slice() });
-          await chromeApi.scripting.executeScript({ target: target, world: 'ISOLATED', files: bundle.files.slice() });
+          var prereqs = Array.isArray(bundle.prereqs) ? bundle.prereqs : [];
+          var files = prereqs.length ? prereqs.concat(bundle.files) : bundle.files.slice();
+          await chromeApi.scripting.executeScript({ target: target, world: 'ISOLATED', files: files });
           return { ok: true, bundle: bundleName, count: bundle.files.length };
         } catch (error) {
           var msg = String((error && error.message) || error || '');
