@@ -207,23 +207,27 @@
       ) :is([data-hhr-round="care-row"],[data-hhr-round="care-card"]) {
         border-block-start-color:transparent; border-radius:0;
       }
-      :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
-        grid-column:1 / 9; border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius);
-      }
-      [data-hhr-round="empty-request"] { grid-column:9 / -1; }
-      [data-hhr-round="empty-request"][data-hhr-round-half="start"] { grid-column:9 / 11; }
-      [data-hhr-round="empty-request"][data-hhr-round-half="end"] { grid-column:11 / -1; }
-      [data-hhr-round="empty-request"]:not([data-hhr-round-half="start"]) { border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0; }
-      &:not([data-hhr-round-holds~="empty-request"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
-        grid-column:1 / -1; border-radius:var(--hhr-ficha-radius);
-      }
-      &:not([data-hhr-round-holds~="care"]) {
-        [data-hhr-round="empty-request"] { grid-column:1 / -1; border-radius:var(--hhr-ficha-radius); }
-        [data-hhr-round="empty-request"][data-hhr-round-half="start"] {
-          grid-column:1 / 7; border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius);
+      &:not([data-hhr-round-side]) {
+        :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+          grid-column:1 / 9; border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius);
         }
-        [data-hhr-round="empty-request"][data-hhr-round-half="end"] {
-          grid-column:7 / -1; border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+        [data-hhr-round="empty-request"] { grid-column:9 / -1; }
+        [data-hhr-round="empty-request"][data-hhr-round-half="start"] { grid-column:9 / 11; }
+        [data-hhr-round="empty-request"][data-hhr-round-half="end"] { grid-column:11 / -1; }
+        [data-hhr-round="empty-request"]:not([data-hhr-round-half="start"]) {
+          border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+        }
+        &:not([data-hhr-round-holds~="empty-request"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+          grid-column:1 / -1; border-radius:var(--hhr-ficha-radius);
+        }
+        &:not([data-hhr-round-holds~="care"]) {
+          [data-hhr-round="empty-request"] { grid-column:1 / -1; border-radius:var(--hhr-ficha-radius); }
+          [data-hhr-round="empty-request"][data-hhr-round-half="start"] {
+            grid-column:1 / 7; border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius);
+          }
+          [data-hhr-round="empty-request"][data-hhr-round-half="end"] {
+            grid-column:7 / -1; border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
+          }
         }
       }
       [data-hhr-round="empty-request"] [data-hhr-empty-request] > .MuiCard-root { border-radius:0 !important; }

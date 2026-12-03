@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.365
+
+- **Signos vitales sin solapamiento de «· Exámenes», Examen Físico Enfermera y Balance Hídrico en estilo Compacto** (`ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-table-axes.css`, `DEC-071`):
+  - Acota las reglas de media columna de solicitudes vacías a `:not([data-hhr-round-side])`, eliminando la colisión de especificidad que dibujaba el texto «· Exámenes» encima de `T° ax.` en **Signos vitales** cuando el paciente no tenía Reposo ni Régimen.
+  - Reconoce **Examen Físico Enfermera** (y **Examen físico** poblado, `data-hhr-reading="physical-exam"`) con tarjeta limpia de `1 px`, título en tipo oración (`15 px / 600`), encabezado `#edf3f0` alineado al eje de lectura del Resumen, `Fecha realización` discreta, columna `Acciones` compacta con iconos grises suaves y reversibilidad total en **«Eloísa original»**.
+  - Unifica **Balance hídrico** con registros al lenguaje minimalista de Compacto: tabla *full-bleed* sin marco gris interno ni sangría vacía, encabezados `#edf3f0` alineados a cada columna, cifras tabulares derechas en `Ingreso`/`Egreso`, controles de filtro de `30 px` con bordes suaves y banda inferior limpia (`#f2f6f4`) para `Total Ingresos y egresos` y `Balance Neto` en acento teal.
+
 ## 0.48.364
 
 - **Estado de carga y transiciones compartidas con barra verde continua entre ficha médica y Gestión de cuidados** (`ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`, `listas/hhr-worklist-print-column.js`, `listas/hhr-continuous-worklist-main.js`, `listas/hhr-nursing-worklist.js`, `listas/hhr-nursing-worklist.css`, `DEC-070`):

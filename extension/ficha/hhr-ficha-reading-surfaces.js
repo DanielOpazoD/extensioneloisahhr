@@ -128,6 +128,19 @@
     medicationEntrySection:'orders', freeIndicationEntrySection:'orders', procedureOrderEntrySection:'care-orders',
   };
   const label = el => el.textContent.trim().toLowerCase();
+  const isPhysicalExamHeading = name =>
+    /^examen\s+f[ií]sico(?:\s+(?:enfermera|de\s+enfermer[ií]a|segmentario))?$/i.test(name);
+  const isActionOnlyColumn = (rows, index) => rows.length > 0 && rows.every(row => {
+    const cell = row.cells[index];
+    if (!cell) return false;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (walker.currentNode.textContent.trim() && !walker.currentNode.parentElement.closest('button,a[href],[role=button]')) {
+        return false;
+      }
+    }
+    return Boolean(cell.querySelector('button,a[href],[role=button]'));
+  });
   function vitalLabel(el, compact) {
     const identify = globalThis.HhrFichaVitalStrip.identify;
     const children = [...el.children];
@@ -341,7 +354,9 @@
           if (title.closest('dialog,[role=dialog],table,nav')) continue;
           const name = label(title);
           if (compact) markStatus(title,name,next,requests,meta);
-          const kind = compact && name === 'órdenes de atención' ? 'care-orders' : names.get(name);
+          const kind = compact && name === 'órdenes de atención' ? 'care-orders'
+            : compact && isPhysicalExamHeading(name) ? 'physical-exam'
+            : names.get(name);
           if (!kind) continue;
           const card = cardForTitle(title,kind,main,compact);
           if (card) cards.set(card,kind);
@@ -351,6 +366,30 @@
         for (const [card,kind] of cards) {
           if (statusCards.some(el => el === card || (card.contains(el) && !card.querySelector('table')))) continue;
           next.set(card,kind);
+          if (kind === 'physical-exam') {
+            for (const table of card.querySelectorAll('table')) {
+              if (table.closest('dialog,[role=dialog],td') || table.tHead?.rows.length !== 1) continue;
+              const head = [...table.tHead.rows[0].cells];
+              const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]);
+              head.forEach((th, index) => {
+                const heading = label(th);
+                if (heading === 'acciones') {
+                  if (compact && !th.childElementCount && isActionOnlyColumn(bodyRows, index)) actions.add(th);
+                  next.set(th, 'narrow');
+                  for (const row of bodyRows) if (row.cells[index]) next.set(row.cells[index], 'narrow');
+                } else if (/^fecha(?:\s+realizaci[oó]n)?$/i.test(heading)) {
+                  next.set(th, 'narrow');
+                  for (const row of bodyRows) {
+                    const cell = row.cells[index];
+                    if (!cell) continue;
+                    next.set(cell, 'narrow');
+                    setMeta(meta, cell, 'data-hhr-exam-date', '');
+                  }
+                }
+              });
+            }
+            continue;
+          }
           if (kind === 'diagnosis') {
             for (const header of card.querySelectorAll('.MuiCardHeader-root')) {
               if (!header.querySelector('button,input,.MuiCardHeader-avatar,.MuiCardHeader-action')) {
@@ -443,6 +482,46 @@
                   // The number counts days of treatment. One day is said in the singular.
                   next.set(marker, Number(cell.textContent) === 1 ? 'time-symbol-one' : 'time-symbol');
                 }
+              }
+            });
+          }
+        }
+        // Balance Hídrico populated table: align numeric columns, quiet metadata, and highlight summary total row (DEC-071).
+        const balanceSection = compact ? document.getElementById('inputOutputHydricBalanceEntrySection') : null;
+        if (balanceSection && main.contains(balanceSection)) {
+          for (const table of balanceSection.querySelectorAll('table')) {
+            if (table.closest('dialog,[role=dialog],td') || table.tHead?.rows.length !== 1) continue;
+            const head = [...table.tHead.rows[0].cells];
+            const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]);
+            const footRows = table.tFoot ? [...table.tFoot.rows] : [];
+            const allRows = [...bodyRows, ...footRows];
+            const totalRows = new Set();
+            for (const row of allRows) {
+              if (!/total\s+ingresos\s+y\s+egresos|balance\s+neto/i.test(row.textContent || '')) continue;
+              totalRows.add(row);
+              setMeta(meta, row, 'data-hhr-balance-total', '');
+              const cells = [...row.cells];
+              const netLabel = cells.findIndex(cell => /^balance\s+neto$/i.test(cell.textContent.trim()));
+              const netCell = netLabel >= 0 ? cells[netLabel + 1] : cells.at(-1);
+              if (netCell && /^[−+-]?\s*\d/.test(netCell.textContent.trim())) {
+                setMeta(meta, netCell, 'data-hhr-balance-net', '');
+              }
+            }
+            const dataRows = bodyRows.filter(row => !totalRows.has(row));
+            head.forEach((th, index) => {
+              const heading = label(th);
+              if (/^fecha/i.test(heading)) {
+                setMeta(meta, th, 'data-hhr-balance-date', '');
+                for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-date', '');
+              } else if (/^(?:ingreso|egreso)s?$/i.test(heading)) {
+                setMeta(meta, th, 'data-hhr-balance-num', '');
+                for (const row of allRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-num', '');
+              } else if (/^funcionario/i.test(heading)) {
+                for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-staff', '');
+              } else if (heading === 'acciones') {
+                if (!th.childElementCount && isActionOnlyColumn(dataRows, index)) actions.add(th);
+                next.set(th, 'narrow');
+                for (const row of dataRows) if (row.cells[index]) next.set(row.cells[index], 'narrow');
               }
             });
           }
