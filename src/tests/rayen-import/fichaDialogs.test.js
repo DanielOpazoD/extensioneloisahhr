@@ -205,9 +205,27 @@ describe('diálogos de Eloísa', () => {
     expect(document.querySelector('.MuiMenu-paper').getAttribute('data-hhr-ficha-menu')).toBe('menu');
     expect(document.querySelector('.MuiPopover-paper').hasAttribute('data-hhr-ficha-picker')).toBe(true);
     expect(document.querySelector('.MuiAlert-root').hasAttribute('data-hhr-ficha-toast')).toBe(true);
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="menu-appbar" class="MuiPopover-root MuiMenu-root MuiModal-root"><div class="MuiPaper-root MuiPopover-paper MuiMenu-paper">' +
+      '<ul role="menu" class="MuiMenu-list"><div class="MuiBox-root"><p>Profesional Sintético</p><p>Médico</p><p>Hospital de Prueba</p></div>' +
+      '<hr class="MuiDivider-root"><div class="MuiBox-root"><li role="menuitem"><p>Añadir cuenta</p></li>' +
+      '<li role="menuitem"><p>Cerrar sesión</p></li></div></ul></div></div>');
+    dialogs().scan();
+    expect(document.querySelector('#menu-appbar .MuiMenu-paper').hasAttribute('data-hhr-ficha-menu')).toBe(false);
     document.documentElement.dataset.hhrFichaTheme = 'off';
     dialogs().scan();
     expect(document.querySelector('[data-hhr-detail-dialog],[data-hhr-dialog-part],[data-hhr-ficha-menu],[data-hhr-ficha-picker],[data-hhr-ficha-toast]')).toBeNull();
+  });
+
+  it('omite marcas genéricas de menú en #menu-appbar también dentro de Alta (DEC-075)', async () => {
+    await import('../../../extension/ficha/hhr-ficha-discharge.js?' + Math.random());
+    document.body.insertAdjacentHTML('beforeend', `
+      <main data-hhr-ficha-view="discharge"><div class="MuiPaper-root"><div class="MuiStepper-root"></div></div><div class="MuiPaper-root"></div></main>
+      <div id="menu-appbar" class="MuiPopover-root MuiMenu-root MuiModal-root"><div class="MuiPaper-root MuiPopover-paper MuiMenu-paper">
+        <ul role="menu" class="MuiMenu-list"><div class="MuiBox-root"><p>Profesional Sintético</p></div>
+        <hr class="MuiDivider-root"><div class="MuiBox-root"><li role="menuitem"><p>Cerrar sesión</p></li></div></ul></div></div>`);
+    globalThis.HhrFichaDischarge.refresh(document.querySelector('main'));
+    expect(document.querySelector('#menu-appbar .MuiMenu-paper').hasAttribute('data-hhr-discharge-menu')).toBe(false);
   });
 
   it('mantiene el cursor al editar texto preexistente en Alta aunque el formulario resincronice el valor o salte la selección (DEC-074)', async () => {

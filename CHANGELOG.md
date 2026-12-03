@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.369
+
+- **Cuadro de diálogo de usuario (`#menu-appbar`) y botón de cuenta en estilo Compacto** (`ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-discharge.js`, `DEC-075`):
+  - Rediseña el menú desplegable de cuenta de Eloísa (`#menu-appbar`) en listas de trabajo, ficha clínica y Ejecución de cuidados al lenguaje visual Compacto: tarjeta de radio `8 px` con borde fino `#dce5e2` y sombra flotante suave, banda superior `#f7f9f8` para identidad profesional (`15 px / 600` nombre, `12 px / 600` cargo y `12 px` establecimiento en una línea), divisor fino y acciones compactas de `32 px` con iconos de contorno de `16 px` (`--hhr-icon-user-add`, `--hhr-icon-logout`) alineados al margen de lectura de `16 px` y **«Cerrar sesión»** en tinta de alarma.
+  - Armoniza el botón de usuario de la barra verde superior con avatar compacto traslúcido (`26 px`) y corrige la legibilidad del cargo (blanco suave en lugar de negro sobre verde oscuro), con reversión completa en **«Eloísa original»**.
+
 ## 0.48.368
 
 - **Cursor estable y borradores locales en Alta, más etiqueta «Alta médica» unificada en Lista de trabajo Médico** (`ficha/hhr-ficha-discharge-caret-main.js`, `ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `ficha/hhr-ficha-drafts.js`, `ficha/ficha-memory-runtime.js`, `contratos/message-contract.js`, `listas/hhr-worklist-print-column.js`, `listas/hhr-native-worklist-presentation.js`, `DEC-074`):

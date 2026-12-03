@@ -284,7 +284,7 @@
         markButtons(paper);
       }
       for (const menu of document.querySelectorAll('.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper')) {
-        if (isForeignPaper(menu) || menu.closest('[data-hhr-daily-reports-menu]')) continue;
+        if (isForeignPaper(menu) || menu.closest('[data-hhr-daily-reports-menu],#menu-appbar')) continue;
         if (menu.querySelector('[role="menuitem"]')) dialogs.set(menu, menuAttr, 'menu');
         else if (menu.querySelector('[role="listbox"], [role="option"]')) dialogs.set(menu, menuAttr, 'list');
       }

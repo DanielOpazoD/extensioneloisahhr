@@ -812,6 +812,113 @@ try {
       picker: [true, '8px', 'rgb(40, 95, 89)'],
       toast: [true, '8px', 'rgb(49, 135, 124)'],
     }, 'Diálogos de detalle, menús, pickers y toasts globales comparten el estilo Compacto (DEC-066): ' + JSON.stringify(globalLook));
+
+    // User account header pill and #menu-appbar popover across ficha and worklists (DEC-075).
+    await page.addStyleTag({content: `
+      .fx-account-header { display:flex; align-items:center; justify-content:flex-end; gap:10px; height:52px; padding:0 16px; background:#218b80; }
+      .fx-account-btn { display:inline-flex; align-items:center; border:0; border-radius:12px; padding:6px 10px; background:#149184; color:#fff; cursor:pointer; }
+      .fx-account-btn .MuiAvatar-root { display:grid; place-items:center; width:36px; height:36px; margin-right:10px; border-radius:8px; background:#f05223; color:#fff; font-size:18px; }
+      .fx-account-btn .MuiStack-root { display:flex; flex-direction:column; }
+      .fx-account-btn .fx-role { color:#000; font-size:13px; }
+      #menu-appbar { position:fixed; top:52px; right:16px; z-index:1300; }
+      #menu-appbar .MuiMenu-paper { border-radius:16px; box-shadow:0 5px 15px rgba(0,0,0,.2); background:#fff; }
+      #menu-appbar .MuiMenu-list { list-style:none; padding:8px 0; margin:0; }
+      #menu-appbar .fx-user-id { padding:20px 24px; }
+      #menu-appbar .fx-user-name { font-size:20px; font-weight:700; margin:0 0 6px; }
+      #menu-appbar .fx-user-meta { font-size:15px; color:#666; margin:0 0 4px; }
+      #menu-appbar .fx-user-actions { padding:8px 0; }
+      #menu-appbar [role="menuitem"] { display:flex; align-items:center; min-height:48px; padding:8px 24px; font-size:16px; cursor:pointer; }
+      #menu-appbar [role="menuitem"] svg { width:22px; height:22px; margin-right:16px; fill:#666; }
+      #menu-appbar .MuiDivider-root { border:0; border-top:1px solid #ccc; margin:4px 0; }
+    `});
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('.MuiModal-root, .MuiPopper-root, .MuiSnackbar-root')) el.remove();
+      document.querySelector('header')?.remove();
+      document.querySelector('.MuiAppBar-root')?.remove();
+      document.body.insertAdjacentHTML('afterbegin', `
+        <header class="MuiAppBar-root fx-account-header">
+          <button type="button" class="MuiButton-root MuiButton-contained fx-account-btn" aria-controls="menu-appbar" aria-haspopup="true">
+            <div class="MuiAvatar-root">P</div>
+            <div class="MuiStack-root">
+              <span class="MuiTypography-root MuiTypography-caption">Profesional Sintético Ejemplo</span>
+              <span class="MuiTypography-root MuiTypography-caption fx-role">Médico</span>
+            </div>
+            <span class="MuiButton-endIcon"><svg viewBox="0 0 24 24" data-testid="KeyboardArrowDownIcon"><path d="m7 10 5 5 5-5z" fill="currentColor"/></svg></span>
+          </button>
+        </header>
+        <div role="presentation" id="menu-appbar" class="MuiPopover-root MuiMenu-root MuiModal-root">
+          <div class="MuiPaper-root MuiPopover-paper MuiMenu-paper" tabindex="-1">
+            <ul class="MuiList-root MuiMenu-list" role="menu" tabindex="-1">
+              <div class="MuiBox-root fx-user-id" tabindex="0">
+                <p class="MuiTypography-root MuiTypography-body1 fx-user-name">Profesional Sintético Ejemplo</p>
+                <p class="MuiTypography-root MuiTypography-body2 fx-user-meta">Médico</p>
+                <p class="MuiTypography-root MuiTypography-body2 fx-user-meta">Hospital Hanga Roa (Isla De Pascua)</p>
+              </div>
+              <hr class="MuiDivider-root MuiDivider-fullWidth">
+              <div class="MuiBox-root fx-user-actions">
+                <li class="MuiButtonBase-root MuiMenuItem-root" role="menuitem">
+                  <svg class="MuiSvgIcon-root" viewBox="0 0 24 24" data-testid="PersonAddRoundedIcon"><circle cx="12" cy="12" r="10"/></svg>
+                  <p class="MuiTypography-root MuiTypography-body2">Añadir cuenta</p>
+                </li>
+                <li class="MuiButtonBase-root MuiMenuItem-root" role="menuitem">
+                  <svg class="MuiSvgIcon-root" viewBox="0 0 24 24" data-testid="LogoutRoundedIcon"><circle cx="12" cy="12" r="10"/></svg>
+                  <p class="MuiTypography-root MuiTypography-body2">Cerrar sesión</p>
+                </li>
+              </div>
+            </ul>
+          </div>
+        </div>`);
+    });
+    await settle(page);
+    await page.screenshot({path:path.join(directory, '1440-menu-usuario.png'), clip:{x:1080, y:0, width:360, height:320}});
+    await assertQuality(page, 'Menú de usuario', assert, '#menu-appbar .MuiMenu-paper');
+    await assertPalette(page, 'Menú de usuario', assert, '#menu-appbar .MuiMenu-paper');
+    const readAccountMenu = () => page.evaluate(() => {
+      const style = el => getComputedStyle(el), box = el => el.getBoundingClientRect();
+      const paper = document.querySelector('#menu-appbar .MuiMenu-paper');
+      const idBox = paper.querySelector('.fx-user-id');
+      const [name, role, facility] = idBox.querySelectorAll('p');
+      const items = [...paper.querySelectorAll('[role="menuitem"]')];
+      const icons = items.map(item => item.querySelector('svg'));
+      const btn = document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]');
+      const avatar = btn.querySelector('.MuiAvatar-root');
+      const btnRole = btn.querySelector('.fx-role');
+      return {
+        markedGeneric: paper.hasAttribute('data-hhr-ficha-menu'),
+        card: [style(paper).borderTopLeftRadius, style(paper).borderTopWidth, Math.round(box(paper).width)],
+        headerBg: style(idBox).backgroundColor,
+        textSizes: [style(name).fontSize + '/' + style(name).fontWeight, style(role).fontSize + '/' + style(role).fontWeight, style(facility).fontSize],
+        alignedEdge: Math.abs(box(name).left - box(icons[0]).left) <= 1,
+        items: items.map(el => [Math.round(box(el).height), style(el).fontSize, style(el).color, style(el).borderTopLeftRadius]),
+        icons: icons.map(el => [Math.round(box(el).width), style(el).maskImage !== 'none']),
+        trigger: [Math.round(box(avatar).width), style(avatar).backgroundColor, style(btnRole).color],
+      };
+    });
+    const compactAccount = await readAccountMenu();
+    assert.equal(compactAccount.markedGeneric, false, 'El menú #menu-appbar no toma marcas genéricas de ficha (DEC-075)');
+    assert.deepEqual(compactAccount.card.slice(0, 2), ['8px', '1px'], 'Tarjeta compacta de usuario con borde fino y radio de 8 px (DEC-075)');
+    assert.ok(compactAccount.card[2] <= 296, 'Ancho acotado del cuadro de usuario: ' + compactAccount.card[2]);
+    assert.equal(compactAccount.headerBg, 'rgb(247, 249, 248)', 'Cabecera de identidad con banda suave (DEC-075)');
+    assert.deepEqual(compactAccount.textSizes, ['15px/600', '12px/600', '12px'], 'Jerarquía tipográfica Compacto en identidad (DEC-075)');
+    assert.ok(compactAccount.alignedEdge, 'Los iconos de acción se alinean en el mismo margen de lectura de 16 px que el nombre (DEC-075)');
+    assert.deepEqual(compactAccount.items, [
+      [32, '13px', 'rgb(33, 33, 33)', '6px'],
+      [32, '13px', 'rgb(198, 40, 40)', '6px'],
+    ], 'Filas compactas de 32 px y «Cerrar sesión» en tinta de alarma (DEC-075): ' + JSON.stringify(compactAccount.items));
+    assert.deepEqual(compactAccount.icons, [[16, true], [16, true]], 'Iconos de contorno unificados de 16 px (DEC-075)');
+    assert.deepEqual(compactAccount.trigger, [26, 'rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.84)'],
+      'Botón superior de cuenta legible y armónico sobre la barra verde (DEC-075): ' + JSON.stringify(compactAccount.trigger));
+    // Also applies identically on worklists (data-hhr-worklist-page without data-hhr-ficha-theme) and reverts in Eloísa original.
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.hhrFichaTheme;
+      document.documentElement.setAttribute('data-hhr-worklist-page', 'layout');
+    });
+    const worklistAccount = await readAccountMenu();
+    assert.deepEqual([worklistAccount.card[0], worklistAccount.headerBg, worklistAccount.items[1][2]],
+      ['8px', 'rgb(247, 249, 248)', 'rgb(198, 40, 40)'], 'Aplica igual en listas de trabajo (DEC-075)');
+    await page.evaluate(() => { document.documentElement.removeAttribute('data-hhr-worklist-page'); });
+    const nativeAccount = await readAccountMenu();
+    assert.equal(nativeAccount.card[0], '16px', 'En «Eloísa original» vuelve el aspecto nativo (DEC-075)');
     await page.close();
   }
 } finally {
