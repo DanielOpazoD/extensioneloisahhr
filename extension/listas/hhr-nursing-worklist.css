@@ -1,21 +1,59 @@
-.hhr-care-loading th,
-.hhr-care-loading td {
+/* Shared compact loading table for medical and nursing worklists (DEC-070). */
+:is(.hhr-worklist-loading, .hhr-care-loading) th,
+:is(.hhr-worklist-loading, .hhr-care-loading) td {
   padding: 4px clamp(7px, 1vw, 12px) !important;
   line-height: 1.15 !important;
 }
 
-.hhr-care-loading td {
+:is(.hhr-worklist-loading, .hhr-care-loading) thead th {
+  background: #eaf1ee;
+  color: var(--hhr-ficha-ink-soft, #4a4a4a);
+  font-size: var(--hhr-ficha-text-meta, .75rem);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+}
+
+:is(.hhr-worklist-loading, .hhr-care-loading) td {
+  box-sizing: border-box;
   height: 34px;
 }
 
-.hhr-care-results[hidden], .hhr-care-loading tfoot { display:none !important; }
+.hhr-care-results[hidden], :is(.hhr-worklist-loading, .hhr-care-loading) tfoot { display:none !important; }
 
+.hhr-worklist-placeholder,
 .hhr-care-placeholder {
   display: block;
   width: 70%;
   height: 8px;
   border-radius: 4px;
   background: #e6eeec;
+}
+
+.hhr-worklist-placeholder[data-hhr-placeholder-col="location"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="age"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="isolated"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="crd"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="hhrPrint"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="actions"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="link"] {
+  width: 48%;
+}
+
+.hhr-worklist-placeholder[data-hhr-placeholder-col="patient"],
+.hhr-worklist-placeholder[data-hhr-placeholder-col="diagnosisAdmission"] {
+  width: 82%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hhr-worklist-placeholder,
+  .hhr-care-placeholder {
+    background: linear-gradient(100deg, #e6eeec 38%, #f1f6f4 50%, #e6eeec 62%) 100% 0 / 260% 100%;
+    animation: hhr-worklist-shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes hhr-worklist-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
 }
 
 .hhr-care-error {

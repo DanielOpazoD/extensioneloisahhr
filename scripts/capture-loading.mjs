@@ -223,9 +223,13 @@ try {
       const tabSkel = document.querySelector('main header.MuiAppBar-root .MuiSkeleton-root');
       const prog = document.querySelector('main .MuiLinearProgress-root');
       const rect = el => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+      const stageStyle = stage ? getComputedStyle(stage) : null;
       return {
         mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
-        stageVisible: Boolean(stage && getComputedStyle(stage).display === 'block'),
+        topbarLive: document.documentElement.hasAttribute('data-hhr-loading-topbar'),
+        stageVisible: Boolean(stage && stageStyle.display === 'block'),
+        stageTop: stage ? Math.round(stage.getBoundingClientRect().top) : null,
+        stageBgImage: stageStyle?.backgroundImage || '',
         noteBox: rect(note),
         noteAnim: note ? getComputedStyle(note).animationName : null,
         logoDisplay: logo ? getComputedStyle(logo).display : null,
@@ -237,14 +241,16 @@ try {
 
     const stepSplash = await readStage();
     await page.screenshot({path:path.join(directory, '1280-estado-unico-splash.png')});
-    assert.ok(stepSplash.mode === 'full' && stepSplash.stageVisible && stepSplash.logoDisplay === 'none' && stepSplash.splashHidden,
-      'Con el splash de Eloísa el logo queda oculto y se muestra el único estado de carga (DEC-061): ' + JSON.stringify(stepSplash));
+    assert.ok(stepSplash.mode === 'full' && !stepSplash.topbarLive && stepSplash.stageVisible &&
+      stepSplash.stageTop === 0 && stepSplash.stageBgImage.includes('rgb(33, 127, 117)') &&
+      stepSplash.logoDisplay === 'none' && stepSplash.splashHidden,
+      'Con el splash de Eloísa el logo queda oculto, la barra verde permanece pintada y se muestra el único estado de carga (DEC-061, DEC-070): ' + JSON.stringify(stepSplash));
 
-    // Paso 2: 5 skeletons de pestañas + barra lineal de progreso (sin cambiar la silueta)
+    // Paso 2: barra verde real + 5 skeletons de pestañas + barra lineal de progreso (sin tapar la barra verde ni mover la silueta)
     await page.evaluate(() => {
       document.body.innerHTML =
         '<style>.MuiLinearProgress-root{display:block;height:4px;background:#159588}</style>' +
-        '<header id="menu-app-bar-element" style="position:fixed;inset:0 0 auto;height:64px;background:#0f7b6c;z-index:900"></header>' +
+        '<header id="menu-app-bar-element" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#217f75,#267e74);z-index:900"></header>' +
         '<main><header class="MuiAppBar-root" style="position:fixed;inset:64px 0 auto;height:32px;background:#fff;z-index:900">' +
         '<span class="MuiSkeleton-root" style="display:inline-block;width:130px;height:24px;background:#ccc"></span></header>' +
         '<span role="progressbar" class="MuiLinearProgress-root"></span></main>';
@@ -252,9 +258,11 @@ try {
     });
     await settle(page);
     const stepTabsLoading = await readStage();
-    assert.ok(stepTabsLoading.mode === 'full' && stepTabsLoading.stageVisible && stepTabsLoading.tabSkelHidden && stepTabsLoading.progDisplay === 'none' &&
+    await page.screenshot({path:path.join(directory, '1280-estado-unico-barra-verde.png')});
+    assert.ok(stepTabsLoading.mode === 'full' && stepTabsLoading.topbarLive && stepTabsLoading.stageVisible &&
+      stepTabsLoading.stageTop === 64 && stepTabsLoading.tabSkelHidden && stepTabsLoading.progDisplay === 'none' &&
       stepTabsLoading.noteBox.join() === stepSplash.noteBox.join(),
-      'Los skeletons de pestañas y la barra lineal quedan ocultos sin mover la silueta (DEC-061): ' + JSON.stringify([stepSplash.noteBox, stepTabsLoading]));
+      'La barra verde real queda descubierta y los skeletons de pestañas ocultos sin mover la silueta (DEC-061, DEC-070): ' + JSON.stringify([stepSplash.noteBox, stepTabsLoading]));
 
     // Paso 3: pestañas reales + LinearProgress + ronda llegando (misma posición exacta, sin saltos)
     await page.evaluate(() => {
@@ -270,16 +278,17 @@ try {
     await settle(page);
     const stepBody = await readStage();
     await page.screenshot({path:path.join(directory, '1280-estado-unico-cuerpo.png')});
-    assert.ok(stepBody.mode === 'body' && stepBody.stageVisible && stepBody.progDisplay === 'none' &&
+    assert.ok(stepBody.mode === 'body' && stepBody.topbarLive && stepBody.stageVisible &&
+      stepBody.stageTop === 96 && stepBody.progDisplay === 'none' &&
       stepBody.noteBox.join() === stepSplash.noteBox.join(),
-      'Al aparecer cabecera y pestañas, la silueta de carga mantiene su posición exacta (0 px de salto) mientras llegan las tarjetas (DEC-061): ' +
+      'Al aparecer cabecera y pestañas, la silueta de carga mantiene su posición exacta (0 px de salto) mientras llegan las tarjetas (DEC-061, DEC-070): ' +
         JSON.stringify([stepSplash.noteBox, stepBody]));
 
     await page.emulateMedia({reducedMotion:'reduce'});
     const stepReduced = await readStage();
     assert.equal(stepReduced.noteAnim, 'none', 'Con movimiento reducido la silueta única queda quieta (DEC-061)');
 
-    // Paso 4: con movimiento normal, al asentarse se disuelve en 120 ms sin bloquear puntero y luego se retira.
+    // Paso 4: con movimiento normal, al asentarse se disuelve en 160 ms sin bloquear puntero y luego se retira.
     await page.emulateMedia({reducedMotion:'no-preference'});
     const fading = await page.evaluate(() => {
       const frame = document.querySelector('[data-hhr-round="frame"]');
@@ -292,6 +301,7 @@ try {
       return {
         mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
         fading: Boolean(stage?.hasAttribute('data-hhr-loading-fading')),
+        topbarLive: Boolean(stage?.hasAttribute('data-hhr-loading-topbar')),
         pointerEvents: style?.pointerEvents || null,
         animName: style?.animationName || null,
         animDuration: style?.animationDuration || null,
@@ -300,15 +310,125 @@ try {
     assert.deepEqual(fading, {
       mode: null,
       fading: true,
+      topbarLive: true,
       pointerEvents: 'none',
       animName: 'hhr-loading-stage-fade',
-      animDuration: '0.12s',
-    }, 'Al asentarse el Resumen, la silueta se disuelve en 120 ms sin retrasar la interactividad (DEC-061)');
-    await page.waitForTimeout(180);
+      animDuration: '0.16s',
+    }, 'Al asentarse el Resumen, la silueta se disuelve en 160 ms sin cubrir la barra verde ni retrasar la interactividad (DEC-061, DEC-070)');
+    await page.waitForTimeout(220);
     await settle(page);
     const stepDone = await readStage();
     assert.ok(stepDone.mode === null && !stepDone.stageVisible,
-      'Tras la disolución de 120 ms, el estado único de carga desaparece por completo (DEC-061): ' + JSON.stringify(stepDone));
+      'Tras la disolución de 160 ms, el estado único de carga desaparece por completo (DEC-061, DEC-070): ' + JSON.stringify(stepDone));
+
+    // Paso 5: equivalencia compartida en listas de trabajo (médica y Gestión de cuidados, DEC-070).
+    for (const [kind, routePath] of [['medica', '/dashboard/encounter-list'], ['enfermeria', '/dashboard/encounter-list-nurse']]) {
+      const wl = await browser.newPage({viewport:{width:1280, height:800}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
+      wl.on('pageerror', error => errors.push(error.message));
+      await wl.route('https://ficha.example.test/**', route => route.fulfill({
+        contentType:'text/html',
+        body:'<!doctype html><html lang="es"><head><meta charset="utf-8"><style>body{margin:0;font:14px/1.4 system-ui,sans-serif}table{width:100%;border-collapse:collapse;background:#fff}td,th{border-bottom:1px solid #e1e9e6;text-align:left}</style></head><body>' +
+          '<div class="MuiBox-root" id="wl-splash"><div class="MuiBox-root">' +
+          '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Espere un momento por favor..."></div></div></body></html>',
+      }));
+      await wl.goto('https://ficha.example.test' + routePath);
+      await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-tokens.css')});
+      await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
+      await wl.addStyleTag({content:await assets.source('listas/hhr-nursing-worklist.css')});
+      await wl.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
+      await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-themes.js')});
+      await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
+      await wl.addScriptTag({content:await assets.source('listas/hhr-worklist-print-column.js')});
+      await settle(wl);
+
+      const wlSplash = await wl.evaluate(() => {
+        const stage = document.getElementById('hhr-ficha-loading-stage');
+        const box = stage?.querySelector('.hhr-loading-worklist')?.getBoundingClientRect();
+        return {
+          mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+          bg: stage ? getComputedStyle(stage).backgroundImage : '',
+          top: box ? Math.round(box.top) : null,
+        };
+      });
+      assert.ok(wlSplash.mode === 'worklist' && wlSplash.bg.includes('rgb(33, 127, 117)'),
+        `En recarga de lista (${kind}), la barra verde se pinta desde el cuadro 0 (DEC-070): ` + JSON.stringify(wlSplash));
+
+      await wl.evaluate(() => {
+        document.body.innerHTML =
+          '<header class="MuiAppBar-root" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#217f75,#267e74);color:#fff;display:flex;align-items:center;padding-inline:16px">Eloísa</header>' +
+          '<main style="padding:80px 32px 16px"><div id="slot"></div><table><tbody><tr><td><span class="MuiSkeleton-root"></span></td></tr></tbody></table></main>';
+        window.HhrFichaLoadingStage.live.sync();
+      });
+      await settle(wl);
+      const wlBody = await wl.evaluate(() => {
+        const stage = document.getElementById('hhr-ficha-loading-stage');
+        const box = stage?.querySelector('.hhr-loading-worklist')?.getBoundingClientRect();
+        return {
+          mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+          topbarLive: document.documentElement.hasAttribute('data-hhr-loading-topbar'),
+          stageTop: stage ? Math.round(stage.getBoundingClientRect().top) : null,
+          worklistTop: box ? Math.round(box.top) : null,
+        };
+      });
+      assert.ok(wlBody.mode === 'worklist-body' && wlBody.topbarLive && wlBody.stageTop === 64 && wlBody.worklistTop === wlSplash.top,
+        `Al montar la barra verde en lista (${kind}), la silueta no salta y descubre la barra real (DEC-070): ` + JSON.stringify([wlSplash, wlBody]));
+
+      await wl.evaluate(() => {
+        const jsx = (type, props) => typeof type === 'function' ? type(props) : { type, props };
+        const render = node => {
+          if (node == null || typeof node === 'boolean') return document.createTextNode('');
+          if (typeof node !== 'object') return document.createTextNode(String(node));
+          if (Array.isArray(node)) { const f = document.createDocumentFragment(); f.append(...node.map(render)); return f; }
+          const el = document.createElement(node.type);
+          for (const [k, v] of Object.entries(node.props || {})) {
+            if (k === 'children' || v == null || v === false || typeof v === 'object') continue;
+            el.setAttribute(k === 'className' ? 'class' : k, v === true ? '' : String(v));
+          }
+          el.append(render(node.props?.children));
+          return el;
+        };
+        const Table = ({ columns, children }) => jsx('table', { children: [
+          jsx('thead', { children: jsx('tr', { children: columns.map(c => jsx('th', { children: c.label })) }) }),
+          jsx('tbody', { children }),
+          jsx('tfoot', { children: jsx('tr', { children: jsx('td', { children: 'Paginación' }) }) }),
+        ] });
+        const cols = [
+          ['location', 'Ubicación'], ['patient', 'Paciente'], ['ges', 'GES'],
+          ['diagnosisAdmission', 'Diagnóstico Ingreso'], ['assignment', 'Asignación'], ['actions', 'Acciones'],
+        ].map(([id, label]) => ({ id, label }));
+        const tree = window.HhrWorklistPrintColumn.loadingTable(jsx, Table, cols);
+        document.querySelector('main').replaceChildren(render(tree));
+        window.HhrFichaLoadingStage.live.sync();
+      });
+      await wl.waitForTimeout(220);
+      await settle(wl);
+      const wlShared = await wl.evaluate(() => {
+        const wrap = document.querySelector('[data-hhr-worklist-loading]');
+        const th = wrap?.querySelector('thead th');
+        const td = wrap?.querySelector('tbody td');
+        const tfoot = wrap?.querySelector('tfoot');
+        return {
+          stageActive: document.documentElement.hasAttribute('data-hhr-ficha-loading'),
+          headers: [...(wrap?.querySelectorAll('thead th') || [])].map(el => el.textContent),
+          rows: wrap?.querySelectorAll('tbody tr').length || 0,
+          thBg: th ? getComputedStyle(th).backgroundColor : '',
+          tdHeight: td ? Math.round(td.getBoundingClientRect().height) : 0,
+          tfootDisplay: tfoot ? getComputedStyle(tfoot).display : '',
+        };
+      });
+      assert.deepEqual(wlShared, {
+        stageActive: false,
+        headers: ['Ubicación', 'Paciente', 'Imprimir', 'Diagnóstico Ingreso', 'Asignación', ''],
+        rows: 5,
+        thBg: 'rgb(234, 241, 238)',
+        tdHeight: 34,
+        tfootDisplay: 'none',
+      }, `La tabla compacta compartida de carga (${kind}) coincide exactamente entre lista médica y Gestión de cuidados (DEC-070)`);
+      if (kind === 'medica') {
+        await wl.screenshot({path:path.join(directory, '1280-lista-cargando-compartida.png')});
+      }
+      await wl.close();
+    }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }

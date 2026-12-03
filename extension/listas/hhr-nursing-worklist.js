@@ -71,14 +71,14 @@
     const Tabs = require(68175)?.A;
     const usePageStore = require(575)?.A;
     const request = require(40767)?.A;
-    const { adapt, orderRows, renderNovelty } = globalThis.HhrWorklistPrintColumn || {};
+    const { adapt, orderRows, renderNovelty, loadingTable } = globalThis.HhrWorklistPrintColumn || {};
     const isComponent = value => typeof value === 'function' || typeof value?.$$typeof === 'symbol';
     const hooks = ['createContext', 'useContext', 'useEffect', 'useLayoutEffect', 'useMemo',
       'useRef', 'useState', 'useSyncExternalStore', 'cloneElement', 'isValidElement', 'Component'];
     if (hooks.some(name => typeof React?.[name] !== 'function') || !React.Fragment || !React.Suspense ||
         ![Table, Tab, Tabs].every(isComponent) ||
         ![jsx, jsxs, navigation?.useSearchParams, navigation?.useRouter, usePageStore,
-          request, adapt, orderRows, renderNovelty].every(value => typeof value === 'function')) return null;
+          request, adapt, orderRows, renderNovelty, loadingTable].every(value => typeof value === 'function')) return null;
     const Source = React.createContext(null);
     const Registry = React.createContext(null);
     const DischargeCountOnly = React.createContext(false);
@@ -177,7 +177,11 @@
     function NativeLoading({ type, props }) {
       const source = React.useContext(Source);
       const countOnly = React.useContext(DischargeCountOnly);
-      return source == null || (source === 3 && !countOnly) ? jsx(type, props) : null;
+      if (source != null && (source !== 3 || countOnly)) return null;
+      return loadingTable(jsx, type, props.columns, {
+        label: source === 3 ? 'Cargando egresos' : 'Cargando pacientes hospitalizados',
+        tableProps: props,
+      }) || jsx(type, props);
     }
     function SourceFailure({ type, props } = {}) {
       const countOnly = React.useContext(DischargeCountOnly);
@@ -260,11 +264,9 @@
             children: expanded ? 'Cerrar entrega' : 'Entrega de turno',
           }, 'toggle'),
         ] }, 'handoff-toolbar'),
-          loading ? jsx('div', { className: 'hhr-care-loading', role: 'status', 'aria-label': 'Cargando pacientes hospitalizados',
-            children: jsx(Table, { columns: loadingVisibleColumns, listLenght: 5, currentPage: 1, children:
-              Array.from({ length: 5 }, (_, i) => jsx('tr', { 'aria-hidden': true, children:
-                loadingVisibleColumns.map(({ id }) => jsx('td', { children: jsx('span', { className: 'hhr-care-placeholder' }) }, id)),
-              }, i)) }) }, 'loading') : null,
+          loading ? loadingTable(jsx, Table, loadingVisibleColumns, {
+            label: 'Cargando pacientes hospitalizados',
+          }) : null,
         settled && jsx('div', { className: 'hhr-care-results', hidden: loading, children:
           jsx(Table, { ...result, columns, children: rows, currentPage: 1, header: jsx('div', {
             hidden: true, children: 'Pacientes hospitalizados (' + result.listLenght + ')' }) }),

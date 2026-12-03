@@ -6,6 +6,7 @@
   if (globalThis.HhrFichaLoadingStage) return;
 
   const ROOT_ATTR = 'data-hhr-ficha-loading';
+  const TOPBAR_ATTR = 'data-hhr-loading-topbar';
   const SPLASH_ATTR = 'data-hhr-ficha-splash';
   const FADE_ATTR = 'data-hhr-loading-fading';
   const STAGE_ID = 'hhr-ficha-loading-stage';
@@ -13,14 +14,25 @@
   const MAX_ROUND_MS = 2500;
   const MAX_TAB_MS = 2500;
   const GRACE_MS = 140;
-  const FADE_MS = 120;
+  const FADE_MS = 160;
   const TAB_DEBOUNCE_MS = 180;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
+  const COMPACT_WORKLIST_LOADING = '[data-hhr-worklist-loading], .hhr-worklist-loading, .hhr-care-loading';
   const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
   const TAB_LOADER = '.MuiLinearProgress-root, .MuiSkeleton-root, .MuiCircularProgress-root';
   const REAL_TAB = '[role="tab"][id^="encounter-event-tab-"]';
   const SUMMARY_CONTENT = '.MuiCard-root, section[id], table, [role="alert"], .MuiAlert-root';
+
+  function findTopBar(doc, map) {
+    const barSelector = map?.select?.bar || '#menu-app-bar-element';
+    const named = doc.querySelector(barSelector);
+    if (named && !named.hidden) return named;
+    for (const el of doc.querySelectorAll('header.MuiAppBar-root')) {
+      if (!el.hidden && !el.closest('main, dialog, [role="dialog"]')) return el;
+    }
+    return null;
+  }
 
   function findSplashContainer(img, body) {
     let node = img?.parentElement || null;
@@ -33,17 +45,43 @@
     return candidate;
   }
 
-  function hasVisibleProgress(main) {
-    if (!main) return false;
-    return [...main.querySelectorAll('.MuiLinearProgress-root')].some(
-      el => !el.closest('dialog,[role="dialog"]')
+  function hasVisibleProgress(scope) {
+    if (!scope) return false;
+    return [...scope.querySelectorAll('.MuiLinearProgress-root')].some(
+      el => !el.hidden && !el.closest('dialog,[role="dialog"],[hidden]')
     );
   }
 
-  function hasVisibleLoader(main, selector) {
-    if (!main) return false;
-    return [...main.querySelectorAll(selector)].some(
-      el => !el.closest('dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root')
+  function hasVisibleLoader(scope, selector, ignoreSelector = '') {
+    if (!scope) return false;
+    return [...scope.querySelectorAll(selector)].some(
+      el => !el.hidden &&
+        !el.closest('dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root,[hidden]') &&
+        (!ignoreSelector || !el.closest(ignoreSelector))
+    );
+  }
+
+  function hasCompactWorklistLoader(scope) {
+    if (!scope) return false;
+    return [...scope.querySelectorAll(COMPACT_WORKLIST_LOADING)].some(
+      el => !el.hidden && !el.closest('[hidden],dialog,[role="dialog"]')
+    );
+  }
+
+  function hasRealWorklistRow(scope) {
+    if (!scope) return false;
+    return [...scope.querySelectorAll('table tbody tr')].some(
+      row => !row.hidden &&
+        row.getAttribute('aria-hidden') !== 'true' &&
+        !row.closest('[hidden],dialog,[role="dialog"],' + COMPACT_WORKLIST_LOADING) &&
+        !row.querySelector('.MuiSkeleton-root, .MuiCircularProgress-root')
+    );
+  }
+
+  function hasVisibleAlert(scope) {
+    if (!scope) return false;
+    return [...scope.querySelectorAll('[role="alert"], .MuiAlert-root')].some(
+      el => !el.hidden && !el.closest('[hidden],dialog,[role="dialog"]')
     );
   }
 
@@ -189,6 +227,8 @@
       const finishedKind = routeKind;
       const prevMode = root.getAttribute(ROOT_ATTR);
       const prevBar = root.style.getPropertyValue('--hhr-loading-bar');
+      const prevTopbar = root.hasAttribute(TOPBAR_ATTR);
+      const prevTopbarSize = root.style.getPropertyValue('--hhr-loading-topbar');
       const wasPainted = Boolean(sawNativeLoader || fromRouteChange || finishedKind === 'tab');
       active = false;
       routeKind = '';
@@ -198,7 +238,9 @@
       roundSeenAt = 0;
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
       root.removeAttribute(ROOT_ATTR);
+      root.removeAttribute(TOPBAR_ATTR);
       root.style.removeProperty('--hhr-loading-bar');
+      root.style.removeProperty('--hhr-loading-topbar');
       const stageEl = doc.getElementById(STAGE_ID);
       const reducedMotion = Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
       if (fade && !disposed && wasPainted && stageEl && prevMode && !reducedMotion) {
@@ -206,6 +248,10 @@
         stageEl.dataset.hhrStageMode = prevMode;
         if (prevBar) stageEl.style.setProperty('--hhr-loading-bar', prevBar);
         else stageEl.style.removeProperty('--hhr-loading-bar');
+        if (prevTopbar) stageEl.setAttribute(TOPBAR_ATTR, '');
+        else stageEl.removeAttribute(TOPBAR_ATTR);
+        if (prevTopbarSize) stageEl.style.setProperty('--hhr-loading-topbar', prevTopbarSize);
+        else stageEl.style.removeProperty('--hhr-loading-topbar');
         stageEl.setAttribute(FADE_ATTR, '');
         fadeTimer = win.setTimeout(() => {
           fadeTimer = 0;
@@ -244,11 +290,31 @@
       return next.size > 0;
     };
 
-    const readBarBottom = (header, tabsBar, fallback = 96) => {
-      const target = tabsBar || header;
-      const rect = target?.getBoundingClientRect?.();
+    const readTopBarBottom = (header, fallback = 64) => {
+      const rect = header?.getBoundingClientRect?.();
+      const bottom = rect ? Math.round(rect.bottom) : 0;
+      return bottom >= 44 && bottom <= 88 ? bottom : fallback;
+    };
+
+    const readBarBottom = (tabsBar, fallback = 96) => {
+      const rect = tabsBar?.getBoundingClientRect?.();
       const bottom = rect ? Math.round(rect.bottom) : 0;
       return bottom >= 48 && bottom <= 140 ? bottom : fallback;
+    };
+
+    const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha }) => {
+      if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
+      if (topbarReady) {
+        const top = readTopBarBottom(header, 64);
+        root.setAttribute(TOPBAR_ATTR, '');
+        root.style.setProperty('--hhr-loading-topbar', top + 'px');
+        const bar = isFicha ? readBarBottom(tabsBar, top + 32) : top;
+        root.style.setProperty('--hhr-loading-bar', bar + 'px');
+      } else {
+        root.removeAttribute(TOPBAR_ATTR);
+        root.style.removeProperty('--hhr-loading-topbar');
+        root.style.removeProperty('--hhr-loading-bar');
+      }
     };
 
     const syncTabBody = () => {
@@ -262,14 +328,14 @@
         return;
       }
       const main = doc.querySelector('main');
-      const header = doc.getElementById('menu-app-bar-element');
+      const header = findTopBar(doc, map);
       const realTab = doc.querySelector(REAL_TAB);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
       const loadingNow = hasVisibleLoader(main, TAB_LOADER);
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        if (root.getAttribute(ROOT_ATTR) !== 'tab-body') root.setAttribute(ROOT_ATTR, 'tab-body');
-        root.style.setProperty('--hhr-loading-bar', readBarBottom(header, tabsBar, 96) + 'px');
+        applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true });
+        if (!header) root.style.setProperty('--hhr-loading-bar', readBarBottom(tabsBar, 96) + 'px');
         ensureStageMounted('tab');
         return;
       }
@@ -287,27 +353,50 @@
       }
       const hasSplash = syncSplashes();
       const main = doc.querySelector('main');
-      const header = doc.getElementById('menu-app-bar-element');
-      const linearProgress = hasVisibleProgress(main);
-      const tableSkeletons = hasVisibleLoader(main, WORKLIST_SKELETON);
+      const scope = main || doc.body;
+      const header = findTopBar(doc, map);
+      const linearProgress = hasVisibleProgress(scope);
+      const tableSkeletons = hasVisibleLoader(scope, WORKLIST_SKELETON, COMPACT_WORKLIST_LOADING);
+      const compactLoading = hasCompactWorklistLoader(scope);
+      const realRows = hasRealWorklistRow(scope);
+      const visibleAlert = hasVisibleAlert(scope);
       const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
-      if (hasSplash || linearProgress || tableSkeletons) sawNativeLoader = true;
+      if (hasSplash || linearProgress || tableSkeletons || compactLoading) sawNativeLoader = true;
+
+      const topbarReady = Boolean(header && !hasSplash);
+      const compactReady = Boolean(topbarReady && !linearProgress && !tableSkeletons && compactLoading);
       const loadingNow = emptyDoc || hasSplash || linearProgress || tableSkeletons;
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        const chromeReady = Boolean(header && !hasSplash);
-        const mode = chromeReady ? 'worklist-body' : 'worklist';
-        if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
-        if (chromeReady) root.style.setProperty('--hhr-loading-bar', readBarBottom(header, null, 64) + 'px');
-        else root.style.removeProperty('--hhr-loading-bar');
+        applyChrome({
+          mode: topbarReady ? 'worklist-body' : 'worklist',
+          header,
+          topbarReady,
+          isFicha: false,
+        });
         ensureStageMounted('worklist');
         return;
       }
-      if ((!sawNativeLoader && !fromRouteChange) ||
-          Boolean(main?.querySelector('table tbody tr, [role="alert"], .MuiAlert-root'))) {
+
+      const settlingRoute = Boolean(fromRouteChange && !sawNativeLoader && (now() - startedAt) < GRACE_MS);
+      if (!settlingRoute && (compactReady || realRows || visibleAlert)) {
         finish({ remember: true, fade: true });
         return;
       }
+      const hasEmptyTable = Boolean(scope?.querySelector('table'));
+      if (!settlingRoute && !sawNativeLoader && !fromRouteChange &&
+          doc.readyState === 'complete' && !hasEmptyTable) {
+        finish({ remember: true, fade: true });
+        return;
+      }
+
+      applyChrome({
+        mode: topbarReady ? 'worklist-body' : 'worklist',
+        header,
+        topbarReady,
+        isFicha: false,
+      });
+      ensureStageMounted('worklist');
       if (!graceTimer) {
         graceTimer = win.setTimeout(() => {
           graceTimer = 0;
@@ -335,7 +424,7 @@
 
       const hasSplash = syncSplashes();
       const main = doc.querySelector('main');
-      const header = doc.getElementById('menu-app-bar-element');
+      const header = findTopBar(doc, map);
       const realTab = doc.querySelector(REAL_TAB);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') ||
         main?.querySelector('header.MuiAppBar-root') || null;
@@ -358,19 +447,20 @@
       }
       if (roundArriving) sawRoundArriving = true;
 
+      const topbarReady = Boolean(header && !hasSplash);
+      const chromeReady = Boolean(topbarReady && realTab && !tabSkeletons);
       const loadingNow = emptyDoc || hasSplash || tabSkeletons || linearProgress ||
         emptySummaryBody || cardSkeletons || roundArriving;
 
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        const chromeReady = Boolean(header && realTab && !hasSplash && !tabSkeletons);
-        const mode = chromeReady ? 'body' : 'full';
-        if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
-        if (chromeReady) {
-          root.style.setProperty('--hhr-loading-bar', readBarBottom(header, tabsBar, 96) + 'px');
-        } else {
-          root.style.removeProperty('--hhr-loading-bar');
-        }
+        applyChrome({
+          mode: chromeReady ? 'body' : 'full',
+          header,
+          tabsBar,
+          topbarReady,
+          isFicha: true,
+        });
         ensureStageMounted('ficha');
         return;
       }
@@ -383,6 +473,14 @@
       }
 
       // Bridge brief unmount→mount transitions (SPA route change or splash → tabs → summary).
+      applyChrome({
+        mode: chromeReady ? 'body' : 'full',
+        header,
+        tabsBar,
+        topbarReady,
+        isFicha: true,
+      });
+      ensureStageMounted('ficha');
       if (!graceTimer) {
         graceTimer = win.setTimeout(() => {
           graceTimer = 0;
@@ -538,6 +636,7 @@
     live,
     STAGE_ID,
     ROOT_ATTR,
+    TOPBAR_ATTR,
     SPLASH_ATTR,
     FADE_ATTR,
     MAX_TOTAL_MS,

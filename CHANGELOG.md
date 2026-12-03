@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.364
+
+- **Estado de carga y transiciones compartidas con barra verde continua entre ficha médica y Gestión de cuidados** (`ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`, `listas/hhr-worklist-print-column.js`, `listas/hhr-continuous-worklist-main.js`, `listas/hhr-nursing-worklist.js`, `listas/hhr-nursing-worklist.css`, `DEC-070`):
+  - Preserva la **barra verde superior de Eloísa en todo momento** al recargar o navegar entre listas y fichas (médicas y de Gestión de cuidados): se pinta desde el cuadro 0 en `html` y el escenario de carga mientras no existe la cabecera real, y pasa de inmediato a `data-hhr-loading-topbar` para dejar viva y descubierta `header.MuiAppBar-root` o `#menu-app-bar-element` en cuanto está montada (0 px de salto vertical).
+  - Unifica el estado de carga de **Lista de trabajo Médico** y **Gestión de cuidados** (incluyendo Hospitalizados, Egresos e Interconsultas) en un único constructor compartido (`HhrWorklistPrintColumn.loadingTable`) y una sola hoja de estilos: columnas ya adaptadas desde el primer instante (`Imprimir` en lugar de `GES`, sin salto horizontal), 5 filas compactas de `34 px` con brillo suave y sin el bloque gris de paginación en `tfoot`.
+  - Corrige el cierre prematuro del escenario de carga en listas (reconoce `header.MuiAppBar-root` sin `id`, evita confundir filas con `.MuiSkeleton-root` por filas reales y cede limpiamente a la tabla compacta compartida) y unifica la disolución en `160 ms cubic-bezier(.2, 0, 0, 1)` (instantánea con `prefers-reduced-motion: reduce` y 100 % desactivada en **«Eloísa original»**).
+
 ## 0.48.363
 
 - **Higiene CSS y ajuste de línea base de forma del código** (`ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-views.css`, `ficha/hhr-ficha-history.css`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-*.css`, `ficha/hhr-ficha-*.js`, `scripts/code-shape-baseline.json`):

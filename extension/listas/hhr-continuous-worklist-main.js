@@ -33,7 +33,15 @@
       }
       if (typeof type === 'function' && props && location.pathname.replace(/\/$/, '') === route.path) {
         if (Array.isArray(props.columns)) {
-          if (nurse && props.isLoading === true) return jsx(nurse.loading, { type, props }, rest[0]);
+          if (props.isLoading === true) {
+            if (nurse) return jsx(nurse.loading, { type, props }, rest[0]);
+            const sharedLoading = globalThis.HhrWorklistPrintColumn.loadingTable?.(jsx, type, props.columns, {
+              label: 'Cargando lista de pacientes',
+              tableProps: props,
+              key: rest[0],
+            });
+            if (sharedLoading) return sharedLoading;
+          }
           if (type !== nurse?.table.A) {
             const rawProps = props;
             const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
