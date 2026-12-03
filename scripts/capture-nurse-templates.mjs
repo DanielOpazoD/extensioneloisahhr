@@ -98,6 +98,11 @@ try {
   assert.equal(await picker('.more-menu').isVisible(), true);
   await press('[data-act="manage"]');
   await manage('dialog').waitFor();
+  const tplLook = await manage('dialog').evaluate(dialog => {
+    const s = getComputedStyle(dialog), h = getComputedStyle(dialog.querySelector('header h2'));
+    return [s.borderTopLeftRadius, s.borderTopWidth, h.fontSize + '/' + h.fontWeight];
+  });
+  assert.deepEqual(tplLook, ['8px', '1px', '15px/600'], 'El gestor de plantillas usa el lenguaje compacto (DEC-067): ' + JSON.stringify(tplLook));
   await manage('.welcome .example').first().waitFor();
   assert.deepEqual(await manage('.welcome .example').allTextContents(), ['Ingreso de turno', 'Control antibiótico', 'Entrega de turno']);
   assert.equal(await manage('.sync').getAttribute('data-state'), 'local');

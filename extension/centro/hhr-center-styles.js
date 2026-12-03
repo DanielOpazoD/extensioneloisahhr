@@ -17,25 +17,26 @@
   const noticeCss = `
       #hhr-clinical-page-notices {
         position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; display: grid; gap: 8px; width: min(390px,calc(100vw - 36px));
-        font-family: Arial,sans-serif;
+        font-family: var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
       }
       #hhr-clinical-page-notices .hhr-page-notice {
-        padding: 11px 13px; border: 1px solid #d8e3e0; border-left: 4px solid #15968b; border-radius: 9px; background: #fff; color: #263633;
-        box-shadow: 0 10px 30px rgba(7,27,49,.22); font-size: 13px; line-height: 1.4;
+        padding: 10px 12px; border: 1px solid #dce5e2; border-left: 3px solid #31877c; border-radius: 8px; background: #fff; color: #212121;
+        box-shadow: 0 12px 36px rgba(17,38,34,.18); font-size: 13px; line-height: 1.4;
       }
-      #hhr-clinical-page-notices .hhr-page-notice.is-error { border-left-color: #c74a43; background: #fff8f7; }
-      #hhr-clinical-page-notices .hhr-page-notice strong { display: block; margin-bottom: 3px; font-size: 13.5px; }
-      #hhr-clinical-page-notices .hhr-page-notice > span { white-space: pre-line; }
-      #hhr-clinical-page-notices .hhr-page-notice-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 10px; }
+      #hhr-clinical-page-notices .hhr-page-notice.is-error { border-left-color: #c62828; background: #fff; }
+      #hhr-clinical-page-notices .hhr-page-notice strong { display: block; margin-bottom: 3px; color: #212121; font-size: 13px; font-weight: 600; }
+      #hhr-clinical-page-notices .hhr-page-notice > span { white-space: pre-line; color: #4a4a4a; }
+      #hhr-clinical-page-notices .hhr-page-notice-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
       #hhr-clinical-page-notices button {
-        min-height: 31px; padding: 5px 11px; border: 1px solid #cbd7d4; border-radius: 7px; background: #fff; color: #3b4b48; cursor: pointer;
-        font: inherit; font-weight: 600;
+        min-height: 30px; padding: 0 12px; border: 1px solid #c4d8d1; border-radius: 6px; background: transparent; color: #285f59; cursor: pointer;
+        font: inherit; font-size: 12px; font-weight: 600;
       }
-      #hhr-clinical-page-notices button.is-primary { border-color: #15968b; background: #15968b; color: #fff; }
+      #hhr-clinical-page-notices button:hover { background: #e8f2ef; }
+      #hhr-clinical-page-notices button.is-primary { border-color: #285f59; background: #285f59; color: #fff; }
       /* A confirmation asks once, quietly, as Eloísa's own confirmations read in the compact view: a question,
          its sentence, the way back in words only and the action with a line around its words. */
       #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] {
-        padding: 16px 18px 14px; border: 1px solid #dce5e2; border-radius: 8px; box-shadow: 0 16px 40px rgba(7,27,49,.22);
+        padding: 16px 18px 14px; border: 1px solid #dce5e2; border-radius: 8px; box-shadow: 0 12px 36px rgba(17,38,34,.18);
       }
       #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] strong { margin-bottom: 6px; color: #212121; font-size: 15px; font-weight: 600; }
       #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] > span { color: #4a4a4a; font-size: 13px; line-height: 1.5; }
@@ -44,8 +45,8 @@
         min-height: 30px; padding: 0 12px; border-color: transparent; border-radius: 6px; background: transparent; color: #4a4a4a; font-size: 12px;
       }
       #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button.is-primary { border-color: #c4d8d1; background: transparent; color: #285f59; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:hover { background: #edf5f2; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:focus-visible { outline: 2px solid #176f63; outline-offset: 1px; }
+      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:hover { background: #e8f2ef; }
+      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
   `;
 
   const centerCss = ui => `
@@ -69,34 +70,34 @@
       }
       #hhr-prescription-print-modal ::-webkit-scrollbar-thumb:hover { background-color: #a9bab5; }
       #hhr-prescription-print-modal .hhr-rx-backdrop {
-        position: absolute; inset: 0; background: rgba(7,27,49,.44);
-        backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+        position: absolute; inset: 0; background: rgba(17,38,34,.32);
       }
       #hhr-prescription-print-modal .hhr-rx-dialog {
         position: relative; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 20px);
-        margin: max(10px, 2vh) auto; background: #fff; border-radius: 14px; overflow: hidden;
-        box-shadow: 0 24px 70px rgba(7,27,49,.30), 0 2px 8px rgba(7,27,49,.10);
-        color: var(--hhr-ink-900); display: flex; flex-direction: column;
+        margin: max(10px, 2vh) auto; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; overflow: hidden;
+        box-shadow: 0 12px 36px rgba(17,38,34,.18);
+        color: #212121; display: flex; flex-direction: column;
       }
-      #hhr-prescription-print-modal .hhr-rx-header { padding: 12px 16px 8px; border-bottom: 1px solid #e7ecea; }
+      #hhr-prescription-print-modal .hhr-rx-header { padding: 10px 16px 8px; border-bottom: 1px solid #e1e9e6; background: #fff; }
       #hhr-prescription-print-modal .hhr-rx-title {
-        margin: 0; font-size: 17px; font-weight: 650; line-height: 1.2; color: var(--hhr-ink-900); letter-spacing: -.01em;
+        margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: #212121;
       }
-      #hhr-prescription-print-modal .hhr-rx-subtitle { margin: 3px 0 0; color: var(--hhr-ink-500); font-size: 12px; line-height: 1.35; }
+      #hhr-prescription-print-modal .hhr-rx-subtitle { margin: 2px 0 0; color: #666; font-size: 12px; line-height: 1.35; }
       #hhr-prescription-print-modal .hhr-rx-close {
-        position: absolute; top: 8px; right: 9px; width: 34px; height: 34px; border: 0;
-        border-radius: 50%; background: transparent; color: #6b7478; cursor: pointer; font-size: 24px;
+        position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; padding: 0; border: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 6px; background: transparent; color: #4a4a4a; cursor: pointer; font-size: 20px; line-height: 1;
         transition: background-color .15s ease, color .15s ease;
       }
-      #hhr-prescription-print-modal .hhr-rx-close:hover { background: #eef2f1; color: #3c4a48; }
-      #hhr-prescription-print-modal .hhr-rx-close:focus-visible { outline: none; box-shadow: var(--hhr-focus-ring); }
-      #hhr-prescription-print-modal .hhr-rx-tabs { display: flex; gap: 4px; margin-top: 8px; padding: 3px; background: #f0f4f3; border-radius: 9px; }
+      #hhr-prescription-print-modal .hhr-rx-close:hover { background: #e8f2ef; color: #285f59; }
+      #hhr-prescription-print-modal .hhr-rx-close:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
+      #hhr-prescription-print-modal .hhr-rx-tabs { display: flex; gap: 4px; margin-top: 8px; padding: 3px; background: #f2f6f4; border-radius: 6px; }
       #hhr-prescription-print-modal .hhr-rx-tab {
-        flex: 1; min-height: 29px; border: 0; border-radius: 7px; background: transparent; color: #5c686c;
-        cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 550;
+        flex: 1; min-height: 28px; border: 0; border-radius: 5px; background: transparent; color: #4a4a4a;
+        cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 500;
       }
       #hhr-prescription-print-modal .hhr-rx-tab[aria-selected="true"] {
-        background: #fff; color: var(--hhr-teal-ink); font-weight: 650; box-shadow: 0 1px 4px rgba(16,42,67,.14);
+        background: #fff; color: #285f59; font-weight: 600; box-shadow: 0 1px 2px rgba(17,38,34,.10);
       }
       #hhr-prescription-print-modal .hhr-rx-tab:disabled { cursor: not-allowed; opacity: .42; }
       #hhr-prescription-print-modal .hhr-rx-tab:focus-visible { outline: none; box-shadow: var(--hhr-focus-ring); }

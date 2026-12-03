@@ -198,11 +198,12 @@
   dialog.hhr-evo-reader {
     box-sizing:border-box; width:min(76rem,calc(100vw - 3rem)); height:94dvh; max-height:64rem;
     margin:auto; padding:0; border:0; border-radius:var(--hhr-ficha-radius); overflow:hidden;
-    background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:0 24px 64px rgb(17 38 34 / 30%);
+    background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+    box-shadow:0 0 0 1px var(--hhr-ficha-line), var(--hhr-ficha-floating-shadow);
     font:inherit;
     &[open] { display:flex; flex-direction:column; }
     &[data-hhr-scores-view] { height:fit-content; max-height:min(94dvh,64rem); }
-    &::backdrop { background:rgb(17 38 34 / 52%); }
+    &::backdrop { background:rgb(17 38 34 / 32%); }
     > header { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:2px 8px;
       flex:none; padding:12px 24px 10px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
     h2 { grid-area:1 / 1; margin:0; font:600 var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }

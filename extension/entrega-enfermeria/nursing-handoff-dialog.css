@@ -5,14 +5,14 @@
   max-height: calc(100% - 32px);
   margin: auto;
   padding: 0;
-  color: #213734;
-  background: #fff;
-  border: 0;
-  border-radius: 12px;
-  box-shadow: 0 18px 54px #162c2752;
+  color: var(--hhr-ficha-ink, #212121);
+  background: var(--hhr-ficha-surface, #fff);
+  border: 1px solid var(--hhr-ficha-line, #dce5e2);
+  border-radius: var(--hhr-ficha-radius, 8px);
+  box-shadow: var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
 }
 
-.hhr-nursing-handoff-dialog::backdrop { background: #152c2952; }
+.hhr-nursing-handoff-dialog::backdrop { background: rgb(17 38 34 / 32%); }
 .hhr-nursing-handoff-dialog p { margin: 20px; }
 .hhr-nursing-handoff-dialog > button { margin: 0 20px 20px; }
 .hhr-nursing-handoff-dialog iframe {

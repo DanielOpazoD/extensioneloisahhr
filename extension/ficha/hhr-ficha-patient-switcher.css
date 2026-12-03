@@ -26,7 +26,7 @@
     box-sizing:border-box; inline-size:min(380px, calc(100vw - 16px)); max-block-size:min(70vh, 560px);
     display:flex; flex-direction:column; gap:6px; padding:10px;
     border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
-    background:#fff; color:var(--hhr-ficha-ink, #212121); box-shadow:0 12px 32px rgba(7,27,49,.18);
+    background:#fff; color:var(--hhr-ficha-ink, #212121); box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
     font:400 var(--hhr-ficha-text-body, 13px)/1.4 var(--hhr-ficha-sans, system-ui, sans-serif);
     input[type="search"] {
       box-sizing:border-box; inline-size:100%; block-size:30px; padding:4px 8px;

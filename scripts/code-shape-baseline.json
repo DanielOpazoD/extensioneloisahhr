@@ -55,7 +55,7 @@
   "wide": 1
  },
  "clinico/clinical-checklist.css": {
-  "wide": 8,
+  "wide": 4,
   "important": 16
  },
  "clinico/clinical-day-runtime.js": {

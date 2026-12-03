@@ -6,16 +6,16 @@
   'use strict';
   const base = `
     :host { all: initial; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: Inter, "Inter Fallback", system-ui, -apple-system, sans-serif; }
     button { font: inherit; cursor: pointer; }
     button:focus-visible, input:focus-visible, select:focus-visible, [contenteditable]:focus-visible, summary:focus-visible {
-      outline: 2px solid #0b6e66; outline-offset: 1px; }
+      outline: 2px solid #086b63; outline-offset: 1px; }
     [hidden][hidden] { display: none; }
   `;
   const picker = base + `
     .panel { position: fixed; z-index: 2147483000; inline-size: min(24rem, calc(100vw - 16px)); max-block-size: 22rem; display: flex;
-      flex-direction: column; border: 1px solid #dfe8e4; border-radius: 10px; background: #fff; color: #1f2b28;
-      box-shadow: 0 12px 30px rgba(7, 27, 49, .14); overflow: hidden; font-size: 13px; }
+      flex-direction: column; border: 1px solid #dce5e2; border-radius: 8px; background: #fff; color: #212121;
+      box-shadow: 0 12px 36px rgba(17, 38, 34, .18); overflow: hidden; font-size: 13px; }
     .panel[hidden], .chip[hidden] { display: none; }
     .head { display: flex; align-items: center; gap: 8px; min-block-size: 26px; padding: 2px 4px 0 12px; color: #5a6965; font-size: 11.5px; }
     .status { flex: 1; min-inline-size: 0; }
@@ -37,25 +37,28 @@
     @media print { .panel, .chip { display: none; } }
   `;
   const manager = base + `
-    dialog { inline-size: min(56rem, 96vw); block-size: min(36rem, 90vh); padding: 0; border: 0; border-radius: 12px; color: #1f2b28;
-      box-shadow: 0 18px 48px rgba(7, 27, 49, .2); }
-    dialog::backdrop { background: rgba(16, 32, 29, .28); }
-    .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%; font-size: 13.5px; }
-    header { display: flex; align-items: center; gap: 10px; padding: 14px 18px 10px; }
-    header h2 { margin: 0; font-size: 16px; font-weight: 650; }
+    dialog { inline-size: min(56rem, 96vw); block-size: min(36rem, 90vh); padding: 0;
+      border: 1px solid #dce5e2; border-radius: 8px; color: #212121;
+      box-shadow: 0 12px 36px rgba(17, 38, 34, .18); }
+    dialog::backdrop { background: rgba(17, 38, 34, .32); }
+    .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%; font-size: 13px; }
+    header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-block-end: 1px solid #e1e9e6; background: #fff; }
+    header h2 { margin: 0; font-size: 15px; font-weight: 600; color: #212121; }
     .sync { display: inline-flex; align-items: center; gap: 6px; color: #9b6a12; font-size: 12px; }
     .sync .dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: #c3ccc9; }
     .sync[data-state="synced"] .dot { background: #2e8b57; }
     .sync:is([data-state="pending"], [data-state="expired"]) .dot { background: #c98a1b; }
     .link { border: 0; background: none; padding: 2px 4px; color: #285f59; font-size: 12.5px; font-weight: 500; text-decoration: underline;
-      text-decoration-color: #b7d3ca; text-underline-offset: 3px; }
+      text-decoration-color: #c4d8d1; text-underline-offset: 3px; }
     .link:hover { text-decoration-color: currentColor; }
     header .link-account { margin-inline-start: auto; }
-    .close { margin-inline-start: auto; border: 0; background: none; font-size: 22px; line-height: 1; color: #6b7a76; padding: 2px 6px; border-radius: 6px; }
+    .close { margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center;
+      inline-size: 28px; block-size: 28px; border: 0; background: none; font-size: 20px; line-height: 1; color: #4a4a4a; padding: 0; border-radius: 6px; }
+    .close:hover { background: #e8f2ef; color: #285f59; }
     header .link-account:not([hidden]) + .close { margin-inline-start: 0; }
-    .body { display: grid; grid-template-columns: 15rem 1fr; min-block-size: 0; }
+    .body { display: grid; grid-template-columns: 15rem 1fr; min-block-size: 0; padding-block-start: 10px; }
     aside { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 4px; min-block-size: 0; padding: 0 10px 12px 12px; }
-    aside input { padding: 7px 10px; border: 1px solid #e1e9e6; border-radius: 8px; font-size: 13px; background: #fafcfb; }
+    aside input { padding: 6px 10px; border: 1px solid #c4d8d1; border-radius: 6px; font-size: 13px; background: #fff; }
     aside ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
     aside li button { inline-size: 100%; text-align: start; border: 0; background: none; padding: 7px 10px; border-radius: 8px; color: inherit; }
     aside li button[aria-current="true"], aside li button:hover { background: #eef5f2; }
@@ -78,25 +81,26 @@
     .insert { border: 1px solid #dfe8e4; background: #fff; color: #285f59; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; }
     .insert:hover { background: #eef5f2; }
     .kind { color: #6b7a76; font-size: 12px; }
-    .text { min-block-size: 0; overflow: auto; padding: 10px 12px; border: 1px solid #e1e9e6; border-radius: 10px; background: #fff;
-      line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; }
+    .text { min-block-size: 0; overflow: auto; padding: 10px 12px; border: 1px solid #c4d8d1; border-radius: 6px; background: #fff;
+      line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
     .text:empty::before { content: attr(data-placeholder); color: #8a9894; }
-    .pill { display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: 999px; background: #e4f1ec; color: #1f5e55; font-size: 12.5px;
+    .pill { display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: 999px; background: #e8f2ef; color: #285f59; font-size: 12px;
       line-height: 1.55; font-weight: 600; white-space: nowrap; user-select: all; }
     .preview summary { color: #5a6965; font-size: 12.5px; cursor: pointer; }
-    .preview-text { margin-block-start: 6px; padding: 8px 12px; border-radius: 8px; background: #f6faf8; white-space: pre-wrap; font-size: 13px; }
-    .actions { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+    .preview-text { margin-block-start: 6px; padding: 8px 12px; border-radius: 6px; background: #f2f6f4; white-space: pre-wrap; font-size: 13px; }
+    .actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
     .actions .remove { margin-inline-end: auto; }
-    .primary { border-radius: 8px; padding: 7px 18px; font-weight: 600; font-size: 13px; border: 1px solid #285f59; background: #285f59; color: #fff; }
-    .secondary { border-radius: 8px; padding: 6px 12px; font-weight: 600; font-size: 12.5px; border: 1px solid #dfe8e4; background: #fff; color: #285f59; }
-    .link.danger { color: #9b2f22; text-decoration-color: #e3c7c3; }
+    .primary { border-radius: 6px; padding: 6px 14px; font-weight: 600; font-size: 13px; border: 1px solid #285f59; background: #285f59; color: #fff; }
+    .secondary { border-radius: 6px; padding: 6px 12px; font-weight: 600; font-size: 12.5px;
+      border: 1px solid #c4d8d1; background: transparent; color: #285f59; }
+    .link.danger { color: #c62828; text-decoration-color: #e3c7c3; }
     .message { color: #285f59; font-size: 12.5px; }
-    .message[data-tone="error"] { color: #9b2f22; }
+    .message[data-tone="error"] { color: #c62828; }
     .login-pane, .patient-pane { display: block; overflow: auto; }
     .login { inline-size: 100%; block-size: 100%; border: 0; }
-    .empty { padding: 8px 10px; color: #5a6965; font-size: 12.5px; }
-    .insert-menu { position: fixed; z-index: 3; inline-size: min(20rem, calc(100vw - 16px)); max-block-size: 24rem; overflow: auto; padding: 6px;
-      border: 1px solid #dfe8e4; border-radius: 10px; background: #fff; box-shadow: 0 12px 30px rgba(7, 27, 49, .14); }
+    .empty { padding: 8px 10px; color: #666; font-size: 12.5px; }
+    .insert-menu { position: fixed; z-index: 3; inline-size: min(20rem, calc(100vw - 16px)); max-block-size: 24rem; overflow: auto; padding: 4px;
+      border: 1px solid #dce5e2; border-radius: 8px; background: #fff; box-shadow: 0 12px 36px rgba(17, 38, 34, .18); }
     .insert-menu summary { padding: 7px 10px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; list-style: none; }
     .insert-menu summary::after { content: '▸'; float: inline-end; color: #8a9894; }
     .insert-menu details[open] summary::after { content: '▾'; }
