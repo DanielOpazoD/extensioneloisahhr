@@ -1316,6 +1316,89 @@ async function verifyShapes(browser, assets, directory) {
   assert.deepEqual([shown.validator.says, value, shown.validator.position], ['"Médico validador:" / ""', 'rgb(74, 74, 74)', 'static'],
     'Con un validador, la línea lo nombra debajo del título (DEC-050)');
   await page.close();
+
+  // DEC-071: sin Reposo/Régimen, «Exámenes» y «Cirugía» quedan bajo «Sin datos» sin invadir Signos vitales;
+  // y tanto Examen Físico Enfermera como Balance Hídrico poblado adoptan el estilo compacto limpio.
+  page = await open({});
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-hhr-round="care"], [data-hhr-round="care-card"]')) el.remove();
+    const examItem = document.createElement('div');
+    examItem.className = 'MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12';
+    examItem.innerHTML =
+      '<div class="MuiPaper-root MuiCard-root" id="fixture-nurse-exam">' +
+        '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content">' +
+          '<span class="MuiTypography-root MuiCardHeader-title">Examen Físico Enfermera</span></div></div>' +
+        '<div class="MuiCardContent-root"><div class="MuiPaper-root"><div class="MuiTableContainer-root"><table>' +
+          '<thead><tr><th>Detalle</th><th>Fecha realización</th><th>Acciones</th></tr></thead>' +
+          '<tbody><tr><td><p>Examen fisico segmentario (cuidados)</p>' +
+            '<p><strong>Examen general:</strong> Paciente sintético orientado y estable. <strong>Tórax:</strong> Expansión simétrica sin ruidos agregados. ' +
+            '<strong>Abdomen:</strong> Blando, depresible e indoloro.</p></td>' +
+            '<td>7 horas</td><td><div class="MuiStack-root" style="flex-direction:row">' +
+              '<button class="MuiIconButton-root" aria-label="Responder"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg></button>' +
+              '<button class="MuiIconButton-root" aria-label="Historial"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9"/></svg></button>' +
+              '<button class="MuiIconButton-root" aria-label="Más opciones"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>' +
+            '</div></td></tr></tbody></table></div></div></div></div>';
+    const balanceCard = document.getElementById('inputOutputHydricBalanceEntry');
+    balanceCard.closest('.MuiGrid-item').before(examItem);
+    const balanceBody = balanceCard.querySelector('.MuiCardContent-root');
+    balanceBody.querySelector('p')?.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'MuiPaper-root';
+    wrap.innerHTML =
+      '<div class="MuiTableContainer-root"><table>' +
+        '<thead><tr><th>Fecha/hora registro</th><th>Item</th><th>Observaciones</th><th>Ingreso</th><th>Egreso</th><th>Funcionario</th><th>Acciones</th></tr></thead>' +
+        '<tbody>' +
+          '<tr><td>02-12-2026 16:30:00</td><td>Diuresis</td><td>Registro sintético</td><td>0</td><td>-600</td><td>Profesional Ejemplo</td>' +
+            '<td><button class="MuiIconButton-root" aria-label="Editar"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button></td></tr>' +
+          '<tr><td></td><td></td><td>Total Ingresos y egresos</td><td>0</td><td>-600</td><td>Balance Neto</td><td>-600</td></tr>' +
+        '</tbody></table></div>';
+    balanceBody.append(wrap);
+  });
+  await refresh(page);
+  const dec071 = await page.evaluate(() => {
+    const box = el => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) }; };
+    const signs = box(document.querySelector('[data-hhr-round="vitals"]'));
+    const examReq = box(document.querySelector('#diagnosisTestEntrySection').closest('[data-hhr-round="empty-request"]'));
+    const surgReq = box(document.querySelector('#operationTheaterRequestEntrySection').closest('[data-hhr-round="empty-request"]'));
+    const nurseExam = document.getElementById('fixture-nurse-exam');
+    const examHead = nurseExam.querySelector('thead th');
+    const examActTh = nurseExam.querySelector('thead th:last-child');
+    const balance = document.getElementById('inputOutputHydricBalanceEntrySection');
+    const balHead = balance.querySelector('thead th');
+    const balTotal = balance.querySelector('tr[data-hhr-balance-total]');
+    const balNet = balance.querySelector('td[data-hhr-balance-net]');
+    return {
+      holdsCare: document.querySelector('[data-hhr-round="frame"]')?.getAttribute('data-hhr-round-holds')?.includes('care') ?? false,
+      signs, examReq, surgReq,
+      examMark: nurseExam.dataset.hhrReading,
+      examHeadBg: getComputedStyle(examHead).backgroundColor,
+      examHeadHeight: Math.round(examHead.getBoundingClientRect().height),
+      examHeadPadLeft: Math.round(parseFloat(getComputedStyle(examHead).paddingLeft)),
+      examActionsFont: getComputedStyle(examActTh).fontSize,
+      balanceBleed: balance.querySelector('.MuiCardContent-root')?.getAttribute('data-hhr-round-bleed'),
+      balanceHeadBg: getComputedStyle(balHead).backgroundColor,
+      balanceHeadHeight: Math.round(balHead.getBoundingClientRect().height),
+      balanceItemHeadAlign: getComputedStyle(balance.querySelector('thead th:nth-child(2)')).textAlign,
+      balanceTotalBg: balTotal ? getComputedStyle(balTotal).backgroundColor : '',
+      balanceNetColor: balNet ? getComputedStyle(balNet).color : '',
+      balanceNetAlign: balNet ? getComputedStyle(balNet).textAlign : '',
+    };
+  });
+  assert.ok(!dec071.holdsCare && dec071.examReq.left >= dec071.signs.right - 1 && dec071.surgReq.left >= dec071.signs.right - 1,
+    'Sin Reposo ni Régimen, «Exámenes» y «Cirugía» quedan bajo «Sin datos» sin superponerse a Signos vitales (DEC-071): ' +
+    JSON.stringify({ holdsCare: dec071.holdsCare, signs: dec071.signs, examReq: dec071.examReq, surgReq: dec071.surgReq }));
+  assert.ok(dec071.examMark === 'physical-exam' && dec071.examHeadBg === 'rgb(237, 243, 240)' &&
+    dec071.examHeadHeight <= 30 && dec071.examHeadPadLeft >= 60 && dec071.examActionsFont === '0px',
+    'Examen Físico Enfermera adopta encabezado, eje de lectura y tabla compactos de la extensión (DEC-071): ' + JSON.stringify(dec071));
+  assert.ok(dec071.balanceBleed === 'table' && dec071.balanceHeadBg === 'rgb(237, 243, 240)' &&
+    dec071.balanceHeadHeight <= 30 && dec071.balanceItemHeadAlign === 'start' && dec071.balanceTotalBg === 'rgb(242, 246, 244)' &&
+    dec071.balanceNetColor === 'rgb(40, 95, 89)' && (dec071.balanceNetAlign === 'right' || dec071.balanceNetAlign === 'end'),
+    'Balance Hídrico con registros adopta tabla full-bleed minimalista con fila de totales limpia (DEC-071): ' + JSON.stringify(dec071));
+  await page.locator('[data-hhr-round="vitals"]').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(directory, '1440-signos-sin-solapamiento.png')});
+  await page.locator('#fixture-nurse-exam').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(directory, '1440-examen-fisico-y-balance.png')});
+  await page.close();
 }
 
 const [revision, directory] = process.argv.slice(2);

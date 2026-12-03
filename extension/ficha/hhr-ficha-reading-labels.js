@@ -307,7 +307,7 @@
   }
 
   const SENTENCE_TITLES = new Set(['Indicaciones Libres', 'Balance Hídrico', 'Eventos Adversos', 'Producto no Farmacológico',
-    'Examen Gíneco Obstétrico']);
+    'Examen Gíneco Obstétrico', 'Examen Físico Enfermera']);
   function create() {
     // The forms already seen in this patient's summary: only their first appearance can carry Eloísa's own focus.
     // The alerts and handoffs this view opened, each with the text it had when it was opened. Without the

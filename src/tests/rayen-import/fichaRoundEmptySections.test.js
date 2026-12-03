@@ -206,3 +206,48 @@ it('una tarjeta con su tabla conserva su tipo aunque contenga una sección vací
   expect([document.getElementById('nurse').dataset.hhrReading, document.getElementById('ram').dataset.hhrReading]).toEqual(['orders','status-card']);
   reader.clear();
 });
+
+it('reconoce Examen Físico Enfermera y Balance Hídrico con registros en Compacto y limpia marcas en Eloísa original (DEC-071)', () => {
+  document.body.innerHTML = '<main>' +
+    '<div class="MuiCard-root" id="nurse-exam"><div class="MuiCardHeader-root"><div class="MuiCardHeader-content">' +
+      '<span class="MuiCardHeader-title">Examen Físico Enfermera</span></div></div>' +
+      '<div class="MuiCardContent-root"><div class="MuiTableContainer-root"><table>' +
+      '<thead><tr><th>Detalle</th><th>Fecha realización</th><th>Acciones</th></tr></thead>' +
+      '<tbody><tr><td><p>Examen fisico segmentario (cuidados)</p><p><strong>Examen general:</strong> Hallazgo sintético de ejemplo.</p></td>' +
+      '<td>7 horas</td><td><button class="MuiIconButton-root" aria-label="Responder"></button><button class="MuiIconButton-root" aria-label="Historial"></button></td></tr></tbody>' +
+      '</table></div></div></div>' +
+    '<section id="inputOutputHydricBalanceEntrySection"><div class="MuiCard-root" id="inputOutputHydricBalanceEntry">' +
+      '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">Balance Hídrico</span></div></div>' +
+      '<div class="MuiCardContent-root"><div class="MuiStack-root"><button type="submit">Filtrar</button></div>' +
+      '<div class="MuiTableContainer-root"><table>' +
+      '<thead><tr><th>Fecha/hora registro</th><th>Item</th><th>Observaciones</th><th>Ingreso</th><th>Egreso</th><th>Funcionario</th><th>Acciones</th></tr></thead>' +
+      '<tbody>' +
+        '<tr><td>02-12-2026 16:30:00</td><td>Diuresis</td><td>Registro sintético</td><td>0</td><td>-600</td><td>Profesional Ejemplo</td>' +
+        '<td><button class="MuiIconButton-root" aria-label="Editar"></button></td></tr>' +
+        '<tr><td></td><td></td><td>Total Ingresos y egresos</td><td>0</td><td>-600</td><td>Balance Neto</td><td>-600</td></tr>' +
+      '</tbody></table></div></div></div></section></main>';
+  const main = document.querySelector('main'), reader = globalThis.HhrFichaReadingSurfaces.create();
+  reader.refresh(main, true);
+
+  const exam = document.getElementById('nurse-exam');
+  expect(exam.dataset.hhrReading).toBe('physical-exam');
+  expect(exam.querySelector('thead th:nth-child(3)').hasAttribute('data-hhr-actions-heading')).toBe(true);
+  expect(exam.querySelector('tbody td:nth-child(2)').hasAttribute('data-hhr-exam-date')).toBe(true);
+
+  const balance = document.getElementById('inputOutputHydricBalanceEntrySection');
+  expect(balance.querySelector('thead th:nth-child(1)').hasAttribute('data-hhr-balance-date')).toBe(true);
+  expect(balance.querySelector('thead th:nth-child(4)').hasAttribute('data-hhr-balance-num')).toBe(true);
+  expect(balance.querySelector('thead th:nth-child(5)').hasAttribute('data-hhr-balance-num')).toBe(true);
+  expect(balance.querySelector('thead th:nth-child(7)').hasAttribute('data-hhr-actions-heading')).toBe(true);
+  const [dataRow, totalRow] = balance.querySelector('tbody').rows;
+  expect(dataRow.cells[5].hasAttribute('data-hhr-balance-staff')).toBe(true);
+  expect(totalRow.hasAttribute('data-hhr-balance-total')).toBe(true);
+  expect(totalRow.cells[6].hasAttribute('data-hhr-balance-net')).toBe(true);
+
+  // Reversibilidad total al volver a Eloísa original.
+  reader.refresh(main, false);
+  expect(exam.hasAttribute('data-hhr-reading')).toBe(false);
+  expect(exam.querySelector('[data-hhr-exam-date], [data-hhr-actions-heading]')).toBeNull();
+  expect(balance.querySelector('[data-hhr-balance-total], [data-hhr-balance-net], [data-hhr-balance-num], [data-hhr-actions-heading]')).toBeNull();
+  reader.clear();
+});

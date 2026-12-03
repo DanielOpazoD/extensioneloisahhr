@@ -192,18 +192,19 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       }
       :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset) !important; }
     }
-    /* Full-bleed secondary record tables (procedures, referrals, exams, surgery, devices). */
+    /* Full-bleed secondary record tables (balance, procedures, referrals, exams, surgery, devices). */
     :is(
-      #procedureEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
-      #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
+      #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #referralRequestEntrySection,
+      #diagnosisTestEntrySection, #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
     )[data-hhr-round-section="card"] > .MuiCard-root > .MuiCardContent-root[data-hhr-round-bleed="table"] {
       padding-inline:0 !important;
       > [data-hhr-round-inset] { box-sizing:border-box; padding-inline:var(--hhr-round-inset); }
       :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px; }
       :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset); }
     }
-    /* Balance Hídrico filter row aligned to one compact control line. */
+    /* Balance Hídrico filter row and minimalist populated table (DEC-071). */
     #inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] > .MuiCard-root {
+      &:not([data-hhr-balance-card="empty"]) { padding-block:6px 0; overflow:hidden; }
       > .MuiCardHeader-root { min-height:0; padding-block:3px; }
       > .MuiCardHeader-root > .MuiCardHeader-action { margin:0; align-self:center; }
       > .MuiCardHeader-root .MuiFormControlLabel-root { margin-block:0; }
@@ -216,6 +217,13 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
       > .MuiCardContent-root { padding-block:10px 8px; }
+      > .MuiCardContent-root[data-hhr-round-bleed="table"] {
+        padding-block:6px 0;
+        > .MuiStack-root[data-hhr-round-inset] { margin-block:0 8px; gap:6px 8px; flex-wrap:wrap; align-items:center; }
+        .MuiPaper-root, .MuiTableContainer-root { border-radius:0; box-shadow:none; background:transparent; }
+      }
+      .MuiInputLabel-root { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+      .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
       .MuiInputBase-root { block-size:30px; font-size:var(--hhr-ficha-text-body); }
       :is(.MuiInputBase-input,.MuiSelect-select) {
         box-sizing:border-box; block-size:30px; min-height:0; padding-block:0; font-size:inherit; line-height:30px;
@@ -253,8 +261,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
     :is(
       #medicationEntrySection, #freeIndicationEntrySection, #diagnosisEntrySection,
-      #procedureOrderEntrySection, #procedureEntrySection, #referralRequestEntrySection,
-      #diagnosisTestEntrySection, #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
+      #inputOutputHydricBalanceEntrySection, #procedureOrderEntrySection, #procedureEntrySection,
+      #referralRequestEntrySection, #diagnosisTestEntrySection, #operationTheaterRequestEntrySection,
+      #invasiveDeviceEntrySection
     ) thead th {
       background-color:var(--hhr-ficha-table-band); color:var(--hhr-ficha-ink-soft); font-size:.75rem; font-weight:600;
       :is(p,.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
@@ -270,8 +279,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     padding-inline:var(--hhr-ficha-table-text-axis) 1px !important;
   }
   html[data-hhr-ficha-theme="compact"] :is(
-    #procedureOrderEntrySection, [data-hhr-reading="care-orders"], #procedureEntrySection,
-    #referralRequestEntrySection, #diagnosisTestEntrySection,
+    #inputOutputHydricBalanceEntrySection, #procedureOrderEntrySection, [data-hhr-reading="care-orders"],
+    #procedureEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
     #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
   ) table:not(:is(dialog,[role=dialog],table) *) {
     width:100%; table-layout:auto;
@@ -290,6 +299,90 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
     td .MuiInputBase-root[data-hhr-select-input] { height:auto; min-height:26px; }
     td .MuiFormControl-root { margin-block:0; }
+  }
+  /* Examen Físico Enfermera and populated Examen físico cards in Compacto style (DEC-071). */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-reading="physical-exam"] {
+    box-sizing:border-box; margin-block:0; padding:6px 0 4px;
+    border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface);
+    box-shadow:none; outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
+    > .MuiCardHeader-root { min-height:0; padding:2px var(--hhr-ficha-inset) 6px; }
+    > .MuiCardHeader-root .MuiCardHeader-title,
+    > :is(h2,h3,h4,h5,h6,.MuiTypography-h6) {
+      margin:0; color:var(--hhr-ficha-ink);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
+    }
+    > :is(h2,h3,h4,h5,h6,.MuiTypography-h6) { padding:2px var(--hhr-ficha-inset) 6px; }
+    > .MuiCardContent-root { padding:0; }
+    > .MuiCardContent-root > :not(table,.MuiTableContainer-root,.MuiPaper-root) {
+      padding:6px var(--hhr-ficha-inset);
+    }
+    :is(.MuiPaper-root,.MuiTableContainer-root) {
+      margin:0; border-radius:0; box-shadow:none; background:transparent;
+    }
+    table:not(:is(dialog,[role=dialog],table) *) {
+      width:100%; border-collapse:collapse; table-layout:auto;
+      thead th {
+        padding:5px 8px; background-color:var(--hhr-ficha-table-band); text-align:start;
+        border-block:1px solid var(--hhr-ficha-line); border-radius:0;
+        color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
+        font-weight:var(--hhr-ficha-weight-strong); line-height:1.25; white-space:nowrap;
+        &[data-hhr-actions-heading] { font-size:0; }
+      }
+      tbody tr > td {
+        padding:6px 8px; vertical-align:top; border-block-end:1px solid var(--hhr-ficha-line-soft);
+        color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
+      }
+      tbody tr:last-child > td { border-block-end-style:none; }
+      tbody tr:hover > td { background-color:var(--hhr-ficha-rail); }
+      [data-hhr-reading="narrow"] { width:1%; white-space:nowrap; }
+      td :is(p,.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
+      td:first-child > :is(p,.MuiTypography-root):first-child { font-weight:500; }
+      td :is(p + p,.MuiTypography-root + .MuiTypography-root,div + p,p + div) { margin-block-start:4px; }
+      td :is(strong,b) { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
+      :is(th,td):first-child { padding-inline:var(--hhr-summary-cell-start,var(--hhr-ficha-inset)) 8px; }
+      :is(th,td):last-child { padding-inline:8px var(--hhr-ficha-inset); text-align:end; white-space:nowrap; }
+      td[data-hhr-exam-date] {
+        color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); padding-inline:12px;
+      }
+      td .MuiIconButton-root {
+        padding:4px; min-width:24px; min-height:24px; color:var(--hhr-ficha-tool);
+        svg { width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); fill:currentColor; }
+        &:hover { color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover); }
+      }
+    }
+  }
+  /* Populated Balance Hídrico minimalist table across all viewports (DEC-071). */
+  html[data-hhr-ficha-theme="compact"] #inputOutputHydricBalanceEntrySection table:not(:is(dialog,[role=dialog],table) *) {
+    border-collapse:collapse;
+    thead th {
+      padding-block:5px; background-color:var(--hhr-ficha-table-band); text-align:start;
+      border-block:1px solid var(--hhr-ficha-line); border-radius:0;
+      color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
+      font-weight:var(--hhr-ficha-weight-strong); white-space:nowrap;
+      &[data-hhr-actions-heading] { font-size:0; }
+    }
+    tbody tr > td { padding-block:5px; color:var(--hhr-ficha-ink); }
+    tbody tr:not([data-hhr-balance-total]):hover > td { background-color:var(--hhr-ficha-rail); }
+    :is(th,td)[data-hhr-balance-num] { text-align:end; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    :is(th,td)[data-hhr-balance-date] {
+      color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); white-space:nowrap;
+    }
+    td[data-hhr-balance-staff] { color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); }
+    td .MuiIconButton-root {
+      color:var(--hhr-ficha-tool);
+      svg { fill:currentColor; }
+      &:hover { color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover); }
+    }
+    tr[data-hhr-balance-total] {
+      background-color:var(--hhr-ficha-band);
+      > td {
+        padding-block:6px; border-block-start:1px solid var(--hhr-ficha-line); border-block-end:0;
+        background:transparent; color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong);
+      }
+      > td[data-hhr-balance-net] {
+        color:var(--hhr-ficha-action); text-align:end; white-space:nowrap; font-variant-numeric:tabular-nums;
+      }
+    }
   }
   html[data-hhr-ficha-theme="compact"] #invasiveDeviceEntrySection
     table:not(:is(dialog,[role=dialog],table) *) :is(th, td[data-hhr-caption-cell]) {

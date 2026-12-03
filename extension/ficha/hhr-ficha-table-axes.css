@@ -15,21 +15,23 @@
 @media screen and (min-width:1100px) {
   /* Text starts after the time column of Fármacos. Full-width tables without it share that same reading edge. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
-    :is(#freeIndicationEntrySection,#procedureEntrySection,#procedureOrderEntrySection,#referralRequestEntrySection,
-        #diagnosisTestEntrySection,#operationTheaterRequestEntrySection,#invasiveDeviceEntrySection) {
+    :is(#freeIndicationEntrySection,#inputOutputHydricBalanceEntrySection,#procedureEntrySection,
+        #procedureOrderEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,
+        #operationTheaterRequestEntrySection,#invasiveDeviceEntrySection,[data-hhr-reading="physical-exam"]) {
       --hhr-summary-cell-start:var(--hhr-ficha-table-text-axis);
       table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > :first-child { text-align:start; }
     }
     /* These tables already have the card's inset outside the cells. Pay only the difference inside the cell. */
-    :is(#noPharmaEntrySection,#inputOutputHydricBalanceEntrySection,[data-hhr-instrument-scores])
+    :is(#noPharmaEntrySection,[data-hhr-instrument-scores])
       table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > :first-child {
       padding-inline-start:calc(var(--hhr-ficha-table-text-axis) - var(--hhr-ficha-inset));
       text-align:start;
     }
   }
-  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #freeIndicationEntrySection, #procedureEntrySection,
-    #diagnosisEntrySection, #referralRequestEntrySection, #procedureOrderEntrySection, #diagnosisTestEntrySection,
-    #operationTheaterRequestEntrySection) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :is(th, td):last-child {
+  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #freeIndicationEntrySection,
+    #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #diagnosisEntrySection, #referralRequestEntrySection,
+    #procedureOrderEntrySection, #diagnosisTestEntrySection, #operationTheaterRequestEntrySection,
+    [data-hhr-reading="physical-exam"]) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :is(th, td):last-child {
     inline-size:5.5rem; text-align:end;
     > :is(.MuiStack-root, div) { justify-content:flex-end; margin-inline-start:auto; }
   }

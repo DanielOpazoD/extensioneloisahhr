@@ -233,6 +233,7 @@
       'freeIndicationEntrySection', 'procedureOrderEntrySection',
     ]);
     const TABLE_BLEED_IDS = new Set([
+      'inputOutputHydricBalanceEntrySection',
       'procedureEntrySection', 'referralRequestEntrySection', 'diagnosisTestEntrySection',
       'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
     ]);
