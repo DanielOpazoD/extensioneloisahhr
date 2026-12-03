@@ -134,6 +134,78 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
         chip:[18, '4px', '11px', 'rgb(232, 243, 238)'],
         disclosure:['Leer más', '0px', 'none'],
       }, 'La tabla Receta de Alta sigue el ritmo de Fármacos del Resumen (DEC-068): ' + JSON.stringify(rxTable));
+
+      if (width === 1440) {
+        for (const file of ['ficha/hhr-ficha-discharge-caret-main.js', 'ficha/ficha-memory-runtime.js']) {
+          await page.addScriptTag({content:await assets.source(file)});
+        }
+        await page.evaluate(() => {
+          const saved = {};
+          const chrome = {storage:{local:{get:async key => ({[key]:saved[key]}), set:async val => Object.assign(saved, val)}}};
+          const { handle } = window.HhrFichaMemoryRuntime.create({chrome, authorize:async () => true,
+            crypto:{subtle:{digest:async (_alg, data) => new Uint8Array(data).slice(0, 16).buffer}},
+            resolveSession:async () => ({info:{practitionerId:'Profesional ficticio'}})});
+          const tabUrl = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1';
+          window.HhrEloisaMap = Object.freeze({...window.HhrEloisaMap, episodeOf:() => '1'});
+          const sender = () => ({tab:{id:1, url:tabUrl}});
+          window.chrome ||= {};
+          window.chrome.runtime = {id:'fixture', sendMessage:async (message, reply) => reply({ok:true, ...await handle(message, sender())})};
+          window.fixtureReadDischargeDraft = () => handle({action:'dischargeDraft', encId:'1'}, sender());
+        });
+        // Caret preservation on pre-filled Alta textareas after pause / programmatic value resync (DEC-074).
+        const evoField = page.getByRole('textbox', {name:'Evolución*'});
+        await evoField.focus();
+        await evoField.evaluate(el => el.setSelectionRange(16, 16));
+        await page.keyboard.type(' agregado');
+        const midPos = await evoField.evaluate(el => [el.selectionStart, el.selectionEnd, el.value.length]);
+        assert.ok(midPos[0] === 25 && midPos[1] === 25 && midPos[0] < midPos[2], 'Cursor en medio del texto antes de pausar: ' + JSON.stringify(midPos));
+        // Simula resincronización tras pausa: Capa 1 (.value = ...) y Capa 2 (salto nativo setSelectionRange al final).
+        await evoField.evaluate(el => { el.value = el.value; });
+        assert.deepEqual(await evoField.evaluate(el => [el.selectionStart, el.selectionEnd]), [25, 25],
+          'Capa 1 conserva el cursor tras resincronizar .value (DEC-074)');
+        await evoField.evaluate(el => { el.setSelectionRange(el.value.length, el.value.length); });
+        await settle(page);
+        const afterPause = await evoField.evaluate(el => [el.selectionStart, el.selectionEnd]);
+        assert.deepEqual(afterPause, [25, 25], 'Capa 2 revierte el salto no solicitado del cursor al final (DEC-074)');
+        await page.keyboard.type(' continuo');
+        assert.ok((await evoField.inputValue()).includes('agregado continuo'), 'La escritura continúa exactamente donde estaba el cursor (DEC-074)');
+        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+        const atEnd = await evoField.evaluate(el => [el.selectionStart, el.value.length]);
+        assert.equal(atEnd[0], atEnd[1], 'La navegación al final del campo sí mueve el cursor al final del texto');
+
+        // Local draft persistence for all Alta text fields on accidental close / Back navigation (DEC-074).
+        const examField = page.getByRole('textbox', {name:'Tratamiento/Examen*'});
+        const indField = page.getByRole('textbox', {name:'Indicaciones al alta*'});
+        await examField.fill('Tratamiento sintético local.');
+        await indField.fill('Control sintético en 7 días.');
+        await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+        await page.waitForFunction(async () => Object.keys((await window.fixtureReadDischargeDraft()).draft?.fields || {}).length >= 3);
+        const savedEvo = await evoField.inputValue();
+        // Simula reapertura de Alta con los campos vacíos / sin guardar.
+        await page.evaluate(() => {
+          for (const el of document.querySelectorAll('main[data-hhr-ficha-view="discharge"] textarea:not([aria-hidden="true"])')) {
+            el.dataset.hhrDraftApplying = '1';
+            el.value = '';
+            delete el.dataset.hhrDraftApplying;
+          }
+          const panel = document.querySelector('[data-hhr-discharge="panel"]');
+          const clone = panel.cloneNode(true);
+          for (const node of [clone, ...clone.querySelectorAll('*')]) {
+            for (const attr of [...node.attributes]) if (attr.name.startsWith('data-hhr-')) node.removeAttribute(attr.name);
+          }
+          panel.replaceWith(clone);
+          window.fichaFixture.refresh();
+        });
+        await page.locator('[data-hhr-discharge-draft="ready"]').waitFor();
+        await settle(page);
+        await page.screenshot({path:path.join(directory, '1440-alta-borrador.png')});
+        const offerText = await page.locator('[data-hhr-discharge-draft="ready"]').innerText();
+        assert.match(offerText, /Tienes un borrador de Alta sin guardar \(3 campos\)/, 'Muestra la oferta de recuperación de Alta (DEC-074)');
+        await page.locator('[data-hhr-discharge-draft="ready"]').getByRole('button', {name:'Recuperar borrador'}).click();
+        assert.equal(await page.getByRole('textbox', {name:'Evolución*'}).inputValue(), savedEvo, 'Recupera Evolución desde datos locales (DEC-074)');
+        assert.equal(await page.getByRole('textbox', {name:'Tratamiento/Examen*'}).inputValue(), 'Tratamiento sintético local.');
+        assert.equal(await page.getByRole('textbox', {name:'Indicaciones al alta*'}).inputValue(), 'Control sintético en 7 días.');
+      }
     }
 
     await page.getByRole('button', {name:'Generar receta de alta'}).focus();

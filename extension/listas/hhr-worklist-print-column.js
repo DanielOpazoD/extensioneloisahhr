@@ -233,10 +233,14 @@
       }
       if (!node?.props) return node;
       if (node.props.size === 'small' && node.props.label?.toString().trim().toLowerCase() === 'pendiente') return null;
-      if (nursing && node.props.label === 'Alta médica' && node.props.size === 'small') {
-        return jsx(node.type, { ...node.props, 'data-hhr-discharge-chip': '' }, node.key ?? undefined);
+      // «Alta médica» and «Nuevo» read the same in both lists. The medical list may draw them at another size.
+      if (/^alta m[eé]dica$/i.test(String(node.props.label || '').trim()) && (node.props.size === 'small' || !nursing)) {
+        const rawStyle = !nursing && node.props.style && typeof node.props.style === 'object' ? node.props.style : null;
+        const style = rawStyle
+          ? (({ background, backgroundColor, color, borderColor, borderRadius, height, fontSize, ...rest }) => rest)(rawStyle)
+          : node.props.style;
+        return jsx(node.type, { ...node.props, ...(rawStyle ? { style } : {}), 'data-hhr-discharge-chip': '' }, node.key ?? undefined);
       }
-      // «Nuevo» reads the same in both lists. The medical list may draw it at another size.
       if (node.props.label === 'Nuevo' && (node.props.size === 'small' || !nursing)) {
         return jsx(node.type, { ...node.props, 'data-hhr-new-patient-chip': '' }, node.key ?? undefined);
       }

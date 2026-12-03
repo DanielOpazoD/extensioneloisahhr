@@ -18,6 +18,7 @@
   'use strict';
   const STORE = 'hhr-ficha-memory-v1';
   const VISIT_MS = 30 * 864e5, DRAFT_MS = 864e5, MAX_VISITS = 300, MAX_DRAFTS = 30, MAX_PRINTS = 400, MAX_TEXT = 20000;
+  const MAX_DISCHARGE_FIELDS = 24, MAX_DISCHARGE_TOTAL = 80000;
   const REMINDER_MS = 7 * 864e5, REMINDER_AHEAD_MS = 14 * 864e5, MAX_REMINDERS = 100, SNOOZE_MS = 15 * 60000;
   const FICHA = /^https:\/\/fichamedico\.rayensalud\.cl\//;
   // Asked from any page of Eloísa: the reminders that are due, and marking one done or later.
@@ -45,9 +46,33 @@
         .sort((a, b) => b[1].at - a[1].at).slice(0, max));
       entry.visits = keep(entry.visits, VISIT_MS, MAX_VISITS);
       entry.drafts = keep(entry.drafts, DRAFT_MS, MAX_DRAFTS);
+      entry.dischargeDrafts = keep(entry.dischargeDrafts, DRAFT_MS, MAX_DRAFTS);
       entry.reminders = Object.fromEntries(Object.entries(entry.reminders || {}).filter(([, item]) => at - item.at < REMINDER_MS)
         .sort((a, b) => a[1].at - b[1].at).slice(0, MAX_REMINDERS));
       return entry;
+    }
+    function mergeDischargeFields(existing, incoming) {
+      const merged = { ...(existing || {}) };
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return merged;
+      for (const [rawKey, rawVal] of Object.entries(incoming)) {
+        const key = String(rawKey || '').trim().slice(0, 120);
+        if (!key) continue;
+        if (rawVal === null || rawVal === '') { delete merged[key]; continue; }
+        const rawText = typeof rawVal === 'string' ? rawVal : String(rawVal?.text || '');
+        const text = rawText.slice(0, MAX_TEXT);
+        if (!text.trim()) { delete merged[key]; continue; }
+        const step = typeof rawVal === 'object' ? String(rawVal.step || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+        const label = typeof rawVal === 'object' ? String(rawVal.label || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+        merged[key] = { text, ...(step && { step }), ...(label && { label }) };
+      }
+      const kept = {};
+      let total = 0;
+      for (const [key, item] of Object.entries(merged).slice(0, MAX_DISCHARGE_FIELDS)) {
+        if (total + item.text.length > MAX_DISCHARGE_TOTAL) continue;
+        total += item.text.length;
+        kept[key] = item;
+      }
+      return kept;
     }
     const change = (person, task) => locked(async () => {
       const store = await read(), at = now();
@@ -88,6 +113,17 @@
         });
         case 'forget': return change(person, entry => {
           if (message.id === undefined || entry.drafts[encId]?.id === message.id) delete entry.drafts[encId];
+          return {};
+        });
+        case 'dischargeDraft': return change(person, entry => ({ draft: entry.dischargeDrafts[encId] || null }));
+        case 'keepDischarge': return change(person, (entry, at) => {
+          const fields = mergeDischargeFields(entry.dischargeDrafts[encId]?.fields, message.fields);
+          if (Object.keys(fields).length) entry.dischargeDrafts[encId] = { at, fields };
+          else delete entry.dischargeDrafts[encId];
+          return {};
+        });
+        case 'forgetDischarge': return change(person, entry => {
+          delete entry.dischargeDrafts[encId];
           return {};
         });
         case 'remind': return change(person, (entry, at) => {
