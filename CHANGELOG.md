@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.363
+
+- **Higiene CSS y ajuste de línea base de forma del código** (`ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-views.css`, `ficha/hhr-ficha-history.css`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-*.css`, `ficha/hhr-ficha-*.js`, `scripts/code-shape-baseline.json`):
+  - Reduce en **117** los `!important` heredados (`420 → 303`, `-28 %`) resolviendo colisiones por especificidad limpia sin cambios visuales: `hhr-ficha-themes.css` (`134 → 89`), `hhr-ficha-views.css` (`23 → 0`), `hhr-ficha-history.css` (`47 → 9`) y `hhr-ficha-order-details.css` (`18 → 7`).
+  - Reduce las líneas anchas (`> 160` caracteres) de **`182 → 118`** (`-35 %`): lleva toda la carpeta `extension/ficha/` (CSS y JS) a **`0` líneas anchas** y todas las hojas `.css` de la extensión de `45 → 2` (dejando solo los dos íconos PNG en base64 de `hhr-nursing-worklist.css`), y retira la declaración duplicada de `--hhr-icon-notes` en `hhr-ficha-tokens.css`.
+  - Actualiza `scripts/code-shape-baseline.json` para impedir regresiones futuras y deja documentada la auditoría de los `22 :has()` residuales (todos activos para esqueletos de frame 0 o estados sincrónicos sin JS).
+
 ## 0.48.362
 
 - **Compactación de las tablas de «Receta de Alta»** (`ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `DEC-068`):

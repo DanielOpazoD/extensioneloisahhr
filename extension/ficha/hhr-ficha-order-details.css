@@ -7,19 +7,19 @@
     }
     [data-hhr-reading="order-disclosure"] { display:none !important; }
     .MuiChip-root[data-hhr-reading^="order-marker-"] {
-      background:var(--hhr-marker-surface) !important; color:var(--hhr-marker-ink) !important;
-      border:1px solid color-mix(in srgb, currentColor 30%, transparent) !important; border-radius:var(--hhr-ficha-radius-small) !important;
-      box-sizing:border-box; box-shadow:none !important; margin-inline-start:6px !important; padding:0 var(--hhr-ficha-tag-inset) !important;
-      height:auto !important; min-height:var(--hhr-ficha-tag-height);
+      background:var(--hhr-marker-surface); color:var(--hhr-marker-ink);
+      border:1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius:var(--hhr-ficha-radius-small);
+      box-sizing:border-box; box-shadow:none; margin-inline-start:6px; padding:0 var(--hhr-ficha-tag-inset);
+      height:auto; min-height:var(--hhr-ficha-tag-height);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
-      > .MuiChip-label { padding:0 !important; text-box:trim-both cap alphabetic; }
+      > .MuiChip-label { padding:0; text-box:trim-both cap alphabetic; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
     /* A marker follows the last word of its name, as a word of the same line. As a column of its own
        beside the name it took the room of the name and broke a long one into one more line. */
     td > .MuiStack-root[data-hhr-reading="order-marker-stack"] {
-      display:block !important;
-      > .MuiStack-root { display:inline-flex !important; flex-wrap:wrap; vertical-align:middle; gap:4px; }
+      display:block;
+      > .MuiStack-root { display:inline-flex; flex-wrap:wrap; vertical-align:middle; gap:4px; }
     }
     [data-hhr-reading="order-marker-sos"] { --hhr-marker-ink:var(--hhr-ficha-ink-soft); --hhr-marker-surface:var(--hhr-ficha-band); }
     [data-hhr-reading="order-marker-antimicrobial"] { --hhr-marker-ink:#155754; --hhr-marker-surface:#e2f3ef; }

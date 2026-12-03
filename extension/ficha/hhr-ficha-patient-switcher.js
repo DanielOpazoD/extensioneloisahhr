@@ -192,18 +192,26 @@
         const warmItem = () => warmEncounter(patient.encounterId);
         link.addEventListener('pointerenter', warmItem);
         link.addEventListener('focus', warmItem);
-        link.append(el('span', { class: 'hhr-switch-place' }, placeOf(patient) || '—'), el('span', { class: 'hhr-switch-name' }, patient.name || 'Paciente sin nombre'));
+        link.append(
+          el('span', { class: 'hhr-switch-place' }, placeOf(patient) || '—'),
+          el('span', { class: 'hhr-switch-name' }, patient.name || 'Paciente sin nombre'),
+        );
         const item = el('li'); item.append(link);
         return item;
       }));
-      status.textContent = !roster ? status.textContent : shown.length ? shown.length + (shown.length === 1 ? ' paciente' : ' pacientes') : 'Ningún paciente coincide.';
+      status.textContent = !roster ? status.textContent
+        : shown.length ? shown.length + (shown.length === 1 ? ' paciente' : ' pacientes')
+        : 'Ningún paciente coincide.';
     }
 
     async function open() {
       if (popover) return close();
       opener = name;
       popover = el('div', { role: 'dialog', 'aria-label': 'Cambiar de paciente', 'data-hhr-patient-switcher': '' });
-      const search = el('input', { type: 'search', placeholder: 'Buscar por nombre, sala o cama', 'aria-label': 'Buscar paciente hospitalizado', autocomplete: 'off' });
+      const search = el('input', {
+        type: 'search', placeholder: 'Buscar por nombre, sala o cama',
+        'aria-label': 'Buscar paciente hospitalizado', autocomplete: 'off',
+      });
       const status = el('p', { role: 'status', class: 'hhr-switch-status' }, 'Cargando pacientes hospitalizados…');
       const list = el('ul', { class: 'hhr-switch-list', 'aria-label': 'Pacientes hospitalizados' });
       popover.append(search, status, list);

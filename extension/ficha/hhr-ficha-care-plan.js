@@ -141,7 +141,9 @@
     const count = tools ? [...tools.querySelectorAll('h6,p')].filter(el => /^\d+ item\(s\) seleccionado\(s\)$/i.test(el.textContent.trim())) : [];
     const buttons = all.filter(button => !cancel.includes(button));
     const onlyButtons = buttons.length && all.length === tools.querySelectorAll(controls).length && cancel.length <= 1 && count.length <= 1 &&
-      (cancel.length === count.length) && buttons.every(button => button.matches('.MuiIconButton-root') && button.querySelector('svg') && !button.textContent.trim());
+      (cancel.length === count.length) && buttons.every(
+        button => button.matches('.MuiIconButton-root') && button.querySelector('svg') && !button.textContent.trim(),
+      );
     const rows = [...(table.tBodies[0]?.rows || [])];
     // The hours: in the heading, a row of days, each its label and its hours; in each row, one box per hour
     // (read on the page 27-11-2026). Taken only when every row has as many boxes as the heading has hours.
@@ -184,7 +186,9 @@
     let sizedBefore = new Set(), sizedDaysBefore = new Set();
     function refresh(main) {
       const next = new Map(), named = new Set(), sized = new Set(), sizedDays = new Set();
-      const cards = main ? [...main.querySelectorAll('.MuiCard-root')].filter(card => !card.closest('dialog,[role="dialog"],[hidden],main [aria-hidden="true"]')) : [];
+      const cards = main
+        ? [...main.querySelectorAll('.MuiCard-root')].filter(card => !card.closest('dialog,[role="dialog"],[hidden],main [aria-hidden="true"]'))
+        : [];
       const found = cards.map(card => [card, schedule(card)]).filter(([, plan]) => plan);
       // The view is the stack that holds the scheduling cards and, at most, the switch above them.
       // With anything else in it, each card is still compacted and the stack keeps Eloísa's spacing.
@@ -241,7 +245,9 @@
             set(next, slot, attribute + '-slot');
             // A scheduled hour is a box Eloísa paints: the view gives it the band of its headings.
             const mark = slot.querySelector(':scope > .MuiBox-root');
-            if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) set(next, mark, attribute + '-mark');
+            if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
+              set(next, mark, attribute + '-mark');
+            }
           }
         }
         if (plan.select) {
@@ -293,7 +299,9 @@
             set(next, paper, attribute + '-dialog', 'form');
             if (dialogRoot) set(next, dialogRoot, attribute + '-backdrop');
             const header = paper.querySelector(':scope > .MuiDialogTitle-root') ||
-              ([...paper.children].find(el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root') && !el.querySelector(formFields)) || null);
+              ([...paper.children].find(
+                el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root') && !el.querySelector(formFields),
+              ) || null);
             if (header) set(next, header, attribute + '-form', 'header');
             for (const close of paper.querySelectorAll(':scope > .MuiIconButton-root')) set(next, close, attribute + '-form', 'close');
             if (header) for (const btn of header.querySelectorAll('.MuiIconButton-root')) set(next, btn, attribute + '-form', 'close');

@@ -55,7 +55,7 @@
   "wide": 1
  },
  "clinico/clinical-checklist.css": {
-  "wide": 4,
+  "wide": 0,
   "important": 16
  },
  "clinico/clinical-day-runtime.js": {
@@ -93,84 +93,47 @@
   "wide": 1
  },
  "estado/extension-status.css": {
-  "wide": 3,
+  "wide": 0,
   "important": 1
  },
- "exalab/exalab-connect.css": {
-  "wide": 2
- },
  "ficha/hhr-ficha-care-plan.css": {
-  "wide": 1,
+  "wide": 0,
   "has": 1
  },
- "ficha/hhr-ficha-care-plan.js": {
-  "wide": 4
- },
  "ficha/hhr-ficha-evolution-authors.css": {
-  "wide": 2,
+  "wide": 0,
   "important": 23
  },
- "ficha/hhr-ficha-evolution-authors.js": {
-  "wide": 1
- },
  "ficha/hhr-ficha-history.css": {
-  "wide": 6,
-  "important": 47
+  "wide": 0,
+  "important": 9
  },
  "ficha/hhr-ficha-loading.css": {
-  "wide": 2,
+  "wide": 0,
   "important": 8,
   "has": 11
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
-  "important": 18
- },
- "ficha/hhr-ficha-patient-switcher.css": {
-  "wide": 1
- },
- "ficha/hhr-ficha-patient-switcher.js": {
-  "wide": 3
- },
- "ficha/hhr-ficha-professional-name.js": {
-  "wide": 1
+  "important": 7
  },
  "ficha/hhr-ficha-reading-labels.css": {
-  "wide": 5,
+  "wide": 0,
   "important": 35,
   "has": 7
- },
- "ficha/hhr-ficha-reading-surfaces.js": {
-  "wide": 5
  },
  "ficha/hhr-ficha-round-layout.css": {
   "wide": 0,
   "important": 92
  },
- "ficha/hhr-ficha-summary-density.js": {
-  "wide": 2
- },
  "ficha/hhr-ficha-themes.css": {
-  "wide": 1,
-  "important": 134,
+  "wide": 0,
+  "important": 89,
   "has": 2
- },
- "ficha/hhr-ficha-tokens.css": {
-  "wide": 14
  },
  "ficha/hhr-ficha-transitions.css": {
   "wide": 0,
   "important": 1
- },
- "ficha/hhr-ficha-views.css": {
-  "wide": 2,
-  "important": 23
- },
- "ficha/hhr-ficha-vital-strip.js": {
-  "wide": 1
- },
- "ficha/hhr-history-date-navigation.js": {
-  "wide": 4
  },
  "fichamedico/fichamedico-census-runtime.js": {
   "wide": 1
