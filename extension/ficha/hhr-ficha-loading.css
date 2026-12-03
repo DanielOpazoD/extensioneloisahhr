@@ -122,9 +122,9 @@
 @keyframes hhr-loading-stage-cap { to { visibility:hidden; opacity:0; } }
 @keyframes hhr-loading-stage-fade { from { opacity:1; } to { opacity:0; } }
 
-/* One continuous loading state in Compacto (owner, 02-12-2026; DEC-061):
-   hide Eloísa's pulsing logo splash, tab skeletons and linear progress bar, and hold one
-   unchanging quiet Resumen silhouette until the real cards finish settling. */
+/* One continuous loading state in Compacto and worklists (DEC-061, DEC-070):
+   keep Eloísa's green top bar continuous from frame 0, hide the pulsing logo splash, tab skeletons
+   and linear progress bar, and dissolve smoothly once the settled page or compact loading table is live. */
 @media screen {
   html[data-hhr-ficha-theme="compact"],
   html[data-hhr-ficha-loading="worklist"],
@@ -134,32 +134,77 @@
     main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
     main .MuiLinearProgress-root:not(:is(dialog, [role="dialog"]) *) { display:none; }
   }
-  html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]),
-  html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]) body {
+  html[data-hhr-ficha-loading],
+  #hhr-ficha-loading-stage[data-hhr-loading-fading] {
+    --hhr-loading-topbar:64px;
+    @media (max-width:599.95px) { --hhr-loading-topbar:56px; }
+  }
+  html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar]) {
     background-color:var(--hhr-ficha-page, #f2f5f3);
+    background-image:
+      linear-gradient(to bottom, transparent calc(100% - 1px), #205e5936 0),
+      linear-gradient(105deg, #217f75, #267e74);
+    background-position:0 0, 0 0;
+    background-size:100% var(--hhr-loading-topbar, 64px), 100% var(--hhr-loading-topbar, 64px);
+    background-repeat:no-repeat;
+  }
+  html[data-hhr-ficha-loading="full"]:not([data-hhr-loading-topbar]) {
+    background-image:
+      linear-gradient(to bottom, transparent calc(100% - 1px), #205e5936 0),
+      linear-gradient(105deg, #217f75, #267e74),
+      linear-gradient(to bottom, var(--hhr-ficha-surface, #fff) calc(100% - 1px), var(--hhr-ficha-line, #dce5e2) 0);
+    background-position:0 0, 0 0, 0 var(--hhr-loading-topbar, 64px);
+    background-size:
+      100% var(--hhr-loading-topbar, 64px),
+      100% var(--hhr-loading-topbar, 64px),
+      100% calc(var(--hhr-loading-bar, 96px) - var(--hhr-loading-topbar, 64px));
   }
   #hhr-ficha-loading-stage { display:none; }
   html[data-hhr-ficha-loading] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading] {
     display:block; position:fixed; pointer-events:none; box-sizing:border-box; overflow:hidden;
-    background:var(--hhr-ficha-page, #f2f5f3);
+    background-color:var(--hhr-ficha-page, #f2f5f3);
+    background-repeat:no-repeat;
     padding-inline:max(var(--hhr-ficha-page-margin, 32px), calc((100% - var(--hhr-ficha-page-max, 1440px)) / 2));
     padding-block-end:var(--hhr-ficha-inset, 16px);
     animation:hhr-loading-stage-cap 4.5s step-end forwards;
   }
   #hhr-ficha-loading-stage[data-hhr-loading-fading] {
-    animation:hhr-loading-stage-fade 120ms ease-out forwards;
+    animation:hhr-loading-stage-fade 160ms cubic-bezier(.2, 0, 0, 1) forwards;
     @media (prefers-reduced-motion:reduce) { display:none; animation:none; }
   }
-  html[data-hhr-ficha-loading="full"] #hhr-ficha-loading-stage,
-  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="full"] {
+  html[data-hhr-ficha-loading="full"]:not([data-hhr-loading-topbar]) #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="full"]:not([data-hhr-loading-topbar]) {
     inset:0; z-index:10000;
     padding-block-start:calc(var(--hhr-loading-bar, 96px) + var(--hhr-ficha-block-gap, 12px));
+    background-image:
+      linear-gradient(to bottom, transparent calc(100% - 1px), #205e5936 0),
+      linear-gradient(105deg, #217f75, #267e74),
+      linear-gradient(to bottom, var(--hhr-ficha-surface, #fff) calc(100% - 1px), var(--hhr-ficha-line, #dce5e2) 0);
+    background-position:0 0, 0 0, 0 var(--hhr-loading-topbar, 64px);
+    background-size:
+      100% var(--hhr-loading-topbar, 64px),
+      100% var(--hhr-loading-topbar, 64px),
+      100% calc(var(--hhr-loading-bar, 96px) - var(--hhr-loading-topbar, 64px));
+  }
+  html[data-hhr-ficha-loading="full"][data-hhr-loading-topbar] #hhr-ficha-loading-stage,
+  #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="full"][data-hhr-loading-topbar] {
+    inset:var(--hhr-loading-topbar, 64px) 0 0 0; z-index:950;
+    padding-block-start:calc(var(--hhr-loading-bar, 96px) - var(--hhr-loading-topbar, 64px) + var(--hhr-ficha-block-gap, 12px));
+    background-image:
+      linear-gradient(to bottom, var(--hhr-ficha-surface, #fff) calc(100% - 1px), var(--hhr-ficha-line, #dce5e2) 0);
+    background-position:0 0;
+    background-size:100% calc(var(--hhr-loading-bar, 96px) - var(--hhr-loading-topbar, 64px));
   }
   html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist"] {
     inset:0; z-index:10000;
-    padding-block-start:calc(var(--hhr-loading-bar, 64px) + 16px);
+    padding-block-start:calc(var(--hhr-loading-topbar, 64px) + 16px);
+    background-image:
+      linear-gradient(to bottom, transparent calc(100% - 1px), #205e5936 0),
+      linear-gradient(105deg, #217f75, #267e74);
+    background-position:0 0, 0 0;
+    background-size:100% var(--hhr-loading-topbar, 64px), 100% var(--hhr-loading-topbar, 64px);
   }
   html:is([data-hhr-ficha-loading="body"], [data-hhr-ficha-loading="tab-body"]) #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading]:is([data-hhr-stage-mode="body"], [data-hhr-stage-mode="tab-body"]) {

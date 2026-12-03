@@ -433,12 +433,31 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
   req.m[25587](mod, mod.exports, req);
   order.set('bed');
   await act(async () => root.render(createElement(mod.exports.default)));
-  expect(host.querySelector('table')?.getAttribute('data-loading')).toBe('1');
+  // La lista médica comparte el mismo estado compacto de carga que Gestión de cuidados (DEC-070):
+  // sin skeletons nativos (isLoading: false), con columnas ya adaptadas (Imprimir, sin GES) y 5 filas calmas.
+  const sharedLoading = host.querySelector('[data-hhr-worklist-loading]');
+  expect(sharedLoading).not.toBeNull();
+  expect(sharedLoading.classList.contains('hhr-worklist-loading')).toBe(true);
+  expect(sharedLoading.classList.contains('hhr-care-loading')).toBe(true);
+  expect(host.querySelector('table')?.getAttribute('data-loading')).toBe('0');
+  expect([...host.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['location', 'patient', 'Imprimir', 'Estadía']);
+  expect(host.querySelectorAll('tbody tr')).toHaveLength(5);
+  expect(host.querySelectorAll('.hhr-worklist-placeholder.hhr-care-placeholder').length).toBe(20);
   expect(host.querySelector('[data-hhr-sort]')).toBeNull();
 
   await act(async () => setLoadingState(false));
+  expect(host.querySelector('[data-hhr-worklist-loading]')).toBeNull();
   expect(host.querySelector('table')?.getAttribute('data-loading')).toBe('0');
   expect([...host.querySelectorAll('tbody a')].map(link => link.textContent)).toEqual(['Paciente 10', 'Paciente 11']);
   await act(async () => host.querySelector('[data-hhr-sort="stay"]').click());
   expect([...host.querySelectorAll('tbody a')].map(link => link.textContent)).toEqual(['Paciente 11', 'Paciente 10']);
+
+  // Una tabla no perteneciente a la lista (sin location/patient) mantiene su carga nativa sin alteraciones.
+  const { loadingTable } = globalThis.HhrWorklistPrintColumn;
+  expect(loadingTable(jsx, Table, [{ id: 'other', label: 'Otro' }])).toBeNull();
+  // Interconsultas (sin GES, con referralReason) también comparten exactamente el mismo estado compacto.
+  const referralCols = ['location', 'patient', 'referralReason', 'actions'].map(id => ({ id, label: id === 'actions' ? 'Acciones' : id }));
+  const referralLoading = loadingTable(jsx, Table, referralCols, { label: 'Cargando interconsultas' });
+  await act(async () => root.render(referralLoading));
+  expect([...host.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['location', 'patient', 'Imprimir', 'referralReason', '']);
 });

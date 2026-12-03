@@ -374,4 +374,87 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(stage.isActive()).toBe(false);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
   });
+
+  it('mantiene la barra verde visible y comportamiento equivalente en lista médica y Gestión de cuidados (DEC-070)', () => {
+    vi.useFakeTimers();
+    for (const worklistPath of ['/dashboard/encounter-list', '/dashboard/encounter-list-nurse']) {
+      setPath(worklistPath);
+      document.body.innerHTML =
+        '<div class="MuiBox-root" id="wl-splash"><div class="MuiBox-root">' +
+        '<img src="/images/logo-simple.png" alt="Espere un momento por favor...">' +
+        '</div></div>';
+
+      stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(stage.start()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(false);
+
+      // Al montar la barra verde nativa (header.MuiAppBar-root sin id) y skeletons crudos en la tabla,
+      // descubre la barra verde (worklist-body + data-hhr-loading-topbar) y NO trata filas skeleton como filas reales.
+      document.body.innerHTML =
+        '<header class="MuiAppBar-root">Eloísa</header>' +
+        '<main><table><tbody><tr><td><span class="MuiSkeleton-root"></span></td></tr></tbody></table></main>';
+      stage.sync();
+      expect(stage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('worklist-body');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+
+      // Cuando aparece nuestra tabla compacta compartida de carga sin skeletons nativos, cede con disolución suave
+      // preservando data-hhr-loading-topbar para que la barra verde nunca parpadee.
+      document.querySelector('main').innerHTML =
+        '<div class="hhr-worklist-loading hhr-care-loading" data-hhr-worklist-loading="" role="status">' +
+        '<table><tbody><tr aria-hidden="true"><td><span class="hhr-worklist-placeholder"></span></td></tr></tbody></table></div>';
+      stage.sync();
+      expect(stage.isActive()).toBe(false);
+      const fadingStage = document.getElementById('hhr-ficha-loading-stage');
+      expect(fadingStage?.hasAttribute('data-hhr-loading-fading')).toBe(true);
+      expect(fadingStage?.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.FADE_MS);
+      expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+
+      stage.dispose();
+      stage = null;
+    }
+  });
+
+  it('conserva la barra verde viva al abrir ficha médica o de enfermería desde la lista y al cargar pestañas (DEC-070)', () => {
+    vi.useFakeTimers();
+    for (const [listPath, fichaPath] of [
+      ['/dashboard/encounter-list', '/dashboard/encounter-list/55'],
+      ['/dashboard/encounter-list-nurse', '/dashboard/encounter-list-nurse/55'],
+    ]) {
+      setPath(listPath);
+      document.body.innerHTML =
+        '<header class="MuiAppBar-root">Eloísa</header>' +
+        '<main><table><tbody><tr><td>Paciente sintético</td></tr></tbody></table></main>';
+      stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(stage.start()).toBe(false);
+
+      // Navegación SPA a ficha: la barra verde sigue viva desde el primer instante (data-hhr-loading-topbar).
+      setPath(fichaPath);
+      window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+      expect(stage.isActive()).toBe(true);
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+
+      // Paso con #menu-app-bar-element + 5 skeletons de pestañas: barra verde sigue descubierta.
+      document.body.innerHTML =
+        '<header id="menu-app-bar-element"></header>' +
+        '<main><header class="MuiAppBar-root"><span class="MuiSkeleton-root"></span></header>' +
+        '<span role="progressbar" class="MuiLinearProgress-root"></span></main>';
+      stage.sync();
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+
+      // Paso con pestañas reales: cambia a body manteniendo barra verde y pestañas descubiertas.
+      document.querySelector('main header.MuiAppBar-root').innerHTML =
+        '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div>';
+      stage.sync();
+      expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
+      expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+
+      stage.dispose();
+      stage = null;
+    }
+  });
 });
