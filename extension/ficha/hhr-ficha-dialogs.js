@@ -523,7 +523,7 @@
 
   function markPopups() {
     for (const menu of document.querySelectorAll('.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper')) {
-      if (menu.closest(`${FOREIGN_MODAL},[data-hhr-daily-reports-menu],[data-hhr-patient-switcher],#discharge-action-button`)) continue;
+      if (menu.closest(`${FOREIGN_MODAL},[data-hhr-daily-reports-menu],[data-hhr-patient-switcher],#discharge-action-button,#menu-appbar`)) continue;
       if (menu.hasAttribute('data-hhr-plan-dialog') || menu.hasAttribute('data-hhr-plan-menu') || menu.hasAttribute('data-hhr-discharge-menu')) {
         continue;
       }
