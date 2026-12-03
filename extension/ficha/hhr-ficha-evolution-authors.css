@@ -17,7 +17,10 @@
   .hhr-evo-print {
     position:relative; flex:none; inline-size:28px; block-size:28px; padding:0; border:0; border-radius:5px;
     background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
-    &::before { content:''; position:absolute; inset:0; margin:auto; inline-size:16px; block-size:16px; background:currentColor; mask:var(--hhr-icon-print) center / contain no-repeat; }
+    &::before {
+      content:''; position:absolute; inset:0; margin:auto; inline-size:16px; block-size:16px;
+      background:currentColor; mask:var(--hhr-icon-print) center / contain no-repeat;
+    }
     &:hover { background:var(--hhr-ficha-action-hover); }
     &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
@@ -133,7 +136,8 @@
               > .MuiBox-root[data-hhr-disclosure-box] {
                 grid-area:auto; grid-row:1; order:3; display:inline-flex; align-self:center; margin:0;
                 > button[data-hhr-note-disclosure] {
-                  inline-size:28px; min-inline-size:28px !important; min-height:28px !important; margin:0; padding:0 !important; border-radius:5px; background:transparent;
+                  inline-size:28px; min-inline-size:28px !important; min-height:28px !important;
+                  margin:0; padding:0 !important; border-radius:5px; background:transparent;
                   /* The arrow alone, as on any block that folds. The button keeps Eloísa's words as its name. */
                   &::before { content:none !important; }
                   &::after { width:7px; height:7px; margin-block-start:3px; }

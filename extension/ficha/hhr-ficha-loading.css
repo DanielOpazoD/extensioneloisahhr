@@ -7,7 +7,10 @@
 @media screen {
   /* A placeholder takes the room of a line, as the section that replaces it does: the page arrives at
      its size instead of shrinking to it, and the title is already written as the view writes it. */
-  html[data-hhr-ficha-theme="compact"] main .MuiCard-root:has(> .MuiCardContent-root > .MuiSkeleton-root:first-child):not(:has(> .MuiCardContent-root > :not(.MuiSkeleton-root)), :is(dialog,[role=dialog]) *) {
+  html[data-hhr-ficha-theme="compact"] main .MuiCard-root:has(> .MuiCardContent-root > .MuiSkeleton-root:first-child):not(
+    :has(> .MuiCardContent-root > :not(.MuiSkeleton-root)),
+    :is(dialog,[role=dialog]) *
+  ) {
     /* The view may already know the card by its title and give it the insets of its section: a placeholder keeps its own. */
     padding:0 !important; min-block-size:0 !important; border-radius:var(--hhr-ficha-radius); box-shadow:none;
     > .MuiCardHeader-root { padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 0 !important; min-block-size:0 !important; }
@@ -32,7 +35,8 @@
      each section arrives where it is read. There, a placeholder holds the room of what replaces it:
      the note its lines, the signs their two rows, the alerts what the handoff leaves beside the note, and the
      diagnosis two of its rows. */
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] > :is([data-hhr-round="note"],[data-hhr-round="vitals"],[data-hhr-round="alerts"],[data-hhr-round="diagnosis"])
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
+    > :is([data-hhr-round="note"],[data-hhr-round="vitals"],[data-hhr-round="alerts"],[data-hhr-round="diagnosis"])
     .MuiCard-root:has(> .MuiCardContent-root > .MuiSkeleton-root:first-child):not(:has(> .MuiCardContent-root > :not(.MuiSkeleton-root))) {
     box-sizing:border-box;
     /* Its content takes the room the card keeps, where the shape of what comes is drawn. */

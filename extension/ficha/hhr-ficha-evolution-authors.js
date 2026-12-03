@@ -4,7 +4,14 @@
   const filtered = 'data-hhr-evolution-filtered';
   const text = el => el?.textContent.trim().replace(/\s+/g, ' ') || '';
   const unknown = Symbol('unidentified author');
-  const profession = /^(?:m[eé]dic[oa](?:\s+(?:cirujan[oa]|especialista|tratante))?|enfermer[oa](?:\([oa]\))?|kinesi[oó]log[oa]|param[eé]dic[oa]|nutricionista|matr[oó]n(?:a)?|t[eé]cnic[oa](?: de enfermer[ií]a)?|tens|terapeuta ocupacional|fonoaudi[oó]log[oa]|psic[oó]log[oa]|asistente social|trabajador(?:a)? social|qu[ií]mic[oa] farmac[eé]utic[oa])$/i;
+  const profession = new RegExp('^(?:' + [
+    'm[eé]dic[oa](?:\\s+(?:cirujan[oa]|especialista|tratante))?',
+    'enfermer[oa](?:\\([oa]\\))?',
+    'kinesi[oó]log[oa]', 'param[eé]dic[oa]', 'nutricionista', 'matr[oó]n(?:a)?',
+    't[eé]cnic[oa](?: de enfermer[ií]a)?', 'tens', 'terapeuta ocupacional',
+    'fonoaudi[oó]log[oa]', 'psic[oó]log[oa]', 'asistente social',
+    'trabajador(?:a)? social', 'qu[ií]mic[oa] farmac[eé]utic[oa]',
+  ].join('|') + ')$', 'i');
   const isProfession = label => profession.test(label.replace(/\([oa]\)/gi, ''));
   const interactive = 'button,a[href],input,select,textarea,[role="button"],[tabindex],[contenteditable="true"]';
   // The compact toolbar lends the header's children to the card grid, leaving the header without a box.

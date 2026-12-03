@@ -36,7 +36,11 @@
     ['diagnóstico','diagnósticos registrados'], ['órdenes de atención','orden de atención solicitada'],
   ]);
   const plain = globalThis.HhrSharedUtils.stripAccents;
-  const statusGuard = 'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable],[title],[aria-label],[aria-labelledby],[aria-live],[aria-busy=true],.MuiSkeleton-root,.MuiAlert-root,.MuiCircularProgress-root,.MuiLinearProgress-root';
+  const statusGuard = [
+    'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable]',
+    '[title],[aria-label],[aria-labelledby],[aria-live],[aria-busy=true]',
+    '.MuiSkeleton-root,.MuiAlert-root,.MuiCircularProgress-root,.MuiLinearProgress-root',
+  ].join(',');
   const setMeta = (meta, el, name, value) => {
     if (!el) return;
     let map = meta.get(el);
@@ -119,7 +123,10 @@
     }
     next.set(title,'empty-section-title');
   }
-  const anchors = { diagnosisEntrySection:'diagnosis', vitalSignsEntry:'vitals', medicationEntrySection:'orders', freeIndicationEntrySection:'orders', procedureOrderEntrySection:'care-orders' };
+  const anchors = {
+    diagnosisEntrySection:'diagnosis', vitalSignsEntry:'vitals',
+    medicationEntrySection:'orders', freeIndicationEntrySection:'orders', procedureOrderEntrySection:'care-orders',
+  };
   const label = el => el.textContent.trim().toLowerCase();
   function vitalLabel(el, compact) {
     const identify = globalThis.HhrFichaVitalStrip.identify;
@@ -237,7 +244,10 @@
       if (age.minutes >= newestEnd) older.add(age.detail);
     }
     // When every measurement states its age and the newest ones agree, the heading says it once.
-    const heading = card.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-content, :scope > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content');
+    const heading = card.querySelector(
+      ':scope > .MuiCardHeader-root > .MuiCardHeader-content, ' +
+      ':scope > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content',
+    );
     const recent = ages.filter(age => !older.has(age.detail));
     const text = elapsed.get(recent[0]?.detail);
     if (compact && heading && text && recent.length > 1 && ages.length === measured && measured === tiles.length &&
@@ -377,7 +387,9 @@
             setMeta(meta, card, 'data-hhr-orders-wide-table', '');
           }
           // Fármacos opens with who validated the treatment: «Medico Validador:» and its value, two captions.
-          const validator = compact && kind === 'orders' ? card.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child:not(:only-child)') : null;
+          const validator = compact && kind === 'orders'
+            ? card.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child:not(:only-child)')
+            : null;
           if (validator?.children.length === 2 && [...validator.children].every(el => el.matches('span.MuiTypography-caption') && !el.childElementCount) &&
               /^m[eé]dico validador:?$/i.test(validator.firstElementChild.textContent.trim()) &&
               ![...validator.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) {
@@ -404,7 +416,9 @@
               // Eloísa names this column in English, «Indication». It reads «Indicación».
               if (compact && kind === 'orders' && heading === 'indication') next.set(th,'order-indication');
               // Who asked for each prescription: a name that reads on one line.
-              if (compact && kind === 'orders' && heading === 'solicitante') for (const body of table.tBodies) for (const row of body.rows) next.set(row.cells[index],'order-requester');
+              if (compact && kind === 'orders' && heading === 'solicitante') {
+                for (const body of table.tBodies) for (const row of body.rows) next.set(row.cells[index],'order-requester');
+              }
               if (!/^(tiempo|hora|horario|acciones)$/.test(heading)) return;
               // The buttons below already say what the column is for.
               if (compact && heading === 'acciones' && !th.childElementCount && !th.closest('dialog,[role=dialog],td') &&

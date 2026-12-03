@@ -44,7 +44,10 @@
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #176f63); outline-offset:-2px; }
       &[aria-current="page"] { background:var(--hhr-ficha-band, #f2f6f4); font-weight:var(--hhr-ficha-weight-strong, 600); }
     }
-    .hhr-switch-place { color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, 12px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .hhr-switch-place {
+      color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, 12px);
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
     .hhr-switch-name { overflow-wrap:anywhere; }
   }
 }

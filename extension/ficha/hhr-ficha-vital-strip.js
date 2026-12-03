@@ -73,7 +73,10 @@
 
   function readings(table, compact) {
     if (!table || table.tHead?.rows.length !== 1 || table.tBodies.length !== 1 ||
-        table.querySelector('button,a,input,select,textarea,svg,img,[role=alert],[role=progressbar],[hidden],[aria-hidden=true],[aria-busy=true],.MuiSkeleton-root,[colspan]:not([colspan="1"]),[rowspan]:not([rowspan="1"])')) return null;
+        table.querySelector(
+          'button,a,input,select,textarea,svg,img,[role=alert],[role=progressbar],[hidden],[aria-hidden=true],' +
+          '[aria-busy=true],.MuiSkeleton-root,[colspan]:not([colspan="1"]),[rowspan]:not([rowspan="1"])',
+        )) return null;
     // Preserve native rows that may encode clinical flags in styling, markup or tooltips.
     if (table.tBodies[0].querySelector('td *,[style],[class],[title],[aria-label]')) return null;
     const headings = Array.from(table.tHead.rows[0].cells, cell => clean(cell.textContent));

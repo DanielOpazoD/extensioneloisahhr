@@ -1,7 +1,11 @@
 /** Present existing summary sections. A section without records stays in view: the round groups it under «Sin datos». */
 (() => {
   'use strict';
-  const protectedContent = 'button,a,input,select,textarea,[tabindex],[contenteditable],[role],[aria-label],[aria-labelledby],[aria-busy="true"],[title],svg,img,canvas,iframe,video,details,.MuiAlert-root,.MuiSkeleton-root,.MuiCircularProgress-root,.MuiLinearProgress-root';
+  const protectedContent = [
+    'button,a,input,select,textarea,[tabindex],[contenteditable],[role],[aria-label],[aria-labelledby]',
+    '[aria-busy="true"],[title],svg,img,canvas,iframe,video,details',
+    '.MuiAlert-root,.MuiSkeleton-root,.MuiCircularProgress-root,.MuiLinearProgress-root',
+  ].join(',');
   const normalize = text => text.replace(/\s+/g, ' ').trim();
 
   // Only lay out a heading beside a single read-only value. Rich or unfamiliar content keeps its native flow.
@@ -25,7 +29,8 @@
     const title = section.querySelector('.MuiCardHeader-title,h2,h3,h4');
     if (!title || !/^fármacos$/i.test(normalize(title.textContent))) return null;
     const tables = section.querySelectorAll('table');
-    if (tables.length !== 1 || section.querySelector('[aria-busy="true"],.MuiSkeleton-root,.MuiPagination-root,.MuiTablePagination-root,[role="progressbar"]')) return null;
+    const busy = '[aria-busy="true"],.MuiSkeleton-root,.MuiPagination-root,.MuiTablePagination-root,[role="progressbar"]';
+    if (tables.length !== 1 || section.querySelector(busy)) return null;
     const bodies = tables[0].tBodies;
     if (bodies.length !== 1 || tables[0].tFoot) return null;
     const rows = [...bodies[0].rows];

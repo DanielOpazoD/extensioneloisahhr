@@ -279,8 +279,14 @@
       shadow.innerHTML = `
         <style>
           :host { color-scheme: light; }
-          nav { display:flex;align-items:center;gap:3px;white-space:nowrap;font:12px/1.4 var(--hhr-ficha-sans, system-ui, sans-serif);color:var(--hhr-ficha-ink, #22333a); }
-          button,select { box-sizing:border-box;height:26px;border:1px solid #d7e1df;border-radius:6px;background:#fff;color:var(--hhr-ficha-focus, #0b6e66);font:inherit; }
+          nav {
+            display:flex;align-items:center;gap:3px;white-space:nowrap;
+            font:12px/1.4 var(--hhr-ficha-sans, system-ui, sans-serif);color:var(--hhr-ficha-ink, #22333a);
+          }
+          button,select {
+            box-sizing:border-box;height:26px;border:1px solid #d7e1df;border-radius:6px;
+            background:#fff;color:var(--hhr-ficha-focus, #0b6e66);font:inherit;
+          }
           button { width:24px;flex:none;cursor:pointer;font-size:18px; }
           select { width:136px;padding:0 5px;cursor:pointer; }
           button:hover:not(:disabled),select:hover { background:#edf7f4; }
@@ -402,7 +408,8 @@
             const naming = globalThis.HhrFichaProfessionalName;
             const lines = [header.querySelector('.MuiCardHeader-title'), header.querySelector('.MuiCardHeader-subheader')];
             for (const [roleLine, nameLine] of [lines, [...lines].reverse()]) {
-              if (!naming || !roleLine || !nameLine || nameLine.children.length || !naming.isProfession(roleLine.textContent) || naming.isProfession(nameLine.textContent)) continue;
+              if (!naming || !roleLine || !nameLine || nameLine.children.length ||
+                  !naming.isProfession(roleLine.textContent) || naming.isProfession(nameLine.textContent)) continue;
               const brief = naming.short(nameLine.textContent);
               if (brief && brief !== nameLine.textContent.trim().replace(/\s+/g, ' ')) nextNames.set(nameLine, brief);
               break;
@@ -548,7 +555,7 @@
               header?.querySelector('.MuiCardHeader-subheader')?.textContent.trim() || '')) return false;
             if (!minute) return true;
             const action = header.querySelector('.MuiCardHeader-action');
-            // clinical-clock-allow raw-offset-clock: novelty.minute is already converted to Pacific/Easter wall time (YYYY-MM-DDTHH:MM) by hhr-nursing-novelty.js.
+            // clinical-clock-allow raw-offset-clock: novelty.minute is already in Pacific/Easter wall time (hhr-nursing-novelty.js).
             return /^\s*(\d{2}:\d{2})(?:\s*(?:hrs?|h))?\.?\s*$/i.exec(action?.textContent || '')?.[1] === minute.slice(11);
           });
         const card = minute && matches.length !== 1 ? undefined : matches[0];
