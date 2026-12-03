@@ -2,9 +2,12 @@
 // The Evolución card as a stack of notes (owner, 29-11-2026): under Eloísa's note, the other profession's last one,
 // then the earlier ones of every profession, the latest first.
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
+import '../../../extension/ficha/hhr-ficha-professional-name.js';
 import '../../../extension/clinico/clinical-assessment-clock.js';
+import '../../../extension/ficha/ficha-evolution-notes.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 import '../../../extension/ficha/hhr-ficha-evolution-authors.js';
 import '../../../extension/ficha/hhr-ficha-evolution-stack.js';
@@ -117,4 +120,117 @@ it('precalienta las evoluciones de 14 días al sincronizar y reutiliza esa lectu
   } finally {
     presentation.dispose(false);
   }
+});
+
+it('sin desfase de -2 h ni duplicación de la primera evolución en ficha médica y de enfermería (DEC-072)', async () => {
+  // 03-12-2026 08:50 in Pacific/Easter (UTC-5 in summer).
+  vi.useFakeTimers({ now: Date.parse('2026-12-03T13:50:00Z'), toFake: ['Date'] });
+  const rawHistory = [
+    {
+      publishDatetime: '2026-12-03T08:40:15',
+      evolutionResume: [{
+        id: 201,
+        OBE_NOTES: 'Evolución médica matinal de prueba sin cambios relevantes.',
+        OBE_PUBLISH_DATETIME: '2026-12-03T08:40:15',
+        HCPR_NAME: 'Médico',
+        HCP_FGN: 'Tomás',
+        HCP_FFN: 'Ejemplo',
+      }],
+    },
+    {
+      publishDatetime: '2026-12-03T07:15:00',
+      evolutionResume: [{
+        id: 200,
+        OBE_NOTES: 'Valoración de enfermería de prueba, paciente tranquilo.',
+        OBE_PUBLISH_DATETIME: '2026-12-03T07:15:00',
+        HCPR_NAME: 'Enfermera(o)',
+        HCP_LEGAL: 'Elena María Ejemplo Soto',
+      }],
+    },
+    {
+      publishDatetime: '2026-12-03T00:35:00',
+      evolutionResume: [{
+        id: 199,
+        OBE_NOTES: 'Control nocturno de enfermería de prueba.',
+        OBE_PUBLISH_DATETIME: '2026-12-03T00:35:00',
+        HCPR_NAME: 'Enfermera(o)',
+        HCP_FGN: 'Marta',
+        HCP_FFN: 'Ejemplo',
+      }],
+    },
+  ];
+  const projected = globalThis.HhrFichaEvolutionNotes.project(rawHistory);
+  expect(projected.map(item => [item.id, item.day, item.time])).toEqual([
+    ['201', '03-12-2026', '08:40'],
+    ['200', '03-12-2026', '07:15'],
+    ['199', '03-12-2026', '00:35'],
+  ]);
+
+  // 1. Ficha médica: primera evolución a las 08:40 se muestra exactamente una vez (fuente nativa marcada duplicada).
+  history.replaceState(null, '', '/dashboard/encounter-list/42');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader" data-hhr-update-label="hoy · 08:40 · Tomás Ejemplo" title="03-12-2026 08:40"></span></div>' +
+    '<div class="MuiCardContent-root"><div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root">' +
+    '<span class="MuiTypography-caption">Evolución médica matinal de prueba sin cambios relevantes.</span>' +
+    '</div></div></div></div></div></section></div></main>';
+  const medicalView = stack.create({ readNotes: async () => ({ ok: true, encId: '42', notes: projected }) });
+  medicalView.refresh('42');
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+  expect(document.querySelector('#evolution .MuiCardHeader-subheader').hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  expect(document.querySelector('#evolution .MuiTypography-caption').parentElement.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  const medicalRows = [...document.querySelectorAll('[data-hhr-evo-stack] article')].map(item => [
+    item.querySelector('strong').textContent,
+    item.querySelector('header > span').textContent,
+    item.querySelector('p').textContent,
+  ]);
+  expect(medicalRows).toEqual([
+    ['Médico', '08:40 · Tomás Ejemplo', 'Evolución médica matinal de prueba sin cambios relevantes.'],
+    ['Enfermería', '07:15 · Elena María Ejemplo Soto', 'Valoración de enfermería de prueba, paciente tranquilo.'],
+    ['Enfermería', '00:35 · Marta Ejemplo', 'Control nocturno de enfermería de prueba.'],
+  ]);
+  medicalView.clear();
+
+  // 2. Ficha de enfermería (Valoración): nombre abreviado en byline frente a HCP_LEGAL completo y rótulo «Evolución:» ocultos.
+  history.replaceState(null, '', '/dashboard/encounter-list-nurse/42');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader" data-hhr-update-label="hoy · 07:14 · Elena Ejemplo" title="03-12-2026 07:14"></span></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Evolución:</p><div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root">' +
+    '<span class="MuiTypography-caption">Valoración de enfermería de prueba, paciente tranquilo.</span>' +
+    '</div></div></div></div></div></section></div></main>';
+  const nursingView = stack.create({ readNotes: async () => ({ ok: true, encId: '42', notes: projected }) });
+  nursingView.refresh('42');
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+  expect(document.querySelector('#evolution .MuiCardHeader-subheader').hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  expect(document.querySelector('#evolution .MuiCardContent-root > p').hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  expect(document.querySelector('#evolution .MuiTypography-caption').parentElement.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  expect(document.querySelectorAll('[data-hhr-evo-stack] article')).toHaveLength(3);
+  nursingView.clear();
+
+  // 3. Vista nativa truncada con «Leer más» también se deduplica sin repetir la primera evolución.
+  const longText = 'Evolución extensa de prueba que Eloísa recorta en el Resumen con puntos suspensivos y un botón nativo para desplegar el resto del texto clínico.';
+  const longHistory = [{
+    publishDatetime: '2026-12-03T08:40:00',
+    evolutionResume: [{
+      id: 205,
+      OBE_NOTES: longText,
+      OBE_PUBLISH_DATETIME: '2026-12-03T08:40:00',
+      HCPR_NAME: 'Médico',
+      HCP_FGN: 'Tomás',
+      HCP_FFN: 'Ejemplo',
+    }],
+  }];
+  const longNotes = globalThis.HhrFichaEvolutionNotes.project(longHistory);
+  history.replaceState(null, '', '/dashboard/encounter-list/43');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader" data-hhr-update-label="hoy · 08:40 · Tomás Ejemplo" title="03-12-2026 08:40"></span></div>' +
+    '<div class="MuiCardContent-root"><div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root">' +
+    '<span class="MuiTypography-caption">Evolución extensa de prueba que Eloísa recorta en el Resumen...</span>' +
+    '<div class="MuiBox-root"><button type="button">Leer más</button></div>' +
+    '</div></div></div></div></div></section></div></main>';
+  const cutView = stack.create({ readNotes: async () => ({ ok: true, encId: '43', notes: longNotes }) });
+  cutView.refresh('43');
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+  expect(document.querySelector('#evolution .MuiTypography-caption').parentElement.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+  expect(document.querySelectorAll('[data-hhr-evo-stack] article')).toHaveLength(1);
+  cutView.clear();
 });

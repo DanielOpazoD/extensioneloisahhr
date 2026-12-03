@@ -2,17 +2,17 @@
  * Evolutions of the episode a ficha tab has open, read from Eloísa's history for the reader on the
  * Evolución card. Read only: nothing is stored, and only the fields the reader shows leave the worker.
  *
- * The history JSON writes the time of an evolution as a mainland wall clock without offset (TIME-02,
- * measured 2026-11-02). It is converted to Rapa Nui with Intl, never by adding or removing hours.
+ * Confirmed on the live page (03-12-2026, DEC-072): Eloísa writes naive evolution timestamps without
+ * offset already in Rapa Nui hospital wall time (matching the Resumen card header), while timestamps
+ * with an explicit offset (Z or ±HH:MM) convert to Rapa Nui with Intl.
  */
 (function (root) {
   'use strict';
 
-  const MAINLAND = 'America/Santiago';
   const RAPA_NUI = 'Pacific/Easter';
   /** The windows a reader may ask for, in days. Anything else reads the first. */
   const WINDOWS = Object.freeze([14, 60, 365]);
-  const NAIVE_WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+  const NAIVE_WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 
   const text = value => (value == null ? '' : String(value).replace(/\r\n?/g, '\n').trim());
   const list = value => (Array.isArray(value) ? value : []);
@@ -41,13 +41,13 @@
     const first = wall - zoneOffsetMs(zone, wall);
     return wall - zoneOffsetMs(zone, first);
   };
-  /** A time of the history JSON as an instant: mainland when it has no offset, its own offset otherwise. */
+  /** A time of the history JSON as an instant: Rapa Nui wall time without offset, its own offset otherwise. */
   const instantOf = value => {
     const raw = text(value);
     const naive = NAIVE_WALL_CLOCK.exec(raw);
     if (naive) {
       const [, y, m, d, h, mi, s] = naive.map(Number);
-      return zonedInstant(MAINLAND, y, m, d, h, mi, s || 0);
+      return zonedInstant(RAPA_NUI, y, m, d, h, mi, s || 0);
     }
     const instant = raw ? Date.parse(raw) : NaN;
     return Number.isFinite(instant) ? instant : null;

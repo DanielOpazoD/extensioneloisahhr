@@ -392,7 +392,7 @@ El responsable pidió ver en la sección Evolución las evoluciones de otros pro
 | Letra de cada nota | 15 px, con sus saltos de línea |
 | Ventana leída | 14 días; a pedido, 60 días y un año |
 
-Las notas, los autores y las fechas de las capturas son inventados. La hora de cada nota es la de Rapa Nui: el historial de Eloísa la guarda en hora continental (15-04-2026 11:12 en el historial se lee 09:12). **Falta confirmar en la página** que esa hora coincide con la que Eloísa muestra en la tarjeta para la misma nota.
+Las notas, los autores y las fechas de las capturas son inventados. La hora de cada nota es la de Rapa Nui: confirmado en la página real el 03-12-2026 (`DEC-072`), el historial de Eloísa entrega las marcas sin offset ya en hora local de Rapa Nui (coincidiendo con la cabecera de la tarjeta de Evolución), mientras que las marcas con offset explícito (`Z` o `±HH:MM`) se convierten con `Intl`.
 
 ## Signos vitales en media línea, la fila diaria fuera de la ficha y tablas a una línea, en 0.48.201
 
