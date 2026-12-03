@@ -26,6 +26,11 @@
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
   const DESTRUCTIVE = /\b(?:eliminar|borrar|descartar|anular|suspender|archivar|quitar)\b/i;
+  const PICKER_NODES = '.MuiPickersLayout-root,.MuiDateCalendar-root,.MuiTimeClock-root,.MuiMultiSectionDigitalClock-root,.MuiYearCalendar-root';
+  const FORM_FIELDS = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
+  const SKIPPED_CHILD = 'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"]';
+  const FOREIGN_MODAL = '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]';
+  const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const opened = new WeakMap(), focused = new WeakSet();
   const reviews = previous?.reviews || new WeakMap();
@@ -433,11 +438,113 @@
     announceReceipt();
   }
 
+  function markDialogHeader(paper) {
+    const first = [...paper.children].find(el => !el.matches(SKIPPED_CHILD));
+    const header = paper.querySelector(':scope > .MuiDialogTitle-root, :scope > form > .MuiDialogTitle-root') ||
+      (first && !first.matches('button,form,.MuiDialogContent-root,.MuiDialogActions-root') && !first.querySelector(FORM_FIELDS) ? first : null);
+    if (!header) return;
+    formMarks.set(header, 'data-hhr-dialog-part', 'header');
+    const floatingClose = paper.querySelector(':scope > button.MuiIconButton-root');
+    if (floatingClose) {
+      formMarks.set(header, 'data-hhr-dialog-floating', '');
+      formMarks.set(floatingClose, 'data-hhr-dialog-part', 'close');
+    }
+    for (const btn of header.querySelectorAll('button.MuiIconButton-root')) formMarks.set(btn, 'data-hhr-dialog-part', 'tool');
+  }
+
+  function markDialogAnthropometry(content) {
+    if (!content || !content.querySelector('.MuiTabs-root')) return;
+    const labels = [...content.querySelectorAll('.MuiInputLabel-root')];
+    const anchor = labels.find(el => /^peso\b/.test(fieldName(el))) || labels.find(el => /^talla\b/.test(fieldName(el)));
+    if (!anchor) return;
+    let block = anchor.closest('form, .MuiGrid-container, .MuiStack-root, .MuiBox-root');
+    while (block && block.parentElement && block.parentElement !== content && !block.parentElement.querySelector('.MuiTabs-root')) {
+      block = block.parentElement;
+    }
+    if (!block || block.querySelector('.MuiTabs-root')) return;
+    formMarks.set(block, 'data-hhr-dialog-part', 'anthropometry');
+    const row = anchor.closest('form, .MuiGrid-container, .MuiStack-root');
+    if (row && row !== block && block.contains(row)) formMarks.set(row, 'data-hhr-dialog-part', 'anthro-row');
+    let hasMeta = false;
+    for (const el of block.querySelectorAll('p, span, h6, h5, h4, .MuiTypography-root')) {
+      if (el.closest('.MuiFormControl-root, button')) continue;
+      const text = words(el);
+      if (/^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i.test(text)) {
+        formMarks.set(el, 'data-hhr-dialog-part', 'anthro-meta');
+        hasMeta = true;
+      } else if (/^imc\s*:/i.test(text)) {
+        formMarks.set(el, 'data-hhr-dialog-part', 'anthro-imc');
+      }
+    }
+    if (!hasMeta) {
+      const prev = block.previousElementSibling;
+      if (prev && !prev.querySelector(FORM_FIELDS) && /^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i.test(words(prev))) {
+        formMarks.set(prev, 'data-hhr-dialog-part', 'anthro-meta');
+      }
+    }
+    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) formMarks.set(btn, 'data-hhr-dialog-part', 'anthro-action');
+  }
+
+  function markDialogButtons(scope) {
+    for (const button of scope.querySelectorAll('.MuiButton-root')) {
+      const text = words(button);
+      if (!button.style.font && !button.style.fontSize && text && text === text.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(text)) {
+        const lower = text.toLocaleLowerCase('es');
+        formMarks.set(button, 'data-hhr-dialog-words', lower[0].toLocaleUpperCase('es') + lower.slice(1));
+      }
+      if (text && DANGER.test(text)) formMarks.set(button, 'data-hhr-dialog-danger', '');
+    }
+  }
+
+  function markCompactSurface(paper, onPlanOrDischarge) {
+    if (paper.closest(FOREIGN_MODAL) || paper.hasAttribute('data-hhr-plan-dialog') || paper.hasAttribute('data-hhr-discharge')) return;
+    if (paper.hasAttribute('data-hhr-patient-details') || paper.hasAttribute('data-hhr-signature') ||
+        paper.matches(select.pendingDiscardDialog)) return;
+    const dialogRoot = paper.closest('.MuiDialog-root');
+    if (paper.querySelector(PICKER_NODES)) {
+      formMarks.set(paper, 'data-hhr-ficha-picker', 'dialog');
+      if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-backdrop', '');
+      return;
+    }
+    if (paper.hasAttribute('data-hhr-confirm-dialog')) return;
+    const isForm = paper.hasAttribute('data-hhr-form-dialog');
+    if (onPlanOrDischarge && !globalThis.HhrChecklistEvolution?.evolutionDialog?.(paper)) return;
+    if (!isForm) formMarks.set(paper, 'data-hhr-detail-dialog', '');
+    if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-backdrop', '');
+    markDialogHeader(paper);
+    const content = paper.querySelector(':scope > .MuiDialogContent-root, :scope > form > .MuiDialogContent-root');
+    if (isForm) markDialogAnthropometry(content);
+    for (const row of formActionRows(paper)) {
+      formMarks.set(row, 'data-hhr-form-footer', '');
+      if (content?.contains(row)) formMarks.set(content, 'data-hhr-dialog-has-footer', '');
+    }
+    markDialogButtons(paper);
+  }
+
+  function markPopups() {
+    for (const menu of document.querySelectorAll('.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper')) {
+      if (menu.closest(`${FOREIGN_MODAL},[data-hhr-daily-reports-menu],[data-hhr-patient-switcher],#discharge-action-button`)) continue;
+      if (menu.hasAttribute('data-hhr-plan-dialog') || menu.hasAttribute('data-hhr-plan-menu') || menu.hasAttribute('data-hhr-discharge-menu')) {
+        continue;
+      }
+      if (menu.querySelector(PICKER_NODES)) formMarks.set(menu, 'data-hhr-ficha-picker', '');
+      else if (menu.querySelector('[role="menuitem"]')) formMarks.set(menu, 'data-hhr-ficha-menu', 'menu');
+      else if (menu.querySelector('[role="listbox"], [role="option"]')) formMarks.set(menu, 'data-hhr-ficha-menu', 'list');
+    }
+    for (const toast of document.querySelectorAll('.MuiSnackbar-root > .MuiAlert-root, .MuiSnackbar-root > .MuiSnackbarContent-root')) {
+      if (toast.closest('[data-hhr-pending-changes="host"],[hidden],[aria-hidden="true"]') ||
+          toast.hasAttribute('data-hhr-pending-changes') ||
+          /^¿desea confirmar los cambios ingresados\?$/i.test(words(toast.querySelector(select.pendingChangesMessage)))) continue;
+      formMarks.set(toast, 'data-hhr-ficha-toast', '');
+    }
+  }
+
   function scan() {
     researchMarks.begin();
     signatureMarks.begin();
     formMarks.begin();
     const theme = document.documentElement.dataset.hhrFichaTheme;
+    const onPlanOrDischarge = Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
     for (const paper of document.querySelectorAll(select.dialogPaper)) {
       mark(paper);
       if (theme === 'compact') {
@@ -453,12 +560,11 @@
         }
         patientDetails(paper);
         signature(paper);
-        if (paper.hasAttribute('data-hhr-form-dialog') && globalThis.HhrChecklistEvolution.evolutionDialog(paper)) {
-          for (const row of formActionRows(paper)) formMarks.set(row, 'data-hhr-form-footer', '');
-        }
+        markCompactSurface(paper, onPlanOrDischarge);
       }
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
+    if (theme === 'compact') markPopups();
     formMarks.end();
     signatureMarks.end();
     researchMarks.end();
@@ -499,7 +605,7 @@
   }
   function watchPortals() {
     inside.disconnect();
-    const modals = document.body.querySelectorAll(':scope > .MuiModal-root, :scope > .MuiAutocomplete-popper');
+    const modals = document.body.querySelectorAll(':scope > .MuiModal-root, :scope > .MuiPopper-root:not(.MuiTooltip-popper)');
     for (const modal of modals) {
       inside.observe(modal, { childList:true, subtree:true, characterData:true, attributes:true,
         attributeFilter:['class', 'aria-hidden', 'hidden', 'disabled'] });
@@ -509,7 +615,7 @@
   }
   const onBodyPortals = records => {
     const portals = records.flatMap(record => [...record.addedNodes])
-      .filter(node => node.nodeType === 1 && node.matches('.MuiModal-root, .MuiAutocomplete-popper'));
+      .filter(node => node.nodeType === 1 && node.matches('.MuiModal-root, .MuiPopper-root:not(.MuiTooltip-popper), .MuiSnackbar-root'));
     if (!portals.length && !records.some(record => record.removedNodes.length)) return;
     watchPortals();
     later();

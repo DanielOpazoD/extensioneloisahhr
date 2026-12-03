@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.360
+
+- **Unificación global de cuadros emergentes nativos de Eloísa en la ficha** (`ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-themes.css`, `DEC-066`):
+  - Extiende el estilo minimalista de Compacto a todos los formularios nativos del Resumen, Antecedentes y Ejecución de cuidados (encabezado blanco `15 px / 600`, controles `28 px`, rótulos encima de los campos, franja antropométrica en Fármacos, pie fijo `[data-hhr-form-footer]` y botones en minúsculas).
+  - Unifica los diálogos nativos de solo lectura o detalle sin inputs (p. ej. historial de signos vitales, «Leer más», gestor documental) con `[data-hhr-detail-dialog]`, tablas compactas y botón de cierre `28 px`.
+  - Alinea al mismo estilo todos los menús (`⋮`), listas `<Select>`, autocompletado (`[data-hhr-ficha-menu]`), selectores de fecha y hora MUI (`[data-hhr-ficha-picker]`), confirmaciones generales (borde `1 px` y sombra estándar) y avisos flotantes `MuiSnackbar` (`[data-hhr-ficha-toast]`), limpiando el 100 % de las marcas al volver a **«Eloísa original»**.
+
 ## 0.48.359
 
 - **Unificación visual de todos los cuadros de diálogo de la sección Alta** (`ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `DEC-065`):
