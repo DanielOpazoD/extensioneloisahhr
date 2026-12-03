@@ -14,6 +14,10 @@
   const skippedChild = 'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"]';
   const dangerAction = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar)\b/i;
   const fieldName = label => (label?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+  const sentenceTitles = new Set(['Producto no Farmacológico', 'Indicaciones Libres']);
+  const disclosureText = /^(?:leer|ver)\s+(?:m[aá]s|menos)$/i;
+  let orderDetails = null;
+  const getOrderDetails = () => (orderDetails ||= globalThis.HhrFichaOrderDetails?.create() || null);
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const onDischarge = () => compact() && Boolean(wizard?.isConnected || document.querySelector('main[data-hhr-ficha-view="discharge"]'));
   let wizard = null;
@@ -38,7 +42,7 @@
   function markButtons(scope) {
     for (const button of scope.querySelectorAll('.MuiButton-root')) {
       const text = words(button);
-      if (text && text === text.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(text)) {
+      if (text && text === text.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(text) && !button.style.font && !button.style.fontSize) {
         const lower = text.toLocaleLowerCase('es');
         dialogs.set(button, wordsAttr, lower[0].toLocaleUpperCase('es') + lower.slice(1));
       }
@@ -144,6 +148,89 @@
     if (row?.querySelector(':scope > button')) marks.set(row, attribute, 'actions');
   }
 
+  function markPrescriptions(prescriptions) {
+    const orderCells = new Map();
+    const orderMarks = new Map();
+    const details = getOrderDetails();
+    if (!prescriptions) {
+      details?.refresh(orderCells, orderMarks);
+      return;
+    }
+    marks.set(prescriptions, attribute, 'prescriptions');
+    for (const title of prescriptions.querySelectorAll('.MuiCardHeader-title')) {
+      if (sentenceTitles.has(words(title))) marks.set(title, 'data-hhr-title-case', '');
+    }
+    for (const table of prescriptions.querySelectorAll('table')) {
+      if (table.closest('dialog,[role="dialog"],td')) continue;
+      const heads = [...(table.tHead?.rows[0]?.cells || [])];
+      const rows = [...table.rows];
+      heads.forEach((th, index) => {
+        const heading = words(th).toLowerCase();
+        if (heading === 'indication') {
+          const leaf = th.childElementCount === 1 ? th.firstElementChild : th;
+          marks.set(leaf, 'data-hhr-discharge-head', 'Indicación');
+        }
+        if (heading === 'tiempo' || heading === 'acciones') {
+          const colKind = heading === 'tiempo' ? 'time' : 'actions';
+          for (const row of rows) {
+            const cell = row.cells[index];
+            if (!cell) continue;
+            marks.set(cell, 'data-hhr-discharge-col', colKind);
+            if (heading !== 'tiempo' || cell.tagName !== 'TD') continue;
+            const marker = cell.firstElementChild;
+            const count = words(cell);
+            if (marker && cell.childElementCount === 1 && marker.matches('div,span,svg') &&
+                !marker.querySelector('button,a,[tabindex]') &&
+                (marker.matches('svg') || marker.querySelector('svg')) && /^\d{1,3}$/.test(count)) {
+              const days = Number(count);
+              if (marker.matches('svg')) marks.set(cell, 'data-hhr-discharge-time-svg', days + '\u00a0d');
+              else marks.set(marker, 'data-hhr-discharge-time', days === 1 ? 'one' : 'days');
+            }
+          }
+        }
+        for (const body of table.tBodies) {
+          for (const row of body.rows) {
+            const cell = row.cells[index];
+            if (cell) orderCells.set(cell, heading);
+          }
+        }
+      });
+    }
+    details?.refresh(orderCells, orderMarks);
+    for (const [el, kind] of orderMarks) marks.set(el, 'data-hhr-discharge-order', kind);
+    for (const table of prescriptions.querySelectorAll('table')) {
+      if (table.closest('dialog,[role="dialog"],td')) continue;
+      for (const chip of table.querySelectorAll('.MuiChip-root')) {
+        const chipText = words(chip);
+        const kind = /^alta$/i.test(chipText) ? 'alta'
+          : /^(?:antimic\.?|antimicrobiano)$/i.test(chipText) ? 'atb'
+          : /^sos$/i.test(chipText) ? 'sos' : 'quiet';
+        marks.set(chip, 'data-hhr-discharge-chip', kind);
+        const chipStack = chip.parentElement;
+        const rowStack = chipStack?.parentElement;
+        if (rowStack?.parentElement?.tagName === 'TD' && rowStack.matches('.MuiStack-root') &&
+            chipStack.matches('.MuiStack-root:last-child') &&
+            chipStack.previousElementSibling?.matches('.MuiTypography-root:first-child')) {
+          marks.set(rowStack, 'data-hhr-discharge-order', 'order-marker-stack');
+        } else if (chipStack?.parentElement?.tagName === 'TD' && chipStack.matches('.MuiStack-root') &&
+            chipStack.children.length === 2 && chipStack.firstElementChild?.matches('.MuiTypography-root') &&
+            chip === chipStack.lastElementChild) {
+          marks.set(chipStack, 'data-hhr-discharge-order', 'order-marker-inline');
+        }
+      }
+      for (const button of table.querySelectorAll('button')) {
+        if (orderMarks.get(button) === 'order-disclosure') continue;
+        const text = words(button);
+        if (!disclosureText.test(text)) continue;
+        marks.set(button, 'data-hhr-discharge-disclosure', /menos$/i.test(text) ? 'less' : 'more');
+        if (text === text.toLocaleUpperCase('es') && !button.style.font && !button.style.fontSize) {
+          const lower = text.toLocaleLowerCase('es');
+          marks.set(button, wordsAttr, lower[0].toLocaleUpperCase('es') + lower.slice(1));
+        }
+      }
+    }
+  }
+
   function refresh(main) {
     marks.begin();
     const stepper = main?.querySelector('.MuiPaper-root > .MuiStepper-root');
@@ -159,7 +246,9 @@
       markFields(form);
       markActions(form?.lastElementChild);
       markActions(pane.nextElementSibling);
-      marks.set(pane.querySelector(':scope > .MuiGrid-container'), attribute, 'prescriptions');
+      markPrescriptions(pane.querySelector(':scope > .MuiGrid-container'));
+    } else {
+      markPrescriptions(null);
     }
     marks.end();
     refreshDialogs();

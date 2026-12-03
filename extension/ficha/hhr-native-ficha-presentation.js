@@ -313,9 +313,13 @@
       });
       unmark(element); links.delete(element);
     };
-    // Alta and Ejecución de cuidados read in the language of the summary. Their stylesheet
+    // Antecedentes, Alta and Ejecución de cuidados read in the language of the summary. Their stylesheet
     // (hhr-ficha-views.css) presents them by the name of the view on main; their nodes stay Eloísa's.
-    const views = {'encounter-event-tab-discharge':'discharge', 'encounter-event-tab-care-plan-execute':'care-execution'};
+    const views = {
+      'encounter-event-tab-antecedents':'antecedents',
+      'encounter-event-tab-discharge':'discharge',
+      'encounter-event-tab-care-plan-execute':'care-execution',
+    };
     let viewMain = null;
     let inlineDisclosureHost = null;
     let summaryGrid = null;

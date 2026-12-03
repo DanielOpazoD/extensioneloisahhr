@@ -46,9 +46,27 @@ const treatment = `<div class="MuiGrid-root MuiGrid-container">
   ${dischargeRow(text('drugs', 'Fármacos relevantes en la hospitalización*', {lines:1}))}
   ${dischargeRow(text('complications', 'Complicaciones*', {lines:1}))}
   ${dischargeRow(text('instructions', 'Indicaciones al alta*', {lines:1}))}</div>`;
+const rxTriangle = days => `<div class="MuiBox-root fixture-rx-tri"><svg class="MuiSvgIcon-root" data-testid="ChangeHistoryRoundedIcon" viewBox="0 0 24 24"><path d="M12 7.77 18.39 18H5.61zM12 4 2 20h20z"/></svg><div class="MuiBox-root"><span class="MuiTypography-root MuiTypography-caption">${days}</span></div></div>`;
+const rxDrugRow = (days, drug, posology, note, hasMore = false) => `<tr>
+  <td class="MuiTableCell-root">${rxTriangle(days)}</td>
+  <td class="MuiTableCell-root"><div class="MuiStack-root"><span class="MuiTypography-root MuiTypography-caption">${drug}</span><div class="MuiStack-root"><div class="MuiChip-root fixture-alta-chip"><span class="MuiChip-label">Alta</span></div></div></div></td>
+  <td class="MuiTableCell-root"><div class="MuiBox-root"><span class="MuiTypography-root MuiTypography-caption">${posology}</span>${hasMore ? '<div class="MuiBox-root"><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-text">LEER MÁS</button></div>' : ''}</div></td>
+  <td class="MuiTableCell-root"><span class="MuiTypography-root MuiTypography-caption">${note}</span></td>
+  <td class="MuiTableCell-root"><button type="button" class="MuiIconButton-root" aria-label="Más opciones"><svg class="MuiSvgIcon-root" data-testid="MoreVertIcon" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></td></tr>`;
+const rxDrugsTable = `<div class="MuiTableContainer-root"><table class="MuiTable-root"><thead><tr>
+  <th class="MuiTableCell-root"><p class="MuiTypography-root">Tiempo</p></th>
+  <th class="MuiTableCell-root"><p class="MuiTypography-root">Indication</p></th>
+  <th class="MuiTableCell-root"><p class="MuiTypography-root">Posología</p></th>
+  <th class="MuiTableCell-root"><p class="MuiTypography-root">Indicaciones</p></th>
+  <th class="MuiTableCell-root"><p class="MuiTypography-root">Acciones</p></th></tr></thead><tbody>
+  ${rxDrugRow('0', 'Ibuprofeno 400 mg Comprimidos', '1 Comprimido cada 8 Horas por 5 días - O...', 'Con alimentos', true)}
+  ${rxDrugRow('1', 'Omeprazol 20 mg Cápsulas', '1 Cápsula cada 24 Horas por 5 días - Oral', 'En ayunas')}</tbody></table></div>`;
 const prescriptions = `<div class="MuiGrid-root MuiGrid-container discharge-prescriptions">
   <div class="MuiGrid-root MuiGrid-item MuiGrid-container MuiGrid-grid-md-10"><h6 class="MuiTypography-root MuiTypography-h6">Receta de alta</h6>${button('Generar receta de alta')}</div>
-  ${['Fármacos', 'Producto no farmacológico', 'Indicaciones libres'].map(title => `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-md-10"><section>
+  <div class="MuiGrid-root MuiGrid-item MuiGrid-grid-md-10"><section>
+    <div class="MuiPaper-root MuiCard-root"><div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">Fármacos</span></div></div>
+    <div class="MuiCardContent-root">${rxDrugsTable}</div></div></section></div>
+  ${['Producto no Farmacológico', 'Indicaciones Libres'].map(title => `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-md-10"><section>
     <div class="MuiPaper-root MuiCard-root"><div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">${title}</span></div></div>
     <div class="MuiCardContent-root"><p class="MuiTypography-root MuiTypography-body2">Sin registros</p></div></div></section></div>`).join('')}</div>`;
 const discharge = active => `<div class="MuiStack-root"><div class="MuiBox-root"><h6 class="MuiTypography-root MuiTypography-h6">Alta</h6>
@@ -121,8 +139,25 @@ const execution = `<div class="MuiStack-root"><div class="MuiGrid-root MuiGrid-c
       `<div class="MuiInputBase-root MuiOutlinedInput-root"><input id="c${at}${row}" class="MuiInputBase-input MuiOutlinedInput-input"><fieldset class="MuiOutlinedInput-notchedOutline"><legend><span>Comentario</span></legend></fieldset></div></div></td></tr>`).join('')}</tbody></table></div></div></div>`).join('')}
   </div></div></div></div>`;
 
-const tabsOf = {discharge:[['summary','Resumen'],['antecedents','Antecedentes'],['care-plan','Plan de tratamiento'],['history','Historial'],['discharge','Alta']],
-  'care-plan-execute':[['summary','Resumen'],['care-plan','Plan de tratamiento'],['care-plan-execute','Ejecución de cuidados'],['history','Historial']]};
+const antecedents = `<div class="MuiStack-root">
+  <div class="MuiPaper-root MuiCard-root">
+    <div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">Antecedentes mórbidos</span>
+      <span class="MuiCardHeader-subheader">Actualizado hoy · 08:30</span></div>
+      <div class="MuiCardHeader-action">${button('Agregar', 'outlined')}</div></div>
+    <div class="MuiCardContent-root"><table class="MuiTable-root"><thead><tr><th>Patología</th><th>Estado</th><th>Observación</th></tr></thead>
+      <tbody><tr><td>Hipertensión arterial crónica</td><td><div class="MuiChip-root"><span class="MuiChip-label">En control</span></div></td><td>Tratamiento regular con losartán 50 mg</td></tr>
+      <tr><td>Hipotiroidismo</td><td><div class="MuiChip-root"><span class="MuiChip-label">Vigente</span></div></td><td>Levotiroxina 50 mcg al día</td></tr></tbody></table></div>
+  </div>
+  <div class="MuiPaper-root MuiCard-root">
+    <div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><h6 class="MuiTypography-root MuiTypography-h6">Antecedentes quirúrgicos</h6></div></div>
+    <div class="MuiCardContent-root"><p class="MuiTypography-root MuiTypography-body2">No presenta antecedentes quirúrgicos registrados</p></div>
+  </div></div>`;
+
+const tabsOf = {
+  antecedents:[['summary','Resumen'],['antecedents','Antecedentes'],['care-plan','Plan de tratamiento'],['history','Historial'],['discharge','Alta']],
+  discharge:[['summary','Resumen'],['antecedents','Antecedentes'],['care-plan','Plan de tratamiento'],['history','Historial'],['discharge','Alta']],
+  'care-plan-execute':[['summary','Resumen'],['care-plan','Plan de tratamiento'],['care-plan-execute','Ejecución de cuidados'],['history','Historial']],
+};
 
 /** The page of one view: `discharge` (ficha médica) or `care-plan-execute` (ficha de Gestión de cuidados). */
 export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
@@ -171,6 +206,9 @@ export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html la
   .fixture-rx-popper{position:fixed;inset-block-start:120px;inset-inline-start:120px;z-index:40}
   .fixture-rx-popper .MuiAutocomplete-listbox{list-style:none;margin:0;padding:8px 0}
   .fixture-rx-popper .MuiAutocomplete-option{display:flex;align-items:center;min-height:40px;padding:6px 16px;font-size:16px}
+  .fixture-rx-tri{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px}
+  .fixture-rx-tri svg{width:40px;height:40px;fill:#616161}
+  .fixture-alta-chip{display:inline-flex;align-items:center;height:28px;border-radius:16px;background:#218b80;color:white;padding:0 10px;font-size:13px}
   .execution{gap:16px;flex-wrap:nowrap}.filters{flex:0 0 283px}.list{flex:1;min-width:0}.filters form{gap:16px;padding:16px}.filters p{margin:0}
   .list>.MuiStack-root{gap:16px}.list p{margin:0 0 8px}.head{flex-direction:row;align-items:center;justify-content:space-between;padding:8px 16px}.head p{margin:0;color:rgb(128,128,128);font-size:14px}
   table{width:100%;border-collapse:collapse}th,td{padding:16px 0 16px 4px;border-bottom:1px solid #e0e0e0;font-size:14px;text-align:left}th{font-weight:500}
@@ -179,7 +217,7 @@ export const otherViewPage = (view, {step = 0} = {}) => `<!doctype html><html la
 </style><header class="banner">Ficha de hospitalizados</header>
 <div class="MuiAppBar-root"><div class="MuiTabs-root"><div class="MuiTabs-scroller"><div role="tablist">${tabsOf[view].map(([id, label]) =>
   `<button role="tab" id="encounter-event-tab-${id}" aria-selected="${id === view}">${label}</button>`).join('')}</div></div></div></div>
-<main class="MuiBox-root">${view === 'discharge' ? discharge(step) : execution}</main></html>`;
+<main class="MuiBox-root">${view === 'discharge' ? discharge(step) : view === 'antecedents' ? antecedents : execution}</main></html>`;
 
 // The saved summary draws the bar in main, then a separate MUI dialog portal when Terminar is pressed.
 const signatureButton = (label, type, variant = 'text') =>

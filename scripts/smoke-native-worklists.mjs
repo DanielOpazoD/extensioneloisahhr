@@ -955,6 +955,12 @@ const verifyLists = async (context, origin, worker) => {
           await rows.first().getByRole('button', { name: 'CRD' }).click();
           await dialog.waitFor();
           await ready.waitFor();
+          const cudyrStyle = await dialog.evaluate(el => {
+            const look = getComputedStyle(el);
+            return [look.borderTopLeftRadius, look.borderTopWidth, look.boxShadow];
+          });
+          assert.deepEqual(cudyrStyle, ['8px', '1px', 'rgba(17, 38, 34, 0.18) 0px 12px 36px 0px'],
+            'El modal CUDYR adopta la superficie compacta de 8 px y borde de 1 px (DEC-069): ' + JSON.stringify(cudyrStyle));
           assert.deepEqual(await heights(), before, 'Opening CUDYR changed the background row heights');
           assert.equal(await table.evaluate(t => t.closest('main').getAttribute('aria-hidden')), 'true');
           assert.equal(await pager.isVisible(), false);

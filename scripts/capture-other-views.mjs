@@ -35,8 +35,10 @@ const read = page => page.evaluate(() => {
 
 async function verify(page, view) {
   const shown = await read(page);
-  const name = view === 'discharge' ? 'Alta' : 'Ejecución de cuidados';
-  assert.equal(shown.view, view === 'discharge' ? 'discharge' : 'care-execution', `${name}: la presentación nombra la vista`);
+  const names = {discharge:'Alta', antecedents:'Antecedentes', 'care-plan-execute':'Ejecución de cuidados'};
+  const expectedView = {discharge:'discharge', antecedents:'antecedents', 'care-plan-execute':'care-execution'};
+  const name = names[view];
+  assert.equal(shown.view, expectedView[view], `${name}: la presentación nombra la vista`);
   assert.equal(shown.title, '15px/600', `${name}: su título mide como los del Resumen`);
   assert.deepEqual([shown.corners, shown.shadows], [['8px'], 0], `${name}: sus tarjetas tienen la esquina de la vista y no flotan: ` + JSON.stringify(shown.corners));
   assert.deepEqual([...new Set(shown.buttons.map(([, look]) => look))], ['rgba(0, 0, 0, 0) | 1px | 6px | 26 | 12px | none'], `${name}: un solo botón: ` + JSON.stringify(shown.buttons));
@@ -44,8 +46,9 @@ async function verify(page, view) {
   assert.ok(shown.switches.every(height => height <= 29), `${name}: los interruptores miden como los del Resumen: ` + shown.switches);
   assert.ok(shown.fields.every(height => height <= 34), `${name}: los campos tienen la altura de una línea: ` + shown.fields);
   assert.ok(shown.labels.every(Boolean), `${name}: el nombre de cada campo queda sobre su campo: ` + JSON.stringify(shown.labels));
-  if (view === 'care-plan-execute') assert.deepEqual(shown.cells, ['13px'], 'Ejecución de cuidados: las celdas a la letra del Resumen: ' + shown.cells);
-  else {
+  if (view === 'care-plan-execute' || view === 'antecedents') {
+    assert.deepEqual(shown.cells, ['13px'], `${name}: las celdas a la letra del Resumen: ` + shown.cells);
+  } else {
     assert.equal(await page.getByRole('checkbox', {name:'Traslado en ambulancia*'}).count(), 1, 'El interruptor conserva su etiqueta');
     assert.equal(await page.locator('main').getByText('Traslado en ambulancia*', {exact:true}).evaluateAll(labels =>
       labels.filter(label => label.getClientRects().length).length), 1, 'El traslado se rotula una sola vez (DEC-035)');
@@ -112,6 +115,25 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
       assert.equal(await associatedField.inputValue(), 'Diagnóstico asociado de prueba.');
       assert.ok(await associatedField.locator('..').locator('fieldset').evaluate(outline =>
         getComputedStyle(outline).borderTopColor === 'rgb(8, 107, 99)'), 'El campo conserva el anillo de foco');
+      const rxTable = await page.locator('[data-hhr-discharge="prescriptions"]').evaluate(section => {
+        const style = el => getComputedStyle(el), box = el => el.getBoundingClientRect();
+        const head = section.querySelector('[data-hhr-discharge-head]');
+        const times = [...section.querySelectorAll('[data-hhr-discharge-time]')];
+        const chip = section.querySelector('[data-hhr-discharge-chip="alta"]');
+        const disclosure = section.querySelector('[data-hhr-discharge-disclosure]');
+        return {
+          head: head && [head.getAttribute('data-hhr-discharge-head'), style(head).fontSize],
+          times: times.map(el => [el.getAttribute('data-hhr-discharge-time'), style(el.querySelector('svg')).display]),
+          chip: chip && [Math.round(box(chip).height), style(chip).borderTopLeftRadius, style(chip).fontSize, style(chip).backgroundColor],
+          disclosure: disclosure && [disclosure.getAttribute('data-hhr-discharge-words'), style(disclosure).fontSize, style(disclosure).textTransform],
+        };
+      });
+      assert.deepEqual(rxTable, {
+        head:['Indicación', '0px'],
+        times:[['days', 'none'], ['one', 'none']],
+        chip:[18, '4px', '11px', 'rgb(232, 243, 238)'],
+        disclosure:['Leer más', '0px', 'none'],
+      }, 'La tabla Receta de Alta sigue el ritmo de Fármacos del Resumen (DEC-068): ' + JSON.stringify(rxTable));
     }
 
     await page.getByRole('button', {name:'Generar receta de alta'}).focus();
@@ -206,7 +228,7 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
       }
       await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
       await settle(page);
-      assert.equal(await page.locator('[data-hhr-discharge],[data-hhr-discharge-part],[data-hhr-discharge-menu]').count(), 0,
+      assert.equal(await page.locator('[data-hhr-discharge],[data-hhr-discharge-part],[data-hhr-discharge-menu],[data-hhr-discharge-head],[data-hhr-discharge-time],[data-hhr-discharge-chip],[data-hhr-discharge-disclosure]').count(), 0,
         'Al desactivar Compacto se retiran todas las marcas de Alta');
       assert.equal(await page.locator('[data-hhr-form-footer]').count(), 0, 'El pie de Alta recupera su estilo nativo al salir de Compacto (DEC-045)');
     }
@@ -545,7 +567,7 @@ const assets = await fichaAssets(revision);
 await mkdir(directory, {recursive:true});
 const browser = await chromium.launch();
 try {
-  for (const view of ['discharge', 'care-plan-execute']) {
+  for (const view of ['discharge', 'antecedents', 'care-plan-execute']) {
     const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -553,7 +575,8 @@ try {
     await settle(page);
     await mountFicha(page, assets, {});
     await settle(page);
-    await page.screenshot({path:path.join(directory, '1440-' + (view === 'discharge' ? 'alta' : 'ejecucion') + '.png')});
+    const file = {discharge:'1440-alta.png', antecedents:'1440-antecedentes.png', 'care-plan-execute':'1440-ejecucion.png'}[view];
+    await page.screenshot({path:path.join(directory, file)});
     if (revision === 'WORKTREE') await verify(page, view);
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();

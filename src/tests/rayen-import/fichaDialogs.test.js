@@ -128,6 +128,48 @@ describe('diálogos de Eloísa', () => {
     expect(document.querySelector('[data-hhr-discharge],[data-hhr-discharge-part],[data-hhr-discharge-menu],[data-hhr-form-footer]')).toBeNull();
   });
 
+  it('compacta la tabla de Receta de Alta (Indication, triángulo de Tiempo, chip Alta y LEER MÁS) y revierte al salir (DEC-068)', async () => {
+    await import('../../../extension/ficha/hhr-ficha-order-details.js?' + Math.random());
+    await import('../../../extension/ficha/hhr-ficha-discharge.js?' + Math.random());
+    document.body.insertAdjacentHTML('beforeend', `
+      <main data-hhr-ficha-view="discharge"><div>
+        <div class="MuiPaper-root"><div class="MuiStepper-root"><div class="MuiStep-root"><span class="MuiStepLabel-label Mui-active">Tratamiento</span></div></div></div>
+        <div class="MuiPaper-root"><form></form><div class="MuiGrid-container">
+          <div class="MuiGrid-item"><h6>Receta de Alta</h6></div>
+          <div class="MuiGrid-item"><section><div class="MuiCard-root">
+            <div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Fármacos</span></div>
+            <div class="MuiCardContent-root"><table><thead><tr>
+              <th><p>Tiempo</p></th><th><p>Indication</p></th><th><p>Posología</p></th><th><p>Acciones</p></th>
+            </tr></thead><tbody>
+              <tr>
+                <td><div><svg data-testid="ChangeHistoryRoundedIcon"></svg><div><span>0</span></div></div></td>
+                <td><div class="MuiStack-root"><span class="MuiTypography-root">Ibuprofeno 400 mg</span><div class="MuiStack-root"><div class="MuiChip-root"><span class="MuiChip-label">Alta</span></div></div></div></td>
+                <td><div><span class="MuiTypography-root">1 cada 8 h...</span><div><button type="button" class="MuiButton-root">LEER MÁS</button></div></div></td>
+                <td><button type="button" class="MuiIconButton-root">⋮</button></td>
+              </tr>
+              <tr>
+                <td><div><svg data-testid="ChangeHistoryRoundedIcon"></svg><div><span>1</span></div></div></td>
+                <td><div class="MuiStack-root"><span class="MuiTypography-root">Amoxicilina</span><div class="MuiStack-root"><div class="MuiChip-root"><span class="MuiChip-label">Antimic.</span></div></div></div></td>
+                <td><span>1 cada 12 h</span></td>
+                <td><button type="button" class="MuiIconButton-root">⋮</button></td>
+              </tr>
+            </tbody></table></div>
+          </div></section></div>
+          <div class="MuiGrid-item"><section><div class="MuiCard-root">
+            <div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Producto no Farmacológico</span></div>
+          </div></section></div>
+        </div></div></div></main>`);
+    globalThis.HhrFichaDischarge.refresh(document.querySelector('main'));
+    expect(document.querySelector('[data-hhr-discharge-head]')?.getAttribute('data-hhr-discharge-head')).toBe('Indicación');
+    expect([...document.querySelectorAll('[data-hhr-discharge-time]')].map(el => el.getAttribute('data-hhr-discharge-time'))).toEqual(['days', 'one']);
+    expect([...document.querySelectorAll('[data-hhr-discharge-chip]')].map(el => el.getAttribute('data-hhr-discharge-chip'))).toEqual(['alta', 'atb']);
+    expect(document.querySelectorAll('[data-hhr-discharge-order="order-marker-stack"]').length).toBe(2);
+    expect(document.querySelector('[data-hhr-discharge-disclosure]')?.getAttribute('data-hhr-discharge-words')).toBe('Leer más');
+    expect(document.querySelector('[data-hhr-title-case]')?.textContent).toBe('Producto no Farmacológico');
+    globalThis.HhrFichaDischarge.refresh(null);
+    expect(document.querySelector('[data-hhr-discharge-head],[data-hhr-discharge-time],[data-hhr-discharge-chip],[data-hhr-discharge-disclosure],[data-hhr-title-case]')).toBeNull();
+  });
+
   it('unifica formularios del Resumen, diálogos de detalle, menús, pickers y toasts en Compacto y limpia al salir (DEC-066)', () => {
     document.body.insertAdjacentHTML('beforeend', `
       <main></main>
