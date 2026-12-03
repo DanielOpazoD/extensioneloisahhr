@@ -210,6 +210,45 @@ describe('diálogos de Eloísa', () => {
     expect(document.querySelector('[data-hhr-detail-dialog],[data-hhr-dialog-part],[data-hhr-ficha-menu],[data-hhr-ficha-picker],[data-hhr-ficha-toast]')).toBeNull();
   });
 
+  it('mantiene el cursor al editar texto preexistente en Alta aunque el formulario resincronice el valor o salte la selección (DEC-074)', async () => {
+    await import('../../../extension/ficha/hhr-ficha-discharge-caret-main.js');
+    await import('../../../extension/ficha/hhr-ficha-discharge.js?' + Math.random());
+    document.body.insertAdjacentHTML('beforeend', `
+      <main data-hhr-ficha-view="discharge">
+        <div class="MuiPaper-root"><div class="MuiStepper-root"><span class="MuiStepLabel-label Mui-active">Tratamiento</span></div></div>
+        <div class="MuiPaper-root"><form>
+          <div class="MuiFormControl-root"><label class="MuiInputLabel-root" for="alta-evo">Evolución*</label>
+            <textarea id="alta-evo">Paciente de prueba evoluciona favorablemente.</textarea></div>
+        </form></div>
+      </main>`);
+    globalThis.HhrFichaDischarge.refresh(document.querySelector('main'));
+    const field = document.getElementById('alta-evo');
+    field.focus();
+    field.setSelectionRange(18, 18);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    // Capa 1 (MAIN): una resincronización programática de .value no desplaza el cursor al final.
+    field.value = field.value;
+    expect([field.selectionStart, field.selectionEnd]).toEqual([18, 18]);
+    field.value = field.value + '  ';
+    expect([field.selectionStart, field.selectionEnd]).toEqual([18, 18]);
+    // Capa 2 (ISOLATED): un salto no solicitado de la selección hasta el final se revierte al instante.
+    const len = field.value.length;
+    field.setSelectionRange(len, len);
+    document.dispatchEvent(new Event('selectionchange'));
+    expect([field.selectionStart, field.selectionEnd]).toEqual([18, 18]);
+    // Un salto explícito con tecla End sí se respeta.
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    field.setSelectionRange(len, len);
+    document.dispatchEvent(new Event('selectionchange'));
+    expect([field.selectionStart, field.selectionEnd]).toEqual([len, len]);
+    // Al desactivar Compacto no interfiere con el comportamiento nativo.
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    globalThis.HhrFichaDischarge.refresh(null);
+    field.setSelectionRange(10, 10);
+    field.value = 'Texto reemplazado en modo original.';
+    expect(field.selectionStart).toBe(field.value.length);
+  });
+
   it('con la vista desactivada no marca nada', () => {
     document.documentElement.dataset.hhrFichaTheme = 'off';
     document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper"><h2 class="MuiDialogTitle-root">¿Eliminar?</h2>

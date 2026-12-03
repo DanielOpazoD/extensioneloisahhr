@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.368
+
+- **Cursor estable y borradores locales en Alta, más etiqueta «Alta médica» unificada en Lista de trabajo Médico** (`ficha/hhr-ficha-discharge-caret-main.js`, `ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `ficha/hhr-ficha-drafts.js`, `ficha/ficha-memory-runtime.js`, `contratos/message-contract.js`, `listas/hhr-worklist-print-column.js`, `listas/hhr-native-worklist-presentation.js`, `DEC-074`):
+  - Evita que el cursor salte al final del texto al pausar la escritura sobre campos preexistentes en la sección **Alta**: protege sincrónicamente la selección y el desplazamiento ante resincronizaciones programáticas de `.value` en mundo MAIN y revierte saltos no solicitados de selección o foco en el mundo aislado, sin interferir con navegación explícita por teclado o clic ni con **«Eloísa original»**.
+  - Guarda localmente en este equipo —aislados por profesional y episodio, con vencimiento a las 24 h y sin mezclarlos con borradores de Evolución— los textos ingresados en **todos los campos editables de Alta** (con volcado rápido al escribir y al salir de cada campo, cambiar de paso, cerrar la pestaña o pulsar atrás en el navegador), ofreciendo **«Recuperar borrador»** o **«Descartar»** al volver y retirando el respaldo al descartar o confirmar el alta.
+  - Unifica la etiqueta **«Alta médica»** en **Lista de trabajo Médico** («Pacientes egresados de alta») al mismo formato compacto y minimalista que en Gestión de cuidados (`18 px`, radio `4 px`, `11 px / 600`, verde suave `#e8f3ee` / `#225a45` con borde `#b9d6c8`, alineada al borde del nombre cuando baja de línea).
+
 ## 0.48.367
 
 - **Etiqueta «Externo» minimalista, barra de extensión detrás del menú lateral y cabecera unificada de Evolución** (`ficha/hhr-ficha-order-details.js`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-discharge.js`, `ficha/hhr-ficha-discharge.css`, `centro/hhr-ui.js`, `ficha/hhr-ficha-daily-reports.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-evolution-stack.js`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-evolution-authors.js`, `ficha/hhr-ficha-evolution-authors.css`, `DEC-073`):

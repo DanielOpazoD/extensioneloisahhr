@@ -128,6 +128,57 @@ try {
       await page.setViewportSize({width:800, height});
       const small = await read(page);
       assert.ok(small.patient < 240 && small.chips.every(chip => chip.marked), 'Bajo 900 px la columna conserva el ancho de Eloísa: ' + small.patient);
+      if (width === 1280) {
+        await page.setViewportSize({width, height});
+        await page.evaluate(() => {
+          document.querySelector('[role="tab"]').textContent = 'Pacientes egresados de alta';
+          document.querySelector('h6').textContent = 'Resultados de búsqueda pacientes con alta (2)';
+          const jsx = (type, props, key) => ({type, props, key});
+          const render = (node, svg = false) => {
+            if (node == null || typeof node === 'boolean') return document.createTextNode('');
+            if (typeof node !== 'object') return document.createTextNode(String(node));
+            if (Array.isArray(node)) { const g = document.createDocumentFragment(); g.append(...node.map(c => render(c, svg))); return g; }
+            const {type, props} = node, vector = svg || type === 'svg';
+            const el = vector ? document.createElementNS('http://www.w3.org/2000/svg', type) : document.createElement(type);
+            for (const [k, v] of Object.entries(props)) {
+              if (k === 'style' && v && typeof v === 'object') { Object.assign(el.style, v); continue; }
+              if (k === 'children' || v == null || v === false || typeof v === 'object' || typeof v === 'function') continue;
+              el.setAttribute(k === 'className' ? 'class' : k, v);
+            }
+            el.append(render(props.children ?? [], vector));
+            return el;
+          };
+          const cols = [['location', 'Ubicación'], ['patient', 'Paciente'], ['age', 'Edad'], ['ges', 'GES'], ['diagnosisAdmission', 'Diagnóstico Ingreso'],
+            ['origin', 'Origen'], ['stay', 'Estadía'], ['medicalDischargeDatetime', 'Fecha Alta'], ['actions', 'Acciones']].map(([id, label]) => ({id, label}));
+          const rows = [['Persona Sintética Extensa', '0000001-0', '21 horas'], ['Caso Corto', '0000002-1', '9 días']].map(([name, run, stay], at) => {
+            const patient = jsx('div', {className:'MuiStack-root', children:[
+              jsx('span', {className:'fixture-name', children:[
+                jsx('span', {administrativeSexId:1, 'aria-hidden':true, children:'♂'}),
+                jsx('strong', {className:'MuiTypography-root', fontWeight:'bold', children:name}),
+                jsx('span', {className:'MuiChip-root', label:'Alta médica', style:{backgroundColor:'#d85a2a', color:'#fff', height:'28px', borderRadius:'6px'},
+                  children:jsx('span', {className:'MuiChip-label', children:'Alta médica'})}),
+              ]}),
+              jsx('span', {title:run, children:jsx('span', {children:['RUN', ' ', ': ' + run]})}),
+            ]});
+            const cells = [['AMQI', jsx('br', {}), 'H2C' + (at + 1)], patient, '4' + at + ' a', 'No GES', 'Diagnóstico sintético de egreso',
+              'AMQI', stay, '03/12/2026', jsx('button', {encId:9100 + at, patId:8100 + at, children:'⋮'})];
+            return jsx('tr', {children:cells.map((c, idx) => jsx('td', {className:idx === 1 ? 'fixture-patient' : undefined, children:c}))}, at);
+          });
+          const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, {columns:cols, listLenght:rows.length, children:rows}, '/dashboard/encounter-list');
+          document.querySelector('thead tr').replaceChildren(...adapted.columns.map(c => render(jsx('th', {children:c.label}))));
+          document.querySelector('tbody').replaceChildren(...adapted.children.map(r => render(r)));
+          globalThis.HhrNativeWorklistPresentation.create({}).refresh('/dashboard/encounter-list');
+        });
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const dischargeChips = await page.evaluate(() => [...document.querySelectorAll('tbody [data-hhr-discharge-chip]')].map(chip => {
+          const look = getComputedStyle(chip), box = chip.getBoundingClientRect();
+          return [Math.round(box.height), look.fontSize, look.fontWeight, look.borderTopLeftRadius, look.backgroundColor, look.color, look.borderTopColor];
+        }));
+        assert.deepEqual(dischargeChips,
+          Array(2).fill([18, '11px', '600', '4px', 'rgb(232, 243, 238)', 'rgb(34, 90, 69)', 'rgb(185, 214, 200)']),
+          '«Alta médica» en Lista de trabajo Médico comparte el estilo minimalista (DEC-074): ' + JSON.stringify(dischargeChips));
+        await page.screenshot({path:path.join(directory, '1280-lista-medica-altas.png')});
+      }
     }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();

@@ -235,3 +235,129 @@ it('recuerda las tarjetas plegadas de cada persona y pliega desde el título, ta
   expect(main.querySelector('[data-hhr-fold-title],[data-hhr-folded],[role]')).toBeNull();
   folds.reset();
 });
+
+// DEC-074 (docs/decisiones.md)
+it('conserva borradores locales de todos los campos de Alta aislados por profesional, episodio y paso sin pisar Evolución (DEC-074)', async () => {
+  let at = Date.parse('2026-12-03T15:00:00Z');
+  const { memory, saved, as } = runtime({ now: () => at });
+  await memory.handle({ action: 'keep', encId: '101', text: 'Borrador de evolución sintético.' }, tab('101'));
+  await memory.handle({
+    action: 'keepDischarge', encId: '101',
+    fields: {
+      'tratamiento::evolucion': { step: 'Tratamiento', label: 'Evolución', text: 'Evolución sintética de alta.' },
+      'tratamiento::indicaciones al alta': { step: 'Tratamiento', label: 'Indicaciones al alta', text: 'Control en policlínico.' },
+    },
+  }, tab('101'));
+  await memory.handle({
+    action: 'keepDischarge', encId: '101',
+    fields: {
+      'proximo control::observaciones': { step: 'Próximo control', label: 'Observaciones', text: 'Traer exámenes previos.' },
+    },
+  }, tab('101'));
+  const got = await memory.handle({ action: 'dischargeDraft', encId: '101' }, tab('101'));
+  expect(Object.keys(got.draft.fields).sort()).toEqual([
+    'proximo control::observaciones',
+    'tratamiento::evolucion',
+    'tratamiento::indicaciones al alta',
+  ]);
+  expect((await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).draft.text).toBe('Borrador de evolución sintético.');
+  // Otro profesional u otra ficha no ven el borrador de Alta.
+  as('P2');
+  expect(await memory.handle({ action: 'dischargeDraft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  as('P1');
+  await expect(memory.handle({ action: 'dischargeDraft', encId: '102' }, tab('101'))).rejects.toThrow('no tiene abierta');
+  expect(JSON.stringify(saved)).not.toMatch(/"P1"|"P2"/);
+  // Vaciar un campo solo borra ese campo y mantiene el resto.
+  await memory.handle({ action: 'keepDischarge', encId: '101', fields: { 'proximo control::observaciones': { text: '   ' } } }, tab('101'));
+  expect(Object.keys((await memory.handle({ action: 'dischargeDraft', encId: '101' }, tab('101'))).draft.fields).sort()).toEqual([
+    'tratamiento::evolucion',
+    'tratamiento::indicaciones al alta',
+  ]);
+  // Caduca a las 24 horas igual que el borrador de Evolución.
+  at += 25 * 3600e3;
+  expect(await memory.handle({ action: 'dischargeDraft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  // Olvidar borrador limpia de inmediato.
+  await memory.handle({ action: 'keepDischarge', encId: '101', fields: { 'tratamiento::complicaciones': { step: 'Tratamiento', text: 'Sin complicaciones.' } } }, tab('101'));
+  await memory.handle({ action: 'forgetDischarge', encId: '101' }, tab('101'));
+  expect(await memory.handle({ action: 'dischargeDraft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+});
+
+it('guarda al escribir/salir todos los campos de texto de Alta y ofrece recuperarlos o descartarlos al volver (DEC-074)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  const dischargeStore = {};
+  const sent = [];
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
+    sent.push(message.action);
+    if (message.action === 'keepDischarge') {
+      const merged = { ...(dischargeStore[message.encId]?.fields || {}) };
+      for (const [key, item] of Object.entries(message.fields || {})) {
+        const text = typeof item === 'string' ? item : String(item?.text || '');
+        if (text.trim()) merged[key] = typeof item === 'object' ? item : { text };
+        else delete merged[key];
+      }
+      if (Object.keys(merged).length) dischargeStore[message.encId] = { at: Date.now() - 4 * 60000, fields: merged };
+      else delete dischargeStore[message.encId];
+      reply({ ok: true });
+      return;
+    }
+    if (message.action === 'forgetDischarge') { delete dischargeStore[message.encId]; reply({ ok: true }); return; }
+    if (message.action === 'dischargeDraft') { reply({ ok: true, draft: dischargeStore[message.encId] || null }); return; }
+    reply({ ok: true, draft: null });
+  } } });
+  await import('../../../extension/ficha/hhr-ficha-drafts.js');
+  const drafts = globalThis.HhrFichaDrafts;
+  const dischargeView = (step = 'Tratamiento', includeFields = true) => `
+    <main data-hhr-ficha-view="discharge">
+      <div data-hhr-discharge="wizard">
+        <div data-hhr-discharge="steps"><span class="MuiStepLabel-label Mui-active">${step}</span></div>
+        <div data-hhr-discharge="panel"><form>
+          ${includeFields ? `
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root" for="f-evo">Evolución*</label><textarea id="f-evo"></textarea></div>
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root" for="f-tx">Tratamiento/Examen*</label><textarea id="f-tx"></textarea></div>
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root" for="f-ind">Indicaciones al alta*</label><input id="f-ind" type="text"></div>
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root" for="f-ro">Diagnóstico de ingreso</label><input id="f-ro" type="text" disabled value="Bloqueado"></div>
+          ` : '<div class="MuiFormControl-root"><label class="MuiInputLabel-root">Destino*</label><input class="MuiSelect-nativeInput" value=""></div>'}
+        </form></div>
+      </div>
+    </main>`;
+  document.body.innerHTML = dischargeView('Tratamiento', true);
+  drafts.scanDischarge();
+  const evo = document.getElementById('f-evo');
+  const tx = document.getElementById('f-tx');
+  const ind = document.getElementById('f-ind');
+  evo.value = 'Evolución sintética guardada localmente.';
+  evo.dispatchEvent(new Event('input', { bubbles: true }));
+  tx.value = 'Plan sintético de tratamiento.';
+  tx.dispatchEvent(new Event('input', { bubbles: true }));
+  ind.value = 'Control ambulatorio en 7 días.';
+  ind.dispatchEvent(new Event('input', { bubbles: true }));
+  // Simula cierre de pestaña o botón atrás inmediato: pagehide vuelca sin esperar el debounce.
+  window.dispatchEvent(new Event('pagehide'));
+  await vi.waitFor(() => expect(Object.keys(dischargeStore['101']?.fields || {})).toHaveLength(3));
+  // Al reabrir Alta en el paso 1 («Destino») avisa que hay borrador en Tratamiento.
+  document.body.innerHTML = dischargeView('Destino', false);
+  drafts.scanDischarge();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-discharge-draft="other-step"]')?.textContent)
+    .toMatch(/Hay un borrador local de Alta guardado \(3 campos en Tratamiento\)/));
+  // Al pasar a «Tratamiento» con los campos vacíos, ofrece recuperar los 3 campos.
+  document.body.innerHTML = dischargeView('Tratamiento', true);
+  drafts.scanDischarge();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-discharge-draft="ready"]')?.textContent)
+    .toMatch(/Tienes un borrador de Alta sin guardar \(3 campos\), hace 4 min\./));
+  [...document.querySelectorAll('[data-hhr-discharge-draft="ready"] button')]
+    .find(button => button.textContent === 'Recuperar borrador').click();
+  expect(document.getElementById('f-evo').value).toBe('Evolución sintética guardada localmente.');
+  expect(document.getElementById('f-tx').value).toBe('Plan sintético de tratamiento.');
+  expect(document.getElementById('f-ind').value).toBe('Control ambulatorio en 7 días.');
+  expect(document.querySelector('[data-hhr-discharge-draft]')).toBeNull();
+  // Confirmar «¿Descartar alta médica?» en Eloísa retira el borrador guardado.
+  document.body.insertAdjacentHTML('beforeend',
+    '<div class="MuiDialog-paper" role="dialog"><h2 class="MuiDialogTitle-root">¿Descartar alta médica?</h2>' +
+    '<div class="MuiDialogActions-root"><button type="button">Cancelar</button><button type="button">Confirmar</button></div></div>');
+  [...document.querySelectorAll('.MuiDialog-paper button')].find(b => b.textContent === 'Confirmar').click();
+  await vi.waitFor(() => expect(dischargeStore['101']).toBeUndefined());
+  expect(sent).toContain('forgetDischarge');
+  document.documentElement.removeAttribute('data-hhr-ficha-theme');
+  window.history.replaceState(null, '', '/');
+});

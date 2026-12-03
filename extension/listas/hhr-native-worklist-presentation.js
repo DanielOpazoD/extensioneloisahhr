@@ -69,8 +69,8 @@
         [data-hhr-patient-name-row="discharge"] {
           position:relative; display:block; padding-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
           > .hhr-patient-sex-icon { position:absolute; inset-inline-start:0; inset-block-start:0; width:var(--hhr-patient-icon-width); }
-          > :nth-child(2) { display:inline; white-space:normal; overflow-wrap:break-word; word-break:normal; }
-          > .MuiChip-root { display:inline-flex; vertical-align:middle; margin-inline-start:4px !important; }
+          > :nth-child(2) { display:inline; margin-inline-end:4px; white-space:normal; overflow-wrap:break-word; word-break:normal; }
+          > .MuiChip-root { display:inline-flex; vertical-align:middle; margin-inline:0 4px !important; }
         }
       }
       /* The medical list reads like the care list: the patient takes the room of a whole name, which
@@ -89,14 +89,16 @@
       td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:.8125rem; }
+      table[${marked}] td :is(.MuiChip-root[data-hhr-discharge-chip],.MuiChip-root[data-hhr-new-patient-chip]),
       table[${marked}] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) {
-        box-sizing:border-box; border:1px solid transparent;
+        box-sizing:border-box; border:1px solid transparent; padding:0;
         background:var(--hhr-ficha-complete-band,#e8f3ee); color:var(--hhr-ficha-complete-ink,#225a45);
         border-radius:var(--hhr-ficha-radius-small,4px); min-block-size:var(--hhr-ficha-tag-height,18px);
         block-size:auto; inline-size:fit-content; flex:none;
         font:var(--hhr-ficha-weight-strong,600) var(--hhr-ficha-text-tag,.6875rem)/1.2 var(--hhr-ficha-sans,system-ui);
-        .MuiChip-label { padding-inline:var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
+        .MuiChip-label { padding:0 var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
       }
+      table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
       table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
       td[data-hhr-worklist-doctor] .MuiFormControl-root:not(:focus-within) .MuiInputLabel-shrink { opacity:0; }
@@ -489,6 +491,13 @@
         for (const link of table.querySelectorAll(':scope > tbody > tr > td [data-hhr-rongorongo-link]')) {
           const td = link.closest('td');
           if (td) add(td, 'data-hhr-worklist-chart-cell');
+        }
+        for (const chip of table.querySelectorAll(':scope > tbody > tr > td .MuiChip-root')) {
+          const domMarked = lineMarks.get(chip)?.has('data-hhr-discharge-chip');
+          if ((!chip.hasAttribute('data-hhr-discharge-chip') || domMarked) &&
+              /^alta m[eé]dica$/i.test(chip.textContent.trim())) {
+            add(chip, 'data-hhr-discharge-chip', '');
+          }
         }
       }
       for (const row of on ? document.querySelectorAll('[data-hhr-patient-name-row]') : []) {

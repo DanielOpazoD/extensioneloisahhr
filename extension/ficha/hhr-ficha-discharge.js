@@ -22,6 +22,167 @@
   const onDischarge = () => compact() && Boolean(wizard?.isConnected || document.querySelector('main[data-hhr-ficha-view="discharge"]'));
   let wizard = null;
 
+  // Guard focused Alta text fields against unrequested jumps to the end of the text
+  // (for example, debounced React/MUI re-syncs, programmatic setSelectionRange, or brief focus bounces).
+  const textInputType = /^(?:text|search|tel|url|password)$/i;
+  const navKey = /^(?:Arrow(?:Left|Right|Up|Down)|Home|End|Page(?:Up|Down)|Tab|Escape)$/;
+  const editableDischargeField = el => {
+    if (!onDischarge() || !el || el.disabled || el.readOnly) return false;
+    if (el.getAttribute?.('aria-hidden') === 'true' || el.dataset?.hhrDraftApplying === '1') return false;
+    if (el.closest?.('dialog,[role="dialog"],[data-hhr-templates-ui],#hhr-prescription-print-modal')) return false;
+    if (!el.closest?.('main[data-hhr-ficha-view="discharge"]')) return false;
+    return el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && textInputType.test(el.type || 'text'));
+  };
+  const caretFieldKey = el => {
+    const label = el.labels?.[0] || el.closest?.('.MuiFormControl-root')?.querySelector('.MuiInputLabel-root,.MuiFormLabel-root');
+    const named = fieldName(label) || (el.getAttribute?.('aria-label') || '').trim().toLowerCase() || (el.name || '').trim().toLowerCase();
+    return named || (el.id && !/^:r|^mui-/i.test(el.id) ? el.id : '');
+  };
+  function mapCaret(prevValue, nextValue, prevStart, prevEnd) {
+    if (nextValue === prevValue) return [prevStart, prevEnd];
+    const len = nextValue.length;
+    if (!len) return [0, 0];
+    if (nextValue.slice(0, prevStart) === prevValue.slice(0, prevStart)) {
+      return [Math.min(prevStart, len), Math.min(prevEnd, len)];
+    }
+    const tail = prevValue.slice(prevEnd);
+    if (tail && nextValue.endsWith(tail)) {
+      const end = Math.max(0, len - tail.length);
+      const start = Math.max(0, end - Math.max(0, prevEnd - prevStart));
+      return [start, end];
+    }
+    return [Math.min(prevStart, len), Math.min(prevEnd, len)];
+  }
+  let tracked = null;
+  let userNavUntil = 0;
+  let pointerDown = false;
+  let composing = false;
+  let restoring = false;
+  const recordCaret = field => {
+    try {
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+      if (typeof start !== 'number' || typeof end !== 'number') return;
+      tracked = {
+        field,
+        key: caretFieldKey(field),
+        value: field.value,
+        start,
+        end,
+        dir: field.selectionDirection || 'none',
+        scrollTop: field.scrollTop || 0,
+        at: performance.now(),
+      };
+    } catch { /* Non-selectable input type. */ }
+  };
+  const restoreCaret = (field, snapshot) => {
+    const len = field.value.length;
+    if (!len) return false;
+    const [start, end] = mapCaret(snapshot.value, field.value, snapshot.start, snapshot.end);
+    if (start >= len && end >= len) return false;
+    restoring = true;
+    try {
+      field.setSelectionRange(start, end, snapshot.dir);
+      if (field.scrollTop !== snapshot.scrollTop) field.scrollTop = snapshot.scrollTop;
+      tracked = { ...snapshot, field, value: field.value, start, end, at: performance.now() };
+      return true;
+    } catch {
+      return false;
+    } finally {
+      restoring = false;
+    }
+  };
+  const onPointerStart = event => {
+    if (editableDischargeField(event.target)) {
+      pointerDown = true;
+      userNavUntil = performance.now() + 500;
+    } else {
+      pointerDown = false;
+    }
+  };
+  const onPointerEnd = () => {
+    if (!pointerDown) return;
+    pointerDown = false;
+    userNavUntil = performance.now() + 180;
+    queueMicrotask(() => {
+      if (editableDischargeField(document.activeElement)) recordCaret(document.activeElement);
+    });
+  };
+  const onKeyDown = event => {
+    if (!editableDischargeField(event.target)) return;
+    if (navKey.test(event.key) || event.ctrlKey || event.metaKey || event.altKey) {
+      userNavUntil = performance.now() + 260;
+    }
+  };
+  const onCompositionStart = event => { if (editableDischargeField(event.target)) composing = true; };
+  const onCompositionEnd = event => {
+    composing = false;
+    if (editableDischargeField(event.target) && event.target === document.activeElement) recordCaret(event.target);
+  };
+  const onFieldEdit = event => {
+    if (restoring || composing) return;
+    const field = event.target;
+    if (!editableDischargeField(field) || field !== document.activeElement) return;
+    if (event.type === 'keyup' && !(navKey.test(event.key) || event.ctrlKey || event.metaKey || event.altKey)) return;
+    if (event.type === 'select' && !pointerDown && performance.now() > userNavUntil && field.selectionStart === field.selectionEnd) return;
+    if (event.type === 'beforeinput' || event.type === 'input') {
+      pointerDown = false;
+      userNavUntil = 0;
+    }
+    recordCaret(field);
+  };
+  const onFocusIn = event => {
+    const field = event.target;
+    if (!editableDischargeField(field)) return;
+    const now = performance.now();
+    const key = caretFieldKey(field);
+    const same = tracked && (tracked.field === field || (key && tracked.key === key)) && now - tracked.at < 3000;
+    const wasNotAtEnd = same && (tracked.start < tracked.value.length || tracked.end < tracked.value.length);
+    if (wasNotAtEnd && !pointerDown && now > userNavUntil &&
+        field.value.length > 0 && field.selectionStart === field.value.length && field.selectionEnd === field.value.length) {
+      if (restoreCaret(field, tracked)) return;
+    }
+    recordCaret(field);
+  };
+  const onSelectionChange = () => {
+    if (restoring || composing || !onDischarge()) return;
+    const field = document.activeElement;
+    if (!editableDischargeField(field)) return;
+    if (!tracked || tracked.field !== field) { recordCaret(field); return; }
+    const now = performance.now();
+    if (pointerDown || now <= userNavUntil) { recordCaret(field); return; }
+    const len = field.value.length;
+    const jumpedToEnd = len > 0 && field.selectionStart === len && field.selectionEnd === len;
+    const wasNotAtEnd = tracked.start < tracked.value.length || tracked.end < tracked.value.length;
+    if (jumpedToEnd && wasNotAtEnd && restoreCaret(field, tracked)) return;
+    recordCaret(field);
+  };
+  const prevCaret = globalThis.__hhrDischargeCaretGuard;
+  prevCaret?.dispose?.();
+  for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.addEventListener(type, onPointerStart, true);
+  for (const type of ['pointerup', 'mouseup', 'touchend']) document.addEventListener(type, onPointerEnd, true);
+  document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('compositionstart', onCompositionStart, true);
+  document.addEventListener('compositionend', onCompositionEnd, true);
+  for (const type of ['beforeinput', 'input']) document.addEventListener(type, onFieldEdit, true);
+  for (const type of ['keyup', 'select']) document.addEventListener(type, onFieldEdit, false);
+  document.addEventListener('focusin', onFocusIn, true);
+  document.addEventListener('selectionchange', onSelectionChange, true);
+  globalThis.__hhrDischargeCaretGuard = {
+    dispose() {
+      for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.removeEventListener(type, onPointerStart, true);
+      for (const type of ['pointerup', 'mouseup', 'touchend']) document.removeEventListener(type, onPointerEnd, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('compositionstart', onCompositionStart, true);
+      document.removeEventListener('compositionend', onCompositionEnd, true);
+      for (const type of ['beforeinput', 'input']) document.removeEventListener(type, onFieldEdit, true);
+      for (const type of ['keyup', 'select']) document.removeEventListener(type, onFieldEdit, false);
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('selectionchange', onSelectionChange, true);
+      tracked = null;
+    },
+  };
+
   function isForeignPaper(paper) {
     if (paper.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]')) {
       return true;
@@ -249,10 +410,12 @@
       markActions(pane.nextElementSibling);
       markPrescriptions(pane.querySelector(':scope > .MuiGrid-container'));
     } else {
+      tracked = null;
       markPrescriptions(null);
     }
     marks.end();
     refreshDialogs();
+    globalThis.HhrFichaDrafts?.scanDischarge?.();
   }
 
   globalThis.HhrFichaDischarge = Object.freeze({ refresh, refreshDialogs });

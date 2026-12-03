@@ -86,7 +86,7 @@ function startFixture(route, patientName) {
           const encId = Number(sessionStorage.getItem('fixture-encounter-' + id)) || 2000 + id;
           const href = route.pathname + '/' + encId + (referral ? '/?referralGuid=demo' : '');
           const nursing = route.pathname.endsWith('-nurse');
-          const chip = label => nativeJsx('span', {className:'MuiChip-root', size:'small', label,
+          const chip = (label, small = true) => nativeJsx('span', {className:'MuiChip-root', ...(small ? {size:'small'} : {}), label,
             children:nativeJsx('span', {className:'MuiChip-label', children:label})});
           const nameParts = [
             nativeJsx('span', {administrativeSexId:1, 'aria-hidden':true, children:'♂'}),
@@ -95,7 +95,7 @@ function startFixture(route, patientName) {
           ];
           if (discharge && (id === 2 || id === 5)) {
             for (const label of id === 5 ? ['Alta médica', 'Fallecimiento'] : ['Alta médica']) {
-              nameParts.push(chip(label));
+              nameParts.push(chip(label, false));
             }
           }
           const identifier = [
@@ -206,7 +206,7 @@ export const nativeWorklistFixture = pathname => {
     .fixture-name-line { display:flex; align-items:center; }
     .fixture-name-line > strong { margin-inline-start:8px; }
     .fixture-discharge-cell { width:150px; max-width:150px; }
-    .fixture-discharge-cell .MuiChip-root { display:inline-flex; white-space:nowrap; border-radius:4px; padding:0 6px; background:#e6eeea; }
+    .fixture-discharge-cell .MuiChip-root { display:inline-flex; align-items:center; height:28px; white-space:nowrap; border-radius:6px; padding:0 10px; background:#d85a2a; color:#fff; font-size:13px; }
     .MuiStack-root { display:flex; flex-direction:column; }
     .MuiStack-root > * + * { margin-top:3px; }
   </style></head><body><header class="MuiAppBar-root">Eloísa</header><main class="MuiBox-root"><div role="tablist">
@@ -847,7 +847,12 @@ const verifyLists = async (context, origin, worker) => {
               }).map(match => match[0]);
               const bounds = td.getBoundingClientRect();
               const chips = [...td.querySelectorAll('.MuiChip-root')];
+              const dischargeChip = td.querySelector('[data-hhr-discharge-chip]');
+              const tagLook = dischargeChip && getComputedStyle(dischargeChip);
+              const tagBox = dischargeChip?.getBoundingClientRect();
               return { clippedWords, labels:chips.map(chip => chip.textContent),
+                dischargeTag: dischargeChip && [Math.round(tagBox.height), tagLook.fontSize, tagLook.fontWeight,
+                  tagLook.borderTopLeftRadius, tagLook.backgroundColor, tagLook.color, tagLook.borderTopColor],
                 inside:chips.every(chip => {
                   const rect = chip.getBoundingClientRect();
                   return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right + 1;
@@ -855,6 +860,9 @@ const verifyLists = async (context, origin, worker) => {
             });
             assert.deepEqual(layout.clippedWords, [], 'Discharge status chips must leave room for every word of the name');
             assert.deepEqual(layout.labels, expectedLabels);
+            assert.deepEqual(layout.dischargeTag,
+              [18, '11px', '600', '4px', 'rgb(232, 243, 238)', 'rgb(34, 90, 69)', 'rgb(185, 214, 200)'],
+              'Lista de trabajo Médico usa la misma etiqueta compacta «Alta médica» (DEC-074): ' + JSON.stringify(layout.dischargeTag));
             assert.ok(layout.inside, 'All discharge statuses must remain inside the patient cell');
           }
         }

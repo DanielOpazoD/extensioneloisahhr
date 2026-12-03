@@ -41,6 +41,7 @@
         'salud/connection-relay-recovery.js',
         'fichamedico/inject-fichamedico.js',
         'ficha/hhr-ficha-signature-main.js',
+        'ficha/hhr-ficha-discharge-caret-main.js',
       ]),
       isolated: Object.freeze([
         'contratos/message-contract.js',

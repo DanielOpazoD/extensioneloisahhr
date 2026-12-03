@@ -460,4 +460,35 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
   const referralLoading = loadingTable(jsx, Table, referralCols, { label: 'Cargando interconsultas' });
   await act(async () => root.render(referralLoading));
   expect([...host.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['location', 'patient', 'Imprimir', 'referralReason', '']);
+
+  // En Lista de trabajo Médico (Pacientes egresados de alta), «Alta médica» recibe el mismo
+  // marcador compacto que en Gestión de cuidados, incluso sin size="small" ni con estilo en línea (DEC-074).
+  const medicalDischargeCols = ['location', 'patient', 'ges', 'diagnosisAdmission', 'medicalDischargeDatetime', 'actions']
+    .map(id => ({ id, label: id }));
+  const medicalDischargeRow = jsx('tr', { children: [
+    jsx('td', { children: ['AMQI', jsx('br', {}), 'H2C1'] }),
+    jsx('td', { children: jsx('div', { className: 'MuiStack-root', children: [
+      jsx('span', { children: [
+        jsx('span', { administrativeSexId: 1, children: '♂' }),
+        jsx('strong', { fontWeight: 'bold', children: 'Paciente Sintético Alta' }),
+        jsx('span', {
+          className: 'MuiChip-root', label: 'Alta médica',
+          style: { backgroundColor: '#d85a2a', color: '#ffffff', borderRadius: '6px' },
+          children: jsx('span', { className: 'MuiChip-label', children: 'Alta médica' }),
+        }),
+      ] }),
+    ] }) }),
+    jsx('td', { children: 'No GES' }),
+    jsx('td', { children: 'Diagnóstico sintético' }),
+    jsx('td', { children: '03/12/2026' }),
+    jsx('td', { children: jsx('button', { encId: 4001, patId: 5001, children: '⋮' }) }),
+  ] }, '4001');
+  const adaptedMedicalDischarge = globalThis.HhrWorklistPrintColumn.adapt(
+    jsx, { columns: medicalDischargeCols, listLenght: 1, children: [medicalDischargeRow] }, '/dashboard/encounter-list'
+  );
+  await act(async () => root.render(createElement('table', null, createElement('tbody', null, adaptedMedicalDischarge.children))));
+  const medicalChip = host.querySelector('[data-hhr-discharge-chip]');
+  expect(medicalChip?.textContent).toBe('Alta médica');
+  expect(medicalChip?.style.backgroundColor).toBe('');
+  expect(medicalChip?.style.color).toBe('');
 });
