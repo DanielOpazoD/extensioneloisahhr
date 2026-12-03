@@ -4,6 +4,21 @@
     @media (max-width:599px) { --hhr-note-min:min(16rem,48dvh); }
     min-block-size:var(--hhr-note-min);
   }
+  html[data-hhr-ficha-theme="compact"] #evolution {
+    > .MuiCardHeader-root [data-hhr-evo-header-stamp] { display:none; }
+    > [data-hhr-evo-native-head] {
+      grid-column:1 / -1; margin:0; padding:0 var(--hhr-ficha-inset);
+      header { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding-block:2px 0; }
+      strong { color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+      header > span {
+        color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+        font-variant-numeric:tabular-nums;
+      }
+    }
+    &[data-hhr-evo-toolbar]:not([data-hhr-evo-stacked]) > [data-hhr-evo-native-head] { padding:0; }
+    &[data-hhr-instrument-current] > [data-hhr-evo-native-head],
+    > [data-hhr-evo-native-head][data-hhr-evo-duplicate] { display:none; }
+  }
 }
 
 /* One column of notes within the height of Entrega and Alertas, with a full-width sticky header. */
@@ -32,7 +47,10 @@
     > article { padding-block:6px; }
     header { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-block-end:2px; }
     strong { color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
-    header > span { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+    header > span {
+      color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+      font-variant-numeric:tabular-nums;
+    }
     p {
       margin:0; color:var(--hhr-ficha-ink); white-space:pre-wrap; overflow-wrap:anywhere;
       font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);

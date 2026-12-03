@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import '../../../extension/centro/hhr-center-styles.js';
+import '../../../extension/centro/hhr-ui.js';
 
 describe('Centro HHR style owner', () => {
   beforeEach(() => {
@@ -31,9 +32,19 @@ describe('Centro HHR style owner', () => {
     );
     expect(styles[0].textContent).toContain('#hhr-prescription-print-modal .hhr-center-dialog');
   });
+
+  it('keeps the floating operations bar above MUI AppBar (1100) and behind MUI Drawer (1200) (DEC-073)', () => {
+    const match = globalThis.HhrUI.barCss.match(/:host\s*\{[^}]*z-index\s*:\s*(\d+)/);
+    const zIndex = match ? Number(match[1]) : NaN;
+    expect(zIndex).toBeGreaterThan(1100);
+    expect(zIndex).toBeLessThan(1200);
+  });
 });
 
 declare global {
+  var HhrUI: {
+    barCss: string;
+  };
   var HhrCenterStyles: {
     ensureNoticeStyles: (document: Document) => void;
     ensureCenterStyles: (

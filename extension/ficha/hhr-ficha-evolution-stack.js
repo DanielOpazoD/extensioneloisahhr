@@ -185,15 +185,20 @@
 
       marks.begin();
       marks.set(summary, 'data-hhr-evo-stacked', '');
+      const nativeHead = summary.querySelector(':scope > [data-hhr-evo-native-head]');
       if (primary) {
         const duplicate = 'data-hhr-evo-duplicate';
         marks.set(content, 'data-hhr-evo-current-content', '');
         marks.set(caption ? caption.parentElement : preview, duplicate, '');
         marks.set(byline, duplicate, '');
+        marks.set(nativeHead, duplicate, '');
         const label = content.querySelector(':scope > p.MuiTypography-root:first-child');
         if (label !== preview && /^(?:evoluci[oó]n|valoraci[oó]n):?$/i.test(label?.textContent.trim() || '')) {
           marks.set(label, duplicate, '');
         }
+      } else if (nativeHead && stack.firstElementChild?.matches('.hhr-evo-day') &&
+          stack.firstElementChild.textContent === nativeHead.querySelector('.hhr-evo-day')?.textContent) {
+        marks.set(stack.firstElementChild, 'data-hhr-evo-duplicate', '');
       }
       marks.end();
     }

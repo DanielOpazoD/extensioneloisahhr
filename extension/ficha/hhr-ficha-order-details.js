@@ -66,6 +66,18 @@
       const next = new Map();
       for (const [cell, heading] of cells) {
         if (cell.closest(unavailable)) continue;
+        const markChipStack = badge => {
+          const chipStack = badge.parentElement;
+          const rowStack = chipStack?.parentElement;
+          if (rowStack?.parentElement === cell && rowStack.matches('.MuiStack-root') &&
+              chipStack.matches(':is(.MuiStack-root,.MuiBox-root):last-child') &&
+              chipStack.previousElementSibling?.matches('.MuiTypography-root:first-child')) {
+            marks.set(rowStack, 'order-marker-stack');
+          } else if (chipStack?.parentElement === cell && chipStack.matches('.MuiStack-root') &&
+              chipStack.firstElementChild?.matches('.MuiTypography-root')) {
+            marks.set(chipStack, 'order-marker-inline');
+          }
+        };
         for (const chip of cell.querySelectorAll('.MuiChip-root')) {
           const label = chip.querySelector(':scope > .MuiChip-label');
           if (!label || chip.closest('td') !== cell) continue;
@@ -73,13 +85,24 @@
           let markedChip = false;
           if (/^SOS$/i.test(name)) { marks.set(chip, 'order-marker-sos'); markedChip = true; }
           if (/^(?:Antimic\.?|Antimicrobiano)$/i.test(name)) { marks.set(chip, 'order-marker-antimicrobial'); markedChip = true; }
-          if (markedChip) {
-            const chipStack = chip.parentElement;
-            const rowStack = chipStack?.parentElement;
-            if (rowStack?.parentElement === cell && rowStack.matches('.MuiStack-root') &&
-                chipStack.matches('.MuiStack-root:last-child') &&
-                chipStack.previousElementSibling?.matches('.MuiTypography-root:first-child')) {
-              marks.set(rowStack, 'order-marker-stack');
+          if (/^Extern[oa]$/i.test(name)) { marks.set(chip, 'order-marker-external'); markedChip = true; }
+          if (markedChip) markChipStack(chip);
+        }
+        // Eloísa can also draw «Externo» as a MuiBox badge next to or under the drug name.
+        const nameStack = cell.querySelector(':scope > .MuiStack-root');
+        if (nameStack?.firstElementChild?.matches('.MuiTypography-root')) {
+          const trailing = nameStack.lastElementChild;
+          const candidates = trailing && trailing !== nameStack.firstElementChild
+            ? (trailing.matches('.MuiStack-root,.MuiBox-root') && !trailing.matches('.MuiChip-root')
+              ? [trailing, ...trailing.children] : [trailing])
+            : [];
+          for (const badge of candidates) {
+            if (marks.has(badge) || badge.matches(controls) || badge.querySelector(controls + ',.MuiChip-root')) continue;
+            if (/^Extern[oa]$/i.test(normalize(badge.textContent)) &&
+                badge.children.length <= 1 && (!badge.firstElementChild || badge.firstElementChild.matches('span,p'))) {
+              marks.set(badge, 'order-marker-external');
+              markChipStack(badge);
+              break;
             }
           }
         }
@@ -120,7 +143,8 @@
         }
         // Undo native CSS ellipsis on materialized text, independently of JavaScript disclosures.
         for (const node of cell.querySelectorAll('.MuiTypography-root,.MuiTypography-noWrap,[style*="line-clamp"],[style*="ellipsis"]')) {
-          if (!node.closest(controls + ',' + unavailable + ',.MuiChip-root') && !node.querySelector(controls + ',' + unavailable)) {
+          if (!marks.has(node) && !marks.has(node.parentElement) &&
+              !node.closest(controls + ',' + unavailable + ',.MuiChip-root') && !node.querySelector(controls + ',' + unavailable)) {
             marks.set(node, 'order-text');
           }
         }
