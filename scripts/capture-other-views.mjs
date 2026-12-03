@@ -678,6 +678,45 @@ try {
     await info.getByText('Sin información', {exact:true}).first().evaluate(el => { el.textContent = '555 0100'; });
     await info.getByText('555 0100').waitFor();
     assert.equal(await info.locator('[data-hhr-detail-row="empty-phones"]').count(), 0);
+    // Global Compacto overlays outside Alta/Plan (Resumen/Historial): detail dialog, menu, picker & toast (DEC-066).
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('.MuiModal-root')) el.remove();
+      document.querySelector('main').removeAttribute('data-hhr-ficha-view');
+      document.querySelector('main').innerHTML = '';
+      document.body.insertAdjacentHTML('beforeend', `
+        <div class="MuiDialog-root MuiModal-root" id="global-detail"><div class="MuiDialog-container" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center">
+          <div class="MuiPaper-root MuiDialog-paper" role="dialog" style="position:relative;width:540px">
+            <h2 class="MuiDialogTitle-root">Historial de signos vitales</h2>
+            <button type="button" class="MuiIconButton-root" aria-label="Cerrar">×</button>
+            <div class="MuiDialogContent-root"><table><thead><tr><th>Hora</th><th>FC</th></tr></thead><tbody><tr><td>08:00</td><td>74</td></tr></tbody></table></div>
+          </div></div></div>
+        <div class="MuiModal-root" id="global-menu"><div class="MuiPaper-root MuiMenu-paper"><ul role="menu"><li role="menuitem">Ver historial</li></ul></div></div>
+        <div class="MuiPopper-root MuiPickersPopper-root" id="global-picker"><div class="MuiPaper-root MuiPopover-paper"><div class="MuiPickersLayout-root">
+          <div class="MuiDateCalendar-root"><div class="MuiPickersCalendarHeader-root"><div class="MuiPickersCalendarHeader-label">diciembre 2026</div></div>
+          <button type="button" class="MuiPickersDay-root Mui-selected">2</button></div></div></div></div>
+        <div class="MuiSnackbar-root" id="global-toast"><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Registro guardado</div></div>`);
+    });
+    await settle(page);
+    const globalLook = await page.evaluate(() => {
+      const style = el => getComputedStyle(el);
+      const detail = document.querySelector('#global-detail .MuiDialog-paper');
+      const menu = document.querySelector('#global-menu .MuiMenu-paper');
+      const picker = document.querySelector('#global-picker .MuiPopover-paper');
+      const toast = document.querySelector('#global-toast .MuiAlert-root');
+      return {
+        detail: detail.hasAttribute('data-hhr-detail-dialog') && [style(detail).borderTopLeftRadius, style(detail).borderTopWidth,
+          style(detail.querySelector('[data-hhr-dialog-part="header"]')).backgroundColor],
+        menu: [menu.getAttribute('data-hhr-ficha-menu'), style(menu).borderTopLeftRadius, Math.round(menu.querySelector('[role="menuitem"]').getBoundingClientRect().height)],
+        picker: [picker.hasAttribute('data-hhr-ficha-picker'), style(picker).borderTopLeftRadius, style(picker.querySelector('.MuiPickersDay-root.Mui-selected')).backgroundColor],
+        toast: [toast.hasAttribute('data-hhr-ficha-toast'), style(toast).borderTopLeftRadius, style(toast).borderInlineStartColor],
+      };
+    });
+    assert.deepEqual(globalLook, {
+      detail: ['8px', '1px', 'rgb(255, 255, 255)'],
+      menu: ['menu', '8px', 32],
+      picker: [true, '8px', 'rgb(40, 95, 89)'],
+      toast: [true, '8px', 'rgb(49, 135, 124)'],
+    }, 'Diálogos de detalle, menús, pickers y toasts globales comparten el estilo Compacto (DEC-066): ' + JSON.stringify(globalLook));
     await page.close();
   }
 } finally {

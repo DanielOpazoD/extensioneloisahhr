@@ -128,6 +128,46 @@ describe('diálogos de Eloísa', () => {
     expect(document.querySelector('[data-hhr-discharge],[data-hhr-discharge-part],[data-hhr-discharge-menu],[data-hhr-form-footer]')).toBeNull();
   });
 
+  it('unifica formularios del Resumen, diálogos de detalle, menús, pickers y toasts en Compacto y limpia al salir (DEC-066)', () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <main></main>
+      <div class="MuiDialog-root" id="rx-summary"><div class="MuiDialog-paper" role="dialog">
+        <div class="MuiStack-root"><h2 id="form-dialog-title">Indicaciones - Fármacos</h2><div class="MuiStack-root"><button class="MuiIconButton-root">×</button></div></div>
+        <div class="MuiDialogContent-root"><div class="MuiStack-root">
+          <div class="MuiStack-root"><p>Última actualización 02/12/2026</p><form class="MuiStack-root">
+            <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Peso[kg]</label><input value="70"></div>
+            <p>IMC: 24,2</p><button class="MuiIconButton-root">✎</button></form></div>
+          <div class="MuiTabs-root"><button role="tab">Medicamento</button><button role="tab">Dilución</button></div>
+          <form><div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Dosis</label><input></div>
+            <div><button class="MuiButton-root">AGREGAR</button></div></form>
+        </div></div></div></div>
+      <div class="MuiDialog-root" id="readonly"><div class="MuiDialog-paper" role="dialog">
+        <h2 class="MuiDialogTitle-root">Detalle de indicación</h2><button class="MuiIconButton-root">×</button>
+        <div class="MuiDialogContent-root"><p>Administrar con alimentos.</p></div>
+        <div class="MuiDialogActions-root"><button class="MuiButton-root">CERRAR</button></div></div></div>
+      <div class="MuiDialog-root" id="history-detail"><div class="MuiDialog-paper" role="dialog">
+        <h2 class="MuiDialogTitle-root">Historial de signos vitales</h2><button class="MuiIconButton-root">×</button>
+        <div class="MuiDialogContent-root"><table><thead><tr><th>Hora</th><th>FC</th></tr></thead><tbody><tr><td>08:00</td><td>76</td></tr></tbody></table></div></div></div>
+      <div class="MuiModal-root"><div class="MuiMenu-paper"><ul role="menu"><li role="menuitem">Ver historial</li></ul></div></div>
+      <div class="MuiPopper-root MuiPickersPopper-root"><div class="MuiPopover-paper"><div class="MuiPickersLayout-root"><div class="MuiDateCalendar-root"></div></div></div></div>
+      <div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Indicación guardada</div></div>`);
+    dialogs().scan();
+    expect(document.querySelector('#rx-summary [data-hhr-dialog-part="anthropometry"]')).not.toBeNull();
+    expect(document.querySelector('#rx-summary [data-hhr-dialog-part="anthro-imc"]')?.textContent).toBe('IMC: 24,2');
+    expect(document.querySelector('#rx-summary [data-hhr-form-footer]')).not.toBeNull();
+    expect(document.querySelector('#rx-summary [data-hhr-dialog-has-footer]')).not.toBeNull();
+    expect(document.querySelector('#rx-summary .MuiButton-root').getAttribute('data-hhr-dialog-words')).toBe('Agregar');
+    expect(document.querySelector('#readonly .MuiDialog-paper').hasAttribute('data-hhr-confirm-dialog')).toBe(true);
+    expect(document.querySelector('#history-detail .MuiDialog-paper').hasAttribute('data-hhr-detail-dialog')).toBe(true);
+    expect(document.querySelector('#history-detail [data-hhr-dialog-part="close"]')).not.toBeNull();
+    expect(document.querySelector('.MuiMenu-paper').getAttribute('data-hhr-ficha-menu')).toBe('menu');
+    expect(document.querySelector('.MuiPopover-paper').hasAttribute('data-hhr-ficha-picker')).toBe(true);
+    expect(document.querySelector('.MuiAlert-root').hasAttribute('data-hhr-ficha-toast')).toBe(true);
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    dialogs().scan();
+    expect(document.querySelector('[data-hhr-detail-dialog],[data-hhr-dialog-part],[data-hhr-ficha-menu],[data-hhr-ficha-picker],[data-hhr-ficha-toast]')).toBeNull();
+  });
+
   it('con la vista desactivada no marca nada', () => {
     document.documentElement.dataset.hhrFichaTheme = 'off';
     document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper"><h2 class="MuiDialogTitle-root">¿Eliminar?</h2>

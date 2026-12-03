@@ -443,7 +443,8 @@
   /* Confirmation dialogs (no form controls) match the quiet compact style. */
   html[data-hhr-ficha-theme="compact"] .MuiDialog-root .MuiDialog-paper[data-hhr-confirm-dialog] {
     inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)); margin:16px;
-    border-radius:var(--hhr-ficha-radius); box-shadow:0 16px 40px rgb(7 27 49 / 22%); color:var(--hhr-ficha-ink);
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    box-shadow:var(--hhr-ficha-floating-shadow); color:var(--hhr-ficha-ink);
     > .MuiDialogTitle-root {
       padding:18px 20px 6px; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       &, .MuiTypography-root { margin:0; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }

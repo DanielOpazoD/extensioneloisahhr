@@ -80,6 +80,11 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(cssCalls).toHaveLength(3);
     expect((cssCalls[2].files as string[])).toHaveLength(18);
     expect(scriptCalls).toHaveLength(6);
+    expect((scriptCalls[5].files as string[]).slice(0, 3)).toEqual([
+      'contratos/shared-text-dom.js',
+      'contratos/clinical-formatters.js',
+      'ficha/hhr-dom-observer-hub.js',
+    ]);
   });
 
   it('rejects unknown bundle names and unauthorized origins fail-closed', async () => {

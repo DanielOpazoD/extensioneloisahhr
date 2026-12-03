@@ -1,6 +1,7 @@
 /** Shared, ref-counted MutationObserver hub for Ficha Médico content scripts. */
 (function (root) {
   'use strict';
+  if (root.HhrDomObserverHub) return;
 
   const scheduleFrame = fn => (typeof requestAnimationFrame === 'function'
     ? requestAnimationFrame(fn)

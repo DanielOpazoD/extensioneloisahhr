@@ -73,6 +73,12 @@
     'listas/hhr-native-worklist-presentation.js',
   ]);
 
+  const fichaViewPrereqs = Object.freeze([
+    'contratos/shared-text-dom.js',
+    'contratos/clinical-formatters.js',
+    'ficha/hhr-dom-observer-hub.js',
+  ]);
+
   const fichaViewFiles = Object.freeze([
     'ficha/hhr-history-date-navigation.js',
     'ficha/hhr-ficha-order-details.js',
@@ -189,6 +195,7 @@
       isLoaded: (scope = root) => Boolean(scope && scope.HhrNativeWorklistPresentation),
     }),
     'ficha-view': Object.freeze({
+      prereqs: fichaViewPrereqs,
       files: fichaViewFiles,
       css: fichaViewCss,
       isLoaded: (scope = root) => Boolean(
