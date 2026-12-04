@@ -16,6 +16,22 @@
     const hour = Number(match[1]) % 12 + (match[3].toLowerCase() === 'p' ? 12 : 0);
     return String(hour).padStart(2, '0') + ':' + match[2];
   };
+  const hourOf = text => {
+    const converted = hour24(text);
+    if (converted) return converted.slice(0, 2);
+    const raw = /^([01]?\d|2[0-3]):[0-5]\d(?:\s*(?:h|hrs?))?$/i.exec(String(text || '').replace(/\s+/g, ' ').trim());
+    return raw ? raw[1].padStart(2, '0') : '';
+  };
+  const hospitalClockFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const hospitalNow = (now = new Date()) => {
+    const clock = globalThis.HhrClinicalAssessmentClock;
+    if (clock?.hospitalDateTimeNow) return clock.hospitalDateTimeNow(now);
+    const parts = Object.fromEntries(hospitalClockFmt.formatToParts(now).map(part => [part.type, part.value]));
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  };
   // The two plannings read «Estándar» and «Única» under one «Planificar» (owner, 28-11-2026).
   const shortCaption = name => {
     const kind = /^planificaci[oó]n\s+(est[aá]ndar|[uú]nica)$/i.exec(name);
@@ -154,7 +170,7 @@
     const slots = rows.map(row => [...(row.cells[row.cells.length - 1]?.querySelectorAll(':scope > .MuiBox-root > .MuiStack-root') || [])]);
     const grid = hours.length && days.length && rows.length && !(rows.length === 1 && rows[0].cells.length === 1) &&
       slots.every(list => list.length === hours.length)
-      ? {cell:hourCell, row:hourCell.firstElementChild, days, hours, slotContainers, slots:slots.flat()} : null;
+      ? {cell:hourCell, row:hourCell.firstElementChild, days, hours, slotContainers, slotRows:slots, slots:slots.flat()} : null;
     const indicationHead = headings[0];
     const empty = rows.length === 1 && rows[0].cells.length === 1 && rows[0].cells[0].colSpan > 1;
     const indicationCells = empty ? [] : rows.map(row => row.cells[select ? 1 : 0]).filter(Boolean);
@@ -184,12 +200,30 @@
       }
     };
     let sizedBefore = new Set(), sizedDaysBefore = new Set();
+    let activeMain = null, hourTimer = 0;
+    const clearHourRollover = () => {
+      if (hourTimer) { clearTimeout(hourTimer); hourTimer = 0; }
+    };
+    const scheduleHourRollover = () => {
+      if (hourTimer || !activeMain?.isConnected) return;
+      const nowDate = new Date();
+      const delay = Math.max(1000, (60 - nowDate.getUTCMinutes()) * 60_000 - nowDate.getUTCSeconds() * 1000 + 250);
+      hourTimer = setTimeout(() => {
+        hourTimer = 0;
+        if (activeMain?.isConnected) refresh(activeMain);
+      }, delay);
+    };
     function refresh(main) {
       const next = new Map(), named = new Set(), sized = new Set(), sizedDays = new Set();
+      const now = hospitalNow();
+      const nowHour = now.time.slice(0, 2);
       const cards = main
         ? [...main.querySelectorAll('.MuiCard-root')].filter(card => !card.closest('dialog,[role="dialog"],[hidden],main [aria-hidden="true"]'))
         : [];
       const found = cards.map(card => [card, schedule(card)]).filter(([, plan]) => plan);
+      activeMain = found.length ? main : null;
+      if (activeMain) scheduleHourRollover();
+      else clearHourRollover();
       // The view is the stack that holds the scheduling cards and, at most, the switch above them.
       // With anything else in it, each card is still compacted and the stack keeps Eloísa's spacing.
       const view = found[0]?.[0].parentElement;
@@ -220,21 +254,32 @@
         // Narrow indication column so the schedule grid gets visual priority; each day takes a proportional
         // share of the grid matching its hour count, keeping every hour and slot aligned (owner, 02-12-2026).
         if (plan.grid) {
-          const {row, days, hours, slotContainers, slots} = plan.grid;
+          const {row, days, hours, slotContainers, slotRows, slots} = plan.grid;
           if (card.style.getPropertyValue('--hhr-plan-hours') !== String(hours.length)) card.style.setProperty('--hhr-plan-hours', String(hours.length));
           sized.add(card);
           set(next, row, attribute + '-days');
           for (const container of slotContainers) set(next, container, attribute + '-slots');
+          let colOffset = 0, nowCol = -1;
           for (const day of days) {
-            const count = String(day.querySelectorAll(':scope > .MuiStack-root > *').length);
+            const dayHours = [...day.querySelectorAll(':scope > .MuiStack-root > *')];
+            const count = String(dayHours.length);
             set(next, day, attribute + '-day', count);
             if (day.style.getPropertyValue('--hhr-plan-day-hours') !== count) day.style.setProperty('--hhr-plan-day-hours', count);
             sizedDays.add(day);
             // «Sáb (28/11/2026)» or «Ayer (1/12/2026)» reads «Sáb 28/11» / «Ayer 01/12»: Eloísa's text stays for SR.
             const label = [...day.querySelectorAll(':scope > :first-child, :scope > :first-child *')].find(
               el => !el.children.length && /\(\d{1,2}\/\d{1,2}\/\d{4}\)$/.test(el.textContent.trim()));
-            const short = label && /^(.+?)\s*\((\d{1,2})\/(\d{1,2})\/\d{4}\)$/.exec(label.textContent.trim());
+            const short = label && /^(.+?)\s*\((\d{1,2})\/(\d{1,2})\/(\d{4})\)$/.exec(label.textContent.trim());
+            const dayIso = short ? `${short[4]}-${short[3].padStart(2, '0')}-${short[2].padStart(2, '0')}` : '';
             if (short) set(next, label, attribute + '-day-label', short[1] + ' ' + short[2].padStart(2, '0') + '/' + short[3].padStart(2, '0'));
+            if (dayIso === now.date && nowCol < 0) {
+              dayHours.forEach((hourEl, offset) => {
+                if (nowCol >= 0) return;
+                const leaf = [hourEl, ...hourEl.querySelectorAll('*')].find(el => !el.children.length && hourOf(el.textContent));
+                if (leaf && hourOf(leaf.textContent) === nowHour) nowCol = colOffset + offset;
+              });
+            }
+            colOffset += dayHours.length;
           }
           for (const hour of hours) {
             set(next, hour, attribute + '-hour');
@@ -247,6 +292,12 @@
             const mark = slot.querySelector(':scope > .MuiBox-root');
             if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
               set(next, mark, attribute + '-mark');
+            }
+          }
+          if (nowCol >= 0) {
+            set(next, hours[nowCol], attribute + '-now', 'head');
+            for (const rowSlots of slotRows) {
+              if (rowSlots[nowCol]) set(next, rowSlots[nowCol], attribute + '-now', 'slot');
             }
           }
         }

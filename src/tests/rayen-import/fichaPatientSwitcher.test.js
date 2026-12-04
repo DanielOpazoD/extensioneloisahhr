@@ -154,15 +154,17 @@ it('permite Alt+Shift+Flechas entre camas y se bloquea en campos de texto, diál
   expect(navigate).not.toHaveBeenCalled();
   draft.blur();
 
-  // 2. Bloqueado cuando existe un snackbar de cambios pendientes sin firmar de Eloísa.
+  // 2. Con snackbar de cambios pendientes sin firmar, Alt+Shift+Flecha no navega y abre el resguardo con foco en «Revisar firma».
   const snackbar = document.createElement('div');
   snackbar.className = 'MuiSnackbar-root';
   snackbar.innerHTML = '<div class="MuiSnackbarContent-root" role="alert">Tienes cambios pendientes</div>';
   document.body.append(snackbar);
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-  await Promise.resolve();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).not.toBeNull());
   expect(navigate).not.toHaveBeenCalled();
+  expect(document.activeElement?.getAttribute('data-hhr-guard-action')).toBe('review');
   snackbar.remove();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).toBeNull());
 
   // 3. Bloqueado cuando hay un diálogo abierto.
   const dlg = document.createElement('div');
@@ -236,4 +238,48 @@ it('muestra aviso «Sin firmar» en la barra superior y pide confirmación antes
   await vi.waitFor(() => expect(document.querySelector('[data-hhr-round-pending]')).toBeNull());
 
   switcher.clear();
+});
+
+it('resguarda cierre o recarga de pestaña (beforeunload) solo con cambios pendientes y sin doble confirmación al elegir «Cambiar igual» (DEC-080)', async () => {
+  const two = [
+    { encounterId: '101', name: 'Paciente A', room: 'H1', bed: 'H1C1' },
+    { encounterId: '102', name: 'Paciente B', room: 'H1', bed: 'H1C2' },
+  ];
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar + '<main></main>';
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: two }),
+    navigate,
+  });
+  switcher.refresh('101', true);
+
+  // Sin cambios pendientes, beforeunload no interrumpe la salida.
+  const cleanUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(cleanUnload);
+  expect(cleanUnload.defaultPrevented).toBe(false);
+
+  // Con cambios pendientes activos, beforeunload solicita confirmación nativa del navegador.
+  const snackbar = document.createElement('div');
+  snackbar.className = 'MuiSnackbar-root';
+  snackbar.innerHTML = '<div class="MuiSnackbarContent-root" data-hhr-pending-changes="bar" role="alert">Cambios pendientes</div>';
+  document.querySelector('main').append(snackbar);
+  const guardedUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(guardedUnload);
+  expect(guardedUnload.defaultPrevented).toBe(true);
+
+  // Al confirmar explícitamente «Cambiar igual» desde Alt+Shift+→, omite el segundo aviso de beforeunload.
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).not.toBeNull());
+  document.querySelector('[data-hhr-guard-action="leave"]').click();
+  expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/102');
+  const confirmedUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(confirmedUnload);
+  expect(confirmedUnload.defaultPrevented).toBe(false);
+
+  // Al apagar la vista (Eloísa original), retira el resguardo de beforeunload.
+  switcher.clear();
+  const offUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(offUnload);
+  expect(offUnload.defaultPrevented).toBe(false);
 });

@@ -31,6 +31,7 @@
     let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null, pendingPill = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
     let lastWarmedEnc = '', lastWarmedAt = 0, pendingObserver = null, pendingStopHub = null;
+    let bypassUnload = false, bypassTimer = 0;
 
     const findPendingBar = () => {
       const marked = document.querySelector('[data-hhr-pending-changes="bar"]');
@@ -91,7 +92,13 @@
       const review = el('button', { type: 'button', class: 'hhr-guard-primary', 'data-hhr-guard-action': 'review' }, 'Revisar firma');
       const leave = el('button', { type: 'button', class: 'hhr-guard-leave', 'data-hhr-guard-action': 'leave' }, 'Cambiar igual');
       review.addEventListener('click', () => { closeGuard(false); reviewPendingChanges(); });
-      leave.addEventListener('click', () => { closeGuard(false); navigate(href); });
+      leave.addEventListener('click', () => {
+        closeGuard(false);
+        bypassUnload = true;
+        clearTimeout(bypassTimer);
+        bypassTimer = setTimeout(() => { bypassUnload = false; bypassTimer = 0; }, 500);
+        navigate(href);
+      });
       actions.append(leave, review);
       guard.append(title, body, actions);
       document.body.append(guard);
@@ -257,7 +264,9 @@
     };
 
     const stepDirection = async (dir, trigger = null) => {
+      const pendingAtTrigger = hasPendingChanges();
       try { await load(); } catch { return false; }
+      if (pendingAtTrigger && !hasPendingChanges()) return false;
       const pair = neighbors();
       const target = dir === 'prev' ? pair.prev : pair.next;
       const href = target ? hrefFor(target.encounterId) : null;
@@ -391,14 +400,20 @@
 
     const isBlockedForShortcut = target =>
       isEditable(target) || isEditable(document.activeElement) ||
-      Boolean(popover || guard || document.querySelector('dialog[open],[role="dialog"],[role="alertdialog"]') || hasPendingChanges());
+      Boolean(popover || guard || document.querySelector('dialog[open],[role="dialog"],[role="alertdialog"]'));
 
     const onGlobalKey = event => {
       if (!name || event.defaultPrevented || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       if (isBlockedForShortcut(event.target)) return;
       event.preventDefault();
-      void stepDirection(event.key === 'ArrowLeft' ? 'prev' : 'next');
+      const dir = event.key === 'ArrowLeft' ? 'prev' : 'next';
+      void stepDirection(dir, dir === 'prev' ? prevLink : nextLink);
+    };
+    const onBeforeUnload = event => {
+      if (bypassUnload || !hasPendingChanges()) return;
+      event.preventDefault();
+      event.returnValue = '';
     };
 
     const onClick = event => { event.preventDefault(); event.stopPropagation(); open(); };
@@ -407,6 +422,10 @@
     const onKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
     const release = () => {
       document.removeEventListener('keydown', onGlobalKey);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      clearTimeout(bypassTimer);
+      bypassTimer = 0;
+      bypassUnload = false;
       unwatchPending();
       closeGuard(false);
       if (pendingPill) { pendingPill.remove(); pendingPill = null; }
@@ -440,6 +459,7 @@
           name.addEventListener('pointerenter', warm);
           name.addEventListener('focus', warm);
           document.addEventListener('keydown', onGlobalKey);
+          window.addEventListener('beforeunload', onBeforeUnload);
           mountNav();
         }
       } else if (name) {

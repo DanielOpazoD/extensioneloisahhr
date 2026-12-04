@@ -208,3 +208,76 @@ it('proyecta Alergias y RAM activas junto a la cama en la barra verde, persiste 
   expect(document.querySelector('[data-hhr-bar-allergy]')).toBeNull();
   history.replaceState(null, '', '/');
 });
+
+it('proyecta «No reanimación» y «Sin validar» en la barra verde, persiste entre pestañas, navega al hacer clic y limpia al salir (DEC-080)', () => {
+  vi.useFakeTimers();
+  const bar = globalThis.HhrFichaPatientBar;
+  const headerHtml = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + '</div>' +
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI H1C1') + pair('Fecha de Ingreso', '01-12-2026') + '</div></div></div></header>';
+  history.replaceState(null, '', '/dashboard/encounter-list/601');
+
+  // 1. Con DNR marcado, alergia y tratamiento sin validar, proyecta las 3 píldoras en orden tras la cama.
+  document.body.innerHTML = headerHtml + '<main>' +
+    '<button role="tab" id="encounter-event-tab-summary">Resumen</button>' +
+    '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Látex</p></div></div></section>' +
+    '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<label data-hhr-resuscitation-toggle=""><input type="checkbox" checked> No reanimación</label></div></div></section>' +
+    '<section id="medicationEntrySection"><div class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-action"><button type="button" data-hhr-reading="order-validate">Validar tratamiento</button></div></div>' +
+    '<div class="MuiCardContent-root"><div class="MuiBox-root" data-hhr-reading="order-validator" data-hhr-state="attention">' +
+    '<span class="MuiTypography-caption">Médico validador:</span><span class="MuiTypography-caption"></span></div><table></table></div></div></section>' +
+    '</main>';
+  bar.refresh(true);
+
+  const loc = document.querySelector('[data-hhr-bar-field="location"]');
+  const allergyPill = document.querySelector('[data-hhr-bar-allergy]');
+  const dnrPill = document.querySelector('[data-hhr-bar-dnr]');
+  const unvalPill = document.querySelector('[data-hhr-bar-unvalidated]');
+  expect([allergyPill?.textContent, dnrPill?.textContent, unvalPill?.textContent]).toEqual(['Alergias', 'No reanimación', 'Sin validar']);
+  expect(allergyPill.previousElementSibling).toBe(loc);
+  expect(dnrPill.previousElementSibling).toBe(allergyPill);
+  expect(unvalPill.previousElementSibling).toBe(dnrPill);
+
+  // 2. Clic en «No reanimación» desplaza a Alertas con realce de alarma.
+  const alerts = document.getElementById('alertEntrySection');
+  alerts.scrollIntoView = vi.fn();
+  dnrPill.click();
+  expect(alerts.scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(alerts.getAttribute('data-hhr-bar-flash')).toBe('alarm');
+
+  // 3. Clic en «Sin validar» desplaza a Fármacos y enfoca «Validar tratamiento».
+  const meds = document.getElementById('medicationEntrySection');
+  meds.scrollIntoView = vi.fn();
+  unvalPill.click();
+  expect(meds.scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(meds.getAttribute('data-hhr-bar-flash')).toBe('attention');
+  expect(document.activeElement?.getAttribute('data-hhr-reading')).toBe('order-validate');
+
+  // 4. Persiste en Plan de tratamiento (sin Resumen en DOM) dentro del mismo episodio.
+  const tabClicks = vi.fn();
+  document.querySelector('main').innerHTML = '<button role="tab" id="encounter-event-tab-summary">Resumen</button><div id="plan">Plan</div>';
+  document.getElementById('encounter-event-tab-summary').addEventListener('click', tabClicks);
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-bar-dnr]')?.textContent).toBe('No reanimación');
+  expect(document.querySelector('[data-hhr-bar-unvalidated]')?.textContent).toBe('Sin validar');
+  document.querySelector('[data-hhr-bar-unvalidated]').click();
+  expect(tabClicks).toHaveBeenCalledTimes(1);
+
+  // 5. Al desmarcar DNR y validar tratamiento en Resumen, ambas píldoras desaparecen.
+  document.querySelector('main').innerHTML =
+    '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<label data-hhr-resuscitation-toggle=""><input type="checkbox"> No reanimación</label></div></div></section>' +
+    '<section id="medicationEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<div class="MuiBox-root"><span class="MuiTypography-caption">Médico validador:</span>' +
+    '<span class="MuiTypography-caption">Profesional Sintético - (04-12-2026)</span></div><table></table></div></div></section>';
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-bar-dnr]')).toBeNull();
+  expect(document.querySelector('[data-hhr-bar-unvalidated]')).toBeNull();
+
+  // 6. Al salir a Eloísa original limpia todo.
+  bar.clear();
+  expect(document.querySelector('[data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]')).toBeNull();
+  history.replaceState(null, '', '/');
+});
