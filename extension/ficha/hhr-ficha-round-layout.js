@@ -62,122 +62,174 @@
     let stopContent = [];
     const clearContentWatches = () => { while (stopContent.length) stopContent.pop()(); };
     const watchContent = item => {
-      const opts = { childList: true, subtree: true };
+      const opts = { childList: true, subtree: true, coalesce: 'raf' };
       const hub = globalThis.HhrDomObserverHub?.watchElement;
       if (hub) { stopContent.push(hub(item, pack, opts)); return; }
-      const fb = new MutationObserver(pack); fb.observe(item, opts); stopContent.push(() => fb.disconnect());
+      const fb = new MutationObserver(schedule); fb.observe(item, { childList: true, subtree: true }); stopContent.push(() => fb.disconnect());
     };
     function schedule() {
       if (frame && !pending) pending = requestAnimationFrame(() => { pending = 0; pack(); });
     }
     function set(el, name, value) {
-      if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+      if (el.style.getPropertyValue(name) !== value) {
+        el.style.setProperty(name, value);
+        return true;
+      }
+      return false;
     }
     function pack() {
       if (!frame?.isConnected || !desktop?.matches) return;
+      // Phase 1 (pure reads): collect peer spans, stack heights, note/alert metrics and visible tiles
+      // before touching any attribute or custom property (DEC-087).
+      const peerPlans = [];
       let leadingRows = 0, used = 0;
       for (const [peer, role] of peers) {
         let span = 12;
         const fraction = getComputedStyle(peer).flexBasis;
         if (/^\d+(?:\.\d+)?%$/.test(fraction)) span = Math.max(1, Math.min(12, Math.round(parseFloat(fraction) * 12 / 100)));
         else {
-          for (const [size,min] of [['xs',0],['sm',600],['md',900],['lg',1200],['xl',1536]]) {
+          for (const [size, min] of [['xs', 0], ['sm', 600], ['md', 900], ['lg', 1200], ['xl', 1536]]) {
             const width = [...peer.classList].find(name => name.startsWith('MuiGrid-grid-' + size + '-'))?.split('-').at(-1);
             if (+width >= 1 && +width <= 12 && innerWidth >= min) span = +width;
           }
         }
-        if (span !== 12 || peer.style.getPropertyValue('--hhr-round-span')) set(peer, '--hhr-round-span', String(span));
+        peerPlans.push([peer, span]);
         // A leading row docked on the section links takes no line of the round.
         if (role === 'before' && peer.getClientRects().length) {
           if (!used || used + span > 12) { leadingRows++; used = 0; }
           used = (used + span) % 12;
         }
       }
-      set(frame, '--hhr-round-line', String(leadingRows + 1));
+      const heights = new Map();
       const offsets = new Map();
       for (const stack of stacks) {
         let top = 0;
         for (const item of stack) {
           offsets.set(item, top);
-          top += item.getBoundingClientRect().height;
+          const h = item.getBoundingClientRect().height;
+          heights.set(item, h);
+          top += h;
         }
       }
-      for (const [el, top] of offsets) set(el, '--hhr-round-offset', top + 'px');
-      // A brief note still ends where the cards beside it end: it takes at least the handoff and the least
-      // the alerts can be. It reads the height of neither as they are drawn, so they cannot chase each other.
-      // What the list of alerts needs to be read whole: the card around it and its rows, read from the rows
-      // themselves, never from the height the list has been given.
       const list = fill?.querySelector('#alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child');
       const listed = list && list.childElementCount
         ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top
         : 0;
-      if (list) set(fill, '--hhr-round-need', Math.ceil(fill.getBoundingClientRect().height - list.getBoundingClientRect().height + listed) + 'px');
-      else fill?.style.removeProperty('--hhr-round-need');
-      const beside = stacks[1].filter(item => item !== fill).reduce((sum, item) => sum + item.getBoundingClientRect().height, 0);
-      const floor = beside + (fill ? parseFloat(getComputedStyle(fill).minBlockSize) || 0 : 0);
-      // The card of the note sits inside its item: what the item adds around it is not asked of the card.
+      const nextNeed = list
+        ? Math.ceil((heights.get(fill) ?? fill.getBoundingClientRect().height) - list.getBoundingClientRect().height + listed) + 'px'
+        : null;
+      const beside = stacks[1].filter(item => item !== fill).reduce((sum, item) => sum + (heights.get(item) ?? 0), 0);
+      let fillMinBlockSize = fill ? parseFloat(getComputedStyle(fill).minBlockSize) || 0 : 0;
+      const leadHeight = lead ? (heights.get(lead) ?? lead.getBoundingClientRect().height) : 0;
       const card = lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length);
-      const around = card ? lead.getBoundingClientRect().height - card.getBoundingClientRect().height : 0;
-      if (lead) set(lead, '--hhr-round-floor', Math.max(0, floor - around) + 'px');
-      // The side column ends where the note ends: its last card takes the height the handoff leaves.
-      // The note never reads the height of that card, so the two cannot chase each other.
-      if (fill) set(fill, '--hhr-round-fill', Math.max(0, lead.getBoundingClientRect().height - offsets.get(fill)) + 'px');
-      // With signs, two columns on their line. At the start the signs and, under them, the care
-      // instructions. At the end a heading and the sections without records or without permission, two
-      // to a row, in the order Eloísa gives them. Every item sits on the same line of the grid: this
-      // stacks each column, so that neither card is stretched to the height of the other column.
-      const drawn = el => el.getBoundingClientRect().height > 0;
-      const hasSigns = Boolean(signs && drawn(signs));
-      const tiles = [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
-        el.querySelector(EMPTY_CARD))]
-        .filter(drawn).sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
-      const hasCare = stacks[2].some(drawn);
+      const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
+      const signsInitialHeight = signs ? signs.getBoundingClientRect().height : 0;
+      const hasSigns = signsInitialHeight > 0;
+      const hasCare = stacks[2].some(el => (heights.get(el) ?? 0) > 0);
+      const candidateTiles = [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
+        el.querySelector(EMPTY_CARD))];
+      const tiles = candidateTiles
+        .filter(el => el.getBoundingClientRect().height > 0)
+        .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
       const fullTiles = !hasSigns && !hasCare && tiles.length > 0;
       const care = hasCare && (hasSigns || tiles.length > 0) ? 1 : 0;
       const side = [care && 'care', tiles.length && 'tiles', fullTiles && 'full'].filter(Boolean).join(' ');
-      const release = tile => {
-        for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
-        for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
-      };
-      for (const tile of placed) if (!tiles.includes(tile)) release(tile);
-      placed = tiles;
-      if (!side) { frame.removeAttribute('data-hhr-round-side'); frame.style.removeProperty('--hhr-round-under'); return; }
-      if (frame.getAttribute('data-hhr-round-side') !== side) frame.setAttribute('data-hhr-round-side', side);
-      // The sections are read by their state, one group per state: first those without records (or without
-      // requests), then those that cannot be seen. A group is its state once, then the names of its sections
-      // one after the other, wrapping under the first name. The owner asked for the group in two lines.
-      const denied = tile => Boolean(tile.querySelector('[data-hhr-reading="status-denied"]'));
-      const ordered = [...tiles.filter(tile => !denied(tile)), ...tiles.filter(denied)];
+      const deniedSet = new Set();
+      for (const tile of tiles) {
+        if (tile.querySelector('[data-hhr-reading="status-denied"]')) deniedSet.add(tile);
+      }
+      const ordered = [...tiles.filter(t => !deniedSet.has(t)), ...tiles.filter(t => deniedSet.has(t))];
+
+      // Phase 1 (batched writes): apply grid spans, offsets, alert need, side & tile role attributes together.
       const attr = (el, name, value) => {
         if (value === null) el.removeAttribute(name);
         else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
       };
+      for (const [peer, span] of peerPlans) {
+        if (span !== 12 || peer.style.getPropertyValue('--hhr-round-span')) set(peer, '--hhr-round-span', String(span));
+      }
+      set(frame, '--hhr-round-line', String(leadingRows + 1));
+      for (const [el, top] of offsets) set(el, '--hhr-round-offset', top + 'px');
+      let needChanged = false;
+      if (fill) {
+        if (nextNeed !== null) needChanged = set(fill, '--hhr-round-need', nextNeed);
+        else if (fill.style.getPropertyValue('--hhr-round-need')) {
+          fill.style.removeProperty('--hhr-round-need');
+          needChanged = true;
+        }
+      }
+      let floorChanged = false;
+      if (!needChanged && lead) {
+        const floor = beside + fillMinBlockSize;
+        floorChanged = set(lead, '--hhr-round-floor', Math.max(0, floor - around) + 'px');
+      }
+      const tileSet = new Set(tiles);
+      const release = tile => {
+        for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
+        for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
+      };
+      for (const tile of placed) if (!tileSet.has(tile)) release(tile);
+      placed = tiles;
+      if (!side) {
+        frame.removeAttribute('data-hhr-round-side');
+        frame.style.removeProperty('--hhr-round-under');
+        if (needChanged && lead) {
+          fillMinBlockSize = fill ? parseFloat(getComputedStyle(fill).minBlockSize) || 0 : 0;
+          floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
+        }
+        if (fill) {
+          const finalLeadH = floorChanged ? lead.getBoundingClientRect().height : leadHeight;
+          set(fill, '--hhr-round-fill', Math.max(0, finalLeadH - offsets.get(fill)) + 'px');
+        }
+        return;
+      }
+      if (frame.getAttribute('data-hhr-round-side') !== side) frame.setAttribute('data-hhr-round-side', side);
+      const tileRoles = [];
       ordered.forEach((tile, at) => {
-        const state = denied(tile) ? 'denied' : 'none';
-        attr(tile, 'data-hhr-round-tile', !at || denied(ordered[at - 1]) !== denied(tile) ? 'lead' : 'item');
-        attr(tile, 'data-hhr-round-state', state);
+        const isDenied = deniedSet.has(tile);
+        const role = !at || deniedSet.has(ordered[at - 1]) !== isDenied ? 'lead' : 'item';
+        tileRoles.push(role);
+        attr(tile, 'data-hhr-round-tile', role);
+        attr(tile, 'data-hhr-round-state', isDenied ? 'denied' : 'none');
       });
-      // Positions are read once every tile has its own width. The first line starts under the heading.
-      const gap = parseFloat(getComputedStyle(frame).rowGap) || 0;
-      const colGap = parseFloat(getComputedStyle(frame).columnGap) || 0;
-      const inset = parseFloat(getComputedStyle(frame).getPropertyValue('--hhr-round-inset')) || 16;
+
+      // Phase 2 (pure reads): read frame gaps, signs box and all tile widths once after tile roles are set.
+      if (needChanged && fill) fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
+      const frameStyle = getComputedStyle(frame);
+      const gap = parseFloat(frameStyle.rowGap) || 0;
+      const colGap = parseFloat(frameStyle.columnGap) || 0;
+      const inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
       const frameBox = frame.getBoundingClientRect();
+      const signsRect = hasSigns ? signs.getBoundingClientRect() : null;
+      const beforeHeight = tiles.length ? parseFloat(getComputedStyle(frame, '::before').height) || 20 : 0;
+      const tileBoxes = ordered.map((tile, at) => {
+        const box = tile.getBoundingClientRect();
+        let labelOffset = 0;
+        if (tileRoles[at] === 'lead') {
+          const label = tile.querySelector(':is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])');
+          if (label) labelOffset = label.getBoundingClientRect().right - box.left + 10;
+        }
+        return { box, labelOffset };
+      });
+      let finalLeadHeight = !needChanged && fill
+        ? (floorChanged ? lead.getBoundingClientRect().height : leadHeight)
+        : leadHeight;
+
+      // Phase 2 (batched writes): place all tiles, frame under-offset and note/alert height sync.
       const start = hasSigns
-        ? signs.getBoundingClientRect().right + colGap
+        ? signsRect.right + colGap
         : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
       const end = frameBox.right - inset;
       const step = 16;
-      let top = tiles.length ? parseFloat(getComputedStyle(frame, '::before').height) || 20 : 0;
-      let x = 0, line = 0, indent = inset;
-      for (const tile of ordered) {
-        const box = tile.getBoundingClientRect();
+      let top = beforeHeight, x = 0, line = 0, indent = inset;
+      for (let at = 0; at < ordered.length; at += 1) {
+        const tile = ordered[at];
+        const { box, labelOffset } = tileBoxes[at];
         let wrap = false;
-        if (tile.getAttribute('data-hhr-round-tile') === 'lead') {
+        if (tileRoles[at] === 'lead') {
           if (line) top += line + 2;
           x = inset; line = 0;
-          // Its state is read first, in a column of its own: every name of the group starts after it.
-          const label = tile.querySelector(':is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])');
-          indent = inset + (label ? label.getBoundingClientRect().right - box.left + 10 : 0);
+          indent = inset + labelOffset;
         } else if (start + x + step + box.width > end && x > indent) {
           top += line + 2; x = indent; line = 0; wrap = true;
         } else x += step;
@@ -186,7 +238,12 @@
         set(tile, '--hhr-round-tile-x', x + 'px');
         x += box.width; line = Math.max(line, box.height);
       }
-      set(frame, '--hhr-round-under', hasSigns ? signs.getBoundingClientRect().height + gap + 'px' : '0px');
+      set(frame, '--hhr-round-under', hasSigns ? signsRect.height + gap + 'px' : '0px');
+      if (needChanged && lead) {
+        floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
+        if (fill && floorChanged) finalLeadHeight = lead.getBoundingClientRect().height;
+      }
+      if (fill) set(fill, '--hhr-round-fill', Math.max(0, finalLeadHeight - offsets.get(fill)) + 'px');
       if (arrival && !arrival.done) settleArrival();
     }
     function resetColumns() {
