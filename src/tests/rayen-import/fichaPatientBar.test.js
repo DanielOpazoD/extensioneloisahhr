@@ -370,3 +370,16 @@ it('oculta ícono DNR duplicado y Trazabilidad en barra verde, cambia Fecha de I
   expect(document.querySelector('#menu-app-bar-element .MuiToolbar-root > .MuiStack-root')?.getAttribute('style')).toBeNull();
   history.replaceState(null, '', '/');
 });
+
+it('ignora un clúster de cuenta derecho sin datos de paciente dentro de #menu-app-bar-element (DEC-094)', () => {
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element" class="MuiAppBar-root"><div class="MuiToolbar-root">' +
+    '<span>Lista de trabajo</span>' +
+    '<div class="MuiStack-root"><button type="button" aria-label="add an alarm"></button>' +
+    '<button type="button" aria-controls="menu-appbar"><span>Cuenta</span></button></div>' +
+    '</div></header>';
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.refresh(true);
+  expect(document.querySelector('[data-hhr-patient-header],[data-hhr-bar="patient"]')).toBeNull();
+  bar.clear();
+});

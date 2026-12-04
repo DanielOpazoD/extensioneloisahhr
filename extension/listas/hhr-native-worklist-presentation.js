@@ -177,8 +177,8 @@
         margin-inline:auto;
       }
       html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
-        background:#247f75 linear-gradient(105deg,#217f75,#267e74); color:white;
-        box-shadow:inset 0 -1px 0 #205e5936;
+        background:#12887b linear-gradient(105deg,#0f7b6e,#12887b); color:white;
+        box-shadow:inset 0 -1px 0 rgb(255 255 255 / 14%);
       }
       [data-hhr-worklist-layout] {
         --hhr-worklist-control-height:28px;

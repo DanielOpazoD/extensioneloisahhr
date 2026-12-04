@@ -242,15 +242,15 @@ try {
     const stepSplash = await readStage();
     await page.screenshot({path:path.join(directory, '1280-estado-unico-splash.png')});
     assert.ok(stepSplash.mode === 'full' && !stepSplash.topbarLive && stepSplash.stageVisible &&
-      stepSplash.stageTop === 0 && stepSplash.stageBgImage.includes('rgb(33, 127, 117)') &&
+      stepSplash.stageTop === 0 && stepSplash.stageBgImage.includes('rgb(15, 123, 110)') &&
       stepSplash.logoDisplay === 'none' && stepSplash.splashHidden,
-      'Con el splash de Eloísa el logo queda oculto, la barra verde permanece pintada y se muestra el único estado de carga (DEC-061, DEC-070): ' + JSON.stringify(stepSplash));
+      'Con el splash de Eloísa el logo queda oculto, la barra verde permanece pintada y se muestra el único estado de carga (DEC-061, DEC-070, DEC-094): ' + JSON.stringify(stepSplash));
 
     // Paso 2: barra verde real + 5 skeletons de pestañas + barra lineal de progreso (sin tapar la barra verde ni mover la silueta)
     await page.evaluate(() => {
       document.body.innerHTML =
         '<style>.MuiLinearProgress-root{display:block;height:4px;background:#159588}</style>' +
-        '<header id="menu-app-bar-element" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#217f75,#267e74);z-index:900"></header>' +
+        '<header id="menu-app-bar-element" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#0f7b6e,#12887b);z-index:900"></header>' +
         '<main><header class="MuiAppBar-root" style="position:fixed;inset:64px 0 auto;height:32px;background:#fff;z-index:900">' +
         '<span class="MuiSkeleton-root" style="display:inline-block;width:130px;height:24px;background:#ccc"></span></header>' +
         '<span role="progressbar" class="MuiLinearProgress-root"></span></main>';
@@ -350,12 +350,12 @@ try {
           top: box ? Math.round(box.top) : null,
         };
       });
-      assert.ok(wlSplash.mode === 'worklist' && wlSplash.bg.includes('rgb(33, 127, 117)'),
-        `En recarga de lista (${kind}), la barra verde se pinta desde el cuadro 0 (DEC-070): ` + JSON.stringify(wlSplash));
+      assert.ok(wlSplash.mode === 'worklist' && wlSplash.bg.includes('rgb(15, 123, 110)'),
+        `En recarga de lista (${kind}), la barra verde se pinta desde el cuadro 0 (DEC-070, DEC-094): ` + JSON.stringify(wlSplash));
 
       await wl.evaluate(() => {
         document.body.innerHTML =
-          '<header class="MuiAppBar-root" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#217f75,#267e74);color:#fff;display:flex;align-items:center;padding-inline:16px">Eloísa</header>' +
+          '<header class="MuiAppBar-root" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#0f7b6e,#12887b);color:#fff;display:flex;align-items:center;padding-inline:16px">Eloísa</header>' +
           '<main style="padding:80px 32px 16px"><div id="slot"></div><table><tbody><tr><td><span class="MuiSkeleton-root"></span></td></tr></tbody></table></main>';
         window.HhrFichaLoadingStage.live.sync();
       });
@@ -428,6 +428,68 @@ try {
         await wl.screenshot({path:path.join(directory, '1280-lista-cargando-compartida.png')});
       }
       await wl.close();
+    }
+    // Paso 6: secuencia F5 real (DEC-094): cabecera cruda antes de pestañas + FAB oculto + revelación sólo al aplicar Compacto.
+    {
+      const f5 = await browser.newPage({viewport:{width:1280, height:800}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
+      f5.on('pageerror', error => errors.push(error.message));
+      await f5.route('https://ficha.example.test/**', route => route.fulfill({
+        contentType:'text/html',
+        body:'<!doctype html><html lang="es"><head><meta charset="utf-8"></head><body>' +
+          '<div class="MuiBox-root"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Espere un momento por favor..."></div></body></html>',
+      }));
+      await f5.goto('https://ficha.example.test/dashboard/encounter-list/1');
+      await f5.addStyleTag({content:await assets.source('ficha/hhr-ficha-tokens.css')});
+      await f5.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
+      await f5.evaluate(() => document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact'));
+      await f5.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
+      await f5.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
+      await settle(f5);
+      // Eloísa monta #menu-app-bar-element crudo SIN pestañas ni tarjetas todavía (brecha F5 de ~400 ms).
+      await f5.evaluate(() => {
+        document.body.innerHTML =
+          '<header id="menu-app-bar-element" class="MuiAppBar-root" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#0f7b6e,#12887b);z-index:1160">' +
+          '<div class="MuiToolbar-root"><div class="MuiStack-root"><p>Paciente sintético</p></div><button aria-controls="menu-appbar">U</button></div></header>' +
+          '<main><div class="MuiSpeedDial-root" style="position:fixed;right:24px;bottom:24px;z-index:1050"><button>✎</button></div></main>';
+        window.HhrFichaLoadingStage.live.sync();
+      });
+      await f5.waitForTimeout(220);
+      const rawGap = await f5.evaluate(() => {
+        const fab = document.querySelector('.MuiSpeedDial-root');
+        const toolbar = document.querySelector('#menu-app-bar-element > .MuiToolbar-root');
+        return {
+          mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+          topbarLive: document.documentElement.hasAttribute('data-hhr-loading-topbar'),
+          toolbarOpacity: toolbar ? getComputedStyle(toolbar).opacity : null,
+          fabVisibility: fab ? getComputedStyle(fab).visibility : null,
+          hasDiag: Boolean(document.querySelector('#hhr-ficha-loading-stage .hhr-loading-diagnosis')),
+          hasVitals: Boolean(document.querySelector('#hhr-ficha-loading-stage .hhr-loading-vitals')),
+        };
+      });
+      assert.deepEqual(rawGap, {
+        mode: 'full',
+        topbarLive: false,
+        toolbarOpacity: '0',
+        fabVisibility: 'hidden',
+        hasDiag: true,
+        hasVitals: true,
+      }, 'Durante la brecha F5 con cabecera cruda sin pestañas, la barra verde permanece cubierta y el FAB oculto (DEC-094)');
+      // Al aplicar data-hhr-patient-header y data-hhr-ops-header descubre la barra verde ya estilizada sin desmontar el stage,
+      // y resiste > GRACE_MS esperando las pestañas aunque ya exista .MuiSpeedDial-root en <main>.
+      await f5.evaluate(() => {
+        const header = document.getElementById('menu-app-bar-element');
+        header.setAttribute('data-hhr-patient-header', '');
+        header.setAttribute('data-hhr-ops-header', '');
+        window.HhrFichaLoadingStage.live.sync();
+      });
+      await f5.waitForTimeout(220);
+      const styledBar = await f5.evaluate(() => ({
+        mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
+        topbarLive: document.documentElement.hasAttribute('data-hhr-loading-topbar'),
+      }));
+      assert.deepEqual(styledBar, { mode: 'full', topbarLive: true },
+        'Al marcar Compacto en la barra verde se descubre sin desmontar la silueta de carga mientras llegan las pestañas (DEC-094)');
+      await f5.close();
     }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();

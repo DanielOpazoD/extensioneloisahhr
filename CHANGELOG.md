@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.388
+
+- **Recarga `F5` fluida y estable de cuadro 0 a Resumen, con barra verde consistente y sin saltos de íconos ni posiciones** (`ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-native-ficha-presentation.js`, `contenido/content-prescription-print.js`, `listas/hhr-native-worklist-presentation.js`, `DEC-094`):
+  - **Barra verde consistente sin parpadeo nativo**: `HhrNativeFichaPresentation.refresh()` aplica el formato Compacto de la barra verde (`HhrFichaPatientBar` y ocultamiento de `Diagnóstico:`) de inmediato al montarse `#menu-app-bar-element`, sin esperar a que `<main>` monte las pestañas; `content-prescription-print.js` hidrata `fichaTheme` síncronamente desde caché y acopla `#hhr-clinical-operations-bar` en el primer cuadro RAF.
+  - **Un único estado continuo de carga sin vacíos grises ni doble transición**: `HhrFichaLoadingStage` monta la silueta al instante de crearse `document.body`, mantiene activa la etapa durante toda la brecha `cabecera → pestañas` (sin confundir `.MuiSpeedDial-root` con contenido visible), retiene cubierta la barra verde y las pestañas MUI nativas hasta que reciben sus marcas Compacto (`data-hhr-patient-header`, `data-hhr-ops-header` y `data-hhr-ficha-primary`, con tope de seguridad de `900 ms`) e invalida la altura cacheada de pestañas al aplicarse el estilo.
+  - **Mismo tono verde, misma geometría de Resumen y aparición serena**: unifica el gradiente verde (`#0f7b6e → #12887b`) entre carga, ficha y listas de trabajo, alinea la silueta de carga con el Resumen real (Diagnóstico, bloque unido Evolución + Entrega de turno/Alertas, Signos vitales + Sin datos y Cuidados) y oculta `.MuiSpeedDial-root` y la barra operativa sin acoplar durante la carga con transición suave de `150 ms` (respetando `prefers-reduced-motion`); todo revierte por completo en **«Eloísa original»**.
+
 ## 0.48.387
 
 - **Barra verde de la ficha más limpia y organizada, sin duplicación de «No reanimación», con `FI:` y «Trazabilidad del paciente» en «Ver más información»** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-dialogs.js`, `DEC-093`):

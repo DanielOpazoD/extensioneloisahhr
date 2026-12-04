@@ -50,7 +50,7 @@
     globalThis.__hhrPrescriptionPrintInjected = true;
     let active = true;
     const speedTiming = globalThis.HhrEloisaSpeed.watch();
-    let fichaTheme = null;
+    let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || null;
     const sendMessage = globalThis.HhrPrescriptionContentRuntime.createSendMessage({
       runtimeMessages, chromeApi: chrome, windowRef: window,
     });
@@ -633,6 +633,11 @@
       if (!active || !uiLifecycle.owns() || isAuthRoute()) return;
       const pathname = window.location.pathname;
       const bar = document.getElementById(OPERATIONS_BAR_ID);
+      if (!bar && fichaTheme !== 'off' &&
+          document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]')) {
+        ensureOperationsBar(currentRouteEncounterId());
+        return;
+      }
       if (bar && (
         globalThis.HhrEloisaMap.isWorklist(pathname) ||
         bar.hasAttribute('data-hhr-ops-awaiting-layout') ||

@@ -16,7 +16,9 @@
   const GRACE_MS = 140;
   const FADE_MS = 160;
   const TAB_DEBOUNCE_MS = 180;
+  const STYLE_CAP_MS = 900;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
+  const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"]';
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   const COMPACT_WORKLIST_LOADING = '[data-hhr-worklist-loading], .hhr-worklist-loading, .hhr-care-loading';
   const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
@@ -96,7 +98,8 @@
       }
       if (node.nodeType !== 1) continue;
       const tag = node.tagName;
-      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'LINK') continue;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'LINK' ||
+          node.classList?.contains('MuiSpeedDial-root')) continue;
       for (let child = node.lastChild; child; child = child.previousSibling) {
         stack.push(child);
       }
@@ -148,13 +151,19 @@
     }
     stage.innerHTML =
       '<div class="hhr-loading-grid">' +
-        '<div class="hhr-loading-card hhr-loading-note"></div>' +
-        '<div class="hhr-loading-side">' +
-          '<div class="hhr-loading-card hhr-loading-handoff"></div>' +
-          '<div class="hhr-loading-card hhr-loading-alerts"></div>' +
+        '<div class="hhr-loading-card hhr-loading-diagnosis"></div>' +
+        '<div class="hhr-loading-round">' +
+          '<div class="hhr-loading-card hhr-loading-note"></div>' +
+          '<div class="hhr-loading-side">' +
+            '<div class="hhr-loading-card hhr-loading-handoff"></div>' +
+            '<div class="hhr-loading-card hhr-loading-alerts"></div>' +
+          '</div>' +
         '</div>' +
-        '<div class="hhr-loading-card hhr-loading-care"></div>' +
-        '<div class="hhr-loading-card hhr-loading-orders"></div>' +
+        '<div class="hhr-loading-lower">' +
+          '<div class="hhr-loading-card hhr-loading-vitals"></div>' +
+          '<div class="hhr-loading-card hhr-loading-care"></div>' +
+        '</div>' +
+        '<div class="hhr-loading-quiet"></div>' +
       '</div>';
     return stage;
   }
@@ -170,8 +179,9 @@
   } = {}) {
     const root = doc.documentElement;
     let active = false, disposed = false, routeKind = '', episodeKey = '', completedEpisode = '';
-    let startedAt = 0, roundSeenAt = 0, sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
-    let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
+    let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
+    let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
+    let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
     let observer = null, markedSplashes = new Set();
     const requestedBundles = new Set();
     let cachedTopBar = { el: null, width: 0, bottom: 0 };
@@ -240,6 +250,41 @@
       if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
       if (capTimer) { win.clearTimeout(capTimer); capTimer = 0; }
       if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
+      if (styleTimer) { win.clearTimeout(styleTimer); styleTimer = 0; }
+    };
+
+    const scheduleStyleCap = since => {
+      if (styleTimer || !since) return;
+      const wait = Math.max(16, STYLE_CAP_MS - (now() - since));
+      styleTimer = win.setTimeout(() => { styleTimer = 0; if (!disposed && active) sync(); }, wait);
+    };
+
+    const isTopBarReady = (header, hasSplash, isFicha) => {
+      if (!header || hasSplash) { headerSeenAt = 0; return false; }
+      const hasPatientStack = isFicha && header.id === 'menu-app-bar-element' &&
+        [...header.querySelectorAll('.MuiToolbar-root > .MuiStack-root')].some(
+          el => !el.hasAttribute('data-hhr-ops-account-slot') &&
+            !el.querySelector(':scope > ' + ACCOUNT_TRIGGER) && Boolean(el.querySelector('p, span.MuiTypography-caption'))
+        );
+      const needsPatient = Boolean(hasPatientStack && !header.hasAttribute('data-hhr-patient-header'));
+      const needsOps = Boolean(
+        header.matches?.('header.MuiAppBar-root') && header.querySelector(ACCOUNT_TRIGGER) &&
+        !header.hasAttribute('data-hhr-ops-header')
+      );
+      if (!needsPatient && !needsOps) { headerSeenAt = 0; return true; }
+      if (!headerSeenAt) headerSeenAt = now();
+      if (now() - headerSeenAt >= STYLE_CAP_MS) return true;
+      scheduleStyleCap(headerSeenAt);
+      return false;
+    };
+
+    const areTabsStyled = realTab => {
+      const muiTabs = realTab?.closest?.('.MuiTabs-root');
+      if (!muiTabs || muiTabs.hasAttribute('data-hhr-ficha-primary')) { tabsSeenAt = 0; return true; }
+      if (!tabsSeenAt) tabsSeenAt = now();
+      if (now() - tabsSeenAt >= STYLE_CAP_MS) return true;
+      scheduleStyleCap(tabsSeenAt);
+      return false;
     };
 
     const clearSplashes = () => {
@@ -275,6 +320,8 @@
       sawRoundArriving = false;
       fromRouteChange = false;
       roundSeenAt = 0;
+      headerSeenAt = 0;
+      tabsSeenAt = 0;
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
       root.removeAttribute(ROOT_ATTR);
       root.removeAttribute(TOPBAR_ATTR);
@@ -329,79 +376,41 @@
       return next.size > 0;
     };
 
-    const readTopBarBottom = (header, fallback = 64) => {
-      if (!header) return fallback;
+    const readBarMetric = (el, cache, min, max, fallback) => {
+      if (!el) return fallback;
       const width = win.innerWidth || 0;
-      if (cachedTopBar.el === header && cachedTopBar.width === width && header.isConnected) {
-        return cachedTopBar.bottom;
-      }
-      const rect = header.getBoundingClientRect?.();
+      if (cache.el === el && cache.width === width && el.isConnected) return cache.bottom;
+      const rect = el.getBoundingClientRect?.();
       const bottom = rect ? Math.round(rect.bottom) : 0;
-      if (bottom >= 44 && bottom <= 88) {
-        cachedTopBar = { el: header, width, bottom };
+      if (bottom >= min && bottom <= max) {
+        cache.el = el; cache.width = width; cache.bottom = bottom;
         return bottom;
       }
       return fallback;
     };
 
-    const readBarBottom = (tabsBar, fallback = 96) => {
-      if (!tabsBar) return fallback;
-      const width = win.innerWidth || 0;
-      if (cachedTabsBar.el === tabsBar && cachedTabsBar.width === width && tabsBar.isConnected) {
-        return cachedTabsBar.bottom;
-      }
-      const rect = tabsBar.getBoundingClientRect?.();
-      const bottom = rect ? Math.round(rect.bottom) : 0;
-      if (bottom >= 48 && bottom <= 140) {
-        cachedTabsBar = { el: tabsBar, width, bottom };
-        return bottom;
-      }
-      return fallback;
+    const setRootVar = (name, key, value) => {
+      if (appliedChrome[key] === value) return;
+      if (value) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+      appliedChrome[key] = value;
     };
 
     const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
       // Read geometry before mutating root attributes/CSS vars to prevent forced reflows (DEC-082).
-      const top = topbarReady ? readTopBarBottom(header, 64) : 0;
-      const bar = topbarReady ? (isFicha ? readBarBottom(tabsBar, top + 32) : top) : 0;
-      const topSize = topbarReady ? top + 'px' : '';
-      const barSize = topbarReady ? bar + 'px' : fallbackBar;
-
+      const top = topbarReady ? readBarMetric(header, cachedTopBar, 44, 88, 64) : 0;
+      const bar = topbarReady ? (isFicha ? readBarMetric(tabsBar, cachedTabsBar, 48, 140, top + 32) : top) : 0;
       if (appliedChrome.mode !== mode) {
         if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
         appliedChrome.mode = mode;
       }
-      if (topbarReady) {
-        if (!appliedChrome.topbar) {
-          root.setAttribute(TOPBAR_ATTR, '');
-          appliedChrome.topbar = true;
-        }
-        if (appliedChrome.topbarSize !== topSize) {
-          root.style.setProperty('--hhr-loading-topbar', topSize);
-          appliedChrome.topbarSize = topSize;
-        }
-        if (appliedChrome.barSize !== barSize) {
-          root.style.setProperty('--hhr-loading-bar', barSize);
-          appliedChrome.barSize = barSize;
-        }
-      } else {
-        if (appliedChrome.topbar) {
-          root.removeAttribute(TOPBAR_ATTR);
-          appliedChrome.topbar = false;
-        }
-        if (appliedChrome.topbarSize) {
-          root.style.removeProperty('--hhr-loading-topbar');
-          appliedChrome.topbarSize = '';
-        }
-        if (barSize) {
-          if (appliedChrome.barSize !== barSize) {
-            root.style.setProperty('--hhr-loading-bar', barSize);
-            appliedChrome.barSize = barSize;
-          }
-        } else if (appliedChrome.barSize) {
-          root.style.removeProperty('--hhr-loading-bar');
-          appliedChrome.barSize = '';
-        }
+      if (appliedChrome.topbar !== topbarReady) {
+        if (topbarReady) root.setAttribute(TOPBAR_ATTR, '');
+        else root.removeAttribute(TOPBAR_ATTR);
+        appliedChrome.topbar = topbarReady;
       }
+      setRootVar('--hhr-loading-topbar', 'topbarSize', topbarReady ? top + 'px' : '');
+      setRootVar('--hhr-loading-bar', 'barSize', topbarReady ? bar + 'px' : fallbackBar);
     };
 
     const syncTabBody = () => {
@@ -421,7 +430,7 @@
       const loadingNow = hasVisibleLoader(main, TAB_LOADER);
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        const fallbackBar = header ? '' : readBarBottom(tabsBar, 96) + 'px';
+        const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 96) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
         ensureStageMounted('tab');
         return;
@@ -450,9 +459,10 @@
       const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
       if (hasSplash || linearProgress || tableSkeletons || compactLoading) sawNativeLoader = true;
 
-      const topbarReady = Boolean(header && !hasSplash);
+      const topbarReady = isTopBarReady(header, hasSplash, false);
+      const awaitingTopBar = Boolean(header && !hasSplash && !topbarReady);
       const compactReady = Boolean(topbarReady && !linearProgress && !tableSkeletons && compactLoading);
-      const loadingNow = emptyDoc || hasSplash || linearProgress || tableSkeletons;
+      const loadingNow = emptyDoc || hasSplash || awaitingTopBar || linearProgress || tableSkeletons;
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         applyChrome({
@@ -527,18 +537,26 @@
         summarySelected && main && !main.querySelector(SUMMARY_CONTENT)
       );
       const emptyDoc = doc.readyState === 'loading' || (!main && !hasNonScriptBodyContent(doc));
+      const awaitingFichaShell = Boolean(
+        header && !realTab && !frame && !main?.querySelector(SUMMARY_CONTENT) &&
+        !hasVisibleAlert(main) && (!main || !hasVisibleText(main))
+      );
 
       if (frame && !roundSeenAt) roundSeenAt = now();
-      if (hasSplash || tabSkeletons || linearProgress || emptySummaryBody ||
+      if (hasSplash || awaitingFichaShell || tabSkeletons || linearProgress || emptySummaryBody ||
           cardSkeletons || roundArriving) {
         sawNativeLoader = true;
       }
       if (roundArriving) sawRoundArriving = true;
 
-      const topbarReady = Boolean(header && !hasSplash);
-      const chromeReady = Boolean(topbarReady && realTab && !tabSkeletons);
-      const loadingNow = emptyDoc || hasSplash || tabSkeletons || linearProgress ||
-        emptySummaryBody || cardSkeletons || roundArriving;
+      const topbarReady = isTopBarReady(header, hasSplash, true);
+      const tabsReady = Boolean(realTab && !tabSkeletons && areTabsStyled(realTab));
+      const chromeReady = Boolean(topbarReady && tabsReady);
+      const awaitingChromeStyle = Boolean(
+        header && !hasSplash && (!topbarReady || (realTab && !tabSkeletons && !tabsReady))
+      );
+      const loadingNow = emptyDoc || hasSplash || awaitingFichaShell || awaitingChromeStyle ||
+        tabSkeletons || linearProgress || emptySummaryBody || cardSkeletons || roundArriving;
 
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
@@ -596,12 +614,15 @@
       if (typeof win.MutationObserver !== 'function') return;
       observer = new win.MutationObserver(records => {
         if (disposed || !active || isOnlyStageMutation(records)) return;
+        if (doc.body && !doc.getElementById(STAGE_ID)) {
+          ensureStageMounted(routeKind === 'worklist' ? 'worklist' : routeKind === 'tab' ? 'tab' : 'ficha');
+        }
         const themeChanged = records.some(
           rec => rec.type === 'attributes' && rec.attributeName === 'data-hhr-ficha-theme'
         );
-        if (themeChanged) {
-          sync();
-          return;
+        if (themeChanged) { sync(); return; }
+        if (records.some(rec => rec.type === 'attributes' && rec.attributeName === 'data-hhr-ficha-primary')) {
+          cachedTabsBar = { el: null, width: 0, bottom: 0 };
         }
         scheduleSync();
       });
@@ -609,7 +630,10 @@
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ['data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected'],
+        attributeFilter: [
+          'data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected',
+          'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
+        ],
       });
     };
 
