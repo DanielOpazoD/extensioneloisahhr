@@ -85,6 +85,25 @@
     );
   }
 
+  function hasVisibleText(root) {
+    const stack = [root];
+    while (stack.length) {
+      const node = stack.pop();
+      if (!node) continue;
+      if (node.nodeType === 3) {
+        if (/\S/.test(node.nodeValue || '')) return true;
+        continue;
+      }
+      if (node.nodeType !== 1) continue;
+      const tag = node.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'LINK') continue;
+      for (let child = node.lastChild; child; child = child.previousSibling) {
+        stack.push(child);
+      }
+    }
+    return false;
+  }
+
   function hasNonScriptBodyContent(doc) {
     if (!doc.body) return false;
     for (const el of doc.body.children) {
@@ -93,11 +112,24 @@
           el.querySelector?.('main,header,h1,h2,h3,table,button,input,form,[role="tab"]')) {
         return true;
       }
-      const clone = el.cloneNode(true);
-      clone.querySelectorAll?.('script,style,template').forEach(node => node.remove());
-      if (clone.textContent.trim()) return true;
+      if (hasVisibleText(el)) return true;
     }
     return false;
+  }
+
+  function isStageNode(node) {
+    return node?.nodeType === 1 && node.id === STAGE_ID;
+  }
+
+  function isOnlyStageMutation(records) {
+    if (!records?.length) return false;
+    for (const rec of records) {
+      if (rec.type !== 'childList') return false;
+      if (isStageNode(rec.target)) continue;
+      for (const node of rec.addedNodes) if (!isStageNode(node)) return false;
+      for (const node of rec.removedNodes) if (!isStageNode(node)) return false;
+    }
+    return true;
   }
 
   function createStageElement(doc, kind = 'ficha') {
@@ -153,8 +185,35 @@
     let capTimer = 0;
     let tabTimer = 0;
     let fadeTimer = 0;
+    let syncRaf = 0;
+    let syncTimer = 0;
     let observer = null;
     let markedSplashes = new Set();
+    let cachedTopBar = { el: null, width: 0, bottom: 0 };
+    let cachedTabsBar = { el: null, width: 0, bottom: 0 };
+    let appliedChrome = { mode: '', topbar: false, topbarSize: '', barSize: '' };
+
+    const resetChromeCache = () => {
+      cachedTopBar = { el: null, width: 0, bottom: 0 };
+      cachedTabsBar = { el: null, width: 0, bottom: 0 };
+      appliedChrome = { mode: '', topbar: false, topbarSize: '', barSize: '' };
+    };
+
+    const invalidateBarMetrics = () => {
+      cachedTopBar = { el: null, width: 0, bottom: 0 };
+      cachedTabsBar = { el: null, width: 0, bottom: 0 };
+    };
+
+    const cancelScheduledSync = () => {
+      if (syncRaf && typeof win.cancelAnimationFrame === 'function') {
+        win.cancelAnimationFrame(syncRaf);
+        syncRaf = 0;
+      }
+      if (syncTimer) {
+        win.clearTimeout(syncTimer);
+        syncTimer = 0;
+      }
+    };
 
     const warmFichaBundle = () => {
       if (disposed || fichaBundleRequested || win.HhrNativeFichaPresentation) return false;
@@ -211,6 +270,7 @@
     };
 
     const stopObserver = () => {
+      cancelScheduledSync();
       if (observer) { observer.disconnect(); observer = null; }
     };
 
@@ -224,6 +284,7 @@
       clearTimers();
       stopObserver();
       clearSplashes();
+      resetChromeCache();
       const finishedKind = routeKind;
       const prevMode = root.getAttribute(ROOT_ATTR);
       const prevBar = root.style.getPropertyValue('--hhr-loading-bar');
@@ -278,7 +339,7 @@
         for (const img of doc.querySelectorAll(SPLASH_SELECTOR)) {
           const box = findSplashContainer(img, doc.body);
           if (box) {
-            box.setAttribute(SPLASH_ATTR, '');
+            if (!box.hasAttribute(SPLASH_ATTR)) box.setAttribute(SPLASH_ATTR, '');
             next.add(box);
           }
         }
@@ -291,29 +352,77 @@
     };
 
     const readTopBarBottom = (header, fallback = 64) => {
-      const rect = header?.getBoundingClientRect?.();
+      if (!header) return fallback;
+      const width = win.innerWidth || 0;
+      if (cachedTopBar.el === header && cachedTopBar.width === width && header.isConnected) {
+        return cachedTopBar.bottom;
+      }
+      const rect = header.getBoundingClientRect?.();
       const bottom = rect ? Math.round(rect.bottom) : 0;
-      return bottom >= 44 && bottom <= 88 ? bottom : fallback;
+      if (bottom >= 44 && bottom <= 88) {
+        cachedTopBar = { el: header, width, bottom };
+        return bottom;
+      }
+      return fallback;
     };
 
     const readBarBottom = (tabsBar, fallback = 96) => {
-      const rect = tabsBar?.getBoundingClientRect?.();
+      if (!tabsBar) return fallback;
+      const width = win.innerWidth || 0;
+      if (cachedTabsBar.el === tabsBar && cachedTabsBar.width === width && tabsBar.isConnected) {
+        return cachedTabsBar.bottom;
+      }
+      const rect = tabsBar.getBoundingClientRect?.();
       const bottom = rect ? Math.round(rect.bottom) : 0;
-      return bottom >= 48 && bottom <= 140 ? bottom : fallback;
+      if (bottom >= 48 && bottom <= 140) {
+        cachedTabsBar = { el: tabsBar, width, bottom };
+        return bottom;
+      }
+      return fallback;
     };
 
-    const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha }) => {
-      if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
+    const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
+      // Read geometry before mutating root attributes/CSS vars to prevent forced reflows (DEC-082).
+      const top = topbarReady ? readTopBarBottom(header, 64) : 0;
+      const bar = topbarReady ? (isFicha ? readBarBottom(tabsBar, top + 32) : top) : 0;
+      const topSize = topbarReady ? top + 'px' : '';
+      const barSize = topbarReady ? bar + 'px' : fallbackBar;
+
+      if (appliedChrome.mode !== mode) {
+        if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
+        appliedChrome.mode = mode;
+      }
       if (topbarReady) {
-        const top = readTopBarBottom(header, 64);
-        root.setAttribute(TOPBAR_ATTR, '');
-        root.style.setProperty('--hhr-loading-topbar', top + 'px');
-        const bar = isFicha ? readBarBottom(tabsBar, top + 32) : top;
-        root.style.setProperty('--hhr-loading-bar', bar + 'px');
+        if (!appliedChrome.topbar) {
+          root.setAttribute(TOPBAR_ATTR, '');
+          appliedChrome.topbar = true;
+        }
+        if (appliedChrome.topbarSize !== topSize) {
+          root.style.setProperty('--hhr-loading-topbar', topSize);
+          appliedChrome.topbarSize = topSize;
+        }
+        if (appliedChrome.barSize !== barSize) {
+          root.style.setProperty('--hhr-loading-bar', barSize);
+          appliedChrome.barSize = barSize;
+        }
       } else {
-        root.removeAttribute(TOPBAR_ATTR);
-        root.style.removeProperty('--hhr-loading-topbar');
-        root.style.removeProperty('--hhr-loading-bar');
+        if (appliedChrome.topbar) {
+          root.removeAttribute(TOPBAR_ATTR);
+          appliedChrome.topbar = false;
+        }
+        if (appliedChrome.topbarSize) {
+          root.style.removeProperty('--hhr-loading-topbar');
+          appliedChrome.topbarSize = '';
+        }
+        if (barSize) {
+          if (appliedChrome.barSize !== barSize) {
+            root.style.setProperty('--hhr-loading-bar', barSize);
+            appliedChrome.barSize = barSize;
+          }
+        } else if (appliedChrome.barSize) {
+          root.style.removeProperty('--hhr-loading-bar');
+          appliedChrome.barSize = '';
+        }
       }
     };
 
@@ -334,8 +443,8 @@
       const loadingNow = hasVisibleLoader(main, TAB_LOADER);
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true });
-        if (!header) root.style.setProperty('--hhr-loading-bar', readBarBottom(tabsBar, 96) + 'px');
+        const fallbackBar = header ? '' : readBarBottom(tabsBar, 96) + 'px';
+        applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
         ensureStageMounted('tab');
         return;
       }
@@ -406,6 +515,7 @@
     };
 
     const sync = () => {
+      cancelScheduledSync();
       if (disposed || !active) return;
       if (routeKind === 'tab') { syncTabBody(); return; }
       const route = currentRoute();
@@ -489,9 +599,34 @@
       }
     };
 
+    const scheduleSync = () => {
+      if (disposed || !active || syncRaf || syncTimer) return;
+      if (!doc.hidden && typeof win.requestAnimationFrame === 'function') {
+        syncRaf = win.requestAnimationFrame(() => {
+          syncRaf = 0;
+          sync();
+        });
+      } else {
+        syncTimer = win.setTimeout(() => {
+          syncTimer = 0;
+          sync();
+        }, 16);
+      }
+    };
+
     const attachObserver = () => {
       if (typeof win.MutationObserver !== 'function') return;
-      observer = new win.MutationObserver(() => sync());
+      observer = new win.MutationObserver(records => {
+        if (disposed || !active || isOnlyStageMutation(records)) return;
+        const themeChanged = records.some(
+          rec => rec.type === 'attributes' && rec.attributeName === 'data-hhr-ficha-theme'
+        );
+        if (themeChanged) {
+          sync();
+          return;
+        }
+        scheduleSync();
+      });
       observer.observe(root, {
         childList: true,
         subtree: true,
@@ -518,7 +653,9 @@
       startedAt = now();
       fromRouteChange = Boolean(routeChange);
       active = true;
-      root.setAttribute(ROOT_ATTR, route.kind === 'worklist' ? 'worklist' : 'full');
+      const initialMode = route.kind === 'worklist' ? 'worklist' : 'full';
+      root.setAttribute(ROOT_ATTR, initialMode);
+      appliedChrome.mode = initialMode;
       ensureStageMounted(route.kind);
       attachObserver();
       capTimer = win.setTimeout(() => {
@@ -604,6 +741,7 @@
     win.addEventListener('hhr:fichamedico-locationchange', onRouteChange);
     win.addEventListener('popstate', onRouteChange);
     win.addEventListener('hashchange', onRouteChange);
+    win.addEventListener('resize', invalidateBarMetrics, { passive: true });
 
     const dispose = () => {
       disposed = true;
@@ -616,6 +754,7 @@
       win.removeEventListener('hhr:fichamedico-locationchange', onRouteChange);
       win.removeEventListener('popstate', onRouteChange);
       win.removeEventListener('hashchange', onRouteChange);
+      win.removeEventListener('resize', invalidateBarMetrics);
     };
 
     return Object.freeze({

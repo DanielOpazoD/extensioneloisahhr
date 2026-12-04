@@ -457,4 +457,80 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       stage = null;
     }
   });
+
+  it('agrupa ráfagas de mutaciones en un cuadro, evita cloneNode y cachea métricas de barras sin reflujos forzados (DEC-082)', async () => {
+    const rafQueue = [];
+    vi.stubGlobal('requestAnimationFrame', cb => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    try {
+      document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+      document.body.innerHTML =
+        '<div id="__next"><script>window.__noop = 1;</script>' +
+        '<header id="menu-app-bar-element"></header>' +
+        '<main><header class="MuiAppBar-root"><span class="MuiSkeleton-root"></span></header>' +
+        '<span role="progressbar" class="MuiLinearProgress-root"></span></main></div>';
+
+      const header = document.getElementById('menu-app-bar-element');
+      const tabsBar = document.querySelector('main header.MuiAppBar-root');
+      const headerRect = vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({ bottom: 64 });
+      const tabsRect = vi.spyOn(tabsBar, 'getBoundingClientRect').mockReturnValue({ bottom: 96 });
+      const cloneSpy = vi.spyOn(Node.prototype, 'cloneNode');
+
+      stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(stage.start()).toBe(true);
+      expect(headerRect).toHaveBeenCalledTimes(1);
+      expect(tabsRect).toHaveBeenCalledTimes(1);
+      expect(cloneSpy).not.toHaveBeenCalled();
+
+      // Ráfaga de 25 mutaciones seguidas durante hidratación: se agrupan en 1 sola ejecución por cuadro.
+      const main = document.querySelector('main');
+      for (let i = 0; i < 25; i++) {
+        const card = document.createElement('div');
+        card.className = 'MuiCard-root';
+        card.innerHTML = '<div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div>';
+        main.append(card);
+      }
+      await Promise.resolve();
+      expect(rafQueue.length).toBe(1);
+      rafQueue.shift()(16);
+
+      // Las métricas medidas para los mismos elementos y ancho de ventana siguen cacheadas.
+      stage.sync();
+      stage.sync();
+      expect(headerRect).toHaveBeenCalledTimes(1);
+      expect(tabsRect).toHaveBeenCalledTimes(1);
+      expect(cloneSpy).not.toHaveBeenCalled();
+
+      // Al redimensionar la ventana se invalida la caché de alturas y se vuelve a medir una vez.
+      window.dispatchEvent(new Event('resize'));
+      stage.sync();
+      expect(headerRect).toHaveBeenCalledTimes(2);
+      expect(tabsRect).toHaveBeenCalledTimes(2);
+
+      // Si el usuario sale a Eloísa original, responde en el mismo microtask sin esperar un cuadro.
+      document.documentElement.removeAttribute('data-hhr-ficha-theme');
+      await Promise.resolve();
+      expect(stage.isActive()).toBe(false);
+      expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('detecta contenido visible fuera de scripts/estilos sin clonar el subárbol del documento (DEC-082)', () => {
+    const cloneSpy = vi.spyOn(Node.prototype, 'cloneNode');
+    try {
+      document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+      document.body.innerHTML = '<div id="root"><script>const x = 1;</script><style>body{}</style><p>Listo</p></div>';
+      stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+      expect(stage.start()).toBe(false);
+      expect(cloneSpy).not.toHaveBeenCalled();
+    } finally {
+      cloneSpy.mockRestore();
+    }
+  });
 });
