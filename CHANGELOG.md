@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.382
+
+- **Menor trabajo de observadores ante ripples/tooltips de MUI y reposo en `/auth/*`** (`ficha/hhr-dom-observer-hub.js`, `contenido/content-prescription-print.js`, `DEC-088`):
+  - En `HhrDomObserverHub`, los suscriptores `coalesce: 'raf'` ya agendados omiten el filtrado de `records` sin asignar arreglos, el formateador `Intl.DateTimeFormat` del cambio de día se reutiliza en caché y se expone `isEphemeralNoiseRecord`.
+  - En `content-prescription-print.js`, se ignoran mutaciones puras de `.MuiTouchRipple-root`, `.MuiTouchRipple-ripple` y `.MuiTooltip-popper`, se agrupa por cuadro la recolocación de la barra operativa, y la extensión queda inactiva en `/auth/*` (sin barra ni temporizadores `[400, 1500]` durante el inicio de sesión, activándose al instante al ingresar a `/dashboard/*`).
+
 ## 0.48.381
 
 - **Empaquetado por lotes en `hhr-ficha-round-layout.js` sin reflujos forzados en bucle** (`ficha/hhr-ficha-round-layout.js`, `DEC-087`):

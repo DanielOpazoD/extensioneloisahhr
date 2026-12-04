@@ -218,6 +218,7 @@ export interface HhrDomObserverHubApi {
     options?: HhrDomObserverHubElementOptions
   ): () => void;
   watchDayChange(callback: (dayKey?: string) => void): () => void;
+  isEphemeralNoiseRecord(record: MutationRecord | null | undefined): boolean;
   stats(): HhrDomObserverHubStats;
   perf(): HhrDomObserverHubPerf;
   resetPerf(): void;

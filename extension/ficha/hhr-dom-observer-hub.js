@@ -60,12 +60,19 @@
   let treeTarget = null;
   let treeConfigKey = '';
 
+  const matchesTreeSub = (sub, record) =>
+    (sub.childList && record.type === 'childList') ||
+    (sub.attrSet && record.type === 'attributes' && sub.attrSet.has(record.attributeName));
+
   const dispatchTree = records => {
     for (const sub of [...treeSubs]) {
-      const matched = records.filter(record =>
-        (sub.childList && record.type === 'childList') ||
-        (sub.attrSet && record.type === 'attributes' && sub.attrSet.has(record.attributeName))
-      );
+      if (!sub.active) continue;
+      if (sub.coalesce === 'raf') {
+        if (sub.frameId !== null) continue;
+        if (records.some(record => matchesTreeSub(sub, record))) deliver(sub);
+        continue;
+      }
+      const matched = records.filter(record => matchesTreeSub(sub, record));
       if (matched.length) deliver(sub, matched);
     }
   };
@@ -112,7 +119,10 @@
   let bodyDeferred = false;
 
   const dispatchBody = records => {
-    for (const sub of [...bodySubs]) deliver(sub, records);
+    for (const sub of [...bodySubs]) {
+      if (!sub.active || (sub.coalesce === 'raf' && sub.frameId !== null)) continue;
+      deliver(sub, records);
+    }
   };
 
   const syncBody = () => {
@@ -151,6 +161,12 @@
 
   const dispatchAttr = records => {
     for (const sub of [...attrSubs]) {
+      if (!sub.active) continue;
+      if (sub.coalesce === 'raf') {
+        if (sub.frameId !== null) continue;
+        if (records.some(record => record.attributeName === sub.attributeName)) deliver(sub);
+        continue;
+      }
       const matched = records.filter(record => record.attributeName === sub.attributeName);
       if (matched.length) deliver(sub, matched);
     }
@@ -223,7 +239,10 @@
     if (!bucket) {
       const subs = new Set();
       const observer = new MutationObserver(records => {
-        for (const item of [...subs]) deliver(item, records);
+        for (const item of [...subs]) {
+          if (!item.active || (item.coalesce === 'raf' && item.frameId !== null)) continue;
+          deliver(item, records);
+        }
       });
       const options = {
         ...(childList ? { childList: true } : {}),
@@ -263,18 +282,22 @@
   let lastDayKey = '';
   let dayListening = false;
 
+  const dayFormatterCache = new Map();
+  const getDayFormatter = timeZone => {
+    let fmt = dayFormatterCache.get(timeZone);
+    if (!fmt) {
+      fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+      });
+      dayFormatterCache.set(timeZone, fmt);
+    }
+    return fmt;
+  };
+
   const calendarParts = (date, timeZone = DAY_TZ) => {
     try {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-      }).formatToParts(date);
+      const parts = getDayFormatter(timeZone).formatToParts(date);
       const get = type => Number(parts.find(part => part.type === type)?.value || 0);
       const y = parts.find(part => part.type === 'year')?.value || '0000';
       const m = parts.find(part => part.type === 'month')?.value || '00';
@@ -383,12 +406,31 @@
     perfMaxMs = 0;
   };
 
+  const EPHEMERAL_NOISE_SEL = '.MuiTouchRipple-root,.MuiTouchRipple-ripple,.MuiTooltip-popper';
+  const isEphemeralNoiseNode = node => node?.nodeType === 1 && Boolean(node.matches?.(EPHEMERAL_NOISE_SEL));
+  const isEphemeralNoiseRecord = record => {
+    if (!record) return false;
+    if (record.type === 'childList') {
+      const target = record.target;
+      if (target?.nodeType === 1 && target.closest?.(EPHEMERAL_NOISE_SEL)) return true;
+      let sawNode = false;
+      for (const node of record.addedNodes) { sawNode = true; if (!isEphemeralNoiseNode(node)) return false; }
+      for (const node of record.removedNodes) { sawNode = true; if (!isEphemeralNoiseNode(node)) return false; }
+      return sawNode;
+    }
+    if (record.type === 'attributes' && record.target?.nodeType === 1) {
+      return Boolean(record.target.closest?.(EPHEMERAL_NOISE_SEL));
+    }
+    return false;
+  };
+
   root.HhrDomObserverHub = Object.freeze({
     watchTree,
     watchBodyChildren,
     watchRootAttribute,
     watchElement,
     watchDayChange,
+    isEphemeralNoiseRecord,
     stats,
     perf,
     resetPerf,
