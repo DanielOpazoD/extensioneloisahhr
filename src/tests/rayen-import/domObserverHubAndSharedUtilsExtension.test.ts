@@ -423,4 +423,53 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(failed).toEqual({ injected: false, reason: 'injection_failed' });
     expect(warnings).toHaveLength(1);
   });
+
+  it('filtra ruido efímero de MUI (ripples/tooltips) y evita trabajo duplicado en suscriptores RAF activos (DEC-088)', async () => {
+    const hub = (globalThis as unknown as {
+      HhrDomObserverHub: {
+        watchTree: (cb: (records?: MutationRecord[]) => void, opts?: { childList?: boolean; attributes?: string[]; coalesce?: 'none' | 'raf' }) => () => void;
+        isEphemeralNoiseRecord: (record: MutationRecord) => boolean;
+      };
+    }).HhrDomObserverHub;
+
+    const captured: MutationRecord[] = [];
+    let rafHits = 0;
+    cleanups.push(
+      hub.watchTree(recs => { if (recs) captured.push(...recs); }, { childList: true, attributes: ['class'] }),
+      hub.watchTree(() => { rafHits += 1; }, { childList: true, coalesce: 'raf' }),
+    );
+
+    const btn = document.createElement('button');
+    const rippleRoot = document.createElement('span');
+    rippleRoot.className = 'MuiTouchRipple-root';
+    btn.append(rippleRoot);
+    document.body.append(btn);
+    await flushMicrotasks();
+    captured.length = 0;
+
+    // 1. Mutaciones puras de ripple y tooltip se clasifican como ruido efímero.
+    const ripple = document.createElement('span');
+    ripple.className = 'MuiTouchRipple-ripple';
+    rippleRoot.append(ripple);
+    ripple.remove();
+    const tooltip = document.createElement('div');
+    tooltip.className = 'MuiTooltip-popper';
+    document.body.append(tooltip);
+    tooltip.remove();
+    await flushMicrotasks();
+
+    expect(captured.length).toBeGreaterThanOrEqual(4);
+    expect(captured.every(rec => hub.isEphemeralNoiseRecord(rec))).toBe(true);
+
+    // 2. Mutaciones clínicas reales nunca se descartan como ruido.
+    captured.length = 0;
+    const card = document.createElement('div');
+    card.className = 'MuiCard-root';
+    document.body.append(card);
+    await flushMicrotasks();
+    expect(captured.some(rec => !hub.isEphemeralNoiseRecord(rec))).toBe(true);
+
+    await flushFrame();
+    expect(rafHits).toBe(1);
+  });
 });

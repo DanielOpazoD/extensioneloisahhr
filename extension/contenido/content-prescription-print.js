@@ -542,8 +542,18 @@
       });
     };
 
+    const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
+    const isAuthRoute = (pathname = window.location.pathname) => AUTH_ROUTE_RE.test(String(pathname || ''));
+    const isNoiseRecord = globalThis.HhrDomObserverHub.isEphemeralNoiseRecord;
+
     const ensureButton = () => {
       if (!document.body) return;
+      if (isAuthRoute()) {
+        closeModal(true);
+        document.getElementById(OPERATIONS_BAR_ID)?.remove();
+        document.documentElement.setAttribute('data-hhr-prescription-print-state', 'auth-idle');
+        return;
+      }
       const encId = helper.resolveEncounterId(window.location.href);
       const nursingContext = helper.isNursingRouteUrl(window.location.href) || hasVisibleNursingRole();
       const existing = document.getElementById(BUTTON_ID);
@@ -589,6 +599,10 @@
     let scheduled = false;
     const scheduleEnsureButton = () => {
       if (!active || !uiLifecycle.owns()) return;
+      if (isAuthRoute()) {
+        if (document.getElementById(OPERATIONS_BAR_ID) || document.getElementById(MODAL_ID)) ensureButton();
+        return;
+      }
       schedulePresentation();
       if (scheduled) return;
       scheduled = true;
@@ -613,18 +627,11 @@
       scheduleEnsureButton();
     });
 
-    const onMutations = records => {
-      if (!active || !uiLifecycle.owns()) return;
+    let barPosFrame = 0;
+    const flushOperationsBarPosition = () => {
+      barPosFrame = 0;
+      if (!active || !uiLifecycle.owns() || isAuthRoute()) return;
       const pathname = window.location.pathname;
-      if (records.every(record => record.attributeName === 'aria-busy')) {
-        if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
-        return;
-      }
-      if (!worklistPresentation && fichaTheme !== 'off' &&
-          (globalThis.HhrEloisaMap.isWorklist(pathname) || document.querySelector('.MuiDrawer-anchorLeft'))) {
-        void ensureWorklistBundle();
-      }
-      worklistPresentation?.refresh(pathname, records);
       const bar = document.getElementById(OPERATIONS_BAR_ID);
       if (bar && (
         globalThis.HhrEloisaMap.isWorklist(pathname) ||
@@ -634,7 +641,25 @@
       )) {
         updateOperationsBarPosition(bar);
       }
-      if (records.some(record => {
+    };
+
+    const onMutations = records => {
+      if (!active || !uiLifecycle.owns()) return;
+      const pathname = window.location.pathname;
+      if (isAuthRoute(pathname)) return;
+      const relevant = records.filter(record => !isNoiseRecord(record));
+      if (!relevant.length) return;
+      if (relevant.every(record => record.attributeName === 'aria-busy')) {
+        if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
+        return;
+      }
+      if (!worklistPresentation && fichaTheme !== 'off' &&
+          (globalThis.HhrEloisaMap.isWorklist(pathname) || document.querySelector('.MuiDrawer-anchorLeft'))) {
+        void ensureWorklistBundle();
+      }
+      worklistPresentation?.refresh(pathname, relevant);
+      if (!barPosFrame && !document.hidden) barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
+      if (relevant.some(record => {
         if (record.type === 'attributes' && ['title', 'datetime'].includes(record.attributeName)) {
           return !!record.target.closest('[data-hhr-reading="vital-time"]');
         }
@@ -704,6 +729,8 @@
       active = false;
       uiLifecycle.runEach([
         stopSupersession, speedTiming.stop, () => cancelAnimationFrame(presenting),
+        () => { cancelAnimationFrame(barPosFrame); barPosFrame = 0; },
+        () => { while (startupTimers.length) window.clearTimeout(startupTimers.pop()); },
         () => lateFrame?.disconnect(), stopDomObserver,
         () => [onWorklistPrint, onWorklistEdit, onWorklistCopyRun]
           .forEach(listener => document.removeEventListener('click', listener, true)),
@@ -732,18 +759,21 @@
       return true;
     };
 
+    const startupTimers = [];
     const runtime = { dispose: () => dispose() };
     const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
     globalThis.__hhrPrescriptionPrintRuntime = runtime;
-    if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
-    else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
-    scheduleEnsureButton();
-    [400, 1500].forEach(delay => window.setTimeout(() => {
-      if (active && uiLifecycle.owns()) {
-        stale = true;
-        scheduleEnsureButton();
-      }
-    }, delay));
+    if (!isAuthRoute()) {
+      if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
+      else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
+      scheduleEnsureButton();
+      [400, 1500].forEach(delay => startupTimers.push(window.setTimeout(() => {
+        if (active && uiLifecycle.owns() && !isAuthRoute()) {
+          stale = true;
+          scheduleEnsureButton();
+        }
+      }, delay)));
+    }
   };
   initialize();
 })();
