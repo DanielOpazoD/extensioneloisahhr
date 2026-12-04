@@ -303,3 +303,24 @@ it('oculta contadores en cero o vacíos de Aislamiento y Notificaciones, manteni
   bar.clear();
   expect(document.querySelector('[data-hhr-bar-badge-zero]')).toBeNull();
 });
+
+it('deduplica contenedores anidados al leer alergias sin escaneo cuadrático (DEC-089)', () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/777');
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + '</div>' +
+    '</div></div></header>' +
+    '<main><section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<ul><li class="MuiListItem-root"><p class="MuiTypography-root">Alérgeno Alfa</p></li>' +
+    '<li class="MuiListItem-root"><div class="MuiTypography-root"><span class="MuiTypography-root">Alérgeno Beta</span></div></li></ul>' +
+    '</div></div></section></main>';
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.refresh(true);
+  const pill = document.querySelector('[data-hhr-bar-allergy]');
+  expect(pill?.textContent).toContain('Alergias (2)');
+  expect(pill?.getAttribute('title') || '').toContain('Alérgeno Alfa');
+  expect(pill?.getAttribute('title') || '').toContain('Alérgeno Beta');
+  bar.clear();
+  history.replaceState(null, '', '/');
+});

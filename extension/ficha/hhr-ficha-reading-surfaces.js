@@ -38,17 +38,28 @@
   const plain = globalThis.HhrSharedUtils.stripAccents;
   const hospitalDayFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric' });
   const DEVICE_DATE_RE = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[,\s]+\d{1,2}:\d{2}(?::\d{2})?)?$/;
+  let deviceDayCache = { minute: NaN, todayUtc: NaN };
+  function hospitalTodayUtc(now) {
+    const ms = Number(now), minute = Math.floor(ms / 6e4);
+    if (deviceDayCache.minute !== minute) {
+      let d = 0, m = 0, y = 0;
+      for (const item of hospitalDayFmt.formatToParts(ms)) {
+        if (item.type === 'day') d = Number(item.value);
+        else if (item.type === 'month') m = Number(item.value);
+        else if (item.type === 'year') y = Number(item.value);
+      }
+      deviceDayCache = { minute, todayUtc: Date.UTC(y, m - 1, d) };
+    }
+    return deviceDayCache.todayUtc;
+  }
   function deviceDayDelta(text, now = Date.now()) {
     const match = DEVICE_DATE_RE.exec(String(text || '').trim());
     if (!match) return null;
-    const todayParts = hospitalDayFmt.formatToParts(now);
-    const part = type => Number(todayParts.find(item => item.type === type)?.value);
     const d = Number(match[1]), m = Number(match[2]), y = Number(match[3]);
     if (d < 1 || d > 31 || m < 1 || m > 12) return null;
     const parsed = new Date(Date.UTC(y, m - 1, d));
     if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() !== m - 1 || parsed.getUTCDate() !== d) return null;
-    const today = Date.UTC(part('year'), part('month') - 1, part('day'));
-    return Math.round((today - parsed.getTime()) / 864e5);
+    return Math.round((hospitalTodayUtc(now) - parsed.getTime()) / 864e5);
   }
   const leafOf = cell => {
     let leaf = cell;

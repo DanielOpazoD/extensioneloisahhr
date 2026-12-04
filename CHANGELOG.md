@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.383
+
+- **Caché de fecha hospitalaria (`Pacific/Easter`), reutilización de observadores de sección y lectura lineal de alergias** (`ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-patient-bar.js`, `DEC-089`):
+  - Cachea por minuto UTC el día calendario de Isla de Pascua (`today`, `todayUtc` y `yesterday` bajo demanda) en `hhr-ficha-reading-labels.js` y `hhr-ficha-reading-surfaces.js`, evitando decenas de llamadas repetidas a `Intl.DateTimeFormat.formatToParts` en cada refresco de ficha.
+  - Reutiliza un mapa persistente de observadores sobre `#alertEntrySection` y `#shiftChangeEntrySection` en `hhr-ficha-reading-labels.js` en lugar de desmontarlos y volver a suscribirlos en cada `refresh()`, ignorando mutaciones propias `data-hhr-entry-*` y liberando todo en `clear()`.
+  - Reemplaza el escaneo cuadrático `[...candidates].some(...)` de `readAllergySection` en `hhr-ficha-patient-bar.js` por `node.querySelector(...)` sin asignaciones intermedias.
+
 ## 0.48.382
 
 - **Menor trabajo de observadores ante ripples/tooltips de MUI y reposo en `/auth/*`** (`ficha/hhr-dom-observer-hub.js`, `contenido/content-prescription-print.js`, `DEC-088`):

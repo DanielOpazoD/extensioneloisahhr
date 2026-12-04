@@ -29,21 +29,33 @@
   // One way of saying when (owner, 29-11-2026): today and yesterday in a word, an older day in full. The hospital's
   // day is the one of Pacific/Easter. The exact date stays on hover.
   const hospitalDay = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' });
-  const dayOf = instant => hospitalDay.formatToParts(instant).filter(part => /^(?:day|month|year)$/.test(part.type)).map(part => part.value).join('-');
+  const dayParts = ms => {
+    const out = {};
+    for (const { type, value } of hospitalDay.formatToParts(ms)) if (type === 'day' || type === 'month' || type === 'year') out[type] = value;
+    return { text: `${out.day}-${out.month}-${out.year}`, utc: Date.UTC(Number(out.year), Number(out.month) - 1, Number(out.day)) };
+  };
+  let dayCache = { minute: NaN, today: '', todayUtc: NaN, yesterday: '' };
+  const hospitalToday = now => {
+    const ms = Number(now), minute = Math.floor(ms / 6e4);
+    if (dayCache.minute !== minute) { const t = dayParts(ms); dayCache = { minute, today: t.text, todayUtc: t.utc, yesterday: '' }; }
+    return dayCache;
+  };
   // A date of a table read from the hospital's today (owner, 29-11-2026; DEC-007): «hoy», «ayer», «hace 16 d»; ahead,
   // «mañana», «en 3 d». A date a hundred days or more away keeps its figures: «hace 400 d» says less than the date.
   const DATE_FIGURES = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/;
   function dateAge(text, now = Date.now()) {
-    const parts = DATE_FIGURES.exec(text), today = DATE_FIGURES.exec(dayOf(now));
-    if (!parts || !today) return null;
-    const days = Math.round((Date.UTC(today[3], today[2] - 1, today[1]) - Date.UTC(parts[3], parts[2] - 1, parts[1])) / 864e5);
+    const parts = DATE_FIGURES.exec(text);
+    const todayUtc = parts ? hospitalToday(now).todayUtc : NaN;
+    if (!Number.isFinite(todayUtc)) return null;
+    const days = Math.round((todayUtc - Date.UTC(parts[3], parts[2] - 1, parts[1])) / 864e5);
     if (Math.abs(days) >= 100) return null;
     return days === 0 ? 'hoy' : days === 1 ? 'ayer' : days === -1 ? 'mañana' : days > 0 ? 'hace ' + days + ' d' : 'en ' + -days + ' d';
   }
   function dayWord(date, now = Date.now()) {
-    const day = date.replace(/\//g, '-');
-    if (day === dayOf(now)) return 'hoy';
-    return day === dayOf(now - 864e5) ? 'ayer' : day;
+    const day = date.replace(/\//g, '-'), cache = hospitalToday(now);
+    if (day === cache.today) return 'hoy';
+    cache.yesterday ||= dayParts(Number(now) - 864e5).text;
+    return day === cache.yesterday ? 'ayer' : day;
   }
   // States that ask for something: a suspended, cancelled or refused order, or one still waiting for its validation.
   const STATE_ATTENTION = /^(?:suspendid|anulad|rechazad|cancelad|pendiente|sin validar)/i;
@@ -340,13 +352,18 @@
       refresh(watchedMain, episode);
       if (toggle.checked) toggle.form?.querySelector('[aria-label="Observación de visita"]:enabled')?.focus({preventScroll:true});
     }
-    let stopSectionWatches = [];
-    const clearSectionWatches = () => {
-      while (stopSectionWatches.length) stopSectionWatches.pop()();
+    const sectionWatches = new Map();
+    const clearSectionWatches = () => { for (const stop of sectionWatches.values()) stop(); sectionWatches.clear(); };
+    const isOwnEntryRecord = record => (record.type === 'attributes' ? /^data-hhr-entry-/.test(record.attributeName || '')
+      : record.type === 'childList' && (record.addedNodes.length + record.removedNodes.length) > 0 &&
+        [...record.addedNodes, ...record.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
+    const onSectionMutation = records => {
+      if (Array.isArray(records) && records.length && records.every(isOwnEntryRecord)) return;
+      refresh(watchedMain, episode);
     };
     const refresh = (main, encounter) => {
-      clearSectionWatches();
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
+      if (!desktop && sectionWatches.size) clearSectionWatches();
       const nextEditors = new Map();
       let nextFold = null;
       marks.begin();
@@ -762,21 +779,17 @@
         watchedMain = main;
         main?.addEventListener('change', visitsChanged);
       }
-      // Rayen can add feedback or mark an existing control invalid without replacing it.
-      if (desktop) {
-        const opts = { subtree: true, childList: true, attributes: true, characterData: true };
-        const onSectionMutation = () => refresh(watchedMain, episode);
-        for (const {id} of entrySections) {
-          const section = main.querySelector('#' + id);
-          if (!section) continue;
-          if (globalThis.HhrDomObserverHub?.watchElement) {
-            stopSectionWatches.push(globalThis.HhrDomObserverHub.watchElement(section, onSectionMutation, opts));
-          } else {
-            const fallback = new MutationObserver(onSectionMutation);
-            fallback.observe(section, opts);
-            stopSectionWatches.push(() => fallback.disconnect());
-          }
-        }
+      // Rayen can add feedback or mark an existing control invalid without replacing it; reuse live watches across refreshes.
+      const nextSections = new Set();
+      if (desktop) for (const {id} of entrySections) { const s = main.querySelector('#' + id); if (s) nextSections.add(s); }
+      for (const [s, stop] of sectionWatches) if (!nextSections.has(s)) { stop(); sectionWatches.delete(s); }
+      const opts = { subtree: true, childList: true, attributes: true, characterData: true };
+      const watch = globalThis.HhrDomObserverHub?.watchElement;
+      for (const s of nextSections) {
+        if (sectionWatches.has(s)) continue;
+        sectionWatches.set(s, watch ? watch(s, onSectionMutation, opts) : (() => {
+          const obs = new MutationObserver(onSectionMutation); obs.observe(s, opts); return () => obs.disconnect();
+        })());
       }
     };
     return { refresh, clear:() => refresh(null) };

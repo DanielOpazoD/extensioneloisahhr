@@ -264,3 +264,21 @@ it('marca días de instalación, permanencia prolongada y caducidad en Dispositi
     vi.useRealTimers();
   }
 });
+
+it('cachea la fecha actual de Pacific/Easter en deviceDayDelta dentro del mismo minuto (DEC-089)', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-03T15:00:00Z'), toFake: ['Date'] });
+  const fmtSpy = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+  try {
+    fmtSpy.mockClear();
+    const results = ['03-12-2026', '02-12-2026', '01-12-2026', '30-11-2026', '25-11-2026']
+      .map(d => globalThis.HhrFichaReadingSurfaces.deviceDayDelta(d));
+    expect(results).toEqual([0, 1, 2, 3, 8]);
+    expect(fmtSpy.mock.calls.length).toBeLessThanOrEqual(1);
+
+    vi.setSystemTime(Date.parse('2026-12-04T15:00:00Z'));
+    expect(globalThis.HhrFichaReadingSurfaces.deviceDayDelta('03-12-2026')).toBe(1);
+  } finally {
+    fmtSpy.mockRestore();
+    vi.useRealTimers();
+  }
+});
