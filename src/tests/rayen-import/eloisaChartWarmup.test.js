@@ -324,4 +324,99 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     expect(requested).toContain(`${BACK}/api/encounter/RolesHistoryEntry/777/7`);
     expect(requested).toContain(`${BACK}/api/encounter/categoryEntryListHistory/777/7`);
   });
+
+  it('persiste plantillas {encId} y contexto numérico sin PHI en sessionStorage y precalienta al instante tras recarga F5 (DEC-084)', async () => {
+    const storeMap = new Map();
+    const sessionStore = {
+      getItem: k => (storeMap.has(k) ? storeMap.get(k) : null),
+      setItem: (k, v) => { storeMap.set(String(k), String(v)); },
+      removeItem: k => { storeMap.delete(k); },
+    };
+    const authHeaders = { Authorization: 'HSP tok-reload-same' };
+    let pathname = '/dashboard/encounter-list/555';
+    const requested = [];
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      requested.push(s);
+      if (s.includes('/api/auth/session')) {
+        return Promise.resolve(jsonResponse({
+          ok: true,
+          session: {
+            token: 'HSP tok-reload-same',
+            facilityId: 10,
+            healthCarePractitionerId: 20,
+            healthCarePractitionerRoleId: 2,
+          },
+        }));
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+
+    // Sesión previa a F5: aprende contexto (incluyendo tid) y plantillas pre/post.
+    const opt1 = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warm1 = warmupApi.createWarmup({
+      optimizer: opt1,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      sessionStorageRef: sessionStore,
+    });
+    await opt1.fetch(`${BACK}/api/encounter/list/filter?facilityId=10&healthCarePractitionerId=20&healthCarePractitionerRoleId=2&healthCarePractitionerTid=3`, { headers: authHeaders });
+    await opt1.fetch(`${BACK}/api/encounter/555/isolationEncounter/3/getAll`, { headers: authHeaders });
+    await opt1.fetch(`${BACK}/api/encounter/sync/555`, { headers: authHeaders });
+    await opt1.fetch(`${BACK}/api/encounter/entrySummary/alertEntry/555/2/20`, { headers: authHeaders });
+
+    const persistedRaw = sessionStore.getItem('hhr-eloisa-warmup-v1');
+    expect(persistedRaw).toBeTruthy();
+    expect(persistedRaw).not.toContain('555');
+    expect(persistedRaw).not.toContain('tok-reload-same');
+    expect(persistedRaw).toContain('{encId}');
+    warm1.stop();
+
+    // Simula recarga dura F5 sobre otra ficha (777): /api/auth/session restaura tid + plantillas y precalienta pre-sync al instante.
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list/777';
+    const opt2 = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warm2 = warmupApi.createWarmup({
+      optimizer: opt2,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+      sessionStorageRef: sessionStore,
+    });
+    await opt2.fetch('/api/auth/session');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(warm2.stats()).toMatchObject({ hasContext: true, preTemplates: 1, postTemplates: 1, active: true });
+    expect(requested).toContain(`${BACK}/api/encounter/patientHeaderData/777/false`);
+    expect(requested).toContain(`${BACK}/api/encounter/dischargeStatus/777`);
+    expect(requested).toContain(`${BACK}/api/encounter/777/isolationEncounter/3/getAll`);
+
+    // Tras sync/777 materializa las plantillas restauradas desde sessionStorage.
+    requested.length = 0;
+    await opt2.fetch(`${BACK}/api/encounter/sync/777`, { headers: authHeaders });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(requested).toContain(`${BACK}/api/encounter/entrySummary/alertEntry/777/2/20`);
+
+    // Cambio de sesión / clear() borra sessionStorage y descarta plantillas ajenas.
+    opt2.clear();
+    expect(sessionStore.getItem('hhr-eloisa-warmup-v1')).toBeNull();
+    warm2.stop();
+  });
+
+  it('siembra lecturas compartidas de Resumen en Gestión de cuidados sin pedir observationEntry médico (DEC-084)', () => {
+    const nurseSeed = warmupApi.buildPostSyncSeed('888', { facId: '10', hcpId: '20', roleId: '3', tid: '1' }, true);
+    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/encounterFormEntry/888/3/VITAL_SIGNS/20`);
+    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/alertEntry/888/3/20`);
+    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/medicationRequestEntry/888/3/20`);
+    expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/shiftChangeObservationEntry/888/20`);
+    expect(nurseSeed.some(u => u.includes('/observationEntry/'))).toBe(false);
+
+    const medSeed = warmupApi.buildPostSyncSeed('888', { facId: '10', hcpId: '20', roleId: '2', tid: '1' }, false);
+    expect(medSeed).toContain(`${BACK}/api/encounter/entrySummary/observationEntry/888/2/20`);
+  });
 });
