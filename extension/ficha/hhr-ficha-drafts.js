@@ -13,6 +13,16 @@
   if (globalThis.HhrFichaDrafts) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
   const NOTE = /^(?:evoluci[oó]n|valoraci[oó]n)$/i;
+  const CONTEXT_DIALOGS = [
+    { match: /^enmendar\b/i, scope: 'amend', name: 'Enmienda' },
+    { match: /\binterconsulta\b/i, scope: 'referral', name: 'Interconsulta' },
+    { match: /\b(?:intervenci[oó]n\s+quir[uú]rgica|solicitud\s+quir[uú]rgica|cirug[ií]a)\b/i, scope: 'surgery', name: 'Solicitud quirúrgica' },
+  ];
+  const INLINE_SECTIONS = [
+    { id: 'shiftChangeEntrySection', scope: 'handoff', name: 'Entrega de turno' },
+    { id: 'alertEntrySection', scope: 'alert', name: 'Alerta' },
+  ];
+  const IGNORED_ALERT_VALUE = /^no\s+reanimaci[oó]n$/i;
   const SAVE = /^(?:agregar|modificar|guardar|grabar|firmar|aceptar)\b/i;
   const DISCHARGE_CONFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|descartar|finalizar|emitir|guardar)\b/i;
   const DISCHARGE_DIALOG_CLEAR = /(?:descartar\s+alta|finalizar\s+alta|confirmar\s+alta|emitir\s+alta|egresar\s+paciente)/i;
@@ -119,14 +129,12 @@
     panel && panel.contains(field) && field.matches?.(DISCHARGE_TEXT) && !field.matches('[role="combobox"]') &&
     !field.disabled && !field.readOnly && !field.closest('[aria-hidden="true"],[hidden],dialog,[role="dialog"]')
   );
-  function dischargeEntries(panel) {
-    const step = dischargeStep();
-    const stepKey = foldKey(step) || 'alta';
+  function collectEntries(container, prefix, filterFn, stepLabel = '') {
     const seen = new Map();
     const entries = [];
     let index = 0;
-    for (const field of panel.querySelectorAll(DISCHARGE_TEXT)) {
-      if (!isDischargeField(field, panel)) continue;
+    for (const field of container.querySelectorAll(DISCHARGE_TEXT)) {
+      if (!filterFn(field)) continue;
       index += 1;
       const labelNode = field.labels?.[0] || field.closest('.MuiFormControl-root')?.querySelector('.MuiInputLabel-root,.MuiFormLabel-root');
       const rawLabel = words(labelNode) || (field.getAttribute('aria-label') || '').trim() || (field.placeholder || '').trim();
@@ -135,10 +143,187 @@
       const base = foldKey(rawLabel) || (field.name ? 'name:' + foldKey(field.name) : '') || stableId || ('campo-' + index);
       const count = (seen.get(base) || 0) + 1;
       seen.set(base, count);
-      const key = stepKey + '::' + (count > 1 ? base + '#' + count : base);
-      entries.push({ field, key, step, label });
+      const key = prefix + '::' + (count > 1 ? base + '#' + count : base);
+      entries.push({ field, key, step: stepLabel, label });
     }
     return entries;
+  }
+  function dischargeEntries(panel) {
+    const step = dischargeStep();
+    const stepKey = foldKey(step) || 'alta';
+    return collectEntries(panel, stepKey, field => isDischargeField(field, panel), step);
+  }
+
+  // Scoped local drafts for Enmendar evolución, Interconsulta, Quirúrgica, Entrega de turno and Alertas (DEC-079).
+  const isDialogTextField = (field, paper) => Boolean(
+    paper && paper.contains(field) && field.matches?.(DISCHARGE_TEXT) && !field.matches('[role="combobox"]') &&
+    !field.disabled && !field.readOnly && !field.closest('[aria-hidden="true"],[hidden]')
+  );
+  function dialogContextOf(paper) {
+    const title = words(paper.querySelector(select.dialogTitle));
+    if (!title || NOTE.test(title)) return null;
+    const matched = CONTEXT_DIALOGS.find(item => item.match.test(title));
+    if (!matched) return null;
+    const entries = collectEntries(paper, matched.scope, field => isDialogTextField(field, paper), matched.name);
+    return entries.length ? { ...matched, entries } : null;
+  }
+
+  const openContexts = new Map();
+  function flushContextState(state) {
+    if (!state) return;
+    if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    if (!state.dirty.size) return;
+    const fields = Object.fromEntries(state.dirty);
+    state.dirty.clear();
+    if (!viewOn() || !state.encId) return;
+    void ask({ action: 'keepContext', encId: state.encId, scope: state.scope, fields });
+  }
+  function flushAllContexts() {
+    for (const state of openContexts.values()) flushContextState(state);
+    for (const state of inlineStates.values()) flushInlineState(state);
+  }
+  function watchContextDialog(paper) {
+    const encId = encIdOf();
+    if (!viewOn() || !encId || openContexts.has(paper) || open.has(paper)) return;
+    const ctx = dialogContextOf(paper);
+    if (!ctx) return;
+    const state = { encId, scope: ctx.scope, name: ctx.name, dirty: new Map(), timer: 0, applying: false };
+    openContexts.set(paper, state);
+    ask({ action: 'contextDraft', encId, scope: ctx.scope }).then(answer => {
+      if (!answer?.draft?.fields || !paper.isConnected || !viewOn() || openContexts.get(paper) !== state) return;
+      if (paper.querySelector('.hhr-draft-offer')) return;
+      const entries = collectEntries(paper, ctx.scope, field => isDialogTextField(field, paper), ctx.name);
+      const byKey = new Map(entries.map(item => [item.key, item]));
+      const restorable = [];
+      for (const [key, saved] of Object.entries(answer.draft.fields)) {
+        const text = typeof saved === 'string' ? saved : String(saved?.text || '');
+        const entry = text.trim() && byKey.get(key);
+        if (entry && entry.field.value !== text) restorable.push({ entry, text });
+      }
+      if (!restorable.length) return;
+      const bar = document.createElement('div');
+      bar.className = 'hhr-draft-offer';
+      bar.dataset.hhrContextDraft = ctx.scope;
+      bar.setAttribute('role', 'status');
+      const said = document.createElement('span');
+      const n = restorable.length;
+      said.textContent = `Tienes un borrador de ${ctx.name} sin guardar` +
+        (n > 1 ? ` (${n} campos)` : '') + `, ${ago(answer.draft.at)}.`;
+      const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
+      const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
+      take.addEventListener('click', () => {
+        bar.remove();
+        state.applying = true;
+        try {
+          for (const { entry, text } of restorable) if (entry.field.isConnected) write(entry.field, text);
+        } finally { state.applying = false; }
+        restorable[0]?.entry.field.focus();
+      });
+      drop.addEventListener('click', () => {
+        bar.remove();
+        void ask({ action: 'forgetContext', encId, scope: ctx.scope });
+        restorable[0]?.entry.field.focus();
+      });
+      bar.append(said, take, drop);
+      const heading = paper.querySelector(':scope > .MuiDivider-root') || paper.firstElementChild;
+      heading?.after(bar);
+    });
+  }
+  function leaveContextDialogs() {
+    for (const [paper, state] of openContexts) {
+      if (paper.isConnected) continue;
+      flushContextState(state);
+      openContexts.delete(paper);
+    }
+  }
+
+  // Inline Resumen entry drafts (Observaciones de entrega de turno & Alertas / Visitas; DEC-079).
+  const inlineStates = new Map();
+  function inlineFieldOf(section) {
+    if (!section) return null;
+    const fields = [...section.querySelectorAll('textarea:not([aria-hidden="true"]),input:not([type]),input[type="text"]')]
+      .filter(el => !el.disabled && !el.readOnly && !el.closest('dialog,[role="dialog"],[aria-hidden="true"],[hidden]'));
+    return fields.length === 1 ? fields[0] : null;
+  }
+  function inlineEntryOf(target) {
+    if (!target?.matches?.('textarea,input:not([type]),input[type="text"]') || target.closest('dialog,[role="dialog"]')) return null;
+    for (const spec of INLINE_SECTIONS) {
+      const section = target.closest('#' + spec.id);
+      if (section && inlineFieldOf(section) === target) return { ...spec, section, field: target };
+    }
+    return null;
+  }
+  function flushInlineState(state) {
+    if (!state) return;
+    if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    if (!state.hasDirty) return;
+    const text = state.text;
+    state.hasDirty = false;
+    if (!viewOn() || !state.encId) return;
+    if (!text.trim() || (state.scope === 'alert' && IGNORED_ALERT_VALUE.test(text.trim()))) {
+      void ask({ action: 'forgetContext', encId: state.encId, scope: state.scope });
+    } else {
+      void ask({ action: 'keepContext', encId: state.encId, scope: state.scope, text });
+    }
+  }
+  function removeInlineOffers() {
+    for (const bar of document.querySelectorAll('.hhr-draft-offer[data-hhr-inline-draft]')) bar.remove();
+  }
+  function scanInline() {
+    if (!viewOn()) {
+      removeInlineOffers();
+      for (const state of inlineStates.values()) clearTimeout(state.timer);
+      inlineStates.clear();
+      return;
+    }
+    const encId = encIdOf();
+    if (!encId) return;
+    for (const spec of INLINE_SECTIONS) {
+      const section = document.getElementById(spec.id);
+      const field = inlineFieldOf(section);
+      const prev = inlineStates.get(spec.scope);
+      if (!section || !field) {
+        if (prev) { flushInlineState(prev); inlineStates.delete(spec.scope); }
+        continue;
+      }
+      if (prev && prev.encId === encId && prev.field === field && prev.checked) continue;
+      if (prev && (prev.encId !== encId || prev.field !== field)) flushInlineState(prev);
+      const state = { encId, scope: spec.scope, name: spec.name, section, field, text: field.value, hasDirty: false, timer: 0, checked: false };
+      inlineStates.set(spec.scope, state);
+      ask({ action: 'contextDraft', encId, scope: spec.scope }).then(answer => {
+        if (!answer || !viewOn() || !field.isConnected || encIdOf() !== encId || inlineStates.get(spec.scope) !== state) return;
+        state.checked = true;
+        const saved = answer?.draft?.fields?.main;
+        const savedText = typeof saved === 'string' ? saved : String(saved?.text || '');
+        if (!savedText.trim() || field.value.trim()) return;
+        if (spec.scope === 'alert' && IGNORED_ALERT_VALUE.test(savedText.trim())) return;
+        section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${spec.scope}"]`)?.remove();
+        const bar = document.createElement('div');
+        bar.className = 'hhr-draft-offer';
+        bar.dataset.hhrInlineDraft = spec.scope;
+        bar.setAttribute('role', 'region');
+        bar.setAttribute('aria-label', `Borrador local de ${spec.name}`);
+        const said = document.createElement('span');
+        said.textContent = `Borrador sin guardar, ${ago(answer.draft.at)}.`;
+        const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
+        const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
+        take.addEventListener('click', () => {
+          bar.remove();
+          const opener = section.querySelector('[data-hhr-entry-open]');
+          if (opener && field.closest('[data-hhr-entry-folded]')) opener.click();
+          write(field, savedText);
+          field.focus();
+        });
+        drop.addEventListener('click', () => {
+          bar.remove();
+          void ask({ action: 'forgetContext', encId, scope: spec.scope });
+        });
+        bar.append(said, take, drop);
+        const host = section.querySelector(':scope > .MuiCard-root > .MuiCardContent-root') ||
+          section.querySelector('.MuiCardContent-root') || section;
+        host.append(bar);
+      });
+    }
   }
 
   let dischargeState = null;
@@ -274,11 +459,39 @@
     });
   }
 
-  const scan = () => { for (const paper of document.querySelectorAll('.MuiDialog-paper')) watch(paper); leave(); scanDischarge(); };
+  const scan = () => {
+    for (const paper of document.querySelectorAll('.MuiDialog-paper')) { watch(paper); watchContextDialog(paper); }
+    leave();
+    leaveContextDialogs();
+    scanDischarge();
+    scanInline();
+  };
   let frames = 0;
   // A window is added to the end of the body and its field a moment later: a few frames are looked at.
   const tick = () => { scan(); if (--frames > 0) requestAnimationFrame(tick); };
   const soon = () => { if (frames) return; frames = 20; requestAnimationFrame(tick); };
+  function clearContextDialog(paper) {
+    const ctxState = paper && openContexts.get(paper);
+    if (!ctxState || ctxState.encId !== encIdOf() || !viewOn()) return;
+    if (ctxState.timer) { clearTimeout(ctxState.timer); ctxState.timer = 0; }
+    ctxState.dirty.clear();
+    paper.querySelector('.hhr-draft-offer[data-hhr-context-draft]')?.remove();
+    void ask({ action: 'forgetContext', encId: ctxState.encId, scope: ctxState.scope });
+  }
+  function clearInlineSection(section) {
+    if (!section || !viewOn()) return;
+    const spec = INLINE_SECTIONS.find(item => item.id === section.id);
+    if (!spec) return;
+    const state = inlineStates.get(spec.scope);
+    if (state) {
+      if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+      state.hasDirty = false;
+      state.text = '';
+    }
+    section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${spec.scope}"]`)?.remove();
+    const encId = state?.encId || encIdOf();
+    if (encId) void ask({ action: 'forgetContext', encId, scope: spec.scope });
+  }
   document.addEventListener('input', event => {
     const target = event.target;
     if (viewOn() && target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(target)) {
@@ -300,7 +513,34 @@
         }
       }
     }
+    const inline = viewOn() && target?.dataset?.hhrDraftApplying !== '1' ? inlineEntryOf(target) : null;
+    if (inline) {
+      const encId = encIdOf();
+      if (encId) {
+        let state = inlineStates.get(inline.scope);
+        if (!state || state.encId !== encId || state.field !== target) {
+          state = { encId, scope: inline.scope, name: inline.name, section: inline.section, field: target, text: '', hasDirty: false, timer: 0 };
+          inlineStates.set(inline.scope, state);
+        }
+        inline.section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${inline.scope}"]`)?.remove();
+        state.text = target.value;
+        state.hasDirty = true;
+        clearTimeout(state.timer);
+        state.timer = setTimeout(() => flushInlineState(state), DISCHARGE_KEEP_MS);
+      }
+    }
     const paper = target.closest?.('.MuiDialog-paper');
+    const ctxState = viewOn() && target?.dataset?.hhrDraftApplying !== '1' && paper ? openContexts.get(paper) : null;
+    if (ctxState && !ctxState.applying && isDialogTextField(target, paper)) {
+      const entry = collectEntries(paper, ctxState.scope, field => isDialogTextField(field, paper), ctxState.name)
+        .find(item => item.field === target);
+      if (entry) {
+        paper.querySelector('.hhr-draft-offer[data-hhr-context-draft]')?.remove();
+        ctxState.dirty.set(entry.key, { step: entry.step, label: entry.label, text: target.value });
+        clearTimeout(ctxState.timer);
+        ctxState.timer = setTimeout(() => flushContextState(ctxState), DISCHARGE_KEEP_MS);
+      }
+    }
     const state = paper && open.get(paper);
     if (!state || target !== fieldOf(paper)) return;
     paper.querySelector('.hhr-draft-offer')?.remove();
@@ -319,19 +559,33 @@
       }
       flushDischarge();
     }
+    const inline = viewOn() && event.target?.dataset?.hhrDraftApplying !== '1' ? inlineEntryOf(event.target) : null;
+    if (inline) {
+      const state = inlineStates.get(inline.scope);
+      if (state) { state.text = event.target.value; state.hasDirty = true; flushInlineState(state); }
+    }
+    const paper = event.target?.closest?.('.MuiDialog-paper');
+    const ctxState = paper && openContexts.get(paper);
+    if (ctxState && !ctxState.applying && isDialogTextField(event.target, paper)) flushContextState(ctxState);
   }, true);
   document.addEventListener('focusout', event => {
     if (isDischargeField(event.target)) flushDischarge();
+    const inline = inlineEntryOf(event.target);
+    if (inline) flushInlineState(inlineStates.get(inline.scope));
+    const paper = event.target?.closest?.('.MuiDialog-paper');
+    if (paper && openContexts.has(paper)) flushContextState(openContexts.get(paper));
   }, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flushDischarge(); });
-  for (const type of ['pagehide', 'beforeunload']) window.addEventListener(type, flushDischarge);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { flushDischarge(); flushAllContexts(); } });
+  for (const type of ['pagehide', 'beforeunload']) window.addEventListener(type, () => { flushDischarge(); flushAllContexts(); });
   for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
     window.addEventListener(type, () => {
       flushDischarge();
+      flushAllContexts();
       if (dischargeState && dischargeState.encId !== encIdOf()) dischargeState.checkedKey = '';
     });
   }
   function submit(paper) {
+    clearContextDialog(paper);
     const state = open.get(paper);
     if (!state || state.encId !== encIdOf() || !viewOn()) return;
     clearTimeout(state.timer);
@@ -340,7 +594,12 @@
     const draft = keep(state, fieldOf(paper)?.value || '');
     if (draft) globalThis.HhrFichaDialogs?.stageDraft?.(draft);
   }
-  document.addEventListener('submit', event => submit(event.target.closest?.(select.dialogPaper)), true);
+  document.addEventListener('submit', event => {
+    const paper = event.target.closest?.(select.dialogPaper);
+    if (paper) submit(paper);
+    const inlineSec = event.target.closest?.('#alertEntrySection,#shiftChangeEntrySection');
+    if (inlineSec) clearInlineSection(inlineSec);
+  }, true);
   document.addEventListener('click', event => {
     const button = event.target.closest?.('button');
     if (!button) return;
@@ -348,6 +607,10 @@
     if (paper && viewOn() && DISCHARGE_CONFIRM.test(words(button)) &&
         DISCHARGE_DIALOG_CLEAR.test(words(paper.querySelector(select.dialogTitle)) + ' ' + words(paper.querySelector('.MuiDialogContent-root')))) {
       forgetDischarge();
+    }
+    if (!paper && SAVE.test(words(button))) {
+      const inlineSec = button.closest('#alertEntrySection,#shiftChangeEntrySection');
+      if (inlineSec && !button.disabled) clearInlineSection(inlineSec);
     }
     if ((button.form && button.type === 'submit') || !SAVE.test(words(button))) return;
     submit(paper);
@@ -359,7 +622,7 @@
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
   globalThis.HhrFichaDrafts = Object.freeze({
-    scan, scanDischarge, flushDischarge, ago, finish,
+    scan, scanDischarge, scanInline, flushDischarge, flushAllContexts, ago, finish,
     stagedFor: encId => staged?.encId === encId && staged.path === location.pathname ? staged : null,
     staged: (draft, event) => { if (draft.encId === encIdOf()) staged = { ...draft, event, path: location.pathname }; },
   });

@@ -21,6 +21,43 @@
       &[aria-disabled="true"] { opacity:.35; cursor:default; }
     }
   }
+  /* Compact unsigned-changes indicator and 1-step patient-switch guard (DEC-079). */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round-pending] {
+    display:inline-flex; align-items:center; gap:5px; flex:0 0 auto;
+    box-sizing:border-box; block-size:22px; margin:0 0 0 2px; padding:0 8px;
+    border:1px solid rgb(255 255 255 / 72%); border-radius:999px;
+    background:#fff4e0; color:#704200; cursor:pointer; white-space:nowrap;
+    font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, 11px)/1 var(--hhr-ficha-sans, system-ui, sans-serif);
+    &::before { content:''; inline-size:6px; block-size:6px; border-radius:50%; background:var(--hhr-ficha-flag, #b5793f); }
+    &:hover { background:#fff; }
+    &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+  }
+  [data-hhr-pending-guard] {
+    position:fixed; z-index:2147483100; inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
+    box-sizing:border-box; inline-size:min(340px, calc(100vw - 16px));
+    display:flex; flex-direction:column; gap:6px; padding:12px 14px;
+    border:1px solid var(--hhr-ficha-line, #dce5e2); border-inline-start:3px solid var(--hhr-ficha-flag, #b5793f);
+    border-radius:var(--hhr-ficha-radius, 8px);
+    background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-ink, #212121);
+    box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+    font:400 var(--hhr-ficha-text-body, 13px)/1.4 var(--hhr-ficha-sans, system-ui, sans-serif);
+    .hhr-guard-title { font-size:var(--hhr-ficha-text-body, 13px); font-weight:var(--hhr-ficha-weight-strong, 600); color:var(--hhr-ficha-ink, #212121); }
+    .hhr-guard-body { margin:0; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, 12px); line-height:1.45; }
+    .hhr-guard-actions { display:flex; justify-content:flex-end; gap:8px; margin-block-start:4px; }
+    button {
+      box-sizing:border-box; min-block-size:28px; padding:0 10px; border-radius:var(--hhr-ficha-button-radius, 6px); cursor:pointer;
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, 12px)/1 var(--hhr-ficha-sans, system-ui, sans-serif);
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
+    }
+    .hhr-guard-primary {
+      border:1px solid var(--hhr-ficha-action, #285f59); background:var(--hhr-ficha-action, #285f59); color:#fff;
+      &:hover { background:#1f4d48; }
+    }
+    .hhr-guard-leave {
+      border:1px solid transparent; background:transparent; color:var(--hhr-ficha-alarm, #c62828);
+      &:hover { background:color-mix(in srgb, var(--hhr-ficha-alarm, #c62828) 8%, transparent); }
+    }
+  }
   [data-hhr-patient-switcher] {
     position:fixed; z-index:2147483100; inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
     box-sizing:border-box; inline-size:min(380px, calc(100vw - 16px)); max-block-size:min(70vh, 560px);

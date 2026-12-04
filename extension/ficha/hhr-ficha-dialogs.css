@@ -318,9 +318,9 @@
     }
     &.MuiDialogActions-root { padding-inline:var(--hhr-ficha-inset); }
   }
-  /* A draft kept on this computer (ficha/hhr-ficha-drafts.js): one line under the heading, its words and two actions
-     in words, the way of the summary. */
-  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper .hhr-draft-offer {
+  /* A draft kept on this computer (ficha/hhr-ficha-drafts.js): one line under the heading or inline form, its words
+     and two actions in words, the way of the summary (DEC-074, DEC-079). */
+  html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper, #alertEntrySection, #shiftChangeEntrySection) .hhr-draft-offer {
     display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px;
     margin:8px var(--hhr-ficha-inset) 0; padding:6px 10px; border-radius:var(--hhr-ficha-radius);
     background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
@@ -332,6 +332,10 @@
       &:hover { background:var(--hhr-ficha-action-hover); text-decoration-color:currentColor; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
+  }
+  html[data-hhr-ficha-theme="compact"] :is(#alertEntrySection, #shiftChangeEntrySection) .hhr-draft-offer {
+    margin:4px 0 2px; padding:5px 8px; gap:3px 8px;
+    > span { flex:1 1 8rem; }
   }
   /* A confirmation that deletes or discards says it in red; the way back keeps the focus (DEC-078). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) .MuiDialog-paper [data-hhr-confirm="danger"] {

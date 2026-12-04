@@ -25,6 +25,7 @@
   const ANY_PAGE = new Set(['due', 'done', 'later', 'folds', 'fold']);
   const SECTION = /^[a-zA-Z]{3,48}EntrySection$/;
   const PRINT = /^[0-9a-z]{6,16}$/;
+  const CONTEXT_SCOPE = /^(?:amend|referral|surgery|handoff|alert)$/;
   const userError = message => Object.assign(new Error(message), { user: true });
 
   function create({ chrome, resolveSession, authorize = async () => false, crypto = root.crypto, now = () => Date.now() } = {}) {
@@ -47,6 +48,7 @@
       entry.visits = keep(entry.visits, VISIT_MS, MAX_VISITS);
       entry.drafts = keep(entry.drafts, DRAFT_MS, MAX_DRAFTS);
       entry.dischargeDrafts = keep(entry.dischargeDrafts, DRAFT_MS, MAX_DRAFTS);
+      entry.contextDrafts = keep(entry.contextDrafts, DRAFT_MS, MAX_DRAFTS);
       entry.reminders = Object.fromEntries(Object.entries(entry.reminders || {}).filter(([, item]) => at - item.at < REMINDER_MS)
         .sort((a, b) => a[1].at - b[1].at).slice(0, MAX_REMINDERS));
       return entry;
@@ -126,6 +128,36 @@
           delete entry.dischargeDrafts[encId];
           return {};
         });
+        // Scoped local drafts for Enmendar, Interconsulta, Quirúrgica, Entrega de turno and Alertas (DEC-079).
+        case 'contextDraft': {
+          const scope = String(message.scope || '');
+          if (!CONTEXT_SCOPE.test(scope)) throw userError('Ámbito de borrador desconocido.');
+          const bucketKey = encId + '::' + scope;
+          return change(person, entry => ({ draft: entry.contextDrafts[bucketKey] || null }));
+        }
+        case 'keepContext': {
+          const scope = String(message.scope || '');
+          if (!CONTEXT_SCOPE.test(scope)) throw userError('Ámbito de borrador desconocido.');
+          const bucketKey = encId + '::' + scope;
+          return change(person, (entry, at) => {
+            const incoming = message.fields !== undefined
+              ? message.fields
+              : { main: { text: String(message.text || '') } };
+            const fields = mergeDischargeFields(entry.contextDrafts[bucketKey]?.fields, incoming);
+            if (Object.keys(fields).length) entry.contextDrafts[bucketKey] = { at, fields };
+            else delete entry.contextDrafts[bucketKey];
+            return {};
+          });
+        }
+        case 'forgetContext': {
+          const scope = String(message.scope || '');
+          if (!CONTEXT_SCOPE.test(scope)) throw userError('Ámbito de borrador desconocido.');
+          const bucketKey = encId + '::' + scope;
+          return change(person, entry => {
+            delete entry.contextDrafts[bucketKey];
+            return {};
+          });
+        }
         case 'remind': return change(person, (entry, at) => {
           const text = String(message.text || '').replace(/\s+/g, ' ').trim().slice(0, 200), when = Number(message.at);
           if (!text || !Number.isFinite(when) || when < at - 60000 || when > at + REMINDER_AHEAD_MS) throw userError('Escribe qué recordar y cuándo.');
