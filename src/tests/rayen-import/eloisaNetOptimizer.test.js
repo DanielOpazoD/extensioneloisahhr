@@ -340,4 +340,87 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     await opt.fetch(url, { headers });
     expect(nativeFetch).toHaveBeenCalledTimes(3);
   });
+
+  it('inyecta preconnect/dns-prefetch al backend una sola vez, fusiona defaults de /api/auth/session y siembra warm-up en recarga (DEC-083)', async () => {
+    document.head.querySelectorAll('link[data-hhr-preconnect="back"]').forEach(el => el.remove());
+    expect(optimizerApi.ensureBackendPreconnect(document)).toBe(true);
+    expect(optimizerApi.ensureBackendPreconnect(document)).toBe(false);
+    const links = [...document.head.querySelectorAll('link[data-hhr-preconnect="back"]')];
+    expect(links.map(l => l.rel)).toEqual(['preconnect', 'dns-prefetch']);
+    expect(links[0].href).toBe(`${BACK}/`);
+    expect(links[0].crossOrigin).toBe('anonymous');
+
+    const gate = deferred();
+    const calls = [];
+    const nativeFetch = vi.fn(url => {
+      calls.push(String(url));
+      if (String(url).includes('/api/auth/session')) return gate.promise;
+      return Promise.resolve(jsonResponse({ warmed: true, url: String(url) }));
+    });
+    const events = [];
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+    opt.onRequestEvent(ev => events.push(ev));
+
+    // Pasivo de inject-fichamedico (Accept + same-origin) y NextAuth (defaults) se fusionan en 1 solo RTT.
+    const p1 = opt.fetch('/api/auth/session', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const p2 = opt.fetch('/api/auth/session');
+    expect(nativeFetch).toHaveBeenCalledTimes(1);
+    expect(opt.stats().coalesced).toBe(1);
+
+    gate.resolve(jsonResponse({
+      ok: true,
+      session: {
+        token: 'HSP tok-reload-1',
+        facilityId: 10,
+        healthCarePractitionerId: 20,
+        healthCarePractitionerRoleId: 2,
+        fullName: 'Profesional Sintético',
+        user: '11111111-1',
+      },
+    }));
+    await Promise.all([p1, p2]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Emite solo IDs numéricos y alcance hasheado, nunca el token ni nombre/RUN.
+    const sessionEv = events.find(e => e.phase === 'session');
+    expect(sessionEv).toMatchObject({ phase: 'session', facId: '10', hcpId: '20', roleId: '2' });
+    expect(JSON.stringify(sessionEv)).not.toContain('tok-reload-1');
+    expect(JSON.stringify(sessionEv)).not.toContain('Profesional');
+    expect(opt.authScope()).toMatch(/^s[0-9a-z]+$/);
+
+    // Ya puede precalentar backend ANTES de la primera consulta de Eloísa y empatar con Accept omitido.
+    const warmUrl = `${BACK}/api/encounter/dischargeStatus/555`;
+    expect(opt.warm(warmUrl, { tag: '555' })).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const beforeHit = nativeFetch.mock.calls.length;
+    const hitRes = await opt.fetch(warmUrl, { headers: { Authorization: 'HSP tok-reload-1' } });
+    expect(nativeFetch).toHaveBeenCalledTimes(beforeHit);
+    expect(await hitRes.json()).toMatchObject({ warmed: true, url: warmUrl });
+    expect(opt.stats().warmedHits).toBe(1);
+  });
+
+  it('nunca cachea ni siembra warm-up con una sesión vencida en /api/auth/session (DEC-083)', async () => {
+    const nowMs = Date.parse('2026-12-04T12:00:00Z');
+    const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({
+      ok: true,
+      session: {
+        token: 'HSP tok-expired',
+        facilityId: 10,
+        expirationDate: '2026-12-04T11:00:00Z',
+      },
+    })));
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      now: () => nowMs,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+    await opt.fetch('/api/auth/session');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(opt.warm(`${BACK}/api/encounter/dischargeStatus/555`, { tag: '555' })).toBe(false);
+    await opt.fetch('/api/auth/session');
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+  });
 });

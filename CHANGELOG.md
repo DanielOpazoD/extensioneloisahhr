@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.377
+
+- **Preconexión al backend, fusión del arranque de sesión y siembra de precalentamiento tras recargas** (`salud/hhr-eloisa-net-optimizer-main.js`, `fichamedico/inject-fichamedico.js`, `DEC-083`):
+  - Inyecta `<link rel="preconnect" crossorigin>` y `dns-prefetch` hacia `fichamedicoback.rayensalud.cl` en `document_start` (desactivado en **«Eloísa original»**), adelantando el handshake TCP/TLS tanto al iniciar sesión como al recargar.
+  - Normaliza las claves de `Accept` JSON y `credentials` por defecto (`same-origin`) para fusionar en un único RTT el sondeo pasivo de arranque de `inject-fichamedico.js` con `/api/auth/session` de NextAuth, mantiene `cache: 'no-store'` obligatorio en lecturas autoritativas de estado, captura y escritura, y silencia sondeos pasivos en `/auth/*` con enfriamiento de 8 s en `/dashboard/*`.
+  - Siembra en memoria `lastBackRequest` y emite un evento no-PHI (`facId`, `hcpId`, `roleId`, alcance hasheado) desde `/api/auth/session` vigente para habilitar el precalentamiento inmediato tras recargas en frío.
+
 ## 0.48.376
 
 - **Rendimiento del estado único de carga: observador agrupado por cuadro, sin clonación profunda ni reflujos forzados** (`ficha/hhr-ficha-loading-stage.js`, `DEC-082`):
