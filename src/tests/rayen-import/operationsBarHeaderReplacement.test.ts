@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import '../../../extension/salud/hhr-connection-labels.js';
+import '../../../extension/salud/hhr-connection-presentation.js';
+import '../../../extension/centro/hhr-ui.js';
+import '../../../extension/centro/hhr-operations-bar-runtime.js';
+
+const mountNativeAppBar = ({ withMenu = true, withAddAccount = true } = {}) => {
+  const header = document.createElement('header');
+  header.className = 'MuiAppBar-root';
+  header.id = 'menu-app-bar-element';
+  header.innerHTML = `
+    <div class="MuiToolbar-root">
+      <div class="MuiStack-root fx-right-cluster">
+        <button type="button" aria-label="add an alarm">Bell</button>
+        <button type="button" class="MuiButton-root MuiButton-contained" aria-controls="menu-appbar" aria-haspopup="true">
+          <div class="MuiAvatar-root">A</div>
+          <div class="MuiStack-root">
+            <span class="MuiTypography-root MuiTypography-caption">Ana Pérez Soto</span>
+            <span class="MuiTypography-root MuiTypography-caption">Médico</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  `;
+  document.body.append(header);
+  const actions = { addAccount: 0, logout: 0 };
+  const mountMenu = () => {
+    document.getElementById('menu-appbar')?.remove();
+    const menu = document.createElement('div');
+    menu.id = 'menu-appbar';
+    menu.className = 'MuiPopover-root MuiMenu-root MuiModal-root MuiModal-hidden';
+    menu.innerHTML = `
+      <div class="MuiPaper-root MuiPopover-paper MuiMenu-paper">
+        <ul class="MuiMenu-list" role="menu">
+          <div class="MuiBox-root">
+            <p>Ana Pérez Soto</p>
+            <p>Médico</p>
+            <p>Hospital Hanga Roa (Isla De Pascua)</p>
+          </div>
+          <hr class="MuiDivider-root">
+          <div class="MuiBox-root">
+            ${withAddAccount ? `
+              <li role="menuitem">
+                <svg data-testid="PersonAddRoundedIcon"></svg>
+                <p>Añadir cuenta</p>
+              </li>
+            ` : ''}
+            <li role="menuitem">
+              <svg data-testid="LogoutRoundedIcon"></svg>
+              <p>Cerrar sesión</p>
+            </li>
+          </div>
+        </ul>
+      </div>
+    `;
+    const items = menu.querySelectorAll('[role="menuitem"]');
+    if (withAddAccount) {
+      items[0].addEventListener('click', () => { actions.addAccount += 1; });
+      items[1].addEventListener('click', () => { actions.logout += 1; });
+    } else {
+      items[0].addEventListener('click', () => { actions.logout += 1; });
+    }
+    document.body.append(menu);
+    return menu;
+  };
+  if (withMenu) mountMenu();
+  const trigger = header.querySelector<HTMLButtonElement>('button[aria-controls="menu-appbar"]')!;
+  if (!withMenu) {
+    trigger.addEventListener('click', () => {
+      if (!document.getElementById('menu-appbar')) mountMenu();
+    });
+  }
+  return { header, trigger, slot: header.querySelector('.fx-right-cluster')!, actions };
+};
+
+const createRuntime = ({
+  headerEnabled = () => true,
+  openCenterModule = vi.fn(),
+  onAccountActionError = vi.fn(),
+} = {}) => {
+  const g = globalThis as Record<string, any>;
+  const uiLifecycle = {
+    takeBar: (id: string) => document.getElementById(id),
+    markBar: () => {},
+  };
+  const report = {
+    fichaMedico: { status: 'ready', identity: { fullName: 'Ana Pérez Soto', role: 'Médico' } },
+    gestionCamas: { status: 'ready', remainingSeconds: 1800 },
+  };
+  const refreshOperationsConnectionBadge = vi.fn((bar: HTMLElement) => {
+    g.HhrConnectionPresentation.renderBadgeReport(bar, report, {
+      connectionInitials: g.HhrConnectionLabels.initials,
+      connectionTimeLabel: g.HhrConnectionLabels.timeLabel,
+    });
+    return Promise.resolve(report);
+  });
+  const runtime = g.HhrOperationsBarRuntime.create({
+    documentRef: document,
+    windowRef: window,
+    chromeApi: { runtime: { getURL: (file: string) => `chrome-extension://test/${file}` } },
+    ui: g.HhrUI,
+    uiLifecycle,
+    runtimeMessages: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' },
+    sendMessage: vi.fn(async () => ({ available: false })),
+    openCenterModule,
+    refreshOperationsConnectionBadge,
+    getLatestHealthPushReport: () => report,
+    isHeaderReplacementEnabled: headerEnabled,
+    shortName: g.HhrConnectionLabels.shortName,
+    initials: g.HhrConnectionLabels.initials,
+    onAccountActionError,
+  });
+  return { runtime, openCenterModule, onAccountActionError, refreshOperationsConnectionBadge };
+};
+
+describe('Header user bar replacement and native logout (DEC-076)', () => {
+  beforeEach(() => {
+    document.head.innerHTML = '';
+    document.body.innerHTML = '';
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    });
+  });
+
+  it('replaces Eloísa native account pill in header.MuiAppBar-root without removing React node (DEC-076)', async () => {
+    const { header, trigger, slot } = mountNativeAppBar();
+    const { runtime } = createRuntime();
+    const bar = runtime.ensureOperationsBar('141121');
+
+    expect(bar.parentElement).toBe(slot);
+    expect(bar.dataset.hhrOpsSlot).toBe('appbar');
+    expect(trigger.isConnected).toBe(true);
+    expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(true);
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
+    expect(slot.hasAttribute('data-hhr-ops-account-slot')).toBe(true);
+
+    const shadow = bar.shadowRoot!;
+    expect(shadow.querySelector('.session-name')?.textContent).toBe('Ana Pérez');
+    expect(shadow.querySelector('.hhr-ops-avatar')?.textContent).toBe('AS');
+    expect(shadow.querySelector<HTMLButtonElement>('.hhr-ops-logout')?.hidden).toBe(false);
+    expect(shadow.querySelector('.account-fullname')?.textContent).toBe('Ana Pérez Soto');
+    expect(shadow.querySelector('.account-role')?.textContent).toBe('Médico');
+    expect(shadow.querySelector('.account-facility')?.textContent).toBe('Hospital Hanga Roa (Isla De Pascua)');
+
+    runtime.dispose();
+    expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(false);
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(false);
+    expect(slot.hasAttribute('data-hhr-ops-account-slot')).toBe(false);
+  });
+
+  it('opens unified account menu for connections, settings, add account and native logout (DEC-076)', () => {
+    const { actions } = mountNativeAppBar();
+    const { runtime, openCenterModule } = createRuntime();
+    const bar = runtime.ensureOperationsBar('141121');
+    const shadow = bar.shadowRoot!;
+    const session = shadow.querySelector<HTMLButtonElement>('.hhr-ops-session')!;
+    const menu = shadow.querySelector<HTMLElement>('.account-menu')!;
+
+    expect(menu.hidden).toBe(true);
+    session.click();
+    expect(menu.hidden).toBe(false);
+    expect(session.getAttribute('aria-expanded')).toBe('true');
+
+    shadow.querySelector<HTMLButtonElement>('.hhr-account-connections')!.click();
+    expect(menu.hidden).toBe(true);
+    expect(openCenterModule).toHaveBeenCalledWith('connection', '141121', session);
+
+    session.click();
+    shadow.querySelector<HTMLButtonElement>('.hhr-account-settings')!.click();
+    expect(openCenterModule).toHaveBeenCalledWith('settings', '141121', session);
+
+    session.click();
+    shadow.querySelector<HTMLButtonElement>('.hhr-account-add')!.click();
+    expect(actions.addAccount).toBe(1);
+
+    session.click();
+    shadow.querySelector<HTMLButtonElement>('.hhr-account-logout')!.click();
+    expect(actions.logout).toBe(1);
+
+    runtime.dispose();
+  });
+
+  it('guards the direct logout icon with a quiet confirm popover before invoking native logout (DEC-076)', () => {
+    const { actions } = mountNativeAppBar();
+    const { runtime } = createRuntime();
+    const bar = runtime.ensureOperationsBar('141121');
+    const shadow = bar.shadowRoot!;
+    const logoutBtn = shadow.querySelector<HTMLButtonElement>('.hhr-ops-logout')!;
+    const confirm = shadow.querySelector<HTMLElement>('.logout-confirm')!;
+
+    logoutBtn.click();
+    expect(confirm.hidden).toBe(false);
+    expect(actions.logout).toBe(0);
+
+    shadow.querySelector<HTMLButtonElement>('.logout-cancel')!.click();
+    expect(confirm.hidden).toBe(true);
+    expect(actions.logout).toBe(0);
+
+    logoutBtn.click();
+    shadow.querySelector<HTMLButtonElement>('.logout-proceed')!.click();
+    expect(confirm.hidden).toBe(true);
+    expect(actions.logout).toBe(1);
+
+    runtime.dispose();
+  });
+
+  it('triggers lazy-mounted #menu-appbar cleanly and hides Añadir cuenta when absent (DEC-076)', () => {
+    const { actions } = mountNativeAppBar({ withMenu: false, withAddAccount: false });
+    const { runtime } = createRuntime();
+    const bar = runtime.ensureOperationsBar('141121');
+    const shadow = bar.shadowRoot!;
+
+    shadow.querySelector<HTMLButtonElement>('.hhr-ops-session')!.click();
+    shadow.querySelector<HTMLButtonElement>('.hhr-account-logout')!.click();
+    expect(actions.logout).toBe(1);
+
+    // Once #menu-appbar is mounted without «Añadir cuenta», opening the menu reflects that absence.
+    shadow.querySelector<HTMLButtonElement>('.hhr-ops-session')!.click();
+    expect(shadow.querySelector<HTMLButtonElement>('.hhr-account-add')?.hidden).toBe(true);
+
+    runtime.dispose();
+  });
+
+  it('restores Eloísa native account pill when switching to Eloísa original (DEC-076)', () => {
+    const { header, trigger } = mountNativeAppBar();
+    let enabled = true;
+    const { runtime, openCenterModule } = createRuntime({ headerEnabled: () => enabled });
+    const bar = runtime.ensureOperationsBar('141121');
+    const shadow = bar.shadowRoot!;
+
+    expect(bar.dataset.hhrOpsSlot).toBe('appbar');
+    expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(true);
+
+    enabled = false;
+    runtime.updateOperationsBarPosition(bar);
+
+    expect(bar.dataset.hhrOpsSlot).toBeUndefined();
+    expect(bar.parentElement).toBe(document.body);
+    expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(false);
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(false);
+    expect(shadow.querySelector<HTMLButtonElement>('.hhr-ops-logout')?.hidden).toBe(true);
+
+    // In fallback mode, clicking session directly opens Conexiones as before.
+    shadow.querySelector<HTMLButtonElement>('.hhr-ops-session')!.click();
+    expect(openCenterModule).toHaveBeenCalledWith('connection', '141121', shadow.querySelector('.hhr-ops-session'));
+
+    runtime.dispose();
+  });
+});

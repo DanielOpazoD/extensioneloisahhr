@@ -7,7 +7,13 @@ import vm from "node:vm";
 import { chromium } from "playwright";
 import { unzipSync } from "fflate";
 import { packageRayenExtension } from "./package-extension.mjs";
-import { verifyCompactOperationsBar, verifyDockedPanel, verifyLabWorkspace, verifyReleaseNotice } from "./smoke-center-workspace.mjs";
+import {
+  verifyCompactOperationsBar,
+  verifyDockedPanel,
+  verifyHeaderAccountReplacement,
+  verifyLabWorkspace,
+  verifyReleaseNotice,
+} from "./smoke-center-workspace.mjs";
 import { verifyHistoryNavigation, verifyLabActionLayout, verifyPrescriptionFormats } from "./smoke-extension-visual.mjs";
 import { verifyNativeFicha } from "./smoke-native-ficha.mjs";
 import { verifyClinicalChecklists } from "./smoke-clinical-checklists.mjs";
@@ -661,6 +667,7 @@ try {
   });
 
   await verifyCompactOperationsBar(page);
+  await verifyHeaderAccountReplacement(page);
   await verifyHistoryNavigation(page);
   phase("ficha nativa");
   await verifyNativeFicha(page, serviceWorker);

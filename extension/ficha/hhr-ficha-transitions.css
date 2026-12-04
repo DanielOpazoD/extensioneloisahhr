@@ -14,7 +14,7 @@
   html[data-hhr-ficha-switching] {
     #menu-app-bar-element { view-transition-name:hhr-ficha-bar; }
     main > .MuiAppBar-root { view-transition-name:hhr-ficha-tabs; }
-    #hhr-clinical-operations-bar { view-transition-name:hhr-ficha-ops; }
+    #hhr-clinical-operations-bar:not([data-hhr-ops-slot="appbar"]) { view-transition-name:hhr-ficha-ops; }
   }
   ::view-transition-group(hhr-ficha-bar), ::view-transition-group(hhr-ficha-tabs), ::view-transition-group(hhr-ficha-ops) { animation:none; }
   ::view-transition-old(hhr-ficha-bar), ::view-transition-old(hhr-ficha-tabs), ::view-transition-old(hhr-ficha-ops) { display:none; }

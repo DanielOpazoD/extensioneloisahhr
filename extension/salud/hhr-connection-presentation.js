@@ -67,31 +67,59 @@
     const ficha = report.fichaMedico || {};
     const camas = report.gestionCamas || {};
     const identity = ficha.identity || {};
-    const name = identity.fullName || 'Sesión HHR';
+    const appBarSlot = bar.dataset.hhrOpsSlot === 'appbar';
+    if (identity.fullName) bar.dataset.hhrHealthAccountName = identity.fullName;
+    else delete bar.dataset.hhrHealthAccountName;
+    const fullName = appBarSlot
+      ? bar.dataset.hhrNativeAccountName || identity.fullName || 'Sesión HHR'
+      : identity.fullName || 'Sesión HHR';
+    const displayName = appBarSlot
+      ? globalThis.HhrConnectionLabels?.shortName?.(fullName) || fullName
+      : fullName;
     const state = ficha.status !== 'ready'
       ? 'is-offline'
       : camas.status === 'ready' ? 'is-ready' : 'is-degraded';
     button.classList.remove('is-ready', 'is-degraded', 'is-offline');
     button.classList.add(state);
-    button.querySelector('.hhr-ops-avatar').textContent = connectionInitials(name);
+    button.querySelector('.hhr-ops-avatar').textContent = connectionInitials(fullName);
     const sessionName = button.querySelector('.session-name');
-    if (sessionName) sessionName.textContent = name;
+    if (sessionName) sessionName.textContent = displayName;
     const details = [
       ficha.status === 'ready' ? 'Ficha Médico conectada' : 'Ficha Médico no conectada',
       camas.status === 'ready'
         ? 'Gestión de Camas · ' + connectionTimeLabel(camas)
         : 'Gestión de Camas no conectada',
     ];
-    button.setAttribute('aria-label', ['Abrir conexiones', name, ...details].join(' · '));
+    const prefix = appBarSlot ? 'Cuenta y conexiones' : 'Abrir conexiones';
+    button.setAttribute('aria-label', [prefix, fullName, ...details].join(' · '));
+    const connDot = part('.hhr-account-conn-dot');
+    if (connDot) {
+      connDot.classList.remove('is-ready', 'is-degraded', 'is-offline');
+      connDot.classList.add(state);
+    }
+    const connStatus = part('.hhr-account-conn-status');
+    if (connStatus) connStatus.textContent = capabilities(report).summary;
+    const menuFullName = part('.account-fullname');
+    if (menuFullName && !menuFullName.textContent.trim()) menuFullName.textContent = fullName;
     return report;
   };
   const renderBadgeUnavailable = (bar, transportFailed) => {
-    const button = bar.__hhrRoot?.querySelector('.hhr-ops-session');
+    const part = selector => bar.__hhrRoot?.querySelector(selector);
+    const button = part('.hhr-ops-session');
     if (!button) return null;
     button.classList.remove('is-ready', 'is-degraded');
     button.classList.add('is-offline');
+    const appBarSlot = bar.dataset.hhrOpsSlot === 'appbar';
     const label = transportFailed ? 'Extensión sin respuesta' : 'Estado no disponible';
-    button.setAttribute('aria-label', 'Abrir conexiones · ' + label);
+    const prefix = appBarSlot ? 'Cuenta y conexiones' : 'Abrir conexiones';
+    button.setAttribute('aria-label', prefix + ' · ' + label);
+    const connDot = part('.hhr-account-conn-dot');
+    if (connDot) {
+      connDot.classList.remove('is-ready', 'is-degraded');
+      connDot.classList.add('is-offline');
+    }
+    const connStatus = part('.hhr-account-conn-status');
+    if (connStatus) connStatus.textContent = label;
     return null;
   };
   const renderIndicatorUnavailable = (host, part) => {
