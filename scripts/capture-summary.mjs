@@ -1453,6 +1453,49 @@ async function verifyShapes(browser, assets, directory) {
     'Dispositivos invasivos comparte el eje de la primera columna de Fármacos (DEC-034): ' + JSON.stringify(careTables));
   await assertQuality(page, 'Resumen de la ficha de cuidados', assert);
   await assertPalette(page, 'Resumen de la ficha de cuidados', assert);
+  // DEC-078: Dispositivos invasivos marks recent/prolonged (>= 7 d) installation days and expiry badges, populated
+  // Alergias adopts the red marker + compact table rhythm, and .MuiOutlinedInput-root keeps one focus ring globally.
+  const dec078 = await page.evaluate(async () => {
+    const fmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const dayStr = delta => fmt.format(new Date(Date.now() - delta * 864e5)).replace(/\//g, '-');
+    const devRows = [...document.querySelectorAll('#invasiveDeviceEntrySection tbody tr')];
+    devRows[0].cells[2].querySelector('span').textContent = dayStr(9) + ' 08:30';
+    devRows[0].cells[3].querySelector('span').textContent = dayStr(0);
+    if (devRows[1]) {
+      devRows[1].cells[2].querySelector('span').textContent = dayStr(2) + ' 10:00';
+      devRows[1].cells[3].querySelector('span').textContent = dayStr(1);
+    }
+    const allergyBody = document.querySelector('#allergyEntrySection .MuiCardContent-root');
+    allergyBody.innerHTML = '<table><thead><tr><th>Alérgeno</th><th>Gravedad</th><th>Estado</th></tr></thead>' +
+      '<tbody><tr><td><span>Alérgeno prueba</span></td><td><span>Grave</span></td><td><span>Activa</span></td></tr></tbody></table>';
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const balanceToggle = document.querySelector('#inputOutputHydricBalanceEntry [data-hhr-balance-filter]');
+    if (balanceToggle?.getAttribute('aria-expanded') === 'false') balanceToggle.click();
+    const balanceInput = document.querySelector('#fixture-balance-from');
+    balanceInput.focus();
+    const prolonged = devRows[0].cells[2].querySelector('[data-hhr-device-days]');
+    const due = devRows[0].cells[3].querySelector('[data-hhr-device-expiry]');
+    const overdue = devRows[1]?.cells[3].querySelector('[data-hhr-device-expiry]');
+    const allergyCard = document.querySelector('#allergyEntrySection > .MuiCard-root');
+    const activeFlag = document.querySelector('#allergyEntrySection [data-hhr-allergy-flag="active"]');
+    const result = {
+      prolonged: [prolonged?.getAttribute('data-hhr-device-days'), prolonged?.getAttribute('data-hhr-device-age'),
+        prolonged ? getComputedStyle(prolonged, '::after').backgroundColor : ''],
+      expiry: [due?.getAttribute('data-hhr-device-expiry'), overdue?.getAttribute('data-hhr-device-expiry')],
+      allergy: [allergyCard?.hasAttribute('data-hhr-allergy-card'), activeFlag ? getComputedStyle(activeFlag).color : ''],
+      dailyFocus: [getComputedStyle(balanceInput).outlineStyle, getComputedStyle(balanceInput.closest('.MuiOutlinedInput-root')).borderTopColor],
+    };
+    balanceInput.blur();
+    if (balanceToggle?.getAttribute('aria-expanded') === 'true') balanceToggle.click();
+    return result;
+  });
+  assert.deepEqual(dec078, {
+    prolonged: ['9 d', 'prolonged', 'rgb(255, 244, 224)'],
+    expiry: ['due', 'overdue'],
+    allergy: [true, 'rgb(198, 40, 40)'],
+    dailyFocus: ['none', 'rgb(8, 107, 99)'],
+  }, 'Dispositivos invasivos (IAAS), Alergias pobladas y foco único global en OutlinedInput (DEC-078): ' + JSON.stringify(dec078));
   await page.screenshot({path:path.join(directory, '1440-ficha-de-cuidados.png')});
   await page.close();
   // The older shape of Fármacos, its card straight in its section, without the line of its validator.

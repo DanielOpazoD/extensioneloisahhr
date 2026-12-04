@@ -708,7 +708,11 @@
             if (whole && text === 'leer menos' && opened.has(button)) opened.set(button, null);
             const disclosureKind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
             label(button, 'data-hhr-note-disclosure', disclosureKind);
-            if (button.closest('#procedureEntrySection td') && !source(button, 'title')) {
+            if (button.closest(
+              '#procedureEntrySection td,#diagnosisTestEntrySection td,#procedureOrderEntrySection td,' +
+              '#referralRequestEntrySection td,#operationTheaterRequestEntrySection td,' +
+              '#invasiveDeviceEntrySection td,#allergyEntrySection td,#ramEntrySection td'
+            ) && !source(button, 'title')) {
               label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
             }
             const box = button.parentElement;

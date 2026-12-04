@@ -78,6 +78,14 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,[data-hhr-reading="care-orders"]) table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { text-align:center; }
+    td:nth-child(2) [data-hhr-state-control] {
+      display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
+    }
+    td:nth-child(2) [data-hhr-state-box] {
+      display:inline-flex; align-items:center; inline-size:fit-content;
+      margin-inline:16px 0; padding:0 19px 0 3px;
+    }
+    td:nth-child(2) .MuiSelect-select { text-align:center; }
   }
   /* The other tables with records read as Órdenes de atención (owner, 29-11-2026): states, dates and short values
      centered, and their headings on one line. Columns as Eloísa draws them (read on saved fichas, 29-11-2026):
@@ -100,9 +108,25 @@
   html[data-hhr-ficha-theme="compact"] #referralRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { text-align:center; }
     :is(th,td):nth-child(4) { white-space:nowrap; }
+    td:nth-child(3) [data-hhr-state-control] {
+      display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
+    }
+    td:nth-child(3) [data-hhr-state-box] {
+      display:inline-flex; align-items:center; inline-size:fit-content;
+      margin-inline:16px 0; padding:0 19px 0 3px;
+    }
+    td:nth-child(3) .MuiSelect-select { text-align:center; }
   }
   html[data-hhr-ficha-theme="compact"] #operationTheaterRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)) { text-align:center; white-space:nowrap; }
+    td:nth-child(2) [data-hhr-state-control] {
+      display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
+    }
+    td:nth-child(2) [data-hhr-state-box] {
+      display:inline-flex; align-items:center; inline-size:fit-content;
+      margin-inline:16px 0; padding:0 19px 0 3px;
+    }
+    td:nth-child(2) .MuiSelect-select { text-align:center; }
   }
 }
 

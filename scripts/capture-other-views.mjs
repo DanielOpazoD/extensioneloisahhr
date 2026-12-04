@@ -698,8 +698,8 @@ try {
     const [confirm, form] = look;
     assert.deepEqual([confirm.corner, confirm.title, confirm.text], ['8px', '15px/600', '13px'], 'Una confirmación de Eloísa se lee como el Resumen: ' + JSON.stringify(confirm));
     assert.ok(confirm.width <= 480, 'y no ocupa más que su pregunta: ' + confirm.width);
-    assert.deepEqual(confirm.buttons, ['lowercase | rgba(0, 0, 0, 0) | rgb(196, 216, 209) | rgb(40, 95, 89)', 'lowercase | rgba(0, 0, 0, 0) | rgba(0, 0, 0, 0) | rgb(74, 74, 74)'],
-      'Lo que pide lleva una línea; volver, solo sus palabras; ninguna en mayúsculas: ' + JSON.stringify(confirm.buttons));
+    assert.deepEqual(confirm.buttons, ['none | rgba(0, 0, 0, 0) | rgb(196, 216, 209) | rgb(40, 95, 89)', 'none | rgba(0, 0, 0, 0) | rgba(0, 0, 0, 0) | rgb(74, 74, 74)'],
+      'Lo que pide lleva una línea; volver, solo sus palabras; ninguna en mayúsculas (DEC-078): ' + JSON.stringify(confirm.buttons));
     // A form reads in the view's language (owner, 29-11-2026): its corner, its title, its buttons in words.
     assert.deepEqual([form.corner, form.title], ['8px', '15px/600'], 'Un formulario de Eloísa toma el lenguaje de la vista: ' + JSON.stringify(form));
     assert.deepEqual(form.buttons.map(button => button.split(' | ')[0]), ['none', 'none'], 'Sus botones, en palabras: ' + JSON.stringify(form.buttons));
@@ -812,6 +812,54 @@ try {
       picker: [true, '8px', 'rgb(40, 95, 89)'],
       toast: [true, '8px', 'rgb(49, 135, 124)'],
     }, 'Diálogos de detalle, menús, pickers y toasts globales comparten el estilo Compacto (DEC-066): ' + JSON.stringify(globalLook));
+    // DEC-078: Standalone /dashboard/care-plan-execute (html[data-hhr-care-owns-view] without ficha theme) keeps
+    // compact table/button/focus styles, and confirm dialogs normalize ALL-CAPS buttons to sentence case.
+    const standaloneCare = await page.evaluate(async () => {
+      for (const el of document.querySelectorAll('.MuiModal-root, .MuiPopper-root, .MuiSnackbar-root')) el.remove();
+      const savedTheme = document.documentElement.getAttribute('data-hhr-ficha-theme');
+      document.documentElement.removeAttribute('data-hhr-ficha-theme');
+      document.documentElement.setAttribute('data-hhr-care-owns-view', '');
+      const main = document.querySelector('main');
+      main.setAttribute('data-hhr-ficha-view', 'care-execution');
+      main.innerHTML = '<div class="MuiPaper-root"><form class="MuiStack-root" data-hhr-care-form>' +
+        '<h6>Filtros</h6><div class="MuiOutlinedInput-root"><input id="dec078-care-in" class="MuiInputBase-input MuiOutlinedInput-input">' +
+        '<fieldset class="MuiOutlinedInput-notchedOutline"></fieldset></div>' +
+        '<button type="button" class="MuiButton-root MuiButton-contained">Buscar</button></form></div>' +
+        '<div class="MuiCard-root"><div class="MuiCardContent-root"><table><thead><tr><th>Ubicación</th></tr></thead>' +
+        '<tbody><tr><td>H1C1</td></tr></tbody></table></div></div>';
+      document.body.insertAdjacentHTML('beforeend',
+        '<div class="MuiDialog-root MuiModal-root" id="dec078-confirm"><div class="MuiDialog-paper" role="dialog">' +
+        '<h2 class="MuiDialogTitle-root">¿Confirmar acción?</h2>' +
+        '<div class="MuiDialogActions-root"><button type="button" class="MuiButton-root">CANCELAR</button>' +
+        '<button type="button" class="MuiButton-root MuiButton-contained">CONTINUAR</button></div></div></div>');
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const input = document.getElementById('dec078-care-in');
+      input.focus();
+      const th = main.querySelector('th'), td = main.querySelector('td'), btn = main.querySelector('.MuiButton-root');
+      const outline = main.querySelector('.MuiOutlinedInput-notchedOutline');
+      const confirmBtns = [...document.querySelectorAll('#dec078-confirm .MuiButton-root')];
+      const result = {
+        thBg: getComputedStyle(th).backgroundColor,
+        tdPad: getComputedStyle(td).paddingTop,
+        btnBg: getComputedStyle(btn).backgroundColor,
+        inputOutline: getComputedStyle(input).outlineStyle,
+        focusColor: getComputedStyle(outline).borderTopColor,
+        confirmWords: confirmBtns.map(b => b.getAttribute('data-hhr-dialog-words')),
+      };
+      document.getElementById('dec078-confirm')?.remove();
+      document.documentElement.removeAttribute('data-hhr-care-owns-view');
+      if (savedTheme) document.documentElement.setAttribute('data-hhr-ficha-theme', savedTheme);
+      main.removeAttribute('data-hhr-ficha-view');
+      return result;
+    });
+    assert.deepEqual(standaloneCare, {
+      thBg: 'rgb(242, 246, 244)',
+      tdPad: '3px',
+      btnBg: 'rgba(0, 0, 0, 0)',
+      inputOutline: 'none',
+      focusColor: 'rgb(8, 107, 99)',
+      confirmWords: ['Cancelar', 'Continuar'],
+    }, 'Ejecución de cuidados independiente conserva Compacto y los diálogos de confirmación normalizan botones (DEC-078): ' + JSON.stringify(standaloneCare));
 
     // User account header pill and #menu-appbar popover across ficha and worklists (DEC-075).
     await page.addStyleTag({content: `

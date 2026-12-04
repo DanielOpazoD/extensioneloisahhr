@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.372
+
+- **Ejecución de cuidados corregida, foco único global, días de Dispositivos invasivos (IAAS) y armonización de barra verde, Alergias y confirmaciones** (`ficha/hhr-ficha-views.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-themes.css`, `DEC-078`):
+  - **Ejecución de cuidados (`/dashboard/care-plan-execute`)**: corrige el selector compuesto en `hhr-ficha-views.css` (`html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view])`) para que la vista independiente desde el menú lateral reciba íntegramente las reglas Compacto de filtros, tarjetas, botones y tablas.
+  - **Foco único global en `MuiOutlinedInput`**: elimina el doble borde de foco verde desde `hhr-ficha-controls.css` para todos los campos outlined en vistas compactas y Ejecución de cuidados, manteniendo un único anillo limpio en `.MuiOutlinedInput-notchedOutline`.
+  - **Chevron discreto y selector de «Estado» unificados**: extiende el chevron sin texto (`⌄`/`⌃`) y el centrado/ajuste del selector `<Select>` de «Estado» a **Solicitud de examen**, **Órdenes de atención**, **Interconsultas**, **Quirúrgica**, **Dispositivos invasivos** y **Alergias/RAM**.
+  - **Dispositivos invasivos (IAAS)**: muestra los días transcurridos desde la instalación en hora `Pacific/Easter` junto a la fecha (con resalte cálido `>= 7 d` análogo a los días de ATB), señala caducidad (`vence hoy` / `vencido`) y libera el ancho fijo de `300 px` en observaciones para eliminar desbordamiento horizontal.
+  - **Barra verde, Alergias/RAM pobladas y diálogos de confirmación**: armoniza las herramientas de la barra verde (`32×32`) y la insignia de **Aislamiento** (píldora cálida de `16 px` simétrica al contador de **Gestor documental**), da ritmo compacto con punto rojo discreto y píldoras activas/graves a las tablas pobladas de **Alergias / RAM**, y normaliza a tipo oración (`Cancelar`, `Continuar`) los botones en mayúsculas de diálogos de confirmación en ficha, listas y cuidados; todo revierte en **«Eloísa original»**.
+
 ## 0.48.371
 
 - **Pulido visual y compactación de Diagnóstico, Alertas/Visitas y Procedimientos en el Resumen** (`ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-tokens.css`, `DEC-077`):

@@ -74,17 +74,25 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
     outline:2px solid var(--hhr-ficha-alarm); outline-offset:2px;
   }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
-     icon keeps its place, unseen; its badge (the isolations) stays. */
+     icon keeps its place, unseen; its badge (the isolations) matches the compact pill of the document count (DEC-078). */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool] {
-    position:relative; inline-size:36px; block-size:36px; padding:0; border-radius:8px; color:#fff;
+    position:relative; inline-size:32px; block-size:32px; padding:0;
+    border:1px solid transparent; border-radius:var(--hhr-ficha-radius); color:#fff;
     > svg, > .MuiBadge-root > svg { opacity:0; }
     &::after {
-      content:''; position:absolute; inset:0; margin:auto; inline-size:20px; block-size:20px; pointer-events:none;
+      content:''; position:absolute; inset:0; margin:auto; inline-size:18px; block-size:18px; pointer-events:none;
       background:currentColor; mask:var(--hhr-bar-icon) center / contain no-repeat;
     }
-    &:hover { background:rgb(255 255 255 / 14%); }
+    &:hover { background:rgb(255 255 255 / 16%); border-color:rgb(255 255 255 / 18%); }
+    &:active { background:rgb(255 255 255 / 24%); }
     &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-    .MuiBadge-badge { z-index:1; }
+    .MuiBadge-badge {
+      z-index:1; inset-block-start:1px; inset-inline-end:-2px; transform:none;
+      box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px;
+      border:1px solid rgb(255 255 255 / 80%); border-radius:8px;
+      background:#fff4e0; color:#704200;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/14px var(--hhr-ficha-sans);
+    }
     /* How many documents the Gestor documental holds, on its folder (owner, 30-11-2026). */
     &[data-hhr-bar-count]::before {
       content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:1; inset-block-start:1px; inset-inline-end:-2px;
