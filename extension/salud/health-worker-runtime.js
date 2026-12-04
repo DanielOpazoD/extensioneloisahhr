@@ -118,7 +118,7 @@
     const prefixes = sourceMatchPatterns
       .map(pattern => String(pattern || '').split('*', 1)[0])
       .filter(Boolean);
-    const relevantTabIds = new Set();
+    const relevantTabUrls = new Map();
     let eventTimer = null;
     let pendingReasons = new Set();
 
@@ -126,6 +126,16 @@
       const candidate = String(url || '');
       return prefixes.some(prefix => candidate.startsWith(prefix));
     };
+
+    const parseUrl = url => {
+      try {
+        return new URL(String(url || ''));
+      } catch {
+        return null;
+      }
+    };
+
+    const isAuthRoute = parsed => Boolean(parsed && parsed.pathname.startsWith('/auth/'));
 
     const schedulePush = reason => {
       pendingReasons.add(reason);
@@ -142,9 +152,10 @@
 
     const rememberTab = (tabId, url) => {
       if (tabId == null) return false;
-      const relevant = matchesSourceUrl(url);
-      if (relevant) relevantTabIds.add(tabId);
-      else relevantTabIds.delete(tabId);
+      const nextUrl = String(url || '');
+      const relevant = matchesSourceUrl(nextUrl);
+      if (relevant) relevantTabUrls.set(tabId, nextUrl);
+      else relevantTabUrls.delete(tabId);
       return relevant;
     };
 
@@ -161,31 +172,48 @@
       const tabs = chromeApi.tabs;
       if (!tabs || prefixes.length === 0) return false;
       tabs.onUpdated?.addListener((tabId, changeInfo = {}, tab = {}) => {
-        const wasRelevant = relevantTabIds.has(tabId);
-        const relevant = rememberTab(tabId, changeInfo.url || tab.url);
-        if (
-          wasRelevant !== relevant ||
-          (relevant && (Boolean(changeInfo.url) || changeInfo.status === 'complete'))
-        ) {
+        const prevUrl = relevantTabUrls.get(tabId);
+        const wasRelevant = prevUrl !== undefined;
+        const nextUrl = changeInfo.url || tab.url || '';
+        const relevant = rememberTab(tabId, nextUrl);
+        if (wasRelevant !== relevant) {
+          schedulePush('source-tab-updated');
+          return;
+        }
+        if (!relevant) return;
+        const nextParsed = parseUrl(nextUrl);
+        const prevParsed = prevUrl ? parseUrl(prevUrl) : null;
+        const authOrOriginChanged = Boolean(changeInfo.url) && (
+          !prevParsed || !nextParsed ||
+          prevParsed.origin !== nextParsed.origin ||
+          isAuthRoute(prevParsed) !== isAuthRoute(nextParsed)
+        );
+        const loadedNonAuth = changeInfo.status === 'complete' && !isAuthRoute(nextParsed);
+        if (authOrOriginChanged || loadedNonAuth) {
           schedulePush('source-tab-updated');
         }
       });
       tabs.onRemoved?.addListener(tabId => {
         // onRemoved puede despertar un worker nuevo: Chrome ya no entrega la URL.
-        relevantTabIds.delete(tabId);
+        relevantTabUrls.delete(tabId);
         schedulePush('source-tab-removed');
       });
       tabs.onActivated?.addListener(activeInfo => {
         const tabId = activeInfo && activeInfo.tabId;
-        if (relevantTabIds.has(tabId)) {
-          schedulePush('source-tab-activated');
+        if (relevantTabUrls.has(tabId)) {
+          if (!isAuthRoute(parseUrl(relevantTabUrls.get(tabId)))) {
+            schedulePush('source-tab-activated');
+          }
           return;
         }
         if (!tabs.get || tabId == null) return;
         void tabs
           .get(tabId)
           .then(tab => {
-            if (rememberTab(tabId, tab && tab.url)) schedulePush('source-tab-activated');
+            const url = tab && tab.url;
+            if (rememberTab(tabId, url) && !isAuthRoute(parseUrl(url))) {
+              schedulePush('source-tab-activated');
+            }
           })
           .catch(() => undefined);
       });
