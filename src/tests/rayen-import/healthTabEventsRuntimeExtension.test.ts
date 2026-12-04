@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/salud/health-worker-runtime.js';
+import '../../../extension/salud/hhr-connection-badge-runtime.js';
 
 type UpdatedListener = (
   tabId: number,
@@ -112,6 +113,121 @@ describe('health tab events runtime (extension)', () => {
       await vi.advanceTimersByTimeAsync(21);
       expect(fixture.pushHealth).toHaveBeenCalledWith('source-tab-activated');
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('omite sondeos en navegación SPA entre fichas y en /auth/*, pero revalida al cruzar auth o recargar (DEC-092)', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = createFixture();
+      fixture.chromeApi.tabs.query.mockResolvedValue([
+        { id: 5, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' },
+        { id: 6, url: 'https://fichamedico.rayensalud.cl/auth/signin' },
+      ]);
+      fixture.runtime.start();
+      await Promise.resolve();
+
+      // Abrir ficha y cambiar de paciente vía SPA (sin status: complete ni cruce de /auth/): 0 pushes.
+      fixture.updated[0]?.(
+        5,
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' },
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101' }
+      );
+      fixture.updated[0]?.(
+        5,
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/102' },
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/102' }
+      );
+      // Recarga o activación sobre /auth/signin tampoco dispara sondeos ociosos.
+      fixture.updated[0]?.(
+        6,
+        { status: 'complete' },
+        { url: 'https://fichamedico.rayensalud.cl/auth/signin' }
+      );
+      fixture.activated[0]?.({ tabId: 6 });
+      await vi.advanceTimersByTimeAsync(30);
+      expect(fixture.pushHealth).not.toHaveBeenCalled();
+
+      // Al iniciar sesión (cruzar /auth/ -> /dashboard/*) revalida de inmediato.
+      fixture.updated[0]?.(
+        6,
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' },
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' }
+      );
+      await vi.advanceTimersByTimeAsync(30);
+      expect(fixture.pushHealth).toHaveBeenCalledTimes(1);
+      expect(fixture.pushHealth).toHaveBeenLastCalledWith('source-tab-updated');
+
+      // Una recarga completa (F5) sobre la ficha también revalida.
+      fixture.updated[0]?.(
+        5,
+        { status: 'complete' },
+        { url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/102' }
+      );
+      await vi.advanceTimersByTimeAsync(30);
+      expect(fixture.pushHealth).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('difiere el primer sondeo pasivo del badge hasta idle y lo cancela si llega un push del worker o force=true (DEC-092)', async () => {
+    vi.useFakeTimers();
+    const badgeModule = (
+      globalThis as unknown as {
+        HhrConnectionBadgeRuntime: {
+          create: (deps: Record<string, unknown>) => {
+            refreshOperationsConnectionBadge: (bar: unknown, force?: boolean, report?: unknown) => Promise<unknown>;
+            dispose: () => void;
+          };
+        };
+        HhrConnectionPresentation?: unknown;
+      }
+    ).HhrConnectionBadgeRuntime;
+    const prevPresentation = (globalThis as unknown as { HhrConnectionPresentation?: unknown }).HhrConnectionPresentation;
+    const renderBadgeReport = vi.fn((_bar, report) => report);
+    const renderBadgeUnavailable = vi.fn(() => null);
+    (globalThis as unknown as { HhrConnectionPresentation?: unknown }).HhrConnectionPresentation = {
+      renderBadgeReport,
+      renderBadgeUnavailable,
+    };
+    const sendMessage = vi.fn(async () => ({ fichaMedico: { status: 'ready' } }));
+    const bar = { isConnected: true, __hhrRoot: { querySelector: () => ({}) } };
+    const badge = badgeModule.create({
+      runtimeMessages: { EXTENSION_HEALTH_REQUEST: 'RAYEN_EXTENSION_HEALTH_REQUEST' },
+      sendMessage,
+      connectionInitials: () => 'DO',
+      connectionTimeLabel: () => '09:00',
+    });
+    try {
+      // 1. Primer refresco pasivo difiere el IPC; si llega un push antes de idle, no envía IPC redundante.
+      const passive = badge.refreshOperationsConnectionBadge(bar, false, null);
+      expect(sendMessage).not.toHaveBeenCalled();
+      const pushed = { fichaMedico: { status: 'ready' }, source: 'push' };
+      await badge.refreshOperationsConnectionBadge(bar, true, pushed);
+      await passive;
+      await vi.advanceTimersByTimeAsync(500);
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(renderBadgeReport).toHaveBeenCalledWith(bar, pushed, expect.any(Object));
+
+      // 2. En una barra nueva sin push, force=true dispara IPC inmediatamente; sin force, corre al llegar idle.
+      const bar2 = { isConnected: true, __hhrRoot: { querySelector: () => ({}) } };
+      const passive2 = badge.refreshOperationsConnectionBadge(bar2, false, null);
+      expect(sendMessage).not.toHaveBeenCalled();
+      await badge.refreshOperationsConnectionBadge(bar2, true, null);
+      await passive2;
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+
+      const bar3 = { isConnected: true, __hhrRoot: { querySelector: () => ({}) } };
+      const passive3 = badge.refreshOperationsConnectionBadge(bar3, false, null);
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(200);
+      await passive3;
+      expect(sendMessage).toHaveBeenCalledTimes(2);
+    } finally {
+      badge.dispose();
+      (globalThis as unknown as { HhrConnectionPresentation?: unknown }).HhrConnectionPresentation = prevPresentation;
       vi.useRealTimers();
     }
   });

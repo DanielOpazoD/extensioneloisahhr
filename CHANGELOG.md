@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.386
+
+- **Deduplicación de sondeos del service worker al abrir fichas y diferido ocioso del badge inicial** (`salud/health-worker-runtime.js`, `salud/hhr-connection-badge-runtime.js`, `DEC-092`):
+  - En `HhrHealthTabEventsRuntime`, recuerda la última URL por pestaña fuente para omitir `source-tab-updated` durante transiciones SPA internas del mismo origen fuera de `/auth/*` (como abrir una ficha o cambiar de paciente con `‹`/`›`) y evita sondeos ociosos al recargar o activar `/auth/*`, manteniendo revalidación inmediata al entrar/salir de Eloísa, cruzar `/auth/*` (inicio o cierre de sesión) o completar una recarga fuera de `/auth/*`.
+  - En `HhrConnectionBadgeRuntime`, difiere el primer sondeo pasivo de estado hasta `requestIdleCallback` (`timeout: 450 ms`, respaldo `180 ms`) para no competir con la primera pintura y cancelarlo por completo si el service worker entrega `RAYEN_EXTENSION_HEALTH_PUSH` antes (manteniendo respuesta inmediata cuando `force: true`).
+
 ## 0.48.385
 
 - **Eliminación del churn de tooltips y pasadas ociosas en diálogos y borradores** (`ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-drafts.js`, `DEC-091`):
