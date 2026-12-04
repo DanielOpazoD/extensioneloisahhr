@@ -52,6 +52,224 @@ export const verifyCompactOperationsBar = async page => {
   await page.locator('#hhr-prescription-print-modal .hhr-rx-close').click();
 };
 
+/** In real Eloísa headers with a native account trigger, the bar replaces that user pill and exposes native logout (DEC-076). */
+export const verifyHeaderAccountReplacement = async page => {
+  const viewport = page.viewportSize();
+  const bar = page.locator('#hhr-clinical-operations-bar');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.id = 'fx-header-replacement-style';
+    style.textContent = `
+      body { margin:0; background:#f2f5f3; font-family:Inter,system-ui,sans-serif; }
+      .fx-eloisa-header {
+        position:sticky; top:0; z-index:1100; background:#247f75; color:#fff;
+        box-shadow:inset 0 -1px 0 rgba(32,94,89,.22);
+      }
+      .fx-eloisa-header .MuiToolbar-root {
+        display:flex; align-items:center; justify-content:space-between;
+        height:56px; padding:0 18px; gap:12px; box-sizing:border-box;
+      }
+      .fx-eloisa-header .fx-title { font-size:18px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .fx-eloisa-header .fx-bell {
+        display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:8px;
+        background:transparent; color:#fff; cursor:pointer;
+      }
+      .fx-eloisa-header .fx-native-account {
+        display:inline-flex; align-items:center; gap:8px; padding:4px 10px; border:0;
+        border-radius:10px; background:rgba(255,255,255,.14); color:#fff;
+      }
+      #menu-appbar.MuiModal-hidden { display:none; }
+    `;
+    document.head.append(style);
+    window.__fxAccountActions = { addAccount: 0, logout: 0 };
+    document.body.insertAdjacentHTML('afterbegin', `
+      <header class="MuiAppBar-root fx-eloisa-header" id="menu-app-bar-element">
+        <div class="MuiToolbar-root">
+          <span class="fx-title">Lista de trabajo Médico</span>
+          <div class="MuiStack-root fx-right-cluster" style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="fx-bell" aria-label="add an alarm">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2m6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1z"/>
+              </svg>
+            </button>
+            <button type="button" class="MuiButton-root MuiButton-contained fx-native-account" aria-controls="menu-appbar" aria-haspopup="true">
+              <div class="MuiAvatar-root">P</div>
+              <div class="MuiStack-root">
+                <span class="MuiTypography-root MuiTypography-caption">Profesional Sintético Ejemplo</span>
+                <span class="MuiTypography-root MuiTypography-caption">Médico</span>
+              </div>
+            </button>
+          </div>
+        </div>
+      </header>
+      <div role="presentation" id="menu-appbar" class="MuiPopover-root MuiMenu-root MuiModal-root MuiModal-hidden" aria-hidden="true">
+        <div class="MuiPaper-root MuiPopover-paper MuiMenu-paper">
+          <ul class="MuiList-root MuiMenu-list" role="menu">
+            <div class="MuiBox-root">
+              <p>Profesional Sintético Ejemplo</p>
+              <p>Médico</p>
+              <p>Hospital Hanga Roa (Isla De Pascua)</p>
+            </div>
+            <hr class="MuiDivider-root">
+            <div class="MuiBox-root">
+              <li role="menuitem">
+                <svg viewBox="0 0 24 24" data-testid="PersonAddRoundedIcon"></svg>
+                <p>Añadir cuenta</p>
+              </li>
+              <li role="menuitem">
+                <svg viewBox="0 0 24 24" data-testid="LogoutRoundedIcon"></svg>
+                <p>Cerrar sesión</p>
+              </li>
+            </div>
+          </ul>
+        </div>
+      </div>
+    `);
+    const items = document.querySelectorAll('#menu-appbar [role="menuitem"]');
+    items[0].addEventListener('click', () => { window.__fxAccountActions.addAccount += 1; });
+    items[1].addEventListener('click', () => { window.__fxAccountActions.logout += 1; });
+  });
+  try {
+    await page.waitForFunction(() => document.getElementById('hhr-clinical-operations-bar')?.dataset.hhrOpsSlot === 'appbar');
+    const layout1440 = await page.evaluate(() => {
+      const header = document.getElementById('menu-app-bar-element');
+      const bell = header.querySelector('.fx-bell');
+      const nativeBtn = header.querySelector('button[aria-controls="menu-appbar"]');
+      const ops = document.getElementById('hhr-clinical-operations-bar');
+      const shadow = ops.shadowRoot;
+      const bellRect = bell.getBoundingClientRect();
+      const opsRect = ops.getBoundingClientRect();
+      const headerRect = header.getBoundingClientRect();
+      const nameEl = shadow.querySelector('.session-name');
+      return {
+        slot: ops.dataset.hhrOpsSlot,
+        nativeHidden: getComputedStyle(nativeBtn).display === 'none',
+        nativeConnected: nativeBtn.isConnected,
+        headerZ: Number(getComputedStyle(header).zIndex),
+        opacity: Number(getComputedStyle(ops).opacity),
+        bellLeftOfBar: bellRect.right <= opsRect.left,
+        insideHeader: opsRect.top >= headerRect.top && opsRect.bottom <= headerRect.bottom && opsRect.right <= headerRect.right,
+        shortName: nameEl.textContent.trim(),
+        nameVisible: getComputedStyle(shadow.querySelector('.session-copy')).display !== 'none',
+        logoutVisible: !shadow.querySelector('.hhr-ops-logout').hidden,
+      };
+    });
+    assert.deepEqual(layout1440, {
+      slot: 'appbar',
+      nativeHidden: true,
+      nativeConnected: true,
+      headerZ: 1160,
+      opacity: 1,
+      bellLeftOfBar: true,
+      insideHeader: true,
+      shortName: 'Profesional Sintético',
+      nameVisible: true,
+      logoutVisible: true,
+    }, 'La barra reemplaza el botón de cuenta en el AppBar sin solapar la campana ni superar al Drawer (DEC-076)');
+
+    if (process.env.HHR_VISUAL_ARTIFACT_DIR) {
+      await mkdir(process.env.HHR_VISUAL_ARTIFACT_DIR, { recursive: true });
+      await page.screenshot({
+        path: path.join(process.env.HHR_VISUAL_ARTIFACT_DIR, 'header-barra-reemplazo-1440.png'),
+        clip: { x: 0, y: 0, width: 1440, height: 110 },
+        animations: 'disabled',
+      });
+    }
+
+    // Open unified Account & Connections menu and verify identity, Conexiones, Añadir cuenta and Cerrar sesión.
+    await bar.locator('.hhr-ops-session').click();
+    await bar.locator('.account-menu').waitFor();
+    const menuState = await bar.evaluate(host => {
+      const root = host.shadowRoot;
+      const menu = root.querySelector('.account-menu');
+      const rect = menu.getBoundingClientRect();
+      return {
+        fullName: root.querySelector('.account-fullname').textContent.trim(),
+        role: root.querySelector('.account-role').textContent.trim(),
+        facility: root.querySelector('.account-facility').textContent.trim(),
+        fitsViewport: rect.left >= 0 && rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
+        logoutColor: getComputedStyle(root.querySelector('.hhr-account-logout')).color,
+      };
+    });
+    assert.deepEqual(menuState, {
+      fullName: 'Profesional Sintético Ejemplo',
+      role: 'Médico',
+      facility: 'Hospital Hanga Roa (Isla De Pascua)',
+      fitsViewport: true,
+      logoutColor: 'rgb(198, 40, 40)',
+    }, 'Menú unificado de cuenta con identidad completa y «Cerrar sesión» en tinta de alarma (DEC-076)');
+
+    if (process.env.HHR_VISUAL_ARTIFACT_DIR) {
+      await page.screenshot({
+        path: path.join(process.env.HHR_VISUAL_ARTIFACT_DIR, 'header-menu-cuenta-1440.png'),
+        clip: { x: 960, y: 0, width: 480, height: 340 },
+        animations: 'disabled',
+      });
+    }
+
+    await bar.locator('.hhr-account-add').click();
+    assert.equal(await page.evaluate(() => window.__fxAccountActions.addAccount), 1, 'Delega «Añadir cuenta» al menú nativo');
+    await bar.locator('.hhr-ops-session').click();
+    await bar.locator('.hhr-account-logout').click();
+    assert.equal(await page.evaluate(() => window.__fxAccountActions.logout), 1, 'Delega «Cerrar sesión» al menú nativo');
+
+    // Direct logout icon button opens quiet confirmation popover and triggers native logout on confirmation.
+    await bar.locator('.hhr-ops-logout').click();
+    await bar.locator('.logout-confirm').waitFor();
+    if (process.env.HHR_VISUAL_ARTIFACT_DIR) {
+      await page.screenshot({
+        path: path.join(process.env.HHR_VISUAL_ARTIFACT_DIR, 'header-confirmar-salida-1440.png'),
+        clip: { x: 1000, y: 0, width: 440, height: 220 },
+        animations: 'disabled',
+      });
+    }
+    await page.keyboard.press('Escape');
+    assert.equal(await bar.locator('.logout-confirm').isVisible(), false, 'Escape cancela la confirmación de salida');
+    assert.equal(await page.evaluate(() => window.__fxAccountActions.logout), 1);
+    await bar.locator('.hhr-ops-logout').click();
+    await bar.locator('.logout-proceed').click();
+    assert.equal(await page.evaluate(() => window.__fxAccountActions.logout), 2, 'Confirmar salida ejecuta el cierre nativo');
+
+    // Narrow mobile viewport (390px): bar stays inside AppBar, collapses name, zero overflow.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bar.locator('.hhr-ops-session').click();
+    const mobile = await page.evaluate(() => {
+      const header = document.getElementById('menu-app-bar-element');
+      const ops = document.getElementById('hhr-clinical-operations-bar');
+      const menu = ops.shadowRoot.querySelector('.account-menu');
+      const hRect = header.getBoundingClientRect();
+      const oRect = ops.getBoundingClientRect();
+      const mRect = menu.getBoundingClientRect();
+      return {
+        inHeader: oRect.top >= hRect.top && oRect.bottom <= hRect.bottom && oRect.right <= 390,
+        nameHidden: getComputedStyle(ops.shadowRoot.querySelector('.session-copy')).display === 'none',
+        menuFits: mRect.left >= 0 && mRect.right <= 390 && mRect.top >= oRect.bottom,
+        noOverflow: document.documentElement.scrollWidth <= 390,
+      };
+    });
+    assert.deepEqual(mobile, { inHeader: true, nameHidden: true, menuFits: true, noOverflow: true },
+      'En 390 px la barra queda en la cabecera sin desbordar y su menú cabe íntegro (DEC-076)');
+    if (process.env.HHR_VISUAL_ARTIFACT_DIR) {
+      await page.screenshot({
+        path: path.join(process.env.HHR_VISUAL_ARTIFACT_DIR, 'header-barra-reemplazo-390.png'),
+        clip: { x: 0, y: 0, width: 390, height: 340 },
+        animations: 'disabled',
+      });
+    }
+    await page.keyboard.press('Escape');
+  } finally {
+    await page.evaluate(() => {
+      document.getElementById('menu-app-bar-element')?.remove();
+      document.getElementById('menu-appbar')?.remove();
+      document.getElementById('fx-header-replacement-style')?.remove();
+      delete window.__fxAccountActions;
+    });
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(() => !document.getElementById('hhr-clinical-operations-bar')?.dataset.hhrOpsSlot);
+  }
+};
+
 // The service worker answers from its last check, so the smoke decides what «published» is and nothing leaves the machine.
 const publish = (serviceWorker, published) => serviceWorker.evaluate(published =>
   chrome.storage.local.set({ 'hhr-release-check-v1': { published, checkedAt: Date.now() } }), published);

@@ -187,7 +187,7 @@
 
   /* User account trigger pill and #menu-appbar popover across worklists, ficha and Ejecución de cuidados (DEC-075). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
-    header.MuiAppBar-root button[aria-controls="menu-appbar"] {
+    header.MuiAppBar-root button[aria-controls="menu-appbar"]:not([data-hhr-ops-replaced-account]) {
       box-sizing:border-box; min-block-size:36px; padding:3px 8px 3px 5px; gap:8px;
       border:1px solid rgb(255 255 255 / 16%); border-radius:var(--hhr-ficha-radius);
       background:rgb(255 255 255 / 12%); color:#fff; box-shadow:none; text-transform:none;
@@ -277,6 +277,17 @@
         }
       }
     }
+  }
+
+  /* Replace Eloísa's top-right user trigger with our operations bar while keeping React's node intact (DEC-076). */
+  html header.MuiAppBar-root[data-hhr-ops-header],
+  html #menu-app-bar-element.MuiAppBar-root[data-hhr-ops-header] {
+    z-index:1160; overflow:visible;
+    > .MuiToolbar-root { overflow:visible; }
+    [data-hhr-ops-account-slot] {
+      display:flex; flex-direction:row; align-items:center; gap:8px; flex:0 0 auto; overflow:visible;
+    }
+    button[aria-controls="menu-appbar"][data-hhr-ops-replaced-account] { display:none; }
   }
 }
 

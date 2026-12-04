@@ -81,20 +81,46 @@
     ),
     calendar: strokeIcon('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 10h18m-12 5h2m3 0h2m-7 3h2"/>'),
     chevronsRight: strokeIcon('<path d="m7 7 5 5-5 5"/><path d="m13 7 5 5-5 5"/>'),
+    chevronDown: strokeIcon('<path d="m6 9 6 6 6-6"/>'),
+    settings: strokeIcon(
+      '<path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h6m4 0h6"/>' +
+      '<circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="12" cy="18" r="2"/>'
+    ),
+    userAdd: strokeIcon(
+      '<circle cx="9.5" cy="8" r="3.5"/><path d="M3.5 19.5c.7-3.2 3.1-5 6-5s5.3 1.8 6 5"/>' +
+      '<path d="M19 8v6M16 11h6"/>'
+    ),
+    logout: strokeIcon(
+      '<path d="M10 4.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 19.5h4"/>' +
+      '<path d="M15.5 8.5 19.5 12l-4 3.5M19.5 12H9.5"/>'
+    ),
   };
 
   // --- Operations-bar stylesheet (lives inside its Shadow DOM) ---
   const barCss = `
     :host {${tokenVars} position:fixed;top:var(--hhr-ops-top,70px);right:var(--hhr-ops-right,18px);z-index:1150;display:flex;align-items:center;gap:3px;height:var(--hhr-ops-height,38px);box-sizing:border-box;padding:3px 4px;border:1px solid rgba(16,42,67,.14);border-radius:13px;background:rgba(255,255,255,.98);box-shadow:0 1px 2px rgba(16,42,67,.08),0 9px 24px rgba(16,42,67,.14);color:var(--hhr-ink-700);font-family:var(--hhr-font);line-height:1.2;contain:layout style;transition:opacity .22s ease,filter .22s ease,box-shadow .22s ease}
     :host(.is-idle){opacity:.45;filter:saturate(.6);box-shadow:0 1px 2px rgba(16,42,67,.08),0 5px 14px rgba(16,42,67,.08)}
+    :host([data-hhr-ops-slot="appbar"]) {
+      position:relative; inset:auto; z-index:1; flex:0 0 auto; gap:4px; height:36px; padding:3px 4px;
+      border:1px solid rgba(12,54,48,.22); border-radius:10px; background:#fff; contain:style;
+      box-shadow:0 2px 8px rgba(10,42,38,.18), 0 1px 2px rgba(10,42,38,.1);
+    }
+    :host([data-hhr-ops-slot="appbar"].is-idle) {
+      opacity:1; filter:none;
+      box-shadow:0 2px 8px rgba(10,42,38,.18), 0 1px 2px rgba(10,42,38,.1);
+    }
     :host(.is-collapsed) {
       height:36px; padding:3px; border-radius:999px;
     }
     :host(.is-collapsed) .modules,
     :host(.is-collapsed) .divider,
+    :host(.is-collapsed) .account-wrap,
     :host(.is-collapsed) .session,
+    :host(.is-collapsed) .logout,
     :host(.is-collapsed) .collapse,
-    :host(.is-collapsed) .exams-menu {
+    :host(.is-collapsed) .exams-menu,
+    :host(.is-collapsed) .account-menu,
+    :host(.is-collapsed) .logout-confirm {
       display:none;
     }
     :host([data-hhr-ops-awaiting-layout]), :host([data-hhr-ops-awaiting-preference]) { visibility:hidden }
@@ -267,12 +293,234 @@
     .tip span:empty {
       display:none;
     }
-    @media(max-width:1280px){.session-copy{display:none}.session{padding-right:5px}}
-    @media(max-width:820px){:host{right:10px}}
-    @media(max-width:560px){:host{top:auto;right:auto;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px)}.exams-menu{top:auto;bottom:calc(100% + 8px)}.tip{display:none}}
-    @media(max-width:340px){:host{gap:3px;padding:3px}.divider,.collapse{display:none}.brand{min-width:34px;padding-inline:2px}.modules{gap:1px;padding:2px}.module{width:28px;padding:0 5px}.module svg{width:17px;height:17px}}
-    @media(prefers-reduced-motion:reduce){:host,.module,.collapse,.session,.tip{animation:none;transition:none}}
-    @media(forced-colors:active){:host,.exams-menu{border:1px solid CanvasText;background:Canvas}:host(.is-idle){opacity:1;filter:none}.module.is-active,.session.is-active{outline:2px solid Highlight;box-shadow:none}button:focus-visible{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}}
+    .account-wrap {
+      position:relative; display:flex; align-items:center; gap:2px;
+    }
+    .session-caret {
+      display:none; align-items:center; justify-content:center; width:14px; height:14px; flex:0 0 auto;
+      color:#666; transition:transform .15s ease,color .15s ease;
+    }
+    .session-caret svg {
+      width:14px; height:14px;
+    }
+    .logout-divider {
+      display:none; height:16px; background:#e1e9e6;
+    }
+    .logout {
+      display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0;
+      border-radius:7px; color:#4f6360; cursor:pointer;
+      transition:background-color .15s ease,color .15s ease;
+    }
+    .logout svg {
+      width:16px; height:16px; flex:0 0 auto;
+    }
+    .logout:hover,
+    .logout[aria-expanded="true"] {
+      background:rgba(198,40,40,.09); color:#c62828;
+    }
+    .logout[hidden] {
+      display:none;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .brand {
+      min-width:30px; height:28px; padding:2px; border-radius:7px;
+    }
+    :host([data-hhr-ops-slot="appbar"]:not(.is-collapsed)) .brand-status {
+      display:none;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .brand-logo {
+      width:22px; height:18px;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .modules {
+      padding:1px; gap:2px; border-radius:7px; background:#eff5f3;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .module {
+      width:28px; height:26px; border-radius:6px; color:#2d4c47;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .module:hover {
+      background:#fff; color:#285f59; box-shadow:0 1px 3px rgba(16,42,67,.12); transform:none;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .divider {
+      height:18px; background:#dce5e2;
+    }
+    :host([data-hhr-ops-slot="appbar"]:not(.is-collapsed)) .logout-divider {
+      display:block;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .session {
+      height:28px; gap:6px; padding:2px 6px 2px 3px; border-radius:7px;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .session:hover,
+    :host([data-hhr-ops-slot="appbar"]) .session[aria-expanded="true"] {
+      background:#e8f2ef;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .avatar {
+      width:22px; height:22px; border-width:1.5px; background:#e6f2ef; color:#285f59; font-size:9.5px;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .dot {
+      width:8px; height:8px; border-width:1.5px; right:-1px; bottom:-1px;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .session-name {
+      width:auto; max-width:148px; color:#212121; font-size:12px; font-weight:600;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .session-caret {
+      display:inline-flex;
+    }
+    :host([data-hhr-ops-slot="appbar"]) .session[aria-expanded="true"] .session-caret {
+      transform:rotate(180deg); color:#285f59;
+    }
+    .account-menu {
+      position:absolute; top:calc(100% + 10px); right:-4px; z-index:8;
+      min-width:268px; max-width:min(312px,calc(100vw - 16px));
+      border:1px solid #dce5e2; border-radius:8px; background:#fff;
+      box-shadow:0 12px 36px rgba(17,38,34,.18); color:#212121; overflow:hidden;
+    }
+    .account-menu[hidden] {
+      display:none;
+    }
+    .account-header {
+      display:flex; flex-direction:column; gap:2px; padding:12px 16px 10px;
+      background:#f7f9f8; border-bottom:1px solid #e1e9e6;
+    }
+    .account-fullname {
+      margin:0; color:#212121; font-size:14px; font-weight:600; line-height:1.3; overflow-wrap:break-word;
+    }
+    .account-role {
+      margin:0; color:#4a4a4a; font-size:12px; font-weight:600; line-height:1.35;
+    }
+    .account-facility {
+      margin:0; color:#666; font-size:12px; font-weight:400; line-height:1.35;
+    }
+    .account-role:empty,
+    .account-facility:empty {
+      display:none;
+    }
+    .account-group {
+      display:flex; flex-direction:column; gap:2px; padding:6px;
+    }
+    .account-sep {
+      height:1px; background:#e1e9e6; margin:0;
+    }
+    .account-item {
+      display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; gap:1px 10px;
+      width:100%; min-height:32px; padding:6px 10px; border-radius:6px;
+      color:#212121; text-align:left; cursor:pointer; font-size:13px; line-height:1.35;
+      transition:background-color .14s ease,color .14s ease;
+    }
+    .account-item:hover,
+    .account-item:focus-visible {
+      background:#e8f2ef; color:#285f59;
+    }
+    .account-item svg {
+      width:16px; height:16px; color:#4a4a4a;
+    }
+    .account-item:hover svg,
+    .account-item:focus-visible svg {
+      color:currentColor;
+    }
+    .account-item-label {
+      font-weight:400;
+    }
+    .account-item-sub {
+      grid-column:2; color:#666; font-size:11.5px; line-height:1.3;
+    }
+    .account-item-sub:empty {
+      display:none;
+    }
+    .account-conn-dot {
+      width:9px; height:9px; justify-self:center; border-radius:50%; background:var(--hhr-amber-600);
+    }
+    .account-conn-dot.is-ready {
+      background:var(--hhr-green-600);
+    }
+    .account-conn-dot.is-offline {
+      background:var(--hhr-red-600);
+    }
+    .account-item.is-danger {
+      color:#c62828;
+    }
+    .account-item.is-danger svg {
+      color:currentColor;
+    }
+    .account-item.is-danger:hover,
+    .account-item.is-danger:focus-visible {
+      background:rgba(198,40,40,.08); color:#c62828;
+    }
+    .account-item[hidden] {
+      display:none;
+    }
+    .logout-confirm {
+      position:absolute; top:calc(100% + 10px); right:-4px; z-index:9;
+      width:min(268px,calc(100vw - 16px)); padding:12px 14px;
+      border:1px solid #dce5e2; border-radius:8px; background:#fff;
+      box-shadow:0 12px 36px rgba(17,38,34,.18); color:#212121;
+    }
+    .logout-confirm[hidden] {
+      display:none;
+    }
+    .logout-confirm-title {
+      margin:0 0 3px; color:#212121; font-size:13.5px; font-weight:600; line-height:1.35;
+    }
+    .logout-confirm-note {
+      margin:0 0 10px; color:#4a4a4a; font-size:12px; line-height:1.4;
+    }
+    .logout-confirm-actions {
+      display:flex; justify-content:flex-end; gap:6px;
+    }
+    .logout-btn {
+      height:28px; padding:0 10px; border:1px solid transparent; border-radius:6px;
+      font-size:12px; font-weight:600; cursor:pointer;
+      transition:background-color .14s ease,color .14s ease;
+    }
+    .logout-cancel {
+      color:#285f59;
+    }
+    .logout-cancel:hover {
+      background:#e8f2ef;
+    }
+    .logout-proceed {
+      color:#c62828; border-color:rgba(198,40,40,.45);
+    }
+    .logout-proceed:hover {
+      background:rgba(198,40,40,.08);
+    }
+    @media(max-width:1280px) {
+      :host(:not([data-hhr-ops-slot="appbar"])) .session-copy { display:none; }
+      :host(:not([data-hhr-ops-slot="appbar"])) .session { padding-right:5px; }
+    }
+    @media(max-width:1024px) {
+      :host([data-hhr-ops-slot="appbar"]) .session-copy { display:none; }
+      :host([data-hhr-ops-slot="appbar"]) .session { padding:2px 4px; gap:3px; }
+    }
+    @media(max-width:820px) {
+      :host(:not([data-hhr-ops-slot="appbar"])) { right:10px; }
+    }
+    @media(max-width:560px) {
+      :host(:not([data-hhr-ops-slot="appbar"])) {
+        top:auto; right:auto; left:16px; bottom:calc(16px + env(safe-area-inset-bottom,0px));
+        max-width:calc(100vw - 32px);
+      }
+      :host(:not([data-hhr-ops-slot="appbar"])) .exams-menu { top:auto; bottom:calc(100% + 8px); }
+      .tip { display:none; }
+    }
+    @media(max-width:340px) {
+      :host { gap:3px; padding:3px; }
+      .divider,.collapse { display:none; }
+      .brand { min-width:34px; padding-inline:2px; }
+      .modules { gap:1px; padding:2px; }
+      .module { width:28px; padding:0 5px; }
+      .module svg { width:17px; height:17px; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      :host,.module,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
+        animation:none; transition:none;
+      }
+    }
+    @media(forced-colors:active) {
+      :host,.exams-menu,.account-menu,.logout-confirm { border:1px solid CanvasText; background:Canvas; }
+      :host(.is-idle) { opacity:1; filter:none; }
+      .module.is-active,.session.is-active { outline:2px solid Highlight; box-shadow:none; }
+      .logout-proceed { border-color:ButtonText; }
+      button:focus-visible { outline:2px solid Highlight; outline-offset:2px; box-shadow:none; }
+    }
   `;
 
   /**
@@ -307,7 +555,8 @@
       tip.style.left = Math.round(clamped - hostRect.left) + 'px';
       tip.classList.toggle(
         'is-above',
-        hostRect.bottom + 9 + tip.offsetHeight > window.innerHeight - 4
+        host.dataset.hhrOpsSlot !== 'appbar' &&
+          hostRect.bottom + 9 + tip.offsetHeight > window.innerHeight - 4
       );
     };
     const schedule = (target, delay) => {
@@ -338,12 +587,18 @@
 
   /** Left/Right arrow navigation between the bar's enabled buttons (roving focus). */
   const enableRovingFocus = root => {
+    const anyPopupOpen = () => ['.exams-menu', '.account-menu', '.logout-confirm'].some(sel => {
+      const panel = root.querySelector(sel);
+      return panel && !panel.hidden;
+    });
     root.addEventListener('keydown', event => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      if (root.host?.classList.contains('is-collapsed') || !root.querySelector('.exams-menu')?.hidden) return;
+      if (root.host?.classList.contains('is-collapsed') || anyPopupOpen()) return;
       const items = Array.from(
-        root.querySelectorAll('.brand, .modules > button:not(:disabled):not(.is-disabled), .session, .update, .collapse')
-      ).filter(item => window.getComputedStyle(item).display !== 'none');
+        root.querySelectorAll(
+          '.brand, .modules > button:not(:disabled):not(.is-disabled), .session, .logout, .update, .collapse'
+        )
+      ).filter(item => !item.hidden && window.getComputedStyle(item).display !== 'none');
       const index = items.indexOf(root.activeElement);
       if (index === -1 || items.length < 2) return;
       event.preventDefault();
@@ -352,26 +607,94 @@
     });
   };
 
-  const createOperationsBarController = ({ root, host, storageArea, onOpenBrand, onExamSelect }) => {
+  const createOperationsBarController = ({
+    root,
+    host,
+    storageArea,
+    onOpenBrand,
+    onExamSelect,
+    onSessionClick,
+    onOpenConnections,
+    onOpenSettings,
+    onNativeAccountAction,
+    onBeforeOpenAccountMenu,
+  }) => {
     const brand = root.querySelector('.brand'), collapse = root.querySelector('.collapse');
     const exams = root.querySelector('.hhr-ops-exams'), menu = root.querySelector('.exams-menu');
+    const session = root.querySelector('.hhr-ops-session');
+    const accountMenu = root.querySelector('.account-menu');
+    const logoutBtn = root.querySelector('.hhr-ops-logout');
+    const logoutConfirm = root.querySelector('.logout-confirm');
+    const logoutCancel = root.querySelector('.logout-cancel');
+    const logoutProceed = root.querySelector('.logout-proceed');
     let preferenceReady = !storageArea?.get, preferenceDirty = false, queuedBrandOpen = false;
-    const enabledMenuItems = () => Array.from(menu.querySelectorAll('[role="menuitem"]'))
-      .filter(item => item.getAttribute('aria-disabled') !== 'true');
-    const closeMenu = (restoreFocus = false) => {
+    const isAppBarSlot = () => host.dataset.hhrOpsSlot === 'appbar';
+    const enabledItemsOf = container => Array.from(container?.querySelectorAll('[role="menuitem"]') || [])
+      .filter(item => !item.hidden && item.getAttribute('aria-disabled') !== 'true');
+    const closeExamsMenu = (restoreFocus = false) => {
+      if (!menu) return;
       menu.hidden = true;
-      exams.setAttribute('aria-expanded', 'false');
-      if (restoreFocus) exams.focus();
+      exams?.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) exams?.focus();
+    };
+    const closeAccountMenu = (restoreFocus = false) => {
+      if (!accountMenu) return;
+      accountMenu.hidden = true;
+      if (isAppBarSlot()) session?.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) session?.focus();
+    };
+    const closeLogoutConfirm = (restoreFocus = false) => {
+      if (!logoutConfirm) return;
+      logoutConfirm.hidden = true;
+      logoutBtn?.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) logoutBtn?.focus();
+    };
+    const closeMenu = (restoreFocus = false) => {
+      const wasExams = menu && !menu.hidden;
+      const wasAccount = accountMenu && !accountMenu.hidden;
+      const wasLogout = logoutConfirm && !logoutConfirm.hidden;
+      closeExamsMenu(restoreFocus && wasExams);
+      closeAccountMenu(restoreFocus && wasAccount);
+      closeLogoutConfirm(restoreFocus && wasLogout);
       scheduleIdle();
     };
     const openMenu = (focusFirst = false) => {
+      closeAccountMenu();
+      closeLogoutConfirm();
       menu.hidden = false;
-      menu.classList.toggle('is-above', window.innerWidth <= 560 || host.getBoundingClientRect().bottom + 160 > window.innerHeight);
+      menu.classList.toggle(
+        'is-above',
+        !isAppBarSlot() &&
+          (window.innerWidth <= 560 || host.getBoundingClientRect().bottom + 160 > window.innerHeight)
+      );
       exams.setAttribute('aria-expanded', 'true');
       host.classList.remove('is-idle');
-      if (focusFirst) enabledMenuItems()[0]?.focus();
+      if (focusFirst) enabledItemsOf(menu)[0]?.focus();
     };
-    const idleBlocked = () => !menu.hidden || host.matches(':hover') || root.activeElement || root.querySelector('.session.is-offline');
+    const openAccountMenu = (focusFirst = false) => {
+      if (!accountMenu) return;
+      closeExamsMenu();
+      closeLogoutConfirm();
+      onBeforeOpenAccountMenu?.();
+      accountMenu.hidden = false;
+      session?.setAttribute('aria-expanded', 'true');
+      host.classList.remove('is-idle');
+      if (focusFirst) enabledItemsOf(accountMenu)[0]?.focus();
+    };
+    const openLogoutConfirm = (focusAction = false) => {
+      if (!logoutConfirm) return;
+      closeExamsMenu();
+      closeAccountMenu();
+      logoutConfirm.hidden = false;
+      logoutBtn?.setAttribute('aria-expanded', 'true');
+      host.classList.remove('is-idle');
+      if (focusAction) (logoutProceed || logoutCancel)?.focus();
+    };
+    const anyPopupOpen = () => Boolean(
+      (menu && !menu.hidden) || (accountMenu && !accountMenu.hidden) || (logoutConfirm && !logoutConfirm.hidden)
+    );
+    const idleBlocked = () => isAppBarSlot() || anyPopupOpen() || host.matches(':hover') ||
+      root.activeElement || root.querySelector('.session.is-offline');
     function scheduleIdle() {
       window.clearTimeout(host.__hhrIdleTimer);
       host.classList.remove('is-idle');
@@ -389,13 +712,17 @@
       scheduleIdle();
     };
     const setActive = moduleKey => {
-      root.querySelectorAll('.module.is-active, .session.is-active').forEach(item => { item.classList.remove('is-active'); item.removeAttribute('aria-current'); });
+      root.querySelectorAll('.module.is-active, .session.is-active').forEach(item => {
+        item.classList.remove('is-active');
+        item.removeAttribute('aria-current');
+      });
       const barKey = ({ lab: 'exams', imaging: 'exams', connection: 'session' })[moduleKey] || moduleKey;
       const button = barKey && root.querySelector('.hhr-ops-' + barKey);
-      button?.classList?.add('is-active'); button?.setAttribute?.('aria-current', 'page');
+      button?.classList?.add('is-active');
+      button?.setAttribute?.('aria-current', 'page');
     };
-    const moveMenuFocus = event => {
-      const items = enabledMenuItems();
+    const moveMenuFocus = (container, event) => {
+      const items = enabledItemsOf(container);
       if (!items.length) return;
       const index = items.indexOf(root.activeElement);
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -406,7 +733,10 @@
     };
     const activateBrand = () => host.classList.contains('is-collapsed') ? setCollapsed(false) : onOpenBrand();
     collapse?.addEventListener('click', () => setCollapsed(true));
-    brand.addEventListener('click', () => { if (!preferenceReady) { queuedBrandOpen = true; return; } activateBrand(); });
+    brand.addEventListener('click', () => {
+      if (!preferenceReady) { queuedBrandOpen = true; return; }
+      activateBrand();
+    });
     exams.addEventListener('click', event => menu.hidden ? openMenu(event.detail === 0) : closeMenu());
     exams.addEventListener('keydown', event => {
       if (event.key === 'ArrowDown') { event.preventDefault(); openMenu(true); }
@@ -415,7 +745,7 @@
     menu.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
       else if (event.key === 'Tab') closeMenu();
-      else moveMenuFocus(event);
+      else moveMenuFocus(menu, event);
     });
     menu.addEventListener('click', event => {
       const item = event.target.closest('[role="menuitem"]');
@@ -424,14 +754,84 @@
       if (item.dataset.flow) onExamSelect(item.dataset.module, exams, item.dataset.flow);
       else onExamSelect(item.dataset.module, exams);
     });
-    root.addEventListener('click', event => { if (!event.target.closest('.hhr-ops-exams, .exams-menu')) closeMenu(); });
-    document.addEventListener('pointerdown', event => {
-      if (!menu.hidden && !event.composedPath().includes(host)) closeMenu();
+    session?.addEventListener('click', event => {
+      if (!isAppBarSlot() || !accountMenu) {
+        onSessionClick?.();
+        return;
+      }
+      if (accountMenu.hidden) openAccountMenu(event.detail === 0);
+      else closeMenu();
     });
-    host.addEventListener('pointerenter', () => { window.clearTimeout(host.__hhrIdleTimer); host.classList.remove('is-idle'); });
+    session?.addEventListener('keydown', event => {
+      if (!isAppBarSlot() || !accountMenu) return;
+      if (event.key === 'ArrowDown') { event.preventDefault(); openAccountMenu(true); }
+      else if (event.key === 'Escape' && !accountMenu.hidden) { event.preventDefault(); closeMenu(true); }
+    });
+    accountMenu?.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
+      else if (event.key === 'Tab') closeMenu();
+      else moveMenuFocus(accountMenu, event);
+    });
+    accountMenu?.addEventListener('click', event => {
+      const item = event.target.closest('[role="menuitem"]');
+      if (!item || item.hidden || item.getAttribute('aria-disabled') === 'true') return;
+      const action = item.dataset.accountAction;
+      closeMenu();
+      if (action === 'connections') onOpenConnections?.(session);
+      else if (action === 'settings') onOpenSettings?.(session);
+      else if (action === 'add-account' || action === 'logout') onNativeAccountAction?.(action);
+    });
+    logoutBtn?.addEventListener('click', () => {
+      if (!logoutConfirm) {
+        onNativeAccountAction?.('logout');
+        return;
+      }
+      if (logoutConfirm.hidden) openLogoutConfirm(true);
+      else closeMenu();
+    });
+    logoutBtn?.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && logoutConfirm && !logoutConfirm.hidden) {
+        event.preventDefault();
+        closeMenu(true);
+      }
+    });
+    logoutConfirm?.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
+    });
+    logoutCancel?.addEventListener('click', () => closeMenu(true));
+    logoutProceed?.addEventListener('click', () => {
+      closeMenu();
+      onNativeAccountAction?.('logout');
+    });
+    root.addEventListener('click', event => {
+      if (!event.target.closest('.hhr-ops-exams, .exams-menu')) closeExamsMenu();
+      if (!event.target.closest('.hhr-ops-session, .account-menu')) closeAccountMenu();
+      if (!event.target.closest('.hhr-ops-logout, .logout-confirm')) closeLogoutConfirm();
+    });
+    const onOutsidePointerDown = event => {
+      if (anyPopupOpen() && !event.composedPath().includes(host)) closeMenu();
+    };
+    document.addEventListener('pointerdown', onOutsidePointerDown);
+    host.addEventListener('pointerenter', () => {
+      window.clearTimeout(host.__hhrIdleTimer);
+      host.classList.remove('is-idle');
+    });
     host.addEventListener('pointerleave', scheduleIdle);
-    root.addEventListener('focusin', () => { window.clearTimeout(host.__hhrIdleTimer); host.classList.remove('is-idle'); });
-    root.addEventListener('focusout', () => window.setTimeout(() => { if (!menu.contains(root.activeElement) && root.activeElement !== exams) closeMenu(); scheduleIdle(); }, 0));
+    root.addEventListener('focusin', () => {
+      window.clearTimeout(host.__hhrIdleTimer);
+      host.classList.remove('is-idle');
+    });
+    root.addEventListener('focusout', () => window.setTimeout(() => {
+      const active = root.activeElement;
+      if (menu && !menu.hidden && !menu.contains(active) && active !== exams) closeExamsMenu();
+      if (accountMenu && !accountMenu.hidden && !accountMenu.contains(active) && active !== session) {
+        closeAccountMenu();
+      }
+      if (logoutConfirm && !logoutConfirm.hidden && !logoutConfirm.contains(active) && active !== logoutBtn) {
+        closeLogoutConfirm();
+      }
+      scheduleIdle();
+    }, 0));
     if (!preferenceReady) {
       host.setAttribute('data-hhr-ops-awaiting-preference', '');
       const applyPreference = value => {
@@ -447,8 +847,20 @@
       }
     }
     scheduleIdle();
-    return { closeMenu, scheduleIdle, setActive, setCollapsed };
+    const dispose = () => {
+      window.clearTimeout(host.__hhrIdleTimer);
+      document.removeEventListener('pointerdown', onOutsidePointerDown);
+    };
+    return { closeMenu, scheduleIdle, setActive, setCollapsed, dispose };
   };
 
-  globalThis.HhrUI = { tokens, tokenRule, icons, barCss, enableBarTooltips, enableRovingFocus, createOperationsBarController };
+  globalThis.HhrUI = {
+    tokens,
+    tokenRule,
+    icons,
+    barCss,
+    enableBarTooltips,
+    enableRovingFocus,
+    createOperationsBarController,
+  };
 })();

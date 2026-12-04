@@ -481,6 +481,10 @@
       isActive: () => active,
       isWorklistPath: pathname => globalThis.HhrEloisaMap.isWorklist(pathname),
       isLabAvailable: () => Boolean(globalThis.HhrLabViewer || runtimeMessages.LOAD_CENTER_BUNDLE),
+      isHeaderReplacementEnabled: () => (fichaTheme ?? globalThis.HhrFichaThemes?.cached?.() ?? 'compact') !== 'off',
+      shortName: globalThis.HhrConnectionLabels.shortName,
+      initials: globalThis.HhrConnectionLabels.initials,
+      onAccountActionError: message => showPageNotice(message, { title: 'Cuenta Eloísa', error: true }),
     });
     const { ensureOperationsBar, updateOperationsBarPosition } = operationsBarRuntime;
 
@@ -617,7 +621,12 @@
       }
       worklistPresentation?.refresh(pathname, records);
       const bar = document.getElementById(OPERATIONS_BAR_ID);
-      if (bar && (globalThis.HhrEloisaMap.isWorklist(pathname) || bar.hasAttribute('data-hhr-ops-awaiting-layout'))) {
+      if (bar && (
+        globalThis.HhrEloisaMap.isWorklist(pathname) ||
+        bar.hasAttribute('data-hhr-ops-awaiting-layout') ||
+        (fichaTheme !== 'off' && bar.dataset.hhrOpsSlot !== 'appbar' &&
+          document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]'))
+      )) {
         updateOperationsBarPosition(bar);
       }
       if (records.some(record => {
@@ -709,6 +718,7 @@
           () => viewSwitch.dispose(), () => fichaView?.nativePresentation.dispose(),
           () => careExecution.clear(), () => worklistPresentation?.dispose(),
         ]),
+        () => operationsBarRuntime.dispose({ keepMarks: superseded }),
         () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
         () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)
           : [BUTTON_ID, INDICATIONS_BUTTON_ID, OPERATIONS_BAR_ID, MODAL_ID, NOTICE_HOST_ID]

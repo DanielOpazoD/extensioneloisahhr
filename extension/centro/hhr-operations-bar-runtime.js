@@ -36,6 +36,8 @@
     return shadow ? shadow.querySelector(selector) : null;
   };
 
+  const cleanLine = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+
   const create = dependencies => {
     const {
       documentRef = document,
@@ -52,6 +54,10 @@
       isActive = () => true,
       isWorklistPath = () => false,
       isLabAvailable = () => true,
+      isHeaderReplacementEnabled = () => true,
+      shortName = value => globalThis.HhrConnectionLabels?.shortName?.(value) || cleanLine(value),
+      initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HHR',
+      onAccountActionError = null,
     } = dependencies || {};
     if (
       !documentRef ||
@@ -65,6 +71,173 @@
     ) {
       throw new Error('No se pudo inicializar el runtime de la barra de operaciones HHR.');
     }
+
+    let currentBar = null;
+    let replacedTrigger = null;
+    let replacedHeader = null;
+    let replacedSlot = null;
+    let pendingActionCleanup = null;
+
+    const findNativeAccountTrigger = () =>
+      documentRef.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]');
+
+    const findNativeMenuItem = action => {
+      const menu = documentRef.getElementById('menu-appbar');
+      if (!menu) return null;
+      const testId = action === 'add-account' ? 'PersonAddRoundedIcon' : 'LogoutRoundedIcon';
+      const pattern = action === 'add-account' ? /^a[nñ]adir\s+cuenta$/i : /^cerrar\s+sesi[oó]n$/i;
+      const items = [...menu.querySelectorAll('[role="menuitem"]')];
+      return (
+        items.find(item => item.querySelector(`svg[data-testid="${testId}"]`)) ||
+        items.find(item => pattern.test(cleanLine(item.textContent))) ||
+        null
+      );
+    };
+
+    const readNativeAccountIdentity = trigger => {
+      const menu = documentRef.getElementById('menu-appbar');
+      const idBox = menu?.querySelector(
+        '.MuiMenu-list > .MuiBox-root:first-child, [role="menu"] > .MuiBox-root:first-child'
+      );
+      const menuLines = idBox ? [...idBox.querySelectorAll('p')].map(p => cleanLine(p.textContent)) : [];
+      const triggerLines = trigger
+        ? [...trigger.querySelectorAll('.MuiStack-root > .MuiTypography-root')].map(el => cleanLine(el.textContent))
+        : [];
+      const fullName = menuLines[0] || triggerLines[0] || '';
+      const role = menuLines[1] || triggerLines[1] || '';
+      const facility = menuLines[2] || '';
+      const avatarText = cleanLine(trigger?.querySelector('.MuiAvatar-root')?.textContent);
+      const hasAddAccount = menu ? Boolean(findNativeMenuItem('add-account')) : true;
+      return { fullName, role, facility, avatarText, hasAddAccount };
+    };
+
+    const syncNativeAccountUi = (bar, trigger) => {
+      const identity = readNativeAccountIdentity(trigger);
+      if (identity.fullName) bar.dataset.hhrNativeAccountName = identity.fullName;
+      else delete bar.dataset.hhrNativeAccountName;
+
+      const fullNameNode = barPart(bar, '.account-fullname');
+      const roleNode = barPart(bar, '.account-role');
+      const facilityNode = barPart(bar, '.account-facility');
+      const addAccountBtn = barPart(bar, '.hhr-account-add');
+      const displayFullName = identity.fullName || bar.dataset.hhrHealthAccountName || 'Cuenta Eloísa';
+      if (fullNameNode) fullNameNode.textContent = displayFullName;
+      if (roleNode) roleNode.textContent = identity.role;
+      if (facilityNode) facilityNode.textContent = identity.facility;
+      if (addAccountBtn) addAccountBtn.hidden = !identity.hasAddAccount;
+
+      const session = barPart(bar, '.hhr-ops-session');
+      const avatar = barPart(bar, '.hhr-ops-avatar');
+      const sessionName = barPart(bar, '.session-name');
+      const sourceName = identity.fullName || bar.dataset.hhrHealthAccountName;
+      if (sourceName) {
+        if (avatar) avatar.textContent = initials(sourceName) || identity.avatarText || 'HHR';
+        if (sessionName) sessionName.textContent = shortName(sourceName);
+        if (session && /^(?:Abrir conexiones|Cuenta y conexiones)$/.test(session.getAttribute('aria-label') || '')) {
+          session.setAttribute('aria-label', 'Cuenta y conexiones · ' + sourceName);
+        }
+      } else if (avatar && identity.avatarText && avatar.textContent === 'HHR') {
+        avatar.textContent = identity.avatarText;
+      }
+    };
+
+    const cancelPendingAccountAction = () => {
+      pendingActionCleanup?.();
+      pendingActionCleanup = null;
+    };
+
+    const triggerNativeAccountAction = action => {
+      cancelPendingAccountAction();
+      const direct = findNativeMenuItem(action);
+      if (direct) {
+        direct.click();
+        return true;
+      }
+      const trigger = findNativeAccountTrigger();
+      if (!trigger) {
+        onAccountActionError?.(
+          action === 'add-account'
+            ? 'No se encontró la opción «Añadir cuenta» en Eloísa.'
+            : 'No se encontró la opción «Cerrar sesión» en Eloísa.'
+        );
+        return false;
+      }
+      const ObserverCtor = windowRef.MutationObserver || globalThis.MutationObserver;
+      let settled = false;
+      let timer = 0;
+      let observer = null;
+      const finish = found => {
+        if (settled) return;
+        settled = true;
+        windowRef.clearTimeout(timer);
+        observer?.disconnect();
+        pendingActionCleanup = null;
+        if (found) found.click();
+        else {
+          onAccountActionError?.(
+            action === 'add-account'
+              ? 'No se encontró «Añadir cuenta» en el menú de Eloísa.'
+              : 'No se pudo activar «Cerrar sesión» desde el menú de Eloísa.'
+          );
+        }
+      };
+      pendingActionCleanup = () => {
+        settled = true;
+        windowRef.clearTimeout(timer);
+        observer?.disconnect();
+      };
+      if (typeof ObserverCtor === 'function' && documentRef.body) {
+        observer = new ObserverCtor(() => {
+          const item = findNativeMenuItem(action);
+          if (item) finish(item);
+        });
+        observer.observe(documentRef.body, { childList: true, subtree: true });
+      }
+      timer = windowRef.setTimeout(() => finish(findNativeMenuItem(action)), 800);
+      trigger.click();
+      const immediate = findNativeMenuItem(action);
+      if (immediate) finish(immediate);
+      return true;
+    };
+
+    const releaseReplacedAccount = bar => {
+      const wasAppBar = Boolean(replacedTrigger || bar?.dataset.hhrOpsSlot === 'appbar');
+      replacedTrigger?.removeAttribute('data-hhr-ops-replaced-account');
+      replacedHeader?.removeAttribute('data-hhr-ops-header');
+      replacedSlot?.removeAttribute('data-hhr-ops-account-slot');
+      replacedTrigger = null;
+      replacedHeader = null;
+      replacedSlot = null;
+      if (!bar) return;
+      delete bar.dataset.hhrOpsSlot;
+      delete bar.dataset.hhrNativeAccountName;
+      const session = barPart(bar, '.hhr-ops-session');
+      if (session) {
+        session.removeAttribute('aria-haspopup');
+        session.removeAttribute('aria-expanded');
+        session.removeAttribute('aria-controls');
+      }
+      const logout = barPart(bar, '.hhr-ops-logout');
+      if (logout) {
+        logout.hidden = true;
+        logout.setAttribute('aria-expanded', 'false');
+      }
+      if (wasAppBar) {
+        bar.__hhrUi?.closeMenu?.();
+        const latestReport = getLatestHealthPushReport();
+        if (latestReport) {
+          void refreshOperationsConnectionBadge(bar, true, latestReport);
+        } else if (session && bar.dataset.hhrHealthAccountName) {
+          const nameNode = barPart(bar, '.session-name');
+          if (nameNode) nameNode.textContent = bar.dataset.hhrHealthAccountName;
+          session.setAttribute('aria-label', 'Abrir conexiones · ' + bar.dataset.hhrHealthAccountName);
+        } else if (session) {
+          const nameNode = barPart(bar, '.session-name');
+          if (nameNode) nameNode.textContent = 'Conexiones';
+          session.setAttribute('aria-label', 'Abrir conexiones');
+        }
+      }
+    };
 
     const renderHomeCenter = (modalRoot, encId) => {
       const main = modalRoot.querySelector('.hhr-center-main');
@@ -91,6 +264,48 @@
     const updateOperationsBarPosition = bar => {
       // An answer that arrives after this copy left must not put its bar back in the page.
       if (!bar || !isActive()) return;
+      const nativeTrigger = isHeaderReplacementEnabled() ? findNativeAccountTrigger() : null;
+      const nativeHeader = nativeTrigger?.closest('header.MuiAppBar-root') || null;
+      const nativeSlot = nativeTrigger?.parentElement || null;
+      if (nativeTrigger && nativeHeader && nativeSlot) {
+        if (replacedTrigger && replacedTrigger !== nativeTrigger) {
+          replacedTrigger.removeAttribute('data-hhr-ops-replaced-account');
+        }
+        if (replacedHeader && replacedHeader !== nativeHeader) {
+          replacedHeader.removeAttribute('data-hhr-ops-header');
+        }
+        if (replacedSlot && replacedSlot !== nativeSlot) {
+          replacedSlot.removeAttribute('data-hhr-ops-account-slot');
+        }
+        replacedTrigger = nativeTrigger;
+        replacedHeader = nativeHeader;
+        replacedSlot = nativeSlot;
+        nativeTrigger.setAttribute('data-hhr-ops-replaced-account', '');
+        nativeHeader.setAttribute('data-hhr-ops-header', '');
+        nativeSlot.setAttribute('data-hhr-ops-account-slot', '');
+        bar.dataset.hhrOpsSlot = 'appbar';
+        bar.removeAttribute('data-hhr-ops-awaiting-layout');
+        bar.removeAttribute('data-hhr-ops-docked');
+        bar.style.removeProperty('--hhr-ops-top');
+        bar.style.removeProperty('--hhr-ops-right');
+        bar.style.removeProperty('--hhr-ops-height');
+        bar.classList.remove('is-idle');
+        if (bar.parentElement !== nativeSlot) nativeSlot.append(bar);
+        const session = barPart(bar, '.hhr-ops-session');
+        const accountMenu = barPart(bar, '.account-menu');
+        if (session) {
+          session.setAttribute('aria-haspopup', 'menu');
+          session.setAttribute('aria-controls', 'hhr-account-menu');
+          session.setAttribute('aria-expanded', String(Boolean(accountMenu && !accountMenu.hidden)));
+        }
+        const logout = barPart(bar, '.hhr-ops-logout');
+        if (logout) logout.hidden = false;
+        syncNativeAccountUi(bar, nativeTrigger);
+        return;
+      }
+      if (replacedTrigger || bar.dataset.hhrOpsSlot === 'appbar') {
+        releaseReplacedAccount(bar);
+      }
       const worklistLayout = documentRef.querySelector('[data-hhr-worklist-layout]');
       const waitingForWorklist = !worklistLayout && isWorklistPath(windowRef.location.pathname);
       bar.toggleAttribute('data-hhr-ops-awaiting-layout', Boolean(waitingForWorklist));
@@ -175,6 +390,10 @@
 
     const ensureOperationsBar = encId => {
       let bar = uiLifecycle.takeBar(operationsBarId);
+      if (!bar && currentBar && !currentBar.isConnected) {
+        currentBar.__hhrUi?.dispose?.();
+        currentBar = null;
+      }
       if (!bar) {
         bar = documentRef.createElement('aside');
         bar.id = operationsBarId;
@@ -215,15 +434,65 @@
             </div>
           </div>
           <span class="divider" aria-hidden="true"></span>
-          <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
-            <span class="avatar-wrap" aria-hidden="true">
-              <span class="avatar hhr-ops-avatar">HHR</span>
-              <span class="dot hhr-ops-connection-dot"></span>
-            </span>
-            <span class="session-copy" aria-hidden="true">
-              <span class="session-name">Conexiones</span>
-            </span>
-          </button>
+          <div class="account-wrap">
+            <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
+              <span class="avatar-wrap" aria-hidden="true">
+                <span class="avatar hhr-ops-avatar">HHR</span>
+                <span class="dot hhr-ops-connection-dot"></span>
+              </span>
+              <span class="session-copy" aria-hidden="true">
+                <span class="session-name">Conexiones</span>
+              </span>
+              <span class="session-caret" aria-hidden="true">${ui.icons.chevronDown || ''}</span>
+            </button>
+            <div class="account-menu" id="hhr-account-menu" role="menu" aria-label="Cuenta y conexiones" hidden>
+              <div class="account-header">
+                <p class="account-fullname"></p>
+                <p class="account-role"></p>
+                <p class="account-facility"></p>
+              </div>
+              <div class="account-group">
+                <button class="account-item hhr-account-connections" type="button" role="menuitem" tabindex="-1"
+                  data-account-action="connections">
+                  <span class="account-conn-dot hhr-account-conn-dot" aria-hidden="true"></span>
+                  <span class="account-item-label">Conexiones HHR</span>
+                  <span class="account-item-sub hhr-account-conn-status">Comprobando conexiones…</span>
+                </button>
+                <button class="account-item hhr-account-settings" type="button" role="menuitem" tabindex="-1"
+                  data-account-action="settings">
+                  ${ui.icons.settings || ''}
+                  <span class="account-item-label">Ajustes y vista</span>
+                </button>
+              </div>
+              <div class="account-sep" role="separator"></div>
+              <div class="account-group">
+                <button class="account-item hhr-account-add" type="button" role="menuitem" tabindex="-1"
+                  data-account-action="add-account">
+                  ${ui.icons.userAdd || ''}
+                  <span class="account-item-label">Añadir cuenta</span>
+                </button>
+                <button class="account-item hhr-account-logout is-danger" type="button" role="menuitem" tabindex="-1"
+                  data-account-action="logout">
+                  ${ui.icons.logout || ''}
+                  <span class="account-item-label">Cerrar sesión</span>
+                </button>
+              </div>
+            </div>
+            <span class="divider logout-divider" aria-hidden="true"></span>
+            <button class="logout hhr-ops-logout" type="button" hidden aria-label="Cerrar sesión"
+              aria-haspopup="dialog" aria-expanded="false" aria-controls="hhr-logout-confirm"
+              data-tip="Cerrar sesión" data-tip-note="Salir de tu cuenta en Eloísa.">
+              ${ui.icons.logout || ''}
+            </button>
+            <div class="logout-confirm" id="hhr-logout-confirm" role="dialog" aria-label="Confirmar cierre de sesión" hidden>
+              <p class="logout-confirm-title">¿Cerrar sesión en Eloísa?</p>
+              <p class="logout-confirm-note">Saldrás de tu cuenta actual en esta ventana.</p>
+              <div class="logout-confirm-actions">
+                <button class="logout-btn logout-cancel" type="button">Cancelar</button>
+                <button class="logout-btn logout-proceed" type="button">Cerrar sesión</button>
+              </div>
+            </div>
+          </div>
           <button class="update hhr-ops-update" type="button" hidden aria-label="Hay una versión nueva de la extensión"
             data-tip="Versión nueva" data-tip-note="">Actualizar</button>
           <div class="tip" role="tooltip"><strong></strong><span></span></div>
@@ -238,9 +507,6 @@
           openCenterModule('recipes', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-recipes'))
         );
         const sessionButton = shadow.querySelector('.hhr-ops-session');
-        sessionButton.addEventListener('click', () =>
-          openCenterModule('connection', bar.dataset.encounterId, sessionButton)
-        );
         const updateButton = shadow.querySelector('.hhr-ops-update');
         updateButton.addEventListener('click', () =>
           openCenterModule('settings', bar.dataset.encounterId, updateButton)
@@ -253,8 +519,17 @@
           storageArea: chromeApi?.storage?.local,
           onOpenBrand: () => openCenterModule(undefined, bar.dataset.encounterId, brandButton),
           onExamSelect: (module, trigger, flow) => openCenterModule(module, bar.dataset.encounterId, trigger, flow),
+          onSessionClick: () => openCenterModule('connection', bar.dataset.encounterId, sessionButton),
+          onOpenConnections: trigger => openCenterModule('connection', bar.dataset.encounterId, trigger || sessionButton),
+          onOpenSettings: trigger => openCenterModule('settings', bar.dataset.encounterId, trigger || sessionButton),
+          onNativeAccountAction: action => triggerNativeAccountAction(action),
+          onBeforeOpenAccountMenu: () => {
+            const trigger = findNativeAccountTrigger();
+            if (trigger) syncNativeAccountUi(bar, trigger);
+          },
         });
       }
+      currentBar = bar;
       bar.dataset.encounterId = encId || '';
       const labDisabled = !isLabAvailable();
       [barPart(bar, '.hhr-exams-lab'), barPart(bar, '.hhr-exams-results')].filter(Boolean).forEach(labButton => {
@@ -273,12 +548,21 @@
       return bar;
     };
 
+    const dispose = ({ keepMarks = false } = {}) => {
+      cancelPendingAccountAction();
+      if (!keepMarks) releaseReplacedAccount(currentBar);
+      currentBar?.__hhrUi?.dispose?.();
+      currentBar = null;
+    };
+
     return Object.freeze({
       barPart,
       renderHomeCenter,
       updateOperationsBarPosition,
       refreshReleaseNotice,
       ensureOperationsBar,
+      triggerNativeAccountAction,
+      dispose,
     });
   };
 

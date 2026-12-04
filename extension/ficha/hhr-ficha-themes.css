@@ -615,7 +615,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
     th[data-hhr-actions-heading] { font-size:0; }
   }
-  html[data-hhr-ficha-theme="compact"] #hhr-clinical-operations-bar {
+  html[data-hhr-ficha-theme="compact"] #hhr-clinical-operations-bar:not([data-hhr-ops-slot="appbar"]) {
     box-shadow:none; border-color:var(--hhr-ficha-line); border-radius:8px;
   }
   html[data-hhr-ficha-theme="compact"] #hhr-clinical-operations-bar[data-hhr-ops-docked] {

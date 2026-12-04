@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.370
+
+- **Barra HHR integrada en la cabecera verde reemplazando el botón de usuario de Eloísa, con cierre de sesión integrado** (`centro/hhr-operations-bar-runtime.js`, `centro/hhr-ui.js`, `salud/hhr-connection-labels.js`, `salud/hhr-connection-presentation.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-transitions.css`, `DEC-076`):
+  - Reemplaza visualmente el botón de usuario nativo de Eloísa (`button[aria-controls="menu-appbar"]`) en la barra verde superior por nuestra barra de extensión como una cápsula blanca elevada (`36 px`, radio `10 px`, claramente diferenciada del resto de la aplicación y siempre nítida sin atenuación por inactividad), manteniendo la campana de notificaciones a su izquierda, el árbol de React intacto y la barra detrás del menú lateral izquierdo (`z-index: 1160 < 1200`).
+  - Organiza los controles en dos zonas claras: herramientas HHR (`Centro HHR`, `Recetas`, `Exámenes`) y cuenta/sesión (`Nombre Apellido ▾` + acceso directo de cierre de sesión), liberando la fila de pestañas en ficha y la fila de filtros en listas de trabajo.
+  - Al pulsar el usuario se abre un menú unificado en estilo Compacto con identidad completa (nombre, cargo y establecimiento), **Conexiones HHR** con estado vivo, **Ajustes y vista**, **Añadir cuenta** y **Cerrar sesión** en tinta de alarma ejecutando la acción nativa de Eloísa; el botón directo de salida en el extremo derecho ofrece una confirmación discreta de un paso para evitar cierres accidentales.
+  - Adapta la distribución en pantallas angostas (`<= 1024 px` y móvil `390 px`) sin desbordamiento y revierte por completo al botón original de Eloísa al activar **«Eloísa original»**.
+
 ## 0.48.369
 
 - **Cuadro de diálogo de usuario (`#menu-appbar`) y botón de cuenta en estilo Compacto** (`ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-discharge.js`, `DEC-075`):
