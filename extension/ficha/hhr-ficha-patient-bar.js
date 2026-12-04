@@ -154,18 +154,18 @@
     const section = document.getElementById('alertEntrySection');
     if (isSectionHidden(section) || isLoadingCard(section)) return null;
     const marked = section.querySelector('[data-hhr-resuscitation-toggle] input[type="checkbox"]');
-    if (marked) return { active: Boolean(marked.checked) };
+    if (marked) return { active: Boolean(marked.checked), fromCheckbox: true };
     for (const input of section.querySelectorAll('label input[type="checkbox"]')) {
       if (/^no reanimacion(?:\s+(?:marcado|sin marcar))?$/i.test(plain(input.closest('label')?.textContent))) {
-        return { active: Boolean(input.checked) };
+        return { active: Boolean(input.checked), fromCheckbox: true };
       }
     }
     const body = section.querySelector('.MuiCard-root > .MuiCardContent-root') || section;
     for (const node of body.querySelectorAll('p, span.MuiTypography-root, div.MuiTypography-root')) {
       if (node.closest('button,[role="button"],.MuiCardHeader-root,label,form,[aria-hidden="true"]')) continue;
-      if (!node.childElementCount && plain(node.textContent) === 'no reanimacion') return { active: true };
+      if (!node.childElementCount && plain(node.textContent) === 'no reanimacion') return { active: true, fromCheckbox: false };
     }
-    return { active: false };
+    return { active: false, fromCheckbox: false };
   }
 
   function readUnvalidatedTreatment() {
@@ -193,7 +193,42 @@
     return { active: false };
   }
 
-  function syncAllergyState(on, encounter) {
+  const NATIVE_DNR_RE = /^(?:orden de )?no reanimacion$/i;
+  const NATIVE_DNR_SVG_RE = /^(?:Warning|ReportProblem)/i;
+  const IGNORED_DNR_ANCESTOR = [
+    '[data-hhr-bar-dnr]', '[data-hhr-bar-allergy]', '[data-hhr-bar-unvalidated]',
+    '[data-hhr-bar-tool]', '[data-hhr-round-nav]', '[data-hhr-ops-account-slot]',
+  ].join(',');
+
+  function findNativeDnrHosts(bar, patient) {
+    if (!bar) return [];
+    const hosts = new Set();
+    const boundary = patient || bar.querySelector('.MuiToolbar-root') || bar;
+    for (const el of bar.querySelectorAll('[aria-label], [title], [aria-labelledby], svg[data-testid]')) {
+      if (el.closest(IGNORED_DNR_ANCESTOR)) continue;
+      const ariaLabel = plain(el.getAttribute('aria-label') || el.getAttribute('title') || '');
+      let matched = NATIVE_DNR_RE.test(ariaLabel);
+      if (!matched && el.hasAttribute('aria-labelledby')) {
+        const refText = (el.getAttribute('aria-labelledby') || '').split(/\s+/)
+          .map(id => document.getElementById(id)?.textContent || '').join(' ');
+        matched = NATIVE_DNR_RE.test(plain(refText));
+      }
+      if (!matched && el.matches('svg[data-testid]') && NATIVE_DNR_SVG_RE.test(el.getAttribute('data-testid') || '')) {
+        matched = Boolean(patient?.contains(el));
+      }
+      if (!matched) continue;
+      let host = el;
+      const stopAt = patient?.contains(el) ? patient : boundary;
+      while (host.parentElement && host.parentElement !== stopAt &&
+          host.parentElement.childElementCount === 1 && !host.parentElement.textContent.trim()) {
+        host = host.parentElement;
+      }
+      hosts.add(host);
+    }
+    return [...hosts];
+  }
+
+  function syncAllergyState(on, encounter, nativeDnr = false) {
     if (!on) {
       allergyCache = null;
       return null;
@@ -208,7 +243,9 @@
     const nextUnvalidated = readUnvalidatedTreatment();
     if (nextAllergies) allergyCache.allergies = nextAllergies;
     if (nextRams) allergyCache.rams = nextRams;
-    if (nextDnr) allergyCache.dnr = nextDnr.active;
+    if (nextDnr?.fromCheckbox) allergyCache.dnr = nextDnr.active;
+    else if (nextDnr?.active || nativeDnr) allergyCache.dnr = true;
+    else if (nextDnr) allergyCache.dnr = false;
     if (nextUnvalidated) allergyCache.unvalidated = nextUnvalidated.active;
     return allergyCache;
   }
@@ -338,6 +375,19 @@
     ask(readCount, result => { const next = Number(result.count) || 0; if (next !== documents) { documents = next; refresh(lastOn); } });
   }
 
+  let styledPatient = null;
+  function setPatientCols(patient, count) {
+    if (styledPatient && styledPatient !== patient) {
+      styledPatient.style.removeProperty('--hhr-bar-cols');
+      if (!styledPatient.getAttribute('style')) styledPatient.removeAttribute('style');
+      styledPatient = null;
+    }
+    if (!patient) return;
+    const value = String(Math.max(1, count));
+    if (patient.style.getPropertyValue('--hhr-bar-cols') !== value) patient.style.setProperty('--hhr-bar-cols', value);
+    styledPatient = patient;
+  }
+
   function refresh(on) {
     lastOn = on;
     readDetails(on);
@@ -350,9 +400,21 @@
       set(bar, 'data-hhr-patient-header', '');
       const name = bar?.querySelector(select.barName);
       if (name && age) set(name, 'data-hhr-bar-age', '(' + age + ')');
+      let moreBtn = null;
+      let hasTraceTool = false;
+      let firstVisibleTool = null;
       for (const button of bar?.querySelectorAll('button[aria-label]') || []) {
         const tool = TOOLS.get(plain(button.getAttribute('aria-label')));
         if (tool) set(button, 'data-hhr-bar-tool', tool);
+        if (tool === 'more') moreBtn = button;
+        if (tool === 'trace') {
+          hasTraceTool = true;
+          const formHost = button.parentElement?.matches('form') && button.parentElement.childElementCount === 1
+            ? button.parentElement : null;
+          if (formHost) set(formHost, 'data-hhr-bar-tool-host', 'trace');
+        } else if (tool && patient.contains(button) && !firstVisibleTool) {
+          firstVisibleTool = button.parentElement === patient ? button : button.closest('#menu-app-bar-element [data-hhr-bar="patient"] > *');
+        }
         if (tool === 'documents' && documents > 0) set(button, 'data-hhr-bar-count', documents > 99 ? '99+' : String(documents));
         if (tool === 'isolation' || tool === 'alarm') {
           const badge = button.querySelector('.MuiBadge-badge');
@@ -360,11 +422,19 @@
           if (badge && (!countText || countText === '0')) set(badge, 'data-hhr-bar-badge-zero', '');
         }
       }
+      if (moreBtn && hasTraceTool) set(moreBtn, 'title', 'Ver más información y trazabilidad');
+      if (firstVisibleTool) set(firstVisibleTool, 'data-hhr-bar-tools-start', '');
+      const nativeDnrHosts = findNativeDnrHosts(bar, patient);
+      for (const host of nativeDnrHosts) set(host, 'data-hhr-bar-native-dnr', '');
       for (const label of patient.querySelectorAll('.MuiStack-root > span.MuiTypography-caption:first-child')) {
         const field = FIELDS.get(plain(label.textContent));
         const value = label.nextElementSibling;
         if (!field || !value || !valueOf(value)) continue;
         set(label.parentElement, 'data-hhr-bar-field', field);
+        if (field === 'admission') {
+          set(label, 'data-hhr-bar-label', 'FI');
+          set(label.parentElement, 'title', 'Fecha de ingreso');
+        }
         if (field === 'location') {
           const bedLabel = bedAtLocation(valueOf(value), bed);
           if (bedLabel) set(label.parentElement, 'data-hhr-bed-caption', 'Cama: ' + bedLabel);
@@ -387,7 +457,7 @@
         const admission = patient.querySelector('[data-hhr-bar-field="admission"] > span:last-child');
         if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
-      const allergyState = syncAllergyState(on, ageFor);
+      const allergyState = syncAllergyState(on, ageFor, nativeDnrHosts.length > 0);
       let anchor = patient.querySelector('[data-hhr-bar-field="location"]');
       const placePill = chip => {
         if (anchor) {
@@ -442,7 +512,20 @@
       } else {
         unvalidatedChip?.remove();
       }
+      let metaCols = 0;
+      for (const group of patient.querySelectorAll(':scope > div.MuiStack-root:not(:first-child)')) {
+        for (const child of group.children) {
+          if (child.hasAttribute('data-hhr-bar-diagnosis') || child.hasAttribute('data-hhr-bar-same') ||
+              child.hasAttribute('data-hhr-bar-native-dnr') || child.hidden) continue;
+          metaCols += 1;
+        }
+      }
+      for (const chip of [allergyChip, dnrChip, unvalidatedChip]) {
+        if (chip && chip.parentElement === patient) metaCols += 1;
+      }
+      setPatientCols(patient, metaCols);
     } else {
+      setPatientCols(null, 0);
       syncAllergyState(false, null);
       clearAllergyJump();
       allergyChip?.remove();

@@ -324,3 +324,49 @@ it('deduplica contenedores anidados al leer alergias sin escaneo cuadrático (DE
   bar.clear();
   history.replaceState(null, '', '/');
 });
+
+it('oculta ícono DNR duplicado y Trazabilidad en barra verde, cambia Fecha de Ingreso por FI y agrupa herramientas (DEC-093)', () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/808');
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + '</div>' +
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI Neo 1 Neo1') + pair('Fecha de Ingreso', '28-11-2026') + '</div>' +
+    '<div class="MuiStack-root">' + pair('Días', '05') + '</div>' +
+    '<button type="button" aria-label="Ver más información"><svg></svg></button>' +
+    '<button type="button" aria-label="Aislamiento"><svg></svg></button>' +
+    '<form class="MuiStack-root"><button type="submit" aria-label="Trazabilidad del paciente"><svg></svg></button></form>' +
+    '<span class="MuiBox-root"><svg aria-label="Orden de no reanimación" data-testid="WarningAmberIcon"></svg></span>' +
+    '<button type="button" aria-label="Gestor documental"><svg></svg></button>' +
+    '</div></div></header><main></main>';
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.refresh(true);
+
+  // 1. «Fecha de Ingreso» se abrevia visualmente a «FI» conservando el texto nativo y tooltip descriptivo.
+  const admission = document.querySelector('[data-hhr-bar-field="admission"]');
+  expect(admission?.firstElementChild?.getAttribute('data-hhr-bar-label')).toBe('FI');
+  expect(admission?.firstElementChild?.textContent).toBe('Fecha de Ingreso');
+  expect(admission?.title).toBe('Fecha de ingreso');
+
+  // 2. El ícono nativo duplicado «Orden de no reanimación» queda marcado para ocultarse y activa la píldora roja.
+  const nativeDnrWrapper = document.querySelector('[data-hhr-bar-native-dnr]');
+  expect(nativeDnrWrapper?.matches('span.MuiBox-root')).toBe(true);
+  expect(document.querySelector('[data-hhr-bar-dnr]')?.textContent).toBe('No reanimación');
+
+  // 3. Trazabilidad y su <form> quedan marcados para ocultarse de la barra; «Ver más información» inicia el grupo de herramientas.
+  expect(document.querySelector('[data-hhr-bar-tool="trace"]')).not.toBeNull();
+  expect(document.querySelector('form[data-hhr-bar-tool-host="trace"]')).not.toBeNull();
+  const moreBtn = document.querySelector('[data-hhr-bar-tool="more"]');
+  expect(moreBtn?.hasAttribute('data-hhr-bar-tools-start')).toBe(true);
+  expect(moreBtn?.title).toBe('Ver más información y trazabilidad');
+  // 5 elementos visibles en fila 2: RUN, Cama, píldora No reanimación, FI, Días.
+  expect(document.querySelector('[data-hhr-bar="patient"]')?.style.getPropertyValue('--hhr-bar-cols')).toBe('5');
+
+  // 4. Al salir a «Eloísa original» se limpia cada atributo, estilo y píldora sin residuos.
+  bar.clear();
+  expect(document.querySelector(
+    '[data-hhr-bar-native-dnr],[data-hhr-bar-tool-host],[data-hhr-bar-tools-start],[data-hhr-bar-label],[data-hhr-bar-dnr]'
+  )).toBeNull();
+  expect(document.querySelector('#menu-app-bar-element .MuiToolbar-root > .MuiStack-root')?.getAttribute('style')).toBeNull();
+  history.replaceState(null, '', '/');
+});

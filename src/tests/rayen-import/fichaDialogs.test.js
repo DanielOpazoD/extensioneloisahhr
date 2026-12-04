@@ -366,4 +366,35 @@ describe('diálogos de Eloísa', () => {
       globalThis.HhrFichaDischarge = prevDischarge;
     }
   });
+
+  it('traslada Trazabilidad del paciente al cuadro desplegable de «Ver más información» y revierte en Eloísa original (DEC-093)', () => {
+    const submitted = vi.fn(event => event.preventDefault());
+    const closed = vi.fn();
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+      '<form id="trace-form"><button type="submit" aria-label="Trazabilidad del paciente" data-hhr-bar-tool="trace"><svg></svg></button></form>' +
+      '</div></div></header>' +
+      '<div class="MuiModal-root"><div class="MuiDialog-paper" role="dialog">' +
+      '<button type="button" class="MuiIconButton-root" aria-label="close">×</button>' +
+      '<div class="MuiDialogContent-root">' +
+      '<h6>Información General</h6><div class="MuiStack-root"><p>Nombre:</p><p>Paciente Sintético</p></div>' +
+      '<h6>Información de contacto</h6><div class="MuiStack-root"><p>Teléfono fijo:</p><p>Sin información</p></div>' +
+      '<h6>Información de hospitalización</h6><div class="MuiStack-root"><p>Ubicación:</p><p>AMQI Neo1</p></div>' +
+      '</div></div></div>';
+    document.getElementById('trace-form').addEventListener('submit', submitted);
+    document.querySelector('.MuiDialog-paper > button.MuiIconButton-root').addEventListener('click', closed);
+
+    dialogs().scan();
+    const traceAction = document.querySelector('.MuiDialog-paper[data-hhr-patient-details] [data-hhr-detail-trace]');
+    expect(traceAction?.textContent).toBe('Trazabilidad del paciente');
+
+    traceAction.click();
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(submitted).toHaveBeenCalledTimes(1);
+
+    // Al volver a «Eloísa original» la acción trasladada desaparece del cuadro.
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    dialogs().scan();
+    expect(document.querySelector('[data-hhr-detail-actions],[data-hhr-detail-trace]')).toBeNull();
+  });
 });
