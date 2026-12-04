@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.385
+
+- **Eliminación del churn de tooltips y pasadas ociosas en diálogos y borradores** (`ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-drafts.js`, `DEC-091`):
+  - Filtra inserciones y eliminaciones de `.MuiTooltip-popper`, `[role="tooltip"]`, `.MuiTouchRipple-root` y `.hhr-signature-result` en los observadores de hijos directos de `document.body` de ambos módulos, evitando recalcular portales o encolar 20 cuadros RAF por cada tooltip al pasar el cursor (en pruebas CDP, `fichaRippleTooltip40x` baja el tiempo JS de `1,20 ms` a `0,14 ms`).
+  - En `hhr-ficha-dialogs.js`, eleva los formateadores `Intl.DateTimeFormat` y `Intl.NumberFormat` a ámbito de módulo, omite `inside.disconnect()`/`observe()` en `watchPortals()` cuando el conjunto de modales no cambia y salta `onPlanOrDischarge` y `HhrFichaDischarge.refreshDialogs()` cuando no hay diálogos abiertos ni marcas previas.
+  - En `hhr-ficha-drafts.js`, detiene el bucle `tick()` tras el primer cuadro de limpieza cuando no queda ningún `.MuiModal-root`/`.MuiDialog-paper` montado.
+
 ## 0.48.384
 
 - **Lecturas sticky en dos fases y menor coste de recorrido en listas de trabajo** (`listas/hhr-native-worklist-presentation.js`, `DEC-090`):
