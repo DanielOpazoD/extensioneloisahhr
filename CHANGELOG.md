@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.384
+
+- **Lecturas sticky en dos fases y menor coste de recorrido en listas de trabajo** (`listas/hhr-native-worklist-presentation.js`, `DEC-090`):
+  - Separa `refreshTables` en fase de lectura (clasificación de tablas y geometría sticky/scrollport de `header.MuiAppBar-root`) y fase de escritura (`markLayout`, atributos de tabla, `markPage`, `markLines`), evitando reflujos forzados entre tablas de resultados e interconsultas.
+  - Omite el recorrido de scrollports cuando no hay tablas válidas o la barra superior es `static`, memoriza `getComputedStyle(parent).overflowY` por ancestro compartido dentro de la pasada y guarda escrituras de `markLayout`/`toggleAttribute` para emitir cero mutaciones en refrescos estables.
+  - Elimina asignaciones de arreglos/sets intermedios en `affects` y `markLines` y reutiliza la lista de tablas ya clasificadas.
+
 ## 0.48.383
 
 - **Caché de fecha hospitalaria (`Pacific/Easter`), reutilización de observadores de sección y lectura lineal de alergias** (`ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-patient-bar.js`, `DEC-089`):
