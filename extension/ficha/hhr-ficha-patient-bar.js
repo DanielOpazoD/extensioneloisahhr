@@ -135,10 +135,11 @@
 
     const items = [];
     const seen = new Set();
-    const candidates = body.querySelectorAll('.MuiListItem-root, li, .MuiChip-label, p, span.MuiTypography-root, div.MuiTypography-root');
+    const ALLERGY_CANDIDATE_SEL = '.MuiListItem-root, li, .MuiChip-label, p, span.MuiTypography-root, div.MuiTypography-root';
+    const candidates = body.querySelectorAll(ALLERGY_CANDIDATE_SEL);
     for (const node of candidates) {
       if (node.closest('button,[role="button"],.MuiCardHeader-root,[aria-hidden="true"]')) continue;
-      if ([...candidates].some(other => other !== node && node.contains(other))) continue;
+      if (node.querySelector(ALLERGY_CANDIDATE_SEL)) continue;
       const text = node.textContent.replace(/\s+/g, ' ').trim();
       const norm = plain(text);
       if (!norm || norm === '-' || norm === '—' || EMPTY_ALLERGY_RE.test(norm) || /^ultima actualizacion\b/.test(norm)) continue;

@@ -736,3 +736,54 @@ it('marca el control de estado para ceñir su caja y añade tooltip en el chevro
   }
 });
 
+it('cachea el día de Pacific/Easter por minuto y reutiliza observadores de secciones entre refrescos (DEC-089)', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-29T15:00:00Z'), toFake: ['Date'] });
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const fmtSpy = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+  const watchCalls = [];
+  const prevHub = globalThis.HhrDomObserverHub;
+  globalThis.HhrDomObserverHub = {
+    watchElement: vi.fn((el, cb, opts) => {
+      const stop = vi.fn();
+      watchCalls.push({ el, cb, opts, stop });
+      return stop;
+    }),
+  };
+  const main = document.createElement('main');
+  const dates = ['29-11-2026', '28-11-2026', '27-11-2026', '26-11-2026', '25-11-2026', '30-11-2026'];
+  main.innerHTML =
+    '<section id="alertEntrySection"><form><textarea placeholder="Observaciones"></textarea><button disabled>Agregar</button></form></section>' +
+    '<section id="shiftChangeEntrySection"><form><input placeholder="Observaciones"><button disabled>Agregar</button></form></section>' +
+    '<section id="diagnosisTestEntrySection"><table><thead><tr><th>Fecha</th></tr></thead><tbody>' +
+    dates.map(d => `<tr><td><span>${d}</span></td></tr>`).join('') +
+    '</tbody></table></section>' +
+    '<div class="MuiGrid-item"><p class="MuiTypography-body2">Última actualización: 28-11-2026, 09:12 - Autor Ejemplo</p></div>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    fmtSpy.mockClear();
+    for (let i = 0; i < 15; i += 1) labels.refresh(main, 'ep-1');
+    // Dentro del mismo minuto UTC: hoy + ayer como máximo (2 llamadas), nunca 15 × N celdas.
+    expect(fmtSpy.mock.calls.length).toBeLessThanOrEqual(2);
+    // Observadores de las 2 secciones de entrada registrados una sola vez y sin desmontarse entre refrescos.
+    expect(globalThis.HhrDomObserverHub.watchElement).toHaveBeenCalledTimes(2);
+    expect(watchCalls.every(c => c.stop.mock.calls.length === 0)).toBe(true);
+
+    // Al cambiar de día en Pacific/Easter el caché se invalida de inmediato.
+    vi.setSystemTime(Date.parse('2026-11-30T15:00:00Z'));
+    expect(globalThis.HhrFichaReadingLabels.dayWord('30-11-2026')).toBe('hoy');
+    expect(globalThis.HhrFichaReadingLabels.dayWord('29-11-2026')).toBe('ayer');
+
+    // Al salir a Eloísa original (clear) se liberan ambos observadores.
+    labels.clear();
+    expect(watchCalls.every(c => c.stop.mock.calls.length === 1)).toBe(true);
+  } finally {
+    labels.clear();
+    main.remove();
+    fmtSpy.mockRestore();
+    globalThis.HhrDomObserverHub = prevHub;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
