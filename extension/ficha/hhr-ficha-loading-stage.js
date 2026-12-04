@@ -169,69 +169,47 @@
     now = () => Date.now(),
   } = {}) {
     const root = doc.documentElement;
-    let active = false;
-    let disposed = false;
-    let routeKind = '';
-    let episodeKey = '';
-    let completedEpisode = '';
-    let startedAt = 0;
-    let roundSeenAt = 0;
-    let sawNativeLoader = false;
-    let sawRoundArriving = false;
-    let fromRouteChange = false;
-    let fichaBundleRequested = false;
-    let latestHint = null;
-    let graceTimer = 0;
-    let capTimer = 0;
-    let tabTimer = 0;
-    let fadeTimer = 0;
-    let syncRaf = 0;
-    let syncTimer = 0;
-    let observer = null;
-    let markedSplashes = new Set();
+    let active = false, disposed = false, routeKind = '', episodeKey = '', completedEpisode = '';
+    let startedAt = 0, roundSeenAt = 0, sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
+    let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
+    let observer = null, markedSplashes = new Set();
+    const requestedBundles = new Set();
     let cachedTopBar = { el: null, width: 0, bottom: 0 };
     let cachedTabsBar = { el: null, width: 0, bottom: 0 };
     let appliedChrome = { mode: '', topbar: false, topbarSize: '', barSize: '' };
-
-    const resetChromeCache = () => {
-      cachedTopBar = { el: null, width: 0, bottom: 0 };
-      cachedTabsBar = { el: null, width: 0, bottom: 0 };
-      appliedChrome = { mode: '', topbar: false, topbarSize: '', barSize: '' };
-    };
 
     const invalidateBarMetrics = () => {
       cachedTopBar = { el: null, width: 0, bottom: 0 };
       cachedTabsBar = { el: null, width: 0, bottom: 0 };
     };
-
+    const resetChromeCache = () => {
+      invalidateBarMetrics();
+      appliedChrome = { mode: '', topbar: false, topbarSize: '', barSize: '' };
+    };
     const cancelScheduledSync = () => {
-      if (syncRaf && typeof win.cancelAnimationFrame === 'function') {
-        win.cancelAnimationFrame(syncRaf);
-        syncRaf = 0;
-      }
-      if (syncTimer) {
-        win.clearTimeout(syncTimer);
-        syncTimer = 0;
-      }
+      if (syncRaf && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(syncRaf); syncRaf = 0; }
+      if (syncTimer) { win.clearTimeout(syncTimer); syncTimer = 0; }
     };
 
-    const warmFichaBundle = () => {
-      if (disposed || fichaBundleRequested || win.HhrNativeFichaPresentation) return false;
+    const warmBundle = (bundle, loadedGlobal) => {
+      if (disposed || requestedBundles.has(bundle) || win[loadedGlobal]) return false;
       if (themes?.cached?.() === 'off') return false;
       const loadType = runtimeMessages?.LOAD_CENTER_BUNDLE;
       const send = chromeApi?.runtime?.sendMessage;
       if (!loadType || typeof send !== 'function') return false;
-      fichaBundleRequested = true;
+      requestedBundles.add(bundle);
       try {
-        Promise.resolve(send.call(chromeApi.runtime, { type: loadType, bundle: 'ficha-view' }))
-          .then(result => { if (result && result.ok === false) fichaBundleRequested = false; })
-          .catch(() => { fichaBundleRequested = false; });
+        Promise.resolve(send.call(chromeApi.runtime, { type: loadType, bundle }))
+          .then(result => { if (result && result.ok === false) requestedBundles.delete(bundle); })
+          .catch(() => { requestedBundles.delete(bundle); });
         return true;
       } catch {
-        fichaBundleRequested = false;
+        requestedBundles.delete(bundle);
         return false;
       }
     };
+    const warmFichaBundle = () => warmBundle('ficha-view', 'HhrNativeFichaPresentation');
+    const warmWorklistBundle = () => warmBundle('worklist', 'HhrNativeWorklistPresentation');
 
     const currentRoute = () => {
       const path = win.location?.pathname || '';
@@ -639,6 +617,7 @@
       if (disposed) return false;
       const route = currentRoute();
       if (route?.kind === 'ficha') warmFichaBundle();
+      else if (route?.kind === 'worklist') warmWorklistBundle();
       if (!route || !isThemeAllowed(route.kind, { allowCached: routeChange })) {
         if (active) finish({ remember: false });
         return false;
@@ -703,7 +682,9 @@
       if (disposed || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target?.closest?.('a[href]');
       if (!link) return;
-      if (map?.chartDestination?.(link.getAttribute('href') || '')) warmFichaBundle();
+      const href = link.getAttribute('href') || '';
+      if (map?.chartDestination?.(href)) warmFichaBundle();
+      else if (map?.isWorklist?.(href)) warmWorklistBundle();
     };
 
     const onTabClick = event => {
@@ -761,6 +742,7 @@
       start,
       sync,
       warmFichaBundle,
+      warmWorklistBundle,
       latestHeaderHint: () => latestHint,
       dispose,
       isActive: () => active,

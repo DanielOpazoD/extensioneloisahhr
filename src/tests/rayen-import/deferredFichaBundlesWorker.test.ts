@@ -111,4 +111,46 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(cssCalls).toHaveLength(0);
     expect(scriptCalls).toHaveLength(0);
   });
+
+  it('inyecta CSS y JS en paralelo y omite prerequisitos ya cargados cuando skipPrereqs es true (DEC-085)', async () => {
+    const worker = loadWorker();
+    const baseChrome = worker.context.chrome;
+    let resolveCss!: () => void;
+    const cssPending = new Promise<void>(resolve => { resolveCss = resolve; });
+    const events: string[] = [];
+    const scriptFiles: string[][] = [];
+    worker.context.chrome = new Proxy(baseChrome, {
+      get(target, prop) {
+        if (prop === 'runtime') return { id: 'extension', getManifest: () => ({ version: '0.0.0' }) };
+        if (prop === 'scripting') {
+          return {
+            insertCSS: vi.fn(() => {
+              events.push('css:start');
+              return cssPending.then(() => { events.push('css:end'); });
+            }),
+            executeScript: vi.fn(async (spec: { files: string[] }) => {
+              events.push('js:start');
+              scriptFiles.push(spec.files);
+              return [];
+            }),
+          };
+        }
+        return target[prop];
+      },
+    });
+
+    const sender = fichaSender('141336', 99);
+    const loadPromise = worker.send(
+      { type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view', skipPrereqs: true },
+      sender
+    );
+    // executeScript se despacha antes de que insertCSS resuelva (paralelismo real, sin espera serial).
+    await Promise.resolve();
+    expect(events).toEqual(['css:start', 'js:start']);
+    resolveCss();
+    const result = await loadPromise;
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 39 });
+    expect(scriptFiles[0]).toHaveLength(39);
+    expect(scriptFiles[0][0]).toBe('ficha/hhr-history-date-navigation.js');
+  });
 });
