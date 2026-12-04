@@ -291,6 +291,15 @@
               if (cell.querySelector('#observationEntrySection')) setSurfaceAttr(attrs, cell, 'data-hhr-round-note-cell', '');
             }
           }
+          if (role === 'note' || role === 'vitals' || role === 'alerts' || role === 'diagnosis') {
+            for (const card of child.querySelectorAll('.MuiCard-root')) {
+              const content = card.querySelector(':scope > .MuiCardContent-root');
+              if (content?.firstElementChild?.matches('.MuiSkeleton-root') &&
+                  !content.querySelector(':scope > :not(.MuiSkeleton-root)')) {
+                setSurfaceAttr(attrs, card, 'data-hhr-round-placeholder', '');
+              }
+            }
+          }
         }
         for (const care of round.querySelectorAll(CARE)) {
           if (care.querySelector('[data-hhr-round="care-row"]')) setSurfaceAttr(attrs, care, 'data-hhr-round-care', 'rows');

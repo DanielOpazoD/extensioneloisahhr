@@ -28,10 +28,8 @@
     }
     [data-hhr-view-switch][aria-pressed="true"] .hhr-view-track { background:#285f59; }
     [data-hhr-view-switch][aria-pressed="true"] .hhr-view-knob { transform:translateX(10px); }
-    /* Under everything of Eloísa, and out of the way while a dialog or menu of hers is open. */
-    body:has(.MuiModal-root:not(.MuiModal-hidden), [role="dialog"], [role="presentation"] > .MuiPopover-paper) [data-hhr-view-switch] {
-      display:none;
-    }
+    /* Under everything of Eloísa, and out of the way while a dialog or menu of hers is open (DEC-086). */
+    [data-hhr-view-switch][data-hhr-overlay-open] { display:none; }
     @media print { [data-hhr-view-switch] { display:none; } }
     @media (prefers-reduced-motion: reduce) { [data-hhr-view-switch], [data-hhr-view-switch] * { transition:none; } }
   `;
@@ -72,13 +70,36 @@
       try { await themes.setOriginal(theme !== 'off'); } catch (_error) { /* The switch keeps showing the saved view. */ }
       busy = false;
     });
+    const OVERLAY_SEL = '.MuiModal-root:not(.MuiModal-hidden), [role="dialog"], [role="presentation"] > .MuiPopover-paper';
+    const PORTAL_SEL = '.MuiModal-root, [role="presentation"], [role="dialog"], dialog, #hhr-prescription-print-modal';
+    const watchedPortals = new WeakSet();
+    const syncOverlay = () => {
+      if (!documentRef.body) return;
+      let open = false;
+      for (const child of documentRef.body.children) {
+        if (child === button) continue;
+        if (child.matches?.(PORTAL_SEL)) {
+          if (portalObserver && !watchedPortals.has(child)) {
+            watchedPortals.add(child);
+            portalObserver.observe(child, { attributes: true, attributeFilter: ['class', 'role', 'hidden', 'aria-hidden'] });
+          }
+          if (!open && (child.matches(OVERLAY_SEL) || child.querySelector?.(OVERLAY_SEL))) open = true;
+        }
+      }
+      if (!open && documentRef.body.querySelector?.(OVERLAY_SEL)) open = true;
+      button.toggleAttribute('data-hhr-overlay-open', open);
+    };
+    const portalObserver = typeof MutationObserver === 'function' ? new MutationObserver(syncOverlay) : null;
+    const bodyObserver = typeof MutationObserver === 'function' ? new MutationObserver(syncOverlay) : null;
+    bodyObserver?.observe(documentRef.body, { childList: true });
+    syncOverlay();
     const stop = themes.observe(next => { theme = next; render(); });
     return {
       button,
       // The style goes with the last switch: a newer copy of the extension that mounted its own switch before this one
       // left (another isolated world, after a reload) kept the style it found.
       dispose() {
-        stop(); button.remove();
+        stop(); bodyObserver?.disconnect(); portalObserver?.disconnect(); button.remove();
         if (!documentRef.querySelector('[data-hhr-view-switch]')) documentRef.getElementById(STYLE_ID)?.remove();
       },
     };

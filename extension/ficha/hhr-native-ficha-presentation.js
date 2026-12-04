@@ -509,6 +509,14 @@
         if (primary.parentElement?.matches('.MuiAppBar-root') && primary.parentElement.childElementCount === 1) {
           mark(primary.parentElement, 'data-hhr-ficha-appbar', 'primary-only');
         }
+        if (tab.id?.startsWith('encounter-event-tab-')) {
+          const framedMain = primary.closest('main');
+          if (framedMain) {
+            mark(framedMain, 'data-hhr-ficha-framed');
+            const tabHeader = primary.closest('header.MuiAppBar-root');
+            if (tabHeader && tabHeader.parentElement === framedMain) mark(tabHeader, 'data-hhr-ficha-tabbar');
+          }
+        }
       }
       enhanceEvolution();
       setView(theme === 'compact' ? document.querySelector('main') : null, views[tab.id]);

@@ -110,6 +110,37 @@ describe('modo Eloísa original', () => {
     newer.dispose();
     expect(document.getElementById('hhr-view-switch-style')).toBeNull();
   });
+
+  it('oculta el interruptor mediante data-hhr-overlay-open al abrir modales o popovers sin usar body:has() (DEC-086)', async () => {
+    const themes = {observe: vi.fn(cb => { cb('compact'); return () => {}; }), setOriginal: vi.fn()};
+    const view = globalThis.HhrViewSwitch.mount({themes});
+    const button = view.button;
+    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(false);
+
+    const modal = document.createElement('div');
+    modal.className = 'MuiModal-root';
+    document.body.append(modal);
+    await flush();
+    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(true);
+
+    modal.classList.add('MuiModal-hidden');
+    await flush();
+    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(false);
+
+    modal.remove();
+    await flush();
+    const popover = document.createElement('div');
+    popover.setAttribute('role', 'presentation');
+    popover.innerHTML = '<div class="MuiPopover-paper">Menú</div>';
+    document.body.append(popover);
+    await flush();
+    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(true);
+
+    popover.remove();
+    await flush();
+    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(false);
+    view.dispose();
+  });
 });
 
 describe('script de las listas en la página', () => {
