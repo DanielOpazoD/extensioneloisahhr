@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.387
+
+- **Barra verde de la ficha más limpia y organizada, sin duplicación de «No reanimación», con `FI:` y «Trazabilidad del paciente» en «Ver más información»** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-dialogs.js`, `DEC-093`):
+  - Oculta el ícono nativo repetido de advertencia («Orden de no reanimación») y su tooltip, conservando únicamente la píldora roja **«No reanimación»** (que además se activa como respaldo si el ícono nativo está presente antes de pasar por Resumen).
+  - Oculta el botón de **«Trazabilidad del paciente»** (y su `<form>` envoltorio) de la barra verde y lo traslada al pie del cuadro desplegable **«Ver más información»** (`.MuiDialog-paper[data-hhr-patient-details]`), desde donde cierra el cuadro y ejecuta sincrónicamente la acción nativa.
+  - Abrevia visualmente el rótulo **«Fecha de Ingreso»** a **`FI:`** (con `title="Fecha de ingreso"` y texto nativo intacto).
+  - Reorganiza la barra verde en dos zonas limpias con pista elástica (`--hhr-bar-cols`): identidad clínica y metadatos compactos a la izquierda sin estirarse, y herramientas alineadas (`⌄`, Aislamiento, Gestor documental y Notificaciones) agrupadas a la derecha sin márgenes residuales de MUI; todo revierte en **«Eloísa original»**.
+
 ## 0.48.386
 
 - **Deduplicación de sondeos del service worker al abrir fichas y diferido ocioso del badge inicial** (`salud/health-worker-runtime.js`, `salud/hhr-connection-badge-runtime.js`, `DEC-092`):

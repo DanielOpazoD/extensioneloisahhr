@@ -97,8 +97,54 @@
     }
   }
 
+  const findNativeTraceButton = () => {
+    const bar = document.querySelector(select.bar);
+    if (!bar) return null;
+    const marked = bar.querySelector('[data-hhr-bar-tool="trace"]');
+    if (marked) return marked;
+    for (const button of bar.querySelectorAll('button[aria-label]')) {
+      const label = String(button.getAttribute('aria-label') || '')
+        .normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+      if (label === 'trazabilidad del paciente') return button;
+    }
+    return null;
+  };
+
+  function syncPatientDetailsTrace(paper) {
+    const nativeTrace = findNativeTraceButton();
+    let actions = paper.querySelector(':scope > [data-hhr-detail-actions]');
+    if (!nativeTrace) {
+      actions?.remove();
+      return;
+    }
+    if (!actions) {
+      actions = document.createElement('div');
+      actions.setAttribute('data-hhr-detail-actions', '');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('data-hhr-detail-trace', '');
+      button.textContent = 'Trazabilidad del paciente';
+      button.addEventListener('click', () => {
+        const target = findNativeTraceButton();
+        if (!target || target.disabled) return;
+        paper.querySelector(':scope > button.MuiIconButton-root')?.click();
+        target.click();
+      });
+      actions.append(button);
+      paper.append(actions);
+    }
+    const button = actions.querySelector('[data-hhr-detail-trace]');
+    if (button) button.disabled = Boolean(nativeTrace.disabled);
+  }
+
+  function clearPatientDetailsActions(keepSet = null) {
+    for (const actions of document.querySelectorAll('[data-hhr-detail-actions]')) {
+      if (!keepSet || !keepSet.has(actions.parentElement)) actions.remove();
+    }
+  }
+
   // The green header opens a read-only MUI dialog with three groups of native label/value rows.
-  function patientDetails(paper) {
+  function patientDetails(paper, activeDetails) {
     const content = paper.querySelector(select.signatureContent);
     if (!content) return;
     const headings = [...content.querySelectorAll(':scope > h6')];
@@ -106,6 +152,7 @@
     if (headings.length !== names.length || !headings.every((heading, i) => names[i].test(words(heading)))) return;
     const close = paper.querySelector(':scope > button.MuiIconButton-root');
     if (!close) return;
+    activeDetails?.add(paper);
     formMarks.set(paper, 'data-hhr-patient-details', '');
     formMarks.set(paper, 'aria-label', 'Datos del paciente');
     formMarks.set(close, 'aria-label', 'Cerrar datos del paciente');
@@ -141,6 +188,7 @@
     if (new Set(phones.map(phone => phone.label)).size === 2 && phones.every(phone => /^(?:sin información)?$/i.test(phone.value))) {
       phones.forEach(({row}, index) => formMarks.set(row, 'data-hhr-detail-row', index ? 'hidden-phone' : 'empty-phones'));
     }
+    syncPatientDetailsTrace(paper);
   }
 
   function markResearchProtocol(paper) {
@@ -553,6 +601,7 @@
       document.documentElement.hasAttribute('data-hhr-worklist-page') ||
       document.documentElement.hasAttribute('data-hhr-care-owns-view');
     const papers = document.querySelectorAll(select.dialogPaper);
+    const activeDetails = new Set();
     const onPlanOrDischarge = papers.length > 0 && styled && theme === 'compact' &&
       Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
     for (const paper of papers) {
@@ -572,13 +621,14 @@
           }
         }
         if (theme === 'compact') {
-          patientDetails(paper);
+          patientDetails(paper, activeDetails);
           signature(paper);
           markCompactSurface(paper, onPlanOrDischarge);
         }
       }
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
+    clearPatientDetailsActions(theme === 'compact' ? activeDetails : null);
     if (theme === 'compact') markPopups();
     formMarks.end();
     signatureMarks.end();
@@ -673,6 +723,7 @@
       pendingMarks.clear();
       intentMarks.clear();
     }
+    clearPatientDetailsActions();
     clearNotice();
     notice.remove();
     document.removeEventListener('input', onInput, true);
