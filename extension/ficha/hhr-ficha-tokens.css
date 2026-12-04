@@ -141,6 +141,8 @@ a1.5 1.5 0 0 0 1.5-1.5L17.5 7M10 11v6M14 11v6'/%3E%3C/svg%3E");
   --hhr-icon-logout:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'\
  stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 19.5h4'/%3E\
 %3Cpath d='M15.5 8.5 19.5 12l-4 3.5M19 12H9.5'/%3E%3C/svg%3E");
+  --hhr-icon-chevron-down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'\
+ stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6.5 9.5 5.5 5.5 5.5-5.5'/%3E%3C/svg%3E");
 }
 
 @media screen and (pointer:coarse) {

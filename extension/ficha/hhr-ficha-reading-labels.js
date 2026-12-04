@@ -497,7 +497,11 @@
             const complete = procedures && /^realizad[oa]$/i.test(said);
             label(word, 'data-hhr-state', complete ? 'complete' : STATE_ATTENTION.test(said) ? 'attention' : 'quiet');
             // The box of a select keeps room for its arrow after the tag: pointed at, the arrow shows and the word stays.
-            if (select?.parentElement?.matches('.MuiInputBase-root')) label(select.parentElement, 'data-hhr-state-box', '');
+            if (select?.parentElement?.matches('.MuiInputBase-root')) {
+              label(select.parentElement, 'data-hhr-state-box', '');
+              const control = select.closest('.MuiFormControl-root');
+              if (control && cell.contains(control)) label(control, 'data-hhr-state-control', '');
+            }
           }
         }
         // Fármacos without a validation says «Tratamiento sin validar» (hhr-ficha-themes.css): a state that asks for attention.
@@ -704,6 +708,9 @@
             if (whole && text === 'leer menos' && opened.has(button)) opened.set(button, null);
             const disclosureKind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
             label(button, 'data-hhr-note-disclosure', disclosureKind);
+            if (button.closest('#procedureEntrySection td') && !source(button, 'title')) {
+              label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
+            }
             const box = button.parentElement;
             if (box?.matches('.MuiBox-root') && box.childElementCount === 1) {
               label(box, 'data-hhr-disclosure-box', disclosureKind);

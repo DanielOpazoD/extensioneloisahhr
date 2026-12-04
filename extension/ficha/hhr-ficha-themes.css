@@ -653,6 +653,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       clip-path:inset(50%); white-space:nowrap;
     }
     #diagnosisEntrySection td:not(:nth-child(2)) { inline-size:1%; white-space:nowrap; }
+    #diagnosisEntrySection :is(th,td):first-child { text-align:center; vertical-align:middle; }
+    #diagnosisEntrySection td:first-child > svg { display:block; margin-inline:auto; }
+    #diagnosisEntrySection td:first-child .MuiIconButton-root { display:inline-flex; margin-inline:auto; }
     > :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
       .MuiCard-root { box-shadow:none; border-radius:var(--hhr-ficha-radius); }
       .MuiCardHeader-root { padding:6px var(--hhr-ficha-inset) 0 !important; }
