@@ -19,13 +19,26 @@
   const filters = '.MuiPaper-root:is([data-hhr-worklist-search], #search-encounter-list)';
   const drawers = '.MuiDrawer-paperAnchorLeft, .MuiDrawer-anchorLeft .MuiDrawer-paper';
   const tableScope = '#search-encounter-list,[role="tablist"],[role="tabpanel"],.MuiTableContainer-root,header.MuiAppBar-root';
-  const affects = (records, selector, ignored) => records.some(({ target, addedNodes, removedNodes }) => {
-    const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
-    if (ignored && element?.closest(ignored)) return false;
-    if (element?.closest(selector)) return true;
-    return [...addedNodes, ...removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE &&
-      (!ignored || !node.matches(ignored)) && (node.matches(selector) || node.querySelector(selector)));
-  });
+  const nodeAffects = (nodes, selector, ignored) => {
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i];
+      if (node.nodeType === Node.ELEMENT_NODE && (!ignored || !node.matches(ignored)) &&
+          (node.matches(selector) || node.querySelector(selector))) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const affects = (records, selector, ignored) => {
+    for (let i = 0; i < records.length; i += 1) {
+      const { target, addedNodes, removedNodes } = records[i];
+      const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
+      if (ignored && element?.closest(ignored)) continue;
+      if (element?.closest(selector)) return true;
+      if (nodeAffects(addedNodes, selector, ignored) || nodeAffects(removedNodes, selector, ignored)) return true;
+    }
+    return false;
+  };
   // The native family-information button uses the same Announcement glyph for pending and idle requests.
   const announcementPath = 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m-7 9h-2V5h2zm0 4h-2v-2h2z';
   const carePlanLabel = 'Ejecución de cuidados';
@@ -381,9 +394,15 @@
     };
   };
 
-  function localScrollport(element) {
+  const SCROLL_OVERFLOW_RE = /^(auto|scroll|hidden|overlay)$/;
+  function localScrollport(element, overflowCache) {
     for (let parent = element.parentElement; parent && parent !== document.body && parent !== document.documentElement; parent = parent.parentElement) {
-      if (/^(auto|scroll|hidden|overlay)$/.test(getComputedStyle(parent).overflowY)) return parent;
+      let overflowY = overflowCache?.get(parent);
+      if (overflowY === undefined) {
+        overflowY = getComputedStyle(parent).overflowY;
+        overflowCache?.set(parent, overflowY);
+      }
+      if (SCROLL_OVERFLOW_RE.test(overflowY)) return parent;
     }
     return null;
   }
@@ -414,16 +433,18 @@
       }
       if (layout?.filters !== filters || layout.rail !== rail) clearLayout();
       layout = { parent, rail, filters };
-      parent.dataset.hhrWorklistLayout = pathname.replace(/\/$/, '').endsWith('-nurse') ? 'care' : 'medical';
-      rail.dataset.hhrWorklistRail = '';
-      filters.dataset.hhrWorklistFilterbar = '';
+      const layoutKind = pathname.replace(/\/$/, '').endsWith('-nurse') ? 'care' : 'medical';
+      if (parent.dataset.hhrWorklistLayout !== layoutKind) parent.dataset.hhrWorklistLayout = layoutKind;
+      if (rail.dataset.hhrWorklistRail !== '') rail.dataset.hhrWorklistRail = '';
+      if (filters.dataset.hhrWorklistFilterbar !== '') filters.dataset.hhrWorklistFilterbar = '';
       if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', 'Buscar por nombre o RUN');
       const station = filters.querySelector('#select-nurse-station-list[role="combobox"]');
       if (station && filters.querySelector('#select-label-hcp')) {
         const label = 'select-label-hcp select-nurse-station-list';
         if (station.getAttribute('aria-labelledby') !== label) station.setAttribute('aria-labelledby', label);
       }
-      filters.querySelector('#long-button[aria-label="more"]')?.setAttribute('aria-label', 'Imprimir');
+      const printBtn = filters.querySelector('#long-button[aria-label="more"]');
+      if (printBtn) printBtn.setAttribute('aria-label', 'Imprimir');
     };
     const noveltyTooltip = createNoveltyTooltip();
     const style = document.createElement('style');
@@ -434,22 +455,24 @@
 
     // The root says that the page is a worklist («layout» once its filters are laid out), which the sheets ask
     // instead of looking through the page with html:has().
-    const markPage = () => {
+    const markPage = (hasMarkedTable = null) => {
       const root = document.documentElement;
-      const page = layout?.parent.isConnected ? 'layout' : document.querySelector(`table[${marked}]`) ? '' : null;
+      const markedPresent = hasMarkedTable === null ? Boolean(document.querySelector(`table[${marked}]`)) : hasMarkedTable;
+      const page = layout?.parent.isConnected ? 'layout' : markedPresent ? '' : null;
       if (page === null) root.removeAttribute('data-hhr-worklist-page');
       else if (root.getAttribute('data-hhr-worklist-page') !== page) root.setAttribute('data-hhr-worklist-page', page);
     };
     // Marks the sheet asks instead of a :has() of every node: the Paper of the search (and the Box that holds it),
     // the line right before a list, the container of a list and the cell of a patient (discharge or plain).
     let lineMarks = new Map();
-    const markLines = (on = true) => {
+    const markLines = (on = true, markedTables = null) => {
       const next = new Map();
       const add = (el, name, value) => {
-        const names = next.get(el) || new Map();
-        if (value !== undefined) names.set(name, [...new Set([...(names.get(name) || []), value])]);
-        else if (!names.has(name)) names.set(name, []);
-        next.set(el, names);
+        let names = next.get(el);
+        if (!names) { names = new Map(); next.set(el, names); }
+        const list = names.get(name);
+        if (!list) names.set(name, value !== undefined ? [value] : []);
+        else if (value !== undefined && !list.includes(value)) list.push(value);
       };
       const search = on ? document.getElementById('search-encounter-list') : null;
       if (search) {
@@ -477,7 +500,7 @@
           if (box.querySelector(':scope > .hhr-hospitalized-panel')) add(box, 'data-hhr-worklist-search-state', 'hosp');
         }
       }
-      for (const table of on ? document.querySelectorAll(`table[${marked}]`) : []) {
+      for (const table of on ? (markedTables || document.querySelectorAll(`table[${marked}]`)) : []) {
         const container = table.parentElement;
         if (container?.matches('.MuiTableContainer-root')) {
           add(container, 'data-hhr-worklist-container');
@@ -517,7 +540,8 @@
       }
       for (const [el, names] of lineMarks) for (const name of names.keys()) if (!next.get(el)?.has(name)) el.removeAttribute(name);
       for (const [el, names] of next) for (const [name, values] of names) {
-        if (el.getAttribute(name) !== values.join(' ')) el.setAttribute(name, values.join(' '));
+        const joined = values.join(' ');
+        if (el.getAttribute(name) !== joined) el.setAttribute(name, joined);
       }
       lineMarks = next;
     };
@@ -579,43 +603,71 @@
     const refreshTables = pathname => {
       const heading = headings[pathname.replace(/\/$/, '')];
       if (!heading) {
-        if (onWorklist) { clear(); clearLayout(); markPage(); markLines(false); }
+        if (onWorklist) { clear(); clearLayout(); markPage(false); markLines(false); }
         noveltyTooltip.hide();
         onWorklist = false;
         return;
       }
       onWorklist = true;
+      if (!style.isConnected) document.head?.append(style);
+      // Phase 1 (reads): classify candidate tables and read banner/scrollport geometry before any DOM writes.
+      const candidates = [...document.querySelectorAll(`${tableSelector},${markedSelector}`)];
+      const entries = [];
+      let matchedCount = 0;
+      for (const table of candidates) {
+        const container = table.parentElement;
+        const title = container?.parentElement?.previousElementSibling;
+        const result = container?.matches('.MuiTableContainer-root') && table.tBodies.length &&
+          !table.closest(overlay) && title?.textContent.trim().match(heading);
+        if (result) matchedCount += 1;
+        entries.push({
+          table,
+          result,
+          kind: result ? (/^Mis pacientes de interconsulta/i.test(result[0]) ? 'referrals' : 'results') : null,
+          isComplete: Boolean(result && Number(result[1]) === table.tBodies[0].rows.length),
+          offset: '0px',
+        });
+      }
+      if (matchedCount > 0) {
+        const banner = document.querySelector('header.MuiAppBar-root');
+        const bannerStyle = banner && getComputedStyle(banner);
+        const position = bannerStyle?.position;
+        if (position === 'sticky' || position === 'fixed') {
+          const overflowCache = new Map();
+          const bannerTop = parseFloat(bannerStyle.top);
+          const stickyTop = position === 'sticky' ? bannerTop : NaN;
+          const bannerHeight = banner.offsetHeight;
+          const bannerScrollport = Number.isFinite(stickyTop) ? localScrollport(banner, overflowCache) : null;
+          const fixedBottom = position === 'fixed' ? bannerHeight + (bannerTop || 0) : 0;
+          for (const entry of entries) {
+            if (!entry.result) continue;
+            const scrollport = localScrollport(entry.table, overflowCache);
+            const stickyBottom = Number.isFinite(stickyTop) && scrollport === bannerScrollport ? stickyTop + bannerHeight : 0;
+            entry.offset = Math.max(0, !scrollport && fixedBottom ? fixedBottom : stickyBottom) + 'px';
+          }
+        }
+      }
+      // Phase 2 (writes): mutate layout/table/line attributes without interleaving geometry reads.
       markLayout(pathname);
       noveltyTooltip.position();
-      if (!style.isConnected) document.head?.append(style);
-      const banner = document.querySelector('header.MuiAppBar-root');
-      const bannerStyle = banner && getComputedStyle(banner);
-      const stickyTop = bannerStyle?.position === 'sticky' ? parseFloat(bannerStyle.top) : NaN;
-      const bannerScrollport = Number.isFinite(stickyTop) ? localScrollport(banner) : null;
-      const fixedBottom = bannerStyle?.position === 'fixed' ? banner.offsetHeight + (parseFloat(bannerStyle.top) || 0) : 0;
-      for (const table of document.querySelectorAll(`${tableSelector},${markedSelector}`)) {
-        const container = table.parentElement;
-        const title = container.parentElement?.previousElementSibling;
-        const result = container.matches('.MuiTableContainer-root') && table.tBodies.length &&
-          !table.closest(overlay) && title?.textContent.trim().match(heading);
+      const matchedTables = [];
+      for (const { table, result, kind, isComplete, offset } of entries) {
         if (result) {
-          const kind = /^Mis pacientes de interconsulta/i.test(result[0]) ? 'referrals' : 'results';
+          matchedTables.push(table);
           if (table.getAttribute(marked) !== kind) table.setAttribute(marked, kind);
-          const scrollport = localScrollport(table);
-          const stickyBottom = Number.isFinite(stickyTop) && scrollport === bannerScrollport
-            ? stickyTop + banner.offsetHeight : 0;
-          const offset = Math.max(0, !scrollport && fixedBottom ? fixedBottom : stickyBottom) + 'px';
           if (table.style.getPropertyValue('--hhr-worklist-sticky-top') !== offset) {
             table.style.setProperty('--hhr-worklist-sticky-top', offset);
           }
         } else {
-          table.removeAttribute(marked);
-          table.style.removeProperty('--hhr-worklist-sticky-top');
+          if (table.hasAttribute(marked)) table.removeAttribute(marked);
+          if (table.style.getPropertyValue('--hhr-worklist-sticky-top')) {
+            table.style.removeProperty('--hhr-worklist-sticky-top');
+          }
         }
-        table.toggleAttribute(complete, Boolean(result && Number(result[1]) === table.tBodies[0].rows.length));
+        if (table.hasAttribute(complete) !== isComplete) table.toggleAttribute(complete, isComplete);
       }
-      markPage();
-      markLines();
+      markPage(matchedTables.length > 0);
+      markLines(true, matchedTables);
     };
     return Object.freeze({
       isWorklist: pathname => Object.hasOwn(headings, pathname.replace(/\/$/, '')),
