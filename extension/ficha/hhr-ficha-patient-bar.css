@@ -7,7 +7,7 @@
     box-shadow:inset 0 -1px rgb(255 255 255 / 14%);
   }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] {
-    display:grid; grid-auto-flow:column; grid-template-rows:auto auto; align-items:center; justify-content:start; gap:0 10px;
+    display:grid; grid-auto-flow:column; grid-template-rows:auto auto; align-items:center; justify-content:start; gap:2px 10px;
     min-inline-size:0;
     > .MuiStack-root:first-child { grid-row:1; grid-column:1 / span 5; min-inline-size:0; }
     > .MuiStack-root:first-child p.MuiTypography-root {
@@ -16,7 +16,7 @@
     /* The stacks of pairs lend them to the second line; whatever else they hold stays on it too. */
     > div.MuiStack-root:not(:first-child) { display:contents; }
     > div.MuiStack-root:not(:first-child) > * { grid-row:2; }
-    > :is(button:not([data-hhr-bar-allergy]), form) { grid-row:1 / span 2; align-self:center; }
+    > :is(button:not([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]), form) { grid-row:1 / span 2; align-self:center; }
     [data-hhr-bar-field] {
       display:inline-flex; align-items:baseline; gap:0; margin:0;
       > span { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap; }
@@ -53,12 +53,17 @@
       content:attr(data-hhr-bar-age); margin-inline-start:.45em;
       font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); color:#e5f7f2; white-space:nowrap;
     }
-    [data-hhr-bar-allergy] {
+    :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
       grid-row:2; display:inline-flex; align-items:center; gap:4px;
       box-sizing:border-box; block-size:20px; margin:0; padding:0 7px;
       border:1px solid rgb(255 255 255 / 55%); border-radius:999px;
-      background:#fdecea; color:#8c1d18; cursor:pointer; white-space:nowrap;
+      cursor:pointer; white-space:nowrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
+      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+      @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
+    }
+    [data-hhr-bar-allergy] {
+      background:#fdecea; color:#8c1d18;
       &::before {
         content:''; flex:none; inline-size:11px; block-size:11px; background:currentColor;
         mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
@@ -66,12 +71,28 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
 %3Cpath d='M12 3 2.5 20h19z'/%3E%3Cpath d='M12 9v5M12 17h.01'/%3E%3C/svg%3E") center / contain no-repeat;
       }
       &:hover { background:#fff; }
-      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-      @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
+    }
+    [data-hhr-bar-dnr] {
+      border-color:rgb(255 255 255 / 48%); background:#b42318; color:#fff;
+      &::before {
+        content:''; flex:none; inline-size:11px; block-size:11px; background:currentColor;
+        mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
+viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E\
+%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6l12.8 12.8'/%3E%3C/svg%3E") center / contain no-repeat;
+      }
+      &:hover { background:#9a1c17; }
+    }
+    [data-hhr-bar-unvalidated] {
+      background:#fff4e0; color:#704200;
+      &::before { content:''; flex:none; inline-size:6px; block-size:6px; border-radius:50%; background:#b45309; }
+      &:hover { background:#fff; }
     }
   }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-allergy-flash] > .MuiCard-root {
+  html[data-hhr-ficha-theme="compact"] :is([data-hhr-allergy-flash],[data-hhr-bar-flash="alarm"]) > .MuiCard-root {
     outline:2px solid var(--hhr-ficha-alarm); outline-offset:2px;
+  }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="attention"] > .MuiCard-root {
+    outline:2px solid #b45309; outline-offset:2px;
   }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
      icon keeps its place, unseen; its badge (the isolations) matches the compact pill of the document count (DEC-078). */

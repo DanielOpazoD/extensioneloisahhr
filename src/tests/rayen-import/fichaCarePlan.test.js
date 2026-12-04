@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import '../../../extension/ficha/hhr-ficha-care-plan.js';
 
 const tool = (icon, name = '') => `<button class="MuiIconButton-root"><svg data-testid="${icon}"${name ? ` aria-label="${name}"` : ''}></svg></button>`;
@@ -15,6 +15,7 @@ const marks = selector => [...document.querySelectorAll(selector)].map(element =
 const titles = () => [...document.querySelectorAll('.MuiCard-root')].map(element => [...element.querySelectorAll('.MuiBox-root button')].map(button => button.getAttribute('title')));
 let plan;
 beforeEach(() => { plan = globalThis.HhrFichaCarePlan.create(); });
+afterEach(() => { plan?.clear(); vi.useRealTimers(); });
 
 it('marca la vista, las tarjetas de programación, sus herramientas y la tabla sin plan', () => {
   const main = mount(card() + card({body:emptyBody}));
@@ -246,4 +247,41 @@ it('estiliza diálogos secundarios, menús y listas del Plan sin tocar diálogos
   expect(document.getElementById('list').getAttribute('data-hhr-plan-menu')).toBe('list');
   expect(document.getElementById('picker').hasAttribute('data-hhr-plan-dialog')).toBe(false);
   expect(document.getElementById('picker').hasAttribute('data-hhr-plan-menu')).toBe(false);
+});
+
+it('resalta la columna de la hora actual en Pacific/Easter, avanza al cambio de hora y limpia al salir (DEC-080)', () => {
+  // 2026-12-02T15:30:00Z = 10:30 en Pacific/Easter (verano UTC-5).
+  vi.useFakeTimers({ now: Date.parse('2026-12-02T15:30:00Z') });
+  const head = `<div class="MuiStack-root">` +
+    `<div class="MuiBox-root"><div><span>Ayer (1/12/2026)</span></div>` +
+    `<div class="MuiStack-root"><div><span>10:00 a. m.</span></div></div></div>` +
+    `<div class="MuiBox-root"><div><span>Hoy (2/12/2026)</span></div>` +
+    `<div class="MuiStack-root"><div><span>09:00 a. m.</span></div><div><span>10:00 a. m.</span></div><div><span>11:00 a. m.</span></div></div></div>` +
+    `</div>`;
+  const row = label => `<tr><td><p>${label}</p></td><td><div class="MuiBox-root">` +
+    `<div class="MuiStack-root"></div><div class="MuiStack-root"></div><div class="MuiStack-root"></div><div class="MuiStack-root"></div>` +
+    `</div></td></tr>`;
+  const main = mount(card({ body: row('Fármaco A') + row('Fármaco B') }).replace('<th></th>', `<th>${head}</th>`));
+  plan.refresh(main);
+
+  // Solo la columna 10:00 de Hoy (índice 2) recibe la marca de hora actual en cabecera y ambas filas.
+  const hours = [...main.querySelectorAll('[data-hhr-plan-hour]')];
+  expect(hours.map(el => el.getAttribute('data-hhr-plan-now'))).toEqual([null, null, 'head', null]);
+  const rows = [...main.querySelectorAll('tbody tr')];
+  for (const tr of rows) {
+    expect([...tr.querySelectorAll('[data-hhr-plan-slot]')].map(el => el.getAttribute('data-hhr-plan-now')))
+      .toEqual([null, null, 'slot', null]);
+  }
+
+  // Al cruzar a las 11:00 (31 min después), la marca se desplaza sola a la columna 11:00 (índice 3).
+  vi.advanceTimersByTime(31 * 60_000);
+  expect(hours.map(el => el.getAttribute('data-hhr-plan-now'))).toEqual([null, null, null, 'head']);
+  for (const tr of rows) {
+    expect([...tr.querySelectorAll('[data-hhr-plan-slot]')].map(el => el.getAttribute('data-hhr-plan-now')))
+      .toEqual([null, null, null, 'slot']);
+  }
+
+  // Al apagar (Eloísa original) se retiran todas las marcas.
+  plan.clear();
+  expect(main.querySelectorAll('[data-hhr-plan-now]')).toHaveLength(0);
 });

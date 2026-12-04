@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.374
+
+- **«No reanimación» y «Sin validar» en la barra verde, guarda completa de cambios pendientes y columna de hora actual en Plan de tratamiento** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-080`):
+  - **Barra verde del paciente**: proyecta las píldoras **`No reanimación`** (rojo clínico cuando el interruptor de `#alertEntrySection` está marcado) y **`Sin validar`** (ámbar cálido cuando `#medicationEntrySection` indica tratamiento sin validar) junto a la cama y Alergias, sin consultas HTTP extra, con persistencia en memoria entre pestañas del mismo episodio y salto directo a su sección (enfocando «Validar tratamiento» en Fármacos).
+  - **Guarda completa de «Cambios pendientes»**: `Alt+Shift+←/→` con cambios sin firmar abre el mismo resguardo con foco seguro en **«Revisar firma»** en lugar de ignorar la tecla, y `beforeunload` protege contra cierre o recarga accidental únicamente mientras existen cambios sin firmar (sin doble confirmación al elegir explícitamente **«Cambiar igual»**).
+  - **Columna de hora actual en «Plan de tratamiento»**: destaca discretamente la columna correspondiente al día y hora actuales en `Pacific/Easter` (filete superior teal en cabecera y guía vertical continua en las filas, respetando intactos los iconos y marcas nativas), actualizándose automáticamente al cambiar la hora; todo revierte en **«Eloísa original»**.
+
 ## 0.48.373
 
 - **Guarda visible de cambios sin firmar al cambiar de paciente y protección extendida de cursor y borradores locales** (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-patient-switcher.css`, `ficha/hhr-ficha-discharge-caret-main.js`, `ficha/ficha-memory-runtime.js`, `ficha/hhr-ficha-drafts.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-reading-labels.css`, `DEC-079`):

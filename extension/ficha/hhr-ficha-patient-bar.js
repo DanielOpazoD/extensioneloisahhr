@@ -87,9 +87,12 @@
   const PURE_DATE_RE = /^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}(?:[,\s]+\d{1,2}:\d{2})?$/;
   let allergyCache = null;
   let allergyChip = null;
+  let dnrChip = null;
+  let unvalidatedChip = null;
   let pendingJumpTimer = 0;
   let flashTimer = 0;
   let flashedSection = null;
+  let flashedAttr = '';
 
   function clipLabel(value) {
     const text = String(value || '').replace(/\s+/g, ' ').trim();
@@ -146,6 +149,49 @@
     return { count: items.length, items: items.slice(0, 4) };
   }
 
+  function readResuscitationStatus() {
+    const section = document.getElementById('alertEntrySection');
+    if (isSectionHidden(section) || isLoadingCard(section)) return null;
+    const marked = section.querySelector('[data-hhr-resuscitation-toggle] input[type="checkbox"]');
+    if (marked) return { active: Boolean(marked.checked) };
+    for (const input of section.querySelectorAll('label input[type="checkbox"]')) {
+      if (/^no reanimacion(?:\s+(?:marcado|sin marcar))?$/i.test(plain(input.closest('label')?.textContent))) {
+        return { active: Boolean(input.checked) };
+      }
+    }
+    const body = section.querySelector('.MuiCard-root > .MuiCardContent-root') || section;
+    for (const node of body.querySelectorAll('p, span.MuiTypography-root, div.MuiTypography-root')) {
+      if (node.closest('button,[role="button"],.MuiCardHeader-root,label,form,[aria-hidden="true"]')) continue;
+      if (!node.childElementCount && plain(node.textContent) === 'no reanimacion') return { active: true };
+    }
+    return { active: false };
+  }
+
+  function readUnvalidatedTreatment() {
+    const section = document.getElementById('medicationEntrySection');
+    if (isSectionHidden(section) || isLoadingCard(section)) return null;
+    if (section.matches('[data-hhr-reading="status-card"]') ||
+        section.querySelector(':scope > [data-hhr-reading="status-card"]')) {
+      return { active: false };
+    }
+    const marked = section.querySelector('[data-hhr-reading="order-validator"]');
+    if (marked) {
+      const value = marked.lastElementChild;
+      const empty = marked.hasAttribute('data-hhr-validator-empty') ||
+        marked.getAttribute('data-hhr-state') === 'attention' ||
+        (marked.children.length > 1 && !value?.textContent.trim());
+      return { active: Boolean(empty) };
+    }
+    const card = section.querySelector(':scope > .MuiCard-root') || section;
+    const validator = card.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child:not(:only-child)');
+    if (validator?.children.length === 2 &&
+        [...validator.children].every(el => el.matches('span.MuiTypography-caption') && !el.childElementCount) &&
+        /^medico validador:?$/i.test(plain(validator.firstElementChild.textContent))) {
+      return { active: !validator.lastElementChild.textContent.trim() };
+    }
+    return { active: false };
+  }
+
   function syncAllergyState(on, encounter) {
     if (!on) {
       allergyCache = null;
@@ -153,41 +199,50 @@
     }
     const key = encounter || location.pathname || '__page__';
     if (!allergyCache || allergyCache.key !== key) {
-      allergyCache = { key, allergies: { count: 0, items: [] }, rams: { count: 0, items: [] } };
+      allergyCache = { key, allergies: { count: 0, items: [] }, rams: { count: 0, items: [] }, dnr: false, unvalidated: false };
     }
     const nextAllergies = readAllergySection('allergyEntrySection');
     const nextRams = readAllergySection('ramEntrySection');
+    const nextDnr = readResuscitationStatus();
+    const nextUnvalidated = readUnvalidatedTreatment();
     if (nextAllergies) allergyCache.allergies = nextAllergies;
     if (nextRams) allergyCache.rams = nextRams;
+    if (nextDnr) allergyCache.dnr = nextDnr.active;
+    if (nextUnvalidated) allergyCache.unvalidated = nextUnvalidated.active;
     return allergyCache;
   }
 
   function clearAllergyJump() {
     if (pendingJumpTimer) { clearTimeout(pendingJumpTimer); pendingJumpTimer = 0; }
     if (flashTimer) { clearTimeout(flashTimer); flashTimer = 0; }
-    if (flashedSection) { flashedSection.removeAttribute('data-hhr-allergy-flash'); flashedSection = null; }
+    if (flashedSection && flashedAttr) { flashedSection.removeAttribute(flashedAttr); flashedSection = null; flashedAttr = ''; }
   }
 
-  function scrollToAllergyTarget(preferredId) {
-    const target = document.getElementById(preferredId) ||
-      document.getElementById('allergyEntrySection') ||
-      document.getElementById('ramEntrySection');
-    if (!target || isSectionHidden(target)) return false;
+  function findValidateButton(section) {
+    const marked = section.querySelector('[data-hhr-reading="order-validate"]:not(:disabled)');
+    if (marked) return marked;
+    return [...section.querySelectorAll('button:not(:disabled)')].find(btn => plain(btn.textContent) === 'validar tratamiento') || null;
+  }
+
+  function scrollToSection(ids, { flashAttr = 'data-hhr-allergy-flash', flashValue = '', focusValidate = false } = {}) {
+    const target = ids.map(id => document.getElementById(id)).find(el => el && !isSectionHidden(el));
+    if (!target) return false;
     const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     target.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
     clearAllergyJump();
     flashedSection = target;
-    target.setAttribute('data-hhr-allergy-flash', '');
+    flashedAttr = flashAttr;
+    target.setAttribute(flashAttr, flashValue);
     flashTimer = setTimeout(() => {
       flashTimer = 0;
-      if (flashedSection) { flashedSection.removeAttribute('data-hhr-allergy-flash'); flashedSection = null; }
+      if (flashedSection && flashedAttr) { flashedSection.removeAttribute(flashedAttr); flashedSection = null; flashedAttr = ''; }
     }, 1500);
+    if (focusValidate) findValidateButton(target)?.focus?.({ preventScroll: true });
     return true;
   }
 
-  function navigateToAllergies() {
-    const preferredId = allergyCache?.allergies?.count > 0 ? 'allergyEntrySection' : 'ramEntrySection';
-    if (scrollToAllergyTarget(preferredId)) return;
+  function navigateToSection(ids, options) {
+    if (scrollToSection(ids, options)) return;
     const summaryTab = document.getElementById('encounter-event-tab-summary');
     if (!summaryTab) return;
     const expectedKey = allergyCache?.key || '';
@@ -196,10 +251,23 @@
     const retry = () => {
       pendingJumpTimer = 0;
       if (!lastOn || (expectedKey && allergyCache?.key !== expectedKey)) return;
-      if (scrollToAllergyTarget(preferredId)) return;
+      if (scrollToSection(ids, options)) return;
       if (++attempts < 15) pendingJumpTimer = setTimeout(retry, 100);
     };
     pendingJumpTimer = setTimeout(retry, 80);
+  }
+
+  function navigateToAllergies() {
+    const ids = allergyCache?.allergies?.count > 0 ? ['allergyEntrySection', 'ramEntrySection'] : ['ramEntrySection', 'allergyEntrySection'];
+    navigateToSection(ids, { flashAttr: 'data-hhr-allergy-flash', flashValue: '' });
+  }
+
+  function navigateToDnr() {
+    navigateToSection(['alertEntrySection'], { flashAttr: 'data-hhr-bar-flash', flashValue: 'alarm' });
+  }
+
+  function navigateToUnvalidated() {
+    navigateToSection(['medicationEntrySection'], { flashAttr: 'data-hhr-bar-flash', flashValue: 'attention', focusValidate: true });
   }
 
   function formatAllergyBadge(state) {
@@ -314,6 +382,15 @@
         if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
       const allergyState = syncAllergyState(on, ageFor);
+      let anchor = patient.querySelector('[data-hhr-bar-field="location"]');
+      const placePill = chip => {
+        if (anchor) {
+          if (chip.previousElementSibling !== anchor) anchor.after(chip);
+        } else if (chip.parentElement !== patient) {
+          patient.append(chip);
+        }
+        anchor = chip;
+      };
       if (allergyState && (allergyState.allergies.count > 0 || allergyState.rams.count > 0)) {
         if (!allergyChip) {
           allergyChip = document.createElement('button');
@@ -325,19 +402,46 @@
         if (allergyChip.textContent !== label) allergyChip.textContent = label;
         if (allergyChip.title !== title) allergyChip.title = title;
         allergyChip.setAttribute('aria-label', title);
-        const locationField = patient.querySelector('[data-hhr-bar-field="location"]');
-        if (locationField) {
-          if (allergyChip.previousElementSibling !== locationField) locationField.after(allergyChip);
-        } else if (allergyChip.parentElement !== patient) {
-          patient.append(allergyChip);
-        }
+        placePill(allergyChip);
       } else {
         allergyChip?.remove();
+      }
+      if (allergyState?.dnr) {
+        if (!dnrChip) {
+          dnrChip = document.createElement('button');
+          dnrChip.type = 'button';
+          dnrChip.setAttribute('data-hhr-bar-dnr', '');
+          dnrChip.textContent = 'No reanimación';
+          const title = 'No reanimación marcado — Clic para ir a Alertas';
+          dnrChip.title = title;
+          dnrChip.setAttribute('aria-label', title);
+          dnrChip.addEventListener('click', navigateToDnr);
+        }
+        placePill(dnrChip);
+      } else {
+        dnrChip?.remove();
+      }
+      if (allergyState?.unvalidated) {
+        if (!unvalidatedChip) {
+          unvalidatedChip = document.createElement('button');
+          unvalidatedChip.type = 'button';
+          unvalidatedChip.setAttribute('data-hhr-bar-unvalidated', '');
+          unvalidatedChip.textContent = 'Sin validar';
+          const title = 'Tratamiento sin validar — Clic para ir a Fármacos';
+          unvalidatedChip.title = title;
+          unvalidatedChip.setAttribute('aria-label', title);
+          unvalidatedChip.addEventListener('click', navigateToUnvalidated);
+        }
+        placePill(unvalidatedChip);
+      } else {
+        unvalidatedChip?.remove();
       }
     } else {
       syncAllergyState(false, null);
       clearAllergyJump();
       allergyChip?.remove();
+      dnrChip?.remove();
+      unvalidatedChip?.remove();
     }
     // What is not marked now goes back as Eloísa had it: a title of hers stays hers (ficha/hhr-ficha-marks.js).
     marks.end();
@@ -378,6 +482,10 @@
   };
   // Opening the Gestor documental: its count is read again once its window is gone.
   document.addEventListener('click', event => { if (event.target.closest?.('[data-hhr-bar-tool="documents"]')) recount = true; }, true);
+  // Reflect toggling «No reanimación» immediately in the green bar.
+  document.addEventListener('change', event => {
+    if (lastOn && event.target?.matches?.('input[type="checkbox"]') && event.target.closest?.('#alertEntrySection')) refresh(true);
+  }, true);
 
   globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, formatAge, useHeader, clear: () => refresh(false) });
 })();
