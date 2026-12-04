@@ -702,3 +702,37 @@ it('deja solo «Evolución» en el título y unifica fecha, hora y autoría de l
   }
 });
 
+it('marca el control de estado para ceñir su caja y añade tooltip en el chevron de Procedimientos (DEC-077)', () => {
+  const main = document.createElement('main');
+  main.innerHTML =
+    '<section id="procedureEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<table><thead><tr><th>Indicación</th><th><p>Estado</p></th><th>Fundamentos</th></tr></thead><tbody>' +
+    '<tr><td>Curación ficticia</td><td><div class="MuiFormControl-root MuiFormControl-fullWidth"><div class="MuiInputBase-root MuiOutlinedInput-root">' +
+    '<div class="MuiSelect-select MuiOutlinedInput-input" role="combobox"><span class="MuiTypography-caption">Solicitada</span></div>' +
+    '<svg class="MuiSelect-icon"></svg></div></div></td>' +
+    '<td><div class="MuiBox-root"><span class="MuiTypography-caption">Texto ficticio...</span>' +
+    '<div class="MuiBox-root"><button type="button" class="MuiButton-text">Leer más</button></div></div></td></tr></tbody></table></div></div></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main);
+    const control = main.querySelector('.MuiFormControl-root');
+    const toggle = main.querySelector('button.MuiButton-text');
+    expect(control.hasAttribute('data-hhr-state-control')).toBe(true);
+    expect(toggle.getAttribute('data-hhr-note-disclosure')).toBe('more');
+    expect(toggle.title).toBe('Ver más');
+
+    toggle.textContent = 'Leer menos';
+    labels.refresh(main);
+    expect(toggle.getAttribute('data-hhr-note-disclosure')).toBe('less');
+    expect(toggle.title).toBe('Ver menos');
+
+    labels.clear();
+    expect(control.hasAttribute('data-hhr-state-control')).toBe(false);
+    expect(toggle.getAttribute('title')).toBeNull();
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});
+

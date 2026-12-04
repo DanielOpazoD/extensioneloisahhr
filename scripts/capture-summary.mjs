@@ -521,6 +521,49 @@ async function verifySummary(page, width, native, off, sans) {
     pointed.slice(1).every(([line, arrow]) => line === 'rgba(0, 0, 0, 0)' && arrow === 'hidden'), 'El estado se lee como texto y muestra su caja y su flecha al apuntar su fila, sin moverse: ' + JSON.stringify([rest, pointed]));
   assert.deepEqual(diagnosis.rows.map(row => row.icons), [['16×16', '24×24', '24×24'], ['24×24', '24×24']], 'La estrella y las notas de un diagnóstico miden lo que una línea');
   assert.deepEqual(diagnosis.rows.map(row => row.star), [true, false], 'La estrella marca el diagnóstico principal');
+  // DEC-077: Diagnóstico stars align on one vertical axis, multi-diagnosis rows stay single-line compact even with
+  // MUI's 100 % MuiBox-root / fullWidth select rules, and the hovered Estado box fits snugly without leftover gap.
+  const diagPolish = await page.evaluate(async () => {
+    const rows = [...document.querySelectorAll('#diagnosisEntrySection tbody tr')];
+    const savedStar = rows[1].cells[0].innerHTML;
+    const style = document.createElement('style');
+    style.textContent =
+      '.MuiFormControl-fullWidth{width:100%}' +
+      '.MuiSelect-select.MuiInputBase-input.MuiOutlinedInput-input{padding:16.5px 14px;padding-right:32px}' +
+      '#diagnosisEntrySection td:nth-child(2)>.MuiStack-root>.MuiBox-root{width:100%}';
+    document.head.append(style);
+    rows[1].cells[0].innerHTML =
+      '<button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeSmall">' +
+      '<svg class="MuiSvgIcon-root" data-testid="StarOutlineRoundedIcon" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg></button>';
+    const fc = rows[0].querySelector('.MuiFormControl-root');
+    const combo = rows[0].querySelector('[role="combobox"]');
+    fc.classList.add('MuiFormControl-fullWidth');
+    combo.classList.add('MuiInputBase-input', 'MuiOutlinedInput-input');
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const center = el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+    const stars = rows.map(r => center(r.cells[0].querySelector('svg')));
+    const box = rows[0].querySelector('[data-hhr-state-box]').getBoundingClientRect();
+    const outline = rows[0].querySelector('.MuiOutlinedInput-notchedOutline').getBoundingClientRect();
+    const result = {
+      starDiff: Math.round(Math.abs(stars[0] - stars[1]) * 10) / 10,
+      heights: rows.map(r => Math.round(r.getBoundingClientRect().height)),
+      boxWidth: Math.round(box.width),
+      boxHeight: Math.round(box.height),
+      outlineTopDiff: Math.round(Math.abs(outline.top - box.top)),
+    };
+    fc.classList.remove('MuiFormControl-fullWidth');
+    combo.classList.remove('MuiInputBase-input', 'MuiOutlinedInput-input');
+    rows[1].cells[0].innerHTML = savedStar;
+    style.remove();
+    document.dispatchEvent(new Event('fixture-refresh'));
+    return result;
+  });
+  assert.ok(
+    diagPolish.starDiff <= 1 && diagPolish.heights.every(h => h <= 34) &&
+      diagPolish.boxWidth <= 105 && diagPolish.boxHeight <= 28 && diagPolish.outlineTopDiff <= 1,
+    'Diagnóstico alinea estrellas, compacta filas y ciñe el selector de Estado (DEC-077): ' + JSON.stringify(diagPolish)
+  );
   assert.ok(diagnosis.title.right <= diagnosis.rows[0].left + 1 && near(diagnosis.byline.height, 16, 3), 'El nombre y la firma de la tarjeta ocupan su columna, la firma en una línea');
   assert.ok(diagnosis.rows[0].left - diagnosis.card.left <= diagnosis.byline.width + 2 * inset + 4, `La columna del nombre mide lo que su firma: ${diagnosis.rows[0].left - diagnosis.card.left} para ${diagnosis.byline.width}`);
   assert.deepEqual([diagnosis.repeated, diagnosis.heading], ['0px', 'Diagnóstico'], 'La columna no repite el nombre de la tarjeta y lo conserva para un lector de pantalla');
@@ -1195,11 +1238,101 @@ async function verifyShapes(browser, assets, directory) {
   assert.ok(dense.rows.flat().every(height => height <= dense.orders + 5) && dense.sameLine && dense.select[0] <= 140 && dense.select[1] <= 28 && dense.tool[0] >= 24 && dense.tool[1] >= 24,
     'Procedimientos y las demás secciones con registros se leen al ritmo de Fármacos, una línea por fila: ' + JSON.stringify(dense));
   // Open, the whole text is read and its disclosure closes it.
+  // DEC-077: Procedimientos «Ver más» is a subtle icon-only chevron, Estado stays centered even under fullWidth MUI
+  // selects, and the hovered Solicitada box stays snug without wasted lateral padding.
+  const procPolish = await page.evaluate(async () => {
+    const fc = document.querySelector('#procedureEntrySection td:nth-child(2) .MuiFormControl-root');
+    const combo = fc.querySelector('[role="combobox"]');
+    const style = document.createElement('style');
+    style.textContent = '.MuiFormControl-fullWidth{width:100%}.MuiSelect-select.MuiInputBase-input.MuiOutlinedInput-input{padding:16.5px 14px;padding-right:32px}';
+    document.head.append(style);
+    fc.classList.add('MuiFormControl-fullWidth');
+    combo.classList.add('MuiInputBase-input', 'MuiOutlinedInput-input');
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const center = el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+    const head = document.querySelector('#procedureEntrySection thead th:nth-child(2)');
+    const offsets = [...document.querySelectorAll('#procedureEntrySection td:nth-child(2) [data-hhr-state]')]
+      .map(tag => Math.round(Math.abs(center(tag) - center(head)) * 10) / 10);
+    const box = fc.querySelector('[data-hhr-state-box]').getBoundingClientRect();
+    const cut = document.querySelector('#procedureEntrySection td button[data-hhr-note-disclosure="more"]');
+    const result = {
+      offsets,
+      boxWidth: Math.round(box.width),
+      boxHeight: Math.round(box.height),
+      before: getComputedStyle(cut, '::before').content,
+      title: cut.title,
+      color: getComputedStyle(cut).color,
+    };
+    fc.classList.remove('MuiFormControl-fullWidth');
+    combo.classList.remove('MuiInputBase-input', 'MuiOutlinedInput-input');
+    style.remove();
+    document.dispatchEvent(new Event('fixture-refresh'));
+    return result;
+  });
+  assert.ok(
+    procPolish.offsets.length === 2 && procPolish.offsets.every(v => v <= 1) &&
+      procPolish.boxWidth <= 105 && procPolish.boxHeight <= 28 &&
+      procPolish.before === 'none' && procPolish.title === 'Ver más' && procPolish.color === 'rgb(138, 150, 146)',
+    'Procedimientos muestra solo chevron discreto en «Ver más» y alinea/ciñe «Estado» (DEC-077): ' + JSON.stringify(procPolish)
+  );
+  // DEC-077: Alertas inline forms («No reanimación» and «Gestión de Visitas») stay compact (30 px), hide the
+  // colliding floating label, align input and submit button flush, and keep a single focus border.
+  const alertFormPolish = await page.evaluate(async () => {
+    const section = document.querySelector('#alertEntrySection');
+    const visits = section.querySelector('[data-hhr-visits-toggle] input');
+    const root = section.querySelector('.MuiOutlinedInput-root');
+    const input = root.querySelector('input');
+    const btn = section.querySelector('button[type="submit"]');
+    const style = document.createElement('style');
+    style.textContent = '#alertEntrySection .MuiOutlinedInput-root{position:relative;border:0;min-height:56px;font-size:16px}' +
+      '#alertEntrySection .MuiOutlinedInput-input{height:auto;padding:16.5px 14px;font-size:16px}' +
+      '#alertEntrySection form .MuiButton-root{min-height:56px}';
+    document.head.append(style);
+    const fs = document.createElement('fieldset');
+    fs.setAttribute('aria-hidden', 'true');
+    fs.className = 'MuiOutlinedInput-notchedOutline';
+    fs.innerHTML = '<legend><span>Observaciones</span></legend>';
+    root.append(fs);
+    visits.click();
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    input.focus();
+    root.classList.add('Mui-focused');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const labelRect = section.querySelector('[data-hhr-entry-prompt] .MuiInputLabel-root').getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect(), btnRect = btn.getBoundingClientRect();
+    const result = {
+      rootH: Math.round(rootRect.height),
+      btnH: Math.round(btnRect.height),
+      topDiff: Math.round(Math.abs(rootRect.top - btnRect.top)),
+      font: getComputedStyle(input).fontSize,
+      labelHidden: labelRect.height <= 2,
+      legendDisplay: getComputedStyle(fs.querySelector('legend')).display,
+      inputOutline: getComputedStyle(input).outlineStyle,
+      focusColor: getComputedStyle(fs).borderTopColor,
+    };
+    input.blur();
+    root.classList.remove('Mui-focused');
+    visits.click();
+    fs.remove();
+    style.remove();
+    document.dispatchEvent(new Event('fixture-refresh'));
+    return result;
+  });
+  assert.ok(
+    alertFormPolish.rootH <= 32 && alertFormPolish.btnH <= 32 && alertFormPolish.topDiff <= 1 &&
+      alertFormPolish.font === '13px' && alertFormPolish.labelHidden && alertFormPolish.legendDisplay === 'none' &&
+      alertFormPolish.inputOutline === 'none' && alertFormPolish.focusColor === 'rgb(8, 107, 99)',
+    'Los formularios de Alertas y Gestión de visitas son compactos, alineados y con un solo borde de foco (DEC-077): ' +
+      JSON.stringify(alertFormPolish)
+  );
   await page.locator('#procedureEntrySection td button[data-hhr-note-disclosure="more"]').first().click();
   await refresh(page);
   const opened = await page.evaluate(() => { const cell = document.querySelector('#procedureEntrySection tbody tr td:nth-child(6)'), text = cell.querySelector('.MuiTypography-root');
-    return {whole:text.scrollWidth <= text.clientWidth + 1 && getComputedStyle(text).whiteSpace !== 'nowrap', less:Boolean(cell.querySelector('button[data-hhr-note-disclosure="less"]')), inside:cell.scrollWidth <= cell.clientWidth + 1}; });
-  assert.deepEqual(opened, {whole:true, less:true, inside:true}, 'Al abrir un fundamento se lee entero dentro de su celda, con «Ver menos»: ' + JSON.stringify(opened));
+    const toggle = cell.querySelector('button[data-hhr-note-disclosure="less"]');
+    return {whole:text.scrollWidth <= text.clientWidth + 1 && getComputedStyle(text).whiteSpace !== 'nowrap', less:Boolean(toggle), title:toggle?.title || '', inside:cell.scrollWidth <= cell.clientWidth + 1}; });
+  assert.deepEqual(opened, {whole:true, less:true, title:'Ver menos', inside:true}, 'Al abrir un fundamento se lee entero dentro de su celda, con «Ver menos»: ' + JSON.stringify(opened));
   assert.deepEqual([shown.look.titles, shown.look.surfaces, shown.look.edges], [['15px 600'], ['8px none'], [shown.look.rail.join('/')]], 'Sus tarjetas se titulan y terminan como las demás');
   assert.ok(shown.look.gaps.length >= 7 && shown.look.gaps.every(gap => gap === 12), 'y se separan como las demás: ' + shown.look.gaps);
   // The owner asked for the exam requests without «Imprimir selección»: the button is not drawn, nor the line

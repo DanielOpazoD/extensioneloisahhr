@@ -691,3 +691,17 @@ it('libera la ronda exactamente al cumplirse los 200 ms de quietud sin sobreespe
     vi.useRealTimers();
   }
 });
+
+it('marca el par de diagnóstico para lectura compacta en una línea con separador solo cuando ambos campos tienen texto (DEC-077)', () => {
+  const main = realSummary();
+  const tbody = main.querySelector('#diagnosisEntrySection tbody');
+  const row = (first, second) => '<tr><td></td><td><div class="MuiStack-root">' + first + second + '</div></td><td>Confirmado</td></tr>';
+  tbody.innerHTML =
+    row('<div class="MuiBox-root"><span class="MuiTypography-root">Descriptor ficticio</span></div>', '<span class="MuiTypography-root">Z00.0: Diagnóstico de prueba</span>') +
+    row('<div class="MuiBox-root"><span class="MuiTypography-root">   </span></div>', '<span class="MuiTypography-root">Z00.1: Solo código ficticio</span>');
+  layout.refresh(main);
+  const stacks = [...main.querySelectorAll('#diagnosisEntrySection td:nth-child(2) > .MuiStack-root')];
+  expect(stacks.map(el => el.getAttribute('data-hhr-round-diag-stack'))).toEqual(['pair', '']);
+  layout.clear();
+  expect(main.querySelector('[data-hhr-round-diag-stack]')).toBeNull();
+});

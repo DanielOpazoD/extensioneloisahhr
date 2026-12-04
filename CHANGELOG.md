@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.371
+
+- **Pulido visual y compactación de Diagnóstico, Alertas/Visitas y Procedimientos en el Resumen** (`ficha/hhr-ficha-round-layout.js`, `ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-tokens.css`, `DEC-077`):
+  - **Diagnóstico más compacto, estrellas alineadas y selector de «Estado» ceñido**: reúne descriptor clínico y código CIE-10 en una sola línea con separador `·` incluso cuando MUI extiende `.MuiBox-root` al `100 %`, alinea en el mismo eje vertical la estrella principal rellena y las estrellas secundarias interactivas (`0 px` de desfase), y ajusta el cuadro selector de «Estado» al contenido exacto sin márgenes vacíos ni desfase superior.
+  - **Formularios de «No reanimación» y «Gestión de visitas» compactos**: reduce la altura del campo y del botón de envío («Agregar alerta», «Agregar observación de visita») a `30 px` (`13 px` / `12 px`), retira la colisión visual con la etiqueta flotante `Observaciones` y su muesca `legend`, alinea a ras campo y botón y elimina el doble borde de foco verde dejando un único anillo limpio en `.MuiOutlinedInput-notchedOutline`, junto a interruptores más compactos (`zoom: .72`).
+  - **Procedimientos con chevron discreto y columna «Estado» alineada y ceñida**: reemplaza el texto repetido «Ver más» por un icono chevron sutil de `24×24` (`--hhr-icon-chevron-down`, con `title="Ver más"`/`"Ver menos"` y nombre accesible nativo intacto) y mantiene centradas en el mismo eje (`<= 1 px`) las etiquetas «Solicitada» y «Realizada», con un cuadro selector ajustado sin espacios vacíos laterales; todo revierte en **«Eloísa original»**.
+
 ## 0.48.370
 
 - **Barra HHR integrada en la cabecera verde reemplazando el botón de usuario de Eloísa, con cierre de sesión integrado** (`centro/hhr-operations-bar-runtime.js`, `centro/hhr-ui.js`, `salud/hhr-connection-labels.js`, `salud/hhr-connection-presentation.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-transitions.css`, `DEC-076`):

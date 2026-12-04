@@ -387,10 +387,13 @@
         /* It opens the round only where the Tab key follows what is seen. Elsewhere it keeps its place. */
         @supports (reading-flow:grid-rows) { grid-row:var(--hhr-round-line,2); order:-2; }
         #diagnosisEntrySection > .MuiCard-root {
+          --hhr-ficha-cell-y:2px;
           display:grid; grid-template-columns:fit-content(18rem) minmax(0,1fr); align-items:start;
           > .MuiCardHeader-root > .MuiCardHeader-content { flex-direction:column; align-items:start; gap:0; }
           > .MuiCardContent-root { padding:0 !important; }
           /* The diagnosis takes the room; its star, state, date, GES, Eno and notes take what they need, on one line. */
+          thead th { padding-block:2px; line-height:1.2; }
+          :is(th,td):first-child { inline-size:1%; text-align:center; vertical-align:middle; }
           td:not(:nth-child(2)) { inline-size:1%; white-space:nowrap; }
           /* Its sixth column, ENO, is not read in the round (owner, 28-11-2026). */
           :is(th,td):nth-child(6) { display:none; }
@@ -401,9 +404,17 @@
           td [role="combobox"]:not([data-hhr-state]) { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
           thead th:nth-child(2) > * { font-size:0; }
-          td > .MuiStack-root[data-hhr-round-diag-stack] { flex-flow:row wrap; align-items:baseline; gap:0 8px; }
+          td > .MuiStack-root[data-hhr-round-diag-stack] {
+            display:flex; flex-flow:row wrap; align-items:baseline; gap:0 6px;
+            > :is(.MuiBox-root,.MuiTypography-root) { inline-size:auto; max-inline-size:100%; flex:0 1 auto; line-height:1.25; }
+            > .MuiBox-root { display:inline-flex; align-items:baseline; }
+            &[data-hhr-round-diag-stack="pair"] > :first-child::after {
+              content:'·' / ''; margin-inline-start:6px; color:var(--hhr-ficha-muted);
+            }
+          }
           td > .MuiStack-root > .MuiBox-root > .MuiTypography-root { color:var(--hhr-ficha-muted); }
-          td > svg { display:block; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+          td > svg { display:block; margin-inline:auto; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+          td:first-child .MuiIconButton-root { display:inline-flex; margin-inline:auto; }
           td .MuiIconButton-root { inline-size:24px; block-size:24px; padding:3px !important; }
           td .MuiIconButton-root > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
         }

@@ -89,8 +89,9 @@
         display:flex; align-items:baseline; gap:2px 6px; min-inline-size:0;
         > .MuiTypography-root { display:block; flex:0 1 auto; min-inline-size:0; }
         > .MuiBox-root { flex:none; margin-inline-start:auto; }
-        &[data-hhr-disclosure-host="more"] > .MuiTypography-root {
-          overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+        &[data-hhr-disclosure-host="more"] {
+          align-items:center;
+          > .MuiTypography-root { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
         }
         &[data-hhr-disclosure-host="less"] { align-items:last baseline; }
       }

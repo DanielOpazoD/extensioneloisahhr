@@ -87,8 +87,14 @@
   html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { text-align:center; }
     :is(th,td):is(:nth-child(3), :nth-child(5)) { white-space:nowrap; }
-    /* Keep equal room on both sides of the tag; the native selector icon lives at the end. */
-    td:nth-child(2) [data-hhr-state-box] { display:inline-flex; padding-inline:24px; }
+    /* Snug box (3 px start, 19 px end for the 16 px arrow) offset by 16 px so the tag stays centered with plain tags (DEC-077). */
+    td:nth-child(2) [data-hhr-state-control] {
+      display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
+    }
+    td:nth-child(2) [data-hhr-state-box] {
+      display:inline-flex; align-items:center; inline-size:fit-content;
+      margin-inline:16px 0; padding:0 19px 0 3px;
+    }
     td:nth-child(2) .MuiSelect-select { text-align:center; }
   }
   html[data-hhr-ficha-theme="compact"] #referralRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {

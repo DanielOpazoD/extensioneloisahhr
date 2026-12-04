@@ -357,8 +357,12 @@
             }
           }
         }
-        for (const stack of round.querySelectorAll('[data-hhr-round="diagnosis"] #diagnosisEntrySection > .MuiCard-root td > .MuiStack-root')) {
-          if (stack.querySelector(':scope > .MuiBox-root + .MuiTypography-root')) setSurfaceAttr(attrs, stack, 'data-hhr-round-diag-stack', '');
+        for (const stack of round.querySelectorAll('[data-hhr-round="diagnosis"] #diagnosisEntrySection > .MuiCard-root td:nth-child(2) > .MuiStack-root')) {
+          const pair = stack.children.length >= 2 && stack.firstElementChild.matches('.MuiBox-root,.MuiTypography-root') &&
+            stack.children[1].matches('.MuiBox-root,.MuiTypography-root');
+          if (!pair) continue;
+          const both = Boolean(stack.firstElementChild.textContent.trim() && stack.children[1].textContent.trim());
+          setSurfaceAttr(attrs, stack, 'data-hhr-round-diag-stack', both ? 'pair' : '');
         }
         for (const stack of round.querySelectorAll('[data-hhr-round="alerts"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiStack-root')) {
           if (stack.querySelector('[data-hhr-reading-toggle="alert"]')) setSurfaceAttr(attrs, stack, 'data-hhr-round-alert-toggle', '');
