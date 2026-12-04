@@ -58,6 +58,9 @@
   const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], [id*="care-plan"]';
   const HISTORY_TAB_SELECTOR = '[data-testid="encounter-event-tab-history"], #encounter-event-tab-history';
   const MAX_HISTORY_TEMPLATES = 6;
+  const STORAGE_KEY = 'hhr-eloisa-warmup-v1';
+  const STORAGE_TTL_MS = 4 * 60 * 60 * 1000;
+  const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
   const HEADER_HINT_TYPE = 'HHR_PATIENT_HEADER_HINT';
   const SYNC_OK_TYPE = 'HHR_ENCOUNTER_SYNC_OK';
   const WARMUP_ENCOUNTER_TYPE = 'HHR_WARMUP_ENCOUNTER';
@@ -113,7 +116,7 @@
     ];
     if (ctx.facId) urls.push(`${BACK_ORIGIN}/api/facility/${ctx.facId}/patient/getPatientMedicalProblem?encId=${encId}`);
     if (ctx.tid) urls.push(`${BACK_ORIGIN}/api/encounter/${encId}/encounterEvent/${ctx.tid}/getFinishRegister`);
-    if (!isNursing && ctx.roleId && ctx.hcpId) {
+    if (ctx.roleId && ctx.hcpId) {
       const r = ctx.roleId;
       const h = ctx.hcpId;
       urls.push(
@@ -122,7 +125,6 @@
         `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/DOC_SEGMENTARY/${h}`,
         `${BACK_ORIGIN}/api/encounter/entrySummary/diagnosisEntry/${encId}/${r}/${r}/${h}`,
         `${BACK_ORIGIN}/api/encounter/${encId}/encounterEvent/unsigned/${r}/${h}`,
-        `${BACK_ORIGIN}/api/encounter/entrySummary/observationEntry/${encId}/${r}/${h}`,
         `${BACK_ORIGIN}/api/encounter/entrySummary/alertEntry/${encId}/${r}/${h}`,
         `${BACK_ORIGIN}/api/encounter/entrySummary/medicationRequestEntry/${encId}/${r}/${h}`,
         `${BACK_ORIGIN}/api/encounter/entrySummary/procedureOrderEntry/${encId}/${r}/${h}`,
@@ -131,14 +133,29 @@
         `${BACK_ORIGIN}/api/encounter/entrySummary/restEntry/${encId}/${h}`,
         `${BACK_ORIGIN}/api/encounter/entrySummary/shiftChangeObservationEntry/${encId}/${h}`
       );
-      if (ctx.tid) {
-        urls.push(
-          `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`,
-          `${BACK_ORIGIN}/api/encounter/entrySummary/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`
-        );
+      if (!isNursing) {
+        urls.push(`${BACK_ORIGIN}/api/encounter/entrySummary/observationEntry/${encId}/${r}/${h}`);
+        if (ctx.tid) {
+          urls.push(
+            `${BACK_ORIGIN}/api/encounter/entrySummary/encounterFormEntry/${encId}/${r}/${ctx.tid}/${h}`,
+            `${BACK_ORIGIN}/api/encounter/entrySummary/diagnosisEntry/${encId}/${ctx.tid}/${r}/${h}`
+          );
+        }
       }
     }
     return urls;
+  }
+
+  function validateStoredTemplate(expectedBucket, rawTemplate) {
+    if (typeof rawTemplate !== 'string' || !rawTemplate.startsWith(BACK_ORIGIN + '/api/') ||
+        !rawTemplate.includes('{encId}')) {
+      return null;
+    }
+    let parsed;
+    try { parsed = new URL(rawTemplate.replace(/\{encId\}/g, '1')); } catch { return null; }
+    const learned = extractTemplate(parsed, '1');
+    if (!learned || learned.bucket !== expectedBucket || learned.template !== rawTemplate) return null;
+    return learned;
   }
 
   function extractHeaderHint(encId, rawText) {
@@ -166,12 +183,15 @@
     getLocation = () => globalThis.location,
     now = () => Date.now(),
     postMessage = null,
+    sessionStorageRef = null,
   }) {
     const ctx = { facId: '', hcpId: '', roleId: '', tid: '' };
     const preSyncTemplates = new Set();
     const postSyncTemplates = new Set();
     const carePlanTemplates = new Map();
     const historyTemplates = new Map();
+    let currentScope = '';
+    let restoredScope = '';
     let activeEncId = '';
     let syncCompletedForEnc = '';
     let lastPreSyncEnc = '';
@@ -183,6 +203,73 @@
     let lastHistoryEnc = '';
     let lastHistoryAt = 0;
 
+    const clearStorage = () => {
+      if (!sessionStorageRef) return;
+      try { sessionStorageRef.removeItem(STORAGE_KEY); } catch { /* ignore inaccessible storage */ }
+    };
+
+    const persistToStorage = () => {
+      if (!sessionStorageRef || !optimizer?.stats?.().enabled) return;
+      const scope = currentScope || optimizer?.authScope?.() || '';
+      if (!scope || AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) return;
+      try {
+        sessionStorageRef.setItem(STORAGE_KEY, JSON.stringify({
+          v: 1,
+          scope,
+          savedAt: now(),
+          ctx: { ...ctx },
+          pre: [...preSyncTemplates],
+          post: [...postSyncTemplates],
+          carePlan: [...carePlanTemplates.values()],
+          history: [...historyTemplates.values()],
+        }));
+      } catch { /* QuotaExceededError or disabled storage: RAM warm-up stays active */ }
+    };
+
+    const restoreFromStorage = scope => {
+      if (!sessionStorageRef || !scope || restoredScope === scope || !optimizer?.stats?.().enabled) return false;
+      if (AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) { clearStorage(); return false; }
+      let parsed;
+      try {
+        const raw = sessionStorageRef.getItem(STORAGE_KEY);
+        if (!raw) { restoredScope = scope; return false; }
+        parsed = JSON.parse(raw);
+      } catch { clearStorage(); restoredScope = scope; return false; }
+      if (!parsed || parsed.v !== 1 || parsed.scope !== scope ||
+          !Number.isFinite(parsed.savedAt) || now() - parsed.savedAt >= STORAGE_TTL_MS) {
+        clearStorage();
+        restoredScope = scope;
+        return false;
+      }
+      const savedCtx = parsed.ctx && typeof parsed.ctx === 'object' ? parsed.ctx : {};
+      for (const key of ['facId', 'hcpId', 'roleId', 'tid']) {
+        const val = String(savedCtx[key] ?? '');
+        if (!ctx[key] && DIGIT_PARAM_RE.test(val)) ctx[key] = val;
+      }
+      for (const tpl of Array.isArray(parsed.pre) ? parsed.pre : []) {
+        if (preSyncTemplates.size >= MAX_PRE_SYNC_TEMPLATES) break;
+        const ok = validateStoredTemplate('pre', tpl);
+        if (ok) preSyncTemplates.add(ok.template);
+      }
+      for (const tpl of Array.isArray(parsed.post) ? parsed.post : []) {
+        if (postSyncTemplates.size >= MAX_POST_SYNC_TEMPLATES) break;
+        const ok = validateStoredTemplate('post', tpl);
+        if (ok) postSyncTemplates.add(ok.template);
+      }
+      for (const tpl of Array.isArray(parsed.carePlan) ? parsed.carePlan : []) {
+        if (carePlanTemplates.size >= MAX_CARE_PLAN_TEMPLATES) break;
+        const ok = validateStoredTemplate('carePlan', tpl);
+        if (ok && !carePlanTemplates.has(ok.pathKey)) carePlanTemplates.set(ok.pathKey, ok.template);
+      }
+      for (const tpl of Array.isArray(parsed.history) ? parsed.history : []) {
+        if (historyTemplates.size >= MAX_HISTORY_TEMPLATES) break;
+        const ok = validateStoredTemplate('history', tpl);
+        if (ok && !historyTemplates.has(ok.pathKey)) historyTemplates.set(ok.pathKey, ok.template);
+      }
+      restoredScope = scope;
+      return true;
+    };
+
     const resetSession = () => {
       ctx.facId = '';
       ctx.hcpId = '';
@@ -192,6 +279,8 @@
       postSyncTemplates.clear();
       carePlanTemplates.clear();
       historyTemplates.clear();
+      currentScope = '';
+      restoredScope = '';
       activeEncId = '';
       syncCompletedForEnc = '';
       lastPreSyncEnc = '';
@@ -202,7 +291,19 @@
       lastCarePlanAt = 0;
       lastHistoryEnc = '';
       lastHistoryAt = 0;
+      clearStorage();
     };
+
+    const ensureScopeHydrated = scope => {
+      if (!scope) return;
+      if (currentScope && currentScope !== scope) {
+        resetSession();
+      }
+      currentScope = scope;
+      restoreFromStorage(scope);
+    };
+
+    try { if (AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) clearStorage(); } catch { /* ignore */ }
 
     const emitHint = payload => {
       if (typeof postMessage !== 'function') return;
@@ -220,7 +321,7 @@
     };
 
     const harvestContext = url => {
-      if (!url || url.hostname !== BACK_HOST) return;
+      if (!url || url.hostname !== BACK_HOST) return false;
       const sp = url.searchParams;
       const pick = (...names) => {
         for (const name of names) {
@@ -229,34 +330,52 @@
         }
         return '';
       };
-      const fac = pick('facilityId', 'fac_id');
-      const hcp = pick('healthCarePractitionerId', 'hcpId', 'hcpIdOrigin');
-      const role = pick('healthCarePractitionerRoleId', 'healthCarePratitionerRole');
-      const tid = pick('healthCarePractitionerTid', 'tid');
-      if (fac) ctx.facId = fac;
-      if (hcp) ctx.hcpId = hcp;
-      if (role) ctx.roleId = role;
-      if (tid) ctx.tid = tid;
+      let changed = false;
+      const updates = [
+        ['facId', pick('facilityId', 'fac_id')],
+        ['hcpId', pick('healthCarePractitionerId', 'hcpId', 'hcpIdOrigin')],
+        ['roleId', pick('healthCarePractitionerRoleId', 'healthCarePratitionerRole')],
+        ['tid', pick('healthCarePractitionerTid', 'tid')],
+      ];
+      for (const [key, val] of updates) {
+        if (val && ctx[key] !== val) {
+          ctx[key] = val;
+          changed = true;
+        }
+      }
+      return changed;
     };
 
     const rememberTemplate = (url, encId) => {
       const learned = extractTemplate(url, encId);
-      if (!learned) return;
+      if (!learned) return false;
       if (learned.bucket === 'pre') {
-        if (preSyncTemplates.size < MAX_PRE_SYNC_TEMPLATES) preSyncTemplates.add(learned.template);
-      } else if (learned.bucket === 'post') {
-        if (syncCompletedForEnc === encId && postSyncTemplates.size < MAX_POST_SYNC_TEMPLATES) {
-          postSyncTemplates.add(learned.template);
+        if (preSyncTemplates.has(learned.template) || preSyncTemplates.size >= MAX_PRE_SYNC_TEMPLATES) return false;
+        preSyncTemplates.add(learned.template);
+        return true;
+      }
+      if (learned.bucket === 'post') {
+        if (syncCompletedForEnc !== encId || postSyncTemplates.has(learned.template) ||
+            postSyncTemplates.size >= MAX_POST_SYNC_TEMPLATES) {
+          return false;
         }
-      } else if (learned.bucket === 'carePlan') {
+        postSyncTemplates.add(learned.template);
+        return true;
+      }
+      if (learned.bucket === 'carePlan') {
+        if (carePlanTemplates.get(learned.pathKey) === learned.template) return false;
         if (carePlanTemplates.has(learned.pathKey) || carePlanTemplates.size < MAX_CARE_PLAN_TEMPLATES) {
           carePlanTemplates.set(learned.pathKey, learned.template);
+          return true;
         }
       } else if (learned.bucket === 'history') {
+        if (historyTemplates.get(learned.pathKey) === learned.template) return false;
         if (historyTemplates.has(learned.pathKey) || historyTemplates.size < MAX_HISTORY_TEMPLATES) {
           historyTemplates.set(learned.pathKey, learned.template);
+          return true;
         }
       }
+      return false;
     };
 
     const warmPreSync = (encId, { includeHeader = true } = {}) => {
@@ -368,9 +487,25 @@
         resetSession();
         return;
       }
+      if (event.phase === 'session') {
+        ensureScopeHydrated(String(event.scope || optimizer?.authScope?.() || ''));
+        let changed = false;
+        for (const [key, val] of [['facId', event.facId], ['hcpId', event.hcpId], ['roleId', event.roleId]]) {
+          const text = String(val ?? '');
+          if (DIGIT_PARAM_RE.test(text) && ctx[key] !== text) {
+            ctx[key] = text;
+            changed = true;
+          }
+        }
+        if (changed) persistToStorage();
+        const routeEnc = currentRouteEncId();
+        if (routeEnc) warmPreSync(routeEnc, { includeHeader: true });
+        return;
+      }
       const url = event.url;
       if (!url || url.hostname !== BACK_HOST) return;
-      harvestContext(url);
+      ensureScopeHydrated(String(optimizer?.authScope?.() || ''));
+      if (harvestContext(url)) persistToStorage();
 
       if (event.phase === 'start') {
         const headerMatch = HEADER_PATH_RE.exec(url.pathname);
@@ -399,8 +534,8 @@
           return;
         }
         const encId = currentRouteEncId() || activeEncId;
-        if (encId && isActiveChart(encId)) {
-          rememberTemplate(url, encId);
+        if (encId && isActiveChart(encId) && rememberTemplate(url, encId)) {
+          persistToStorage();
         }
       }
     });
@@ -437,6 +572,7 @@
       eloisaMap,
       getLocation: () => page.location,
       postMessage: payload => page.postMessage(payload, page.location.origin),
+      sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
     });
 
     // Warm on primary pointerdown of worklist chart links or Care Plan / History tabs (~80-120 ms before click).

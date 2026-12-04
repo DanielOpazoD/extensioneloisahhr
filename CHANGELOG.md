@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.378
+
+- **Persistencia sin PHI del precalentamiento entre recargas y semilla post-sync para Gestión de cuidados** (`salud/hhr-eloisa-chart-warmup-main.js`, `DEC-084`):
+  - Reacciona al evento no-PHI `phase: 'session'` para hidratar contexto numérico (`facId`, `hcpId`, `roleId`, `tid`) y disparar `warmPreSync` inmediatamente al recargar (`F5`) una ficha médica o de enfermería.
+  - Persiste en `sessionStorage` únicamente plantillas `{encId}` validadas por la lista blanca estricta (cero IDs de episodio ni PHI, acopladas al hash de sesión y borradas en `/auth/*`, `401`/`403` o `clear()`).
+  - Habilita en `buildPostSyncSeed` las lecturas compartidas de Resumen para **Gestión de cuidados** desde la primera ficha (excluyendo `observationEntry`, exclusivo de ficha médica).
+
 ## 0.48.377
 
 - **Preconexión al backend, fusión del arranque de sesión y siembra de precalentamiento tras recargas** (`salud/hhr-eloisa-net-optimizer-main.js`, `fichamedico/inject-fichamedico.js`, `DEC-083`):
