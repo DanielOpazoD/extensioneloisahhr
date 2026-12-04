@@ -281,3 +281,25 @@ it('proyecta «No reanimación» y «Sin validar» en la barra verde, persiste e
   expect(document.querySelector('[data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]')).toBeNull();
   history.replaceState(null, '', '/');
 });
+
+it('oculta contadores en cero o vacíos de Aislamiento y Notificaciones, manteniendo solo avisos activos >= 1 (DEC-081)', () => {
+  document.body.innerHTML = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético</p></div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + '</div>' +
+    '<button aria-label="Aislamiento"><span class="MuiBadge-root"><svg></svg><span class="MuiBadge-badge">0</span></span></button>' +
+    '<button aria-label="Add an alarm"><span class="MuiBadge-root"><svg></svg><span class="MuiBadge-badge"></span></span></button>' +
+    '</div></div></header>';
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.refresh(true);
+  const isoBadge = document.querySelector('[data-hhr-bar-tool="isolation"] .MuiBadge-badge');
+  const alarmBadge = document.querySelector('[data-hhr-bar-tool="alarm"] .MuiBadge-badge');
+  expect(isoBadge.hasAttribute('data-hhr-bar-badge-zero')).toBe(true);
+  expect(alarmBadge.hasAttribute('data-hhr-bar-badge-zero')).toBe(true);
+
+  isoBadge.textContent = '2';
+  bar.refresh(true);
+  expect(isoBadge.hasAttribute('data-hhr-bar-badge-zero')).toBe(false);
+
+  bar.clear();
+  expect(document.querySelector('[data-hhr-bar-badge-zero]')).toBeNull();
+});

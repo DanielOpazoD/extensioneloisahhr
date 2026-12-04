@@ -107,8 +107,10 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
     &:hover { background:rgb(255 255 255 / 16%); border-color:rgb(255 255 255 / 18%); }
     &:active { background:rgb(255 255 255 / 24%); }
     &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-    .MuiBadge-badge {
-      z-index:1; inset-block-start:1px; inset-inline-end:-2px; transform:none;
+    /* Respect MUI's invisible/zero badges (never show «0» over isolation or notifications); align active counts outside the icon. */
+    .MuiBadge-badge:is(.MuiBadge-invisible, [data-hhr-bar-badge-zero]) { display:none; }
+    .MuiBadge-badge:not(.MuiBadge-invisible, [data-hhr-bar-badge-zero]) {
+      z-index:1; inset-block-start:-3px; inset-inline-end:-6px; transform:none;
       box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px;
       border:1px solid rgb(255 255 255 / 80%); border-radius:8px;
       background:#fff4e0; color:#704200;

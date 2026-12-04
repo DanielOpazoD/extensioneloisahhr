@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.375
+
+- **Contadores ocultos y en cero de Aislamiento y Notificaciones en la barra verde** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `DEC-081`):
+  - Corrige la regresión de `0.48.372` donde `transform: none` sobre `.MuiBadge-badge` anulaba `.MuiBadge-invisible` y mostraba el número `0` superpuesto sobre los íconos de **Aislamiento** y **Notificaciones**.
+  - Mantiene ocultos todos los contadores `.MuiBadge-invisible`, vacíos o en `0` (`data-hhr-bar-badge-zero`), y posiciona fuera del ícono (esquina superior derecha, simétrico al contador de Gestor documental) únicamente los avisos activos `>= 1`.
+
 ## 0.48.374
 
 - **«No reanimación» y «Sin validar» en la barra verde, guarda completa de cambios pendientes y columna de hora actual en Plan de tratamiento** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-080`):
