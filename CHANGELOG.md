@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.379
+
+- **Inyección en paralelo de paquetes diferidos, omisión de prerequisitos ya cargados y precalentamiento de `worklist` en `document_start`** (`salud/runtime-loader.js`, `contratos/message-contract.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-loading-stage.js`, `DEC-085`):
+  - Despacha `chrome.scripting.insertCSS` y `chrome.scripting.executeScript` en paralelo vía `Promise.all` en lugar de encadenar la espera serial CSS→JS.
+  - Agrega `skipPrereqs: true` al contrato `LOAD_CENTER_BUNDLE` para que el llamador `document_idle` (`content-prescription-print.js`) no vuelva a reinyectar ni re-evaluar los 3 prerequisitos `ISOLATED` ya presentes al cargar `ficha-view`.
+  - Precalienta el paquete `worklist` en `document_start` al recargar o aterrizar en `/dashboard/encounter-list` o `/dashboard/encounter-list-nurse` (y en `pointerdown` sobre enlaces a listas), respetando **«Eloísa original»**.
+
 ## 0.48.378
 
 - **Persistencia sin PHI del precalentamiento entre recargas y semilla post-sync para Gestión de cuidados** (`salud/hhr-eloisa-chart-warmup-main.js`, `DEC-084`):

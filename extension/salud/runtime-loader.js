@@ -124,10 +124,13 @@
       if (pendingBundleLoads.has(key)) return pendingBundleLoads.get(key);
       var task = (async function () {
         try {
-          if (bundle.css.length) await chromeApi.scripting.insertCSS({ target: target, files: bundle.css.slice() });
-          var prereqs = Array.isArray(bundle.prereqs) ? bundle.prereqs : [];
+          var ops = [];
+          if (bundle.css.length) ops.push(chromeApi.scripting.insertCSS({ target: target, files: bundle.css.slice() }));
+          var skipPrereqs = Boolean(message && message.skipPrereqs === true);
+          var prereqs = !skipPrereqs && Array.isArray(bundle.prereqs) ? bundle.prereqs : [];
           var files = prereqs.length ? prereqs.concat(bundle.files) : bundle.files.slice();
-          await chromeApi.scripting.executeScript({ target: target, world: 'ISOLATED', files: files });
+          ops.push(chromeApi.scripting.executeScript({ target: target, world: 'ISOLATED', files: files }));
+          await Promise.all(ops);
           return { ok: true, bundle: bundleName, count: bundle.files.length };
         } catch (error) {
           var msg = String((error && error.message) || error || '');

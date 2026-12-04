@@ -255,7 +255,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       ageUnit: 'años',
     });
 
-    // Al volver a lista de pacientes, limpia la pista y precalienta en pointerdown sobre enlace a ficha.
+    // Al volver a lista de pacientes, limpia la pista, precalienta worklist en document_start y ficha-view en pointerdown (DEC-085).
     stage.dispose();
     const sendOnList = vi.fn(async () => ({ ok: true }));
     setPath('/dashboard/encounter-list');
@@ -266,20 +266,23 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       runtimeMessages,
     });
     stage.start();
-    expect(sendOnList).not.toHaveBeenCalled();
-    document.getElementById('go-chart').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     expect(sendOnList).toHaveBeenCalledTimes(1);
-    expect(sendOnList).toHaveBeenCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-view' });
+    expect(sendOnList).toHaveBeenCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'worklist' });
+    document.getElementById('go-chart').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(sendOnList).toHaveBeenCalledTimes(2);
+    expect(sendOnList).toHaveBeenLastCalledWith({ type: 'RAYEN_LOAD_CENTER_BUNDLE', bundle: 'ficha-view' });
 
-    // En Eloísa original ('off') nunca precalienta el bundle de ficha.
+    // En Eloísa original ('off') nunca precalienta los paquetes de ficha ni de lista de trabajo.
     stage.dispose();
     const sendOff = vi.fn(async () => ({ ok: true }));
-    setPath('/dashboard/encounter-list/77');
+    setPath('/dashboard/encounter-list');
     stage = globalThis.HhrFichaLoadingStage.create({
       themes: { cached: () => 'off' },
       chromeApi: { runtime: { sendMessage: sendOff } },
       runtimeMessages,
     });
+    stage.start();
+    setPath('/dashboard/encounter-list/77');
     stage.start();
     expect(sendOff).not.toHaveBeenCalled();
   });

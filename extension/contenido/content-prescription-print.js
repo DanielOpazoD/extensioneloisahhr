@@ -364,7 +364,12 @@
     const loadDeferredRoute = (bundle, getPromise, setPromise, onReady) => {
       let promise = getPromise();
       if (!promise) {
-        promise = sendMessage({ type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle })
+        const payload = { type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle };
+        if (bundle === 'ficha-view' &&
+            globalThis.HhrSharedTextDom && globalThis.HhrClinicalFormatters && globalThis.HhrDomObserverHub) {
+          payload.skipPrereqs = true;
+        }
+        promise = sendMessage(payload)
           .then(result => {
             const ready = result?.ok ? onReady() : null;
             if (ready && active && uiLifecycle.owns()) scheduleEnsureButton();
