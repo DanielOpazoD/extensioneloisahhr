@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.376';
+  const INJECT_VERSION = '0.48.377';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -296,26 +296,39 @@
     }
   };
 
+  const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
+  const PASSIVE_REFRESH_COOLDOWN_MS = 8_000;
   // Share session verification so concurrent readers cannot invalidate one another.
   const sessionUnavailable = (session, token, expiry) => !session || !token || (Number.isFinite(expiry) && expiry <= Date.now());
   let sessionIdentityInflight = null;
-  const readSafeSessionIdentity = () => {
+  let sessionIdentityAuthoritativeInflight = null;
+  let lastPassiveRefreshAt = 0;
+  const readSafeSessionIdentity = ({ authoritative = true } = {}) => {
+    if (authoritative) {
+      if (sessionIdentityAuthoritativeInflight) return sessionIdentityAuthoritativeInflight;
+      sessionIdentityAuthoritativeInflight = readSafeSessionIdentityUncached({ authoritative: true }).finally(() => {
+        sessionIdentityAuthoritativeInflight = null;
+      });
+      return sessionIdentityAuthoritativeInflight;
+    }
+    if (sessionIdentityAuthoritativeInflight) return sessionIdentityAuthoritativeInflight;
     if (sessionIdentityInflight) return sessionIdentityInflight;
-    sessionIdentityInflight = readSafeSessionIdentityUncached().finally(() => {
+    sessionIdentityInflight = readSafeSessionIdentityUncached({ authoritative: false }).finally(() => {
       sessionIdentityInflight = null;
     });
     return sessionIdentityInflight;
   };
-  const readSafeSessionIdentityUncached = async () => {
+  const readSafeSessionIdentityUncached = async ({ authoritative = true } = {}) => {
     const revision = ++sessionBindingRevision;
     try {
       const { response, payload } = await resilience.readSession(async signal => {
-        const response = await origFetch('/api/auth/session', {
+        const fetchInit = {
           credentials: 'same-origin',
-          cache: 'no-store',
           headers: { Accept: 'application/json' },
           signal,
-        });
+        };
+        if (authoritative) fetchInit.cache = 'no-store';
+        const response = await origFetch('/api/auth/session', fetchInit);
         return { response, payload: response.ok ? await response.json() : null };
       });
       if (revision !== sessionBindingRevision) return null;
@@ -350,6 +363,7 @@
       capturedAuth = sessionToken;
       capturedApiOrigin = capturedApiOrigin || DEFAULT_API_ORIGIN;
       lastSessionFailureReason = 'connected';
+      lastPassiveRefreshAt = Date.now();
       return {
         facilityId,
         practitionerId,
@@ -408,9 +422,16 @@
   };
 
   // Prime and revalidate the in-memory binding whenever the SPA changes route or the tab becomes
-  // active again; Eloísa owns expiration and a 401/403 clears the binding.
+  // active again; skip /auth/* and coalesce passive probes with Eloísa's own /api/auth/session (DEC-083).
   const refreshSessionBinding = () => {
-    void readSafeSessionIdentity();
+    if (AUTH_ROUTE_RE.test(String(window.location?.pathname || ''))) {
+      if (capturedAuth || capturedListUrl || capturedApiOrigin) clearClinicalBinding();
+      return;
+    }
+    const ts = Date.now();
+    if (capturedAuth && ts - lastPassiveRefreshAt < PASSIVE_REFRESH_COOLDOWN_MS) return;
+    lastPassiveRefreshAt = ts;
+    void readSafeSessionIdentity({ authoritative: false });
   };
   window.addEventListener('hhr:fichamedico-locationchange', refreshSessionBinding);
   window.addEventListener('pageshow', refreshSessionBinding);

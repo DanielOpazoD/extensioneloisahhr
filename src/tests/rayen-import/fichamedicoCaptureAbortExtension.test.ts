@@ -322,4 +322,27 @@ describe('Ficha Médico · presupuesto único de captura con AbortController', (
       timeoutStage: 'ficha_main_relay',
     });
   });
+
+  it('omite cache no-store en sondeo pasivo de arranque, respeta /auth/* y conserva cache no-store en verificaciones autoritativas (DEC-083)', async () => {
+    const sessionCalls: Array<{ cache?: string }> = [];
+    const harness = createAbortHarness(async (raw, init) => {
+      if (raw === '/api/auth/session') {
+        sessionCalls.push({ cache: (init as { cache?: string } | undefined)?.cache });
+        return sessionReply();
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(sessionCalls).toEqual([{ cache: undefined }]);
+
+    // Ráfagas de focus/pageshow dentro del enfriamiento pasivo de 8 s no disparan rondas repetidas.
+    const statusReply = await harness.sendMain(
+      { type: 'RAYEN_FM_SESSION_STATUS_REQUEST' },
+      'RAYEN_FM_SESSION_STATUS_RESULT'
+    );
+    expect(statusReply).toMatchObject({ ready: true });
+    // La verificación autoritativa SIEMPRE envía cache: 'no-store' al servidor vivo.
+    expect(sessionCalls.at(-1)).toEqual({ cache: 'no-store' });
+  });
 });

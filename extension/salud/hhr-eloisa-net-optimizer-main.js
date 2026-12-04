@@ -110,10 +110,27 @@
   const resolveRawUrl = input =>
     typeof input === 'string' ? input : (input instanceof URL ? input.href : String(input?.url || ''));
   const isJsonAccept = accept => !accept || accept.includes('json') || accept.includes('*/*');
+  const normalizeAcceptKey = accept => (isJsonAccept(accept) ? 'json' : accept);
+  const normalizeCredsKey = creds => creds || 'same-origin';
+  const AUTH_TOKEN_RE = /^(?:HSP|Bearer)\s+\S+/i;
+  const DIGIT_ID_RE = /^\d{1,12}$/;
   const isJsonContentType = headers => {
     const ct = readHeader(headers, 'content-type').toLowerCase();
     return ct.includes('application/json') || ct.includes('+json');
   };
+  function ensureBackendPreconnect(doc) {
+    const host = doc?.head || doc?.documentElement;
+    if (!host || doc.querySelector?.('link[data-hhr-preconnect="back"]')) return false;
+    for (const [rel, cross] of [['preconnect', 'anonymous'], ['dns-prefetch', '']]) {
+      const link = doc.createElement('link');
+      link.rel = rel;
+      link.href = 'https://' + BACK_HOST;
+      if (cross) link.crossOrigin = cross;
+      link.setAttribute('data-hhr-preconnect', 'back');
+      host.appendChild(link);
+    }
+    return true;
+  }
   const safeClone = res => {
     if (res && typeof res.clone === 'function') { try { return res.clone(); } catch { return res; } }
     return res;
@@ -197,26 +214,13 @@
     AbortControllerCtor = globalThis.AbortController,
     isDisabled = null,
   }) {
-    const inFlight = new Map();
-    const memoryStatic = new Map();
-    const memoryQuota = new Map();
-    const warmBuffer = new Map();
-    const writeListeners = new Set();
-    const requestListeners = new Set();
-    let sessionCache = null;
-    let currentAuthScope = '';
-    let lastBackRequest = null;
-    let cacheEpoch = 0;
-    let quotaEpoch = 0;
-    let warmEpoch = 0;
+    const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map();
+    const writeListeners = new Set(), requestListeners = new Set();
+    let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
+    let cacheEpoch = 0, quotaEpoch = 0, warmEpoch = 0;
     const metrics = {
-      coalesced: 0,
-      staticHits: 0,
-      sessionHits: 0,
-      warmedLaunched: 0,
-      warmedHits: 0,
-      bypassed: 0,
-      writesInvalidated: 0,
+      coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
+      warmedHits: 0, bypassed: 0, writesInvalidated: 0,
     };
 
     const emitRequestEvent = event => {
@@ -355,22 +359,47 @@
 
     const populateSessionCache = (epoch, response) => {
       if (epoch !== cacheEpoch) return;
-      readJsonForCache(
-        response,
-        MAX_SMALL_BYTES,
-        entry => {
-          if (epoch !== cacheEpoch) return;
-          let parsed;
-          try { parsed = JSON.parse(entry.body); } catch { sessionCache = null; return; }
-          if (!parsed || typeof parsed !== 'object' || parsed.ok === false ||
-              (!parsed.session && !parsed.user && !parsed.expires)) {
-            sessionCache = null;
-            return;
+      readJsonForCache(response, MAX_SMALL_BYTES, entry => {
+        if (epoch !== cacheEpoch) return;
+        let parsed;
+        try { parsed = JSON.parse(entry.body); } catch { sessionCache = null; return; }
+        if (!parsed || typeof parsed !== 'object' || parsed.ok === false ||
+            (!parsed.session && !parsed.user && !parsed.expires)) {
+          sessionCache = null;
+          return;
+        }
+        const ses = parsed.session && typeof parsed.session === 'object' ? parsed.session : null;
+        const expMs = (ses?.expirationDate || parsed.expires) ? Date.parse(String(ses?.expirationDate || parsed.expires)) : NaN;
+        if (Number.isFinite(expMs) && expMs <= now()) { sessionCache = null; return; }
+        if (!sessionCache || entry.savedAt >= sessionCache.savedAt) sessionCache = entry;
+        const token = typeof ses?.token === 'string' ? ses.token.trim() : '';
+        if (AUTH_TOKEN_RE.test(token)) {
+          const nextScope = hashScope(token);
+          if (currentAuthScope && currentAuthScope !== nextScope) {
+            clearStaticCaches();
+            memoryQuota.clear();
+            clearWarm();
+            lastBackRequest = null;
           }
-          if (!sessionCache || entry.savedAt >= sessionCache.savedAt) sessionCache = entry;
-        },
-        () => { if (epoch === cacheEpoch) sessionCache = null; }
-      );
+          currentAuthScope = nextScope;
+          if (!lastBackRequest || lastBackRequest.scope !== nextScope) {
+            lastBackRequest = {
+              scope: nextScope,
+              headers: { Authorization: token, Accept: 'application/json' },
+              accept: 'json',
+              creds: 'same-origin',
+              rawCreds: '',
+            };
+          }
+          const pickId = v => (DIGIT_ID_RE.test(String(v ?? '')) ? String(v) : '');
+          emitRequestEvent({
+            phase: 'session', scope: nextScope,
+            facId: pickId(ses.facilityId),
+            hcpId: pickId(ses.healthCarePractitionerId),
+            roleId: pickId(ses.healthCarePractitionerRoleId),
+          });
+        }
+      }, () => { if (epoch === cacheEpoch) sessionCache = null; });
     };
 
     const populateStaticCache = (epoch, memKey, urlKey, response) => {
@@ -492,7 +521,7 @@
 
       const sharedController = typeof AbortControllerCtor === 'function' ? new AbortControllerCtor() : null;
       const init = { method: 'GET', headers: { ...template.headers } };
-      if (template.creds) init.credentials = template.creds;
+      if (template.rawCreds) init.credentials = template.rawCreds;
       if (sharedController) init.signal = sharedController.signal;
 
       const wEpoch = warmEpoch;
@@ -578,13 +607,17 @@
       const headers = pickOption(input, init, 'headers', null);
       const authHeader = readHeader(headers, 'authorization');
       const accept = readHeader(headers, 'accept').toLowerCase();
+      const acceptKey = normalizeAcceptKey(accept);
       const creds = String(pickOption(input, init, 'credentials', '')).toLowerCase();
+      const credsKey = normalizeCredsKey(creds);
       if (classified.url.hostname === BACK_HOST && authHeader) {
         const nextScope = hashScope(authHeader);
         if (currentAuthScope && currentAuthScope !== nextScope) clearAll();
         currentAuthScope = nextScope;
         if (classified.kind !== 'mutation') {
-          lastBackRequest = { scope: nextScope, headers: clonePlainHeaders(headers), accept, creds };
+          lastBackRequest = {
+            scope: nextScope, headers: clonePlainHeaders(headers), accept: acceptKey, creds: credsKey, rawCreds: creds,
+          };
         }
       }
 
@@ -622,13 +655,13 @@
           return Promise.resolve(buildCachedResponse(sessionCache, ResponseCtor));
         }
         const onFresh = creds !== 'omit' ? res => populateSessionCache(epoch, res) : null;
-        return coalesce(`session|${classified.key}|${accept}|${creds}`, input, init, callerSignal, onFresh);
+        return coalesce(`session|${classified.key}|${acceptKey}|${credsKey}`, input, init, callerSignal, onFresh);
       }
 
       if (classified.kind === 'static') {
         emitRequestEvent({ phase: 'start', kind: 'static', url: classified.url });
         const canCache = Boolean(authHeader) && isJsonAccept(accept);
-        const memKey = `${scope}|${classified.key}|${accept}`;
+        const memKey = `${scope}|${classified.key}|${acceptKey}`;
         if (canCache) {
           const hit = getStaticHit(memKey, classified.key);
           if (hit) {
@@ -638,12 +671,12 @@
           }
         }
         const onFresh = canCache ? res => populateStaticCache(epoch, memKey, classified.key, res) : null;
-        return coalesce(`static|${memKey}|${creds}`, input, init, callerSignal, onFresh);
+        return coalesce(`static|${memKey}|${credsKey}`, input, init, callerSignal, onFresh);
       }
 
       if (classified.kind === 'quota') {
         const canCache = Boolean(authHeader) && isJsonAccept(accept);
-        const memKey = `${scope}|${classified.key}|${accept}`;
+        const memKey = `${scope}|${classified.key}|${acceptKey}`;
         if (canCache) {
           const hit = memoryQuota.get(memKey);
           if (hit && now() - hit.savedAt < QUOTA_TTL_MS) {
@@ -655,11 +688,11 @@
         }
         const qEpoch = quotaEpoch;
         const onFresh = canCache ? res => populateQuotaCache(qEpoch, memKey, res) : null;
-        return coalesce(`quota|${memKey}|${creds}`, input, init, callerSignal, onFresh);
+        return coalesce(`quota|${memKey}|${credsKey}`, input, init, callerSignal, onFresh);
       }
 
       // classified.kind === 'coalesce': one-shot warm-up buffer hit, then in-flight deduplication (TTL = 0 ms).
-      const flightKey = `get|${scope}|${classified.key}|${accept}|${creds}`;
+      const flightKey = `get|${scope}|${classified.key}|${acceptKey}|${credsKey}`;
       emitRequestEvent({ phase: 'start', kind: 'coalesce', url: classified.url });
       const warmHit = warmBuffer.get(flightKey);
       if (warmHit) {
@@ -701,40 +734,19 @@
       return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce);
     };
 
-    const onWrite = listener => {
-      if (typeof listener !== 'function') return () => {};
-      writeListeners.add(listener);
-      return () => writeListeners.delete(listener);
-    };
-
-    const onRequestEvent = listener => {
-      if (typeof listener !== 'function') return () => {};
-      requestListeners.add(listener);
-      return () => requestListeners.delete(listener);
-    };
+    const onWrite = listener => (typeof listener !== 'function'
+      ? () => {} : (writeListeners.add(listener), () => writeListeners.delete(listener)));
+    const onRequestEvent = listener => (typeof listener !== 'function'
+      ? () => {} : (requestListeners.add(listener), () => requestListeners.delete(listener)));
 
     const stats = () => Object.freeze({
-      enabled: !checkDisabled(),
-      coalesced: metrics.coalesced,
-      staticHits: metrics.staticHits,
-      sessionHits: metrics.sessionHits,
-      warmedLaunched: metrics.warmedLaunched,
-      warmedHits: metrics.warmedHits,
-      bypassed: metrics.bypassed,
-      writesInvalidated: metrics.writesInvalidated,
-      staticEntries: memoryStatic.size,
-      warmEntries: warmBuffer.size,
-      inFlight: inFlight.size,
+      enabled: !checkDisabled(), ...metrics,
+      staticEntries: memoryStatic.size, warmEntries: warmBuffer.size, inFlight: inFlight.size,
     });
 
     return Object.freeze({
-      fetch: wrappedFetch,
-      clear: clearAll,
-      clearWarm,
-      warm,
-      stats,
-      onWrite,
-      onRequestEvent,
+      fetch: wrappedFetch, clear: clearAll, clearWarm, warm, stats,
+      authScope: () => currentAuthScope, onWrite, onRequestEvent,
     });
   }
 
@@ -752,24 +764,24 @@
       AbortControllerCtor: page.AbortController,
     });
     page.fetch = activeInstance.fetch;
+    if (String(page.location?.hostname || '') === FRONT_HOST && activeInstance.stats().enabled) {
+      try { ensureBackendPreconnect(page.document); } catch { /* never break page load */ }
+    }
   }
 
+  const EMPTY_STATS = Object.freeze({
+    enabled: false, coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
+    warmedHits: 0, bypassed: 0, writesInvalidated: 0, staticEntries: 0, warmEntries: 0, inFlight: 0,
+  });
   globalThis.HhrEloisaNetOptimizer = Object.freeze({
-    SESSION_TTL_MS,
-    STATIC_TTL_MS,
-    QUOTA_TTL_MS,
-    WARM_TTL_MS,
-    classifyRequest,
-    createOptimizer,
-    stats: () => activeInstance ? activeInstance.stats() : Object.freeze({
-      enabled: false, coalesced: 0, staticHits: 0, sessionHits: 0,
-      warmedLaunched: 0, warmedHits: 0, bypassed: 0, writesInvalidated: 0,
-      staticEntries: 0, warmEntries: 0, inFlight: 0,
-    }),
+    SESSION_TTL_MS, STATIC_TTL_MS, QUOTA_TTL_MS, WARM_TTL_MS,
+    classifyRequest, createOptimizer, ensureBackendPreconnect,
+    stats: () => (activeInstance ? activeInstance.stats() : EMPTY_STATS),
+    authScope: () => (activeInstance ? activeInstance.authScope() : ''),
     clear: () => { activeInstance?.clear(); },
     clearWarm: keepTag => { activeInstance?.clearWarm(keepTag); },
-    warm: (url, opts) => activeInstance ? activeInstance.warm(url, opts) : false,
-    onWrite: listener => activeInstance ? activeInstance.onWrite(listener) : () => {},
-    onRequestEvent: listener => activeInstance ? activeInstance.onRequestEvent(listener) : () => {},
+    warm: (url, opts) => (activeInstance ? activeInstance.warm(url, opts) : false),
+    onWrite: listener => (activeInstance ? activeInstance.onWrite(listener) : () => {}),
+    onRequestEvent: listener => (activeInstance ? activeInstance.onRequestEvent(listener) : () => {}),
   });
 })();
