@@ -1,9 +1,9 @@
 /**
- * Keeps the caret in place when Eloísa's Alta form programmatically re-syncs
- * a focused text field's value after a pause in typing (MAIN world, document_start).
+ * Keeps the caret in place when Eloísa programmatically re-syncs a focused text field's
+ * value after a pause in typing (MAIN world, document_start; DEC-074, DEC-079).
  *
- * Scoped strictly to editable text fields inside the active Alta view, and
- * completely inactive when «Eloísa original» is enabled.
+ * Scoped to Alta, clinical editor dialogs (Evolución, Enmendar, Interconsulta, Quirúrgica, etc.),
+ * and Resumen inline entry fields (Alertas / Entrega de turno). Completely inactive in «Eloísa original».
  */
 (() => {
   'use strict';
@@ -19,12 +19,12 @@
       TEXT_INPUT_TYPE.test(el.type || 'text');
   };
 
-  const inActiveDischarge = el => {
+  const inProtectedEditor = el => {
     const theme = document.documentElement?.dataset?.hhrFichaTheme;
-    if (theme === 'off') return false;
+    if (!theme || theme === 'off') return false;
     if (el.closest?.('main[data-hhr-ficha-view="discharge"]')) return true;
+    if (el.closest?.('.MuiDialog-paper, #alertEntrySection, #shiftChangeEntrySection')) return true;
     return Boolean(
-      theme &&
       el.closest?.('main') &&
       document.getElementById('encounter-event-tab-discharge')?.getAttribute('aria-selected') === 'true'
     );
@@ -55,7 +55,7 @@
       enumerable: desc.enumerable,
       get() { return nativeGet.call(this); },
       set(next) {
-        if (this !== document.activeElement || !isEditableField(this) || !inActiveDischarge(this)) {
+        if (this !== document.activeElement || !isEditableField(this) || !inProtectedEditor(this)) {
           nativeSet.call(this, next);
           return;
         }

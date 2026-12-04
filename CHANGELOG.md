@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.373
+
+- **Guarda visible de cambios sin firmar al cambiar de paciente y protección extendida de cursor y borradores locales** (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-patient-switcher.css`, `ficha/hhr-ficha-discharge-caret-main.js`, `ficha/ficha-memory-runtime.js`, `ficha/hhr-ficha-drafts.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-reading-labels.css`, `DEC-079`):
+  - **Guarda de cambios sin firmar en la barra verde**: cuando existe la barra inferior nativa de «Cambios pendientes» de Eloísa, muestra un aviso compacto `• Sin firmar` junto a los controles `‹ ›` del conmutador de ronda (su clic enfoca y abre directamente la acción nativa de término/firma) e intercepta el cambio a otro paciente por `‹`/`›` o lista desplegable con una confirmación de un paso cuyo foco por defecto es **«Revisar firma»** y ofrece **«Cambiar igual»** como confirmación explícita.
+  - **Estabilidad de cursor (`MAIN` world) extendida**: amplía `hhr-ficha-discharge-caret-main.js` para preservar la posición del cursor durante re-renders de React/MUI en diálogos clínicos (Enmendar evolución, Interconsulta, Solicitud quirúrgica) y en las tarjetas de **Observaciones de entrega de turno** y **Alertas / Gestión de visitas**, permaneciendo completamente inactivo en **«Eloísa original»**.
+  - **Borradores locales por contexto (24 h, por paciente y episodio)**: extiende `ficha-memory-runtime.js` y `hhr-ficha-drafts.js` para guardar y ofrecer recuperación de borradores en **Enmendar evolución**, **Interconsulta**, **Solicitud quirúrgica**, **Observaciones de entrega de turno** y **Alertas / Gestión de visitas** (ignorando el texto automático «No reanimación» de Eloísa), descartándolos al guardar o enviar y limpiándolos al salir; todo revierte en **«Eloísa original»**.
+
 ## 0.48.372
 
 - **Ejecución de cuidados corregida, foco único global, días de Dispositivos invasivos (IAAS) y armonización de barra verde, Alergias y confirmaciones** (`ficha/hhr-ficha-views.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-reading-surfaces.js`, `ficha/hhr-ficha-order-details.css`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-themes.css`, `DEC-078`):

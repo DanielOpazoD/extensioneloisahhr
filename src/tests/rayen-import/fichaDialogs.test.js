@@ -267,6 +267,32 @@ describe('diálogos de Eloísa', () => {
     expect(field.selectionStart).toBe(field.value.length);
   });
 
+  it('protege el cursor también en diálogos clínicos y campos inline de Entrega/Alertas, y se apaga en Eloísa original (DEC-079)', async () => {
+    await import('../../../extension/ficha/hhr-ficha-discharge-caret-main.js');
+    document.body.innerHTML =
+      '<div class="MuiDialog-paper"><textarea id="dlg-note"></textarea></div>' +
+      '<section id="shiftChangeEntrySection"><input id="handoff-note" type="text"></section>';
+    const dlgNote = document.getElementById('dlg-note');
+    dlgNote.value = 'Evolución ficticia de prueba en edición.';
+    dlgNote.focus();
+    dlgNote.setSelectionRange(12, 12);
+    dlgNote.value = dlgNote.value;
+    expect([dlgNote.selectionStart, dlgNote.selectionEnd]).toEqual([12, 12]);
+
+    const handoffNote = document.getElementById('handoff-note');
+    handoffNote.value = 'Observación de entrega de prueba.';
+    handoffNote.focus();
+    handoffNote.setSelectionRange(8, 8);
+    handoffNote.value = handoffNote.value + ' ';
+    expect([handoffNote.selectionStart, handoffNote.selectionEnd]).toEqual([8, 8]);
+
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    dlgNote.focus();
+    dlgNote.setSelectionRange(6, 6);
+    dlgNote.value = 'Texto reemplazado en modo original.';
+    expect(dlgNote.selectionStart).toBe(dlgNote.value.length);
+  });
+
   it('estiliza diálogos de confirmación en listas/cuidados y normaliza botones en mayúsculas (DEC-078)', () => {
     delete document.documentElement.dataset.hhrFichaTheme;
     document.documentElement.setAttribute('data-hhr-worklist-page', '');

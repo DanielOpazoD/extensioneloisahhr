@@ -28,9 +28,130 @@
     postWarmup = payload => window.postMessage(payload, window.location.origin),
     navigate = href => window.location.assign(href),
   } = {}) {
-    let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null;
-    let popover = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
-    let lastWarmedEnc = '', lastWarmedAt = 0;
+    let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null, pendingPill = null;
+    let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
+    let lastWarmedEnc = '', lastWarmedAt = 0, pendingObserver = null, pendingStopHub = null;
+
+    const findPendingBar = () => {
+      const marked = document.querySelector('[data-hhr-pending-changes="bar"]');
+      if (marked && !marked.closest('[hidden],[aria-hidden="true"]')) return marked;
+      const raw = document.querySelector(PENDING_CHANGES);
+      return raw && !raw.closest('[hidden],[aria-hidden="true"]') ? raw : null;
+    };
+    const hasPendingChanges = () => Boolean(
+      document.documentElement.hasAttribute('data-hhr-pending-room') || findPendingBar()
+    );
+    const reviewPendingChanges = () => {
+      const bar = findPendingBar();
+      const reviewBtn = bar?.querySelector('[data-hhr-confirm-action="continue"]') ||
+        bar?.querySelector('button.MuiButton-contained:not(:disabled)') ||
+        [...(bar?.querySelectorAll('button:not(:disabled)') || [])].at(-1);
+      bar?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      if (reviewBtn) {
+        reviewBtn.focus?.();
+        reviewBtn.click();
+        return true;
+      }
+      return Boolean(bar);
+    };
+
+    const closeGuard = (restore = true) => {
+      if (!guard) return;
+      guard.remove();
+      guard = null;
+      document.removeEventListener('pointerdown', outsideGuard, true);
+      window.removeEventListener('resize', placeGuard);
+      if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+    const outsideGuard = event => {
+      if (guard && !guard.contains(event.target) && !nav?.contains(event.target) && !name?.contains(event.target)) {
+        closeGuard(false);
+      }
+    };
+    const placeGuard = () => {
+      if (!guard || !name?.isConnected) return;
+      const box = name.getBoundingClientRect();
+      guard.style.setProperty('--hhr-switch-top', Math.round(box.bottom + 6) + 'px');
+      guard.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, box.left - 8)) + 'px');
+    };
+    const openPendingGuard = (href, targetLabel = '', trigger = null) => {
+      close(false);
+      closeGuard(false);
+      opener = trigger || name;
+      guard = el('div', {
+        role: 'alertdialog',
+        'aria-label': 'Cambios sin firmar',
+        'data-hhr-pending-guard': '',
+      });
+      const title = el('strong', { class: 'hhr-guard-title' }, 'Cambios sin firmar');
+      const dest = targetLabel ? `Si cambias a ${targetLabel} sin firmar, se perderán los cambios pendientes.`
+        : 'Si cambias de paciente sin firmar, se perderán los cambios pendientes.';
+      const body = el('p', { class: 'hhr-guard-body' }, dest);
+      const actions = el('div', { class: 'hhr-guard-actions' });
+      const review = el('button', { type: 'button', class: 'hhr-guard-primary', 'data-hhr-guard-action': 'review' }, 'Revisar firma');
+      const leave = el('button', { type: 'button', class: 'hhr-guard-leave', 'data-hhr-guard-action': 'leave' }, 'Cambiar igual');
+      review.addEventListener('click', () => { closeGuard(false); reviewPendingChanges(); });
+      leave.addEventListener('click', () => { closeGuard(false); navigate(href); });
+      actions.append(leave, review);
+      guard.append(title, body, actions);
+      document.body.append(guard);
+      placeGuard();
+      document.addEventListener('pointerdown', outsideGuard, true);
+      window.addEventListener('resize', placeGuard);
+      guard.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { event.preventDefault(); closeGuard(true); }
+      });
+      review.focus({ preventScroll: true });
+    };
+    const requestNavigate = (href, targetLabel = '', trigger = null) => {
+      if (!href) return false;
+      if (hasPendingChanges()) {
+        openPendingGuard(href, targetLabel, trigger);
+        return false;
+      }
+      navigate(href);
+      return true;
+    };
+
+    const syncPending = () => {
+      if (!nameRow || !nav) return;
+      const pending = hasPendingChanges();
+      if (pending) {
+        if (!pendingPill) {
+          pendingPill = el('button', {
+            type: 'button',
+            'data-hhr-round-pending': '',
+            title: 'Tienes cambios pendientes sin firmar — Clic para revisar firma',
+            'aria-label': 'Cambios sin firmar. Ir a revisar firma',
+          }, 'Sin firmar');
+          pendingPill.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            close(false);
+            closeGuard(false);
+            reviewPendingChanges();
+          });
+        }
+        if (pendingPill.previousElementSibling !== nav) nav.after(pendingPill);
+      } else {
+        if (pendingPill) { pendingPill.remove(); pendingPill = null; }
+        closeGuard(false);
+      }
+    };
+    const watchPending = () => {
+      if (pendingObserver) return;
+      pendingObserver = new MutationObserver(syncPending);
+      pendingObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hhr-pending-room'] });
+      if (globalThis.HhrDomObserverHub?.watchBodyChildren) {
+        pendingStopHub = globalThis.HhrDomObserverHub.watchBodyChildren(syncPending);
+      } else if (document.body) {
+        pendingObserver.observe(document.body, { childList: true, subtree: true });
+      }
+    };
+    const unwatchPending = () => {
+      if (pendingObserver) { pendingObserver.disconnect(); pendingObserver = null; }
+      if (pendingStopHub) { pendingStopHub(); pendingStopHub = null; }
+    };
 
     const warmEncounter = encId => {
       const id = String(encId || '');
@@ -135,15 +256,15 @@
       }).catch(() => {});
     };
 
-    const stepDirection = async dir => {
+    const stepDirection = async (dir, trigger = null) => {
       try { await load(); } catch { return false; }
       const pair = neighbors();
       const target = dir === 'prev' ? pair.prev : pair.next;
       const href = target ? hrefFor(target.encounterId) : null;
       if (!href) return false;
       warmEncounter(target.encounterId);
-      navigate(href);
-      return true;
+      const label = [placeOf(target), target.name].filter(Boolean).join(' · ');
+      return requestNavigate(href, label, trigger);
     };
 
     const createNavLink = (dir, icon) => {
@@ -160,10 +281,13 @@
         const href = link.getAttribute('href');
         if (encId && href && href !== '#') {
           warmEncounter(encId);
-          navigate(href);
+          const pair = neighbors();
+          const target = dir === 'prev' ? pair.prev : pair.next;
+          const label = target ? [placeOf(target), target.name].filter(Boolean).join(' · ') : '';
+          requestNavigate(href, label, link);
           return;
         }
-        void stepDirection(dir);
+        void stepDirection(dir, link);
       });
       return link;
     };
@@ -180,6 +304,8 @@
       nameRow.setAttribute('data-hhr-round-nav-host', '');
       if (nav.previousElementSibling !== name) name.after(nav);
       syncNav();
+      syncPending();
+      watchPending();
     };
 
     function render(list, status, query) {
@@ -188,10 +314,19 @@
       list.replaceChildren(...shown.map(patient => {
         const href = hrefFor(patient.encounterId);
         const link = el('a', { href: href || '#', 'data-hhr-switch-patient': '' });
-        if (String(patient.encounterId) === current) link.setAttribute('aria-current', 'page');
+        const isCurrent = String(patient.encounterId) === current;
+        if (isCurrent) link.setAttribute('aria-current', 'page');
         const warmItem = () => warmEncounter(patient.encounterId);
         link.addEventListener('pointerenter', warmItem);
         link.addEventListener('focus', warmItem);
+        if (!isCurrent && href) {
+          link.addEventListener('click', event => {
+            if (!hasPendingChanges() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            event.preventDefault();
+            const label = [placeOf(patient), patient.name].filter(Boolean).join(' · ');
+            openPendingGuard(href, label, name);
+          });
+        }
         link.append(
           el('span', { class: 'hhr-switch-place' }, placeOf(patient) || '—'),
           el('span', { class: 'hhr-switch-name' }, patient.name || 'Paciente sin nombre'),
@@ -205,6 +340,7 @@
     }
 
     async function open() {
+      closeGuard(false);
       if (popover) return close();
       opener = name;
       popover = el('div', { role: 'dialog', 'aria-label': 'Cambiar de paciente', 'data-hhr-patient-switcher': '' });
@@ -255,7 +391,7 @@
 
     const isBlockedForShortcut = target =>
       isEditable(target) || isEditable(document.activeElement) ||
-      Boolean(popover || document.querySelector('dialog[open],[role="dialog"]') || document.querySelector(PENDING_CHANGES));
+      Boolean(popover || guard || document.querySelector('dialog[open],[role="dialog"],[role="alertdialog"]') || hasPendingChanges());
 
     const onGlobalKey = event => {
       if (!name || event.defaultPrevented || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
@@ -271,6 +407,9 @@
     const onKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
     const release = () => {
       document.removeEventListener('keydown', onGlobalKey);
+      unwatchPending();
+      closeGuard(false);
+      if (pendingPill) { pendingPill.remove(); pendingPill = null; }
       if (nav) { nav.remove(); nav = null; prevLink = null; nextLink = null; }
       if (nameRow) { nameRow.removeAttribute('data-hhr-round-nav-host'); nameRow = null; }
       if (!name) return;

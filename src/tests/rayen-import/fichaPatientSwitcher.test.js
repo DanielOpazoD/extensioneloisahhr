@@ -184,3 +184,56 @@ it('permite Alt+Shift+Flechas entre camas y se bloquea en campos de texto, diál
 
   switcher.clear();
 });
+
+it('muestra aviso «Sin firmar» en la barra superior y pide confirmación antes de cambiar de paciente con cambios pendientes (DEC-079)', async () => {
+  const two = [
+    { encounterId: '101', name: 'Paciente A', room: 'H1', bed: 'H1C1' },
+    { encounterId: '102', name: 'Paciente B', room: 'H1', bed: 'H1C2' },
+  ];
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  const reviewClicked = vi.fn();
+  document.body.innerHTML = bar +
+    '<main><div class="MuiSnackbar-root"><div class="MuiSnackbarContent-root" data-hhr-pending-changes="bar" role="alert">' +
+    '<div data-hhr-pending-changes="actions"><button type="button" data-hhr-confirm-action="continue">Terminar</button></div></div></div></main>';
+  document.querySelector('[data-hhr-confirm-action="continue"]').addEventListener('click', reviewClicked);
+  const navigate = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: two }),
+    navigate,
+  });
+  switcher.refresh('101', true);
+
+  // Aparece el aviso compacto «Sin firmar» y al pulsarlo lleva a revisar firma.
+  const pill = document.querySelector('[data-hhr-round-pending]');
+  expect(pill?.textContent).toBe('Sin firmar');
+  pill.click();
+  expect(reviewClicked).toHaveBeenCalledTimes(1);
+
+  // Al pulsar › con cambios pendientes no navega: abre resguardo con foco seguro en «Revisar firma».
+  const next = document.querySelector('[data-hhr-round-step="next"]');
+  next.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).not.toBeNull());
+  expect(navigate).not.toHaveBeenCalled();
+  expect(document.activeElement?.getAttribute('data-hhr-guard-action')).toBe('review');
+
+  // Pulsar «Revisar firma» cierra el resguardo y abre la firma nativa.
+  document.querySelector('[data-hhr-guard-action="review"]').click();
+  expect(document.querySelector('[data-hhr-pending-guard]')).toBeNull();
+  expect(reviewClicked).toHaveBeenCalledTimes(2);
+  expect(navigate).not.toHaveBeenCalled();
+
+  // Desde la lista desplegable también resguarda y permite «Cambiar igual» explícitamente.
+  document.querySelector('[data-hhr-patient-switch]').click();
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-hhr-switch-patient]')).toHaveLength(2));
+  document.querySelectorAll('[data-hhr-switch-patient]')[1].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).not.toBeNull());
+  expect(navigate).not.toHaveBeenCalled();
+  document.querySelector('[data-hhr-guard-action="leave"]').click();
+  expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/102');
+
+  // Al desaparecer los cambios pendientes, desaparece la píldora «Sin firmar».
+  document.querySelector('[data-hhr-pending-changes="bar"]').closest('.MuiSnackbar-root').remove();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-round-pending]')).toBeNull());
+
+  switcher.clear();
+});

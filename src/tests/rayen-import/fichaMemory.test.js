@@ -361,3 +361,89 @@ it('guarda al escribir/salir todos los campos de texto de Alta y ofrece recupera
   document.documentElement.removeAttribute('data-hhr-ficha-theme');
   window.history.replaceState(null, '', '/');
 });
+
+// DEC-079 (docs/decisiones.md)
+it('respalda borradores locales por ámbito en Enmendar, Interconsulta, Quirúrgica, Entrega y Alertas aislados por profesional y episodio (DEC-079)', async () => {
+  let at = Date.parse('2026-12-03T15:00:00Z');
+  const { memory, as } = runtime({ now: () => at });
+  await memory.handle({ action: 'keepContext', encId: '101', scope: 'referral', fields: { 'referral::motivo': { text: 'Evaluación por especialidad ficticia.' } } }, tab('101'));
+  await memory.handle({ action: 'keepContext', encId: '101', scope: 'handoff', text: 'Controlar exámenes en turno entrante.' }, tab('101'));
+  await expect(memory.handle({ action: 'keepContext', encId: '101', scope: 'otro', text: 'x' }, tab('101'))).rejects.toThrow('Ámbito');
+
+  expect((await memory.handle({ action: 'contextDraft', encId: '101', scope: 'referral' }, tab('101'))).draft.fields['referral::motivo'].text)
+    .toBe('Evaluación por especialidad ficticia.');
+  expect((await memory.handle({ action: 'contextDraft', encId: '101', scope: 'handoff' }, tab('101'))).draft.fields.main.text)
+    .toBe('Controlar exámenes en turno entrante.');
+  // Aislamiento por profesional y vencimiento a 24 h.
+  as('P2');
+  expect(await memory.handle({ action: 'contextDraft', encId: '101', scope: 'handoff' }, tab('101'))).toEqual({ draft: null });
+  as('P1');
+  at += 25 * 3600e3;
+  expect(await memory.handle({ action: 'contextDraft', encId: '101', scope: 'referral' }, tab('101'))).toEqual({ draft: null });
+
+  // Flujo DOM en HhrFichaDrafts: diálogo de Interconsulta + Entrega de turno + exclusión del literal DNR en Alertas.
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  const ctxStore = {};
+  vi.stubGlobal('chrome', {
+    runtime: {
+      lastError: null,
+      sendMessage: (message, reply) => {
+        const key = `${message.encId}::${message.scope}`;
+        if (message.action === 'keepContext') {
+          const fields = message.fields || { main: { text: message.text } };
+          ctxStore[key] = { at: Date.now() - 3 * 60000, fields: { ...(ctxStore[key]?.fields || {}), ...fields } };
+          reply({ ok: true });
+        } else if (message.action === 'forgetContext') {
+          delete ctxStore[key];
+          reply({ ok: true });
+        } else if (message.action === 'contextDraft') {
+          reply({ ok: true, draft: ctxStore[key] || null });
+        } else {
+          reply({ ok: true });
+        }
+      },
+    },
+  });
+  await import('../../../extension/ficha/hhr-ficha-drafts.js');
+  const drafts = globalThis.HhrFichaDrafts;
+
+  // 1. Diálogo de Solicitud de interconsulta guarda y recupera texto.
+  const referralDialog = () => '<div class="MuiDialog-paper"><h2 id="form-dialog-title">Solicitud de interconsulta</h2><hr class="MuiDivider-root">' +
+    '<div class="MuiDialogContent-root"><div class="MuiFormControl-root"><label class="MuiInputLabel-root">Motivo</label><textarea id="ref-motivo"></textarea></div></div>' +
+    '<div class="MuiDialogActions-root"><button type="button">Guardar</button></div></div>';
+  document.body.innerHTML = referralDialog();
+  drafts.scan();
+  const motivo = document.getElementById('ref-motivo');
+  motivo.value = 'Motivo clínico ficticio de interconsulta.';
+  motivo.dispatchEvent(new Event('input', { bubbles: true }));
+  window.dispatchEvent(new Event('pagehide'));
+  await vi.waitFor(() => expect(ctxStore['101::referral']?.fields['referral::motivo']?.text).toBe('Motivo clínico ficticio de interconsulta.'));
+  document.body.innerHTML = '';
+  drafts.scan();
+  document.body.innerHTML = referralDialog();
+  drafts.scan();
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-context-draft="referral"]')?.textContent).toMatch(/borrador de Interconsulta/));
+  [...document.querySelectorAll('[data-hhr-context-draft="referral"] button')].find(b => b.textContent === 'Recuperar borrador').click();
+  expect(document.getElementById('ref-motivo').value).toBe('Motivo clínico ficticio de interconsulta.');
+  [...document.querySelectorAll('.MuiDialogActions-root button')].find(b => b.textContent === 'Guardar').click();
+  await vi.waitFor(() => expect(ctxStore['101::referral']).toBeUndefined());
+
+  // 2. Entrega de turno guarda borrador inline y Alertas ignora el literal «No reanimación».
+  document.body.innerHTML = '<main>' +
+    '<section id="shiftChangeEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><form><input id="handoff-in" type="text"><button type="submit">Agregar</button></form></div></div></section>' +
+    '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><form><input id="alert-in" type="text"><button type="submit">Agregar</button></form></div></div></section></main>';
+  drafts.scan();
+  const handoffIn = document.getElementById('handoff-in');
+  handoffIn.value = 'Pendiente control de laboratorio ficticio.';
+  handoffIn.dispatchEvent(new Event('input', { bubbles: true }));
+  const alertIn = document.getElementById('alert-in');
+  alertIn.value = 'No reanimación';
+  alertIn.dispatchEvent(new Event('input', { bubbles: true }));
+  window.dispatchEvent(new Event('pagehide'));
+  await vi.waitFor(() => expect(ctxStore['101::handoff']?.fields.main?.text).toBe('Pendiente control de laboratorio ficticio.'));
+  expect(ctxStore['101::alert']).toBeUndefined();
+
+  document.documentElement.removeAttribute('data-hhr-ficha-theme');
+  window.history.replaceState(null, '', '/');
+});

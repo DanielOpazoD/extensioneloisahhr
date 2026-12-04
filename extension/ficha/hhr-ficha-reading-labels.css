@@ -52,7 +52,7 @@
       }
       > :not(button) { min-width:0; }
     }
-    :is(#alertEntrySection,#shiftChangeEntrySection) :is([data-hhr-entry-prompt],[data-hhr-entry-folded]) {
+    :is(#alertEntrySection,#shiftChangeEntrySection) :is([data-hhr-entry-prompt],[data-hhr-entry-folded],form) {
       .MuiFormControl-root { margin:0; }
       .MuiInputLabel-root {
         position:absolute; inline-size:1px; block-size:1px; overflow:hidden;
