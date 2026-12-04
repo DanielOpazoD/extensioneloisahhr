@@ -400,13 +400,10 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
   }
 
-  /* Page margins shared by main and fixed tab bar (including skeleton placeholders). */
-  html[data-hhr-ficha-theme="compact"] main:has(
-    [role="tab"][id^="encounter-event-tab-"],
-    .MuiGrid-container > .MuiGrid-item .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child
-  ) {
+  /* Page margins shared by main and fixed tab bar (marked by hhr-native-ficha-presentation.js, DEC-086). */
+  html[data-hhr-ficha-theme="compact"] main[data-hhr-ficha-framed] {
     padding-inline:max(var(--hhr-ficha-page-margin), calc((100% - var(--hhr-ficha-page-max)) / 2));
-    > header.MuiAppBar-root:has([role="tab"][id^="encounter-event-tab-"]) {
+    > header.MuiAppBar-root[data-hhr-ficha-tabbar] {
       padding-inline:max(
         calc(var(--hhr-ficha-page-margin) + var(--hhr-ficha-inset) - 24px),
         calc((100% - var(--hhr-ficha-page-max)) / 2 + var(--hhr-ficha-inset) - 24px)

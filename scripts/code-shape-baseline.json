@@ -45,11 +45,8 @@
   "wide": 5
  },
  "centro/hhr-ui.js": {
-  "wide": 8
- },
- "centro/hhr-view-switch.js": {
-  "wide": 0,
-  "has": 1
+  "wide": 3,
+  "lines": 867
  },
  "clinico/clinical-antecedents-detail.js": {
   "wide": 1
@@ -111,7 +108,7 @@
  "ficha/hhr-ficha-loading.css": {
   "wide": 0,
   "important": 8,
-  "has": 11
+  "has": 10
  },
  "ficha/hhr-ficha-order-details.css": {
   "wide": 0,
@@ -119,7 +116,7 @@
  },
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 0,
-  "important": 35,
+  "important": 34,
   "has": 7
  },
  "ficha/hhr-ficha-round-layout.css": {
@@ -128,8 +125,7 @@
  },
  "ficha/hhr-ficha-themes.css": {
   "wide": 0,
-  "important": 89,
-  "has": 2
+  "important": 88
  },
  "ficha/hhr-ficha-transitions.css": {
   "wide": 0,

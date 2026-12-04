@@ -705,3 +705,32 @@ it('marca el par de diagnóstico para lectura compacta en una línea con separad
   layout.clear();
   expect(main.querySelector('[data-hhr-round-diag-stack]')).toBeNull();
 });
+
+it('marca tarjetas marcador de carga con data-hhr-round-placeholder sin :has() y lo limpia al llegar contenido (DEC-086)', () => {
+  const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 10, height: 10 }]);
+  try {
+    const skelCard = title =>
+      `<div class="MuiGrid-item"><div class="MuiCard-root">` +
+      `<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">${title}</span></div>` +
+      `<div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div>`;
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      skelCard('Evolución') + skelCard('Observaciones de entrega de turno') +
+      skelCard('Signos vitales') + skelCard('Alertas') + skelCard('Diagnóstico') +
+      '</div></main>';
+    const main = document.querySelector('main');
+    layout.refresh(main);
+    const cards = [...main.querySelectorAll('.MuiCard-root')];
+    expect(cards.map(c => c.hasAttribute('data-hhr-round-placeholder'))).toEqual([true, false, true, true, true]);
+
+    cards[0].parentElement.innerHTML =
+      '<section id="observationEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Evolución real</p></div></div></section>';
+    layout.refresh(main);
+    expect([...main.querySelectorAll('.MuiCard-root')].map(c => c.hasAttribute('data-hhr-round-placeholder')))
+      .toEqual([false, false, true, true, true]);
+
+    layout.clear();
+    expect(main.querySelector('[data-hhr-round-placeholder]')).toBeNull();
+  } finally {
+    rects.mockRestore();
+  }
+});

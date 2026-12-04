@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.380
+
+- **Eliminación de selectores `:has()` de alto alcance en `body`, `main` y marcadores de ronda** (`centro/hhr-view-switch.js`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-round-layout.js`, `DEC-086`):
+  - Sustituye `body:has(...)` en el conmutador de esquina por `data-hhr-overlay-open` observado únicamente sobre hijos directos de `body`/portales.
+  - Sustituye `main:has(...)` y `header.MuiAppBar-root:has(...)` en `hhr-ficha-themes.css` por marcas explícitas (`data-hhr-ficha-framed` y `data-hhr-ficha-tabbar`, con respaldo solo previo a scripts en `hhr-ficha-loading.css` cortocircuitado por `:not([data-hhr-ficha-framed])`) y el par `:has()` dentro de `[data-hhr-round="frame"]` por `data-hhr-round-placeholder`.
+  - Reduce el total de `:has()` de toda la extensión de **22 a 18** (0 `:has()` en `hhr-view-switch.js` y `hhr-ficha-themes.css`, bloqueado en `scripts/code-shape-baseline.json`).
+
 ## 0.48.379
 
 - **Inyección en paralelo de paquetes diferidos, omisión de prerequisitos ya cargados y precalentamiento de `worklist` en `document_start`** (`salud/runtime-loader.js`, `contratos/message-contract.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-loading-stage.js`, `DEC-085`):
