@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.381
+
+- **Empaquetado por lotes en `hhr-ficha-round-layout.js` sin reflujos forzados en bucle** (`ficha/hhr-ficha-round-layout.js`, `DEC-087`):
+  - Separa en dos fases limpias las lecturas geométricas (`getComputedStyle`, `getClientRects`, `getBoundingClientRect`) y las escrituras de variables/atributos `--hhr-round-*` dentro de `pack()`, eliminando lecturas tras escritura en los bucles de `peers` y `ordered` tiles y reutilizando `getComputedStyle(frame)` y `signs.getBoundingClientRect()`.
+  - Agrupa los observadores internos de tarjetas (`watchContent`) por cuadro (`coalesce: 'raf'`), recortando en pruebas CDP los recálculos de estilo de 44 a 35 y el montaje de ficha de ~292 ms a ~241 ms sin cambios visuales.
+
 ## 0.48.380
 
 - **Eliminación de selectores `:has()` de alto alcance en `body`, `main` y marcadores de ronda** (`centro/hhr-view-switch.js`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-round-layout.js`, `DEC-086`):

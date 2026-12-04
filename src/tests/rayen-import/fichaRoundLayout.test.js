@@ -734,3 +734,62 @@ it('marca tarjetas marcador de carga con data-hhr-round-placeholder sin :has() y
     rects.mockRestore();
   }
 });
+
+it('agrupa lecturas geométricas antes de escrituras en pack() y coalesca watchContent por cuadro (DEC-087)', () => {
+  const watchCalls = [];
+  const origHub = globalThis.HhrDomObserverHub;
+  vi.stubGlobal('HhrDomObserverHub', {
+    watchElement: (target, cb, opts) => {
+      watchCalls.push({ target, opts });
+      return () => {};
+    },
+  });
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection', 'Nota') +
+      slot('shiftChangeEntrySection', '<textarea></textarea>') +
+      slot('vitalSignsEntry', 'Signos') +
+      slot('alertEntrySection', '<button>Archivar</button>') +
+      '<div class="MuiGrid-item" id="t1"><section><div data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></div></section></div>' +
+      '<div class="MuiGrid-item" id="t2"><section><div data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></div></section></div>' +
+      '<div class="MuiGrid-item" id="t3"><section><div data-hhr-reading="status-card"><p data-hhr-reading="status-message">Sin registros</p></div></section></div>' +
+      '</div></main>';
+    const main = document.querySelector('main');
+    const ops = [];
+    const tileEls = ['t1', 't2', 't3'].map(id => document.getElementById(id));
+    const tileIds = new Set(['t1', 't2', 't3']);
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (tileIds.has(this.id)) ops.push('read:' + this.id);
+      return { left: 0, right: 600, top: 0, bottom: 24, width: 120, height: 24 };
+    });
+    for (const tile of tileEls) {
+      const origSet = tile.style.setProperty.bind(tile.style);
+      vi.spyOn(tile.style, 'setProperty').mockImplementation((name, value, prio) => {
+        if (name === '--hhr-round-tile' || name === '--hhr-round-tile-x') ops.push('write:' + tile.id + ':' + name);
+        return origSet(name, value, prio);
+      });
+    }
+    desktop.refresh(main);
+    rectSpy.mockRestore();
+
+    // Todas las lecturas de ancho/alto de tiles ocurren antes de la primera escritura de posición de tile.
+    expect(tileEls.map(t => t.getAttribute('data-hhr-round-tile'))).toEqual(['lead', 'item', 'item']);
+    const firstWriteIdx = ops.findIndex(item => item.startsWith('write:'));
+    const lastReadIdx = ops.map((item, idx) => (item.startsWith('read:') ? idx : -1)).reduce((a, b) => Math.max(a, b), -1);
+    expect(firstWriteIdx).toBeGreaterThan(0);
+    expect(lastReadIdx).toBeLessThan(firstWriteIdx);
+
+    // watchContent delega al hub con coalesce: 'raf'.
+    expect(watchCalls.length).toBeGreaterThan(0);
+    expect(watchCalls.every(call => call.opts?.coalesce === 'raf')).toBe(true);
+  } finally {
+    desktop.clear();
+    if (origHub) vi.stubGlobal('HhrDomObserverHub', origHub);
+    else delete globalThis.HhrDomObserverHub;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
