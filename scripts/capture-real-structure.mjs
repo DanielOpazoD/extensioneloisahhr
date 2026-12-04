@@ -63,6 +63,8 @@ try {
       folds: [...document.querySelectorAll('[data-hhr-fold-title]')].map(el => el.getAttribute('data-hhr-fold-title')),
       unnamed: icons.filter(button => !button.title && !button.getAttribute('aria-label')).length, icons: icons.length,
       bar: [document.querySelector('[data-hhr-bar="patient"]') !== null, [...document.querySelectorAll('[data-hhr-bar-field]')].map(el => el.getAttribute('data-hhr-bar-field'))],
+      hiddenBarBadges: [...document.querySelectorAll('#menu-app-bar-element [data-hhr-bar-tool] .MuiBadge-badge.MuiBadge-invisible')]
+        .map(el => getComputedStyle(el).display),
       bylines: document.querySelectorAll('[data-hhr-update-label]').length,
       orders: orders && { widths: [...orders.tHead.rows[0].cells].map(cell => cell.getAttribute('width')), share: box(head('Indicaciones')).width / box(orders).width,
         icons: ['#procedureOrderEntrySection', '#medicationEntrySection'].map(id => Math.round(Math.max(...[...document.querySelectorAll(id + ' tbody tr:first-child td:last-child :is(button,svg)')]
@@ -92,6 +94,7 @@ try {
   assert.ok(seen.folds.includes('procedureOrderEntrySection') && seen.folds.includes('medicationEntrySection'), 'Las tarjetas con registros se pliegan (DEC-015): ' + JSON.stringify(seen.folds));
   assert.ok(seen.icons > 10 && seen.unnamed === 0, 'Cada ícono real dice su nombre (DEC-016): ' + JSON.stringify([seen.icons, seen.unnamed]));
   assert.ok(seen.bar[0] && seen.bar[1].includes('run') && seen.bar[1].includes('location'), 'La barra verde real se ordena (nombre, RUN, ubicación): ' + JSON.stringify(seen.bar));
+  assert.ok(seen.hiddenBarBadges.length >= 2 && seen.hiddenBarBadges.every(d => d === 'none'), 'Los contadores ocultos/en cero de Aislamiento y Notificaciones no se muestran (DEC-081): ' + JSON.stringify(seen.hiddenBarBadges));
   assert.ok(seen.bylines >= 3, 'Las firmas reales se leen como la vista: ' + seen.bylines);
   // With Eloísa's own widths (10 % a column, 20 % «Indicaciones»), as saved: the axes of the other tables (DEC-005).
   assert.ok(seen.orders?.widths.includes('20%') && seen.orders.share >= 0.4 && Math.abs(seen.orders.icons[0] - seen.orders.icons[1]) <= 1,

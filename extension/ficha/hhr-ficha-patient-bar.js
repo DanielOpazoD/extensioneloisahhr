@@ -353,6 +353,11 @@
         const tool = TOOLS.get(plain(button.getAttribute('aria-label')));
         if (tool) set(button, 'data-hhr-bar-tool', tool);
         if (tool === 'documents' && documents > 0) set(button, 'data-hhr-bar-count', documents > 99 ? '99+' : String(documents));
+        if (tool === 'isolation' || tool === 'alarm') {
+          const badge = button.querySelector('.MuiBadge-badge');
+          const countText = badge?.textContent.trim() || '';
+          if (badge && (!countText || countText === '0')) set(badge, 'data-hhr-bar-badge-zero', '');
+        }
       }
       for (const label of patient.querySelectorAll('.MuiStack-root > span.MuiTypography-caption:first-child')) {
         const field = FIELDS.get(plain(label.textContent));
