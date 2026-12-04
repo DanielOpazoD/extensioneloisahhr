@@ -3,7 +3,7 @@
    switch at the size of the others. The presentation names the view on main (data-hhr-ficha-view);
    Eloísa's nodes, words, order and actions stay as they are. Read on the page 27-11-2026. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] main[data-hhr-ficha-view] {
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view] {
     /* The cards of the view. */
     .MuiPaper-root:not(:is(dialog,[role=dialog],.MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper) *):not(
       .MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper
@@ -47,8 +47,8 @@
   }
 
   /* Ejecución de cuidados: the filters as a card of the view, as in Historial, and each hour a card
-     with its table at the rhythm of the summary. */
-  html:is([data-hhr-ficha-theme="compact"], html[data-hhr-care-owns-view]) main[data-hhr-ficha-view="care-execution"] {
+     with its table at the rhythm of the summary (DEC-078). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view="care-execution"] {
     form.MuiStack-root[data-hhr-care-form] {
       gap:10px; padding:10px var(--hhr-ficha-inset) 14px;
       > h6 { margin:0; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }

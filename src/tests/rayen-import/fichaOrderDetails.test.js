@@ -226,3 +226,41 @@ it('compacta la etiqueta Externo en Fármacos tanto en MuiChip como en MuiBox y 
   reader.clear();
   expect(main.querySelector('[data-hhr-reading="order-marker-external"]')).toBeNull();
 });
+
+it('marca días de instalación, permanencia prolongada y caducidad en Dispositivos invasivos y resalta Alergias pobladas (DEC-078)', () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-03T15:00:00Z'), toFake: ['Date'] });
+  try {
+    expect(globalThis.HhrFichaReadingSurfaces.deviceDayDelta('01-12-2026 08:30')).toBe(2);
+    expect(globalThis.HhrFichaReadingSurfaces.deviceDayDelta('25-11-2026 14:15')).toBe(8);
+    expect(globalThis.HhrFichaReadingSurfaces.deviceDayDelta('03-12-2026')).toBe(0);
+
+    document.body.innerHTML = '<main>' +
+      '<section id="invasiveDeviceEntrySection"><div class="MuiCard-root"><table><thead><tr>' +
+      '<th>Dispositivo</th><th>Fecha instalación</th><th>Fecha de caducidad</th><th>Observación</th></tr></thead><tbody>' +
+      '<tr><td><span>Vía periférica</span></td><td><span>01-12-2026 08:30</span></td><td><span>05-12-2026</span></td><td><div class="MuiBox-root"><p>Sin signos</p></div></td></tr>' +
+      '<tr><td><span>Sonda urinaria</span></td><td><span>25-11-2026 14:15</span></td><td><span>03-12-2026</span></td><td><div class="MuiBox-root"><p>Reevaluar</p></div></td></tr>' +
+      '<tr><td><span>Catéter central</span></td><td><span>22-11-2026 10:00</span></td><td><span>02-12-2026</span></td><td><div class="MuiBox-root"><p>Control diario</p></div></td></tr>' +
+      '</tbody></table></div></section>' +
+      '<section id="allergyEntrySection"><div class="MuiCard-root"><table><thead><tr><th>Alérgeno</th><th>Gravedad</th><th>Estado</th></tr></thead><tbody>' +
+      '<tr><td><span>Alérgeno prueba</span></td><td><span>Grave</span></td><td><span>Activa</span></td></tr>' +
+      '</tbody></table></div></section></main>';
+    const reader = globalThis.HhrFichaReadingSurfaces.create();
+    const main = document.querySelector('main');
+    reader.refresh(main, true);
+
+    const days = [...main.querySelectorAll('#invasiveDeviceEntrySection [data-hhr-device-days]')]
+      .map(el => [el.getAttribute('data-hhr-device-days'), el.getAttribute('data-hhr-device-age')]);
+    expect(days).toEqual([['2 d', 'active'], ['8 d', 'prolonged'], ['11 d', 'prolonged']]);
+    const expiries = [...main.querySelectorAll('#invasiveDeviceEntrySection [data-hhr-device-expiry]')]
+      .map(el => el.getAttribute('data-hhr-device-expiry'));
+    expect(expiries).toEqual(['due', 'overdue']);
+    expect(main.querySelectorAll('#invasiveDeviceEntrySection [data-hhr-device-box]')).toHaveLength(3);
+    expect(main.querySelector('#allergyEntrySection > .MuiCard-root').hasAttribute('data-hhr-allergy-card')).toBe(true);
+    expect([...main.querySelectorAll('#allergyEntrySection [data-hhr-allergy-flag="active"]')].map(el => el.textContent)).toEqual(['Grave', 'Activa']);
+
+    reader.clear();
+    expect(main.querySelector('[data-hhr-device-days],[data-hhr-device-expiry],[data-hhr-device-box],[data-hhr-allergy-card],[data-hhr-allergy-flag]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

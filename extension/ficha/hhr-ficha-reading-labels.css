@@ -21,8 +21,12 @@
       /* An alert or a handoff opened whole has no way back to its cut. */
       &[data-hhr-note-disclosure="whole"] { display:none !important; }
     }
-    /* Procedures table uses a subtle icon-only chevron for «Ver más» without text clutter (DEC-077). */
-    #procedureEntrySection td button[data-hhr-note-disclosure] {
+    /* Resumen tables use a subtle icon-only chevron for «Ver más» without text clutter (DEC-077, DEC-078). */
+    :is(
+      #procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection,
+      #referralRequestEntrySection,#operationTheaterRequestEntrySection,
+      #invasiveDeviceEntrySection,#allergyEntrySection,#ramEntrySection
+    ) td button[data-hhr-note-disclosure] {
       --hhr-disclosure-ink:var(--hhr-ficha-tool);
       inline-size:24px; block-size:24px; gap:0; border-radius:var(--hhr-ficha-radius-small);
       &::before { content:none; }
@@ -359,12 +363,18 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
     }
     /* Solicitud de examen keeps «Estado Orden» and not its repetition, «Estado» (owner, 29-11-2026). */
     #diagnosisTestEntrySection :is(th,td)[data-hhr-column-repeat] { display:none; }
-    /* The sections named, for the weight of Eloísa's own rules on the select. */
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [data-hhr-state-control] {
+    /* The sections named, for the weight of Eloísa's own rules on the select (DEC-077, DEC-078). */
+    :is(
+      #diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,
+      #procedureOrderEntrySection,#referralRequestEntrySection,#operationTheaterRequestEntrySection
+    ) td [data-hhr-state-control] {
       display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%;
       margin:0; align-items:flex-start; vertical-align:middle;
     }
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) td [data-hhr-state-box] {
+    :is(
+      #diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,
+      #procedureOrderEntrySection,#referralRequestEntrySection,#operationTheaterRequestEntrySection
+    ) td [data-hhr-state-box] {
       display:inline-flex; align-items:center; inline-size:fit-content; min-inline-size:0; max-inline-size:100%;
       min-block-size:24px; margin:0 0 0 -3px; padding:0 18px 0 3px;
       border-radius:var(--hhr-ficha-button-radius); background:transparent;
@@ -435,5 +445,71 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] [data-hhr-reading="order-validator"][data-hhr-validator-role="other"] {
     > .MuiTypography-root:first-child::after { content:'Última validación:' / ''; }
     > [data-hhr-validator-role]::after { content:' · ' attr(data-hhr-validator-role); color:var(--hhr-ficha-muted); }
+  }
+  /* Invasive devices (IAAS): installation days badge with warm prolonged highlight >= 7 d and expiry alert (DEC-078). */
+  html[data-hhr-ficha-theme="compact"] #invasiveDeviceEntrySection {
+    [data-hhr-device-box] { inline-size:auto; max-inline-size:100%; }
+    [data-hhr-device-days] {
+      white-space:nowrap;
+      &::after {
+        content:attr(data-hhr-device-days) / ''; display:inline-block; margin-inline-start:6px; padding:1px 5px;
+        border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+      }
+      &[data-hhr-device-age="prolonged"]::after {
+        border:1px solid color-mix(in srgb, #704200 28%, transparent); background:#fff4e0; color:#704200;
+      }
+    }
+    [data-hhr-device-expiry] {
+      white-space:nowrap;
+      &::after {
+        display:inline-block; margin-inline-start:6px; padding:1px 5px;
+        border-radius:var(--hhr-ficha-radius-small);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans);
+      }
+      &[data-hhr-date-age]::after { margin-inline-start:0; }
+      &[data-hhr-device-expiry="due"]::after {
+        content:'vence hoy' / ''; border:1px solid color-mix(in srgb, #704200 28%, transparent);
+        background:#fff4e0; color:#704200;
+      }
+      &[data-hhr-device-expiry="overdue"]::after {
+        content:'vencido' / ''; border:1px solid color-mix(in srgb, var(--hhr-ficha-alarm) 28%, transparent);
+        background:#fdecea; color:var(--hhr-ficha-alarm);
+      }
+    }
+  }
+  /* Populated Allergies / RAM cards keep a quiet clinical red dot beside the title and compact table rhythm (DEC-078). */
+  html[data-hhr-ficha-theme="compact"] :is(#allergyEntrySection,#ramEntrySection) > .MuiCard-root[data-hhr-allergy-card] {
+    > .MuiCardHeader-root {
+      padding:6px var(--hhr-ficha-inset) 4px;
+      .MuiCardHeader-title {
+        display:inline-flex; align-items:center; gap:7px;
+        &::before {
+          content:''; flex:none; inline-size:7px; block-size:7px; border-radius:2px; background:var(--hhr-ficha-alarm);
+        }
+      }
+    }
+    > .MuiCardContent-root { padding:2px 0 4px; }
+    table {
+      :is(th,td) {
+        padding:4px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
+        color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); vertical-align:middle;
+        .MuiTypography-root { color:inherit; font:inherit; }
+      }
+      th {
+        border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
+        color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);
+      }
+      :is(th,td):first-child { padding-inline-start:var(--hhr-ficha-inset); }
+      :is(th,td):last-child { padding-inline-end:var(--hhr-ficha-inset); }
+      tbody tr:last-child > td { border-block-end:0; }
+      tbody tr:hover > td { background:var(--hhr-ficha-rail); }
+      td [data-hhr-allergy-flag="active"] {
+        display:inline-block; box-sizing:border-box; padding:1px var(--hhr-ficha-tag-inset);
+        border-radius:var(--hhr-ficha-radius-small); background:#fdecea; color:var(--hhr-ficha-alarm);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/calc(var(--hhr-ficha-tag-height) - 2px) var(--hhr-ficha-sans);
+        white-space:nowrap;
+      }
+    }
   }
 }

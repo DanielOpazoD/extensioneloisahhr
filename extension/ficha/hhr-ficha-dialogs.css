@@ -333,8 +333,8 @@
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
   }
-  /* A confirmation that deletes or discards says it in red; the way back keeps the focus. */
-  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper [data-hhr-confirm="danger"] {
+  /* A confirmation that deletes or discards says it in red; the way back keeps the focus (DEC-078). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) .MuiDialog-paper [data-hhr-confirm="danger"] {
     --hhr-confirm-ink:var(--hhr-ficha-alarm); --hhr-confirm-line:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent);
     --hhr-confirm-hover:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent);
   }

@@ -267,6 +267,26 @@ describe('diálogos de Eloísa', () => {
     expect(field.selectionStart).toBe(field.value.length);
   });
 
+  it('estiliza diálogos de confirmación en listas/cuidados y normaliza botones en mayúsculas (DEC-078)', () => {
+    delete document.documentElement.dataset.hhrFichaTheme;
+    document.documentElement.setAttribute('data-hhr-worklist-page', '');
+    try {
+      document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-paper" role="dialog">
+        <form><h2 class="MuiDialogTitle-root">¿Descartar registro?</h2>
+        <div class="MuiDialogContent-root"><p class="MuiDialogContentText-root">Se perderá el cambio.</p></div>
+        <div class="MuiDialogActions-root"><button type="button" class="MuiButton-root">CANCELAR</button>
+        <button type="submit" class="MuiButton-root MuiButton-contained">CONTINUAR</button></div></form></div></div>`);
+      dialogs().scan();
+      const paper = document.querySelector('.MuiDialog-paper');
+      expect(paper.hasAttribute('data-hhr-confirm-dialog')).toBe(true);
+      const buttons = [...paper.querySelectorAll('.MuiButton-root')];
+      expect(buttons.map(btn => btn.getAttribute('data-hhr-dialog-words'))).toEqual(['Cancelar', 'Continuar']);
+      expect(buttons[1].getAttribute('data-hhr-confirm')).toBe('danger');
+    } finally {
+      document.documentElement.removeAttribute('data-hhr-worklist-page');
+    }
+  });
+
   it('con la vista desactivada no marca nada', () => {
     document.documentElement.dataset.hhrFichaTheme = 'off';
     document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper"><h2 class="MuiDialogTitle-root">¿Eliminar?</h2>

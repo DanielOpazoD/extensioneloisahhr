@@ -36,6 +36,26 @@
     ['diagnóstico','diagnósticos registrados'], ['órdenes de atención','orden de atención solicitada'],
   ]);
   const plain = globalThis.HhrSharedUtils.stripAccents;
+  const hospitalDayFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const DEVICE_DATE_RE = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[,\s]+\d{1,2}:\d{2}(?::\d{2})?)?$/;
+  function deviceDayDelta(text, now = Date.now()) {
+    const match = DEVICE_DATE_RE.exec(String(text || '').trim());
+    if (!match) return null;
+    const todayParts = hospitalDayFmt.formatToParts(now);
+    const part = type => Number(todayParts.find(item => item.type === type)?.value);
+    const d = Number(match[1]), m = Number(match[2]), y = Number(match[3]);
+    if (d < 1 || d > 31 || m < 1 || m > 12) return null;
+    const parsed = new Date(Date.UTC(y, m - 1, d));
+    if (parsed.getUTCFullYear() !== y || parsed.getUTCMonth() !== m - 1 || parsed.getUTCDate() !== d) return null;
+    const today = Date.UTC(part('year'), part('month') - 1, part('day'));
+    return Math.round((today - parsed.getTime()) / 864e5);
+  }
+  const leafOf = cell => {
+    let leaf = cell;
+    while (leaf && leaf.children.length === 1) leaf = leaf.firstElementChild;
+    return leaf && !leaf.children.length ? leaf : null;
+  };
+  const ALLERGY_ACTIVE_RE = /^(?:activ[ao]|s[ií]|grave|sever[ao]|alta|anafilaxia)\b/i;
   const statusGuard = [
     'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable]',
     '[title],[aria-label],[aria-labelledby],[aria-live],[aria-busy=true]',
@@ -526,6 +546,57 @@
             });
           }
         }
+        // Invasive devices (IAAS): installation days badge (>= 7 d warm highlight) and expiry indicator (DEC-078).
+        const deviceSection = compact ? document.getElementById('invasiveDeviceEntrySection') : null;
+        if (deviceSection && main.contains(deviceSection)) {
+          for (const table of deviceSection.querySelectorAll('table')) {
+            if (table.closest('dialog,[role=dialog],td') || table.tHead?.rows.length !== 1) continue;
+            const head = [...table.tHead.rows[0].cells].map(label);
+            const installCol = head.findIndex(h => /^fecha\s+(?:de\s+)?instalaci[oó]n$/i.test(h));
+            const expiryCol = head.findIndex(h => /^fecha(?:\s+de)?\s+(?:caducidad|vencimiento|retiro)$/i.test(h));
+            for (const body of table.tBodies) {
+              for (const row of body.rows) {
+                for (const box of row.querySelectorAll('td > .MuiBox-root')) setMeta(meta, box, 'data-hhr-device-box', '');
+                if (installCol >= 0 && row.cells[installCol]) {
+                  const leaf = leafOf(row.cells[installCol]);
+                  const days = leaf ? deviceDayDelta(leaf.textContent) : null;
+                  if (days !== null && days >= 0 && days < 100) {
+                    setMeta(meta, leaf, 'data-hhr-device-days', days === 0 ? 'hoy' : days + ' d');
+                    setMeta(meta, leaf, 'data-hhr-device-age', days >= 7 ? 'prolonged' : days === 0 ? 'fresh' : 'active');
+                  }
+                }
+                if (expiryCol >= 0 && row.cells[expiryCol]) {
+                  const leaf = leafOf(row.cells[expiryCol]);
+                  const overdue = leaf ? deviceDayDelta(leaf.textContent) : null;
+                  if (overdue !== null && overdue >= 0 && overdue < 100) {
+                    setMeta(meta, leaf, 'data-hhr-device-expiry', overdue === 0 ? 'due' : 'overdue');
+                  }
+                }
+              }
+            }
+          }
+        }
+        // Populated Allergies / RAM cards: quiet clinical red marker and active/severe tag highlight (DEC-078).
+        if (compact) {
+          for (const id of ['allergyEntrySection', 'ramEntrySection']) {
+            const sec = document.getElementById(id);
+            const card = sec && main.contains(sec) ? sec.querySelector(':scope > .MuiCard-root') : null;
+            const table = card?.querySelector('table');
+            if (!table || table.closest('dialog,[role=dialog],td') || !table.tBodies[0]?.rows.length) continue;
+            setMeta(meta, card, 'data-hhr-allergy-card', '');
+            const head = table.tHead?.rows.length === 1 ? [...table.tHead.rows[0].cells].map(label) : [];
+            const flagCols = head.flatMap((h, idx) => /^(?:estado|gravedad|severidad|activa|activo|reacci[oó]n)$/i.test(h) ? [idx] : []);
+            for (const row of table.tBodies[0].rows) {
+              for (const col of flagCols) {
+                const leaf = row.cells[col] ? leafOf(row.cells[col]) : null;
+                const text = leaf?.textContent.trim() || '';
+                if (text && text.length <= 24 && ALLERGY_ACTIVE_RE.test(text)) {
+                  setMeta(meta, leaf, 'data-hhr-allergy-flag', 'active');
+                }
+              }
+            }
+          }
+        }
       }
       orderDetails.refresh(orderCells, next);
       const atbRows = new Set();
@@ -616,5 +687,5 @@
     }
     return { refresh, clear:() => refresh(null) };
   }
-  globalThis.HhrFichaReadingSurfaces = Object.freeze({create});
+  globalThis.HhrFichaReadingSurfaces = Object.freeze({create, deviceDayDelta});
 })();

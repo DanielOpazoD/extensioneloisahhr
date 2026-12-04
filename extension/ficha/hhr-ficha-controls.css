@@ -82,7 +82,11 @@
       }
       @media (forced-colors:active) { td [role="combobox"] ~ .MuiSelect-icon { visibility:visible; } }
     }
-    :is(#procedureEntrySection,#diagnosisTestEntrySection) td {
+    :is(
+      #procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection,
+      #referralRequestEntrySection,#operationTheaterRequestEntrySection,
+      #invasiveDeviceEntrySection,#allergyEntrySection,#ramEntrySection
+    ) td {
       .MuiFormControl-root, .MuiInputBase-root { min-inline-size:0; }
       [role="combobox"]:not([data-hhr-state]) { box-sizing:border-box; min-inline-size:7.5rem; }
       > .MuiBox-root[data-hhr-disclosure-host] {
@@ -184,6 +188,14 @@
   ):focus-visible,
   html[data-hhr-ficha-theme="compact"] main .Mui-focusVisible:is(.MuiButtonBase-root, .MuiSwitch-switchBase, .MuiCheckbox-root) {
     outline:2px solid var(--hhr-ficha-focus); outline-offset:1px;
+  }
+  /* Single clean focus ring on MUI outlined inputs across all compact views (DEC-078). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main .MuiOutlinedInput-root {
+    > :is(input, textarea).MuiOutlinedInput-input:focus-visible { outline:none; }
+    &:not(.Mui-error):focus-within {
+      border-color:var(--hhr-ficha-focus);
+      > .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-focus); border-width:1.5px; }
+    }
   }
 
   /* User account trigger pill and #menu-appbar popover across worklists, ficha and Ejecución de cuidados (DEC-075). */

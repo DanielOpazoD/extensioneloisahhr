@@ -69,8 +69,8 @@
   const marks = globalThis.HhrFichaMarks.owner('patient-bar');
   // The tools of the bar, known by the names Eloísa gives them (read on saved pages 30-11-2026): one family of line
   // icons in their place (owner, 30-11-2026: «mejores íconos»). Their buttons, menus and badges stay hers.
-  const TOOLS = new Map([['ver mas informacion', 'more'], ['aislamiento', 'isolation'], ['trazabilidad del paciente', 'trace'],
-    ['gestor documental', 'documents'], ['add an alarm', 'alarm']]);
+  const TOOLS = new Map([['ver mas informacion', 'more'], ['aislamiento', 'isolation'], ['aislamientos', 'isolation'],
+    ['trazabilidad del paciente', 'trace'], ['gestor documental', 'documents'], ['add an alarm', 'alarm']]);
   // The patient's age (owner, 30-11-2026), read once per episode from the patient's header (the reader the ficha's
   // script lends, the one the requests of laboratory use): «(71 años)». Read only.
   // How many documents the Gestor documental holds for the patient (owner, 30-11-2026), a number on its folder: read

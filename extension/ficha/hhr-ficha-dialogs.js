@@ -32,6 +32,9 @@
   const FOREIGN_MODAL = '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]';
   const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
+  const styledSurface = () => compact() ||
+    document.documentElement.hasAttribute('data-hhr-worklist-page') ||
+    document.documentElement.hasAttribute('data-hhr-care-owns-view');
   const opened = new WeakMap(), focused = new WeakSet();
   const reviews = previous?.reviews || new WeakMap();
   const intents = previous?.intents || new Map();
@@ -61,11 +64,11 @@
   };
 
   function mark(paper) {
-    if (!compact() || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
+    if (!styledSurface() || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
     const title = paper.querySelector(select.dialogTitle);
     const fields = paper.querySelectorAll('textarea:not([aria-hidden="true"]), input:not([type="hidden"]):not([type="checkbox"]), select, [role="combobox"]');
     const planForm = Boolean(document.querySelector('[data-hhr-plan="card"]')) && !paper.querySelector('#form-dialog-title');
-    if (title && fields.length && !planForm) {
+    if (compact() && title && fields.length && !planForm) {
       set(paper, 'data-hhr-form-dialog', '');
       if (!opened.has(paper)) opened.set(paper, new Date());
       const patient = words(document.querySelector(select.barName));
@@ -73,7 +76,7 @@
       for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) syncCharCount(field);
       return;
     }
-    const actions = paper.querySelector(':scope > .MuiDialogActions-root');
+    const actions = paper.querySelector(':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root');
     if (!actions) return;
     const question = words(paper.querySelector('.MuiDialogTitle-root')) + ' ' + words(paper.querySelector('.MuiDialogContent-root'));
     const buttons = [...actions.querySelectorAll('button')];
@@ -544,23 +547,31 @@
     signatureMarks.begin();
     formMarks.begin();
     const theme = document.documentElement.dataset.hhrFichaTheme;
+    const styled = theme === 'compact' ||
+      document.documentElement.hasAttribute('data-hhr-worklist-page') ||
+      document.documentElement.hasAttribute('data-hhr-care-owns-view');
     const onPlanOrDischarge = Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
     for (const paper of document.querySelectorAll(select.dialogPaper)) {
       mark(paper);
-      if (theme === 'compact') {
-        if (paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') && paper.getClientRects().length) {
+      if (styled) {
+        if (theme === 'compact' && paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') &&
+            paper.getClientRects().length) {
           formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
         }
-        if (paper.querySelector(':scope > .MuiDialogActions-root')) {
+        const actions = paper.querySelector(':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root');
+        if (actions) {
           const dialogRoot = paper.closest('.MuiDialog-root');
           if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-actions', '');
           if (!paper.querySelector('input:not([type="hidden"]),textarea,select,[role="combobox"],[contenteditable="true"],table')) {
             formMarks.set(paper, 'data-hhr-confirm-dialog', '');
+            markDialogButtons(paper);
           }
         }
-        patientDetails(paper);
-        signature(paper);
-        markCompactSurface(paper, onPlanOrDischarge);
+        if (theme === 'compact') {
+          patientDetails(paper);
+          signature(paper);
+          markCompactSurface(paper, onPlanOrDischarge);
+        }
       }
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
