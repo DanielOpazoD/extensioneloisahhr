@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.376
+
+- **Rendimiento del estado único de carga: observador agrupado por cuadro, sin clonación profunda ni reflujos forzados** (`ficha/hhr-ficha-loading-stage.js`, `DEC-082`):
+  - Agrupa las ráfagas de mutaciones durante la hidratación de recargas y aperturas de ficha en un único pase por cuadro (`requestAnimationFrame`), ignorando mutaciones propias de `#hhr-ficha-loading-stage` y manteniendo respuesta inmediata al cambiar a **«Eloísa original»**.
+  - Sustituye `cloneNode(true)` en `hasNonScriptBodyContent` por un recorrido iterativo sin asignaciones de nodos DOM.
+  - Lee y cachea `getBoundingClientRect` de la barra superior y de pestañas antes de escribir atributos/variables CSS en `:root` (invalidando solo al redimensionar o cambiar de nodo), reduciendo en pruebas CDP de 120 a 2 los reflujos de hidratación.
+
 ## 0.48.375
 
 - **Contadores ocultos y en cero de Aislamiento y Notificaciones en la barra verde** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `DEC-081`):
