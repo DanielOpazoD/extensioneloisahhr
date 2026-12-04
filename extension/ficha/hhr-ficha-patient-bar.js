@@ -388,12 +388,22 @@
     styledPatient = patient;
   }
 
+  function findPatientStack() {
+    for (const candidate of document.querySelectorAll(select.barPatient)) {
+      if (candidate.hasAttribute('data-hhr-ops-account-slot') ||
+          candidate.querySelector(':scope > button[aria-controls="menu-appbar"]')) continue;
+      if (candidate.querySelector(':scope > .MuiStack-root:first-child p.MuiTypography-root') ||
+          candidate.querySelector('.MuiStack-root > span.MuiTypography-caption')) return candidate;
+    }
+    return null;
+  }
+
   function refresh(on) {
     lastOn = on;
     readDetails(on);
     const set = marks.set;
     marks.begin();
-    const patient = on ? document.querySelector(select.barPatient) : null;
+    const patient = on ? findPatientStack() : null;
     if (patient) {
       set(patient, 'data-hhr-bar', 'patient');
       const bar = patient.closest(select.bar);

@@ -536,4 +536,94 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       cloneSpy.mockRestore();
     }
   });
+
+  it('mantiene cubierta la barra verde y el stage vivo durante la brecha F5 hasta que Compacto estiliza barra y pestañas (DEC-094)', () => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML =
+      '<div class="MuiBox-root"><img src="/images/logo-simple.png" alt="Espere un momento por favor..."></div>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    expect(stage.start()).toBe(true);
+
+    // La silueta reproduce el Resumen completo (Diagnóstico, Evolución + Entrega/Alertas, Signos, Cuidados, Sin datos).
+    const stageEl = document.getElementById('hhr-ficha-loading-stage');
+    expect(stageEl.querySelector('.hhr-loading-diagnosis')).not.toBeNull();
+    expect(stageEl.querySelector('.hhr-loading-note')).not.toBeNull();
+    expect(stageEl.querySelector('.hhr-loading-handoff')).not.toBeNull();
+    expect(stageEl.querySelector('.hhr-loading-alerts')).not.toBeNull();
+    expect(stageEl.querySelector('.hhr-loading-vitals')).not.toBeNull();
+    expect(stageEl.querySelector('.hhr-loading-care')).not.toBeNull();
+    expect(stageEl.querySelector('.hhr-loading-quiet')).not.toBeNull();
+
+    // 1. Eloísa monta #menu-app-bar-element crudo y SpeedDial ANTES de las pestañas de <main>.
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element" class="MuiAppBar-root">' +
+      '<div class="MuiToolbar-root"><div class="MuiStack-root"><p>Paciente</p></div>' +
+      '<button aria-controls="menu-appbar">U</button></div></header>' +
+      '<main><div class="MuiSpeedDial-root"><button>✎</button></div></main>';
+    stage.sync();
+    expect(stage.isActive()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+    expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(false);
+
+    // 2. Se aplica Compacto en la barra verde (patient-header + ops-header): descubre la barra verde
+    //    pero mantiene vivo el stage > GRACE_MS esperando las pestañas sin caer en pantalla gris vacía.
+    const header = document.getElementById('menu-app-bar-element');
+    header.setAttribute('data-hhr-patient-header', '');
+    header.setAttribute('data-hhr-ops-header', '');
+    stage.sync();
+    expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.GRACE_MS + 150);
+    expect(stage.isActive()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+
+    // 3. Aparecen pestañas MUI nativas sin data-hhr-ficha-primary: espera 1 cuadro hasta que Compacto las marque.
+    const main = document.querySelector('main');
+    const tabsHeader = document.createElement('header');
+    tabsHeader.className = 'MuiAppBar-root';
+    tabsHeader.innerHTML =
+      '<div class="MuiTabs-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>' +
+      '</div></div>';
+    main.prepend(tabsHeader);
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('full');
+
+    tabsHeader.querySelector('.MuiTabs-root').setAttribute('data-hhr-ficha-primary', '');
+    stage.sync();
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
+
+    // 4. Al llegar la ronda asentada se disuelve en una sola transición suave.
+    const frame = document.createElement('div');
+    frame.setAttribute('data-hhr-round', 'frame');
+    frame.setAttribute('data-hhr-round-arriving', '');
+    frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>';
+    main.append(frame);
+    stage.sync();
+    expect(stage.isActive()).toBe(true);
+    frame.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><p>Evolución</p></div></div>';
+    frame.removeAttribute('data-hhr-round-arriving');
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')?.hasAttribute('data-hhr-loading-fading')).toBe(true);
+  });
+
+  it('respeta el tope de seguridad de 900 ms si la cabecera o pestañas nunca reciben marcas Compacto (DEC-094)', () => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element" class="MuiAppBar-root">' +
+      '<div class="MuiToolbar-root"><div class="MuiStack-root"><p>Paciente</p></div>' +
+      '<button aria-controls="menu-appbar">U</button></div></header>' +
+      '<main><header class="MuiAppBar-root"><div class="MuiTabs-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>' +
+      '</div></div></header><section id="diagnosisEntrySection"><p>Listo</p></section></main>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    expect(stage.start()).toBe(true);
+    expect(document.documentElement.hasAttribute('data-hhr-loading-topbar')).toBe(false);
+    vi.advanceTimersByTime(950);
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+  });
 });

@@ -366,11 +366,11 @@
       // The rest of the bar reads the name first and the patient's data under it (ficha/hhr-ficha-patient-bar.js).
       globalThis.HhrFichaPatientBar?.refresh(on);
     };
-    const reset = () => {
+    const reset = ({ keepBar = false } = {}) => {
       setView(null);
       setInlineDisclosureHost(null);
       setSummaryGrid(null);
-      setBarDiagnosis(false);
+      if (!keepBar) setBarDiagnosis(false);
       recognition(null, false, null);
       noteReader.refresh(null, null);
       style?.remove(); style = null;
@@ -497,9 +497,15 @@
         (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
       const tab = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
         .find(element => isFichaTab(element) && element.getClientRects().length);
-      if (!tab) { actions?.setNewEvolution(null); setNoteDisclosure(null, encounterId); reset(); return; }
+      if (!tab) {
+        setBarDiagnosis(theme === 'compact');
+        actions?.setNewEvolution(null);
+        setNoteDisclosure(null, encounterId);
+        reset({ keepBar: true });
+        return;
+      }
       const nextPrimary = tab.closest('.MuiTabs-root');
-      if (primary && primary !== nextPrimary) reset();
+      if (primary && primary !== nextPrimary) reset({ keepBar: true });
       primary = nextPrimary;
       resizeObserver?.disconnect();
       if (primary) resizeObserver?.observe(primary);
@@ -520,7 +526,6 @@
       }
       enhanceEvolution();
       setView(theme === 'compact' ? document.querySelector('main') : null, views[tab.id]);
-      setBarDiagnosis(theme === 'compact');
       const isSummary = tab.id === 'encounter-event-tab-summary' || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? document.querySelector('main') : null;
       surfaces.refresh(main, theme === 'compact');
@@ -529,6 +534,7 @@
       const noteWithShortcut = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
       if (noteWithShortcut) resizeObserver?.observe(noteWithShortcut);
       labels.refresh(compact, encounterId);
+      setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
       if (operations) resizeObserver?.observe(operations);

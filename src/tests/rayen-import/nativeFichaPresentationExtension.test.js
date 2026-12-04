@@ -442,3 +442,32 @@ it('nombra en main solo la vista a la vista: al volver al Resumen y ante el nomb
   presentation.dispose(); presentation = null;
   expect(main.hasAttribute('data-hhr-ficha-view')).toBe(false);
 });
+
+it('formatea la barra verde del paciente de inmediato en F5 aunque aún no monten las pestañas y revierte en Eloísa original (DEC-094)', () => {
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element" class="MuiAppBar-root"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente sintético</p></div>' +
+    '<div class="MuiStack-root"><div class="MuiStack-root">' +
+    '<span class="MuiTypography-root MuiTypography-caption">Diagnóstico</span><span class="MuiTypography-root MuiTypography-caption">: Cuadro</span>' +
+    '</div></div></div></div></header><main></main>';
+  const refreshBar = vi.fn();
+  const prevBar = globalThis.HhrFichaPatientBar;
+  globalThis.HhrFichaPatientBar = { refresh: refreshBar };
+  try {
+    presentation = globalThis.HhrNativeFichaPresentation.create();
+    presentation.refresh('42', 'compact');
+    expect(document.querySelector('[data-hhr-bar-diagnosis]')).not.toBeNull();
+    expect(refreshBar).toHaveBeenCalledWith(true);
+    expect(refreshBar).not.toHaveBeenCalledWith(false);
+
+    // En Eloísa original revierte por completo la marca de diagnóstico y la barra del paciente.
+    presentation.refresh('42', 'off');
+    expect(document.querySelector('[data-hhr-bar-diagnosis]')).toBeNull();
+    expect(refreshBar).toHaveBeenLastCalledWith(false);
+  } finally {
+    presentation?.dispose();
+    presentation = null;
+    if (prevBar === undefined) delete globalThis.HhrFichaPatientBar;
+    else globalThis.HhrFichaPatientBar = prevBar;
+  }
+});
