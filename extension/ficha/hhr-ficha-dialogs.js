@@ -45,12 +45,13 @@
   let currentPath = location.pathname;
   let nextId = 0;
 
-  const time = date => new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .format(date);
+  const timeFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const intFmt = new Intl.NumberFormat('es-CL');
+  const time = date => timeFmt.format(date);
   const count = field => {
     const n = field.value.length;
-    return field.maxLength > 0 ? `${n.toLocaleString('es-CL')} / ${field.maxLength.toLocaleString('es-CL')}`
-      : `${n.toLocaleString('es-CL')} ${n === 1 ? 'carácter' : 'caracteres'}`;
+    return field.maxLength > 0 ? `${intFmt.format(n)} / ${intFmt.format(field.maxLength)}`
+      : `${intFmt.format(n)} ${n === 1 ? 'carácter' : 'caracteres'}`;
   };
   const set = (el, name, value) => { if (el && el.getAttribute(name) !== value) el.setAttribute(name, value); };
   const counterHost = field => field.closest('.MuiFormControl-root') || field.parentElement;
@@ -542,6 +543,7 @@
     }
   }
 
+  let hadDialogPapers = false;
   function scan() {
     researchMarks.begin();
     signatureMarks.begin();
@@ -550,8 +552,10 @@
     const styled = theme === 'compact' ||
       document.documentElement.hasAttribute('data-hhr-worklist-page') ||
       document.documentElement.hasAttribute('data-hhr-care-owns-view');
-    const onPlanOrDischarge = Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
-    for (const paper of document.querySelectorAll(select.dialogPaper)) {
+    const papers = document.querySelectorAll(select.dialogPaper);
+    const onPlanOrDischarge = papers.length > 0 && styled && theme === 'compact' &&
+      Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
+    for (const paper of papers) {
       mark(paper);
       if (styled) {
         if (theme === 'compact' && paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') &&
@@ -586,7 +590,10 @@
       pendingMarks.clear();
       clearNotice();
     }
-    globalThis.HhrFichaDischarge?.refreshDialogs();
+    if (papers.length > 0 || hadDialogPapers || document.querySelector('[data-hhr-discharge-backdrop], [data-hhr-discharge*="dialog"]')) {
+      globalThis.HhrFichaDischarge?.refreshDialogs();
+    }
+    hadDialogPapers = papers.length > 0;
   }
   let pending = false;
   const later = () => {
@@ -614,20 +621,37 @@
     }
     later();
   }
+  const WATCHED_PORTAL = '.MuiModal-root, .MuiPopper-root:not(.MuiTooltip-popper), .MuiSnackbar-root, .MuiDialog-paper, dialog, [role="dialog"]';
+  const IGNORED_PORTAL = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result';
+  const isWatchedPortal = node => Boolean(
+    node?.nodeType === 1 && !node.matches(IGNORED_PORTAL) &&
+    (node.matches(WATCHED_PORTAL) || (node.childElementCount > 0 && node.querySelector(WATCHED_PORTAL)))
+  );
+  const listHasWatchedPortal = nodes => {
+    for (let i = 0; i < nodes.length; i += 1) if (isWatchedPortal(nodes[i])) return true;
+    return false;
+  };
+  let watchedTargets = [];
   function watchPortals() {
-    inside.disconnect();
     const modals = document.body.querySelectorAll(':scope > .MuiModal-root, :scope > .MuiPopper-root:not(.MuiTooltip-popper)');
+    const bar = modals.length ? document.querySelector(select.bar) : null;
+    const nextTargets = bar ? [...modals, bar] : [...modals];
+    if (nextTargets.length === watchedTargets.length && nextTargets.every((el, i) => el === watchedTargets[i])) return;
+    inside.disconnect();
+    watchedTargets = nextTargets;
     for (const modal of modals) {
       inside.observe(modal, { childList:true, subtree:true, characterData:true, attributes:true,
         attributeFilter:['class', 'aria-hidden', 'hidden', 'disabled'] });
     }
-    const bar = modals.length && document.querySelector(select.bar);
     if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
   const onBodyPortals = records => {
-    const portals = records.flatMap(record => [...record.addedNodes])
-      .filter(node => node.nodeType === 1 && node.matches('.MuiModal-root, .MuiPopper-root:not(.MuiTooltip-popper), .MuiSnackbar-root'));
-    if (!portals.length && !records.some(record => record.removedNodes.length)) return;
+    let relevant = false;
+    for (let i = 0; i < records.length; i += 1) {
+      const { addedNodes, removedNodes } = records[i];
+      if (listHasWatchedPortal(addedNodes) || listHasWatchedPortal(removedNodes)) { relevant = true; break; }
+    }
+    if (!relevant) return;
     watchPortals();
     later();
   };
@@ -639,6 +663,7 @@
     stopBodyWatch?.();
     stopBodyWatch = null;
     inside.disconnect();
+    watchedTargets = [];
     stopThemeWatch?.();
     stopThemeWatch = null;
     if (document.documentElement.dataset[OWNER] === token) {

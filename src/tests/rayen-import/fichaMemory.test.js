@@ -447,3 +447,41 @@ it('respalda borradores locales por ámbito en Enmendar, Interconsulta, Quirúrg
   document.documentElement.removeAttribute('data-hhr-ficha-theme');
   window.history.replaceState(null, '', '/');
 });
+
+it('ignora tooltips en body y detiene los ticks RAF al cerrar modales sin dejar bucles de 20 cuadros (DEC-091)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  document.body.innerHTML = '';
+  await new Promise(resolve => setTimeout(resolve, 40));
+  const queued = [];
+  const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(cb => {
+    queued.push(cb);
+    return queued.length;
+  });
+  try {
+    await import('../../../extension/ficha/hhr-ficha-drafts.js');
+    // 1. Agregar y quitar un tooltip en document.body no encola ningún cuadro RAF.
+    const tip = document.createElement('div');
+    tip.className = 'MuiPopper-root MuiTooltip-popper';
+    tip.setAttribute('role', 'tooltip');
+    document.body.append(tip);
+    await Promise.resolve();
+    tip.remove();
+    await Promise.resolve();
+    expect(rafSpy).not.toHaveBeenCalled();
+
+    // 2. Un nodo relevante que desaparece sin modales activos ejecuta 1 cuadro de limpieza y se detiene (no 20).
+    const modal = document.createElement('div');
+    modal.className = 'MuiModal-root';
+    document.body.append(modal);
+    modal.remove();
+    await Promise.resolve();
+    expect(rafSpy).toHaveBeenCalledTimes(1);
+    while (queued.length) queued.shift()();
+    expect(rafSpy).toHaveBeenCalledTimes(1);
+  } finally {
+    rafSpy.mockRestore();
+    document.documentElement.removeAttribute('data-hhr-ficha-theme');
+    window.history.replaceState(null, '', '/');
+  }
+});

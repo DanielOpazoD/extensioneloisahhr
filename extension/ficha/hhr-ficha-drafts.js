@@ -466,10 +466,29 @@
     scanDischarge();
     scanInline();
   };
+  const IGNORED_BODY_CHILD = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result';
+  const isRelevantBodyNode = node => node?.nodeType === 1 && !node.matches(IGNORED_BODY_CHILD);
   let frames = 0;
   // A window is added to the end of the body and its field a moment later: a few frames are looked at.
-  const tick = () => { scan(); if (--frames > 0) requestAnimationFrame(tick); };
+  const tick = () => {
+    scan();
+    if (--frames <= 0) return;
+    if (!document.querySelector('.MuiModal-root, .MuiDialog-paper')) { frames = 0; return; }
+    requestAnimationFrame(tick);
+  };
   const soon = () => { if (frames) return; frames = 20; requestAnimationFrame(tick); };
+  const onBodyChildren = records => {
+    if (Array.isArray(records)) {
+      let relevant = false;
+      for (let i = 0; i < records.length && !relevant; i += 1) {
+        const { addedNodes, removedNodes } = records[i];
+        for (let j = 0; j < addedNodes.length; j += 1) if (isRelevantBodyNode(addedNodes[j])) { relevant = true; break; }
+        for (let j = 0; !relevant && j < removedNodes.length; j += 1) if (isRelevantBodyNode(removedNodes[j])) { relevant = true; break; }
+      }
+      if (!relevant) return;
+    }
+    soon();
+  };
   function clearContextDialog(paper) {
     const ctxState = paper && openContexts.get(paper);
     if (!ctxState || ctxState.encId !== encIdOf() || !viewOn()) return;
@@ -616,7 +635,7 @@
     submit(paper);
   }, true);
   function start() {
-    globalThis.HhrDomObserverHub.watchBodyChildren(soon);
+    globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
     scan();
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
