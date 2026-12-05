@@ -12,7 +12,16 @@
   'use strict';
   if (globalThis.HhrFichaReminders) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
-  const POLL_MS = 30_000;
+  const STORE_KEY = 'hhr-ficha-memory-v1';
+  const OWNER = 'hhrRemindersOwner';
+  const MAX_SLEEP_MS = 3600e3;
+  const DUE_RECHECK_MS = 60_000;
+  const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  document.documentElement.dataset[OWNER] = token;
+  let disposed = false;
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
   const ask = message => new Promise(resolve => {
     try {
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError ? null : answer || null));
@@ -86,6 +95,7 @@
       status.textContent = 'Guardado para ' + clock(at) + '.';
       text.value = '';
       refresh();
+      void check();
     });
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog);
@@ -96,11 +106,29 @@
   }
 
   // What is due, said inside the page: one card per reminder, at the bottom of the window.
-  let shelf = null;
+  let shelf = null, timer = 0, storageDebounce = 0, hasPending = false;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const scheduleAt = delayMs => {
+    clearTimeout(timer);
+    timer = 0;
+    if (!owned() || !Number.isFinite(delayMs)) return;
+    timer = setTimeout(() => { timer = 0; void check(); }, Math.min(Math.max(1000, Math.round(delayMs)), MAX_SLEEP_MS));
+  };
   async function check() {
+    if (!owned()) { dispose(true); return; }
     if (!viewOn() || document.visibilityState === 'hidden') return;
-    const due = (await ask({ action: 'due' }))?.reminders || [];
-    if (!due.length) { shelf?.remove(); shelf = null; return; }
+    const answer = await ask({ action: 'due', withNext: true });
+    if (!owned()) { dispose(true); return; }
+    const due = answer?.reminders || [];
+    const nextDueAt = Number.isFinite(answer?.nextDueAt) ? answer.nextDueAt : null;
+    hasPending = due.length > 0 || nextDueAt !== null;
+    if (!due.length) {
+      shelf?.remove();
+      shelf = null;
+      if (nextDueAt !== null) scheduleAt(nextDueAt - Date.now() + 250);
+      else { clearTimeout(timer); timer = 0; }
+      return;
+    }
     if (!shelf?.isConnected) {
       shelf = el('section', { className: 'hhr-reminder-shelf', ariaLabel: 'Recordatorios' });
       document.body.append(shelf);
@@ -115,21 +143,40 @@
       };
       const actions = [];
       if (location.pathname !== item.path) actions.push(act('Abrir ficha', () => location.assign(item.path)));
-      actions.push(act('En 15 min', async () => { await ask({ action: 'later', id: item.id }); check(); }));
-      actions.push(act('Listo', async () => { await ask({ action: 'done', id: item.id }); check(); }));
+      actions.push(act('En 15 min', async () => { await ask({ action: 'later', id: item.id }); void check(); }));
+      actions.push(act('Listo', async () => { await ask({ action: 'done', id: item.id }); void check(); }));
       card.append(el('strong', { textContent: 'Recordatorio' + (item.bed ? ' · ' + item.bed : '') }), el('p', { textContent: item.text }),
         el('div', { className: 'hhr-reminder-card-actions' }, ...actions));
       return card;
     }));
+    scheduleAt(DUE_RECHECK_MS);
   }
-  let timer = 0;
+  const onStorageChanged = (changes, areaName) => {
+    if (!owned()) { dispose(true); return; }
+    if (areaName !== 'local' || !changes?.[STORE_KEY]) return;
+    clearTimeout(storageDebounce);
+    storageDebounce = setTimeout(() => { storageDebounce = 0; void check(); }, 250);
+  };
+  const onVisible = () => {
+    if (!owned()) { dispose(true); return; }
+    if (document.visibilityState === 'visible' && hasPending) void check();
+  };
+  function dispose(superseded = false) {
+    if (disposed) return;
+    disposed = true;
+    clearTimeout(timer); timer = 0;
+    clearTimeout(storageDebounce); storageDebounce = 0;
+    controller?.abort();
+    try { globalThis.chrome?.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* Invalidated context. */ }
+    if (!superseded) { shelf?.remove(); shelf = null; }
+  }
   function start() {
-    clearInterval(timer);
-    timer = setInterval(check, POLL_MS);
-    document.addEventListener('visibilitychange', check);
-    setTimeout(check, 2000);
+    if (!owned()) return;
+    document.addEventListener('visibilitychange', onVisible, controller ? { signal: controller.signal } : undefined);
+    try { globalThis.chrome?.storage?.onChanged?.addListener?.(onStorageChanged); } catch { /* No storage listener. */ }
+    timer = setTimeout(() => { timer = 0; void check(); }, 2000);
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
-  globalThis.HhrFichaReminders = Object.freeze({ open, check, when });
+  globalThis.HhrFichaReminders = Object.freeze({ open, check, when, dispose });
 })();

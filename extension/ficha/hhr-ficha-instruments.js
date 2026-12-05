@@ -238,7 +238,7 @@
         shared.invalidate();
         instruments.clear();
         stack.clear();
-        if (!superseded) authors.clear();
+        authors.dispose(superseded);
       },
     };
   }

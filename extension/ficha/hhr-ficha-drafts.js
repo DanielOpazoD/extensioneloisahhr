@@ -468,16 +468,41 @@
   };
   const IGNORED_BODY_CHILD = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result';
   const isRelevantBodyNode = node => node?.nodeType === 1 && !node.matches(IGNORED_BODY_CHILD);
+  const OWNER = 'hhrDraftsOwner';
+  const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  document.documentElement.dataset[OWNER] = token;
+  let disposed = false, stopBodyWatch = null, rafId = 0;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const sig = (capture = false) => (controller ? { capture, signal: controller.signal } : capture);
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    controller?.abort();
+    stopBodyWatch?.();
+    stopBodyWatch = null;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    frames = 0;
+    for (const state of open.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    for (const state of openContexts.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    for (const state of inlineStates.values()) if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
+    if (dischargeState?.timer) { clearTimeout(dischargeState.timer); dischargeState.timer = 0; }
+  }
   let frames = 0;
   // A window is added to the end of the body and its field a moment later: a few frames are looked at.
   const tick = () => {
+    rafId = 0;
+    if (!owned()) { dispose(); return; }
     scan();
     if (--frames <= 0) return;
     if (!document.querySelector('.MuiModal-root, .MuiDialog-paper')) { frames = 0; return; }
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   };
-  const soon = () => { if (frames) return; frames = 20; requestAnimationFrame(tick); };
+  const soon = () => { if (frames || !owned()) return; frames = 20; rafId = requestAnimationFrame(tick); };
   const onBodyChildren = records => {
+    if (!owned()) { dispose(); return; }
     if (Array.isArray(records)) {
       let relevant = false;
       for (let i = 0; i < records.length && !relevant; i += 1) {
@@ -512,6 +537,7 @@
     if (encId) void ask({ action: 'forgetContext', encId, scope: spec.scope });
   }
   document.addEventListener('input', event => {
+    if (!owned()) { dispose(); return; }
     const target = event.target;
     if (viewOn() && target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(target)) {
       const encId = encIdOf();
@@ -566,8 +592,9 @@
     clearTimeout(state.timer);
     state.text = target.value;
     state.timer = setTimeout(() => { state.timer = 0; keep(state, state.text); }, KEEP_MS);
-  }, true);
+  }, sig(true));
   document.addEventListener('change', event => {
+    if (!owned()) { dispose(); return; }
     if (viewOn() && event.target?.dataset?.hhrDraftApplying !== '1' && isDischargeField(event.target)) {
       const encId = encIdOf();
       const panel = dischargePanel();
@@ -586,22 +613,32 @@
     const paper = event.target?.closest?.('.MuiDialog-paper');
     const ctxState = paper && openContexts.get(paper);
     if (ctxState && !ctxState.applying && isDialogTextField(event.target, paper)) flushContextState(ctxState);
-  }, true);
+  }, sig(true));
   document.addEventListener('focusout', event => {
+    if (!owned()) { dispose(); return; }
     if (isDischargeField(event.target)) flushDischarge();
     const inline = inlineEntryOf(event.target);
     if (inline) flushInlineState(inlineStates.get(inline.scope));
     const paper = event.target?.closest?.('.MuiDialog-paper');
     if (paper && openContexts.has(paper)) flushContextState(openContexts.get(paper));
-  }, true);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { flushDischarge(); flushAllContexts(); } });
-  for (const type of ['pagehide', 'beforeunload']) window.addEventListener(type, () => { flushDischarge(); flushAllContexts(); });
+  }, sig(true));
+  document.addEventListener('visibilitychange', () => {
+    if (!owned()) { dispose(); return; }
+    if (document.hidden) { flushDischarge(); flushAllContexts(); }
+  }, sig(false));
+  for (const type of ['pagehide', 'beforeunload']) {
+    window.addEventListener(type, () => {
+      if (!owned()) { dispose(); return; }
+      flushDischarge(); flushAllContexts();
+    }, sig(false));
+  }
   for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
     window.addEventListener(type, () => {
+      if (!owned()) { dispose(); return; }
       flushDischarge();
       flushAllContexts();
       if (dischargeState && dischargeState.encId !== encIdOf()) dischargeState.checkedKey = '';
-    });
+    }, sig(false));
   }
   function submit(paper) {
     clearContextDialog(paper);
@@ -614,12 +651,14 @@
     if (draft) globalThis.HhrFichaDialogs?.stageDraft?.(draft);
   }
   document.addEventListener('submit', event => {
+    if (!owned()) { dispose(); return; }
     const paper = event.target.closest?.(select.dialogPaper);
     if (paper) submit(paper);
     const inlineSec = event.target.closest?.('#alertEntrySection,#shiftChangeEntrySection');
     if (inlineSec) clearInlineSection(inlineSec);
-  }, true);
+  }, sig(true));
   document.addEventListener('click', event => {
+    if (!owned()) { dispose(); return; }
     const button = event.target.closest?.('button');
     if (!button) return;
     const paper = button.closest(select.dialogPaper);
@@ -633,15 +672,16 @@
     }
     if ((button.form && button.type === 'submit') || !SAVE.test(words(button))) return;
     submit(paper);
-  }, true);
+  }, sig(true));
   function start() {
-    globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
+    if (!owned()) return;
+    stopBodyWatch = globalThis.HhrDomObserverHub.watchBodyChildren(onBodyChildren);
     scan();
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
   globalThis.HhrFichaDrafts = Object.freeze({
-    scan, scanDischarge, scanInline, flushDischarge, flushAllContexts, ago, finish,
+    scan, scanDischarge, scanInline, flushDischarge, flushAllContexts, ago, finish, dispose,
     stagedFor: encId => staged?.encId === encId && staged.path === location.pathname ? staged : null,
     staged: (draft, event) => { if (draft.encId === encIdOf()) staged = { ...draft, event, path: location.pathname }; },
   });

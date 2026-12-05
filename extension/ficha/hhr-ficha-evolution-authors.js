@@ -418,7 +418,11 @@
         break;
       }
     });
-    return { refresh, clear };
+    const dispose = (superseded = false) => {
+      document.removeEventListener('click', onMore, true);
+      if (!superseded) clear();
+    };
+    return { refresh, clear, dispose };
   }
   globalThis.HhrFichaEvolutionAuthors = Object.freeze({ create });
 })();

@@ -485,3 +485,66 @@ it('ignora tooltips en body y detiene los ticks RAF al cerrar modales sin dejar 
     window.history.replaceState(null, '', '/');
   }
 });
+
+it('omite escrituras a storage en lecturas puras, devuelve nextDueAt y corta listeners al ser reemplazado (DEC-099)', async () => {
+  let at = Date.parse('2026-12-04T15:00:00Z');
+  const saved = {};
+  const setSpy = vi.fn(async values => Object.assign(saved, values));
+  const chrome = { storage: { local: { get: async key => ({ [key]: saved[key] }), set: setSpy } } };
+  const memory = globalThis.HhrFichaMemoryRuntime.create({
+    chrome,
+    now: () => at,
+    authorize: async () => true,
+    resolveSession: async () => ({ info: { practitionerId: 'P99' } }),
+  });
+  const listTab = { tab: { id: 1, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse' } };
+
+  // 1. Con usuario nuevo y 0 recordatorios: las lecturas puras no escriben a storage.local.
+  expect(await memory.handle({ action: 'due', withNext: true }, listTab)).toEqual({ reminders: [], nextDueAt: null });
+  expect(await memory.handle({ action: 'peek', encId: '101' }, tab('101'))).toEqual({ previous: null });
+  expect(await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  expect(await memory.handle({ action: 'dischargeDraft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  expect(await memory.handle({ action: 'contextDraft', encId: '101', scope: 'alert' }, tab('101'))).toEqual({ draft: null });
+  expect(await memory.handle({ action: 'folds' }, listTab)).toEqual({ folds: [] });
+  expect(setSpy).not.toHaveBeenCalled();
+
+  // 2. Guardar 2 recordatorios futuros (1 escritura cada uno) y comprobar nextDueAt sin escrituras en lectura.
+  await memory.handle({ action: 'remind', encId: '101', text: 'Control tardío', at: at + 7200e3, bed: 'H1' }, tab('101'));
+  await memory.handle({ action: 'remind', encId: '101', text: 'Control próximo', at: at + 1800e3, bed: 'H1' }, tab('101'));
+  expect(setSpy).toHaveBeenCalledTimes(2);
+  setSpy.mockClear();
+
+  const beforeDue = await memory.handle({ action: 'due', withNext: true }, listTab);
+  expect(beforeDue).toEqual({ reminders: [], nextDueAt: at + 1800e3 });
+  expect(await memory.handle({ action: 'reminders', encId: '101' }, tab('101'))).toMatchObject({ reminders: expect.any(Array) });
+  expect(setSpy).not.toHaveBeenCalled();
+
+  // 3. Al vencer un borrador tras 25 h, readOnly sí persiste la poda exactamente una vez.
+  await memory.handle({ action: 'keep', encId: '101', text: 'Borrador temporal.' }, tab('101'));
+  setSpy.mockClear();
+  at += 25 * 3600e3;
+  expect(await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  expect(setSpy).toHaveBeenCalledTimes(1);
+  setSpy.mockClear();
+  expect(await memory.handle({ action: 'draft', encId: '101' }, tab('101'))).toEqual({ draft: null });
+  expect(setSpy).not.toHaveBeenCalled();
+
+  // 4. Reemplazo de propietario desactiva listeners y expone dispose() en los módulos persistentes.
+  expect(typeof globalThis.HhrFichaDrafts.dispose).toBe('function');
+  expect(typeof globalThis.HhrFichaNews.dispose).toBe('function');
+  expect(typeof globalThis.HhrFichaFolds.dispose).toBe('function');
+  expect(typeof globalThis.HhrFichaReminders.dispose).toBe('function');
+
+  const prevRemindersOwner = document.documentElement.dataset.hhrRemindersOwner;
+  const sendSpy = vi.fn((_m, reply) => reply({ ok: true, reminders: [], nextDueAt: null }));
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: sendSpy } });
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  document.documentElement.dataset.hhrRemindersOwner = 'newer-copy-token';
+  try {
+    await globalThis.HhrFichaReminders.check();
+    expect(sendSpy).not.toHaveBeenCalled();
+  } finally {
+    if (prevRemindersOwner) document.documentElement.dataset.hhrRemindersOwner = prevRemindersOwner;
+    document.documentElement.removeAttribute('data-hhr-ficha-theme');
+  }
+});

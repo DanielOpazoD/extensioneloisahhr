@@ -748,6 +748,9 @@
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(),
         stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },
         () => fichaView?.evolutions.dispose(superseded),
+        () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
+          globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrExamRequestPrint]
+          .forEach(mod => mod?.dispose?.(superseded)),
         ...(superseded ? [] : [
           () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
           () => viewSwitch.dispose(), () => fichaView?.nativePresentation.dispose(),

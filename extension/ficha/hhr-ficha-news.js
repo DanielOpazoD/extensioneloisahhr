@@ -58,7 +58,15 @@
     } catch (_error) { resolve(null); }
   });
 
-  let visit = null, lastMain = null;
+  let visit = null, lastMain = null, disposed = false;
+  const OWNER = 'hhrNewsOwner';
+  const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  document.documentElement.dataset[OWNER] = token;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const sig = (capture = false) => (controller ? { capture, signal: controller.signal } : capture);
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
   const marks = globalThis.HhrFichaMarks.owner('news');
   // The mark follows what is new now: a row that is no longer new, or no longer there, gives it back.
   function draw(elements) {
@@ -73,17 +81,29 @@
     clearTimeout(current.timer);
     void ask({ action: 'seen', encId: current.encId, prints: [...current.shown] });
   }
-  addEventListener('pagehide', () => remember());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') remember(); });
+  const dispose = (superseded = false) => {
+    if (disposed) return;
+    disposed = true;
+    controller?.abort();
+    if (visit?.timer) clearTimeout(visit.timer);
+    if (!superseded) draw([]);
+    lastMain = null;
+  };
+  addEventListener('pagehide', () => { if (!owned()) { dispose(true); return; } remember(); }, sig(false));
+  document.addEventListener('visibilitychange', () => {
+    if (!owned()) { dispose(true); return; }
+    if (document.visibilityState === 'hidden') remember();
+  }, sig(false));
   // Pointed at or reached with the keyboard, a mark has been seen.
   const seen = event => {
+    if (!owned()) { dispose(true); return; }
     const mark = event.target.closest?.('[data-hhr-new]');
     if (!mark || !visit) return;
     for (const [el, fingerprint] of visit.marks) if (el === mark) visit.viewed.add(fingerprint);
     draw([...visit.marks].filter(([, fingerprint]) => !visit.viewed.has(fingerprint)).map(([el]) => el));
   };
-  document.addEventListener('pointerover', seen, true);
-  document.addEventListener('focusin', seen, true);
+  document.addEventListener('pointerover', seen, sig(true));
+  document.addEventListener('focusin', seen, sig(true));
 
   /** Marks what is new in this visit, and returns it; nothing while the last visit is not known. */
   function read(main, place = location) {
@@ -116,6 +136,6 @@
   // Leaving the view gives every mark back; the visit is still remembered when the page is left.
   const clear = () => { draw([]); lastMain = null; };
 
-  globalThis.HhrFichaNews = Object.freeze({ read, clear, items, print, reset: () => { clear(); visit = null; } });
+  globalThis.HhrFichaNews = Object.freeze({ read, clear, items, print, dispose, reset: () => { clear(); visit = null; } });
   globalThis.HhrFichaMarks.pass('news', main => read(main), clear);
 })();

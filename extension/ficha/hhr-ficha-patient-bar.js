@@ -340,10 +340,26 @@
     }
     return true;
   }
+  const OWNER = 'hhrPatientBarOwner';
+  const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  document.documentElement.dataset[OWNER] = token;
+  let disposed = false;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const sig = (capture = false) => (controller ? { capture, signal: controller.signal } : capture);
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+  const dispose = (superseded = false) => {
+    if (disposed) return;
+    disposed = true;
+    controller?.abort();
+    if (!superseded) refresh(false);
+  };
   window.addEventListener('message', event => {
+    if (!owned()) { dispose(true); return; }
     if (event.source !== window || event.origin !== window.location.origin) return;
     if (event.data?.type === 'HHR_PATIENT_HEADER_HINT') applyHeaderHint(event.data);
-  });
+  }, sig(false));
 
   function readDetails(on) {
     const encounter = on ? episodeOf(location.pathname) : null;
@@ -556,13 +572,15 @@
     setTimeout(() => value.removeAttribute('data-hhr-copied'), 1600);
   }
   document.addEventListener('click', event => {
+    if (!owned()) { dispose(true); return; }
     const value = event.target.closest?.('[data-hhr-copy-run]');
     if (value) void copy(value);
-  }, true);
+  }, sig(true));
   document.addEventListener('keydown', event => {
+    if (!owned()) { dispose(true); return; }
     const value = event.target.closest?.('[data-hhr-copy-run]');
     if (value && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); void copy(value); }
-  }, true);
+  }, sig(true));
 
   /** The patient's age as the header says it («71 años»), or '' while unknown. */
   function setAge(text) {
@@ -582,11 +600,15 @@
     if (!header) headerHint = null;
   };
   // Opening the Gestor documental: its count is read again once its window is gone.
-  document.addEventListener('click', event => { if (event.target.closest?.('[data-hhr-bar-tool="documents"]')) recount = true; }, true);
+  document.addEventListener('click', event => {
+    if (!owned()) { dispose(true); return; }
+    if (event.target.closest?.('[data-hhr-bar-tool="documents"]')) recount = true;
+  }, sig(true));
   // Reflect toggling «No reanimación» immediately in the green bar.
   document.addEventListener('change', event => {
+    if (!owned()) { dispose(true); return; }
     if (lastOn && event.target?.matches?.('input[type="checkbox"]') && event.target.closest?.('#alertEntrySection')) refresh(true);
-  }, true);
+  }, sig(true));
 
-  globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, formatAge, useHeader, clear: () => refresh(false) });
+  globalThis.HhrFichaPatientBar = Object.freeze({ refresh, setAge, formatAge, useHeader, dispose, clear: () => refresh(false) });
 })();

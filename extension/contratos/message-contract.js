@@ -93,7 +93,7 @@
     },
     [types.FICHA_MEMORY]: {
       action: 'string', encId: 'id?', prints: 'array?', text: 'string?',
-      at: 'number?', bed: 'string?', id: 'string?', fields: 'object?',
+      at: 'number?', bed: 'string?', id: 'string?', fields: 'object?', scope: 'string?', withNext: 'boolean?',
     },
     [types.GC_SESSION_CAPTURED]: { info: 'object' },
     [types.GC_CONNECT_REQUEST]: { renew: 'boolean?' },

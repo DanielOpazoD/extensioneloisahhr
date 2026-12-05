@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.393
+
+- **Cero polling de 30 s en recordatorios, lecturas puras sin escritura a disco y protección contra listeners zombis** (`ficha/ficha-memory-runtime.js`, `ficha/hhr-ficha-reminders.js`, `ficha/hhr-ficha-drafts.js`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-news.js`, `ficha/hhr-ficha-folds.js`, `ficha/hhr-ficha-evolution-authors.js`, `ficha/hhr-ficha-instruments.js`, `contenido/content-exam-request-print.js`, `centro/hhr-ui.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, `DEC-099`):
+  - **Lecturas puras sin reescribir `chrome.storage.local`**: `ficha-memory-runtime.js` enruta `peek`, `draft`, `dischargeDraft`, `contextDraft`, `reminders`, `due` y `folds` por `readOnly()` (solo persiste si la poda realmente retiró entradas vencidas) y entrega `nextDueAt` cuando `due` recibe `withNext: true`.
+  - **Recordatorios guiados por eventos (0 despertares con 0 pendientes)**: `hhr-ficha-reminders.js` reemplaza `setInterval(30_000)` por un único `setTimeout` exacto al próximo vencimiento (`0` temporizadores si no hay pendientes) más sincronización entre pestañas con `chrome.storage.onChanged`, evitando despertar el service worker MV3 cada 30 s por pestaña abierta.
+  - **Cero listeners zombis tras actualizar la extensión**: añade propietario en `documentElement.dataset`, verificación `chrome.runtime?.id`, `AbortController` y `dispose()` a los 8 módulos con listeners globales persistentes (`hhr-ficha-drafts.js`, `hhr-ficha-patient-bar.js`, `hhr-ficha-reminders.js`, `hhr-ficha-news.js`, `hhr-ficha-folds.js`, `hhr-ficha-evolution-authors.js`, `content-exam-request-print.js` y `enableBarTooltips` en `hhr-ui.js`), invocados automáticamente al sustituirse el orquestador.
+
 ## 0.48.392
 
 - **Menos `:has()` en el Resumen (`7 → 2`) y 100 % de los archivos bajo el techo de 800 líneas** (`ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-reading-labels.js`, `centro/hhr-ui-styles.js`, `centro/hhr-ui.js`, `ficha/hhr-ficha-loading-stage.js`, `scripts/code-shape-baseline.json`, `DEC-098`):

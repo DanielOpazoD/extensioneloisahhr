@@ -511,9 +511,9 @@
         updateButton.addEventListener('click', () =>
           openCenterModule('settings', bar.dataset.encounterId, updateButton)
         );
-        ui.enableBarTooltips(shadow, bar);
+        const disposeTooltips = ui.enableBarTooltips(shadow, bar);
         ui.enableRovingFocus(shadow);
-        bar.__hhrUi = ui.createOperationsBarController({
+        const controller = ui.createOperationsBarController({
           root: shadow,
           host: bar,
           storageArea: chromeApi?.storage?.local,
@@ -528,6 +528,7 @@
             if (trigger) syncNativeAccountUi(bar, trigger);
           },
         });
+        bar.__hhrUi = { ...controller, dispose: () => { disposeTooltips?.(); controller.dispose(); } };
       }
       currentBar = bar;
       bar.dataset.encounterId = encId || '';
