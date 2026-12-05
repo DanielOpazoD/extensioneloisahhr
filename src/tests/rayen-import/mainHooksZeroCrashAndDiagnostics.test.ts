@@ -289,4 +289,85 @@ describe('Blindaje zero-crash en hooks MAIN, verificación Webpack y degradacion
     expect(String(response.text)).not.toContain('Juan Perez');
     expect(String(response.text)).not.toContain('12.345.678-9');
   });
+
+  it('resuelve por firma estructural IDs Webpack rotados (ruta, jsx, React, unidades) y expone buildId 0-PHI (DEC-100)', () => {
+    const driftEvents: Array<{ code?: string; target?: string; buildId?: string | null }> = [];
+    const onDrift = (event: Event) => driftEvents.push((event as CustomEvent).detail || {});
+    window.addEventListener('hhr-eloisa-drift', onDrift);
+    (globalThis as unknown as { __NEXT_DATA__?: { buildId: string } }).__NEXT_DATA__ = { buildId: 'rayen_build_20261205' };
+    try {
+      history.replaceState(null, '', '/dashboard/encounter-list');
+      for (const file of [
+        'contratos/eloisa-map.js',
+        'listas/hhr-worklist-print-column.js',
+        'ficha/hhr-medication-units-main.js',
+        'listas/hhr-continuous-worklist-main.js',
+      ]) {
+        Function(readExtensionAsset(file))();
+      }
+      const buildApi = (globalThis as unknown as { HhrEloisaBuildId: { read: () => string | null } }).HhrEloisaBuildId;
+      expect(buildApi.read()).toBe('rayen_build_20261205');
+
+      // Simula un build de Rayen donde TODOS los IDs numéricos rotaron: jsx=88101, React=88102, ruta=88103, medRow=88104.
+      const nativeJsx = vi.fn((type: unknown, props: unknown) => ({ type, props }));
+      const rotatedJsx = { jsx: nativeJsx, jsxs: nativeJsx };
+      const req = Object.assign(
+        (id: number) => {
+          if (id === 88101) return rotatedJsx;
+          if (id === 88102) return React;
+          return {};
+        },
+        {
+          m: {} as Record<number, (m: unknown, e: unknown, r: unknown) => void>,
+          c: { 88102: { exports: React }, 88101: { exports: rotatedJsx } },
+        }
+      );
+
+      let capturedJsx: ((type: unknown, props: unknown) => unknown) | null = null;
+      let capturedMedJsxs: ((type: unknown, props: unknown) => unknown) | null = null;
+      const chunkMap: Record<number, (m: unknown, e: unknown, r: unknown) => void> = {
+        88103: (_m, _e, localReq) => {
+          // Firma estructural de lista médica: encounterList + columns.
+          const props = { encounterList: [], columns: [] };
+          void props;
+          capturedJsx = (localReq as (id: number) => typeof rotatedJsx)(88101).jsx;
+        },
+        88104: (_m, _e, localReq) => {
+          // Firma estructural de fila de medicamentos: hover + requiresValidation.
+          const shape = { hover: true, requiresValidation: false };
+          void shape;
+          capturedMedJsxs = (localReq as (id: number) => typeof rotatedJsx)(88101).jsxs;
+        },
+      };
+      const chunks = (self as unknown as { webpackChunk_N_E: Array<[string[], Record<number, unknown>, (r: typeof req) => void]> }).webpackChunk_N_E;
+      chunks.push([['chunk-rotated'], chunkMap, () => {}]);
+
+      chunkMap[88103]({}, {}, req);
+      chunkMap[88104]({}, {}, req);
+      expect(typeof capturedJsx).toBe('function');
+      expect(typeof capturedMedJsxs).toBe('function');
+
+      // El hook de lista médica envuelve encounterList en WorklistRows (sin recorte de 10 filas) aunque cambió de ID.
+      const bigList = Array.from({ length: 15 }, (_, i) => ({ id: i + 1 }));
+      const listOut = capturedJsx!(() => null, { encounterList: bigList }) as { props: { encounterList: unknown[] } };
+      expect(listOut.props.encounterList.slice(0, 10)).toHaveLength(15);
+
+      // El hook de unidades de medicamentos resuelve React desde req.c[88102] y separa las dosis.
+      const medProps = {
+        hover: true,
+        children: [
+          null,
+          { props: { children: { props: { children: [{ props: { variant: 'caption', children: 'Paracetamol 500 mg' } }] } } } },
+          { props: { children: { props: { text: '500 mg cada 8 h', requiresValidation: false } } } },
+          null, null, null,
+        ],
+      };
+      const medOut = capturedMedJsxs!('tr', medProps) as { props: { children: unknown[] } };
+      expect(medOut.props).not.toBe(medProps);
+      expect(driftEvents).toHaveLength(0);
+    } finally {
+      window.removeEventListener('hhr-eloisa-drift', onDrift);
+      delete (globalThis as unknown as { __NEXT_DATA__?: unknown }).__NEXT_DATA__;
+    }
+  });
 });

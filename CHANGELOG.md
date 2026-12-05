@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.394
+
+- **Respaldo estructural ante rotación de IDs Webpack de Eloísa y captura 0-PHI de `buildId`** (`listas/hhr-continuous-worklist-main.js`, `listas/hhr-nursing-worklist.js`, `ficha/hhr-medication-units-main.js`, `DEC-100`):
+  - **Resolución estructural en cliente sin red ni costo**: mantiene los IDs conocidos de Webpack (`95155`, `12115`, `20063`, `25587`, `61188`, `39741`, `98207`) como vía rápida O(1) y agrega resolución de respaldo por firma estructural (`jsx`/`jsxs`, `React` en `require.c`, navegación, rutas de listas médicas/enfermería y renderizadores de dosis en `webpackChunk_N_E.push` / `require.m`) para sobrevivir cambios de build de Next.js en Rayen sin caer en modo degradado.
+  - **Señal 0-PHI de deriva con `buildId`**: expone `HhrEloisaBuildId.read()` (desde `__NEXT_DATA__.buildId` o `/_next/static/<buildId>/_buildManifest.js`, sanitizado 0-PHI) y emite `hhr-eloisa-drift` (`{ code, target, buildId }`) ante cualquier deriva no resuelta, conservando degradación segura a Eloísa nativa y 100 % de reversibilidad en **«Eloísa original»**.
+
 ## 0.48.393
 
 - **Cero polling de 30 s en recordatorios, lecturas puras sin escritura a disco y protección contra listeners zombis** (`ficha/ficha-memory-runtime.js`, `ficha/hhr-ficha-reminders.js`, `ficha/hhr-ficha-drafts.js`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-news.js`, `ficha/hhr-ficha-folds.js`, `ficha/hhr-ficha-evolution-authors.js`, `ficha/hhr-ficha-instruments.js`, `contenido/content-exam-request-print.js`, `centro/hhr-ui.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, `DEC-099`):

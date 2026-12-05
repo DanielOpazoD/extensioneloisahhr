@@ -2,9 +2,33 @@
 // Give the renderer inline spans so selection, copying, printing and native disclosure keep its exact text.
 (() => {
   'use strict';
-  const rowModule = 39741, textModule = 98207;
+  const rowModule = 39741, textModule = 98207, jsxModule = 95155, reactModule = 12115;
   const token = /(?<![\p{L}\d.,])(?:cada[ \t]+)?\d+(?:[.,]\d+)?[ \t]+(?:mg|mcg|µg|μg|g|kg|ml|dl|l|mmol|mEq|UI|%|h|horas?|minutos?|días?)(?![\p{L}\d])/giu;
   let context;
+  const isJsxRuntime = mod => Boolean(mod && typeof mod.jsx === 'function' && typeof mod.jsxs === 'function');
+  const isReact = mod => Boolean(mod && typeof mod.cloneElement === 'function' && typeof mod.createContext === 'function');
+  const resolveReact = require => {
+    try {
+      const direct = require(reactModule);
+      if (isReact(direct)) return direct;
+    } catch { /* Fallback to cached Webpack module scan below. */ }
+    const cache = require?.c;
+    if (cache && typeof cache === 'object') {
+      for (const entry of Object.values(cache)) {
+        if (isReact(entry?.exports)) return entry.exports;
+      }
+    }
+    return null;
+  };
+  const classifyFactory = factory => {
+    if (typeof factory !== 'function') return null;
+    try {
+      const src = Function.prototype.toString.call(factory);
+      if (/\brequiresValidation\b/.test(src) && /\bhover\b/.test(src)) return 'row';
+      if (/Leer\s+m[aá]s/i.test(src) && /Leer\s+menos/i.test(src) && /\bcaption\b/.test(src)) return 'text';
+    } catch { /* Native or non-inspectable factory. */ }
+    return null;
+  };
 
   function parts(jsx, text) {
     const matches = [...text.matchAll(token)];
@@ -27,19 +51,19 @@
     } catch { /* Non-DOM contexts ignore event dispatch. */ }
   };
 
-  function runtime(id, native, require) {
+  function runtime(role, native, require) {
     return { ...native, jsxs(type, props, ...rest) {
       try {
         const cells = props?.children;
         if (!Array.isArray(cells)) return native.jsxs(type, props, ...rest);
-        if (id === rowModule && props.hover && cells.length === 6) {
+        if (role === 'row' && props.hover && cells.length === 6) {
           const stack = cells[1]?.props?.children;
           const name = stack?.props?.children?.[0];
           const dose = cells[2]?.props?.children;
           if (name?.props?.variant === 'caption' && typeof name.props.children === 'string' &&
               typeof dose?.props?.text === 'string' && Object.hasOwn(dose.props, 'requiresValidation')) {
-            const React = require(12115);
-            if (typeof React?.cloneElement !== 'function' || typeof React?.createContext !== 'function') {
+            const React = resolveReact(require);
+            if (!React) {
               reportDegradation('webpack_drift');
               return native.jsxs(type, props, ...rest);
             }
@@ -54,7 +78,7 @@
             children[2] = clone(cells[2], { children:native.jsx(context.Provider, { value:true, children:dose }) });
             props = { ...props, children };
           }
-        } else if (id === textModule && context && props.variant === 'caption' && typeof cells[0] === 'string') {
+        } else if (role === 'text' && context && props.variant === 'caption' && typeof cells[0] === 'string') {
           const text = cells[0];
           if (text.search(token) >= 0) {
             const value = native.jsx(context.Consumer, { children:active => active ? parts(native.jsx, text) : text }, 'units');
@@ -69,14 +93,18 @@
     } };
   }
 
-  function bind(factory, id) {
+  function bind(factory, id, explicitRole = null) {
+    const role = explicitRole || (id === rowModule ? 'row' : id === textModule ? 'text' : classifyFactory(factory));
+    if (!role) return factory;
     return function(module, exports, require) {
       const scoped = new Proxy(require, { apply(target, receiver, args) {
         const value = Reflect.apply(target, receiver, args);
-        return args[0] === 95155 && typeof value?.jsxs === 'function' ? runtime(id, value, require) : value;
+        return (args[0] === jsxModule || isJsxRuntime(value)) && typeof value?.jsxs === 'function'
+          ? runtime(role, value, require)
+          : value;
       } });
       return factory.call(this, module, exports, scoped);
     };
   }
-  globalThis.HhrMedicationUnits = Object.freeze({ modules:[rowModule, textModule], bind });
+  globalThis.HhrMedicationUnits = Object.freeze({ modules:[rowModule, textModule], bind, classifyFactory });
 })();
