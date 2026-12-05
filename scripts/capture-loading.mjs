@@ -219,7 +219,9 @@ try {
       const logo = document.getElementById('eloisa-logo');
       const splash = document.getElementById('splash-wrap');
       const stage = document.getElementById('hhr-ficha-loading-stage');
+      const grid = stage?.querySelector('.hhr-loading-grid');
       const note = stage?.querySelector('.hhr-loading-note');
+      const hint = stage?.querySelector('.hhr-loading-topbar-hint');
       const tabSkel = document.querySelector('main header.MuiAppBar-root .MuiSkeleton-root');
       const prog = document.querySelector('main .MuiLinearProgress-root');
       const rect = el => { if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
@@ -228,8 +230,11 @@ try {
         mode: document.documentElement.getAttribute('data-hhr-ficha-loading'),
         topbarLive: document.documentElement.hasAttribute('data-hhr-loading-topbar'),
         stageVisible: Boolean(stage && stageStyle.display === 'block'),
+        stageContain: stageStyle?.contain || '',
         stageTop: stage ? Math.round(stage.getBoundingClientRect().top) : null,
         stageBgImage: stageStyle?.backgroundImage || '',
+        hintVisible: Boolean(hint && getComputedStyle(hint).display === 'block'),
+        sweepAnim: grid ? getComputedStyle(grid, '::after').animationName : null,
         noteBox: rect(note),
         noteAnim: note ? getComputedStyle(note).animationName : null,
         logoDisplay: logo ? getComputedStyle(logo).display : null,
@@ -242,16 +247,17 @@ try {
     const stepSplash = await readStage();
     await page.screenshot({path:path.join(directory, '1280-estado-unico-splash.png')});
     assert.ok(stepSplash.mode === 'full' && !stepSplash.topbarLive && stepSplash.stageVisible &&
+      stepSplash.stageContain === 'strict' && stepSplash.hintVisible && stepSplash.sweepAnim === 'hhr-loading-sweep' &&
       stepSplash.stageTop === 0 && stepSplash.stageBgImage.includes('rgb(15, 123, 110)') &&
       stepSplash.logoDisplay === 'none' && stepSplash.splashHidden,
-      'Con el splash de Eloísa el logo queda oculto, la barra verde permanece pintada y se muestra el único estado de carga (DEC-061, DEC-070, DEC-094): ' + JSON.stringify(stepSplash));
+      'Con el splash de Eloísa el logo queda oculto, la barra verde permanece pintada con silueta sutil y barrido GPU (DEC-061, DEC-070, DEC-094, DEC-095): ' + JSON.stringify(stepSplash));
 
-    // Paso 2: barra verde real + 5 skeletons de pestañas + barra lineal de progreso (sin tapar la barra verde ni mover la silueta)
+    // Paso 2: barra verde real + 5 skeletons de pestañas (40 px Compacto) + barra lineal de progreso (0 px de salto)
     await page.evaluate(() => {
       document.body.innerHTML =
         '<style>.MuiLinearProgress-root{display:block;height:4px;background:#159588}</style>' +
         '<header id="menu-app-bar-element" style="position:fixed;inset:0 0 auto;height:64px;background:linear-gradient(105deg,#0f7b6e,#12887b);z-index:900"></header>' +
-        '<main><header class="MuiAppBar-root" style="position:fixed;inset:64px 0 auto;height:32px;background:#fff;z-index:900">' +
+        '<main><header class="MuiAppBar-root" style="position:fixed;inset:64px 0 auto;height:40px;background:#fff;z-index:900">' +
         '<span class="MuiSkeleton-root" style="display:inline-block;width:130px;height:24px;background:#ccc"></span></header>' +
         '<span role="progressbar" class="MuiLinearProgress-root"></span></main>';
       window.HhrFichaLoadingStage.live.sync();
@@ -260,14 +266,14 @@ try {
     const stepTabsLoading = await readStage();
     await page.screenshot({path:path.join(directory, '1280-estado-unico-barra-verde.png')});
     assert.ok(stepTabsLoading.mode === 'full' && stepTabsLoading.topbarLive && stepTabsLoading.stageVisible &&
-      stepTabsLoading.stageTop === 64 && stepTabsLoading.tabSkelHidden && stepTabsLoading.progDisplay === 'none' &&
-      stepTabsLoading.noteBox.join() === stepSplash.noteBox.join(),
-      'La barra verde real queda descubierta y los skeletons de pestañas ocultos sin mover la silueta (DEC-061, DEC-070): ' + JSON.stringify([stepSplash.noteBox, stepTabsLoading]));
+      !stepTabsLoading.hintVisible && stepTabsLoading.stageTop === 64 && stepTabsLoading.tabSkelHidden &&
+      stepTabsLoading.progDisplay === 'none' && stepTabsLoading.noteBox.join() === stepSplash.noteBox.join(),
+      'La barra verde real queda descubierta y los skeletons de pestañas ocultos sin mover la silueta (DEC-061, DEC-070, DEC-095): ' + JSON.stringify([stepSplash.noteBox, stepTabsLoading]));
 
-    // Paso 3: pestañas reales + LinearProgress + ronda llegando (misma posición exacta, sin saltos)
+    // Paso 3: pestañas reales (40 px Compacto) + LinearProgress + ronda llegando (misma posición exacta, sin saltos)
     await page.evaluate(() => {
       document.querySelector('main header.MuiAppBar-root').innerHTML =
-        '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true" style="height:32px;border:0;background:none">Resumen</button></div>';
+        '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true" style="height:40px;border:0;background:none">Resumen</button></div>';
       const frame = document.createElement('div');
       frame.setAttribute('data-hhr-round', 'frame');
       frame.setAttribute('data-hhr-round-arriving', '');
@@ -279,14 +285,15 @@ try {
     const stepBody = await readStage();
     await page.screenshot({path:path.join(directory, '1280-estado-unico-cuerpo.png')});
     assert.ok(stepBody.mode === 'body' && stepBody.topbarLive && stepBody.stageVisible &&
-      stepBody.stageTop === 96 && stepBody.progDisplay === 'none' &&
+      stepBody.stageTop === 104 && stepBody.progDisplay === 'none' &&
       stepBody.noteBox.join() === stepSplash.noteBox.join(),
-      'Al aparecer cabecera y pestañas, la silueta de carga mantiene su posición exacta (0 px de salto) mientras llegan las tarjetas (DEC-061, DEC-070): ' +
+      'Al aparecer cabecera y pestañas (104 px), la silueta de carga mantiene su posición exacta (0 px de salto) mientras llegan las tarjetas (DEC-061, DEC-070, DEC-095): ' +
         JSON.stringify([stepSplash.noteBox, stepBody]));
 
     await page.emulateMedia({reducedMotion:'reduce'});
     const stepReduced = await readStage();
-    assert.equal(stepReduced.noteAnim, 'none', 'Con movimiento reducido la silueta única queda quieta (DEC-061)');
+    assert.ok(stepReduced.noteAnim === 'none' && stepReduced.sweepAnim === 'none',
+      'Con movimiento reducido la silueta única y su barrido GPU quedan quietos (DEC-061, DEC-095): ' + JSON.stringify(stepReduced));
 
     // Paso 4: con movimiento normal, al asentarse se disuelve en 160 ms sin bloquear puntero y luego se retira.
     await page.emulateMedia({reducedMotion:'no-preference'});

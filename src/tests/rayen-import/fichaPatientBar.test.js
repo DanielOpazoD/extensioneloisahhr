@@ -173,7 +173,9 @@ it('proyecta Alergias y RAM activas junto a la cama en la barra verde, persiste 
   expect(pill.textContent).toBe('Alergias (2) · RAM');
   expect(pill.title).toContain('Penicilina, AINEs');
   expect(pill.title).toContain('Dipirona');
-  expect(pill.previousElementSibling.getAttribute('data-hhr-bar-field')).toBe('location');
+  // Anclada tras el último bloque de metadatos para que RUN · Cama · FI · Días no se desplacen al llegar el Resumen (DEC-095).
+  expect(pill.parentElement?.getAttribute('data-hhr-bar')).toBe('patient');
+  expect(pill.previousElementSibling?.matches('div.MuiStack-root')).toBe(true);
 
   // 3. Clic en Resumen desplaza a la sección y aplica realce temporal.
   const allergySection = document.getElementById('allergyEntrySection');
@@ -218,7 +220,7 @@ it('proyecta «No reanimación» y «Sin validar» en la barra verde, persiste e
     '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI H1C1') + pair('Fecha de Ingreso', '01-12-2026') + '</div></div></div></header>';
   history.replaceState(null, '', '/dashboard/encounter-list/601');
 
-  // 1. Con DNR marcado, alergia y tratamiento sin validar, proyecta las 3 píldoras en orden tras la cama.
+  // 1. Con DNR marcado, alergia y tratamiento sin validar, proyecta las 3 píldoras en orden al final de la fila 2 (DEC-095).
   document.body.innerHTML = headerHtml + '<main>' +
     '<button role="tab" id="encounter-event-tab-summary">Resumen</button>' +
     '<section id="allergyEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Látex</p></div></div></section>' +
@@ -231,12 +233,12 @@ it('proyecta «No reanimación» y «Sin validar» en la barra verde, persiste e
     '</main>';
   bar.refresh(true);
 
-  const loc = document.querySelector('[data-hhr-bar-field="location"]');
+  const metaGroups = document.querySelectorAll('[data-hhr-bar="patient"] > div.MuiStack-root:not(:first-child)');
   const allergyPill = document.querySelector('[data-hhr-bar-allergy]');
   const dnrPill = document.querySelector('[data-hhr-bar-dnr]');
   const unvalPill = document.querySelector('[data-hhr-bar-unvalidated]');
   expect([allergyPill?.textContent, dnrPill?.textContent, unvalPill?.textContent]).toEqual(['Alergias', 'No reanimación', 'Sin validar']);
-  expect(allergyPill.previousElementSibling).toBe(loc);
+  expect(allergyPill.previousElementSibling).toBe(metaGroups[metaGroups.length - 1]);
   expect(dnrPill.previousElementSibling).toBe(allergyPill);
   expect(unvalPill.previousElementSibling).toBe(dnrPill);
 

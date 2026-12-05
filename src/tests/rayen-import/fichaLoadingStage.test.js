@@ -102,7 +102,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div>';
     stage.sync();
     expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
-    expect(document.documentElement.style.getPropertyValue('--hhr-loading-bar')).toBe('96px');
+    expect(document.documentElement.style.getPropertyValue('--hhr-loading-bar')).toBe('104px');
 
     document.querySelector('.MuiLinearProgress-root').remove();
     stage.sync();
@@ -545,8 +545,10 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     stage = globalThis.HhrFichaLoadingStage.create();
     expect(stage.start()).toBe(true);
 
-    // La silueta reproduce el Resumen completo (Diagnóstico, Evolución + Entrega/Alertas, Signos, Cuidados, Sin datos).
+    // La silueta reproduce el Resumen completo (Diagnóstico, Evolución + Entrega/Alertas, Signos, Cuidados, Sin datos)
+    // e incluye la silueta translúcida de la barra verde antes de revelarse (DEC-095).
     const stageEl = document.getElementById('hhr-ficha-loading-stage');
+    expect(stageEl.querySelector('.hhr-loading-topbar-hint')).not.toBeNull();
     expect(stageEl.querySelector('.hhr-loading-diagnosis')).not.toBeNull();
     expect(stageEl.querySelector('.hhr-loading-note')).not.toBeNull();
     expect(stageEl.querySelector('.hhr-loading-handoff')).not.toBeNull();
