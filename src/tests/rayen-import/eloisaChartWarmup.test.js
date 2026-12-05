@@ -419,4 +419,69 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     const medSeed = warmupApi.buildPostSyncSeed('888', { facId: '10', hcpId: '20', roleId: '2', tid: '1' }, false);
     expect(medSeed).toContain(`${BACK}/api/encounter/entrySummary/observationEntry/888/2/20`);
   });
+
+  it('enruta cambios de ficha por el router SPA de Next.js con respaldo seguro y aprende Antecedentes y Ejecución de cuidados (DEC-096)', async () => {
+    const onWarm = vi.fn();
+    const push = vi.fn(() => Promise.resolve(true));
+    const assign = vi.fn();
+
+    // 1. Ruta de ficha válida -> precalienta episodio y delega al router SPA.
+    const ok = warmupApi.attemptSpaNavigate({
+      href: '/dashboard/encounter-list/901',
+      eloisaMap,
+      router: { push },
+      locationObj: { assign },
+      onWarm,
+    });
+    expect(ok).toEqual({ handled: true, encId: '901' });
+    expect(onWarm).toHaveBeenCalledWith('901');
+    expect(push).toHaveBeenCalledWith('/dashboard/encounter-list/901');
+    expect(assign).not.toHaveBeenCalled();
+
+    // 2. Rechaza rutas fuera de ficha y URLs externas.
+    expect(warmupApi.attemptSpaNavigate({ href: 'https://evil.example/x', eloisaMap, router: { push }, locationObj: { assign } }))
+      .toEqual({ handled: false, encId: '' });
+    expect(warmupApi.attemptSpaNavigate({ href: '/dashboard/reports', eloisaMap, router: { push }, locationObj: { assign } }))
+      .toEqual({ handled: false, encId: '' });
+
+    // 3. Si router.push rechaza o retorna false, cae con seguridad a location.assign.
+    const failingPush = vi.fn(() => Promise.resolve(false));
+    warmupApi.attemptSpaNavigate({
+      href: '/dashboard/encounter-list-nurse/902',
+      eloisaMap,
+      router: { push: failingPush },
+      locationObj: { assign },
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(assign).toHaveBeenCalledWith('/dashboard/encounter-list-nurse/902');
+
+    // 4. Sin router SPA disponible -> informa handled: false al instante.
+    expect(warmupApi.attemptSpaNavigate({ href: '/dashboard/encounter-list/903', eloisaMap, router: null, locationObj: { assign } }))
+      .toEqual({ handled: false, encId: '903' });
+
+    // 5. Auto-aprendizaje de Antecedentes y Ejecución de cuidados (GET de lectura, un solo uso).
+    let pathname = '/dashboard/encounter-list/555';
+    const authHeaders = { Authorization: 'HSP tok-1' };
+    const requested = [];
+    const nativeFetch = vi.fn(url => {
+      requested.push(String(url));
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+    const opt = optimizerApi.createOptimizer({ nativeFetch, getLocation: () => ({ origin: FRONT, pathname }) });
+    const warmup = warmupApi.createWarmup({ optimizer: opt, eloisaMap, getLocation: () => ({ origin: FRONT, pathname }) });
+    await opt.fetch(`${BACK}/api/encounter/patientAntecedent/555/2`, { headers: authHeaders });
+    await opt.fetch(`${BACK}/api/carePlanExecute/555/3`, { headers: authHeaders });
+
+    requested.length = 0;
+    pathname = '/dashboard/encounter-list/777';
+    expect(warmup.warmAntecedents('777')).toBe(1);
+    expect(warmup.warmCareExecute('777')).toBe(1);
+    expect(requested).toEqual([
+      `${BACK}/api/encounter/patientAntecedent/777/2`,
+      `${BACK}/api/carePlanExecute/777/3`,
+    ]);
+    opt.clear();
+    expect(warmup.warmAntecedents('778')).toBe(0);
+    expect(warmup.warmCareExecute('778')).toBe(0);
+  });
 });

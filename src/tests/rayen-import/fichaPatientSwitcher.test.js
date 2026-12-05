@@ -283,3 +283,68 @@ it('resguarda cierre o recarga de pestaña (beforeunload) solo con cambios pendi
   window.dispatchEvent(offUnload);
   expect(offUnload.defaultPrevented).toBe(false);
 });
+
+it('usa navegación SPA con confirmación y respaldo a location.assign, tanto en ‹/› como en la lista desplegable (DEC-096)', async () => {
+  vi.useFakeTimers();
+  try {
+    const { spaNavigate } = globalThis.HhrFichaPatientSwitcher;
+    const fallback = vi.fn();
+    const posted = [];
+
+    // 1. Con ACK handled:true del mundo MAIN, no invoca fallback de recarga dura.
+    spaNavigate('/dashboard/encounter-list/202', {
+      fallback,
+      post: payload => {
+        posted.push(payload);
+        window.dispatchEvent(new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: { type: 'HHR_SPA_NAVIGATE_ACK', reqId: payload.reqId, handled: true },
+        }));
+      },
+    });
+    vi.advanceTimersByTime(200);
+    expect(posted[0]).toMatchObject({ type: 'HHR_SPA_NAVIGATE', href: '/dashboard/encounter-list/202' });
+    expect(fallback).not.toHaveBeenCalled();
+
+    // 2. Con ACK handled:false o sin respuesta (timeout 120 ms), cae al respaldo location.assign.
+    spaNavigate('/dashboard/encounter-list/203', {
+      fallback,
+      post: payload => {
+        window.dispatchEvent(new MessageEvent('message', {
+          source: window,
+          origin: window.location.origin,
+          data: { type: 'HHR_SPA_NAVIGATE_ACK', reqId: payload.reqId, handled: false },
+        }));
+      },
+    });
+    expect(fallback).toHaveBeenCalledWith('/dashboard/encounter-list/203');
+
+    fallback.mockClear();
+    spaNavigate('/dashboard/encounter-list/204', { fallback, post: () => {} });
+    vi.advanceTimersByTime(130);
+    expect(fallback).toHaveBeenCalledWith('/dashboard/encounter-list/204');
+  } finally {
+    vi.useRealTimers();
+  }
+
+  // 3. Clic izquierdo normal en un paciente del desplegable precalienta, navega vía SPA y cierra el diálogo.
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar;
+  const navigate = vi.fn();
+  const postWarmup = vi.fn();
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: roster }),
+    postWarmup,
+    navigate,
+  });
+  switcher.refresh('101', true);
+  document.querySelector('[data-hhr-patient-switch]').click();
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-hhr-switch-patient]')).toHaveLength(2));
+  const second = document.querySelectorAll('[data-hhr-switch-patient]')[1];
+  second.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '102' });
+  expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/102');
+  expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
+  switcher.clear();
+});
