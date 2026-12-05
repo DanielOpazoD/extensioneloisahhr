@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.398
+
+- **Auto-envío nativo por Google Workspace / Gmail en la plantilla de alertas 0-PHI de Eloísa** (`scripts/eloisa-drift-webhook-template.mjs`, `docs/alerta-deriva-eloisa.md`, `DEC-104`):
+  - Agrega transporte SMTPS directo sobre `node:tls` (`smtp.gmail.com:465`, cero dependencias externas, codificación RFC-2047 UTF-8 y Base64, protección contra inyección CRLF) y Gmail REST API con OAuth2 (`refresh_token`), con auto-detección (`smtp` → `gmail_api` → `resend`) y destino por defecto igual al remitente (`ALERT_EMAIL_TO || SMTP_USER`) para auto-enviarse alertas desde la propia cuenta institucional sin proveedores de correo de terceros.
+
 ## 0.48.397
 
 - **Reporte estructural 0-PHI de deriva de Eloísa (cero ejecución remota en vivo) y plantilla serverless de diagnóstico IA + alerta por correo** (`estado/eloisa-drift-skeleton.js`, `estado/eloisa-drift-reporter.js`, `estado/extension-diagnostic-snapshot.js`, `contratos/message-contract.js`, `salud/worker-routes.js`, `background.js`, `contenido/content-fichamedico.js`, `contenido/content-prescription-print.js`, `scripts/eloisa-drift-webhook-template.mjs`, `docs/alerta-deriva-eloisa.md`, `DEC-103`):

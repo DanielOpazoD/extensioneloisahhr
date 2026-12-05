@@ -1,6 +1,6 @@
-# Alerta 0-PHI ante cambios estructurales de Eloísa (`DEC-103`)
+# Alerta 0-PHI ante cambios estructurales de Eloísa (`DEC-103`, `DEC-104`)
 
-Esta guía explica cómo funciona la detección automática de deriva estructural de Eloísa en la extensión **Rayen → HHR** y cómo conectar opcionalmente una función serverless que analice el cambio con IA y envíe una **alerta por correo electrónico con diagnóstico y propuesta de parche** para revisión humana en un PR formal.
+Esta guía explica cómo funciona la detección automática de deriva estructural de Eloísa en la extensión **Rayen → HHR** y cómo conectar opcionalmente una función serverless que analice el cambio con IA y envíe una **alerta por correo electrónico (auto-envío desde tu cuenta Google Workspace / Gmail a ti mismo)** con diagnóstico y propuesta de parche para revisión humana en un PR formal.
 
 ## Principios de seguridad (estrictamente invariantes)
 
@@ -15,29 +15,58 @@ Esta guía explica cómo funciona la detección automática de deriva estructura
 
 ---
 
-## Despliegue en 5 minutos (Netlify Functions o Cloudflare Workers)
+## Despliegue en 5 minutos (Netlify Functions)
 
-El repositorio incluye una plantilla sin dependencias externas lista para desplegar: [`scripts/eloisa-drift-webhook-template.mjs`](../scripts/eloisa-drift-webhook-template.mjs).
+El repositorio incluye una plantilla **sin dependencias externas** lista para desplegar: [`scripts/eloisa-drift-webhook-template.mjs`](../scripts/eloisa-drift-webhook-template.mjs).
 
-### Opción recomendada: Netlify Functions v2 (en el mismo proyecto `hhr-hospitalizados.app`)
+1. Copia `scripts/eloisa-drift-webhook-template.mjs` a `netlify/functions/eloisa-drift-alert.mjs` en el proyecto de `hhr-hospitalizados.app` (o en un sitio Netlify dedicado).
+   - Para persistir la deduplicación entre invocaciones en frío, pasa un `dedupeStore` respaldado por Netlify Blobs o Cloudflare KV a `createDriftWebhookHandler({ dedupeStore })`.
+2. Configura las variables de entorno en Netlify (**nunca** las guardes en el repositorio Git):
 
-1. Copia `scripts/eloisa-drift-webhook-template.mjs` a `netlify/functions/eloisa-drift-alert.mjs` en el repositorio del portal HHR (o en un sitio Netlify dedicado).
-   - Para persistir la deduplicación entre invocaciones en frío en producción, pasa un `dedupeStore` respaldado por Netlify Blobs o Cloudflare KV a `createDriftWebhookHandler({ dedupeStore })`.
-2. Configura estas variables de entorno en Netlify (o Cloudflare):
+### Variables base (autenticación + análisis IA)
 
 | Variable | Requerida | Ejemplo | Descripción |
 | :--- | :--- | :--- | :--- |
-| `DRIFT_WEBHOOK_TOKEN` | Sí | cadena aleatoria larga (`openssl rand -hex 32`) | Token Bearer compartido entre Chrome y el webhook. |
-| `LLM_PROVIDER` | No | `anthropic` (`openai` o `gemini`) | Proveedor de API para redactar diagnóstico y propuesta de parche. |
-| `LLM_API_KEY` | Sí | clave de API del proveedor elegido | Clave privada del servicio LLM (vive solo en el servidor). |
+| `DRIFT_WEBHOOK_TOKEN` | Sí | cadena aleatoria (`openssl rand -hex 32`) | Token Bearer compartido entre Chrome y la función. |
+| `LLM_PROVIDER` | No | `anthropic` (`openai` o `gemini`) | Proveedor de IA para redactar diagnóstico y propuesta de parche. |
+| `LLM_API_KEY` | Sí | clave de API del proveedor elegido | Vive solo en Netlify. |
 | `LLM_MODEL` | No | `claude-sonnet-4-20250514` / `gpt-4.1-mini` / `gemini-2.5-flash` | Modelo a invocar. |
-| `RESEND_API_KEY` | Sí | `re_...` | API Key de [Resend](https://resend.com) para enviar el correo. |
-| `ALERT_EMAIL_TO` | Sí | `tu-correo@hospital.cl` | Destinatario(s) separados por coma. |
-| `ALERT_EMAIL_FROM` | No | `alertas-eloisa@tu-dominio.app` | Remitente verificado en Resend. |
 | `ELOISA_MAP_RAW_URL` | No | `https://raw.githubusercontent.com/DanielOpazoD/extensioneloisahhr/main/extension/contratos/eloisa-map.js` | Adjunta el mapa actual de selectores al prompt para proponer un diff preciso. |
 
+### Transporte de correo (auto-detectado; elige una opción)
+
+#### Opción A — Google Workspace / Gmail por SMTP directo (auto-envío a tu mismo correo, recomendado en Netlify)
+
+Genera una **Contraseña de aplicación** de 16 caracteres en tu cuenta Google (Seguridad → Verificación en 2 pasos → Contraseñas de aplicaciones) y configura:
+
+| Variable | Valor |
+| :--- | :--- |
+| `SMTP_USER` | `tu-correo@tu-institucion.cl` |
+| `SMTP_PASS` | contraseña de aplicación de 16 caracteres (sin tu clave normal) |
+| `SMTP_HOST` | `smtp.gmail.com` *(por defecto)* |
+| `SMTP_PORT` | `465` *(por defecto, TLS implícito)* |
+| `ALERT_EMAIL_FROM` | *(opcional; por defecto usa `SMTP_USER`)* |
+| `ALERT_EMAIL_TO` | *(opcional; por defecto usa `SMTP_USER`, enviándose a sí mismo)* |
+
+#### Opción B — Gmail API con OAuth2 (si Google Workspace desactiva Contraseñas de aplicación, o en Cloudflare Workers)
+
+| Variable | Descripción |
+| :--- | :--- |
+| `GMAIL_CLIENT_ID` | Client ID OAuth2 de Google Cloud con alcance `https://www.googleapis.com/auth/gmail.send` |
+| `GMAIL_CLIENT_SECRET` | Client Secret OAuth2 |
+| `GMAIL_REFRESH_TOKEN` | Refresh token de la cuenta emisora |
+| `ALERT_EMAIL_FROM` | `tu-correo@tu-institucion.cl` (si omites `ALERT_EMAIL_TO`, se envía a sí mismo) |
+
+#### Opción C — Resend (alternativa con dominio propio)
+
+| Variable | Descripción |
+| :--- | :--- |
+| `RESEND_API_KEY` | API Key de Resend (`re_...`) |
+| `ALERT_EMAIL_FROM` | Remitente verificado en Resend |
+| `ALERT_EMAIL_TO` | Destinatario(s) separados por coma |
+
 3. Despliega el sitio. El endpoint quedará en:
-   `https://<tu-sitio>.netlify.app/.netlify/functions/eloisa-drift-alert` (o `https://hhr-hospitalizados.app/.netlify/functions/eloisa-drift-alert`, origen ya autorizado en `manifest.json`).
+   `https://hhr-hospitalizados.app/.netlify/functions/eloisa-drift-alert` (origen ya autorizado en `manifest.json`).
 
 ---
 
