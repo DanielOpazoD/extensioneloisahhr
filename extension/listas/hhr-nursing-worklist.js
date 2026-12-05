@@ -61,10 +61,29 @@
     return { columns, listLenght: rows.length, children: sectorRows(jsx, orderRows(rows)) };
   }
 
+  const resolveCached = (require, knownId, predicate) => {
+    try {
+      const direct = require(knownId);
+      if (predicate(direct)) return direct;
+    } catch { /* Fallback to cached Webpack module scan below. */ }
+    const cache = require?.c;
+    if (cache && typeof cache === 'object') {
+      for (const entry of Object.values(cache)) {
+        if (predicate(entry?.exports)) return entry.exports;
+      }
+    }
+    return null;
+  };
+  const isReactMod = mod => Boolean(mod && typeof mod.useSyncExternalStore === 'function' &&
+    typeof mod.createElement === 'function' && typeof mod.createContext === 'function');
+  const isJsxMod = mod => Boolean(mod && typeof mod.jsx === 'function' && typeof mod.jsxs === 'function');
+  const isNavMod = mod => Boolean(mod && typeof mod.useSearchParams === 'function' && typeof mod.useRouter === 'function');
+
   function create(require, getPage) {
-    const React = require(12115);
-    const { jsx, jsxs } = require(95155);
-    const navigation = require(20063);
+    const React = resolveCached(require, 12115, isReactMod);
+    const jsxRuntime = resolveCached(require, 95155, isJsxMod) || {};
+    const { jsx, jsxs } = jsxRuntime;
+    const navigation = resolveCached(require, 20063, isNavMod);
     const tableModule = require(65672);
     const Table = tableModule?.A;
     const Tab = require(26466)?.A;
