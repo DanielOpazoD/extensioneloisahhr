@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.396
+
+- **Cobertura unitaria directa de 5 runtimes críticos (`+30` pruebas deterministas 0-PHI)** (`salud/relay-reinjection-runtime.js`, `salud/worker-routes.js`, `syslab/offscreen-coordinator.js`, `centro/prescription-pdf.js`, `documentos/audit-documents-runtime.js`, `DEC-102`):
+  - **Reinyección y tabla de rutas del service worker**: agrega `relayReinjectionRuntimeExtension.test.ts` (validación fail-closed contra `manifest.json`, orden `MAIN → ISOLATED → companion`, verificación de versión UI, `incompatible_reader`, `tab_uninjectable`, Syslab multi-frame y serialización `ensureReinjected` con `force: true`) y `workerRoutesTableExtension.test.ts` (tabla congelada, despacho de salud, revocación garantizada en `finally` de `HHR_SESSION_CHANGED`, coerción estricta `=== true` y campos acotados en escrituras clínicas).
+  - **Coordinador offscreen, generación PDF y auditoría documental**: agrega `offscreenCoordinatorExtension.test.ts` (`OFFSCREEN_BUSY`, documento ajeno, timeout de handshake, cancelación `AbortSignal`, generaciones obsoletas y `close({ force })`), `prescriptionPdfExtension.test.ts` (conversión `Pacific/Easter`, folio oficial, paginación y validación real `%PDF-` con `jsPDF` en recetas, Braden y regímenes integrados) y `auditDocumentsRuntimeExtension.test.ts` (validación de RUT, seguridad de identidad `ID-03`, `TIME-02`, neutralización de fórmulas CSV, reintento HTTP 500, entrega por bloques y cancelación `cancelAll()`).
+
 ## 0.48.395
 
 - **Poda de CSS ansioso en `manifest.json` (`-78,1 KB` / `-54,9 %` en cada ruta de Ficha Médico)** (`extension/manifest.json`, `contratos/center-bundle-contract.js`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-controls.css`, `listas/hhr-worklist-boot.css`, `listas/hhr-nursing-worklist.css`, `DEC-101`):
