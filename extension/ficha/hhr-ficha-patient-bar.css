@@ -73,8 +73,12 @@
       border:1px solid rgb(255 255 255 / 55%); border-radius:999px;
       cursor:pointer; white-space:nowrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
+      @media (prefers-reduced-motion:no-preference) { animation:hhr-bar-pill-in 150ms cubic-bezier(.2, 0, 0, 1); }
       &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
       @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
+    }
+    > div.MuiStack-root + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
+      margin-inline-start:4px;
     }
     [data-hhr-bar-allergy] {
       background:#fdecea; color:#8c1d18;
@@ -251,3 +255,4 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap
     }
   }
 }
+@keyframes hhr-bar-pill-in { from { opacity:0; } to { opacity:1; } }

@@ -468,7 +468,9 @@
         if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
       const allergyState = syncAllergyState(on, ageFor, nativeDnrHosts.length > 0);
-      let anchor = patient.querySelector('[data-hhr-bar-field="location"]');
+      const metaGroups = [...patient.querySelectorAll(':scope > div.MuiStack-root:not(:first-child)')];
+      // Anchor clinical alert pills after the last metadata group so RUN · Cama · FI · Días never shift on arrival (DEC-095).
+      let anchor = metaGroups.at(-1) || patient.querySelector('[data-hhr-bar-field="location"]');
       const placePill = chip => {
         if (anchor) {
           if (chip.previousElementSibling !== anchor) anchor.after(chip);

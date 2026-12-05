@@ -90,8 +90,10 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     const fichaEntry = manifest.content_scripts?.find(
       entry =>
         entry.matches?.includes('https://fichamedico.rayensalud.cl/*') &&
-        entry.run_at === 'document_idle'
+        !entry.world &&
+        entry.run_at === 'document_end'
     );
+    expect(fichaEntry).toBeDefined();
     const fichaIdle = fichaEntry?.js || [];
     const fichaIdleCss = fichaEntry?.css || [];
     expect(Object.keys(api.bundles).sort()).toEqual([

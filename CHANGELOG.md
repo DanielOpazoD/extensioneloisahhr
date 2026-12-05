@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.389
+
+- **Optimización GPU del estado de carga, arranque en `document_end` y cero micro-saltos en `F5`** (`ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-loading-stage.js`, `manifest.json`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `DEC-095`):
+  - **Brillo compositado en GPU y aislamiento `contain: strict`**: reemplaza la animación CPU de `background-position` sobre 6 tarjetas por un único barrido compositado en GPU (`transform: translate3d`) sobre el contenedor de silueta y un pulso `opacity` GPU en `[data-hhr-round-arriving]` (todos desactivados con `prefers-reduced-motion: reduce`), reduciendo repintados durante la hidratación React.
+  - **Arranque más temprano sin esperar `document_idle` y observador más liviano**: pasa el bloque orquestador de Ficha Médico en `manifest.json` a `document_end`, cortocircuita el `MutationObserver` del estado de carga cuando ya existe un cuadro RAF pendiente, cachea el nodo del stage y usa `getElementById` O(1) para `#menu-app-bar-element`.
+  - **Cero micro-salto vertical de pestañas (`104 px`) y silueta translúcida en la barra verde**: alinea la franja de pestañas de carga con la altura real de `[data-hhr-ficha-primary]` (`40 px`, `104 px` totales) y añade una silueta translúcida discreta (`.hhr-loading-topbar-hint`) dentro de la barra verde antes de revelarse la cabecera estilizada.
+  - **Metadatos fijos en la barra verde**: ancla las píldoras clínicas (`Alergias`, `No reanimación`, `Sin validar`) al final de la fila 2 (después del último bloque de metadatos, con aparición suave de `150 ms`) para que `RUN · Cama · FI · Días` nunca se desplacen al llegar el Resumen; todo revierte por completo en **«Eloísa original»**.
+
 ## 0.48.388
 
 - **Recarga `F5` fluida y estable de cuadro 0 a Resumen, con barra verde consistente y sin saltos de íconos ni posiciones** (`ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-native-ficha-presentation.js`, `contenido/content-prescription-print.js`, `listas/hhr-native-worklist-presentation.js`, `DEC-094`):

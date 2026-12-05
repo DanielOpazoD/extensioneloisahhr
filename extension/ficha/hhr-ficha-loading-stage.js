@@ -28,7 +28,9 @@
 
   function findTopBar(doc, map) {
     const barSelector = map?.select?.bar || '#menu-app-bar-element';
-    const named = doc.querySelector(barSelector);
+    const named = barSelector === '#menu-app-bar-element'
+      ? doc.getElementById('menu-app-bar-element')
+      : doc.querySelector(barSelector);
     if (named && !named.hidden) return named;
     for (const el of doc.querySelectorAll('header.MuiAppBar-root')) {
       if (!el.hidden && !el.closest('main, dialog, [role="dialog"]')) return el;
@@ -140,16 +142,17 @@
     stage.id = STAGE_ID;
     stage.dataset.hhrStageKind = kind;
     stage.setAttribute('aria-hidden', 'true');
+    const topHint = kind === 'tab' ? '' : '<div class="hhr-loading-topbar-hint"></div>';
     if (kind === 'worklist' || kind === 'tab') {
       const rows = '<div class="hhr-loading-row"></div>'.repeat(6);
-      stage.innerHTML =
+      stage.innerHTML = topHint +
         '<div class="hhr-loading-worklist">' +
           (kind === 'worklist' ? '<div class="hhr-loading-card hhr-loading-toolbar"></div>' : '') +
           '<div class="hhr-loading-card hhr-loading-table">' + rows + '</div>' +
         '</div>';
       return stage;
     }
-    stage.innerHTML =
+    stage.innerHTML = topHint +
       '<div class="hhr-loading-grid">' +
         '<div class="hhr-loading-card hhr-loading-diagnosis"></div>' +
         '<div class="hhr-loading-round">' +
@@ -182,7 +185,7 @@
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
-    let observer = null, markedSplashes = new Set();
+    let observer = null, stageNode = null, markedSplashes = new Set();
     const requestedBundles = new Set();
     let cachedTopBar = { el: null, width: 0, bottom: 0 };
     let cachedTabsBar = { el: null, width: 0, bottom: 0 };
@@ -328,6 +331,7 @@
       root.style.removeProperty('--hhr-loading-bar');
       root.style.removeProperty('--hhr-loading-topbar');
       const stageEl = doc.getElementById(STAGE_ID);
+      stageNode = null;
       const reducedMotion = Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
       if (fade && !disposed && wasPainted && stageEl && prevMode && !reducedMotion) {
         if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
@@ -352,10 +356,11 @@
     const ensureStageMounted = (kind = 'ficha') => {
       if (!doc.body) return;
       clearFade();
-      const existing = doc.getElementById(STAGE_ID);
-      if (existing && existing.dataset.hhrStageKind === kind) return;
+      const existing = stageNode?.isConnected ? stageNode : doc.getElementById(STAGE_ID);
+      if (existing && existing.dataset.hhrStageKind === kind) { stageNode = existing; return; }
       existing?.remove();
-      doc.body.append(createStageElement(doc, kind));
+      stageNode = createStageElement(doc, kind);
+      doc.body.append(stageNode);
     };
 
     const syncSplashes = () => {
@@ -399,7 +404,7 @@
     const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
       // Read geometry before mutating root attributes/CSS vars to prevent forced reflows (DEC-082).
       const top = topbarReady ? readBarMetric(header, cachedTopBar, 44, 88, 64) : 0;
-      const bar = topbarReady ? (isFicha ? readBarMetric(tabsBar, cachedTabsBar, 48, 140, top + 32) : top) : 0;
+      const bar = topbarReady ? (isFicha ? readBarMetric(tabsBar, cachedTabsBar, 48, 140, top + 40) : top) : 0;
       if (appliedChrome.mode !== mode) {
         if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
         appliedChrome.mode = mode;
@@ -430,7 +435,7 @@
       const loadingNow = hasVisibleLoader(main, TAB_LOADER);
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 96) + 'px';
+        const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
         ensureStageMounted('tab');
         return;
@@ -613,17 +618,16 @@
     const attachObserver = () => {
       if (typeof win.MutationObserver !== 'function') return;
       observer = new win.MutationObserver(records => {
-        if (disposed || !active || isOnlyStageMutation(records)) return;
-        if (doc.body && !doc.getElementById(STAGE_ID)) {
+        if (disposed || !active) return;
+        if (doc.body && !stageNode?.isConnected) {
           ensureStageMounted(routeKind === 'worklist' ? 'worklist' : routeKind === 'tab' ? 'tab' : 'ficha');
         }
-        const themeChanged = records.some(
-          rec => rec.type === 'attributes' && rec.attributeName === 'data-hhr-ficha-theme'
-        );
-        if (themeChanged) { sync(); return; }
-        if (records.some(rec => rec.type === 'attributes' && rec.attributeName === 'data-hhr-ficha-primary')) {
-          cachedTabsBar = { el: null, width: 0, bottom: 0 };
+        for (const rec of records) {
+          if (rec.type !== 'attributes') continue;
+          if (rec.attributeName === 'data-hhr-ficha-theme') { sync(); return; }
+          if (rec.attributeName === 'data-hhr-ficha-primary') cachedTabsBar = { el: null, width: 0, bottom: 0 };
         }
+        if (syncRaf || syncTimer || isOnlyStageMutation(records)) return;
         scheduleSync();
       });
       observer.observe(root, {
