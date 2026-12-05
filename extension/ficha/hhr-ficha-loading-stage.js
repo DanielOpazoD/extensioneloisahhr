@@ -49,43 +49,22 @@
     return candidate;
   }
 
-  function hasVisibleProgress(scope) {
-    if (!scope) return false;
-    return [...scope.querySelectorAll('.MuiLinearProgress-root')].some(
-      el => !el.hidden && !el.closest('dialog,[role="dialog"],[hidden]')
-    );
-  }
-
-  function hasVisibleLoader(scope, selector, ignoreSelector = '') {
-    if (!scope) return false;
-    return [...scope.querySelectorAll(selector)].some(
-      el => !el.hidden &&
-        !el.closest('dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root,[hidden]') &&
-        (!ignoreSelector || !el.closest(ignoreSelector))
-    );
-  }
-
-  function hasCompactWorklistLoader(scope) {
-    if (!scope) return false;
-    return [...scope.querySelectorAll(COMPACT_WORKLIST_LOADING)].some(
-      el => !el.hidden && !el.closest('[hidden],dialog,[role="dialog"]')
-    );
-  }
+  const DIALOG_OR_HIDDEN = '[hidden],dialog,[role="dialog"]';
+  const LOADER_EXCLUDED = 'dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root,[hidden]';
+  const hasVisible = (scope, selector, excluded = DIALOG_OR_HIDDEN) => Boolean(scope) &&
+    [...scope.querySelectorAll(selector)].some(el => !el.hidden && !el.closest(excluded));
+  const hasVisibleProgress = scope => hasVisible(scope, '.MuiLinearProgress-root');
+  const hasVisibleLoader = (scope, selector, ignoreSelector = '') =>
+    hasVisible(scope, selector, ignoreSelector ? LOADER_EXCLUDED + ',' + ignoreSelector : LOADER_EXCLUDED);
+  const hasCompactWorklistLoader = scope => hasVisible(scope, COMPACT_WORKLIST_LOADING);
+  const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
 
   function hasRealWorklistRow(scope) {
     if (!scope) return false;
     return [...scope.querySelectorAll('table tbody tr')].some(
-      row => !row.hidden &&
-        row.getAttribute('aria-hidden') !== 'true' &&
-        !row.closest('[hidden],dialog,[role="dialog"],' + COMPACT_WORKLIST_LOADING) &&
+      row => !row.hidden && row.getAttribute('aria-hidden') !== 'true' &&
+        !row.closest(DIALOG_OR_HIDDEN + ',' + COMPACT_WORKLIST_LOADING) &&
         !row.querySelector('.MuiSkeleton-root, .MuiCircularProgress-root')
-    );
-  }
-
-  function hasVisibleAlert(scope) {
-    if (!scope) return false;
-    return [...scope.querySelectorAll('[role="alert"], .MuiAlert-root')].some(
-      el => !el.hidden && !el.closest('[hidden],dialog,[role="dialog"]')
     );
   }
 
@@ -336,17 +315,12 @@
       if (fade && !disposed && wasPainted && stageEl && prevMode && !reducedMotion) {
         if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
         stageEl.dataset.hhrStageMode = prevMode;
-        if (prevBar) stageEl.style.setProperty('--hhr-loading-bar', prevBar);
-        else stageEl.style.removeProperty('--hhr-loading-bar');
-        if (prevTopbar) stageEl.setAttribute(TOPBAR_ATTR, '');
-        else stageEl.removeAttribute(TOPBAR_ATTR);
-        if (prevTopbarSize) stageEl.style.setProperty('--hhr-loading-topbar', prevTopbarSize);
-        else stageEl.style.removeProperty('--hhr-loading-topbar');
+        const setProp = (prop, val) => val ? stageEl.style.setProperty(prop, val) : stageEl.style.removeProperty(prop);
+        setProp('--hhr-loading-bar', prevBar);
+        setProp('--hhr-loading-topbar', prevTopbarSize);
+        stageEl.toggleAttribute(TOPBAR_ATTR, prevTopbar);
         stageEl.setAttribute(FADE_ATTR, '');
-        fadeTimer = win.setTimeout(() => {
-          fadeTimer = 0;
-          if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove();
-        }, FADE_MS);
+        fadeTimer = win.setTimeout(() => { fadeTimer = 0; if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove(); }, FADE_MS);
         return;
       }
       if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
@@ -470,40 +444,23 @@
       const loadingNow = emptyDoc || hasSplash || awaitingTopBar || linearProgress || tableSkeletons;
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        applyChrome({
-          mode: topbarReady ? 'worklist-body' : 'worklist',
-          header,
-          topbarReady,
-          isFicha: false,
-        });
+        applyChrome({ mode: topbarReady ? 'worklist-body' : 'worklist', header, topbarReady, isFicha: false });
         ensureStageMounted('worklist');
         return;
       }
 
       const settlingRoute = Boolean(fromRouteChange && !sawNativeLoader && (now() - startedAt) < GRACE_MS);
-      if (!settlingRoute && (compactReady || realRows || visibleAlert)) {
-        finish({ remember: true, fade: true });
-        return;
-      }
+      if (!settlingRoute && (compactReady || realRows || visibleAlert)) { finish({ remember: true, fade: true }); return; }
       const hasEmptyTable = Boolean(scope?.querySelector('table'));
-      if (!settlingRoute && !sawNativeLoader && !fromRouteChange &&
-          doc.readyState === 'complete' && !hasEmptyTable) {
+      if (!settlingRoute && !sawNativeLoader && !fromRouteChange && doc.readyState === 'complete' && !hasEmptyTable) {
         finish({ remember: true, fade: true });
         return;
       }
 
-      applyChrome({
-        mode: topbarReady ? 'worklist-body' : 'worklist',
-        header,
-        topbarReady,
-        isFicha: false,
-      });
+      applyChrome({ mode: topbarReady ? 'worklist-body' : 'worklist', header, topbarReady, isFicha: false });
       ensureStageMounted('worklist');
       if (!graceTimer) {
-        graceTimer = win.setTimeout(() => {
-          graceTimer = 0;
-          if (!disposed && active) finish({ remember: true, fade: true });
-        }, GRACE_MS);
+        graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, GRACE_MS);
       }
     };
 
@@ -565,38 +522,22 @@
 
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
-        applyChrome({
-          mode: chromeReady ? 'body' : 'full',
-          header,
-          tabsBar,
-          topbarReady,
-          isFicha: true,
-        });
+        applyChrome({ mode: chromeReady ? 'body' : 'full', header, tabsBar, topbarReady, isFicha: true });
         ensureStageMounted('ficha');
         return;
       }
 
       // Settled round or already-rendered page (e.g. smoke fixture): lift immediately.
-      if ((!sawNativeLoader && !fromRouteChange) ||
-          (sawRoundArriving && !roundArriving && !cardSkeletons)) {
+      if ((!sawNativeLoader && !fromRouteChange) || (sawRoundArriving && !roundArriving && !cardSkeletons)) {
         finish({ remember: true, fade: true });
         return;
       }
 
       // Bridge brief unmount→mount transitions (SPA route change or splash → tabs → summary).
-      applyChrome({
-        mode: chromeReady ? 'body' : 'full',
-        header,
-        tabsBar,
-        topbarReady,
-        isFicha: true,
-      });
+      applyChrome({ mode: chromeReady ? 'body' : 'full', header, tabsBar, topbarReady, isFicha: true });
       ensureStageMounted('ficha');
       if (!graceTimer) {
-        graceTimer = win.setTimeout(() => {
-          graceTimer = 0;
-          if (!disposed && active) finish({ remember: true, fade: true });
-        }, GRACE_MS);
+        graceTimer = win.setTimeout(() => { graceTimer = 0; if (!disposed && active) finish({ remember: true, fade: true }); }, GRACE_MS);
       }
     };
 
@@ -743,37 +684,30 @@
     };
 
     const onReady = () => { if (active) sync(); };
-    doc.addEventListener('DOMContentLoaded', onReady);
-    doc.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
-    doc.addEventListener('click', onTabClick, { capture: true, passive: true });
-    win.addEventListener('message', onWindowMessage);
-    win.addEventListener('hhr:fichamedico-locationchange', onRouteChange);
-    win.addEventListener('popstate', onRouteChange);
-    win.addEventListener('hashchange', onRouteChange);
-    win.addEventListener('resize', invalidateBarMetrics, { passive: true });
+    const docListeners = [
+      ['DOMContentLoaded', onReady],
+      ['pointerdown', onPointerDown, { capture: true, passive: true }],
+      ['click', onTabClick, { capture: true, passive: true }],
+    ];
+    const winListeners = [
+      ['message', onWindowMessage], ['hhr:fichamedico-locationchange', onRouteChange],
+      ['popstate', onRouteChange], ['hashchange', onRouteChange],
+      ['resize', invalidateBarMetrics, { passive: true }],
+    ];
+    for (const [ev, fn, opts] of docListeners) doc.addEventListener(ev, fn, opts);
+    for (const [ev, fn, opts] of winListeners) win.addEventListener(ev, fn, opts);
 
     const dispose = () => {
       disposed = true;
       latestHint = null;
       finish({ remember: false });
-      doc.removeEventListener('DOMContentLoaded', onReady);
-      doc.removeEventListener('pointerdown', onPointerDown, true);
-      doc.removeEventListener('click', onTabClick, true);
-      win.removeEventListener('message', onWindowMessage);
-      win.removeEventListener('hhr:fichamedico-locationchange', onRouteChange);
-      win.removeEventListener('popstate', onRouteChange);
-      win.removeEventListener('hashchange', onRouteChange);
-      win.removeEventListener('resize', invalidateBarMetrics);
+      for (const [ev, fn, opts] of docListeners) doc.removeEventListener(ev, fn, Boolean(opts?.capture));
+      for (const [ev, fn] of winListeners) win.removeEventListener(ev, fn);
     };
 
     return Object.freeze({
-      start,
-      sync,
-      warmFichaBundle,
-      warmWorklistBundle,
-      latestHeaderHint: () => latestHint,
-      dispose,
-      isActive: () => active,
+      start, sync, warmFichaBundle, warmWorklistBundle,
+      latestHeaderHint: () => latestHint, dispose, isActive: () => active,
     });
   }
 
@@ -781,18 +715,7 @@
   if (live) live.start();
 
   globalThis.HhrFichaLoadingStage = Object.freeze({
-    create,
-    live,
-    STAGE_ID,
-    ROOT_ATTR,
-    TOPBAR_ATTR,
-    SPLASH_ATTR,
-    FADE_ATTR,
-    MAX_TOTAL_MS,
-    MAX_ROUND_MS,
-    MAX_TAB_MS,
-    GRACE_MS,
-    FADE_MS,
-    TAB_DEBOUNCE_MS,
+    create, live, STAGE_ID, ROOT_ATTR, TOPBAR_ATTR, SPLASH_ATTR, FADE_ATTR,
+    MAX_TOTAL_MS, MAX_ROUND_MS, MAX_TAB_MS, GRACE_MS, FADE_MS, TAB_DEBOUNCE_MS,
   });
 })();

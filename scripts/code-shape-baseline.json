@@ -44,10 +44,6 @@
  "centro/hhr-request-forms.js": {
   "wide": 5
  },
- "centro/hhr-ui.js": {
-  "wide": 3,
-  "lines": 867
- },
  "clinico/clinical-antecedents-detail.js": {
   "wide": 1
  },
@@ -117,7 +113,7 @@
  "ficha/hhr-ficha-reading-labels.css": {
   "wide": 0,
   "important": 34,
-  "has": 7
+  "has": 2
  },
  "ficha/hhr-ficha-round-layout.css": {
   "wide": 0,

@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.392
+
+- **Menos `:has()` en el Resumen (`7 → 2`) y 100 % de los archivos bajo el techo de 800 líneas** (`ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-reading-labels.js`, `centro/hhr-ui-styles.js`, `centro/hhr-ui.js`, `ficha/hhr-ficha-loading-stage.js`, `scripts/code-shape-baseline.json`, `DEC-098`):
+  - **Selectores `:has()` en `hhr-ficha-reading-labels.css` reducidos de `7` a `2`** (`18 → 13` en toda la extensión): reemplaza los 3 `:has()` de «No reanimación» por el atributo explícito `data-hhr-resuscitation-state` (`unchecked`/`checked`/`mixed`, sincronizado en refrescos y en vivo ante eventos `change`, y retirado en **«Eloísa original»**) y elimina los 2 `:has(button:disabled)` redundantes en los formularios plegables de Alertas/Entrega (ya cubiertos por `data-hhr-entry-folded`), fijando el nuevo límite en `scripts/code-shape-baseline.json`.
+  - **Modularización de `centro/hhr-ui.js` (`866 → 356` líneas)**: extrae los tokens de diseño, íconos SVG y hoja Shadow DOM a `centro/hhr-ui-styles.js` (`550` líneas, `0` líneas anchas), eliminando la única excepción `"lines": 867` de `scripts/code-shape-baseline.json` y reduciendo las líneas anchas totales (`113 → 110`).
+  - **Margen limpio bajo 800 líneas en carga y etiquetas**: simplifica bloques repetitivos en `ficha/hhr-ficha-loading-stage.js` (`798 → 721` líneas) y `ficha/hhr-ficha-reading-labels.js` (`798 → 791` líneas) preservando al 100 % su comportamiento y reversibilidad.
+
 ## 0.48.391
 
 - **División del paquete `ficha-view`: pestañas secundarias diferidas bajo demanda (`~151 KB` menos al abrir el Resumen)** (`contratos/center-bundle-contract.js`, `ficha/hhr-native-ficha-presentation.js`, `contenido/content-prescription-print.js`, `DEC-097`):

@@ -73,23 +73,22 @@
     const read = readStamp(text);
     return read && dayWord(read.date, now) + ' · ' + read.time + ' · ' + read.author;
   }
-  // «Enfermera(o) Ana  Rojas Soto» reads «Enfermera(o) Ana Rojas». Nothing when it is already that short.
-  function shortAuthor(text) {
+  // «Enfermera(o) Ana  Rojas Soto» reads «Enfermera(o) Ana Rojas» (keepRole=true) or «Ana Rojas» (keepRole=false).
+  function shortenPerson(text, keepRole) {
     const raw = text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''), title = role.exec(raw)?.[0] || '';
     const name = raw.slice(title.length);
     if (!name.trim() || /[\d:,;·]/.test(name)) return null;
-    const brief = (title.trim() + ' ' + shortName(name)).trim();
+    const brief = ((keepRole ? title.trim() + ' ' : '') + shortName(name)).trim();
     return brief === raw.trim().replace(/\s+/g, ' ') ? null : brief;
   }
-
-  // «Enfermera(o) Ana  Rojas Soto» reads «Ana Rojas».
-  function personOnly(text) {
-    const raw = text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''), title = role.exec(raw)?.[0] || '';
-    const name = raw.slice(title.length);
-    if (!name.trim() || /[\d:,;·]/.test(name)) return null;
-    const brief = shortName(name).trim();
-    return brief === raw.trim().replace(/\s+/g, ' ') ? null : brief;
-  }
+  const shortAuthor = text => shortenPerson(text, true);
+  const personOnly = text => shortenPerson(text, false);
+  const resuscitationState = box => {
+    if (!box) return 'unchecked';
+    if (box.indeterminate || box.getAttribute('aria-checked') === 'mixed' ||
+        box.getAttribute('data-indeterminate') === 'true') return 'mixed';
+    return box.checked ? 'checked' : 'unchecked';
+  };
 
   // Hidden inside the summary. A menu or a window of Eloísa hides the whole page from a screen reader
   // while it is open: that is not a reason to give the summary behind it another shape.
@@ -345,16 +344,26 @@
     };
     // Its marks on Eloísa's nodes, given back as Eloísa had them when a pass no longer gives them (ficha/hhr-ficha-marks.js).
     const marks = globalThis.HhrFichaMarks.owner('reading-labels');
+    const resuscitationMarks = globalThis.HhrFichaMarks.owner('resuscitation-state');
     let openedAt = performance.now(), seenFields = new WeakSet();
-    function visitsChanged(event) {
+    function togglesChanged(event) {
       const toggle = event.target;
-      if (!toggle.matches(visitSelector)) return;
+      if (toggle.matches?.('[data-hhr-resuscitation-toggle] input[type="checkbox"]')) {
+        const host = toggle.closest('[data-hhr-resuscitation-toggle]');
+        if (host) {
+          resuscitationMarks.begin();
+          resuscitationMarks.set(host, 'data-hhr-resuscitation-state', resuscitationState(toggle));
+          resuscitationMarks.end();
+        }
+        return;
+      }
+      if (!toggle.matches?.(visitSelector)) return;
       refresh(watchedMain, episode);
       if (toggle.checked) toggle.form?.querySelector('[aria-label="Observación de visita"]:enabled')?.focus({preventScroll:true});
     }
     const sectionWatches = new Map();
     const clearSectionWatches = () => { for (const stop of sectionWatches.values()) stop(); sectionWatches.clear(); };
-    const isOwnEntryRecord = record => (record.type === 'attributes' ? /^data-hhr-entry-/.test(record.attributeName || '')
+    const isOwnEntryRecord = record => (record.type === 'attributes' ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(record.attributeName || '')
       : record.type === 'childList' && (record.addedNodes.length + record.removedNodes.length) > 0 &&
         [...record.addedNodes, ...record.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
     const onSectionMutation = records => {
@@ -367,6 +376,7 @@
       const nextEditors = new Map();
       let nextFold = null;
       marks.begin();
+      resuscitationMarks.begin();
       const source = marks.original, label = marks.set;
       if (!main) {
         for (const button of opened.keys()) if (button.isConnected && !button.disabled && /^leer menos$/i.test(button.textContent.trim())) button.click();
@@ -394,8 +404,10 @@
             label(control, 'data-hhr-reading-toggle', 'alert');
             alertToggles.push(control);
             if (/^gestión de visitas$/i.test(name)) label(control, 'data-hhr-visits-toggle', '');
-            if (/^no reanimación$/i.test(name) && control.querySelectorAll('input[type="checkbox"]').length === 1) {
+            const boxes = control.querySelectorAll('input[type="checkbox"]');
+            if (/^no reanimación$/i.test(name) && boxes.length === 1) {
               label(control, 'data-hhr-resuscitation-toggle', '');
+              resuscitationMarks.set(control, 'data-hhr-resuscitation-state', resuscitationState(boxes[0]));
             }
           }
         }
@@ -531,29 +543,18 @@
           if (validate?.getClientRects().length) label(line, 'data-hhr-validator-adjacent', '');
         }
         // Structural marks replacing hot table/form/button :has() selectors in hhr-ficha-themes.css.
-        for (const selectInput of main.querySelectorAll('td .MuiInputBase-root .MuiSelect-select')) {
-          const root = selectInput.closest('.MuiInputBase-root');
-          if (root) label(root, 'data-hhr-select-input', '');
-        }
-        for (const combo of main.querySelectorAll('td .MuiInputBase-root [role="combobox"]')) {
-          const root = combo.closest('.MuiInputBase-root');
-          if (root) label(root, 'data-hhr-combo-input', '');
-        }
-        for (const icon of main.querySelectorAll('td button > svg[data-testid="SpeakerNotesIcon"]')) {
-          if (icon.parentElement) label(icon.parentElement, 'data-hhr-note-icon-btn', '');
-        }
-        for (const cell of main.querySelectorAll('#invasiveDeviceEntrySection td')) {
-          if (cell.childElementCount === 1 && cell.firstElementChild.matches('.MuiTypography-caption')) {
-            label(cell, 'data-hhr-caption-cell', '');
-          }
-        }
-        for (const ctrl of main.querySelectorAll('.MuiFormControl-root')) {
-          if (!ctrl.closest('dialog,[role=dialog]') && ctrl.querySelector(':scope > .MuiInputLabel-root')) {
-            label(ctrl, 'data-hhr-daily-field', '');
-          }
-        }
-        for (const btn of main.querySelectorAll('.MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined), .MuiGrid-item form .MuiButton-root')) {
-          if (!btn.closest('dialog,[role=dialog]') && !btn.querySelector('svg')) label(btn, 'data-hhr-text-button', '');
+        for (const [sel, attr, pick] of [
+          ['td .MuiInputBase-root .MuiSelect-select', 'data-hhr-select-input', el => el.closest('.MuiInputBase-root')],
+          ['td .MuiInputBase-root [role="combobox"]', 'data-hhr-combo-input', el => el.closest('.MuiInputBase-root')],
+          ['td button > svg[data-testid="SpeakerNotesIcon"]', 'data-hhr-note-icon-btn', el => el.parentElement],
+          ['#invasiveDeviceEntrySection td', 'data-hhr-caption-cell',
+            el => (el.childElementCount === 1 && el.firstElementChild.matches('.MuiTypography-caption') ? el : null)],
+          ['.MuiFormControl-root', 'data-hhr-daily-field',
+            el => (!el.closest('dialog,[role=dialog]') && el.querySelector(':scope > .MuiInputLabel-root') ? el : null)],
+          ['.MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined), .MuiGrid-item form .MuiButton-root',
+            'data-hhr-text-button', el => (!el.closest('dialog,[role=dialog]') && !el.querySelector('svg') ? el : null)],
+        ]) {
+          for (const node of main.querySelectorAll(sel)) { const target = pick(node); if (target) label(target, attr, ''); }
         }
         // An alert and an observation of the handoff are one row of Eloísa (read on saved pages 29-11-2026): who wrote it
         // and the message, then how long ago and the archive action. Both read as one row (owner, 29-11-2026).
@@ -644,25 +645,16 @@
           if (!nativeEvoHead) {
             nativeEvoHead = document.createElement('div');
             nativeEvoHead.setAttribute('data-hhr-evo-native-head', '');
-            const dayEl = document.createElement('h3');
-            dayEl.className = 'hhr-evo-day';
-            const headEl = document.createElement('header');
-            headEl.append(document.createElement('strong'), document.createElement('span'));
-            nativeEvoHead.append(dayEl, headEl);
+            nativeEvoHead.innerHTML = '<h3 class="hhr-evo-day"></h3><header><strong></strong><span></span></header>';
           }
-          const exactDate = noteStamp.date.replace(/\//g, '-');
-          const relDay = dayWord(exactDate);
+          const exactDate = noteStamp.date.replace(/\//g, '-'), relDay = dayWord(exactDate);
           const dayHeading = relDay === 'hoy' ? 'Hoy · ' + exactDate : relDay === 'ayer' ? 'Ayer · ' + exactDate : exactDate;
           const nursing = /^valoraci[oó]n$/i.test(titleText) || Boolean(globalThis.HhrEloisaMap?.isNursingFicha?.(location));
-          const roleText = evoRoleLabel(noteStamp.role, nursing);
-          const metaText = [noteStamp.time, noteStamp.author].filter(Boolean).join(' · ');
-          const dayEl = nativeEvoHead.firstElementChild;
-          const headEl = nativeEvoHead.lastElementChild;
-          const roleEl = headEl.firstElementChild;
-          const whenEl = headEl.lastElementChild;
-          if (dayEl.textContent !== dayHeading) dayEl.textContent = dayHeading;
-          if (roleEl.textContent !== roleText) roleEl.textContent = roleText;
-          if (whenEl.textContent !== metaText) whenEl.textContent = metaText;
+          const [dayEl, headEl] = nativeEvoHead.children, [roleEl, whenEl] = headEl.children;
+          const setText = (el, val) => { if (el.textContent !== val) el.textContent = val; };
+          setText(dayEl, dayHeading);
+          setText(roleEl, evoRoleLabel(noteStamp.role, nursing));
+          setText(whenEl, [noteStamp.time, noteStamp.author].filter(Boolean).join(' · '));
           const fullStamp = exactDate + ' ' + noteStamp.time;
           if (whenEl.title !== fullStamp) whenEl.title = fullStamp;
           if (nativeEvoHead.nextElementSibling !== noteContent) noteContent.before(nativeEvoHead);
@@ -743,6 +735,7 @@
         }
       }
       marks.end();
+      resuscitationMarks.end();
       if (!main) clearNativeEvoHead();
       if (fold && fold.stack !== nextFold?.stack) { fold.clear(); fold = null; }
       if (nextFold) { fold ||= createFold(nextFold.stack); fold.refresh(nextFold.sentence); }
@@ -775,9 +768,9 @@
       }
       episode = encounter;
       if (watchedMain !== main) {
-        watchedMain?.removeEventListener('change', visitsChanged);
+        watchedMain?.removeEventListener('change', togglesChanged);
         watchedMain = main;
-        main?.addEventListener('change', visitsChanged);
+        main?.addEventListener('change', togglesChanged);
       }
       // Rayen can add feedback or mark an existing control invalid without replacing it; reuse live watches across refreshes.
       const nextSections = new Set();
