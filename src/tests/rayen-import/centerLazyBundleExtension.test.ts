@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/center-bundle-contract.js';
+import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
 import '../../../extension/centro/hhr-center-primitives.js';
 import '../../../extension/centro/hhr-operations-bar-runtime.js';

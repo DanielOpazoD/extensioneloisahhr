@@ -787,3 +787,48 @@ it('cachea el día de Pacific/Easter por minuto y reutiliza observadores de secc
   }
 });
 
+it('expone data-hhr-resuscitation-state sin :has() en refresco, cambio en vivo y limpieza total (DEC-098)', () => {
+  const main = document.createElement('main');
+  main.innerHTML =
+    '<section id="alertEntrySection"><form>' +
+    '<label><input type="checkbox"><span>No reanimación</span></label>' +
+    '</form></section>';
+  document.body.append(main);
+  const labelEl = main.querySelector('label');
+  const box = main.querySelector('input');
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main, 'ep-98');
+    expect(labelEl.getAttribute('data-hhr-resuscitation-state')).toBe('unchecked');
+
+    // Cambio en vivo dispara sincronización inmediata sin esperar un refresh completo.
+    box.checked = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(labelEl.getAttribute('data-hhr-resuscitation-state')).toBe('checked');
+
+    // Estado indeterminado (indeterminate / aria-checked="mixed" / data-indeterminate="true").
+    box.checked = false;
+    box.indeterminate = true;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(labelEl.getAttribute('data-hhr-resuscitation-state')).toBe('mixed');
+
+    box.indeterminate = false;
+    box.setAttribute('aria-checked', 'mixed');
+    labels.refresh(main, 'ep-98');
+    expect(labelEl.getAttribute('data-hhr-resuscitation-state')).toBe('mixed');
+
+    box.removeAttribute('aria-checked');
+    box.setAttribute('data-indeterminate', 'true');
+    labels.refresh(main, 'ep-98');
+    expect(labelEl.getAttribute('data-hhr-resuscitation-state')).toBe('mixed');
+
+    // Al volver a Eloísa original (clear) se retira por completo el atributo.
+    labels.clear();
+    expect(labelEl.hasAttribute('data-hhr-resuscitation-toggle')).toBe(false);
+    expect(labelEl.hasAttribute('data-hhr-resuscitation-state')).toBe(false);
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});
+

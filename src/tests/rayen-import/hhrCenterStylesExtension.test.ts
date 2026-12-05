@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import '../../../extension/centro/hhr-center-styles.js';
+import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
 
 describe('Centro HHR style owner', () => {
@@ -39,10 +40,27 @@ describe('Centro HHR style owner', () => {
     expect(zIndex).toBeGreaterThan(1100);
     expect(zIndex).toBeLessThan(1200);
   });
+
+  it('re-exports tokens, icons, tokenRule and barCss cleanly from centro/hhr-ui-styles.js (DEC-098)', () => {
+    expect(Object.isFrozen(globalThis.HhrUiStyles)).toBe(true);
+    expect(globalThis.HhrUI.tokens).toBe(globalThis.HhrUiStyles.tokens);
+    expect(globalThis.HhrUI.icons).toBe(globalThis.HhrUiStyles.icons);
+    expect(globalThis.HhrUI.tokenRule).toBe(globalThis.HhrUiStyles.tokenRule);
+    expect(globalThis.HhrUI.barCss).toBe(globalThis.HhrUiStyles.barCss);
+  });
 });
 
 declare global {
+  var HhrUiStyles: {
+    tokens: Record<string, string>;
+    icons: Record<string, string>;
+    tokenRule: (selector: string) => string;
+    barCss: string;
+  };
   var HhrUI: {
+    tokens: Record<string, string>;
+    icons: Record<string, string>;
+    tokenRule: (selector: string) => string;
     barCss: string;
   };
   var HhrCenterStyles: {

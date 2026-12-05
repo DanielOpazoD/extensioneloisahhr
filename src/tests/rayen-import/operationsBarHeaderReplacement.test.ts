@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/salud/hhr-connection-labels.js';
 import '../../../extension/salud/hhr-connection-presentation.js';
+import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
 import '../../../extension/centro/hhr-operations-bar-runtime.js';
 
