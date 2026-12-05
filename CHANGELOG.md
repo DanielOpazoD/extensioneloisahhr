@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.395
+
+- **Poda de CSS ansioso en `manifest.json` (`-78,1 KB` / `-54,9 %` en cada ruta de Ficha Médico)** (`extension/manifest.json`, `contratos/center-bundle-contract.js`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-controls.css`, `listas/hhr-worklist-boot.css`, `listas/hhr-nursing-worklist.css`, `DEC-101`):
+  - **CSS de ficha diferido al paquete `ficha-view`**: extrae el cromo compartido transversal (`#menu-appbar`, `[data-hhr-ops-header]`, foco `.MuiOutlinedInput-root` y `.hhr-favorite-links`) a `ficha/hhr-ficha-chrome.css` (`7,1 KB`, `0` `!important`, `0` `:has()`) y mueve `ficha/hhr-ficha-themes.css` (`40,7 KB`) + `ficha/hhr-ficha-controls.css` (`13,2 KB`) al inicio de `bundles['ficha-view'].css` (`15 → 17` hojas), preservando exactamente la cascada y los estilos de Ejecución de cuidados y listas.
+  - **CSS de presentación de listas diferido al paquete `worklist`**: separa el arranque mínimo de listas (`7,0 KB`, `0` `!important`, `0` líneas anchas: tabla compacta de carga, separadores de sector e ícono Rongorongo, intactos también en **«Eloísa original»**) en `listas/hhr-worklist-boot.css` (`MAIN document_start`) y difiere `listas/hhr-nursing-worklist.css` (`25,4 KB` de panel lateral, mascota Moa, clima, efemérides, tooltip de novedad y diálogos CUDYR) a `bundles.worklist.css`, bajando la línea base de `listas/hhr-nursing-worklist.css` (`!important` `20 → 16`, líneas anchas `2 → 1`).
+
 ## 0.48.394
 
 - **Respaldo estructural ante rotación de IDs Webpack de Eloísa y captura 0-PHI de `buildId`** (`listas/hhr-continuous-worklist-main.js`, `listas/hhr-nursing-worklist.js`, `ficha/hhr-medication-units-main.js`, `DEC-100`):
