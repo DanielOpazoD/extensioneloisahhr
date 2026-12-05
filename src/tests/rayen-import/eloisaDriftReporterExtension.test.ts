@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/contratos/center-bundle-contract.js';
@@ -8,7 +9,10 @@ import '../../../extension/estado/eloisa-drift-skeleton.js';
 import '../../../extension/estado/eloisa-drift-reporter.js';
 import {
   buildDiagnosticPrompt,
+  buildRfc2822Message,
   createDriftWebhookHandler,
+  sendViaGmailApi,
+  sendViaGmailSmtp,
   validateDriftPayload,
 } from '../../../scripts/eloisa-drift-webhook-template.mjs';
 
@@ -347,5 +351,121 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
     expect(dupRes.status).toBe(200);
     expect(await dupRes.json()).toMatchObject({ ok: true, status: 'already_notified' });
     expect(fetchCalls).toHaveLength(3);
+  });
+
+  it('supports Google Workspace / Gmail self-send via SMTPS and Gmail API OAuth2 without external deps (DEC-104)', async () => {
+    // RFC-2822 header injection protection and UTF-8 subject encoding.
+    expect(() =>
+      buildRfc2822Message({ from: 'bad\r\nBcc:evil@x.test', to: 'user@example.invalid', subject: 'Hi', text: 'Body' })
+    ).toThrow(/invalid_from_address/);
+    const mime = buildRfc2822Message({
+      from: 'admin@hospital.invalid',
+      to: 'admin@hospital.invalid',
+      subject: 'Diagnóstico Eloísa',
+      text: 'Sin datos clínicos.',
+    });
+    expect(mime).toContain('From: admin@hospital.invalid\r\nTo: admin@hospital.invalid\r\n');
+    expect(mime).toContain('Subject: =?UTF-8?B?');
+    expect(mime).toContain('Content-Transfer-Encoding: base64');
+
+    // Interactive mock TLS socket driving a full Gmail SMTPS self-send handshake.
+    const createMockSmtpConnect = (rejectAuth = false) => {
+      const written: string[] = [];
+      const connect = vi.fn(async () => {
+        const sock = new EventEmitter() as EventEmitter & {
+          write: (chunk: string) => void;
+          end: () => void;
+          destroy: () => void;
+        };
+        let step = 0;
+        const reply = (line: string) => queueMicrotask(() => sock.emit('data', line + '\r\n'));
+        sock.write = (chunk: string) => {
+          written.push(chunk);
+          step += 1;
+          if (step === 1) reply('250-smtp.gmail.com at your service\r\n250 AUTH LOGIN');
+          else if (step === 2) reply('334 VXNlcm5hbWU6');
+          else if (step === 3) reply('334 UGFzc3dvcmQ6');
+          else if (step === 4) reply(rejectAuth ? '535 5.7.8 Bad credentials' : '235 2.7.0 Accepted');
+          else if (step === 5) reply('250 2.1.0 OK');
+          else if (step === 6) reply('250 2.1.5 OK');
+          else if (step === 7) reply('354 Go ahead');
+          else if (step === 8) reply('250 2.0.0 OK queued');
+          else if (step === 9) reply('221 2.0.0 closing');
+        };
+        sock.end = vi.fn();
+        sock.destroy = vi.fn();
+        setTimeout(() => reply('220 smtp.gmail.com ESMTP ready'), 0);
+        return sock;
+      });
+      return { connect, written };
+    };
+
+    const smtpOk = createMockSmtpConnect(false);
+    const handler = createDriftWebhookHandler({
+      env: {
+        DRIFT_WEBHOOK_TOKEN: 'tok-smtp',
+        LLM_PROVIDER: 'openai',
+        LLM_API_KEY: 'sk-test',
+        SMTP_USER: 'admin@hospital.invalid',
+        SMTP_PASS: 'abcd efgh ijkl mnop',
+      },
+      fetchImpl: (async () => new Response(JSON.stringify({
+        choices: [{ message: { content: 'Diagnóstico SMTP OK.' } }],
+      }), { status: 200 })) as unknown as typeof fetch,
+      smtpConnect: smtpOk.connect,
+    });
+
+    const smtpRes = await handler(new Request('https://hook.test/', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer tok-smtp' },
+      body: JSON.stringify({
+        schema: 'hhr-eloisa-drift-v1',
+        phiFree: true,
+        extensionVersion: '0.48.398',
+        eloisaBuildId: 'build-104',
+        failureCode: 'webpack_drift',
+        target: 'worklist-medical',
+        routePattern: '/dashboard/encounter-list',
+        skeleton: '<main></main>',
+      }),
+    }));
+    expect(smtpRes.status).toBe(200);
+    // Defaults to sending from SMTP_USER to itself when ALERT_EMAIL_TO is omitted.
+    expect(smtpOk.written).toContain('MAIL FROM:<admin@hospital.invalid>\r\n');
+    expect(smtpOk.written).toContain('RCPT TO:<admin@hospital.invalid>\r\n');
+
+    const smtpFail = createMockSmtpConnect(true);
+    await expect(
+      sendViaGmailSmtp(
+        { from: 'admin@hospital.invalid', to: 'admin@hospital.invalid', subject: 'Test', text: 'Hola', user: 'admin@hospital.invalid', pass: 'wrong' },
+        smtpFail.connect
+      )
+    ).rejects.toThrow(/smtp_unexpected_535/);
+
+    // Gmail API OAuth2 self-send transport.
+    const oauthCalls: string[] = [];
+    const gmailRes = await sendViaGmailApi(
+      {
+        from: 'admin@hospital.invalid',
+        to: 'admin@hospital.invalid',
+        subject: 'Deriva Eloísa',
+        text: 'Diagnóstico OAuth2.',
+        clientId: 'cid',
+        clientSecret: 'csec',
+        refreshToken: 'rtok',
+      },
+      (async (url: string) => {
+        oauthCalls.push(url);
+        if (url.includes('oauth2.googleapis.com')) {
+          return new Response(JSON.stringify({ access_token: 'ya29.test-token' }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ id: 'msg-1' }), { status: 200 });
+      }) as unknown as typeof fetch
+    );
+    expect(gmailRes).toEqual({ delivered: true, transport: 'gmail_api' });
+    expect(oauthCalls).toEqual([
+      'https://oauth2.googleapis.com/token',
+      'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+    ]);
   });
 });
