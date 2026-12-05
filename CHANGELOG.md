@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.397
+
+- **Reporte estructural 0-PHI de deriva de Eloísa (cero ejecución remota en vivo) y plantilla serverless de diagnóstico IA + alerta por correo** (`estado/eloisa-drift-skeleton.js`, `estado/eloisa-drift-reporter.js`, `estado/extension-diagnostic-snapshot.js`, `contratos/message-contract.js`, `salud/worker-routes.js`, `background.js`, `contenido/content-fichamedico.js`, `contenido/content-prescription-print.js`, `scripts/eloisa-drift-webhook-template.mjs`, `docs/alerta-deriva-eloisa.md`, `DEC-103`):
+  - **Esqueleto DOM estrictamente 0-PHI**: ante `hhr-eloisa-drift` (respaldos/deriva Webpack) o `hhr-view-unrecognized`, `HhrEloisaDriftSkeleton` captura únicamente estructura HTML por lista blanca cerrada (etiquetas, clases `Mui*`/`hhr-*`, IDs de vocabulario de desarrollador, `data-testid` de íconos y estados ARIA cerrados; cero texto clínico, valores de formulario, RUNs, correos ni IDs de episodio) y envía `RAYEN_ELOISA_DRIFT_REPORT` al service worker.
+  - **Reporte opt-in, deduplicado y sin ejecución remota**: `HhrEloisaDriftReporter` revalida el esquema `hhr-eloisa-drift-v1` y rechaza cualquier patrón de PHI al entrar al worker, guarda siempre el último reporte 0-PHI localmente (resumido en **Copiar diagnóstico técnico**) y solo si se habilita explícitamente un webhook HTTPS en `chrome.storage.local` envía un `POST` unidireccional deduplicado por `eloisaBuildId|failureCode|target|routePattern`, ignorando por completo la respuesta.
+  - **Plantilla serverless lista para desplegar + guía en español**: `scripts/eloisa-drift-webhook-template.mjs` (Netlify Functions / Cloudflare Workers, cero dependencias) valida token Bearer en tiempo constante y 0-PHI, deduplica por huella, consulta a Anthropic/OpenAI/Gemini junto a `eloisa-map.js` y envía por correo (Resend) el diagnóstico de causa raíz y una propuesta de parche para revisión humana en PR (`docs/alerta-deriva-eloisa.md`).
+
 ## 0.48.396
 
 - **Cobertura unitaria directa de 5 runtimes críticos (`+30` pruebas deterministas 0-PHI)** (`salud/relay-reinjection-runtime.js`, `salud/worker-routes.js`, `syslab/offscreen-coordinator.js`, `centro/prescription-pdf.js`, `documentos/audit-documents-runtime.js`, `DEC-102`):

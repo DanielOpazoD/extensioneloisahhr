@@ -50,6 +50,10 @@
         (message, sender) => ctx.handleReportDegradation(message, sender),
         'No se pudo registrar el evento de degradación.'
       ),
+      [M.ELOISA_DRIFT_REPORT]: runtimeRoute(
+        (message, sender) => ctx.handleEloisaDriftReport(message, sender),
+        'No se pudo registrar el reporte estructural de Eloísa.'
+      ),
       [M.CONNECTION_REPAIR_REQUEST]: runtimeRoute(
         hb.pushAfter(() => ctx.connectionRepairRuntime.repair(), 'connection-repair', result => result?.report),
         'No se pudo preparar una conexión limpia con Eloísa.'

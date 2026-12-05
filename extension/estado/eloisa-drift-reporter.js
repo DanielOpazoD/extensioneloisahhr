@@ -1,0 +1,258 @@
+/**
+ * Strictly 0-PHI, opt-in, fail-closed Eloísa drift reporter for the MV3 service worker (DEC-103).
+ *
+ * Guarantees:
+ * - ZERO remote code execution: the remote webhook is strictly one-way (response body is ignored).
+ * - Strictly 0-PHI: re-validates schema, allowlists, and RUN/email/digit guards on worker ingress.
+ * - Opt-in by default: sends ZERO outbound requests unless explicitly enabled with an HTTPS webhook URL.
+ * - Deduplicated across reloads/tabs/worker restarts by `eloisaBuildId|failureCode|target|routePattern`.
+ * - Always stores the latest sanitized 0-PHI report locally for inspection via popup diagnostics.
+ */
+(function (root) {
+  'use strict';
+  if (root.HhrEloisaDriftReporter) return;
+
+  const SCHEMA = 'hhr-eloisa-drift-v1';
+  const CONFIG_STORAGE_KEY = 'hhrEloisaDriftAlertConfigV1';
+  const SENT_STORAGE_KEY = 'hhrEloisaDriftSentV1';
+  const LAST_REPORT_STORAGE_KEY = 'hhrEloisaDriftLastReportV1';
+  const MAX_SENT_ENTRIES = 50;
+  const MAX_SKELETON_CHARS = 6000;
+  const SEND_TIMEOUT_MS = 8000;
+
+  const ALLOWED_CODES = new Set([
+    'webpack_drift',
+    'view_unrecognized',
+    'worklist_jsx_fallback',
+    'worklist_sorted_fallback',
+    'worklist_nursing_fallback',
+    'medication_units_fallback',
+  ]);
+  const SAFE_TOKEN_RE = /^[a-z0-9._:-]{1,64}$/i;
+  const SAFE_ROUTE_RE = /^\/(?:[a-z0-9:_-]{1,40}(?:\/[a-z0-9:_-]{1,40}){0,7})?$/i;
+  const SAFE_VIEWPORT_RE = /^(?:unknown|\d{2,5}x\d{2,5})$/;
+  const SAFE_VERSION_RE = /^(?:unknown|\d+\.\d+\.\d+)$/;
+  const RUN_RE = /\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b/;
+  const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  const LONG_DIGITS_RE = /\d{7,}/;
+
+  const containsPotentialPhi = value => {
+    const text = String(value || '');
+    return Boolean(text) && (RUN_RE.test(text) || EMAIL_RE.test(text) || LONG_DIGITS_RE.test(text));
+  };
+
+  const isValidWebhookUrl = raw => {
+    if (typeof raw !== 'string' || !raw.trim() || raw.length > 512) return false;
+    try {
+      const parsed = new URL(raw.trim());
+      if (parsed.protocol !== 'https:') return false;
+      if (parsed.username || parsed.password) return false;
+      return Boolean(parsed.hostname);
+    } catch {
+      return false;
+    }
+  };
+
+  const safeStringArray = (list, limit) => {
+    if (!Array.isArray(list)) return Object.freeze([]);
+    const out = [];
+    for (const item of list) {
+      if (out.length >= limit) break;
+      const token = String(item || '').trim();
+      if (token && SAFE_TOKEN_RE.test(token) && !containsPotentialPhi(token)) out.push(token);
+    }
+    return Object.freeze(out);
+  };
+
+  const sanitizeReport = (raw, { extensionVersion = 'unknown', now = Date.now } = {}) => {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.schema !== SCHEMA || raw.phiFree !== true) return null;
+    const failureCode = String(raw.failureCode || '').trim().toLowerCase();
+    if (!ALLOWED_CODES.has(failureCode)) return null;
+
+    const target = String(raw.target || 'unknown').trim().toLowerCase();
+    if (!SAFE_TOKEN_RE.test(target) || containsPotentialPhi(target)) return null;
+
+    const eloisaBuildId = String(raw.eloisaBuildId || 'unknown').trim();
+    if (!SAFE_TOKEN_RE.test(eloisaBuildId) || containsPotentialPhi(eloisaBuildId)) return null;
+
+    const routePattern = String(raw.routePattern || '/').trim();
+    if (!SAFE_ROUTE_RE.test(routePattern) || containsPotentialPhi(routePattern)) return null;
+
+    const viewport = String(raw.viewport || 'unknown').trim();
+    const safeViewport = SAFE_VIEWPORT_RE.test(viewport) ? viewport : 'unknown';
+
+    const versionRaw = String(extensionVersion || raw.extensionVersion || 'unknown').trim();
+    const safeVersion = SAFE_VERSION_RE.test(versionRaw) ? versionRaw : 'unknown';
+
+    const skeleton = typeof raw.skeleton === 'string' ? raw.skeleton.slice(0, MAX_SKELETON_CHARS) : '';
+    if (containsPotentialPhi(skeleton)) return null;
+
+    const sig = raw.domSignals && typeof raw.domSignals === 'object' ? raw.domSignals : {};
+    const domSignals = Object.freeze({
+      hasAppBar: sig.hasAppBar === true,
+      hasMain: sig.hasMain === true,
+      hasTablist: sig.hasTablist === true,
+      hasSearchInput: sig.hasSearchInput === true,
+      hasTable: sig.hasTable === true,
+      tabIds: safeStringArray(sig.tabIds, 12),
+      sectionIds: safeStringArray(sig.sectionIds, 24),
+    });
+
+    const sanitized = Object.freeze({
+      schema: SCHEMA,
+      phiFree: true,
+      capturedAt: new Date(now()).toISOString(),
+      extensionVersion: safeVersion,
+      eloisaBuildId,
+      failureCode,
+      target,
+      routePattern,
+      viewport: safeViewport,
+      domSignals,
+      skeleton,
+    });
+    return containsPotentialPhi(JSON.stringify(sanitized)) ? null : sanitized;
+  };
+
+  const fingerprintOf = report =>
+    `${report.eloisaBuildId}|${report.failureCode}|${report.target}|${report.routePattern}`;
+
+  const create = ({
+    chromeApi = root.chrome,
+    fetchImpl = (...args) => root.fetch(...args),
+    onDegradation,
+    now = Date.now,
+    timeoutMs = SEND_TIMEOUT_MS,
+  } = {}) => {
+    let lastSummary = null;
+    const inFlight = new Set();
+
+    const isAllowedSender = sender => {
+      if (!sender || sender.id !== chromeApi?.runtime?.id) return false;
+      const url = String(sender.url || sender.tab?.url || '');
+      return Boolean(root.HhrCenterBundleContract?.isAllowedSenderUrl?.(url));
+    };
+
+    const readStorage = async key => {
+      const local = chromeApi?.storage?.local;
+      if (!local || typeof local.get !== 'function') return undefined;
+      try {
+        const result = await local.get(key);
+        return result?.[key];
+      } catch {
+        return undefined;
+      }
+    };
+
+    const writeStorage = async entries => {
+      const local = chromeApi?.storage?.local;
+      if (!local || typeof local.set !== 'function') return;
+      try { await local.set(entries); } catch {}
+    };
+
+    const readConfig = async () => {
+      const stored = await readStorage(CONFIG_STORAGE_KEY);
+      if (!stored || typeof stored !== 'object' || stored.enabled !== true) {
+        return { enabled: false, webhookUrl: '', token: '' };
+      }
+      const webhookUrl = typeof stored.webhookUrl === 'string' ? stored.webhookUrl.trim() : '';
+      if (!isValidWebhookUrl(webhookUrl)) return { enabled: false, webhookUrl: '', token: '' };
+      const token = typeof stored.token === 'string' ? stored.token.trim().slice(0, 256) : '';
+      return { enabled: true, webhookUrl, token };
+    };
+
+    const postOneWay = async (config, report, fingerprint) => {
+      const headers = { 'Content-Type': 'application/json' };
+      if (config.token) headers.Authorization = `Bearer ${config.token}`;
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        const response = await fetchImpl(config.webhookUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ ...report, fingerprint }),
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          cache: 'no-store',
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        // Strictly one-way: NEVER read, parse, or execute response body.
+        return { sent: Boolean(response?.ok), status: Number(response?.status) || 0 };
+      } catch {
+        return { sent: false, status: 0 };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    const handleReport = async (message, sender) => {
+      if (!isAllowedSender(sender)) return { ok: false, recorded: false, reason: 'unauthorized_sender' };
+      const version = String(chromeApi?.runtime?.getManifest?.()?.version || 'unknown');
+      const report = sanitizeReport(message?.report, { extensionVersion: version, now });
+      if (!report) return { ok: false, recorded: false, reason: 'invalid_or_unsafe_payload' };
+
+      const fingerprint = fingerprintOf(report);
+      lastSummary = Object.freeze({
+        eloisaBuildId: report.eloisaBuildId,
+        failureCode: report.failureCode,
+        target: report.target,
+        routePattern: report.routePattern,
+        at: report.capturedAt,
+      });
+      try { onDegradation?.(report.failureCode); } catch {}
+      await writeStorage({ [LAST_REPORT_STORAGE_KEY]: report });
+
+      const config = await readConfig();
+      if (!config.enabled) {
+        return { ok: true, recorded: true, sent: false, reason: 'webhook_disabled', fingerprint };
+      }
+
+      const sentMapRaw = await readStorage(SENT_STORAGE_KEY);
+      const sentMap = sentMapRaw && typeof sentMapRaw === 'object' ? { ...sentMapRaw } : {};
+      if (sentMap[fingerprint]?.sent === true || inFlight.has(fingerprint)) {
+        return { ok: true, recorded: true, sent: false, deduplicated: true, fingerprint };
+      }
+
+      inFlight.add(fingerprint);
+      try {
+        const outcome = await postOneWay(config, report, fingerprint);
+        if (outcome.sent) {
+          sentMap[fingerprint] = { at: report.capturedAt, sent: true, status: outcome.status };
+          const keys = Object.keys(sentMap);
+          if (keys.length > MAX_SENT_ENTRIES) {
+            for (const stale of keys.slice(0, keys.length - MAX_SENT_ENTRIES)) delete sentMap[stale];
+          }
+          await writeStorage({ [SENT_STORAGE_KEY]: sentMap });
+        }
+        return {
+          ok: true,
+          recorded: true,
+          sent: outcome.sent,
+          status: outcome.status,
+          fingerprint,
+        };
+      } finally {
+        inFlight.delete(fingerprint);
+      }
+    };
+
+    return Object.freeze({
+      handleReport,
+      getLastSummary: () => lastSummary,
+      readLastReport: () => readStorage(LAST_REPORT_STORAGE_KEY),
+    });
+  };
+
+  root.HhrEloisaDriftReporter = Object.freeze({
+    SCHEMA,
+    CONFIG_STORAGE_KEY,
+    SENT_STORAGE_KEY,
+    LAST_REPORT_STORAGE_KEY,
+    isValidWebhookUrl,
+    containsPotentialPhi,
+    sanitizeReport,
+    fingerprintOf,
+    create,
+  });
+})(typeof self !== 'undefined' ? self : globalThis);

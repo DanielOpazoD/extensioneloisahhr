@@ -51,6 +51,7 @@ const buildMockContext = () => {
     getRuntimeContextForSender: vi.fn(async () => ({ generationId: 'g1' })),
     handleExtensionDiagnostic: vi.fn(async () => ({ ok: true })),
     handleReportDegradation: vi.fn(async () => ({ ok: true, recorded: true })),
+    handleEloisaDriftReport: vi.fn(async () => ({ ok: true, recorded: true, sent: false })),
     connectionRepairRuntime: { repair: vi.fn(async () => ({ ok: true, report: { repaired: true } })) },
     captureGestionCamasSession: vi.fn(async () => ({ ok: true })),
     handleGestionCamasDocumentReady: vi.fn(async () => ({ ok: true })),

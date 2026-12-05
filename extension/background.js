@@ -5,7 +5,7 @@
 importScripts(
   'contratos/message-contract.js', 'contratos/clinical-read-error-contract.js', 'contratos/shared-text-dom.js', 'contratos/eloisa-map.js',
   'contratos/clinical-formatters.js', 'contratos/center-bundle-contract.js', 'estado/build-identity.js',
-  'estado/extension-diagnostic-snapshot.js', 'contratos/hhr-origin-policy.js',
+  'estado/extension-diagnostic-snapshot.js', 'estado/eloisa-drift-reporter.js', 'contratos/hhr-origin-policy.js',
   'exalab/exalab-background.js', 'exalab/exalab-session-transport.js', 'exalab/exalab-auto-runtime.js', 'contratos/eloisa-patient-code-contract.js',
   'centro/prescription-print-runtime.js', 'fichamedico/fichamedico-manual-patient-code-runtime.js', 'clinico/encounter-navigation.js',
   'listas/worklist-return-state.js', 'gestion-camas/worklist-patient-editor.js', 'entrega-enfermeria/nursing-handoff-connection.js',
@@ -299,10 +299,17 @@ const healthHeartbeat = self.HhrHealthHeartbeatRuntime.create({
 healthHeartbeat.start();
 self.HhrHealthTabEventsRuntime.create({ chromeApi: chrome, pushHealth: healthHeartbeat.pushNow }).start();
 const offscreenCoordinator = self.HhrOffscreenCoordinator.create({ chrome });
+let eloisaDriftReporter = null;
 const extensionDiagnosticTracker = self.HhrExtensionDiagnosticSnapshot.createTracker({
   chromeApi: chrome, protocolVersion: EXTENSION_PROTOCOL_VERSION,
   getRuntimeContext, readHealth: () => healthReportCache.read(),
   getOffscreenDiagnostics: () => offscreenCoordinator.getDiagnostics(),
+  getLastDrift: () => eloisaDriftReporter?.getLastSummary?.() || null,
+});
+eloisaDriftReporter = self.HhrEloisaDriftReporter.create({
+  chromeApi: chrome,
+  fetchImpl: (...args) => fetch(...args),
+  onDegradation: code => extensionDiagnosticTracker.recordDegradation(code),
 });
 relayReinjectionRuntime = self.HhrRelayReinjectionRuntime.create({
   chromeApi: chrome, withTimeout, timeoutMs: HEALTH_PROBE_TIMEOUT_MS,
@@ -677,6 +684,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
+  handleEloisaDriftReport: eloisaDriftReporter.handleReport,
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
   nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
   fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
