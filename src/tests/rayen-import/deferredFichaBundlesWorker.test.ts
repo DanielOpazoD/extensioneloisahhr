@@ -64,21 +64,29 @@ describe('deferred Ficha Médico bundles in service worker', () => {
 
     const worklist = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'worklist' }, sender);
     expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 3 });
+    expect(cssCalls[2]).toEqual({
+      target: { tabId: 42, frameIds: [0] },
+      files: ['listas/hhr-nursing-worklist.css'],
+    });
     expect(scriptCalls[4].files).toEqual([
       'listas/hhr-worklist-drawer.js',
       'listas/worklist-return-navigation.js',
       'listas/hhr-native-worklist-presentation.js',
     ]);
 
-    // Concurrent calls for the same tab + route bundle coalesce into a single CSS + JS injection.
+    // Concurrent calls for the same tab + route bundle coalesce into a single CSS + JS injection (DEC-101).
     const [fichaA, fichaB] = await Promise.all([
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
     expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 36 });
     expect(fichaB).toEqual(fichaA);
-    expect(cssCalls).toHaveLength(3);
-    expect((cssCalls[2].files as string[])).toHaveLength(15);
+    expect(cssCalls).toHaveLength(4);
+    expect((cssCalls[3].files as string[])).toHaveLength(17);
+    expect((cssCalls[3].files as string[]).slice(0, 2)).toEqual([
+      'ficha/hhr-ficha-themes.css',
+      'ficha/hhr-ficha-controls.css',
+    ]);
     expect(scriptCalls).toHaveLength(6);
     expect((scriptCalls[5].files as string[]).slice(0, 3)).toEqual([
       'contratos/shared-text-dom.js',
@@ -89,17 +97,17 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     // DEC-097: pestañas secundarias se inyectan bajo demanda con su CSS + JS dedicados.
     const history = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-history' }, sender);
     expect(history).toEqual({ ok: true, bundle: 'ficha-history', count: 1 });
-    expect(cssCalls[3]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-history.css'] });
+    expect(cssCalls[4]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-history.css'] });
     expect(scriptCalls[6].files).toEqual(['ficha/hhr-history-date-navigation.js']);
 
     const carePlan = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-care-plan' }, sender);
     expect(carePlan).toEqual({ ok: true, bundle: 'ficha-care-plan', count: 1 });
-    expect(cssCalls[4]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-care-plan.css'] });
+    expect(cssCalls[5]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-care-plan.css'] });
     expect(scriptCalls[7].files).toEqual(['ficha/hhr-ficha-care-plan.js']);
 
     const discharge = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-discharge' }, sender);
     expect(discharge).toEqual({ ok: true, bundle: 'ficha-discharge', count: 1 });
-    expect(cssCalls[5]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-discharge.css'] });
+    expect(cssCalls[6]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-discharge.css'] });
     expect(scriptCalls[8].files).toEqual(['ficha/hhr-ficha-discharge.js']);
   });
 

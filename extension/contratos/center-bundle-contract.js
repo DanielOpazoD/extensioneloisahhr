@@ -73,6 +73,10 @@
     'listas/hhr-native-worklist-presentation.js',
   ]);
 
+  const worklistCss = Object.freeze([
+    'listas/hhr-nursing-worklist.css',
+  ]);
+
   const fichaViewPrereqs = Object.freeze([
     'contratos/shared-text-dom.js',
     'contratos/clinical-formatters.js',
@@ -119,6 +123,8 @@
   ]);
 
   const fichaViewCss = Object.freeze([
+    'ficha/hhr-ficha-themes.css',
+    'ficha/hhr-ficha-controls.css',
     'ficha/hhr-ficha-patient-switcher.css',
     'ficha/hhr-ficha-patient-bar.css',
     'ficha/hhr-ficha-order-details.css',
@@ -192,7 +198,7 @@
     }),
     worklist: Object.freeze({
       files: worklistFiles,
-      css: emptyCss,
+      css: worklistCss,
       isLoaded: (scope = root) => Boolean(scope && scope.HhrNativeWorklistPresentation),
     }),
     'ficha-view': Object.freeze({

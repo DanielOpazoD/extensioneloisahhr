@@ -1,0 +1,133 @@
+/* Cross-view compact chrome shared across ficha, worklists, Ejecución de cuidados, and Centro HHR Ajustes (DEC-101).
+   Eager on Ficha Médico; ficha-only rules live in ficha/hhr-ficha-themes.css and ficha/hhr-ficha-controls.css
+   inside the deferred ficha-view bundle. */
+@media screen {
+  /* Single clean focus ring on MUI outlined inputs across all compact views (DEC-078). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main .MuiOutlinedInput-root {
+    > :is(input, textarea).MuiOutlinedInput-input:focus-visible { outline:none; }
+    &:not(.Mui-error):focus-within {
+      border-color:var(--hhr-ficha-focus);
+      > .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-focus); border-width:1.5px; }
+    }
+  }
+
+  /* User account trigger pill and #menu-appbar popover across worklists, ficha and Ejecución de cuidados (DEC-075). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+    header.MuiAppBar-root button[aria-controls="menu-appbar"]:not([data-hhr-ops-replaced-account]) {
+      box-sizing:border-box; min-block-size:36px; padding:3px 8px 3px 5px; gap:8px;
+      border:1px solid rgb(255 255 255 / 16%); border-radius:var(--hhr-ficha-radius);
+      background:rgb(255 255 255 / 12%); color:#fff; box-shadow:none; text-transform:none;
+      &:hover { background:rgb(255 255 255 / 20%); box-shadow:none; }
+      &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+      .MuiAvatar-root {
+        margin:0; inline-size:26px; block-size:26px; border-radius:var(--hhr-ficha-button-radius);
+        background:rgb(255 255 255 / 22%); color:#fff;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1 var(--hhr-ficha-sans);
+      }
+      .MuiStack-root { margin:0; gap:0; align-items:flex-start; text-align:start; min-inline-size:0; }
+      .MuiStack-root > .MuiTypography-root:first-child {
+        margin:0; color:#fff; white-space:nowrap;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans);
+      }
+      .MuiStack-root > .MuiTypography-root:last-child:not(:first-child) {
+        margin:0; color:rgb(255 255 255 / 84%); white-space:nowrap;
+        font:400 var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
+      }
+      .MuiButton-endIcon {
+        margin:0 0 0 2px; color:rgb(255 255 255 / 84%);
+        svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+      }
+    }
+
+    #menu-appbar .MuiPopover-paper.MuiMenu-paper {
+      box-sizing:border-box; margin-block-start:6px;
+      min-inline-size:232px; max-inline-size:min(296px, calc(100vw - 24px));
+      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+      background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+      color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); overflow:hidden;
+      > :is(.MuiMenu-list, [role="menu"]) { margin:0; padding:0; }
+      > :is(.MuiMenu-list, [role="menu"]) > .MuiBox-root:first-child {
+        display:flex; flex-direction:column; gap:2px; margin:0;
+        padding:12px var(--hhr-ficha-inset) 10px; background:var(--hhr-ficha-rail);
+        &:focus { outline:none; }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+        > p { margin:0; overflow-wrap:break-word; }
+        > p:first-child {
+          color:var(--hhr-ficha-ink);
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.3 var(--hhr-ficha-sans);
+        }
+        > p:nth-child(2) {
+          color:var(--hhr-ficha-ink-soft);
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+        }
+        > p:nth-child(n+3) {
+          color:var(--hhr-ficha-muted);
+          font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+        }
+      }
+      > :is(.MuiMenu-list, [role="menu"]) > hr.MuiDivider-root {
+        margin:0; border-color:var(--hhr-ficha-line-soft);
+      }
+      > :is(.MuiMenu-list, [role="menu"]) > .MuiBox-root:last-child {
+        display:flex; flex-direction:column; gap:2px; margin:0; padding:6px;
+      }
+      [role="menuitem"] {
+        box-sizing:border-box; display:flex; align-items:center; gap:10px; margin:0;
+        min-block-size:var(--hhr-ficha-form-control); padding:6px 10px;
+        border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
+        font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        > :is(p, .MuiTypography-root) { margin:0; color:inherit; font:inherit; }
+        > svg {
+          flex:none; margin:0; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+          font-size:1rem; color:var(--hhr-ficha-ink-soft);
+        }
+        > svg:is([data-testid="PersonAddRoundedIcon"], [data-testid="LogoutRoundedIcon"]) {
+          background:currentColor; mask:var(--hhr-account-icon) center / contain no-repeat;
+          > * { visibility:hidden; }
+          &[data-testid="PersonAddRoundedIcon"] { --hhr-account-icon:var(--hhr-icon-user-add); }
+          &[data-testid="LogoutRoundedIcon"] { --hhr-account-icon:var(--hhr-icon-logout); }
+          @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
+        }
+        &:hover, &.Mui-focused {
+          background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
+          > svg { color:currentColor; }
+        }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+        &:last-child {
+          color:var(--hhr-ficha-alarm);
+          > svg { color:currentColor; }
+          &:hover, &.Mui-focused {
+            background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent);
+            color:var(--hhr-ficha-alarm);
+          }
+        }
+      }
+    }
+  }
+
+  /* Replace Eloísa's top-right user trigger with our operations bar while keeping React's node intact (DEC-076). */
+  html header.MuiAppBar-root[data-hhr-ops-header],
+  html #menu-app-bar-element.MuiAppBar-root[data-hhr-ops-header] {
+    z-index:1160; overflow:visible;
+    > .MuiToolbar-root { overflow:visible; }
+    [data-hhr-ops-account-slot] {
+      display:flex; flex-direction:row; align-items:center; gap:8px; flex:0 0 auto; overflow:visible;
+    }
+    button[aria-controls="menu-appbar"][data-hhr-ops-replaced-account] { display:none; }
+  }
+}
+
+/* Favorite shortcuts shared between the worklist sidebar drawer and Centro HHR · Ajustes. */
+.hhr-favorite-links {
+  display:flex; flex-wrap:wrap; gap:4px; width:fit-content; max-width:100%; padding:3px 3px 5px;
+  color:#344f4a; font:600 11px/1.3 system-ui,sans-serif;
+}
+.hhr-favorite-links p { flex-basis:100%; margin:0 0 3px; padding-inline:6px; }
+.hhr-favorite-links a {
+  box-sizing:border-box; display:grid; place-items:center; gap:4px; width:56px; min-height:51px;
+  padding:5px 3px; border:1px solid #deebe6; border-radius:8px; background:#f3f8f6;
+  color:inherit; text-decoration:none; font-size:10px;
+}
+.hhr-favorite-links img { display:block; width:20px; height:20px; object-fit:contain; }
+.hhr-favorite-links a:is(:hover,:focus-visible) { background:#e6f3ef; border-color:#9ec9bd; }
+.hhr-favorite-links a:focus-visible { outline:2px solid #247c73; outline-offset:-2px; }

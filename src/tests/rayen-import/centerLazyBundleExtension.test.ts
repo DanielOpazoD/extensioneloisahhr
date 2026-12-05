@@ -96,7 +96,19 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     );
     expect(fichaEntry).toBeDefined();
     const fichaIdle = fichaEntry?.js || [];
-    const fichaIdleCss = fichaEntry?.css || [];
+    const fichaAllEagerCss = (manifest.content_scripts || [])
+      .filter(entry => entry.matches?.includes('https://fichamedico.rayensalud.cl/*'))
+      .flatMap(entry => entry.css || []);
+    expect(fichaAllEagerCss).toEqual([
+      'listas/hhr-worklist-boot.css',
+      'ficha/hhr-ficha-tokens.css',
+      'ficha/hhr-ficha-loading.css',
+      'ficha/hhr-ficha-chrome.css',
+      'ficha/hhr-ficha-views.css',
+      'ficha/hhr-care-execution.css',
+      'ficha/hhr-ficha-notices.css',
+      'ficha/hhr-ficha-reminders.css',
+    ]);
     expect(Object.keys(api.bundles).sort()).toEqual([
       'center', 'checklists', 'ficha-care-plan', 'ficha-discharge', 'ficha-history',
       'ficha-view', 'nursing-handoff', 'templates', 'worklist',
@@ -120,9 +132,15 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       }
       for (const sheet of bundle.css) {
         expect(existsSync(path.resolve('extension', sheet))).toBe(true);
-        expect(fichaIdleCss).not.toContain(sheet);
+        expect(fichaAllEagerCss).not.toContain(sheet);
       }
     }
+    // DEC-101: hojas exclusivas de ficha y presentación de listas salen de manifest.json hacia sus bundles diferidos.
+    expect(api.bundles.worklist.css).toEqual(['listas/hhr-nursing-worklist.css']);
+    expect(api.bundles['ficha-view'].css.slice(0, 2)).toEqual([
+      'ficha/hhr-ficha-themes.css',
+      'ficha/hhr-ficha-controls.css',
+    ]);
     expect(api.bundles.templates.isLoaded({})).toBe(false);
     expect(api.bundles.templates.isLoaded({ HhrNurseTemplatesPicker: {} })).toBe(true);
     expect(api.bundles.checklists.isLoaded({})).toBe(false);

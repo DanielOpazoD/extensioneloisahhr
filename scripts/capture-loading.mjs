@@ -341,7 +341,7 @@ try {
       await wl.goto('https://ficha.example.test' + routePath);
       await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-tokens.css')});
       await wl.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
-      await wl.addStyleTag({content:await assets.source('listas/hhr-nursing-worklist.css')});
+      await wl.addStyleTag({content:await assets.source('listas/hhr-worklist-boot.css').catch(() => assets.source('listas/hhr-nursing-worklist.css'))});
       await wl.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
       await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-themes.js')});
       await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
