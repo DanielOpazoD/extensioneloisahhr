@@ -26,17 +26,9 @@
   const runtimeMessages = globalThis.HhrRayenMessageContract &&
     globalThis.HhrRayenMessageContract.types;
   if (
-    !helper ||
-    !sharedUtils ||
-    !centerBundleContract ||
-    !ui ||
-    !dischargeActionsOwner ||
-    !medicationActionsOwner ||
-    !connectionBadgeOwner ||
-    !centerPrimitivesOwner ||
-    !operationsBarOwner ||
-    !runtimeMessages ||
-    !globalThis.HhrPrescriptionContentRuntime ||
+    !helper || !sharedUtils || !centerBundleContract || !ui || !dischargeActionsOwner ||
+    !medicationActionsOwner || !connectionBadgeOwner || !centerPrimitivesOwner ||
+    !operationsBarOwner || !runtimeMessages || !globalThis.HhrPrescriptionContentRuntime ||
     !globalThis.HhrPrescriptionUiLifecycle
   ) return;
 
@@ -102,23 +94,12 @@
     };
 
     const primitives = centerPrimitivesOwner.create({
-      documentRef: document,
-      windowRef: window,
-      modalId: MODAL_ID,
-      noticeHostId: NOTICE_HOST_ID,
-      normalizedText,
-      closeModal,
-      ensureCenterStyles: ensureCenterStylesReady,
-      clearActiveOperationsModule,
+      documentRef: document, windowRef: window, modalId: MODAL_ID, noticeHostId: NOTICE_HOST_ID,
+      normalizedText, closeModal, ensureCenterStyles: ensureCenterStylesReady, clearActiveOperationsModule,
     });
     const {
-      showPageNotice,
-      requestPageConfirmation,
-      attachPatientListFilter,
-      trapModalFocus,
-      setLiveRegion,
-      setRouteChangeState,
-      createFeedbackModal,
+      showPageNotice, requestPageConfirmation, attachPatientListFilter, trapModalFocus,
+      setLiveRegion, setRouteChangeState, createFeedbackModal,
     } = primitives;
 
     // The compact view reports unrecognized Eloísa views once per patient/view.
@@ -227,20 +208,11 @@
     const getClinicalGuard = modal =>
       clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() };
 
-    const dischargeActionsRuntime = dischargeActionsOwner.create({
-      documentRef: document,
-      windowRef: window,
-      cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
-      normalizedText,
-      resolveEncounterId: value => helper.resolveEncounterId(value),
-      showPageNotice,
-      sendMessage,
-      runtimeMessages,
+    const { ensureCorrectedDischargePrintItems, ensureNursingMedicalEpicrisisPrintItem } = dischargeActionsOwner.create({
+      documentRef: document, windowRef: window, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
+      normalizedText, resolveEncounterId: value => helper.resolveEncounterId(value),
+      showPageNotice, sendMessage, runtimeMessages,
     });
-    const {
-      ensureCorrectedDischargePrintItems,
-      ensureNursingMedicalEpicrisisPrintItem,
-    } = dischargeActionsRuntime;
 
     const { hasVisibleNursingRole } = medicationActionsOwner.create({
       documentRef: document,
@@ -342,6 +314,21 @@
         view: globalThis.HhrRequestForms?.buildPatientView(patient, patient.formattedRun) || null,
       };
     };
+    const TAB_BUNDLES = Object.freeze({
+      'encounter-event-tab-history': 'ficha-history',
+      'encounter-event-tab-care-plan': 'ficha-care-plan',
+      'encounter-event-tab-discharge': 'ficha-discharge',
+    });
+    const tabBundleFor = tab => tab && (TAB_BUNDLES[tab.id] || (tab.textContent?.trim() === 'Historial' ? 'ficha-history' : null));
+    const tabBundlePromises = Object.create(null);
+    const ensureHistoryNavigation = () => {
+      if (!fichaView || fichaView.historyNavigation || !globalThis.HhrHistoryDateNavigation) return fichaView?.historyNavigation || null;
+      return (fichaView.historyNavigation = globalThis.HhrHistoryDateNavigation?.create({
+        onNoveltyUnavailable: () => showPageNotice(
+          'No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }
+        ),
+      }) || null);
+    };
     const initFichaView = () => {
       if (fichaView || !centerBundleContract.getBundle('ficha-view')?.isLoaded(globalThis)) return fichaView;
       fichaView = {
@@ -350,12 +337,9 @@
         patientSwitcher: globalThis.HhrFichaPatientSwitcher?.create({
           readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
         }),
-        historyNavigation: globalThis.HhrHistoryDateNavigation?.create({
-          onNoveltyUnavailable: () => showPageNotice(
-            'No se encontró una publicación médica en el historial cargado.', { title: 'Historial' }
-          ),
-        }),
+        historyNavigation: null,
       };
+      ensureHistoryNavigation();
       globalThis.HhrFichaPatientBar?.useHeader(fetchPatientHeaderView, sendMessage);
       const currentEnc = currentRouteEncounterId();
       if (currentEnc && fichaTheme !== 'off') fichaView.evolutions?.warm?.(currentEnc);
@@ -384,6 +368,15 @@
     const ensureFichaView = () => (fichaView || initFichaView()
       ? Promise.resolve(fichaView)
       : loadDeferredRoute('ficha-view', () => fichaViewPromise, p => { fichaViewPromise = p; }, initFichaView));
+    const ensureTabBundle = name => {
+      const bundle = centerBundleContract.getBundle(name);
+      if (!bundle || !fichaView || (name !== 'ficha-history' && fichaTheme === 'off')) return Promise.resolve(false);
+      if (bundle.isLoaded(globalThis)) { if (name === 'ficha-history') ensureHistoryNavigation(); return Promise.resolve(true); }
+      return loadDeferredRoute(name, () => tabBundlePromises[name], p => { tabBundlePromises[name] = p; }, () => {
+        if (name === 'ficha-history') ensureHistoryNavigation();
+        return bundle.isLoaded(globalThis);
+      });
+    };
     const ensureWorklistBundle = () => {
       if (fichaTheme === 'off') return Promise.resolve(null);
       if (worklistPresentation) return Promise.resolve(worklistPresentation);
@@ -520,8 +513,13 @@
       const encId = helper.resolveEncounterId(window.location.href);
       if (encId && !fichaView) void ensureFichaView();
       if (fichaView) {
+        if (window.location.hash.startsWith('#hhr-ultima-publicacion')) void ensureTabBundle('ficha-history');
+        const activeTab = document.querySelector('[role="tab"][aria-selected="true"][id^="encounter-event-tab-"]') ||
+          [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
+        const tabBundle = tabBundleFor(activeTab);
+        if (tabBundle) void ensureTabBundle(tabBundle);
         if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme);
-        fichaView.historyNavigation?.refresh(encId);
+        (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
         fichaView.evolutions.refresh(encId, fichaTheme, page);
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
@@ -709,20 +707,22 @@
         else void ensureFichaView();
       }
     };
+    const TAB_PRELOAD_EVENTS = ['pointerover', 'pointerdown', 'focusin'];
+    const onTabPreload = event => {
+      if (!active || !uiLifecycle.owns() || !fichaView) return;
+      const bundle = tabBundleFor(event.target?.closest?.('[role="tab"]'));
+      if (bundle) void ensureTabBundle(bundle);
+    };
+    TAB_PRELOAD_EVENTS.forEach(name => document.addEventListener(name, onTabPreload, { capture: true, passive: true }));
     window.addEventListener('message', onWarmupSignal);
     window.addEventListener('popstate', scheduleEnsureButton);
     window.addEventListener('hashchange', scheduleEnsureButton);
     window.addEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton);
-    const onResize = () => {
-      resized = true;
-      scheduleEnsureButton();
-    };
+    const onResize = () => { resized = true; scheduleEnsureButton(); };
     window.addEventListener('resize', onResize);
     window.addEventListener('focus', scheduleEnsureButton);
     window.addEventListener('pageshow', scheduleEnsureButton);
-    const onVisibilityChange = () => {
-      if (!document.hidden) scheduleEnsureButton();
-    };
+    const onVisibilityChange = () => { if (!document.hidden) scheduleEnsureButton(); };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     const dispose = ({ superseded = false } = {}) => {
@@ -739,13 +739,11 @@
         () => lateFrame?.disconnect(), stopDomObserver,
         () => [onWorklistPrint, onWorklistEdit, onWorklistCopyRun]
           .forEach(listener => document.removeEventListener('click', listener, true)),
+        () => TAB_PRELOAD_EVENTS.forEach(name => document.removeEventListener(name, onTabPreload, true)),
         () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
           .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
         () => window.removeEventListener('message', onWarmupSignal),
-        () => {
-          window.removeEventListener('resize', onResize);
-          document.removeEventListener('visibilitychange', onVisibilityChange);
-        },
+        () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(),
         stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },

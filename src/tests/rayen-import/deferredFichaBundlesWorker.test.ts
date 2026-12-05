@@ -75,16 +75,32 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 39 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 36 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(3);
-    expect((cssCalls[2].files as string[])).toHaveLength(18);
+    expect((cssCalls[2].files as string[])).toHaveLength(15);
     expect(scriptCalls).toHaveLength(6);
     expect((scriptCalls[5].files as string[]).slice(0, 3)).toEqual([
       'contratos/shared-text-dom.js',
       'contratos/clinical-formatters.js',
       'ficha/hhr-dom-observer-hub.js',
     ]);
+
+    // DEC-097: pestañas secundarias se inyectan bajo demanda con su CSS + JS dedicados.
+    const history = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-history' }, sender);
+    expect(history).toEqual({ ok: true, bundle: 'ficha-history', count: 1 });
+    expect(cssCalls[3]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-history.css'] });
+    expect(scriptCalls[6].files).toEqual(['ficha/hhr-history-date-navigation.js']);
+
+    const carePlan = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-care-plan' }, sender);
+    expect(carePlan).toEqual({ ok: true, bundle: 'ficha-care-plan', count: 1 });
+    expect(cssCalls[4]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-care-plan.css'] });
+    expect(scriptCalls[7].files).toEqual(['ficha/hhr-ficha-care-plan.js']);
+
+    const discharge = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-discharge' }, sender);
+    expect(discharge).toEqual({ ok: true, bundle: 'ficha-discharge', count: 1 });
+    expect(cssCalls[5]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-discharge.css'] });
+    expect(scriptCalls[8].files).toEqual(['ficha/hhr-ficha-discharge.js']);
   });
 
   it('rejects unknown bundle names and unauthorized origins fail-closed', async () => {
@@ -149,8 +165,8 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(events).toEqual(['css:start', 'js:start']);
     resolveCss();
     const result = await loadPromise;
-    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 39 });
-    expect(scriptFiles[0]).toHaveLength(39);
-    expect(scriptFiles[0][0]).toBe('ficha/hhr-history-date-navigation.js');
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 36 });
+    expect(scriptFiles[0]).toHaveLength(36);
+    expect(scriptFiles[0][0]).toBe('ficha/hhr-ficha-order-details.js');
   });
 });

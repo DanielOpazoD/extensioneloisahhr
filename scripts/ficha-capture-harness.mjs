@@ -38,9 +38,11 @@ export async function fichaAssets(revision) {
     sandbox.self = sandbox;
     sandbox.globalThis = sandbox;
     vm.runInNewContext(contractCode, sandbox);
-    const fichaBundle = sandbox.HhrCenterBundleContract?.bundles?.['ficha-view'];
-    deferredFichaJs = [...(fichaBundle?.files || [])];
-    deferredFichaCss = [...(fichaBundle?.css || [])];
+    const bundles = sandbox.HhrCenterBundleContract?.bundles || {};
+    for (const key of ['ficha-view', 'ficha-history', 'ficha-care-plan', 'ficha-discharge']) {
+      deferredFichaJs.push(...(bundles[key]?.files || []));
+      deferredFichaCss.push(...(bundles[key]?.css || []));
+    }
   } catch {}
   const allCss = [...new Set([...(startEntry?.css || []), ...(entry.css || []), ...deferredFichaCss])];
   const allJs = [...new Set([...(startEntry?.js || []), ...(entry.js || []), ...deferredFichaJs])];
