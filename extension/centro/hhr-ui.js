@@ -73,6 +73,10 @@
     root.addEventListener('focusout', hide);
     root.addEventListener('click', hide, true);
     window.addEventListener('scroll', hide, true);
+    return () => {
+      hide();
+      window.removeEventListener('scroll', hide, true);
+    };
   };
 
   /** Left/Right arrow navigation between the bar's enabled buttons (roving focus). */

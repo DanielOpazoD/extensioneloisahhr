@@ -185,23 +185,46 @@
     };
   };
 
+  const OWNER = 'hhrExamRequestPrintOwner';
+  const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  document.documentElement.dataset[OWNER] = token;
+  let disposed = false, timer = 0, stopObserver = null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const sig = controller ? { signal: controller.signal } : undefined;
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    window.clearTimeout(timer);
+    timer = 0;
+    scheduled = false;
+    controller?.abort();
+    stopObserver?.();
+    stopObserver = null;
+  };
+
   const scheduleControl = () => {
+    if (!owned()) { dispose(); return; }
     if (scheduled) return;
     scheduled = true;
-    window.setTimeout(ensureControl, 80);
+    timer = window.setTimeout(() => { timer = 0; if (owned()) ensureControl(); else dispose(); }, 80);
   };
 
   const start = () => {
+    if (!owned()) return;
     ensureStyles();
     scheduleControl();
     window.__hhrExamRequestPrintObserver?.disconnect();
-    const stop = globalThis.HhrDomObserverHub.watchTree(scheduleControl);
-    window.__hhrExamRequestPrintObserver = { disconnect: stop };
-    window.addEventListener('pagehide', stop, { once: true });
-    window.addEventListener('popstate', scheduleControl);
-    window.addEventListener('hhr:fichamedico-locationchange', scheduleControl);
+    stopObserver = globalThis.HhrDomObserverHub.watchTree(scheduleControl);
+    window.__hhrExamRequestPrintObserver = { disconnect: dispose };
+    window.addEventListener('pagehide', dispose, controller ? { once: true, signal: controller.signal } : { once: true });
+    window.addEventListener('popstate', scheduleControl, sig);
+    window.addEventListener('hhr:fichamedico-locationchange', scheduleControl, sig);
   };
 
+  globalThis.HhrExamRequestPrint = Object.freeze({ dispose });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start, { once: true });
   } else {

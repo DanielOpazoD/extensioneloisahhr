@@ -43,15 +43,24 @@
     }
     // Old visits and drafts go, and each list keeps its newest entries only.
     function prune(entry, at) {
-      const keep = (map, age, max) => Object.fromEntries(Object.entries(map || {}).filter(([, value]) => at - value.at < age)
-        .sort((a, b) => b[1].at - a[1].at).slice(0, max));
+      let removed = false;
+      const keep = (map, age, max) => {
+        const list = Object.entries(map || {});
+        const kept = list.filter(([, value]) => at - value.at < age)
+          .sort((a, b) => b[1].at - a[1].at).slice(0, max);
+        if (kept.length !== list.length) removed = true;
+        return Object.fromEntries(kept);
+      };
       entry.visits = keep(entry.visits, VISIT_MS, MAX_VISITS);
       entry.drafts = keep(entry.drafts, DRAFT_MS, MAX_DRAFTS);
       entry.dischargeDrafts = keep(entry.dischargeDrafts, DRAFT_MS, MAX_DRAFTS);
       entry.contextDrafts = keep(entry.contextDrafts, DRAFT_MS, MAX_DRAFTS);
-      entry.reminders = Object.fromEntries(Object.entries(entry.reminders || {}).filter(([, item]) => at - item.at < REMINDER_MS)
-        .sort((a, b) => a[1].at - b[1].at).slice(0, MAX_REMINDERS));
-      return entry;
+      const rawRem = Object.entries(entry.reminders || {});
+      const keptRem = rawRem.filter(([, item]) => at - item.at < REMINDER_MS)
+        .sort((a, b) => a[1].at - b[1].at).slice(0, MAX_REMINDERS);
+      if (keptRem.length !== rawRem.length) removed = true;
+      entry.reminders = Object.fromEntries(keptRem);
+      return { entry, removed };
     }
     function mergeDischargeFields(existing, incoming) {
       const merged = { ...(existing || {}) };
@@ -78,10 +87,23 @@
     }
     const change = (person, task) => locked(async () => {
       const store = await read(), at = now();
-      const entry = prune(store.people[person] || {}, at);
+      const { entry } = prune(store.people[person] || {}, at);
       const result = task(entry, at);
       store.people[person] = entry;
       await write(store);
+      return result;
+    });
+    // Pure reads avoid writing hhr-ficha-memory-v1 back to storage unless pruning expired stale records (DEC-099).
+    const readOnly = (person, task) => locked(async () => {
+      const store = await read(), at = now();
+      const raw = store.people[person];
+      if (!raw) return task({ visits: {}, drafts: {}, dischargeDrafts: {}, contextDrafts: {}, reminders: {}, folds: [] }, at);
+      const { entry, removed } = prune(raw, at);
+      const result = task(entry, at);
+      if (removed) {
+        store.people[person] = entry;
+        await write(store);
+      }
       return result;
     });
 
@@ -96,7 +118,7 @@
       const person = await personOf(sender);
       switch (message.action) {
         // What the last visit saw, without changing it: the page marks what it shows now and is not among it.
-        case 'peek': return change(person, entry => {
+        case 'peek': return readOnly(person, entry => {
           const visit = entry.visits[encId];
           return { previous: visit ? { at: visit.at, prints: visit.prints } : null };
         });
@@ -106,7 +128,7 @@
           entry.visits[encId] = { at, prints };
           return {};
         });
-        case 'draft': return change(person, entry => ({ draft: entry.drafts[encId] || null }));
+        case 'draft': return readOnly(person, entry => ({ draft: entry.drafts[encId] || null }));
         case 'keep': return change(person, (entry, at) => {
           const text = String(message.text || '').slice(0, MAX_TEXT);
           const id = typeof message.id === 'string' && /^[a-f\d-]{36}$/.test(message.id) ? message.id : undefined;
@@ -117,7 +139,7 @@
           if (message.id === undefined || entry.drafts[encId]?.id === message.id) delete entry.drafts[encId];
           return {};
         });
-        case 'dischargeDraft': return change(person, entry => ({ draft: entry.dischargeDrafts[encId] || null }));
+        case 'dischargeDraft': return readOnly(person, entry => ({ draft: entry.dischargeDrafts[encId] || null }));
         case 'keepDischarge': return change(person, (entry, at) => {
           const fields = mergeDischargeFields(entry.dischargeDrafts[encId]?.fields, message.fields);
           if (Object.keys(fields).length) entry.dischargeDrafts[encId] = { at, fields };
@@ -133,7 +155,7 @@
           const scope = String(message.scope || '');
           if (!CONTEXT_SCOPE.test(scope)) throw userError('Ámbito de borrador desconocido.');
           const bucketKey = encId + '::' + scope;
-          return change(person, entry => ({ draft: entry.contextDrafts[bucketKey] || null }));
+          return readOnly(person, entry => ({ draft: entry.contextDrafts[bucketKey] || null }));
         }
         case 'keepContext': {
           const scope = String(message.scope || '');
@@ -166,12 +188,18 @@
           entry.reminders[id] = { encId, bed: String(message.bed || '').trim().slice(0, 24), text, at: when, path };
           return { reminder: view(id, entry.reminders[id]) };
         });
-        case 'reminders': return change(person, entry => ({ reminders: Object.entries(entry.reminders)
+        case 'reminders': return readOnly(person, entry => ({ reminders: Object.entries(entry.reminders)
           .filter(([, item]) => item.encId === encId).map(([id, item]) => view(id, item)) }));
-        case 'due': return change(person, (entry, at) => ({ reminders: Object.entries(entry.reminders)
-          .filter(([, item]) => item.at <= at).map(([id, item]) => view(id, item)) }));
+        case 'due': return readOnly(person, (entry, at) => {
+          const all = Object.entries(entry.reminders);
+          const reminders = all.filter(([, item]) => item.at <= at).map(([id, item]) => view(id, item));
+          if (!message.withNext) return { reminders };
+          let nextDueAt = null;
+          for (const [, item] of all) if (item.at > at && (nextDueAt === null || item.at < nextDueAt)) nextDueAt = item.at;
+          return { reminders, nextDueAt };
+        });
         case 'done': return change(person, entry => { delete entry.reminders[String(message.id || '')]; return {}; });
-        case 'folds': return change(person, entry => ({ folds: entry.folds || [] }));
+        case 'folds': return readOnly(person, entry => ({ folds: entry.folds || [] }));
         case 'fold': return change(person, entry => {
           const section = String(message.id || '');
           if (!SECTION.test(section)) throw userError('Sección desconocida.');

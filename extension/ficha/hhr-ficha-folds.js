@@ -68,15 +68,32 @@
     apply(lastMain);
     void ask({ action: 'fold', id, text: folded ? 'folded' : 'open' });
   }
+  const OWNER = 'hhrFoldsOwner';
+  const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
+  document.documentElement.dataset[OWNER] = token;
+  let disposed = false;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+    (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
+  const dispose = (superseded = false) => {
+    if (disposed) return;
+    disposed = true;
+    controller?.abort();
+    if (!superseded) apply(null);
+  };
+  const captureOpts = controller ? { capture: true, signal: controller.signal } : true;
   document.addEventListener('click', event => {
+    if (!owned()) { dispose(true); return; }
     const title = event.target.closest?.('[data-hhr-fold-title]');
     if (title) toggle(title);
-  }, true);
+  }, captureOpts);
   document.addEventListener('keydown', event => {
+    if (!owned()) { dispose(true); return; }
     const title = event.target.closest?.('[data-hhr-fold-title]');
     if (title && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(title); }
-  }, true);
+  }, captureOpts);
 
-  globalThis.HhrFichaFolds = Object.freeze({ apply, clear: () => apply(null), reset: () => { apply(null); folds = null; asked = false; } });
+  globalThis.HhrFichaFolds = Object.freeze({ apply, dispose, clear: () => apply(null), reset: () => { apply(null); folds = null; asked = false; } });
   globalThis.HhrFichaMarks.pass('folds', apply, () => apply(null));
 })();
