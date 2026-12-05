@@ -1,0 +1,227 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+
+import '../../../extension/contratos/message-contract.js';
+import '../../../extension/salud/worker-routes.js';
+
+type RouteEntry = { handle: (message: Record<string, unknown>, sender: Record<string, unknown>) => unknown; fallback: string };
+type WorkerRoutesApi = {
+  create: (ctx: Record<string, unknown>) => Record<string, RouteEntry>;
+  runtimeRoute: (handle: RouteEntry['handle'], fallback: string) => RouteEntry;
+};
+
+const routesApi = () => (globalThis as unknown as { HhrWorkerRoutes: WorkerRoutesApi }).HhrWorkerRoutes;
+const messageTypes = () =>
+  (globalThis as unknown as { HhrRayenMessageContract: { types: Record<string, string> } }).HhrRayenMessageContract.types;
+
+const buildMockContext = () => {
+  const pushNow = vi.fn(async (reason: string) => ({ pushed: reason }));
+  const pushAfterCalls: Array<{ reason: string }> = [];
+  const pushAfter = vi.fn((fn: (...args: unknown[]) => unknown, reason: string, extract?: (res: unknown) => unknown) => {
+    return async (...args: unknown[]) => {
+      const result = await fn(...args);
+      pushAfterCalls.push({ reason });
+      if (extract) extract(result);
+      return result;
+    };
+  });
+
+  const ctx: Record<string, unknown> = {
+    messages: messageTypes(),
+    healthHeartbeat: { pushNow, pushAfter },
+    handleLoadCenterBundle: vi.fn(async () => ({ ok: true })),
+    hospitalizedRoster: vi.fn(async () => ({ rows: [] })),
+    evolutionNotes: { handle: vi.fn(async () => ({ notes: [] })) },
+    clinicalChecklists: { handle: vi.fn(async () => ({ ok: true })) },
+    treatmentValidator: { handle: vi.fn(async () => ({ valid: true })) },
+    nurseTemplates: vi.fn(async () => ({ templates: [] })),
+    fichaMemory: vi.fn(async () => ({ ok: true })),
+    fetchForecast: vi.fn(async () => ({ ok: true })),
+    readDailyBirths: vi.fn(async () => ({ ok: true })),
+    releaseCheck: { status: vi.fn(async () => ({ available: false })) },
+    nursingHandoffPilot: {
+      table: vi.fn(async () => ({ ok: true })),
+      start: vi.fn(async () => ({ ok: true })),
+      operate: vi.fn(async () => ({ ok: true })),
+    },
+    worklistReturnHandle: vi.fn(async () => ({ ok: true })),
+    worklistPatientEditor: { start: vi.fn(async () => ({ ok: true })), resume: vi.fn(async () => ({ ok: true })) },
+    clinicalReportRuntime: { printWorklistDocument: vi.fn(async () => ({ ok: true })) },
+    handleExtensionHealth: vi.fn(async () => ({ ok: true, mode: 'read' })),
+    getRuntimeContextForSender: vi.fn(async () => ({ generationId: 'g1' })),
+    handleExtensionDiagnostic: vi.fn(async () => ({ ok: true })),
+    handleReportDegradation: vi.fn(async () => ({ ok: true, recorded: true })),
+    connectionRepairRuntime: { repair: vi.fn(async () => ({ ok: true, report: { repaired: true } })) },
+    captureGestionCamasSession: vi.fn(async () => ({ ok: true })),
+    handleGestionCamasDocumentReady: vi.fn(async () => ({ ok: true })),
+    handleConnectGestionCamas: vi.fn(async () => ({ ok: true })),
+    recentBedsSlot: { clear: vi.fn() },
+    handleDisconnectGestionCamas: vi.fn(async () => ({ ok: true })),
+    auditDocumentsRuntime: {
+      cancelAll: vi.fn(),
+      handleRequest: vi.fn(async () => ({ ok: true })),
+      cancel: vi.fn(() => ({ ok: true })),
+    },
+    patientFlowRuntime: {
+      revokeAuthorization: vi.fn(async () => ({ revoked: true })),
+      route: routesApi().runtimeRoute(vi.fn(async () => ({ ok: true })), 'fallback-flow'),
+    },
+    urgencyAuth: { revoke: vi.fn(async () => undefined) },
+    readAuthorizedSnapshot: vi.fn(async () => ({ ok: true })),
+    handleSyncBundleRequest: vi.fn(async () => ({ ok: true })),
+    syncBundleCancellation: { cancel: vi.fn(() => ({ ok: true })) },
+    handleOpenEncounter: vi.fn(async () => ({ ok: true })),
+    handleEgresoLookup: vi.fn(async () => ({ ok: true, rows: [1] })),
+    monthlyCudyrRoutes: vi.fn((rt: WorkerRoutesApi['runtimeRoute']) => ({
+      MONTHLY_CUDYR_TEST_ROUTE: rt(vi.fn(async () => ({ cudyr: true })), 'Error CUDYR'),
+    })),
+    handleStatisticalDischargeReportDownload: vi.fn(async () => ({ ok: true })),
+    handleStatisticalDischargeEvidenceRead: vi.fn(async () => ({ ok: true })),
+    handleCudyrCategoriesRequest: vi.fn(async () => ({ ok: true })),
+    patientDocumentManagerRuntime: { handleRequest: vi.fn(async () => ({ ok: true })) },
+    clinicalHandlers: {
+      handleDeviceReportRequest: vi.fn(async () => ({ ok: true })),
+      handleDeviceReportSave: vi.fn(async () => ({ ok: true })),
+      handleScalesReportRequest: vi.fn(async () => ({ ok: true })),
+      handleHistoryScalesRequest: vi.fn(async () => ({ ok: true })),
+      handleImagingFormPrintRequest: vi.fn(async () => ({ ok: true })),
+    },
+    handlePatientHeaderRequest: vi.fn(async () => ({ ok: true })),
+    handleManualPatientCodeRequest: vi.fn(async () => ({ ok: true })),
+    handleCensusListRequest: vi.fn(async () => ({ ok: true })),
+    handleVitalsCensusRequest: vi.fn(async () => ({ ok: true })),
+    handlePatientClinicalBundleRequest: vi.fn(async () => ({ ok: true })),
+    handleClinicalPanelRequest: vi.fn(async () => ({ ok: true })),
+    clinicalAntecedentsRuntime: { handleRequest: vi.fn(async () => ({ ok: true })) },
+    syslabRuntime: {
+      search: vi.fn(async () => ({ ok: true })),
+      currentSession: vi.fn(async () => ({ ok: true })),
+      login: vi.fn(async () => ({ ok: true })),
+      details: vi.fn(async () => ({ ok: true })),
+      openPdf: vi.fn(async () => ({ ok: true })),
+      downloadPdfBundle: vi.fn(async () => ({ ok: true })),
+    },
+    documentPreviewJobs: { handle: vi.fn(async () => ({ ok: true })) },
+    handlePrescriptionOptionsRequest: vi.fn(async () => ({ ok: true })),
+    handlePrescriptionPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleCorrectedEpicrisisPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleNursingMedicalEpicrisisPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleExamRequestCombinePrint: vi.fn(async () => ({ ok: true })),
+    handleHospitalizedPrescriptionOptionsRequest: vi.fn(async () => ({ ok: true })),
+    handleHospitalizedPrescriptionPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleIndicationsPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleHospitalizedIndicationsOptionsRequest: vi.fn(async () => ({ ok: true })),
+    handleHospitalizedIndicationsPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleHospitalizedRegimenOptionsRequest: vi.fn(async () => ({ ok: true })),
+    handleHospitalizedRegimenPrintRequest: vi.fn(async () => ({ ok: true })),
+    handleHandoffOptionsRequest: vi.fn(async () => ({ ok: true })),
+    handleHandoffSaveRequest: vi.fn(async () => ({ ok: true })),
+    handleHandoffReportRequest: vi.fn(async () => ({ ok: true })),
+    handleScoresOptionsRequest: vi.fn(async () => ({ ok: true })),
+    handleScoreFormRequest: vi.fn(async () => ({ ok: true })),
+    handleScoreSaveRequest: vi.fn(async () => ({ ok: true })),
+    acknowledgeClinicalWrite: vi.fn(async () => ({ ok: true })),
+    handleClinicalWriteRecoveryRequest: vi.fn(async () => ({ ok: true })),
+  };
+
+  return { ctx, pushNow, pushAfter, pushAfterCalls };
+};
+
+describe('HhrWorkerRoutes direct dispatch table coverage (DEC-102)', () => {
+  it('returns a frozen table where every route has a callable handler and string fallback', () => {
+    const { ctx } = buildMockContext();
+    const table = routesApi().create(ctx);
+
+    expect(Object.isFrozen(table)).toBe(true);
+    expect(Object.keys(table).length).toBeGreaterThanOrEqual(60);
+    expect(table.MONTHLY_CUDYR_TEST_ROUTE).toBeDefined();
+    for (const [key, entry] of Object.entries(table)) {
+      expect(Object.isFrozen(entry), key).toBe(true);
+      expect(typeof entry.handle, key).toBe('function');
+      expect(typeof entry.fallback, key).toBe('string');
+    }
+  });
+
+  it('routes EXTENSION_HEALTH_REQUEST push:true to pushNow and non-push to handleExtensionHealth', async () => {
+    const { ctx, pushNow } = buildMockContext();
+    const table = routesApi().create(ctx);
+    const M = messageTypes();
+
+    await expect(table[M.EXTENSION_HEALTH_REQUEST].handle({ push: true }, {})).resolves.toEqual({ pushed: 'hhr-resumed' });
+    expect(pushNow).toHaveBeenCalledWith('hhr-resumed');
+
+    await expect(table[M.EXTENSION_HEALTH_REQUEST].handle({ push: 'true' }, {})).resolves.toEqual({ ok: true, mode: 'read' });
+    expect(ctx.handleExtensionHealth).toHaveBeenCalledTimes(1);
+  });
+
+  it('revokes urgency auth in finally even when patientFlowRuntime.revokeAuthorization rejects', async () => {
+    const { ctx } = buildMockContext();
+    const flow = ctx.patientFlowRuntime as { revokeAuthorization: ReturnType<typeof vi.fn> };
+    const audit = ctx.auditDocumentsRuntime as { cancelAll: ReturnType<typeof vi.fn> };
+    const urgency = ctx.urgencyAuth as { revoke: ReturnType<typeof vi.fn> };
+    flow.revokeAuthorization.mockRejectedValueOnce(new Error('revoke_boom'));
+
+    const table = routesApi().create(ctx);
+    const sender = { tab: { id: 1 } };
+    await expect(table[messageTypes().HHR_SESSION_CHANGED].handle({}, sender)).rejects.toThrow('revoke_boom');
+    expect(audit.cancelAll).toHaveBeenCalledTimes(1);
+    expect(urgency.revoke).toHaveBeenCalledExactlyOnceWith(sender);
+  });
+
+  it('clears recentBedsSlot on GC_DISCONNECT_REQUEST and triggers heartbeat pushAfter', async () => {
+    const { ctx, pushAfterCalls } = buildMockContext();
+    const table = routesApi().create(ctx);
+    const M = messageTypes();
+
+    await table[M.GC_DISCONNECT_REQUEST].handle({}, {});
+    expect((ctx.recentBedsSlot as { clear: ReturnType<typeof vi.fn> }).clear).toHaveBeenCalledTimes(1);
+    expect(ctx.handleDisconnectGestionCamas).toHaveBeenCalledTimes(1);
+    expect(pushAfterCalls.map(c => c.reason)).toContain('gc-disconnected');
+  });
+
+  it('preserves reqId on EGRESO_LOOKUP_REQUEST and strictly coerces boolean flags', async () => {
+    const { ctx } = buildMockContext();
+    const table = routesApi().create(ctx);
+    const M = messageTypes();
+
+    const egreso = await table[M.EGRESO_LOOKUP_REQUEST].handle(
+      { runs: ['11111111-1'], targets: [], reqId: 'req-42' },
+      { tab: { id: 9 } }
+    );
+    expect(egreso).toEqual({ ok: true, rows: [1], reqId: 'req-42' });
+
+    await table[M.DEVICE_REPORT_REQUEST].handle({ encId: '100', fecha: '2026-12-05', acceptEntries: 'yes' }, {});
+    expect((ctx.clinicalHandlers as Record<string, ReturnType<typeof vi.fn>>).handleDeviceReportRequest)
+      .toHaveBeenCalledWith({ encId: '100', fecha: '2026-12-05', acceptEntries: false });
+
+    await table[M.SYSLAB_STATUS_REQUEST].handle({ verifyNetwork: 1 }, {});
+    expect((ctx.syslabRuntime as Record<string, ReturnType<typeof vi.fn>>).currentSession)
+      .toHaveBeenCalledWith({ verifyNetwork: false });
+
+    await table[M.GC_CONNECT_REQUEST].handle({ renew: true }, {});
+    expect(ctx.handleConnectGestionCamas).toHaveBeenCalledWith({ renew: true });
+  });
+
+  it('scopes CLINICAL_WRITE_ACK and CLINICAL_WRITE_RECOVERY_REQUEST payloads without leaking extra keys', async () => {
+    const { ctx } = buildMockContext();
+    const table = routesApi().create(ctx);
+    const M = messageTypes();
+
+    await table[M.CLINICAL_WRITE_ACK].handle(
+      { key: 'k1', generationId: 'g1', receiptId: 'r1', unexpected: 'drop-me' },
+      {}
+    );
+    expect(ctx.acknowledgeClinicalWrite).toHaveBeenCalledWith({ key: 'k1', generationId: 'g1', receiptId: 'r1' });
+
+    await table[M.CLINICAL_WRITE_RECOVERY_REQUEST].handle(
+      { key: 'k2', generationId: 'g2', phase: 'verify', recoveryToken: 'tok', extra: 123 },
+      {}
+    );
+    expect(ctx.handleClinicalWriteRecoveryRequest).toHaveBeenCalledWith({
+      key: 'k2',
+      generationId: 'g2',
+      phase: 'verify',
+      recoveryToken: 'tok',
+    });
+  });
+});
