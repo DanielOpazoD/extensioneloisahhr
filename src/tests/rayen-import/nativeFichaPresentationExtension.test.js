@@ -471,3 +471,42 @@ it('formatea la barra verde del paciente de inmediato en F5 aunque aún no monte
     else globalThis.HhrFichaPatientBar = prevBar;
   }
 });
+
+it('instancia HhrFichaCarePlan de forma diferida sin falsas alertas mientras el paquete ficha-care-plan carga (DEC-097)', () => {
+  vi.useFakeTimers();
+  document.body.innerHTML =
+    '<main><div class="MuiTabs-root">' +
+    '<button role="tab" id="encounter-event-tab-summary" aria-selected="false">Resumen</button>' +
+    '<button role="tab" id="encounter-event-tab-care-plan" aria-selected="true">Plan de tratamiento</button></div>' +
+    '<div class="MuiCard-root"><table><tbody><tr><td>Indicación</td></tr></tbody></table></div></main>';
+  const prevCarePlan = globalThis.HhrFichaCarePlan;
+  const events = [];
+  const onUnrecognized = event => events.push(event.detail);
+  document.addEventListener('hhr-view-unrecognized', onUnrecognized);
+  try {
+    delete globalThis.HhrFichaCarePlan;
+    presentation = globalThis.HhrNativeFichaPresentation.create();
+    presentation.refresh('77', 'compact');
+    vi.advanceTimersByTime(5000);
+    // Sin HhrFichaCarePlan cargado no debe fallar ni anunciar vista no reconocida.
+    expect(events).toEqual([]);
+    expect(document.documentElement.hasAttribute('data-hhr-view-unrecognized')).toBe(false);
+
+    // Una vez inyectado ficha-care-plan, el siguiente refresco lo instancia y refresca el plan.
+    const refreshSpy = vi.fn();
+    const clearSpy = vi.fn();
+    globalThis.HhrFichaCarePlan = { create: vi.fn(() => ({ refresh: refreshSpy, clear: clearSpy })) };
+    presentation.refresh('77', 'compact');
+    expect(globalThis.HhrFichaCarePlan.create).toHaveBeenCalledTimes(1);
+    expect(refreshSpy).toHaveBeenCalledWith(document.querySelector('main'));
+
+    // Al volver a Eloísa original limpia limpiamente el plan diferido.
+    presentation.refresh('77', 'off');
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+  } finally {
+    document.removeEventListener('hhr-view-unrecognized', onUnrecognized);
+    presentation?.dispose();
+    presentation = null;
+    globalThis.HhrFichaCarePlan = prevCarePlan;
+  }
+});

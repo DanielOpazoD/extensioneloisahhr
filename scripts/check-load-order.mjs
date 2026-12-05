@@ -123,7 +123,9 @@ if (fichaIsolated) {
   for (const [bundleName, bundle] of Object.entries(deferredBundles)) {
     const lazyFiles = bundle?.files || [];
     if (lazyFiles.length) {
-      const prereqs = bundleName === 'checklists' ? fichaViewFiles : [];
+      const prereqs = bundleName === 'checklists' || (bundleName.startsWith('ficha-') && bundleName !== 'ficha-view')
+        ? fichaViewFiles
+        : [];
       worlds.push({
         name: `diferido (${bundleName}) · https://fichamedico.rayensalud.cl/*`,
         files: [...fichaIsolated.files, ...prereqs, ...lazyFiles],

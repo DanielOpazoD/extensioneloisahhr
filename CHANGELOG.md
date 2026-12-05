@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.391
+
+- **División del paquete `ficha-view`: pestañas secundarias diferidas bajo demanda (`~151 KB` menos al abrir el Resumen)** (`contratos/center-bundle-contract.js`, `ficha/hhr-native-ficha-presentation.js`, `contenido/content-prescription-print.js`, `DEC-097`):
+  - **Tres paquetes independientes por pestaña**: extrae `ficha-history` (`hhr-history-date-navigation.js` + `hhr-ficha-history.css`, `46,1 KB`), `ficha-care-plan` (`hhr-ficha-care-plan.js` + `hhr-ficha-care-plan.css`, `57,6 KB`) y `ficha-discharge` (`hhr-ficha-discharge.js` + `hhr-ficha-discharge.css`, `47,1 KB`) fuera del paquete inicial `ficha-view`, recortando `~150,8 KB` (`81,1 KB` JS y `69,7 KB` CSS, ~28 % del CSS de `ficha-view`) en la carga inicial de cada ficha.
+  - **Pre-carga anticipada y cero destellos**: `content-prescription-print.js` inyecta cada paquete al apuntar, presionar o enfocar la pestaña (`pointerover`/`pointerdown`/`focusin`), al activarla o al navegar con `#hhr-ultima-publicacion` (incluyendo **«Eloísa original»** para el navegador de fechas del Historial), mientras `HhrNativeFichaPresentation` instancia `HhrFichaCarePlan` bajo demanda sin falsos avisos de vista no reconocida y retiene el velo de transición hasta cargar el paquete secundario.
+
 ## 0.48.390
 
 - **Navegación SPA real al cambiar de paciente (`‹` / `›` y desplegable) y precalentamiento en *hover* de pestañas secundarias** (`salud/hhr-eloisa-chart-warmup-main.js`, `ficha/hhr-ficha-patient-switcher.js`, `DEC-096`):

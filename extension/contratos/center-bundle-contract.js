@@ -80,7 +80,6 @@
   ]);
 
   const fichaViewFiles = Object.freeze([
-    'ficha/hhr-history-date-navigation.js',
     'ficha/hhr-ficha-order-details.js',
     'ficha/hhr-ficha-validator.js',
     'ficha/hhr-ficha-reading-surfaces.js',
@@ -93,7 +92,6 @@
     'ficha/hhr-ficha-reading-labels.js',
     'ficha/hhr-ficha-round-map.js',
     'ficha/hhr-ficha-round-layout.js',
-    'ficha/hhr-ficha-care-plan.js',
     'clinico/clinical-assessment-clock.js',
     'clinico/clinical-checklist-note-format.js',
     'clinico/clinical-checklist-braden-templates.js',
@@ -110,7 +108,6 @@
     'ficha/hhr-ficha-transitions.js',
     'ficha/hhr-eloisa-sections.js',
     'ficha/hhr-ficha-section-report.js',
-    'ficha/hhr-ficha-discharge.js',
     'ficha/hhr-ficha-summary-actions.js',
     'ficha/hhr-ficha-daily-reports.js',
     'ficha/hhr-native-ficha-presentation.js',
@@ -122,15 +119,12 @@
   ]);
 
   const fichaViewCss = Object.freeze([
-    'ficha/hhr-ficha-history.css',
-    'ficha/hhr-ficha-care-plan.css',
     'ficha/hhr-ficha-patient-switcher.css',
     'ficha/hhr-ficha-patient-bar.css',
     'ficha/hhr-ficha-order-details.css',
     'ficha/hhr-ficha-table-axes.css',
     'ficha/hhr-ficha-reading-labels.css',
     'ficha/hhr-ficha-dialogs.css',
-    'ficha/hhr-ficha-discharge.css',
     'ficha/hhr-ficha-summary-actions.css',
     'ficha/hhr-ficha-daily-reports.css',
     'ficha/hhr-ficha-round-layout.css',
@@ -141,6 +135,13 @@
     'ficha/hhr-ficha-folds.css',
     'ficha/hhr-ficha-transitions.css',
   ]);
+
+  const fichaHistoryFiles = Object.freeze(['ficha/hhr-history-date-navigation.js']);
+  const fichaHistoryCss = Object.freeze(['ficha/hhr-ficha-history.css']);
+  const fichaCarePlanFiles = Object.freeze(['ficha/hhr-ficha-care-plan.js']);
+  const fichaCarePlanCss = Object.freeze(['ficha/hhr-ficha-care-plan.css']);
+  const fichaDischargeFiles = Object.freeze(['ficha/hhr-ficha-discharge.js']);
+  const fichaDischargeCss = Object.freeze(['ficha/hhr-ficha-discharge.css']);
 
   const mainCensusFallbackFiles = Object.freeze([
     'fichamedico/fichamedico-isolation-normalization.js',
@@ -201,10 +202,24 @@
       isLoaded: (scope = root) => Boolean(
         scope &&
           scope.HhrNativeFichaPresentation &&
-          scope.HhrHistoryDateNavigation &&
           scope.HhrFichaInstruments &&
           scope.HhrFichaDialogs
       ),
+    }),
+    'ficha-history': Object.freeze({
+      files: fichaHistoryFiles,
+      css: fichaHistoryCss,
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrHistoryDateNavigation),
+    }),
+    'ficha-care-plan': Object.freeze({
+      files: fichaCarePlanFiles,
+      css: fichaCarePlanCss,
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrFichaCarePlan),
+    }),
+    'ficha-discharge': Object.freeze({
+      files: fichaDischargeFiles,
+      css: fichaDischargeCss,
+      isLoaded: (scope = root) => Boolean(scope && scope.HhrFichaDischarge),
     }),
   });
 

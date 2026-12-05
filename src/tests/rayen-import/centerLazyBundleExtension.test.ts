@@ -97,7 +97,8 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     const fichaIdle = fichaEntry?.js || [];
     const fichaIdleCss = fichaEntry?.css || [];
     expect(Object.keys(api.bundles).sort()).toEqual([
-      'center', 'checklists', 'ficha-view', 'nursing-handoff', 'templates', 'worklist',
+      'center', 'checklists', 'ficha-care-plan', 'ficha-discharge', 'ficha-history',
+      'ficha-view', 'nursing-handoff', 'templates', 'worklist',
     ]);
     expect(api.getBundle()).toBe(api.bundles.center);
     expect(api.getBundle('templates')).toBe(api.bundles.templates);
@@ -105,6 +106,9 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.getBundle('nursing-handoff')).toBe(api.bundles['nursing-handoff']);
     expect(api.getBundle('worklist')).toBe(api.bundles.worklist);
     expect(api.getBundle('ficha-view')).toBe(api.bundles['ficha-view']);
+    expect(api.getBundle('ficha-history')).toBe(api.bundles['ficha-history']);
+    expect(api.getBundle('ficha-care-plan')).toBe(api.bundles['ficha-care-plan']);
+    expect(api.getBundle('ficha-discharge')).toBe(api.bundles['ficha-discharge']);
     expect(api.getBundle('unknown-bundle')).toBeNull();
     expect(api.getBundle('__proto__')).toBeNull();
 
@@ -126,13 +130,22 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.bundles['nursing-handoff'].isLoaded({ __hhrNursingHandoffMounted: true })).toBe(true);
     expect(api.bundles.worklist.isLoaded({})).toBe(false);
     expect(api.bundles.worklist.isLoaded({ HhrNativeWorklistPresentation: {} })).toBe(true);
+    // DEC-097: ficha-view ya no incluye los 3 módulos de pestañas secundarias (Historial, Plan de tratamiento, Alta).
     expect(api.bundles['ficha-view'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-view'].isLoaded({
       HhrNativeFichaPresentation: {},
-      HhrHistoryDateNavigation: {},
       HhrFichaInstruments: {},
       HhrFichaDialogs: {},
     })).toBe(true);
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-history-date-navigation.js');
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-care-plan.js');
+    expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-discharge.js');
+    expect(api.bundles['ficha-history'].isLoaded({})).toBe(false);
+    expect(api.bundles['ficha-history'].isLoaded({ HhrHistoryDateNavigation: {} })).toBe(true);
+    expect(api.bundles['ficha-care-plan'].isLoaded({})).toBe(false);
+    expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {} })).toBe(true);
+    expect(api.bundles['ficha-discharge'].isLoaded({})).toBe(false);
+    expect(api.bundles['ficha-discharge'].isLoaded({ HhrFichaDischarge: {} })).toBe(true);
   });
 
   it('renders notices, confirmations, patient filters, and async-styled feedback modals without eager center CSS', async () => {

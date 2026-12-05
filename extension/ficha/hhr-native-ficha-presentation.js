@@ -251,7 +251,7 @@
     const labels = globalThis.HhrFichaReadingLabels.create();
     const actions = globalThis.HhrFichaSummaryActions?.create();
     const round = globalThis.HhrFichaRoundLayout.create();
-    const carePlan = globalThis.HhrFichaCarePlan.create();
+    let carePlan = null;
     const marked = new Map();
     const links = new Map();
     let primary = null, row = null, slot = null, style = null;
@@ -377,7 +377,7 @@
       surfaces.clear();
       labels.clear();
       round.clear();
-      carePlan.clear();
+      carePlan?.clear();
       summaryDensity.clear();
       resizeObserver?.disconnect();
       links.forEach((item, element) => removeLink(element, item));
@@ -551,15 +551,20 @@
       setInlineDisclosureHost(disclosureHost);
       round.refresh(compact);
       const planMain = theme === 'compact' && tab.id === 'encounter-event-tab-care-plan' ? document.querySelector('main') : null;
-      carePlan.refresh(planMain);
+      if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
+      carePlan?.refresh(planMain);
       const settled = view => view && !view.querySelector('.MuiSkeleton-root,[role="progressbar"]');
       if (settled(compact) && desktop?.matches && compact.querySelectorAll('.MuiCard-root').length >= 3) {
         recognition('Resumen', !compact.querySelector('[data-hhr-round="frame"]'), encounterId);
-      } else if (settled(planMain) && planMain.querySelector('.MuiCard-root table')) {
+      } else if (carePlan && settled(planMain) && planMain.querySelector('.MuiCard-root table')) {
         recognition('Plan de tratamiento', !planMain.querySelector('[data-hhr-plan="card"]'), encounterId);
       } else recognition(null, false, encounterId);
       // The module of this tab is marked in this pass: the veil of a change of tab may go.
-      transitions?.presented(tab.id);
+      const tabReady =
+        (tab.id !== 'encounter-event-tab-care-plan' || Boolean(carePlan)) &&
+        (tab.id !== 'encounter-event-tab-discharge' || Boolean(globalThis.HhrFichaDischarge)) &&
+        (tab.id !== 'encounter-event-tab-history' || Boolean(globalThis.HhrHistoryDateNavigation));
+      if (tabReady) transitions?.presented(tab.id);
       const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
         // The line this view already holds counts while the round keeps it out of sight, and so does the
         // one right before the round, which is not drawn from the start.
