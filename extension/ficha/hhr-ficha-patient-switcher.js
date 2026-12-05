@@ -22,11 +22,58 @@
   const placeOf = patient => String(patient.bed || '').trim() || String(patient.room || '').trim();
   const searchable = patient => [patient.name, patient.room, patient.bed].map(part => String(part || '')).join(' ');
   const isEditable = node => Boolean(node && typeof node.closest === 'function' && node.closest(EDITABLE));
+  const SPA_NAV_TIMEOUT_MS = 120;
+  let navSeq = 0;
+
+  /** Requests SPA navigation via MAIN-world Next.js router so warm-up cache survives, with safe fallback (DEC-096). */
+  function spaNavigate(href, {
+    fallback = url => window.location.assign(url),
+    post = payload => window.postMessage(payload, window.location.origin),
+    win = window,
+    timeoutMs = SPA_NAV_TIMEOUT_MS,
+  } = {}) {
+    const cleanHref = typeof href === 'string' ? href.trim() : '';
+    if (!cleanHref) return false;
+    const allowed = Boolean(globalThis.HhrEloisaMap?.chartDestination?.(cleanHref));
+    if (!allowed || typeof post !== 'function' || typeof win?.addEventListener !== 'function') {
+      fallback(cleanHref);
+      return false;
+    }
+    const reqId = 'hhr-nav-' + (++navSeq) + '-' + Date.now();
+    let settled = false;
+    let timer = 0;
+    const onAck = event => {
+      if (settled || event.source !== win || event.origin !== win.location?.origin) return;
+      const data = event.data;
+      if (!data || data.type !== 'HHR_SPA_NAVIGATE_ACK' || data.reqId !== reqId) return;
+      settled = true;
+      win.clearTimeout(timer);
+      win.removeEventListener('message', onAck);
+      if (!data.handled) fallback(cleanHref);
+    };
+    win.addEventListener('message', onAck);
+    timer = win.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      win.removeEventListener('message', onAck);
+      fallback(cleanHref);
+    }, timeoutMs);
+    try {
+      post({ type: 'HHR_SPA_NAVIGATE', href: cleanHref, reqId });
+      return true;
+    } catch {
+      settled = true;
+      win.clearTimeout(timer);
+      win.removeEventListener('message', onAck);
+      fallback(cleanHref);
+      return false;
+    }
+  }
 
   function create({
     readRoster,
     postWarmup = payload => window.postMessage(payload, window.location.origin),
-    navigate = href => window.location.assign(href),
+    navigate = href => spaNavigate(href),
   } = {}) {
     let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null, pendingPill = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
@@ -330,10 +377,11 @@
         link.addEventListener('focus', warmItem);
         if (!isCurrent && href) {
           link.addEventListener('click', event => {
-            if (!hasPendingChanges() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
             event.preventDefault();
+            warmEncounter(patient.encounterId);
             const label = [placeOf(patient), patient.name].filter(Boolean).join(' · ');
-            openPendingGuard(href, label, name);
+            if (requestNavigate(href, label, name)) close(false);
           });
         }
         link.append(
@@ -468,5 +516,5 @@
     }
     return Object.freeze({ refresh, clear: () => { close(false); release(); }, hrefFor });
   }
-  globalThis.HhrFichaPatientSwitcher = Object.freeze({ create, hrefFor });
+  globalThis.HhrFichaPatientSwitcher = Object.freeze({ create, hrefFor, spaNavigate });
 })();

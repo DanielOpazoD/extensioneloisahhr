@@ -55,15 +55,30 @@
     /^\/api\/encounter\/(?:RolesHistoryEntry|categoryEntryListHistory)\/\{encId\}(?:\/\d+)*$/i,
   ]);
 
-  const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], [id*="care-plan"]';
+  const ANTECEDENTS_TEMPLATE_PATTERNS = Object.freeze([
+    /^\/api\/encounter\/(?:antecedent|patientAntecedent|allergy|medicalHistory|personalHistory)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
+    /^\/api\/facility\/\d+\/patient\/(?:getPatientAntecedent|getPatientMedicalHistory|getAntecedent)[a-zA-Z]*$/i,
+  ]);
+
+  const CARE_EXECUTE_TEMPLATE_PATTERNS = Object.freeze([
+    /^\/api\/carePlan(?:Execute|Execution|AssignedCareExecute|MedicationExecute)[a-zA-Z]*\/\{encId\}(?:\/\d+)*$/i,
+  ]);
+
+  const CARE_EXECUTE_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan-execute"], #encounter-event-tab-care-plan-execute';
+  const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], #encounter-event-tab-care-plan, [id*="care-plan"]';
   const HISTORY_TAB_SELECTOR = '[data-testid="encounter-event-tab-history"], #encounter-event-tab-history';
+  const ANTECEDENTS_TAB_SELECTOR = '[data-testid="encounter-event-tab-antecedents"], #encounter-event-tab-antecedents';
+  const TAB_HOVER_DEBOUNCE_MS = 80;
   const MAX_HISTORY_TEMPLATES = 6;
+  const MAX_EXTRA_TAB_TEMPLATES = 8;
   const STORAGE_KEY = 'hhr-eloisa-warmup-v1';
   const STORAGE_TTL_MS = 4 * 60 * 60 * 1000;
   const AUTH_ROUTE_RE = /^\/auth(?:\/|$)/i;
   const HEADER_HINT_TYPE = 'HHR_PATIENT_HEADER_HINT';
   const SYNC_OK_TYPE = 'HHR_ENCOUNTER_SYNC_OK';
   const WARMUP_ENCOUNTER_TYPE = 'HHR_WARMUP_ENCOUNTER';
+  const SPA_NAVIGATE_TYPE = 'HHR_SPA_NAVIGATE';
+  const SPA_NAVIGATE_ACK_TYPE = 'HHR_SPA_NAVIGATE_ACK';
 
   /** Converts a concrete episode URL into an `{encId}` template if it matches an allowlisted read-only route. */
   function extractTemplate(url, encId) {
@@ -100,6 +115,12 @@
     }
     if (HISTORY_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
       return { bucket: 'history', pathKey: pathTemplate, template: fullTemplate };
+    }
+    if (ANTECEDENTS_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
+      return { bucket: 'antecedents', pathKey: pathTemplate, template: fullTemplate };
+    }
+    if (CARE_EXECUTE_TEMPLATE_PATTERNS.some(re => re.test(pathTemplate))) {
+      return { bucket: 'careExecute', pathKey: pathTemplate, template: fullTemplate };
     }
     return null;
   }
@@ -190,6 +211,8 @@
     const postSyncTemplates = new Set();
     const carePlanTemplates = new Map();
     const historyTemplates = new Map();
+    const antecedentsTemplates = new Map();
+    const careExecuteTemplates = new Map();
     let currentScope = '';
     let restoredScope = '';
     let activeEncId = '';
@@ -202,6 +225,10 @@
     let lastCarePlanAt = 0;
     let lastHistoryEnc = '';
     let lastHistoryAt = 0;
+    let lastAntecedentsEnc = '';
+    let lastAntecedentsAt = 0;
+    let lastCareExecuteEnc = '';
+    let lastCareExecuteAt = 0;
 
     const clearStorage = () => {
       if (!sessionStorageRef) return;
@@ -222,6 +249,8 @@
           post: [...postSyncTemplates],
           carePlan: [...carePlanTemplates.values()],
           history: [...historyTemplates.values()],
+          antecedents: [...antecedentsTemplates.values()],
+          careExecute: [...careExecuteTemplates.values()],
         }));
       } catch { /* QuotaExceededError or disabled storage: RAM warm-up stays active */ }
     };
@@ -266,6 +295,13 @@
         const ok = validateStoredTemplate('history', tpl);
         if (ok && !historyTemplates.has(ok.pathKey)) historyTemplates.set(ok.pathKey, ok.template);
       }
+      for (const [key, mapRef] of [['antecedents', antecedentsTemplates], ['careExecute', careExecuteTemplates]]) {
+        for (const tpl of Array.isArray(parsed[key]) ? parsed[key] : []) {
+          if (mapRef.size >= MAX_EXTRA_TAB_TEMPLATES) break;
+          const ok = validateStoredTemplate(key, tpl);
+          if (ok && !mapRef.has(ok.pathKey)) mapRef.set(ok.pathKey, ok.template);
+        }
+      }
       restoredScope = scope;
       return true;
     };
@@ -279,6 +315,8 @@
       postSyncTemplates.clear();
       carePlanTemplates.clear();
       historyTemplates.clear();
+      antecedentsTemplates.clear();
+      careExecuteTemplates.clear();
       currentScope = '';
       restoredScope = '';
       activeEncId = '';
@@ -291,6 +329,10 @@
       lastCarePlanAt = 0;
       lastHistoryEnc = '';
       lastHistoryAt = 0;
+      lastAntecedentsEnc = '';
+      lastAntecedentsAt = 0;
+      lastCareExecuteEnc = '';
+      lastCareExecuteAt = 0;
       clearStorage();
     };
 
@@ -374,6 +416,13 @@
           historyTemplates.set(learned.pathKey, learned.template);
           return true;
         }
+      } else if (learned.bucket === 'antecedents' || learned.bucket === 'careExecute') {
+        const mapRef = learned.bucket === 'antecedents' ? antecedentsTemplates : careExecuteTemplates;
+        if (mapRef.get(learned.pathKey) === learned.template) return false;
+        if (mapRef.has(learned.pathKey) || mapRef.size < MAX_EXTRA_TAB_TEMPLATES) {
+          mapRef.set(learned.pathKey, learned.template);
+          return true;
+        }
       }
       return false;
     };
@@ -422,20 +471,33 @@
       return launched;
     };
 
-    const warmCarePlan = encId => {
-      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
-      if (!carePlanTemplates.size) return 0;
+    const warmTemplateMap = (encId, mapRef, getLast, setLast) => {
+      if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled || !mapRef.size) return 0;
       const ts = now();
-      if (lastCarePlanEnc === encId && ts - lastCarePlanAt < DEDUPE_TRIGGER_MS) return 0;
-      lastCarePlanEnc = encId;
-      lastCarePlanAt = ts;
-
+      const prev = getLast();
+      if (prev.enc === encId && ts - prev.at < DEDUPE_TRIGGER_MS) return 0;
+      setLast(encId, ts);
       let launched = 0;
-      for (const tpl of carePlanTemplates.values()) {
+      for (const tpl of mapRef.values()) {
         if (optimizer.warm(materialize(tpl, encId), { tag: encId })) launched += 1;
       }
       return launched;
     };
+    const warmCarePlan = encId => warmTemplateMap(
+      encId, carePlanTemplates,
+      () => ({ enc: lastCarePlanEnc, at: lastCarePlanAt }),
+      (enc, at) => { lastCarePlanEnc = enc; lastCarePlanAt = at; }
+    );
+    const warmAntecedents = encId => warmTemplateMap(
+      encId, antecedentsTemplates,
+      () => ({ enc: lastAntecedentsEnc, at: lastAntecedentsAt }),
+      (enc, at) => { lastAntecedentsEnc = enc; lastAntecedentsAt = at; }
+    );
+    const warmCareExecute = encId => warmTemplateMap(
+      encId, careExecuteTemplates,
+      () => ({ enc: lastCareExecuteEnc, at: lastCareExecuteAt }),
+      (enc, at) => { lastCareExecuteEnc = enc; lastCareExecuteAt = at; }
+    );
 
     const warmHistory = encId => {
       if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
@@ -554,11 +616,36 @@
       warmPostSync,
       warmCarePlan,
       warmHistory,
+      warmAntecedents,
+      warmCareExecute,
       onRouteChange,
       reset: resetSession,
       stop: unsubscribe,
       stats,
     });
+  }
+
+  /** Routes an allowlisted chart path through Eloísa's Next.js SPA router so in-memory warm-ups survive (DEC-096). */
+  function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm } = {}) {
+    const cleanHref = typeof href === 'string' ? href.trim() : '';
+    const dest = mapRef?.chartDestination?.(cleanHref);
+    if (!dest?.[2]) return { handled: false, encId: '' };
+    const encId = String(dest[2]);
+    if (typeof onWarm === 'function') {
+      try { onWarm(encId); } catch { /* ignore */ }
+    }
+    if (typeof router?.push !== 'function') return { handled: false, encId };
+    try {
+      const pushed = router.push(cleanHref);
+      if (pushed && typeof pushed.then === 'function') {
+        pushed
+          .then(ok => { if (ok === false) locationObj?.assign?.(cleanHref); })
+          .catch(() => { locationObj?.assign?.(cleanHref); });
+      }
+      return { handled: true, encId };
+    } catch {
+      return { handled: false, encId };
+    }
   }
 
   let activeController = null;
@@ -575,9 +662,39 @@
       sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
     });
 
-    // Warm on primary pointerdown of worklist chart links or Care Plan / History tabs (~80-120 ms before click).
+    const matchSecondaryTab = target => {
+      if (!target || typeof target.closest !== 'function') return null;
+      const pairs = [
+        [CARE_EXECUTE_TAB_SELECTOR, 'careExecute'],
+        [CARE_PLAN_TAB_SELECTOR, 'carePlan'],
+        [HISTORY_TAB_SELECTOR, 'history'],
+        [ANTECEDENTS_TAB_SELECTOR, 'antecedents'],
+      ];
+      for (const [selector, kind] of pairs) {
+        const tab = target.closest(selector);
+        if (tab) return tab.getAttribute('aria-selected') === 'true' ? null : { tab, kind };
+      }
+      return null;
+    };
+    const triggerTabWarm = kind => {
+      const encId = eloisaMap.positiveEpisodeOf(page.location);
+      if (!encId) return;
+      if (kind === 'careExecute') activeController.warmCareExecute(encId);
+      else if (kind === 'carePlan') activeController.warmCarePlan(encId);
+      else if (kind === 'history') activeController.warmHistory(encId);
+      else if (kind === 'antecedents') activeController.warmAntecedents(encId);
+    };
+
+    // Warm on primary pointerdown of worklist chart links or secondary ficha tabs (~80-120 ms before click).
+    let hoverTimer = 0;
+    let hoveredTab = null;
+    const cancelHoverWarm = () => {
+      if (hoverTimer) { page.clearTimeout(hoverTimer); hoverTimer = 0; }
+      hoveredTab = null;
+    };
     page.document?.addEventListener('pointerdown', event => {
       try {
+        cancelHoverWarm();
         if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const target = event.target;
         if (!target || typeof target.closest !== 'function') return;
@@ -589,25 +706,58 @@
             return;
           }
         }
-        if (target.closest(CARE_PLAN_TAB_SELECTOR)) {
-          const encId = eloisaMap.positiveEpisodeOf(page.location);
-          if (encId) activeController.warmCarePlan(encId);
-          return;
-        }
-        if (target.closest(HISTORY_TAB_SELECTOR)) {
-          const encId = eloisaMap.positiveEpisodeOf(page.location);
-          if (encId) activeController.warmHistory(encId);
-        }
+        const matched = matchSecondaryTab(target);
+        if (matched) triggerTabWarm(matched.kind);
       } catch { /* never interfere with native pointer events */ }
     }, { capture: true, passive: true });
 
-    // Allow ISOLATED-world navigation aids (e.g. bedside prev/next switcher) to hint pre-sync warm-up.
+    // Gentle debounced hover warm-up on secondary ficha tabs (~300-500 ms lead time before click, DEC-096).
+    page.document?.addEventListener('pointerover', event => {
+      try {
+        if (event?.pointerType === 'touch') return;
+        const matched = matchSecondaryTab(event?.target);
+        if (!matched) { cancelHoverWarm(); return; }
+        if (matched.tab === hoveredTab) return;
+        cancelHoverWarm();
+        hoveredTab = matched.tab;
+        const kind = matched.kind;
+        hoverTimer = page.setTimeout(() => {
+          hoverTimer = 0;
+          if (hoveredTab?.isConnected && hoveredTab.getAttribute('aria-selected') !== 'true') {
+            triggerTabWarm(kind);
+          }
+        }, TAB_HOVER_DEBOUNCE_MS);
+      } catch { /* ignore */ }
+    }, { capture: true, passive: true });
+    page.document?.addEventListener('pointerout', event => {
+      if (hoveredTab && !hoveredTab.contains(event?.relatedTarget)) cancelHoverWarm();
+    }, { capture: true, passive: true });
+
+    // Allow ISOLATED-world navigation aids (bedside prev/next switcher) to hint warm-ups and navigate via SPA router.
     page.addEventListener('message', event => {
       if (event.source !== page || event.origin !== page.location.origin) return;
       const data = event.data;
-      if (!data || data.type !== WARMUP_ENCOUNTER_TYPE) return;
-      const encId = String(data.encId || '');
-      if (POSITIVE_ID_RE.test(encId)) activeController.warmPreSync(encId, { includeHeader: true });
+      if (!data) return;
+      if (data.type === WARMUP_ENCOUNTER_TYPE) {
+        const encId = String(data.encId || '');
+        if (POSITIVE_ID_RE.test(encId)) activeController.warmPreSync(encId, { includeHeader: true });
+        return;
+      }
+      if (data.type === SPA_NAVIGATE_TYPE && typeof data.reqId === 'string') {
+        const enabled = Boolean(optimizer?.stats?.().enabled);
+        const result = enabled
+          ? attemptSpaNavigate({
+              href: data.href,
+              eloisaMap,
+              router: page.next?.router,
+              locationObj: page.location,
+              onWarm: encId => activeController.warmPreSync(encId, { includeHeader: true }),
+            })
+          : { handled: false };
+        try {
+          page.postMessage({ type: SPA_NAVIGATE_ACK_TYPE, reqId: data.reqId, handled: Boolean(result.handled) }, page.location.origin);
+        } catch { /* ignore */ }
+      }
     });
 
     // Observe SPA transitions into/out of a ficha cleanly without altering History behavior.
@@ -635,6 +785,7 @@
     extractTemplate,
     extractHeaderHint,
     buildPostSyncSeed,
+    attemptSpaNavigate,
     createWarmup,
     stats: () => activeController ? activeController.stats() : Object.freeze({
       hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, historyTemplates: 0, active: false,

@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.390
+
+- **Navegación SPA real al cambiar de paciente (`‹` / `›` y desplegable) y precalentamiento en *hover* de pestañas secundarias** (`salud/hhr-eloisa-chart-warmup-main.js`, `ficha/hhr-ficha-patient-switcher.js`, `DEC-096`):
+  - **Cambio de paciente sin recarga en frío**: `HhrFichaPatientSwitcher` enruta los clics de `‹`/`›` y del listado desplegable a través del router SPA de Next.js de Eloísa (`HHR_SPA_NAVIGATE` → `window.next?.router?.push`, con lista blanca estricta de rutas de ficha y respaldo automático en `120 ms` a `location.assign` si el router no está disponible), conservando el 100 % del caché en memoria precalentado al apuntar (manteniendo Cmd/Ctrl-clic en nueva pestaña y el resguardo de cambios sin firmar).
+  - **Precalentamiento por *hover* en pestañas secundarias**: `HhrEloisaChartWarmup` agrega precalentamiento en `pointerover` con *debounce* de `80 ms` (cancelado en `pointerout`, ignorando la pestaña activa y tacto) y extiende el aprendizaje de rutas GET de lectura de un solo uso a **Antecedentes** y **Ejecución de cuidados**; todo revierte en **«Eloísa original»**.
+
 ## 0.48.389
 
 - **Optimización GPU del estado de carga, arranque en `document_end` y cero micro-saltos en `F5`** (`ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-loading-stage.js`, `manifest.json`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `DEC-095`):
