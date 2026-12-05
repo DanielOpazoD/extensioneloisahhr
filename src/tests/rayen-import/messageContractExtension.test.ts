@@ -40,7 +40,7 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(87);
+    expect(values).toHaveLength(88);
     expect(contract.types.LOAD_CENTER_BUNDLE).toBe('RAYEN_LOAD_CENTER_BUNDLE');
     expect(contract.validateRuntimeMessage({ type: contract.types.LOAD_CENTER_BUNDLE }).ok).toBe(true);
     expect(contract.types.EXTENSION_DIAGNOSTIC_REQUEST).toBe('RAYEN_EXTENSION_DIAGNOSTIC_REQUEST');
@@ -48,6 +48,9 @@ describe('shared Rayen runtime-message contract', () => {
     expect(contract.types.REPORT_DEGRADATION).toBe('RAYEN_REPORT_DEGRADATION');
     expect(contract.validateRuntimeMessage({ type: contract.types.REPORT_DEGRADATION, code: 'webpack_drift' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.REPORT_DEGRADATION }).ok).toBe(false);
+    expect(contract.types.ELOISA_DRIFT_REPORT).toBe('RAYEN_ELOISA_DRIFT_REPORT');
+    expect(contract.validateRuntimeMessage({ type: contract.types.ELOISA_DRIFT_REPORT, report: { schema: 'hhr-eloisa-drift-v1' } }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.ELOISA_DRIFT_REPORT }).ok).toBe(false);
     expect(contract.validateRuntimeMessage({ type: contract.types.CLINICAL_CHECKLIST, encId: '42', request: { action: 'templates' } }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_RETURN_CONTEXT, action: 'return', entryKeys: [] }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_RETURN_CONTEXT }).ok).toBe(false);

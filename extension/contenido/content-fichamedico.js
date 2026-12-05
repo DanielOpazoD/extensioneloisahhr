@@ -14,6 +14,7 @@
   const previousRelay = globalThis.__hhrFichaMedicoRelayInstalled;
   try { chrome.runtime.onMessage.removeListener?.(previousRelay?.runtimeListener); } catch (_) {}
   try { window.removeEventListener('hhr-extension-degradation', previousRelay?.degradationListener); } catch (_) {}
+  try { window.removeEventListener('hhr-eloisa-drift', previousRelay?.driftBufferListener); } catch (_) {}
   const relayClaim = { runtime: chrome.runtime, runtimeId: chrome.runtime.id };
   globalThis.__hhrFichaMedicoRelayInstalled = relayClaim;
   const ownsRelay = () => globalThis.__hhrFichaMedicoRelayInstalled === relayClaim;
@@ -31,8 +32,17 @@
       })).catch(() => {});
     } catch (_) {}
   };
+  const onEarlyDrift = event => {
+    if (!ownsRelay() || globalThis.HhrEloisaDriftSkeleton) return;
+    const detail = event?.detail;
+    if (!detail || typeof detail !== 'object') return;
+    const buf = (globalThis.__hhrPendingDriftEvents ||= []);
+    if (buf.length < 10) buf.push({ code: detail.code, target: detail.target, buildId: detail.buildId });
+  };
   window.addEventListener('hhr-extension-degradation', onDegradation);
+  window.addEventListener('hhr-eloisa-drift', onEarlyDrift);
   relayClaim.degradationListener = onDegradation;
+  relayClaim.driftBufferListener = onEarlyDrift;
 
   // Diagnostic marker on the shared DOM so page-context checks can confirm this
   // ISOLATED content script actually injected on fichamedico.

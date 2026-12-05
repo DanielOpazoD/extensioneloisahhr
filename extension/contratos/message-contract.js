@@ -82,11 +82,13 @@
     LOAD_CENTER_BUNDLE: 'RAYEN_LOAD_CENTER_BUNDLE',
     EXTENSION_DIAGNOSTIC_REQUEST: 'RAYEN_EXTENSION_DIAGNOSTIC_REQUEST',
     REPORT_DEGRADATION: 'RAYEN_REPORT_DEGRADATION',
+    ELOISA_DRIFT_REPORT: 'RAYEN_ELOISA_DRIFT_REPORT',
   });
   const fieldRules = Object.freeze({
     [types.CLINICAL_CHECKLIST]: { encId: 'id', request: 'object', actor: 'string?', document: 'string?', hhrTabId: 'number?' },
     [types.LOAD_CENTER_BUNDLE]: { bundle: 'string?', skipPrereqs: 'boolean?' },
     [types.REPORT_DEGRADATION]: { code: 'string' },
+    [types.ELOISA_DRIFT_REPORT]: { report: 'object' },
     [types.TREATMENT_VALIDATION]: { encId: 'id' },
     [types.NURSE_TEMPLATES]: {
       action: 'string', item: 'object?', id: 'string?', rut: 'string?', password: 'string?', encId: 'id?', field: 'string?', value: 'string?',

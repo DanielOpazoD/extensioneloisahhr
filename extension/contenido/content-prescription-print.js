@@ -115,6 +115,10 @@
     });
 
     document.documentElement.dataset.hhrPrescriptionPrintScript = uiLifecycle.version;
+    const driftListener = globalThis.HhrEloisaDriftSkeleton?.installListener({
+      extensionVersion: uiLifecycle.version,
+      sendReport: report => sendMessage({ type: runtimeMessages.ELOISA_DRIFT_REPORT, report }),
+    });
 
     const onWorklistEdit = async event => {
       const button = event.target.closest?.('button[data-hhr-edit-episode]');
@@ -745,7 +749,7 @@
         () => window.removeEventListener('message', onWarmupSignal),
         () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
-        () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(),
+        () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), () => driftListener?.dispose(),
         stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },
         () => fichaView?.evolutions.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,

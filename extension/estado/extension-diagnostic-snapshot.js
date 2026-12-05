@@ -24,6 +24,7 @@
     'worklist_nursing_fallback',
     'medication_units_fallback',
     'webpack_drift',
+    'view_unrecognized',
     'lazy_bundle_failed',
     'tab_uninjectable',
   ]);
@@ -117,6 +118,18 @@
     return 'unexpected';
   };
 
+  const sanitizeDriftSummary = entry => {
+    if (!entry || typeof entry !== 'object') return null;
+    const code = String(entry.failureCode || '').trim().toLowerCase();
+    if (!ALLOWED_DEGRADATION_SET.has(code)) return null;
+    return Object.freeze({
+      eloisaBuildId: safeToken(entry.eloisaBuildId, 'unknown'),
+      failureCode: code,
+      target: safeToken(entry.target, 'unknown'),
+      at: safeIsoTime(entry.at),
+    });
+  };
+
   const build = ({
     manifest = {},
     runtimeContext = {},
@@ -125,6 +138,7 @@
     offscreen = {},
     lastCensus = null,
     degradations = [],
+    lastDrift = null,
     now = Date.now,
   } = {}) => {
     const identity = root.HhrExtensionBuildIdentity?.withIdentity(manifest, runtimeContext) || {};
@@ -153,6 +167,7 @@
       offscreen: sanitizeOffscreen(offscreen),
       lastCensus: sanitizeCensus(lastCensus),
       degradations: sanitizeDegradations(degradations),
+      lastDrift: sanitizeDriftSummary(lastDrift),
     });
   };
 
@@ -171,7 +186,8 @@
     const degradationLine = degradations.length
       ? degradations.map(item => `${item.code} ×${item.count}${item.lastAt ? ' (' + item.lastAt + ')' : ''}`).join(', ')
       : 'ninguna';
-    return [
+    const drift = snapshot.lastDrift;
+    const lines = [
       'Diagnóstico técnico Eloísa → HHR (0 PHI)',
       `Versión: v${snapshot.version} · Paquete: ${snapshot.buildId} · Protocolo: v${snapshot.protocolVersion}`,
       `Generación worker: ${snapshot.runtimeGeneration} · Captura: ${snapshot.capturedAt}`,
@@ -182,7 +198,12 @@
         ` err=${off.failed}, timeout=${off.timedOut}, pend=${off.pending})`,
       `Último censo: ${censusLine}`,
       `Degradaciones: ${degradationLine}`,
-    ].join('\n');
+    ];
+    if (drift) {
+      lines.push(`Última deriva Eloísa: ${drift.failureCode} · ${drift.target} · build=${drift.eloisaBuildId}` +
+        (drift.at ? ` (${drift.at})` : ''));
+    }
+    return lines.join('\n');
   };
 
   const createTracker = ({
@@ -191,6 +212,7 @@
     getRuntimeContext,
     readHealth,
     getOffscreenDiagnostics,
+    getLastDrift,
     now = Date.now,
   } = {}) => {
     let lastCensus = null;
@@ -292,6 +314,7 @@
         offscreen: typeof getOffscreenDiagnostics === 'function' ? getOffscreenDiagnostics() : {},
         lastCensus,
         degradations,
+        lastDrift: typeof getLastDrift === 'function' ? getLastDrift() : null,
         now,
       });
       return { ok: true, diagnostic, text: format(diagnostic) };
