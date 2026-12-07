@@ -123,6 +123,7 @@
       encId: 'id',
       doc: 'string',
       physician: 'string?',
+      diagnosis: 'string?',
       marks: 'array?',
     },
     [types.HISTORY_SCALES_REQUEST]: { encId: 'id', censusDate: 'string?', lookbackDays: 'number?' },

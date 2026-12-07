@@ -85,7 +85,7 @@
         : fetchScalesReportWithInfo(encId, infoResult.info);
     };
 
-    const handleImagingFormPrintRequest = async ({ encId, localOrder, doc, physician, marks, sender, preview = false }) => {
+    const handleImagingFormPrintRequest = async ({ encId, localOrder, doc, physician, diagnosis, marks, sender, preview = false }) => {
       const template = requestForms && requestForms.IMAGING_DOCUMENTS[String(doc || '')];
       if (!requestForms || !Object.hasOwn(requestForms.IMAGING_DOCUMENTS, doc)) {
         return { error: 'Documento de imagenología desconocido.' };
@@ -113,9 +113,15 @@
           }
         }
       } else {
+        if (diagnosis != null && (typeof diagnosis !== 'string' || diagnosis.length > 180)) {
+          return { error: 'Diagnóstico no válido.' };
+        }
         const context = await getClinicalReportContext(encId, null, null, sender);
         if (context.error) return context;
-        patient = context.patient || {};
+        patient = {
+          ...(context.patient || {}),
+          ...(typeof diagnosis === 'string' ? { diagnosis: diagnosis.trim() } : {}),
+        };
         formattedRun = (patient.documentType !== 'Pasaporte' && prescriptionPrint.formatRun(patient.run)) ||
           String(patient.run || '');
       }

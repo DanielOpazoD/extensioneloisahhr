@@ -68,7 +68,10 @@
   const bindSheet = (main, patient, onEdit) => {
     const stage = main.querySelector('.hhr-imaging-stage');
     const patientFields = main.querySelector('.hhr-labreq-patient');
+    const diagnosisField = patientFields.querySelector('.hhr-labreq-diagnosis');
+    const summaryHint = patientFields.querySelector('.hhr-labreq-patient-summary');
     const summary = main.querySelector('.hhr-imaging-patient-summary');
+    const editButton = summary.querySelector('.hhr-imaging-edit');
     const name = summary.querySelector('.hhr-imaging-patient-name');
     const identifier = summary.querySelector('.hhr-imaging-patient-id');
     const fitButtons = main.querySelectorAll('[data-sheet-fit]');
@@ -77,6 +80,13 @@
       patientFields.hidden = collapsed && Boolean(identity);
       summary.hidden = !patientFields.hidden;
       main.toggleAttribute('data-imaging-summary', !summary.hidden);
+      if (diagnosisField) {
+        if (!summary.hidden && patient.source() === 'current') {
+          if (diagnosisField.parentElement !== summary) summary.insertBefore(diagnosisField, editButton);
+        } else if (diagnosisField.parentElement !== patientFields) {
+          patientFields.insertBefore(diagnosisField, summaryHint);
+        }
+      }
       name.textContent = summary.hidden ? '' : identity.name || identity.run ||
         (patient.source() === 'blank' ? 'Sin identificación' : 'Datos personalizados');
       name.title = name.textContent;

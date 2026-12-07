@@ -372,16 +372,17 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-hhr-evo-current-content]'));
   assert.ok(await preview.isHidden(), 'La nota de origen queda representada por la primera fila');
   const uniformRows = await page.locator('[data-hhr-evo-stack] > article').evaluateAll(rows => rows.slice(0, 2).map(row => {
-    const header = getComputedStyle(row.firstElementChild), body = row.lastElementChild, text = getComputedStyle(body);
+    const article = getComputedStyle(row), header = getComputedStyle(row.firstElementChild), body = row.lastElementChild, text = getComputedStyle(body);
+    const inset = parseFloat(article.paddingLeft) + parseFloat(article.paddingRight);
     return {role:row.querySelector('strong').textContent, display:header.display,
-      width:body.getBoundingClientRect().width, articleWidth:row.getBoundingClientRect().width, measure:text.maxInlineSize,
-      style:[text.fontFamily, text.fontSize, text.lineHeight, text.color, getComputedStyle(row).paddingBlock]};
+      width:body.getBoundingClientRect().width, availableWidth:row.getBoundingClientRect().width - inset, measure:text.maxInlineSize,
+      style:[text.fontFamily, text.fontSize, text.lineHeight, text.color, article.paddingBlock]};
   }));
   assert.deepEqual(uniformRows.map(row => row.role), ['Médico', 'Enfermería']);
   assert.equal(uniformRows[0].display, 'flex');
   assert.deepEqual(uniformRows[0].style, uniformRows[1].style, 'La nota actual y las anteriores tienen el mismo formato (DEC-031)');
-  assert.ok(uniformRows[0].width === uniformRows[1].width && uniformRows.every(row => row.width < row.articleWidth - 100 &&
-    Math.abs(row.width - parseFloat(row.measure)) <= 1), 'Las notas comparten una columna de lectura acotada (DEC-047): ' + JSON.stringify(uniformRows));
+  assert.ok(uniformRows[0].width === uniformRows[1].width && uniformRows.every(row => row.measure === 'none' &&
+    Math.abs(row.width - row.availableWidth) <= 1), 'Las notas ocupan todo el ancho disponible de la tarjeta (DEC-047): ' + JSON.stringify(uniformRows));
   const instruments = page.getByRole('region', {name:'Valoraciones de las evoluciones'});
   const instrumentsTable = instruments.getByRole('table', {name:'Instrumentos de evaluación'});
   const instrumentRows = instrumentsTable.locator('tbody tr');

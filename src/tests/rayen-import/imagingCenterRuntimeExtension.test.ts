@@ -318,4 +318,102 @@ describe('Centro HHR imaging runtime', () => {
     expect(pane.scrollTop).toBe(0);
     expect(root.scrollTop).toBe(0);
   });
+
+  it('permite editar el diagnóstico por defecto en pantalla para solicitud, contraste y consentimiento incluso tras marcar (DEC-116)', async () => {
+    const messages: Array<Record<string, unknown>> = [];
+    const sendMessage = vi.fn(async (message: Record<string, unknown>) => {
+      messages.push(message);
+      return { ok: true };
+    });
+    const docsWithDiagnosis = {
+      buildPatientView: (patient: { name?: string; diagnosis?: string }) => ({
+        name: patient.name || '',
+        diagnostico: patient.diagnosis || '',
+      }),
+      IMAGING_DOCUMENTS: {
+        solicitud: {
+          id: 'solicitud',
+          title: 'Solicitud',
+          image: 'forms/solicitud_imagenologia.png',
+          aspectRatio: '1 / 1.4',
+          overlays: (patient: { name?: string; diagnostico?: string }) => [
+            { text: patient.name, left: '10%', top: '12%' },
+            { text: patient.diagnostico, left: '21%', top: '20%', bold: true },
+          ],
+        },
+        encuesta: {
+          id: 'encuesta',
+          title: 'Encuesta',
+          image: 'forms/encuesta_imagenologia.png',
+          aspectRatio: '1 / 1.4',
+          overlays: (patient: { diagnostico?: string }) => [
+            { text: patient.diagnostico, left: '18%', top: '37%', bold: true },
+          ],
+        },
+        consentimiento: {
+          id: 'consentimiento',
+          title: 'Consentimiento',
+          image: 'forms/consentimiento.png',
+          aspectRatio: '1 / 1.4',
+          overlays: (patient: { diagnostico?: string }) => [
+            { text: patient.diagnostico, left: '23%', top: '27%', bold: true },
+          ],
+        },
+      },
+    };
+    const root = makeRoot();
+    runtimeOwner()
+      .create({
+        ...makeDependencies(
+          sendMessage,
+          vi.fn(async () => ({
+            patient: { patientId: 'p-1', name: 'Ana Riroroko', diagnosis: 'Neumonía' },
+            view: { name: 'Ana Riroroko', diagnostico: 'Neumonía' },
+          }))
+        ),
+        requestForms: docsWithDiagnosis,
+      })
+      .renderImagingCenter(root, '141121');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const diagnosisInput = root.querySelector<HTMLInputElement>('[data-episode-diagnosis]')!;
+    expect(diagnosisInput.value).toBe('Neumonía');
+    expect(root.querySelector('.hhr-imaging-overlays')?.textContent).toContain('Neumonía');
+
+    // Mark the sheet: the patient header collapses, yet the diagnosis textbox stays visible in the summary bar.
+    root.querySelector<HTMLElement>('.hhr-imaging-canvas')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+    );
+    const summary = root.querySelector<HTMLElement>('.hhr-imaging-patient-summary')!;
+    expect(summary.hidden).toBe(false);
+    expect(summary.contains(diagnosisInput)).toBe(true);
+
+    // Editing directly on screen updates overlays and print payloads across all 3 imaging forms.
+    diagnosisInput.value = 'Sospecha de TEP agudo';
+    diagnosisInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+    for (const docId of ['solicitud', 'encuesta', 'consentimiento'] as const) {
+      root.querySelector<HTMLButtonElement>(`[data-doc="${docId}"]`)!.click();
+      expect(root.querySelector('.hhr-imaging-overlays')?.textContent).toContain('Sospecha de TEP agudo');
+      root.querySelector<HTMLButtonElement>('.hhr-imaging-print')!.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    expect(messages.map(m => ({ doc: m.doc, diagnosis: m.diagnosis }))).toEqual([
+      { doc: 'solicitud', diagnosis: 'Sospecha de TEP agudo' },
+      { doc: 'encuesta', diagnosis: 'Sospecha de TEP agudo' },
+      { doc: 'consentimiento', diagnosis: 'Sospecha de TEP agudo' },
+    ]);
+
+    // Clearing the diagnosis sends empty string override and removes it from the overlay.
+    diagnosisInput.value = '';
+    diagnosisInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelector('.hhr-imaging-overlays')?.textContent).not.toContain('Sospecha de TEP');
+    root.querySelector<HTMLButtonElement>('.hhr-imaging-print')!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(messages.at(-1)?.diagnosis).toBe('');
+  });
 });

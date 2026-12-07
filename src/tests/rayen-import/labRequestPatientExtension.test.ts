@@ -13,6 +13,9 @@ import '../../../extension/centro/hhr-lab-request-patient.js';
 type Controller = {
   printablePatient: () => Record<string, string> | null;
   usesManualPatient: () => boolean;
+  diagnosisOverride: () => string | null;
+  captureDiagnosis: () => { value: string; edited: boolean };
+  restoreDiagnosis: (state: { value?: string; edited?: boolean } | null | undefined) => void;
   refresh: () => void;
   summaryText: () => string;
 };
@@ -27,6 +30,7 @@ type Owner = {
       view?: Record<string, string>;
     } | null;
     onChange?: () => void;
+    onDiagnosisChange?: () => void;
   }) => Controller;
 };
 
@@ -157,5 +161,59 @@ describe('origen del paciente en la solicitud de exámenes', () => {
       name: 'Paciente Sin Campo RUT',
       run: '',
     });
+  });
+
+  it('precarga y permite editar o vaciar el diagnóstico del episodio en pantalla sin mezclarlo con manual (DEC-116)', () => {
+    const main = mount('141121');
+    const onDiagnosisChange = vi.fn();
+    let episode: { patient: Record<string, string>; view: Record<string, string> } | null = null;
+    const controller = owner().createController({
+      main,
+      readEpisodePatient: () => episode,
+      onDiagnosisChange,
+    });
+    const input = main.querySelector<HTMLInputElement>('[data-episode-diagnosis]')!;
+    expect(input.getAttribute('autocomplete')).toBe('off');
+    expect(main.querySelector<HTMLElement>('.hhr-labreq-diagnosis')?.hidden).toBe(true);
+
+    episode = {
+      patient: { patientId: 'p1', name: 'Paciente Del Episodio', formattedRun: '9.876.543-2', diagnosis: 'Neumonía' },
+      view: { nacimiento: '01-01-1970' },
+    };
+    controller.refresh();
+    expect(main.querySelector<HTMLElement>('.hhr-labreq-diagnosis')?.hidden).toBe(false);
+    expect(input.value).toBe('Neumonía');
+    expect(controller.diagnosisOverride()).toBeNull();
+
+    input.value = '  Sospecha de TEP  ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(onDiagnosisChange).toHaveBeenCalledTimes(1);
+    expect(controller.diagnosisOverride()).toBe('Sospecha de TEP');
+    expect(controller.printablePatient()?.diagnosis).toBe('Sospecha de TEP');
+
+    const snapshot = controller.captureDiagnosis();
+    expect(snapshot).toEqual({ value: '  Sospecha de TEP  ', edited: true });
+
+    // Switching to manual hides the episode box and keeps manual diagnosis isolated.
+    chooseSource(main, 'manual');
+    expect(main.querySelector<HTMLElement>('.hhr-labreq-diagnosis')?.hidden).toBe(true);
+    setManual(main, 'diagnosis', 'Diagnóstico manual aparte');
+    expect(controller.printablePatient()?.diagnosis).toBe('Diagnóstico manual aparte');
+
+    // Returning to Eloísa keeps the clinician's edited diagnosis and supports clearing it.
+    chooseSource(main, 'current');
+    expect(main.querySelector<HTMLElement>('.hhr-labreq-diagnosis')?.hidden).toBe(false);
+    expect(controller.printablePatient()?.diagnosis).toBe('Sospecha de TEP');
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(controller.diagnosisOverride()).toBe('');
+    expect(controller.printablePatient()?.diagnosis).toBe('');
+
+    // Restoring a captured draft preserves the edited diagnosis on a fresh view.
+    const freshMain = mount('141121');
+    const freshController = owner().createController({ main: freshMain, readEpisodePatient: () => episode });
+    freshController.restoreDiagnosis(snapshot);
+    freshController.refresh();
+    expect(freshController.printablePatient()?.diagnosis).toBe('Sospecha de TEP');
   });
 });

@@ -39,12 +39,24 @@
         border: 1px solid #c4d8d1; border-radius: 6px; background: #fff; color: var(--hhr-ink-900); font: inherit;
       }
       #hhr-prescription-print-modal .hhr-labreq-copies input:focus,
+      #hhr-prescription-print-modal .hhr-labreq-diagnosis-input:focus,
       #hhr-prescription-print-modal .hhr-labreq-manual-fields input:focus {
         border-color: var(--hhr-teal-500); outline: 2px solid rgba(8,107,99,.22);
       }
       #hhr-prescription-print-modal .hhr-labreq-copies input:invalid { border-color: #a6382e; }
       #hhr-prescription-print-modal .hhr-labreq-patient { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-bottom: 4px; }
       #hhr-prescription-print-modal .hhr-labreq-patient-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      #hhr-prescription-print-modal .hhr-labreq-diagnosis {
+        display: flex; align-items: center; gap: 5px; flex: 1 1 140px; min-width: 0;
+        color: var(--hhr-ink-700); font-size: 11.5px; font-weight: 600;
+      }
+      #hhr-prescription-print-modal .hhr-labreq-diagnosis[hidden] { display: none; }
+      #hhr-prescription-print-modal .hhr-labreq-diagnosis span { flex: 0 0 auto; white-space: nowrap; }
+      #hhr-prescription-print-modal .hhr-labreq-diagnosis-input {
+        flex: 1 1 0; width: 0; min-width: 0; height: 26px; box-sizing: border-box;
+        border: 1px solid #c4d8d1; border-radius: 6px; padding: 0 8px;
+        background: #fff; color: var(--hhr-ink-900); font: 400 12px/1 var(--hhr-font);
+      }
       #hhr-prescription-print-modal .hhr-labreq-patient-summary { color: var(--hhr-ink-700); font-size: 11.5px; line-height: 1.4; }
       #hhr-prescription-print-modal .hhr-labreq-manual-fields {
         display: grid; flex-basis: 100%; grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 4px 8px;

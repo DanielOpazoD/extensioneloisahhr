@@ -66,7 +66,11 @@
       let toolMode = 'cross';
       let episodePatient;
       let printing = false;
-      const patient = globalThis.HhrLabRequestPatient.createController({ main, readEpisodePatient: () => episodePatient });
+      const patient = globalThis.HhrLabRequestPatient.createController({
+        main,
+        readEpisodePatient: () => episodePatient,
+        onDiagnosisChange: () => renderOverlays(),
+      });
       const sheet = globalThis.HhrImagingRequestView.bindSheet(main, patient, field => draft?.markEdited(field));
       const refreshPatient = () => {
         const chosen = patient.printablePatient();
@@ -88,8 +92,14 @@
       const renderOverlays = () => {
         overlaysHost.innerHTML = '';
         const doc = documents[selectedDoc];
+        const diagnosisOverride = patient.usesLocalPatient() ? null : patient.diagnosisOverride();
         const patientView = patient.usesLocalPatient()
-          ? requestForms.buildPatientView(patient.printablePatient() || {}) : episodePatient?.view;
+          ? requestForms.buildPatientView(patient.printablePatient() || {})
+          : episodePatient?.view
+            ? diagnosisOverride === null
+              ? episodePatient.view
+              : { ...episodePatient.view, diagnostico: diagnosisOverride }
+            : null;
         if (patientView) {
           doc.overlays(patientView, physicianInput.value.trim()).forEach(overlay => {
             if (!overlay.text) return;
@@ -140,16 +150,19 @@
       };
       const draft = globalThis.HhrRequestDrafts?.attach({ root, main, kind: 'imaging', encId,
         isManual: value => ['manual', 'blank'].includes(value.source),
-        fieldForEvent: event => event.target.dataset.manual ? ['custom', event.target.dataset.manual] :
+        fieldForEvent: event => event.target.hasAttribute('data-episode-diagnosis') ? 'episodeDiagnosis' :
+          event.target.dataset.manual ? ['custom', event.target.dataset.manual] :
           event.target.name === 'hhr-labreq-patient-source' ? 'source' : event.target === physicianInput ? 'physician' :
           event.target.matches('.hhr-imaging-text-editor') ? ['marksByDoc', selectedDoc] : null,
         capture: () => ({ ...sheet.capture(), selectedDoc, toolMode, physician: physicianInput.value, marksByDoc,
+          episodeDiagnosis: patient.captureDiagnosis(),
           source: patient.source(), custom: Object.fromEntries(Array.from(main.querySelectorAll('[data-manual]'), input => [input.dataset.manual, input.value])) }),
         restore: state => {
           const sources = [...main.querySelectorAll('[name="hhr-labreq-patient-source"]')];
           const restored = sources.find(input => input.value === state.source && !input.disabled);
           if (restored) restored.checked = true;
           for (const input of main.querySelectorAll('[data-manual]')) input.value = state.custom?.[input.dataset.manual] || '';
+          patient.restoreDiagnosis(state.episodeDiagnosis);
           if (documents[state.selectedDoc]) selectedDoc = state.selectedDoc;
           toolMode = state.toolMode === 'text' ? 'text' : 'cross'; physicianInput.value = state.physician;
           Object.keys(marksByDoc).forEach(key => { marksByDoc[key] = state.marksByDoc[key] || []; });
@@ -279,10 +292,15 @@
         printButton.disabled = true;
         printButton.textContent = 'Generando PDF…';
         setFeedback('Rellenando la plantilla oficial…');
+        const diagnosisOverride = patient.usesLocalPatient() ? null : patient.diagnosisOverride();
         const result = await sendMessage({
           ...(patient.usesLocalPatient()
             ? { type: runtimeMessages.LOCAL_IMAGING_FORM_PRINT_REQUEST, source: patient.source(), patient: patient.printablePatient() }
-            : { type: runtimeMessages.IMAGING_FORM_PRINT_REQUEST, encId }),
+            : {
+              type: runtimeMessages.IMAGING_FORM_PRINT_REQUEST,
+              encId,
+              ...(diagnosisOverride === null ? {} : { diagnosis: diagnosisOverride }),
+            }),
           doc: selectedDoc,
           physician: physicianInput.value.trim(),
           marks: marksByDoc[selectedDoc],

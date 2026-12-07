@@ -313,4 +313,46 @@ describe('Centro HHR Laboratorio runtime', () => {
     );
     expect(fakePrintWindow.print).toHaveBeenCalledTimes(1);
   });
+
+  it('permite modificar el diagnóstico por defecto del episodio directamente en pantalla al solicitar sangre (DEC-116)', async () => {
+    vi.stubGlobal('chrome', {
+      runtime: { getURL: (value: string) => `chrome-extension://test/${value}` },
+    });
+    const fakePrintWindow = {
+      closed: false,
+      focus: vi.fn(),
+      print: vi.fn(),
+      addEventListener: vi.fn((_event: string, handler: () => void) => handler()),
+      document: { open: vi.fn(), write: vi.fn(), close: vi.fn() },
+    };
+    vi.spyOn(window, 'open').mockReturnValue(fakePrintWindow as unknown as Window);
+    const runtime = runtimeOwner().create(makeDependencies(vi.fn(async () => ({ ok: true }))));
+    const root = makeRoot();
+
+    runtime.renderLabRequestView(root, '141121');
+    const print = await vi.waitFor(() => {
+      const element = root.querySelector<HTMLButtonElement>('.hhr-labreq-print');
+      expect(element?.disabled).toBe(false);
+      return element as HTMLButtonElement;
+    });
+
+    const diagnosisInput = root.querySelector<HTMLInputElement>('[data-episode-diagnosis]')!;
+    expect(diagnosisInput.getAttribute('autocomplete')).toBe('off');
+    expect(diagnosisInput.value).toBe('Neumonía');
+
+    diagnosisInput.value = 'Sospecha de sepsis de foco urinario';
+    diagnosisInput.dispatchEvent(new Event('input', { bubbles: true }));
+    print.click();
+
+    expect(requestForms.buildLabRequestPrintHtml).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patient: {
+          name: 'Ana Riroroko',
+          run: '12.345.678-5',
+          birthDate: '01-02-1980',
+        },
+        diagnosis: 'Sospecha de sepsis de foco urinario',
+      })
+    );
+  });
 });
