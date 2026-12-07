@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.409
+
+- **Etiquetas de conexiones alineadas a «Ficha Hospitalizados» y «Gestión de Camas»** (`salud/hhr-connection-presentation.js`, `salud/hhr-connection-center-runtime.js`, `DEC-115`):
+  - Retira el mensaje **«Recetas y egresos conectados»** (y variantes centradas en recetas/egresos) tanto del menú de cuenta como del resumen superior del panel **Conexiones**, mostrando directamente el estado de **Ficha Hospitalizados** y **Gestión de Camas** y nombrando la tarjeta de ficha como **Ficha Hospitalizados**.
+
 ## 0.48.408
 
 - **Fidelidad clínica en Resultados de Laboratorio SysLab: rangos verbales en español (`Hasta` / `Menor a` / `Mayor a`), desambiguación de muestras no sanguíneas (`orina` / `LCR`) y cobertura sin tildes de analitos clave** (`syslab/lab-result-parser.js`, `syslab/lab-viewer.js`, `DEC-114`):

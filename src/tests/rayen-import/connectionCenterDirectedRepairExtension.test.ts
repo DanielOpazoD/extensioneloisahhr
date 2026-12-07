@@ -89,7 +89,7 @@ describe('Centro HHR directed repair report', () => {
     runtime.dispose();
   });
 
-  it('shows a 0-PHI Eloísa structural drift banner in Connections only when active (DEC-108)', async () => {
+  it('shows a 0-PHI Eloísa structural drift banner and Ficha Hospitalizados / Gestión de Camas labels (DEC-108, DEC-115)', async () => {
     const sendMessage = vi.fn(async () => ({
       ...report('ready', 'Dra. Prueba'),
       eloisaDrift: {
@@ -120,6 +120,11 @@ describe('Centro HHR directed repair report', () => {
     await vi.waitFor(() => expect(banner.hidden).toBe(false));
     expect(banner.textContent).toContain('Respaldo estructural de Eloísa activo.');
     expect(banner.textContent).toContain('webpack_drift · medication_units · build next-9988');
+    expect(root.querySelector('.hhr-connection-capabilities strong')?.textContent).toBe(
+      'Ficha Hospitalizados y Gestión de Camas conectadas'
+    );
+    expect(root.querySelector('.hhr-connection-capabilities')?.textContent).not.toContain('Recetas y egresos');
+    expect(root.querySelector('.hhr-connection-ficha h3')?.textContent).toBe('Ficha Hospitalizados');
     runtime.dispose();
   });
 });
