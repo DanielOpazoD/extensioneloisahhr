@@ -8,7 +8,7 @@
   globalThis.HhrDomObserverHub.watchRootAttribute('data-hhr-handoff-enabled', syncHandoffCheckbox);
   // Chrome does not update an unpacked extension. Say which version runs and whether a later one is published.
   const guide = 'https://github.com/DanielOpazoD/extensioneloisahhr/blob/main/docs/instalacion/README.md#actualizar-una-instalaci%C3%B3n-existente';
-  const showRelease = line => {
+  const showRelease = (line, bar) => {
     let installed = '';
     try { installed = chrome.runtime.getManifest().version; } catch (_error) { return; }
     line.textContent = 'Versión instalada: ' + installed + '.';
@@ -20,11 +20,21 @@
     Promise.resolve(request).then(status => {
       if (!line.isConnected || !status?.published) return;
       // The bar and this line compare version numbers. The icon menu also checks the package.
-      if (status.ahead) { line.textContent = 'Versión instalada: ' + installed + ', posterior a la última publicada (' + status.published + ').'; return; }
-      if (!status.available) { line.textContent = 'Versión instalada: ' + installed + ', la misma que la última publicada.'; return; }
+      if (status.ahead) {
+        line.textContent = 'Versión instalada: ' + installed + ', posterior a la última publicada (' + status.published + ').';
+        return;
+      }
+      if (!status.available) {
+        line.textContent = 'Versión instalada: ' + installed + ', la misma que la última publicada.';
+        return;
+      }
       line.dataset.state = 'available';
-      line.textContent = 'Tienes la versión ' + installed + ' y está publicada la ' + status.published + '. Descarga el ZIP y reemplaza la carpeta de la extensión. ';
-      const link = Object.assign(document.createElement('a'), { href: guide, target: '_blank', rel: 'noopener noreferrer', textContent: 'Cómo actualizar' });
+      if (bar) bar.dataset.state = 'available';
+      line.textContent = 'Tienes la versión ' + installed + ' y está publicada la ' + status.published +
+        '. Descarga el ZIP y reemplaza la carpeta de la extensión. ';
+      const link = Object.assign(document.createElement('a'), {
+        href: guide, target: '_blank', rel: 'noopener noreferrer', textContent: 'Cómo actualizar',
+      });
       line.append(link);
     }).catch(() => {});
   };
@@ -32,37 +42,74 @@
   const render = ({ root, operationsBar, speedTiming }) => {
     const preferences = globalThis.HhrCenterPreferences;
     const main = root.querySelector('.hhr-center-main');
+    const zipUrl = 'https://github.com/DanielOpazoD/extensioneloisahhr/releases/latest/download/eloisa-hhr.zip';
     main.innerHTML = `<div class="hhr-center-toolbar hhr-settings-toolbar">
         <h2 class="hhr-center-heading">Ajustes</h2>
-        <a class="hhr-center-action" href="https://github.com/DanielOpazoD/extensioneloisahhr/releases/latest/download/eloisa-hhr.zip" target="_blank" rel="noopener noreferrer">Descargar ZIP</a>
       </div>
       <div class="hhr-settings-tabs" role="tablist" aria-label="Ajustes de Centro HHR">
         <button type="button" role="tab" id="hhr-settings-general-tab" aria-selected="true">General</button>
         <button type="button" role="tab" id="hhr-settings-speed-tab" aria-selected="false" tabindex="-1">Velocidad de Eloísa</button>
       </div>
       <div class="hhr-center-content" role="tabpanel" aria-labelledby="hhr-settings-general-tab">
-        <p class="hhr-settings-release" role="status" data-release-status></p><div class="hhr-settings-list">
-        <div class="hhr-setting-row"><label for="hhr-setting-mode">Presentación</label><select id="hhr-setting-mode" class="hhr-center-select" data-setting="mode">
-          <option value="floating">Cuadro centrado</option><option value="docked">Panel lateral</option>
-        </select></div>
-        <div class="hhr-setting-row"><label for="hhr-setting-density">Densidad de Centro HHR</label><select id="hhr-setting-density" class="hhr-center-select" data-setting="density">
-          <option value="normal">Normal</option><option value="compact">Compacta</option>
-        </select></div>
-        <div class="hhr-setting-row"><label for="hhr-setting-ficha-theme">Vista de la ficha clínica</label>
-          <select id="hhr-setting-ficha-theme" class="hhr-center-select" disabled></select></div>
-        <small role="status" data-ficha-theme-status></small>
-        <div class="hhr-setting-row"><label for="hhr-setting-text-size">Tamaño de letra de la ficha</label>
-          <select id="hhr-setting-text-size" class="hhr-center-select" disabled></select></div>
-        <small role="status" data-text-size-status></small>
-        <div class="hhr-setting-row"><label for="hhr-setting-plan-hours">Horas por página en Plan de tratamiento</label>
-          <select id="hhr-setting-plan-hours" class="hhr-center-select" disabled></select></div>
-        <small role="status" data-plan-hours-status></small>
-        <label class="hhr-setting-row"><span>Contraer barra a HHR</span><input type="checkbox" data-setting="collapsed"></label>
-        <label class="hhr-setting-row"><span>Entrega de turno en Gestión de cuidados</span><input type="checkbox" data-setting="handoff" disabled></label>
-        <small role="status" data-handoff-status></small>
-        <label class="hhr-setting-row"><span>Pautas clínicas en Evolución</span><input type="checkbox" data-checklist-enabled disabled></label>
-        <small role="status" data-checklist-status></small>
-      </div></div>
+        <div class="hhr-settings-release-bar" data-release-bar>
+          <p class="hhr-settings-release" role="status" data-release-status></p>
+          <a class="hhr-center-action hhr-settings-download" href="${zipUrl}" target="_blank" rel="noopener noreferrer">Descargar ZIP</a>
+        </div>
+        <div class="hhr-settings-list hhr-settings-grid">
+          <section class="hhr-settings-card hhr-settings-card-wide" aria-labelledby="hhr-set-card-ficha">
+            <h3 class="hhr-settings-card-title" id="hhr-set-card-ficha">Ficha clínica</h3>
+            <div class="hhr-setting-row"><label for="hhr-setting-ficha-theme">Vista de la ficha clínica</label>
+              <select id="hhr-setting-ficha-theme" class="hhr-center-select" disabled></select></div>
+            <small class="hhr-setting-status" role="status" data-ficha-theme-status></small>
+            <div class="hhr-setting-row"><label for="hhr-setting-text-size">Tamaño de letra de la ficha</label>
+              <select id="hhr-setting-text-size" class="hhr-center-select" disabled></select></div>
+            <small class="hhr-setting-status" role="status" data-text-size-status></small>
+            <div class="hhr-setting-row"><label for="hhr-setting-plan-hours">Horas por página en Plan de tratamiento</label>
+              <select id="hhr-setting-plan-hours" class="hhr-center-select" disabled></select></div>
+            <small class="hhr-setting-status" role="status" data-plan-hours-status></small>
+          </section>
+          <section class="hhr-settings-card" aria-labelledby="hhr-set-card-modules">
+            <h3 class="hhr-settings-card-title" id="hhr-set-card-modules">Módulos clínicos</h3>
+            <div class="hhr-setting-row hhr-setting-toggle">
+              <div class="hhr-setting-copy">
+                <label for="hhr-setting-handoff">Entrega de turno en Gestión de cuidados</label>
+                <small id="hhr-setting-handoff-hint" class="hhr-setting-hint">Habilita el panel en listas de enfermería.</small>
+              </div>
+              <input id="hhr-setting-handoff" class="hhr-switch" type="checkbox" data-setting="handoff"
+                aria-describedby="hhr-setting-handoff-hint" disabled>
+            </div>
+            <small class="hhr-setting-status" role="status" data-handoff-status></small>
+            <div class="hhr-setting-row hhr-setting-toggle">
+              <div class="hhr-setting-copy">
+                <label for="hhr-setting-checklist">Pautas clínicas en Evolución</label>
+                <small id="hhr-setting-checklist-hint" class="hhr-setting-hint">Escalas Braden, Braden Q y riesgo de caídas.</small>
+              </div>
+              <input id="hhr-setting-checklist" class="hhr-switch" type="checkbox" data-checklist-enabled
+                aria-describedby="hhr-setting-checklist-hint" disabled>
+            </div>
+            <small class="hhr-setting-status" role="status" data-checklist-status></small>
+          </section>
+          <section class="hhr-settings-card" aria-labelledby="hhr-set-card-window">
+            <h3 class="hhr-settings-card-title" id="hhr-set-card-window">Ventana y barra HHR</h3>
+            <div class="hhr-setting-row"><label for="hhr-setting-mode">Presentación</label>
+              <select id="hhr-setting-mode" class="hhr-center-select" data-setting="mode">
+                <option value="floating">Cuadro centrado</option><option value="docked">Panel lateral</option>
+              </select></div>
+            <div class="hhr-setting-row"><label for="hhr-setting-density">Densidad de Centro HHR</label>
+              <select id="hhr-setting-density" class="hhr-center-select" data-setting="density">
+                <option value="normal">Normal</option><option value="compact">Compacta</option>
+              </select></div>
+            <div class="hhr-setting-row hhr-setting-toggle">
+              <div class="hhr-setting-copy">
+                <label for="hhr-setting-collapsed">Contraer barra a HHR</label>
+                <small id="hhr-setting-collapsed-hint" class="hhr-setting-hint">Reduce la barra superior al botón compacto.</small>
+              </div>
+              <input id="hhr-setting-collapsed" class="hhr-switch" type="checkbox" data-setting="collapsed"
+                aria-describedby="hhr-setting-collapsed-hint">
+            </div>
+          </section>
+        </div>
+      </div>
       <div class="hhr-center-content" role="tabpanel" aria-labelledby="hhr-settings-speed-tab" hidden></div>`;
     const tabs = [...main.querySelectorAll('.hhr-settings-tabs [role="tab"]')];
     const panels = [...main.querySelectorAll('[role="tabpanel"]')];
@@ -88,7 +135,7 @@
       });
     });
     main.querySelector('.hhr-settings-list').append(globalThis.HhrFavoriteLinks.create());
-    showRelease(main.querySelector('[data-release-status]'));
+    showRelease(main.querySelector('[data-release-status]'), main.querySelector('[data-release-bar]'));
     const theme = main.querySelector('#hhr-setting-ficha-theme');
     const themes = globalThis.HhrFichaThemes;
     for (const [id, title] of themes.choices()) theme.add(new Option(title, id));
