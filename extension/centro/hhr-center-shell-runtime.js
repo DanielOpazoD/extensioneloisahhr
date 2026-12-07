@@ -80,7 +80,9 @@
     const centerShellMarkup = activeModule => `
       <div class="hhr-rx-backdrop" aria-hidden="true"></div>
       <section class="hhr-rx-dialog hhr-center-dialog" role="dialog" aria-modal="true" aria-label="Centro HHR">
-        <button class="hhr-rx-close" type="button" aria-label="Cerrar">&times;</button>
+        <button class="hhr-rx-close" type="button" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
         <div class="hhr-center-layout">
           <header class="hhr-center-header"><img alt="" aria-hidden="true"></header>
           ${PATIENT_BOUND_MODULES.has(activeModule) || activeModule === 'settings' ? '' : `<div class="hhr-center-patientbar" hidden>

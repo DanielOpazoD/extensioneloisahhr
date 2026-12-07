@@ -25,19 +25,28 @@
 .hhr-handoff-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 10px; padding-block:0 7px; }
 .hhr-handoff-connection:not([hidden]) {
   display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; gap:4px 10px;
-  padding:4px 8px; border-radius:6px; background:#edf5f2; color:#365950;
-  font:12px/1.35 system-ui,sans-serif;
+  padding:4px 8px; border-radius:var(--hhr-ficha-button-radius, 6px);
+  background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59);
+  font:12px/1.35 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
 }
 .hhr-handoff-toolbar [data-hhr-handoff-pending]:not(:empty):not([hidden]) {
-  color:#774718; background:#fff5e7; border-radius:5px; padding:2px 7px; font-size:.83em;
+  color:var(--hhr-ficha-attention-ink, #7a4510); background:var(--hhr-ficha-attention-band, #fbeedd);
+  border-radius:var(--hhr-ficha-radius-small, 4px); padding:2px 7px; font-size:.83em;
 }
 .hhr-handoff-toolbar button {
-  border:1px solid #d4e4df; border-radius:5px; background:#f5f9f7; color:#14594f;
-  font:600 12px/1.2 system-ui,sans-serif; min-height:25px; padding:3px 8px; cursor:pointer;
+  border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-button-radius, 6px);
+  background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-action, #285f59);
+  font:600 12px/1.2 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
+  min-height:26px; padding:3px 9px; cursor:pointer;
 }
-.hhr-handoff-toolbar button[aria-expanded="true"] { background:#155e54; border-color:#155e54; color:white; }
-.hhr-handoff-toolbar .hhr-handoff-connection button { background:#155e54; border-color:#155e54; color:white; }
-.hhr-handoff-toolbar button:focus-visible { outline:2px solid #147766; outline-offset:2px; }
+.hhr-handoff-toolbar button:hover:not(:disabled) { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+.hhr-handoff-toolbar button[aria-expanded="true"] {
+  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+}
+.hhr-handoff-toolbar .hhr-handoff-connection button {
+  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+}
+.hhr-handoff-toolbar button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
 .hhr-handoff-toolbar button:disabled { opacity:.55; cursor:default; }
 [data-hhr-handoff-inline]:is([hidden],[data-hhr-handoff-load-failed]),
 .hhr-hospitalized-panel:not([data-hhr-handoff-state="ready"]) [data-hhr-handoff-inline] { display:none !important; }
@@ -60,15 +69,16 @@
   min-width:42px; padding:2px 7px; background:transparent; border-color:transparent;
 }
 .hhr-handoff-toolbar .hhr-handoff-shifts button[aria-selected="true"] {
-  background:white; border-color:#c6dfd7; color:#12584c; box-shadow:0 1px 2px #1b42361a;
+  background:#fff; border-color:var(--hhr-ficha-button-line, #c4d8d1); color:var(--hhr-ficha-action, #285f59);
+  box-shadow:0 1px 2px rgba(17,38,34,.1);
 }
 .hhr-handoff-shifts button[data-vigente]::after {
   content:''; display:inline-block; width:4px; height:4px; margin-left:5px;
-  border-radius:50%; background:#248675; vertical-align:2px;
+  border-radius:50%; background:var(--hhr-ficha-accent, #31877c); vertical-align:2px;
 }
 .hhr-handoff-controls > [role="status"] { flex:1 1 auto; }
 .hhr-handoff-toolbar .hhr-handoff-save-all:not(:disabled) {
-  background:#155e54; border-color:#155e54; color:white;
+  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
 }
 .hhr-hospitalized-panel[data-hhr-handoff-state="ready"] [data-hhr-handoff-inline]:not([hidden]):empty::before {
   content:''; display:block; height:36px; border:1px solid #e3ede9; border-radius:5px;

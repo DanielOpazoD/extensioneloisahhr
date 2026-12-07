@@ -20,6 +20,7 @@
     const actions = document.createElement('div');
     actions.className = 'hhr-center-window-actions';
     actions.innerHTML = `
+      <span class="hhr-window-sep" aria-hidden="true"></span>
       <div class="hhr-view-select">
         <button type="button" data-panel="view" aria-expanded="false" aria-controls="hhr-center-view-options">Vista <span aria-hidden="true">▾</span></button>
         <div id="hhr-center-view-options" class="hhr-view-options" role="group" aria-label="Presentación" hidden>
@@ -28,7 +29,10 @@
           <button type="button" data-panel="expand">Ampliar panel</button>
         </div>
       </div>
-      <button type="button" data-panel="minimize" aria-label="Minimizar Centro HHR" title="Minimizar">−</button>`;
+      <span class="hhr-window-sep" aria-hidden="true"></span>
+      <button type="button" data-panel="minimize" aria-label="Minimizar Centro HHR" title="Minimizar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>`;
     actions.append(root.querySelector('.hhr-rx-close'));
     header.append(actions);
     const view = actions.querySelector('[data-panel="view"]');
