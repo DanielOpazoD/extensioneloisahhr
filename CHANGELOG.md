@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.407
+
+- **Una sola fuente de verdad en utilidades compartidas (`copyText`, normalización sin tildes) y cierre de los últimos colores foco/enlace heredados** (`contratos/shared-text-dom.js`, `contracts/extension-contracts.d.ts`, `centro/hhr-lab-analysis-view.js`, `salud/hhr-connection-repair-controls.js`, `ficha/hhr-ficha-patient-bar.js`, `contenido/content-prescription-print.js`, `clinico/clinical-checklist-assessment-view.js`, `centro/hhr-eloisa-speed.js`, `ficha/hhr-ficha-validator.js`, `ficha/hhr-ficha-drafts.js`, `estado/eloisa-drift-skeleton.js`, `clinico/clinical-checklist-evolution.js`, `centro/hhr-view-switch.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-history-date-navigation.js`, `plantillas/plantillas-login.css`, `urgencia/urgency-login.css`, `installation.html`, `DEC-113`):
+  - **Portapapeles único y resiliente (`HhrSharedUtils.copyText`)**: consolida la copia al portapapeles con respaldo automático `<textarea>` + `execCommand('copy')` (limpiando el nodo en `finally` incluso si la Clipboard API rechaza el permiso en el equipo hospitalario), eliminando las copias duplicadas en Laboratorio y Conexiones y extendiendo el respaldo a RUN, Pautas clínicas y Velocidad de Eloísa.
+  - **Elimina normalizaciones NFD duplicadas**: reemplaza 5 implementaciones locales de `.normalize('NFD')` por `HhrSharedUtils.foldLower` / `plain` en `hhr-lab-analysis-view.js`, `hhr-ficha-validator.js`, `hhr-ficha-drafts.js`, `eloisa-drift-skeleton.js` y `clinical-checklist-evolution.js`.
+  - **Cierre de rezagados de paleta**: alinea los últimos 6 focos/enlaces heredados (`#0b6e66`, `#11675b`, `#17665b`, `#0f766e`) al par clínico canónico `#086b63` / `#285f59`.
+
 ## 0.48.406
 
 - **Higiene de runtime ocioso (Wu Wei): elimina sondeo de 10 s en el menú lateral, observador global innecesario en el cargador de pautas, listener perpetuo en entrega de turno y escaneos repetidos de portales** (`listas/hhr-worklist-drawer.js`, `clinico/clinical-checklist-loader.js`, `entrega-enfermeria/nursing-handoff-loader.js`, `centro/hhr-view-switch.js`, `centro/hhr-center-panel-runtime.js`, `DEC-112`):

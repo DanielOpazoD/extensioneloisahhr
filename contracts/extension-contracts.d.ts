@@ -48,6 +48,10 @@ export interface HhrSharedUtilsApi {
   foldLower(value: unknown): string;
   alnumUpper(value: unknown): string;
   el(tag: string, attributes?: Record<string, unknown>, text?: string): HTMLElement;
+  copyText(
+    text: unknown,
+    options?: { documentRef?: Document | null; windowRef?: Window | typeof globalThis | null }
+  ): Promise<boolean>;
 }
 
 export interface HhrClinicalFormattersApi {

@@ -14,11 +14,7 @@
     return next;
   };
 
-  const normalizeQuery = value => String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+  const normalizeQuery = value => globalThis.HhrSharedUtils.foldLower(value);
 
   const directionArrow = finding => {
     if (!finding || !finding.alert) return '';
@@ -27,21 +23,7 @@
     return '';
   };
 
-  const copyText = async text => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    document.execCommand('copy');
-    area.remove();
-  };
+  const copyText = text => globalThis.HhrSharedUtils.copyText(text);
 
   const appendLabTrendChart = (container, trend) => {
     const namespace = 'http://www.w3.org/2000/svg';

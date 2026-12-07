@@ -62,22 +62,8 @@
   };
 
   const create = ({ documentRef, windowRef, runtimeMessages, sendMessage }) => {
-    const copyDiagnostic = async report => {
-      const value = diagnosticText(report);
-      if (windowRef.navigator?.clipboard?.writeText) {
-        await windowRef.navigator.clipboard.writeText(value);
-        return;
-      }
-      const area = documentRef.createElement('textarea');
-      area.value = value;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      documentRef.body.appendChild(area);
-      area.select();
-      documentRef.execCommand('copy');
-      area.remove();
-    };
+    const copyDiagnostic = report =>
+      root.HhrSharedUtils.copyText(diagnosticText(report), { documentRef, windowRef });
 
     const attach = ({
       repair,

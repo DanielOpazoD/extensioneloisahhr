@@ -150,7 +150,7 @@
           !/^\d{1,9}-[\dK]$/.test(run) || !button.closest('table[data-hhr-compact-worklist]')) return;
       event.stopPropagation();
       try {
-        await navigator.clipboard.writeText(run);
+        await sharedUtils.copyText(run);
         if (active) showPageNotice('RUN copiado.', { title: 'Portapapeles', duration: 1600 });
       } catch {
         if (active) showPageNotice('No se pudo copiar el RUN.', { title: 'Portapapeles', error: true });

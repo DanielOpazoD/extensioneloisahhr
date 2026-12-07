@@ -5,7 +5,7 @@ h1 { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
 form { display: grid; gap: 12px; }
 label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: #5a6965; }
 input { font: inherit; color: inherit; padding: 8px 10px; border: 1px solid #cedbd6; border-radius: 6px; }
-input:focus-visible, button:focus-visible { outline: 2px solid #0b6e66; outline-offset: 1px; }
+input:focus-visible, button:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-block-start: 4px; }
 button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 1px solid #285f59; background: #285f59; color: #fff; cursor: pointer; }
 button.cancel { background: #fff; color: #285f59; border-color: #cedbd6; }

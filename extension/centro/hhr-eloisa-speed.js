@@ -288,7 +288,7 @@
   }
 
   /** Every visit to the settings tab reads the accumulated timings from the current page. */
-  function mountPanel(panel, timing, cost, copy = text => navigator.clipboard.writeText(text)) {
+  function mountPanel(panel, timing, cost, copy = text => globalThis.HhrSharedUtils.copyText(text)) {
     panel.innerHTML = '<div class="speed-panel"><p class="speed-recent"></p>' +
       '<div class="speed-head"><h3>Última hora</h3>' +
       '<div class="speed-legend" aria-hidden="true">' +

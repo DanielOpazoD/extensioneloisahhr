@@ -285,13 +285,13 @@
           }
           button,select {
             box-sizing:border-box;height:26px;border:1px solid #d7e1df;border-radius:6px;
-            background:#fff;color:var(--hhr-ficha-focus, #0b6e66);font:inherit;
+            background:#fff;color:var(--hhr-ficha-focus, #086b63);font:inherit;
           }
           button { width:24px;flex:none;cursor:pointer;font-size:18px; }
           select { width:136px;padding:0 5px;cursor:pointer; }
           button:hover:not(:disabled),select:hover { background:#edf7f4; }
           button:disabled { opacity:.4;cursor:default; }
-          :focus-visible { outline:2px solid #0b6e66;outline-offset:2px; }
+          :focus-visible { outline:2px solid #086b63;outline-offset:2px; }
         </style>
         <nav aria-label="Navegar por fechas del historial">
             <button type="button" data-step="-1" aria-label="Fecha más reciente">‹</button>

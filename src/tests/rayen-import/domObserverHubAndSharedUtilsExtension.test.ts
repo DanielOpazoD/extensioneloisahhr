@@ -55,6 +55,45 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(node.textContent).toBe('Guardar');
   });
 
+  it('copies text via Clipboard API and falls back cleanly to textarea execCommand (DEC-113)', async () => {
+    const utils = (globalThis as unknown as {
+      HhrSharedUtils: {
+        copyText: (
+          text: unknown,
+          options?: { documentRef?: Document | null; windowRef?: Window | typeof globalThis | null }
+        ) => Promise<boolean>;
+      };
+    }).HhrSharedUtils;
+
+    const written: string[] = [];
+    const okWin = { navigator: { clipboard: { writeText: vi.fn(async (t: string) => { written.push(t); }) } } } as unknown as Window;
+    expect(await utils.copyText('Lab 07/12: K 5,9↑', { windowRef: okWin, documentRef: document })).toBe(true);
+    expect(written).toEqual(['Lab 07/12: K 5,9↑']);
+
+    // Falls back cleanly when Clipboard API throws and removes the offscreen textarea in finally.
+    const execSpy = vi.fn(() => true);
+    const fakeDoc = {
+      body: document.body,
+      createElement: (tag: string) => document.createElement(tag),
+      execCommand: execSpy,
+    } as unknown as Document;
+    const deniedWin = {
+      navigator: { clipboard: { writeText: vi.fn(async () => { throw new Error('NotAllowedError'); }) } },
+    } as unknown as Window;
+    expect(await utils.copyText('12.345.678-9', { windowRef: deniedWin, documentRef: fakeDoc })).toBe(true);
+    expect(execSpy).toHaveBeenCalledWith('copy');
+    expect(document.body.querySelector('textarea')).toBeNull();
+
+    // Propagates failure and still cleans up textarea when execCommand returns false.
+    const failDoc = {
+      body: document.body,
+      createElement: (tag: string) => document.createElement(tag),
+      execCommand: vi.fn(() => false),
+    } as unknown as Document;
+    await expect(utils.copyText('x', { windowRef: {} as Window, documentRef: failDoc })).rejects.toThrow();
+    expect(document.body.querySelector('textarea')).toBeNull();
+  });
+
   it('multiplexes tree, body, and root-attribute watchers on shared observers and disconnects at zero', async () => {
     const hub = (globalThis as unknown as {
       HhrDomObserverHub: {

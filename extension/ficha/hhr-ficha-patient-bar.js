@@ -567,7 +567,7 @@
   async function copy(value) {
     const run = valueOf(value);
     if (!run) return;
-    try { await navigator.clipboard.writeText(run); } catch (_error) { return; }
+    try { await globalThis.HhrSharedUtils.copyText(run); } catch (_error) { return; }
     value.setAttribute('data-hhr-copied', '');
     setTimeout(() => value.removeAttribute('data-hhr-copied'), 1600);
   }

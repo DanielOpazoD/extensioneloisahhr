@@ -18,11 +18,12 @@
 
   async function copyEvolutionText(text) {
     if (!text) return false;
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
+    try {
+      await globalThis.HhrSharedUtils.copyText(text);
       return true;
+    } catch {
+      return false;
     }
-    return false;
   }
 
   function createFieldInput(state, field, onChange) {
