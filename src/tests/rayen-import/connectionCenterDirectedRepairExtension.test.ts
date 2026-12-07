@@ -84,6 +84,42 @@ describe('Centro HHR directed repair report', () => {
     expect(
       root.querySelector('.hhr-connection-ficha .hhr-connection-user')?.firstChild?.nodeValue
     ).toBe('Sesión reparada');
+    expect(root.querySelectorAll('.hhr-connection-icon svg')).toHaveLength(4);
+    expect((root.querySelector('[data-connection-drift]') as HTMLElement)?.hidden).toBe(true);
+    runtime.dispose();
+  });
+
+  it('shows a 0-PHI Eloísa structural drift banner in Connections only when active (DEC-108)', async () => {
+    const sendMessage = vi.fn(async () => ({
+      ...report('ready', 'Dra. Prueba'),
+      eloisaDrift: {
+        failureCode: 'webpack_drift',
+        target: 'medication_units',
+        eloisaBuildId: 'next-9988',
+      },
+    }));
+    const runtime = (globalThis as Record<string, any>).HhrConnectionCenterRuntime.create({
+      documentRef: document,
+      windowRef: window,
+      runtimeMessages: messages,
+      sendMessage,
+      setLiveRegion: (node: Element, message: string) => {
+        node.textContent = message;
+      },
+      connectionInitials: () => 'DP',
+      connectionTimeLabel: () => 'vigente',
+      operationsBarId: 'hhr-clinical-operations-bar',
+    });
+    const root = document.createElement('div');
+    root.dataset.activeModule = 'connection';
+    root.innerHTML = '<main class="hhr-center-main"></main>';
+    document.body.appendChild(root);
+    runtime.renderConnectionCenter(root, '141121');
+
+    const banner = root.querySelector('[data-connection-drift]') as HTMLElement;
+    await vi.waitFor(() => expect(banner.hidden).toBe(false));
+    expect(banner.textContent).toContain('Respaldo estructural de Eloísa activo.');
+    expect(banner.textContent).toContain('webpack_drift · medication_units · build next-9988');
     runtime.dispose();
   });
 });

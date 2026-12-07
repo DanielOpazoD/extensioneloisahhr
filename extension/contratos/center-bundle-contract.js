@@ -14,6 +14,7 @@
     'salud/hhr-connection-repair-controls.js',
     'salud/hhr-connection-center-runtime.js',
     'centro/hhr-lab-request-styles.js',
+    'centro/hhr-center-modules-styles.js',
     'centro/hhr-center-styles.js',
     'centro/hhr-center-preferences.js',
     'centro/hhr-center-panel-runtime.js',

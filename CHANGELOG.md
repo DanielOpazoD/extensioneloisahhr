@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.402
+
+- **Modularización preventiva de `hhr-center-styles.js`, cierre al 100 % del dialecto visual y diagnóstico visible de deriva 0-PHI** (`centro/hhr-center-modules-styles.js`, `centro/hhr-center-styles.js`, `contratos/center-bundle-contract.js`, `centro/hhr-ui-styles.js`, `centro/hhr-center-workspace-styles.js`, `estado/extension-status.css`, `salud/hhr-connection-center-runtime.js`, `salud/hhr-connection-repair-controls.js`, `background.js`, `DEC-108`):
+  - **Extracción modular de CSS (`795 → 596` líneas en `hhr-center-styles.js`)**: separa las hojas de Resultados de laboratorio, Conexiones e Imágenes en `centro/hhr-center-modules-styles.js` (`236` líneas) preservando el punto exacto de cascada y dando más de `200` líneas de holgura bajo el techo de `800`.
+  - **100 % del dialecto visual alineado en las últimas 3 superficies**: migra los tokens de la barra operativa y su menú de exámenes (`centro/hhr-ui-styles.js`) y el popup del ícono de Chrome (`estado/extension-status.css`) a la paleta clínica de la ficha (`#285f59`, `#e8f2ef`, `#dce5e2`, radios `8 px`/`6 px`, foco `#086b63`); acota el ancho flotante de **Conexiones** a `min(860 px, calc(100vw - 28 px))`, enmarca el resumen de capacidades y sustituye las siglas `EXT`/`FM`/`GC`/`HHR` por íconos SVG de trazo fino.
+  - **Diagnóstico visible de deriva 0-PHI en Conexiones**: expone el resumen 0-PHI `eloisaDrift` (`failureCode · target · build`) en el reporte de salud del worker (`background.js`), lo muestra como aviso discreto en **Conexiones** únicamente cuando la sesión activó un respaldo estructural y lo incluye al pulsar **Copiar diagnóstico**.
+
 ## 0.48.401
 
 - **Refinamiento visual y unificación de controles en `Recetas`, `Laboratorio` e `Imágenes` de Centro HHR** (`centro/hhr-prescription-center.js`, `centro/hhr-hospitalized-documents-center.js`, `centro/hhr-center-styles.js`, `centro/hhr-lab-request-styles.js`, `DEC-107`):

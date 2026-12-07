@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import '../../../extension/centro/hhr-center-modules-styles.js';
 import '../../../extension/centro/hhr-center-styles.js';
 import '../../../extension/centro/hhr-center-workspace-styles.js';
 import '../../../extension/centro/hhr-lab-request-styles.js';
@@ -103,9 +104,26 @@ describe('Centro HHR style owner', () => {
     globalThis.HhrHospitalizedDocumentsCenterRuntime.create(commonDeps).open('indications', '');
     expect(root.querySelector('#hhr-rx-title')?.textContent).toBe('Documentos');
   });
+
+  it('modularizes Lab/Connections/Imaging CSS and aligns HhrUiStyles tokens with the ficha dialect (DEC-108)', () => {
+    expect(Object.isFrozen(globalThis.HhrCenterModulesStyles)).toBe(true);
+    globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
+    const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
+    expect(centerCss).toContain('.hhr-connection-drift');
+    expect(centerCss).toContain('.hhr-imaging-fit');
+    expect(centerCss).toContain('.hhr-lab-comparison');
+
+    expect(globalThis.HhrUiStyles.tokens.teal500).toBe('#285f59');
+    expect(globalThis.HhrUiStyles.tokens.teal050).toBe('#e8f2ef');
+    expect(globalThis.HhrUiStyles.tokens.line200).toBe('#dce5e2');
+    expect(globalThis.HhrUiStyles.tokens.amber600).toBe('#d8a72e');
+  });
 });
 
 declare global {
+  var HhrCenterModulesStyles: {
+    css: string;
+  };
   var HhrCenterWorkspaceStyles: {
     css: string;
   };
