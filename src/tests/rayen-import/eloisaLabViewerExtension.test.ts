@@ -26,6 +26,11 @@ interface LabViewerApi {
     expectedRutBody: string
   ) => Array<{ examId: string; rutBody: string; findings: LabFinding[]; error?: string }> | null;
   comparisonClipboard: (analysis: ReturnType<LabViewerApi['buildAnalysis']>) => string;
+  clinicalSummaryClipboard: (
+    analysis: ReturnType<LabViewerApi['buildAnalysis']>,
+    options?: { mode?: 'altered' | 'key' }
+  ) => string;
+  findingDirection: (finding: Record<string, unknown>) => 'high' | 'low' | 'abnormal' | null;
   buildAnalysis: (
     details: Array<{ examId: string; findings: LabFinding[] }>,
     exams: unknown[]
@@ -495,8 +500,60 @@ describe('native Eloisa laboratory viewer', () => {
     expect(analysis.trends).toEqual([
       expect.objectContaining({
         analysis: 'Recuento Leucocitos',
+        refBounds: { min: 4, max: 11 },
         points: [expect.objectContaining({ value: 7.6 }), expect.objectContaining({ value: 12.2 })],
       }),
     ]);
+  });
+
+  it('builds a paste-ready clinical summary in altered and key modes with accurate arrows (DEC-109)', () => {
+    const exams = [
+      { id: '10', date: '06/12/2026', time: '08:15:00', exams: ['HEMOGRAMA', 'BIOQUIMICA'] },
+    ];
+    const details = [
+      {
+        examId: '10',
+        findings: [
+          { section: 'HEMOGRAMA', analysis: 'Hemoglobina', result: '9.8', unit: 'g/dL', refValue: '12,0 - 16,0' },
+          { section: 'HEMOGRAMA', analysis: 'Recuento Leucocitos', result: '14.200', unit: '/uL', refValue: '4.500 - 11.000' },
+          { section: 'INFLAMACION', analysis: 'Proteina C Reactiva', result: '84', unit: 'mg/L', refValue: '<5' },
+          { section: 'BIOQUIMICA', analysis: 'Creatinina', result: '1.42', unit: 'mg/dL', refValue: '0,60 - 1,10' },
+          { section: 'ELP', analysis: 'Sodio', result: '139', unit: 'mEq/L', refValue: '135 - 145' },
+          { section: 'ELP', analysis: 'Potasio', result: '3.3', unit: 'mEq/L', refValue: '3,5 - 5,1' },
+          { section: 'OTROS', analysis: 'Amilasa', result: '50', unit: 'U/L', refValue: '28 - 100' },
+        ],
+      },
+    ];
+
+    const analysis = labViewer.buildAnalysis(details, exams);
+
+    expect(labViewer.clinicalSummaryClipboard(analysis, { mode: 'altered' })).toBe(
+      'Lab 06/12: Leu 14.200↑, Hb 9,8↓, PCR 84↑, Crea 1,42↑, K 3,3↓'
+    );
+    expect(labViewer.clinicalSummaryClipboard(analysis, { mode: 'key' })).toBe(
+      'Lab 06/12: Leu 14.200↑, Hb 9,8↓, PCR 84↑, Crea 1,42↑, Na 139, K 3,3↓'
+    );
+  });
+
+  it('disambiguates same-day exams with time and handles normal-only labs cleanly (DEC-109)', () => {
+    const exams = [
+      { id: '1', date: '06/12/2026', time: '08:00:00', exams: ['ELP'] },
+      { id: '2', date: '06/12/2026', time: '16:30:00', exams: ['ELP'] },
+    ];
+    const details = [
+      {
+        examId: '1',
+        findings: [{ section: 'ELP', analysis: 'Potasio', result: '3,8', unit: 'mEq/L', refValue: '3,5 - 5,1' }],
+      },
+      {
+        examId: '2',
+        findings: [{ section: 'ELP', analysis: 'Potasio', result: '5,6', unit: 'mEq/L', refValue: '3,5 - 5,1' }],
+      },
+    ];
+
+    const analysis = labViewer.buildAnalysis(details, exams);
+    expect(labViewer.clinicalSummaryClipboard(analysis, { mode: 'altered' })).toBe(
+      'Lab 06/12 08:00: sin valores fuera de rango.\nLab 06/12 16:30: K 5,6↑'
+    );
   });
 });

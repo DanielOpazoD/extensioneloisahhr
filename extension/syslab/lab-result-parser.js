@@ -127,14 +127,18 @@
     };
   };
 
-  const findingAlert = finding => {
+  const findingDirection = finding => {
     const result = cleanText(finding && finding.result);
     const measurement = parseMeasurement(result, finding);
     const bounds = referenceBounds(finding && finding.refValue, finding);
     if (measurement && measurement.comparator === '=' && bounds) {
-      if (bounds.min != null && (measurement.value < bounds.min || (!bounds.minInclusive && measurement.value === bounds.min))) return true;
-      if (bounds.max != null && (measurement.value > bounds.max || (!bounds.maxInclusive && measurement.value === bounds.max))) return true;
-      return false;
+      if (bounds.min != null && (measurement.value < bounds.min || (!bounds.minInclusive && measurement.value === bounds.min))) {
+        return 'low';
+      }
+      if (bounds.max != null && (measurement.value > bounds.max || (!bounds.maxInclusive && measurement.value === bounds.max))) {
+        return 'high';
+      }
+      return null;
     }
     if (measurement && bounds) {
       const isLess = measurement.comparator === '<';
@@ -144,20 +148,23 @@
       if (bounds.min != null && (
         (isLess && measurement.value <= bounds.min) ||
         (isLessOrEqual && (measurement.value < bounds.min || (measurement.value === bounds.min && !bounds.minInclusive)))
-      )) return true;
+      )) return 'low';
       if (bounds.max != null && (
         (isGreater && measurement.value >= bounds.max) ||
         (isGreaterOrEqual && (measurement.value > bounds.max || (measurement.value === bounds.max && !bounds.maxInclusive)))
-      )) return true;
+      )) return 'high';
     }
     const resultToken = comparisonToken(result);
     const referenceToken = comparisonToken(finding && finding.refValue);
-    const qualitativeResult = /^(negativo|positivo|normal|ausente|presente|reactivo|no reactivo|detectado|no detectado|escasa|moderada|abundante|no se observa(?:n)?)$/;
+    const qualitativeResult =
+      /^(negativo|positivo|normal|ausente|presente|reactivo|no reactivo|detectado|no detectado|escasa|moderada|abundante|no se observa(?:n)?)$/;
     const qualitativeReference = /^(negativo|normal|ausente|no reactivo|no detectado|escasa|no se observa(?:n)?)$/;
-    return qualitativeResult.test(resultToken) && qualitativeReference.test(referenceToken)
-      ? resultToken !== referenceToken
-      : false;
+    return qualitativeResult.test(resultToken) && qualitativeReference.test(referenceToken) && resultToken !== referenceToken
+      ? 'abnormal'
+      : null;
   };
+
+  const findingAlert = finding => Boolean(findingDirection(finding));
 
   const REPORT_SKIP_PATTERNS = [
     /^HOSPITAL\s+DE\s+/i, /^Laboratorio\s+Cl[íi]nico/i, /^Nombre\s*:/i,
@@ -234,9 +241,11 @@
     comparisonToken,
     extractRutBodyFromReportText,
     findingAlert,
+    findingDirection,
     isSystemicTrendEligible,
     normalizeAnalysisName,
     parseMeasurement,
     parseReportText,
+    referenceBounds,
   };
 });

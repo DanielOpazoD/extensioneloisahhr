@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.403
+
+- **«Copiar resumen clínico» de Laboratorio con selector *Solo alterados* / *Analitos clave*, filtro en comparación y banda de referencia en tendencias** (`syslab/lab-result-parser.js`, `syslab/lab-viewer.js`, `centro/hhr-lab-analysis-view.js`, `centro/hhr-center-modules-styles.js`, `DEC-109`):
+  - **Resumen clínico listo para Evolución y Entrega de turno**: agrega `findingDirection` (`high`/`low`/`abnormal`) y `clinicalSummaryClipboard(analysis, { mode: 'altered' | 'key' })` con abreviaturas clínicas chilenas (`Hb`, `Leu`, `Plaq`, `PCR`, `Crea`, `BUN`, `Na`, `K`, `GOT`, `GPT`, `INR`, etc.), flechas `↑`/`↓`, desambiguación horaria en exámenes del mismo día y mensaje limpio cuando no hay valores fuera de rango.
+  - **Selector rápido y vista comparativa más ágil**: incorpora el conmutador *Solo alterados* / *Analitos clave* junto al botón primario **Copiar resumen clínico** (manteniendo **Copiar tabla** TSV), agrega filtro **`Solo alterados (N)`** y buscador en vivo por analito/sección en la tabla comparativa con flechas `↑`/`↓`, y añade banda suave de rango de referencia normal (`#e8f2ef`) con trazo clínico `#285f59` en los gráficos de **Tendencias**.
+  - **Línea base de forma del código mejorada**: reduce líneas anchas totales de `104` a `103` en `scripts/code-shape-baseline.json`.
+
 ## 0.48.402
 
 - **Modularización preventiva de `hhr-center-styles.js`, cierre al 100 % del dialecto visual y diagnóstico visible de deriva 0-PHI** (`centro/hhr-center-modules-styles.js`, `centro/hhr-center-styles.js`, `contratos/center-bundle-contract.js`, `centro/hhr-ui-styles.js`, `centro/hhr-center-workspace-styles.js`, `estado/extension-status.css`, `salud/hhr-connection-center-runtime.js`, `salud/hhr-connection-repair-controls.js`, `background.js`, `DEC-108`):

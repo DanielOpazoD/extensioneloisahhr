@@ -13,10 +13,12 @@
     comparisonToken,
     extractRutBodyFromReportText,
     findingAlert,
+    findingDirection,
     isSystemicTrendEligible,
     normalizeAnalysisName,
     parseMeasurement,
     parseReportText,
+    referenceBounds,
   } = resultParser;
   const IMPORTANT_ANALYSES = [
     'Recuento Leucocitos', 'Hemoglobina', 'Hematocrito', 'VCM', 'HCM',
@@ -28,6 +30,59 @@
     'Dimero', 'CK Total', 'Magnesio', 'TSH', 'T4L', 'Acido Urico', 'Glicemia',
     'Hb glicosilada', 'Colesterol Total', 'LDL', 'HDL', 'TG', 'RAC', 'RPC',
   ];
+  const IMPORTANT_SET = new Set(IMPORTANT_ANALYSES);
+  const CLINICAL_ABBREVIATIONS = Object.freeze({
+    'Recuento Leucocitos': 'Leu',
+    Hemoglobina: 'Hb',
+    Hematocrito: 'Hto',
+    VCM: 'VCM',
+    HCM: 'HCM',
+    'Recuento de Plaquetas': 'Plaq',
+    Segmentados: 'Seg',
+    Linfocitos: 'Linf',
+    'Proteina C Reactiva': 'PCR',
+    VHS: 'VHS',
+    Creatinina: 'Crea',
+    'Nitrogeno Ureico': 'BUN',
+    Uremia: 'Urea',
+    Sodio: 'Na',
+    Potasio: 'K',
+    Cloro: 'Cl',
+    HCO3: 'HCO3',
+    Calcio: 'Ca',
+    Fosforo: 'P',
+    pH: 'pH',
+    pCO2: 'pCO2',
+    pO2: 'pO2',
+    Lactato: 'Lac',
+    'ASAT/GOT': 'GOT',
+    'ALAT/GPT': 'GPT',
+    GGT: 'GGT',
+    'Fosfatasa Alcalina': 'FA',
+    Bilirrubinas: 'BT',
+    'Bilirrubina Total': 'BT',
+    'Bilirrubina Directa': 'BD',
+    Protrombina: 'TP',
+    TTPK: 'TTPK',
+    INR: 'INR',
+    Albumina: 'Alb',
+    'Proteinas Totales': 'Prot. tot.',
+    Troponina: 'Trop',
+    Dimero: 'DD',
+    'CK Total': 'CK',
+    Magnesio: 'Mg',
+    TSH: 'TSH',
+    T4L: 'T4L',
+    'Acido Urico': 'Ác. Úrico',
+    Glicemia: 'Gli',
+    'Hb glicosilada': 'HbA1c',
+    'Colesterol Total': 'Col. T',
+    LDL: 'LDL',
+    HDL: 'HDL',
+    TG: 'TG',
+    RAC: 'RAC',
+    RPC: 'RPC',
+  });
   const cleanText = value => String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
   const normalizeRutBody = value => cleanText(value)
     .replace(/\./g, '')
@@ -136,7 +191,9 @@
       refValue: cleanText(value.refValue),
       qualitative: Boolean(value.qualitative),
     };
-    finding.alert = findingAlert(finding);
+    const direction = typeof findingDirection === 'function' ? findingDirection(finding) : (findingAlert(finding) ? 'abnormal' : null);
+    finding.direction = direction;
+    finding.alert = Boolean(direction);
     return finding;
   };
   const buildAnalysis = (details, exams) => {
@@ -185,23 +242,30 @@
       }
     }
     const comparison = [...rowsByName.values()].sort((a, b) => analysisSort(a.analysis, b.analysis));
-    const trends = comparison.map(row => ({
-      analysis: row.analysis,
-      unit: row.unit,
-      points: reports.map(report => {
+    const trends = comparison.map(row => {
+      let refBounds = null;
+      const points = reports.map(report => {
         const finding = row.values[report.examId];
         if (!finding || !isSystemicTrendEligible(finding)) return null;
         const measurement = parseMeasurement(finding.result, finding);
         if (!measurement || measurement.comparator !== '=') return null;
+        if (finding.refValue && typeof referenceBounds === 'function') {
+          const parsedBounds = referenceBounds(finding.refValue, finding);
+          if (parsedBounds && (parsedBounds.min != null || parsedBounds.max != null)) {
+            refBounds = { min: parsedBounds.min, max: parsedBounds.max };
+          }
+        }
         return {
           examId: report.examId,
           label: report.label,
           timestamp: report.timestamp,
           value: measurement.value,
           alert: finding.alert,
+          direction: finding.direction || null,
         };
-      }).filter(Boolean),
-    })).filter(trend => trend.points.length >= 2).slice(0, 24);
+      }).filter(Boolean);
+      return { analysis: row.analysis, unit: row.unit, refBounds, points };
+    }).filter(trend => trend.points.length >= 2).slice(0, 24);
 
     return {
       omittedExamIds: (Array.isArray(details) ? details : []).filter(detail => detail.status === 'no_validated_results').map(detail => detail.examId),
@@ -235,11 +299,72 @@
     return lines.join('\n');
   };
 
+  const abbreviateAnalysisName = analysis => CLINICAL_ABBREVIATIONS[analysis] || cleanText(analysis);
+
+  const formatClinicalResult = finding => {
+    const raw = cleanText(finding && finding.result);
+    if (!raw) return '';
+    const formatted = /^[<>≤≥+-]?\d+\.\d{1,2}$/.test(raw) ? raw.replace('.', ',') : raw;
+    const dir = finding && finding.direction !== undefined
+      ? finding.direction
+      : (typeof findingDirection === 'function' ? findingDirection(finding) : (finding && finding.alert ? 'abnormal' : null));
+    if (dir === 'high') return formatted + '↑';
+    if (dir === 'low') return formatted + '↓';
+    if (dir === 'abnormal') return formatted + '*';
+    return formatted;
+  };
+
+  const formatShortDate = (label, includeTime) => {
+    const clean = cleanText(label);
+    const match = clean.match(/^(\d{1,2})[\/-](\d{1,2})(?:[\/-]\d{2,4})?(?:\s+(\d{1,2}:\d{2}))?/);
+    if (!match) return clean || 's/f';
+    const day = match[1].padStart(2, '0');
+    const month = match[2].padStart(2, '0');
+    return includeTime && match[3] ? `${day}/${month} ${match[3]}` : `${day}/${month}`;
+  };
+
+  const clinicalSummaryClipboard = (analysis, { mode = 'altered' } = {}) => {
+    if (!analysis || !Array.isArray(analysis.columns) || !analysis.columns.length) return '';
+    const summaryMode = mode === 'key' ? 'key' : 'altered';
+    const rows = Array.isArray(analysis.comparison) ? analysis.comparison : [];
+    const dayCounts = new Map();
+    analysis.columns.forEach(column => {
+      const dayKey = formatShortDate(column.label, false);
+      dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
+    });
+    const lines = [];
+    for (const column of analysis.columns) {
+      const dayKey = formatShortDate(column.label, false);
+      const dateLabel = formatShortDate(column.label, (dayCounts.get(dayKey) || 0) > 1);
+      const items = [];
+      const seenLabels = new Set();
+      for (const row of rows) {
+        const finding = row.values && row.values[column.key];
+        if (!finding) continue;
+        const isAltered = Boolean(finding.alert);
+        const isKey = IMPORTANT_SET.has(row.analysis) && isSystemicTrendEligible(finding);
+        if (summaryMode === 'altered' ? !isAltered : (!isKey && !isAltered)) continue;
+        const baseName = abbreviateAnalysisName(row.analysis);
+        const label = seenLabels.has(baseName) && row.section ? `${baseName} (${row.section.toLowerCase()})` : baseName;
+        seenLabels.add(label);
+        items.push(`${label} ${formatClinicalResult(finding)}`);
+      }
+      const emptyMsg = summaryMode === 'key'
+        ? 'sin analitos clave ni alteraciones.'
+        : 'sin valores fuera de rango.';
+      lines.push(items.length ? `Lab ${dateLabel}: ${items.join(', ')}` : `Lab ${dateLabel}: ${emptyMsg}`);
+    }
+    return lines.join('\n');
+  };
+
   return {
+    abbreviateAnalysisName,
     buildAnalysis,
+    clinicalSummaryClipboard,
     comparisonClipboard,
     examRowsMatchRut,
     findingAlert,
+    findingDirection,
     extractRutBodyFromReportText,
     normalizeAnalysisName,
     normalizePatientRutBody,
