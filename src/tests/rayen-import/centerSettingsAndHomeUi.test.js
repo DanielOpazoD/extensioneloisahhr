@@ -60,10 +60,11 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
       const shortcutsRef = root.querySelector('.hhr-shortcuts-ref');
       expect(shortcutsRef?.getAttribute('aria-label')).toBe('Atajos de teclado');
-      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(4);
+      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(5);
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+P');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+L');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+R');
+      expect(shortcutsRef?.textContent).toContain('Alt+Shift+M');
 
       // Speed tab renders inline legend and primary CTA hierarchy.
       const speedPanel = root.querySelector('[aria-labelledby="hhr-settings-speed-tab"]');
@@ -176,13 +177,22 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '‰', code: 'KeyR', altKey: true, shiftKey: true, bubbles: true }));
     expect(openCenterModule).toHaveBeenLastCalledWith('recipes', '141121', expect.anything());
 
+    // Alt+Shift+M (macOS KeyM) opens personal shift reminders (DEC-111).
+    const openReminders = vi.fn();
+    globalThis.HhrFichaReminders = { open: openReminders };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Â', code: 'KeyM', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openReminders).toHaveBeenCalledTimes(1);
+
     // Blocked when typing inside an input.
     openCenterModule.mockClear();
+    openReminders.mockClear();
     const input = document.createElement('input');
     document.body.append(input);
     input.focus();
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'L', code: 'KeyL', altKey: true, shiftKey: true, bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', altKey: true, shiftKey: true, bubbles: true }));
     expect(openCenterModule).not.toHaveBeenCalled();
+    expect(openReminders).not.toHaveBeenCalled();
     input.remove();
 
     // Blocked when lab is unavailable.
@@ -194,6 +204,9 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
     labAvailable = true;
     runtime.dispose();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'R', code: 'KeyR', altKey: true, shiftKey: true, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', altKey: true, shiftKey: true, bubbles: true }));
     expect(openCenterModule).not.toHaveBeenCalled();
+    expect(openReminders).not.toHaveBeenCalled();
+    delete globalThis.HhrFichaReminders;
   });
 });

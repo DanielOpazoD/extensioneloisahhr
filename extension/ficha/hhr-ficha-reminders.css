@@ -1,40 +1,64 @@
 /* Personal reminders (ficha/hhr-ficha-reminders.js, owner 29-11-2026): the window that writes them and the cards that
    say them when their time comes, in the language of the view: a quiet surface, words, one green action. */
 @media screen {
-  :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page]) {
-    .hhr-reminder-dialog {
-      inline-size:min(28rem, calc(100vw - 32px)); padding:14px 16px;
-      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
-      background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
-      color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
-      &::backdrop { background:rgb(17 38 34 / 32%); }
-      h2 { margin:0; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
-      h3 { margin:14px 0 4px; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
-      .hhr-reminder-note { margin:2px 0 12px; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
-      label { display:grid; gap:4px; color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); }
-      input {
-        box-sizing:border-box; block-size:var(--hhr-ficha-form-control); padding:4px 8px;
-        border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
-        font:inherit; color:var(--hhr-ficha-ink);
-      }
-      input:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-      input[type="time"] { margin-block-start:8px; inline-size:8rem; }
-      .hhr-reminder-when { display:flex; flex-wrap:wrap; gap:6px; margin-block-start:10px; }
-      .hhr-reminder-when button, .hhr-reminder-actions button, li button {
-        min-block-size:28px; padding:2px 10px; border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
-        background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
-        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
-        &:hover { background:var(--hhr-ficha-action-hover); }
-        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-      }
-      .hhr-reminder-when button[aria-checked="true"] { background:var(--hhr-ficha-action-pressed); border-color:var(--hhr-ficha-action); }
-      .hhr-reminder-status { min-block-size:1.2em; margin:8px 0 0; color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); }
-      .hhr-reminder-actions { display:flex; justify-content:flex-end; gap:8px; margin-block-start:8px; }
-      .hhr-reminder-actions .hhr-reminder-save { background:var(--hhr-ficha-action); border-color:var(--hhr-ficha-action); color:#fff; }
-      .hhr-reminder-list { margin:0; padding:0; list-style:none; }
-      li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 0; border-block-end:1px solid var(--hhr-ficha-line-soft); }
-      .hhr-reminder-empty { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+  dialog.hhr-reminder-dialog {
+    inline-size:min(30rem, calc(100vw - 32px)); padding:14px 16px;
+    border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
+    background:var(--hhr-ficha-surface, #ffffff);
+    box-shadow:var(--hhr-ficha-floating-shadow, 0 10px 28px rgb(17 38 34 / 18%));
+    color:var(--hhr-ficha-ink, #212121);
+    font:400 var(--hhr-ficha-text-body, .8125rem)/1.45 var(--hhr-ficha-sans, system-ui, -apple-system, sans-serif);
+    &::backdrop { background:rgb(17 38 34 / 32%); }
+    h2 {
+      margin:0;
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-title, .9375rem)/1.35 var(--hhr-ficha-sans, system-ui, sans-serif);
     }
+    h3 {
+      margin:14px 0 4px; color:var(--hhr-ficha-ink-soft, #4a4a4a);
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, system-ui, sans-serif);
+    }
+    .hhr-reminder-note { margin:2px 0 12px; color:var(--hhr-ficha-muted, #666666); font-size:var(--hhr-ficha-text-meta, .75rem); }
+    label { display:grid; gap:4px; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, .75rem); }
+    input {
+      box-sizing:border-box; block-size:var(--hhr-ficha-form-control, 32px); padding:4px 8px;
+      border:1px solid var(--hhr-ficha-button-line, #b6cbc5); border-radius:var(--hhr-ficha-button-radius, 6px);
+      font:inherit; color:var(--hhr-ficha-ink, #212121);
+    }
+    input:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
+    input[type="time"] { margin-block-start:8px; inline-size:8rem; }
+    .hhr-reminder-when { display:flex; flex-wrap:wrap; gap:6px; margin-block-start:10px; }
+    .hhr-reminder-when button, .hhr-reminder-actions button, li button {
+      min-block-size:28px; padding:2px 10px;
+      border:1px solid var(--hhr-ficha-button-line, #b6cbc5); border-radius:var(--hhr-ficha-button-radius, 6px);
+      background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer;
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, system-ui, sans-serif);
+      &:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
+    }
+    .hhr-reminder-when button[aria-checked="true"] {
+      background:var(--hhr-ficha-action-pressed, #d8eae4); border-color:var(--hhr-ficha-action, #285f59);
+    }
+    .hhr-reminder-status { min-block-size:1.2em; margin:8px 0 0; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, .75rem); }
+    .hhr-reminder-actions { display:flex; justify-content:flex-end; gap:8px; margin-block-start:10px; }
+    .hhr-reminder-actions .hhr-reminder-save {
+      background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+    }
+    .hhr-reminder-list { margin:0; padding:0; list-style:none; }
+    .hhr-reminder-shift { margin-block-start:10px; padding-block-start:4px; border-block-start:1px solid var(--hhr-ficha-line-soft, #e8eeec); }
+    li {
+      display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0;
+      border-block-end:1px solid var(--hhr-ficha-line-soft, #e8eeec);
+    }
+    .hhr-reminder-copy { min-inline-size:0; overflow-wrap:anywhere; }
+    .hhr-reminder-row-actions { display:flex; flex:none; flex-wrap:wrap; gap:6px; }
+    .hhr-reminder-due {
+      display:inline-block; margin-inline-start:4px; padding:1px 6px; border-radius:4px;
+      background:var(--hhr-ficha-attention-band, #fff4e0); color:var(--hhr-ficha-attention-ink, #704200);
+      font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, .6875rem)/1.2 var(--hhr-ficha-sans, system-ui, sans-serif);
+    }
+    .hhr-reminder-empty { color:var(--hhr-ficha-muted, #666666); font-size:var(--hhr-ficha-text-meta, .75rem); border-block-end:0; }
+  }
+  :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page]) {
     .hhr-reminder-shelf {
       position:fixed; inset-inline-start:16px; inset-block-end:16px; z-index:1300; display:grid; gap:8px; inline-size:min(20rem, calc(100vw - 32px));
     }

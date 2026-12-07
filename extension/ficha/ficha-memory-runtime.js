@@ -21,8 +21,8 @@
   const MAX_DISCHARGE_FIELDS = 24, MAX_DISCHARGE_TOTAL = 80000;
   const REMINDER_MS = 7 * 864e5, REMINDER_AHEAD_MS = 14 * 864e5, MAX_REMINDERS = 100, SNOOZE_MS = 15 * 60000;
   const FICHA = /^https:\/\/fichamedico\.rayensalud\.cl\//;
-  // Asked from any page of Eloísa: the reminders that are due, and marking one done or later.
-  const ANY_PAGE = new Set(['due', 'done', 'later', 'folds', 'fold']);
+  // Asked from any page of Eloísa: the reminders that are due or pending, and marking one done or later.
+  const ANY_PAGE = new Set(['due', 'allReminders', 'done', 'later', 'folds', 'fold']);
   const SECTION = /^[a-zA-Z]{3,48}EntrySection$/;
   const PRINT = /^[0-9a-z]{6,16}$/;
   const CONTEXT_SCOPE = /^(?:amend|referral|surgery|handoff|alert)$/;
@@ -190,6 +190,10 @@
         });
         case 'reminders': return readOnly(person, entry => ({ reminders: Object.entries(entry.reminders)
           .filter(([, item]) => item.encId === encId).map(([id, item]) => view(id, item)) }));
+        case 'allReminders': return readOnly(person, (entry, at) => ({
+          reminders: Object.entries(entry.reminders)
+            .map(([id, item]) => ({ ...view(id, item), encId: item.encId, due: item.at <= at })),
+        }));
         case 'due': return readOnly(person, (entry, at) => {
           const all = Object.entries(entry.reminders);
           const reminders = all.filter(([, item]) => item.at <= at).map(([id, item]) => view(id, item));

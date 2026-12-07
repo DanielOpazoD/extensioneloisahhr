@@ -548,3 +548,94 @@ it('omite escrituras a storage en lecturas puras, devuelve nextDueAt y corta lis
     document.documentElement.removeAttribute('data-hhr-ficha-theme');
   }
 });
+
+// DEC-111 (docs/decisiones.md)
+it('lista todos los recordatorios pendientes del turno (0-PHI, sin escritura) y despierta pestañas abiertas en segundo plano (DEC-111)', async () => {
+  let at = Date.parse('2026-12-07T08:00:00Z');
+  const saved = {};
+  const setSpy = vi.fn(async values => Object.assign(saved, values));
+  const chrome = { storage: { local: { get: async key => ({ [key]: saved[key] }), set: setSpy } } };
+  let practitioner = 'P1';
+  const memory = globalThis.HhrFichaMemoryRuntime.create({
+    chrome,
+    now: () => at,
+    authorize: async () => true,
+    resolveSession: async () => ({ info: { practitionerId: practitioner } }),
+  });
+  const listTab = { tab: { id: 1, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse' } };
+
+  await memory.handle({ action: 'remind', encId: '101', text: 'Revisar potasio', at: at + 3600e3, bed: 'H2C1' }, tab('101'));
+  await memory.handle({ action: 'remind', encId: '202', text: 'Ver TAC tórax', at: at + 1800e3, bed: 'H4C2' }, tab('202'));
+  setSpy.mockClear();
+
+  at += 2000e3;
+  const all = await memory.handle({ action: 'allReminders' }, listTab);
+  expect(setSpy).not.toHaveBeenCalled();
+  expect(all.reminders.map(r => [r.encId, r.bed, r.text, r.due])).toEqual([
+    ['202', 'H4C2', 'Ver TAC tórax', true],
+    ['101', 'H2C1', 'Revisar potasio', false],
+  ]);
+
+  // Isolated by practitioner hash.
+  practitioner = 'P2';
+  expect(await memory.handle({ action: 'allReminders' }, listTab)).toEqual({ reminders: [] });
+  practitioner = 'P1';
+
+  // Ficha view separates current patient vs other shift beds; worklist view lists all shift beds.
+  HTMLDialogElement.prototype.showModal ||= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ||= function () { this.open = false; this.dispatchEvent(new Event('close')); };
+  document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  vi.stubGlobal('chrome', {
+    runtime: {
+      lastError: null,
+      sendMessage: (message, reply) => {
+        if (message.action === 'allReminders') reply({ ok: true, reminders: all.reminders });
+        else if (message.action === 'due') reply({ ok: true, reminders: all.reminders.filter(r => r.due), nextDueAt: null });
+        else reply({ ok: true });
+      },
+    },
+  });
+
+  const fichaDialog = globalThis.HhrFichaReminders.open();
+  await vi.waitFor(() => expect(fichaDialog.querySelector('.hhr-reminder-shift').hidden).toBe(false));
+  expect(fichaDialog.querySelector('.hhr-reminder-shift h3').textContent).toBe('Otros pendientes del turno (1)');
+  expect(fichaDialog.querySelector('.hhr-reminder-shift li').textContent).toContain('H4C2');
+  expect(fichaDialog.querySelector('.hhr-reminder-shift li').textContent).toContain('Ver TAC tórax');
+  fichaDialog.close();
+
+  // Worklist view opens shift-wide dialog cleanly without an active encId.
+  window.history.replaceState(null, '', '/dashboard/encounter-list-nurse');
+  const shiftDialog = globalThis.HhrFichaReminders.open();
+  await vi.waitFor(() => expect(shiftDialog.querySelectorAll('.hhr-reminder-list li')).toHaveLength(2));
+  expect(shiftDialog.querySelector('h2').textContent).toBe('Recordatorios del turno');
+  expect(shiftDialog.querySelector('.hhr-reminder-due').textContent).toBe('Vencido');
+  shiftDialog.close();
+
+  // Background-opened tab wakes up cleanly when becoming visible (never permanently blind).
+  globalThis.HhrFichaReminders.dispose();
+  delete globalThis.HhrFichaReminders;
+  let vis = 'hidden';
+  const prevVis = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => vis });
+  const dueSpy = vi.fn((message, reply) => {
+    if (message.action === 'due') reply({ ok: true, reminders: all.reminders.filter(r => r.due), nextDueAt: null });
+    else reply({ ok: true });
+  });
+  vi.stubGlobal('chrome', { runtime: { id: 'test-ext', lastError: null, sendMessage: dueSpy } });
+  try {
+    await import('../../../extension/ficha/hhr-ficha-reminders.js?bg=' + Date.now());
+    await globalThis.HhrFichaReminders.check();
+    expect(dueSpy).not.toHaveBeenCalled();
+    vis = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(dueSpy).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.hhr-reminder-card')?.textContent).toContain('Ver TAC tórax');
+  } finally {
+    globalThis.HhrFichaReminders?.dispose();
+    if (prevVis) Object.defineProperty(document, 'visibilityState', prevVis);
+    else delete document.visibilityState;
+    document.documentElement.removeAttribute('data-hhr-ficha-theme');
+    window.history.replaceState(null, '', '/');
+  }
+});

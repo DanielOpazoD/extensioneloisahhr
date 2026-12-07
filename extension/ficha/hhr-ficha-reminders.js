@@ -2,8 +2,9 @@
  * Personal reminders (owner, 29-11-2026): «Revisar potasio a las 16:00», for one patient, only for whoever writes it
  * (ficha/ficha-memory-runtime.js keeps them by the Eloísa session, on this computer).
  *
- * - Written from the ⋮ menu of Evolución («Recordatorio…»), in a window of the extension: what, and when (in 1, 2 or
- *   4 hours, tomorrow at 08:00, or an hour of the day). The same window lists this patient's pending ones.
+ * - Written from the ⋮ menu of Evolución («Recordatorio…»), from the account menu («Mis recordatorios») or with
+ *   Alt+Shift+M: what, and when (in 1, 2 or 4 hours, tomorrow at 08:00, or an hour of the day). The same window lists
+ *   this patient's pending reminders plus any other pending shift reminders across beds (0-PHI: bed + text only).
  * - Said inside Eloísa, in any of its pages, when their time comes: the bed and the text, never the patient's name
  *   (the owner chose it: the screen of a shared computer is seen by others). «Abrir ficha», «En 15 min», «Listo».
  *   No notification of the system: the extension asks for no new permission (owner, 29-11-2026).
@@ -44,10 +45,55 @@
     return day.getTime();
   }
 
+  function buildRow(item, { showBed = false, showOpen = false, showSnooze = false, onChanged }) {
+    const label = (showBed && item.bed ? item.bed + ' · ' : '') + clock(item.at) + ' · ' + item.text;
+    const copy = el('span', { className: 'hhr-reminder-copy', textContent: label });
+    if (item.due) copy.append(' ', el('span', { className: 'hhr-reminder-due', textContent: 'Vencido' }));
+    const actions = el('div', { className: 'hhr-reminder-row-actions' });
+    if (showOpen && item.path && location.pathname !== item.path) {
+      const go = el('button', { type: 'button', textContent: 'Abrir ficha' });
+      go.addEventListener('click', () => location.assign(item.path));
+      actions.append(go);
+    }
+    if (showSnooze && item.due) {
+      const snooze = el('button', { type: 'button', textContent: 'En 15 min' });
+      snooze.addEventListener('click', async () => { await ask({ action: 'later', id: item.id }); onChanged(); });
+      actions.append(snooze);
+    }
+    const done = el('button', { type: 'button', textContent: 'Quitar' });
+    done.addEventListener('click', async () => { await ask({ action: 'done', id: item.id }); onChanged(); });
+    actions.append(done);
+    return el('li', {}, copy, actions);
+  }
+
   function open(place = location) {
-    const encId = globalThis.HhrEloisaMap.episodeOf(place);
-    if (!encId) return null;
+    const encId = globalThis.HhrEloisaMap?.episodeOf?.(place) || '';
     document.querySelector('dialog.hhr-reminder-dialog')?.remove();
+
+    // Outside a patient ficha (worklist or dashboard): consolidated 0-PHI shift reminders overview.
+    if (!encId) {
+      const list = el('ul', { className: 'hhr-reminder-list' });
+      const closeBtn = el('button', { type: 'button', textContent: 'Cerrar' });
+      const note = 'Solo para ti, en este equipo. Para crear uno nuevo, ábrelo desde la ficha del paciente.';
+      const dialog = el('dialog', { className: 'hhr-reminder-dialog' },
+        el('h2', { textContent: 'Recordatorios del turno' }),
+        el('p', { className: 'hhr-reminder-note', textContent: note }),
+        list,
+        el('div', { className: 'hhr-reminder-actions' }, closeBtn));
+      const drawAll = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
+        if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Sin recordatorios pendientes en este turno.' });
+        return buildRow(item, { showBed: true, showOpen: true, showSnooze: true, onChanged: () => { void refreshAll(); void check(); } });
+      }));
+      const refreshAll = async () => drawAll((await ask({ action: 'allReminders' }))?.reminders || []);
+      closeBtn.addEventListener('click', () => dialog.close());
+      dialog.addEventListener('close', () => dialog.remove());
+      document.body.append(dialog);
+      dialog.showModal();
+      closeBtn.focus();
+      void refreshAll();
+      return dialog;
+    }
+
     const bed = bedOfPage();
     const text = el('input', { type: 'text', maxLength: 200, placeholder: 'Qué recordar, por ejemplo «Revisar potasio»', required: true });
     const choices = [['1h', 'En 1 h'], ['2h', 'En 2 h'], ['4h', 'En 4 h'], ['tomorrow', 'Mañana 08:00'], ['at', 'A las']];
@@ -69,20 +115,38 @@
     const status = el('p', { className: 'hhr-reminder-status' });
     status.setAttribute('role', 'status');
     const list = el('ul', { className: 'hhr-reminder-list' });
+    const shiftTitle = el('h3', { textContent: 'Otros pendientes del turno' });
+    const shiftList = el('ul', { className: 'hhr-reminder-list' });
+    const shiftBox = el('section', { className: 'hhr-reminder-shift', hidden: true }, shiftTitle, shiftList);
     const save = el('button', { type: 'submit', className: 'hhr-reminder-save', textContent: 'Guardar' });
     const cancel = el('button', { type: 'button', textContent: 'Cerrar' });
     const form = el('form', { method: 'dialog' }, el('label', {}, 'Recordar', text), chips, hour, status,
-      el('div', { className: 'hhr-reminder-actions' }, cancel, save), el('h3', { textContent: 'Pendientes de este paciente' }), list);
+      el('div', { className: 'hhr-reminder-actions' }, cancel, save), el('h3', { textContent: 'Pendientes de este paciente' }), list, shiftBox);
     const note = 'Solo para ti, en este equipo. Aparece dentro de Eloísa a su hora, con la cama y tu texto.';
     const dialog = el('dialog', { className: 'hhr-reminder-dialog' }, el('h2', { textContent: 'Recordatorio' + (bed ? ' · ' + bed : '') }),
       el('p', { className: 'hhr-reminder-note', textContent: note }), form);
-    const draw = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
+    const drawPatient = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
       if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Ninguno.' });
-      const done = el('button', { type: 'button', textContent: 'Quitar' });
-      done.addEventListener('click', async () => { await ask({ action: 'done', id: item.id }); refresh(); });
-      return el('li', {}, el('span', { textContent: clock(item.at) + ' · ' + item.text }), done);
+      return buildRow(item, { onChanged: () => { void refresh(); void check(); } });
     }));
-    const refresh = async () => draw((await ask({ action: 'reminders', encId }))?.reminders || []);
+    const drawOthers = items => {
+      shiftBox.hidden = items.length === 0;
+      shiftTitle.textContent = `Otros pendientes del turno (${items.length})`;
+      shiftList.replaceChildren(...items.map(item =>
+        buildRow(item, { showBed: true, showOpen: true, onChanged: () => { void refresh(); void check(); } })));
+    };
+    const refresh = async () => {
+      const allAns = await ask({ action: 'allReminders' });
+      if (Array.isArray(allAns?.reminders)) {
+        const current = allAns.reminders.filter(item => item.encId === encId);
+        const others = allAns.reminders.filter(item => item.encId !== encId);
+        drawPatient(current);
+        drawOthers(others);
+        return;
+      }
+      drawPatient((await ask({ action: 'reminders', encId }))?.reminders || []);
+      drawOthers([]);
+    };
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -94,20 +158,37 @@
       if (!answer?.ok) { status.textContent = answer?.error || 'No se pudo guardar el recordatorio.'; return; }
       status.textContent = 'Guardado para ' + clock(at) + '.';
       text.value = '';
-      refresh();
+      void refresh();
       void check();
     });
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog);
     dialog.showModal();
     text.focus();
-    refresh();
+    void refresh();
     return dialog;
   }
 
   // What is due, said inside the page: one card per reminder, at the bottom of the window.
-  let shelf = null, timer = 0, storageDebounce = 0, hasPending = false;
+  let shelf = null, timer = 0, storageDebounce = 0, hasPending = false, checkedOnce = false;
+  let stopViewWatch = [];
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const clearViewWatch = () => { while (stopViewWatch.length) stopViewWatch.pop()?.(); };
+  const watchViewReady = () => {
+    if (stopViewWatch.length || !owned()) return;
+    const hub = globalThis.HhrDomObserverHub;
+    if (typeof hub?.watchRootAttribute !== 'function') return;
+    const onAttr = () => {
+      if (!owned()) { dispose(true); return; }
+      if (!viewOn()) return;
+      clearViewWatch();
+      if (document.visibilityState !== 'hidden') void check();
+    };
+    stopViewWatch.push(
+      hub.watchRootAttribute('data-hhr-ficha-theme', onAttr),
+      hub.watchRootAttribute('data-hhr-worklist-page', onAttr),
+    );
+  };
   const scheduleAt = delayMs => {
     clearTimeout(timer);
     timer = 0;
@@ -116,9 +197,12 @@
   };
   async function check() {
     if (!owned()) { dispose(true); return; }
-    if (!viewOn() || document.visibilityState === 'hidden') return;
+    if (document.visibilityState === 'hidden') return;
+    if (!viewOn()) { watchViewReady(); return; }
+    clearViewWatch();
     const answer = await ask({ action: 'due', withNext: true });
     if (!owned()) { dispose(true); return; }
+    if (answer) checkedOnce = true;
     const due = answer?.reminders || [];
     const nextDueAt = Number.isFinite(answer?.nextDueAt) ? answer.nextDueAt : null;
     hasPending = due.length > 0 || nextDueAt !== null;
@@ -159,13 +243,14 @@
   };
   const onVisible = () => {
     if (!owned()) { dispose(true); return; }
-    if (document.visibilityState === 'visible' && hasPending) void check();
+    if (document.visibilityState === 'visible' && (!checkedOnce || hasPending)) void check();
   };
   function dispose(superseded = false) {
     if (disposed) return;
     disposed = true;
     clearTimeout(timer); timer = 0;
     clearTimeout(storageDebounce); storageDebounce = 0;
+    clearViewWatch();
     controller?.abort();
     try { globalThis.chrome?.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* Invalidated context. */ }
     if (!superseded) { shelf?.remove(); shelf = null; }

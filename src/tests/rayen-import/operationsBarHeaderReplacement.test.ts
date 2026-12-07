@@ -173,6 +173,14 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
     shadow.querySelector<HTMLButtonElement>('.hhr-account-settings')!.click();
     expect(openCenterModule).toHaveBeenCalledWith('settings', '141121', session);
 
+    const openReminders = vi.fn();
+    (globalThis as Record<string, unknown>).HhrFichaReminders = { open: openReminders };
+    session.click();
+    shadow.querySelector<HTMLButtonElement>('.hhr-account-reminders')!.click();
+    expect(menu.hidden).toBe(true);
+    expect(openReminders).toHaveBeenCalledTimes(1);
+    delete (globalThis as Record<string, unknown>).HhrFichaReminders;
+
     session.click();
     shadow.querySelector<HTMLButtonElement>('.hhr-account-add')!.click();
     expect(actions.addAccount).toBe(1);

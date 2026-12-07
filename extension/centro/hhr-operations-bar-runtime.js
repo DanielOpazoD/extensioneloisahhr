@@ -124,10 +124,16 @@
       const key = String(event.key || '').toLowerCase();
       const isLab = event.code === 'KeyL' || key === 'l';
       const isRecipes = event.code === 'KeyR' || key === 'r';
-      if (!isLab && !isRecipes) return;
+      const isReminders = event.code === 'KeyM' || key === 'm';
+      if (!isLab && !isRecipes && !isReminders) return;
       if (isShortcutBlocked(event.target)) return;
       if (isLab && !isLabAvailable()) return;
+      if (isReminders && typeof globalThis.HhrFichaReminders?.open !== 'function') return;
       event.preventDefault();
+      if (isReminders) {
+        globalThis.HhrFichaReminders.open();
+        return;
+      }
       const encId = currentBar.dataset.encounterId;
       if (isLab) {
         openCenterModule('lab', encId, barPart(currentBar, '.hhr-ops-exams'), 'results');
@@ -551,6 +557,11 @@
                   ${ui.icons.settings || ''}
                   <span class="account-item-label">Ajustes y vista</span>
                 </button>
+                <button class="account-item hhr-account-reminders" type="button" role="menuitem" tabindex="-1"
+                  data-account-action="reminders">
+                  ${ui.icons.calendar || ''}
+                  <span class="account-item-label">Mis recordatorios</span>
+                </button>
               </div>
               <div class="account-sep" role="separator"></div>
               <div class="account-group">
@@ -610,6 +621,7 @@
           onSessionClick: () => openCenterModule('connection', bar.dataset.encounterId, sessionButton),
           onOpenConnections: trigger => openCenterModule('connection', bar.dataset.encounterId, trigger || sessionButton),
           onOpenSettings: trigger => openCenterModule('settings', bar.dataset.encounterId, trigger || sessionButton),
+          onOpenReminders: () => globalThis.HhrFichaReminders?.open?.(),
           onNativeAccountAction: action => triggerNativeAccountAction(action),
           onBeforeOpenAccountMenu: () => {
             const trigger = findNativeAccountTrigger();
