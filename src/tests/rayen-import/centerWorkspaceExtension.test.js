@@ -62,6 +62,8 @@ describe('Centro HHR workspace', () => {
     view.click();
     root.querySelector('input').dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(view.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelectorAll('.hhr-center-window-actions .hhr-window-sep')).toHaveLength(2);
+    expect(root.querySelector('[data-panel="minimize"] svg')).not.toBeNull();
   });
 
   it('keeps a folded imaging identity on the minimized button', () => {

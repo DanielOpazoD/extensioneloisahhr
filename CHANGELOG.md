@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.399
+
+- **Unificación visual de la carcasa de Centro HHR, menú de acciones rápidas y diálogos propios con el sistema de diseño de la ficha** (`centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-shell-runtime.js`, `centro/hhr-center-panel-runtime.js`, `ficha/hhr-ficha-summary-actions.css`, `clinico/clinical-checklist.css`, `entrega-enfermeria/nursing-handoff-dialog.css`, `DEC-105`):
+  - **Paleta, bordes y controles unificados en Centro HHR**: alinea las variables y superficies del modal `#hhr-prescription-print-modal` con la paleta clínica de la ficha (`#285f59` acción, `#31877c` acento, `#e8f2ef` acento suave, `#dce5e2` bordes, radios `8 px` / `6 px`, botones `30 px` y paridad visual entre `.hhr-center-action-primary` y `.hhr-rx-action-primary`), corrige la grilla móvil de navegación a `6` columnas (`repeat(6, minmax(0, 1fr))`) y armoniza la cabecera con el riel lateral de `92 px`, separadores finos alrededor de `Vista ▾` e íconos SVG de trazo limpio en minimizar y cerrar.
+  - **Menú de acciones rápidas y diálogos propios en el mismo dialecto**: unifica el menú desplegable del botón flotante SpeedDial (`hhr-ficha-summary-actions.css`) con `.account-menu` (sin líneas divisorias por fila, selección suave en cápsula `#e8f2ef` de `6 px`) y migra los verdes legados de pautas clínicas (`clinical-checklist.css`, con cabecera ordenada y cierre discreto) y entrega de turno (`nursing-handoff-dialog.css`) a los tokens CSS de la ficha clínica, sin tocar **«Eloísa original»**.
+
 ## 0.48.398
 
 - **Auto-envío nativo por Google Workspace / Gmail en la plantilla de alertas 0-PHI de Eloísa** (`scripts/eloisa-drift-webhook-template.mjs`, `docs/alerta-deriva-eloisa.md`, `DEC-104`):

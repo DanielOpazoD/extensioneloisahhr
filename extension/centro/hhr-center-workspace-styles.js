@@ -19,20 +19,33 @@
     #hhr-prescription-print-modal .hhr-center-header {
       grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: subgrid; height: auto; min-height: 44px; padding: 0; gap: 0;
       pointer-events: none;
+      background: linear-gradient(90deg, #f7f9f8 0, #f7f9f8 91px, #e1e9e6 91px, #e1e9e6 92px, #fff 92px);
     }
-    #hhr-prescription-print-modal .hhr-center-header img { grid-column: 1; width: 20px; height: 20px; justify-self: end; }
+    #hhr-prescription-print-modal .hhr-center-header img {
+      grid-column: 1 / 3; width: 20px; height: 20px; justify-self: center;
+    }
     #hhr-prescription-print-modal .hhr-center-window-actions {
-      grid-column: 4; display: flex; align-items: center; gap: 2px; padding-inline: 6px 10px; pointer-events: auto; z-index: 5;
+      grid-column: 4; display: flex; align-items: center; gap: 2px; padding-inline: 4px 10px; pointer-events: auto; z-index: 5;
+    }
+    #hhr-prescription-print-modal .hhr-window-sep {
+      width: 1px; height: 16px; margin-inline: 3px; background: #dce5e2; flex: none;
     }
     #hhr-prescription-print-modal .hhr-center-window-actions button {
-      position: static; flex: none; width: 30px; height: 30px; border: 0; border-radius: 6px;
-      background: transparent; color: var(--hhr-ink-700); font: 19px/1 system-ui; cursor: pointer;
+      position: static; flex: none; display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border: 0; border-radius: 6px;
+      background: transparent; color: var(--hhr-ink-700); font: 600 12px/1 var(--hhr-ficha-sans, var(--hhr-font)); cursor: pointer;
+    }
+    #hhr-prescription-print-modal .hhr-center-window-actions button svg {
+      width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9;
+      stroke-linecap: round; stroke-linejoin: round;
     }
     #hhr-prescription-print-modal .hhr-center-window-actions button:hover,
     #hhr-prescription-print-modal .hhr-center-window-actions button[aria-pressed="true"] { background: var(--hhr-teal-050); color: var(--hhr-teal-ink); }
-    #hhr-prescription-print-modal .hhr-center-window-actions button:focus-visible { outline: 2px solid var(--hhr-teal-ink); outline-offset: 1px; }
+    #hhr-prescription-print-modal .hhr-center-window-actions button:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
     #hhr-prescription-print-modal .hhr-view-select { position: relative; }
-    #hhr-prescription-print-modal .hhr-center-window-actions [data-panel="view"] { width: auto; padding: 0 6px; font: 600 12px var(--hhr-font); }
+    #hhr-prescription-print-modal .hhr-center-window-actions [data-panel="view"] {
+      width: auto; padding: 0 8px; gap: 3px; font: 600 12px var(--hhr-ficha-sans, var(--hhr-font));
+    }
     #hhr-prescription-print-modal .hhr-view-options {
       position: absolute; top: calc(100% + 4px); right: 0; min-width: 158px; padding: 4px;
       border: 1px solid var(--hhr-line-200); border-radius: 8px; background: white; box-shadow: var(--hhr-shadow-float);
@@ -60,7 +73,7 @@
     #hhr-prescription-print-modal .hhr-center-content { scrollbar-gutter: stable; }
     #hhr-prescription-print-modal .hhr-rx-subtitle,
     #hhr-prescription-print-modal .hhr-rx-meta { color: #526762; }
-    #hhr-prescription-print-modal .hhr-center-action { font-size: 12px; min-height: 34px; }
+    #hhr-prescription-print-modal .hhr-center-action { font-size: 12px; min-height: 30px; }
     #hhr-prescription-print-modal .hhr-labreq-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-bottom: 4px; }
     #hhr-prescription-print-modal .hhr-labreq-search { flex: 1 1 155px; min-width: 0; box-sizing: border-box; min-height: 32px; }
     #hhr-prescription-print-modal .hhr-labreq-selection-tools { display: flex; min-width: 0; max-width: 100%; align-items: center; flex-wrap: wrap; gap: 4px; }
@@ -190,7 +203,7 @@
     @container hhr-center (max-width: 760px) {
       #hhr-prescription-print-modal .hhr-center-nav { display: flex; flex-direction: row; padding: 3px; border-right: 0; border-bottom: 1px solid #e0e6e5; }
       #hhr-prescription-print-modal .hhr-center-nav-button { flex: 1; min-height: 44px; border-left: 0; border-bottom: 2px solid transparent; padding: 5px; }
-      #hhr-prescription-print-modal .hhr-center-nav-button[aria-current="page"] { border-bottom-color: #15978b; }
+      #hhr-prescription-print-modal .hhr-center-nav-button[aria-current="page"] { border-bottom-color: #285f59; }
       #hhr-prescription-print-modal .hhr-center-nav-session { margin-top: 0; border-top: 0; }
       #hhr-prescription-print-modal .hhr-center-toolbar { min-height: auto; flex-wrap: wrap; padding: 10px 12px; gap: 10px; }
       #hhr-prescription-print-modal .hhr-center-heading { flex-basis: 100%; }
@@ -218,7 +231,7 @@
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-patientbar { grid-area: patient / 1 / navigation / -1; }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > * { grid-area: content / 3 / footer / -1; min-width: 0; }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-center-toolbar {
-      grid-area: toolbar / 2 / patient / 4; align-self: center; min-height: 44px; margin: 0; padding: 5px 8px;
+      grid-area: toolbar / 3 / patient / 4; align-self: center; min-height: 44px; margin: 0; padding: 5px 12px 5px 16px;
       border: 0; column-gap: 8px; row-gap: 4px;
     }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-toolbar .hhr-center-heading { flex-basis: auto; }
@@ -227,10 +240,16 @@
     }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-rx-footer { grid-row: footer / -1; }
     #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-document-preview { grid-row: format / -1; position: relative; }
-    #hhr-prescription-print-modal .hhr-center-layout .hhr-route-change-state { grid-area: 1 / 2 / 2 / 4; }
+    #hhr-prescription-print-modal .hhr-center-layout .hhr-route-change-state { grid-area: 1 / 3 / 2 / 4; }
     #hhr-prescription-print-modal[data-route-stale="true"] .hhr-center-layout .hhr-center-toolbar { visibility: hidden; }
     @container hhr-center (max-width: 760px) {
       #hhr-prescription-print-modal .hhr-center-layout { grid-template-columns: 34px auto minmax(0,1fr) auto; }
+      #hhr-prescription-print-modal .hhr-center-header { background: #fff; }
+      #hhr-prescription-print-modal .hhr-center-header img { grid-column: 1; justify-self: end; }
+      #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > .hhr-center-toolbar {
+        grid-column: 2 / 4; padding: 5px 8px;
+      }
+      #hhr-prescription-print-modal .hhr-center-layout .hhr-route-change-state { grid-column: 2 / 4; }
       #hhr-prescription-print-modal .hhr-center-layout .hhr-center-nav { grid-area: navigation / 1 / format / -1; }
       #hhr-prescription-print-modal .hhr-center-layout .hhr-center-main > :not(.hhr-center-toolbar) { grid-column: 1 / -1; }
     }

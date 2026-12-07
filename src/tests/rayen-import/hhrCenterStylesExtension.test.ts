@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import '../../../extension/centro/hhr-center-styles.js';
+import '../../../extension/centro/hhr-center-workspace-styles.js';
 import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
 
@@ -48,9 +49,24 @@ describe('Centro HHR style owner', () => {
     expect(globalThis.HhrUI.tokenRule).toBe(globalThis.HhrUiStyles.tokenRule);
     expect(globalThis.HhrUI.barCss).toBe(globalThis.HhrUiStyles.barCss);
   });
+
+  it('aligns Centro HHR modal and workspace styles with the clinical ficha palette and window controls (DEC-105)', () => {
+    globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
+    const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
+    expect(centerCss).toContain('--hhr-teal-500: #285f59;');
+    expect(centerCss).toContain('--hhr-line-200: #dce5e2;');
+    expect(centerCss).toContain('.hhr-rx-action-primary');
+
+    const workspaceCss = globalThis.HhrCenterWorkspaceStyles.css;
+    expect(workspaceCss).toContain('.hhr-window-sep');
+    expect(workspaceCss).toContain('linear-gradient(90deg, #f7f9f8');
+  });
 });
 
 declare global {
+  var HhrCenterWorkspaceStyles: {
+    css: string;
+  };
   var HhrUiStyles: {
     tokens: Record<string, string>;
     icons: Record<string, string>;
