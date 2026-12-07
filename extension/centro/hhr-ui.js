@@ -110,6 +110,7 @@
     onSessionClick,
     onOpenConnections,
     onOpenSettings,
+    onOpenReminders,
     onNativeAccountAction,
     onBeforeOpenAccountMenu,
   }) => {
@@ -273,6 +274,7 @@
       closeMenu();
       if (action === 'connections') onOpenConnections?.(session);
       else if (action === 'settings') onOpenSettings?.(session);
+      else if (action === 'reminders') onOpenReminders?.(session);
       else if (action === 'add-account' || action === 'logout') onNativeAccountAction?.(action);
     });
     logoutBtn?.addEventListener('click', () => {

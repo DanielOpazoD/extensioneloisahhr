@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.405
+
+- **Recordatorios personales del turno: vista consolidada 0-PHI, acceso rápido (`Alt+Shift+M` y menú de cuenta) y corrección en pestañas abiertas en segundo plano** (`ficha/ficha-memory-runtime.js`, `ficha/hhr-ficha-reminders.js`, `ficha/hhr-ficha-reminders.css`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-ui.js`, `centro/hhr-center-settings.js`, `DEC-111`):
+  - **Despertar confiable sin polling en pestañas de segundo plano**: corrige el caso en que una pestaña abierta en segundo plano (o antes de montar `data-hhr-ficha-theme`) omitía la primera lectura y quedaba ciega al volver al frente; ahora recuerda si ya realizó la primera consulta (`checkedOnce`) y se despierta por evento de visibilidad o atributo raíz sin sondeos periódicos.
+  - **Vista consolidada 0-PHI de pendientes del turno**: agrega la acción de solo lectura `allReminders` (aislada por profesional en este equipo, sin nombre del paciente — solo cama, hora y texto) para mostrar **«Otros pendientes del turno (N)»** dentro del diálogo de ficha y abrir **«Recordatorios del turno»** desde listas de trabajo o cualquier página de Eloísa con `Abrir ficha`, `En 15 min` y `Quitar`.
+  - **Acceso rápido sin recargar la barra**: añade **«Mis recordatorios»** dentro del menú unificado de cuenta y el atajo `Alt+Shift+M` (compatible con macOS vía `event.code`, bloqueado en campos editables/diálogos y documentado en `Ajustes`).
+
 ## 0.48.404
 
 - **Navegación rápida de ronda desde teclado (`Alt+Shift+P`, `Alt+Shift+L`, `Alt+Shift+R`) y referencia compacta en Ajustes** (`ficha/hhr-ficha-patient-switcher.js`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-center-settings.js`, `centro/hhr-center-workspace-styles.js`, `DEC-110`):
