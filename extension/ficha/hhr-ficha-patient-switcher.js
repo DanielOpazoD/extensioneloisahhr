@@ -420,6 +420,8 @@
         if (event.key === 'Escape') { event.preventDefault(); close(); }
         else if (event.key === 'ArrowDown') { event.preventDefault(); links[Math.min(links.length - 1, at + 1)]?.focus(); }
         else if (event.key === 'ArrowUp') { event.preventDefault(); (at <= 0 ? search : links[at - 1]).focus(); }
+        else if (event.key === 'Home' && at >= 0 && links.length) { event.preventDefault(); links[0].focus(); }
+        else if (event.key === 'End' && at >= 0 && links.length) { event.preventDefault(); links[links.length - 1].focus(); }
         else if (event.key === 'Enter' && document.activeElement === search && links.length === 1) { event.preventDefault(); links[0].click(); }
       });
       search.focus({ preventScroll: true });
@@ -451,10 +453,16 @@
       Boolean(popover || guard || document.querySelector('dialog[open],[role="dialog"],[role="alertdialog"]'));
 
     const onGlobalKey = event => {
-      if (!name || event.defaultPrevented || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (!name || event.defaultPrevented || event.repeat || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
+      const isPicker = event.code === 'KeyP' || String(event.key || '').toLowerCase() === 'p';
+      const isStep = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+      if (!isPicker && !isStep) return;
       if (isBlockedForShortcut(event.target)) return;
       event.preventDefault();
+      if (isPicker) {
+        void open();
+        return;
+      }
       const dir = event.key === 'ArrowLeft' ? 'prev' : 'next';
       void stepDirection(dir, dir === 'prev' ? prevLink : nextLink);
     };
@@ -501,7 +509,7 @@
           name.setAttribute('tabindex', '0');
           name.setAttribute('aria-haspopup', 'dialog');
           name.setAttribute('aria-expanded', 'false');
-          name.setAttribute('title', 'Cambiar de paciente');
+          name.setAttribute('title', 'Cambiar de paciente (Alt+Shift+P)');
           name.addEventListener('click', onClick);
           name.addEventListener('keydown', onKey);
           name.addEventListener('pointerenter', warm);

@@ -348,3 +348,37 @@ it('usa navegación SPA con confirmación y respaldo a location.assign, tanto en
   expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
   switcher.clear();
 });
+
+it('abre el buscador de pacientes con Alt+Shift+P (incluyendo macOS KeyP) y se ignora en campos editables (DEC-110)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar + '<textarea id="clinical-note"></textarea>';
+  const switcher = globalThis.HhrFichaPatientSwitcher.create({
+    readRoster: async () => ({ ok: true, patients: roster }),
+    navigate: vi.fn(),
+  });
+  switcher.refresh('101', true);
+
+  // Dentro de un textarea editable, Alt+Shift+P no interfiere.
+  const note = document.getElementById('clinical-note');
+  note.focus();
+  note.dispatchEvent(new KeyboardEvent('keydown', { key: '∏', code: 'KeyP', altKey: true, shiftKey: true, bubbles: true }));
+  expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
+
+  // Fuera de campos editables, Alt+Shift+P abre el buscador y enfoca la búsqueda.
+  note.blur();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: '∏', code: 'KeyP', altKey: true, shiftKey: true, bubbles: true }));
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-hhr-switch-patient]')).toHaveLength(2));
+  const search = document.querySelector('[data-hhr-patient-switcher] input');
+  expect(document.activeElement).toBe(search);
+
+  // Navegación con ArrowDown / End / Home dentro de la lista.
+  const links = [...document.querySelectorAll('[data-hhr-switch-patient]')];
+  search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  expect(document.activeElement).toBe(links[0]);
+  links[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  expect(document.activeElement).toBe(links[1]);
+  links[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+  expect(document.activeElement).toBe(links[0]);
+
+  switcher.clear();
+});
