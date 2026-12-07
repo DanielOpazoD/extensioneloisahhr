@@ -154,7 +154,9 @@
       #hhr-prescription-print-modal .hhr-center-content.hhr-imaging-content { display: flex; flex-direction: column; }
       #hhr-prescription-print-modal .hhr-center-content.hhr-imaging-content > :not(.hhr-imaging-stage) { flex: none; }
       #hhr-prescription-print-modal .hhr-imaging-feedback:empty { display: none; }
-      #hhr-prescription-print-modal .hhr-imaging-patient-summary { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+      #hhr-prescription-print-modal .hhr-imaging-patient-summary {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px;
+      }
       #hhr-prescription-print-modal .hhr-imaging-patient-identity { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
       #hhr-prescription-print-modal .hhr-imaging-patient-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       #hhr-prescription-print-modal .hhr-imaging-patient-id { color: var(--hhr-ink-700); white-space: nowrap; }
@@ -164,7 +166,7 @@
       #hhr-prescription-print-modal .hhr-center-main[data-imaging-summary] .hhr-request-details:not([data-has-route]) {
         display: none;
       }
-      #hhr-prescription-print-modal .hhr-imaging-edit { flex: none; }
+      #hhr-prescription-print-modal .hhr-imaging-edit { flex: none; margin-left: auto; }
       #hhr-prescription-print-modal .hhr-imaging-controls {
         position: sticky; top: 0; z-index: 4; display: grid; align-items: center; gap: 4px 8px;
         grid-template-columns: auto minmax(0,1fr) auto; padding: 3px 0 4px;

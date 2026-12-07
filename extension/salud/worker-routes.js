@@ -210,7 +210,7 @@
       [M.IMAGING_FORM_PRINT_REQUEST]: runtimeRoute(
         (message, sender) => ctx.clinicalHandlers.handleImagingFormPrintRequest({
           encId: message.encId, doc: message.doc, physician: message.physician,
-          marks: message.marks, sender, preview: message.preview,
+          diagnosis: message.diagnosis, marks: message.marks, sender, preview: message.preview,
         }),
         'No se pudo imprimir el formulario de imagenología.'
       ),

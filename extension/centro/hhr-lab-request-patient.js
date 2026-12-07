@@ -58,6 +58,10 @@
                 <input type="radio" name="${SOURCE_FIELD}" value="blank">Sin identificación
               </label>
             </div>
+            <label class="hhr-labreq-diagnosis" hidden>
+              <span>Diagnóstico</span>
+              <input class="hhr-labreq-diagnosis-input" data-episode-diagnosis type="text" maxlength="180" autocomplete="off" placeholder="Diagnóstico">
+            </label>
             <div class="hhr-labreq-patient-summary">${episode ? LOADING_HINT : MANUAL_HINT}</div>
             <div class="hhr-labreq-manual-fields" ${episode ? 'hidden' : ''}>
               ${MANUAL_FIELDS.filter(field => !imaging || field.key !== 'ficha').map(manualFieldHtml).join('\n              ')}
@@ -76,12 +80,16 @@
    * Controlador de la sección. `readEpisodePatient` entrega los datos ya cargados desde
    * Eloísa (o null mientras no existan), de modo que este módulo no consulta la red.
    */
-  const createController = ({ main, readEpisodePatient, onChange }) => {
+  const createController = ({ main, readEpisodePatient, onChange, onDiagnosisChange }) => {
     const printSource = main.querySelector('.hhr-request-source');
     const identifier = main.querySelector('.hhr-request-id');
     const pickerButton = main.querySelector('.hhr-census-trigger');
+    const diagnosisWrap = main.querySelector('.hhr-labreq-diagnosis');
+    const diagnosisInput = main.querySelector('[data-episode-diagnosis]');
     const summary = main.querySelector('.hhr-labreq-patient-summary');
     const manualFields = main.querySelector('.hhr-labreq-manual-fields');
+    let diagnosisEdited = false;
+    let episodeKey = '';
 
     // Un selector que no encuentra su campo devolvería undefined y rompería al leer
     // `.value`: se trata como vacío y el botón simplemente no se habilita.
@@ -93,6 +101,19 @@
     const source = () => main.querySelector(`input[name="${SOURCE_FIELD}"]:checked`)?.value;
     const usesManualPatient = () => source() === 'manual';
     const usesLocalPatient = () => usesManualPatient() || source() === 'blank';
+    const diagnosisOverride = () =>
+      diagnosisEdited && diagnosisInput ? String(diagnosisInput.value || '').trim() : null;
+    const captureDiagnosis = () => ({
+      value: diagnosisInput ? diagnosisInput.value : '',
+      edited: diagnosisEdited,
+    });
+    const restoreDiagnosis = state => {
+      if (!diagnosisInput || !state || typeof state !== 'object') return;
+      if (state.edited === true) {
+        diagnosisEdited = true;
+        diagnosisInput.value = String(state.value || '');
+      }
+    };
 
     const manualPatient = () => {
       const patient = {
@@ -113,7 +134,9 @@
         name: patient.name || '',
         run: patient.formattedRun || patient.run || '',
         birthDate: view ? view.nacimiento : '',
-        diagnosis: patient.diagnosis || '',
+        diagnosis: diagnosisEdited && diagnosisInput
+          ? String(diagnosisInput.value || '').trim()
+          : patient.diagnosis || '',
         ficha: '',
       };
     };
@@ -138,8 +161,25 @@
       summary.hidden = !hint;
     };
 
+    const syncEpisodeDiagnosis = loaded => {
+      if (!diagnosisWrap || !diagnosisInput) return;
+      const current = source() === 'current';
+      const hasLoaded = Boolean(loaded && loaded.patient);
+      diagnosisWrap.hidden = !current || (!hasLoaded && !diagnosisEdited);
+      if (!current || !hasLoaded) return;
+      const nextKey = String(loaded.patient.patientId || loaded.patient.run || loaded.patient.name || '');
+      if (episodeKey && nextKey && nextKey !== episodeKey) diagnosisEdited = false;
+      if (nextKey) episodeKey = nextKey;
+      if (!diagnosisEdited) {
+        const defaultDiagnosis = String(loaded.patient.diagnosis || '');
+        if (diagnosisInput.value !== defaultDiagnosis) diagnosisInput.value = defaultDiagnosis;
+      }
+    };
+
     const refresh = () => {
       const current = source() === 'current';
+      const loaded = current && typeof readEpisodePatient === 'function' ? readEpisodePatient() : null;
+      syncEpisodeDiagnosis(loaded);
       const patient = current ? episodePatient() : null;
       pickerButton?.setAttribute('aria-pressed', String(current));
       if (printSource) {
@@ -161,6 +201,10 @@
       refreshSummary();
     };
 
+    diagnosisInput?.addEventListener('input', () => {
+      diagnosisEdited = true;
+      if (typeof onDiagnosisChange === 'function') onDiagnosisChange();
+    });
     manualFields?.addEventListener('input', refreshSummary);
     main.querySelectorAll(`input[name="${SOURCE_FIELD}"]`).forEach(input => {
       input.addEventListener('change', () => {
@@ -169,7 +213,17 @@
       });
     });
 
-    return { source, printablePatient, usesManualPatient, usesLocalPatient, refresh, summaryText };
+    return {
+      source,
+      printablePatient,
+      usesManualPatient,
+      usesLocalPatient,
+      diagnosisOverride,
+      captureDiagnosis,
+      restoreDiagnosis,
+      refresh,
+      summaryText,
+    };
   };
 
   root.HhrLabRequestPatient = Object.freeze({

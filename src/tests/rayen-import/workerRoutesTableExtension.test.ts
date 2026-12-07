@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import '../../../extension/contratos/message-contract.js';
+import '../../../extension/centro/hhr-request-forms.js';
+import '../../../extension/clinico/worker-clinical-handlers.js';
 import '../../../extension/salud/worker-routes.js';
 
 type RouteEntry = { handle: (message: Record<string, unknown>, sender: Record<string, unknown>) => unknown; fallback: string };
@@ -224,5 +226,79 @@ describe('HhrWorkerRoutes direct dispatch table coverage (DEC-102)', () => {
       phase: 'verify',
       recoveryToken: 'tok',
     });
+  });
+
+  it('forwards optional diagnosis override in IMAGING_FORM_PRINT_REQUEST and applies it across all 3 PDFs (DEC-116)', async () => {
+    const { ctx } = buildMockContext();
+    const table = routesApi().create(ctx);
+    const M = messageTypes();
+
+    await table[M.IMAGING_FORM_PRINT_REQUEST].handle(
+      { encId: '141121', doc: 'encuesta', physician: 'Dr. Opazo', diagnosis: 'Sospecha TEP', marks: [] },
+      { tab: { id: 4 } }
+    );
+    expect((ctx.clinicalHandlers as Record<string, ReturnType<typeof vi.fn>>).handleImagingFormPrintRequest)
+      .toHaveBeenCalledWith({
+        encId: '141121',
+        doc: 'encuesta',
+        physician: 'Dr. Opazo',
+        diagnosis: 'Sospecha TEP',
+        marks: [],
+        sender: { tab: { id: 4 } },
+        preview: undefined,
+      });
+
+    const handlersFactory = (globalThis as unknown as {
+      HhrWorkerClinicalHandlers: { create: (deps: Record<string, unknown>) => { handleImagingFormPrintRequest: (args: Record<string, unknown>) => Promise<Record<string, unknown>> } };
+      HhrRequestForms: Record<string, unknown>;
+    });
+    const filledViews: Array<{ doc: string; diagnostico: string }> = [];
+    const handlers = handlersFactory.HhrWorkerClinicalHandlers.create({
+      chromeApi: { runtime: { getURL: (p: string) => `chrome-extension://test/${p}` } },
+      fetchWithTimeout: vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })),
+      getClinicalReportContext: vi.fn(async () => ({
+        patient: { name: 'Ana Riroroko', run: '12345678-5', birthDate: '1980-02-01', diagnosis: 'Neumonía basal' },
+      })),
+      prescriptionPrint: { formatRun: (run: string) => run },
+      requestForms: handlersFactory.HhrRequestForms,
+      imagingPrint: {
+        fill: vi.fn(async (template: { id: string }, _buf: ArrayBuffer, view: { diagnostico: string }) => {
+          filledViews.push({ doc: template.id, diagnostico: view.diagnostico });
+          return new Uint8Array([1, 2, 3]);
+        }),
+      },
+      openPdfPrintDialog: vi.fn(async () => ({ ok: true })),
+    });
+
+    for (const doc of ['solicitud', 'encuesta', 'consentimiento']) {
+      const res = await handlers.handleImagingFormPrintRequest({
+        encId: '141121',
+        doc,
+        physician: 'Dr. Opazo',
+        diagnosis: '  Sospecha de TEP  ',
+        marks: [],
+        sender: {},
+      });
+      expect(res).toEqual({ ok: true });
+    }
+    await handlers.handleImagingFormPrintRequest({ encId: '141121', doc: 'solicitud', physician: '', diagnosis: '', marks: [], sender: {} });
+    await handlers.handleImagingFormPrintRequest({ encId: '141121', doc: 'solicitud', physician: '', marks: [], sender: {} });
+
+    expect(filledViews).toEqual([
+      { doc: 'solicitud', diagnostico: 'Sospecha de TEP' },
+      { doc: 'encuesta', diagnostico: 'Sospecha de TEP' },
+      { doc: 'consentimiento', diagnostico: 'Sospecha de TEP' },
+      { doc: 'solicitud', diagnostico: '' },
+      { doc: 'solicitud', diagnostico: 'Neumonía basal' },
+    ]);
+
+    const invalid = await handlers.handleImagingFormPrintRequest({
+      encId: '141121',
+      doc: 'solicitud',
+      diagnosis: 'x'.repeat(181),
+      marks: [],
+      sender: {},
+    });
+    expect(invalid).toEqual({ error: 'Diagnóstico no válido.' });
   });
 });

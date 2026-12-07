@@ -458,6 +458,7 @@
         fieldForEvent: event => {
           const input = event.target;
           if (input.matches('.hhr-labreq-exam input')) return ['selected', input.dataset.key];
+          if (input.hasAttribute('data-episode-diagnosis')) return 'episodeDiagnosis';
           if (input.dataset.manual) return ['manual', input.dataset.manual];
           if (input === othersInput) return 'others';
           if (input === copiesInput) return 'copies';
@@ -468,6 +469,7 @@
         capture: () => ({ selected: Object.fromEntries(Array.from(main.querySelectorAll('.hhr-labreq-exam input')).map(input => [input.dataset.key, input.checked])), others: othersInput.value,
           copies: copiesInput.value, physician: main.querySelector('.hhr-labreq-medico').value,
           source: main.querySelector('[name="hhr-labreq-patient-source"]:checked')?.value,
+          episodeDiagnosis: patientSection.captureDiagnosis(),
           manual: Object.fromEntries(manualKeys.map(key => [key, main.querySelector('[data-manual="' + key + '"]').value])),
           procedencia: main.querySelector('[name="hhr-labreq-procedencia"]:checked')?.value,
           fonasa: main.querySelector('[name="hhr-labreq-fonasa"]:checked')?.value,
@@ -481,6 +483,7 @@
             main.querySelectorAll('[name="' + name + '"]').forEach(input => { input.checked = input.value === value; });
           });
           main.querySelector('.hhr-labreq-prais').checked = state.prais;
+          patientSection.restoreDiagnosis(state.episodeDiagnosis);
           patientSection.refresh(); main.querySelector('.hhr-labreq-grid').dispatchEvent(new Event('change', { bubbles: true })); updateCount();
         } });
       globalThis.HhrLabSelectionRuntime?.attach(main, changedKeys => {

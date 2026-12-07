@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.410
+
+- **Evolución a ancho completo en Ficha Clínica Resumen y diagnóstico editable directamente en pantalla en todas las solicitudes de exámenes** (`ficha/hhr-ficha-reading-flow.css`, `centro/hhr-lab-request-patient.js`, `centro/hhr-lab-request-styles.js`, `centro/hhr-lab-center.js`, `centro/hhr-imaging-request-view.js`, `centro/hhr-imaging-center.js`, `centro/hhr-center-modules-styles.js`, `contratos/message-contract.js`, `salud/worker-routes.js`, `clinico/worker-clinical-handlers.js`, `DEC-047`, `DEC-116`):
+  - **Evolución aprovecha todo el ancho de la tarjeta**: retira el límite de `60 ch` en `hhr-ficha-reading-flow.css` (`max-inline-size: none`), permitiendo que tanto la evolución actual como las anteriores utilicen todo el ancho disponible de la tarjeta en Resumen compacto manteniendo el margen libre para el botón circular `+`.
+  - **Diagnóstico por defecto editable directamente en pantalla**: añade un cuadro de texto **Diagnóstico** (`autocomplete="off"`, precargado con el diagnóstico del episodio de Eloísa) visible en línea al solicitar **exámenes de sangre (Laboratorio)**, **Solicitud de imágenes**, **Encuesta de medio de contraste** y **Consentimiento informado**, manteniéndolo visible y editable en la barra compacta de Imágenes incluso tras marcar sobre la hoja.
+  - **Impresión y vista previa sincronizadas sin alterar pedidos manuales ni en blanco**: editar o vaciar el diagnóstico actualiza al instante las vistas previas de los 3 formularios de imagenología, persiste en el borrador en memoria del mismo episodio y se envía en la impresión de Laboratorio y en `IMAGING_FORM_PRINT_REQUEST` (validado hasta `180` caracteres en `worker-clinical-handlers.js`), manteniendo aislados los pedidos *Personalizados* y *Sin identificación*.
+
 ## 0.48.409
 
 - **Etiquetas de conexiones alineadas a «Ficha Hospitalizados» y «Gestión de Camas»** (`salud/hhr-connection-presentation.js`, `salud/hhr-connection-center-runtime.js`, `DEC-115`):
