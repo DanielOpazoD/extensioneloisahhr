@@ -3,11 +3,11 @@
   'use strict';
 
   const mmradUrl = 'https://ris.mmrad.cl/web/guest';
-  const links = [
-    { label: 'SysLab', href: 'http://10.4.69.90/syslab/', icon: 'icons/shortcut-syslab.png' },
-    { label: 'MMRAD', href: mmradUrl, icon: 'icons/shortcut-mmrad.png' },
-    { label: 'Gmail', href: 'https://mail.google.com/', icon: 'icons/shortcut-gmail.png' },
-  ];
+  const links = Object.freeze([
+    Object.freeze({ label: 'SysLab', href: 'http://10.4.69.90/syslab/', icon: 'icons/shortcut-syslab.png' }),
+    Object.freeze({ label: 'MMRAD', href: mmradUrl, icon: 'icons/shortcut-mmrad.png' }),
+    Object.freeze({ label: 'Gmail', href: 'https://mail.google.com/', icon: 'icons/shortcut-gmail.png' }),
+  ]);
 
   const create = () => {
     const nav = document.createElement('nav');
@@ -32,5 +32,5 @@
     return nav;
   };
 
-  globalThis.HhrFavoriteLinks = Object.freeze({ create, mmradUrl });
+  globalThis.HhrFavoriteLinks = Object.freeze({ create, items: links, mmradUrl });
 })();

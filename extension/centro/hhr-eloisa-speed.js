@@ -289,10 +289,16 @@
 
   /** Every visit to the settings tab reads the accumulated timings from the current page. */
   function mountPanel(panel, timing, cost, copy = text => navigator.clipboard.writeText(text)) {
-    panel.innerHTML = '<div class="speed-panel"><p class="speed-recent"></p><h3>Última hora</h3><div class="speed-chart"></div>' +
+    panel.innerHTML = '<div class="speed-panel"><p class="speed-recent"></p>' +
+      '<div class="speed-head"><h3>Última hora</h3>' +
+      '<div class="speed-legend" aria-hidden="true">' +
+      '<span class="speed-legend-item"><i data-level="fast"></i>&lt; 1 s</span>' +
+      '<span class="speed-legend-item"><i data-level="slow"></i>1–3 s</span>' +
+      '<span class="speed-legend-item"><i data-level="very-slow"></i>≥ 3 s</span>' +
+      '</div></div><div class="speed-chart"></div>' +
       '<div class="speed-axis"><span>hace 60 min</span><span>ahora</span></div><p class="speed-summary"></p>' +
       '<p class="speed-own"></p><div class="speed-actions">' +
-      '<button type="button" class="hhr-center-action speed-copy" hidden>Copiar resumen</button>' +
+      '<button type="button" class="hhr-center-action hhr-center-action-primary speed-copy" hidden>Copiar resumen</button>' +
       '<button type="button" class="hhr-center-action speed-copy-profile" hidden>Copiar perfil de rutas (0-PHI)</button>' +
       '</div><p class="speed-copied" role="status"></p>' +
       '<small>Medición de esta pestaña. Verde bajo 1 s, ámbar de 1 a menos de 3 s y rojo desde 3 s.</small></div>';

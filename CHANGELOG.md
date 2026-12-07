@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.400
+
+- **Rediseño visual y estructural de `Ajustes`, `Velocidad de Eloísa` e `Inicio` en Centro HHR** (`centro/hhr-center-settings.js`, `centro/hhr-eloisa-speed.js`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-styles.js`, `listas/hhr-favorite-links.js`, `DEC-106`):
+  - **Ajustes en 3 tarjetas semánticas, interruptores accesibles y barra de versión contextual**: acota el ancho del diálogo flotante de `Ajustes` e `Inicio` a `min(860 px, calc(100vw - 28 px))`, agrupa las preferencias en **Ficha clínica** (ancho completo con `<select>` amplios sin truncamiento), **Módulos clínicos** y **Ventana y barra HHR** (2 columnas en escritorio, 1 columna en panel lateral/móvil), sustituye las casillas crudas por interruptores CSS accesibles (`input.hhr-switch` con descripciones `aria-describedby`), convierte **Favoritos** dentro de Ajustes en una fila horizontal limpia (sin alterar el cajón nativo de listas) e integra **Descargar ZIP** en la barra de estado de versión (promovido a acción primaria `#285f59` únicamente cuando hay actualización publicada).
+  - **Velocidad de Eloísa e Inicio más claros**: ensancha el panel de `Velocidad de Eloísa` (`46 rem`) con leyenda inline de umbrales (`< 1 s`, `1–3 s`, `≥ 3 s`), jerarquía primaria/secundaria en los botones de copia y gráfica en superficie limpia; renueva **Inicio** con tarjetas 2×2 con contenedor de ícono `36 × 36`, subtítulos descriptivos y barra inferior con accesos rápidos externos (`SysLab`, `MMRAD`, `Gmail`) y enlace directo a **Revisar conexiones**.
+  - **Línea base de forma del código mejorada**: reduce las líneas anchas totales de `109` a `105` en `scripts/code-shape-baseline.json`.
+
 ## 0.48.399
 
 - **Unificación visual de la carcasa de Centro HHR, menú de acciones rápidas y diálogos propios con el sistema de diseño de la ficha** (`centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-shell-runtime.js`, `centro/hhr-center-panel-runtime.js`, `ficha/hhr-ficha-summary-actions.css`, `clinico/clinical-checklist.css`, `entrega-enfermeria/nursing-handoff-dialog.css`, `DEC-105`):

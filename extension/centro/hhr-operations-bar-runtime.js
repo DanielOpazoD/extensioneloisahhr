@@ -7,10 +7,39 @@
   if (root.HhrOperationsBarRuntime) return;
 
   const HOME_SHORTCUTS = Object.freeze([
-    { module: 'recipes', icon: 'recipes', label: 'Abrir recetas' },
-    { module: 'lab', flow: 'results', icon: 'results', label: 'Ver resultados' },
-    { module: 'lab', flow: 'request', icon: 'lab', label: 'Solicitar laboratorio' },
-    { module: 'imaging', flow: 'request', icon: 'imaging', label: 'Solicitar imágenes' },
+    {
+      module: 'recipes',
+      icon: 'recipes',
+      label: 'Abrir recetas',
+      desc: 'Recetas e indicaciones del paciente o de los hospitalizados.',
+    },
+    {
+      module: 'lab',
+      flow: 'results',
+      icon: 'results',
+      label: 'Ver resultados',
+      desc: 'Exámenes de laboratorio y evolución reciente en SysLab.',
+    },
+    {
+      module: 'lab',
+      flow: 'request',
+      icon: 'lab',
+      label: 'Solicitar laboratorio',
+      desc: 'Orden de exámenes con perfiles frecuentes y PDF.',
+    },
+    {
+      module: 'imaging',
+      flow: 'request',
+      icon: 'imaging',
+      label: 'Solicitar imágenes',
+      desc: 'Órdenes de radiología, escáner, ecografía e informes.',
+    },
+  ]);
+
+  const DEFAULT_EXTERNAL_SHORTCUTS = Object.freeze([
+    { label: 'SysLab', href: 'http://10.4.69.90/syslab/' },
+    { label: 'MMRAD', href: 'https://ris.mmrad.cl/web/guest' },
+    { label: 'Gmail', href: 'https://mail.google.com/' },
   ]);
 
   const OPERATIONS_MODULES = Object.freeze([
@@ -241,22 +270,40 @@
 
     const renderHomeCenter = (modalRoot, encId) => {
       const main = modalRoot.querySelector('.hhr-center-main');
+      const externalLinks = globalThis.HhrFavoriteLinks?.items || DEFAULT_EXTERNAL_SHORTCUTS;
       main.innerHTML = `
         <div class="hhr-center-toolbar"><h2 class="hhr-center-heading">Inicio</h2></div>
         <div class="hhr-center-content">
           <div class="hhr-home-grid">
             ${HOME_SHORTCUTS.map(item => `
-              <button class="hhr-home-card" type="button" data-module="${item.module}"
+              <button class="hhr-home-card" type="button" aria-label="${item.label}" data-module="${item.module}"
                 ${item.flow ? 'data-flow="' + item.flow + '"' : ''}>
                 <span class="hhr-home-card-icon" aria-hidden="true">${ui.icons[item.icon]}</span>
                 <strong>${item.label}</strong>
+                <small class="hhr-home-card-desc" aria-hidden="true">${item.desc}</small>
               </button>
             `).join('')}
+          </div>
+          <div class="hhr-home-footer">
+            <div class="hhr-home-shortcuts">
+              <span class="hhr-home-shortcuts-label">Accesos</span>
+              ${externalLinks.map(item => `
+                <a class="hhr-home-shortcut" href="${item.href}" target="_blank" rel="noopener noreferrer">
+                  ${item.label}<span aria-hidden="true">↗</span>
+                </a>
+              `).join('')}
+            </div>
+            <button type="button" class="hhr-home-conn-link" data-home-module="connection">Revisar conexiones ›</button>
           </div>
         </div>`;
       main.querySelectorAll('.hhr-home-card').forEach(button => {
         button.addEventListener('click', () => {
           openCenterModule(button.dataset.module, encId, modalRoot.__hhrFocusReturnTarget, button.dataset.flow);
+        });
+      });
+      main.querySelectorAll('[data-home-module]').forEach(button => {
+        button.addEventListener('click', () => {
+          openCenterModule(button.dataset.homeModule, encId, modalRoot.__hhrFocusReturnTarget);
         });
       });
     };
