@@ -60,7 +60,7 @@
       const body = root.querySelector('.hhr-rx-body');
       const submit = root.querySelector('.hhr-rx-submit');
       const cancel = root.querySelector('.hhr-rx-cancel');
-      title.textContent = 'Recetas';
+      title.textContent = 'Documentos';
       subtitle.textContent =
         'Selecciona uno, varios o todos los pacientes. Sus indicaciones oficiales se abrirán en un único PDF.';
       submit.textContent = 'Imprimir indicaciones';
