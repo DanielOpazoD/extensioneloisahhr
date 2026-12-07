@@ -9,19 +9,19 @@
   'use strict';
   if (globalThis.HhrUiStyles) return;
 
-  // --- Design tokens (kept in sync with docs/mapa-operativo palette) ---
+  // --- Design tokens (aligned with the clinical ficha palette: docs/estilo-ficha.md) ---
   const tokens = {
-    navy950: '#071b31',
-    navy900: '#102a43',
-    teal700: '#007c83',
-    teal600: '#0f938c',
-    teal500: '#15978b',
-    tealInk: '#0b6e66',
-    teal050: '#eefaf8',
-    ink900: '#22333a',
-    ink700: '#3f5350',
-    ink500: '#68797a',
-    line200: '#d7e1df',
+    navy950: '#102421',
+    navy900: '#1d2d2a',
+    teal700: '#1f4d48',
+    teal600: '#31877c',
+    teal500: '#285f59',
+    tealInk: '#285f59',
+    teal050: '#e8f2ef',
+    ink900: '#212121',
+    ink700: '#4a4a4a',
+    ink500: '#666666',
+    line200: '#dce5e2',
     surface: '#ffffff',
     green600: '#1ea86d',
     greenInk: '#0d7d67',
@@ -50,11 +50,11 @@
       --hhr-amber-ink: ${tokens.amberInk};
       --hhr-red-600: ${tokens.red600};
       --hhr-red-ink: ${tokens.redInk};
-      --hhr-font: Inter, Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-      --hhr-radius: 12px;
-      --hhr-radius-sm: 9px;
-      --hhr-shadow-float: 0 1px 2px rgba(16,42,67,.06), 0 10px 30px rgba(16,42,67,.14);
-      --hhr-focus-ring: 0 0 0 3px rgba(15,147,140,.28);
+      --hhr-font: Inter, "Inter Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --hhr-radius: 8px;
+      --hhr-radius-sm: 6px;
+      --hhr-shadow-float: 0 1px 2px rgba(17,38,34,.06), 0 12px 32px rgba(17,38,34,.16);
+      --hhr-focus-ring: 0 0 0 2px #086b63;
   `;
 
   /** CSS-variable block reusable on light-DOM roots (e.g. the Centro HHR modal). */
@@ -109,8 +109,8 @@
     :host {${tokenVars}
       position:fixed; top:var(--hhr-ops-top,70px); right:var(--hhr-ops-right,18px); z-index:1150;
       display:flex; align-items:center; gap:3px; height:var(--hhr-ops-height,38px); box-sizing:border-box;
-      padding:3px 4px; border:1px solid rgba(16,42,67,.14); border-radius:13px; background:rgba(255,255,255,.98);
-      box-shadow:0 1px 2px rgba(16,42,67,.08),0 9px 24px rgba(16,42,67,.14); color:var(--hhr-ink-700);
+      padding:3px 4px; border:1px solid #dce5e2; border-radius:10px; background:rgba(255,255,255,.98);
+      box-shadow:0 1px 2px rgba(17,38,34,.08),0 8px 24px rgba(17,38,34,.14); color:var(--hhr-ink-700);
       font-family:var(--hhr-font); line-height:1.2; contain:layout style;
       transition:opacity .22s ease,filter .22s ease,box-shadow .22s ease;
     }
@@ -156,7 +156,7 @@
     }
     .brand {
       position:relative; display:flex; align-items:center; justify-content:center; min-width:32px; height:28px; padding:2px 3px; cursor:pointer;
-      border-radius:10px; transition:background-color .16s ease,color .16s ease;
+      border-radius:7px; transition:background-color .16s ease,color .16s ease;
     }
     .brand:hover {
       background:var(--hhr-teal-050); color:var(--hhr-teal-ink);
@@ -174,14 +174,14 @@
       background:var(--hhr-red-600);
     }
     .divider{width:1px;height:18px;flex:0 0 auto;background:var(--hhr-line-200)}
-    .modules{position:relative;display:flex;align-items:center;gap:2px;padding:1px;border-radius:8px;background:rgba(15,147,140,.06)}
+    .modules{position:relative;display:flex;align-items:center;gap:2px;padding:1px;border-radius:7px;background:#f2f6f4}
     .module,.collapse {
-      display:inline-flex; align-items:center; justify-content:center; gap:4px; width:30px; height:28px; padding:0; border-radius:9px;
+      display:inline-flex; align-items:center; justify-content:center; gap:4px; width:30px; height:28px; padding:0; border-radius:6px;
       color:var(--hhr-ink-700); cursor:pointer; font-size:12.5px; font-weight:600; white-space:nowrap;
       transition:background-color .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease;
     }
     .module:hover,.collapse:hover {
-      background:#fff; color:var(--hhr-teal-ink); box-shadow:0 2px 8px rgba(16,42,67,.11); transform:translateY(-1px);
+      background:#fff; color:var(--hhr-teal-ink); box-shadow:0 1px 4px rgba(17,38,34,.12);
     }
     .module:active,.collapse:active {
       transform:none;
@@ -208,8 +208,8 @@
       width:16px; height:16px;
     }
     .exams-menu {
-      position:absolute; top:calc(100% + 8px); right:0; z-index:6; min-width:198px; padding:5px; border:1px solid rgba(16,42,67,.14);
-      border-radius:11px; background:#fff; box-shadow:0 14px 34px rgba(7,27,49,.2);
+      position:absolute; top:calc(100% + 8px); right:0; z-index:6; min-width:198px; padding:5px; border:1px solid #dce5e2;
+      border-radius:8px; background:#fff; box-shadow:0 12px 36px rgba(17,38,34,.18);
     }
     .exams-menu[hidden] {
       display:none;
@@ -218,7 +218,7 @@
       top:auto; bottom:calc(100% + 8px);
     }
     .exam-item {
-      display:grid; grid-template-columns:22px 1fr; gap:2px 8px; width:100%; padding:9px 10px; border-radius:8px; cursor:pointer; text-align:left;
+      display:grid; grid-template-columns:22px 1fr; gap:2px 8px; width:100%; padding:7px 10px; border-radius:6px; cursor:pointer; text-align:left;
     }
     .exam-item:hover,.exam-item:focus-visible {
       background:var(--hhr-teal-050); color:var(--hhr-teal-ink);
@@ -227,16 +227,19 @@
       grid-row:1/3; width:18px; height:18px;
     }
     .exam-item strong {
-      font-size:12px;
+      font-size:12.5px; font-weight:600; color:var(--hhr-ink-900);
+    }
+    .exam-item:hover strong,.exam-item:focus-visible strong {
+      color:var(--hhr-teal-ink);
     }
     .exam-item small {
-      color:var(--hhr-ink-500); font-size:10.5px;
+      color:var(--hhr-ink-500); font-size:11px;
     }
     .exam-item[aria-disabled="true"] {
       opacity:.42; cursor:not-allowed;
     }
     .session {
-      display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:9px; cursor:pointer; text-align:left;
+      display:flex; align-items:center; gap:5px; height:28px; padding:2px 4px; border-radius:6px; cursor:pointer; text-align:left;
       transition:background-color .16s ease;
     }
     .session:hover {

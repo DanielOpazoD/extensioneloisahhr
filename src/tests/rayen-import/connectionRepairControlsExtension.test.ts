@@ -48,6 +48,21 @@ describe('connection repair controls', () => {
     expect(owner().diagnosticText(unverified)).toContain(
       'Acción recomendada: comprobar la sesión en las pestañas nuevas'
     );
+    expect(owner().diagnosticText(unverified)).not.toContain('Deriva Eloísa:');
+  });
+
+  it('includes a 0-PHI Eloísa drift summary line in diagnosticText only when drift is reported (DEC-108)', () => {
+    const withDrift = {
+      ...report(),
+      eloisaDrift: {
+        failureCode: 'webpack_drift',
+        target: 'worklist_jsx',
+        eloisaBuildId: 'build-abc123',
+      },
+    };
+    expect(owner().diagnosticText(withDrift)).toContain(
+      'Deriva Eloísa: webpack_drift · worklist_jsx · build build-abc123'
+    );
   });
 
   it('re-enables repair controls when a newer action invalidates the pending response', async () => {

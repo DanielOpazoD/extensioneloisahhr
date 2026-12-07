@@ -10,6 +10,41 @@
 
   if (globalThis.HhrConnectionCenterRuntime) return;
 
+  const CONNECTION_ICONS = Object.freeze({
+    ext: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M12 2v4m0 12v4M4.9 4.9l2.8 2.8m8.6 8.6 2.8 2.8M2 12h4m12 0h4M4.9 19.1l2.8-2.8m8.6-8.6 2.8-2.8"/>' +
+      '<circle cx="12" cy="12" r="3"/></svg>',
+    ficha: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>' +
+      '<rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>',
+    camas: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M3 7v11M21 18v-5a3 3 0 0 0-3-3H3m0 4h18"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
+    hhr: '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M10 13a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11.2 4.7"/>' +
+      '<path d="M14 11a5 5 0 0 0-7.1 0l-2.8 2.8a5 5 0 0 0 7.1 7.1l1.6-1.6"/></svg>',
+  });
+
+  const renderDriftNotice = (node, drift) => {
+    if (!node) return;
+    if (!drift || !drift.failureCode) {
+      node.hidden = true;
+      node.replaceChildren();
+      return;
+    }
+    node.hidden = false;
+    node.replaceChildren();
+    const title = node.ownerDocument.createElement('strong');
+    title.textContent = 'Respaldo estructural de Eloísa activo. ';
+    const detail = node.ownerDocument.createTextNode('Se registró deriva 0-PHI: ');
+    const code = node.ownerDocument.createElement('code');
+    code.textContent = [
+      String(drift.failureCode),
+      drift.target ? String(drift.target) : '',
+      drift.eloisaBuildId ? 'build ' + String(drift.eloisaBuildId) : '',
+    ].filter(Boolean).join(' · ');
+    node.append(title, detail, code);
+  };
+
   const create = dependencies => {
     const {
       documentRef,
@@ -187,17 +222,18 @@
           <section class="hhr-connection-capabilities" aria-label="Herramientas y conexiones">
             <strong>Comprobando qué herramientas están conectadas…</strong><p></p>
           </section>
+          <div class="hhr-connection-drift" data-connection-drift role="status" hidden></div>
           <div class="hhr-connection-grid">
             <section class="hhr-connection-card hhr-connection-extension">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">EXT</span><div><h3>Extensión</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ext}</span><div><h3>Extensión</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Puente Eloísa → HHR<span class="hhr-connection-detail">Leyendo versión vigente…</span></div>
             </section>
             <section class="hhr-connection-card hhr-connection-ficha">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">FM</span><div><h3>Ficha Médico</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span><div><h3>Ficha Médico</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Sesión clínica<span class="hhr-connection-detail">Leyendo identidad vigente…</span></div>
             </section>
             <section class="hhr-connection-card hhr-connection-camas">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">GC</span><div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.camas}</span><div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Cuenta Rayen<span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span></div>
               <div class="hhr-connection-actions">
                 <button class="hhr-center-action hhr-center-action-primary hhr-connection-connect" type="button" hidden></button>
@@ -205,7 +241,7 @@
               </div>
             </section>
             <section class="hhr-connection-card hhr-connection-hhr">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">HHR</span><div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.hhr}</span><div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Enlace con el censo<span class="hhr-connection-detail">Comprobando el relé HHR…</span></div>
             </section>
           </div>
@@ -241,6 +277,7 @@
       const refresh = main.querySelector('.hhr-connection-refresh');
       const repair = main.querySelector('.hhr-connection-repair');
       const copy = main.querySelector('.hhr-connection-copy');
+      const driftNotice = main.querySelector('[data-connection-drift]');
       const feedback = main.querySelector('.hhr-connection-feedback');
       let latestReport = null;
 
@@ -257,6 +294,7 @@
           extensionCard, fichaCard, camasCard, hhrCard, connect, repair, forget, transportFailed,
         });
         latestReport = null;
+        renderDriftNotice(driftNotice, null);
         main.querySelector('.hhr-connection-capabilities strong').textContent = 'No se pudo comprobar la conexión';
         main.querySelector('.hhr-connection-capabilities p').textContent = 'Actualiza el estado para ver las herramientas disponibles.';
       };
@@ -283,6 +321,7 @@
         const camas = report.gestionCamas || {};
         const hhr = report.hhr || {};
         latestReport = report;
+        renderDriftNotice(driftNotice, report.eloisaDrift);
         const capability = presentation.capabilities(report);
         main.querySelector('.hhr-connection-capabilities strong').textContent = capability.summary;
         main.querySelector('.hhr-connection-capabilities p').textContent = capability.details.join(' ');

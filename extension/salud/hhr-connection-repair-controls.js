@@ -42,12 +42,21 @@
     };
     const sources = [report && report.fichaMedico, report && report.gestionCamas, report && report.hhr];
     const recommendation = recommendationFor(sources);
+    const drift = report && report.eloisaDrift;
+    const driftLine = drift && drift.failureCode
+      ? 'Deriva Eloísa: ' + [
+        drift.failureCode,
+        drift.target || '',
+        drift.eloisaBuildId ? 'build ' + drift.eloisaBuildId : '',
+      ].filter(Boolean).join(' · ')
+      : '';
     return [
       'Extensión: ' + String(report && report.version || 'no disponible') +
         ' · generación ' + shortGeneration(report && report.runtimeGeneration),
       sourceLine('Ficha Médico', report && report.fichaMedico),
       sourceLine('Gestión de Camas', report && report.gestionCamas),
       sourceLine('HHR', report && report.hhr),
+      ...(driftLine ? [driftLine] : []),
       'Acción recomendada: ' + recommendation,
     ].join('\n');
   };

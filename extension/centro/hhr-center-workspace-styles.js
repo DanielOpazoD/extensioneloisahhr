@@ -8,7 +8,11 @@
     #hhr-prescription-print-modal[data-panel-mode] .hhr-center-dialog,
     #hhr-prescription-print-modal[data-panel-mode] .hhr-rx-backdrop { pointer-events: auto; }
     #hhr-prescription-print-modal .hhr-center-dialog { container: hhr-center / inline-size; }
-    #hhr-prescription-print-modal:is([data-active-module="settings"],[data-active-module="home"]) .hhr-center-dialog {
+    #hhr-prescription-print-modal:is(
+      [data-active-module="settings"],
+      [data-active-module="home"],
+      [data-active-module="connection"]
+    ) .hhr-center-dialog {
       width: min(860px, calc(100vw - 28px));
     }
     #hhr-prescription-print-modal[data-panel-mode="docked"] .hhr-rx-backdrop { display: none; }
@@ -63,7 +67,7 @@
       display: block; position: absolute; z-index: 8; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; touch-action: none;
     }
     #hhr-prescription-print-modal .hhr-center-resize:hover,
-    #hhr-prescription-print-modal .hhr-center-resize:focus-visible { background: #15978b40; outline: none; }
+    #hhr-prescription-print-modal .hhr-center-resize:focus-visible { background: rgba(40,95,89,.25); outline: none; }
     #hhr-prescription-print-modal .hhr-center-restore { display: none; }
     #hhr-prescription-print-modal[data-minimized="true"] .hhr-center-dialog,
     #hhr-prescription-print-modal[data-minimized="true"] .hhr-rx-backdrop { display: none; }
@@ -87,8 +91,8 @@
     #hhr-prescription-print-modal .hhr-labreq-selection > :is(.hhr-labreq-selected,.hhr-labreq-search-summary,.hhr-labreq-group-editor) { flex-basis: 100%; }
     #hhr-prescription-print-modal .hhr-labreq-selection > div:empty { display: none; }
     #hhr-prescription-print-modal .hhr-labreq-selected button {
-      display: flex; align-items: center; gap: 8px; padding: 6px 9px; border: 1px solid #b9d9d1;
-      border-radius: 18px; background: #edf7f4; color: #0b6e66; font: 12px var(--hhr-font); cursor: pointer;
+      display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1px solid #c4d8d1;
+      border-radius: 6px; background: var(--hhr-teal-050); color: var(--hhr-teal-ink); font: 600 12px var(--hhr-font); cursor: pointer;
     }
     #hhr-prescription-print-modal .hhr-labreq-search-summary { color: #526762; font-size: 12px; }
     #hhr-prescription-print-modal .hhr-labreq-group-editor { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -117,10 +121,13 @@
     #hhr-prescription-print-modal .hhr-preview-formats button[aria-pressed="true"] {
       border-color: var(--hhr-teal-500); background: var(--hhr-teal-050); color: var(--hhr-teal-ink);
     }
-    #hhr-prescription-print-modal .hhr-connection-capabilities { margin-bottom: 16px; padding: 0 0 12px; border-bottom: 1px solid var(--hhr-line-200); }
-    #hhr-prescription-print-modal .hhr-connection-capabilities strong { font-size: 14px; color: var(--hhr-ink-900); }
-    #hhr-prescription-print-modal .hhr-connection-capabilities p { margin: 7px 0 0; font-size: 12px; line-height: 1.6; color: #526762; }
-    #hhr-prescription-print-modal .hhr-connection-card { box-shadow: none; border-color: #e4ebe8; }
+    #hhr-prescription-print-modal .hhr-connection-capabilities {
+      margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--hhr-line-200);
+      border-radius: 8px; background: #f7f9f8;
+    }
+    #hhr-prescription-print-modal .hhr-connection-capabilities strong { font-size: 13.5px; color: var(--hhr-ink-900); }
+    #hhr-prescription-print-modal .hhr-connection-capabilities p { margin: 5px 0 0; font-size: 12px; line-height: 1.5; color: var(--hhr-ink-700); }
+    #hhr-prescription-print-modal .hhr-connection-card { box-shadow: none; border-color: var(--hhr-line-200); }
     #hhr-prescription-print-modal .hhr-center-toolbar.hhr-settings-toolbar { min-height: 44px; gap: 8px; padding-block: 6px; }
     #hhr-prescription-print-modal .hhr-settings-toolbar .hhr-center-heading { flex: 1 1 auto; }
     #hhr-prescription-print-modal .hhr-settings-toolbar a { display: inline-flex; align-items: center; min-height: 28px; text-decoration: none; }

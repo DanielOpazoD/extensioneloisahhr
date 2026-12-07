@@ -279,6 +279,7 @@ const readExtensionHealthUncached = async (targets = {}) => {
       'clean-connection-repair', 'hhr-connection-repair-bridge',
     ],
     checkedAt: new Date().toISOString(),
+    eloisaDrift: eloisaDriftReporter?.getLastSummary?.() || null,
     fichaMedico,
     gestionCamas,
     hhr,
