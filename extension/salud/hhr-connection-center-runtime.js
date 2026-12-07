@@ -219,8 +219,8 @@
           <button class="hhr-center-action hhr-connection-refresh" type="button">Actualizar estado</button>
         </div>
         <div class="hhr-center-content">
-          <section class="hhr-connection-capabilities" aria-label="Herramientas y conexiones">
-            <strong>Comprobando qué herramientas están conectadas…</strong><p></p>
+          <section class="hhr-connection-capabilities" aria-label="Conexiones activas">
+            <strong>Comprobando Ficha Hospitalizados y Gestión de Camas…</strong><p></p>
           </section>
           <div class="hhr-connection-drift" data-connection-drift role="status" hidden></div>
           <div class="hhr-connection-grid">
@@ -229,7 +229,7 @@
               <div class="hhr-connection-user">Puente Eloísa → HHR<span class="hhr-connection-detail">Leyendo versión vigente…</span></div>
             </section>
             <section class="hhr-connection-card hhr-connection-ficha">
-              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span><div><h3>Ficha Médico</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
+              <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span><div><h3>Ficha Hospitalizados</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Sesión clínica<span class="hhr-connection-detail">Leyendo identidad vigente…</span></div>
             </section>
             <section class="hhr-connection-card hhr-connection-camas">
@@ -332,7 +332,7 @@
         }, 'Versión ' + String(report.version || 'desconocida'));
         extensionCard.querySelector('.hhr-connection-detail').textContent =
           'Extensión disponible en este navegador.';
-        const fichaName = ficha.identity && ficha.identity.fullName || 'Sesión de Ficha Médico';
+        const fichaName = ficha.identity && ficha.identity.fullName || 'Sesión de Ficha Hospitalizados';
         renderSource(fichaCard, ficha, fichaName);
         renderSource(camasCard, camas, 'Cuenta autenticada en Gestión de Camas');
         renderSource(hhrCard, hhr, 'Enlace HHR');
@@ -358,7 +358,7 @@
           if (!isPanelCurrent(controller, epoch)) return;
           if (report && report.gestionCamas && report.gestionCamas.status === 'ready') {
             connect.disabled = false;
-            setFeedback('Gestión de Camas quedó conectada. Puedes continuar trabajando solo en Ficha Médico.');
+            setFeedback('Gestión de Camas quedó conectada. Puedes continuar trabajando en Ficha Hospitalizados.');
             return;
           }
           attempts += 1;

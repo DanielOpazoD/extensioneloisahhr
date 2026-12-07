@@ -16,12 +16,19 @@
     const expiring = source => source.expiring === true ||
       (Number.isFinite(source.remainingSeconds) && source.remainingSeconds >= 0 && source.remainingSeconds < 240);
     return {
-      summary: !fichaReady ? 'Conecta Ficha Médico para recetas' : expiring(ficha) ? 'Renueva la sesión de Ficha Médico' :
-        expiring(camas) ? 'Renueva la sesión de Camas' : camasReady ? 'Recetas y egresos conectados' : 'Recetas conectadas · Egresos pendientes',
+      summary: !fichaReady
+        ? 'Conecta Ficha Hospitalizados'
+        : expiring(ficha)
+          ? 'Renueva Ficha Hospitalizados'
+          : expiring(camas)
+            ? 'Renueva Gestión de Camas'
+            : camasReady
+              ? 'Ficha Hospitalizados y Gestión de Camas conectadas'
+              : 'Ficha Hospitalizados conectada · Gestión de Camas pendiente',
       details: [
-        fichaReady ? 'Recetas e imágenes: sesión de Ficha Médico conectada.' : 'Recetas e imágenes: inicia sesión en Ficha Médico.',
-        camasReady ? 'Egresos y Alta Administrativa: Gestión de Camas conectada.' : 'Egresos y Alta Administrativa: conecta Gestión de Camas.',
-        'Los resultados de laboratorio comprueban la sesión de Syslab al abrirlos.',
+        fichaReady ? 'Ficha Hospitalizados conectada.' : 'Inicia sesión en Ficha Hospitalizados.',
+        camasReady ? 'Gestión de Camas conectada.' : 'Conecta Gestión de Camas.',
+        'Syslab se comprueba al abrir resultados de laboratorio.',
       ],
     };
   };
@@ -85,7 +92,7 @@
     const sessionName = button.querySelector('.session-name');
     if (sessionName) sessionName.textContent = displayName;
     const details = [
-      ficha.status === 'ready' ? 'Ficha Médico conectada' : 'Ficha Médico no conectada',
+      ficha.status === 'ready' ? 'Ficha Hospitalizados conectada' : 'Ficha Hospitalizados no conectada',
       camas.status === 'ready'
         ? 'Gestión de Camas · ' + connectionTimeLabel(camas)
         : 'Gestión de Camas no conectada',
