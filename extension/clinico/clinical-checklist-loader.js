@@ -9,20 +9,36 @@
   globalThis.hhrClinicalChecklistLoaderInstalled = true;
 
   const KEY = 'hhr-clinical-checklists-enabled';
+  const ROUTE_EVENTS = ['popstate', 'hashchange', 'hhr:fichamedico-locationchange'];
   const route = () => globalThis.HhrClinicalFormatters.resolveEncounterId(location.href);
   let enabled = false;
   let persistedRevision = 0;
   let loading = null;
-  let stopWatch = null;
+  let routeBound = false;
+  let retired = false;
 
-  const stop = () => {
-    stopWatch?.();
-    stopWatch = null;
+  const unbindRoutes = () => {
+    if (!routeBound) return;
+    routeBound = false;
+    ROUTE_EVENTS.forEach(name => window.removeEventListener(name, checkRoute));
+  };
+
+  const bindRoutes = () => {
+    if (routeBound || retired) return;
+    routeBound = true;
+    ROUTE_EVENTS.forEach(name => window.addEventListener(name, checkRoute));
+  };
+
+  const retire = () => {
+    if (retired) return;
+    retired = true;
+    unbindRoutes();
+    try { chrome.storage.onChanged.removeListener(onStorageChanged); } catch { /* Invalidated context. */ }
   };
 
   const ensureLoaded = () => {
     if (globalThis.hhrClinicalChecklistDialogInstalled) {
-      stop();
+      retire();
       return Promise.resolve(true);
     }
     if (loading) return loading;
@@ -34,7 +50,7 @@
       .then(() => chrome.runtime.sendMessage({ type, bundle: 'checklists' }))
       .then(result => {
         const ok = Boolean(result?.ok && globalThis.hhrClinicalChecklistDialogInstalled);
-        if (ok) stop();
+        if (ok) retire();
         return ok;
       })
       .catch(() => false)
@@ -44,23 +60,32 @@
     return loading;
   };
 
-  const checkRoute = () => {
-    if (!enabled || globalThis.hhrClinicalChecklistDialogInstalled) return;
+  function checkRoute() {
+    if (retired || !enabled) return;
+    if (globalThis.hhrClinicalChecklistDialogInstalled) {
+      retire();
+      return;
+    }
     if (route()) void ensureLoaded();
-  };
+  }
 
   const updateEnabled = value => {
+    if (retired) return;
     enabled = value === true;
-    stop();
-    if (!enabled || globalThis.hhrClinicalChecklistDialogInstalled) return;
+    if (globalThis.hhrClinicalChecklistDialogInstalled) {
+      retire();
+      return;
+    }
+    if (!enabled) {
+      unbindRoutes();
+      return;
+    }
     if (route()) {
+      unbindRoutes();
       void ensureLoaded();
       return;
     }
-    stopWatch = globalThis.HhrDomObserverHub.watchTree(() => checkRoute(), {
-      attributes: ['open', 'hidden'],
-      coalesce: 'raf',
-    });
+    bindRoutes();
   };
 
   const proxy = Object.freeze({
@@ -77,12 +102,13 @@
   });
   globalThis.HhrChecklistDialog = proxy;
 
-  chrome.storage.onChanged.addListener((changes, area) => {
+  function onStorageChanged(changes, area) {
     if (area === 'local' && Object.hasOwn(changes, KEY)) {
       persistedRevision += 1;
       updateEnabled(changes[KEY].newValue);
     }
-  });
+  }
+  chrome.storage.onChanged.addListener(onStorageChanged);
   const revision = persistedRevision;
   void chrome.storage.local
     .get(KEY)
@@ -90,5 +116,4 @@
       if (revision === persistedRevision) updateEnabled(data[KEY]);
     })
     .catch(() => {});
-  window.addEventListener('popstate', checkRoute);
 })();
