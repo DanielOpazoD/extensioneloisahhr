@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import '../../../extension/centro/hhr-center-styles.js';
 import '../../../extension/centro/hhr-center-workspace-styles.js';
+import '../../../extension/centro/hhr-lab-request-styles.js';
+import '../../../extension/centro/hhr-prescription-center.js';
+import '../../../extension/centro/hhr-hospitalized-documents-center.js';
 import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
 
@@ -61,11 +64,59 @@ describe('Centro HHR style owner', () => {
     expect(workspaceCss).toContain('.hhr-window-sep');
     expect(workspaceCss).toContain('linear-gradient(90deg, #f7f9f8');
   });
+
+  it('unifies Recipes, Lab and Imaging controls and avoids duplicated Recetas heading (DEC-107)', () => {
+    globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
+    const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
+    expect(centerCss).toContain('border: 1px solid #e1e9e6; border-radius: 6px;');
+    expect(centerCss).toContain('border-radius: 6px; background: #f2f6f4;');
+
+    const labCss = globalThis.HhrLabRequestStyles.css;
+    expect(labCss).toContain('border: 1px solid #c4d8d1; border-radius: 6px;');
+    expect(labCss).toContain('border: 1px solid var(--hhr-line-200); border-radius: 8px;');
+
+    const root = document.createElement('div');
+    root.innerHTML = '<main class="hhr-center-main"></main>';
+    root.__hhrDismiss = () => {};
+    document.body.append(root);
+
+    const commonDeps = {
+      helper: {},
+      runtimeMessages: { PRESCRIPTION_OPTIONS_REQUEST: 'REQ', HOSPITALIZED_INDICATIONS_REQUEST: 'IND' },
+      currentRouteEncounterId: () => '',
+      prepareCenterModalRoot: () => root,
+      runClinicalTransition: (_root: Element, fn: () => void) => fn(),
+      normalizedText: (value: unknown) => String(value || ''),
+      sendMessage: () => new Promise(() => {}),
+      setLiveRegion: () => {},
+      attachPatientListFilter: () => {},
+      openHospitalizedDocuments: () => {},
+      openPrescriptionCenter: () => {},
+    };
+
+    globalThis.HhrPrescriptionCenterRuntime.create(commonDeps).open('');
+    expect(root.querySelector('#hhr-rx-title')?.textContent).toBe('Documentos');
+    expect(
+      [...root.querySelectorAll('.hhr-rx-module-tabs .hhr-rx-tab')].map(el => el.textContent)
+    ).toEqual(['Recetas', 'Indicaciones']);
+
+    globalThis.HhrHospitalizedDocumentsCenterRuntime.create(commonDeps).open('indications', '');
+    expect(root.querySelector('#hhr-rx-title')?.textContent).toBe('Documentos');
+  });
 });
 
 declare global {
   var HhrCenterWorkspaceStyles: {
     css: string;
+  };
+  var HhrLabRequestStyles: {
+    css: string;
+  };
+  var HhrPrescriptionCenterRuntime: {
+    create: (deps: Record<string, unknown>) => { open: (...args: unknown[]) => void };
+  };
+  var HhrHospitalizedDocumentsCenterRuntime: {
+    create: (deps: Record<string, unknown>) => { open: (...args: unknown[]) => void };
   };
   var HhrUiStyles: {
     tokens: Record<string, string>;

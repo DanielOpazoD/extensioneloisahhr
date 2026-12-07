@@ -58,7 +58,7 @@
       if (!root) return;
       root.querySelector('.hhr-center-main').innerHTML = `
       <div class="hhr-center-toolbar hhr-recipes-toolbar">
-        <h2 class="hhr-center-heading hhr-rx-title" id="hhr-rx-title">Recetas</h2>
+        <h2 class="hhr-center-heading hhr-rx-title" id="hhr-rx-title">Documentos</h2>
         <div class="hhr-rx-tabs hhr-rx-module-tabs" role="tablist" aria-label="Sección de recetas">
           <button class="hhr-rx-tab" type="button" role="tab" data-rx-module="recipes" aria-selected="true">Recetas</button>
           <button class="hhr-rx-tab" type="button" role="tab" data-rx-module="indications" aria-selected="false">Indicaciones</button>

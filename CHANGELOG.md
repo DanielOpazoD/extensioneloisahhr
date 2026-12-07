@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.401
+
+- **Refinamiento visual y unificación de controles en `Recetas`, `Laboratorio` e `Imágenes` de Centro HHR** (`centro/hhr-prescription-center.js`, `centro/hhr-hospitalized-documents-center.js`, `centro/hhr-center-styles.js`, `centro/hhr-lab-request-styles.js`, `DEC-107`):
+  - **Documentos (Recetas e Indicaciones) sin redundancia y pestañas segmentadas homogéneas**: titula la barra compartida como **Documentos** junto al conmutador `[Recetas | Indicaciones]` (eliminando la repetición visual «Recetas | Recetas · Indicaciones» y evitando el título «Recetas» al abrir Indicaciones), unifica las pestañas `.hhr-rx-module-tabs` y `.hhr-rx-scope-tabs` a la misma geometría clínica (`#f2f6f4`, borde `#e1e9e6`, radio `6 px`, pastilla activa blanca `#285f59`) y alinea la barra de formatos `.hhr-rx-format-bar` al mismo lenguaje.
+  - **Laboratorio e Imágenes en el mismo dialecto clínico**: unifica `.hhr-labreq-chip` y `.hhr-census-trigger` a controles de radio `6 px`, borde `#c4d8d1` y selección `#e8f2ef`/`#285f59`, armoniza las tarjetas del catálogo `.hhr-labreq-section` (`8 px`, `#dce5e2`, cabecera `#f2f6f4`) y alinea el selector de ajuste de hoja `.hhr-imaging-fit`, el lienzo `.hhr-imaging-stage` y el selector de censo `.hhr-patientbar-picker` sin perder densidad de exámenes visibles ni altura útil de formulario.
+  - **Línea base de forma del código mejorada**: reduce las líneas anchas totales de `105` a `104` en `scripts/code-shape-baseline.json`.
+
 ## 0.48.400
 
 - **Rediseño visual y estructural de `Ajustes`, `Velocidad de Eloísa` e `Inicio` en Centro HHR** (`centro/hhr-center-settings.js`, `centro/hhr-eloisa-speed.js`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-styles.js`, `listas/hhr-favorite-links.js`, `DEC-106`):
