@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.404
+
+- **Navegación rápida de ronda desde teclado (`Alt+Shift+P`, `Alt+Shift+L`, `Alt+Shift+R`) y referencia compacta en Ajustes** (`ficha/hhr-ficha-patient-switcher.js`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-center-settings.js`, `centro/hhr-center-workspace-styles.js`, `DEC-110`):
+  - **Atajos de ronda fuera de campos editables (macOS/Windows/Linux vía `event.code`)**: extiende el selector de pacientes con `Alt+Shift+P` (`KeyP`) para abrir el buscador de cama/paciente con foco directo y navegación `↑`/`↓`/`Home`/`End` + `Enter`, y añade en la barra operativa `Alt+Shift+L` (`KeyL` → Resultados de laboratorio) y `Alt+Shift+R` (`KeyR` → Documentos y recetas), bloqueados automáticamente dentro de campos de texto o diálogos abiertos y liberados limpiamente en `dispose()`.
+  - **Referencia compacta de atajos en Ajustes**: incorpora la lista visual de los 4 atajos de ronda (`Alt+Shift+←/→`, `Alt+Shift+P`, `Alt+Shift+L`, `Alt+Shift+R`) dentro de la tarjeta *Ventana y barra HHR* en `Ajustes`.
+
 ## 0.48.403
 
 - **«Copiar resumen clínico» de Laboratorio con selector *Solo alterados* / *Analitos clave*, filtro en comparación y banda de referencia en tendencias** (`syslab/lab-result-parser.js`, `syslab/lab-viewer.js`, `centro/hhr-lab-analysis-view.js`, `centro/hhr-center-modules-styles.js`, `DEC-109`):

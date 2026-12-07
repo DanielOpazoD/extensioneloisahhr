@@ -252,6 +252,24 @@
     #hhr-prescription-print-modal .hhr-setting-status:not(:empty) {
       display: block; padding: 4px 0 6px; font-size: 11.5px; color: var(--hhr-teal-ink); line-height: 1.35;
     }
+    #hhr-prescription-print-modal .hhr-shortcuts-ref {
+      margin-top: 8px; padding-top: 8px; border-top: 1px solid #edf2f0;
+    }
+    #hhr-prescription-print-modal .hhr-shortcuts-title {
+      display: block; margin-bottom: 6px; font-size: 11px; font-weight: 600; color: var(--hhr-ink-500);
+    }
+    #hhr-prescription-print-modal .hhr-shortcuts-list {
+      margin: 0; display: grid; gap: 4px; font-size: 11.5px; color: var(--hhr-ink-700);
+    }
+    #hhr-prescription-print-modal .hhr-shortcuts-list > div {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    #hhr-prescription-print-modal .hhr-shortcuts-list dt { font-weight: 500; white-space: nowrap; }
+    #hhr-prescription-print-modal .hhr-shortcuts-list dd { margin: 0; color: var(--hhr-ink-500); text-align: end; }
+    #hhr-prescription-print-modal .hhr-shortcuts-list kbd {
+      display: inline-block; padding: 1px 5px; border: 1px solid #c4d8d1; border-radius: 4px;
+      background: #f7f9f8; color: var(--hhr-ink-900); font: 600 10.5px/1.3 var(--hhr-ficha-sans, var(--hhr-font));
+    }
     #hhr-prescription-print-modal .hhr-settings-grid .hhr-favorite-links {
       grid-column: 1 / -1; margin: 0; padding: 10px 14px 12px;
       border: 1px solid var(--hhr-line-200); border-radius: 8px; background: #fff;

@@ -106,6 +106,47 @@
     let replacedHeader = null;
     let replacedSlot = null;
     let pendingActionCleanup = null;
+    let shortcutsBound = false;
+
+    const EDITABLE_SELECTOR = 'input,textarea,select,[contenteditable="true"],[contenteditable=""]';
+    const OPEN_DIALOG_SELECTOR = 'dialog[open],[role="dialog"],[role="alertdialog"],[data-hhr-patient-switcher]';
+    const isEditableNode = node => Boolean(node && typeof node.closest === 'function' && node.closest(EDITABLE_SELECTOR));
+    const isShortcutBlocked = target => {
+      const active = documentRef.activeElement;
+      const activeShadow = active?.shadowRoot?.activeElement;
+      if (isEditableNode(target) || isEditableNode(active) || isEditableNode(activeShadow)) return true;
+      return Boolean(documentRef.querySelector(OPEN_DIALOG_SELECTOR));
+    };
+
+    const onGlobalShortcut = event => {
+      if (!currentBar || !isActive() || event.defaultPrevented || event.repeat) return;
+      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
+      const key = String(event.key || '').toLowerCase();
+      const isLab = event.code === 'KeyL' || key === 'l';
+      const isRecipes = event.code === 'KeyR' || key === 'r';
+      if (!isLab && !isRecipes) return;
+      if (isShortcutBlocked(event.target)) return;
+      if (isLab && !isLabAvailable()) return;
+      event.preventDefault();
+      const encId = currentBar.dataset.encounterId;
+      if (isLab) {
+        openCenterModule('lab', encId, barPart(currentBar, '.hhr-ops-exams'), 'results');
+      } else {
+        openCenterModule('recipes', encId, barPart(currentBar, '.hhr-ops-recipes'));
+      }
+    };
+
+    const ensureShortcutsBound = () => {
+      if (shortcutsBound) return;
+      documentRef.addEventListener('keydown', onGlobalShortcut);
+      shortcutsBound = true;
+    };
+
+    const releaseShortcuts = () => {
+      if (!shortcutsBound) return;
+      documentRef.removeEventListener('keydown', onGlobalShortcut);
+      shortcutsBound = false;
+    };
 
     const findNativeAccountTrigger = () =>
       documentRef.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]');
@@ -578,6 +619,7 @@
         bar.__hhrUi = { ...controller, dispose: () => { disposeTooltips?.(); controller.dispose(); } };
       }
       currentBar = bar;
+      ensureShortcutsBound();
       bar.dataset.encounterId = encId || '';
       const labDisabled = !isLabAvailable();
       [barPart(bar, '.hhr-exams-lab'), barPart(bar, '.hhr-exams-results')].filter(Boolean).forEach(labButton => {
@@ -597,6 +639,7 @@
     };
 
     const dispose = ({ keepMarks = false } = {}) => {
+      releaseShortcuts();
       cancelPendingAccountAction();
       if (!keepMarks) releaseReplacedAccount(currentBar);
       currentBar?.__hhrUi?.dispose?.();

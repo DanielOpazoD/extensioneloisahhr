@@ -58,6 +58,13 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       expect(favNav?.getAttribute('aria-label')).toBe('Favoritos');
       expect([...favNav.querySelectorAll('a')].map(link => link.textContent)).toEqual(['SysLab', 'MMRAD', 'Gmail']);
 
+      const shortcutsRef = root.querySelector('.hhr-shortcuts-ref');
+      expect(shortcutsRef?.getAttribute('aria-label')).toBe('Atajos de teclado');
+      expect(shortcutsRef?.querySelectorAll('.hhr-shortcuts-list > div')).toHaveLength(4);
+      expect(shortcutsRef?.textContent).toContain('Alt+Shift+P');
+      expect(shortcutsRef?.textContent).toContain('Alt+Shift+L');
+      expect(shortcutsRef?.textContent).toContain('Alt+Shift+R');
+
       // Speed tab renders inline legend and primary CTA hierarchy.
       const speedPanel = root.querySelector('[aria-labelledby="hhr-settings-speed-tab"]');
       expect(speedPanel.querySelector('.speed-head h3')?.textContent).toBe('Última hora');
@@ -139,5 +146,54 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
 
     modalRoot.querySelector('[data-home-module="connection"]').click();
     expect(openCenterModule).toHaveBeenCalledWith('connection', '141121', undefined);
+  });
+
+  it('binds Alt+Shift+L and Alt+Shift+R outside inputs/dialogs and cleans up on dispose (DEC-110)', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const openCenterModule = vi.fn();
+    let labAvailable = true;
+    const runtime = globalThis.HhrOperationsBarRuntime.create({
+      ui: globalThis.HhrUI,
+      uiLifecycle: { takeBar: id => document.getElementById(id), markBar: () => {} },
+      chromeApi: {
+        runtime: { getURL: path => 'chrome-extension://test/' + path },
+        storage: { local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) } },
+      },
+      runtimeMessages: {},
+      sendMessage: vi.fn(async () => null),
+      openCenterModule,
+      refreshOperationsConnectionBadge: vi.fn(async () => null),
+      isLabAvailable: () => labAvailable,
+      isHeaderReplacementEnabled: () => false,
+    });
+    runtime.ensureOperationsBar('141121');
+
+    // Alt+Shift+L (macOS KeyL) opens Lab results.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Ò', code: 'KeyL', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).toHaveBeenLastCalledWith('lab', '141121', expect.anything(), 'results');
+
+    // Alt+Shift+R (macOS KeyR) opens Recipes/Documents.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '‰', code: 'KeyR', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).toHaveBeenLastCalledWith('recipes', '141121', expect.anything());
+
+    // Blocked when typing inside an input.
+    openCenterModule.mockClear();
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'L', code: 'KeyL', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).not.toHaveBeenCalled();
+    input.remove();
+
+    // Blocked when lab is unavailable.
+    labAvailable = false;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'L', code: 'KeyL', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).not.toHaveBeenCalled();
+
+    // Cleaned up completely on dispose (DEC-099).
+    labAvailable = true;
+    runtime.dispose();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'R', code: 'KeyR', altKey: true, shiftKey: true, bubbles: true }));
+    expect(openCenterModule).not.toHaveBeenCalled();
   });
 });

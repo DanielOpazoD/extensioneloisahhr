@@ -107,6 +107,15 @@
               <input id="hhr-setting-collapsed" class="hhr-switch" type="checkbox" data-setting="collapsed"
                 aria-describedby="hhr-setting-collapsed-hint">
             </div>
+            <div class="hhr-shortcuts-ref" aria-label="Atajos de teclado">
+              <span class="hhr-shortcuts-title">Atajos de ronda (fuera de campos de texto)</span>
+              <dl class="hhr-shortcuts-list">
+                <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd></dt><dd>Cama anterior / siguiente</dd></div>
+                <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></dt><dd>Buscar cama o paciente</dd></div>
+                <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></dt><dd>Resultados de laboratorio</dd></div>
+                <div><dt><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></dt><dd>Documentos y recetas</dd></div>
+              </dl>
+            </div>
           </section>
         </div>
       </div>
