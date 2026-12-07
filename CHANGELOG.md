@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.406
+
+- **Higiene de runtime ocioso (Wu Wei): elimina sondeo de 10 s en el menú lateral, observador global innecesario en el cargador de pautas, listener perpetuo en entrega de turno y escaneos repetidos de portales** (`listas/hhr-worklist-drawer.js`, `clinico/clinical-checklist-loader.js`, `entrega-enfermeria/nursing-handoff-loader.js`, `centro/hhr-view-switch.js`, `centro/hhr-center-panel-runtime.js`, `DEC-112`):
+  - **Cero `setInterval` ni reflujos en el menú lateral (`hhr-worklist-drawer.js`)**: reemplaza el sondeo cada `10 s` (que llamaba `getClientRects()` estando cerrado) por `IntersectionObserver` sobre la tarjeta de clima y un único `setTimeout` al vencimiento real solo mientras está visible, desconectado al cerrar o retirar.
+  - **Cargadores diferidos que se retiran al montar**: `clinical-checklist-loader.js` deja de suscribir `HhrDomObserverHub.watchTree` en listas de trabajo (usa `hhr:fichamedico-locationchange`, `popstate` y `hashchange`) y retira todos sus listeners de ventana y `chrome.storage.onChanged` al cargar el paquete; `nursing-handoff-loader.js` retira su listener de captura `click` en `document` apenas monta el diálogo.
+  - **Agrupación de portales y resguardo defensivo**: `hhr-view-switch.js` agrupa ráfagas de mutaciones en una sola comprobación microtarea e ignora callbacks tras `dispose()`, y `hhr-center-panel-runtime.js` verifica existencia del nodo objetivo antes de observar identidad al minimizar.
+
 ## 0.48.405
 
 - **Recordatorios personales del turno: vista consolidada 0-PHI, acceso rápido (`Alt+Shift+M` y menú de cuenta) y corrección en pestañas abiertas en segundo plano** (`ficha/ficha-memory-runtime.js`, `ficha/hhr-ficha-reminders.js`, `ficha/hhr-ficha-reminders.css`, `centro/hhr-operations-bar-runtime.js`, `centro/hhr-ui.js`, `centro/hhr-center-settings.js`, `DEC-111`):

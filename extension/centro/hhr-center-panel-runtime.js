@@ -99,9 +99,12 @@
       } else releaseSpace();
       if (minimized) {
         syncRestoreLabel();
-        identityObserver.observe(root.querySelector('.hhr-center-patientbar,.hhr-center-main'), {
-          childList: true, subtree: true, characterData: true,
-        });
+        const identityTarget = root.querySelector('.hhr-center-patientbar,.hhr-center-main');
+        if (identityTarget) {
+          identityObserver.observe(identityTarget, {
+            childList: true, subtree: true, characterData: true,
+          });
+        }
       } else identityObserver.disconnect();
     };
     actions.addEventListener('click', event => {

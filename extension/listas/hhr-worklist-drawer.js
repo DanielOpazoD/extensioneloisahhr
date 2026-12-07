@@ -26,10 +26,16 @@
 
   function create({ fetchWeather, fetchDailyBirths } = {}) {
     const records = new Map();
-    let timer;
+    let watchingVisibility = false;
     let dailyDialog;
     const tick = () => { for (const { weather } of records.values()) void weather.refresh(); };
-    const tickWhenSeen = () => { if (!document.hidden) tick(); };
+    const tickWhenSeen = () => {
+      if (document.hidden) {
+        for (const { weather } of records.values()) weather.pause();
+      } else {
+        tick();
+      }
+    };
     const openDailyBirths = async (drawer, trigger) => {
       if (dailyDialog?.open) return;
       const dialog = el('dialog', '', { 'data-hhr-daily-births-dialog': '', 'aria-label': 'Un día como hoy' });
@@ -127,13 +133,29 @@
       let pending = false;
       let nextRead = 0;
       let hasForecast = false;
+      let refreshTimer = 0;
+      const hasIo = typeof IntersectionObserver === 'function';
+      let intersecting = !hasIo;
+      const clearTimer = () => {
+        if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = 0; }
+      };
+      const scheduleNext = () => {
+        clearTimer();
+        if (!card.isConnected || document.hidden || !intersecting || !nextRead) return;
+        const wait = Math.max(1000, nextRead - Date.now());
+        refreshTimer = setTimeout(() => { refreshTimer = 0; void refresh(); }, wait);
+      };
       function unavailable() {
         nextRead = Date.now() + 60_000;
         if (hasForecast) status.textContent = 'Pronóstico sin actualizar';
         else panel.textContent = 'Pronóstico no disponible';
+        scheduleNext();
       }
+      const isVisible = () => (hasIo ? intersecting : card.getClientRects().length > 0);
       const refresh = async () => {
-        if (pending || Date.now() < nextRead || document.hidden || !card.getClientRects().length) return;
+        if (pending || document.hidden || !card.isConnected || !isVisible()) return;
+        if (Date.now() < nextRead) { scheduleNext(); return; }
+        clearTimer();
         pending = true;
         try {
           const forecast = await fetchWeather?.();
@@ -163,13 +185,29 @@
           panel.replaceChildren(hero, conditions, slots);
           hasForecast = true;
           status.textContent = '';
+          scheduleNext();
         } catch (_error) {
           if (card.isConnected) unavailable();
         } finally {
           pending = false;
         }
       };
-      return { card, refresh };
+      // Observe viewport intersection so a closed MUI drawer never polls or forces layout (DEC-112).
+      const visibility = hasIo
+        ? new IntersectionObserver(entries => {
+            const entry = entries[entries.length - 1];
+            intersecting = Boolean(entry?.isIntersecting);
+            if (intersecting) void refresh();
+            else clearTimer();
+          })
+        : null;
+      visibility?.observe(card);
+      return {
+        card,
+        refresh,
+        pause: clearTimer,
+        dispose() { clearTimer(); visibility?.disconnect(); },
+      };
     };
     // Paint on the drawer itself, beyond any narrower or clipped native logo wrappers.
     const paintBrandBand = (drawer, brand) => {
@@ -281,14 +319,14 @@
       markBrand(drawer, record);
       hideNativeClock(drawer, record);
       tick();
-      // A hidden tab does not tick; it catches up as soon as it is seen again.
-      if (timer === undefined) {
-        timer = setInterval(() => { if (!document.hidden) tick(); }, 10_000);
+      if (!watchingVisibility) {
+        watchingVisibility = true;
         document.addEventListener('visibilitychange', tickWhenSeen);
       }
     };
     const removeDecoration = (drawer, { weather, tools, native, brand, brandHost, logo, logoLink, resize }) => {
       resize.disconnect();
+      weather.dispose();
       paintBrandBand(drawer);
       tools.remove();
       weather.card.remove();
@@ -307,14 +345,19 @@
     const prune = () => {
       for (const [drawer, record] of records) if (!drawer.isConnected) removeDecoration(drawer, record);
       if (dailyDialog && !dailyDialog.isConnected) dailyDialog = undefined;
-      if (!records.size) { clearInterval(timer); timer = undefined; document.removeEventListener('visibilitychange', tickWhenSeen); }
+      if (!records.size && watchingVisibility) {
+        watchingVisibility = false;
+        document.removeEventListener('visibilitychange', tickWhenSeen);
+      }
     };
     return { decorate, prune, dispose() {
       dailyDialog?.close();
       dailyDialog?.remove();
       dailyDialog = undefined;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', tickWhenSeen);
+      if (watchingVisibility) {
+        watchingVisibility = false;
+        document.removeEventListener('visibilitychange', tickWhenSeen);
+      }
       records.forEach((record, drawer) => removeDecoration(drawer, record));
     } };
   }

@@ -73,8 +73,10 @@
     const OVERLAY_SEL = '.MuiModal-root:not(.MuiModal-hidden), [role="dialog"], [role="presentation"] > .MuiPopover-paper';
     const PORTAL_SEL = '.MuiModal-root, [role="presentation"], [role="dialog"], dialog, #hhr-prescription-print-modal';
     const watchedPortals = new WeakSet();
+    let disposed = false;
+    let syncQueued = false;
     const syncOverlay = () => {
-      if (!documentRef.body) return;
+      if (disposed || !documentRef.body) return;
       let open = false;
       for (const child of documentRef.body.children) {
         if (child === button) continue;
@@ -89,8 +91,16 @@
       if (!open && documentRef.body.querySelector?.(OVERLAY_SEL)) open = true;
       button.toggleAttribute('data-hhr-overlay-open', open);
     };
-    const portalObserver = typeof MutationObserver === 'function' ? new MutationObserver(syncOverlay) : null;
-    const bodyObserver = typeof MutationObserver === 'function' ? new MutationObserver(syncOverlay) : null;
+    const scheduleSync = () => {
+      if (disposed || syncQueued) return;
+      syncQueued = true;
+      queueMicrotask(() => {
+        syncQueued = false;
+        syncOverlay();
+      });
+    };
+    const portalObserver = typeof MutationObserver === 'function' ? new MutationObserver(scheduleSync) : null;
+    const bodyObserver = typeof MutationObserver === 'function' ? new MutationObserver(scheduleSync) : null;
     bodyObserver?.observe(documentRef.body, { childList: true });
     syncOverlay();
     const stop = themes.observe(next => { theme = next; render(); });
@@ -99,6 +109,7 @@
       // The style goes with the last switch: a newer copy of the extension that mounted its own switch before this one
       // left (another isolated world, after a reload) kept the style it found.
       dispose() {
+        disposed = true;
         stop(); bodyObserver?.disconnect(); portalObserver?.disconnect(); button.remove();
         if (!documentRef.querySelector('[data-hhr-view-switch]')) documentRef.getElementById(STYLE_ID)?.remove();
       },
