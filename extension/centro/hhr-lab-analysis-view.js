@@ -4,6 +4,29 @@
 (() => {
   'use strict';
 
+  const hostState = new WeakMap();
+  const getState = (host, analysis) => {
+    const prev = hostState.get(host);
+    if (prev && prev.analysis === analysis) return prev;
+    const defaultMode = analysis?.summary?.alertCount > 0 ? 'altered' : 'key';
+    const next = { analysis, summaryMode: defaultMode, onlyAltered: false, query: '' };
+    hostState.set(host, next);
+    return next;
+  };
+
+  const normalizeQuery = value => String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+  const directionArrow = finding => {
+    if (!finding || !finding.alert) return '';
+    if (finding.direction === 'high') return ' ↑';
+    if (finding.direction === 'low') return ' ↓';
+    return '';
+  };
+
   const copyText = async text => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -27,22 +50,55 @@
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Tendencia de ' + trend.analysis);
     const values = trend.points.map(point => Number(point.value));
-    const minValue = Math.min(...values);
-    const maxValue = Math.max(...values);
+    const bounds = trend.refBounds || null;
+    const domain = [...values];
+    if (bounds && Number.isFinite(bounds.min)) domain.push(bounds.min);
+    if (bounds && Number.isFinite(bounds.max)) domain.push(bounds.max);
+    const minValue = Math.min(...domain);
+    const maxValue = Math.max(...domain);
     const spread = maxValue - minValue || Math.max(Math.abs(maxValue) * 0.1, 1);
     const xFor = index => 24 + (trend.points.length === 1 ? 0 : index * (372 / (trend.points.length - 1)));
     const yFor = value => 108 - ((value - minValue) / spread) * 82;
+    const clampY = y => Math.max(20, Math.min(108, y));
+
+    if (bounds && (Number.isFinite(bounds.min) || Number.isFinite(bounds.max))) {
+      const topY = Number.isFinite(bounds.max) ? clampY(yFor(bounds.max)) : 20;
+      const bottomY = Number.isFinite(bounds.min) ? clampY(yFor(bounds.min)) : 108;
+      if (bottomY > topY) {
+        const band = document.createElementNS(namespace, 'rect');
+        band.setAttribute('class', 'hhr-lab-trend-ref');
+        band.setAttribute('x', '24');
+        band.setAttribute('y', String(topY));
+        band.setAttribute('width', '372');
+        band.setAttribute('height', String(bottomY - topY));
+        band.setAttribute('fill', '#e8f2ef');
+        svg.appendChild(band);
+      }
+      [bounds.min, bounds.max].filter(Number.isFinite).forEach(limit => {
+        const guide = document.createElementNS(namespace, 'line');
+        guide.setAttribute('class', 'hhr-lab-trend-limit');
+        const y = String(clampY(yFor(limit)));
+        guide.setAttribute('x1', '24');
+        guide.setAttribute('x2', '396');
+        guide.setAttribute('y1', y);
+        guide.setAttribute('y2', y);
+        guide.setAttribute('stroke', '#9ec0b7');
+        guide.setAttribute('stroke-dasharray', '3 3');
+        svg.appendChild(guide);
+      });
+    }
+
     const baseline = document.createElementNS(namespace, 'line');
     baseline.setAttribute('x1', '24');
     baseline.setAttribute('x2', '396');
     baseline.setAttribute('y1', '108');
     baseline.setAttribute('y2', '108');
-    baseline.setAttribute('stroke', '#d6dfdd');
+    baseline.setAttribute('stroke', '#dce5e2');
     svg.appendChild(baseline);
     const polyline = document.createElementNS(namespace, 'polyline');
     polyline.setAttribute('points', trend.points.map((point, index) => `${xFor(index)},${yFor(point.value)}`).join(' '));
     polyline.setAttribute('fill', 'none');
-    polyline.setAttribute('stroke', '#15978b');
+    polyline.setAttribute('stroke', '#285f59');
     polyline.setAttribute('stroke-width', '2');
     svg.appendChild(polyline);
     trend.points.forEach((point, index) => {
@@ -50,7 +106,7 @@
       circle.setAttribute('cx', String(xFor(index)));
       circle.setAttribute('cy', String(yFor(point.value)));
       circle.setAttribute('r', point.alert ? '4.5' : '3.5');
-      circle.setAttribute('fill', point.alert ? '#c94c43' : '#15978b');
+      circle.setAttribute('fill', point.alert ? '#c62828' : '#285f59');
       const title = document.createElementNS(namespace, 'title');
       title.textContent = `${point.label}: ${point.value}${trend.unit ? ' ' + trend.unit : ''}`;
       circle.appendChild(title);
@@ -60,7 +116,7 @@
       label.setAttribute('y', String(Math.max(12, yFor(point.value) - 8)));
       label.setAttribute('text-anchor', 'middle');
       label.setAttribute('font-size', '9');
-      label.setAttribute('fill', point.alert ? '#a43730' : '#43514e');
+      label.setAttribute('fill', point.alert ? '#a43730' : '#4a4a4a');
       label.textContent = String(point.value);
       svg.appendChild(label);
     });
@@ -76,6 +132,7 @@
   };
 
   const renderLabAnalysis = (host, analysis, activeTab, onTabChange, labHelper) => {
+    const state = getState(host, analysis);
     host.innerHTML = '';
     const summary = document.createElement('div');
     summary.className = 'hhr-lab-summary';
@@ -90,9 +147,61 @@
       stat.textContent = item[0];
       summary.appendChild(stat);
     });
+
+    const copyGroup = document.createElement('div');
+    copyGroup.className = 'hhr-lab-copy-group';
+    const buildSummary = typeof labHelper?.clinicalSummaryClipboard === 'function'
+      ? (data, opts) => labHelper.clinicalSummaryClipboard(data, opts)
+      : (typeof globalThis.HhrLabViewer?.clinicalSummaryClipboard === 'function'
+        ? (data, opts) => globalThis.HhrLabViewer.clinicalSummaryClipboard(data, opts)
+        : null);
+
+    if (buildSummary) {
+      const modeSwitch = document.createElement('div');
+      modeSwitch.className = 'hhr-lab-mode-switch';
+      modeSwitch.setAttribute('role', 'group');
+      modeSwitch.setAttribute('aria-label', 'Modo de resumen clínico');
+      const modeButtons = [
+        ['altered', 'Solo alterados'],
+        ['key', 'Analitos clave'],
+      ].map(([mode, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hhr-lab-mode-btn';
+        btn.dataset.summaryMode = mode;
+        btn.setAttribute('aria-pressed', String(state.summaryMode === mode));
+        btn.textContent = label;
+        modeSwitch.appendChild(btn);
+        return btn;
+      });
+      modeButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.summaryMode = btn.dataset.summaryMode;
+          modeButtons.forEach(other => other.setAttribute('aria-pressed', String(other === btn)));
+        });
+      });
+
+      const copySummary = document.createElement('button');
+      copySummary.type = 'button';
+      copySummary.className = 'hhr-center-action hhr-center-action-primary hhr-lab-copy-summary';
+      copySummary.textContent = 'Copiar resumen clínico';
+      copySummary.addEventListener('click', async () => {
+        try {
+          await copyText(buildSummary(analysis, { mode: state.summaryMode }));
+          copySummary.textContent = 'Resumen copiado';
+        } catch (_error) {
+          copySummary.textContent = 'No se pudo copiar';
+        }
+        window.setTimeout(() => {
+          if (copySummary.isConnected) copySummary.textContent = 'Copiar resumen clínico';
+        }, 1800);
+      });
+      copyGroup.append(modeSwitch, copySummary);
+    }
+
     const copy = document.createElement('button');
     copy.type = 'button';
-    copy.className = 'hhr-center-action';
+    copy.className = 'hhr-center-action hhr-lab-copy-table';
     copy.textContent = 'Copiar tabla';
     copy.addEventListener('click', async () => {
       try {
@@ -103,7 +212,8 @@
       }
       window.setTimeout(() => { if (copy.isConnected) copy.textContent = 'Copiar tabla'; }, 1800);
     });
-    summary.appendChild(copy);
+    copyGroup.appendChild(copy);
+    summary.appendChild(copyGroup);
     host.appendChild(summary);
 
     const tabs = document.createElement('div');
@@ -126,6 +236,28 @@
     host.appendChild(tabs);
 
     if (activeTab === 'comparison') {
+      const alertRows = analysis.comparison.filter(row =>
+        analysis.columns.some(column => Boolean(row.values?.[column.key]?.alert))
+      ).length;
+      const filterBar = document.createElement('div');
+      filterBar.className = 'hhr-lab-filter-bar';
+      const alteredToggle = document.createElement('button');
+      alteredToggle.type = 'button';
+      alteredToggle.className = 'hhr-lab-filter-toggle';
+      alteredToggle.dataset.labFilter = 'altered';
+      alteredToggle.disabled = alertRows === 0;
+      if (alertRows === 0) state.onlyAltered = false;
+      alteredToggle.setAttribute('aria-pressed', String(state.onlyAltered));
+      alteredToggle.textContent = `Solo alterados (${alertRows})`;
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.className = 'hhr-center-search hhr-lab-comparison-search';
+      search.placeholder = 'Filtrar analito…';
+      search.setAttribute('aria-label', 'Filtrar analito en comparación');
+      search.value = state.query;
+      filterBar.append(alteredToggle, search);
+      host.appendChild(filterBar);
+
       const wrap = document.createElement('div');
       wrap.className = 'hhr-lab-comparison-wrap';
       const table = document.createElement('table');
@@ -140,36 +272,71 @@
       thead.appendChild(headRow);
       table.appendChild(thead);
       const tbody = document.createElement('tbody');
-      analysis.comparison.forEach(row => {
-        const tr = document.createElement('tr');
-        const name = document.createElement('td');
-        const strong = document.createElement('strong');
-        strong.textContent = row.analysis;
-        const section = document.createElement('span');
-        section.className = 'hhr-center-meta';
-        section.textContent = row.section;
-        name.append(strong, section);
-        tr.appendChild(name);
-        analysis.columns.forEach(column => {
-          const td = document.createElement('td');
-          td.className = 'hhr-lab-value';
-          const finding = row.values && row.values[column.key];
-          if (!finding) {
-            td.textContent = '—';
-          } else {
-            if (finding.alert) td.classList.add('is-alert');
-            td.append(document.createTextNode(finding.result + (finding.unit ? ' ' + finding.unit : '')));
-            if (finding.refValue) {
-              const ref = document.createElement('span');
-              ref.className = 'hhr-lab-ref';
-              ref.textContent = 'Ref. ' + finding.refValue;
-              td.appendChild(ref);
-            }
+      const renderRows = () => {
+        tbody.replaceChildren();
+        const needle = normalizeQuery(state.query);
+        const visibleRows = analysis.comparison.filter(row => {
+          if (state.onlyAltered && !analysis.columns.some(col => Boolean(row.values?.[col.key]?.alert))) {
+            return false;
           }
-          tr.appendChild(td);
+          if (!needle) return true;
+          return normalizeQuery(`${row.analysis} ${row.section || ''}`).includes(needle);
         });
-        tbody.appendChild(tr);
+        if (!visibleRows.length) {
+          const emptyTr = document.createElement('tr');
+          const emptyTd = document.createElement('td');
+          emptyTd.colSpan = analysis.columns.length + 1;
+          emptyTd.className = 'hhr-center-empty';
+          emptyTd.textContent = 'Sin analitos coincidentes con el filtro.';
+          emptyTr.appendChild(emptyTd);
+          tbody.appendChild(emptyTr);
+          return;
+        }
+        visibleRows.forEach(row => {
+          const tr = document.createElement('tr');
+          const name = document.createElement('td');
+          const strong = document.createElement('strong');
+          strong.textContent = row.analysis;
+          const section = document.createElement('span');
+          section.className = 'hhr-center-meta';
+          section.textContent = row.section;
+          name.append(strong, section);
+          tr.appendChild(name);
+          analysis.columns.forEach(column => {
+            const td = document.createElement('td');
+            td.className = 'hhr-lab-value';
+            const finding = row.values && row.values[column.key];
+            if (!finding) {
+              td.textContent = '—';
+            } else {
+              if (finding.alert) td.classList.add('is-alert');
+              td.append(
+                document.createTextNode(
+                  finding.result + (finding.unit ? ' ' + finding.unit : '') + directionArrow(finding)
+                )
+              );
+              if (finding.refValue) {
+                const ref = document.createElement('span');
+                ref.className = 'hhr-lab-ref';
+                ref.textContent = 'Ref. ' + finding.refValue;
+                td.appendChild(ref);
+              }
+            }
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+      };
+      alteredToggle.addEventListener('click', () => {
+        state.onlyAltered = !state.onlyAltered;
+        alteredToggle.setAttribute('aria-pressed', String(state.onlyAltered));
+        renderRows();
       });
+      search.addEventListener('input', () => {
+        state.query = search.value;
+        renderRows();
+      });
+      renderRows();
       table.appendChild(tbody);
       wrap.appendChild(table);
       host.appendChild(wrap);
@@ -224,7 +391,7 @@
         const value = document.createElement('td');
         value.dataset.label = 'Resultado';
         value.className = 'hhr-lab-value' + (finding.alert ? ' is-alert' : '');
-        value.textContent = finding.result + (finding.unit ? ' ' + finding.unit : '');
+        value.textContent = finding.result + (finding.unit ? ' ' + finding.unit : '') + directionArrow(finding);
         const reference = document.createElement('td');
         reference.dataset.label = 'Referencia';
         reference.textContent = finding.refValue || '—';

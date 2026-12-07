@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../../../extension/syslab/lab-result-parser.js';
+import '../../../extension/syslab/lab-viewer.js';
+import '../../../extension/centro/hhr-lab-analysis-view.js';
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+const buildSampleAnalysis = () => {
+  const exams = [
+    { id: '1', date: '05/12/2026', time: '08:00:00', exams: ['HEMOGRAMA', 'ELP'] },
+    { id: '2', date: '06/12/2026', time: '08:15:00', exams: ['HEMOGRAMA', 'ELP'] },
+  ];
+  const details = [
+    {
+      examId: '1',
+      findings: [
+        { section: 'HEMOGRAMA', analysis: 'Hemoglobina', result: '10,4', unit: 'g/dL', refValue: '12,0 - 16,0' },
+        { section: 'ELP', analysis: 'Sodio', result: '138', unit: 'mEq/L', refValue: '135 - 145' },
+      ],
+    },
+    {
+      examId: '2',
+      findings: [
+        { section: 'HEMOGRAMA', analysis: 'Hemoglobina', result: '9,8', unit: 'g/dL', refValue: '12,0 - 16,0' },
+        { section: 'ELP', analysis: 'Sodio', result: '139', unit: 'mEq/L', refValue: '135 - 145' },
+      ],
+    },
+  ];
+  return globalThis.HhrLabViewer.buildAnalysis(details, exams);
+};
+
+describe('Lab analysis view clinical summary copy, filtering and trend ref band (DEC-109)', () => {
+  it('copies altered or key clinical summaries, filters comparison rows, and renders trend reference bands', async () => {
+    const copied = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn(async text => { copied.push(text); }) },
+    });
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    const analysis = buildSampleAnalysis();
+
+    let tab = 'comparison';
+    const render = () =>
+      globalThis.HhrLabAnalysisView.renderLabAnalysis(host, analysis, tab, next => {
+        tab = next;
+        render();
+      }, globalThis.HhrLabViewer);
+
+    render();
+
+    const alteredBtn = host.querySelector('[data-summary-mode="altered"]');
+    const keyBtn = host.querySelector('[data-summary-mode="key"]');
+    const copySummaryBtn = host.querySelector('.hhr-lab-copy-summary');
+    expect(alteredBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(keyBtn.getAttribute('aria-pressed')).toBe('false');
+
+    copySummaryBtn.click();
+    await vi.waitFor(() => expect(copySummaryBtn.textContent).toBe('Resumen copiado'));
+    expect(copied[0]).toBe('Lab 05/12: Hb 10,4↓\nLab 06/12: Hb 9,8↓');
+
+    keyBtn.click();
+    expect(keyBtn.getAttribute('aria-pressed')).toBe('true');
+    copySummaryBtn.click();
+    await vi.waitFor(() => expect(copied).toHaveLength(2));
+    expect(copied[1]).toBe('Lab 05/12: Hb 10,4↓, Na 138\nLab 06/12: Hb 9,8↓, Na 139');
+
+    // Filter comparison table to altered only, then search by analyte name.
+    expect(host.querySelectorAll('.hhr-lab-comparison tbody tr')).toHaveLength(2);
+    const filterToggle = host.querySelector('[data-lab-filter="altered"]');
+    expect(filterToggle.textContent).toBe('Solo alterados (1)');
+    filterToggle.click();
+    expect(host.querySelectorAll('.hhr-lab-comparison tbody tr')).toHaveLength(1);
+    expect(host.querySelector('.hhr-lab-comparison tbody td')?.textContent).toContain('Hemoglobina');
+
+    filterToggle.click();
+    const search = host.querySelector('.hhr-lab-comparison-search');
+    search.value = 'sodio';
+    search.dispatchEvent(new Event('input'));
+    expect(host.querySelectorAll('.hhr-lab-comparison tbody tr')).toHaveLength(1);
+    expect(host.querySelector('.hhr-lab-comparison tbody td')?.textContent).toContain('Sodio');
+
+    // Switch to Trends and confirm reference-range band & clinical green polyline.
+    host.querySelectorAll('.hhr-lab-tab')[1].click();
+    expect(host.querySelectorAll('.hhr-lab-trend-ref').length).toBeGreaterThanOrEqual(1);
+    expect(host.querySelector('.hhr-lab-trend-card polyline')?.getAttribute('stroke')).toBe('#285f59');
+  });
+});
