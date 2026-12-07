@@ -53,12 +53,19 @@
     return /\d+,\d+/.test(value) || /\d+\.\d{1,2}(?!\d)/.test(value) || /\b0\.\d{3,}\b/.test(value);
   };
   const usesScaledCellUnit = unit => /(?:X|×)?10\s*\^?\s*[369]/i.test(cleanText(unit));
-  const usesWholeNumberUnit = unit => /^(?:(?:U|UI|IU)\/?L|(?:(?:C[ÉE]L(?:ULA)?S?|CELLS?)\/?)?\/?(?:[UµΜ]L|MM(?:\^?3|³)))$/i.test(cleanText(unit).replace(/[\s|]/g, ''));
+  const usesWholeNumberUnit = unit =>
+    /^(?:(?:U|UI|IU)\/?L|(?:(?:C[ÉE]L(?:ULA)?S?|CELLS?)\/?)?\/?(?:[UµΜ]L|MM(?:\^?3|³)))$/i
+      .test(cleanText(unit).replace(/[\s|]/g, ''));
   const LOCALIZED_NUMBER_SOURCE = '[+-]?\\d[\\d.,]*';
+  const VERBAL_BOUND_SOURCE =
+    '(?:hasta|desde|(?:menor|mayor|inferior|superior)(?:\\s+o\\s+igual)?\\s+(?:a|que))';
   const REFERENCE_RANGE_REGEX = new RegExp(`(${LOCALIZED_NUMBER_SOURCE})\\s*[-–]\\s*(${LOCALIZED_NUMBER_SOURCE})`);
   const REFERENCE_BOUND_REGEX = new RegExp(`^\\s*([<>]=?|[≤≥])\\s*(${LOCALIZED_NUMBER_SOURCE})`);
+  const REFERENCE_VERBAL_BOUND_REGEX = new RegExp(`^\\s*(${VERBAL_BOUND_SOURCE})\\s+(${LOCALIZED_NUMBER_SOURCE})`, 'i');
   const REFERENCE_SUFFIX_REGEX = new RegExp(
-    `(?:^|\\s)((?:(?:[<>]=?|[≤≥])\\s*)?${LOCALIZED_NUMBER_SOURCE}\\s*[-–]\\s*${LOCALIZED_NUMBER_SOURCE}|(?:[<>]=?|[≤≥])\\s*${LOCALIZED_NUMBER_SOURCE})\\s*$`
+    `(?:^|\\s)((?:(?:[<>]=?|[≤≥])\\s*)?${LOCALIZED_NUMBER_SOURCE}\\s*[-–]\\s*${LOCALIZED_NUMBER_SOURCE}` +
+    `|(?:[<>]=?|[≤≥])\\s*${LOCALIZED_NUMBER_SOURCE}|${VERBAL_BOUND_SOURCE}\\s+${LOCALIZED_NUMBER_SOURCE})\\s*$`,
+    'i'
   );
   const parseMeasurement = (value, context) => {
     const compact = cleanText(value).replace(/\s/g, '');
@@ -108,22 +115,42 @@
         : null;
     }
     match = ref.match(REFERENCE_BOUND_REGEX);
+    if (match) {
+      const boundary = parseReferenceNumber(match[2], context);
+      if (boundary == null) return null;
+      if (match[1].startsWith('<') || match[1] === '≤') {
+        return {
+          min: null,
+          max: boundary,
+          minInclusive: true,
+          maxInclusive: match[1] === '<=' || match[1] === '≤',
+        };
+      }
+      return {
+        min: boundary,
+        max: null,
+        maxInclusive: true,
+        minInclusive: match[1] === '>=' || match[1] === '≥',
+      };
+    }
+    match = ref.match(REFERENCE_VERBAL_BOUND_REGEX);
     if (!match) return null;
     const boundary = parseReferenceNumber(match[2], context);
     if (boundary == null) return null;
-    if (match[1].startsWith('<') || match[1] === '≤') {
+    const phrase = comparisonToken(match[1]);
+    if (phrase.startsWith('hasta') || phrase.startsWith('menor') || phrase.startsWith('inferior')) {
       return {
         min: null,
         max: boundary,
         minInclusive: true,
-        maxInclusive: match[1] === '<=' || match[1] === '≤',
+        maxInclusive: phrase.startsWith('hasta') || phrase.includes('igual'),
       };
     }
     return {
       min: boundary,
       max: null,
       maxInclusive: true,
-      minInclusive: match[1] === '>=' || match[1] === '≥',
+      minInclusive: phrase.startsWith('desde') || phrase.includes('igual'),
     };
   };
 
@@ -177,7 +204,11 @@
   ];
   const REPORT_SECTION_REGEX = /^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9\s\+\-\/\#\.]{2,60}$/;
   const REPORT_NUMERIC_REGEX = /^(.+?)\s*:\s*\|?\s*((?:[<>]=?|[≤≥])?\s*[+-]?\s*[\d.,]+)(.*)$/;
-  const REPORT_QUALITATIVE_REGEX = /^(.+?)\s*:\s*(NEGATIVO|POSITIVO|NORMAL|AUSENTE|PRESENTE|REACTIVO|NO\s+REACTIVO|DETECTADO|NO\s+DETECTADO|ESCASA|MODERADA|ABUNDANTE|NO\s+SE\s+OBSERVA(?:N)?)\s*$/i;
+  const REPORT_QUALITATIVE_REGEX = new RegExp(
+    '^(.+?)\\s*:\\s*(NEGATIVO|POSITIVO|NORMAL|AUSENTE|PRESENTE|REACTIVO|NO\\s+REACTIVO' +
+    '|DETECTADO|NO\\s+DETECTADO|ESCASA|MODERADA|ABUNDANTE|NO\\s+SE\\s+OBSERVA(?:N)?)\\s*$',
+    'i'
+  );
   const REPORT_NON_ANALYTIC_PATTERNS = [
     /^Edad$/i, /^Valor\s+de\s+referencia$/i, /^Profilaxis\s+trombosis\s+venosa$/i,
     /^Prevenci[oó]n\s+tromb\./i, /^Profilaxis\s+arteriales/i, /^Equipo\s+analizador$/i,
@@ -242,7 +273,9 @@
     extractRutBodyFromReportText,
     findingAlert,
     findingDirection,
+    isOtherFluidSection,
     isSystemicTrendEligible,
+    isUrineSection,
     normalizeAnalysisName,
     parseMeasurement,
     parseReportText,

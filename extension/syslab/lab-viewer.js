@@ -14,7 +14,9 @@
     extractRutBodyFromReportText,
     findingAlert,
     findingDirection,
+    isOtherFluidSection,
     isSystemicTrendEligible,
+    isUrineSection,
     normalizeAnalysisName,
     parseMeasurement,
     parseReportText,
@@ -23,14 +25,15 @@
   const IMPORTANT_ANALYSES = [
     'Recuento Leucocitos', 'Hemoglobina', 'Hematocrito', 'VCM', 'HCM',
     'Recuento de Plaquetas', 'Segmentados', 'Linfocitos', 'Proteina C Reactiva',
-    'VHS', 'Creatinina', 'Nitrogeno Ureico', 'Uremia', 'Sodio', 'Potasio',
-    'Cloro', 'HCO3', 'Calcio', 'Fosforo', 'pH', 'pCO2', 'pO2', 'Lactato',
-    'ASAT/GOT', 'ALAT/GPT', 'GGT', 'Fosfatasa Alcalina', 'Bilirrubinas',
+    'Procalcitonina', 'VHS', 'Creatinina', 'VFG', 'Nitrogeno Ureico', 'Uremia',
+    'Sodio', 'Potasio', 'Cloro', 'HCO3', 'Calcio', 'Fosforo', 'pH', 'pCO2', 'pO2',
+    'Lactato', 'ASAT/GOT', 'ALAT/GPT', 'GGT', 'Fosfatasa Alcalina',
+    'Bilirrubinas', 'Bilirrubina Total', 'Bilirrubina Directa', 'LDH',
     'Protrombina', 'TTPK', 'INR', 'Albumina', 'Proteinas Totales', 'Troponina',
     'Dimero', 'CK Total', 'Magnesio', 'TSH', 'T4L', 'Acido Urico', 'Glicemia',
     'Hb glicosilada', 'Colesterol Total', 'LDL', 'HDL', 'TG', 'RAC', 'RPC',
   ];
-  const IMPORTANT_SET = new Set(IMPORTANT_ANALYSES);
+  const IMPORTANT_TOKEN_INDEX = new Map(IMPORTANT_ANALYSES.map((name, index) => [comparisonToken(name), index]));
   const CLINICAL_ABBREVIATIONS = Object.freeze({
     'Recuento Leucocitos': 'Leu',
     Hemoglobina: 'Hb',
@@ -41,8 +44,10 @@
     Segmentados: 'Seg',
     Linfocitos: 'Linf',
     'Proteina C Reactiva': 'PCR',
+    Procalcitonina: 'PCT',
     VHS: 'VHS',
     Creatinina: 'Crea',
+    VFG: 'VFG',
     'Nitrogeno Ureico': 'BUN',
     Uremia: 'Urea',
     Sodio: 'Na',
@@ -62,6 +67,7 @@
     Bilirrubinas: 'BT',
     'Bilirrubina Total': 'BT',
     'Bilirrubina Directa': 'BD',
+    LDH: 'LDH',
     Protrombina: 'TP',
     TTPK: 'TTPK',
     INR: 'INR',
@@ -83,6 +89,19 @@
     RAC: 'RAC',
     RPC: 'RPC',
   });
+  const ABBREVIATION_BY_TOKEN = new Map(
+    Object.entries(CLINICAL_ABBREVIATIONS).map(([name, abbr]) => [comparisonToken(name), abbr])
+  );
+  const importantRank = analysis => {
+    const token = comparisonToken(analysis);
+    if (IMPORTANT_TOKEN_INDEX.has(token)) return IMPORTANT_TOKEN_INDEX.get(token);
+    if (/^troponina\b/.test(token)) return IMPORTANT_TOKEN_INDEX.get('troponina');
+    if (/^dimero\b/.test(token)) return IMPORTANT_TOKEN_INDEX.get('dimero');
+    if (/^(?:vfg|egfr|(?:velocidad\s+de\s+)?filtracion\s+glomerular)\b/.test(token)) {
+      return IMPORTANT_TOKEN_INDEX.get('vfg');
+    }
+    return -1;
+  };
   const cleanText = value => String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
   const normalizeRutBody = value => cleanText(value)
     .replace(/\./g, '')
@@ -168,8 +187,8 @@
       : null;
   };
   const analysisSort = (a, b) => {
-    const indexA = IMPORTANT_ANALYSES.indexOf(a);
-    const indexB = IMPORTANT_ANALYSES.indexOf(b);
+    const indexA = importantRank(a);
+    const indexB = importantRank(b);
     if (indexA !== -1 || indexB !== -1) {
       if (indexA === -1) return 1;
       if (indexB === -1) return -1;
@@ -299,12 +318,29 @@
     return lines.join('\n');
   };
 
-  const abbreviateAnalysisName = analysis => CLINICAL_ABBREVIATIONS[analysis] || cleanText(analysis);
+  const abbreviateAnalysisName = analysis => {
+    const token = comparisonToken(analysis);
+    if (ABBREVIATION_BY_TOKEN.has(token)) return ABBREVIATION_BY_TOKEN.get(token);
+    if (/^troponina\b/.test(token)) return 'Trop';
+    if (/^dimero\b/.test(token)) return 'DD';
+    if (/^(?:vfg|egfr|(?:velocidad\s+de\s+)?filtracion\s+glomerular)\b/.test(token)) return 'VFG';
+    return cleanText(analysis);
+  };
+
+  const specimenQualifier = finding => {
+    if (!finding || finding.analysis === 'RAC' || finding.analysis === 'RPC') return '';
+    const section = finding.section || '';
+    if (typeof isUrineSection === 'function' && isUrineSection(section)) return 'orina';
+    if (typeof isOtherFluidSection === 'function' && isOtherFluidSection(section)) {
+      return /\blcr\b/i.test(comparisonToken(section)) ? 'LCR' : 'líq.';
+    }
+    return '';
+  };
 
   const formatClinicalResult = finding => {
     const raw = cleanText(finding && finding.result);
     if (!raw) return '';
-    const formatted = /^[<>≤≥+-]?\d+\.\d{1,2}$/.test(raw) ? raw.replace('.', ',') : raw;
+    const formatted = /^(?:[<>]=?|[≤≥])?[+-]?\d+\.\d{1,2}$/.test(raw) ? raw.replace('.', ',') : raw;
     const dir = finding && finding.direction !== undefined
       ? finding.direction
       : (typeof findingDirection === 'function' ? findingDirection(finding) : (finding && finding.alert ? 'abnormal' : null));
@@ -342,10 +378,14 @@
         const finding = row.values && row.values[column.key];
         if (!finding) continue;
         const isAltered = Boolean(finding.alert);
-        const isKey = IMPORTANT_SET.has(row.analysis) && isSystemicTrendEligible(finding);
+        const isKey = importantRank(row.analysis) !== -1 && isSystemicTrendEligible(finding);
         if (summaryMode === 'altered' ? !isAltered : (!isKey && !isAltered)) continue;
         const baseName = abbreviateAnalysisName(row.analysis);
-        const label = seenLabels.has(baseName) && row.section ? `${baseName} (${row.section.toLowerCase()})` : baseName;
+        const spec = specimenQualifier(finding);
+        const qualified = spec ? `${baseName} (${spec})` : baseName;
+        const label = seenLabels.has(qualified) && row.section
+          ? `${baseName} (${row.section.toLowerCase()})`
+          : qualified;
         seenLabels.add(label);
         items.push(`${label} ${formatClinicalResult(finding)}`);
       }

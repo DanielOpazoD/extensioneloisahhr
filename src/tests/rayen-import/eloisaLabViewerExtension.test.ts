@@ -556,4 +556,41 @@ describe('native Eloisa laboratory viewer', () => {
       'Lab 06/12 08:00: sin valores fuera de rango.\nLab 06/12 16:30: K 5,6↑'
     );
   });
+
+  it('parses Spanish verbal reference bounds (Hasta/Menor a/Mayor a) and qualifies urine/LCR specimens in clinical summary (DEC-114)', () => {
+    const rawReport = [
+      'INFLAMACION',
+      'Proteina C Reactiva: 84 mg/L Hasta 5,0',
+      'BIOQUIMICA',
+      'VFG: 42 mL/min Mayor a 60',
+      'Dímero D: 920 ng/mL Menor a 500',
+      'Albúmina: 3.4 g/dL 3,5 - 5,0',
+      'Bilirrubina Total: 0.9 mg/dL Hasta 1,2',
+      'Troponina I: <=0.02 ng/mL Menor o igual a 0,04',
+      'SEDIMENTO URINARIO',
+      'Leucocitos: 40 /campo Hasta 5',
+      'LCR',
+      'Glucosa: 22 mg/dL 40 - 70',
+    ].join('\n');
+
+    const findings = labViewer.parseReportText(rawReport);
+    expect(findings.find(f => f.analysis === 'Proteina C Reactiva')).toMatchObject({
+      result: '84', unit: 'mg/L', refValue: 'Hasta 5,0',
+    });
+    expect(findings.find(f => f.analysis === 'VFG')).toMatchObject({
+      result: '42', unit: 'mL/min', refValue: 'Mayor a 60',
+    });
+
+    const analysis = labViewer.buildAnalysis(
+      [{ examId: '55', findings }],
+      [{ id: '55', date: '07/12/2026', time: '09:00:00', exams: ['BIOQUIMICA', 'ORINA', 'LCR'] }]
+    );
+
+    expect(labViewer.clinicalSummaryClipboard(analysis, { mode: 'altered' })).toBe(
+      'Lab 07/12: PCR 84↑, VFG 42↓, Alb 3,4↓, DD 920↑, Glucosa (LCR) 22↓, Leucocitos (orina) 40↑'
+    );
+    expect(labViewer.clinicalSummaryClipboard(analysis, { mode: 'key' })).toBe(
+      'Lab 07/12: PCR 84↑, VFG 42↓, BT 0,9, Alb 3,4↓, Trop <=0,02, DD 920↑, Glucosa (LCR) 22↓, Leucocitos (orina) 40↑'
+    );
+  });
 });
