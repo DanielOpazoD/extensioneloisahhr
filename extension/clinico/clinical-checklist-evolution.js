@@ -15,13 +15,7 @@
   const EDIT_ICON = /^(?:EditNote|PostAdd|NoteAdd|Create|Edit|BorderColor|RateReview|PlaylistAdd|Add|AddCircle)/i;
   const NON_EDIT_ICON = /(?:MoreVert|List|FormatList|History|Visibility|Delete|Save|Check|Close|Cancel)/i;
 
-  const normalize = value =>
-    String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
+  const normalize = value => globalThis.HhrSharedUtils.plain(value);
 
   const visible = el => {
     if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],' + EXTENSION_OVERLAY)) return false;

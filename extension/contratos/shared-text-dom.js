@@ -30,6 +30,40 @@
     return node;
   };
 
+  /** Copy text to clipboard via Clipboard API with offscreen textarea fallback (DEC-113). */
+  const copyText = async (
+    text,
+    { documentRef = typeof document !== 'undefined' ? document : null, windowRef = root } = {}
+  ) => {
+    const value = String(text ?? '');
+    const clip = windowRef?.navigator?.clipboard;
+    if (typeof clip?.writeText === 'function') {
+      try {
+        await clip.writeText(value);
+        return true;
+      } catch (_error) {
+        // Fall through to execCommand fallback if Clipboard API is unavailable or blocked.
+      }
+    }
+    if (!documentRef?.body || typeof documentRef.createElement !== 'function' ||
+        typeof documentRef.execCommand !== 'function') {
+      throw new Error('Portapapeles no disponible.');
+    }
+    const area = documentRef.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    documentRef.body.appendChild(area);
+    try {
+      area.select();
+      if (documentRef.execCommand('copy') === false) throw new Error('No se pudo copiar.');
+      return true;
+    } finally {
+      area.remove();
+    }
+  };
+
   root.HhrSharedUtils = Object.freeze({
     stripAccents,
     collapseSpace,
@@ -37,5 +71,6 @@
     foldLower,
     alnumUpper,
     el,
+    copyText,
   });
 })(typeof self !== 'undefined' ? self : globalThis);

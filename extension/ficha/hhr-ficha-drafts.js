@@ -32,7 +32,7 @@
   const KEEP_MS = 700;
   const DISCHARGE_KEEP_MS = 250;
   const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
-  const foldKey = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const foldKey = text => globalThis.HhrSharedUtils.plain(String(text || '').replace(/\*/g, ''));
   const request = message => new Promise(resolve => {
     try {
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError || !answer?.ok ? null : answer));

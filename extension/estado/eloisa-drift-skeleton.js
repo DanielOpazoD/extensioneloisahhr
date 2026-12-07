@@ -94,9 +94,8 @@
   };
 
   const safeTarget = raw => {
-    const cleaned = String(raw || 'unknown')
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .trim().toLowerCase().replace(/[^a-z0-9._:-]+/g, '-').replace(/^-+|-+$/g, '')
+    const cleaned = root.HhrSharedUtils.foldLower(raw || 'unknown')
+      .replace(/[^a-z0-9._:-]+/g, '-').replace(/^-+|-+$/g, '')
       .slice(0, 48);
     return cleaned && SAFE_TOKEN_RE.test(cleaned) ? cleaned : 'unknown';
   };

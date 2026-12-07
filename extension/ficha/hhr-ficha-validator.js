@@ -11,7 +11,7 @@
   'use strict';
   const TYPE = globalThis.HhrRayenMessageContract?.types?.TREATMENT_VALIDATION || 'RAYEN_TREATMENT_VALIDATION';
   const FRESH_MS = 60_000;
-  const plain = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ')
+  const plain = text => globalThis.HhrSharedUtils.foldLower(text).replace(/[^a-z ]/g, ' ')
     .split(/\s+/).filter(Boolean);
   let cache = null;
 

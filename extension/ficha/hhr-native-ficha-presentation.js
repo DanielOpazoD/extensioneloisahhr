@@ -14,7 +14,8 @@
       color:var(--hhr-ficha-ink-soft);
     }
     [data-hhr-ficha-primary] [role="tab"][aria-selected="true"] { color:var(--hhr-ficha-action); background:#e5f3ef; font-weight:600; }
-    [data-hhr-ficha-primary] [role="tab"]:focus-visible,[data-hhr-ficha-link]:focus-visible { outline:2px solid #0b6e66; outline-offset:-2px; }
+    [data-hhr-ficha-primary] [role="tab"]:focus-visible,
+    [data-hhr-ficha-link]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px; }
     [data-hhr-ficha-section-slot] { min-height:var(--hhr-section-height,48px); }
     [data-hhr-ficha-sections] {
       position:fixed !important; top:var(--hhr-section-top) !important; left:var(--hhr-section-left) !important;

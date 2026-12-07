@@ -18,7 +18,7 @@
       box-shadow:0 2px 8px rgba(7,27,49,.08); transition:opacity .15s ease;
     }
     [data-hhr-view-switch]:hover, [data-hhr-view-switch]:focus-visible { opacity:1; }
-    [data-hhr-view-switch]:focus-visible { outline:2px solid #0b6e66; outline-offset:2px; }
+    [data-hhr-view-switch]:focus-visible { outline:2px solid #086b63; outline-offset:2px; }
     [data-hhr-view-switch] .hhr-view-track {
       position:relative; inline-size:24px; block-size:14px; border-radius:999px; background:#b9c4c1; transition:background-color .15s ease;
     }
