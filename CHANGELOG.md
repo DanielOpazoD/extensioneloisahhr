@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.408
+
+- **Fidelidad clínica en Resultados de Laboratorio SysLab: rangos verbales en español (`Hasta` / `Menor a` / `Mayor a`), desambiguación de muestras no sanguíneas (`orina` / `LCR`) y cobertura sin tildes de analitos clave** (`syslab/lab-result-parser.js`, `syslab/lab-viewer.js`, `DEC-114`):
+  - **Rangos de referencia verbales en español**: reconoce límites unilaterales reales de informes SysLab (`Hasta 5,0`, `Menor a 500`, `Menor o igual a 0,04`, `Mayor a 60`, `Desde …`) tanto en `referenceBounds` / `findingDirection` como en `splitReportUnitAndReference`, evitando omitir valores alterados (como PCR o VFG) en alertas, tendencias y resumen copiado.
+  - **Seguridad clínica de muestra en el resumen copiado**: califica siempre hallazgos de orina o LCR/líquidos en `clinicalSummaryClipboard` (p. ej. `Leucocitos (orina) 40↑`, `Glucosa (LCR) 22↓`, manteniendo `RAC`/`RPC` limpios) para impedir que un hallazgo urinario o de LCR se lea como sanguíneo al pegarlo en Evolución.
+  - **Analitos clave y abreviaturas sin sensibilidad a tildes/variantes**: incorpora `VFG`, `Procalcitonina` (`PCT`), `Bilirrubina Total` (`BT`), `Bilirrubina Directa` (`BD`), `LDH` y emparejamiento sin tildes/familias (`Albúmina` → `Alb`, `Fósforo` → `P`, `Dímero D` → `DD`, `Troponina I/T` → `Trop`), corrige coma decimal con comparadores dobles (`<=0,02`, `>=60,0`) y baja la línea base de forma de `103` a `101` líneas anchas.
+
 ## 0.48.407
 
 - **Una sola fuente de verdad en utilidades compartidas (`copyText`, normalización sin tildes) y cierre de los últimos colores foco/enlace heredados** (`contratos/shared-text-dom.js`, `contracts/extension-contracts.d.ts`, `centro/hhr-lab-analysis-view.js`, `salud/hhr-connection-repair-controls.js`, `ficha/hhr-ficha-patient-bar.js`, `contenido/content-prescription-print.js`, `clinico/clinical-checklist-assessment-view.js`, `centro/hhr-eloisa-speed.js`, `ficha/hhr-ficha-validator.js`, `ficha/hhr-ficha-drafts.js`, `estado/eloisa-drift-skeleton.js`, `clinico/clinical-checklist-evolution.js`, `centro/hhr-view-switch.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-history-date-navigation.js`, `plantillas/plantillas-login.css`, `urgencia/urgency-login.css`, `installation.html`, `DEC-113`):

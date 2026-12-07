@@ -164,9 +164,6 @@
  "salud/hhr-connection-center-runtime.js": {
   "wide": 6
  },
- "syslab/lab-result-parser.js": {
-  "wide": 2
- },
  "syslab/syslab-bridge.js": {
   "wide": 2
  }
