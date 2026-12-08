@@ -247,16 +247,22 @@
         }
         &::before {
           grid-row:var(--hhr-round-signs); align-self:start;
-          box-sizing:border-box; block-size:1.25rem; margin-block-start:0 !important;
+          box-sizing:border-box; block-size:1.25rem; margin-block-start:var(--hhr-round-empty-lead,0px) !important;
         }
         &:not([data-hhr-round-side~="full"])::before { grid-column:7 / -1 !important; }
+        /* Beside the signs, «Sin datos» reads on the line of their heading and its first group on the line of their
+           first measurements: the group starts past the card's edge and its inner space, as their heading does (DEC-120). */
+        &[data-hhr-round-holds~="vitals"]:not([data-hhr-round-side~="full"]) {
+          --hhr-round-empty-lead:calc(1px + var(--hhr-ficha-card-pad));
+          &::before { line-height:1.25rem; }
+        }
         /* Each section is its name, placed by the script one after the other on the lines of its group:
            the group says its state once, before its first name. */
         [data-hhr-round="empty-request"],
         > [data-hhr-round="peer"][data-hhr-round-empty][data-hhr-round-empty] {
           order:1; grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; justify-self:start; position:relative; overflow:visible;
           inline-size:max-content; max-inline-size:100%; min-inline-size:0;
-          margin:var(--hhr-round-tile,1.25rem) 0 0 var(--hhr-round-tile-x,0px) !important;
+          margin:calc(var(--hhr-round-tile,1.25rem) + var(--hhr-round-empty-lead,0px)) 0 0 var(--hhr-round-tile-x,0px) !important;
           border-radius:0; background:transparent;
           /* Every name of the group stands on the page, whatever box Eloísa draws it in: a white card behind
              Examen físico and its state was seen on the page (27-11-2026). */
