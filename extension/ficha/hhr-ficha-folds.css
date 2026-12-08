@@ -1,19 +1,34 @@
 /* A long card folds from its title (ficha/hhr-ficha-folds.js, owner 29-11-2026): folded, the card is its title and how
-   many it holds, «Indicaciones libres · 8 ▸». Open, the small arrow that says the title can be pressed shows only when
+   many it holds, «Indicaciones libres · 8» and its arrow. Open, the small arrow that says the title can be pressed shows only when
    the title is pointed at or holds the keyboard (owner, 29-11-2026): at rest the titles read clean. Its place is kept,
    so nothing moves when it shows. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] {
     [data-hhr-fold-title] {
       cursor:pointer; border-radius:4px;
-      &::after { content:'▾' / ''; margin-inline-start:6px; color:var(--hhr-ficha-muted); font-size:.75em; font-weight:400; opacity:0; }
+      /* The arrow is the chevron of the family of icons, at the size of an icon beside its words (DEC-128): down when
+         open, to the side when folded. A character drew it before, in the size and shape of each computer's font. */
+      &::after {
+        content:'' / ''; display:inline-block; inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word);
+        margin-inline-start:6px; vertical-align:-.15em; color:var(--hhr-ficha-muted); font-weight:400; opacity:0;
+        background:currentColor; mask:var(--hhr-icon-chevron-down) center / contain no-repeat;
+      }
       &:is(:hover, :focus-visible)::after { opacity:1; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
     }
     [data-hhr-folded] {
-      [data-hhr-fold-title]::after { content:'▸' / ''; opacity:1; }
-      [data-hhr-fold-title][data-hhr-fold-count]::after { content:'· ' attr(data-hhr-fold-count) '  ▸' / ''; font-size:inherit; }
+      [data-hhr-fold-title]::after { mask-image:var(--hhr-icon-chevron-right); opacity:1; }
+      /* With how many it holds, «· 8» and the chevron after it share the one ::after: the words are shown whole, and
+         the colour is painted only in the chevron's square at its end. */
+      [data-hhr-fold-title][data-hhr-fold-count]::after {
+        content:'· ' attr(data-hhr-fold-count) / ''; inline-size:auto; block-size:auto; vertical-align:baseline;
+        padding-inline-end:calc(var(--hhr-ficha-icon-word) + 4px);
+        background:linear-gradient(currentColor 0 0) right center / var(--hhr-ficha-icon-word) var(--hhr-ficha-icon-word) no-repeat;
+        mask:var(--hhr-icon-chevron-right) right center / var(--hhr-ficha-icon-word) no-repeat,
+          linear-gradient(currentColor 0 0) left / calc(100% - var(--hhr-ficha-icon-word)) 100% no-repeat;
+      }
       .MuiCard-root > :is(.MuiCardContent-root, .MuiCardActions-root), table { display:none; }
     }
+    @media (forced-colors:active) { [data-hhr-fold-title]::after { forced-color-adjust:none; color:CanvasText; } }
   }
 }

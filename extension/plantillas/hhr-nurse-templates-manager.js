@@ -1,7 +1,7 @@
 /**
  * «Mis plantillas»: the nurse creates, edits and deletes her templates and her own fields, and links her HHR account
  * on this computer (owner, 28-11-2026). Minimal on purpose (owner, 29-11-2026): a name and a text where the fields
- * are pills in words; the fields come from «Insertar dato ▾»; her own fields fold under the list; the sync state is
+ * are pills in words; the fields come from «Insertar dato»; her own fields fold under the list; the sync state is
  * a dot unless something needs her; a preview and the patient's data are there when looked for.
  *
  * The RUT and password are typed in the extension's own page (plantillas-login.html), framed here: Eloísa's page
@@ -35,7 +35,7 @@
         <header><h2 id="title">Mis plantillas</h2>
           <span class="sync"><span class="dot" aria-hidden="true"></span><span class="state"></span></span>
           <button type="button" class="link link-account" hidden>Sincronizar con mi cuenta HHR</button>
-          <button type="button" class="close" aria-label="Cerrar">&times;</button></header>
+          <button type="button" class="close" aria-label="Cerrar"></button></header>
         <div class="body">
           <aside><input type="search" placeholder="Buscar" aria-label="Buscar plantillas"><ul class="templates"></ul>
             <details class="own"><summary>Mis campos <span class="count"></span></summary><ul class="own-list"></ul></details>
@@ -43,7 +43,7 @@
             <button type="button" class="link unlink-account" hidden>Cerrar sesión en este equipo</button></aside>
           <section class="editor">
             <input name="title" maxlength="${model.LIMITS.title}" autocomplete="off" aria-label="Nombre" placeholder="Nombre de la plantilla">
-            <div class="toolbar"><button type="button" class="insert" aria-haspopup="menu">Insertar dato ▾</button>
+            <div class="toolbar"><button type="button" class="insert" aria-haspopup="menu">Insertar dato</button>
               <span class="kind"></span></div>
             <div class="text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Texto"
               data-placeholder="Escribe la plantilla. Con «Insertar dato» agregas lo que cambia en cada paciente."></div>

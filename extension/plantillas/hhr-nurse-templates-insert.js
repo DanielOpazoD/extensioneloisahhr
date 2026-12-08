@@ -1,5 +1,5 @@
 /**
- * «Insertar dato ▾» of «Mis plantillas» (owner, 29-11-2026): the fields in plain words, in five folded groups. What
+ * «Insertar dato» of «Mis plantillas» (owner, 29-11-2026): the fields in plain words, in five folded groups. What
  * needs a choice (a sign at a fixed time, one drug) asks for it in a small form instead of a syntax to learn.
  */
 (() => {

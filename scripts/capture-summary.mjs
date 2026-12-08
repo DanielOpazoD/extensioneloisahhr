@@ -659,13 +659,17 @@ async function verifySummary(page, width, native, off, sans) {
     'Una línea, una esquina y sin sombras en la ronda: ' + JSON.stringify(audit));
   // A long card folds to its title and how many it holds (owner, 29-11-2026), and opens again.
   const folding = () => page.evaluate(() => { const section = document.querySelector('#freeIndicationEntrySection'), title = section.querySelector('[data-hhr-fold-title]');
-    return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role')]; });
+    return [Math.round(section.getBoundingClientRect().height), title && getComputedStyle(title, '::after').content, title?.getAttribute('role'),
+      title && getComputedStyle(title, '::after').maskImage.slice(0, 24)]; });
   const open = await folding();
   await page.evaluate(() => document.querySelector('#freeIndicationEntrySection').toggleAttribute('data-hhr-folded', true));
   const shut = await folding();
   await page.evaluate(() => document.querySelector('#freeIndicationEntrySection').removeAttribute('data-hhr-folded'));
-  assert.ok(open[2] === 'button' && shut[0] <= 48 && shut[0] < open[0] / 2 && /^"· \d+  ▸" \/ ""$/.test(shut[1]),
+  assert.ok(open[2] === 'button' && shut[0] <= 48 && shut[0] < open[0] / 2 && /^"· \d+" \/ ""$/.test(shut[1]),
     'Plegada, una tarjeta es su título y cuántas tiene (DEC-015): ' + JSON.stringify([open, shut]));
+  // The arrow is an icon of the family, not a character of the font (DEC-128): open and folded, a mask is drawn.
+  assert.ok(open[3] === 'url("data:image/svg+xml,' && shut[3] === 'url("data:image/svg+xml,',
+    'La flecha de plegar es el chevrón del set de íconos (DEC-128): ' + JSON.stringify([open[3], shut[3]]));
   assert.deepEqual(await folding(), open, 'Y se despliega como estaba');
   // Every age in the words of the ficha (owner, 29-11-2026): Eloísa's «2 horas» is not drawn beside it.
   const alertAges = await page.evaluate(() => [...document.querySelectorAll('#alertEntrySection [data-hhr-age]')].map(el =>
@@ -1679,6 +1683,14 @@ try {
     }
     if (revision === 'WORKTREE') { await verifySummary(page, width, native, off, sans); await verifyQuietLines(page, width); }
     if (revision === 'WORKTREE' && !sans) { await assertQuality(page, `Resumen ${width}`, assert); await assertPalette(page, `Resumen ${width}`, assert); await assertFigures(page, `Resumen ${width}`, assert); }
+    if (!sans && width === 1440) {
+      // Last, as it scrolls the page: a folded card, its title, how many it holds and its arrow (DEC-015, DEC-128).
+      const card = page.locator('#freeIndicationEntrySection'), title = card.locator('.MuiCardHeader-title');
+      await title.click();
+      await card.locator('xpath=self::*[@data-hhr-folded]').waitFor();
+      await card.screenshot({path:path.join(directory, '1440-tarjeta-plegada.png'), animations:'disabled'});
+      await title.click();
+    }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }

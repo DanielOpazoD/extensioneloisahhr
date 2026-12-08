@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.419
+
+- **Íconos del set en vez de caracteres de texto** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-folds.css`, `plantillas/`, `clinico/clinical-checklist*`, `listas/`, `nursing-handoff-editor.html`, `DEC-128`):
+  - **Un solo set, en todas partes**: los íconos `--hhr-icon-*` se declaran en `:root`, así «Mis plantillas», las pautas, las listas de trabajo y el editor de entrega los dibujan también con «Eloísa original» y dentro de un shadow root. El set suma cerrar, check, estrella (vacía y rellena), recargar y chevrón a la derecha, con el mismo trazo que los demás.
+  - **«Mis plantillas»**: la × de cerrar es el ícono de cerrar; «Insertar dato ▾» es «Insertar dato» con un chevrón; los ▸/▾ de «Mis campos», de la vista previa y del menú de datos son chevrones que giran al abrir.
+  - **Pautas clínicas**: ☆/★ de fijar la pauta favorita y ↻ de actualizar plantillas son la estrella (rellena cuando está fijada) y recargar, a 16 px, con el mismo nombre accesible.
+  - **Ficha y listas**: el ▸ de una tarjeta plegada es un chevrón tras su número («· 4 ›»); la × de «Un día como hoy» y la del editor de entrega de turno son el ícono de cerrar; el ✓ de entrega guardada es el ícono de check.
+  - **Lo que sigue igual**: un carácter que es parte de un texto («✓ Guardado en HHR», «×2» en el diagnóstico de la extensión) se queda. Centro HHR queda para su propia fase.
+  - **Comprobaciones**: `glyphIcons.test.js` falla si un control vuelve a usar ⋮ × ✕ ▾ ▼ ▸ ★ ☆ ✓ ↻ como ícono, si una hoja usa un ícono que no está declarado o si uno nuevo no sigue el trazo. La captura nueva `scripts/capture-glyph-icons.mjs` dibuja cada control con las hojas de la revisión y mide su ícono; `capture-nurse-templates` y `capture-summary` comprueban los de plantillas y el de la tarjeta plegada.
+
 ## 0.48.418
 
 - **La barra de Centro HHR habla el idioma de la ficha** (`centro/hhr-ui-styles.js`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-chrome.css`, `DEC-124`), primera fase de la regla 38 de `docs/estilo-ficha.md`:

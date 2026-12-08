@@ -66,6 +66,8 @@ try {
   // A secure page, as Eloísa's is: the runtime hashes the Eloísa user with crypto.subtle.
   await page.route('https://ficha.example.test/**', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await page.goto('https://ficha.example.test/dashboard/encounter-list-nurse/501');
+  // The tokens every page of the ficha loads (manifest, document_start), with no mark of the view: «Eloísa original».
+  await page.addStyleTag({ content: await source('ficha/hhr-ficha-tokens.css') });
   for (const file of files.slice(0, 5)) {
     try { await page.addScriptTag({ content: await source(file) }); } catch (error) {
       if (file !== 'contratos/shared-text-dom.js') throw error;
@@ -103,6 +105,20 @@ try {
     return [s.borderTopLeftRadius, s.borderTopWidth, h.fontSize + '/' + h.fontWeight];
   });
   assert.deepEqual(tplLook, ['8px', '1px', '15px/600'], 'El gestor de plantillas usa el lenguaje compacto (DEC-067): ' + JSON.stringify(tplLook));
+  // Close and the arrows are icons of the family, drawn by a mask with no character of the font (DEC-128). This page has
+  // no mark of the view, as in «Eloísa original»: the icons reach the shadow root from the page's :root.
+  if (revision === 'WORKTREE') {
+    const drawn = await manage('dialog').evaluate(dialog => {
+      const icon = (selector, pseudo) => {
+        const el = dialog.querySelector(selector), style = getComputedStyle(el, pseudo);
+        return [el.textContent.trim(), style.content, style.maskImage.slice(0, 24), style.width];
+      };
+      return [icon('.close', '::before'), icon('.insert', '::after'), icon('.own summary', '::before')];
+    });
+    const svg = 'url("data:image/svg+xml,';
+    assert.deepEqual(drawn, [['', '""', svg, '16px'], ['Insertar dato', '""', svg, '14px'], ['Mis campos', '""', svg, '14px']],
+      'Cerrar y las flechas de «Mis plantillas» son íconos del set, sin caracteres de la fuente (DEC-128): ' + JSON.stringify(drawn));
+  }
   await manage('.welcome .example').first().waitFor();
   assert.deepEqual(await manage('.welcome .example').allTextContents(), ['Ingreso de turno', 'Control antibiótico', 'Entrega de turno']);
   assert.equal(await manage('.sync').getAttribute('data-state'), 'local');
@@ -125,7 +141,7 @@ try {
   assert.deepEqual(await manage('.own-list li button:not(.link)').allTextContents(), ['firma']);
   assert.deepEqual(await manage('.templates li button').allTextContents(), ['Ingreso de turno'], 'Los campos no se mezclan con las plantillas');
 
-  // A template written with «Insertar dato ▾»: no braces, no codes.
+  // A template written with «Insertar dato»: no braces, no codes.
   await manage('.new').click();
   await manage('[name="title"]').fill('Control ATB');
   await manage('.text').click();

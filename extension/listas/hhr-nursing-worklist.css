@@ -143,7 +143,15 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 [data-hhr-daily-births-dialog] header button {
   grid-column:2; grid-row:1; display:inline-flex; align-items:center; justify-content:center;
   width:28px; height:28px; padding:0; border:0; border-radius:var(--hhr-ficha-button-radius, 6px);
-  color:var(--hhr-ficha-ink-soft, #4a4a4a); background:transparent; font:20px/1 var(--hhr-ficha-sans, Inter,system-ui,sans-serif); cursor:pointer;
+  color:var(--hhr-ficha-ink-soft, #4a4a4a); background:transparent; cursor:pointer;
+}
+/* The set's close icon, not a character (DEC-128). */
+[data-hhr-daily-births-dialog] header button::before {
+  content:''; inline-size:var(--hhr-ficha-icon, 16px); block-size:var(--hhr-ficha-icon, 16px);
+  background:currentColor; mask:var(--hhr-icon-close) center / contain no-repeat;
+}
+@media (forced-colors:active) {
+  [data-hhr-daily-births-dialog] header button::before { forced-color-adjust:none; background:ButtonText; }
 }
 [data-hhr-daily-births-dialog] header button:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59); }
 .hhr-daily-births-date { grid-column:1; margin:0; color:var(--hhr-ficha-muted, #666); font-size:12px; }

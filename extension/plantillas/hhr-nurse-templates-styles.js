@@ -53,9 +53,21 @@
     .link:hover { text-decoration-color: currentColor; }
     header .link-account { margin-inline-start: auto; }
     .close { margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center;
-      inline-size: 28px; block-size: 28px; border: 0; background: none; font-size: 20px; line-height: 1; color: #4a4a4a; padding: 0; border-radius: 6px; }
+      inline-size: 28px; block-size: 28px; border: 0; background: none; color: #4a4a4a; padding: 0; border-radius: 6px; }
     .close:hover { background: #e8f2ef; color: #285f59; }
     header .link-account:not([hidden]) + .close { margin-inline-start: 0; }
+    /* Close, the arrow of «Insertar dato» and those of what folds are the family's icons (DEC-128), from
+       ficha/hhr-ficha-tokens.css, which every page of the ficha loads and whose icons reach this shadow root: a
+       character drew them before, in the size and shape of each computer's font. Alone 16 px, beside words 14 px. */
+    .close::before, .insert::after, :is(.own, .preview) summary::before, .insert-menu summary::after { content: ''; display: inline-block;
+      inline-size: var(--hhr-ficha-icon-word, 14px); block-size: var(--hhr-ficha-icon-word, 14px); vertical-align: -2px;
+      background: currentColor; mask: var(--hhr-icon-chevron-down) center / contain no-repeat; }
+    .close::before { inline-size: var(--hhr-ficha-icon, 16px); block-size: var(--hhr-ficha-icon, 16px); mask-image: var(--hhr-icon-close); }
+    .insert::after { margin-inline-start: 4px; }
+    @media (forced-colors: active) {
+      .close::before, .insert::after, :is(.own, .preview) summary::before, .insert-menu summary::after {
+        forced-color-adjust: none; background: ButtonText; }
+    }
     .body { display: grid; grid-template-columns: 15rem 1fr; min-block-size: 0; padding-block-start: 10px; }
     aside { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 4px; min-block-size: 0; padding: 0 10px 12px 12px; }
     aside input { padding: 6px 10px; border: 1px solid #c4d8d1; border-radius: 6px; font-size: 13px; background: #fff; }
@@ -65,8 +77,8 @@
     aside .new { margin-block-start: 4px; }
     aside .unlink-account { justify-self: start; color: #6b7a76; font-size: 11.5px; }
     .own summary { padding: 6px 10px; color: #5a6965; font-size: 12.5px; cursor: pointer; list-style: none; }
-    .own summary::before { content: '▸ '; }
-    .own[open] summary::before { content: '▾ '; }
+    :is(.own, .preview) summary::before { margin-inline-end: 4px; mask-image: var(--hhr-icon-chevron-right); }
+    :is(.own, .preview)[open] summary::before { mask-image: var(--hhr-icon-chevron-down); }
     .own .link { margin: 2px 10px; }
     .welcome { padding: 6px 10px; color: #5a6965; font-size: 12.5px; }
     .welcome p { margin: 0 0 8px; }
@@ -86,7 +98,7 @@
     .text:empty::before { content: attr(data-placeholder); color: #8a9894; }
     .pill { display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: 999px; background: #e8f2ef; color: #285f59; font-size: 12px;
       line-height: 1.55; font-weight: 600; white-space: nowrap; user-select: all; }
-    .preview summary { color: #5a6965; font-size: 12.5px; cursor: pointer; }
+    .preview summary { color: #5a6965; font-size: 12.5px; cursor: pointer; list-style: none; }
     .preview-text { margin-block-start: 6px; padding: 8px 12px; border-radius: 6px; background: #f2f6f4; white-space: pre-wrap; font-size: 13px; }
     .actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
     .actions .remove { margin-inline-end: auto; }
@@ -102,8 +114,8 @@
     .insert-menu { position: fixed; z-index: 3; inline-size: min(20rem, calc(100vw - 16px)); max-block-size: 24rem; overflow: auto; padding: 4px;
       border: 1px solid #dce5e2; border-radius: 8px; background: #fff; box-shadow: 0 12px 36px rgba(17, 38, 34, .18); }
     .insert-menu summary { padding: 7px 10px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; list-style: none; }
-    .insert-menu summary::after { content: '▸'; float: inline-end; color: #8a9894; }
-    .insert-menu details[open] summary::after { content: '▾'; }
+    .insert-menu summary::after { float: inline-end; margin-block-start: 2px; color: #8a9894; mask-image: var(--hhr-icon-chevron-right); }
+    .insert-menu details[open] summary::after { mask-image: var(--hhr-icon-chevron-down); }
     .insert-menu summary:hover { background: #f0f6f3; }
     .insert-item { display: block; inline-size: 100%; text-align: start; border: 0; background: none; padding: 6px 10px 6px 20px; border-radius: 8px;
       font-size: 13px; color: #1f2b28; }
