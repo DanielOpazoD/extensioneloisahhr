@@ -1,10 +1,10 @@
 // A ratchet for colours and pixel font sizes written by hand (owner, 08-12-2026). A view names a role and takes its
 // value from ficha/hhr-ficha-tokens.css (docs/estilo-ficha.md, rule 38): a colour or a size written in a rule is one
 // more value a change of palette or of scale has to find. Counted per file, in a stylesheet and in the CSS a script
-// writes: hex colours, rgb()/hsl() colours and font sizes in px. A value inside var(--token, …) is the default of a
-// named role and does not count. Today's counts are kept in scripts/style-literals-baseline.json; a change may lower
-// them, never raise them, and a new file starts at zero. When a count goes down, keep the gain with
-// `node scripts/check-style-literals.mjs --update`.
+// writes: hex colours, rgb()/hsl() colours and font sizes in px. A value inside var(--token, …), an rgb() or a shadow
+// too, is the default of a named role and does not count. Today's counts are kept in
+// scripts/style-literals-baseline.json; a change may lower them, never raise them, and a new file starts at zero. When
+// a count goes down, keep the gain with `node scripts/check-style-literals.mjs --update`.
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 
 const dir = new URL('../extension/', import.meta.url);
@@ -20,7 +20,7 @@ const files = (await readdir(dir, {recursive:true}))
 function readable(text, css) {
   let code = text.replace(/\/\*[\s\S]*?\*\//g, '');
   if (!css) code = code.replace(/^\s*\/\/.*$/gm, '');
-  for (let before = ''; before !== code;) { before = code; code = code.replace(/var\([^()]*\)/g, 'var()'); }
+  for (let before = ''; before !== code;) { before = code; code = code.replace(/var\((?:[^()]|\([^()]*\))*\)/g, 'var()'); }
   return code;
 }
 

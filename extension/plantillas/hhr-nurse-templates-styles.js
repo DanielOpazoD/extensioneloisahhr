@@ -40,7 +40,7 @@
     dialog { inline-size: min(56rem, 96vw); block-size: min(36rem, 90vh); padding: 0;
       border: 1px solid #dce5e2; border-radius: 8px; color: #212121;
       box-shadow: 0 12px 36px rgba(17, 38, 34, .18); }
-    dialog::backdrop { background: rgba(17, 38, 34, .32); }
+    dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
     .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%; font-size: 13px; }
     header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-block-end: 1px solid #e1e9e6; background: #fff; }
     header h2 { margin: 0; font-size: 15px; font-weight: 600; color: #212121; }
