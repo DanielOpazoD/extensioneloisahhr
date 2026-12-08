@@ -385,3 +385,29 @@ it('ignora un clúster de cuenta derecho sin datos de paciente dentro de #menu-a
   expect(document.querySelector('[data-hhr-patient-header],[data-hhr-bar="patient"]')).toBeNull();
   bar.clear();
 });
+
+it('oculta «Nombre Social» en la barra verde sin tocar el nombre legal ni reservar columnas y revierte en Eloísa original (DEC-119)', () => {
+  // Forma 1: línea independiente bajo el nombre dentro del primer MuiStack-root (como la barra real).
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><svg data-testid="MaleIcon"></svg><div class="MuiStack-root"><p class="MuiTypography-root">Paciente Legal Sintético</p></div></div>' +
+    '<span class="MuiTypography-caption" id="social-inline">Nombre Social: Alias</span>' +
+    '</div>' +
+    '<div class="MuiStack-root">' + pair('RUN', '11111111') + pair('Nombre Social', 'Alias Dos') + '</div>' +
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI R2') + pair('Fecha de Ingreso', '07-12-2026') + '</div>' +
+    '</div></div></header>';
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.refresh(true);
+
+  expect(document.getElementById('social-inline')?.hasAttribute('data-hhr-bar-social-name')).toBe(true);
+  const socialPair = [...document.querySelectorAll('[data-hhr-bar-social-name]')].find(el => el.id !== 'social-inline');
+  expect(socialPair?.textContent).toBe('Nombre Social: Alias Dos');
+  // Nunca oculta el nombre legal ni su contenedor, ni cuenta «Nombre Social» en --hhr-bar-cols (RUN, Ubicación, FI = 3).
+  expect(document.querySelector('p.MuiTypography-root')?.closest('[data-hhr-bar-social-name]')).toBeNull();
+  expect(document.querySelector('[data-hhr-bar="patient"]')?.style.getPropertyValue('--hhr-bar-cols')).toBe('3');
+
+  // Reversión limpia en «Eloísa original».
+  bar.clear();
+  expect(document.querySelector('[data-hhr-bar-social-name]')).toBeNull();
+});

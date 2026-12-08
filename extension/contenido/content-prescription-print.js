@@ -528,7 +528,8 @@
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
       const onWorklist = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
-      if ((onWorklist || document.querySelector('.MuiDrawer-anchorLeft')) && fichaTheme !== 'off' && !worklistPresentation) {
+      const hasLeftDrawer = Boolean(document.querySelector('.MuiDrawer-anchorLeft, .MuiDrawer-paperAnchorLeft'));
+      if ((onWorklist || hasLeftDrawer) && fichaTheme !== 'off' && !worklistPresentation) {
         void ensureWorklistBundle();
       }
       worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
@@ -660,8 +661,8 @@
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
         return;
       }
-      if (!worklistPresentation && fichaTheme !== 'off' &&
-          (globalThis.HhrEloisaMap.isWorklist(pathname) || document.querySelector('.MuiDrawer-anchorLeft'))) {
+      if (!worklistPresentation && fichaTheme !== 'off' && (globalThis.HhrEloisaMap.isWorklist(pathname) ||
+          document.querySelector('.MuiDrawer-anchorLeft, .MuiDrawer-paperAnchorLeft'))) {
         void ensureWorklistBundle();
       }
       worklistPresentation?.refresh(pathname, relevant);

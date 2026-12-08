@@ -112,9 +112,9 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
   html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="attention"] > .MuiCard-root {
     outline:2px solid #b45309; outline-offset:2px;
   }
-  /* Hide duplicated native DNR warning icon and relocate patient traceability into the «Ver más información» dialog. */
+  /* Hide duplicated native DNR icon, social name in the green bar (DEC-119), and relocate traceability. */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element :is(
-    [data-hhr-bar-native-dnr], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
+    [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
   ) { display:none; }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
      icon keeps its place, unseen; its badge (the isolations) matches the compact pill of the document count (DEC-078). */
