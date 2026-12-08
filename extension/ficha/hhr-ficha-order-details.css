@@ -46,8 +46,8 @@
     /* Stewardship: antimicrobial courses >= 7 d get a quiet warm highlight while keeping optical column alignment. */
     [data-hhr-reading="time-symbol"][data-hhr-atb-days="prolonged"] {
       width:fit-content; margin-inline-start:auto; margin-inline-end:-6px; padding:1px 5px;
-      border:1px solid color-mix(in srgb, #704200 28%, transparent); border-radius:var(--hhr-ficha-radius-small);
-      background:#fff4e0; color:#704200; font-weight:var(--hhr-ficha-weight-strong);
+      border:1px solid color-mix(in srgb, var(--hhr-ficha-attention-ink) 28%, transparent); border-radius:var(--hhr-ficha-radius-small);
+      background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink); font-weight:var(--hhr-ficha-weight-strong);
       &::after { color:inherit; font-weight:400; }
     }
   }
