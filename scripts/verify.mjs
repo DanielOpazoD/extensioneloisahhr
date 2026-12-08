@@ -14,7 +14,7 @@ const flag = name => args.includes('--' + name);
 const base = args.find(arg => arg.startsWith('--base='))?.slice(7) || 'origin/main';
 const out = mkdtempSync(path.join(os.tmpdir(), 'hhr-verify-'));
 
-const checks = ['shape', 'load-order', 'contracts', 'source-tests', 'decisions', 'eloisa-map', 'version'].map(name => ['check:' + name, 'npm', ['run', '-s', 'check:' + name]]);
+const checks = ['shape', 'style', 'load-order', 'contracts', 'source-tests', 'decisions', 'eloisa-map', 'version'].map(name => ['check:' + name, 'npm', ['run', '-s', 'check:' + name]]);
 // The unit tests and the release check both build the package: one after the other, they do not trip on each other.
 const builds = [['pruebas', 'npx', ['vitest', 'run']], ['check:release', 'npm', ['run', '-s', 'check:release']]];
 const ficha = ['capture-summary', 'capture-history', 'capture-nursing-summary', 'capture-care-plan', 'capture-other-views',

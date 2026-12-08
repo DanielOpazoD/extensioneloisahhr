@@ -1,0 +1,186 @@
+{
+ "centro/hhr-center-modules-styles.js": {
+  "colors": 87,
+  "sizes": 29
+ },
+ "centro/hhr-center-primitives.js": {
+  "colors": 24,
+  "sizes": 6
+ },
+ "centro/hhr-center-styles.js": {
+  "colors": 228,
+  "sizes": 64
+ },
+ "centro/hhr-center-workspace-styles.js": {
+  "colors": 55,
+  "sizes": 25
+ },
+ "centro/hhr-lab-analysis-view.js": {
+  "colors": 8,
+  "sizes": 0
+ },
+ "centro/hhr-lab-request-styles.js": {
+  "colors": 23,
+  "sizes": 14
+ },
+ "centro/hhr-request-forms.js": {
+  "colors": 18,
+  "sizes": 17
+ },
+ "centro/hhr-ui-styles.js": {
+  "colors": 14,
+  "sizes": 0
+ },
+ "centro/hhr-view-switch.js": {
+  "colors": 8,
+  "sizes": 1
+ },
+ "clinico/clinical-checklist.css": {
+  "colors": 35,
+  "sizes": 28
+ },
+ "contenido/content-exam-request-print.js": {
+  "colors": 22,
+  "sizes": 6
+ },
+ "contenido/content-worklist-editor-destination.js": {
+  "colors": 1,
+  "sizes": 1
+ },
+ "documentos/epicrisis-pdf.js": {
+  "colors": 8,
+  "sizes": 0
+ },
+ "entrega-enfermeria/nursing-handoff-dialog.css": {
+  "colors": 17,
+  "sizes": 2
+ },
+ "entrega-enfermeria/nursing-handoff-editor.css": {
+  "colors": 37,
+  "sizes": 12
+ },
+ "estado/extension-status.css": {
+  "colors": 34,
+  "sizes": 10
+ },
+ "exalab/exalab-connect.css": {
+  "colors": 11,
+  "sizes": 3
+ },
+ "ficha/hhr-ficha-care-plan.css": {
+  "colors": 9,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-care-plan.js": {
+  "colors": 1,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-chrome.css": {
+  "colors": 20,
+  "sizes": 2
+ },
+ "ficha/hhr-ficha-controls.css": {
+  "colors": 5,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-dialogs.css": {
+  "colors": 7,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-discharge.css": {
+  "colors": 5,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-evolution-authors.css": {
+  "colors": 12,
+  "sizes": 1
+ },
+ "ficha/hhr-ficha-evolution-reader.js": {
+  "colors": 1,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-evolution-stack.css": {
+  "colors": 1,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-loading.css": {
+  "colors": 20,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-order-details.css": {
+  "colors": 4,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-patient-bar.css": {
+  "colors": 25,
+  "sizes": 2
+ },
+ "ficha/hhr-ficha-patient-switcher.css": {
+  "colors": 15,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-reading-flow.css": {
+  "colors": 4,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-reading-labels.css": {
+  "colors": 5,
+  "sizes": 3
+ },
+ "ficha/hhr-ficha-reminders.css": {
+  "colors": 3,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-round-layout.css": {
+  "colors": 2,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-themes.css": {
+  "colors": 3,
+  "sizes": 0
+ },
+ "ficha/hhr-ficha-views.css": {
+  "colors": 1,
+  "sizes": 0
+ },
+ "ficha/hhr-history-date-navigation.js": {
+  "colors": 7,
+  "sizes": 3
+ },
+ "ficha/hhr-native-ficha-presentation.js": {
+  "colors": 12,
+  "sizes": 3
+ },
+ "gestion-camas/gestion-camas-connection-indicator.js": {
+  "colors": 22,
+  "sizes": 8
+ },
+ "listas/hhr-native-worklist-presentation.js": {
+  "colors": 53,
+  "sizes": 2
+ },
+ "listas/hhr-nursing-worklist.css": {
+  "colors": 52,
+  "sizes": 16
+ },
+ "listas/hhr-worklist-boot.css": {
+  "colors": 6,
+  "sizes": 0
+ },
+ "plantillas/hhr-nurse-templates-styles.js": {
+  "colors": 92,
+  "sizes": 38
+ },
+ "plantillas/plantillas-login.css": {
+  "colors": 12,
+  "sizes": 6
+ },
+ "syslab/syslab-login.js": {
+  "colors": 2,
+  "sizes": 0
+ },
+ "urgencia/urgency-login.css": {
+  "colors": 9,
+  "sizes": 3
+ }
+}

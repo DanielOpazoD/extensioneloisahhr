@@ -58,6 +58,8 @@ jobs:
         run: npm run check:contracts
       - name: Check no line or file grew harder to read
         run: npm run check:shape
+      - name: Check no file writes more colours or pixel font sizes by hand
+        run: npm run check:style
       - name: Check no test reads more words in the source
         run: npm run check:source-tests
       - name: Check every decision of the owner is cited by a test
