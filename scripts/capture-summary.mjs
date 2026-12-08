@@ -18,6 +18,21 @@ const refresh = async page => {
   for (let turn = 0; turn < 4; turn++) { await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh'))); await settle(page); }
 };
 const theme = async (page, view) => { await page.evaluate(view => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:view})), view); await refresh(page); };
+// The border box of the ::after of each element a selector finds, as the browser lays it out: a pseudo-element has no
+// box of its own in the DOM, so it is read through the DevTools protocol. Null where the element draws no ::after.
+const afterBoxes = async (page, selector) => {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const {root} = await cdp.send('DOM.getDocument', {depth:-1});
+    const {nodeIds} = await cdp.send('DOM.querySelectorAll', {nodeId:root.nodeId, selector});
+    return await Promise.all(nodeIds.map(async nodeId => {
+      const after = (await cdp.send('DOM.describeNode', {nodeId, depth:1})).node.pseudoElements?.find(node => node.pseudoType === 'after');
+      if (!after) return null;
+      const [left, top, , , right, bottom] = (await cdp.send('DOM.getBoxModel', {backendNodeId:after.backendNodeId})).model.border;
+      return {left, top, right, bottom};
+    }));
+  } finally { await cdp.detach(); }
+};
 
 // What the page looks like, read from the page itself.
 const read = page => page.evaluate(() => {
@@ -882,6 +897,30 @@ async function verifyFixedTableHeads(page, directory) {
   await settle(page);
 }
 
+// One ⋮ for every menu of the ficha, and «Sin datos» read on the line of the heading of the signs (DEC-120).
+async function verifyQuietLines(page, width) {
+  const look = await page.evaluate(() => {
+    const box = el => el.getBoundingClientRect(), center = el => box(el).top + box(el).height / 2;
+    const icon = el => (style => [style.maskImage || style.webkitMaskImage, style.width, style.height])(getComputedStyle(el, '::before'));
+    const reports = document.querySelector('#hhr-daily-reports'), more = document.querySelector('#evolution [data-hhr-evo-action="more"]');
+    const frame = document.querySelector('[data-hhr-round="frame"]'), signs = frame.querySelector(':scope > [data-hhr-round="vitals"]');
+    const heading = getComputedStyle(frame, '::before'), lead = frame.querySelector('[data-hhr-round-tile="lead"]');
+    // «Sin datos» is drawn by the frame on the row of the signs: its box starts at the top of that row plus its margin.
+    const top = box(signs).top + parseFloat(heading.marginTop), bottom = top + parseFloat(heading.height);
+    return {
+      reports:{text:reports.textContent, border:getComputedStyle(reports).borderTopColor, icon:icon(reports), more:more && icon(more)},
+      heading:{content:heading.content, center:Math.round((top + bottom) / 2), title:Math.round(center(signs.querySelector('.MuiCardHeader-title'))),
+        leadTop:lead && Math.round(box(lead).top), bottom:Math.round(bottom)},
+    };
+  });
+  const {reports, heading} = look;
+  assert.ok(reports.text === '' && reports.border === 'rgba(0, 0, 0, 0)' && reports.more && reports.icon[0] === reports.more[0] && reports.icon[0] !== 'none' &&
+    reports.icon[1] === '16px' && reports.icon[2] === '16px',
+    `A ${width} px el menú que sigue a las pestañas es el mismo ⋮ de Evolución, de 16 px y sin borde (DEC-016, DEC-120): ` + JSON.stringify(reports));
+  assert.ok(heading.content === '"Sin datos"' && Math.abs(heading.center - heading.title) <= 1 && heading.leadTop !== null && Math.abs(heading.leadTop - heading.bottom) <= 1,
+    `A ${width} px «Sin datos» se lee en la línea del título de Signos vitales y su primer grupo sigue debajo (DEC-120): ` + JSON.stringify(heading));
+}
+
 // The other shapes Eloísa draws, each in a page of its own at 1440 px.
 async function verifyDailyMenu(page) {
   const reports = page.getByRole('button',{name:'Informes del día'});
@@ -1036,9 +1075,9 @@ async function verifyShapes(browser, assets, directory) {
     atbInk: 'rgb(21, 87, 84)',
     sosSurface: 'rgb(242, 246, 244)',
     prolongedDays: ['9'],
-    prolongedSurface: 'rgb(255, 244, 224)',
-    prolongedInk: 'rgb(112, 66, 0)',
-  }, 'Micro-jerarquía de stewardship en Fármacos: ATB teal vs SOS neutro y realce en antimicrobiano >= 7 d (DEC-064)');
+    prolongedSurface: 'rgb(251, 238, 221)',
+    prolongedInk: 'rgb(122, 69, 16)',
+  }, 'Micro-jerarquía de stewardship en Fármacos: ATB teal vs SOS neutro y realce en antimicrobiano >= 7 d en los tokens de atención (DEC-064, DEC-121)');
   const externalChip = await page.locator('[data-hhr-reading="order-marker-external"]').evaluate(el => {
     const look = getComputedStyle(el);
     return {
@@ -1491,11 +1530,24 @@ async function verifyShapes(browser, assets, directory) {
     return result;
   });
   assert.deepEqual(dec078, {
-    prolonged: ['9 d', 'prolonged', 'rgb(255, 244, 224)'],
+    prolonged: ['9 d', 'prolonged', 'rgb(251, 238, 221)'],
     expiry: ['due', 'overdue'],
     allergy: [true, 'rgb(198, 40, 40)'],
     dailyFocus: ['none', 'rgb(8, 107, 99)'],
   }, 'Dispositivos invasivos (IAAS), Alergias pobladas y foco único global en OutlinedInput (DEC-078): ' + JSON.stringify(dec078));
+  // DEC-122: Eloísa's date columns (~103 px) are narrower than an installation date with its hour and its days tag. The
+  // tag goes under its date, inside its own column, and no tag covers another («9 d» lay under «vence hoy», 08-12-2026).
+  const deviceColumns = await page.evaluate(() => [...document.querySelectorAll('#invasiveDeviceEntrySection thead th')].slice(2, 4)
+    .map(cell => { const {left, right} = cell.getBoundingClientRect(); return {left, right}; }));
+  const deviceTags = {days:await afterBoxes(page, '#invasiveDeviceEntrySection tbody td:nth-child(3) [data-hhr-device-days]'),
+    expiry:await afterBoxes(page, '#invasiveDeviceEntrySection tbody td:nth-child(4) [data-hhr-device-expiry]')};
+  const meets = (one, other) => one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
+  const within = (tag, column) => tag.left >= column.left - 0.5 && tag.right <= column.right + 0.5;
+  assert.ok(deviceTags.days.length === 2 && deviceTags.expiry.length === 2 && [...deviceTags.days, ...deviceTags.expiry].every(Boolean)
+    && deviceTags.days.every(tag => within(tag, deviceColumns[0]) && deviceTags.expiry.every(other => !meets(tag, other)))
+    && deviceTags.expiry.every(tag => within(tag, deviceColumns[1])),
+    'En Dispositivos invasivos cada etiqueta queda en su columna, los días bajo su fecha si no caben a su lado, y ninguna tapa a otra (DEC-122): '
+    + JSON.stringify({deviceColumns, deviceTags}));
   await page.screenshot({path:path.join(directory, '1440-ficha-de-cuidados.png')});
   await page.close();
   // The older shape of Fármacos, its card straight in its section, without the line of its validator.
@@ -1625,7 +1677,7 @@ try {
       await page.screenshot({path:path.join(directory, width + '-resumen.png')});
       await page.screenshot({path:path.join(directory, width + '-resumen-completo.png'), fullPage:true});
     }
-    if (revision === 'WORKTREE') await verifySummary(page, width, native, off, sans);
+    if (revision === 'WORKTREE') { await verifySummary(page, width, native, off, sans); await verifyQuietLines(page, width); }
     if (revision === 'WORKTREE' && !sans) { await assertQuality(page, `Resumen ${width}`, assert); await assertPalette(page, `Resumen ${width}`, assert); await assertFigures(page, `Resumen ${width}`, assert); }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();

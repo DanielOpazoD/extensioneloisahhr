@@ -30,7 +30,7 @@
     const trigger = document.createElement('button'), popup = document.createElement('div'), list = document.createElement('div');
     trigger.type = 'button';
     trigger.id = 'hhr-daily-reports';
-    trigger.textContent = '•••';
+    // No text of its own: the stylesheet draws the ⋮ of the ficha's other menus, and the label names it.
     trigger.title = 'Informes del día';
     trigger.setAttribute('aria-label', trigger.title);
     trigger.setAttribute('aria-haspopup', 'menu');

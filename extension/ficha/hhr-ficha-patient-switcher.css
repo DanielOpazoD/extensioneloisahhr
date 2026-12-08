@@ -26,7 +26,7 @@
     display:inline-flex; align-items:center; gap:5px; flex:0 0 auto;
     box-sizing:border-box; block-size:22px; margin:0 0 0 2px; padding:0 8px;
     border:1px solid rgb(255 255 255 / 72%); border-radius:999px;
-    background:#fff4e0; color:#704200; cursor:pointer; white-space:nowrap;
+    background:var(--hhr-ficha-attention-band, #fbeedd); color:var(--hhr-ficha-attention-ink, #7a4510); cursor:pointer; white-space:nowrap;
     font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, 11px)/1 var(--hhr-ficha-sans, system-ui, sans-serif);
     &::before { content:''; inline-size:6px; block-size:6px; border-radius:50%; background:var(--hhr-ficha-flag, #b5793f); }
     &:hover { background:#fff; }
@@ -68,7 +68,7 @@
     input[type="search"] {
       box-sizing:border-box; inline-size:100%; block-size:30px; padding:4px 8px;
       border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-button-radius, 6px); font:inherit;
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #176f63); outline-offset:1px; }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     }
     .hhr-switch-status:not([data-hhr-notice]) { margin:0; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, 12px); }
     .hhr-switch-status[data-hhr-notice] { margin:0; }
@@ -77,8 +77,8 @@
     a {
       display:grid; grid-template-columns:4.5rem minmax(0,1fr); gap:8px; align-items:baseline;
       padding:5px 6px; border-radius:6px; color:inherit; text-decoration:none;
-      &:hover { background:var(--hhr-ficha-action-hover, #edf5f2); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #176f63); outline-offset:-2px; }
+      &:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px; }
       &[aria-current="page"] { background:var(--hhr-ficha-band, #f2f6f4); font-weight:var(--hhr-ficha-weight-strong, 600); }
     }
     .hhr-switch-place {

@@ -53,12 +53,12 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon]:not([data-hhr-menu-active])
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active],
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]:is(:disabled,.Mui-disabled,:hover) {
   opacity:1; color:#14564c; background:#e3f1ec; font-weight:600;
-  box-shadow:inset 3px 0 0 #247c73; cursor:default;
+  box-shadow:inset 3px 0 0 var(--hhr-ficha-accent, #31877c); cursor:default;
 }
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active] .Mui-disabled { opacity:1; }
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::before { background:#14564c; }
 [data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut):focus-visible {
-  outline:2px solid #247c73; outline-offset:-2px;
+  outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px;
 }
 [data-hhr-drawer-weather] {
   order:2; flex:none; margin:auto 10px 10px;
@@ -74,7 +74,7 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   color:#52726a; font:11px/1 system-ui,sans-serif; text-decoration:none;
 }
 .hhr-source-icon:is(:hover,:focus-visible) { background:#e0eeea; color:#175f57; }
-.hhr-source-icon:focus-visible { outline:2px solid #247c73; }
+.hhr-source-icon:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); }
 .hhr-weather-hero { display:flex; align-items:center; justify-content:space-between; }
 .hhr-weather-hero strong { display:block; font-size:12px; font-weight:650; }
 .hhr-weather-temperature { display:block; font-size:26px; line-height:1.1; letter-spacing:-.65px; font-weight:600; }

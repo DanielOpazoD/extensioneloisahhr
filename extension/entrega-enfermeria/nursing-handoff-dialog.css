@@ -82,7 +82,7 @@
 }
 .hhr-hospitalized-panel[data-hhr-handoff-state="ready"] [data-hhr-handoff-inline]:not([hidden]):empty::before {
   content:''; display:block; height:36px; border:1px solid #e3ede9; border-radius:5px;
-  background:linear-gradient(90deg,#edf4f1 62%, #f6f9f7 62%);
+  background:linear-gradient(90deg,var(--hhr-ficha-table-band, #edf3f0) 62%, #f6f9f7 62%);
 }
 .hhr-handoff-timings { color:#45625a; font-variant-numeric:tabular-nums; }
 .hhr-handoff-timings summary { cursor:pointer; }

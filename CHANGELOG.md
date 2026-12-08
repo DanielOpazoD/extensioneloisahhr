@@ -1,5 +1,29 @@
 # Cambios
 
+## 0.48.416
+
+- **Dispositivos invasivos sin etiquetas encimadas** (`ficha/hhr-ficha-reading-labels.css`, `DEC-122`):
+  - En la ficha de cuidados, la etiqueta de días de la instalación («9 d») ya no sale de su columna ni queda bajo «vence hoy» o «vencido»: cuando la columna de unos 103 px de Eloísa no da ancho para la fecha con su hora y la etiqueta, la etiqueta pasa bajo su fecha, dentro de su celda; con ancho, ambas siguen en una línea.
+  - La fecha de caducidad con hora y su etiqueta siguen la misma regla. No se oculta ninguna etiqueta (`DEC-078`), no se tocan los anchos de Eloísa ni se agrega `!important`; todo revierte en **«Eloísa original»**.
+  - `capture-summary` mide las cajas de ambas etiquetas (con el protocolo de DevTools, porque un `::after` no tiene caja en el DOM) y exige que cada una quede en su columna y que no se crucen.
+
+## 0.48.415
+
+- **Una sola paleta: los tonos casi iguales escritos a mano leen su token** (`DEC-121`, 13 hojas de `ficha/`, `listas/`, `entrega-enfermeria/` y `clinico/`):
+  - **Fondo al pasar el puntero** (`#edf4f1`, `#edf5f2`) → `--hhr-ficha-action-hover` en lecturas, «Ver evoluciones», lista de verificación, barra verde y cambio de paciente. La banda en reposo de «Ver evoluciones» y la silueta de carga de Entrega de turno → `--hhr-ficha-table-band`.
+  - **Silueta de las listas de trabajo** (`#e6eeec`) → `--hhr-ficha-line-soft`, el mismo gris de la silueta de la ficha.
+  - **Realce cálido** (`#fff4e0` sobre `#704200`) → `--hhr-ficha-attention-band` y `--hhr-ficha-attention-ink` en antimicrobiano ≥ 7 d, dispositivos, «vence hoy», paciente sin validar, insignia de la barra verde y cambio de paciente. El contraste queda en 6,8:1.
+  - **Contorno de foco** `#247c73` → `--hhr-ficha-focus`, como los otros 64 de la extensión. **Acento lateral** del menú activo y de la fila devuelta → `--hhr-ficha-accent` (actualiza el literal de `DEC-119`).
+  - Los respaldos de `var()` de esos tokens son ahora el valor del token (dos de foco y dos de línea suave estaban desfasados).
+  - El degradado de la barra verde (`#0f7b6e` → `#12887b`) no cambia: es el de Eloísa y la carga debe calzar con él (`DEC-094`).
+  - Ningún cambio supera ΔE 6,7, y la mayoría queda bajo 2,5: a simple vista la ficha se ve igual. `paletteTokens.test.js` impide que vuelvan los tonos retirados.
+
+## 0.48.414
+
+- **Un solo ⋮ y «Sin datos» en la línea de Signos vitales** (`ficha/hhr-ficha-daily-reports.js`, `ficha/hhr-ficha-daily-reports.css`, `ficha/hhr-ficha-round-layout.css`, `DEC-120`):
+  - **Mismo ícono de «más acciones»**: el menú que sigue a las pestañas (Resumen diario del paciente, Imprimir indicaciones del día) deja el texto «•••» en una caja con borde y usa el ⋮ de 16 px de Evolución y Plan de tratamiento, sin borde y con fondo solo al pasar el mouse o con el menú abierto. Conserva su tamaño, su posición, su nombre accesible «Informes del día» y su teclado.
+  - **«Sin datos» alineado**: junto a Signos vitales, el título «Sin datos» quedaba 9 px por encima del título de la tarjeta. Ahora se lee en la misma línea, y sus grupos («Sin registros», «Sin permiso») bajan con él hasta la línea de las primeras mediciones. Sin signos, o con las secciones vacías a lo ancho, no cambia nada.
+
 ## 0.48.413
 
 - **Barra verde sin Nombre Social, «Sin asignación» sutil en listas de pacientes y sección activa uniforme en menú lateral** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `contenido/content-prescription-print.js`, `DEC-119`):
