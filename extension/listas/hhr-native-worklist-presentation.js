@@ -296,10 +296,10 @@
     }
     .hhr-worklist-handoff button:is(:hover,:focus-visible) { background:#d8efea; }
     .hhr-worklist-handoff button:focus-visible { outline:2px solid #126559; outline-offset:1px; }
-    .hhr-worklist-handoff button[data-hhr-handoff-confirmed] {
-      background:#e3f5ec; border-color:#b2dfc8; font-size:0;
-    }
-    .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { content:'✓'; font-size:1rem; }
+    .hhr-worklist-handoff button[data-hhr-handoff-confirmed] { background:#e3f5ec; border-color:#b2dfc8; font-size:0; }
+    .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { content:''; inline-size:var(--hhr-ficha-icon, 16px);
+      block-size:var(--hhr-ficha-icon, 16px); background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat; }
+    @media (forced-colors:active) { .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { forced-color-adjust:none; background:ButtonText; } }
     .hhr-hospitalized-panel .hhr-worklist-activity { font-size:.8333em; color:#50625e; }
     .MuiTableContainer-root[data-hhr-worklist-container] { max-height:none !important; }
     @media screen {

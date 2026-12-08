@@ -157,6 +157,9 @@ jobs:
       - name: Verify Centro HHR's bar reads the sizes and inks of the ficha
         if: matrix.shard == 'views'
         run: node scripts/capture-center.mjs WORKTREE "$RUNNER_TEMP/centro-barra"
+      - name: Verify small controls draw the set's icons, not characters
+        if: matrix.shard == 'views'
+        run: node scripts/capture-glyph-icons.mjs WORKTREE "$RUNNER_TEMP/controles-iconos"
       - name: Compare the captures with the base, for review
         if: github.event_name == 'pull_request' && (matrix.shard == 'summary' || matrix.shard == 'views')
         continue-on-error: true

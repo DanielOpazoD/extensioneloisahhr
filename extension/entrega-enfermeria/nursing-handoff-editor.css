@@ -35,8 +35,14 @@ button:disabled { opacity: .55; cursor: default; }
 #close {
   display: inline-flex; align-items: center; justify-content: center;
   width: var(--hhr-ficha-control, 28px); height: var(--hhr-ficha-control, 28px); min-height: var(--hhr-ficha-control, 28px); padding: 0;
-  font-size: 18px; line-height: 1; color: #4a4a4a;
+  color: #4a4a4a;
 }
+/* The set's close icon from the ficha's tokens, not a character (DEC-128). */
+#close::before {
+  content: ''; inline-size: var(--hhr-ficha-icon, 16px); block-size: var(--hhr-ficha-icon, 16px);
+  background: currentColor; mask: var(--hhr-icon-close) center / contain no-repeat;
+}
+@media (forced-colors: active) { #close::before { forced-color-adjust: none; background: ButtonText; } }
 #disconnect { font-size: 12px; min-height: var(--hhr-ficha-button, 26px); padding: 2px 6px; }
 #discard {
   margin-block-start: 10px; padding: 10px 12px; border: 1px solid #dce5e2; border-inline-start: 3px solid #b5793f;

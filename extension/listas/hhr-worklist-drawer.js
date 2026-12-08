@@ -41,7 +41,7 @@
       const dialog = el('dialog', '', { 'data-hhr-daily-births-dialog': '', 'aria-label': 'Un día como hoy' });
       const header = el('header', '');
       const heading = el('h2', 'Un día como hoy');
-      const close = el('button', '×', { type: 'button', 'aria-label': 'Cerrar', autofocus: '' });
+      const close = el('button', '', { type: 'button', 'aria-label': 'Cerrar', autofocus: '' }); // icon by CSS (DEC-128)
       const content = el('div', '', { class: 'hhr-daily-body' });
       const status = el('p', 'Cargando efemérides…', { role: 'status' });
       header.append(heading, close);

@@ -351,7 +351,7 @@
     templateRow.className = 'hhr-checklist-template-row';
     const versionBadge = make('span');
     versionBadge.className = 'hhr-checklist-version';
-    const syncBtn = button('↻', async () => {
+    const syncBtn = button('', async () => {
       if (state.busy || !current(state)) return;
       syncBtn.disabled = true;
       const surface = dialog;
@@ -365,10 +365,12 @@
     }, 'hhr-checklist-sync');
     syncBtn.title = 'Actualizar plantillas';
     syncBtn.setAttribute('aria-label', syncBtn.title);
+    // The icon comes from the set, not a character (DEC-128): `refresh`, and `star` for the pin below.
+    syncBtn.dataset.hhrChecklistTool = 'refresh';
     const caption = make('div');
     caption.className = 'hhr-checklist-template-caption';
     caption.append(label, versionBadge);
-    const pin = button('☆', async () => {
+    const pin = button('', async () => {
       if (!current(state) || state.busy) return;
       const template = state.catalog.templates.find(t => t.id === select.value);
       const next = state.favorite?.id === template.id ? null : { id: template.id, title: template.title };
@@ -387,9 +389,9 @@
         pin.disabled = false;
       }
     }, 'hhr-checklist-sync');
+    pin.dataset.hhrChecklistTool = 'star';
     const updatePin = () => {
       const pinned = select.value === state.favorite?.id;
-      pin.textContent = pinned ? '★' : '☆';
       pin.title = pinned ? 'Quitar pauta favorita' : 'Fijar pauta favorita';
       pin.setAttribute('aria-label', pin.title);
       pin.setAttribute('aria-pressed', String(pinned));

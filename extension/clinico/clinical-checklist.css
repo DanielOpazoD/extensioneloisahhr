@@ -78,7 +78,15 @@
 .hhr-checklist-dialog fieldset{min-inline-size:0}
 .hhr-checklist-template-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:3px 6px}
 .hhr-checklist-template-caption{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.hhr-checklist-dialog .hhr-checklist-sync{width:34px;height:34px;padding:0;font:20px/1 system-ui}
+.hhr-checklist-dialog .hhr-checklist-sync{width:34px;height:34px;padding:0;display:inline-grid;place-items:center}
+/* The set's icons, not characters (DEC-128); a pressed pin fills its star. */
+.hhr-checklist-dialog .hhr-checklist-sync::before {
+  content:''; inline-size:var(--hhr-ficha-icon, 16px); block-size:var(--hhr-ficha-icon, 16px);
+  background:currentColor; mask:var(--hhr-icon-refresh) center / contain no-repeat;
+}
+.hhr-checklist-dialog [data-hhr-checklist-tool=star]::before{mask-image:var(--hhr-icon-star)}
+.hhr-checklist-dialog [data-hhr-checklist-tool=star][aria-pressed=true]::before{mask-image:var(--hhr-icon-star-filled)}
+@media (forced-colors:active){.hhr-checklist-dialog .hhr-checklist-sync::before{forced-color-adjust:none;background:ButtonText}}
 .hhr-checklist-dialog .hhr-checklist-sync,.hhr-checklist-dialog .hhr-checklist-copy {
   color:var(--hhr-ficha-action, #285f59); background:transparent; border-color:transparent;
 }

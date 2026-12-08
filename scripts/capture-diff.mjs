@@ -18,6 +18,7 @@ const views = [
   ['capture-history.mjs', 'ficha-historial', []],
   ['capture-other-views.mjs', 'ficha-vistas', []],
   ['capture-center.mjs', 'centro-barra', []],
+  ['capture-glyph-icons.mjs', 'controles-iconos', []],
 ];
 
 await mkdir(output, {recursive:true});
