@@ -77,7 +77,7 @@ export async function assertQuality(page, view, assert, scope = 'main') {
 
 // The inks of the view (docs/estilo-ficha.md): text, soft text, muted, action, alarm, the disabled ink and the
 // two marks of an order (SOS, antimicrobial). A text in any other ink is a colour the view did not choose.
-export const viewInks = ['rgb(33, 33, 33)', 'rgb(74, 74, 74)', 'rgb(102, 102, 102)', 'rgb(40, 95, 89)', 'rgb(198, 40, 40)', 'rgb(152, 163, 159)', 'rgb(21, 87, 84)', 'rgb(112, 66, 0)'];
+export const viewInks = ['rgb(33, 33, 33)', 'rgb(74, 74, 74)', 'rgb(102, 102, 102)', 'rgb(40, 95, 89)', 'rgb(198, 40, 40)', 'rgb(152, 163, 159)', 'rgb(21, 87, 84)', 'rgb(122, 69, 16)'];
 export async function assertPalette(page, view, assert, scope = 'main', allowed = viewInks) {
   const {palette} = await readQuality(page, scope);
   const stray = Object.entries(palette).filter(([ink]) => !allowed.includes(ink));

@@ -203,4 +203,4 @@
 .hhr-checklist-dialog .hhr-checklist-confirm p{flex:1 1 14rem;margin:0;color:#212121;font:400 13px/1.45 system-ui}
 .hhr-checklist-dialog .hhr-checklist-confirm button{min-height:28px;padding:0 12px;border-color:transparent;background:transparent;color:#4a4a4a;font-size:12px}
 .hhr-checklist-dialog .hhr-checklist-confirm button.is-confirm{border-color:#c4d8d1;color:#285f59}
-.hhr-checklist-dialog .hhr-checklist-confirm button:hover{background:#edf5f2}
+.hhr-checklist-dialog .hhr-checklist-confirm button:hover{background:var(--hhr-ficha-action-hover, #e8f2ef)}

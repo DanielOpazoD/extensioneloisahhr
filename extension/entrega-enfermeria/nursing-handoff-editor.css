@@ -84,5 +84,5 @@ footer { margin-block-start: 10px; padding-block-start: 9px; border-block-start:
 
 .hhr-handoff-row main[data-loading]::before {
   content:''; display:block; height:36px; border-radius:5px;
-  background:linear-gradient(90deg,#edf4f1 60%,#f5f9f7 60%);
+  background:linear-gradient(90deg,var(--hhr-ficha-table-band, #edf3f0) 60%,#f5f9f7 60%);
 }
