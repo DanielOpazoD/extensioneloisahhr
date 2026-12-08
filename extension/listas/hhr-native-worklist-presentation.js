@@ -78,7 +78,7 @@
         display:none;
       }
       table[${marked}] > tbody > tr:is(:hover,:focus-within) > :is(td,th) { background-color:#e7f4f1 !important; }
-      table[${marked}] tr[data-hhr-returned-row] > :first-child { box-shadow:inset 3px 0 #247c73; }
+      table[${marked}] tr[data-hhr-returned-row] > :first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
       .hhr-location-service,.hhr-location-bed { display:block; }
       .hhr-location-service { font-weight:400; color:#526561; }
       .hhr-location-bed { font-weight:750; color:#183a34; }
@@ -178,7 +178,7 @@
         font:inherit; font-size:.94em; font-variant-numeric:tabular-nums; cursor:copy;
       }
       button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:#116962; text-decoration:underline; text-underline-offset:2px; }
-      button[data-hhr-copy-run]:focus-visible { outline:2px solid #247c73; outline-offset:2px; }
+      button[data-hhr-copy-run]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
       [data-hhr-patient-novelty] {
         display:inline-grid; place-items:center; flex:none; width:17px; height:17px;
         border-radius:50%; color:#775119; background:#fff0d8;
@@ -276,7 +276,7 @@
       [data-hhr-worklist-filterbar] #long-button svg + svg { width:10px; height:10px; }
       [data-hhr-worklist-filterbar] #long-button:hover { background:#e5f1ed; }
       [data-hhr-worklist-rail] [role="tab"]:focus-visible,
-      [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid #247c73; outline-offset:2px; }
+      [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
       @media(max-width:740px) {
         [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex-basis:100%; }
         [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] { margin-inline-end:0; }

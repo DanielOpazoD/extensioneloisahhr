@@ -219,4 +219,4 @@
 }
 .hhr-favorite-links img { display:block; width:20px; height:20px; object-fit:contain; }
 .hhr-favorite-links a:is(:hover,:focus-visible) { background:#e6f3ef; border-color:#9ec9bd; }
-.hhr-favorite-links a:focus-visible { outline:2px solid #247c73; outline-offset:-2px; }
+.hhr-favorite-links a:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px; }

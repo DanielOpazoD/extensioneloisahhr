@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.415
+## 0.48.416
 
 - **La barra de Centro HHR habla el idioma de la ficha** (`centro/hhr-ui-styles.js`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-chrome.css`, `DEC-124`), primera fase de la regla 38 de `docs/estilo-ficha.md`:
   - **Cada color por su papel**: la barra de operaciones, su menú de exámenes, el menú de cuenta, la confirmación de cierre de sesión y su ayuda leen los tokens de la ficha (tinta, tinta suave, gris, acción, hover, banda, línea, foco, bandera, atención, alarma). Donde los tokens no están en alcance (**«Eloísa original»**, una página sin ficha), el respaldo de cada `var()` es el valor del token, así que la barra se ve igual.
@@ -9,6 +9,17 @@
   - **Una sola ayuda**: el globo de la barra es el de Eloísa en la ficha. Sus dos colores son ahora los tokens `--hhr-ficha-tip` y `--hhr-ficha-tip-ink`, que también lee `hhr-ficha-chrome.css`.
   - **El resto de Centro HHR, por papel**: los nombres `--hhr-*` que aún leen las otras hojas de Centro (verde, ámbar, rojo, la sombra flotante) valen ya un papel de la ficha. Por eso los avisos, la leyenda de velocidad y las tarjetas de Conexiones toman los mismos tonos.
   - **Captura nueva** `scripts/capture-center.mjs` (CI, `capture-diff` y `npm run verify`): la barra a 1440 y 400 px, en el encabezado de Eloísa y flotante, con sus menús, la confirmación y la ayuda. Mide la escala y las tintas, y compara el dibujo con y sin los tokens en alcance.
+
+## 0.48.415
+
+- **Una sola paleta: los tonos casi iguales escritos a mano leen su token** (`DEC-121`, 13 hojas de `ficha/`, `listas/`, `entrega-enfermeria/` y `clinico/`):
+  - **Fondo al pasar el puntero** (`#edf4f1`, `#edf5f2`) → `--hhr-ficha-action-hover` en lecturas, «Ver evoluciones», lista de verificación, barra verde y cambio de paciente. La banda en reposo de «Ver evoluciones» y la silueta de carga de Entrega de turno → `--hhr-ficha-table-band`.
+  - **Silueta de las listas de trabajo** (`#e6eeec`) → `--hhr-ficha-line-soft`, el mismo gris de la silueta de la ficha.
+  - **Realce cálido** (`#fff4e0` sobre `#704200`) → `--hhr-ficha-attention-band` y `--hhr-ficha-attention-ink` en antimicrobiano ≥ 7 d, dispositivos, «vence hoy», paciente sin validar, insignia de la barra verde y cambio de paciente. El contraste queda en 6,8:1.
+  - **Contorno de foco** `#247c73` → `--hhr-ficha-focus`, como los otros 64 de la extensión. **Acento lateral** del menú activo y de la fila devuelta → `--hhr-ficha-accent` (actualiza el literal de `DEC-119`).
+  - Los respaldos de `var()` de esos tokens son ahora el valor del token (dos de foco y dos de línea suave estaban desfasados).
+  - El degradado de la barra verde (`#0f7b6e` → `#12887b`) no cambia: es el de Eloísa y la carga debe calzar con él (`DEC-094`).
+  - Ningún cambio supera ΔE 6,7, y la mayoría queda bajo 2,5: a simple vista la ficha se ve igual. `paletteTokens.test.js` impide que vuelvan los tonos retirados.
 
 ## 0.48.414
 

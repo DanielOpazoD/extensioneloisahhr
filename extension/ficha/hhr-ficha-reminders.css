@@ -44,16 +44,16 @@
       background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
     }
     .hhr-reminder-list { margin:0; padding:0; list-style:none; }
-    .hhr-reminder-shift { margin-block-start:10px; padding-block-start:4px; border-block-start:1px solid var(--hhr-ficha-line-soft, #e8eeec); }
+    .hhr-reminder-shift { margin-block-start:10px; padding-block-start:4px; border-block-start:1px solid var(--hhr-ficha-line-soft, #e1e9e6); }
     li {
       display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0;
-      border-block-end:1px solid var(--hhr-ficha-line-soft, #e8eeec);
+      border-block-end:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
     }
     .hhr-reminder-copy { min-inline-size:0; overflow-wrap:anywhere; }
     .hhr-reminder-row-actions { display:flex; flex:none; flex-wrap:wrap; gap:6px; }
     .hhr-reminder-due {
       display:inline-block; margin-inline-start:4px; padding:1px 6px; border-radius:4px;
-      background:var(--hhr-ficha-attention-band, #fff4e0); color:var(--hhr-ficha-attention-ink, #704200);
+      background:var(--hhr-ficha-attention-band, #fbeedd); color:var(--hhr-ficha-attention-ink, #7a4510);
       font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, .6875rem)/1.2 var(--hhr-ficha-sans, system-ui, sans-serif);
     }
     .hhr-reminder-empty { color:var(--hhr-ficha-muted, #666666); font-size:var(--hhr-ficha-text-meta, .75rem); border-block-end:0; }
