@@ -30,7 +30,7 @@ html body :is(.hhr-worklist-loading, .hhr-care-loading) table tfoot {
   width: 70%;
   height: 8px;
   border-radius: 4px;
-  background: #e6eeec;
+  background: var(--hhr-ficha-line-soft, #e1e9e6);
 }
 
 .hhr-worklist-placeholder[data-hhr-placeholder-col="location"],
@@ -51,7 +51,7 @@ html body :is(.hhr-worklist-loading, .hhr-care-loading) table tfoot {
 @media (prefers-reduced-motion: no-preference) {
   .hhr-worklist-placeholder,
   .hhr-care-placeholder {
-    background: linear-gradient(100deg, #e6eeec 38%, #f1f6f4 50%, #e6eeec 62%) 100% 0 / 260% 100%;
+    background: linear-gradient(100deg, var(--hhr-ficha-line-soft, #e1e9e6) 38%, #f1f6f4 50%, var(--hhr-ficha-line-soft, #e1e9e6) 62%) 100% 0 / 260% 100%;
     animation: hhr-worklist-shimmer 1.6s ease-in-out infinite;
   }
 }

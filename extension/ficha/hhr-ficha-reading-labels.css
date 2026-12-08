@@ -215,7 +215,7 @@
       button:enabled { background-color:transparent; color:var(--hhr-ficha-tool); }
       button:enabled:hover { color:var(--hhr-ficha-action); }
       button > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
-      button:enabled:is(:hover,:focus-visible) { background-color:#edf4f1; }
+      button:enabled:is(:hover,:focus-visible) { background-color:var(--hhr-ficha-action-hover); }
       button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
   }
@@ -460,7 +460,8 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
       }
       &[data-hhr-device-age="prolonged"]::after {
-        border:1px solid color-mix(in srgb, #704200 28%, transparent); background:#fff4e0; color:#704200;
+        border:1px solid color-mix(in srgb, var(--hhr-ficha-attention-ink) 28%, transparent);
+        background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
       }
     }
     [data-hhr-device-expiry] {
@@ -471,8 +472,8 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans);
       }
       &[data-hhr-device-expiry="due"]::after {
-        content:'vence hoy' / ''; border:1px solid color-mix(in srgb, #704200 28%, transparent);
-        background:#fff4e0; color:#704200;
+        content:'vence hoy' / ''; border:1px solid color-mix(in srgb, var(--hhr-ficha-attention-ink) 28%, transparent);
+        background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
       }
       &[data-hhr-device-expiry="overdue"]::after {
         content:'vencido' / ''; border:1px solid color-mix(in srgb, var(--hhr-ficha-alarm) 28%, transparent);
