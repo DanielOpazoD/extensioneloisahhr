@@ -1,5 +1,24 @@
 # Cambios
 
+## 0.48.419
+
+- **La ventana de Centro HHR habla el idioma de la ficha** (`centro/hhr-center-styles.js`, `centro/hhr-ui-styles.js`, `DEC-125`), segunda fase de la regla 38 de `docs/estilo-ficha.md`:
+  - **Cada color por su papel**: el encabezado, el menú lateral, la barra del paciente, el selector del censo, Recetas, Hospitalizados, las tablas, los botones y los avisos de la ventana leen los tokens de la ficha (`HhrUiStyles.roles`). El respaldo de cada `var()` es el valor del token, así que la ventana se ve igual donde los tokens no están en alcance. Se agregan dos papeles, la línea de botón y la banda de completado, sin crear tokens.
+  - **Cambios casi invisibles**: 191 colores pasan a un papel y ninguno se mueve más de ΔE 6,7. 155 quedan iguales (ΔE ≤ 0,5); de los otros 36, 28 se mueven menos de 4. Lo más visible: la nota de sincronización de Recetas, el aviso de la tabla y la etiqueta «Distinto al episodio abierto» usan la banda de atención de la ficha.
+  - **Una escala**: ya no hay textos de 10, 10,5, 11,5, 12,5, 13,5 ni 15,5 px, ni pesos 500, 550, 650 o 700. Todo texto mide 11, 12, 13 o 15 px, con peso 400 o 600. El texto secundario de 10 a 11 px pasa a 11 px, para que las filas del censo no se aprieten a 400 px. El × de la ventana de aviso conserva sus 20 px porque es un ícono.
+  - **Un ritmo**: pasar el puntero y enfocar cambian en `--hhr-motion-fast` con la curva única (`DEC-123`); antes eran 120 o 150 ms con `ease`. Con `prefers-reduced-motion` ya no se animan.
+  - **Avisos de página con un solo dueño**: la ventana deja de llevar una copia, que no se usaba, de los estilos de los avisos. Los sigue dibujando `centro/hhr-center-primitives.js`.
+  - **Quedan 23 tonos escritos a mano**, cada uno con su razón en `DEC-125`:
+    - 5 no tienen papel en la ficha: el botón principal presionado, las barras de desplazamiento, el velo y una sombra.
+    - 4 están cerca de un papel con otro sentido: `tool` es color de ícono y `action` es para lo que se puede pulsar.
+    - 14 están a más de ΔE 7 de todo papel.
+    - El dueño decide si los grises pasan a `muted`: 4 de ellos no llegan a 4,5:1.
+  - **Captura de la ventana** en `scripts/capture-center.mjs`: Inicio, Recetas, Hospitalizados, el selector del censo y una tabla, a 1440 y 400 px, con pacientes sintéticos. Mide la escala y compara el dibujo con y sin los tokens en alcance.
+  - **Comprobaciones**:
+    - `centerFichaRoles.test.js` fija los respaldos, la lista de tonos a mano y la escala.
+    - `motionTokens.test.js` ahora recorre la ventana.
+    - `check:style` en `hhr-center-styles.js`: de 228 a 23 colores y de 64 a 1 tamaño en px.
+
 ## 0.48.418
 
 - **La barra de Centro HHR habla el idioma de la ficha** (`centro/hhr-ui-styles.js`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-chrome.css`, `DEC-124`), primera fase de la regla 38 de `docs/estilo-ficha.md`:

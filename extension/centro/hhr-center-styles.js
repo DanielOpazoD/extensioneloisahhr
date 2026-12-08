@@ -5,7 +5,6 @@
 (function (root) {
   'use strict';
   if (root.HhrCenterStyles) return;
-  const NOTICE_STYLE_ID = 'hhr-clinical-page-notice-styles';
   const CENTER_STYLE_ID = 'hhr-prescription-print-styles';
   const installStyle = (document, id, css) => {
     if (document.getElementById(id)) return;
@@ -14,61 +13,47 @@
     style.textContent = css;
     (document.head || document.documentElement).appendChild(style);
   };
-  const noticeCss = `
-      #hhr-clinical-page-notices {
-        position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; display: grid; gap: 8px; width: min(390px,calc(100vw - 36px));
-        font-family: var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
+  // The window draws in the roles of the ficha, as the bar does (docs/estilo-ficha.md, rule 38; DEC-124, DEC-125):
+  // HhrUiStyles.roles names each one with its token and, as fallback, the token's own value, because Centro HHR also
+  // opens where the tokens are not in scope. centro/hhr-ui-styles.js is loaded before the window's sheet is written.
+  // The page notices have one owner, centro/hhr-center-primitives.js, which needs no bundle.
+  const rolesOf = () => {
+    const roles = root.HhrUiStyles?.roles;
+    if (!roles) throw new Error('No se pudieron cargar los estilos del Centro HHR.');
+    return roles;
+  };
+  // A tint of a role over what lies under it: the band of an error, the ring of a field, a veil over a card.
+  const tint = (role, share) => `color-mix(in srgb, ${role} ${share}%, transparent)`;
+  // What answers the hand (hover, focus, press) changes in the fast step and the one curve of the ficha (DEC-123),
+  // only for whoever has not asked for less motion. Written out, so the test of one rhythm reads it.
+  const motionCss = `
+      @media (prefers-reduced-motion: no-preference) {
+        #hhr-prescription-print-modal :is(.hhr-rx-close, .hhr-rx-option-card, .hhr-rx-mini-action, .hhr-rx-action, .hhr-home-card,
+          .hhr-home-card-icon, .hhr-center-nav-button, .hhr-center-action) {
+          transition: background-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1)),
+            border-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1)),
+            color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
+        }
       }
-      #hhr-clinical-page-notices .hhr-page-notice {
-        padding: 10px 12px; border: 1px solid #dce5e2; border-left: 3px solid #31877c; border-radius: 8px; background: #fff; color: #212121;
-        box-shadow: 0 12px 36px rgba(17,38,34,.18); font-size: 13px; line-height: 1.4;
-      }
-      #hhr-clinical-page-notices .hhr-page-notice.is-error { border-left-color: #c62828; background: #fff; }
-      #hhr-clinical-page-notices .hhr-page-notice strong { display: block; margin-bottom: 3px; color: #212121; font-size: 13px; font-weight: 600; }
-      #hhr-clinical-page-notices .hhr-page-notice > span { white-space: pre-line; color: #4a4a4a; }
-      #hhr-clinical-page-notices .hhr-page-notice-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
-      #hhr-clinical-page-notices button {
-        min-height: 30px; padding: 0 12px; border: 1px solid #c4d8d1; border-radius: 6px; background: transparent; color: #285f59; cursor: pointer;
-        font: inherit; font-size: 12px; font-weight: 600;
-      }
-      #hhr-clinical-page-notices button:hover { background: #e8f2ef; }
-      #hhr-clinical-page-notices button.is-primary { border-color: #285f59; background: #285f59; color: #fff; }
-      /* A confirmation asks once, quietly, as Eloísa's own confirmations read in the compact view: a question,
-         its sentence, the way back in words only and the action with a line around its words. */
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] {
-        padding: 16px 18px 14px; border: 1px solid #dce5e2; border-radius: 8px; box-shadow: 0 12px 36px rgba(17,38,34,.18);
-      }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] strong { margin-bottom: 6px; color: #212121; font-size: 15px; font-weight: 600; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] > span { color: #4a4a4a; font-size: 13px; line-height: 1.5; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] .hhr-page-notice-actions { gap: 8px; margin-top: 14px; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button {
-        min-height: 30px; padding: 0 12px; border-color: transparent; border-radius: 6px; background: transparent; color: #4a4a4a; font-size: 12px;
-      }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button.is-primary { border-color: #c4d8d1; background: transparent; color: #285f59; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:hover { background: #e8f2ef; }
-      #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
   `;
 
-  const centerCss = ui => `
+  const centerCss = (ui, r) => `
       #hhr-prescription-print-button, #hhr-indications-print-button {
-        appearance: none; background: transparent; border: 0; border-radius: 50%; color: #777;
+        appearance: none; background: transparent; border: 0; border-radius: 50%; color: ${r.muted};
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
         width: 38px; height: 38px; margin-left: 6px; padding: 7px; vertical-align: middle;
       }
-      #hhr-prescription-print-button:hover, #hhr-indications-print-button:hover { background: rgba(0,0,0,.06); color: #555; }
+      #hhr-prescription-print-button:hover, #hhr-indications-print-button:hover { background: ${r.actionHover}; color: ${r.inkSoft}; }
       #hhr-prescription-print-button:focus-visible, #hhr-indications-print-button:focus-visible {
-        outline: 3px solid rgba(20,151,139,.32); outline-offset: 1px;
+        outline: 3px solid ${tint(r.focus, 32)}; outline-offset: 1px;
       }
       #hhr-prescription-print-button svg, #hhr-indications-print-button svg { width: 25px; height: 25px; fill: currentColor; }
       ${ui.tokenRule('#hhr-prescription-print-modal')}
       #hhr-prescription-print-modal {
-        --hhr-teal-500: #285f59; --hhr-teal-600: #31877c; --hhr-teal-700: #1f4d48;
-        --hhr-teal-ink: #285f59; --hhr-teal-050: #e8f2ef;
-        --hhr-ink-900: #212121; --hhr-ink-700: #4a4a4a; --hhr-ink-500: #666;
-        --hhr-line-200: #dce5e2; --hhr-radius: 8px; --hhr-radius-sm: 6px;
-        --hhr-focus-ring: 0 0 0 2px #086b63;
+        /* The filled action under the pointer, darker than the action: the ficha too writes it by hand (its signature). */
+        --hhr-teal-700: #1f4d48;
         position: fixed; inset: 0; z-index: 2147483646;
-        font-family: var(--hhr-ficha-sans, var(--hhr-font));
+        font-family: ${r.sans};
       }
       #hhr-prescription-print-modal [hidden] { display: none !important; }
       #hhr-prescription-print-modal ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -77,194 +62,196 @@
         background: #c8d4d1; border: 3px solid transparent; background-clip: content-box; border-radius: 999px;
       }
       #hhr-prescription-print-modal ::-webkit-scrollbar-thumb:hover { background-color: #a9bab5; }
+      /* The veil of the page under the window, in the tint of the ficha's shadows. */
       #hhr-prescription-print-modal .hhr-rx-backdrop {
-        position: absolute; inset: 0; background: rgba(17,38,34,.32);
+        position: absolute; inset: 0; background: rgba(17,38,34,.32); backdrop-filter: none; -webkit-backdrop-filter: none;
       }
       #hhr-prescription-print-modal .hhr-rx-dialog {
         position: relative; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 20px);
-        margin: max(10px, 2vh) auto; background: #fff; border: 1px solid #dce5e2; border-radius: 8px; overflow: hidden;
-        box-shadow: 0 12px 36px rgba(17,38,34,.18);
-        color: #212121; display: flex; flex-direction: column;
+        margin: max(10px, 2vh) auto; background: ${r.surface}; border: 1px solid ${r.line}; border-radius: 8px; overflow: hidden;
+        box-shadow: ${r.floatingShadow};
+        color: ${r.ink}; display: flex; flex-direction: column;
       }
-      #hhr-prescription-print-modal .hhr-rx-header { padding: 10px 16px 8px; border-bottom: 1px solid #e1e9e6; background: #fff; }
+      #hhr-prescription-print-modal .hhr-rx-header { padding: 10px 16px 8px; border-bottom: 1px solid ${r.lineSoft}; background: ${r.surface}; }
       #hhr-prescription-print-modal .hhr-rx-title {
-        margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: #212121;
+        margin: 0; font-size: ${r.textTitle}; font-weight: ${r.strong}; line-height: 1.3; letter-spacing: 0; color: ${r.ink};
       }
-      #hhr-prescription-print-modal .hhr-rx-subtitle { margin: 2px 0 0; color: #666; font-size: 12px; line-height: 1.35; }
+      #hhr-prescription-print-modal .hhr-rx-subtitle { margin: 2px 0 0; color: ${r.inkSoft}; font-size: ${r.textMeta}; line-height: 1.35; }
+      /* 20px sizes the × glyph of the feedback window (centro/hhr-center-primitives.js): an icon, not text. */
       #hhr-prescription-print-modal .hhr-rx-close {
         position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; padding: 0; border: 0;
         display: inline-flex; align-items: center; justify-content: center;
-        border-radius: 6px; background: transparent; color: #4a4a4a; cursor: pointer; font-size: 20px; line-height: 1;
-        transition: background-color .15s ease, color .15s ease;
+        border-radius: 6px; background: transparent; color: ${r.inkSoft}; cursor: pointer; font-size: 20px; line-height: 1;
       }
       #hhr-prescription-print-modal .hhr-rx-close svg {
         width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9;
         stroke-linecap: round; stroke-linejoin: round;
       }
-      #hhr-prescription-print-modal .hhr-rx-close:hover { background: #e8f2ef; color: #285f59; }
-      #hhr-prescription-print-modal .hhr-rx-close:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
+      #hhr-prescription-print-modal .hhr-rx-close:hover { background: ${r.actionHover}; color: ${r.action}; }
+      #hhr-prescription-print-modal .hhr-rx-close:focus-visible { outline: 2px solid ${r.focus}; outline-offset: 1px; }
       #hhr-prescription-print-modal .hhr-rx-tabs {
-        display: flex; gap: 2px; margin-top: 8px; padding: 2px; background: #f2f6f4;
-        border: 1px solid #e1e9e6; border-radius: 6px;
+        display: flex; gap: 2px; margin-top: 8px; padding: 2px; background: ${r.band};
+        border: 1px solid ${r.lineSoft}; border-radius: 6px;
       }
       #hhr-prescription-print-modal .hhr-rx-tab {
         flex: 1; min-height: 26px; padding: 0 11px; border: 0; border-radius: 5px; background: transparent;
-        color: #4a4a4a; cursor: pointer; font: inherit; font-size: 12px; font-weight: 500;
+        color: ${r.inkSoft}; cursor: pointer; font: inherit; font-size: ${r.textMeta}; font-weight: 400;
       }
-      #hhr-prescription-print-modal .hhr-rx-tab[aria-selected="true"] {
-        background: #fff; color: #285f59; font-weight: 600; box-shadow: 0 1px 2px rgba(17,38,34,.08);
-      }
+      #hhr-prescription-print-modal .hhr-rx-tab[aria-selected="true"] { background: ${r.surface}; color: ${r.action}; font-weight: ${r.strong}; }
       #hhr-prescription-print-modal .hhr-rx-tab:disabled { cursor: not-allowed; opacity: .42; }
       #hhr-prescription-print-modal .hhr-rx-tab:focus-visible { outline: none; box-shadow: var(--hhr-focus-ring); }
-      #hhr-prescription-print-modal .hhr-rx-tab-minor { flex: 0 0 auto; padding: 0 11px; color: #7b8785; font-size: 11.5px; font-weight: 500; }
-      #hhr-prescription-print-modal .hhr-rx-tab-minor[aria-selected="true"] { color: var(--hhr-teal-ink); font-weight: 650; }
+      #hhr-prescription-print-modal .hhr-rx-tab-minor {
+        flex: 0 0 auto; padding: 0 11px; color: #7b8785; font-size: ${r.textMeta}; font-weight: 400;
+      }
+      #hhr-prescription-print-modal .hhr-rx-tab-minor[aria-selected="true"] { color: ${r.action}; font-weight: ${r.strong}; }
       #hhr-prescription-print-modal .hhr-rx-dialog-compact { width: min(480px, calc(100vw - 24px)); }
       #hhr-prescription-print-modal .hhr-rx-body { padding: 8px 16px 12px; overflow: auto; min-height: 120px; }
-      #hhr-prescription-print-modal .hhr-rx-status { color: var(--hhr-ink-500); font-size: 12.5px; padding: 16px 0; text-align: center; }
+      #hhr-prescription-print-modal .hhr-rx-status { color: ${r.muted}; font-size: ${r.textBody}; padding: 16px 0; text-align: center; }
       #hhr-prescription-print-modal .hhr-rx-print-feedback {
-        margin: 0 0 10px; padding: 9px 12px; border: 0; border-left: 3px solid var(--hhr-green-600);
-        border-radius: 6px; background: #ecf8f3; color: #1d6a52; font-size: 12.5px; line-height: 1.45; text-align: left;
+        margin: 0 0 10px; padding: 9px 12px; border: 0; border-left: 3px solid ${r.accent}; border-radius: 6px;
+        background: ${r.completeBand}; color: ${r.completeInk}; font-size: ${r.textBody}; line-height: 1.45; text-align: left;
       }
       #hhr-prescription-print-modal .hhr-rx-error {
-        margin: 0 0 10px; padding: 10px 12px; border: 0; border-left: 3px solid var(--hhr-red-600);
-        border-radius: 6px; background: #fdf1f0; color: var(--hhr-red-ink); font-size: 12.5px; line-height: 1.45;
+        margin: 0 0 10px; padding: 10px 12px; border: 0; border-left: 3px solid ${r.alarm}; border-radius: 6px;
+        background: color-mix(in srgb, ${r.alarm} 7%, ${r.surface}); color: ${r.alarm}; font-size: ${r.textBody}; line-height: 1.45;
       }
       #hhr-prescription-print-modal .hhr-rx-patient-context {
         display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px;
-        padding: 8px 11px; border: 1px solid #dce5e2; border-radius: 8px; background: #f7f9f8;
+        padding: 8px 11px; border: 1px solid ${r.line}; border-radius: 8px; background: ${r.rail};
       }
-      #hhr-prescription-print-modal .hhr-rx-patient-context strong { color: var(--hhr-ink-900); font-size: 13px; font-weight: 650; }
-      #hhr-prescription-print-modal .hhr-rx-patient-context span { color: var(--hhr-ink-500); font-size: 11.5px; line-height: 1.3; }
+      #hhr-prescription-print-modal .hhr-rx-patient-context strong { color: ${r.ink}; font-size: ${r.textBody}; font-weight: ${r.strong}; }
+      #hhr-prescription-print-modal .hhr-rx-patient-context span { color: ${r.muted}; font-size: ${r.textMeta}; line-height: 1.3; }
       #hhr-prescription-print-modal .hhr-rx-sync-note {
-        margin: 0 0 7px; padding: 6px 10px; border-left: 3px solid var(--hhr-amber-600); border-radius: 6px;
-        background: #fff8e8; color: #6f5716; font-size: 11.5px; line-height: 1.35;
+        margin: 0 0 7px; padding: 6px 10px; border-left: 3px solid ${r.flag}; border-radius: 6px;
+        background: ${r.attentionBand}; color: #6f5716; font-size: ${r.textMeta}; line-height: 1.35;
       }
       /* Rows with a fine line, not a card each (owner, 29-11-2026): a long list reads lighter. */
       #hhr-prescription-print-modal .hhr-rx-list { display: grid; gap: 0; }
       #hhr-prescription-print-modal .hhr-rx-option-card {
-        border: 0; border-bottom: 1px solid #edf1f0; border-radius: 8px; padding: 9px 10px; background: transparent;
-        transition: background-color .15s ease;
+        border: 0; border-bottom: 1px solid ${r.lineSoft}; border-radius: 8px; padding: 9px 10px; background: transparent;
       }
       #hhr-prescription-print-modal .hhr-rx-option { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; cursor: pointer; }
-      #hhr-prescription-print-modal .hhr-rx-option-card:hover { background: #f5faf8; }
-      #hhr-prescription-print-modal .hhr-rx-option-card.is-checked { background: #eaf6f2; }
+      #hhr-prescription-print-modal .hhr-rx-option-card:hover { background: ${r.band}; }
+      #hhr-prescription-print-modal .hhr-rx-option-card.is-checked { background: ${r.actionHover}; }
       #hhr-prescription-print-modal .hhr-rx-option-card.is-disabled { cursor: not-allowed; opacity: .62; background: transparent; }
       #hhr-prescription-print-modal input[type="radio"], #hhr-prescription-print-modal input[type="checkbox"] {
-        width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--hhr-teal-500);
+        width: 16px; height: 16px; margin: 1px 0 0; accent-color: ${r.action};
       }
       #hhr-prescription-print-modal .hhr-rx-format-title {
-        margin: 12px 0 5px; font-size: 12px; font-weight: 600; color: #5d6b68;
+        margin: 12px 0 5px; font-size: ${r.textMeta}; font-weight: ${r.strong}; color: #5d6b68;
       }
       #hhr-prescription-print-modal .hhr-rx-list > .hhr-rx-format-title { margin: 5px 0 0; }
       #hhr-prescription-print-modal .hhr-rx-formats {
         display: inline-grid; grid-auto-flow: column; gap: 2px; padding: 2px; border-radius: 6px;
-        background: #f2f6f4; box-shadow: inset 0 0 0 1px #e1e9e6; justify-self: start;
+        background: ${r.band}; box-shadow: inset 0 0 0 1px ${r.lineSoft}; justify-self: start;
       }
       #hhr-prescription-print-modal .hhr-rx-format-option {
         position: relative; display: grid; grid-template-columns: 1fr; align-items: center; cursor: pointer;
-        border: 0; border-radius: 5px; padding: 4px 12px; background: transparent; color: #4a4a4a;
-        font-size: 12px; font-weight: 500;
+        border: 0; border-radius: 5px; padding: 4px 12px; background: transparent; color: ${r.inkSoft};
+        font-size: ${r.textMeta}; font-weight: 400;
       }
       /* The radio stays for the keyboard and a screen reader; the switch shows which one is on. */
       #hhr-prescription-print-modal .hhr-rx-format-option input {
         position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
       }
       #hhr-prescription-print-modal .hhr-rx-format-option:focus-within { box-shadow: var(--hhr-focus-ring); }
-      #hhr-prescription-print-modal .hhr-rx-format-option:hover { color: var(--hhr-teal-ink); }
+      #hhr-prescription-print-modal .hhr-rx-format-option:hover { color: ${r.action}; }
       #hhr-prescription-print-modal .hhr-rx-format-option.is-checked {
-        background: #fff; color: var(--hhr-teal-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(17,38,34,.08);
+        background: ${r.surface}; color: ${r.action}; font-weight: ${r.strong}; box-shadow: 0 1px 2px rgba(17,38,34,.08);
       }
-      #hhr-prescription-print-modal .hhr-rx-date { display: block; font-size: 13px; font-weight: 550; line-height: 1.25; color: var(--hhr-ink-900); }
-      #hhr-prescription-print-modal .hhr-rx-meta { display: block; margin-top: 2px; color: var(--hhr-ink-500); font-size: 11.5px; line-height: 1.3; }
+      #hhr-prescription-print-modal .hhr-rx-date {
+        display: block; font-size: ${r.textBody}; font-weight: ${r.strong}; line-height: 1.25; color: ${r.ink};
+      }
+      #hhr-prescription-print-modal .hhr-rx-meta { display: block; margin-top: 2px; color: ${r.muted}; font-size: ${r.textMeta}; line-height: 1.3; }
       #hhr-prescription-print-modal .hhr-rx-medication-preview {
-        margin: 5px 0 0 26px; color: #3f5e59; font-size: 11px;
+        margin: 5px 0 0 26px; color: #3f5e59; font-size: ${r.textTag};
       }
       #hhr-prescription-print-modal .hhr-rx-medication-preview summary {
-        width: fit-content; cursor: pointer; color: var(--hhr-teal-ink); font-weight: 650;
+        width: fit-content; cursor: pointer; color: ${r.action}; font-weight: ${r.strong};
       }
       #hhr-prescription-print-modal .hhr-rx-medication-preview ul {
-        display: grid; gap: 3px; margin: 5px 0 0; padding: 6px 8px 6px 24px; border-radius: 6px; background: rgba(255,255,255,.72);
+        display: grid; gap: 3px; margin: 5px 0 0; padding: 6px 8px 6px 24px; border-radius: 6px; background: ${tint(r.surface, 72)};
         line-height: 1.35;
       }
       #hhr-prescription-print-modal .hhr-rx-bulk-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
       #hhr-prescription-print-modal .hhr-rx-search {
-        flex: 1; min-width: 0; height: 32px; border: 1px solid #c4d8d1; border-radius: 6px; padding: 0 10px;
-        color: #212121; background: #fff; font: inherit; font-size: 13px;
+        flex: 1; min-width: 0; height: 32px; border: 1px solid ${r.buttonLine}; border-radius: 6px; padding: 0 10px;
+        color: ${r.ink}; background: ${r.surface}; font: inherit; font-size: ${r.textBody};
       }
-      #hhr-prescription-print-modal .hhr-rx-search:focus { border-color: #285f59; outline: 2px solid rgba(8,107,99,.22); }
+      #hhr-prescription-print-modal .hhr-rx-search:focus { border-color: ${r.action}; outline: 2px solid ${tint(r.focus, 22)}; }
       #hhr-prescription-print-modal .hhr-rx-filter {
-        flex: 0 0 auto; max-width: 190px; height: 32px; border: 1px solid #c4d8d1; border-radius: 6px;
-        padding: 0 8px; color: #212121; background: #fff; font: inherit; font-size: 12.5px; cursor: pointer;
+        flex: 0 0 auto; max-width: 190px; height: 32px; border: 1px solid ${r.buttonLine}; border-radius: 6px;
+        padding: 0 8px; color: ${r.ink}; background: ${r.surface}; font: inherit; font-size: ${r.textBody}; cursor: pointer;
       }
-      #hhr-prescription-print-modal .hhr-rx-filter:focus { border-color: #285f59; outline: 2px solid rgba(8,107,99,.22); }
+      #hhr-prescription-print-modal .hhr-rx-filter:focus { border-color: ${r.action}; outline: 2px solid ${tint(r.focus, 22)}; }
       #hhr-prescription-print-modal .hhr-rx-mini-action {
-        border: 0; border-radius: 7px; background: transparent; color: var(--hhr-teal-ink); cursor: pointer;
-        padding: 7px 8px; font: inherit; font-size: 12.5px; font-weight: 550; white-space: nowrap;
-        transition: background-color .15s ease;
+        border: 0; border-radius: 7px; background: transparent; color: ${r.action}; cursor: pointer;
+        padding: 7px 8px; font: inherit; font-size: ${r.textMeta}; font-weight: ${r.strong}; white-space: nowrap;
       }
-      #hhr-prescription-print-modal .hhr-rx-mini-action:hover { background: var(--hhr-teal-050); }
+      #hhr-prescription-print-modal .hhr-rx-mini-action:hover { background: ${r.actionHover}; }
       #hhr-prescription-print-modal .hhr-rx-mini-action:focus-visible { outline: none; box-shadow: var(--hhr-focus-ring); }
       #hhr-prescription-print-modal .hhr-rx-selection-summary {
-        display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 8px; color: #5d696d; font-size: 12px;
+        display: flex; justify-content: space-between; gap: 12px; margin: 2px 0 8px; color: ${r.muted}; font-size: ${r.textMeta};
       }
       #hhr-prescription-print-modal .hhr-rx-patient-list {
-        display: block; border: 1px solid #dce5e2; border-radius: 8px; background: #fff; overflow: hidden;
+        display: block; border: 1px solid ${r.line}; border-radius: 8px; background: ${r.surface}; overflow: hidden;
       }
       #hhr-prescription-print-modal .hhr-rx-patient {
         display: grid; grid-template-columns: 20px minmax(0,1fr) auto auto; gap: 10px; align-items: center;
-        border-bottom: 1px solid #e1e9e6; padding: 7px 12px; background: #fff; cursor: pointer;
+        border-bottom: 1px solid ${r.lineSoft}; padding: 7px 12px; background: ${r.surface}; cursor: pointer;
       }
       #hhr-prescription-print-modal .hhr-rx-patient:last-child { border-bottom: 0; }
-      #hhr-prescription-print-modal .hhr-rx-patient:hover { background: #f2f6f4; }
-      #hhr-prescription-print-modal .hhr-rx-patient.is-checked { background: #e8f2ef; box-shadow: inset 3px 0 0 #285f59; }
-      #hhr-prescription-print-modal .hhr-rx-patient.is-disabled { cursor: default; background: #fafbfb; opacity: .62; }
+      #hhr-prescription-print-modal .hhr-rx-patient:hover { background: ${r.band}; }
+      #hhr-prescription-print-modal .hhr-rx-patient.is-checked { background: ${r.actionHover}; box-shadow: inset 3px 0 0 ${r.action}; }
+      #hhr-prescription-print-modal .hhr-rx-patient.is-disabled { cursor: default; background: ${r.surface}; opacity: .62; }
       #hhr-prescription-print-modal .hhr-rx-patient.hhr-rx-patient-summary { grid-template-columns: minmax(0,1fr) auto; cursor: default; }
-      #hhr-prescription-print-modal .hhr-rx-patient.hhr-rx-patient-summary:hover { background: #fff; }
+      #hhr-prescription-print-modal .hhr-rx-patient.hhr-rx-patient-summary:hover { background: ${r.surface}; }
       #hhr-prescription-print-modal .hhr-rx-patient-selection { min-width: 0; cursor: pointer; }
       #hhr-prescription-print-modal .hhr-rx-open-patient {
-        border: 1px solid #c4d8d1; background: #f2f6f4; padding: 5px 9px; font-size: 11.5px;
+        border: 1px solid ${r.buttonLine}; background: ${r.band}; padding: 5px 9px; font-size: ${r.textMeta};
       }
       #hhr-prescription-print-modal .hhr-rx-patient-details { display: grid; gap: 1px; min-width: 0; }
       #hhr-prescription-print-modal .hhr-rx-patient-title {
         display: flex; align-items: baseline; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden;
-        font-size: 12.5px; font-weight: 600; color: #212121;
+        font-size: ${r.textBody}; font-weight: ${r.strong}; color: ${r.ink};
       }
       #hhr-prescription-print-modal .hhr-rx-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
       #hhr-prescription-print-modal .hhr-rx-bed {
-        flex: 0 0 auto; border-radius: 4px; padding: 1px 6px; color: #285f59; background: #e8f2ef;
-        font-size: 11px; font-weight: 600; letter-spacing: .01em;
+        flex: 0 0 auto; border-radius: 4px; padding: 1px 6px; color: ${r.action}; background: ${r.actionHover};
+        font-size: ${r.textTag}; font-weight: ${r.strong}; letter-spacing: .01em;
       }
-      #hhr-prescription-print-modal .hhr-rx-badge {
-        flex: 0 0 auto; border-radius: 999px; padding: 1px 7px; color: #117f75; background: #dff4f0; font-size: 10px; font-weight: 600;
+      /* A count or a tag in a row: the quiet tag of the ficha. */
+      #hhr-prescription-print-modal :is(.hhr-rx-badge, .hhr-rx-med-count) {
+        flex: 0 0 auto; border-radius: 4px; padding: 0 5px; background: ${r.band}; color: ${r.inkSoft};
+        font-size: ${r.textTag}; font-weight: ${r.strong}; line-height: 16px;
       }
       #hhr-prescription-print-modal .hhr-rx-patient-title .hhr-rx-meta {
         flex: 0 1 auto; margin: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400;
       }
       #hhr-prescription-print-modal .hhr-rx-prescribers {
-        display: block; min-width: 0; color: #5c6a68; font-size: 11px; line-height: 1.35;
+        display: block; min-width: 0; color: #5c6a68; font-size: ${r.textTag}; line-height: 1.35;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       #hhr-prescription-print-modal .hhr-rx-patient-stats { display: grid; justify-items: end; gap: 2px; white-space: nowrap; }
-      #hhr-prescription-print-modal .hhr-rx-med-count {
-        border-radius: 999px; padding: 2px 8px; color: #117f75; background: #dff4f0; font-size: 10.5px; font-weight: 700;
-      }
-      #hhr-prescription-print-modal .hhr-rx-stat-time { color: #7c8886; font-size: 10px; }
+      #hhr-prescription-print-modal .hhr-rx-stat-time { color: #7c8886; font-size: ${r.textTag}; }
       #hhr-prescription-print-modal .hhr-rx-footer {
-        padding: 10px 16px; border-top: 1px solid #e7ecea; display: flex;
-        justify-content: flex-end; gap: 9px; background: #fafcfb;
+        padding: 10px 16px; border-top: 1px solid ${r.lineSoft}; display: flex;
+        justify-content: flex-end; gap: 9px; background: ${r.surface};
       }
+      /* The way back in words only, and the action asked for filled. */
       #hhr-prescription-print-modal .hhr-rx-action {
-        border-radius: 8px; min-height: 38px; padding: 7px 16px; font: inherit; font-size: 13px;
-        font-weight: 550; cursor: pointer; border: 1px solid #ccd6d3; background: #fff; color: #3e4a48;
-        transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+        min-height: 30px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: ${r.inkSoft};
+        font: inherit; font-size: ${r.textMeta}; font-weight: ${r.strong}; cursor: pointer;
       }
-      #hhr-prescription-print-modal .hhr-rx-action:hover { border-color: #9fc9c3; color: var(--hhr-teal-ink); }
+      #hhr-prescription-print-modal .hhr-rx-action:hover { background: ${r.actionHover}; color: ${r.action}; }
       #hhr-prescription-print-modal .hhr-rx-action:focus-visible { outline: none; box-shadow: var(--hhr-focus-ring); }
-      #hhr-prescription-print-modal .hhr-rx-action-primary {
-        background: var(--hhr-teal-500); border-color: var(--hhr-teal-500); color: #fff; font-weight: 650;
+      #hhr-prescription-print-modal .hhr-rx-action-primary { border-color: ${r.action}; background: ${r.action}; color: ${r.surface}; }
+      #hhr-prescription-print-modal .hhr-rx-action-primary:hover {
+        border-color: var(--hhr-teal-700); background: var(--hhr-teal-700); color: ${r.surface};
       }
-      #hhr-prescription-print-modal .hhr-rx-action-primary:hover { background: #0f857a; border-color: #0f857a; color: #fff; }
-      #hhr-prescription-print-modal .hhr-rx-action:disabled { cursor: not-allowed; opacity: .55; }
+      #hhr-prescription-print-modal .hhr-rx-action:disabled {
+        border-color: ${r.lineSoft}; background: ${r.band}; color: ${r.disabled}; cursor: not-allowed; opacity: .55;
+      }
       #hhr-prescription-print-modal .hhr-center-dialog {
         width: min(1120px, calc(100vw - 28px)); height: min(740px, calc(100vh - 28px));
         max-height: calc(100vh - 28px); margin: 14px auto; border-radius: 8px;
@@ -275,192 +262,202 @@
       #hhr-prescription-print-modal .hhr-center-layout { display: flex; flex: 1; flex-direction: column; min-height: 0; }
       #hhr-prescription-print-modal .hhr-center-header {
         min-height: 52px; height: 52px; box-sizing: border-box; flex-shrink: 0; margin: 0; display: flex; align-items: center; gap: 10px; padding: 0 56px 0 16px;
-        border-bottom: 1px solid #e2e8e6; background: #fff;
+        border-bottom: 1px solid ${r.lineSoft}; background: ${r.surface};
       }
       #hhr-prescription-print-modal .hhr-center-header img { width: 24px; height: 22px; object-fit: contain; }
-      #hhr-prescription-print-modal .hhr-center-header strong { color: var(--hhr-ink-900); font-size: 15.5px; font-weight: 650; letter-spacing: -.01em; }
+      #hhr-prescription-print-modal .hhr-center-header strong {
+        color: ${r.ink}; font-size: ${r.textTitle}; font-weight: ${r.strong}; letter-spacing: -.01em;
+      }
       #hhr-prescription-print-modal .hhr-center-patientbar {
         position: relative; display: flex; align-items: center; gap: 8px 12px; min-height: 48px; box-sizing: border-box; flex-wrap: wrap;
-        padding: 10px 16px; border-bottom: 1px solid #e2e8e6; background: #f6faf9;
+        padding: 10px 16px; border-bottom: 1px solid ${r.lineSoft}; background: ${r.band};
       }
       #hhr-prescription-print-modal .hhr-patientbar-tag {
-        flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: #e8f2ef;
-        color: var(--hhr-teal-ink); font-size: 11px; font-weight: 600;
+        flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: ${r.actionHover};
+        color: ${r.action}; font-size: ${r.textTag}; font-weight: ${r.strong};
       }
       #hhr-prescription-print-modal .hhr-patientbar-name {
-        color: var(--hhr-ink-900); font-size: 12.5px; font-weight: 650; min-width: 0; overflow-wrap: anywhere;
+        color: ${r.ink}; font-size: ${r.textBody}; font-weight: ${r.strong}; min-width: 0; overflow-wrap: anywhere;
       }
       #hhr-prescription-print-modal .hhr-patientbar-meta {
-        flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #64716f; font-size: 11px;
+        flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #64716f; font-size: ${r.textTag};
       }
       #hhr-prescription-print-modal .hhr-patientbar-route {
-        flex: 0 1 auto; padding: 2px 8px; border-radius: 999px; background: #fff1d6;
-        color: var(--hhr-amber-ink); font-size: 10px; font-weight: 700;
+        flex: 0 1 auto; padding: 2px 8px; border-radius: 999px; background: ${r.attentionBand};
+        color: ${r.attentionInk}; font-size: ${r.textTag}; font-weight: ${r.strong};
       }
       #hhr-prescription-print-modal .hhr-census-anchor { position: relative; }
       #hhr-prescription-print-modal .hhr-census-trigger {
-        background: #fff; font-family: inherit; min-height: 26px;
+        background: ${r.surface}; font-family: inherit; min-height: 26px;
       }
       #hhr-prescription-print-modal .hhr-census-trigger[aria-pressed="true"] {
-        border-color: var(--hhr-teal-500); background: var(--hhr-teal-050); color: var(--hhr-teal-ink);
+        border-color: ${r.action}; background: ${r.actionHover}; color: ${r.action};
       }
       #hhr-prescription-print-modal .hhr-patientbar-picker {
         position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; box-sizing: border-box;
-        width: min(375px, calc(100cqw - 56px)); padding: 9px; border: 1px solid #dce5e2;
-        border-radius: 8px; background: #fff; box-shadow: 0 16px 40px rgba(7,27,49,.20);
+        width: min(375px, calc(100cqw - 56px)); padding: 9px; border: 1px solid ${r.line};
+        border-radius: 8px; background: ${r.surface}; box-shadow: ${r.floatingShadow};
       }
       #hhr-prescription-print-modal .hhr-patientbar-search { box-sizing: border-box; width: 100%; height: 34px; margin-bottom: 7px; }
       #hhr-prescription-print-modal .hhr-census-current { margin-top: 6px; }
-      #hhr-prescription-print-modal .hhr-patientbar-list { max-height: min(300px, 36dvh); overflow: auto; border: 1px solid #e8eeec; border-radius: 8px; }
+      #hhr-prescription-print-modal .hhr-patientbar-list {
+        max-height: min(300px, 36dvh); overflow: auto; border: 1px solid ${r.lineSoft}; border-radius: 8px;
+      }
       #hhr-prescription-print-modal .hhr-patientbar-option {
         display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; align-items: center;
-        width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid #eef2f1; background: #fff;
-        color: var(--hhr-ink-900); cursor: pointer; text-align: left; font: inherit;
+        width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid ${r.lineSoft}; background: ${r.surface};
+        color: ${r.ink}; cursor: pointer; text-align: left; font: inherit;
       }
       #hhr-prescription-print-modal .hhr-patientbar-option:last-child { border-bottom: 0; }
       #hhr-prescription-print-modal .hhr-patientbar-option .hhr-rx-bed { grid-row: 1 / span 2; align-self: center; }
-      #hhr-prescription-print-modal .hhr-patientbar-option:is(:hover,:focus-visible) { background: #f0f6f4; }
-      #hhr-prescription-print-modal .hhr-patientbar-option[aria-selected="true"] { background: #effaf7; box-shadow: inset 3px 0 0 var(--hhr-teal-500); }
+      #hhr-prescription-print-modal .hhr-patientbar-option:is(:hover,:focus-visible) { background: ${r.band}; }
+      #hhr-prescription-print-modal .hhr-patientbar-option[aria-selected="true"] { background: ${r.actionHover}; box-shadow: inset 3px 0 0 ${r.action}; }
       #hhr-prescription-print-modal .hhr-patientbar-option-name {
-        font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: ${r.textMeta}; font-weight: ${r.strong}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
       #hhr-prescription-print-modal .hhr-patientbar-option-meta {
-        grid-column: 2; color: #74807e; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        grid-column: 2; color: #74807e; font-size: ${r.textTag}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
-      #hhr-prescription-print-modal .hhr-patientbar-empty { padding: 18px 10px; color: #697674; text-align: center; font-size: 12px; }
+      #hhr-prescription-print-modal .hhr-patientbar-empty { padding: 18px 10px; color: #697674; text-align: center; font-size: ${r.textMeta}; }
       #hhr-prescription-print-modal .hhr-flow-tabs { flex: 0 0 auto; min-width: 230px; margin: 0; }
       #hhr-prescription-print-modal .hhr-home-grid {
         display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
       }
       #hhr-prescription-print-modal .hhr-home-card {
         display:grid; grid-template-columns:36px minmax(0,1fr); column-gap:12px; row-gap:2px; align-items:center;
-        min-height:66px; padding:11px 14px; border:1px solid var(--hhr-line-200); border-radius:8px; background:#fff;
-        color:var(--hhr-ink-900); font:inherit; text-align:left; cursor:pointer;
-        transition:background-color .12s ease,border-color .12s ease;
+        min-height:66px; padding:11px 14px; border:1px solid ${r.line}; border-radius:8px; background:${r.surface};
+        color:${r.ink}; font:inherit; text-align:left; cursor:pointer;
       }
-      #hhr-prescription-print-modal .hhr-home-card:hover { background:#f7fbf9; border-color:#a7c9c1; }
-      #hhr-prescription-print-modal .hhr-home-card:focus-visible { outline:2px solid #086b63; outline-offset:1px; }
-      #hhr-prescription-print-modal .hhr-home-card strong { font-size:13.5px; font-weight:600; line-height:1.3; }
+      #hhr-prescription-print-modal .hhr-home-card:hover { background:${r.band}; border-color:${r.buttonLine}; }
+      #hhr-prescription-print-modal .hhr-home-card:focus-visible { outline:2px solid ${r.focus}; outline-offset:1px; }
+      #hhr-prescription-print-modal .hhr-home-card strong { font-size:${r.textBody}; font-weight:${r.strong}; line-height:1.3; }
       #hhr-prescription-print-modal .hhr-home-card-desc {
-        font-size:11.5px; color:var(--hhr-ink-500); line-height:1.35;
+        font-size:${r.textMeta}; color:${r.muted}; line-height:1.35;
       }
       #hhr-prescription-print-modal .hhr-home-card-icon {
         grid-row:1 / span 2; width:36px; height:36px; display:grid; place-items:center; border-radius:8px;
-        background:var(--hhr-teal-050); color:var(--hhr-teal-ink);
-        transition:background-color .12s ease,color .12s ease;
+        background:${r.actionHover}; color:${r.action};
       }
       #hhr-prescription-print-modal .hhr-home-card:hover .hhr-home-card-icon {
-        background:var(--hhr-teal-500); color:#fff;
+        background:${r.action}; color:${r.surface};
       }
       #hhr-prescription-print-modal .hhr-home-card-icon svg {
         width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8;
         stroke-linecap:round; stroke-linejoin:round;
       }
       #hhr-prescription-print-modal .hhr-home-footer {
-        margin-top:14px; padding-top:12px; border-top:1px solid #edf2f0;
+        margin-top:14px; padding-top:12px; border-top:1px solid ${r.lineSoft};
         display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px;
       }
       #hhr-prescription-print-modal .hhr-home-shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
       #hhr-prescription-print-modal .hhr-home-shortcuts-label {
-        font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--hhr-ink-500);
+        font-size:${r.textTag}; font-weight:${r.strong}; letter-spacing:.04em; text-transform:uppercase; color:${r.muted};
         margin-right:2px;
       }
       #hhr-prescription-print-modal .hhr-home-shortcut {
         display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:0 10px;
-        border:1px solid #c4d8d1; border-radius:6px; background:#f7f9f8; color:var(--hhr-ink-900);
-        font-size:12px; font-weight:600; text-decoration:none;
+        border:1px solid ${r.buttonLine}; border-radius:6px; background:${r.rail}; color:${r.ink};
+        font-size:${r.textMeta}; font-weight:${r.strong}; text-decoration:none;
       }
       #hhr-prescription-print-modal .hhr-home-shortcut:hover {
-        background:var(--hhr-teal-050); border-color:#a7c9c1; color:var(--hhr-teal-ink);
+        background:${r.actionHover}; border-color:${r.buttonLine}; color:${r.action};
       }
       #hhr-prescription-print-modal .hhr-home-shortcut:focus-visible,
-      #hhr-prescription-print-modal .hhr-home-conn-link:focus-visible { outline:2px solid #086b63; outline-offset:1px; }
+      #hhr-prescription-print-modal .hhr-home-conn-link:focus-visible { outline:2px solid ${r.focus}; outline-offset:1px; }
       #hhr-prescription-print-modal .hhr-home-conn-link {
         display:inline-flex; align-items:center; min-height:28px; padding:0 10px; border:0; border-radius:6px;
-        background:transparent; color:var(--hhr-teal-ink); font:600 12px/1 var(--hhr-ficha-sans, var(--hhr-font));
+        background:transparent; color:${r.action}; font:${r.strong} ${r.textMeta}/1 ${r.sans};
         cursor:pointer;
       }
-      #hhr-prescription-print-modal .hhr-home-conn-link:hover { background:var(--hhr-teal-050); }
-      #hhr-prescription-print-modal .hhr-route-change-state { margin-left: 12px; padding-right: 26px; color: #8a6714; font-size: 11px; font-weight: 600; }
-      #hhr-prescription-print-modal .hhr-route-change-state.is-synced { color: #11766d; }
+      #hhr-prescription-print-modal .hhr-home-conn-link:hover { background:${r.actionHover}; }
+      #hhr-prescription-print-modal .hhr-route-change-state {
+        margin-left: 12px; padding-right: 26px; color: #8a6714; font-size: ${r.textTag}; font-weight: ${r.strong};
+      }
+      #hhr-prescription-print-modal .hhr-route-change-state.is-synced { color: ${r.accent}; }
       #hhr-prescription-print-modal .hhr-route-change-state.is-error,
       #hhr-prescription-print-modal .hhr-route-change-state.is-uncertain { color: #9b2c2c; }
       #hhr-prescription-print-modal .hhr-center-shell { display: grid; grid-template-columns: 92px minmax(0,1fr); min-height: 0; flex: 1; }
       #hhr-prescription-print-modal .hhr-center-nav {
-        padding: 8px 6px; border-right: 1px solid #e1e9e6; background: #f7f9f8; display: flex;
+        padding: 8px 6px; border-right: 1px solid ${r.lineSoft}; background: ${r.rail}; display: flex;
         flex-direction: column; gap: 2px;
       }
       #hhr-prescription-print-modal .hhr-center-nav-session {
-        margin-top: auto; min-height: 50px; border-top: 1px solid #e1e9e6; border-radius: 0;
-        color: #666; font-size: 10.5px;
+        margin-top: auto; min-height: 50px; border-top: 1px solid ${r.lineSoft}; border-radius: 0;
+        color: ${r.muted}; font-size: ${r.textTag};
       }
       #hhr-prescription-print-modal .hhr-center-nav-session svg { width: 17px; height: 17px; }
       #hhr-prescription-print-modal .hhr-center-nav-session[aria-current="page"] {
-        border-left-color: #285f59; background: #e8f2ef; color: #285f59;
+        border-left-color: ${r.action}; background: ${r.actionHover}; color: ${r.action};
       }
       #hhr-prescription-print-modal .hhr-center-nav-button {
         appearance: none; min-height: 54px; border: 0; border-left: 2.5px solid transparent; border-radius: 0 6px 6px 0;
-        background: transparent; color: #4a4a4a; cursor: pointer; display: grid; place-items: center; align-content: center;
-        gap: 4px; font: inherit; font-size: 11px; font-weight: 500;
-        transition: background-color .15s ease, color .15s ease;
+        background: transparent; color: ${r.inkSoft}; cursor: pointer; display: grid; place-items: center; align-content: center;
+        gap: 4px; font: inherit; font-size: ${r.textTag}; font-weight: 400;
       }
       #hhr-prescription-print-modal .hhr-center-nav-button svg {
         width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
       }
-      #hhr-prescription-print-modal .hhr-center-nav-button:hover { background: #e8f2ef; color: #285f59; }
-      #hhr-prescription-print-modal .hhr-center-nav-button:focus-visible { outline: 2px solid #086b63; outline-offset: -2px; }
+      #hhr-prescription-print-modal .hhr-center-nav-button:hover { background: ${r.actionHover}; color: ${r.action}; }
+      #hhr-prescription-print-modal .hhr-center-nav-button:focus-visible { outline: 2px solid ${r.focus}; outline-offset: -2px; }
       #hhr-prescription-print-modal .hhr-center-nav-button[aria-current="page"] {
-        border-left-color: #285f59; background: #e8f2ef; color: #285f59; font-weight: 600;
+        border-left-color: ${r.action}; background: ${r.actionHover}; color: ${r.action}; font-weight: ${r.strong};
       }
       #hhr-prescription-print-modal .hhr-center-main {
-        margin: 0; padding: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; position: relative;
+        margin: 0; padding: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: ${r.surface}; position: relative;
       }
       #hhr-prescription-print-modal .hhr-center-toolbar {
-        display: flex; flex-wrap: wrap; flex-shrink: 0; box-sizing: border-box; align-items: center; gap: 12px 16px; min-height: 64px; padding: 12px clamp(20px,1.8vw,28px); border-bottom: 1px solid #e6ebe9;
+        display: flex; flex-wrap: wrap; flex-shrink: 0; box-sizing: border-box; align-items: center; gap: 12px 16px; min-height: 64px;
+        padding: 12px clamp(20px,1.8vw,28px); border-bottom: 1px solid ${r.lineSoft};
       }
       #hhr-prescription-print-modal .hhr-center-toolbar-actions {
         display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; margin-left: auto;
       }
       #hhr-prescription-print-modal .hhr-rx-format-bar {
         display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 8px 14px;
-        padding: 7px clamp(20px,1.8vw,28px); border-bottom: 1px solid #dce5e2; background: #f7f9f8;
+        padding: 7px clamp(20px,1.8vw,28px); border-bottom: 1px solid ${r.line}; background: ${r.rail};
       }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-format-title { margin: 0; }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-formats {
-        display: inline-flex; flex-wrap: wrap; gap: 2px; background: #f2f6f4;
-        box-shadow: inset 0 0 0 1px #e1e9e6;
+        display: inline-flex; flex-wrap: wrap; gap: 2px; background: ${r.band};
+        box-shadow: inset 0 0 0 1px ${r.lineSoft};
       }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-format-option { align-items: center; padding: 4px 12px; }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-meta { display: none; }
       #hhr-prescription-print-modal .hhr-rx-format-bar .hhr-rx-format-option:focus-within {
-        outline: 2px solid #086b63; outline-offset: 1px;
+        outline: 2px solid ${r.focus}; outline-offset: 1px;
       }
       #hhr-prescription-print-modal .hhr-center-heading {
-        margin: 0 auto 0 0; color: var(--hhr-ink-900); font-size: 15.5px; font-weight: 650; white-space: nowrap; letter-spacing: -.01em;
+        margin: 0 auto 0 0; color: ${r.ink}; font-size: ${r.textTitle}; font-weight: ${r.strong}; white-space: nowrap; letter-spacing: -.01em;
       }
       #hhr-prescription-print-modal .hhr-center-search, #hhr-prescription-print-modal .hhr-center-select {
-        height: 30px; border: 1px solid #c4d8d1; border-radius: 6px; background: #fff; color: #212121;
-        padding: 0 9px; font: inherit; font-size: 12.5px;
+        height: 30px; border: 1px solid ${r.buttonLine}; border-radius: 6px; background: ${r.surface}; color: ${r.ink};
+        padding: 0 9px; font: inherit; font-size: ${r.textBody};
       }
       #hhr-prescription-print-modal .hhr-center-search { width: min(270px, 24vw); }
       #hhr-prescription-print-modal .hhr-center-search:focus, #hhr-prescription-print-modal .hhr-center-select:focus {
-        border-color: #285f59; outline: 2px solid rgba(8,107,99,.22); box-shadow: none;
+        border-color: ${r.action}; outline: 2px solid ${tint(r.focus, 22)}; box-shadow: none;
       }
       #hhr-prescription-print-modal .hhr-center-content { min-height: 0; flex: 1; overflow: auto; padding: 14px clamp(20px,1.8vw,28px) 22px; }
       #hhr-prescription-print-modal .hhr-center-notice {
-        margin: 10px 0; padding: 8px 11px; border-left: 3px solid var(--hhr-amber-600); border-radius: 6px; background: #fffaf0; color: #665526;
-        font-size: 11.5px; line-height: 1.4;
+        margin: 10px 0; padding: 8px 11px; border-left: 3px solid ${r.flag}; border-radius: 6px; background: ${r.attentionBand}; color: #665526;
+        font-size: ${r.textMeta}; line-height: 1.4;
       }
-      #hhr-prescription-print-modal .hhr-center-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; color: #36413f; }
+      #hhr-prescription-print-modal .hhr-center-table {
+        width: 100%; border-collapse: collapse; table-layout: fixed; font-size: ${r.textMeta}; color: #36413f;
+      }
       #hhr-prescription-print-modal .hhr-center-table th {
-        position: sticky; top: 0; z-index: 1; padding: 7px 8px; border-bottom: 1px solid #d4dedb;
-        background: #f6f9f8; color: #55635f; text-align: left; font-size: 11.5px; font-weight: 600;
+        position: sticky; top: 0; z-index: 1; padding: 7px 8px; border-bottom: 1px solid ${r.line};
+        background: ${r.rail}; color: #55635f; text-align: left; font-size: ${r.textMeta}; font-weight: ${r.strong};
       }
-      #hhr-prescription-print-modal .hhr-center-table td { padding: 8px; border-bottom: 1px solid #ebefee; vertical-align: top; overflow-wrap: anywhere; }
-      #hhr-prescription-print-modal .hhr-center-table tbody tr:hover { background: #f8fbfa; }
-      #hhr-prescription-print-modal .hhr-center-patient { display: block; color: var(--hhr-ink-900); font-weight: 650; }
-      #hhr-prescription-print-modal .hhr-center-meta { display: block; margin-top: 2px; color: #74807e; font-size: 10.5px; line-height: 1.35; }
-      #hhr-prescription-print-modal .hhr-center-empty { padding: 32px 12px; color: var(--hhr-ink-500); text-align: center; font-size: 12.5px; }
+      #hhr-prescription-print-modal .hhr-center-table td {
+        padding: 8px; border-bottom: 1px solid ${r.lineSoft}; vertical-align: top; overflow-wrap: anywhere;
+      }
+      #hhr-prescription-print-modal .hhr-center-table tbody tr:hover { background: ${r.band}; }
+      #hhr-prescription-print-modal .hhr-center-patient { display: block; color: ${r.ink}; font-weight: ${r.strong}; }
+      #hhr-prescription-print-modal .hhr-center-meta {
+        display: block; margin-top: 2px; color: #74807e; font-size: ${r.textTag}; line-height: 1.35;
+      }
+      #hhr-prescription-print-modal .hhr-center-empty { padding: 32px 12px; color: ${r.muted}; text-align: center; font-size: ${r.textBody}; }
       #hhr-prescription-print-modal .hhr-center-embed { display: flex; flex-direction: column; padding-top: 10px; }
       #hhr-prescription-print-modal .hhr-center-embed .hhr-rx-subtitle { margin: 0 0 8px; }
       #hhr-prescription-print-modal .hhr-center-embed .hhr-rx-body { padding: 0; overflow: visible; min-height: 0; }
@@ -474,24 +471,23 @@
       }
       #hhr-prescription-print-modal .hhr-recipes-toolbar .hhr-rx-scope-tabs { margin-left: auto; }
       #hhr-prescription-print-modal .hhr-center-main .hhr-rx-footer { flex: 0 0 auto; }
-      #hhr-prescription-print-modal .hhr-char-count { color: #7a8583; font-size: 10px; }
+      #hhr-prescription-print-modal .hhr-char-count { color: #7a8583; font-size: ${r.textTag}; }
       #hhr-prescription-print-modal .hhr-center-action {
-        min-height: 30px; padding: 0 12px; border: 1px solid #c4d8d1; border-radius: 6px; background: #fff;
-        color: #285f59; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
-        transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+        min-height: 30px; padding: 0 12px; border: 1px solid ${r.buttonLine}; border-radius: 6px; background: ${r.surface};
+        color: ${r.action}; cursor: pointer; font: inherit; font-size: ${r.textMeta}; font-weight: ${r.strong};
       }
       #hhr-prescription-print-modal .hhr-center-action:hover {
-        border-color: #9ec0b7; background: #e8f2ef; color: #285f59;
+        border-color: #9ec0b7; background: ${r.actionHover}; color: ${r.action};
       }
-      #hhr-prescription-print-modal .hhr-center-action:focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
+      #hhr-prescription-print-modal .hhr-center-action:focus-visible { outline: 2px solid ${r.focus}; outline-offset: 1px; }
       #hhr-prescription-print-modal .hhr-center-action-primary {
-        border-color: #285f59; background: #285f59; color: #fff; font-weight: 600;
+        border-color: ${r.action}; background: ${r.action}; color: ${r.surface}; font-weight: ${r.strong};
       }
       #hhr-prescription-print-modal .hhr-center-action-primary:hover {
-        border-color: #1f4d48; background: #1f4d48; color: #fff;
+        border-color: var(--hhr-teal-700); background: var(--hhr-teal-700); color: ${r.surface};
       }
       #hhr-prescription-print-modal .hhr-center-action:disabled {
-        border-color: #e1e9e6; background: #f2f6f4; color: #98a39f; opacity: 1; cursor: not-allowed;
+        border-color: ${r.lineSoft}; background: ${r.band}; color: ${r.disabled}; opacity: 1; cursor: not-allowed;
       }
       ${root.HhrCenterModulesStyles ? root.HhrCenterModulesStyles.css : ''}
       @media (max-width: 760px) {
@@ -501,13 +497,13 @@
         }
         #hhr-prescription-print-modal .hhr-center-shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0,1fr); }
         #hhr-prescription-print-modal .hhr-center-nav {
-          display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 4px; border-right: 0; border-bottom: 1px solid #e1e9e6;
+          display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); padding: 4px; border-right: 0; border-bottom: 1px solid ${r.lineSoft};
         }
         #hhr-prescription-print-modal .hhr-center-nav-session { margin-top: 0; border-top: 0; }
         #hhr-prescription-print-modal .hhr-center-nav-button {
-          min-height: 46px; border-left: 0; border-bottom: 2px solid transparent; border-radius: 6px; font-size: 10px;
+          min-height: 46px; border-left: 0; border-bottom: 2px solid transparent; border-radius: 6px; font-size: ${r.textTag};
         }
-        #hhr-prescription-print-modal .hhr-center-nav-button[aria-current="page"] { border-left-color: transparent; border-bottom-color: #285f59; }
+        #hhr-prescription-print-modal .hhr-center-nav-button[aria-current="page"] { border-left-color: transparent; border-bottom-color: ${r.action}; }
         #hhr-prescription-print-modal .hhr-center-toolbar { flex-wrap: wrap; min-height: auto; padding: 8px 12px; }
         #hhr-prescription-print-modal .hhr-center-heading { flex-basis: 100%; }
         #hhr-prescription-print-modal .hhr-center-toolbar .hhr-rx-tabs { min-width: 0; flex: 1 1 auto; margin-left: 0; }
@@ -522,15 +518,15 @@
         #hhr-prescription-print-modal .hhr-center-table colgroup, #hhr-prescription-print-modal .hhr-center-table thead { display: none; }
         #hhr-prescription-print-modal .hhr-center-table tbody { display: grid; gap: 9px; padding-top: 9px; }
         #hhr-prescription-print-modal .hhr-center-table tbody tr {
-          display: block; border: 1px solid #dce4e2; border-radius: 8px; background: #fff; overflow: hidden;
+          display: block; border: 1px solid ${r.line}; border-radius: 8px; background: ${r.surface}; overflow: hidden;
         }
-        #hhr-prescription-print-modal .hhr-center-table tbody tr:hover { background: #fff; }
+        #hhr-prescription-print-modal .hhr-center-table tbody tr:hover { background: ${r.surface}; }
         #hhr-prescription-print-modal .hhr-center-table td {
           display: grid; grid-template-columns: 82px minmax(0,1fr); gap: 8px; padding: 7px 9px;
-          border-bottom: 1px solid #edf0ef; overflow-wrap: anywhere;
+          border-bottom: 1px solid ${r.lineSoft}; overflow-wrap: anywhere;
         }
         #hhr-prescription-print-modal .hhr-center-table td::before {
-          content: attr(data-label); color: #687471; font-size: 11px; font-weight: 600; line-height: 1.35;
+          content: attr(data-label); color: #687471; font-size: ${r.textTag}; font-weight: ${r.strong}; line-height: 1.35;
         }
         #hhr-prescription-print-modal .hhr-center-table td > .hhr-center-meta { grid-column: 2; }
         #hhr-prescription-print-modal .hhr-center-table td:last-child { border-bottom: 0; }
@@ -546,30 +542,7 @@
           padding-left: 16px; padding-right: 16px;
         }
       }
-      /* Centro HHR in the language of the ficha (27-11-2026): the corner and the quiet shadow of a card, a title of
-         15 px, controls of 30 px, the action asked for with a line around its words and the way back in words
-         only, tags at the size of a tag. Its structure, words and actions do not change. */
-      #hhr-prescription-print-modal .hhr-rx-backdrop { background: rgba(17,38,34,.32); backdrop-filter: none; -webkit-backdrop-filter: none; }
-      #hhr-prescription-print-modal .hhr-rx-dialog { border-radius: 8px; box-shadow: 0 16px 40px rgba(7,27,49,.22); }
-      #hhr-prescription-print-modal .hhr-rx-title { font-size: 15px; font-weight: 600; letter-spacing: 0; color: #212121; }
-      #hhr-prescription-print-modal .hhr-rx-subtitle { color: #4a4a4a; }
-      #hhr-prescription-print-modal .hhr-rx-footer { background: #fff; }
-      #hhr-prescription-print-modal .hhr-rx-action {
-        min-height: 30px; padding: 0 12px; border-radius: 6px; border-color: transparent; background: transparent; color: #4a4a4a; font-size: 12px;
-        font-weight: 600;
-      }
-      #hhr-prescription-print-modal .hhr-rx-action:hover { border-color: transparent; background: #e8f2ef; color: #285f59; }
-      #hhr-prescription-print-modal .hhr-rx-action-primary {
-        border-color: #285f59; background: #285f59; color: #fff;
-      }
-      #hhr-prescription-print-modal .hhr-rx-action-primary:hover {
-        border-color: #1f4d48; background: #1f4d48; color: #fff;
-      }
-      #hhr-prescription-print-modal .hhr-rx-action:disabled { border-color: #e1e9e6; background: #f2f6f4; color: #98a39f; }
-      #hhr-prescription-print-modal .hhr-rx-tab[aria-selected="true"] { box-shadow: none; }
-      #hhr-prescription-print-modal :is(.hhr-rx-badge, .hhr-rx-med-count) {
-        border-radius: 4px; padding: 0 5px; background: #f2f6f4; color: #4a4a4a; font-size: 11px; font-weight: 600; line-height: 16px;
-      }
+      ${motionCss}
       @media (forced-colors: active) {
         #hhr-prescription-print-modal .hhr-rx-dialog { border: 1px solid CanvasText; }
         #hhr-prescription-print-modal button:focus-visible, #hhr-prescription-print-modal input:focus-visible,
@@ -583,14 +556,13 @@
   // el orden de cascada que tenía cuando vivía dentro de este archivo.
   const labRequestCss = () => (root.HhrLabRequestStyles ? root.HhrLabRequestStyles.css : '');
 
-  const ensureNoticeStyles = document => installStyle(document, NOTICE_STYLE_ID, noticeCss);
   const ensureCenterStyles = (document, ui) => {
     if (document.getElementById(CENTER_STYLE_ID)) return;
     if (!ui || typeof ui.tokenRule !== 'function') {
       throw new Error('No se pudieron cargar los estilos del Centro HHR.');
     }
-    installStyle(document, CENTER_STYLE_ID, centerCss(ui) + labRequestCss());
+    installStyle(document, CENTER_STYLE_ID, centerCss(ui, rolesOf()) + labRequestCss());
   };
 
-  root.HhrCenterStyles = Object.freeze({ ensureNoticeStyles, ensureCenterStyles });
+  root.HhrCenterStyles = Object.freeze({ ensureCenterStyles });
 })(typeof globalThis !== 'undefined' ? globalThis : self);

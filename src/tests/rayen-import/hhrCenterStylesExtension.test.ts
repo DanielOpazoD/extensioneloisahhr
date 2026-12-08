@@ -9,6 +9,7 @@ import '../../../extension/centro/hhr-prescription-center.js';
 import '../../../extension/centro/hhr-hospitalized-documents-center.js';
 import '../../../extension/centro/hhr-ui-styles.js';
 import '../../../extension/centro/hhr-ui.js';
+import '../../../extension/centro/hhr-center-primitives.js';
 
 describe('Centro HHR style owner', () => {
   beforeEach(() => {
@@ -16,9 +17,11 @@ describe('Centro HHR style owner', () => {
     document.body.innerHTML = '';
   });
 
+  // The page notices have one owner, which needs no bundle (DEC-125): the window's sheet no longer carries a copy.
   it('installs notice styles once with the established scoped host', () => {
-    globalThis.HhrCenterStyles.ensureNoticeStyles(document);
-    globalThis.HhrCenterStyles.ensureNoticeStyles(document);
+    expect(Object.keys(globalThis.HhrCenterStyles)).toEqual(['ensureCenterStyles']);
+    globalThis.HhrCenterPrimitives.ensureNoticeStyles(document);
+    globalThis.HhrCenterPrimitives.ensureNoticeStyles(document);
 
     const styles = document.querySelectorAll('#hhr-clinical-page-notice-styles');
     expect(styles).toHaveLength(1);
@@ -57,8 +60,9 @@ describe('Centro HHR style owner', () => {
   it('aligns Centro HHR modal and workspace styles with the clinical ficha palette and window controls (DEC-105)', () => {
     globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
     const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
-    expect(centerCss).toContain('--hhr-teal-500: #285f59;');
-    expect(centerCss).toContain('--hhr-line-200: #dce5e2;');
+    // The names the window reads are the roles of the ficha (DEC-124, DEC-125); it no longer writes them again by hand.
+    expect(centerCss).toContain('--hhr-teal-500: var(--hhr-ficha-action, #285f59);');
+    expect(centerCss).toContain('--hhr-line-200: var(--hhr-ficha-line, #dce5e2);');
     expect(centerCss).toContain('.hhr-rx-action-primary');
 
     const workspaceCss = globalThis.HhrCenterWorkspaceStyles.css;
@@ -149,8 +153,10 @@ declare global {
     tokenRule: (selector: string) => string;
     barCss: string;
   };
-  var HhrCenterStyles: {
+  var HhrCenterPrimitives: {
     ensureNoticeStyles: (document: Document) => void;
+  };
+  var HhrCenterStyles: {
     ensureCenterStyles: (
       document: Document,
       ui: { tokenRule: (selector: string) => string }
