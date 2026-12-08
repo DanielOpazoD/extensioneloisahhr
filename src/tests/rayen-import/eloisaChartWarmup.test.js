@@ -370,9 +370,13 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
 
     const persistedRaw = sessionStore.getItem('hhr-eloisa-warmup-v1');
     expect(persistedRaw).toBeTruthy();
-    expect(persistedRaw).not.toContain('555');
+    // savedAt is the clock in ms: it holds «555» for about a day at a time, so the id is looked for without it.
+    const { savedAt, ...persisted } = JSON.parse(persistedRaw);
+    expect(Number.isFinite(savedAt)).toBe(true);
+    const persistedBody = JSON.stringify(persisted);
+    expect(persistedBody).not.toContain('555');
     expect(persistedRaw).not.toContain('tok-reload-same');
-    expect(persistedRaw).toContain('{encId}');
+    expect(persistedBody).toContain('{encId}');
     warm1.stop();
 
     // Simula recarga dura F5 sobre otra ficha (777): /api/auth/session restaura tid + plantillas y precalienta pre-sync al instante.
