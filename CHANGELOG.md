@@ -7,6 +7,12 @@
   - La fecha de caducidad con hora y su etiqueta siguen la misma regla. No se oculta ninguna etiqueta (`DEC-078`), no se tocan los anchos de Eloísa ni se agrega `!important`; todo revierte en **«Eloísa original»**.
   - `capture-summary` mide las cajas de ambas etiquetas (con el protocolo de DevTools, porque un `::after` no tiene caja en el DOM) y exige que cada una quede en su columna y que no se crucen.
 
+## 0.48.414
+
+- **Un solo ⋮ y «Sin datos» en la línea de Signos vitales** (`ficha/hhr-ficha-daily-reports.js`, `ficha/hhr-ficha-daily-reports.css`, `ficha/hhr-ficha-round-layout.css`, `DEC-120`):
+  - **Mismo ícono de «más acciones»**: el menú que sigue a las pestañas (Resumen diario del paciente, Imprimir indicaciones del día) deja el texto «•••» en una caja con borde y usa el ⋮ de 16 px de Evolución y Plan de tratamiento, sin borde y con fondo solo al pasar el mouse o con el menú abierto. Conserva su tamaño, su posición, su nombre accesible «Informes del día» y su teclado.
+  - **«Sin datos» alineado**: junto a Signos vitales, el título «Sin datos» quedaba 9 px por encima del título de la tarjeta. Ahora se lee en la misma línea, y sus grupos («Sin registros», «Sin permiso») bajan con él hasta la línea de las primeras mediciones. Sin signos, o con las secciones vacías a lo ancho, no cambia nada.
+
 ## 0.48.413
 
 - **Barra verde sin Nombre Social, «Sin asignación» sutil en listas de pacientes y sección activa uniforme en menú lateral** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `contenido/content-prescription-print.js`, `DEC-119`):

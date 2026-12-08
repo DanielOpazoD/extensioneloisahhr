@@ -6,11 +6,16 @@
     [role="tab"] { flex-shrink:0; white-space:nowrap; }
   }
   #hhr-daily-reports {
-    position:fixed; z-index:1151;
-    inline-size:32px; block-size:28px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-button-radius);
-    background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); padding:0; cursor:pointer;
-    font:600 .75rem/1 var(--hhr-ficha-sans); letter-spacing:.08em;
+    position:fixed; z-index:1151; display:inline-flex; align-items:center; justify-content:center;
+    inline-size:32px; block-size:28px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius);
+    background:transparent; color:var(--hhr-ficha-action); padding:0; cursor:pointer;
+    /* The same ⋮ as Evolución and Plan de tratamiento: one icon of 16 px in the colour of its button (DEC-016, DEC-120). */
+    &::before {
+      content:''; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+      background:currentColor; mask:var(--hhr-icon-more) center / contain no-repeat;
+    }
     &:is(:hover,[aria-expanded="true"]) { background:var(--hhr-ficha-action-hover); }
+    @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
   }
   #hhr-daily-reports-menu {
     position:fixed; inset:auto; margin:0; box-sizing:border-box; padding:4px;

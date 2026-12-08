@@ -897,6 +897,30 @@ async function verifyFixedTableHeads(page, directory) {
   await settle(page);
 }
 
+// One ⋮ for every menu of the ficha, and «Sin datos» read on the line of the heading of the signs (DEC-120).
+async function verifyQuietLines(page, width) {
+  const look = await page.evaluate(() => {
+    const box = el => el.getBoundingClientRect(), center = el => box(el).top + box(el).height / 2;
+    const icon = el => (style => [style.maskImage || style.webkitMaskImage, style.width, style.height])(getComputedStyle(el, '::before'));
+    const reports = document.querySelector('#hhr-daily-reports'), more = document.querySelector('#evolution [data-hhr-evo-action="more"]');
+    const frame = document.querySelector('[data-hhr-round="frame"]'), signs = frame.querySelector(':scope > [data-hhr-round="vitals"]');
+    const heading = getComputedStyle(frame, '::before'), lead = frame.querySelector('[data-hhr-round-tile="lead"]');
+    // «Sin datos» is drawn by the frame on the row of the signs: its box starts at the top of that row plus its margin.
+    const top = box(signs).top + parseFloat(heading.marginTop), bottom = top + parseFloat(heading.height);
+    return {
+      reports:{text:reports.textContent, border:getComputedStyle(reports).borderTopColor, icon:icon(reports), more:more && icon(more)},
+      heading:{content:heading.content, center:Math.round((top + bottom) / 2), title:Math.round(center(signs.querySelector('.MuiCardHeader-title'))),
+        leadTop:lead && Math.round(box(lead).top), bottom:Math.round(bottom)},
+    };
+  });
+  const {reports, heading} = look;
+  assert.ok(reports.text === '' && reports.border === 'rgba(0, 0, 0, 0)' && reports.more && reports.icon[0] === reports.more[0] && reports.icon[0] !== 'none' &&
+    reports.icon[1] === '16px' && reports.icon[2] === '16px',
+    `A ${width} px el menú que sigue a las pestañas es el mismo ⋮ de Evolución, de 16 px y sin borde (DEC-016, DEC-120): ` + JSON.stringify(reports));
+  assert.ok(heading.content === '"Sin datos"' && Math.abs(heading.center - heading.title) <= 1 && heading.leadTop !== null && Math.abs(heading.leadTop - heading.bottom) <= 1,
+    `A ${width} px «Sin datos» se lee en la línea del título de Signos vitales y su primer grupo sigue debajo (DEC-120): ` + JSON.stringify(heading));
+}
+
 // The other shapes Eloísa draws, each in a page of its own at 1440 px.
 async function verifyDailyMenu(page) {
   const reports = page.getByRole('button',{name:'Informes del día'});
@@ -1653,7 +1677,7 @@ try {
       await page.screenshot({path:path.join(directory, width + '-resumen.png')});
       await page.screenshot({path:path.join(directory, width + '-resumen-completo.png'), fullPage:true});
     }
-    if (revision === 'WORKTREE') await verifySummary(page, width, native, off, sans);
+    if (revision === 'WORKTREE') { await verifySummary(page, width, native, off, sans); await verifyQuietLines(page, width); }
     if (revision === 'WORKTREE' && !sans) { await assertQuality(page, `Resumen ${width}`, assert); await assertPalette(page, `Resumen ${width}`, assert); await assertFigures(page, `Resumen ${width}`, assert); }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
