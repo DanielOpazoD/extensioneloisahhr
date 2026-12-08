@@ -628,4 +628,37 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(stage.isActive()).toBe(false);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
   });
+
+  it('cubre el regreso lento a Resumen con silueta de ficha y silencia spinners durante el debounce (DEC-118)', () => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML =
+      '<header id="menu-app-bar-element"></header>' +
+      '<main><header class="MuiAppBar-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-summary" aria-selected="false">Resumen</button>' +
+      '<button role="tab" id="encounter-event-tab-history" aria-selected="true">Historial</button>' +
+      '</div></header><section id="history-ok"><p>Eventos</p></section></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    expect(stage.start()).toBe(false);
+
+    const summaryTab = document.getElementById('encounter-event-tab-summary');
+    summaryTab.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    expect(document.documentElement.hasAttribute('data-hhr-tab-pending')).toBe(true);
+    expect(stage.isActive()).toBe(false);
+
+    const arriving = document.createElement('div');
+    arriving.setAttribute('data-hhr-round', 'frame');
+    arriving.setAttribute('data-hhr-round-arriving', '');
+    document.querySelector('main').append(arriving);
+
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 10);
+    expect(document.documentElement.hasAttribute('data-hhr-tab-pending')).toBe(false);
+    expect(stage.isActive()).toBe(true);
+    expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('tab-body');
+    expect(document.getElementById('hhr-ficha-loading-stage')?.dataset.hhrStageKind).toBe('ficha');
+
+    arriving.removeAttribute('data-hhr-round-arriving');
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+  });
 });

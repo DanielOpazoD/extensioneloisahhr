@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.412
+
+- **Transiciones de pestaña sincronizadas, regreso continuo a Resumen y fluidez post-firma** (`ficha/hhr-ficha-transitions.js`, `ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-instruments.js`, `ficha/hhr-ficha-evolution-stack.js`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `DEC-118`):
+  - **View Transitions sincronizadas con Compacto**: `hhr-ficha-transitions.js` espera a `presented(tabId)` también dentro de `startViewTransition` (con techo corto de `160 ms` tras `aria-selected`), evitando el cross-fade hacia un cuadro todavía sin marcar.
+  - **Regreso continuo a Resumen y cero spinner crudo en cambios rápidos**: `hhr-ficha-loading-stage.js` cubre también la vuelta a `Resumen` usando la silueta de ficha (`data-hhr-stage-kind="ficha"`) cuando hay carga pendiente o ronda llegando, y aplica `data-hhr-tab-pending` durante el debounce de `180 ms` para silenciar visualmente spinners/skeletons desnudos de MUI.
+  - **Post-firma sin caché vieja ni doble aviso**: al confirmar una firma (`SIGNATURE_RESULT` aceptado), `hhr-ficha-instruments.js` invalida de inmediato la caché tibia de `10 s` y recarga tanto la tabla de Scores como la pila de **Evolución** (`data-hhr-evo-refreshing` con transición suave de opacidad); `hhr-ficha-dialogs.js` unifica el aviso `.hhr-signature-result` con borde teal y entrada suave, suprime el toast verde genérico duplicado de Eloísa mientras el aviso está activo y destaca por `900 ms` la tarjeta actualizada en Resumen (`data-hhr-just-saved`, respetando movimiento reducido y reversible en **«Eloísa original»**).
+
 ## 0.48.411
 
 - **Cero flash de MUI en portales (cuadro 0), tooltips/micro-detalles clínicos y base preventiva en listas de trabajo** (`ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `DEC-117`):

@@ -41,7 +41,15 @@
   const focusReturn = previous?.focusReturn || { episode: '', button: null, requested: false };
   const notice = Object.assign(document.createElement('div'), { className: 'hhr-signature-result' });
   notice.setAttribute('role', 'status');
-  let noticeTimer = 0, waitingNotice = null, lastReceipt = null;
+  const SAVED_ATTR = 'data-hhr-just-saved';
+  const SAVED_SELECTORS = [
+    [/evoluci|valoraci/, '#evolution'], [/farmac|medicament/, '#medicationEntrySection .MuiCard-root'],
+    [/alerta/, '#alertEntrySection > .MuiCard-root'], [/entrega de turno|observacion/, '#shiftChangeObservation'],
+    [/diagnostic/, '#diagnosisEntrySection .MuiCard-root'], [/signos vitales/, '#vitalSignsEntry > .MuiCard-root'],
+    [/procedimiento/, '#procedureEntrySection .MuiCard-root'], [/reposo/, '#restEntrySection > .MuiCard-root, #rest'],
+    [/regimen|nutrici/, '#nutritionOrderEntrySection > .MuiCard-root, #nutritionOrder'],
+  ];
+  let noticeTimer = 0, savedTimer = 0, savedNodes = [], signatureConfirmedUntil = 0, waitingNotice = null, lastReceipt = null;
   let currentPath = location.pathname;
   let nextId = 0;
 
@@ -404,9 +412,35 @@
     intentMarks.end();
   }
 
+  function clearSavedPulse() {
+    clearTimeout(savedTimer);
+    savedTimer = 0;
+    for (const node of savedNodes) node.removeAttribute(SAVED_ATTR);
+    savedNodes = [];
+  }
+
+  function pulseSavedSections(names = []) {
+    clearSavedPulse();
+    if (!compact() || !Array.isArray(names) || !names.length) return;
+    const found = new Set();
+    for (const raw of names) {
+      const label = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      for (const [pattern, selector] of SAVED_SELECTORS) {
+        if (!pattern.test(label)) continue;
+        const target = document.querySelector(selector);
+        if (target) found.add(target);
+      }
+    }
+    savedNodes = [...found];
+    for (const node of savedNodes) node.setAttribute(SAVED_ATTR, '');
+    if (savedNodes.length) savedTimer = setTimeout(clearSavedPulse, 950);
+  }
+
   function clearNotice() {
     clearTimeout(noticeTimer);
     notice.textContent = '';
+    delete notice.dataset.kind;
+    signatureConfirmedUntil = 0;
     waitingNotice = null;
     lastReceipt = null;
   }
@@ -481,6 +515,8 @@
     if (data.accepted) {
       const section = intent.snapshot.names.modified?.filter(Boolean);
       const singleNote = section?.length === 1 && intent.hasEvolution;
+      signatureConfirmedUntil = Date.now() + 4500;
+      pulseSavedSections(section);
       waitingNotice = { kind: 'accepted', text: singleNote ? `${section[0]} firmada.` : 'Firma confirmada.' };
     } else {
       const http = Number.isInteger(data.http) && data.http >= 400 && data.http <= 599 ? ` Eloísa respondió con el código ${data.http}.` : '';
@@ -583,11 +619,16 @@
       else if (menu.querySelector('[role="menuitem"]')) formMarks.set(menu, 'data-hhr-ficha-menu', 'menu');
       else if (menu.querySelector('[role="listbox"], [role="option"]')) formMarks.set(menu, 'data-hhr-ficha-menu', 'list');
     }
+    const activeSignReceipt = Boolean(
+      (notice.dataset.kind === 'accepted' || waitingNotice?.kind === 'accepted') && Date.now() < signatureConfirmedUntil
+    );
     for (const toast of document.querySelectorAll('.MuiSnackbar-root > .MuiAlert-root, .MuiSnackbar-root > .MuiSnackbarContent-root')) {
       if (toast.closest('[data-hhr-pending-changes="host"],[hidden],[aria-hidden="true"]') ||
           toast.hasAttribute('data-hhr-pending-changes') ||
           /^¿desea confirmar los cambios ingresados\?$/i.test(words(toast.querySelector(select.pendingChangesMessage)))) continue;
-      formMarks.set(toast, 'data-hhr-ficha-toast', '');
+      const duplicateSuccess = activeSignReceipt &&
+        toast.matches('.MuiAlert-standardSuccess, .MuiAlert-filledSuccess, .MuiAlert-outlinedSuccess');
+      formMarks.set(toast, 'data-hhr-ficha-toast', duplicateSuccess ? 'superseded' : '');
     }
   }
 
@@ -638,6 +679,7 @@
       announceReceipt();
     } else {
       pendingMarks.clear();
+      clearSavedPulse();
       clearNotice();
     }
     if (papers.length > 0 || hadDialogPapers || document.querySelector('[data-hhr-discharge-backdrop], [data-hhr-discharge*="dialog"]')) {
@@ -667,6 +709,7 @@
       intents.clear();
       markIntents();
       Object.assign(focusReturn, { episode: '', button: null, requested: false });
+      clearSavedPulse();
       clearNotice();
     }
     later();
@@ -724,6 +767,7 @@
       intentMarks.clear();
     }
     clearPatientDetailsActions();
+    clearSavedPulse();
     clearNotice();
     notice.remove();
     document.removeEventListener('input', onInput, true);

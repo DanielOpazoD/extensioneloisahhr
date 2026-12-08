@@ -73,3 +73,28 @@ it('con transiciones, el clic de Eloísa llega una vez, dentro de la transición
     delete document.startViewTransition;
   }
 });
+
+it('en View Transitions espera a presented(tabId) antes de capturar el cuadro nuevo (DEC-118)', async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  tab.addEventListener('click', () => tab.setAttribute('aria-selected', 'true'));
+  let update;
+  document.startViewTransition = vi.fn(callback => { update = callback; return { finished: Promise.resolve() }; });
+  try {
+    const transitions = create();
+    transitions.refresh(true);
+    trusted(tab);
+    let resolved = false;
+    const pending = update().then(() => { resolved = true; });
+    await Promise.resolve();
+    vi.advanceTimersByTime(50);
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+    transitions.presented('encounter-event-tab-care-plan');
+    await pending;
+    expect(resolved).toBe(true);
+  } finally {
+    delete document.startViewTransition;
+  }
+});

@@ -9,6 +9,7 @@
   const TOPBAR_ATTR = 'data-hhr-loading-topbar';
   const SPLASH_ATTR = 'data-hhr-ficha-splash';
   const FADE_ATTR = 'data-hhr-loading-fading';
+  const TAB_PENDING_ATTR = 'data-hhr-tab-pending';
   const STAGE_ID = 'hhr-ficha-loading-stage';
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -160,7 +161,7 @@
     now = () => Date.now(),
   } = {}) {
     const root = doc.documentElement;
-    let active = false, disposed = false, routeKind = '', episodeKey = '', completedEpisode = '';
+    let active = false, disposed = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
@@ -233,6 +234,7 @@
       if (capTimer) { win.clearTimeout(capTimer); capTimer = 0; }
       if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
       if (styleTimer) { win.clearTimeout(styleTimer); styleTimer = 0; }
+      root.removeAttribute(TAB_PENDING_ATTR);
     };
 
     const scheduleStyleCap = since => {
@@ -392,6 +394,11 @@
       setRootVar('--hhr-loading-bar', 'barSize', topbarReady ? bar + 'px' : fallbackBar);
     };
 
+    const hasTabLoader = (main, isSummary) => Boolean(
+      hasVisibleLoader(main, TAB_LOADER) ||
+      (isSummary && main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]'))
+    );
+
     const syncTabBody = () => {
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
@@ -406,12 +413,12 @@
       const header = findTopBar(doc, map);
       const realTab = doc.querySelector(REAL_TAB);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
-      const loadingNow = hasVisibleLoader(main, TAB_LOADER);
+      const loadingNow = hasTabLoader(main, tabStageKind === 'ficha');
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
-        ensureStageMounted('tab');
+        ensureStageMounted(tabStageKind);
         return;
       }
       finish({ remember: false, fade: true });
@@ -561,7 +568,7 @@
       observer = new win.MutationObserver(records => {
         if (disposed || !active) return;
         if (doc.body && !stageNode?.isConnected) {
-          ensureStageMounted(routeKind === 'worklist' ? 'worklist' : routeKind === 'tab' ? 'tab' : 'ficha');
+          ensureStageMounted(routeKind === 'worklist' ? 'worklist' : routeKind === 'tab' ? tabStageKind : 'ficha');
         }
         for (const rec of records) {
           if (rec.type !== 'attributes') continue;
@@ -613,13 +620,15 @@
       return active;
     };
 
-    const startTabBody = key => {
+    const startTabBody = (key, targetTabId = '') => {
       if (disposed || active) return false;
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
       const main = doc.querySelector('main');
-      if (!hasVisibleLoader(main, TAB_LOADER)) return false;
+      const isSummary = targetTabId === 'encounter-event-tab-summary';
+      if (!hasTabLoader(main, isSummary)) return false;
       routeKind = 'tab';
+      tabStageKind = isSummary ? 'ficha' : 'tab';
       episodeKey = key;
       startedAt = now();
       active = true;
@@ -633,6 +642,7 @@
 
     const onRouteChange = () => {
       if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
+      root.removeAttribute(TAB_PENDING_ATTR);
       const route = currentRoute();
       if (!route) {
         completedEpisode = '';
@@ -659,14 +669,17 @@
     const onTabClick = event => {
       if (disposed || active || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const tab = event.target?.closest?.(REAL_TAB);
-      if (!tab || tab.id === 'encounter-event-tab-summary' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      if (!tab || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || !isThemeAllowed('ficha')) return;
       if (tabTimer) win.clearTimeout(tabTimer);
       const expectedKey = route.key;
+      const targetTabId = tab.id;
+      root.setAttribute(TAB_PENDING_ATTR, '');
       tabTimer = win.setTimeout(() => {
         tabTimer = 0;
-        startTabBody(expectedKey);
+        root.removeAttribute(TAB_PENDING_ATTR);
+        startTabBody(expectedKey, targetTabId);
       }, TAB_DEBOUNCE_MS);
     };
 

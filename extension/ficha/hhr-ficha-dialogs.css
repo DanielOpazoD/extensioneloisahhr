@@ -290,6 +290,7 @@
       border-inline-start-color:var(--hhr-ficha-handoff-flag);
       .MuiAlert-icon { color:var(--hhr-ficha-handoff-flag); }
     }
+    &[data-hhr-ficha-toast="superseded"] { display:none; }
   }
   html[data-hhr-ficha-theme="compact"] :is(
     .MuiDialog-paper[data-hhr-form-dialog],
@@ -512,12 +513,27 @@
     inset-block-end:calc(var(--hhr-pending-room, env(safe-area-inset-bottom)) + 8px);
     max-inline-size:min(25rem, calc(100vw - 24px));
     &:not(:empty) {
-      box-sizing:border-box; padding:9px 12px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+      box-sizing:border-box; padding:9px 12px; border:1px solid var(--hhr-ficha-line);
+      border-inline-start:3px solid var(--hhr-ficha-accent); border-radius:var(--hhr-ficha-radius);
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:var(--hhr-ficha-floating-shadow);
       font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+      @media (prefers-reduced-motion:no-preference) {
+        animation:hhr-chrome-fade 150ms cubic-bezier(.2, 0, 0, 1) both;
+      }
     }
-    &[data-kind="failed"]:not(:empty) { border-inline-start:3px solid var(--hhr-ficha-alarm); }
+    &[data-kind="failed"]:not(:empty) { border-inline-start-color:var(--hhr-ficha-alarm); }
   }
+
+  /* Brief non-shifting halo confirming where a signed change landed in Resumen (DEC-118). */
+  @media (prefers-reduced-motion:no-preference) {
+    html[data-hhr-ficha-theme="compact"] [data-hhr-just-saved] {
+      animation:hhr-saved-pulse 900ms cubic-bezier(.2, 0, 0, 1) both;
+    }
+  }
+}
+@keyframes hhr-saved-pulse {
+  0% { box-shadow:0 0 0 2px color-mix(in srgb, var(--hhr-ficha-accent) 48%, transparent); }
+  100% { box-shadow:0 0 0 0 transparent; }
 }
 
 @media screen and (prefers-reduced-motion:reduce) {

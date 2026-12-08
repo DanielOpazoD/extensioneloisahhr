@@ -140,8 +140,10 @@
 
     async function read(encounter) {
       const turn = ++request;
+      stack.setAttribute('data-hhr-evo-refreshing', '');
       let answer;
       try { answer = await readNotes(encounter, DAYS); } catch { answer = null; }
+      if (turn === request) stack.removeAttribute('data-hhr-evo-refreshing');
       if (turn !== request || encounter !== episode || String(currentEpisode()) !== String(encounter)) return;
       if (answer?.ok && String(answer.encId) === String(encounter) && Array.isArray(answer.notes)) {
         notes = reader.partition(answer.notes).evolutions.filter(note => !note.crossedOut && note.text).map(note => (
@@ -149,6 +151,12 @@
         ));
       }
       refresh(encounter);
+    }
+
+    function reload(encounter = episode) {
+      if (!encounter || String(encounter) !== String(episode)) return;
+      key = '';
+      void read(encounter);
     }
 
     function refresh(encounter) {
@@ -203,7 +211,7 @@
       marks.end();
     }
 
-    return { refresh, clear };
+    return { refresh, reload, clear };
   }
 
   globalThis.HhrFichaEvolutionStack = Object.freeze({ create, choose });

@@ -12,6 +12,9 @@
   const TAB = '[role="tab"][id^="encounter-event-tab-"]';
   // The longest the old view waits for the new one; past it, the new one shows as it is.
   const cap = 450;
+  // Once aria-selected flips inside a view transition, wait briefly for presented(tabId) so Compacto
+  // marks the incoming module before the new frame is captured (DEC-118).
+  const presentGrace = 160;
 
   // `trusted` says whether a click came from the person: only theirs is taken over.
   function create({ doc = globalThis.document, win = globalThis, trusted = event => event.isTrusted } = {}) {
@@ -24,6 +27,7 @@
       const done = waiting;
       waiting = null;
       win.clearTimeout(done.timer);
+      win.clearTimeout(done.settleTimer);
       done.stop?.();
       if (root.hasAttribute('data-hhr-ficha-settling')) {
         root.removeAttribute('data-hhr-ficha-settling');
@@ -43,7 +47,10 @@
         // Inside a transition the page is not painted: a task after Eloísa selects the tab, its view is
         // drawn and the presentation marks it in the frame that the new state is taken from.
         const selected = () => doc.getElementById(target)?.getAttribute('aria-selected') === 'true';
-        const settle = () => win.setTimeout(() => { if (waiting?.target === target) release(); }, 0);
+        const settle = () => {
+          if (waiting?.target !== target || waiting.settleTimer) return;
+          waiting.settleTimer = win.setTimeout(() => { if (waiting?.target === target) release(); }, presentGrace);
+        };
         if (selected()) settle();
         else {
           let stop = () => {};
@@ -100,8 +107,8 @@
           root.removeAttribute('data-hhr-ficha-revealing');
         }
       },
-      /** The presentation has marked the module of this tab: the veil may go. */
-      presented(tabId) { if (waiting?.veil && waiting.target === tabId) release(); },
+      /** The presentation has marked the module of this tab: the veil or transition may proceed (DEC-118). */
+      presented(tabId) { if (waiting && waiting.target === tabId) release(); },
       dispose() { this.refresh(false); win.clearTimeout(revealTimer); },
     });
   }
