@@ -45,7 +45,7 @@
 }
 .hhr-checklist-dialog.is-matrix { --hhr-checklist-inset:8px; --hhr-braden-hit:26px; width:min(960px,96vw); padding:12px 14px; }
 .hhr-checklist-dialog.is-falls { width:min(780px,96vw); }
-.hhr-checklist-dialog::backdrop { background:rgb(17 38 34 / 32%); }
+.hhr-checklist-dialog::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
 .hhr-checklist-dialog header,.hhr-checklist-dialog footer,.hhr-checklist-actions,.hhr-braden-switcher,.hhr-braden-summary-head {
   display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
 }
@@ -72,7 +72,7 @@
 .hhr-checklist-dialog button[type=submit],.hhr-checklist-dialog button.is-primary {
   background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
 }
-.hhr-checklist-dialog button[type=submit]:hover,.hhr-checklist-dialog button.is-primary:hover { background:#1f4d48; }
+.hhr-checklist-dialog button[type=submit]:hover,.hhr-checklist-dialog button.is-primary:hover { background:var(--hhr-ficha-action-fill-hover, #1f4d48); }
 .hhr-checklist-version { font-size:12px; color:var(--hhr-ficha-muted, #666); }
 .hhr-checklist-dialog fieldset{min-inline-size:0}
 .hhr-checklist-template-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:3px 6px}

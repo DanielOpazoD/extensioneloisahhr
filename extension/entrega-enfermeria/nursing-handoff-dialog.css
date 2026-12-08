@@ -12,7 +12,7 @@
   box-shadow: var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
 }
 
-.hhr-nursing-handoff-dialog::backdrop { background: rgb(17 38 34 / 32%); }
+.hhr-nursing-handoff-dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
 .hhr-nursing-handoff-dialog p { margin: 20px; }
 .hhr-nursing-handoff-dialog > button { margin: 0 20px 20px; }
 .hhr-nursing-handoff-dialog iframe {

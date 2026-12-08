@@ -47,6 +47,7 @@
     'plantillas/hhr-nurse-templates-tokens.js',
     'plantillas/hhr-nurse-templates-insert.js',
     'plantillas/hhr-nurse-templates-patient.js',
+    'plantillas/hhr-nurse-templates-confirm.js',
     'plantillas/hhr-nurse-templates-manager.js',
     'plantillas/hhr-nurse-templates-picker.js',
   ]);

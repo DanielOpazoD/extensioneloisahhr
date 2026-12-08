@@ -51,7 +51,7 @@
     }
     .hhr-guard-primary {
       border:1px solid var(--hhr-ficha-action, #285f59); background:var(--hhr-ficha-action, #285f59); color:#fff;
-      &:hover { background:#1f4d48; }
+      &:hover { background:var(--hhr-ficha-action-fill-hover, #1f4d48); }
     }
     .hhr-guard-leave {
       border:1px solid transparent; background:transparent; color:var(--hhr-ficha-alarm, #c62828);

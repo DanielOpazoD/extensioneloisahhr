@@ -42,9 +42,13 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     });
 
     const templates = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'templates' }, sender);
-    expect(templates).toEqual({ ok: true, bundle: 'templates', count: 10 });
+    expect(templates).toEqual({ ok: true, bundle: 'templates', count: 11 });
     expect(cssCalls).toHaveLength(0);
-    expect((scriptCalls[1].files as string[]).at(-1)).toBe('plantillas/hhr-nurse-templates-picker.js');
+    const templateFiles = scriptCalls[1].files as string[];
+    expect(templateFiles.at(-1)).toBe('plantillas/hhr-nurse-templates-picker.js');
+    // The manager asks with the extension's own dialog (DEC-127): it is loaded before the manager that calls it.
+    expect(templateFiles.indexOf('plantillas/hhr-nurse-templates-confirm.js')).toBeGreaterThan(-1);
+    expect(templateFiles.indexOf('plantillas/hhr-nurse-templates-confirm.js')).toBeLessThan(templateFiles.indexOf('plantillas/hhr-nurse-templates-manager.js'));
 
     const checklists = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'checklists' }, sender);
     expect(checklists).toEqual({ ok: true, bundle: 'checklists', count: 4 });
