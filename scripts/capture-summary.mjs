@@ -18,6 +18,21 @@ const refresh = async page => {
   for (let turn = 0; turn < 4; turn++) { await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh'))); await settle(page); }
 };
 const theme = async (page, view) => { await page.evaluate(view => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:view})), view); await refresh(page); };
+// The border box of the ::after of each element a selector finds, as the browser lays it out: a pseudo-element has no
+// box of its own in the DOM, so it is read through the DevTools protocol. Null where the element draws no ::after.
+const afterBoxes = async (page, selector) => {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const {root} = await cdp.send('DOM.getDocument', {depth:-1});
+    const {nodeIds} = await cdp.send('DOM.querySelectorAll', {nodeId:root.nodeId, selector});
+    return await Promise.all(nodeIds.map(async nodeId => {
+      const after = (await cdp.send('DOM.describeNode', {nodeId, depth:1})).node.pseudoElements?.find(node => node.pseudoType === 'after');
+      if (!after) return null;
+      const [left, top, , , right, bottom] = (await cdp.send('DOM.getBoxModel', {backendNodeId:after.backendNodeId})).model.border;
+      return {left, top, right, bottom};
+    }));
+  } finally { await cdp.detach(); }
+};
 
 // What the page looks like, read from the page itself.
 const read = page => page.evaluate(() => {
@@ -1520,6 +1535,19 @@ async function verifyShapes(browser, assets, directory) {
     allergy: [true, 'rgb(198, 40, 40)'],
     dailyFocus: ['none', 'rgb(8, 107, 99)'],
   }, 'Dispositivos invasivos (IAAS), Alergias pobladas y foco único global en OutlinedInput (DEC-078): ' + JSON.stringify(dec078));
+  // DEC-122: Eloísa's date columns (~103 px) are narrower than an installation date with its hour and its days tag. The
+  // tag goes under its date, inside its own column, and no tag covers another («9 d» lay under «vence hoy», 08-12-2026).
+  const deviceColumns = await page.evaluate(() => [...document.querySelectorAll('#invasiveDeviceEntrySection thead th')].slice(2, 4)
+    .map(cell => { const {left, right} = cell.getBoundingClientRect(); return {left, right}; }));
+  const deviceTags = {days:await afterBoxes(page, '#invasiveDeviceEntrySection tbody td:nth-child(3) [data-hhr-device-days]'),
+    expiry:await afterBoxes(page, '#invasiveDeviceEntrySection tbody td:nth-child(4) [data-hhr-device-expiry]')};
+  const meets = (one, other) => one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
+  const within = (tag, column) => tag.left >= column.left - 0.5 && tag.right <= column.right + 0.5;
+  assert.ok(deviceTags.days.length === 2 && deviceTags.expiry.length === 2 && [...deviceTags.days, ...deviceTags.expiry].every(Boolean)
+    && deviceTags.days.every(tag => within(tag, deviceColumns[0]) && deviceTags.expiry.every(other => !meets(tag, other)))
+    && deviceTags.expiry.every(tag => within(tag, deviceColumns[1])),
+    'En Dispositivos invasivos cada etiqueta queda en su columna, los días bajo su fecha si no caben a su lado, y ninguna tapa a otra (DEC-122): '
+    + JSON.stringify({deviceColumns, deviceTags}));
   await page.screenshot({path:path.join(directory, '1440-ficha-de-cuidados.png')});
   await page.close();
   // The older shape of Fármacos, its card straight in its section, without the line of its validator.

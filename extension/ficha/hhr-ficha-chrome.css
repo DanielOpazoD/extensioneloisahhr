@@ -199,7 +199,7 @@
       ),
       .MuiSnackbar-root > :is(.MuiAlert-root, .MuiSnackbarContent-root),
       .MuiTooltip-popper .MuiTooltip-tooltip {
-        animation:hhr-chrome-fade 120ms cubic-bezier(.2, 0, 0, 1) both;
+        animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease) both;
       }
     }
   }

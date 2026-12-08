@@ -4,10 +4,10 @@
   /* Without view transitions: the content under the tabs waits, veiled, for the view of the new module.
      The veil lifts by itself after 300 ms, should the script that removes it stop. */
   html[data-hhr-ficha-theme="compact"][data-hhr-ficha-settling] main > :not(.MuiAppBar-root) {
-    opacity:0; animation:hhr-ficha-reveal 140ms ease-out 300ms forwards;
+    opacity:0; animation:hhr-ficha-reveal var(--hhr-motion-standard) var(--hhr-motion-ease) var(--hhr-motion-veil) forwards;
   }
   html[data-hhr-ficha-theme="compact"][data-hhr-ficha-revealing] main > :not(.MuiAppBar-root) {
-    animation:hhr-ficha-reveal 160ms cubic-bezier(.2,0,0,1) both;
+    animation:hhr-ficha-reveal var(--hhr-motion-standard) var(--hhr-motion-ease) both;
   }
 
   /* With view transitions: the persistent parts are taken apart from the page and shown as they are. */
@@ -20,8 +20,8 @@
   ::view-transition-old(hhr-ficha-bar), ::view-transition-old(hhr-ficha-tabs), ::view-transition-old(hhr-ficha-ops) { display:none; }
   ::view-transition-new(hhr-ficha-bar), ::view-transition-new(hhr-ficha-tabs), ::view-transition-new(hhr-ficha-ops) { animation:none; }
   /* The rest: the old module fades out, the new one fades in from 4 px below. */
-  ::view-transition-old(root) { animation:hhr-ficha-leave 110ms ease-in both; }
-  ::view-transition-new(root) { animation:hhr-ficha-arrive 170ms cubic-bezier(.2,0,0,1) both; }
+  ::view-transition-old(root) { animation:hhr-ficha-leave var(--hhr-motion-fast) var(--hhr-motion-ease-exit) both; }
+  ::view-transition-new(root) { animation:hhr-ficha-arrive var(--hhr-motion-view) var(--hhr-motion-ease) both; }
 
   @media (prefers-reduced-motion:reduce) {
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > :not(.MuiAppBar-root) { animation-duration:1ms; }

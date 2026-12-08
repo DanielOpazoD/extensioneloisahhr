@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.416
+## 0.48.418
 
 - **La barra de Centro HHR habla el idioma de la ficha** (`centro/hhr-ui-styles.js`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-chrome.css`, `DEC-124`), primera fase de la regla 38 de `docs/estilo-ficha.md`:
   - **Cada color por su papel**: la barra de operaciones, su menú de exámenes, el menú de cuenta, la confirmación de cierre de sesión y su ayuda leen los tokens de la ficha (tinta, tinta suave, gris, acción, hover, banda, línea, foco, bandera, atención, alarma). Donde los tokens no están en alcance (**«Eloísa original»**, una página sin ficha), el respaldo de cada `var()` es el valor del token, así que la barra se ve igual.
@@ -9,6 +9,22 @@
   - **Una sola ayuda**: el globo de la barra es el de Eloísa en la ficha. Sus dos colores son ahora los tokens `--hhr-ficha-tip` y `--hhr-ficha-tip-ink`, que también lee `hhr-ficha-chrome.css`.
   - **El resto de Centro HHR, por papel**: los nombres `--hhr-*` que aún leen las otras hojas de Centro (verde, ámbar, rojo, la sombra flotante) valen ya un papel de la ficha. Por eso los avisos, la leyenda de velocidad y las tarjetas de Conexiones toman los mismos tonos.
   - **Captura nueva** `scripts/capture-center.mjs` (CI, `capture-diff` y `npm run verify`): la barra a 1440 y 400 px, en el encabezado de Eloísa y flotante, con sus menús, la confirmación y la ayuda. Mide la escala y las tintas, y compara el dibujo con y sin los tokens en alcance.
+
+## 0.48.417
+
+- **Un solo ritmo para el movimiento de la ficha y las listas** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-transitions.css`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-summary-actions.css`, `listas/hhr-native-worklist-presentation.js`, `clinico/clinical-checklist.css`, `DEC-123`):
+  - **Pasos con nombre**: las duraciones y la curva del movimiento se leen de `hhr-ficha-tokens.css`. `--hhr-motion-fast` (120 ms) para pasar el puntero, enfocar y presionar, y para menús y tooltips; `--hhr-motion-fade` (150 ms) para avisos y capas que se atenúan solas; `--hhr-motion-standard` (160 ms) para disolver la carga; `--hhr-motion-view` (170 ms) para la llegada de un módulo; `--hhr-motion-highlight` (900 ms) para la sección recién firmada. Una sola curva, `cubic-bezier(.2, 0, 0, 1)`; solo la vista que se va acelera (`ease-in`). Lo que fijaban DEC-070, DEC-094, DEC-118 y la regla 44 conserva su valor.
+  - **Menos valores sueltos**: en la ficha, las listas y sus diálogos había 10 duraciones y 5 curvas escritas a mano; quedan 2 esperas de la carga que saltan sin deslizarse (1,2 s y 4,5 s) y los giros y brillos continuos, que conservan su paso.
+  - **Ajustes mínimos de ritmo**: la vista vieja se va en 120 ms (antes 110 ms); la barra de cambios pendientes aparece en 150 ms, como el aviso de firma (antes 140 ms); el velo que se levanta solo revela el módulo en 160 ms con la curva única (antes 140 ms `ease-out`); el menú del lápiz, la flecha de «Sin asignación» y las casillas de Braden pasan de `ease` a la curva única, con los mismos 120 ms.
+  - **Movimiento reducido**: el menú del lápiz del Resumen y las casillas de Braden dejan de animar su color con `prefers-reduced-motion`. Las demás hojas animadas ya tenían su guarda.
+  - **Comprobaciones**: `motionTokens.test.js` recorre las hojas y falla si aparece una duración o una curva fuera de los tokens, un respaldo distinto del valor del token o una hoja animada sin guarda. `capture-transitions` mide en Chromium la salida, la llegada, el velo y los pasos de puntero y de capa, y entra en `npm run verify`.
+
+## 0.48.416
+
+- **Dispositivos invasivos sin etiquetas encimadas** (`ficha/hhr-ficha-reading-labels.css`, `DEC-122`):
+  - En la ficha de cuidados, la etiqueta de días de la instalación («9 d») ya no sale de su columna ni queda bajo «vence hoy» o «vencido»: cuando la columna de unos 103 px de Eloísa no da ancho para la fecha con su hora y la etiqueta, la etiqueta pasa bajo su fecha, dentro de su celda; con ancho, ambas siguen en una línea.
+  - La fecha de caducidad con hora y su etiqueta siguen la misma regla. No se oculta ninguna etiqueta (`DEC-078`), no se tocan los anchos de Eloísa ni se agrega `!important`; todo revierte en **«Eloísa original»**.
+  - `capture-summary` mide las cajas de ambas etiquetas (con el protocolo de DevTools, porque un `::after` no tiene caja en el DOM) y exige que cada una quede en su columna y que no se crucen.
 
 ## 0.48.415
 
