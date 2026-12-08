@@ -205,14 +205,24 @@
   }
 
   function createPresentation(readNotes) {
+    const { SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
     const shared = shareReads(readNotes);
     const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
     const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
     const instruments = create({ readNotes: shared });
     let lastEpisode = null;
     const onVisible = () => { if (!document.hidden) { shared.invalidate(); instruments.reload(); } };
+    const onSignature = event => {
+      if (event.source !== window || event.origin !== location.origin) return;
+      const data = event.data;
+      if (data?.type !== SIGNATURE_RESULT || data.operation !== 'sign' || data.accepted !== true) return;
+      shared.invalidate();
+      instruments.reload();
+      if (lastEpisode && String(data.episode) === String(lastEpisode)) stack.reload?.(lastEpisode);
+    };
     window.addEventListener('focus', onVisible);
     window.addEventListener('pageshow', onVisible);
+    window.addEventListener('message', onSignature);
     document.addEventListener('visibilitychange', onVisible);
     return {
       warm(encounter) {
@@ -234,6 +244,7 @@
       dispose(superseded) {
         window.removeEventListener('focus', onVisible);
         window.removeEventListener('pageshow', onVisible);
+        window.removeEventListener('message', onSignature);
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
         instruments.clear();

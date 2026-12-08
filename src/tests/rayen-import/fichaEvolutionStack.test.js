@@ -234,3 +234,40 @@ it('sin desfase de -2 h ni duplicación de la primera evolución en ficha médic
   expect(document.querySelectorAll('[data-hhr-evo-stack] article')).toHaveLength(1);
   cutView.clear();
 });
+
+it('invalida la caché tibia al confirmar firma y recarga la pila de Evolución con estado de actualización (DEC-118)', async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-11-30T03:00:00Z'), toFake: ['Date'] });
+  history.replaceState(null, '', '/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader" data-hhr-update-label="hoy · 12:10 · Pedro Moreno"></span></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Evolución médica de hoy.</p></div></div></section></div>' +
+    '<section id="encounterFormEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><p>Sin registros</p></div></div></section></main>';
+  let resolveSecond;
+  const freshNote = note('99', '29-11-2026', '23:15', 'Médico', 'Pedro Moreno', 'Evolución recién firmada.');
+  const readNotes = vi.fn()
+    .mockResolvedValueOnce({ ok: true, encId: '7', notes })
+    .mockImplementationOnce(() => new Promise(resolve => { resolveSecond = resolve; }));
+  const presentation = globalThis.HhrFichaInstruments.createPresentation(readNotes);
+  try {
+    presentation.warm('7');
+    await Promise.resolve();
+    presentation.refresh('7', 'compact', document.querySelector('main'));
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+    expect(readNotes).toHaveBeenCalledTimes(1);
+
+    // Tras confirmar firma dentro de los 10 s de caché tibia, invalida de inmediato y recarga la pila.
+    window.dispatchEvent(new MessageEvent('message', {
+      source: window,
+      origin: window.location.origin,
+      data: { type: globalThis.HhrEloisaMap.SIGNATURE_RESULT, operation: 'sign', episode: '7', accepted: true },
+    }));
+    await vi.waitFor(() => expect(readNotes).toHaveBeenCalledTimes(2));
+    expect(document.querySelector('[data-hhr-evo-stack]')?.hasAttribute('data-hhr-evo-refreshing')).toBe(true);
+
+    resolveSecond({ ok: true, encId: '7', notes: [freshNote, ...notes] });
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')?.hasAttribute('data-hhr-evo-refreshing')).toBe(false));
+    expect(document.querySelector('[data-hhr-evo-stack]')?.textContent).toContain('Evolución recién firmada.');
+  } finally {
+    presentation.dispose(false);
+  }
+});

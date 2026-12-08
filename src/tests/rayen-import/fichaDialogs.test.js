@@ -422,4 +422,64 @@ describe('diálogos de Eloísa', () => {
     document.documentElement.removeAttribute('data-hhr-worklist-page');
     document.documentElement.removeAttribute('data-hhr-care-owns-view');
   });
+
+  it('resalta brevemente la tarjeta firmada y suprime el toast verde redundante de Eloísa tras confirmar firma (DEC-118)', async () => {
+    vi.useFakeTimers();
+    history.replaceState(null, '', '/dashboard/encounter-list/141121');
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML =
+      '<main><section id="evolution" class="MuiCard-root"><p>Evolución</p></section></main>' +
+      '<div class="MuiModal-root"><div class="MuiDialog-paper" role="dialog">' +
+      '<div class="MuiStack-root"><h6 class="MuiTypography-root">Confirmar firma</h6><p>Fecha y hora: 07-12-2026</p></div>' +
+      '<div class="MuiDialogContent-root"><div class="MuiGrid-container"><p>Modificaste:</p><div><p>Evolución</p></div></div></div>' +
+      '<div class="MuiStack-root"><div class="MuiStack-root"><button type="button">Volver</button><button type="submit">Firmar</button></div></div>' +
+      '</div></div>';
+
+    const clickHandlers = [];
+    const origAdd = document.addEventListener.bind(document);
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, fn, opts) => {
+      if (type === 'click' && typeof fn === 'function') clickHandlers.push(fn);
+      return origAdd(type, fn, opts);
+    });
+    await import('../../../extension/ficha/hhr-ficha-dialogs.js?pulse=' + Math.random());
+    vi.restoreAllMocks();
+    dialogs().scan();
+
+    const signBtn = document.querySelector('button[type="submit"]');
+    for (const fn of clickHandlers) fn({ isTrusted: true, type: 'click', target: signBtn });
+    const attempt = document.documentElement.getAttribute('data-hhr-pending-sign');
+    expect(attempt).toBeTruthy();
+
+    document.querySelector('.MuiModal-root').remove();
+    dialogs().scan();
+    window.dispatchEvent(new MessageEvent('message', {
+      source: window,
+      origin: window.location.origin,
+      data: {
+        type: globalThis.HhrEloisaMap.SIGNATURE_RESULT,
+        operation: 'sign',
+        episode: '141121',
+        attempt,
+        accepted: true,
+        http: 200,
+      },
+    }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(document.getElementById('evolution')?.hasAttribute('data-hhr-just-saved')).toBe(true);
+    expect(document.querySelector('.hhr-signature-result')?.textContent).toBe('Evolución firmada.');
+
+    // Un toast verde genérico de Eloísa queda marcado como superseded; un toast de error se mantiene visible.
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Guardado</div></div>' +
+      '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardError" role="alert">Error de red</div></div>');
+    dialogs().scan();
+    expect(document.querySelector('.MuiAlert-standardSuccess')?.getAttribute('data-hhr-ficha-toast')).toBe('superseded');
+    expect(document.querySelector('.MuiAlert-standardError')?.getAttribute('data-hhr-ficha-toast')).toBe('');
+
+    vi.advanceTimersByTime(1000);
+    expect(document.getElementById('evolution')?.hasAttribute('data-hhr-just-saved')).toBe(false);
+    vi.useRealTimers();
+  });
 });

@@ -143,6 +143,13 @@
     main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
     main .MuiLinearProgress-root:not(:is(dialog, [role="dialog"]) *) { display:none; }
   }
+  /* Mute raw spinners/skeletons during the 180 ms tab-switch debounce before tab-body activates (DEC-118). */
+  html[data-hhr-ficha-theme="compact"][data-hhr-tab-pending]
+    main :is(.MuiCircularProgress-root, .MuiSkeleton-root):not(
+      :is(dialog, [role="dialog"], button, [role="button"], header.MuiAppBar-root) *
+    ) {
+    opacity:0;
+  }
   /* Keep floating controls calm until the settled view dissolves in, and glide chrome contents in smoothly (DEC-094). */
   html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="body"])
     main .MuiSpeedDial-root {
