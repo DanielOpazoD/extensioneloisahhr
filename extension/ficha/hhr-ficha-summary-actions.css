@@ -22,12 +22,12 @@
     > .MuiSpeedDialAction-staticTooltip {
       position:relative; display:grid; grid-template-columns:minmax(0,1fr); align-items:center;
       /* Eloísa sets the tooltip wrapper to 46px, which also bounds its absolute button. */
-      box-sizing:border-box; inline-size:100%; flex:0 0 auto; min-block-size:32px; min-inline-size:0;
+      box-sizing:border-box; inline-size:100%; flex:0 0 auto; min-block-size:var(--hhr-ficha-control-large); min-inline-size:0;
       border-radius:var(--hhr-ficha-button-radius);
       &::before {
-        content:''; position:absolute; z-index:2; inset-inline-start:11px; inset-block-start:50%;
+        content:''; position:absolute; z-index:calc(var(--hhr-layer-content) + 1); inset-inline-start:11px; inset-block-start:50%;
         inline-size:6px; block-size:6px; box-sizing:border-box; transform:translateY(-50%);
-        border:1.5px solid var(--hhr-ficha-tool); border-radius:50%; background:transparent;
+        border:1.5px solid var(--hhr-ficha-tool); border-radius:var(--hhr-ficha-radius-pill); background:transparent;
         color:var(--hhr-ficha-action); pointer-events:none;
       }
       &:is(:hover,:focus-within)::before { border-color:currentColor; background:currentColor; }
@@ -36,7 +36,7 @@
       }
     }
     .MuiSpeedDialAction-staticTooltipLabel {
-      inline-size:auto; min-inline-size:0; position:relative; inset:auto; z-index:1; margin:0;
+      inline-size:auto; min-inline-size:0; position:relative; inset:auto; z-index:var(--hhr-layer-content); margin:0;
       padding:6px 10px 6px 24px; transform:none; border-radius:var(--hhr-ficha-button-radius);
       background:transparent; box-shadow:none; color:var(--hhr-ficha-ink); opacity:1; pointer-events:none;
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
@@ -64,9 +64,9 @@
       }
     }
     #hhr-summary-new-evolution:not([hidden]) {
-      position:fixed; z-index:4; display:grid; place-items:center; box-sizing:border-box;
+      position:fixed; z-index:calc(var(--hhr-layer-sticky) + 1); display:grid; place-items:center; box-sizing:border-box;
       inline-size:34px; block-size:34px; padding:0;
-      border:1px solid var(--hhr-ficha-line); border-radius:50%;
+      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer;
       font:400 1.375rem/1 var(--hhr-ficha-sans); transform:translate(-100%, calc(-100% - var(--hhr-note-lift,0px)));
       @supports (position-anchor:--hhr-note-corner) {

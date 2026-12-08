@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.419
+## 0.48.423
 
 - **Íconos del set en vez de caracteres de texto** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-folds.css`, `plantillas/`, `clinico/clinical-checklist*`, `listas/`, `nursing-handoff-editor.html`, `DEC-128`):
   - **Un solo set, en todas partes**: los íconos `--hhr-icon-*` se declaran en `:root`, así «Mis plantillas», las pautas, las listas de trabajo y el editor de entrega los dibujan también con «Eloísa original» y dentro de un shadow root. El set suma cerrar, check, estrella (vacía y rellena), recargar y chevrón a la derecha, con el mismo trazo que los demás.
@@ -9,6 +9,52 @@
   - **Ficha y listas**: el ▸ de una tarjeta plegada es un chevrón tras su número («· 4 ›»); la × de «Un día como hoy» y la del editor de entrega de turno son el ícono de cerrar; el ✓ de entrega guardada es el ícono de check.
   - **Lo que sigue igual**: un carácter que es parte de un texto («✓ Guardado en HHR», «×2» en el diagnóstico de la extensión) se queda. Centro HHR queda para su propia fase.
   - **Comprobaciones**: `glyphIcons.test.js` falla si un control vuelve a usar ⋮ × ✕ ▾ ▼ ▸ ★ ☆ ✓ ↻ como ícono, si una hoja usa un ícono que no está declarado o si uno nuevo no sigue el trazo. La captura nueva `scripts/capture-glyph-icons.mjs` dibuja cada control con las hojas de la revisión y mide su ícono; `capture-nurse-templates` y `capture-summary` comprueban los de plantillas y el de la tarjeta plegada.
+
+## 0.48.422
+
+- **Cuatro esquinas, dos sombras y capas con nombre** (`ficha/hhr-ficha-tokens.css` y 28 hojas de `ficha/`, `listas/`, `entrega-enfermeria/` y `clinico/`, `DEC-125`, regla 47 de `docs/estilo-ficha.md`):
+  - **Esquinas por su papel**: 4 px para una etiqueta, un campo, una marca pequeña o un tooltip (`--hhr-ficha-radius-small`); 6 px para un botón, un control o una herramienta de fila (`--hhr-ficha-button-radius`); 8 px para una tarjeta, una ventana, un menú o un recuadro (`--hhr-ficha-radius`); y la píldora nueva `--hhr-ficha-radius-pill`, que en una caja cuadrada es un círculo. Había 14 radios distintos escritos a mano; quedan `0`, los 2 px de una marca o de un anillo de foco y los 10 px de la silueta de la cápsula de Centro HHR, que calca la suya.
+  - **Esquinas que cambian**: los 5 px pasan a 6 en los filtros de autor de las evoluciones, el menú y los botones de documento de la lista y el campo y la silueta de Entrega de turno; y a 4 en el tooltip de Eloísa en la ficha, las ranuras del pronóstico y el tooltip de novedades. Las pestañas de la ficha pasan de 7 a 6 px; copiar RUN y el ícono de fuente, de 3 a 4; el panel de hospitalizados (12), el recuadro del clima y la vista previa de novedades (9), a 8; los enlaces de sección y el filtro del lector de evoluciones, a píldora. En el editor de Entrega de turno, la tarjeta del paciente y «Descartar» son recuadros (de 6 a 8 px).
+  - **Dos elevaciones**: `--hhr-ficha-raised-shadow` (elevada: una parte apenas sobre su superficie, como el turno elegido o el recuadro del clima) y `--hhr-ficha-floating-shadow` (flotante: menú, ventana, aviso, tooltip). El tooltip de Eloísa en la ficha (antes `0 4px 12px`) y la vista previa de novedades de la lista (antes `0 8px 24px`) flotan como los menús; el respaldo de los recordatorios es ya el valor del token. Las tarjetas siguen sin sombra (regla 8) y la barra de cambios pendientes conserva su sombra hacia arriba.
+  - **Capas con nombre** (`--hhr-layer-*`): `content` y `sticky` dentro de una caja; `veil`, `menu`, `notice`, `veil-full` y `top` en la página, frente a las capas de Eloísa (1100 a 1400). Había 14 capas escritas a mano y ninguna queda. Cambian solo cinco: las dos partes del velo de carga a 850 pasan a 950, como el resto del velo (siguen bajo la barra verde); el resultado de la firma pasa de 1200 a 1300 y ya no queda bajo un cajón abierto; la línea de secciones de la ficha pasa de 25 a 3 (sigue sobre las cabeceras fijas de Eloísa, a 2); la cabecera de fecha del historial pasa de 1 a 3, como toda cabecera fija; y el tooltip de novedades, de 1400 a 1300.
+  - **Comprobaciones**: `geometryTokens.test.js` fija los valores de los tokens y falla si en esas cuatro carpetas aparece otra esquina, una sombra proyectada o un `z-index` escritos a mano, o un respaldo distinto del valor de su token. Las capturas de Centro HHR, la lista y casi toda la ficha salen idénticas; las diferencias son las esquinas anteriores (como mucho 0,01 % de cada captura) y las escenas del tooltip, la vista previa de novedades, el recuadro del clima y Entrega de turno.
+
+## 0.48.421
+
+- **«Mis plantillas» pregunta con su propio diálogo** (`plantillas/hhr-nurse-templates-confirm.js`, `plantillas/hhr-nurse-templates-manager.js`, `plantillas/hhr-nurse-templates-styles.js`, `DEC-127`), regla 35 de `docs/estilo-ficha.md`:
+  - **Sin el cuadro gris del navegador**: eliminar una plantilla o un campo propio, y cerrar la sesión de plantillas en el equipo, ya no usan `confirm()`. Ahora preguntan en un diálogo de la extensión, como las confirmaciones de la ficha: la pregunta (15 px), su frase en tinta suave, «Cancelar» solo en palabras y la acción con una línea.
+  - **Cada botón dice lo que hace**: «Eliminar plantilla», «Eliminar campo», «Cerrar sesión» y «Cancelar», en vez de «Aceptar» y «Cancelar».
+  - **Enter nunca elimina por accidente**: cuando la acción pierde algo, va en rojo y el foco empieza en «Cancelar». Esc es «Cancelar» y cierra solo la pregunta: «Mis plantillas» y el formulario de Eloísa que está detrás siguen abiertos.
+  - **Cerrar sesión dice lo que se pierde**: si hay cambios que aún no llegan a la cuenta HHR (por ejemplo, sin conexión), la frase lo dice («Un cambio aún no llega a tu cuenta HHR: se pierde al cerrar la sesión.»), la acción va en rojo y el foco empieza en «Cancelar». Sin cambios pendientes, la frase sigue siendo «Tus plantillas siguen en tu cuenta HHR.».
+  - **Accesible**: `role="alertdialog"`, con la pregunta como nombre y la frase como descripción; es modal sobre «Mis plantillas».
+  - **Comprobaciones**: `nurseTemplatesConfirm.test.js` (sintética) prueba nombre, frase, verbos, foco, Esc y respuesta, y falla si un archivo de `plantillas/` vuelve a llamar a `confirm()`. `capture-nurse-templates` elimina con Esc, «Cancelar» y la acción, y cierra sesión con y sin un cambio pendiente; además mide que el diálogo tenga el alto de lo que dice.
+
+## 0.48.420
+
+- **Tres valores con nombre: la acción llena y la línea bajo el puntero, y el velo de las ventanas** (`ficha/hhr-ficha-tokens.css`, `centro/hhr-ui-styles.js`, `DEC-130`). Nada cambia de aspecto:
+  - **Tokens nuevos**: `--hhr-ficha-action-fill-hover` (`#1f4d48`, el botón principal de una ventana, una guarda o una página de la extensión bajo el puntero), `--hhr-ficha-button-line-hover` (`#9dbfb5`, la línea de un botón bajo el puntero) y `--hhr-ficha-veil` (`rgb(17 38 34 / 32%)`, el velo bajo una ventana, de Eloísa o de la extensión).
+  - **26 copias en 17 hojas leen su token**: diálogos, alta, Plan de tratamiento, temas, barra, vistas, controles, etiquetas de lectura, autores de evolución, recordatorios y cambio de paciente en la ficha; la lista de enfermería; Entrega de turno; las pautas; «Mis plantillas» y la página de estado. Donde los tokens no están en alcance, y en todo `::backdrop` (antes de Chrome 122 no hereda nada de la página), el respaldo del `var()` es el valor del token.
+  - **Centro HHR**: `HhrUiStyles.roles` suma los papeles `actionFillHover`, `buttonLineHover` y `veil`. La ventana de Centro (`centro/hhr-center-styles.js`) conserva sus copias hasta que se fusione su fase (PR #361).
+  - **Comprobaciones**: `hoverVeilTokens.test.js` falla si una hoja vuelve a escribir uno de los tres valores a mano, si un respaldo no es el valor del token o si un `::backdrop` lee el velo sin respaldo. `check:style` ya no cuenta como escrito a mano un `rgb()` o una sombra que es el respaldo de un `var()`, como ya hacía con un hexadecimal; la línea base baja en 18 hojas.
+
+## 0.48.419
+
+- **La ventana de Centro HHR habla el idioma de la ficha** (`centro/hhr-center-styles.js`, `centro/hhr-ui-styles.js`, `DEC-129`), segunda fase de la regla 38 de `docs/estilo-ficha.md`:
+  - **Cada color por su papel**: el encabezado, el menú lateral, la barra del paciente, el selector del censo, Recetas, Hospitalizados, las tablas, los botones y los avisos de la ventana leen los tokens de la ficha (`HhrUiStyles.roles`). El respaldo de cada `var()` es el valor del token, así que la ventana se ve igual donde los tokens no están en alcance. Se agregan dos papeles, la línea de botón y la banda de completado, sin crear tokens.
+  - **Cambios casi invisibles**: 191 colores pasan a un papel y ninguno se mueve más de ΔE 6,7. 155 quedan iguales (ΔE ≤ 0,5); de los otros 36, 28 se mueven menos de 4. Lo más visible: la nota de sincronización de Recetas, el aviso de la tabla y la etiqueta «Distinto al episodio abierto» usan la banda de atención de la ficha.
+  - **Una escala**: ya no hay textos de 10, 10,5, 11,5, 12,5, 13,5 ni 15,5 px, ni pesos 500, 550, 650 o 700. Todo texto mide 11, 12, 13 o 15 px, con peso 400 o 600. El texto secundario de 10 a 11 px pasa a 11 px, para que las filas del censo no se aprieten a 400 px. El × de la ventana de aviso conserva sus 20 px porque es un ícono.
+  - **Un ritmo**: pasar el puntero y enfocar cambian en `--hhr-motion-fast` con la curva única (`DEC-123`); antes eran 120 o 150 ms con `ease`. Con `prefers-reduced-motion` ya no se animan.
+  - **Avisos de página con un solo dueño**: la ventana deja de llevar una copia, que no se usaba, de los estilos de los avisos. Los sigue dibujando `centro/hhr-center-primitives.js`.
+  - **Cada texto con el papel de su oficio**, aunque se mueva más (`DEC-129`):
+    - El texto secundario (pestaña menor, horas, prescriptores, datos del censo, conteo de caracteres) usa el gris de la ficha. Eran 10 grises verdosos distintos; cuatro no llegaban a 4,5:1 y ahora todos dan 5,7:1.
+    - Las tablas de Hospitalizados escriben como las de la ficha: celdas en tinta y encabezado en tinta suave.
+    - La nota de sincronización, el aviso de la tabla y el cambio de vía pendiente usan la tinta de atención; el cambio de vía dudoso, la alarma.
+  - **Quedan 6 tonos escritos a mano**, los mismos que la ficha escribe a mano porque no tienen papel: la acción llena bajo el puntero, la línea al pasar el puntero, el velo, la sombra del formato elegido y las dos barras de desplazamiento.
+  - **Captura de la ventana** en `scripts/capture-center.mjs`: Inicio, Recetas, Hospitalizados, el selector del censo y una tabla, a 1440 y 400 px, con pacientes sintéticos. Mide la escala y compara el dibujo con y sin los tokens en alcance.
+  - **Comprobaciones**:
+    - `centerFichaRoles.test.js` fija los respaldos, la lista de tonos a mano y la escala.
+    - `motionTokens.test.js` ahora recorre la ventana.
+    - `check:style` en `hhr-center-styles.js`: de 228 a 6 colores y de 64 a 1 tamaño en px.
 
 ## 0.48.418
 

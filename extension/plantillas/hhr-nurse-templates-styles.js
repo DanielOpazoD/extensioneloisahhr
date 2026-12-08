@@ -40,7 +40,7 @@
     dialog { inline-size: min(56rem, 96vw); block-size: min(36rem, 90vh); padding: 0;
       border: 1px solid #dce5e2; border-radius: 8px; color: #212121;
       box-shadow: 0 12px 36px rgba(17, 38, 34, .18); }
-    dialog::backdrop { background: rgba(17, 38, 34, .32); }
+    dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
     .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%; font-size: 13px; }
     header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-block-end: 1px solid #e1e9e6; background: #fff; }
     header h2 { margin: 0; font-size: 15px; font-weight: 600; color: #212121; }
@@ -139,6 +139,27 @@
     .patient-field .mine { margin-inline-start: 8px; padding: 0 6px; border-radius: 999px; background: #fdf1dc; color: #8a5a0f; font-size: 11px;
       font-weight: 600; }
     .patient-field .controls .link { font-size: 12px; }
+    /* The question before deleting or signing out (hhr-nurse-templates-confirm.js, DEC-127), as the ficha's
+       confirmations read (rule 35): the question, its sentence in a softer ink, the way back in words and the action
+       with a line, in red when it loses something. Its border, corners and shadow are those of «Mis plantillas»
+       (dialog, above); each other value is the ficha's token, with its value where the tokens do not reach (Eloísa
+       original). As tall as what it says: a modal dialog with a height of its own stretches to the window. */
+    dialog.confirm { inline-size: min(30rem, calc(100vw - 32px)); block-size: fit-content; background: var(--hhr-ficha-surface, #fff); }
+    dialog.confirm::backdrop { background: color-mix(in srgb, var(--hhr-ficha-ink, #212121) 18%, transparent); }
+    .confirm-question { margin: 0; padding: 14px 18px 8px; color: var(--hhr-ficha-ink, #212121);
+      font: var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-title, .9375rem)/1.35 var(--hhr-ficha-sans, Inter, system-ui, sans-serif); }
+    .confirm-detail { margin: 0; padding: 0 18px 14px; color: var(--hhr-ficha-ink-soft, #4a4a4a);
+      font: 400 var(--hhr-ficha-text-body, .8125rem)/1.5 var(--hhr-ficha-sans, Inter, system-ui, sans-serif); }
+    .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px 12px;
+      border-block-start: 1px solid var(--hhr-ficha-line-soft, #e1e9e6); }
+    .confirm-actions button { min-block-size: 30px; padding: 0 12px; border: 1px solid transparent;
+      border-radius: var(--hhr-ficha-button-radius, 6px); background: none; color: var(--hhr-ficha-ink-soft, #4a4a4a);
+      font: var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, Inter, system-ui, sans-serif); }
+    .confirm-actions button:hover { background: var(--hhr-ficha-action-hover, #e8f2ef); }
+    .confirm-actions .confirm-go { border-color: var(--hhr-ficha-button-line, #c4d8d1); color: var(--hhr-ficha-action, #285f59); }
+    .confirm-actions .confirm-go[data-tone="danger"] { border-color: color-mix(in srgb, var(--hhr-ficha-alarm, #c62828) 45%, transparent);
+      color: var(--hhr-ficha-alarm, #c62828); }
+    .confirm-actions .confirm-go[data-tone="danger"]:hover { background: color-mix(in srgb, var(--hhr-ficha-alarm, #c62828) 8%, transparent); }
   `;
   globalThis.HhrNurseTemplatesStyles = Object.freeze({ picker, manager });
 })();

@@ -7,12 +7,12 @@
     [data-hhr-notice] {
       color:var(--hhr-ficha-attention-ink); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       &::before {
-        content:''; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px; border-radius:50%;
+        content:''; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px; border-radius:var(--hhr-ficha-radius-pill);
         background:currentColor; vertical-align:middle;
       }
     }
     [data-hhr-notice-action] {
-      margin-inline-start:2px; padding:2px 4px; min-block-size:24px; border:0; border-radius:var(--hhr-ficha-button-radius);
+      margin-inline-start:2px; padding:2px 4px; min-block-size:var(--hhr-ficha-control-small); border:0; border-radius:var(--hhr-ficha-button-radius);
       background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
       text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;

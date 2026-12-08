@@ -29,7 +29,7 @@ html body :is(.hhr-worklist-loading, .hhr-care-loading) table tfoot {
   display: block;
   width: 70%;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--hhr-ficha-radius-small, 4px);
   background: var(--hhr-ficha-line-soft, #e1e9e6);
 }
 
@@ -73,7 +73,7 @@ html body [data-hhr-rongorongo-link] {
   align-items: center;
   justify-content: center;
   min-inline-size: 32px;
-  min-block-size: 32px;
+  min-block-size: var(--hhr-ficha-control-large, 32px);
   color: #266b60;
   vertical-align: middle;
 }

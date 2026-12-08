@@ -34,7 +34,7 @@ h1 { font-size:15.5px; font-weight:600; letter-spacing:-.015em; color:#212121; }
   font:600 12px/1.35 Inter,"Inter Fallback",system-ui,-apple-system,sans-serif;
   text-decoration:none; cursor:pointer; flex:none;
 }
-.action:hover { background:#1f4d48; border-color:#1f4d48; }
+.action:hover { background:var(--hhr-ficha-action-fill-hover, #1f4d48); border-color:var(--hhr-ficha-action-fill-hover, #1f4d48); }
 nav { border-top:1px solid #e1e9e6; padding-top:6px; display:grid; gap:2px; }
 .row {
   display:flex; align-items:center; gap:10px; width:100%; border:0; border-radius:6px;

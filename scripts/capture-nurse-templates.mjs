@@ -16,7 +16,9 @@ const source = extensionSource(revision);
 const files = ['contratos/shared-text-dom.js', 'contratos/eloisa-map.js', 'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'plantillas/nurse-templates-runtime.js',
   'plantillas/hhr-nurse-templates-fields.js', 'plantillas/hhr-nurse-templates-channel.js', 'plantillas/hhr-nurse-templates-styles.js',
   'plantillas/hhr-nurse-templates-tokens.js', 'plantillas/hhr-nurse-templates-insert.js', 'plantillas/hhr-nurse-templates-patient.js',
-  'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
+  'plantillas/hhr-nurse-templates-confirm.js', 'plantillas/hhr-nurse-templates-manager.js', 'plantillas/hhr-nurse-templates-picker.js'];
+// A revision from before the extension's own confirmation (DEC-127) has no confirm file, and asks with the browser's.
+const CONFIRM = 'plantillas/hhr-nurse-templates-confirm.js';
 
 const tile = (name, value) => `<div class="MuiPaper-root"><div class="MuiCardContent-root"><p>${name}</p>${value}<p>15-04-2026 08:15</p></div></div>`;
 const html = `<!doctype html><html lang="es"><body style="margin:0;font:14px system-ui;background:#f4f6f5">
@@ -36,7 +38,9 @@ const worker = `(() => {
   const client = {
     signIn: async () => ({ uid: 'hhrn_demo', idToken: 'id', refreshToken: 'r', expiresIn: 3600, name: 'Enfermera Ejemplo' }),
     refresh: async () => ({ idToken: 'id', expiresIn: 3600 }), list: async () => [...docs.values()],
-    put: async (_u, _t, item) => { docs.set(item.id, item); }, remove: async (_u, _t, id) => { docs.delete(id); },
+    // Offline on demand: a change then waits on this computer, as it does without a connection to HHR.
+    put: async (_u, _t, item) => { if (window.hhrOffline) throw Error('sin conexión'); docs.set(item.id, item); },
+    remove: async (_u, _t, id) => { docs.delete(id); },
   };
   // Eloísa's answers for episode 501, shaped like the HAR of 28-11-2026: two measurements today, an antibiotic since
   // three days ago, a principal diagnosis.
@@ -56,6 +60,9 @@ const worker = `(() => {
   const runtime = HhrNurseTemplatesRuntime.create({ client, clinical, authorize: async () => true, resolveSession: async () => ({ info: { practitionerId: 'demo' } }),
     chrome: { runtime: { getURL: p => 'chrome-extension://demo/' + p }, storage: { local: {
       get: async key => ({ [key]: data[key] && structuredClone(data[key]) }), set: async values => Object.assign(data, structuredClone(values)) } } } });
+  // Her HHR account linked as the sign-in page does it (plantillas-login.html), with a fictional RUT.
+  window.hhrSignIn = () => runtime.handle({ action: 'signIn', rut: '12345678-5', password: 'clave-ficticia' },
+    { url: 'chrome-extension://demo/plantillas-login.html', tab: { id: 1, url: location.href } });
   window.chrome = { runtime: { id: 'demo', getURL: p => 'chrome-extension://demo/' + p, lastError: null,
     sendMessage: (message, reply) => runtime.handle(message, { tab: { id: 1, url: location.href } }).then(view => reply({ ...view, ok: true }), error => reply({ ok: false, error: error.message })) } };
 })();`;
@@ -74,7 +81,9 @@ try {
     }
   }
   await page.addScriptTag({ content: worker });
-  for (const file of files.slice(5)) await page.addScriptTag({ content: await source(file) });
+  for (const file of files.slice(5)) {
+    try { await page.addScriptTag({ content: await source(file) }); } catch (error) { if (file !== CONFIRM) throw error; }
+  }
   await page.evaluate(() => globalThis.HhrNurseTemplatesPicker.create());
   const picker = selector => page.locator('[data-hhr-templates-ui="picker"] >> ' + selector);
   const manage = selector => page.locator('[data-hhr-templates-ui="manager"] >> ' + selector);
@@ -168,6 +177,46 @@ try {
   await manage('.save').click();
   await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
   await page.screenshot({ path: path.join(directory, 'mis-plantillas.png') });
+
+  // Deleting asks in the extension's own dialog (DEC-127), never the browser's: the question and its sentence, the way
+  // back with the focus and the verb in red. Esc and «Cancelar» keep the template, and «Mis plantillas» stays open.
+  const ownConfirm = await page.evaluate(() => Boolean(globalThis.HhrNurseTemplatesConfirm));
+  const confirmDialog = manage('dialog.confirm');
+  const asked = () => confirmDialog.evaluate(dialog => {
+    const root = dialog.getRootNode(), named = attribute => root.getElementById(dialog.getAttribute(attribute))?.textContent;
+    const go = dialog.querySelector('.confirm-go');
+    return { role: dialog.getAttribute('role'), modal: dialog.matches(':modal'), name: named('aria-labelledby'), detail: named('aria-describedby'),
+      buttons: [...dialog.querySelectorAll('button')].map(button => button.textContent), focus: root.activeElement?.textContent,
+      tone: go.dataset.tone || '', ink: getComputedStyle(go).color, question: getComputedStyle(dialog.querySelector('.confirm-question')).fontSize,
+      // As tall as what it says: a modal <dialog> with a height of its own stretched to the window.
+      fits: dialog.getBoundingClientRect().height < 160 };
+  });
+  if (ownConfirm) {
+    await manage('.remove').click();
+    await confirmDialog.waitFor();
+    assert.deepEqual(await asked(), { role: 'alertdialog', modal: true, name: '¿Eliminar la plantilla «Control ATB»?',
+      detail: 'Se elimina de este equipo.', buttons: ['Cancelar', 'Eliminar plantilla'], focus: 'Cancelar', tone: 'danger',
+      ink: 'rgb(198, 40, 40)', question: '15px', fits: true }, 'La pregunta de eliminar es la de la extensión');
+    await page.screenshot({ path: path.join(directory, 'eliminar.png') });
+    await page.keyboard.press('Escape');
+    await confirmDialog.waitFor({ state: 'detached' });
+    assert.equal(await manage('dialog:not(.confirm)').evaluate(dialog => dialog.open), true, 'Esc cierra la pregunta, no «Mis plantillas»');
+    await manage('.remove').click();
+    await manage('dialog.confirm .confirm-back').click();
+    await confirmDialog.waitFor({ state: 'detached' });
+    assert.deepEqual(await manage('.templates li button').allTextContents(), ['Control ATB', 'Ingreso de turno'], 'Cancelar no elimina');
+    // A template made to be deleted goes when the verb is pressed.
+    await manage('.new').click();
+    await manage('[name="title"]').fill('Borrador de prueba');
+    await manage('.text').fill('Texto de prueba');
+    await manage('.save').click();
+    await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();
+    await manage('.remove').click();
+    await manage('dialog.confirm .confirm-go').click();
+    await confirmDialog.waitFor({ state: 'detached' });
+    await manage('.templates li button').filter({ hasText: 'Borrador de prueba' }).waitFor({ state: 'detached' });
+    assert.deepEqual(await manage('.templates li button').allTextContents(), ['Control ATB', 'Ingreso de turno']);
+  }
   await manage('.close').click();
 
   // «Datos de este paciente», from ⋯: change the diagnosis for this patient only.
@@ -231,6 +280,38 @@ try {
   assert.equal(await picker('.chip').isHidden(), true, 'Con texto y sin el puntero encima, el ícono no aparece');
   await editor.hover();
   await picker('.chip').waitFor();
+  // Signing out of her HHR account: with nothing waiting, the verb has the focus and no red; with a change that has
+  // not reached the account, the sentence says it is lost, the verb is red and the way back has the focus (DEC-127).
+  if (ownConfirm) {
+    await page.evaluate(() => window.hhrSignIn());
+    await editor.fill('');
+    await editor.pressSequentially('/');
+    await panel.waitFor();
+    await press('.more');
+    await press('[data-act="manage"]');
+    await manage('.unlink-account').waitFor();
+    await manage('.unlink-account').click();
+    await confirmDialog.waitFor();
+    const { detail, buttons, focus, tone } = await asked();
+    assert.deepEqual({ detail, buttons, focus, tone }, { detail: 'Tus plantillas siguen en tu cuenta HHR.', buttons: ['Cancelar', 'Cerrar sesión'],
+      focus: 'Cerrar sesión', tone: '' }, 'Cerrar sesión sin nada pendiente no pierde nada');
+    await page.keyboard.press('Escape');
+    await confirmDialog.waitFor({ state: 'detached' });
+    await page.evaluate(() => { window.hhrOffline = true; });
+    await manage('.templates li button').filter({ hasText: 'Ingreso de turno' }).click();
+    await page.keyboard.type('Sin novedades. ');
+    await manage('.save').click();
+    await manage('.sync[data-state="pending"]').waitFor();
+    await manage('.unlink-account').click();
+    await confirmDialog.waitFor();
+    const waiting = await asked();
+    assert.deepEqual({ detail: waiting.detail, focus: waiting.focus, tone: waiting.tone }, { focus: 'Cancelar', tone: 'danger',
+      detail: 'Un cambio aún no llega a tu cuenta HHR: se pierde al cerrar la sesión.' }, 'Cerrar sesión con un cambio pendiente lo dice');
+    await page.screenshot({ path: path.join(directory, 'cerrar-sesion.png') });
+    await manage('dialog.confirm .confirm-go').click();
+    await manage('.sync[data-state="local"]').waitFor();
+    assert.equal(await manage('.unlink-account').isHidden(), true, 'La sesión se cerró en este equipo');
+  }
   console.log('Plantillas de enfermería', revision, 'ok');
 } finally {
   await browser.close();

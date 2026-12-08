@@ -8,8 +8,8 @@
   "sizes": 6
  },
  "centro/hhr-center-styles.js": {
-  "colors": 228,
-  "sizes": 64
+  "colors": 6,
+  "sizes": 1
  },
  "centro/hhr-center-workspace-styles.js": {
   "colors": 55,
@@ -28,7 +28,7 @@
   "sizes": 17
  },
  "centro/hhr-ui-styles.js": {
-  "colors": 14,
+  "colors": 13,
   "sizes": 0
  },
  "centro/hhr-view-switch.js": {
@@ -36,7 +36,7 @@
   "sizes": 1
  },
  "clinico/clinical-checklist.css": {
-  "colors": 35,
+  "colors": 31,
   "sizes": 27
  },
  "contenido/content-exam-request-print.js": {
@@ -52,15 +52,15 @@
   "sizes": 0
  },
  "entrega-enfermeria/nursing-handoff-dialog.css": {
-  "colors": 17,
+  "colors": 14,
   "sizes": 2
  },
  "entrega-enfermeria/nursing-handoff-editor.css": {
-  "colors": 37,
+  "colors": 36,
   "sizes": 11
  },
  "estado/extension-status.css": {
-  "colors": 34,
+  "colors": 32,
   "sizes": 10
  },
  "exalab/exalab-connect.css": {
@@ -68,7 +68,7 @@
   "sizes": 3
  },
  "ficha/hhr-ficha-care-plan.css": {
-  "colors": 9,
+  "colors": 8,
   "sizes": 0
  },
  "ficha/hhr-ficha-care-plan.js": {
@@ -76,23 +76,23 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-chrome.css": {
-  "colors": 20,
+  "colors": 18,
   "sizes": 2
  },
  "ficha/hhr-ficha-controls.css": {
-  "colors": 5,
+  "colors": 4,
   "sizes": 0
  },
  "ficha/hhr-ficha-dialogs.css": {
-  "colors": 7,
+  "colors": 4,
   "sizes": 0
  },
  "ficha/hhr-ficha-discharge.css": {
-  "colors": 5,
+  "colors": 2,
   "sizes": 0
  },
  "ficha/hhr-ficha-evolution-authors.css": {
-  "colors": 12,
+  "colors": 11,
   "sizes": 1
  },
  "ficha/hhr-ficha-evolution-reader.js": {
@@ -116,7 +116,7 @@
   "sizes": 2
  },
  "ficha/hhr-ficha-patient-switcher.css": {
-  "colors": 15,
+  "colors": 12,
   "sizes": 0
  },
  "ficha/hhr-ficha-reading-flow.css": {
@@ -124,11 +124,11 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-reading-labels.css": {
-  "colors": 5,
+  "colors": 3,
   "sizes": 3
  },
  "ficha/hhr-ficha-reminders.css": {
-  "colors": 3,
+  "colors": 1,
   "sizes": 0
  },
  "ficha/hhr-ficha-round-layout.css": {
@@ -136,11 +136,7 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-themes.css": {
-  "colors": 3,
-  "sizes": 0
- },
- "ficha/hhr-ficha-views.css": {
-  "colors": 1,
+  "colors": 2,
   "sizes": 0
  },
  "ficha/hhr-history-date-navigation.js": {
@@ -156,11 +152,11 @@
   "sizes": 8
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "colors": 53,
+  "colors": 52,
   "sizes": 2
  },
  "listas/hhr-nursing-worklist.css": {
-  "colors": 52,
+  "colors": 46,
   "sizes": 15
  },
  "listas/hhr-worklist-boot.css": {
@@ -168,7 +164,7 @@
   "sizes": 0
  },
  "plantillas/hhr-nurse-templates-styles.js": {
-  "colors": 92,
+  "colors": 91,
   "sizes": 37
  },
  "plantillas/plantillas-login.css": {

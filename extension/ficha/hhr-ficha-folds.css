@@ -5,7 +5,7 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] {
     [data-hhr-fold-title] {
-      cursor:pointer; border-radius:4px;
+      cursor:pointer; border-radius:var(--hhr-ficha-radius-small);
       /* The arrow is the chevron of the family of icons, at the size of an icon beside its words (DEC-128): down when
          open, to the side when folded. A character drew it before, in the size and shape of each computer's font. */
       &::after {

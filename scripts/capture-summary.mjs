@@ -1417,7 +1417,7 @@ async function verifyShapes(browser, assets, directory) {
     const border = name.startsWith('Agregar') ? '0px rgb(40, 95, 89)' : '1px rgb(196, 216, 209)';
     assert.equal(look, 'rgba(0, 0, 0, 0) | rgb(40, 95, 89) | ' + border + ' | 6px | 12px/600 | none | none', name);
   }
-  const heights = {'Filtrar':30, 'Agregar':32, 'Agregar alerta':32, 'Imprimir':28, 'Validar tratamiento':26};
+  const heights = {'Filtrar':28, 'Agregar':32, 'Agregar alerta':32, 'Imprimir':28, 'Validar tratamiento':26};
   assert.ok(buttons.every(([name, , height, whole]) => whole && height === heights[name]),
     'y medidas que mantienen cada acción alineada con su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.
