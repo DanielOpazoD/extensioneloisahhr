@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.415
+## 0.48.416
 
 - **Un solo ritmo para el movimiento de la ficha y las listas** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-transitions.css`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-summary-actions.css`, `listas/hhr-native-worklist-presentation.js`, `clinico/clinical-checklist.css`, `DEC-123`):
   - **Pasos con nombre**: las duraciones y la curva del movimiento se leen de `hhr-ficha-tokens.css`. `--hhr-motion-fast` (120 ms) para pasar el puntero, enfocar y presionar, y para menús y tooltips; `--hhr-motion-fade` (150 ms) para avisos y capas que se atenúan solas; `--hhr-motion-standard` (160 ms) para disolver la carga; `--hhr-motion-view` (170 ms) para la llegada de un módulo; `--hhr-motion-highlight` (900 ms) para la sección recién firmada. Una sola curva, `cubic-bezier(.2, 0, 0, 1)`; solo la vista que se va acelera (`ease-in`). Lo que fijaban DEC-070, DEC-094, DEC-118 y la regla 44 conserva su valor.
@@ -8,6 +8,17 @@
   - **Ajustes mínimos de ritmo**: la vista vieja se va en 120 ms (antes 110 ms); la barra de cambios pendientes aparece en 150 ms, como el aviso de firma (antes 140 ms); el velo que se levanta solo revela el módulo en 160 ms con la curva única (antes 140 ms `ease-out`); el menú del lápiz, la flecha de «Sin asignación» y las casillas de Braden pasan de `ease` a la curva única, con los mismos 120 ms.
   - **Movimiento reducido**: el menú del lápiz del Resumen y las casillas de Braden dejan de animar su color con `prefers-reduced-motion`. Las demás hojas animadas ya tenían su guarda.
   - **Comprobaciones**: `motionTokens.test.js` recorre las hojas y falla si aparece una duración o una curva fuera de los tokens, un respaldo distinto del valor del token o una hoja animada sin guarda. `capture-transitions` mide en Chromium la salida, la llegada, el velo y los pasos de puntero y de capa, y entra en `npm run verify`.
+
+## 0.48.415
+
+- **Una sola paleta: los tonos casi iguales escritos a mano leen su token** (`DEC-121`, 13 hojas de `ficha/`, `listas/`, `entrega-enfermeria/` y `clinico/`):
+  - **Fondo al pasar el puntero** (`#edf4f1`, `#edf5f2`) → `--hhr-ficha-action-hover` en lecturas, «Ver evoluciones», lista de verificación, barra verde y cambio de paciente. La banda en reposo de «Ver evoluciones» y la silueta de carga de Entrega de turno → `--hhr-ficha-table-band`.
+  - **Silueta de las listas de trabajo** (`#e6eeec`) → `--hhr-ficha-line-soft`, el mismo gris de la silueta de la ficha.
+  - **Realce cálido** (`#fff4e0` sobre `#704200`) → `--hhr-ficha-attention-band` y `--hhr-ficha-attention-ink` en antimicrobiano ≥ 7 d, dispositivos, «vence hoy», paciente sin validar, insignia de la barra verde y cambio de paciente. El contraste queda en 6,8:1.
+  - **Contorno de foco** `#247c73` → `--hhr-ficha-focus`, como los otros 64 de la extensión. **Acento lateral** del menú activo y de la fila devuelta → `--hhr-ficha-accent` (actualiza el literal de `DEC-119`).
+  - Los respaldos de `var()` de esos tokens son ahora el valor del token (dos de foco y dos de línea suave estaban desfasados).
+  - El degradado de la barra verde (`#0f7b6e` → `#12887b`) no cambia: es el de Eloísa y la carga debe calzar con él (`DEC-094`).
+  - Ningún cambio supera ΔE 6,7, y la mayoría queda bajo 2,5: a simple vista la ficha se ve igual. `paletteTokens.test.js` impide que vuelvan los tonos retirados.
 
 ## 0.48.414
 

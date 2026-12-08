@@ -101,7 +101,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
       &:hover { background:#9a1c17; }
     }
     [data-hhr-bar-unvalidated] {
-      background:#fff4e0; color:#704200;
+      background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
       &::before { content:''; flex:none; inline-size:6px; block-size:6px; border-radius:50%; background:#b45309; }
       &:hover { background:#fff; }
     }
@@ -135,7 +135,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
       z-index:1; inset-block-start:-3px; inset-inline-end:-6px; transform:none;
       box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px;
       border:1px solid rgb(255 255 255 / 80%); border-radius:8px;
-      background:#fff4e0; color:#704200;
+      background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/14px var(--hhr-ficha-sans);
     }
     /* How many documents the Gestor documental holds, on its folder (owner, 30-11-2026). */
@@ -247,7 +247,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
 viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E\
 %3Cpath d='M4 12a8 8 0 1 0 2.3-5.6'/%3E%3Cpath d='M4 4v4h4'/%3E%3Cpath d='M12 8v4l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
         }
-        &:hover:not(:disabled) { background:var(--hhr-ficha-action-hover, #edf5f2); border-color:var(--hhr-ficha-action, #285f59); }
+        &:hover:not(:disabled) { background:var(--hhr-ficha-action-hover, #e8f2ef); border-color:var(--hhr-ficha-action, #285f59); }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
         &:disabled { opacity:.5; cursor:default; }
         @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }

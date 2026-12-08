@@ -1060,9 +1060,9 @@ async function verifyShapes(browser, assets, directory) {
     atbInk: 'rgb(21, 87, 84)',
     sosSurface: 'rgb(242, 246, 244)',
     prolongedDays: ['9'],
-    prolongedSurface: 'rgb(255, 244, 224)',
-    prolongedInk: 'rgb(112, 66, 0)',
-  }, 'Micro-jerarquía de stewardship en Fármacos: ATB teal vs SOS neutro y realce en antimicrobiano >= 7 d (DEC-064)');
+    prolongedSurface: 'rgb(251, 238, 221)',
+    prolongedInk: 'rgb(122, 69, 16)',
+  }, 'Micro-jerarquía de stewardship en Fármacos: ATB teal vs SOS neutro y realce en antimicrobiano >= 7 d en los tokens de atención (DEC-064, DEC-121)');
   const externalChip = await page.locator('[data-hhr-reading="order-marker-external"]').evaluate(el => {
     const look = getComputedStyle(el);
     return {
@@ -1515,7 +1515,7 @@ async function verifyShapes(browser, assets, directory) {
     return result;
   });
   assert.deepEqual(dec078, {
-    prolonged: ['9 d', 'prolonged', 'rgb(255, 244, 224)'],
+    prolonged: ['9 d', 'prolonged', 'rgb(251, 238, 221)'],
     expiry: ['due', 'overdue'],
     allergy: [true, 'rgb(198, 40, 40)'],
     dailyFocus: ['none', 'rgb(8, 107, 99)'],
