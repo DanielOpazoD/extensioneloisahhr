@@ -447,10 +447,15 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
   /* Invasive devices (IAAS): installation days badge with warm prolonged highlight >= 7 d and expiry alert (DEC-078). */
   html[data-hhr-ficha-theme="compact"] #invasiveDeviceEntrySection {
     [data-hhr-device-box] { inline-size:auto; max-inline-size:100%; }
+    /* A date column narrower than the date and its tag (Eloísa's ~103 px) puts the tag under the date, inside its own
+       cell, instead of over the next column's tag (DEC-122). With room, both stay on one line. */
+    :is([data-hhr-device-days], [data-hhr-device-expiry]:not([data-hhr-date-age])) {
+      display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px;
+    }
     [data-hhr-device-days] {
       white-space:nowrap;
       &::after {
-        content:attr(data-hhr-device-days) / ''; display:inline-block; margin-inline-start:6px; padding:1px 5px;
+        content:attr(data-hhr-device-days) / ''; display:inline-block; padding:1px 5px;
         border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
       }
@@ -461,11 +466,10 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
     [data-hhr-device-expiry] {
       white-space:nowrap;
       &::after {
-        display:inline-block; margin-inline-start:6px; padding:1px 5px;
+        display:inline-block; padding:1px 5px;
         border-radius:var(--hhr-ficha-radius-small);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans);
       }
-      &[data-hhr-date-age]::after { margin-inline-start:0; }
       &[data-hhr-device-expiry="due"]::after {
         content:'vence hoy' / ''; border:1px solid color-mix(in srgb, #704200 28%, transparent);
         background:#fff4e0; color:#704200;

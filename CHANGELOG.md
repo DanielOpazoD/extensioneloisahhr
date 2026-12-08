@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.415
+
+- **Dispositivos invasivos sin etiquetas encimadas** (`ficha/hhr-ficha-reading-labels.css`, `DEC-122`):
+  - En la ficha de cuidados, la etiqueta de días de la instalación («9 d») ya no sale de su columna ni queda bajo «vence hoy» o «vencido»: cuando la columna de unos 103 px de Eloísa no da ancho para la fecha con su hora y la etiqueta, la etiqueta pasa bajo su fecha, dentro de su celda; con ancho, ambas siguen en una línea.
+  - La fecha de caducidad con hora y su etiqueta siguen la misma regla. No se oculta ninguna etiqueta (`DEC-078`), no se tocan los anchos de Eloísa ni se agrega `!important`; todo revierte en **«Eloísa original»**.
+  - `capture-summary` mide las cajas de ambas etiquetas (con el protocolo de DevTools, porque un `::after` no tiene caja en el DOM) y exige que cada una quede en su columna y que no se crucen.
+
 ## 0.48.413
 
 - **Barra verde sin Nombre Social, «Sin asignación» sutil en listas de pacientes y sección activa uniforme en menú lateral** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `contenido/content-prescription-print.js`, `DEC-119`):
