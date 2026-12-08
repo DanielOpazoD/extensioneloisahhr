@@ -397,4 +397,29 @@ describe('diálogos de Eloísa', () => {
     dialogs().scan();
     expect(document.querySelector('[data-hhr-detail-actions],[data-hhr-detail-trace]')).toBeNull();
   });
+
+  it('marca menús, pickers y avisos también en listas de trabajo y Ejecución de cuidados sin afectar Eloísa original (DEC-117)', () => {
+    delete document.documentElement.dataset.hhrFichaTheme;
+    document.body.innerHTML =
+      '<div class="MuiModal-root"><div class="MuiMenu-paper"><ul role="menu"><li role="menuitem">Ver detalle</li></ul></div></div>' +
+      '<div class="MuiPopper-root"><div class="MuiPopover-paper"><div class="MuiPickersLayout-root"><div class="MuiDateCalendar-root"></div></div></div></div>' +
+      '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Guardado</div></div>';
+
+    for (const rootAttr of ['data-hhr-worklist-page', 'data-hhr-care-owns-view']) {
+      document.documentElement.removeAttribute('data-hhr-worklist-page');
+      document.documentElement.removeAttribute('data-hhr-care-owns-view');
+      document.documentElement.setAttribute(rootAttr, '');
+      dialogs().scan();
+      expect(document.querySelector('.MuiMenu-paper')?.getAttribute('data-hhr-ficha-menu')).toBe('menu');
+      expect(document.querySelector('.MuiPopover-paper')?.hasAttribute('data-hhr-ficha-picker')).toBe(true);
+      expect(document.querySelector('.MuiAlert-root')?.hasAttribute('data-hhr-ficha-toast')).toBe(true);
+    }
+
+    // Si el responsable elige «Eloísa original» (`theme = off`), no se marca ningún portal.
+    document.documentElement.dataset.hhrFichaTheme = 'off';
+    dialogs().scan();
+    expect(document.querySelector('[data-hhr-ficha-menu],[data-hhr-ficha-picker],[data-hhr-ficha-toast]')).toBeNull();
+    document.documentElement.removeAttribute('data-hhr-worklist-page');
+    document.documentElement.removeAttribute('data-hhr-care-owns-view');
+  });
 });

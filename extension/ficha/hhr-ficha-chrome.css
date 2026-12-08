@@ -115,7 +115,96 @@
     }
     button[aria-controls="menu-appbar"][data-hhr-ops-replaced-account] { display:none; }
   }
+
+  /* Frame-0 native portal styling & micro-tells across ficha, worklists and Ejecución de cuidados (DEC-117). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+    .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) > .MuiBackdrop-root {
+      background-color:rgb(17 38 34 / 32%);
+    }
+    .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) .MuiDialog-paper:not(
+      [data-hhr-plan-dialog], .hhr-nursing-handoff-dialog, [data-hhr-daily-births-dialog]
+    ) {
+      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+      background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+      color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
+    }
+    :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper):not(
+      #menu-appbar *, #discharge-action-button *, #hhr-prescription-print-modal *,
+      [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
+    ) {
+      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+      background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+      color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
+      :is([role="menu"], [role="listbox"], .MuiAutocomplete-listbox) { padding-block:4px; }
+      :is([role="menuitem"], [role="option"], .MuiAutocomplete-option) {
+        min-block-size:var(--hhr-ficha-form-control); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
+        font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        &:hover, &.Mui-focused { background:var(--hhr-ficha-action-hover); }
+        &[aria-selected="true"], &.Mui-selected {
+          background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
+        }
+        .MuiListItemIcon-root { min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
+        svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+      }
+    }
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > :is(.MuiAlert-root, .MuiSnackbarContent-root):not(
+      [data-hhr-pending-changes]
+    ) {
+      border:1px solid var(--hhr-ficha-line); border-inline-start:3px solid var(--hhr-ficha-accent);
+      border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+      box-shadow:var(--hhr-ficha-floating-shadow); font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+      .MuiAlert-icon { color:var(--hhr-ficha-accent); }
+      &:is(.MuiAlert-standardError, .MuiAlert-filledError, .MuiAlert-outlinedError) {
+        border-inline-start-color:var(--hhr-ficha-alarm);
+        .MuiAlert-icon { color:var(--hhr-ficha-alarm); }
+      }
+      &:is(.MuiAlert-standardWarning, .MuiAlert-filledWarning, .MuiAlert-outlinedWarning) {
+        border-inline-start-color:var(--hhr-ficha-flag);
+        .MuiAlert-icon { color:var(--hhr-ficha-flag); }
+      }
+      &:is(.MuiAlert-standardInfo, .MuiAlert-filledInfo, .MuiAlert-outlinedInfo) {
+        border-inline-start-color:var(--hhr-ficha-handoff-flag);
+        .MuiAlert-icon { color:var(--hhr-ficha-handoff-flag); }
+      }
+    }
+    .MuiTooltip-popper .MuiTooltip-tooltip {
+      padding:4px 8px; border-radius:5px; background-color:#17322d; color:#f6faf8;
+      box-shadow:0 4px 12px rgb(17 38 34 / 18%); font:500 .71875rem/1.35 var(--hhr-ficha-sans);
+    }
+    .MuiTooltip-popper .MuiTooltip-arrow { color:#17322d; }
+    .MuiTouchRipple-root { opacity:.28; }
+    .MuiTouchRipple-child { background-color:var(--hhr-ficha-action); }
+    header.MuiAppBar-root .MuiTouchRipple-child { background-color:#fff; }
+    .MuiButton-root .MuiCircularProgress-root { color:currentColor; }
+    :is(.MuiTableContainer-root, .MuiDialogContent-root, .MuiMenu-list, .MuiAutocomplete-listbox) {
+      scrollbar-width:thin; scrollbar-color:#9cb3ac transparent;
+    }
+  }
+
+  /* Preventive header and ink harmony on newly mounted worklist tables before JS compacts them (DEC-117). */
+  html[data-hhr-worklist-page] [role="tabpanel"] .MuiTableContainer-root > table:not(
+    [data-hhr-compact-worklist], .hhr-worklist-loading *, .hhr-care-loading *
+  ) {
+    > thead > tr > th {
+      background:#eaf1ee; color:var(--hhr-ficha-ink-soft);
+      font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);
+    }
+    > tbody > tr > :is(th, td) { color:var(--hhr-ficha-ink); }
+  }
+
+  @media (prefers-reduced-motion:no-preference) {
+    html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+      :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper):not(
+        #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+      ),
+      .MuiSnackbar-root > :is(.MuiAlert-root, .MuiSnackbarContent-root),
+      .MuiTooltip-popper .MuiTooltip-tooltip {
+        animation:hhr-chrome-fade 120ms cubic-bezier(.2, 0, 0, 1) both;
+      }
+    }
+  }
 }
+@keyframes hhr-chrome-fade { from { opacity:0; } to { opacity:1; } }
 
 /* Favorite shortcuts shared between the worklist sidebar drawer and Centro HHR · Ajustes. */
 .hhr-favorite-links {
