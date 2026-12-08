@@ -42,6 +42,15 @@
   // The native family-information button uses the same Announcement glyph for pending and idle requests.
   const announcementPath = 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2m-7 9h-2V5h2zm0 4h-2v-2h2z';
   const carePlanLabel = 'Ejecución de cuidados';
+  const unassignedDoctor = /^(?:sin asignaci[oó]n|sin asignar|no asignad[oa]|sin m[eé]dico(?:\s+tratante)?|-|—)$/i;
+  const activeDrawerKey = pathname => {
+    const clean = String(pathname || '').replace(/\/+$/, '');
+    if (/^\/dashboard\/encounter-list-nurse(?:\/|$)/.test(clean)) return 'care';
+    if (/^\/dashboard\/encounter-list(?:\/|$)/.test(clean)) return 'worklist';
+    if (/^\/dashboard\/care-plan-execute(?:\/|$)/.test(clean)) return 'plan';
+    if (/^\/dashboard\/reports(?:\/|$)/.test(clean)) return 'reports';
+    return '';
+  };
   const drawerItems = [
     ['worklist', /^lista de trabajo médico$/i, 'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 12h8m-8 4h6'],
     ['care', /^gestión de cuidados$/i, 'M12 20s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z M9 12h6m-3-3v6'],
@@ -102,6 +111,37 @@
       td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:.8125rem; }
+      :is(td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
+        td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select)) {
+        font-size:0; letter-spacing:0;
+      }
+      :is(td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
+        td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select))::after {
+        content:'—' / ''; color:var(--hhr-ficha-disabled,#98a39f);
+        font-size:var(--hhr-ficha-text-body,.8125rem); font-weight:400;
+      }
+      tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell] [data-hhr-doctor-unassigned]:not(select)::after,
+      tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell][data-hhr-doctor-unassigned]::after {
+        color:#6b7c77;
+      }
+      td[data-hhr-doctor-unassigned-cell]:is(:hover,:focus-within) [data-hhr-doctor-unassigned]:not(select)::after {
+        color:var(--hhr-ficha-action,#285f59);
+      }
+      td[data-hhr-doctor-unassigned-cell] select[data-hhr-doctor-unassigned]:not(:hover,:focus) {
+        color:var(--hhr-ficha-disabled,#98a39f);
+      }
+      @media (hover:hover) and (pointer:fine) {
+        td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:0; }
+        tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:.6; }
+        td[data-hhr-doctor-unassigned-cell]:is(:hover,:focus-within) .MuiSelect-icon {
+          opacity:1; color:var(--hhr-ficha-action,#285f59);
+        }
+        @media (prefers-reduced-motion:no-preference) {
+          td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { transition:opacity 120ms ease, color 120ms ease; }
+        }
+      }
+      @media (hover:none) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:.5; } }
+      @media (forced-colors:active) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:1; } }
       table[${marked}] td :is(.MuiChip-root[data-hhr-discharge-chip],.MuiChip-root[data-hhr-new-patient-chip]),
       table[${marked}] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) {
         box-sizing:border-box; border:1px solid transparent; padding:0;
@@ -318,7 +358,10 @@
           /* The list keeps Eloísa's family: a wider one on another platform broke a name onto two lines. */
           color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; font-weight:var(--hhr-ficha-weight-strong) !important; line-height:1.25 !important;
         }
-        table[${marked}] > tbody > tr > td, table[${marked}] > tbody > tr > td :is(p,.MuiTypography-root,.MuiSelect-select):not([data-hhr-doctor-name]) {
+        table[${marked}] > tbody > tr > td:not([data-hhr-doctor-unassigned]),
+        table[${marked}] > tbody > tr > td :is(p,.MuiTypography-root,.MuiSelect-select):not(
+          [data-hhr-doctor-name],[data-hhr-doctor-unassigned]
+        ) {
           color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body) !important;
         }
         .hhr-location-service { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
@@ -528,15 +571,48 @@
         const kind = name === 'discharge' ? 'discharge' : name === '' ? 'plain' : undefined;
         for (let cell = row.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) add(cell, 'data-hhr-patient-cell', kind);
       }
-      // A professional reads «Nombre Apellido» in every list, as in the ficha (owner, 29-11-2026): the treating doctor
-      // Eloísa writes «Dra. Ana Rojas» in some rows and «Ana Rojas» in others (read on the page 29-11-2026). The select
-      // keeps its value and its menu; only what is drawn changes.
-      for (const value of on ? document.querySelectorAll('td[data-hhr-worklist-doctor] .MuiSelect-select') : []) {
-        const leaf = value.querySelector(':scope > p:only-child') || value;
-        if (leaf.children.length) continue;
-        const raw = leaf.textContent.replace(/\u200b/g, '').replace(/^\s*(?:dra?\.?|doctora?)\s+/i, '');
-        const short = globalThis.HhrFichaProfessionalName?.short(raw) || raw.trim().replace(/\s+/g, ' ');
-        if (short && short !== leaf.textContent.trim()) add(leaf, 'data-hhr-doctor-name', short);
+      // A professional reads «Nombre Apellido» in every list, as in the ficha (owner, 29-11-2026), and unassigned
+      // rows render a quiet dash «—» at rest without mutating Eloísa's text or control (DEC-119).
+      const singleLeaf = root => {
+        let node = root;
+        while (node.children.length === 1 && !node.querySelector('input,button,select,textarea')) {
+          node = node.firstElementChild;
+        }
+        return node.children.length === 0 ? node : null;
+      };
+      for (const cell of on ? document.querySelectorAll('td[data-hhr-worklist-doctor]') : []) {
+        const muiSelect = cell.querySelector('.MuiSelect-select, [role="combobox"]:not(input)');
+        if (muiSelect) {
+          const leaf = singleLeaf(muiSelect);
+          if (!leaf) continue;
+          const trimmed = leaf.textContent.replace(/\u200b/g, '').trim();
+          if (!trimmed || unassignedDoctor.test(trimmed)) {
+            add(leaf, 'data-hhr-doctor-unassigned', '');
+            add(cell, 'data-hhr-doctor-unassigned-cell', '');
+            continue;
+          }
+          const raw = trimmed.replace(/^\s*(?:dra?\.?|doctora?)\s+/i, '');
+          const short = globalThis.HhrFichaProfessionalName?.short(raw) || raw.replace(/\s+/g, ' ');
+          if (short && short !== leaf.textContent.trim()) add(leaf, 'data-hhr-doctor-name', short);
+          continue;
+        }
+        const nativeSelect = cell.querySelector('select');
+        if (nativeSelect) {
+          const option = nativeSelect.selectedOptions?.[0] || nativeSelect.options?.[nativeSelect.selectedIndex];
+          const trimmed = String(option?.textContent || '').replace(/\u200b/g, '').trim();
+          if (!trimmed || unassignedDoctor.test(trimmed)) {
+            add(nativeSelect, 'data-hhr-doctor-unassigned', '');
+            add(cell, 'data-hhr-doctor-unassigned-cell', '');
+          }
+          continue;
+        }
+        const leaf = singleLeaf(cell);
+        if (!leaf) continue;
+        const trimmed = leaf.textContent.replace(/\u200b/g, '').trim();
+        if (trimmed && unassignedDoctor.test(trimmed)) {
+          add(leaf, 'data-hhr-doctor-unassigned', '');
+          add(cell, 'data-hhr-doctor-unassigned-cell', '');
+        }
       }
       for (const [el, names] of lineMarks) for (const name of names.keys()) if (!next.get(el)?.has(name)) el.removeAttribute(name);
       for (const [el, names] of next) for (const [name, values] of names) {
@@ -552,8 +628,9 @@
         table.style.removeProperty('--hhr-worklist-sticky-top');
       }
     };
-    const refreshDrawer = () => {
+    const refreshDrawer = pathname => {
       drawerTools?.prune();
+      const activeKey = activeDrawerKey(pathname);
       for (const node of renamedLabels.keys()) if (!node.isConnected) renamedLabels.delete(node);
       for (const drawer of document.querySelectorAll(drawers)) {
         let hasWorklist = false;
@@ -572,6 +649,8 @@
             }
           }
           if (!key && item.dataset.hhrMenuIcon) delete item.dataset.hhrMenuIcon;
+          const isActive = Boolean(key && key === activeKey);
+          if (item.hasAttribute('data-hhr-menu-active') !== isActive) item.toggleAttribute('data-hhr-menu-active', isActive);
         }
         if (!hasWorklist) continue;
         const reports = drawer.querySelector('[data-hhr-menu-icon="reports"]');
@@ -669,12 +748,23 @@
       markPage(matchedTables.length > 0);
       markLines(true, matchedTables);
     };
+    const drawerNeedsActiveSync = pathname => {
+      const activeKey = activeDrawerKey(pathname);
+      for (const drawer of document.querySelectorAll(drawers)) {
+        if (!drawer.hasAttribute('data-hhr-drawer-enhanced')) continue;
+        const current = drawer.querySelector('[data-hhr-menu-active]')?.dataset.hhrMenuIcon || '';
+        if (current !== activeKey) return true;
+      }
+      return false;
+    };
     return Object.freeze({
       isWorklist: pathname => Object.hasOwn(headings, pathname.replace(/\/$/, '')),
       refresh(pathname, records) {
         const full = pathname !== currentPath || !records;
         currentPath = pathname;
-        if (full || affects(records, drawers + ', .MuiDrawer-anchorLeft')) refreshDrawer();
+        if (full || affects(records, drawers + ', .MuiDrawer-anchorLeft') || drawerNeedsActiveSync(pathname)) {
+          refreshDrawer(pathname);
+        }
         if (full || (onWorklist && affects(records, tableScope, overlay))) {
           refreshTables(pathname);
           round?.refresh();
@@ -693,7 +783,10 @@
         }
         renamedLabels.clear();
         document.querySelectorAll('[data-hhr-bed-item],[data-hhr-bed-link]').forEach(node => node.remove());
-        document.querySelectorAll('[data-hhr-menu-icon]').forEach(node => node.removeAttribute('data-hhr-menu-icon'));
+        document.querySelectorAll('[data-hhr-menu-icon],[data-hhr-menu-active]').forEach(node => {
+          node.removeAttribute('data-hhr-menu-icon');
+          node.removeAttribute('data-hhr-menu-active');
+        });
         style.remove();
       },
     });

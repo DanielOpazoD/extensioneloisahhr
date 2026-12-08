@@ -195,10 +195,46 @@
 
   const NATIVE_DNR_RE = /^(?:orden de )?no reanimacion$/i;
   const NATIVE_DNR_SVG_RE = /^(?:Warning|ReportProblem)/i;
+  const SOCIAL_NAME_RE = /^nombre social(?:\s*:|\s*$)/i;
+  const SOCIAL_NAME_LABEL_RE = /^nombre social\s*:?$/i;
   const IGNORED_DNR_ANCESTOR = [
     '[data-hhr-bar-dnr]', '[data-hhr-bar-allergy]', '[data-hhr-bar-unvalidated]',
     '[data-hhr-bar-tool]', '[data-hhr-round-nav]', '[data-hhr-ops-account-slot]',
   ].join(',');
+
+  function findSocialNameHosts(patient, nameEl) {
+    if (!patient) return [];
+    const hosts = new Set();
+    for (const el of patient.querySelectorAll('span, p, div, label, strong, b')) {
+      if (el === patient || el === nameEl || (nameEl && el.contains(nameEl)) || el.childElementCount > 0) continue;
+      if (el.closest(IGNORED_DNR_ANCESTOR) || el.closest('button,[role="button"]')) continue;
+      const text = plain(el.textContent);
+      if (!text || !SOCIAL_NAME_RE.test(text)) continue;
+      let host = el;
+      while (host.parentElement && host.parentElement !== patient && (!nameEl || !host.parentElement.contains(nameEl))) {
+        const parent = host.parentElement;
+        if (parent.parentElement === patient && parent.matches('div.MuiStack-root:not(:first-child)')) break;
+        const hostText = plain(host.textContent);
+        if (parent.childElementCount === 1) {
+          const parentText = plain(parent.textContent);
+          if (parentText === hostText || (SOCIAL_NAME_LABEL_RE.test(hostText) && SOCIAL_NAME_RE.test(parentText))) {
+            host = parent;
+            continue;
+          }
+          break;
+        }
+        if (parent.childElementCount === 2 && parent.firstElementChild === host && SOCIAL_NAME_LABEL_RE.test(hostText) &&
+            parent.lastElementChild.childElementCount <= 1 &&
+            !parent.lastElementChild.querySelector('button,a,[data-hhr-bar-field],p,svg')) {
+          host = parent;
+          continue;
+        }
+        break;
+      }
+      hosts.add(host);
+    }
+    return [...hosts].filter(el => ![...hosts].some(other => other !== el && other.contains(el)));
+  }
 
   function findNativeDnrHosts(bar, patient) {
     if (!bar) return [];
@@ -452,6 +488,7 @@
       if (firstVisibleTool) set(firstVisibleTool, 'data-hhr-bar-tools-start', '');
       const nativeDnrHosts = findNativeDnrHosts(bar, patient);
       for (const host of nativeDnrHosts) set(host, 'data-hhr-bar-native-dnr', '');
+      for (const host of findSocialNameHosts(patient, name)) set(host, 'data-hhr-bar-social-name', '');
       for (const label of patient.querySelectorAll('.MuiStack-root > span.MuiTypography-caption:first-child')) {
         const field = FIELDS.get(plain(label.textContent));
         const value = label.nextElementSibling;
@@ -544,7 +581,8 @@
       for (const group of patient.querySelectorAll(':scope > div.MuiStack-root:not(:first-child)')) {
         for (const child of group.children) {
           if (child.hasAttribute('data-hhr-bar-diagnosis') || child.hasAttribute('data-hhr-bar-same') ||
-              child.hasAttribute('data-hhr-bar-native-dnr') || child.hidden) continue;
+              child.hasAttribute('data-hhr-bar-native-dnr') || child.hasAttribute('data-hhr-bar-social-name') ||
+              child.hidden) continue;
           metaCols += 1;
         }
       }

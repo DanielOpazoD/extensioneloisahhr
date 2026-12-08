@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.413
+
+- **Barra verde sin Nombre Social, «Sin asignación» sutil en listas de pacientes y sección activa uniforme en menú lateral** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `contenido/content-prescription-print.js`, `DEC-119`):
+  - **Barra verde más limpia**: oculta la línea de **Nombre Social** en la cabecera verde de la ficha (`data-hhr-bar-social-name`) sin tocar el nombre legal ni el modal «Ver más información», recuperando la altura compacta de dos líneas.
+  - **«Sin asignación» discreto en Lista de trabajo médico y Gestión de cuidados**: presenta visualmente las celdas sin médico asignado con un guion suave `—` y oculta la flecha del selector en reposo (revelándola con transición suave al pasar el puntero o enfocar), preservando el texto y control nativo de Eloísa en el DOM.
+  - **Sección activa consistente en el menú lateral**: destaca **Gestión de cuidados** con el mismo estilo activo Compacto (cápsula teal `#e3f1ec`, borde izquierdo `#247c73` y texto nítido sin atenuado de `.Mui-disabled`) que **Lista de trabajo médico**, **Ejecución de cuidados** e **Informes**, también al abrir una ficha desde cada lista y con reversión completa en **«Eloísa original»**.
+
 ## 0.48.412
 
 - **Transiciones de pestaña sincronizadas, regreso continuo a Resumen y fluidez post-firma** (`ficha/hhr-ficha-transitions.js`, `ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-instruments.js`, `ficha/hhr-ficha-evolution-stack.js`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `DEC-118`):

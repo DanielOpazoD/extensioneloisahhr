@@ -129,3 +129,73 @@ it('agrupa lecturas sticky antes de escribir atributos, omite scrollports con ba
     styleSpy.mockRestore();
   }
 });
+
+it('marca «Sin asignación» como sutil sin mutar el texto nativo en ambas listas y se limpia al asignar o salir (DEC-119)', () => {
+  const muiDoctor = value => `<td data-hhr-worklist-doctor=""><div class="MuiFormControl-root"><div class="MuiInputBase-root"><div class="MuiSelect-select" role="combobox">${value}</div><svg class="MuiSelect-icon"></svg></div></div></td>`;
+  const nativeDoctor = value => `<td data-hhr-worklist-doctor=""><select><option selected>${value}</option></select></td>`;
+  const plainDoctor = value => `<td data-hhr-worklist-doctor=""><span>${value}</span></td>`;
+  list(
+    `<tr><td><div data-hhr-patient-name-row=""><span>Paciente A</span></div></td>${muiDoctor('Sin asignación')}</tr>` +
+    `<tr><td><div data-hhr-patient-name-row=""><span>Paciente B</span></div></td>${muiDoctor('<p class="MuiTypography-root">Sin asignación</p>')}</tr>` +
+    `<tr><td><div data-hhr-patient-name-row=""><span>Paciente B2</span></div></td>${muiDoctor('<div class="MuiBox-root"><span class="MuiTypography-caption">Sin asignación</span></div>')}</tr>` +
+    `<tr><td><div data-hhr-patient-name-row=""><span>Paciente C</span></div></td>${muiDoctor('<p class="MuiTypography-root">Dra. Ana Rojas</p>')}</tr>` +
+    `<tr><td><div data-hhr-patient-name-row=""><span>Paciente D</span></div></td>${nativeDoctor('Sin asignación')}</tr>` +
+    `<tr><td><div data-hhr-patient-name-row=""><span>Paciente E</span></div></td>${plainDoctor('Sin asignación')}</tr>`
+  );
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list');
+
+  const doctorCells = [...document.querySelectorAll('td[data-hhr-worklist-doctor]')];
+  expect(doctorCells.map(cell => cell.hasAttribute('data-hhr-doctor-unassigned-cell'))).toEqual([true, true, true, false, true, true]);
+  expect(doctorCells[0].querySelector('.MuiSelect-select').hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+  expect(doctorCells[0].querySelector('.MuiSelect-select').textContent).toBe('Sin asignación');
+  expect(doctorCells[1].querySelector('p').hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+  expect(doctorCells[2].querySelector('span').hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+  expect(doctorCells[3].querySelector('p').getAttribute('data-hhr-doctor-name')).toBe('Ana Rojas');
+  expect(doctorCells[4].querySelector('select').hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+  expect(doctorCells[5].querySelector('span').hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+
+  // Al asignarse un médico en el selector, desaparece el estado sin asignación.
+  doctorCells[0].querySelector('.MuiSelect-select').textContent = 'Dr. Luis Ejemplo';
+  view.refresh('/dashboard/encounter-list');
+  expect(doctorCells[0].hasAttribute('data-hhr-doctor-unassigned-cell')).toBe(false);
+  expect(doctorCells[0].querySelector('.MuiSelect-select').hasAttribute('data-hhr-doctor-unassigned')).toBe(false);
+  expect(doctorCells[0].querySelector('.MuiSelect-select').getAttribute('data-hhr-doctor-name')).toBe('Luis Ejemplo');
+
+  // Reversión limpia al salir de la lista o pasar a «Eloísa original».
+  view.refresh('/dashboard/encounter/1');
+  expect(document.querySelector('[data-hhr-doctor-unassigned],[data-hhr-doctor-unassigned-cell]')).toBeNull();
+});
+
+it('marca la sección activa en el menú lateral para Gestión de cuidados y el resto de las vistas, incluyendo fichas y reversión (DEC-119)', () => {
+  document.body.innerHTML = `<div class="MuiDrawer-paper MuiDrawer-paperAnchorLeft"><ul>
+    <li><button type="button">Lista de trabajo médico</button></li>
+    <li><button type="button">Gestión de cuidados</button></li>
+    <li><button type="button">Ejecución plan de cuidados</button></li>
+    <li><button type="button">Informes</button></li>
+  </ul></div>`;
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  const activeIcons = () => [...document.querySelectorAll('[data-hhr-menu-active]')].map(el => el.dataset.hhrMenuIcon);
+
+  view.refresh('/dashboard/encounter-list-nurse');
+  expect(activeIcons()).toEqual(['care']);
+
+  view.refresh('/dashboard/encounter-list-nurse/42');
+  expect(activeIcons()).toEqual(['care']);
+
+  view.refresh('/dashboard/encounter-list');
+  expect(activeIcons()).toEqual(['worklist']);
+
+  view.refresh('/dashboard/encounter-list/42');
+  expect(activeIcons()).toEqual(['worklist']);
+
+  view.refresh('/dashboard/care-plan-execute');
+  expect(activeIcons()).toEqual(['plan']);
+
+  view.refresh('/dashboard/reports');
+  expect(activeIcons()).toEqual(['reports']);
+
+  view.dispose();
+  view = null;
+  expect(document.querySelector('[data-hhr-menu-active],[data-hhr-menu-icon]')).toBeNull();
+});
