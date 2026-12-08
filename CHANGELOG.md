@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.411
+
+- **Cero flash de MUI en portales (cuadro 0), tooltips/micro-detalles clínicos y base preventiva en listas de trabajo** (`ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `DEC-117`):
+  - **Superficies nativas Compacto desde el cuadro 0**: aplica desde la hoja temprana `hhr-ficha-chrome.css` el borde fino (`1 px`), radio (`8 px`), telón (`32 %`) y tipografía clínica a diálogos, menús, listas desplegables, autocompletado y avisos flotantes (`MuiSnackbar`) en ficha, listas de trabajo y Ejecución de cuidados, evitando el destello de 1 cuadro de MUI crudo antes del primer `rAF`, con entrada suave por opacidad (`120 ms`, respetando movimiento reducido).
+  - **Micro-delatores de MUI unificados**: estiliza los tooltips nativos (`.MuiTooltip-tooltip` en tono clínico `#17322d`), atenúa y tiñe sutilmente el ripple de clic (`.MuiTouchRipple-root`), unifica los spinners dentro de botones a `currentColor`, extiende scrollbars finos a tablas/diálogos/menús y extiende `markPopups()` (menús, pickers y toasts) a listas de trabajo y Ejecución de cuidados.
+  - **Compactación preventiva de listas de trabajo**: aplica la cabecera `#eaf1ee` y densidad de texto/celdas de Compacto a tablas recién montadas al cambiar de pestaña antes del primer barrido de JS, con reversibilidad completa en **«Eloísa original»**.
+
 ## 0.48.410
 
 - **Evolución a ancho completo en Ficha Clínica Resumen y diagnóstico editable directamente en pantalla en todas las solicitudes de exámenes** (`ficha/hhr-ficha-reading-flow.css`, `centro/hhr-lab-request-patient.js`, `centro/hhr-lab-request-styles.js`, `centro/hhr-lab-center.js`, `centro/hhr-imaging-request-view.js`, `centro/hhr-imaging-center.js`, `centro/hhr-center-modules-styles.js`, `contratos/message-contract.js`, `salud/worker-routes.js`, `clinico/worker-clinical-handlers.js`, `DEC-047`, `DEC-116`):

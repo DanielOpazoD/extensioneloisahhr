@@ -629,7 +629,7 @@
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
     clearPatientDetailsActions(theme === 'compact' ? activeDetails : null);
-    if (theme === 'compact') markPopups();
+    if (styled && theme !== 'off') markPopups();
     formMarks.end();
     signatureMarks.end();
     researchMarks.end();
