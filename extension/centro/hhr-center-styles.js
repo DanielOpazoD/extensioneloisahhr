@@ -13,7 +13,7 @@
     style.textContent = css;
     (document.head || document.documentElement).appendChild(style);
   };
-  // The window draws in the roles of the ficha, as the bar does (docs/estilo-ficha.md, rule 38; DEC-124, DEC-125):
+  // The window draws in the roles of the ficha, as the bar does (docs/estilo-ficha.md, rule 38; DEC-124, DEC-129):
   // HhrUiStyles.roles names each one with its token and, as fallback, the token's own value, because Centro HHR also
   // opens where the tokens are not in scope. centro/hhr-ui-styles.js is loaded before the window's sheet is written.
   // The page notices have one owner, centro/hhr-center-primitives.js, which needs no bundle.

@@ -49,8 +49,8 @@ describe('Centro HHR lee los papeles de la ficha (DEC-124)', () => {
   });
 });
 
-// The window draws in the same roles (DEC-125). What is still written by hand is listed here on purpose, each with
-// its reason; docs/decisiones.md, DEC-125, holds the measure. A new literal has to be added here with its own.
+// The window draws in the same roles (DEC-129). What is still written by hand is listed here on purpose, each with
+// its reason; docs/decisiones.md, DEC-129, holds the measure. A new literal has to be added here with its own.
 const windowCss = () => {
   document.head.innerHTML = '';
   globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUiStyles);
@@ -58,7 +58,7 @@ const windowCss = () => {
 };
 const literals = text => (outside(text).match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/gi) || []).map(value => value.toLowerCase());
 
-describe('la ventana de Centro HHR lee los papeles de la ficha (DEC-125)', () => {
+describe('la ventana de Centro HHR lee los papeles de la ficha (DEC-129)', () => {
   it('cada respaldo es el valor de su token', () => {
     const written = calls(windowCss());
     expect(written.length).toBeGreaterThan(150);
@@ -69,7 +69,7 @@ describe('la ventana de Centro HHR lee los papeles de la ficha (DEC-125)', () =>
   it('a mano quedan solo los tonos sin papel cercano', () => {
     // No role: the pressed primary (darker than action on purpose), the scrollbars, the veil and a 1 px shadow.
     // Near a role that means something else: tool is for icons (3.1:1) and action for what can be clicked.
-    // Farther than ΔE 7 from any role: the rest. The owner decides whether they move to muted (DEC-125).
+    // Farther than ΔE 7 from any role: the rest. The owner decides whether they move to muted (DEC-129).
     expect(literals(windowCss())).toEqual([
       '#1f4d48', // --hhr-teal-700, the primary button pressed: no role
       '#c8d4d1', '#a9bab5', // scrollbar thumb and its hover: no role

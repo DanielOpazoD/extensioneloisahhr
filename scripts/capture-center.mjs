@@ -5,9 +5,9 @@
 // and a weight of the ficha, that its inks are tokens of ficha/hhr-ficha-tokens.css, and that it draws the same with
 // the tokens in scope (Compacto) and without them (Eloísa original, other pages): the fallback of each var() is the
 // value of its token.
-// The window of Centro HHR (DEC-125) at 1440 and 400 px: Inicio, Recetas and Hospitalizados as the revision's own
+// The window of Centro HHR (DEC-129) at 1440 and 400 px: Inicio, Recetas and Hospitalizados as the revision's own
 // renderers draw them with a synthetic patient and census, and a sample of the markup of what needs Eloísa to be drawn
-// (the patient picker, a table of results). From DEC-125 on it also checks the scale of its texts and that it draws the
+// (the patient picker, a table of results). From DEC-129 on it also checks the scale of its texts and that it draws the
 // same with and without the tokens in scope.
 // Usage: node scripts/capture-center.mjs <revision|WORKTREE> <directory>
 import assert from 'node:assert/strict';
@@ -147,7 +147,7 @@ const tokenInks = tab => tab.evaluate(() => ['ink', 'ink-soft', 'muted', 'action
   return ink;
 }));
 
-// --- The window of Centro HHR (DEC-125) ---
+// --- The window of Centro HHR (DEC-129) ---
 // Its sheets, in the order the bundle loads them, and the renderers that need no Eloísa to draw.
 const windowFiles = ['contratos/shared-text-dom.js', 'contratos/clinical-formatters.js', 'centro/hhr-lab-request-styles.js',
   'centro/hhr-center-modules-styles.js', 'centro/hhr-center-styles.js', 'centro/hhr-center-workspace-styles.js',
@@ -398,18 +398,18 @@ try {
   const states = [['home', 'inicio'], ['recipes', 'recetas'], ['census', 'hospitalizados'], ['picker', 'selector'], ['table', 'tabla']];
   for (const [width, names] of [[1440, states.map(([state]) => state)], [400, ['home', 'census', 'table']]]) {
     const view = await mountWindow(browser, width);
-    // From DEC-125 on the window reads the roles of the ficha (HhrUiStyles.roles names its button line).
+    // From DEC-129 on the window reads the roles of the ficha (HhrUiStyles.roles names its button line).
     const roles = await view.tab.evaluate(() => Boolean(window.HhrUiStyles?.roles?.buttonLine));
     for (const state of names) {
       await drawWindow(view.tab, state);
       await windowShot(view.tab, `ventana-${width}-${states.find(([key]) => key === state)[1]}`);
       if (!roles) continue;
       const odd = (await windowTexts(view.tab)).filter(text => !TYPE_SIZES.includes(text.size) || !TYPE_WEIGHTS.includes(text.weight));
-      assert.deepEqual(odd, [], `Todo texto de la ventana de Centro HHR toma un tamaño y un peso de la ficha (${state}, DEC-125)`);
+      assert.deepEqual(odd, [], `Todo texto de la ventana de Centro HHR toma un tamaño y un peso de la ficha (${state}, DEC-129)`);
       const themed = await windowDrawn(view.tab);
       await view.tab.evaluate(() => delete document.documentElement.dataset.hhrFichaTheme);
       assert.deepEqual(await windowDrawn(view.tab), themed,
-        `Sin los tokens en alcance, la ventana de Centro HHR dibuja igual: cada respaldo es el valor de su token (${state}, DEC-125)`);
+        `Sin los tokens en alcance, la ventana de Centro HHR dibuja igual: cada respaldo es el valor de su token (${state}, DEC-129)`);
       await view.tab.evaluate(() => { document.documentElement.dataset.hhrFichaTheme = 'compact'; });
     }
     await view.context.close();

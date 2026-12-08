@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // One rhythm (DEC-123): the motion of the ficha, the worklists and their dialogs reads its durations and its curve
-// from hhr-ficha-tokens.css. Centro HHR comes in one sheet at a time: its window is in (DEC-125); the bar, the
+// from hhr-ficha-tokens.css. Centro HHR comes in one sheet at a time: its window is in (DEC-129); the bar, the
 // workspace and the view switch keep their own pace for now. Vendors are not ours.
 const root = path.resolve('extension');
 const centroIn = ['hhr-center-styles.js'];
