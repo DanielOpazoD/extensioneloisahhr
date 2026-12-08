@@ -30,7 +30,7 @@
     border-block-end:8px solid var(--hhr-ficha-surface);
     overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#809c95 transparent;
     > .MuiCardHeader-root {
-      display:flex; position:sticky; inset-block-start:0; z-index:1;
+      display:flex; position:sticky; inset-block-start:0; z-index:var(--hhr-layer-content);
       background:var(--hhr-ficha-surface);
       .MuiCardHeader-content { flex:1 1 auto; min-inline-size:0; }
       .MuiCardHeader-title { white-space:nowrap; }

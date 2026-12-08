@@ -52,7 +52,7 @@
   "sizes": 0
  },
  "entrega-enfermeria/nursing-handoff-dialog.css": {
-  "colors": 15,
+  "colors": 14,
   "sizes": 2
  },
  "entrega-enfermeria/nursing-handoff-editor.css": {
@@ -76,7 +76,7 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-chrome.css": {
-  "colors": 19,
+  "colors": 18,
   "sizes": 2
  },
  "ficha/hhr-ficha-controls.css": {
@@ -152,11 +152,11 @@
   "sizes": 8
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "colors": 53,
+  "colors": 52,
   "sizes": 2
  },
  "listas/hhr-nursing-worklist.css": {
-  "colors": 47,
+  "colors": 46,
   "sizes": 16
  },
  "listas/hhr-worklist-boot.css": {

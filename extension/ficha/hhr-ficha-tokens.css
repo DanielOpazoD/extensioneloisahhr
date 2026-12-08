@@ -18,6 +18,9 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-table-band:#edf3f0;
   --hhr-ficha-complete-band:#e8f3ee;
   --hhr-ficha-complete-ink:#225a45;
+  /* Two elevations (DEC-125): a part raised just over the surface it rests on (a chosen segment, a small card), and a
+     surface that floats over the page (a menu, a window, a notice, a tooltip). A card of the view has none (rule 8). */
+  --hhr-ficha-raised-shadow:0 1px 2px rgb(17 38 34 / 10%);
   --hhr-ficha-floating-shadow:0 12px 36px rgb(17 38 34 / 18%);
   /* The line of section links, and whatever rides on it. */
   --hhr-ficha-rail:#f7f9f8;
@@ -55,8 +58,11 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-inset:16px;
   --hhr-ficha-time-column:3.75rem;
   --hhr-ficha-table-text-axis:calc(var(--hhr-ficha-time-column) + 7px);
+  /* Four corners (DEC-125): a tag, a field or a small mark (4 px); a button, a control or a row tool (6 px, below); a card,
+     a window or a menu (8 px); and a pill, which is also a circle on a square box. */
   --hhr-ficha-radius:8px;
   --hhr-ficha-radius-small:4px;
+  --hhr-ficha-radius-pill:999px;
   --hhr-ficha-tag-height:18px;
   --hhr-ficha-tag-inset:6px;
   /* The space between two blocks of the ficha, everywhere. */
@@ -96,6 +102,22 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-motion-highlight:900ms;
   --hhr-motion-ease:cubic-bezier(.2, 0, 0, 1);
   --hhr-motion-ease-exit:ease-in;
+  /* Layers (DEC-125). Inside its own box, a part over its neighbours (a heading or footer that stays while its own box
+     scrolls, the line that frames the round), and one more for a part over such a part. What stays while the page
+     scrolls (the heading of a long table, the line of sections) goes over both, and what must stay over it (a bar with
+     its menus, the button anchored to the note) takes one more. On the page, each layer is placed against Eloísa's own
+     (MUI: app bar 1100, drawer 1200, window 1300, notice 1400, tooltip 1500): the loading veil of the body under the
+     green bar; the green bar with the menus it opens, over the tab bar and under the drawer; a notice or a tooltip of
+     the view with Eloísa's windows, so a window opened after it covers it; the full loading veil over all of Eloísa;
+     and at the top, what the extension shows over that veil (the list of patients, a pending guard). The view's own
+     windows are <dialog> elements in the top layer and need none. */
+  --hhr-layer-content:1;
+  --hhr-layer-sticky:3;
+  --hhr-layer-veil:950;
+  --hhr-layer-menu:1160;
+  --hhr-layer-notice:1300;
+  --hhr-layer-veil-full:10000;
+  --hhr-layer-top:2147483100;
   /* One family of icons. Each mask takes the colour of its own button. */
   --hhr-icon-edit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' \
 stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\

@@ -115,7 +115,7 @@
       }
     }
     [data-hhr-round="note"]::before {
-      content:''; position:absolute; z-index:1; visibility:visible; pointer-events:none;
+      content:''; position:absolute; z-index:var(--hhr-layer-content, 1); visibility:visible; pointer-events:none;
       inset:var(--hhr-ficha-inset) auto auto var(--hhr-ficha-inset);
       inline-size:min(74%,40rem); block-size:68px; border-inline-end:0;
       background:
@@ -214,7 +214,7 @@
   }
   html[data-hhr-ficha-loading="full"]:not([data-hhr-loading-topbar]) #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="full"]:not([data-hhr-loading-topbar]) {
-    inset:0; z-index:10000;
+    inset:0; z-index:var(--hhr-layer-veil-full, 10000);
     padding-block-start:calc(var(--hhr-loading-bar, 104px) + var(--hhr-ficha-block-gap, 12px));
     background-image:
       linear-gradient(to bottom, transparent calc(100% - 1px), rgb(255 255 255 / 14%) 0),
@@ -228,7 +228,7 @@
   }
   html[data-hhr-ficha-loading="full"][data-hhr-loading-topbar] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="full"][data-hhr-loading-topbar] {
-    inset:var(--hhr-loading-topbar, 64px) 0 0 0; z-index:950;
+    inset:var(--hhr-loading-topbar, 64px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
     padding-block-start:calc(var(--hhr-loading-bar, 104px) - var(--hhr-loading-topbar, 64px) + var(--hhr-ficha-block-gap, 12px));
     background-image:
       linear-gradient(to bottom, var(--hhr-ficha-surface, #fff) calc(100% - 1px), var(--hhr-ficha-line, #dce5e2) 0);
@@ -237,7 +237,7 @@
   }
   html[data-hhr-ficha-loading="worklist"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist"] {
-    inset:0; z-index:10000;
+    inset:0; z-index:var(--hhr-layer-veil-full, 10000);
     padding-block-start:calc(var(--hhr-loading-topbar, 64px) + 16px);
     background-image:
       linear-gradient(to bottom, transparent calc(100% - 1px), rgb(255 255 255 / 14%) 0),
@@ -247,12 +247,12 @@
   }
   html:is([data-hhr-ficha-loading="body"], [data-hhr-ficha-loading="tab-body"]) #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading]:is([data-hhr-stage-mode="body"], [data-hhr-stage-mode="tab-body"]) {
-    inset:var(--hhr-loading-bar, 104px) 0 0 0; z-index:850;
+    inset:var(--hhr-loading-bar, 104px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
     padding-block-start:var(--hhr-ficha-block-gap, 12px);
   }
   html[data-hhr-ficha-loading="worklist-body"] #hhr-ficha-loading-stage,
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-body"] {
-    inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:850;
+    inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
     padding-block-start:16px;
   }
   /* Subtle translucent silhouette inside the green topbar before real header reveals (DEC-095). */
@@ -284,7 +284,7 @@
       position:relative; overflow:hidden;
       @media (prefers-reduced-motion:no-preference) {
         &::after {
-          content:''; position:absolute; inset:0; z-index:2; pointer-events:none; will-change:transform;
+          content:''; position:absolute; inset:0; z-index:calc(var(--hhr-layer-content, 1) + 1); pointer-events:none; will-change:transform;
           background:linear-gradient(100deg, transparent 36%, rgb(237 243 240 / 62%) 50%, transparent 64%);
           animation:hhr-loading-sweep 1.6s ease-in-out infinite;
         }
@@ -295,7 +295,7 @@
     .hhr-loading-table {
       display:grid; gap:10px; padding:14px 16px;
       .hhr-loading-row {
-        block-size:14px; border-radius:4px; background:var(--hhr-ficha-line-soft, #e1e9e6);
+        block-size:14px; border-radius:var(--hhr-ficha-radius-small, 4px); background:var(--hhr-ficha-line-soft, #e1e9e6);
         &:nth-child(odd) { inline-size:min(92%, 68rem); }
         &:nth-child(even) { inline-size:min(78%, 58rem); }
       }
@@ -314,7 +314,7 @@
     .hhr-loading-diagnosis {
       block-size:84px;
       &::before {
-        content:''; position:absolute; z-index:1; pointer-events:none;
+        content:''; position:absolute; z-index:var(--hhr-layer-content, 1); pointer-events:none;
         inset:14px auto auto var(--hhr-ficha-inset, 16px);
         inline-size:min(64%, 34rem); block-size:58px;
         background:
@@ -331,7 +331,7 @@
         calc(var(--hhr-ficha-note-lines, 14) * 1.45 * var(--hhr-ficha-text-body, .8125rem) + 2.9375rem)
       );
       &::before {
-        content:''; position:absolute; z-index:1; pointer-events:none;
+        content:''; position:absolute; z-index:var(--hhr-layer-content, 1); pointer-events:none;
         inset:var(--hhr-ficha-inset, 16px) auto auto var(--hhr-ficha-inset, 16px);
         inline-size:min(74%, 40rem); block-size:90px;
         background:
@@ -343,13 +343,13 @@
       }
     }
     .hhr-loading-handoff::before {
-      content:''; position:absolute; z-index:1; pointer-events:none;
+      content:''; position:absolute; z-index:var(--hhr-layer-content, 1); pointer-events:none;
       inset:17px auto auto var(--hhr-ficha-inset, 16px);
       inline-size:min(65%, 12rem); block-size:8px;
       background:linear-gradient(var(--hhr-ficha-line, #dce5e2), var(--hhr-ficha-line, #dce5e2)) 0 0 / 100% 8px no-repeat;
     }
     .hhr-loading-alerts::before {
-      content:''; position:absolute; z-index:1; pointer-events:none;
+      content:''; position:absolute; z-index:var(--hhr-layer-content, 1); pointer-events:none;
       inset:16px var(--hhr-ficha-inset, 16px) auto var(--hhr-ficha-inset, 16px);
       block-size:74px;
       background:
@@ -362,7 +362,7 @@
     .hhr-loading-vitals {
       block-size:136px;
       &::before {
-        content:''; position:absolute; z-index:1; pointer-events:none;
+        content:''; position:absolute; z-index:var(--hhr-layer-content, 1); pointer-events:none;
         inset:14px var(--hhr-ficha-inset, 16px) auto var(--hhr-ficha-inset, 16px);
         block-size:102px;
         --hhr-stage-tiles:repeating-linear-gradient(to right, var(--hhr-ficha-line-soft, #e1e9e6) 0 3.25rem, transparent 3.25rem 7.5rem);
@@ -375,7 +375,7 @@
     .hhr-loading-care {
       block-size:92px;
       &::before {
-        content:''; position:absolute; z-index:1; pointer-events:none;
+        content:''; position:absolute; z-index:var(--hhr-layer-content, 1); pointer-events:none;
         inset:14px auto auto var(--hhr-ficha-inset, 16px);
         inline-size:min(68%, 26rem); block-size:56px;
         background:
