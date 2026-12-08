@@ -33,6 +33,9 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-flag:#b5793f;
   /* The flag of the handoff: a blue of the same weight as the amber of the alerts. */
   --hhr-ficha-handoff-flag:#4f7aa6;
+  /* A tooltip, Eloísa's own and the ones of Centro HHR: one dark surface and its light ink (13:1). */
+  --hhr-ficha-tip:#17322d;
+  --hhr-ficha-tip-ink:#f6faf8;
   /* Four sizes and two weights. */
   --hhr-ficha-text-meta:.75rem;
   /* A tag (SOS, Externo, Nuevo, a category) is the one text below the small size. */
@@ -72,6 +75,20 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-note-lines:14;
   --hhr-ficha-note-min:clamp(18rem,40dvh,23rem);
   --hhr-ficha-note-most:30;
+  /* Motion in one rhythm (DEC-123). What answers the hand (hover, focus, press) and a small surface opening under it
+     take the fast step; a layer that comes or goes by itself, such as a notice, the fade (DEC-094); the loading state
+     dissolves and a veiled module shows in the standard step (DEC-070); a new module arrives in the view step and the
+     veil lifts by itself after its delay (style rule 44); a signed section glows for the highlight (DEC-118).
+     One curve, quick to start and soft to settle; only what leaves speeds up as it goes. Where the root does not
+     reach, a sheet writes the token's own value as its fallback. Each sheet keeps its own reduced-motion guard. */
+  --hhr-motion-fast:120ms;
+  --hhr-motion-fade:150ms;
+  --hhr-motion-standard:160ms;
+  --hhr-motion-view:170ms;
+  --hhr-motion-veil:300ms;
+  --hhr-motion-highlight:900ms;
+  --hhr-motion-ease:cubic-bezier(.2, 0, 0, 1);
+  --hhr-motion-ease-exit:ease-in;
   /* One family of icons. Each mask takes the colour of its own button. */
   --hhr-icon-edit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' \
 stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\

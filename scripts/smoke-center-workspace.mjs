@@ -332,7 +332,7 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
     const brand = host.shadowRoot.querySelector('.brand'), dot = getComputedStyle(brand, '::after');
     return [host.classList.contains('is-collapsed'), getComputedStyle(host.shadowRoot.querySelector('.hhr-ops-update')).display, dot.content, dot.backgroundColor];
   });
-  assert.deepEqual(collapsed, [true, 'none', '""', 'rgb(216, 167, 46)'], 'Contraída, la barra avisa con un punto ámbar: ' + collapsed);
+  assert.deepEqual(collapsed, [true, 'none', '""', 'rgb(181, 121, 63)'], 'Contraída, la barra avisa con un punto ámbar, la bandera de la ficha (DEC-124): ' + collapsed);
   await bar.getByRole('button', { name: 'Expandir barra HHR', exact: true }).click();
   await update.waitFor();
 

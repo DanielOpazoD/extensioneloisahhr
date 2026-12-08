@@ -1,7 +1,7 @@
 // A change of module in the compact ficha reads as one page (hhr-ficha-transitions.js). The fictional Resumen
 // answers a click on «Plan de tratamiento» as Eloísa does: it selects the tab and draws the plan in the same
 // task, unmarked; the presentation marks it later. Three browsers are checked: one with view transitions, one
-// without them and one that asks for reduced motion.
+// without them and one that asks for reduced motion. Each reads the rhythm of hhr-ficha-tokens.css (DEC-123).
 // node scripts/capture-transitions.mjs <ref|WORKTREE> <directory>
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -48,12 +48,22 @@ async function open(browser, {transitions, reduced = false}) {
     Document.prototype.startViewTransition = function (update) {
       const entry = {startedSwitching:document.documentElement.hasAttribute('data-hhr-ficha-switching')};
       window.transitionLog.push(entry);
-      return start.call(this, async () => {
+      const transition = start.call(this, async () => {
         entry.clicksBefore = window.fixtureClicks || 0;
         await update();
         entry.selected = document.getElementById('encounter-event-tab-care-plan').getAttribute('aria-selected');
         entry.tabsName = getComputedStyle(document.querySelector('main > .MuiAppBar-root')).viewTransitionName;
       });
+      // How the old view leaves and the new one arrives, as the browser animates them.
+      transition.ready.then(() => {
+        const step = pseudo => {
+          const style = getComputedStyle(document.documentElement, pseudo);
+          return `${style.animationDuration} ${style.animationTimingFunction}`;
+        };
+        entry.leave = step('::view-transition-old(root)');
+        entry.arrive = step('::view-transition-new(root)');
+      }, () => {});
+      return transition;
     };
   });
   await page.addStyleTag({content:planStyle.replace(/(^|\})\s*(body|main)\{[^}]*\}/g, '$1')});
@@ -69,6 +79,27 @@ const under = page => page.evaluate(() => {
     switching:document.documentElement.hasAttribute('data-hhr-ficha-switching'), marked:Boolean(document.querySelector('[data-hhr-plan="card"]')),
     tabs:Math.round(document.querySelector('main > .MuiAppBar-root').getBoundingClientRect().top)};
 });
+// One rhythm (DEC-123): what answers the hand (a line of the pencil's menu) and a layer that dims by itself (the stack
+// of notes while it reloads), as the browser resolves their tokens. Without the view, nothing of this is drawn.
+const rhythm = page => page.evaluate(() => {
+  const probe = document.createElement('div');
+  probe.innerHTML = '<div data-hhr-summary-actions="open" class="MuiSpeedDial-actions"><div class="MuiSpeedDialAction-staticTooltip">' +
+    '<span class="MuiSpeedDialAction-staticTooltipLabel">Agregar</span></div></div><div data-hhr-evo-stack></div>';
+  document.body.append(probe);
+  const step = selector => {
+    const style = getComputedStyle(probe.querySelector(selector));
+    return `${style.transitionDuration} ${style.transitionTimingFunction}`;
+  };
+  const seen = {hand:step('.MuiSpeedDialAction-staticTooltipLabel'), layer:step('[data-hhr-evo-stack]')};
+  probe.remove();
+  return seen;
+});
+// The veil's own way out, should nothing lift it: its delay, then the reveal.
+const veil = page => page.evaluate(() => {
+  const style = getComputedStyle(document.querySelector('main > :not(.MuiAppBar-root)'));
+  return `${style.animationDelay} ${style.animationDuration} ${style.animationTimingFunction}`;
+});
+const curve = 'cubic-bezier(0.2, 0, 0, 1)';
 
 const browser = await chromium.launch();
 try {
@@ -87,7 +118,11 @@ try {
   let seen = await under(page);
   assert.ok(seen.marked && seen.opacity === 1 && !seen.settling && seen.tabs === tabsTop && await page.evaluate(() => window.fixtureClicks) === 1,
     'Tras la transición el plan está presentado, a la vista, y Eloísa recibió un solo clic: ' + JSON.stringify(seen));
+  assert.deepEqual({leave:log[0].leave, arrive:log[0].arrive}, {leave:'0.12s ease-in', arrive:'0.17s ' + curve},
+    'La vista vieja se va en el paso rápido y la nueva llega en 170 ms con la curva única (DEC-123, regla 44)');
   await page.screenshot({path:path.join(directory, '1440-plan-tras-transicion.png')});
+  assert.deepEqual(await rhythm(page), {hand:`0.12s, 0.12s ${curve}, ${curve}`, layer:'0.15s ' + curve},
+    'Lo que responde a la mano cambia en 120 ms y una capa se atenúa en 150 ms, con la curva única (DEC-123)');
   await page.close();
 
   // 2. Without view transitions: the content under the tabs is veiled until the presentation marks the plan.
@@ -95,6 +130,7 @@ try {
   await page.click('#encounter-event-tab-care-plan');
   seen = await under(page);
   assert.ok(seen.settling && seen.opacity === 0 && !seen.marked, 'Sin transiciones, lo nuevo espera velado a la vista: ' + JSON.stringify(seen));
+  assert.equal(await veil(page), `0.3s 0.16s ${curve}`, 'El velo se levanta solo a los 300 ms, en el paso estándar (DEC-123, regla 44)');
   await page.evaluate(() => window.present());
   // The veil goes with the pass and the module fades in: wait for what is seen, not for a time.
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-hhr-ficha-settling') &&
@@ -107,7 +143,7 @@ try {
   page = await open(browser, {transitions:false});
   await page.evaluate(() => document.removeEventListener('fixture-refresh', window.fichaFixture.refresh));
   await page.click('#encounter-event-tab-care-plan');
-  // It lifts by itself within the cap of the script (450 ms) and the stylesheet's own delay (300 ms + 140 ms).
+  // It lifts by itself within the cap of the script (450 ms) and the stylesheet's own delay (300 ms + 160 ms).
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-hhr-ficha-settling') &&
     getComputedStyle(document.querySelector('main > :not(.MuiAppBar-root)')).opacity === '1', null, {timeout:1500});
   seen = await under(page);
@@ -120,6 +156,7 @@ try {
   seen = await under(page);
   assert.ok(seen.settling && await page.evaluate(() => window.transitionLog.length) === 0, 'Con movimiento reducido no hay transición: ' + JSON.stringify(seen));
   await page.evaluate(() => window.present());
+  assert.deepEqual(await rhythm(page), {hand:'0s ease', layer:'0s ease'}, 'Con movimiento reducido nada se desliza (DEC-123)');
   await page.close();
   console.info('Transiciones', assets.version, 'comprobadas');
 } finally {
