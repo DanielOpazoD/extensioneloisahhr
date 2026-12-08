@@ -66,33 +66,16 @@ describe('la ventana de Centro HHR lee los papeles de la ficha (DEC-129)', () =>
     expect(stale).toEqual([]);
   });
 
-  it('a mano quedan solo los tonos sin papel cercano', () => {
-    // No role: the pressed primary (darker than action on purpose), the scrollbars, the veil and a 1 px shadow.
-    // Near a role that means something else: tool is for icons (3.1:1) and action for what can be clicked.
-    // Farther than ΔE 7 from any role: the rest. The owner decides whether they move to muted (DEC-129).
+  it('a mano quedan solo los tonos que la ficha tampoco tiene como papel', () => {
+    // Each text takes the role the ficha gives the same job (DEC-129): secondary text muted, a table's cells ink and its
+    // head ink-soft, a state that asks for attention attention-ink, a doubt alarm. What stays has no role in the ficha
+    // either: the ficha writes the filled hover, the hover line, the veil and its shadow tint by hand too.
     expect(literals(windowCss())).toEqual([
-      '#1f4d48', // --hhr-teal-700, the primary button pressed: no role
-      '#c8d4d1', '#a9bab5', // scrollbar thumb and its hover: no role
-      'rgba(17,38,34,.32)', // the veil behind the window: no role
-      '#7b8785', // minor tab: tool ΔE 5.3, an icon colour
-      '#6f5716', // sync note text: attention-ink ΔE 11.8
-      '#5d6b68', // format group title: muted ΔE 7.5
-      'rgba(17,38,34,.08)', // checked format shadow: no role
-      '#3f5e59', // medication preview: action ΔE 5.0, but it is not clickable
-      '#5c6a68', // prescribers: muted ΔE 7.2
-      '#7c8886', // stat time: tool ΔE 4.9, an icon colour
-      '#64716f', // patient bar meta: muted ΔE 7.5
-      '#74807e', // census option meta: tool ΔE 7.9
-      '#697674', // empty census: muted ΔE 8.5
-      '#8a6714', // route change, pending: flag ΔE 13.7
-      '#9b2c2c', // route change, error: alarm ΔE 8.8
-      '#665526', // centre notice text: attention-ink ΔE 12.8
-      '#36413f', // table ink: ink-soft ΔE 7.4
-      '#55635f', // table head ink: muted ΔE 8.1
-      '#74807e', // centre meta: tool ΔE 7.9
-      '#7a8583', // character count: tool ΔE 5.9, an icon colour
-      '#9ec0b7', // centre action hover border: button-line ΔE 8.1
-      '#687471', // narrow table labels: muted ΔE 7.9
+      '#1f4d48', // --hhr-teal-700, the filled action under the pointer: the ficha's own hand-written value
+      '#c8d4d1', '#a9bab5', // scrollbar thumb and its hover: no role; the ficha's thin scrollbars are by hand too
+      'rgba(17,38,34,.32)', // the veil behind the window: the ficha's veil, by hand in each of its dialogs
+      'rgba(17,38,34,.08)', // checked format shadow: the ficha's shadow tint
+      '#9dbfb5', // centre action hover border: the ficha's hover line, by hand in its own buttons
     ]);
   });
 
