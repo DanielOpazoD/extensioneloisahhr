@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.414
+## 0.48.415
 
 - **Una sola paleta: los tonos casi iguales escritos a mano leen su token** (`DEC-121`, 13 hojas de `ficha/`, `listas/`, `entrega-enfermeria/` y `clinico/`):
   - **Fondo al pasar el puntero** (`#edf4f1`, `#edf5f2`) → `--hhr-ficha-action-hover` en lecturas, «Ver evoluciones», lista de verificación, barra verde y cambio de paciente. La banda en reposo de «Ver evoluciones» y la silueta de carga de Entrega de turno → `--hhr-ficha-table-band`.
@@ -10,6 +10,12 @@
   - Los respaldos de `var()` de esos tokens son ahora el valor del token (dos de foco y dos de línea suave estaban desfasados).
   - El degradado de la barra verde (`#0f7b6e` → `#12887b`) no cambia: es el de Eloísa y la carga debe calzar con él (`DEC-094`).
   - Ningún cambio supera ΔE 6,7, y la mayoría queda bajo 2,5: a simple vista la ficha se ve igual. `paletteTokens.test.js` impide que vuelvan los tonos retirados.
+
+## 0.48.414
+
+- **Un solo ⋮ y «Sin datos» en la línea de Signos vitales** (`ficha/hhr-ficha-daily-reports.js`, `ficha/hhr-ficha-daily-reports.css`, `ficha/hhr-ficha-round-layout.css`, `DEC-120`):
+  - **Mismo ícono de «más acciones»**: el menú que sigue a las pestañas (Resumen diario del paciente, Imprimir indicaciones del día) deja el texto «•••» en una caja con borde y usa el ⋮ de 16 px de Evolución y Plan de tratamiento, sin borde y con fondo solo al pasar el mouse o con el menú abierto. Conserva su tamaño, su posición, su nombre accesible «Informes del día» y su teclado.
+  - **«Sin datos» alineado**: junto a Signos vitales, el título «Sin datos» quedaba 9 px por encima del título de la tarjeta. Ahora se lee en la misma línea, y sus grupos («Sin registros», «Sin permiso») bajan con él hasta la línea de las primeras mediciones. Sin signos, o con las secciones vacías a lo ancho, no cambia nada.
 
 ## 0.48.413
 
