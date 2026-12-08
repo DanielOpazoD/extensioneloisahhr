@@ -113,10 +113,11 @@ describe('Centro HHR style owner', () => {
     expect(centerCss).toContain('.hhr-imaging-fit');
     expect(centerCss).toContain('.hhr-lab-comparison');
 
-    expect(globalThis.HhrUiStyles.tokens.teal500).toBe('#285f59');
-    expect(globalThis.HhrUiStyles.tokens.teal050).toBe('#e8f2ef');
-    expect(globalThis.HhrUiStyles.tokens.line200).toBe('#dce5e2');
-    expect(globalThis.HhrUiStyles.tokens.amber600).toBe('#d8a72e');
+    // The names of DEC-108 now read the roles of the ficha (DEC-124); the amber of a degraded state is its flag.
+    expect(globalThis.HhrUiStyles.tokens.teal500).toBe('var(--hhr-ficha-action, #285f59)');
+    expect(globalThis.HhrUiStyles.tokens.teal050).toBe('var(--hhr-ficha-action-hover, #e8f2ef)');
+    expect(globalThis.HhrUiStyles.tokens.line200).toBe('var(--hhr-ficha-line, #dce5e2)');
+    expect(globalThis.HhrUiStyles.tokens.amber600).toBe('var(--hhr-ficha-flag, #b5793f)');
   });
 });
 

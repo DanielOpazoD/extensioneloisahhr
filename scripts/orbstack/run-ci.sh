@@ -25,6 +25,7 @@ captures() {
   node scripts/capture-history.mjs WORKTREE "$artifacts/ficha-historial"
   node scripts/capture-care-plan.mjs WORKTREE "$artifacts/ficha-plan"
   node scripts/capture-other-views.mjs WORKTREE "$artifacts/ficha-vistas"
+  node scripts/capture-center.mjs WORKTREE "$artifacts/centro-barra"
   node scripts/capture-summary.mjs WORKTREE "$artifacts/ficha-resumen"
   node scripts/capture-medical-worklist.mjs WORKTREE "$artifacts/lista-medica"
   node scripts/capture-evolution-reader.mjs WORKTREE "$artifacts/lector-evoluciones"

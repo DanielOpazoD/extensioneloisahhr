@@ -24,6 +24,7 @@ const areas = [
   [/^extension\/(?:ficha|clinico|centro)\/|^scripts\/(?:summary-visual-fixture|ficha-capture-harness|capture-(?:summary|history|nursing-summary|care-plan|other-views|loading|transitions|evolution-reader|medical-round|desktop-round|real-structure)|fixtures\/)/, ficha],
   [/^extension\/listas\/|^scripts\/capture-medical-worklist/, [['capture-medical-worklist', ['capture-medical-worklist']]]],
   [/^extension\/plantillas\/|^scripts\/capture-nurse-templates/, [['capture-nurse-templates', ['capture-nurse-templates']]]],
+  [/^extension\/(?:centro\/|ficha\/hhr-ficha-(?:tokens|chrome)\.css)|^scripts\/capture-center/, [['capture-center', ['capture-center']]]],
 ];
 let changed = [];
 try { changed = execFileSync('git', ['diff', '--name-only', base + '...HEAD'], { encoding: 'utf8' }).split('\n').concat(

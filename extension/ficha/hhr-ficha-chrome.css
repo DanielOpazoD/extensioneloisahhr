@@ -168,10 +168,10 @@
       }
     }
     .MuiTooltip-popper .MuiTooltip-tooltip {
-      padding:4px 8px; border-radius:5px; background-color:#17322d; color:#f6faf8;
+      padding:4px 8px; border-radius:5px; background-color:var(--hhr-ficha-tip); color:var(--hhr-ficha-tip-ink);
       box-shadow:0 4px 12px rgb(17 38 34 / 18%); font:500 .71875rem/1.35 var(--hhr-ficha-sans);
     }
-    .MuiTooltip-popper .MuiTooltip-arrow { color:#17322d; }
+    .MuiTooltip-popper .MuiTooltip-arrow { color:var(--hhr-ficha-tip); }
     .MuiTouchRipple-root { opacity:.28; }
     .MuiTouchRipple-child { background-color:var(--hhr-ficha-action); }
     header.MuiAppBar-root .MuiTouchRipple-child { background-color:#fff; }

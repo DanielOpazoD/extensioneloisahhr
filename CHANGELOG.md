@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.418
+
+- **La barra de Centro HHR habla el idioma de la ficha** (`centro/hhr-ui-styles.js`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-chrome.css`, `DEC-124`), primera fase de la regla 38 de `docs/estilo-ficha.md`:
+  - **Cada color por su papel**: la barra de operaciones, su menú de exámenes, el menú de cuenta, la confirmación de cierre de sesión y su ayuda leen los tokens de la ficha (tinta, tinta suave, gris, acción, hover, banda, línea, foco, bandera, atención, alarma). Donde los tokens no están en alcance (**«Eloísa original»**, una página sin ficha), el respaldo de cada `var()` es el valor del token, así que la barra se ve igual.
+  - **Estados de conexión legibles**: en orden es el acento de la ficha, degradada su bandera ámbar y caída su alarma. Como punto sobre blanco, el verde y el ámbar de antes no llegaban a 3:1 (3,05 y 2,21); ahora llegan (4,30 y 3,64). El aviso «Actualizar» usa la banda y la tinta de atención de la ficha (6,8:1).
+  - **Una escala**: sin 12,5, 11,5, 10,5, 9,5, 13,5 ni 14 px ni pesos 650 o 700. Todo texto de la barra mide 11, 12, 13 o 15 px, con peso 400 o 600. El nombre en el menú de cuenta y el título de la confirmación son títulos (15 px), como en los diálogos de la ficha.
+  - **Una sola ayuda**: el globo de la barra es el de Eloísa en la ficha. Sus dos colores son ahora los tokens `--hhr-ficha-tip` y `--hhr-ficha-tip-ink`, que también lee `hhr-ficha-chrome.css`.
+  - **El resto de Centro HHR, por papel**: los nombres `--hhr-*` que aún leen las otras hojas de Centro (verde, ámbar, rojo, la sombra flotante) valen ya un papel de la ficha. Por eso los avisos, la leyenda de velocidad y las tarjetas de Conexiones toman los mismos tonos.
+  - **Captura nueva** `scripts/capture-center.mjs` (CI, `capture-diff` y `npm run verify`): la barra a 1440 y 400 px, en el encabezado de Eloísa y flotante, con sus menús, la confirmación y la ayuda. Mide la escala y las tintas, y compara el dibujo con y sin los tokens en alcance.
+
 ## 0.48.417
 
 - **Un solo ritmo para el movimiento de la ficha y las listas** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-transitions.css`, `ficha/hhr-ficha-loading.css`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-evolution-stack.css`, `ficha/hhr-ficha-summary-actions.css`, `listas/hhr-native-worklist-presentation.js`, `clinico/clinical-checklist.css`, `DEC-123`):

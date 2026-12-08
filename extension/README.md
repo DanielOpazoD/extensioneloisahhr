@@ -258,7 +258,7 @@ Cada archivo está en la carpeta de su tema (`ficha/`, `centro/`, `salud/`…); 
 | `listas/hhr-worklist-print-column.js` | Sustituye GES por las dos acciones de impresión del episodio en las tablas nativas. En interconsultas añade la columna junto al paciente. |
 | `listas/hhr-native-worklist-presentation.js` | Compacta las ocho subsecciones médicas y de cuidados. Oculta el pie de páginas cuando coincide el número de filas con el total indicado |
 | `fichamedico/fichamedico-manual-patient-code-runtime.js` | Revalida el episodio y reúne cabecera y dispositivos mediante los lectores autenticados existentes |
-| `centro/hhr-ui-styles.js` | Tokens de diseño (paleta navy/teal), iconos de trazo y hoja Shadow DOM de la barra operativa consumidos por `centro/hhr-ui.js` |
+| `centro/hhr-ui-styles.js` | Papeles de la ficha (`roles`: cada color y tamaño lee su token de `ficha/hhr-ficha-tokens.css`, con el valor del token como respaldo), los nombres `--hhr-*` que leen las otras hojas de Centro, iconos de trazo y hoja Shadow DOM de la barra operativa consumidos por `centro/hhr-ui.js` |
 | `centro/hhr-ui.js` | Design system de la extensión: tooltips, foco por teclado y controlador de la barra operativa (reexporta `centro/hhr-ui-styles.js`) |
 | `centro/hhr-center-styles.js` | Estilos light-DOM del Centro HHR y sus avisos; reutiliza los tokens de `centro/hhr-ui.js` |
 | `hhr-vitals.js` | Parser de formularios `VITAL_SIGNS` de Ficha Médico + umbrales de alerta (port de HHR) para el módulo de signos vitales |

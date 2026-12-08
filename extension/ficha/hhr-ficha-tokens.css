@@ -33,6 +33,9 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-flag:#b5793f;
   /* The flag of the handoff: a blue of the same weight as the amber of the alerts. */
   --hhr-ficha-handoff-flag:#4f7aa6;
+  /* A tooltip, Eloísa's own and the ones of Centro HHR: one dark surface and its light ink (13:1). */
+  --hhr-ficha-tip:#17322d;
+  --hhr-ficha-tip-ink:#f6faf8;
   /* Four sizes and two weights. */
   --hhr-ficha-text-meta:.75rem;
   /* A tag (SOS, Externo, Nuevo, a category) is the one text below the small size. */
