@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.48.423
+## 0.48.424
 
 - **Íconos del set en vez de caracteres de texto** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-folds.css`, `plantillas/`, `clinico/clinical-checklist*`, `listas/`, `nursing-handoff-editor.html`, `DEC-128`):
   - **Un solo set, en todas partes**: los íconos `--hhr-icon-*` se declaran en `:root`, así «Mis plantillas», las pautas, las listas de trabajo y el editor de entrega los dibujan también con «Eloísa original» y dentro de un shadow root. El set suma cerrar, check, estrella (vacía y rellena), recargar y chevrón a la derecha, con el mismo trazo que los demás.
@@ -9,6 +9,15 @@
   - **Ficha y listas**: el ▸ de una tarjeta plegada es un chevrón tras su número («· 4 ›»); la × de «Un día como hoy» y la del editor de entrega de turno son el ícono de cerrar; el ✓ de entrega guardada es el ícono de check.
   - **Lo que sigue igual**: un carácter que es parte de un texto («✓ Guardado en HHR», «×2» en el diagnóstico de la extensión) se queda. Centro HHR queda para su propia fase.
   - **Comprobaciones**: `glyphIcons.test.js` falla si un control vuelve a usar ⋮ × ✕ ▾ ▼ ▸ ★ ☆ ✓ ↻ como ícono, si una hoja usa un ícono que no está declarado o si uno nuevo no sigue el trazo. La captura nueva `scripts/capture-glyph-icons.mjs` dibuja cada control con las hojas de la revisión y mide su ícono; `capture-nurse-templates` y `capture-summary` comprueban los de plantillas y el de la tarjeta plegada.
+
+## 0.48.423
+
+- **Tres alturas de control** (`ficha/hhr-ficha-tokens.css` y 24 hojas de `ficha/`, `listas/`, `entrega-enfermeria/` y `clinico/`, `DEC-126`, regla 48 de `docs/estilo-ficha.md`):
+  - **Alturas por su papel**: 24 px para una etiqueta, una herramienta de fila, un enlace pequeño o el adorno de un campo (`--hhr-ficha-control-small`); 28 px para un botón de icono o un control en una línea de controles (`--hhr-ficha-control`); 32 px para lo primario: un campo de una línea, la acción o la pestaña de un diálogo, un ítem de menú o una herramienta de la barra (`--hhr-ficha-control-large`). `--hhr-ficha-form-control` lee la de 32 y sigue en 44 px con puntero táctil. Había 88 alturas de control escritas a mano (24, 26, 28, 30 y 32 px); quedan las dos imágenes (el avatar de la cuenta y el icono Rongorongo).
+  - **La línea de Eloísa se conserva**: sus botones y el selector de estado de una fila de tabla miden 26 px en Compacto (`--hhr-ficha-button`, reglas 15 y 25). Lo que se alinea con ellos lee ese token y no cambia: la impresión junto a las lecturas, los filtros del Plan y del Historial, el acceso al historial de signos vitales, el botón de los signos, la navegación por fechas, el botón para anular del Plan y la barra y el enlace de desconexión de Entrega de turno.
+  - **Lo que cambia (2 px)**: el campo suelto del formulario diario pasa de 26 a 28, como los demás de su fila. La herramienta «⋮» de la receta de Alta y el adorno de calendario de un campo pasan de 26 a 24, como las herramientas de fila del Resumen, y la fila de la receta se acorta 2 px. Los campos y «Filtrar» de Balance hídrico pasan de 30 a 28, como sus otros controles. El campo de una alerta o una observación de turno y su botón pasan de 30 a 32, como su «Agregar». También pasan de 30 a 32 las acciones de un diálogo de Eloísa y del detalle del Plan, la búsqueda del cambio de paciente y los botones del editor de Entrega de turno.
+  - **Sin cambios**: los blancos táctiles de 44 px, las etiquetas de 18 a 22 px y las filas que contienen un control (`calc(var(--hhr-ficha-control) + 2px)`, 30 px).
+  - **Comprobaciones**: `controlHeightTokens.test.js` fija las alturas y falla si en esas cuatro carpetas una altura de 24, 26, 28, 30 o 32 px se escribe a mano, o si en toda la extensión el respaldo de una altura difiere de su token. `capture-summary` mide «Filtrar» en 28 px.
 
 ## 0.48.422
 
