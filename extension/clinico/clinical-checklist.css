@@ -1,11 +1,11 @@
 .hhr-checklist-launcher { display:inline-flex; flex:none; margin-inline:5px; vertical-align:middle; }
 .hhr-checklist-trigger {
   anchor-name:--hhr-evolution-actions; display:inline-grid; place-items:center; box-sizing:border-box;
-  width:28px; height:28px; padding:0; border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:50%;
+  width:28px; height:28px; padding:0; border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-radius-pill, 999px);
   background:var(--hhr-ficha-band, #f2f6f4); color:var(--hhr-ficha-action, #285f59); cursor:pointer;
 }
 .hhr-checklist-trigger::before {
-  content:""; width:3px; height:3px; border-radius:50%; background:currentColor;
+  content:""; width:3px; height:3px; border-radius:var(--hhr-ficha-radius-pill, 999px); background:currentColor;
   box-shadow:-5px 0 currentColor,5px 0 currentColor;
 }
 .hhr-checklist-trigger:hover,.hhr-checklist-trigger[aria-expanded="true"] {
@@ -136,7 +136,7 @@
 .hhr-braden-cell{
   width:100%;height:100%;min-block-size:var(--hhr-braden-hit,30px);text-align:left;
   font:400 12px/1.25 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif)!important;
-  padding:3px 6px!important;background:#fff!important;border:1px solid transparent!important;border-radius:6px!important;
+  padding:3px 6px!important;background:#fff!important;border:1px solid transparent!important;border-radius:var(--hhr-ficha-button-radius, 6px)!important;
   color:var(--hhr-ficha-ink, #212121)!important;overflow-wrap:anywhere
 }
 @media (prefers-reduced-motion:no-preference){
@@ -156,12 +156,12 @@
 }
 .hhr-braden-meta{display:grid;grid-template-columns:minmax(9rem,12rem) minmax(0,1fr);gap:6px 10px;align-items:start;margin-block:5px}
 .hhr-checklist-dialog .hhr-braden-meta :is(input,textarea){min-block-size:var(--hhr-braden-hit,30px);padding-block:3px}
-.hhr-braden-summary{padding:6px 9px;border-radius:8px;border:1px solid #cfe0db;background:#f5faf8;display:grid;gap:6px}
+.hhr-braden-summary{padding:6px 9px;border-radius:var(--hhr-ficha-radius, 8px);border:1px solid #cfe0db;background:#f5faf8;display:grid;gap:6px}
 .hhr-braden-summary.is-alto{border-color:#d8b4a6;background:#fdf6f3}
 .hhr-braden-summary.is-moderado{border-color:#dfcfa1;background:#fdfaf0}
 .hhr-braden-pending{margin:0;font-size:12.5px;color:#4a6b64}
 .hhr-braden-total{font-weight:700;font-size:14px;color:#193a35}
-.hhr-braden-risk-pill{padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#e0f2ee;color:#155851}
+.hhr-braden-risk-pill{padding:2px 9px;border-radius:var(--hhr-ficha-radius-pill, 999px);font-size:12px;font-weight:700;background:#e0f2ee;color:#155851}
 .hhr-braden-risk-pill.is-moderado{background:#f7ecc6;color:#725514}
 .hhr-braden-risk-pill.is-alto{background:#f6ddd6;color:#8b2c1d}
 .hhr-braden-reassess{font-size:12.5px;font-weight:600;color:#35564f}
@@ -192,7 +192,7 @@
   display:grid; grid-template-columns:auto 1fr auto; align-items:center;
   gap:7px; min-height:30px; padding:3px 4px; cursor:pointer;
 }
-.hhr-checklist-dialog .hhr-falls-option:hover{background:var(--hhr-ficha-action-hover, #e8f2ef);border-radius:6px}
+.hhr-checklist-dialog .hhr-falls-option:hover{background:var(--hhr-ficha-action-hover, #e8f2ef);border-radius:var(--hhr-ficha-button-radius, 6px)}
 .hhr-checklist-dialog .hhr-falls-option input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--hhr-ficha-action, #285f59);padding:0}
 .hhr-falls-weight{white-space:nowrap;font-size:12px;color:var(--hhr-ficha-muted, #666);font-variant-numeric:tabular-nums}
 .hhr-falls-preview summary{cursor:pointer;font-weight:600;color:#37574f}
@@ -204,7 +204,7 @@
    the action with a line around its words, as Eloísa's confirmations read in the compact view. */
 .hhr-checklist-dialog .hhr-checklist-confirm {
   display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;
-  margin:8px 0; padding:10px 12px; border:1px solid #dce5e2; border-radius:8px; background:#f7faf9;
+  margin:8px 0; padding:10px 12px; border:1px solid #dce5e2; border-radius:var(--hhr-ficha-radius, 8px); background:#f7faf9;
 }
 .hhr-checklist-dialog .hhr-checklist-confirm p{flex:1 1 14rem;margin:0;color:#212121;font:400 13px/1.45 system-ui}
 .hhr-checklist-dialog .hhr-checklist-confirm button{min-height:28px;padding:0 12px;border-color:transparent;background:transparent;color:#4a4a4a;font-size:12px}

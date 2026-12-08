@@ -314,7 +314,7 @@
         color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);
       }
       .MuiDialogContent-root [data-hhr-form-footer] {
-        position:sticky; inset-block-end:0; z-index:1;
+        position:sticky; inset-block-end:0; z-index:var(--hhr-layer-content);
         padding-block:var(--hhr-ficha-form-footer-pad) 10px;
         background:var(--hhr-ficha-surface);
       }

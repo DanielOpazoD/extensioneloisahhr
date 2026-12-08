@@ -156,8 +156,10 @@ async function capturePencil(browser, assets, directory) {
       assert.equal(overlapping, false, 'El botón de nueva evolución deja libres los controles nativos');
       const corner = await shortcut.evaluate(el => [el.textContent.trim(), getComputedStyle(el).borderRadius,
         parseFloat(getComputedStyle(document.querySelector('#evolution')).borderBottomWidth)]);
-      assert.ok(corner[0] === '+' && corner[1] === '50%' && corner[2] < 2 && Math.abs(button.width - button.height) < 1,
-        'Nueva evolución es un círculo con + sin pie horizontal (DEC-052)');
+      // A circle: a square box whose corner, the pill of DEC-125, reaches half its side.
+      const circle = corner[1].endsWith('px') && parseFloat(corner[1]) >= button.width / 2;
+      assert.ok(corner[0] === '+' && circle && corner[2] < 2 && Math.abs(button.width - button.height) < 1,
+        'Nueva evolución es un círculo con + sin pie horizontal (DEC-052, DEC-125)');
       await page.evaluate(() => { window.fixtureWrite = true; });
       await shortcut.press('Enter');
       const editor = page.getByRole('dialog', {name:evolutionName, exact:true});

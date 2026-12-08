@@ -29,7 +29,7 @@ html body :is(.hhr-worklist-loading, .hhr-care-loading) table tfoot {
   display: block;
   width: 70%;
   height: 8px;
-  border-radius: 4px;
+  border-radius: var(--hhr-ficha-radius-small, 4px);
   background: var(--hhr-ficha-line-soft, #e1e9e6);
 }
 

@@ -5,7 +5,7 @@
 @media screen {
   html[data-hhr-ficha-theme="compact"] {
     [data-hhr-fold-title] {
-      cursor:pointer; border-radius:4px;
+      cursor:pointer; border-radius:var(--hhr-ficha-radius-small);
       &::after { content:'▾' / ''; margin-inline-start:6px; color:var(--hhr-ficha-muted); font-size:.75em; font-weight:400; opacity:0; }
       &:is(:hover, :focus-visible)::after { opacity:1; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }

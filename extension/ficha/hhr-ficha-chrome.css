@@ -108,7 +108,7 @@
   /* Replace Eloísa's top-right user trigger with our operations bar while keeping React's node intact (DEC-076). */
   html header.MuiAppBar-root[data-hhr-ops-header],
   html #menu-app-bar-element.MuiAppBar-root[data-hhr-ops-header] {
-    z-index:1160; overflow:visible;
+    z-index:var(--hhr-layer-menu, 1160); overflow:visible;
     > .MuiToolbar-root { overflow:visible; }
     [data-hhr-ops-account-slot] {
       display:flex; flex-direction:row; align-items:center; gap:8px; flex:0 0 auto; overflow:visible;
@@ -168,8 +168,8 @@
       }
     }
     .MuiTooltip-popper .MuiTooltip-tooltip {
-      padding:4px 8px; border-radius:5px; background-color:var(--hhr-ficha-tip); color:var(--hhr-ficha-tip-ink);
-      box-shadow:0 4px 12px rgb(17 38 34 / 18%); font:500 .71875rem/1.35 var(--hhr-ficha-sans);
+      padding:4px 8px; border-radius:var(--hhr-ficha-radius-small); background-color:var(--hhr-ficha-tip); color:var(--hhr-ficha-tip-ink);
+      box-shadow:var(--hhr-ficha-floating-shadow); font:500 .71875rem/1.35 var(--hhr-ficha-sans);
     }
     .MuiTooltip-popper .MuiTooltip-arrow { color:var(--hhr-ficha-tip); }
     .MuiTouchRipple-root { opacity:.28; }
@@ -214,7 +214,7 @@
 .hhr-favorite-links p { flex-basis:100%; margin:0 0 3px; padding-inline:6px; }
 .hhr-favorite-links a {
   box-sizing:border-box; display:grid; place-items:center; gap:4px; width:56px; min-height:51px;
-  padding:5px 3px; border:1px solid #deebe6; border-radius:8px; background:#f3f8f6;
+  padding:5px 3px; border:1px solid #deebe6; border-radius:var(--hhr-ficha-radius, 8px); background:#f3f8f6;
   color:inherit; text-decoration:none; font-size:10px;
 }
 .hhr-favorite-links img { display:block; width:20px; height:20px; object-fit:contain; }

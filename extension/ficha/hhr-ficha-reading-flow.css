@@ -4,7 +4,7 @@
     &::after {
       content:''; grid-column:1 / -1; grid-row:var(--hhr-round-top); align-self:stretch;
       border:1px solid var(--hhr-round-edge); border-radius:var(--hhr-ficha-radius);
-      z-index:2; pointer-events:none;
+      z-index:calc(var(--hhr-layer-content) + 1); pointer-events:none;
     }
     > [data-hhr-round="note"] {
       position:relative;
@@ -28,7 +28,7 @@
     /* The page scrolls these tables on desktop. Clip the rounded edges without creating a nearer scrollport. */
     .MuiCard-root, .MuiCardContent-root, .MuiPaper-root, .MuiTableContainer-root { overflow:clip; }
     table:not(:is(table,dialog,[role="dialog"]) *) > thead {
-      position:sticky; inset-block-start:var(--hhr-table-top,0px); z-index:3;
+      position:sticky; inset-block-start:var(--hhr-table-top,0px); z-index:var(--hhr-layer-sticky);
       container-name:hhr-treatment-head; container-type:scroll-state;
       &::after {
         content:''; position:absolute; inset:100% 0 auto; block-size:5px; pointer-events:none;
@@ -71,7 +71,7 @@
         [data-hhr-signature="content"]) {
       container:hhr-reading-scroll / scroll-state;
       &::after {
-        content:''; display:block; flex:none; position:sticky; inset-block-end:0; z-index:1;
+        content:''; display:block; flex:none; position:sticky; inset-block-end:0; z-index:var(--hhr-layer-content);
         block-size:var(--hhr-scroll-hint-size,8px); margin-block-start:calc(-1 * var(--hhr-scroll-hint-size,8px));
         pointer-events:none; opacity:var(--hhr-scroll-hint-visible,0);
         background:var(--hhr-scroll-hint-bg, linear-gradient(to top, rgb(17 38 34 / 14%), transparent));
