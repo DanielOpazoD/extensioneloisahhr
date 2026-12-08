@@ -112,7 +112,7 @@
       }
       :is(#medicationEntrySection,#freeIndicationEntrySection)[data-hhr-ficha-summary-card] {
         .MuiIconButton-root:not([data-hhr-print-caption]):not(:is(dialog,[role=dialog]) *) {
-          inline-size:24px !important; block-size:24px !important; padding:4px !important;
+          inline-size:var(--hhr-ficha-control-small, 24px) !important; block-size:var(--hhr-ficha-control-small, 24px) !important; padding:4px !important;
           svg { inline-size:var(--hhr-ficha-icon,16px) !important; block-size:var(--hhr-ficha-icon,16px) !important; }
         }
         :is(.MuiCardContent-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) { padding-block:3px !important; }
@@ -157,7 +157,7 @@
         tr:not(:is(dialog,[role=dialog]) *) { height:auto !important; }
         :is(th,td) :is(p,.MuiTypography-root):not(:is(dialog,[role=dialog]) *) { margin-block:0 !important; }
         td :is(.MuiButton-root,.MuiIconButton-root):not(:is(dialog,[role=dialog]) *) {
-          padding:2px 4px !important; min-height:24px !important; line-height:1.2 !important; }
+          padding:2px 4px !important; min-height:var(--hhr-ficha-control-small, 24px) !important; line-height:1.2 !important; }
       }
       [data-hhr-reading="diagnosis"] .MuiCardHeader-root[data-hhr-diag-plain-header] {
         display:flex; flex-flow:row wrap; align-items:baseline; gap:2px 10px;
@@ -221,7 +221,7 @@
       .hhr-ficha-vitals dt { font-size:.75rem; }
       .hhr-ficha-vitals dd { margin:0; font-size:.9375rem; line-height:1.15; font-weight:600; font-variant-numeric:tabular-nums; }
       .hhr-ficha-vitals small { display:block; font-size:.6875rem; font-weight:normal; }
-      .hhr-ficha-vitals button { min-height:26px; font:inherit; color:var(--hhr-ficha-focus); background:transparent;
+      .hhr-ficha-vitals button { min-height:var(--hhr-ficha-button, 26px); font:inherit; color:var(--hhr-ficha-focus); background:transparent;
         border:1px solid #cdded8; border-radius:var(--hhr-ficha-button-radius, 6px); cursor:pointer; }
       #observationEntrySection .MuiCard-root[data-hhr-obs-card] {
         > .MuiCardHeader-root[data-hhr-obs-header="plain"] {

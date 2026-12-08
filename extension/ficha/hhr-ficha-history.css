@@ -129,7 +129,7 @@
   }
   html[data-hhr-ficha-theme="compact"] .hhr-evo-filters {
     margin:0 0 6px; padding:0 0 4px; border-block-end:1px solid var(--hhr-ficha-line); font-size:var(--hhr-ficha-text-meta);
-    .hhr-evo-author, .hhr-evo-back { min-height:26px; padding:2px 8px; color:var(--hhr-ficha-action); font-size:var(--hhr-ficha-text-meta); }
+    .hhr-evo-author, .hhr-evo-back { min-height:var(--hhr-ficha-button); padding:2px 8px; color:var(--hhr-ficha-action); font-size:var(--hhr-ficha-text-meta); }
     .hhr-evo-author[aria-pressed="true"] { background:var(--hhr-ficha-action-pressed); color:var(--hhr-ficha-ink); }
   }
 }
@@ -148,7 +148,7 @@
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
     }
     > .MuiCardHeader-root .MuiIconButton-root {
-      inline-size:28px; block-size:28px; padding:6px; color:var(--hhr-ficha-ink-soft);
+      inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:6px; color:var(--hhr-ficha-ink-soft);
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     }
     > .MuiCardHeader-root .MuiCardHeader-action { align-self:center; margin:0; }
@@ -170,7 +170,7 @@
       legend { display:none; }
     }
     .MuiInputBase-root {
-      min-block-size:0; block-size:28px; border-radius:var(--hhr-ficha-button-radius);
+      min-block-size:0; block-size:var(--hhr-ficha-control); border-radius:var(--hhr-ficha-button-radius);
       font:400 var(--hhr-ficha-text-body)/1.3 var(--hhr-ficha-sans); color:var(--hhr-ficha-ink);
     }
     .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }

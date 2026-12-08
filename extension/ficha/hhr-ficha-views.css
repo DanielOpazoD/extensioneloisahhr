@@ -20,7 +20,7 @@
     }
     .MuiOutlinedInput-notchedOutline legend { font-size:var(--hhr-ficha-text-meta); }
     .MuiInputAdornment-root .MuiIconButton-root {
-      inline-size:26px; block-size:26px; padding:5px;
+      inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); padding:4px;
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     }
     .MuiSwitch-root { zoom:.75; }
@@ -63,7 +63,7 @@
       align-items:center; min-block-size:0; padding:4px 6px 4px var(--hhr-ficha-inset);
       > p { color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); }
       .MuiIconButton-root {
-        inline-size:28px; block-size:28px; padding:6px; color:var(--hhr-ficha-action);
+        inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:6px; color:var(--hhr-ficha-action);
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
     }

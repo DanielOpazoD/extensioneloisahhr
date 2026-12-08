@@ -284,7 +284,7 @@
             font:12px/1.4 var(--hhr-ficha-sans, system-ui, sans-serif);color:var(--hhr-ficha-ink, #22333a);
           }
           button,select {
-            box-sizing:border-box;height:26px;border:1px solid #d7e1df;border-radius:var(--hhr-ficha-button-radius, 6px);
+            box-sizing:border-box;height:var(--hhr-ficha-button, 26px);border:1px solid #d7e1df;border-radius:var(--hhr-ficha-button-radius, 6px);
             background:#fff;color:var(--hhr-ficha-focus, #086b63);font:inherit;
           }
           button { width:24px;flex:none;cursor:pointer;font-size:18px; }

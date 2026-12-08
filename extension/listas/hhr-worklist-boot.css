@@ -73,7 +73,7 @@ html body [data-hhr-rongorongo-link] {
   align-items: center;
   justify-content: center;
   min-inline-size: 32px;
-  min-block-size: 32px;
+  min-block-size: var(--hhr-ficha-control-large, 32px);
   color: #266b60;
   vertical-align: middle;
 }

@@ -176,8 +176,8 @@
       }
       [data-hhr-patient-identifier] { display:block; }
       button[data-hhr-copy-run] {
-        display:block; box-sizing:border-box; min-block-size:24px; min-inline-size:24px; border:0;
-        padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small, 4px); background:transparent; color:#466761;
+        display:block; box-sizing:border-box; min-block-size:var(--hhr-ficha-control-small, 24px); min-inline-size:var(--hhr-ficha-control-small, 24px);
+        border:0; padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small, 4px); background:transparent; color:#466761;
         font:inherit; font-size:.94em; font-variant-numeric:tabular-nums; cursor:copy;
       }
       button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:#116962; text-decoration:underline; text-underline-offset:2px; }
@@ -291,7 +291,7 @@
     .hhr-worklist-handoff { text-align:center; }
     .hhr-worklist-handoff button {
       display:inline-grid; place-items:center; vertical-align:middle;
-      width:30px; height:28px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
+      width:30px; height:var(--hhr-ficha-control, 28px); border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
       background:transparent; color:#126559; font-size:1.08rem; cursor:pointer;
     }
     .hhr-worklist-handoff button:is(:hover,:focus-visible) { background:#d8efea; }
@@ -322,7 +322,7 @@
     }
     table[${complete}] > tfoot[data-hhr-worklist-paginated] { display:none !important; }
     td.hhr-worklist-documents { white-space:nowrap; text-align:center; vertical-align:middle; border-bottom:1px solid #ddd; }
-    .hhr-worklist-documents button { display:inline-grid; place-items:center; width:28px; height:28px;
+    .hhr-worklist-documents button { display:inline-grid; place-items:center; width:var(--hhr-ficha-control, 28px); height:var(--hhr-ficha-control, 28px);
       background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius, 6px); color:#146962; cursor:pointer; vertical-align:middle; }
     .hhr-worklist-documents button:hover, .hhr-worklist-documents button:focus-visible { background:#e2f1ef; }
     .hhr-worklist-documents button:disabled { opacity:.45; cursor:default; }

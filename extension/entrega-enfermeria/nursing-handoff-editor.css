@@ -22,7 +22,7 @@ textarea {
 }
 #remote { background: #f2f6f4; }
 button {
-  min-height: 30px; border: 1px solid #285f59; border-radius: var(--hhr-ficha-button-radius, 6px); padding: 4px 12px;
+  min-height: var(--hhr-ficha-control-large, 32px); border: 1px solid #285f59; border-radius: var(--hhr-ficha-button-radius, 6px); padding: 4px 12px;
   background: #285f59; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 button:hover:not(:disabled) { background: var(--hhr-ficha-action-fill-hover, #1f4d48); }
@@ -34,9 +34,10 @@ button:disabled { opacity: .55; cursor: default; }
 .conflict-actions button { padding-inline: 8px; font-size: 12px; text-align: left; }
 #close {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: 18px; line-height: 1; color: #4a4a4a;
+  width: var(--hhr-ficha-control, 28px); height: var(--hhr-ficha-control, 28px); min-height: var(--hhr-ficha-control, 28px); padding: 0;
+  font-size: 18px; line-height: 1; color: #4a4a4a;
 }
-#disconnect { font-size: 12px; min-height: 26px; padding: 2px 6px; }
+#disconnect { font-size: 12px; min-height: var(--hhr-ficha-button, 26px); padding: 2px 6px; }
 #discard {
   margin-block-start: 10px; padding: 10px 12px; border: 1px solid #dce5e2; border-inline-start: 3px solid #b5793f;
   border-radius: var(--hhr-ficha-radius, 8px);

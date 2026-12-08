@@ -117,7 +117,8 @@
           .MuiChip-root { block-size:auto; min-block-size:20px; }
           .MuiChip-label { font-size:var(--hhr-ficha-text-body); line-height:1.4; }
         }
-        .MuiIconButton-root:not([data-hhr-print-caption]):not(:is(dialog,[role=dialog]) *) { inline-size:28px; block-size:28px; padding:4px !important; }
+        .MuiIconButton-root:not([data-hhr-print-caption]):not(:is(dialog,[role=dialog]) *) { inline-size:var(--hhr-ficha-control);
+          block-size:var(--hhr-ficha-control); padding:4px !important; }
         .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
       /* What has no records, or cannot be seen, closes the summary together: under one heading, three to
@@ -421,7 +422,7 @@
           td > .MuiStack-root > .MuiBox-root > .MuiTypography-root { color:var(--hhr-ficha-muted); }
           td > svg { display:block; margin-inline:auto; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
           td:first-child .MuiIconButton-root { display:inline-flex; margin-inline:auto; }
-          td .MuiIconButton-root { inline-size:24px; block-size:24px; padding:3px !important; }
+          td .MuiIconButton-root { inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); padding:3px !important; }
           td .MuiIconButton-root > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
         }
       }
@@ -444,7 +445,7 @@
           display:block; box-sizing:border-box; inline-size:max-content; max-inline-size:none;
           min-block-size:0; margin:0; padding:0 !important;
           > button {
-            box-sizing:border-box; inline-size:auto; block-size:26px; margin:0; padding:0 8px 0 6px;
+            box-sizing:border-box; inline-size:auto; block-size:var(--hhr-ficha-button); margin:0; padding:0 8px 0 6px;
             border-radius:var(--hhr-ficha-radius); background:transparent; color:var(--hhr-ficha-action); white-space:nowrap;
             &::after {
               content:'Imprimir indicaciones' / ''; margin-inline-start:5px;

@@ -22,7 +22,7 @@
     > .MuiSpeedDialAction-staticTooltip {
       position:relative; display:grid; grid-template-columns:minmax(0,1fr); align-items:center;
       /* Eloísa sets the tooltip wrapper to 46px, which also bounds its absolute button. */
-      box-sizing:border-box; inline-size:100%; flex:0 0 auto; min-block-size:32px; min-inline-size:0;
+      box-sizing:border-box; inline-size:100%; flex:0 0 auto; min-block-size:var(--hhr-ficha-control-large); min-inline-size:0;
       border-radius:var(--hhr-ficha-button-radius);
       &::before {
         content:''; position:absolute; z-index:calc(var(--hhr-layer-content) + 1); inset-inline-start:11px; inset-block-start:50%;

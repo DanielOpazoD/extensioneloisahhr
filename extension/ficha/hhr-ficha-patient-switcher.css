@@ -13,7 +13,7 @@
     display:inline-flex; align-items:center; gap:2px; flex:0 0 auto;
     a[data-hhr-round-step] {
       display:inline-flex; align-items:center; justify-content:center;
-      inline-size:24px; block-size:24px; border-radius:var(--hhr-ficha-button-radius, 6px);
+      inline-size:var(--hhr-ficha-control-small, 24px); block-size:var(--hhr-ficha-control-small, 24px); border-radius:var(--hhr-ficha-button-radius, 6px);
       color:rgba(255,255,255,.88); text-decoration:none;
       background:rgba(255,255,255,.08);
       &:hover:not([aria-disabled="true"]) { background:rgba(255,255,255,.2); color:#fff; }
@@ -45,7 +45,7 @@
     .hhr-guard-body { margin:0; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, 12px); line-height:1.45; }
     .hhr-guard-actions { display:flex; justify-content:flex-end; gap:8px; margin-block-start:4px; }
     button {
-      box-sizing:border-box; min-block-size:28px; padding:0 10px; border-radius:var(--hhr-ficha-button-radius, 6px); cursor:pointer;
+      box-sizing:border-box; min-block-size:var(--hhr-ficha-control, 28px); padding:0 10px; border-radius:var(--hhr-ficha-button-radius, 6px); cursor:pointer;
       font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, 12px)/1 var(--hhr-ficha-sans, system-ui, sans-serif);
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     }
@@ -66,7 +66,7 @@
     background:#fff; color:var(--hhr-ficha-ink, #212121); box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
     font:400 var(--hhr-ficha-text-body, 13px)/1.4 var(--hhr-ficha-sans, system-ui, sans-serif);
     input[type="search"] {
-      box-sizing:border-box; inline-size:100%; block-size:30px; padding:4px 8px;
+      box-sizing:border-box; inline-size:100%; block-size:var(--hhr-ficha-control-large, 32px); padding:4px 8px;
       border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-button-radius, 6px); font:inherit;
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     }

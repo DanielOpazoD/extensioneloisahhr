@@ -4,8 +4,8 @@
     --hhr-ficha-gap:4px; --hhr-ficha-tile-y:2px;
     /* A row of a table: its text and its 24 px tools in the middle of 31 px, the same in every table. */
     --hhr-ficha-cell-y:3px;
-    [data-hhr-ficha-primary], .MuiAppBar-root[data-hhr-ficha-appbar="primary-only"] { min-height:32px !important; }
-    [data-hhr-ficha-primary] [role="tab"] { min-height:28px !important; }
+    [data-hhr-ficha-primary], .MuiAppBar-root[data-hhr-ficha-appbar="primary-only"] { min-height:var(--hhr-ficha-control-large) !important; }
+    [data-hhr-ficha-primary] [role="tab"] { min-height:var(--hhr-ficha-control) !important; }
     [data-hhr-ficha-sections] { padding-block:1px !important; }
     :is([data-hhr-ficha-summary-card],[data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
       margin-block:0 4px !important; border-radius:var(--hhr-ficha-radius);
@@ -68,7 +68,8 @@
     > .MuiCardHeader-root > .MuiCardHeader-content { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; }
     [data-hhr-reading="vital-history"] {
       display:inline-flex; align-items:center; justify-content:center; flex:none;
-      box-sizing:border-box; inline-size:26px; min-width:26px; block-size:26px; min-height:26px;
+      box-sizing:border-box; inline-size:var(--hhr-ficha-button); min-width:var(--hhr-ficha-button); block-size:var(--hhr-ficha-button);
+      min-height:var(--hhr-ficha-button);
       padding:0; margin:0; font-size:0; line-height:1;
       color:var(--hhr-ficha-action); background:transparent; border:1px solid #c9dcd5;
       border-radius:var(--hhr-ficha-button-radius);
@@ -87,7 +88,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     /* Put the native action in the heading only when the heading can reserve its space. */
     &[data-hhr-vital-has~="header"][data-hhr-vital-has~="history"] {
       position:relative;
-      > .MuiCardHeader-root { padding-inline-end:34px !important; min-height:26px !important; }
+      > .MuiCardHeader-root { padding-inline-end:34px !important; min-height:var(--hhr-ficha-button) !important; }
       [data-hhr-reading="vital-history"] { position:absolute; inset-block-start:1px; inset-inline-end:6px; }
     }
   }
@@ -213,7 +214,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
       }
       .MuiIconButton-root {
-        inline-size:28px; block-size:28px; padding:6px;
+        inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:6px;
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
       > .MuiCardContent-root { padding-block:10px 8px; }
@@ -224,12 +225,12 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       }
       .MuiInputLabel-root { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
       .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
-      .MuiInputBase-root { block-size:30px; font-size:var(--hhr-ficha-text-body); }
+      .MuiInputBase-root { block-size:var(--hhr-ficha-control); font-size:var(--hhr-ficha-text-body); }
       :is(.MuiInputBase-input,.MuiSelect-select) {
-        box-sizing:border-box; block-size:30px; min-height:0; padding-block:0; font-size:inherit; line-height:30px;
+        box-sizing:border-box; block-size:var(--hhr-ficha-control); min-height:0; padding-block:0; font-size:inherit; line-height:var(--hhr-ficha-control);
       }
       .MuiButton-root {
-        block-size:30px; padding:0 10px; box-shadow:none;
+        block-size:var(--hhr-ficha-control); padding:0 10px; box-shadow:none;
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); text-transform:none;
       }
       > .MuiCardContent-root > p {
@@ -292,12 +293,12 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     tr { height:auto; }
     :is(p,.MuiTypography-body1,.MuiTypography-body2) { margin-block:0; font-size:inherit; line-height:inherit; }
     [data-hhr-reading="narrow"] { width:1%; white-space:nowrap; }
-    td .MuiIconButton-root { padding:4px; min-width:24px; min-height:24px; }
+    td .MuiIconButton-root { padding:4px; min-width:var(--hhr-ficha-control-small); min-height:var(--hhr-ficha-control-small); }
     td .MuiIconButton-root svg { width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); }
     td :is(.MuiSelect-select,select:not([multiple],[size])):not([data-hhr-state]) {
       padding-block:3px; min-height:20px; font-size:.8125rem;
     }
-    td .MuiInputBase-root[data-hhr-select-input] { height:auto; min-height:26px; }
+    td .MuiInputBase-root[data-hhr-select-input] { height:auto; min-height:var(--hhr-ficha-button); }
     td .MuiFormControl-root { margin-block:0; }
   }
   /* Examen Físico Enfermera and populated Examen físico cards in Compacto style (DEC-071). */
@@ -345,7 +346,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); padding-inline:12px;
       }
       td .MuiIconButton-root {
-        padding:4px; min-width:24px; min-height:24px; color:var(--hhr-ficha-tool);
+        padding:4px; min-width:var(--hhr-ficha-control-small); min-height:var(--hhr-ficha-control-small); color:var(--hhr-ficha-tool);
         svg { width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); fill:currentColor; }
         &:hover { color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover); }
       }
@@ -428,7 +429,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     label[data-hhr-plan-filter="hidden"]
   ) {
     position:relative; display:inline-flex; flex:none; box-sizing:border-box;
-    inline-size:26px; block-size:26px; margin:0; padding:0;
+    inline-size:var(--hhr-ficha-button); block-size:var(--hhr-ficha-button); margin:0; padding:0;
     border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
     font-size:0 !important; line-height:0 !important; cursor:pointer;
     :is(.MuiFormControlLabel-label,.MuiTypography-root) {
@@ -507,7 +508,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
     > .MuiCardContent-root > [data-hhr-balance-folded] { display:none; }
     > .MuiCardContent-root > button[data-hhr-balance-filter] {
-      order:4; position:relative; flex:none; box-sizing:border-box; inline-size:28px; block-size:28px; margin:0; padding:0;
+      order:4; position:relative; flex:none; box-sizing:border-box; inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control);
+      margin:0; padding:0;
       border:0; border-radius:var(--hhr-ficha-button-radius); background:transparent;
       color:var(--hhr-ficha-ink-soft); cursor:pointer;
       &::before {
@@ -551,7 +553,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       gap:8px; padding:10px 18px 12px !important; border-block-start:1px solid var(--hhr-ficha-line-soft);
       > :not(:first-child) { margin-inline-start:0; }
       .MuiButton-root {
-        min-inline-size:0; min-block-size:30px; padding:0 12px !important;
+        min-inline-size:0; min-block-size:var(--hhr-ficha-control-large); padding:0 12px !important;
         border:1px solid transparent !important; border-radius:var(--hhr-ficha-button-radius);
         background:transparent !important; box-shadow:none; color:var(--hhr-confirm-ink, var(--hhr-ficha-ink-soft)) !important;
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);

@@ -4,7 +4,7 @@
   /* Daily form row at the height of a single text line (also on narrow windows). */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round]
     > .MuiGrid-item[data-hhr-round-before="daily-form"] {
-    min-height:30px;
+    min-height:calc(var(--hhr-ficha-control) + 2px);
     > [data-hhr-update-label] {
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
       & + * { margin-inline-start:auto; }
@@ -28,9 +28,9 @@
       box-sizing:border-box; flex:none; inline-size:6.75rem; min-inline-size:6.75rem;
       block-size:var(--hhr-ficha-control); padding-block:2px; font-size:inherit;
     }
-    input:not(.MuiInputBase-input) { box-sizing:border-box; min-height:26px; padding-block:1px; }
+    input:not(.MuiInputBase-input) { box-sizing:border-box; min-height:var(--hhr-ficha-control); padding-block:1px; }
     button { --hhr-ficha-button:var(--hhr-ficha-control); min-height:var(--hhr-ficha-control); padding-block:2px; }
-    .MuiIconButton-root { inline-size:28px; block-size:28px; padding:4px; }
+    .MuiIconButton-root { inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:4px; }
     .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     .MuiDivider-vertical { block-size:18px; align-self:center; margin:0; }
   }
@@ -64,7 +64,7 @@
     }
     :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) {
       td .MuiInputBase-root[data-hhr-combo-input] {
-        block-size:auto; min-block-size:26px; font-size:var(--hhr-ficha-text-body);
+        block-size:auto; min-block-size:var(--hhr-ficha-button); font-size:var(--hhr-ficha-text-body);
         [role="combobox"] { min-block-size:0; padding-block:3px; }
         &:not([data-hhr-state-box]) {
           margin-inline-start:-6px; background:transparent;
@@ -153,7 +153,7 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"]
     button[data-hhr-print-caption]:not(:is(dialog,[role=dialog],td,th) *) {
     box-sizing:border-box; display:inline-flex; align-items:center; gap:5px;
-    inline-size:auto; block-size:26px; padding:0 8px 0 6px;
+    inline-size:auto; block-size:var(--hhr-ficha-button); padding:0 8px 0 6px;
     border-radius:var(--hhr-ficha-radius); background:transparent; color:var(--hhr-ficha-action); white-space:nowrap;
     > svg { inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word); font-size:.875rem; }
     &::after { content:attr(data-hhr-print-caption) / ''; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans); }

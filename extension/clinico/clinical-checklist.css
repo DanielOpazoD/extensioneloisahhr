@@ -1,7 +1,8 @@
 .hhr-checklist-launcher { display:inline-flex; flex:none; margin-inline:5px; vertical-align:middle; }
 .hhr-checklist-trigger {
   anchor-name:--hhr-evolution-actions; display:inline-grid; place-items:center; box-sizing:border-box;
-  width:28px; height:28px; padding:0; border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-radius-pill, 999px);
+  width:var(--hhr-ficha-control, 28px); height:var(--hhr-ficha-control, 28px); padding:0; border:1px solid var(--hhr-ficha-button-line, #c4d8d1);
+  border-radius:var(--hhr-ficha-radius-pill, 999px);
   background:var(--hhr-ficha-band, #f2f6f4); color:var(--hhr-ficha-action, #285f59); cursor:pointer;
 }
 .hhr-checklist-trigger::before {
@@ -64,7 +65,7 @@
 .hhr-checklist-dialog form,.hhr-checklist-dialog .fields { display:grid; gap:10px; }
 .hhr-checklist-dialog label { display:grid; gap:3px; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-weight:600; font-size:12px; }
 .hhr-checklist-dialog select,.hhr-checklist-dialog input,.hhr-checklist-dialog textarea {
-  box-sizing:border-box; width:100%; min-height:32px; font:inherit; color:var(--hhr-ficha-ink, #212121);
+  box-sizing:border-box; width:100%; min-height:var(--hhr-ficha-control-large, 32px); font:inherit; color:var(--hhr-ficha-ink, #212121);
   border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-button-radius, 6px);
   padding:5px 8px; background:var(--hhr-ficha-surface, #fff);
 }
@@ -190,7 +191,7 @@
 .hhr-falls-age{margin:2px 4px;color:var(--hhr-ficha-ink-soft, #4a4a4a)}
 .hhr-checklist-dialog .hhr-falls-option {
   display:grid; grid-template-columns:auto 1fr auto; align-items:center;
-  gap:7px; min-height:30px; padding:3px 4px; cursor:pointer;
+  gap:7px; min-height:calc(var(--hhr-ficha-control, 28px) + 2px); padding:3px 4px; cursor:pointer;
 }
 .hhr-checklist-dialog .hhr-falls-option:hover{background:var(--hhr-ficha-action-hover, #e8f2ef);border-radius:var(--hhr-ficha-button-radius, 6px)}
 .hhr-checklist-dialog .hhr-falls-option input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--hhr-ficha-action, #285f59);padding:0}
@@ -207,6 +208,7 @@
   margin:8px 0; padding:10px 12px; border:1px solid #dce5e2; border-radius:var(--hhr-ficha-radius, 8px); background:#f7faf9;
 }
 .hhr-checklist-dialog .hhr-checklist-confirm p{flex:1 1 14rem;margin:0;color:#212121;font:400 13px/1.45 system-ui}
-.hhr-checklist-dialog .hhr-checklist-confirm button{min-height:28px;padding:0 12px;border-color:transparent;background:transparent;color:#4a4a4a;font-size:12px}
+.hhr-checklist-dialog .hhr-checklist-confirm button{min-height:var(--hhr-ficha-control, 28px);padding:0 12px;border-color:transparent;
+  background:transparent;color:#4a4a4a;font-size:12px}
 .hhr-checklist-dialog .hhr-checklist-confirm button.is-confirm{border-color:#c4d8d1;color:#285f59}
 .hhr-checklist-dialog .hhr-checklist-confirm button:hover{background:var(--hhr-ficha-action-hover, #e8f2ef)}

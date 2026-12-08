@@ -172,7 +172,7 @@
             }
           }
           .MuiIconButton-root {
-            inline-size:26px; block-size:26px; padding:4px;
+            inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); padding:4px;
             border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-tool);
             svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
             &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
@@ -272,9 +272,9 @@
           @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
         }
       }
-      .MuiTabs-root { min-block-size:32px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
+      .MuiTabs-root { min-block-size:var(--hhr-ficha-control-large); border-block-end:1px solid var(--hhr-ficha-line-soft); }
       .MuiTab-root {
-        min-inline-size:0; min-block-size:32px; padding:4px 10px; white-space:normal;
+        min-inline-size:0; min-block-size:var(--hhr-ficha-control-large); padding:4px 10px; white-space:normal;
         color:var(--hhr-ficha-ink-soft); text-transform:none;
         border-radius:var(--hhr-ficha-button-radius) var(--hhr-ficha-button-radius) 0 0;
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
@@ -361,7 +361,7 @@
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
       :is([role="menu"],[role="listbox"],.MuiAutocomplete-listbox) { padding-block:4px; }
       :is([role="menuitem"],[role="option"],.MuiAutocomplete-option) {
-        min-block-size:32px; padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
+        min-block-size:var(--hhr-ficha-control-large); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
         font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
         &:hover, &.Mui-focused { background:var(--hhr-ficha-action-hover); }
         &[aria-selected="true"], &.Mui-selected {
