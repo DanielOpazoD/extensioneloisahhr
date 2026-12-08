@@ -170,7 +170,7 @@
     html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header] > .MuiToolbar-root,
     html[data-hhr-ficha-theme="compact"] main header.MuiAppBar-root [role="tablist"],
     html[data-hhr-ficha-theme="compact"] main .MuiSpeedDial-root {
-      transition:opacity 150ms cubic-bezier(.2, 0, 0, 1);
+      transition:opacity var(--hhr-motion-fade) var(--hhr-motion-ease);
     }
   }
   html[data-hhr-ficha-loading],
@@ -209,7 +209,7 @@
     animation:hhr-loading-stage-cap 4.5s step-end forwards;
   }
   #hhr-ficha-loading-stage[data-hhr-loading-fading] {
-    animation:hhr-loading-stage-fade 160ms cubic-bezier(.2, 0, 0, 1) forwards;
+    animation:hhr-loading-stage-fade var(--hhr-motion-standard, 160ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1)) forwards;
     @media (prefers-reduced-motion:reduce) { display:none; animation:none; }
   }
   html[data-hhr-ficha-loading="full"]:not([data-hhr-loading-topbar]) #hhr-ficha-loading-stage,
