@@ -63,10 +63,16 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
      stays at the centre. A laptop keeps its width for the clinical text. */
   --hhr-ficha-page-margin:clamp(32px, 4vw - 16px, 56px);
   --hhr-ficha-page-max:1440px;
+  /* Three heights of a control (DEC-126): a tag, a row tool or a small link (24 px); a control, as an icon button or a
+     field in a line of controls (28 px); and a primary one, as a one-line field, a dialog action or tab, a menu item or
+     a tool of the bar (32 px). A one-line field of a form is the large one, and 44 px with a touch pointer (below). */
+  --hhr-ficha-control-small:24px;
   --hhr-ficha-control:28px;
-  --hhr-ficha-form-control:32px;
+  --hhr-ficha-control-large:32px;
+  --hhr-ficha-form-control:var(--hhr-ficha-control-large);
   --hhr-ficha-form-footer-pad:9px;
-  /* One button: the height of a line of controls, its corner and the line that draws it. */
+  /* One button (rule 25): the line of Eloísa's own controls in Compacto, her buttons and the state selector of a table
+     row (rule 15), which what lines up with them also reads (DEC-126); its corner and the line that draws it. */
   --hhr-ficha-button:26px;
   --hhr-ficha-button-radius:6px;
   --hhr-ficha-button-line:#c4d8d1;

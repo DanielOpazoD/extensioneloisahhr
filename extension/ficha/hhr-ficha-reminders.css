@@ -28,7 +28,7 @@
     input[type="time"] { margin-block-start:8px; inline-size:8rem; }
     .hhr-reminder-when { display:flex; flex-wrap:wrap; gap:6px; margin-block-start:10px; }
     .hhr-reminder-when button, .hhr-reminder-actions button, li button {
-      min-block-size:28px; padding:2px 10px;
+      min-block-size:var(--hhr-ficha-control, 28px); padding:2px 10px;
       border:1px solid var(--hhr-ficha-button-line, #b6cbc5); border-radius:var(--hhr-ficha-button-radius, 6px);
       background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer;
       font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, system-ui, sans-serif);
