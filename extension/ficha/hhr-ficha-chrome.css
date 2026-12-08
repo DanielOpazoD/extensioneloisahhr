@@ -119,7 +119,7 @@
   /* Frame-0 native portal styling & micro-tells across ficha, worklists and Ejecución de cuidados (DEC-117). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
     .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) > .MuiBackdrop-root {
-      background-color:rgb(17 38 34 / 32%);
+      background-color:var(--hhr-ficha-veil);
     }
     .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) .MuiDialog-paper:not(
       [data-hhr-plan-dialog], .hhr-nursing-handoff-dialog, [data-hhr-daily-births-dialog]

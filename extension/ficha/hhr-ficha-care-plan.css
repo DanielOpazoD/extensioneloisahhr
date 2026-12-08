@@ -239,7 +239,7 @@
 
   /* Backdrop shared by Plan de tratamiento modals. */
   html[data-hhr-ficha-theme="compact"] .MuiDialog-root[data-hhr-plan-backdrop] > .MuiBackdrop-root {
-    background-color:rgb(17 38 34 / 32%);
+    background-color:var(--hhr-ficha-veil);
   }
 
   /* Confirmation dialogs opened from Plan de tratamiento keep clean white headers and visible close icons. */

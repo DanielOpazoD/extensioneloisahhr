@@ -183,7 +183,7 @@
     }
 
     .MuiDialog-root[data-hhr-discharge-backdrop] > .MuiBackdrop-root {
-      background-color:rgb(17 38 34 / 32%);
+      background-color:var(--hhr-ficha-veil);
     }
 
     .MuiDialog-paper[role="dialog"][data-hhr-discharge="confirm-dialog"] {
@@ -331,7 +331,7 @@
       .MuiButton-root:where(:not([data-hhr-form-footer] *)) { min-block-size:var(--hhr-ficha-button); }
       .MuiButton-contained {
         border:1px solid var(--hhr-ficha-button-line); background:transparent; color:var(--hhr-ficha-action);
-        &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:#9dbfb5; }
+        &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover); }
         &:active:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-pressed); }
         &:is(:disabled,.Mui-disabled) {
           border-color:var(--hhr-ficha-line-soft); background:transparent; color:var(--hhr-ficha-disabled);
@@ -339,7 +339,7 @@
       }
       .MuiButton-outlined {
         border:1px solid var(--hhr-ficha-button-line); background:transparent; color:var(--hhr-ficha-action);
-        &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:#9dbfb5; }
+        &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover); }
         &:is(:disabled,.Mui-disabled) { border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); }
       }
       .MuiButton-text {

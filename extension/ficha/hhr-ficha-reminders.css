@@ -8,7 +8,7 @@
     box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
     color:var(--hhr-ficha-ink, #212121);
     font:400 var(--hhr-ficha-text-body, .8125rem)/1.45 var(--hhr-ficha-sans, system-ui, -apple-system, sans-serif);
-    &::backdrop { background:rgb(17 38 34 / 32%); }
+    &::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
     h2 {
       margin:0;
       font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-title, .9375rem)/1.35 var(--hhr-ficha-sans, system-ui, sans-serif);

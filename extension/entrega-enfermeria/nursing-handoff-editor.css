@@ -25,7 +25,7 @@ button {
   min-height: var(--hhr-ficha-control-large, 32px); border: 1px solid #285f59; border-radius: var(--hhr-ficha-button-radius, 6px); padding: 4px 12px;
   background: #285f59; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
 }
-button:hover:not(:disabled) { background: #1f4d48; }
+button:hover:not(:disabled) { background: var(--hhr-ficha-action-fill-hover, #1f4d48); }
 button:disabled { opacity: .55; cursor: default; }
 :where(button, textarea):focus-visible { outline: 2px solid #086b63; outline-offset: 1px; }
 .quiet { border-color: transparent; background: transparent; color: #285f59; }

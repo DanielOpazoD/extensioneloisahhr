@@ -574,7 +574,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
   }
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) .MuiDialog-root[data-hhr-dialog-actions] > .MuiBackdrop-root {
-    background-color:rgb(17 38 34 / 32%);
+    background-color:var(--hhr-ficha-veil);
   }
 }
 

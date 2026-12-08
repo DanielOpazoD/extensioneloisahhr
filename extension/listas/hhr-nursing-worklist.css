@@ -136,7 +136,7 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   font:400 var(--hhr-ficha-text-body, 13px)/1.4 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
 }
 [data-hhr-daily-births-dialog][open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
-[data-hhr-daily-births-dialog]::backdrop { background:rgb(17 38 34 / 32%); }
+[data-hhr-daily-births-dialog]::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
 [data-hhr-daily-births-dialog] header {
   display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center; padding:10px 16px;
   background:var(--hhr-ficha-surface, #fff); border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
@@ -200,7 +200,7 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
 @media screen {
   /* Native worklist dialogs (CUDYR in Gestión de cuidados) match Compacto's 8 px bordered surface (DEC-069). */
   html[data-hhr-worklist-page] .MuiDialog-root > .MuiBackdrop-root {
-    background-color:rgb(17 38 34 / 32%);
+    background-color:var(--hhr-ficha-veil, rgb(17 38 34 / 32%));
   }
 
   html[data-hhr-worklist-page] :is(.MuiDialog-paper[role="dialog"], [role="dialog"][aria-label="CUDYR"]):not(
@@ -310,7 +310,7 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       border:1px solid var(--hhr-ficha-button-line, #c4d8d1);
       background:transparent; color:var(--hhr-ficha-action, #285f59);
       &:hover:not(:disabled, .Mui-disabled) {
-        background:var(--hhr-ficha-action-hover, #e8f2ef); border-color:#9dbfb5;
+        background:var(--hhr-ficha-action-hover, #e8f2ef); border-color:var(--hhr-ficha-button-line-hover, #9dbfb5);
       }
       &:is(:disabled, .Mui-disabled) {
         border-color:var(--hhr-ficha-line-soft, #e1e9e6); color:var(--hhr-ficha-disabled, #98a39f);

@@ -188,15 +188,24 @@
         say(next.error || 'Guardada.', next.error ? 'error' : 'ok');
       } catch (error) { fail(error); }
     });
+    // Asked in a dialog of the extension, never the browser's confirm() (DEC-127): the button says what it does.
+    const confirmed = options => globalThis.HhrNurseTemplatesConfirm.ask({ container: $('.frame'), documentRef, ...options });
     $('.remove').addEventListener('click', async () => {
-      const what = kind === 'field' ? 'el campo' : 'la plantilla';
-      if (!current || !confirm(`¿Eliminar ${what} «${title.value}»? ` + (view?.linked ? 'Se elimina también de tu cuenta HHR.' : ''))) return;
-      try { apply(await ask('remove', { id: current })); edit(null); } catch (error) { fail(error); }
+      const id = current, field = kind === 'field';
+      if (!id || !(await confirmed({ question: `¿Eliminar ${field ? 'el campo' : 'la plantilla'} «${title.value}»?`,
+        detail: view?.linked ? 'Se elimina también de tu cuenta HHR.' : 'Se elimina de este equipo.',
+        action: field ? 'Eliminar campo' : 'Eliminar plantilla' }))) return;
+      try { apply(await ask('remove', { id })); edit(null); } catch (error) { fail(error); }
     });
     $('.new').addEventListener('click', () => edit(null));
     search.addEventListener('input', render);
+    // Signing out drops here what has not reached her account yet: only then is it said, in red.
     $('.unlink-account').addEventListener('click', async () => {
-      if (!confirm('¿Cerrar tu sesión de plantillas en este equipo? Tus plantillas siguen en tu cuenta HHR.')) return;
+      const pending = view?.pending || 0;
+      const lost = pending === 1 ? 'Un cambio aún no llega a tu cuenta HHR: se pierde al cerrar la sesión.'
+        : `${pending} cambios aún no llegan a tu cuenta HHR: se pierden al cerrar la sesión.`;
+      if (!(await confirmed({ question: '¿Cerrar tu sesión de plantillas en este equipo?', action: 'Cerrar sesión',
+        detail: pending ? lost : 'Tus plantillas siguen en tu cuenta HHR.', danger: pending > 0 }))) return;
       try { apply(await ask('signOut')); edit(null); } catch (error) { fail(error); }
     });
     $('.link-account').addEventListener('click', () => {
