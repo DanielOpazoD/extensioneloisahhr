@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.420
+
+- **Tres valores con nombre: la acción llena y la línea bajo el puntero, y el velo de las ventanas** (`ficha/hhr-ficha-tokens.css`, `centro/hhr-ui-styles.js`, `DEC-130`). Nada cambia de aspecto:
+  - **Tokens nuevos**: `--hhr-ficha-action-fill-hover` (`#1f4d48`, el botón principal de una ventana, una guarda o una página de la extensión bajo el puntero), `--hhr-ficha-button-line-hover` (`#9dbfb5`, la línea de un botón bajo el puntero) y `--hhr-ficha-veil` (`rgb(17 38 34 / 32%)`, el velo bajo una ventana, de Eloísa o de la extensión).
+  - **26 copias en 17 hojas leen su token**: diálogos, alta, Plan de tratamiento, temas, barra, vistas, controles, etiquetas de lectura, autores de evolución, recordatorios y cambio de paciente en la ficha; la lista de enfermería; Entrega de turno; las pautas; «Mis plantillas» y la página de estado. Donde los tokens no están en alcance, y en todo `::backdrop` (antes de Chrome 122 no hereda nada de la página), el respaldo del `var()` es el valor del token.
+  - **Centro HHR**: `HhrUiStyles.roles` suma los papeles `actionFillHover`, `buttonLineHover` y `veil`. La ventana de Centro (`centro/hhr-center-styles.js`) conserva sus copias hasta que se fusione su fase (PR #361).
+  - **Comprobaciones**: `hoverVeilTokens.test.js` falla si una hoja vuelve a escribir uno de los tres valores a mano, si un respaldo no es el valor del token o si un `::backdrop` lee el velo sin respaldo. `check:style` ya no cuenta como escrito a mano un `rgb()` o una sombra que es el respaldo de un `var()`, como ya hacía con un hexadecimal; la línea base baja en 18 hojas.
+
 ## 0.48.419
 
 - **La ventana de Centro HHR habla el idioma de la ficha** (`centro/hhr-center-styles.js`, `centro/hhr-ui-styles.js`, `DEC-129`), segunda fase de la regla 38 de `docs/estilo-ficha.md`:

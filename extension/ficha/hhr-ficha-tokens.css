@@ -28,6 +28,8 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-action:#285f59;
   --hhr-ficha-action-hover:#e8f2ef;
   --hhr-ficha-action-pressed:#dceee9;
+  /* A filled action (the primary of a window, a guard or a page of the extension) under the pointer (DEC-130). */
+  --hhr-ficha-action-fill-hover:#1f4d48;
   --hhr-ficha-focus:#086b63;
   --hhr-ficha-accent:#31877c;
   --hhr-ficha-flag:#b5793f;
@@ -36,6 +38,9 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   /* A tooltip, Eloísa's own and the ones of Centro HHR: one dark surface and its light ink (13:1). */
   --hhr-ficha-tip:#17322d;
   --hhr-ficha-tip-ink:#f6faf8;
+  /* The veil under a window, Eloísa's own and the extension's (DEC-130). A ::backdrop writes the token's own value as
+     its fallback: before Chrome 122 it inherits nothing from the page. */
+  --hhr-ficha-veil:rgb(17 38 34 / 32%);
   /* Four sizes and two weights. */
   --hhr-ficha-text-meta:.75rem;
   /* A tag (SOS, Externo, Nuevo, a category) is the one text below the small size. */
@@ -70,6 +75,8 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-button:26px;
   --hhr-ficha-button-radius:6px;
   --hhr-ficha-button-line:#c4d8d1;
+  /* The line of a button under the pointer (DEC-130). */
+  --hhr-ficha-button-line-hover:#9dbfb5;
   --hhr-ficha-disabled:#98a39f;
   /* The lines of the note that the desktop round always gives it, and the most it grows to on a tall window. */
   --hhr-ficha-note-lines:14;

@@ -67,7 +67,7 @@
           inset:0; border-color:var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
           > legend { display:none; }
         }
-        &:hover { border-color:#9dbfb5; .MuiOutlinedInput-notchedOutline { border-color:#9dbfb5; } }
+        &:hover { border-color:var(--hhr-ficha-button-line-hover); .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line-hover); } }
         &:is(.Mui-focused,:focus-within) {
           border-color:var(--hhr-ficha-focus);
           .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-focus); border-width:1.5px; }
