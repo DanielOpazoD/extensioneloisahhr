@@ -1,10 +1,10 @@
 /**
  * hhr-ui.js (ISOLATED world, loaded before every HHR UI content script)
  *
- * Mini design system of the extension. Single source of truth for the visual
- * language shared with the operational map (navy/teal palette), the stroke icon
- * set, the operations-bar stylesheet (Shadow DOM), rich tooltips and roving
- * keyboard focus. UI scripts consume it through globalThis.HhrUI.
+ * Mini design system of the extension: the roles of the ficha as Centro HHR reads
+ * them (ficha/hhr-ficha-tokens.css), the stroke icon set, the operations-bar
+ * stylesheet (Shadow DOM), rich tooltips and roving keyboard focus. UI scripts
+ * consume it through globalThis.HhrUI.
  */
 (() => {
   'use strict';

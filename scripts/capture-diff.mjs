@@ -17,6 +17,7 @@ const views = [
   ['capture-care-plan.mjs', 'ficha-plan', []],
   ['capture-history.mjs', 'ficha-historial', []],
   ['capture-other-views.mjs', 'ficha-vistas', []],
+  ['capture-center.mjs', 'centro-barra', []],
 ];
 
 await mkdir(output, {recursive:true});

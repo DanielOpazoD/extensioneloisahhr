@@ -152,6 +152,9 @@ jobs:
       - name: Verify Alta and Ejecución de cuidados read like the summary
         if: matrix.shard == 'views'
         run: node scripts/capture-other-views.mjs WORKTREE "$RUNNER_TEMP/ficha-vistas"
+      - name: Verify Centro HHR's bar reads the sizes and inks of the ficha
+        if: matrix.shard == 'views'
+        run: node scripts/capture-center.mjs WORKTREE "$RUNNER_TEMP/centro-barra"
       - name: Compare the captures with the base, for review
         if: github.event_name == 'pull_request' && (matrix.shard == 'summary' || matrix.shard == 'views')
         continue-on-error: true
