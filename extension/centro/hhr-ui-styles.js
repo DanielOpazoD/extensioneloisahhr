@@ -28,6 +28,8 @@
     buttonLineHover: 'var(--hhr-ficha-button-line-hover, #9dbfb5)',
     focus: 'var(--hhr-ficha-focus, #086b63)',
     accent: 'var(--hhr-ficha-accent, #31877c)',
+    buttonLine: 'var(--hhr-ficha-button-line, #c4d8d1)',
+    completeBand: 'var(--hhr-ficha-complete-band, #e8f3ee)',
     completeInk: 'var(--hhr-ficha-complete-ink, #225a45)',
     flag: 'var(--hhr-ficha-flag, #b5793f)',
     attentionBand: 'var(--hhr-ficha-attention-band, #fbeedd)',
