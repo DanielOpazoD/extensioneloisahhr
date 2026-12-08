@@ -137,7 +137,10 @@
           opacity:1; color:var(--hhr-ficha-action,#285f59);
         }
         @media (prefers-reduced-motion:no-preference) {
-          td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { transition:opacity 120ms ease, color 120ms ease; }
+          td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon {
+            transition:opacity var(--hhr-motion-fast,120ms) var(--hhr-motion-ease,cubic-bezier(.2, 0, 0, 1)),
+              color var(--hhr-motion-fast,120ms) var(--hhr-motion-ease,cubic-bezier(.2, 0, 0, 1));
+          }
         }
       }
       @media (hover:none) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:.5; } }

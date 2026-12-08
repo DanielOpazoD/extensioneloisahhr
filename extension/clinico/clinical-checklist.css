@@ -137,7 +137,13 @@
   width:100%;height:100%;min-block-size:var(--hhr-braden-hit,30px);text-align:left;
   font:400 12px/1.25 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif)!important;
   padding:3px 6px!important;background:#fff!important;border:1px solid transparent!important;border-radius:6px!important;
-  color:var(--hhr-ficha-ink, #212121)!important;transition:background .12s,border-color .12s;overflow-wrap:anywhere
+  color:var(--hhr-ficha-ink, #212121)!important;overflow-wrap:anywhere
+}
+@media (prefers-reduced-motion:no-preference){
+  .hhr-braden-cell{
+    transition:background-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1)),
+      border-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1))
+  }
 }
 .hhr-braden-cell:hover{background:var(--hhr-ficha-action-hover, #e8f2ef)!important;border-color:var(--hhr-ficha-button-line, #c4d8d1)!important}
 .hhr-braden-cell.is-selected{

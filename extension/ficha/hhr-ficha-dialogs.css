@@ -370,7 +370,7 @@
       padding-inline:max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
       border-block-start:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-surface); box-shadow:0 -3px 12px rgb(17 38 34 / 8%);
       @media (prefers-reduced-motion:no-preference) {
-        animation:hhr-chrome-fade 140ms cubic-bezier(.2, 0, 0, 1) both;
+        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease) both;
       }
     }
     [data-hhr-pending-changes="bar"] {
@@ -518,7 +518,7 @@
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:var(--hhr-ficha-floating-shadow);
       font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       @media (prefers-reduced-motion:no-preference) {
-        animation:hhr-chrome-fade 150ms cubic-bezier(.2, 0, 0, 1) both;
+        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease) both;
       }
     }
     &[data-kind="failed"]:not(:empty) { border-inline-start-color:var(--hhr-ficha-alarm); }
@@ -527,7 +527,7 @@
   /* Brief non-shifting halo confirming where a signed change landed in Resumen (DEC-118). */
   @media (prefers-reduced-motion:no-preference) {
     html[data-hhr-ficha-theme="compact"] [data-hhr-just-saved] {
-      animation:hhr-saved-pulse 900ms cubic-bezier(.2, 0, 0, 1) both;
+      animation:hhr-saved-pulse var(--hhr-motion-highlight) var(--hhr-motion-ease) both;
     }
   }
 }
