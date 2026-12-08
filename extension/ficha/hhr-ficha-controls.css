@@ -111,7 +111,7 @@
     }
     td :is(button:disabled, button.Mui-disabled)[data-hhr-note-icon-btn] { visibility:hidden; }
     [data-hhr-round="care-value"] .MuiChip-root {
-      block-size:16px; border-radius:4px; background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+      block-size:16px; border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
       > .MuiChip-label { padding-inline:5px; font:inherit; }
     }
@@ -195,7 +195,7 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-sections] {
     align-items:center; column-gap:2px; background:var(--hhr-ficha-rail);
     [data-hhr-ficha-link] {
-      box-sizing:border-box; padding-block:2px; border-radius:6px; line-height:20px;
+      box-sizing:border-box; padding-block:2px; border-radius:var(--hhr-ficha-button-radius); line-height:20px;
       &[aria-current="location"] { border-color:#a8cfc5; background:#e5f2ee; color:var(--hhr-ficha-focus); }
     }
   }

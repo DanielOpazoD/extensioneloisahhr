@@ -43,7 +43,7 @@
     }
     [data-hhr-bar-field="since"] { display:inline-flex; align-items:baseline; }
     [data-hhr-copy-run] {
-      border-radius:3px; cursor:copy; text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px;
+      border-radius:var(--hhr-ficha-radius-small); cursor:copy; text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px;
       &:hover { text-decoration-style:solid; }
       &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
       &[data-hhr-copied]::after { content:' · Copiado' / ''; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
@@ -70,7 +70,7 @@
     :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
       grid-row:2; display:inline-flex; align-items:center; gap:4px;
       box-sizing:border-box; block-size:20px; margin:0; padding:0 7px;
-      border:1px solid rgb(255 255 255 / 55%); border-radius:999px;
+      border:1px solid rgb(255 255 255 / 55%); border-radius:var(--hhr-ficha-radius-pill);
       cursor:pointer; white-space:nowrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
       @media (prefers-reduced-motion:no-preference) { animation:hhr-bar-pill-in var(--hhr-motion-fade) var(--hhr-motion-ease); }
@@ -102,7 +102,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
     }
     [data-hhr-bar-unvalidated] {
       background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
-      &::before { content:''; flex:none; inline-size:6px; block-size:6px; border-radius:50%; background:#b45309; }
+      &::before { content:''; flex:none; inline-size:6px; block-size:6px; border-radius:var(--hhr-ficha-radius-pill); background:#b45309; }
       &:hover { background:#fff; }
     }
   }
@@ -132,16 +132,16 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
     /* Respect MUI's invisible/zero badges (never show «0» over isolation or notifications); align active counts outside the icon. */
     .MuiBadge-badge:is(.MuiBadge-invisible, [data-hhr-bar-badge-zero]) { display:none; }
     .MuiBadge-badge:not(.MuiBadge-invisible, [data-hhr-bar-badge-zero]) {
-      z-index:1; inset-block-start:-3px; inset-inline-end:-6px; transform:none;
+      z-index:var(--hhr-layer-content); inset-block-start:-3px; inset-inline-end:-6px; transform:none;
       box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px;
-      border:1px solid rgb(255 255 255 / 80%); border-radius:8px;
+      border:1px solid rgb(255 255 255 / 80%); border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/14px var(--hhr-ficha-sans);
     }
     /* How many documents the Gestor documental holds, on its folder (owner, 30-11-2026). */
     &[data-hhr-bar-count]::before {
-      content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:1; inset-block-start:1px; inset-inline-end:-2px;
-      box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px; border-radius:8px; background:#fff; color:#0f6b60;
+      content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:var(--hhr-layer-content); inset-block-start:1px; inset-inline-end:-2px;
+      box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px; border-radius:var(--hhr-ficha-radius-pill); background:#fff; color:#0f6b60;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/16px var(--hhr-ficha-sans); text-align:center;
     }
     @media (forced-colors:active) { &::after { forced-color-adjust:none; background:ButtonText; } }
@@ -186,9 +186,9 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
     margin:12px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
     color:var(--hhr-ficha-ink); background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
     > button {
-      position:absolute; z-index:1; inset:8px 8px auto auto; inline-size:var(--hhr-ficha-control-large); block-size:var(--hhr-ficha-control-large);
-      color:var(--hhr-ficha-action);
-      background:var(--hhr-ficha-surface); border-radius:50%;
+      position:absolute; z-index:var(--hhr-layer-content); inset:8px 8px auto auto; inline-size:var(--hhr-ficha-control-large);
+      block-size:var(--hhr-ficha-control-large); color:var(--hhr-ficha-action);
+      background:var(--hhr-ficha-surface); border-radius:var(--hhr-ficha-radius-pill);
       &:hover { background:var(--hhr-ficha-action-hover); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
       svg { inline-size:18px; block-size:18px; }

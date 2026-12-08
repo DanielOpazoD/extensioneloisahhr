@@ -6,7 +6,7 @@
     width:1px !important; height:1px !important; overflow:hidden; margin:0 !important;
   }
   .hhr-evo-entry,.hhr-evo-back,.hhr-evo-author {
-    min-height:var(--hhr-ficha-control); padding:3px 9px; border:1px solid transparent; border-radius:5px; background:transparent;
+    min-height:var(--hhr-ficha-control); padding:3px 9px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius); background:transparent;
     color:var(--hhr-ficha-action); cursor:pointer; font:600 0.8rem/1.35 var(--hhr-ficha-sans);
   }
   html[data-hhr-ficha-theme="compact"] #evolution .MuiCardHeader-action[data-hhr-evo-entry-host] {
@@ -15,7 +15,8 @@
   .hhr-evo-entry { background:var(--hhr-ficha-table-band); white-space:nowrap; }
   /* The print of the evolution, an icon of the family beside «Ver evoluciones». */
   .hhr-evo-print {
-    position:relative; flex:none; inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0; border:0; border-radius:5px;
+    position:relative; flex:none; inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0; border:0;
+    border-radius:var(--hhr-ficha-button-radius);
     background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
     &::before {
       content:''; position:absolute; inset:0; margin:auto; inline-size:16px; block-size:16px;
@@ -137,7 +138,7 @@
                 grid-area:auto; grid-row:1; order:3; display:inline-flex; align-self:center; margin:0;
                 > button[data-hhr-note-disclosure] {
                   inline-size:var(--hhr-ficha-control); min-inline-size:var(--hhr-ficha-control) !important; min-height:var(--hhr-ficha-control) !important;
-                  margin:0; padding:0 !important; border-radius:5px; background:transparent;
+                  margin:0; padding:0 !important; border-radius:var(--hhr-ficha-button-radius); background:transparent;
                   /* The arrow alone, as on any block that folds. The button keeps Eloísa's words as its name. */
                   &::before { content:none !important; }
                   &::after { width:7px; height:7px; margin-block-start:3px; }
@@ -163,7 +164,7 @@
     :is(.MuiCardHeader-action, .MuiCardHeader-action > .MuiStack-root, .hhr-checklist-launcher,
         .MuiCardContent-root > .MuiStack-root > :last-child > .MuiStack-root) > button:not(.hhr-evo-entry) {
       display:inline-grid; place-items:center; width:var(--hhr-ficha-control); height:var(--hhr-ficha-control); min-width:var(--hhr-ficha-control);
-      box-sizing:border-box; padding:0; margin:0; border-radius:5px;
+      box-sizing:border-box; padding:0; margin:0; border-radius:var(--hhr-ficha-button-radius);
       font-size:16px; line-height:1;
       svg { width:16px; height:16px; }
       &:enabled:not([aria-pressed="true"]) { background:transparent; }
@@ -222,7 +223,7 @@
       border-block-end:1px solid var(--hhr-ficha-line-soft);
       &:empty { display:none; } }
     .hhr-evo-reader-filter { display:inline-flex; align-items:center; gap:5px; min-height:var(--hhr-ficha-control-small); padding:1px 9px;
-      border:1px solid var(--hhr-ficha-line); border-radius:12px; background:transparent; color:var(--hhr-ficha-ink-soft);
+      border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-pill); background:transparent; color:var(--hhr-ficha-ink-soft);
       font:400 var(--hhr-ficha-text-meta)/1.2 var(--hhr-ficha-sans); cursor:pointer;
       > span { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); font-variant-numeric:tabular-nums; }
       &:hover { background:var(--hhr-ficha-action-hover); }
@@ -247,12 +248,12 @@
       inline-size:100%; border-collapse:separate; border-spacing:0; text-align:start;
       font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
       caption { padding:14px 0 7px; text-align:start; color:var(--hhr-ficha-ink-soft); font-weight:600; }
-      thead { position:sticky; inset-block-start:0; z-index:1; background:var(--hhr-ficha-surface); }
+      thead { position:sticky; inset-block-start:0; z-index:var(--hhr-layer-content); background:var(--hhr-ficha-surface); }
       :is(th,td) { text-align:start; padding:8px 12px; border-block-end:1px solid var(--hhr-ficha-line-soft); vertical-align:top; }
       thead th { color:var(--hhr-ficha-ink-soft); }
       tbody :is(th,time) { white-space:nowrap; }
       .hhr-score-note-link {
-        min-block-size:var(--hhr-ficha-control-small); padding:0 4px; margin-inline-start:-4px; border:0; border-radius:4px;
+        min-block-size:var(--hhr-ficha-control-small); padding:0 4px; margin-inline-start:-4px; border:0; border-radius:var(--hhr-ficha-radius-small);
         background:transparent; color:var(--hhr-ficha-action); font:inherit; font-weight:600;
         text-decoration:underline; cursor:pointer;
         &:hover { background:var(--hhr-ficha-action-hover); }

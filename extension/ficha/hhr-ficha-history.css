@@ -96,7 +96,7 @@
       }
       /* Any other chip of an event is a small tag under its text, not a pill of its own height. */
       .MuiChip-root:not([data-hhr-history-new]) {
-        height:16px; border-radius:4px; background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+        height:16px; border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
         > .MuiChip-label { padding-inline:5px; font:inherit; }
       }

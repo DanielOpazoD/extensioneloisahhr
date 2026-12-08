@@ -150,7 +150,7 @@
       > .MuiStack-root > .MuiStack-root > p { font-weight:var(--hhr-ficha-weight-strong); }
       > .MuiStack-root > .MuiBox-root > p { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
       .MuiChip-root {
-        block-size:16px; border-radius:4px; background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+        block-size:16px; border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
         > .MuiChip-label { padding-inline:5px; font:inherit; }
       }

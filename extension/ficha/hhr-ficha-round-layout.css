@@ -440,7 +440,7 @@
            Tab key. The cards that follow it in the page are read after it, as they are seen. */
         > [data-hhr-round="print"] ~ [data-hhr-round="peer"] { reading-order:1; }
         > [data-hhr-round="print"]:not([data-hhr-orders-report]) {
-          position:absolute; position-anchor:--hhr-round-print; z-index:1;
+          position:absolute; position-anchor:--hhr-round-print; z-index:var(--hhr-layer-content);
           inset-block-start:anchor(center); inset-inline-start:calc(anchor(end) + 14px); translate:0 -50%;
           display:block; box-sizing:border-box; inline-size:max-content; max-inline-size:none;
           min-block-size:0; margin:0; padding:0 !important;

@@ -2,7 +2,7 @@
    (hhr-ficha-patient-switcher.js). The name keeps its words and its place: it shows that it opens. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-patient-switch] {
-    cursor:pointer; border-radius:4px; text-decoration:underline dotted rgba(255,255,255,.6); text-underline-offset:3px;
+    cursor:pointer; border-radius:var(--hhr-ficha-radius-small, 4px); text-decoration:underline dotted rgba(255,255,255,.6); text-underline-offset:3px;
     &:hover { text-decoration-style:solid; }
     &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   }
@@ -13,7 +13,7 @@
     display:inline-flex; align-items:center; gap:2px; flex:0 0 auto;
     a[data-hhr-round-step] {
       display:inline-flex; align-items:center; justify-content:center;
-      inline-size:var(--hhr-ficha-control-small, 24px); block-size:var(--hhr-ficha-control-small, 24px); border-radius:6px;
+      inline-size:var(--hhr-ficha-control-small, 24px); block-size:var(--hhr-ficha-control-small, 24px); border-radius:var(--hhr-ficha-button-radius, 6px);
       color:rgba(255,255,255,.88); text-decoration:none;
       background:rgba(255,255,255,.08);
       &:hover:not([aria-disabled="true"]) { background:rgba(255,255,255,.2); color:#fff; }
@@ -25,15 +25,15 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-pending] {
     display:inline-flex; align-items:center; gap:5px; flex:0 0 auto;
     box-sizing:border-box; block-size:22px; margin:0 0 0 2px; padding:0 8px;
-    border:1px solid rgb(255 255 255 / 72%); border-radius:999px;
+    border:1px solid rgb(255 255 255 / 72%); border-radius:var(--hhr-ficha-radius-pill, 999px);
     background:var(--hhr-ficha-attention-band, #fbeedd); color:var(--hhr-ficha-attention-ink, #7a4510); cursor:pointer; white-space:nowrap;
     font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, 11px)/1 var(--hhr-ficha-sans, system-ui, sans-serif);
-    &::before { content:''; inline-size:6px; block-size:6px; border-radius:50%; background:var(--hhr-ficha-flag, #b5793f); }
+    &::before { content:''; inline-size:6px; block-size:6px; border-radius:var(--hhr-ficha-radius-pill, 999px); background:var(--hhr-ficha-flag, #b5793f); }
     &:hover { background:#fff; }
     &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
   }
   [data-hhr-pending-guard] {
-    position:fixed; z-index:2147483100; inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
+    position:fixed; z-index:var(--hhr-layer-top, 2147483100); inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
     box-sizing:border-box; inline-size:min(340px, calc(100vw - 16px));
     display:flex; flex-direction:column; gap:6px; padding:12px 14px;
     border:1px solid var(--hhr-ficha-line, #dce5e2); border-inline-start:3px solid var(--hhr-ficha-flag, #b5793f);
@@ -59,7 +59,7 @@
     }
   }
   [data-hhr-patient-switcher] {
-    position:fixed; z-index:2147483100; inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
+    position:fixed; z-index:var(--hhr-layer-top, 2147483100); inset-block-start:var(--hhr-switch-top, 56px); inset-inline-start:var(--hhr-switch-left, 16px);
     box-sizing:border-box; inline-size:min(380px, calc(100vw - 16px)); max-block-size:min(70vh, 560px);
     display:flex; flex-direction:column; gap:6px; padding:10px;
     border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
@@ -76,7 +76,7 @@
     .hhr-switch-list { overflow:auto; margin:0; padding:0; list-style:none; }
     a {
       display:grid; grid-template-columns:4.5rem minmax(0,1fr); gap:8px; align-items:baseline;
-      padding:5px 6px; border-radius:6px; color:inherit; text-decoration:none;
+      padding:5px 6px; border-radius:var(--hhr-ficha-button-radius, 6px); color:inherit; text-decoration:none;
       &:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px; }
       &[aria-current="page"] { background:var(--hhr-ficha-band, #f2f6f4); font-weight:var(--hhr-ficha-weight-strong, 600); }

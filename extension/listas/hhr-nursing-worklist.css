@@ -36,7 +36,7 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon],
 .hhr-drawer-shortcut {
   box-sizing:border-box; display:flex; align-items:center; gap:9px; min-height:36px;
-  padding:7px 9px; border:0; border-radius:8px; background:transparent;
+  padding:7px 9px; border:0; border-radius:var(--hhr-ficha-radius, 8px); background:transparent;
   color:#344f4a; font:500 13px/1.35 system-ui,sans-serif; text-align:start; text-decoration:none; cursor:pointer;
 }
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon] {
@@ -62,15 +62,15 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 }
 [data-hhr-drawer-weather] {
   order:2; flex:none; margin:auto 10px 10px;
-  background:linear-gradient(145deg,#edf8f5,#f7fafc); border:1px solid #d9e9e6; border-radius:9px;
-  padding:8px 8px 5px; box-shadow:0 2px 7px #214b4112; color:#2c4943; font:12px/1.35 system-ui,sans-serif;
+  background:linear-gradient(145deg,#edf8f5,#f7fafc); border:1px solid #d9e9e6; border-radius:var(--hhr-ficha-radius, 8px);
+  padding:8px 8px 5px; box-shadow:var(--hhr-ficha-raised-shadow, 0 1px 2px rgb(17 38 34 / 10%)); color:#2c4943; font:12px/1.35 system-ui,sans-serif;
 }
 .hhr-drawer-forecast { display:grid; gap:5px; font-size:10px; }
 .hhr-weather-place, .hhr-daily-source-heading {
   display:flex; align-items:center; gap:4px;
 }
 .hhr-source-icon {
-  display:inline-grid; place-items:center; flex:none; width:16px; height:16px; border-radius:3px;
+  display:inline-grid; place-items:center; flex:none; width:16px; height:16px; border-radius:var(--hhr-ficha-radius-small, 4px);
   color:#52726a; font:11px/1 system-ui,sans-serif; text-decoration:none;
 }
 .hhr-source-icon:is(:hover,:focus-visible) { background:#e0eeea; color:#175f57; }
@@ -82,30 +82,32 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 .hhr-weather-status:not(:empty) { margin-top:4px; }
 .hhr-drawer-forecast-slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; }
 .hhr-drawer-forecast-slots > div {
-  display:grid; gap:1px; padding:3px; border-radius:5px; background:#ffffffb8;
+  display:grid; gap:1px; padding:3px; border-radius:var(--hhr-ficha-radius-small, 4px); background:#ffffffb8;
   font-variant-numeric:tabular-nums; font-size:9px;
 }
 .hhr-drawer-forecast-slots > div > strong { color:#385e55; }
 .hhr-weather-sky {
   isolation:isolate; position:relative; overflow:hidden; flex:none; width:59px; height:49px;
-  border-radius:8px; background:linear-gradient(160deg,#cde9f6,#f7fcff);
+  border-radius:var(--hhr-ficha-radius, 8px); background:linear-gradient(160deg,#cde9f6,#f7fcff);
 }
 .hhr-weather-sky[data-night] { background:linear-gradient(160deg,#213b56,#547286); }
 .hhr-weather-sky > span { position:absolute; display:none; }
 .hhr-weather-sky:is([data-weather="clear"],[data-weather="partly"]) .hhr-sky-light {
-  display:block; inset:12px auto auto 16px; width:18px; height:18px; border-radius:50%;
+  display:block; inset:12px auto auto 16px; width:18px; height:18px; border-radius:var(--hhr-ficha-radius-pill, 999px);
   background:#f7bb54; box-shadow:0 0 0 4px #f7bb5433, 0 0 12px #ffcf82;
   animation:hhr-sky-glow 4.6s ease-in-out infinite alternate;
 }
 .hhr-weather-sky[data-night] .hhr-sky-light { background:#fff3d7; box-shadow:0 0 0 4px #fff3d723,0 0 10px #fff3d77a; }
 .hhr-weather-sky[data-night] .hhr-sky-light::after {
-  content:''; position:absolute; inset:-3px -4px auto auto; width:16px; height:16px; border-radius:50%; background:#294761;
+  content:''; position:absolute; inset:-3px -4px auto auto; width:16px; height:16px; border-radius:var(--hhr-ficha-radius-pill, 999px); background:#294761;
 }
 .hhr-weather-sky:not([data-weather="clear"]) .hhr-sky-cloud {
-  display:block; inset:22px 10px auto auto; width:31px; height:10px; border-radius:9px;
+  display:block; inset:22px 10px auto auto; width:31px; height:10px; border-radius:var(--hhr-ficha-radius-pill, 999px);
   background:#fff; filter:drop-shadow(0 1px 2px #183d5333); animation:hhr-sky-drift 5.2s ease-in-out infinite alternate;
 }
-.hhr-sky-cloud::before,.hhr-sky-cloud::after { content:''; position:absolute; border-radius:50%; background:inherit; bottom:2px; }
+.hhr-sky-cloud::before,.hhr-sky-cloud::after {
+  content:''; position:absolute; border-radius:var(--hhr-ficha-radius-pill, 999px); background:inherit; bottom:2px;
+}
 .hhr-sky-cloud::before { width:15px; height:15px; left:5px; }
 .hhr-sky-cloud::after { width:11px; height:11px; right:4px; }
 .hhr-weather-sky:is([data-weather="rain"],[data-weather="storm"],[data-weather="snow"],[data-weather="fog"]) .hhr-sky-precip {
@@ -150,7 +152,7 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 .hhr-daily-body { overflow:auto; overscroll-behavior:contain; padding:9px 15px 12px; }
 .hhr-daily-body section + section { margin-block-start:8px; }
 .hhr-daily-body h3 { margin:0; font-size:13px; }
-.hhr-daily-source-heading { margin-block-end:2px; padding:4px 7px; background:#f1f6f4; border-radius:5px; }
+.hhr-daily-source-heading { margin-block-end:2px; padding:4px 7px; background:#f1f6f4; border-radius:var(--hhr-ficha-radius-small, 4px); }
 .hhr-daily-body p { margin:4px 0; color:#536a64; }
 [data-hhr-daily-births-dialog] .hhr-daily-events li { display:block; font-weight:600; }
 [data-hhr-daily-births-dialog] ul { margin:0; padding:0; list-style:none; }
@@ -168,11 +170,11 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 
 #hhr-worklist-novelty-tooltip {
   position: fixed;
-  z-index: 1400;
+  z-index: var(--hhr-layer-notice, 1300);
   box-sizing: border-box;
   max-width: min(265px, calc(100vw - 16px));
   padding: 5px 8px;
-  border-radius: 5px;
+  border-radius: var(--hhr-ficha-radius-small, 4px);
   background: #253a36;
   color: white;
   font: 12px/1.35 system-ui, sans-serif;
@@ -186,7 +188,7 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 /* The heading of «Ubicación» and of «Estadía» orders the list (listas/hhr-worklist-print-column.js, owner 29-11-2026):
    it reads as its heading, shows that it can be pressed, and the order in use carries its arrow. */
 html[data-hhr-worklist-page] .hhr-worklist-sort {
-  display: inline-flex; align-items: center; gap: 4px; margin: 0 0 0 -4px; padding: 2px 4px; border: 0; border-radius: 4px;
+  display: inline-flex; align-items: center; gap: 4px; margin: 0 0 0 -4px; padding: 2px 4px; border: 0; border-radius: var(--hhr-ficha-radius-small, 4px);
   background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
 }
 html[data-hhr-worklist-page] .hhr-worklist-sort:hover { background: var(--hhr-ficha-action-hover, #e8f2ef); }
