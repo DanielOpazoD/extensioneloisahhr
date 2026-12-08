@@ -130,6 +130,11 @@ en Chromium).
   Un `:has()` que Chrome tendría que comprobar en mucho de la página se reemplaza con una marca `data-hhr-*` que
   pone la vista al marcar lo demás (0.48.257: `data-hhr-round-holds` en la ronda, `data-hhr-vital-cell` en cada
   medición, marcas en la raíz para Ejecución de cuidados y las listas).
+- `npm run check:style` ([script](../scripts/check-style-literals.mjs)) es un trinquete para los colores y tamaños
+  escritos a mano: por archivo, los colores hex, `rgb()`/`hsl()` y los tamaños de letra en px de las hojas y del CSS
+  que escriben los scripts pueden bajar, nunca subir, respecto de [la línea base](../scripts/style-literals-baseline.json).
+  Un valor nuevo toma un token de `ficha/hhr-ficha-tokens.css`; el valor por defecto de `var(--token, …)` no cuenta.
+  Al bajar, `node scripts/check-style-literals.mjs --update`.
 - `npm run check:source-tests` ([script](../scripts/check-source-tests.mjs)) es otro trinquete, para las pruebas que
   leen la fuente de `extension/` y buscan palabras en ella (`toContain('…')`, `toMatch(/…/)`): su número por
   archivo de prueba puede bajar, nunca subir, y un archivo nuevo empieza en cero. Las guardias negativas
