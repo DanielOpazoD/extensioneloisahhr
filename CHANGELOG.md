@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.48.419
+
+- **«Mis plantillas» pregunta con su propio diálogo** (`plantillas/hhr-nurse-templates-confirm.js`, `plantillas/hhr-nurse-templates-manager.js`, `plantillas/hhr-nurse-templates-styles.js`, `DEC-127`), regla 35 de `docs/estilo-ficha.md`:
+  - **Sin el cuadro gris del navegador**: eliminar una plantilla o un campo propio, y cerrar la sesión de plantillas en el equipo, ya no usan `confirm()`. Ahora preguntan en un diálogo de la extensión, como las confirmaciones de la ficha: la pregunta (15 px), su frase en tinta suave, «Cancelar» solo en palabras y la acción con una línea.
+  - **Cada botón dice lo que hace**: «Eliminar plantilla», «Eliminar campo», «Cerrar sesión» y «Cancelar», en vez de «Aceptar» y «Cancelar».
+  - **Enter nunca elimina por accidente**: cuando la acción pierde algo, va en rojo y el foco empieza en «Cancelar». Esc es «Cancelar» y cierra solo la pregunta: «Mis plantillas» y el formulario de Eloísa que está detrás siguen abiertos.
+  - **Cerrar sesión dice lo que se pierde**: si hay cambios que aún no llegan a la cuenta HHR (por ejemplo, sin conexión), la frase lo dice («Un cambio aún no llega a tu cuenta HHR: se pierde al cerrar la sesión.»), la acción va en rojo y el foco empieza en «Cancelar». Sin cambios pendientes, la frase sigue siendo «Tus plantillas siguen en tu cuenta HHR.».
+  - **Accesible**: `role="alertdialog"`, con la pregunta como nombre y la frase como descripción; es modal sobre «Mis plantillas».
+  - **Comprobaciones**: `nurseTemplatesConfirm.test.js` (sintética) prueba nombre, frase, verbos, foco, Esc y respuesta, y falla si un archivo de `plantillas/` vuelve a llamar a `confirm()`. `capture-nurse-templates` elimina con Esc, «Cancelar» y la acción, y cierra sesión con y sin un cambio pendiente; además mide que el diálogo tenga el alto de lo que dice.
+
 ## 0.48.418
 
 - **La barra de Centro HHR habla el idioma de la ficha** (`centro/hhr-ui-styles.js`, `ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-chrome.css`, `DEC-124`), primera fase de la regla 38 de `docs/estilo-ficha.md`:
