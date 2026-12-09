@@ -105,9 +105,9 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(scriptCalls[6].files).toEqual(['ficha/hhr-history-date-navigation.js']);
 
     const carePlan = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-care-plan' }, sender);
-    expect(carePlan).toEqual({ ok: true, bundle: 'ficha-care-plan', count: 1 });
+    expect(carePlan).toEqual({ ok: true, bundle: 'ficha-care-plan', count: 2 });
     expect(cssCalls[5]).toEqual({ target: { tabId: 42, frameIds: [0] }, files: ['ficha/hhr-ficha-care-plan.css'] });
-    expect(scriptCalls[7].files).toEqual(['ficha/hhr-ficha-care-plan.js']);
+    expect(scriptCalls[7].files).toEqual(['ficha/hhr-ficha-free-plan.js', 'ficha/hhr-ficha-care-plan.js']);
 
     const discharge = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-discharge' }, sender);
     expect(discharge).toEqual({ ok: true, bundle: 'ficha-discharge', count: 1 });

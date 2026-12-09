@@ -191,6 +191,7 @@
     };
     const markButtons = (next, scope) => {
       for (const button of scope.querySelectorAll('.MuiButton-root')) {
+        if (button.closest('[data-hhr-free-plan-ui]')) continue;
         const words = button.textContent.replace(/\s+/g, ' ').trim();
         if (words && words === words.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(words)) {
           const lower = words.toLocaleLowerCase('es');
@@ -336,6 +337,7 @@
       }
       // All dialogs, schedule-mark detail popups, and menus opened while Plan de tratamiento is shown
       // adopt the compact visual language. They hang from body portals, so they are read only while found.
+      const activeFreePlanPapers = new Set();
       if (found.length) {
         let openPlanDialog = false;
         for (const paper of document.querySelectorAll('.MuiDialog-paper, .MuiPopover-paper')) {
@@ -351,7 +353,8 @@
             if (dialogRoot) set(next, dialogRoot, attribute + '-backdrop');
             const header = paper.querySelector(':scope > .MuiDialogTitle-root') ||
               ([...paper.children].find(
-                el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root') && !el.querySelector(formFields),
+                el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root,[data-hhr-free-plan-ui]') &&
+                  !el.querySelector(formFields),
               ) || null);
             if (header) set(next, header, attribute + '-form', 'header');
             for (const close of paper.querySelectorAll(':scope > .MuiIconButton-root')) set(next, close, attribute + '-form', 'close');
@@ -360,9 +363,12 @@
               if (box.querySelector(':scope > button[type="submit"]')) set(next, box, attribute + '-submit');
             }
             for (const ctrl of paper.querySelectorAll('.MuiFormControl-root')) {
-              if (ctrl.querySelector(':scope > .MuiInputLabel-root')) set(next, ctrl, attribute + '-field');
+              if (!ctrl.closest('[data-hhr-free-plan-ui]') && ctrl.querySelector(':scope > .MuiInputLabel-root')) {
+                set(next, ctrl, attribute + '-field');
+              }
             }
             markButtons(next, paper);
+            if (globalThis.HhrFichaFreePlan?.syncDialog(paper)) activeFreePlanPapers.add(paper);
             continue;
           }
           if (paper.matches('.MuiDialog-paper') && paper.querySelector(':scope > .MuiDialogActions-root')) {
@@ -406,6 +412,7 @@
           else if (openPlanDialog && menu.querySelector('[role="listbox"]')) set(next, menu, attribute + '-menu', 'list');
         }
       }
+      globalThis.HhrFichaFreePlan?.clearAll(activeFreePlanPapers);
       for (const card of sizedBefore) if (!sized.has(card)) card.style.removeProperty('--hhr-plan-hours');
       for (const day of sizedDaysBefore) if (!sizedDays.has(day)) day.style.removeProperty('--hhr-plan-day-hours');
       sizedBefore = sized;

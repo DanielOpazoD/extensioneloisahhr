@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fichaAssets, mountFicha, settle, wideSans } from './ficha-capture-harness.mjs';
-import { carePlanPage, careFichaChosenCards, careFichaPlanCards, planActionMenu, planCards, planDays, planDays14, planDetailDialog, planDialog, planSeriesDeleteDialog } from './care-plan-visual-fixture.mjs';
+import { carePlanPage, careFichaChosenCards, careFichaPlanCards, planActionMenu, planCards, planDays, planDays14, planDetailDialog, planDialog, planFreeDialog, planSeriesDeleteDialog } from './care-plan-visual-fixture.mjs';
 import { assertPalette, assertQuality } from './visual-quality.mjs';
 
 const hours = planDays.flatMap(([, list]) => list);
@@ -410,6 +410,93 @@ try {
         'Los cuadros secundarios del Plan (eliminar serie con radios) adoptan el estilo compacto: ' + JSON.stringify(shownSeries));
       await series.page.screenshot({path:path.join(directory, '1440-plan-eliminar-serie.png')});
       await series.page.close();
+    }
+
+    // Planificación libre quick-fill toolbar (DEC-134): 1-click «Ronda enfermería (10 d)» fills 40 rows + observation,
+    // never auto-clicks «Listo», and removes itself cleanly in «Eloísa original».
+    {
+      const free = await read(careFichaPlanCards);
+      await free.page.evaluate(html => {
+        document.body.insertAdjacentHTML('beforeend', html);
+        const rowsHost = document.querySelector('.free-plan-rows');
+        const addBtn = document.querySelector('.free-plan-add');
+        const obsInput = document.querySelector('.free-plan-dialog input[maxlength="200"]');
+        const counter = document.querySelector('.free-plan-counter');
+        const doneBtn = document.querySelector('.free-plan-dialog button[type="submit"]');
+        window.__freePlanSubmitted = false;
+        doneBtn.addEventListener('click', () => { window.__freePlanSubmitted = true; });
+        const sync = () => {
+          const rows = [...rowsHost.querySelectorAll('.free-plan-row')];
+          for (const row of rows) row.querySelector('.free-plan-remove').disabled = rows.length <= 1;
+          const valid = rows.length > 0 && rows.every(row => {
+            const inputs = row.querySelectorAll('input');
+            return /^\d{2}\/\d{2}\/\d{4}$/.test(inputs[0].value.trim()) && /^\d{2}:\d{2}$/.test(inputs[1].value.trim());
+          });
+          doneBtn.disabled = !valid;
+          doneBtn.classList.toggle('Mui-disabled', !valid);
+          counter.textContent = `${obsInput.value.length} / 200`;
+        };
+        const bindRow = row => {
+          for (const inp of row.querySelectorAll('input')) inp.addEventListener('input', sync);
+          row.querySelector('.free-plan-remove').addEventListener('click', () => {
+            if (rowsHost.querySelectorAll('.free-plan-row').length > 1) { row.remove(); sync(); }
+          });
+        };
+        bindRow(rowsHost.querySelector('.free-plan-row'));
+        obsInput.addEventListener('input', sync);
+        addBtn.addEventListener('click', () => {
+          const clone = rowsHost.querySelector('.free-plan-row').cloneNode(true);
+          for (const inp of clone.querySelectorAll('input')) inp.value = '';
+          bindRow(clone);
+          rowsHost.append(clone);
+          sync();
+        });
+      }, planFreeDialog);
+      await free.page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh')));
+      await settle(free.page);
+      const beforeFill = await free.page.evaluate(() => {
+        const bar = document.querySelector('[data-hhr-free-plan-ui]');
+        const btn = bar?.querySelector('[data-hhr-free-plan-action="preset"]');
+        const at = el => el.getBoundingClientRect();
+        return bar && {
+          outsideForm: !bar.closest('form'),
+          presetText: btn?.textContent,
+          btnHeight: Math.round(at(btn).height),
+          barBg: getComputedStyle(bar).backgroundColor,
+        };
+      });
+      assert.ok(beforeFill && beforeFill.outsideForm && beforeFill.presetText === 'Ronda enfermería (10 d)' &&
+        beforeFill.btnHeight === 28 && beforeFill.barBg === 'rgb(242, 246, 244)',
+        'La barra rápida de Planificación libre se monta fuera del formulario con estilo Compacto (DEC-134): ' + JSON.stringify(beforeFill));
+      await free.page.click('[data-hhr-free-plan-action="preset"]');
+      await free.page.waitForFunction(() => document.querySelector('.hhr-free-plan-status')?.dataset.tone === 'ok', null, { timeout: 10000 });
+      const afterFill = await free.page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.free-plan-row')].map(r => [...r.querySelectorAll('input')].map(i => i.value));
+        return {
+          count: rows.length,
+          first4: rows.slice(0, 4),
+          last: rows.at(-1),
+          obs: document.querySelector('.free-plan-dialog input[maxlength="200"]').value,
+          doneDisabled: document.querySelector('.free-plan-dialog button[type="submit"]').disabled,
+          stopHidden: getComputedStyle(document.querySelector('[data-hhr-free-plan-action="stop"]')).display === 'none',
+          submitted: window.__freePlanSubmitted,
+          status: document.querySelector('.hhr-free-plan-status').textContent,
+        };
+      });
+      assert.equal(afterFill.count, 40, 'Rellena las 40 filas (10 días × 4 horarios): ' + JSON.stringify(afterFill));
+      assert.deepEqual(afterFill.first4, [
+        ['20/12/2026', '10:00'], ['20/12/2026', '17:00'], ['21/12/2026', '01:00'], ['21/12/2026', '03:00'],
+      ]);
+      assert.deepEqual(afterFill.last, ['30/12/2026', '03:00']);
+      assert.equal(afterFill.obs, 'RONDA DE ENFERMERÍA');
+      assert.equal(afterFill.doneDisabled, false);
+      assert.equal(afterFill.stopHidden, true, 'El botón Detener se oculta al terminar');
+      assert.equal(afterFill.submitted, false, 'Nunca pulsa Listo automáticamente');
+      await free.page.screenshot({path:path.join(directory, '1440-plan-libre.png')});
+      await theme(free.page, 'off');
+      const afterOff = await free.page.evaluate(() => document.querySelector('[data-hhr-free-plan-ui]') === null);
+      assert.equal(afterOff, true, 'En Eloísa original se retira la barra rápida');
+      await free.page.close();
     }
   }
 } finally {

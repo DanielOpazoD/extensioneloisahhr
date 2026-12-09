@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.428
+
+- **Programación rápida en «Planificación libre» (opción Otro) de Plan de tratamiento** (`ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `contratos/center-bundle-contract.js`, `AGENTS.md`, `DEC-134`):
+  - **Botón directo «Ronda enfermería (10 d)»**: al abrir el modal **Planificación libre**, muestra una barra compacta fija bajo el título (fuera del `<form>` nativo) que agrega las filas necesarias, rellena 10 días con los horarios `10:00`, `17:00`, `01:00` y `03:00` siguiendo el ciclo clínico día→madrugada en `Pacific/Easter` (omitiendo por defecto las horas ya pasadas del día en curso) y completa **Observación** con `RONDA DE ENFERMERÍA`.
+  - **Desplegable «Personalizar» y control total**: permite ajustar días (1–30), horarios (24 h o 12 h `am/pm`), observación y si se omiten horas ya pasadas hoy, guardando la última configuración personalizada en el perfil. Incluye botón **«Detener»** en curso, avisa con recuento real si Eloísa impone un tope de filas o falla un campo, y **nunca pulsa «Listo» automáticamente** para que el clínico revise y confirme.
+  - **Compatibilidad de campos MUI y reversión íntegra**: soporta entradas de texto MUI (24 h y 12 h `a. m. / p. m.`), secciones accesibles `spinbutton`, inputs nativos y respaldo con el reloj emergente; se retira por completo en **«Eloísa original»**. También se ajusta la pauta de `AGENTS.md` para permitir inyección acotada e idempotente de controles cuando una función lo requiera.
+  - **Comprobaciones**: nuevas pruebas unitarias y de integración en `fichaFreePlan.test.js`, actualización del paquete diferido en `deferredFichaBundlesWorker.test.ts` y `centerLazyBundleExtension.test.ts`, y validación interactiva y visual en Chromium dentro de `capture-care-plan.mjs`.
+
 ## 0.48.427
 
 - **Limpieza puntual del Resumen clínico: Alertas, Signos vitales y Evolución** (`ficha/hhr-ficha-news.js`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-vital-strip.js`, `clinico/clinical-checklist-evolution.js`, `ficha/hhr-ficha-evolution-authors.css`, `DEC-133`):
