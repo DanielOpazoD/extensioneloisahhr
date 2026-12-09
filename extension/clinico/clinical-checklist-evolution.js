@@ -253,8 +253,10 @@
     if (direct) return direct;
 
     const { select } = globalThis.HhrEloisaMap;
-    const options = buttons.filter(control => control.closest('.MuiCardHeader-action') &&
-      (control.dataset.hhrEvoAction === 'more' || iconTestIds(control).some(id => /^MoreVert/.test(id))));
+    const options = buttons.filter(control => control.closest('.MuiCardHeader-action') && (
+      control.dataset.hhrEvoAction === 'more' || iconTestIds(control).some(id => /^MoreVert/.test(id)) ||
+      /^M12 8c1\.1 0 2-\.9 2-2/.test(control.querySelector('svg path')?.getAttribute('d') || '')
+    ));
     if (options.length !== 1) return null;
     const menus = () => [...document.querySelectorAll(select.cardMenu)].filter(visible);
     const before = new Set(menus());

@@ -37,6 +37,13 @@
         .replace(/\s*\/\s*/g, '/');
       if (value && /\d/.test(value)) values[field] = value;
     }
+    for (const tile of card.querySelectorAll('[data-hhr-vitals-rescued] [data-hhr-reading="vital-tile"]')) {
+      const name = tile.querySelector('[data-hhr-reading="vital-label"]');
+      const field = name && NAMES.get(plain(name.textContent));
+      if (!field || values[field]) continue;
+      const value = (tile.querySelector('[data-hhr-reading="vital-value"]')?.textContent || '').trim().replace(/\s*\/\s*/g, '/');
+      if (value && /\d/.test(value)) values[field] = value;
+    }
     const line = ORDER.filter(field => values[field]).map(field => (LABEL[field] || field) + ' ' + values[field]).join(' · ');
     if (line) values.signos = line;
     return values;

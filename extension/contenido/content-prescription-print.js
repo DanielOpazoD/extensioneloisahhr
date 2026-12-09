@@ -46,8 +46,8 @@
     const sendMessage = globalThis.HhrPrescriptionContentRuntime.createSendMessage({
       runtimeMessages, chromeApi: chrome, windowRef: window,
     });
-    const readEvolutionNotes = (encId, lookbackDays) =>
-      sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays });
+    const readEvolutionNotes = (encId, lookbackDays, options) =>
+      sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, ...(options || {}) });
     // Ejecución de cuidados as Eloísa lays it out, in the type of the view: ficha/hhr-care-execution.js.
     const careExecution = globalThis.HhrCareExecution.create();
     const viewSwitch = globalThis.HhrViewSwitch.mount();

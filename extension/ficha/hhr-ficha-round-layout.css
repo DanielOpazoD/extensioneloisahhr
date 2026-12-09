@@ -270,18 +270,24 @@
           /* Every name of the group stands on the page, whatever box Eloísa draws it in: a white card behind
              Examen físico and its state was seen on the page (27-11-2026). */
           &, section, .MuiPaper-root, .MuiCard-root, .MuiCardHeader-root, .MuiCardContent-root, [data-hhr-reading="status-card"] {
-            background:transparent; box-shadow:none; border-color:transparent;
+            margin:0; padding:0; background:transparent; box-shadow:none; border-color:transparent;
           }
           /* Beside the signs they belong to the round: the Tab key reaches them before the cards under it. */
           reading-order:0;
           [data-hhr-reading="status-card"], &[data-hhr-reading="status-card"] {
-            padding:1px 0 !important; column-gap:10px; flex-wrap:nowrap;
+            display:flex; align-items:center; padding:1px 0 !important; column-gap:10px; flex-wrap:nowrap;
+            > .MuiCardHeader-root:not([data-hhr-status-header="input"]) { display:inline-flex; align-items:center; }
+            .MuiCardHeader-content { display:inline-flex; align-items:center; margin:0; padding:0; }
+            .MuiCardHeader-subheader:empty { display:none; }
             /* A request names itself with a short word drawn after Eloísa's title, which keeps no size. */
             :is(.MuiCardHeader-title,h3):not([data-hhr-round="empty-request"] *) {
               color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans) !important;
             }
             /* The filter of what is suspended follows its name. */
-            > .MuiCardHeader-root > .MuiCardHeader-action[data-hhr-round-action="suspended"] { margin-inline-start:6px !important; }
+            > .MuiCardHeader-root > .MuiCardHeader-action[data-hhr-round-action="suspended"] {
+              display:inline-flex; align-items:center; line-height:1; margin-inline-start:6px !important;
+              > .MuiStack-root { display:inline-flex; align-items:center; }
+            }
             /* A section after the first one of its line is set apart by a dot. */
             :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])::after { content:none; }
           }
@@ -297,7 +303,7 @@
             color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans) !important;
           }
           &[data-hhr-round-tile="item"]:not([data-hhr-round-wrap])::before {
-            content:'·' / ''; position:absolute; inset-inline-start:-10px; inset-block-start:1px;
+            content:'·' / ''; position:absolute; inset-inline-start:-10px; inset-block-start:2px;
             color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
           }
           /* The first section of a group reads its state first, in a column the names of the group start after. */
@@ -326,8 +332,8 @@
         }
         /* A request without records reads like its neighbours: its name, in the group without records. */
         [data-hhr-round="empty-request"] [data-hhr-reading="status-card"], [data-hhr-round="empty-request"][data-hhr-reading="status-card"] {
-          justify-content:flex-start; background:transparent !important;
-          [data-hhr-reading="empty-section-title"] { margin-block:0 !important; }
+          align-items:center; justify-content:flex-start; background:transparent !important;
+          [data-hhr-reading="empty-section-title"] { display:inline-flex; align-items:center; margin:1px 0 !important; padding:0; }
         }
         /* The filter of what is suspended is an icon right after the state of its section. */
         [data-hhr-reading="status-card"] > .MuiCardHeader-root > .MuiCardHeader-action[data-hhr-round-action="suspended"] { margin:0 !important; }

@@ -10,9 +10,14 @@
   const omitted = 'data-hhr-instrument-note';
   const empty = 'data-hhr-instrument-empty';
   const emptyMessage = /^no (?:se )?presentan? instrumentos de evaluación registrados(?: para este paciente)?\.?$/i;
+  const emptyVitalsMessage = /^no (?:se )?presentan? signos vitales registrados(?: para este paciente)?\.?$/i;
   const hasDirectText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
   const decorators = new WeakMap();
-  globalThis.HhrFichaMarks.pass('evolution-instruments', main => globalThis.HhrFichaInstruments.markSummary(main));
+  const vitalsDecorators = new WeakMap();
+  globalThis.HhrFichaMarks.pass('evolution-instruments', main => {
+    globalThis.HhrFichaInstruments.markSummary(main);
+    vitalsDecorators.get(main)?.();
+  });
 
   // The summary, note stack and dialogs can ask during the same frame or right after sync warm-up.
   // Share pending reads and keep a short memory-only warm slot (10 s) invalidated on reload/episode switch.
@@ -20,13 +25,14 @@
   function shareReads(readNotes) {
     const pending = new Map();
     let warmed = null;
+    const callRead = (encounter, days) => (days === DAYS ? readNotes(encounter, days, { includeVitals: true }) : readNotes(encounter, days));
     const read = (encounter, days) => {
       const key = encounter + ':' + days;
       if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) {
         return warmed.promise;
       }
       if (!pending.has(key)) {
-        const request = Promise.resolve().then(() => readNotes(encounter, days)).finally(() => pending.delete(key));
+        const request = Promise.resolve().then(() => callRead(encounter, days)).finally(() => pending.delete(key));
         pending.set(key, request);
       }
       return pending.get(key);
@@ -36,7 +42,7 @@
       const key = encounter + ':' + days;
       if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) return;
       if (pending.has(key)) return;
-      const promise = Promise.resolve().then(() => readNotes(encounter, days))
+      const promise = Promise.resolve().then(() => callRead(encounter, days))
         .then(result => {
           if (!result || result.error || result.ok === false) {
             if (warmed?.promise === promise) warmed = null;
@@ -204,20 +210,165 @@
     return { refresh, reload, clear: () => refresh(null, null) };
   }
 
+  function relativeAge(instant, now = Date.now()) {
+    if (!Number.isFinite(instant)) return '';
+    const diffMin = Math.max(0, Math.round((now - instant) / 60_000));
+    if (diffMin < 2) return 'ahora';
+    if (diffMin < 60) return `hace ${diffMin} min`;
+    const hours = Math.round(diffMin / 60);
+    if (hours < 24) return `hace ${hours} h`;
+    const days = Math.round(hours / 24);
+    return `hace ${days} d`;
+  }
+
+  // Rescue latest vital signs into an empty native #vitalSignEntryForm / #vitalSignsEntry card (DEC-136).
+  // Automatically defers whenever Eloísa populates its own native vital signs.
+  function createVitalsRescue({ readNotes, currentEpisode = () => episodeOf(location) } = {}) {
+    const panel = document.createElement('section');
+    panel.setAttribute('data-hhr-vitals-rescued', '');
+    panel.setAttribute('aria-label', 'Signos vitales rescatados desde Historial');
+    const grid = document.createElement('div');
+    grid.setAttribute('data-hhr-reading', 'vital-grid');
+    const meta = document.createElement('p');
+    meta.setAttribute('data-hhr-vitals-rescue-meta', '');
+    panel.append(grid, meta);
+    const marks = globalThis.HhrFichaMarks.owner('vitals-rescue');
+    let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
+    let vitals = [], paintedSig = '';
+
+    const isEmptyVitalCard = targetCard => {
+      const content = targetCard?.querySelector(':scope > .MuiCardContent-root');
+      if (!content || content.querySelector('table,form,input,.MuiSkeleton-root,.MuiCardContent-root')) return false;
+      const p = content.querySelector(':scope > p:only-child');
+      return Boolean(p && !p.childElementCount && emptyVitalsMessage.test(p.textContent.trim()));
+    };
+
+    function markVitals() {
+      marks.begin();
+      const content = card?.isConnected ? card.querySelector(':scope > .MuiCardContent-root') : null;
+      if (card?.isConnected && vitals.length && isEmptyVitalCard(card)) {
+        marks.set(content, 'data-hhr-vitals-empty', '');
+        marks.set(card, 'data-hhr-vitals-has-rescue', '');
+      }
+      marks.end();
+    }
+
+    function paint() {
+      markVitals();
+      if (!card?.isConnected || !vitals.length || !isEmptyVitalCard(card)) {
+        panel.remove();
+        return;
+      }
+      const newest = vitals.reduce((max, item) => (item.instant ?? -Infinity) > max ? item.instant : max, -Infinity);
+      const now = Date.now();
+      const sig = JSON.stringify([vitals, Math.floor(now / 60_000)]);
+      if (sig !== paintedSig) {
+        paintedSig = sig;
+        grid.replaceChildren(...vitals.map(item => {
+          const tile = document.createElement('div');
+          tile.setAttribute('data-hhr-reading', 'vital-tile');
+          tile.setAttribute('data-hhr-vital-cell', item.pam ? 'label whole pam' : 'label whole');
+          const lbl = document.createElement('span');
+          lbl.setAttribute('data-hhr-reading', 'vital-label');
+          lbl.textContent = item.label;
+          lbl.title = item.full;
+          lbl.setAttribute('aria-label', item.full);
+          const val = document.createElement('strong');
+          val.setAttribute('data-hhr-reading', 'vital-value');
+          val.textContent = item.value;
+          tile.append(lbl, val);
+          if (Number.isFinite(item.pam)) {
+            const pamEl = document.createElement('span');
+            pamEl.setAttribute('data-hhr-reading', 'vital-pam');
+            pamEl.textContent = 'PAM ' + item.pam;
+            tile.append(pamEl);
+          }
+          const age = relativeAge(item.instant, now);
+          if (age) {
+            const timeEl = document.createElement('span');
+            timeEl.setAttribute('data-hhr-reading', 'vital-time');
+            timeEl.textContent = age;
+            timeEl.title = [item.day, item.time, item.author].filter(Boolean).join(' · ');
+            if (Number.isFinite(newest) && Number.isFinite(item.instant) && newest - item.instant > 3_600_000) {
+              timeEl.setAttribute('data-hhr-vital-older', '');
+            }
+            tile.append(timeEl);
+          }
+          return tile;
+        }));
+        const latestItem = vitals.find(item => item.instant === newest) || vitals[0];
+        const stamp = [latestItem?.day, latestItem?.time].filter(Boolean).join(' ');
+        meta.textContent = stamp ? `Rescatados desde Eloísa · último registro ${stamp}` : 'Rescatados desde Eloísa';
+      }
+      const content = card.querySelector(':scope > .MuiCardContent-root');
+      if (content && panel.previousElementSibling !== content) content.after(panel);
+    }
+
+    async function load(target) {
+      loadedEpisode = target;
+      const req = ++turn;
+      let answer;
+      try { answer = await readNotes(target, DAYS); } catch { answer = null; }
+      if (req !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
+      vitals = answer?.ok && String(answer.encId) === String(target) && Array.isArray(answer.vitals) ? answer.vitals : [];
+      paint();
+    }
+
+    function detach() {
+      turn++;
+      if (main) vitalsDecorators.delete(main);
+      main = card = loadedEpisode = null;
+      panel.remove();
+      marks.clear();
+    }
+
+    function refresh(encounter, page) {
+      if (episode !== encounter) {
+        detach();
+        episode = encounter;
+        vitals = [];
+        paintedSig = '';
+      }
+      const section = encounter && page?.querySelector('section#vitalSignEntryForm, #vitalSignsEntry, #vitalSignEntryForm');
+      const nextCard = section && !section.closest(unavailable)
+        ? (section.matches('.MuiCard-root') ? section : section.querySelector(':scope > .MuiCard-root'))
+        : null;
+      if (!nextCard || !isEmptyVitalCard(nextCard)) {
+        if (card) detach();
+        return;
+      }
+      if (nextCard !== card || page !== main) {
+        detach();
+        main = page;
+        card = nextCard;
+        vitalsDecorators.set(main, markVitals);
+      }
+      if (loadedEpisode !== encounter) void load(encounter);
+      paint();
+    }
+
+    const reload = () => {
+      if (card?.isConnected && String(currentEpisode()) === String(episode)) void load(episode);
+    };
+    return { refresh, reload, clear: () => refresh(null, null) };
+  }
+
   function createPresentation(readNotes) {
     const { SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
     const shared = shareReads(readNotes);
     const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
     const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
     const instruments = create({ readNotes: shared });
+    const vitalsRescue = createVitalsRescue({ readNotes: shared });
     let lastEpisode = null;
-    const onVisible = () => { if (!document.hidden) { shared.invalidate(); instruments.reload(); } };
+    const onVisible = () => { if (!document.hidden) { shared.invalidate(); instruments.reload(); vitalsRescue.reload(); } };
     const onSignature = event => {
       if (event.source !== window || event.origin !== location.origin) return;
       const data = event.data;
       if (data?.type !== SIGNATURE_RESULT || data.operation !== 'sign' || data.accepted !== true) return;
       shared.invalidate();
       instruments.reload();
+      vitalsRescue.reload();
       if (lastEpisode && String(data.episode) === String(lastEpisode)) stack.reload?.(lastEpisode);
     };
     window.addEventListener('focus', onVisible);
@@ -237,6 +388,7 @@
           lastEpisode = encounter;
         }
         instruments.refresh(theme && theme !== 'off' ? encounter : null, main);
+        vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main);
         const compact = theme === 'compact' ? encounter : null;
         authors.refresh(compact);
         stack.refresh(compact);
@@ -248,11 +400,14 @@
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
         instruments.clear();
+        vitalsRescue.clear();
         stack.clear();
         authors.dispose(superseded);
       },
     };
   }
 
-  globalThis.HhrFichaInstruments = Object.freeze({ create, createPresentation, markSummary: main => decorators.get(main)?.() });
+  globalThis.HhrFichaInstruments = Object.freeze({
+    create, createVitalsRescue, createPresentation, markSummary: main => decorators.get(main)?.(),
+  });
 })();

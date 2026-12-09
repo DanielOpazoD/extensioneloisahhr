@@ -104,7 +104,7 @@ it('precalienta las evoluciones de 14 días al sincronizar y reutiliza esa lectu
     presentation.warm('7');
     await Promise.resolve();
     expect(readNotes).toHaveBeenCalledTimes(1);
-    expect(readNotes).toHaveBeenCalledWith('7', 14);
+    expect(readNotes).toHaveBeenCalledWith('7', 14, { includeVitals: true });
 
     // 2. refresh('7', 'compact', main) reutiliza la lectura precalentada para stack e instrumentos sin duplicar red.
     presentation.refresh('7', 'compact', document.querySelector('main'));
@@ -116,7 +116,7 @@ it('precalienta las evoluciones de 14 días al sincronizar y reutiliza esa lectu
     presentation.warm('8');
     await Promise.resolve();
     expect(readNotes).toHaveBeenCalledTimes(2);
-    expect(readNotes).toHaveBeenLastCalledWith('8', 14);
+    expect(readNotes).toHaveBeenLastCalledWith('8', 14, { includeVitals: true });
   } finally {
     presentation.dispose(false);
   }

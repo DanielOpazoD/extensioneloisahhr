@@ -320,7 +320,8 @@
         for (const again of plan.repeats) set(next, again, attribute + '-repeat');
         for (const button of plan.tools ? plan.buttons : []) {
           const name = nativeName(button, hints.has(button));
-          const menu = !name && button.querySelector('svg[data-testid^="MoreVert"]');
+          const menu = !name && Boolean(button.querySelector('svg[data-testid^="MoreVert"]') ||
+            /^M12 8c1\.1 0 2-\.9 2-2/.test(button.querySelector('svg path')?.getAttribute('d') || ''));
           if (name && name.length <= 28) {
             set(next, button, attribute + '-caption', shortCaption(name));
             if (button.parentElement?.matches('.MuiStack-root')) set(next, button.parentElement, attribute + '-captions');

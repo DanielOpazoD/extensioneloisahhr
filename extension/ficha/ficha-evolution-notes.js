@@ -62,6 +62,152 @@
     ['HCP_FGN', 'HCP_NGN', 'HCP_FFN', 'HCP_SFN'].map(key => text(item[key])).filter(Boolean).join(' ')) ||
     text(item.HCP_LEGAL) || text(item.HCP_NAME);
 
+  // Canonical clinical vital sign definitions for rescuing vital signs when Eloísa's summary card is empty (DEC-136).
+  const VITAL_DEFS = [
+    ['PA', 'Presión arterial', ['presion arterial', 'presion', 'pa', 'p arterial', 'presion art']],
+    ['PAS', 'Presión arterial sistólica', ['presion arterial sistolica', 'presion sistolica', 'pa sistolica', 'pas']],
+    ['PAD', 'Presión arterial diastólica', ['presion arterial diastolica', 'presion diastolica', 'pa diastolica', 'pad']],
+    ['FC', 'Frecuencia cardíaca', ['frecuencia cardiaca', 'fre cardiaca', 'frec cardiaca', 'fc', 'pulso', 'frecuencia de pulso', 'frec pulso']],
+    ['FR', 'Frecuencia respiratoria', ['frecuencia respiratoria', 'fre respiratoria', 'frec respiratoria', 'fr']],
+    ['SatO2', 'Saturación de oxígeno', [
+      'saturacion de oxigeno', 'saturacion o2', 'saturacion de o2', 'saturacion', 'sato2', 'spo2', 'sat o2', 'sat de o2',
+    ]],
+    ['Tax', 'Temperatura axilar', ['temperatura axilar', 't axilar', 't ax', 'temp axilar', 'temp ax']],
+    ['T', 'Temperatura', [
+      'temperatura', 'temperatura corporal', 't corporal', 'temperatura rectal', 't rectal',
+      'temperatura timpanica', 't timpanica', 'temperatura bucal', 't bucal', 'temp', 't',
+    ]],
+    ['HGT', 'Hemoglucotest', ['hemoglucotest', 'hgt', 'glicemia capilar', 'glicemia', 'glucemia capilar', 'glucemia']],
+    ['Glasgow', 'Glasgow', ['glasgow', 'escala de glasgow', 'escala glasgow', 'gcs']],
+    ['O2', 'Suplemento de oxígeno', ['suplemento de oxigeno', 'suplemento oxigeno', 'sup oxigeno', 'sup o2', 'apoyo de oxigeno', 'apoyo o2', 'fio2']],
+    ['EVA', 'EVA', ['escala visual analoga eva', 'escala visual analoga', 'escala eva', 'eva', 'dolor', 'escala de dolor', 'escala del dolor', 'ena', 'flacc']],
+    ['Peso', 'Peso', ['peso', 'peso corporal', 'peso actual']],
+    ['Talla', 'Talla', ['talla', 'estatura', 'longitud']],
+    ['IMC', 'IMC', ['imc', 'indice de masa corporal', 'indice masa corporal']],
+  ];
+  const VITAL_DISPLAY_LABEL = Object.freeze({ SatO2: 'SatO₂', Tax: 'T° ax.', T: 'T°', O2: 'O₂' });
+  const VITAL_ORDER = new Map(VITAL_DEFS.map(([k], idx) => [k, idx]));
+  const VITAL_ALIAS = new Map();
+  for (const [k, full, aliases] of VITAL_DEFS) {
+    for (const alias of aliases) VITAL_ALIAS.set(alias, { key: k, label: VITAL_DISPLAY_LABEL[k] || k, full });
+  }
+  const vitalNameKey = raw => text(raw).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[º°]/g, '').replace(/₂/g, '2').replace(/[.:/-]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const VITAL_SKIP_RE = /^(?:fecha|hora|observacion|comentario|profesional|usuario|nota)/;
+  const identifyVital = raw => {
+    const key = vitalNameKey(raw);
+    if (!key || VITAL_SKIP_RE.test(key)) return null;
+    return VITAL_ALIAS.get(key) || null;
+  };
+  const extractParenUnit = raw => {
+    const m = /\(([^()]{1,16})\)\s*$/.exec(text(raw));
+    if (!m) return '';
+    const u = m[1].trim();
+    return /^(?:%|°c|mmhg|lpm|rpm|kg|cm|mg\/dl)$/i.test(u) ? u : '';
+  };
+  const computePam = raw => {
+    const m = /^\s*(\d{2,3})\s*\/\s*(\d{2,3})\b/.exec(text(raw));
+    if (!m) return null;
+    const sys = Number(m[1]), dia = Number(m[2]);
+    return sys >= 40 && sys <= 300 && dia >= 20 && dia <= 200 && sys > dia ? Math.round((sys + 2 * dia) / 3) : null;
+  };
+  const cleanVitalValue = (raw, label) => {
+    const v = text(raw).replace(/\s*\/\s*/g, '/').replace(/[.:]+$/, '').trim();
+    if (!v || /^[-–—n/a.]+$/i.test(v)) return '';
+    const unit = extractParenUnit(label);
+    if (unit && /\d/.test(v) && !v.toLowerCase().includes(unit.toLowerCase())) {
+      return unit === '%' ? `${v}%` : `${v} ${unit}`;
+    }
+    return v;
+  };
+  const PUBLISHED_LABEL_RE = /^(\d{2})-(\d{2})-(\d{4})\s*-\s*(\d{2}:\d{2}(?::\d{2})?)\s*-\s*(.+?)(?:\s*-\s*.+)?$/;
+  const parsePublishedLabel = raw => {
+    const m = PUBLISHED_LABEL_RE.exec(text(raw));
+    if (!m) return { instant: null, author: '' };
+    const [, d, mo, y, hm, author] = m;
+    const [h, mi, s] = hm.split(':').map(Number);
+    return { instant: zonedInstant(RAPA_NUI, Number(y), Number(mo), Number(d), h, mi, s || 0), author: text(author) };
+  };
+  const mergeVitalRecords = records => {
+    const latest = new Map();
+    for (const rec of records) {
+      if (!rec?.key || !rec.value) continue;
+      const prev = latest.get(rec.key);
+      if (!prev || (rec.instant ?? -Infinity) > (prev.instant ?? -Infinity)) latest.set(rec.key, rec);
+    }
+    if (!latest.has('PA') && latest.has('PAS') && latest.has('PAD')) {
+      const sys = latest.get('PAS'), dia = latest.get('PAD');
+      const sNum = /^\d{2,3}/.exec(sys.value)?.[0], dNum = /^\d{2,3}/.exec(dia.value)?.[0];
+      if (sNum && dNum) {
+        const pair = `${sNum}/${dNum}`;
+        const instant = Math.max(sys.instant ?? -Infinity, dia.instant ?? -Infinity);
+        const ref = (sys.instant ?? -Infinity) >= (dia.instant ?? -Infinity) ? sys : dia;
+        latest.set('PA', {
+          key: 'PA', label: 'PA', full: 'Presión arterial', value: pair, pam: computePam(pair),
+          instant: Number.isFinite(instant) ? instant : null, day: ref.day, time: ref.time, author: ref.author,
+        });
+      }
+    }
+    if (latest.has('PA')) { latest.delete('PAS'); latest.delete('PAD'); }
+    return [...latest.values()].sort((a, b) => (VITAL_ORDER.get(a.key) ?? 99) - (VITAL_ORDER.get(b.key) ?? 99));
+  };
+  const projectVitals = rawHistory => {
+    const records = [];
+    for (const event of list(rawHistory)) {
+      for (const item of list(event && event.vitalSignObsResume)) {
+        if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT)) continue;
+        const def = identifyVital(item.LABEL || item.PARAMETER || item.NAME);
+        const value = def && cleanVitalValue(item.VALUE, item.LABEL);
+        if (!def || !value) continue;
+        const instant = instantOf(item.PUBLISH_DATE || item.PUBLISH_DATETIME || event.publishDatetime);
+        records.push({
+          key: def.key, label: def.label, full: def.full, value,
+          pam: def.key === 'PA' ? computePam(value) : null,
+          instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
+          author: authorOf(item),
+        });
+      }
+      for (const item of list(event && event.evaluationInstrumentsResume)) {
+        if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT)) continue;
+        if (!/signos?\s*vitales/i.test(text(item.FORM_NAME))) continue;
+        const def = identifyVital(item.LABEL);
+        const value = def && cleanVitalValue(item.VALUE, item.LABEL);
+        if (!def || !value) continue;
+        const parsed = parsePublishedLabel(item.PUBLISH_DATE_HCP_NAME);
+        const instant = parsed.instant ?? instantOf(event.publishDatetime);
+        records.push({
+          key: def.key, label: def.label, full: def.full, value,
+          pam: def.key === 'PA' ? computePam(value) : null,
+          instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
+          author: authorOf(item) || parsed.author,
+        });
+      }
+    }
+    return mergeVitalRecords(records);
+  };
+  const projectVitalForms = rawForms => {
+    const records = [];
+    for (const form of list(rawForms)) {
+      if (!form || flag(form.deleted) || flag(form.archived)) continue;
+      const baseInstant = instantOf(form.startDateTime || form.createDateTime || form.timestamp);
+      for (const camp of list(form.metaCampList)) {
+        if (!camp) continue;
+        const def = identifyVital(camp.label);
+        const value = def && cleanVitalValue(camp.value, camp.label);
+        if (!def || !value) continue;
+        const instant = instantOf(camp.createDatetime) ?? baseInstant;
+        records.push({
+          key: def.key, label: def.label, full: def.full, value,
+          pam: def.key === 'PA' ? computePam(value) : null,
+          instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
+          author: '',
+        });
+      }
+    }
+    return mergeVitalRecords(records);
+  };
+
   /** The evolutions of a history report, the latest first. A note read twice is listed once. */
   const project = rawHistory => {
     const notes = [];
@@ -105,6 +251,20 @@
       const days = WINDOWS.includes(message.lookbackDays) ? message.lookbackDays : WINDOWS[0];
       const session = await resolveSession({ sender });
       if (session.error) return { error: session.error, errorCode: 'session_required' };
+      const wantVitals = Boolean(message && message.includeVitals);
+      const readLegacyVitalForms = async () => {
+        const hcpId = text(session.info && (session.info.healthCarePractitionerId || session.info.hcpId)) || '0';
+        try {
+          const fb = await readJson({
+            info: session.info,
+            path: `/api/encounter/entrySummary/encounterFormEntry/${encodeURIComponent(encId)}/2/VITAL_SIGNS/${encodeURIComponent(hcpId)}`,
+            timeoutMs: Math.min(timeoutMs, 8_000), timeoutMessage: 'Tiempo de espera agotado consultando signos vitales.',
+          });
+          return Array.isArray(fb && fb.data) ? projectVitalForms(fb.data) : [];
+        } catch {
+          return [];
+        }
+      };
       try {
         const result = await readJson({
           info: session.info,
@@ -112,9 +272,18 @@
           timeoutMs, timeoutMessage: 'Tiempo de espera agotado consultando Ficha Médico.',
         });
         const older = WINDOWS[WINDOWS.indexOf(days) + 1] || null;
-        if (result.status === 204) return { ok: true, encId, days, older, notes: [] };
+        if (result.status === 204) {
+          if (!wantVitals) return { ok: true, encId, days, older, notes: [] };
+          const formVitals = await readLegacyVitalForms();
+          return { ok: true, encId, days, older, notes: [], vitals: formVitals, vitalsSource: formVitals.length ? 'vital-forms' : '' };
+        }
         if (!Array.isArray(result.data)) return { error: 'El historial clínico no es verificable.' };
-        return { ok: true, encId, days, older, notes: project(result.data) };
+        const notes = project(result.data);
+        if (!wantVitals) return { ok: true, encId, days, older, notes };
+        const historyVitals = projectVitals(result.data);
+        const vitals = historyVitals.length ? historyVitals : await readLegacyVitalForms();
+        const vitalsSource = historyVitals.length ? 'history' : (vitals.length ? 'vital-forms' : '');
+        return { ok: true, encId, days, older, notes, vitals, vitalsSource };
       } catch (error) {
         // A failed read is not «no evolutions»: the reader says it failed.
         return { error: error && error.kind === 'http' ? 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' :
@@ -124,7 +293,7 @@
     return Object.freeze({ handle });
   };
 
-  const api = Object.freeze({ create, project, windows: WINDOWS });
+  const api = Object.freeze({ create, project, projectVitals, projectVitalForms, windows: WINDOWS });
   root.HhrFichaEvolutionNotes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);
