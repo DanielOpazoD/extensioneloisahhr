@@ -93,7 +93,9 @@
       }
 
       /* Tighten the native reading surfaces, including the whitespace inside each record. */
-      :is(#diagnosisEntrySection,#vitalSignsEntry,#vitalSignEntryForm,#restEntrySection,#nutritionOrderEntrySection)[data-hhr-ficha-summary-card] {
+      :is(
+        #diagnosisEntrySection, #vitalSignsEntry, #vitalSignEntryForm, #restEntrySection, #nutritionOrderEntrySection
+      )[data-hhr-ficha-summary-card]:not([data-hhr-round-empty] *) {
         padding:3px 8px !important; height:auto !important;
         :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) {
           padding:2px 4px !important; margin-block:0 !important; min-height:0 !important;

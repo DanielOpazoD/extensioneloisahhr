@@ -174,7 +174,7 @@
     }
   }
   /* Archiving reads at one size in the handoff and the alerts: the alerts' 18 px (owner, 28-11-2026). */
-  html[data-hhr-ficha-theme="compact"] #shiftChangeEntrySection .MuiIconButton-root > svg[data-testid="ArchiveRoundedIcon"] {
+  html[data-hhr-ficha-theme="compact"] #shiftChangeEntrySection .MuiIconButton-root > svg:is([data-testid="ArchiveRoundedIcon"],[aria-label="Archivar" i]) {
     inline-size:18px; block-size:18px; font-size:1.125rem;
   }
   html[data-hhr-ficha-theme="compact"] #alertEntrySection > .MuiCard-root {

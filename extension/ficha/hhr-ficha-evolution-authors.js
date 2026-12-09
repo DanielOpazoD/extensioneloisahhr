@@ -75,11 +75,15 @@
     ['edit', /^editar\b/],
     ['write', /^(?:nueva|nuevo|crear|redactar|agregar|anadir|escribir|ingresar|registrar)\b/],
   ];
+  const isMoreVertSvg = svg => Boolean(svg && (
+    /^MoreVert/.test(svg.getAttribute('data-testid') || '') ||
+    /^M12 8c1\.1 0 2-\.9 2-2/.test(svg.querySelector('path')?.getAttribute('d') || '')
+  ));
   function toolAction(button, inHeader) {
     const name = nativeName(button);
-    const icon = button.querySelector('svg[data-testid]')?.getAttribute('data-testid') || '';
     if (inHeader) {
-      return /^MoreVert/.test(icon) || /\b(?:opciones|menu)\b/.test(plain(name)) ? {kind:'more', caption:'', name:name || 'Más opciones'} : null;
+      return isMoreVertSvg(button.querySelector('svg')) || /\b(?:opciones|menu)\b/.test(plain(name))
+        ? {kind:'more', caption:'', name:name || 'Más opciones'} : null;
     }
     const kind = toolKinds.find(([, pattern]) => pattern.test(plain(name)))?.[0];
     if (!kind) return null;
@@ -149,6 +153,7 @@
     let headerGrid = null;
     let toolMarks = new Map();
     let hiddenTools = [];
+    let tuckedRow = null;
     let moreBox = null;
     let filteredBoxes = new Set();
     let noCardBoxes = new Set();
@@ -186,6 +191,14 @@
       for (const tool of hiddenTools) if (!tucked.includes(tool)) tool.style.removeProperty('display');
       for (const tool of tucked) if (tool.style.getPropertyValue('display') !== 'none') tool.style.setProperty('display', 'none');
       hiddenTools = tucked;
+      // Collapse the now-empty inline action row inside the evolution body so stacked notes stay tight.
+      const nativeRow = menu ? next?.querySelector(':scope > .MuiCardContent-root > .MuiStack-root > :last-child') : null;
+      const rowTools = nativeRow?.querySelector(':scope > .MuiStack-root:only-child');
+      const nextTuckedRow = rowTools && rowTools.children.length > 0 &&
+        [...rowTools.children].every(el => tucked.includes(el)) ? nativeRow : null;
+      if (tuckedRow && tuckedRow !== nextTuckedRow) tuckedRow.removeAttribute('data-hhr-evo-tucked-row');
+      if (nextTuckedRow && !nextTuckedRow.hasAttribute('data-hhr-evo-tucked-row')) nextTuckedRow.setAttribute('data-hhr-evo-tucked-row', '');
+      tuckedRow = nextTuckedRow;
       // The ⋮ ends the card's first line, on its right edge (owner, 29-11-2026): its box is marked for the grid.
       const more = menu ? [...actions].find(([, action]) => action.kind === 'more')[0] : null;
       const box = more?.parentElement?.matches('.MuiCardHeader-action') ? more : more?.parentElement;

@@ -446,8 +446,12 @@
         // The one at the end of Fármacos prints the recetón. Their own names stay theirs.
         const iconName = button => (button.getAttribute('aria-label') ||
           button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
+        const svgPath = svg => svg?.querySelector('path')?.getAttribute('d') || '';
+        const isPrintSvg = svg => Boolean(svg && (svg.dataset.testid === 'LocalPrintshopRoundedIcon' ||
+          /^M18 7V4c0-\.55/.test(svgPath(svg)) || /^imprimir(?:\s+recet[oó]n)?$/i.test((svg.getAttribute('aria-label') || '').trim())));
+        const isMoreVertSvg = svg => Boolean(svg && (/^MoreVert/.test(svg.dataset.testid || '') || /^M12 8c1\.1 0 2-\.9 2-2/.test(svgPath(svg))));
         const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
-          button.querySelector(':scope > svg[data-testid="LocalPrintshopRoundedIcon"]');
+          isPrintSvg(button.querySelector(':scope > svg'));
         const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
         const dailyPrint = [...main.querySelectorAll(`:is(${GRID_ITEM}) > .MuiStack-root > .MuiDivider-vertical + button:last-child`)]
           .find(button => button.parentElement?.querySelector(':scope > form :is(input,.MuiPickersTextField-root)')) || null;
@@ -469,7 +473,7 @@
           if (button.closest(apart) || button.textContent.trim() ||
               button.hasAttribute('aria-label') || (source(button, 'title') ?? '') !== '') continue;
           const svg = button.querySelector(':scope > svg');
-          const name = (svg?.getAttribute('aria-label') || (/^MoreVert/.test(svg?.dataset.testid || '') ? 'Más opciones' : '')).trim();
+          const name = (svg?.getAttribute('aria-label') || (isMoreVertSvg(svg) ? 'Más opciones' : '')).trim();
           if (name) label(button, 'title', name);
         }
         const candidates = main.querySelectorAll(`.MuiCardHeader-subheader, :is(${GRID_ITEM}) > p.MuiTypography-body2`);
@@ -548,7 +552,7 @@
         for (const [sel, attr, pick] of [
           ['td .MuiInputBase-root .MuiSelect-select', 'data-hhr-select-input', el => el.closest('.MuiInputBase-root')],
           ['td .MuiInputBase-root [role="combobox"]', 'data-hhr-combo-input', el => el.closest('.MuiInputBase-root')],
-          ['td button > svg[data-testid="SpeakerNotesIcon"]', 'data-hhr-note-icon-btn', el => el.parentElement],
+          ['td button > svg:is([data-testid="SpeakerNotesIcon"],[aria-label="Ver notas" i])', 'data-hhr-note-icon-btn', el => el.parentElement],
           ['#invasiveDeviceEntrySection td', 'data-hhr-caption-cell',
             el => (el.childElementCount === 1 && el.firstElementChild.matches('.MuiTypography-caption') ? el : null)],
           ['.MuiFormControl-root', 'data-hhr-daily-field',

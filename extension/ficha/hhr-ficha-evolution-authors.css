@@ -27,9 +27,10 @@
     @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
   }
   /* Its native icon leaves the daily row, with the rule before it: the row prints the daily summary. */
-  html[data-hhr-ficha-theme="compact"] :is([data-hhr-print-caption="Evolución"], hr[data-hhr-print-caption-sep="Evolución"]) {
+  html[data-hhr-ficha-theme="compact"] :is([data-hhr-print-caption="Evolución"], [data-hhr-print-caption-sep="Evolución"]) {
     display:none !important;
   }
+  html[data-hhr-ficha-theme="compact"] #evolution[data-hhr-evo-menu] [data-hhr-evo-tucked-row] { display:none; }
   .hhr-evo-back { min-height:var(--hhr-ficha-control-small); padding:2px 6px; white-space:nowrap; font-size:.75rem; }
   .hhr-evo-filters {
     display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:4px 0 8px;
