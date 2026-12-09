@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.425
+
+- **Simetría, alineación óptica y orden de la barra verde del paciente** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-patient-switcher.css`, `DEC-131`):
+  - **Sin ícono DNR nativo duplicado ni salto de «No reanimación» entre herramientas**: solo los bloques reales de metadatos clínicos previos a las herramientas se marcan con `data-hhr-bar-meta` y proyectan sus ítems en la fila 2. Así el contenedor `MuiStack` del triángulo nativo de «No reanimación» entre Aislamiento y Gestor documental ya no vence a `display: none` ni secuestra el anclaje de las píldoras clínicas; «No reanimación» queda siempre en la fila 2 junto a RUN · Cama · FI · Días, nunca en medio de los íconos derechos.
+  - **Alineación y simetría de fila 1 y fila 2**: el ícono de sexo (`♀`/`♂`) se normaliza a 16 px centrado verticalmente con el nombre y alineado en el mismo eje izquierdo que el RUN; la edad deja de heredar el subrayado punteado del nombre; el RUN/número de identificación y `FI` se alinean en la misma línea base exacta que Cama, fecha y horas/días (corrigiendo el desplazamiento vertical que producía `font-size: 0` en el `span` inline); y los botones `‹ ›` junto a todas las píldoras de estado/alerta (`Sin firmar`, `Alergias`, `No reanimación`, `Sin validar`) comparten la misma altura (22 px) y ritmo horizontal (8 px), anulando márgenes residuales de `<Stack spacing>` de MUI.
+  - **Bloque derecho uniforme y márgenes balanceados**: la barra usa márgenes laterales simétricos (`16 px`), el botón de menú y los 4 íconos de herramientas (`∨`, Aislamiento, Gestor documental y Notificaciones) comparten cajas de 32 × 32 px, eje vertical y separación uniforme (`6 px`), con íconos `documents` y `alarm` centrados ópticamente, contadores centrados con flex y una divisoria sutil de 1 px antes de la cápsula de cuenta/operaciones. Revierte íntegro en **«Eloísa original»**.
+  - **Comprobaciones**: nueva prueba unitaria en `fichaPatientBar.test.js` y aserciones geométricas en `capture-real-structure.mjs` (1440 px y 390 px) que verifican ocultamiento real del DNR nativo, anclaje de la píldora en fila 2, alineación del ícono de sexo, eje izquierdo compartido y uniformidad vertical y horizontal de los 4 íconos.
+
 ## 0.48.424
 
 - **Íconos del set en vez de caracteres de texto** (`ficha/hhr-ficha-tokens.css`, `ficha/hhr-ficha-folds.css`, `plantillas/`, `clinico/clinical-checklist*`, `listas/`, `nursing-handoff-editor.html`, `DEC-128`):

@@ -7,13 +7,15 @@
     &:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-nav-host] {
-    display:flex; flex-direction:row; align-items:center; gap:6px; min-inline-size:0;
+    display:flex; flex-direction:row; align-items:center; gap:8px; min-inline-size:0; margin:0; padding:0;
+    > * { margin:0; }
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-nav] {
-    display:inline-flex; align-items:center; gap:2px; flex:0 0 auto;
+    display:inline-flex; align-items:center; gap:3px; flex:0 0 auto;
     a[data-hhr-round-step] {
-      display:inline-flex; align-items:center; justify-content:center;
-      inline-size:var(--hhr-ficha-control-small, 24px); block-size:var(--hhr-ficha-control-small, 24px); border-radius:var(--hhr-ficha-button-radius, 6px);
+      box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+      inline-size:var(--hhr-ficha-control-small, 24px); block-size:var(--hhr-ficha-control-small, 24px);
+      border:1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius:var(--hhr-ficha-button-radius, 6px);
       color:rgba(255,255,255,.88); text-decoration:none;
       background:rgba(255,255,255,.08);
       &:hover:not([aria-disabled="true"]) { background:rgba(255,255,255,.2); color:#fff; }
@@ -24,7 +26,7 @@
   /* Compact unsigned-changes indicator and 1-step patient-switch guard (DEC-079). */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-pending] {
     display:inline-flex; align-items:center; gap:5px; flex:0 0 auto;
-    box-sizing:border-box; block-size:22px; margin:0 0 0 2px; padding:0 8px;
+    box-sizing:border-box; block-size:22px; margin:0; padding:0 8px;
     border:1px solid rgb(255 255 255 / 72%); border-radius:var(--hhr-ficha-radius-pill, 999px);
     background:var(--hhr-ficha-attention-band, #fbeedd); color:var(--hhr-ficha-attention-ink, #7a4510); cursor:pointer; white-space:nowrap;
     font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-tag, 11px)/1 var(--hhr-ficha-sans, system-ui, sans-serif);

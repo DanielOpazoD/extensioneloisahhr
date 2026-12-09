@@ -193,8 +193,8 @@
     return { active: false };
   }
 
-  const NATIVE_DNR_RE = /^(?:orden de )?no reanimacion$/i;
-  const NATIVE_DNR_SVG_RE = /^(?:Warning|ReportProblem)/i;
+  const NATIVE_DNR_RE = /\bno\s+reanim(?:ar|acion)\b/i;
+  const NATIVE_DNR_SVG_RE = /^(?:Warning|ReportProblem|ErrorOutline|GppMaybe|PriorityHigh)/i;
   const SOCIAL_NAME_RE = /^nombre social(?:\s*:|\s*$)/i;
   const SOCIAL_NAME_LABEL_RE = /^nombre social\s*:?$/i;
   const IGNORED_DNR_ANCESTOR = [
@@ -236,6 +236,12 @@
     return [...hosts].filter(el => ![...hosts].some(other => other !== el && other.contains(el)));
   }
 
+  function isSoloNativeDnrWrapper(parent, current) {
+    if (parent.textContent.trim()) return false;
+    if (parent.querySelector('[data-hhr-bar-tool],[data-hhr-bar-field],p.MuiTypography-root')) return false;
+    return [...parent.children].every(child => child === current || child.matches('.MuiTouchRipple-root'));
+  }
+
   function findNativeDnrHosts(bar, patient) {
     if (!bar) return [];
     const hosts = new Set();
@@ -255,13 +261,25 @@
       if (!matched) continue;
       let host = el;
       const stopAt = patient?.contains(el) ? patient : boundary;
-      while (host.parentElement && host.parentElement !== stopAt &&
-          host.parentElement.childElementCount === 1 && !host.parentElement.textContent.trim()) {
+      while (host.parentElement && host.parentElement !== stopAt && isSoloNativeDnrWrapper(host.parentElement, host)) {
         host = host.parentElement;
       }
       hosts.add(host);
     }
-    return [...hosts];
+    return [...hosts].filter(el => ![...hosts].some(other => other !== el && other.contains(el)));
+  }
+
+  function findFallbackToolZoneDnrHosts(patient, firstVisibleTool, seenHosts) {
+    if (!patient || !firstVisibleTool) return [];
+    const hosts = [];
+    for (const child of patient.children) {
+      if (!(firstVisibleTool.compareDocumentPosition(child) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if (seenHosts.has(child) || child.matches(IGNORED_DNR_ANCESTOR) || child.hasAttribute('data-hhr-bar-tool-host')) continue;
+      if (child.textContent.trim()) continue;
+      if (child.querySelector('[data-hhr-bar-tool],[data-hhr-bar-field],button,a,input,p.MuiTypography-root')) continue;
+      if (child.querySelector('svg')) hosts.push(child);
+    }
+    return hosts;
   }
 
   function syncAllergyState(on, encounter, nativeDnr = false) {
@@ -487,8 +505,11 @@
       if (moreBtn && hasTraceTool) set(moreBtn, 'title', 'Ver más información y trazabilidad');
       if (firstVisibleTool) set(firstVisibleTool, 'data-hhr-bar-tools-start', '');
       const nativeDnrHosts = findNativeDnrHosts(bar, patient);
+      const nativeDnrSet = new Set(nativeDnrHosts);
       for (const host of nativeDnrHosts) set(host, 'data-hhr-bar-native-dnr', '');
-      for (const host of findSocialNameHosts(patient, name)) set(host, 'data-hhr-bar-social-name', '');
+      const socialNameHosts = findSocialNameHosts(patient, name);
+      const socialNameSet = new Set(socialNameHosts);
+      for (const host of socialNameHosts) set(host, 'data-hhr-bar-social-name', '');
       for (const label of patient.querySelectorAll('.MuiStack-root > span.MuiTypography-caption:first-child')) {
         const field = FIELDS.get(plain(label.textContent));
         const value = label.nextElementSibling;
@@ -521,8 +542,21 @@
         if (admission && valueOf(admission) === since.textContent.trim()) set(since, 'data-hhr-bar-same', '');
       }
       const allergyState = syncAllergyState(on, ageFor, nativeDnrHosts.length > 0);
-      const metaGroups = [...patient.querySelectorAll(':scope > div.MuiStack-root:not(:first-child)')];
-      // Anchor clinical alert pills after the last metadata group so RUN · Cama · FI · Días never shift on arrival (DEC-095).
+      if (allergyState?.dnr && !nativeDnrHosts.length && firstVisibleTool) {
+        for (const host of findFallbackToolZoneDnrHosts(patient, firstVisibleTool, nativeDnrSet)) {
+          nativeDnrSet.add(host);
+          set(host, 'data-hhr-bar-native-dnr', '');
+        }
+      }
+      const isBeforeFirstTool = el => !firstVisibleTool ||
+        Boolean(el.compareDocumentPosition(firstVisibleTool) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const metaGroups = [...patient.querySelectorAll(':scope > div.MuiStack-root:not(:first-child)')].filter(group => {
+        if (nativeDnrSet.has(group) || socialNameSet.has(group)) return false;
+        if (!isBeforeFirstTool(group)) return false;
+        return Boolean(group.querySelector('[data-hhr-bar-field], [data-hhr-bar-diagnosis], span.MuiTypography-caption'));
+      });
+      for (const group of metaGroups) set(group, 'data-hhr-bar-meta', '');
+      // Anchor clinical alert pills after the last real metadata group so RUN · Cama · FI · Días never shift (DEC-095, DEC-131).
       let anchor = metaGroups.at(-1) || patient.querySelector('[data-hhr-bar-field="location"]');
       const placePill = chip => {
         if (anchor) {
@@ -578,11 +612,10 @@
         unvalidatedChip?.remove();
       }
       let metaCols = 0;
-      for (const group of patient.querySelectorAll(':scope > div.MuiStack-root:not(:first-child)')) {
+      for (const group of metaGroups) {
         for (const child of group.children) {
           if (child.hasAttribute('data-hhr-bar-diagnosis') || child.hasAttribute('data-hhr-bar-same') ||
-              child.hasAttribute('data-hhr-bar-native-dnr') || child.hasAttribute('data-hhr-bar-social-name') ||
-              child.hidden) continue;
+              nativeDnrSet.has(child) || socialNameSet.has(child) || child.hidden) continue;
           metaCols += 1;
         }
       }

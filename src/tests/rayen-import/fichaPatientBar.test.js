@@ -411,3 +411,56 @@ it('oculta «Nombre Social» en la barra verde sin tocar el nombre legal ni rese
   bar.clear();
   expect(document.querySelector('[data-hhr-bar-social-name]')).toBeNull();
 });
+
+it('mantiene el DNR nativo envuelto en MuiStack oculto y ancla «No reanimación» junto a los metadatos, nunca entre herramientas (DEC-131)', () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/912');
+  document.body.innerHTML =
+    '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><div class="MuiStack-root"><svg data-testid="FemaleIcon"></svg>' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Paciente Sintético Dos</p></div></div></div>' +
+    '<div class="MuiStack-root" id="meta-run">' + pair('RUN', '22222222') +
+    '<div class="MuiStack-root" data-hhr-bar-diagnosis=""><span class="MuiTypography-caption">Diagnóstico</span>' +
+    '<span class="MuiTypography-caption">: Diagnóstico sintético</span></div></div>' +
+    '<div class="MuiStack-root" id="meta-stay">' + pair('Ubicación', 'AMQI H1C2') + pair('Fecha de Ingreso', '28-11-2026') + '</div>' +
+    '<div class="MuiStack-root" id="meta-days">' + pair('Días', '10') + '</div>' +
+    '<button type="button" aria-label="Ver más información"><svg></svg></button>' +
+    '<button type="button" id="isolation-button" aria-label="Aislamiento"><svg></svg></button>' +
+    '<form class="MuiStack-root"><button type="submit" aria-label="Trazabilidad del paciente"><svg></svg></button></form>' +
+    '<div class="MuiStack-root" id="native-dnr-stack"><svg aria-label="Paciente con orden de no reanimación" data-testid="WarningAmberIcon"></svg></div>' +
+    '<button type="button" id="gestor-documental-button" aria-label="Gestor documental"><svg></svg></button>' +
+    '</div></div></header><main></main>';
+  const bar = globalThis.HhrFichaPatientBar;
+  bar.refresh(true);
+
+  // 1. El MuiStack nativo del ícono DNR se marca para ocultarse y NO se marca como bloque de metadatos.
+  const nativeDnrStack = document.getElementById('native-dnr-stack');
+  expect(nativeDnrStack?.hasAttribute('data-hhr-bar-native-dnr')).toBe(true);
+  expect(nativeDnrStack?.hasAttribute('data-hhr-bar-meta')).toBe(false);
+  expect([...document.querySelectorAll('[data-hhr-bar-meta]')].map(el => el.id)).toEqual(['meta-run', 'meta-stay', 'meta-days']);
+
+  // 2. La píldora «No reanimación» queda justo tras «Días», ANTES de «Ver más información» (nunca entre Aislamiento y Documentos).
+  const dnrPill = document.querySelector('[data-hhr-bar-dnr]');
+  const metaDays = document.getElementById('meta-days');
+  const moreBtn = document.querySelector('[data-hhr-bar-tool="more"]');
+  expect(dnrPill?.textContent).toBe('No reanimación');
+  expect(dnrPill?.previousElementSibling).toBe(metaDays);
+  expect(dnrPill?.nextElementSibling).toBe(moreBtn);
+  // 5 columnas en fila 2: RUN, Cama, FI, Días, píldora No reanimación (sin contar Diagnóstico ni DNR nativo).
+  expect(document.querySelector('[data-hhr-bar="patient"]')?.style.getPropertyValue('--hhr-bar-cols')).toBe('5');
+
+  // 3. Fallback: si el ícono DNR en la zona de herramientas no trae aria-label ni data-testid pero Alertas marca DNR, también se oculta.
+  history.replaceState(null, '', '/dashboard/encounter-list/913');
+  nativeDnrStack.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2L1 21h22z"></path></svg>';
+  document.querySelector('main').innerHTML =
+    '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root">' +
+    '<label data-hhr-resuscitation-toggle=""><input type="checkbox" checked> No reanimación</label></div></div></section>';
+  bar.refresh(true);
+  expect(nativeDnrStack?.hasAttribute('data-hhr-bar-native-dnr')).toBe(true);
+  expect(nativeDnrStack?.hasAttribute('data-hhr-bar-meta')).toBe(false);
+  expect(document.querySelector('[data-hhr-bar-dnr]')?.previousElementSibling).toBe(metaDays);
+
+  // 4. Reversión limpia al volver a Eloísa original.
+  bar.clear();
+  expect(document.querySelector('[data-hhr-bar-meta],[data-hhr-bar-native-dnr],[data-hhr-bar-dnr]')).toBeNull();
+  history.replaceState(null, '', '/');
+});
