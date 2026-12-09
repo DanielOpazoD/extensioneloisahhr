@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.426
+
+- **Ajuste fino visual y responsivo de la barra verde del paciente** (`ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-patient-switcher.css`, `DEC-132`):
+  - **Separación real entre campana y cápsula HHR**: el selector del encabezado se acota bajo `#menu-app-bar-element` para imponerse al `gap: 8 px` de `hhr-ficha-chrome.css` y mantener `16 px` (`14 px` en `<= 1280 px`) con la divisoria de `1 px` centrada y aire limpio incluso con notificaciones activas.
+  - **Sin colisión de íconos en portátiles (`1180–1280 px`)**: se ciñe el ritmo en `<= 1280 px` (`4 px` entre campos y herramientas, `12 px` de margen lateral) y se adelanta el salto flexible de `900 px` a `1120 px`, evitando que Gestor documental y Notificaciones se superpongan cuando coinciden las 3 píldoras clínicas.
+  - **Contadores y peso óptico unificados**: los tres contadores de herramientas (Aislamiento, Gestor documental y Notificaciones) comparten exactamente la misma esquina (`16 px`, `top: 0`, `right: -1 px` sobre la caja de `32 px`) y «Ver más información» adopta un chevrón dentro de círculo (`17 × 17 px`, trazo `1,8`) del mismo peso visual que escudo, carpeta y campana.
+  - **Tipografía y móvil más limpios**: subrayado punteado más sutil en nombre y RUN (`1 px`, `4 px` de separación, `42 %` en reposo), compensación óptica de `-2 px` en el ícono de sexo para alinearlo con el primer dígito del RUN, mayor especificidad en `[data-hhr-round-nav-host]` y salto limpio en móvil (`<= 600 px`) manteniendo el ícono de sexo junto al nombre. Revierte íntegro en **«Eloísa original»**.
+  - **Comprobaciones**: `capture-real-structure.mjs` suma verificación geométrica a `1180 px`, separación mínima sin colisión entre las 4 herramientas y holgura real entre la campana y la cuenta/cápsula.
+
 ## 0.48.425
 
 - **Simetría, alineación óptica y orden de la barra verde del paciente** (`ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-patient-switcher.css`, `DEC-131`):

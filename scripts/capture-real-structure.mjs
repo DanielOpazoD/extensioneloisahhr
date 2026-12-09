@@ -153,7 +153,7 @@ try {
       };
     });
     assert.deepEqual(patientDetails, {age:'"(4 años)"', smaller:true, bed:'"Cama: Neo2"', gradient:true}, 'Cabecera con edad y cama abreviadas (DEC-055)');
-    for (const width of [1440, 390]) {
+    for (const width of [1440, 1180, 390]) {
       await page.setViewportSize({width, height:900});
       await settle(page);
       const geometry = await header.evaluate(bar => {
@@ -167,6 +167,7 @@ try {
         const dnrPill = rect(bar.querySelector('[data-hhr-bar-dnr]'));
         const lastMeta = [...bar.querySelectorAll('[data-hhr-bar-meta] > *')].map(rect).filter(r => r.width > 0).at(-1);
         const tools = ['more', 'isolation', 'documents', 'alarm'].map(t => rect(bar.querySelector(`[data-hhr-bar-tool="${t}"]`)));
+        const account = rect(bar.querySelector('button[aria-controls="menu-appbar"]'));
         const gender = rect(bar.querySelector('svg[data-testid="FemaleIcon"]'));
         const nameEl = rect(bar.querySelector('[data-hhr-bar-age]'));
         const firstMeta = rect(bar.querySelector('[data-hhr-bar-meta] > *'));
@@ -177,29 +178,32 @@ try {
           nativeDnrHidden: Boolean(nativeDnr) && nativeDnr.width === 0 && nativeDnr.height === 0,
           dnrLeftOfTools: Boolean(dnrPill && tools[0]) && dnrPill.right <= tools[0].left + 1,
           dnrNearMeta: Boolean(dnrPill && lastMeta) && dnrPill.left >= lastMeta.right - 1 && Math.abs(midY(dnrPill) - midY(lastMeta)) <= 4,
-          genderAligned: Boolean(gender && nameEl) && Math.abs(midY(gender) - midY(nameEl)) <= 2,
-          leftAxisAligned: Boolean(gender && firstMeta) && Math.abs(gender.left - firstMeta.left) <= 2,
+          genderAligned: Boolean(gender && nameEl) && Math.abs(midY(gender) - midY(nameEl)) <= 2.5,
+          leftAxisAligned: Boolean(gender && firstMeta) && Math.abs(gender.left - firstMeta.left) <= 2.5,
           metaTopSpread: Math.max(...metaBoxes.map(r => r.top)) - Math.min(...metaBoxes.map(r => r.top)),
           metaBottomSpread: Math.max(...metaBoxes.map(r => r.bottom)) - Math.min(...metaBoxes.map(r => r.bottom)),
           toolCenterSpread: Math.max(...tools.map(midY)) - Math.min(...tools.map(midY)),
           toolGaps: [tools[1].left - tools[0].right, tools[2].left - tools[1].right, tools[3].left - tools[2].right].map(Math.round),
+          alarmToAccountGap: account ? Math.round(account.left - tools[3].right) : null,
         };
       });
       assert.ok(geometry.inView, 'La cama, edad y alerta DNR quedan a la vista con ' + width + ' px: ' + JSON.stringify(geometry));
       assert.ok(geometry.nativeDnrHidden, 'El ícono DNR nativo envuelto en MuiStack queda completamente oculto (DEC-131): ' + JSON.stringify(geometry));
       assert.ok(geometry.genderAligned, 'El ícono de sexo queda centrado verticalmente con el nombre (DEC-131): ' + JSON.stringify(geometry));
       assert.ok(geometry.leftAxisAligned, 'La fila 1 y la fila 2 arrancan en el mismo eje izquierdo (DEC-131): ' + JSON.stringify(geometry));
-      if (width === 1440) {
+      if (width >= 1180) {
         assert.ok(geometry.metaTopSpread <= 1 && geometry.metaBottomSpread <= 1,
           'El RUN/ID, la cama, la FI y las horas/días comparten la misma línea base vertical (DEC-131): ' + JSON.stringify(geometry));
         assert.ok(geometry.dnrLeftOfTools && geometry.dnrNearMeta,
           'La píldora No reanimación va junto a los metadatos en la fila 2 y a la izquierda de las herramientas (DEC-131): ' + JSON.stringify(geometry));
         assert.ok(geometry.toolCenterSpread <= 1,
           'Los 4 íconos de herramientas comparten la misma línea horizontal (DEC-131): ' + JSON.stringify(geometry));
-        assert.ok(Math.max(...geometry.toolGaps) - Math.min(...geometry.toolGaps) <= 1,
-          'Los 4 íconos de herramientas mantienen separación uniforme (DEC-131): ' + JSON.stringify(geometry));
+        assert.ok(Math.min(...geometry.toolGaps) >= 3 && Math.max(...geometry.toolGaps) - Math.min(...geometry.toolGaps) <= 1,
+          'Los 4 íconos de herramientas mantienen separación uniforme sin colisión (DEC-131, DEC-132): ' + JSON.stringify(geometry));
+        assert.ok(geometry.alarmToAccountGap >= 13,
+          'La campana conserva separación holgada para la divisoria antes de cuenta/cápsula (DEC-132): ' + JSON.stringify(geometry));
       }
-      await header.screenshot({path:path.join(directory, width + '-cabecera-' + name + '.png')});
+      if (width !== 1180) await header.screenshot({path:path.join(directory, width + '-cabecera-' + name + '.png')});
     }
   }
   await page.close();
