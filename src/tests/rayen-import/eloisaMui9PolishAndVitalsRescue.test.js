@@ -330,3 +330,61 @@ describe('DEC-136 — Alineación y contraste de ítems «Sin datos»', () => {
     expect(themesCss).toContain('color:var(--hhr-ficha-ink-soft); transform:none;');
   });
 });
+
+describe('DEC-137 — Selectores de fecha @mui/x-date-pickers v9 en Balance hídrico y ficha', () => {
+  it('mantiene paridad de clases MuiPickers* en Balance hídrico y vistas de ficha, sin alterar el fieldset/legend en ReadingLabels', () => {
+    loadInWindow('contratos/shared-text-dom.js');
+    loadInWindow('contratos/eloisa-map.js');
+    loadInWindow('ficha/hhr-ficha-marks.js');
+    loadInWindow('ficha/hhr-ficha-reading-labels.js');
+
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 120, height: 28 }]);
+    document.body.innerHTML = `
+      <main>
+        <section id="inputOutputHydricBalanceEntrySection" data-hhr-round-section="card">
+          <div class="MuiCard-root">
+            <div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Balance Hídrico</span></div>
+            <div class="MuiCardContent-root" data-hhr-round-bleed="table">
+              <div class="MuiStack-root" data-hhr-round-inset="">
+                <div class="MuiBox-root">
+                  <div class="MuiFormControl-root MuiPickersTextField-root">
+                    <div role="group" class="MuiPickersInputBase-root MuiPickersOutlinedInput-root MuiPickersInputBase-inputSizeSmall">
+                      <div class="MuiPickersSectionList-root MuiPickersInputBase-sectionsContainer">
+                        <span role="spinbutton" aria-label="Day">08</span>
+                      </div>
+                      <fieldset aria-hidden="true" class="MuiPickersOutlinedInput-notchedOutline">
+                        <legend><span>Desde</span></legend>
+                      </fieldset>
+                      <input class="MuiPickersInputBase-input" aria-hidden="true" value="08/12/2026 17:22" name="startDateTime">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    `;
+
+    const labels = globalThis.HhrFichaReadingLabels.create();
+    labels.refresh(document.querySelector('main'));
+    expect(document.querySelector('.MuiPickersOutlinedInput-notchedOutline legend span').textContent).toBe('Desde');
+
+    // Verify every fiche stylesheet pairing .MuiOutlinedInput-notchedOutline / .MuiInputBase-root covers MUI 9 Pickers.
+    for (const rel of [
+      'ficha/hhr-ficha-themes.css',
+      'ficha/hhr-ficha-chrome.css',
+      'ficha/hhr-ficha-views.css',
+      'ficha/hhr-ficha-dialogs.css',
+      'ficha/hhr-ficha-care-plan.css',
+      'ficha/hhr-ficha-discharge.css',
+    ]) {
+      const sheet = readFileSync(extPath(rel), 'utf8');
+      expect(sheet.includes('.MuiPickersOutlinedInput-notchedOutline')).toBe(true);
+    }
+    const themes = readFileSync(extPath('ficha/hhr-ficha-themes.css'), 'utf8');
+    expect(themes.includes('.MuiPickersInputBase-sectionsContainer')).toBe(true);
+    expect(themes.includes('.MuiPickersInputBase-root')).toBe(true);
+  });
+});

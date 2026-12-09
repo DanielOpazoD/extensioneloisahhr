@@ -143,14 +143,15 @@
       if (el.matches('.MuiTouchRipple-root:empty') && el.parentElement === action) continue;
       if (el.matches('textarea[aria-hidden=true][readonly][tabindex="-1"]') && el.parentElement === field.parentElement) continue;
       if (el.matches('label') && el.control === field) continue;
-      if (el.closest('fieldset.MuiOutlinedInput-notchedOutline[aria-hidden=true]') && el.matches('fieldset,legend,span')) continue;
+      if (el.closest('fieldset:is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline)[aria-hidden=true]') &&
+          el.matches('fieldset,legend,span')) continue;
       return false;
     }
     const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (action.contains(node) || field.contains(node) || !node.textContent.trim()) continue;
-      if (node.parentElement.closest('fieldset.MuiOutlinedInput-notchedOutline[aria-hidden=true],label') &&
+      if (node.parentElement.closest('fieldset:is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline)[aria-hidden=true],label') &&
           /^(?:observaci[oó]n(?:es)?\s*[:*]?|\u200b)$/i.test(node.textContent.trim())) continue;
       return false;
     }

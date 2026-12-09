@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.431
+
+- **Selectores de fecha/hora `@mui/x-date-pickers` v9 unificados en Balance hídrico y vistas de ficha** (`ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-views.css`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-discharge.css`, `ficha/hhr-ficha-reading-labels.js`, `DEC-137`):
+  - **Balance hídrico**: aplica la misma altura compacta (`var(--hhr-ficha-control)`), tipografía (`13 px` con `tabular-nums`), radio (`6 px`), color de borde, foco e ícono de calendario a los dos selectores de fecha/hora (`.MuiPickersInputBase-root`, `.MuiPickersOutlinedInput-notchedOutline`, `.MuiPickersInputBase-sectionsContainer`) para que alineen al píxel con «Tipo de Registro», «Item» y el botón «Filtrar».
+  - **Paridad en toda la ficha**: extiende los estilos duales `.MuiPickers*` al foco global, Alta, Ejecución de cuidados, Plan de tratamiento y diálogos nativos, y protege `fieldset.MuiPickersOutlinedInput-notchedOutline[aria-hidden=true]` en el limpiador de etiquetas.
+  - **Comprobaciones**: nueva prueba en `eloisaMui9PolishAndVitalsRescue.test.js`, verificación geométrica en Chromium sobre el DOM real de Balance hídrico MUI 9 (los 5 controles alineados a 28 px de altura y 6 px de radio) y batería completa de checks, Vitest y Playwright.
+
 ## 0.48.430
 
 - **Ajustes finos post-migración MUI 9 en Resumen: Evolución (`⋮`), alineación de «Sin datos» y rescate de Signos vitales** (`ficha/hhr-ficha-evolution-authors.js/.css`, `ficha/hhr-ficha-reading-labels.js/.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-care-plan.js`, `clinico/clinical-checklist-evolution.js`, `ficha/hhr-ficha-round-layout.css`, `ficha/hhr-ficha-themes.css`, `ficha/hhr-native-ficha-presentation.js`, `ficha/ficha-evolution-notes.js`, `ficha/hhr-ficha-instruments.js`, `ficha/hhr-ficha-reading-surfaces.js`, `plantillas/hhr-nurse-templates-fields.js`, `contratos/message-contract.js`, `DEC-136`):
