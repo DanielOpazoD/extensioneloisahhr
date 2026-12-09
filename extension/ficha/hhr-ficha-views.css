@@ -14,11 +14,11 @@
     .MuiInputLabel-root { font-size:var(--hhr-ficha-text-meta); }
     .MuiInputLabel-root.MuiInputLabel-outlined { transform:translate(14px, 8px) scale(1); }
     .MuiInputLabel-root.MuiInputLabel-outlined.MuiInputLabel-shrink { transform:translate(14px, -7px) scale(1); }
-    .MuiInputBase-root { font-size:var(--hhr-ficha-text-body); }
-    :is(.MuiInputBase-input,.MuiSelect-select):not(textarea) {
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root) { font-size:var(--hhr-ficha-text-body); }
+    :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer):not(textarea) {
       box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:7px;
     }
-    .MuiOutlinedInput-notchedOutline legend { font-size:var(--hhr-ficha-text-meta); }
+    :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) legend { font-size:var(--hhr-ficha-text-meta); }
     .MuiInputAdornment-root .MuiIconButton-root {
       inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); padding:4px;
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }

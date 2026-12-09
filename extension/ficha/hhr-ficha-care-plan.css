@@ -399,20 +399,25 @@
       &.Mui-focused { color:var(--hhr-ficha-action); }
       &.Mui-error { color:var(--hhr-ficha-alarm); }
     }
-    .MuiOutlinedInput-notchedOutline {
+    :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
       inset-block-start:0; border-color:var(--hhr-ficha-button-line); border-width:1px; border-radius:var(--hhr-ficha-button-radius);
       legend { display:none; }
     }
-    .Mui-error .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-alarm); }
-    .MuiInputBase-root {
+    .Mui-error :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) { border-color:var(--hhr-ficha-alarm); }
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root) {
       min-block-size:var(--hhr-ficha-form-control); color:var(--hhr-ficha-ink); border-radius:var(--hhr-ficha-button-radius);
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
     }
-    .MuiInputBase-root:not(.MuiInputBase-multiline) { block-size:var(--hhr-ficha-form-control); }
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root):not(.MuiInputBase-multiline) { block-size:var(--hhr-ficha-form-control); }
     .MuiInputBase-multiline { padding:6px 10px; }
-    .MuiInputBase-root:hover .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }
-    .MuiInputBase-root.Mui-focused .MuiOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
-    :is(.MuiInputBase-input,.MuiSelect-select) { box-sizing:border-box; min-block-size:0; padding-block:5px; padding-inline-start:10px; font-style:normal; }
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
+      border-color:var(--hhr-ficha-action);
+    }
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root):is(.Mui-focused,:focus-within)
+      :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) { border:2px solid var(--hhr-ficha-focus); }
+    :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer) {
+      box-sizing:border-box; min-block-size:0; padding-block:5px; padding-inline-start:10px; font-style:normal;
+    }
     .MuiInputBase-multiline textarea { padding:0; line-height:1.45; }
     ::placeholder, .MuiSelect-select em { color:var(--hhr-ficha-muted); opacity:1; font-style:normal; }
     .MuiInputAdornment-root .MuiIconButton-root {

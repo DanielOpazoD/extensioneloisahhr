@@ -224,10 +224,26 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         .MuiPaper-root, .MuiTableContainer-root { border-radius:0; box-shadow:none; background:transparent; }
       }
       .MuiInputLabel-root { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
-      .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
-      .MuiInputBase-root { block-size:var(--hhr-ficha-control); font-size:var(--hhr-ficha-text-body); }
-      :is(.MuiInputBase-input,.MuiSelect-select) {
-        box-sizing:border-box; block-size:var(--hhr-ficha-control); min-height:0; padding-block:0; font-size:inherit; line-height:var(--hhr-ficha-control);
+      :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
+        border-color:var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+      }
+      :is(.MuiInputBase-root,.MuiPickersInputBase-root) {
+        box-sizing:border-box; block-size:var(--hhr-ficha-control); min-height:0;
+        border-radius:var(--hhr-ficha-button-radius); font-size:var(--hhr-ficha-text-body); color:var(--hhr-ficha-ink);
+      }
+      .MuiPickersInputBase-root {
+        padding-inline:10px 6px;
+        &:hover:not(.Mui-disabled,.Mui-error,.Mui-focused) .MuiPickersOutlinedInput-notchedOutline {
+          border-color:var(--hhr-ficha-button-line-hover);
+        }
+        .MuiInputAdornment-root { margin-inline-start:2px; .MuiIconButton-edgeEnd { margin-inline-end:-4px; } }
+      }
+      :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer) {
+        box-sizing:border-box; block-size:var(--hhr-ficha-control); min-height:0; padding-block:0; font-size:inherit;
+        line-height:var(--hhr-ficha-control);
+      }
+      .MuiPickersInputBase-sectionsContainer {
+        display:flex; align-items:center; width:auto; padding:0; line-height:1.35; font-variant-numeric:tabular-nums;
       }
       .MuiButton-root {
         block-size:var(--hhr-ficha-control); padding:0 10px; box-shadow:none;
