@@ -17,6 +17,9 @@ const paths = {
   PersonIcon:'<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>',
   ChevronLeftRoundedIcon:'<path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
   ChevronRightRoundedIcon:'<path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  CalendarIcon:'<path d="M17 12h-5v5h5zM16 1v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-1V1zm3 18H5V8h14z"/>',
+  AddCircleIcon:'<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/>',
+  RemoveCircleIcon:'<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 11H7v-2h10v2z"/>',
 };
 // Eloísa names a tool on its icon, never on the button.
 const icon = (id, name = '') => `<svg class="MuiSvgIcon-root" data-testid="${id}" viewBox="0 0 24 24" focusable="false"${name ? ` aria-label="${name}"` : ' aria-hidden="true"'}>${paths[id]}</svg>`;
@@ -126,6 +129,32 @@ export const planSeriesDeleteDialog = `<div class="MuiDialog-root" role="present
         <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained">ELIMINAR</button></div>
     </form></div></div></div>`;
 
+export const planFreeDialog = `<div class="MuiDialog-root" role="presentation"><div class="MuiBackdrop-root"></div>
+  <div class="MuiPaper-root MuiDialog-paper free-plan-dialog" role="dialog" aria-labelledby="free-plan-title">
+    <h2 id="free-plan-title" class="MuiTypography-root MuiTypography-h6 MuiDialogTitle-root">Planificación libre</h2>
+    <button type="button" class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Cerrar">${icon('CloseIcon')}</button>
+    <div class="MuiDialogContent-root"><form class="MuiStack-root" onsubmit="return false">
+      <div class="MuiStack-root free-plan-rows">
+        <div class="MuiStack-root free-plan-row">
+          <div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-shrink">Fecha</label>
+            <div class="MuiInputBase-root MuiOutlinedInput-root"><input class="MuiInputBase-input MuiOutlinedInput-input" type="text" placeholder="DD/MM/YYYY" value="20/12/2026">
+              <div class="MuiInputAdornment-root"><button type="button" class="MuiButtonBase-root MuiIconButton-root" aria-label="Elegir fecha">${icon('CalendarIcon')}</button></div>
+              <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline"><legend><span>Fecha</span></legend></fieldset></div></div>
+          <div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-shrink">Hora</label>
+            <div class="MuiInputBase-root MuiOutlinedInput-root"><input class="MuiInputBase-input MuiOutlinedInput-input" type="text" placeholder="HH:mm" value="">
+              <div class="MuiInputAdornment-root"><button type="button" class="MuiButtonBase-root MuiIconButton-root" aria-label="Elegir hora">${icon('AccessTimeRoundedIcon')}</button></div>
+              <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline"><legend><span>Hora</span></legend></fieldset></div></div>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root free-plan-remove" disabled>${icon('RemoveCircleIcon')}</button>
+        </div>
+      </div>
+      <div class="MuiBox-root free-plan-add-row"><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-text free-plan-add"><span class="MuiButton-startIcon">${icon('AddCircleIcon')}</span>AGREGAR PROGRAMACIÓN</button></div>
+      <div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-shrink">Observación</label>
+        <div class="MuiInputBase-root MuiOutlinedInput-root"><input class="MuiInputBase-input MuiOutlinedInput-input" type="text" maxlength="200" value="">
+          <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline"><legend><span>Observación</span></legend></fieldset></div>
+        <p class="MuiFormHelperText-root free-plan-counter">0 / 200</p></div>
+      <div class="MuiBox-root"><button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-contained Mui-disabled" disabled>Listo</button></div>
+    </form></div></div></div>`;
+
 export const planActionMenu = `<div class="MuiPopover-root" role="presentation"><div class="MuiPaper-root MuiMenu-paper MuiPopover-paper action-menu">
   <ul class="MuiList-root MuiMenu-list" role="menu">
     <li class="MuiMenuItem-root" role="menuitem" tabindex="0">Ejecutar administración</li>
@@ -205,6 +234,7 @@ export const carePlanPage = (cards = planCards, days = null) => `<!doctype html>
   .MuiDialog-paper .MuiInputBase-root{position:relative;display:flex;align-items:center;height:40px;font-size:16px}
   .MuiDialog-paper .MuiSelect-select{flex:1;padding:8.5px 32px 8.5px 14px;font-style:italic}.MuiDialog-paper .MuiOutlinedInput-notchedOutline{position:absolute;inset:-5px 0 0;margin:0;padding:0 8px;border:1px solid rgba(0,0,0,.23);border-radius:4px;pointer-events:none}
   .MuiDialog-paper legend{height:11px;padding:0;font-size:.75em;visibility:hidden}.MuiDialog-paper .MuiButton-contained{height:42px;padding:6px 16px;border:0;border-radius:6px;background:rgba(0,0,0,.12);color:rgba(0,0,0,.26);font-size:15px;text-transform:uppercase}
+  .free-plan-dialog .MuiDialogContent-root{max-height:420px;overflow:auto}.free-plan-rows{gap:8px}.free-plan-row{flex-direction:row;align-items:flex-end;gap:10px}.free-plan-row .MuiFormControl-root{flex:1}.free-plan-add-row{display:flex;justify-content:flex-end}.free-plan-counter{text-align:right}.MuiInputBase-input{flex:1;min-width:0;border:0;background:transparent;font:inherit;outline:0}.free-plan-add{display:inline-flex;align-items:center;gap:6px}.free-plan-add svg{width:20px;height:20px;fill:currentColor}
   /* Eloísa gives the cell of hours 1000 px with sx (a class), not with a style of its own (read in its code 28-11-2026). */
   .hours-cell{width:1000px}
   .slots{display:flex}.slots>.MuiStack-root{flex:none;align-items:center;justify-content:center;width:100px;min-height:49px}

@@ -162,7 +162,8 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     expect(api.bundles['ficha-history'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-history'].isLoaded({ HhrHistoryDateNavigation: {} })).toBe(true);
     expect(api.bundles['ficha-care-plan'].isLoaded({})).toBe(false);
-    expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {} })).toBe(true);
+    expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {} })).toBe(false);
+    expect(api.bundles['ficha-care-plan'].isLoaded({ HhrFichaCarePlan: {}, HhrFichaFreePlan: {} })).toBe(true);
     expect(api.bundles['ficha-discharge'].isLoaded({})).toBe(false);
     expect(api.bundles['ficha-discharge'].isLoaded({ HhrFichaDischarge: {} })).toBe(true);
   });
