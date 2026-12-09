@@ -45,7 +45,8 @@
   const SAVED_SELECTORS = [
     [/evoluci|valoraci/, '#evolution'], [/farmac|medicament/, '#medicationEntrySection .MuiCard-root'],
     [/alerta/, '#alertEntrySection > .MuiCard-root'], [/entrega de turno|observacion/, '#shiftChangeObservation'],
-    [/diagnostic/, '#diagnosisEntrySection .MuiCard-root'], [/signos vitales/, '#vitalSignsEntry > .MuiCard-root'],
+    [/diagnostic/, '#diagnosisEntrySection .MuiCard-root'],
+    [/signos vitales/, '#vitalSignsEntry > .MuiCard-root, section#vitalSignEntryForm > .MuiCard-root'],
     [/procedimiento/, '#procedureEntrySection .MuiCard-root'], [/reposo/, '#restEntrySection > .MuiCard-root, #rest'],
     [/regimen|nutrici/, '#nutritionOrderEntrySection > .MuiCard-root, #nutritionOrder'],
   ];

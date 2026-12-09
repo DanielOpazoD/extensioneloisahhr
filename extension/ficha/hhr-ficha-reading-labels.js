@@ -448,11 +448,12 @@
           button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
         const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
           button.querySelector(':scope > svg[data-testid="LocalPrintshopRoundedIcon"]');
-        const dailyPrint = [...main.querySelectorAll('.MuiGrid-item > .MuiStack-root > hr.MuiDivider-vertical + button:last-child')]
-          .find(button => button.parentElement?.querySelector(':scope > form input')) || null;
+        const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
+        const dailyPrint = [...main.querySelectorAll(`:is(${GRID_ITEM}) > .MuiStack-root > .MuiDivider-vertical + button:last-child`)]
+          .find(button => button.parentElement?.querySelector(':scope > form :is(input,.MuiPickersTextField-root)')) || null;
         if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
           label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
-          if (dailyPrint.previousElementSibling?.matches('hr.MuiDivider-vertical')) {
+          if (dailyPrint.previousElementSibling?.matches('.MuiDivider-vertical')) {
             label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
           }
         }
@@ -471,7 +472,7 @@
           const name = (svg?.getAttribute('aria-label') || (/^MoreVert/.test(svg?.dataset.testid || '') ? 'Más opciones' : '')).trim();
           if (name) label(button, 'title', name);
         }
-        const candidates = main.querySelectorAll('.MuiCardHeader-subheader,.MuiGrid-item > p.MuiTypography-body2');
+        const candidates = main.querySelectorAll(`.MuiCardHeader-subheader, :is(${GRID_ITEM}) > p.MuiTypography-body2`);
         for (const el of candidates) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') ||
               el.querySelector('a,button,input,[tabindex]') || (!el.matches('.MuiCardHeader-subheader') && el.closest('.MuiCard-root'))) continue;
@@ -481,7 +482,8 @@
           const day = dayWord(read.date);
           label(el, 'data-hhr-update-label', el.closest('#diagnosisEntrySection') ? day + ' · ' + read.author : day + ' · ' + read.time + ' · ' + read.author);
           if (el.parentElement?.matches('.MuiCardHeader-content')) label(el.parentElement, 'data-hhr-has-update-label', '');
-          if (el.parentElement?.matches('.MuiGrid-item') && el.parentElement.querySelector('input') && el.parentElement.querySelector('button')) {
+          if (el.parentElement?.matches(GRID_ITEM) && el.parentElement.querySelector('input,.MuiPickersTextField-root') &&
+              el.parentElement.querySelector('button')) {
             label(el.parentElement, 'data-hhr-daily-row-item', '');
           }
           if (day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
@@ -551,7 +553,7 @@
             el => (el.childElementCount === 1 && el.firstElementChild.matches('.MuiTypography-caption') ? el : null)],
           ['.MuiFormControl-root', 'data-hhr-daily-field',
             el => (!el.closest('dialog,[role=dialog]') && el.querySelector(':scope > .MuiInputLabel-root') ? el : null)],
-          ['.MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined), .MuiGrid-item form .MuiButton-root',
+          [`.MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined), :is(${GRID_ITEM}) form .MuiButton-root`,
             'data-hhr-text-button', el => (!el.closest('dialog,[role=dialog]') && !el.querySelector('svg') ? el : null)],
         ]) {
           for (const node of main.querySelectorAll(sel)) { const target = pick(node); if (target) label(target, attr, ''); }

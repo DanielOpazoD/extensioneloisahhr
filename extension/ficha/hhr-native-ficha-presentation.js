@@ -24,7 +24,7 @@
       flex-wrap:nowrap !important; gap:6px; overflow-x:auto; background:#f6f8f7; border-bottom:1px solid #dce5e2; scrollbar-width:thin;
       z-index:var(--hhr-layer-sticky, 3);
     }
-    [data-hhr-ficha-sections] > .MuiGrid-item { flex-shrink:0; }
+    [data-hhr-ficha-sections] > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) { flex-shrink:0; }
     [data-hhr-ficha-link] {
       display:inline-block; padding:5px 10px; border:1px solid transparent; cursor:pointer; font-size:12px !important;
       border-radius:var(--hhr-ficha-radius-pill, 999px);
@@ -43,15 +43,18 @@
       [data-hhr-ficha-summary-grid] { display:flex !important; flex-flow:row wrap !important; container-type:inline-size;
         align-items:start; gap:var(--hhr-ficha-gap,8px) !important; width:100%; margin:0 !important; box-sizing:border-box; }
       [data-hhr-ficha-summary-grid] > * { flex:1 1 100% !important; min-width:0; max-width:100% !important; box-sizing:border-box; }
-      [data-hhr-ficha-summary-grid] > .MuiGrid-item { padding:0 !important; }
+      [data-hhr-ficha-summary-grid] > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) { padding:0 !important; }
       @container (min-width:44rem) {
-        [data-hhr-ficha-summary-grid]
-          > :is([data-hhr-ficha-summary-card],.MuiGrid-item):where(:not([data-hhr-ficha-summary-card="wide"],[data-hhr-summary-item="wide"])) {
+        [data-hhr-ficha-summary-grid] > :is(
+          [data-hhr-ficha-summary-card], .MuiGrid-item, .MuiGrid-root:where(:not(.MuiGrid-container))
+        ):where(:not([data-hhr-ficha-summary-card="wide"],[data-hhr-summary-item="wide"])) {
           flex-basis:calc((100% - var(--hhr-ficha-gap,8px)) / 2) !important;
         }
       }
       @container (min-width:65rem) {
-        [data-hhr-ficha-summary-grid] > :is([data-hhr-ficha-summary-card="brief"],.MuiGrid-item[data-hhr-summary-item="brief"]) {
+        [data-hhr-ficha-summary-grid] > :is(
+          [data-hhr-ficha-summary-card="brief"], :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))[data-hhr-summary-item="brief"]
+        ) {
           flex-basis:calc((100% - 2 * var(--hhr-ficha-gap,8px)) / 3) !important;
         }
       }
@@ -90,7 +93,7 @@
       }
 
       /* Tighten the native reading surfaces, including the whitespace inside each record. */
-      :is(#diagnosisEntrySection,#vitalSignsEntry,#restEntrySection,#nutritionOrderEntrySection)[data-hhr-ficha-summary-card] {
+      :is(#diagnosisEntrySection,#vitalSignsEntry,#vitalSignEntryForm,#restEntrySection,#nutritionOrderEntrySection)[data-hhr-ficha-summary-card] {
         padding:3px 8px !important; height:auto !important;
         :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) {
           padding:2px 4px !important; margin-block:0 !important; min-height:0 !important;
@@ -100,7 +103,7 @@
       }
       :is(
         #medicationEntrySection, #freeIndicationEntrySection, #diagnosisEntrySection,
-        #vitalSignsEntry, #restEntrySection, #nutritionOrderEntrySection
+        #vitalSignsEntry, #vitalSignEntryForm, #restEntrySection, #nutritionOrderEntrySection
       )[data-hhr-ficha-summary-card] {
         :is(th,td,.MuiListItem-root):not(:is(dialog,[role=dialog]) *) {
           height:auto !important; padding:var(--hhr-ficha-cell-y,3px) 7px !important; line-height:1.3 !important;
@@ -249,7 +252,7 @@
   `;
   const create = () => {
     const surfaces = globalThis.HhrFichaReadingSurfaces.create();
-    const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.linkedIds());
+    const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.summaryIds ? SECTIONS.summaryIds() : SECTIONS.linkedIds());
     // Sections of the Resumen the catalogue does not know, for the status window: ficha/hhr-ficha-section-report.js.
     const sectionReport = globalThis.HhrFichaSectionReport.create();
     const labels = globalThis.HhrFichaReadingLabels.create();
@@ -593,12 +596,12 @@
       mark(row, 'data-hhr-ficha-sections');
       mark(slot, 'data-hhr-ficha-section-slot', slot.nextElementSibling?.matches('[data-hhr-round="frame"]') ? 'round' : '');
       const nextGrid = slot.nextElementSibling?.matches('.MuiGrid-container') &&
-        slot.nextElementSibling.querySelector(':scope > .MuiGrid-item #observationEntrySection')
+        slot.nextElementSibling.querySelector(':scope > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) #observationEntrySection')
         ? slot.nextElementSibling : null;
       setSummaryGrid(nextGrid);
       [...links.entries()].filter(([element]) => !row.contains(element)).forEach(([element, item]) => removeLink(element, item));
       row.querySelectorAll('.MuiTypography-caption').forEach(element => {
-        const id = SECTIONS.linkTarget(normalize(element.textContent));
+        const id = (SECTIONS.resolveTarget || SECTIONS.linkTarget)(normalize(element.textContent), document);
         const previous = links.get(element);
         if (previous && (previous.id !== id || !document.getElementById(id))) removeLink(element, previous);
         if (!id || links.has(element) || !document.getElementById(id)) return;

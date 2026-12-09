@@ -101,6 +101,7 @@
     }
 
     function updateGrids() {
+      const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
       const meta = new Map();
       const sections = new Set(sectionIds.map(id => document.getElementById(id)).filter(el => el?.closest('main')));
       for (const el of activeSections) if (!sections.has(el)) el.removeAttribute('data-hhr-ficha-summary-card');
@@ -108,7 +109,7 @@
         const size = el.id === 'observationEntrySection' || el.querySelector('table') ? 'wide' :
           shortReading(el) ? 'brief' : 'regular';
         if (el.getAttribute('data-hhr-ficha-summary-card') !== size) el.setAttribute('data-hhr-ficha-summary-card', size);
-        if (el.parentElement?.matches('.MuiGrid-item') && (size === 'wide' || size === 'brief')) {
+        if (el.parentElement?.matches(GRID_ITEM) && (size === 'wide' || size === 'brief')) {
           setMeta(meta, el.parentElement, 'data-hhr-summary-item', size);
         }
         const directCard = el.querySelector(':scope > .MuiCard-root');
@@ -138,7 +139,7 @@
         if (alert.nextElementSibling?.id === 'observationEntrySection') setMeta(meta, alert, 'data-hhr-alert-before-obs', '');
         if (!alert.querySelector(':scope > .MuiCard-root')) setMeta(meta, alert, 'data-hhr-alert-bare', '');
       }
-      vitals.refresh([...sections].find(el => el.id === 'vitalSignsEntry'));
+      vitals.refresh([...sections].find(el => el.id === 'vitalSignsEntry' || el.id === 'vitalSignEntryForm'));
       const meds = document.getElementById('medicationEntrySection');
       updateCount(sections.has(meds) ? meds : null);
       activeSections = sections;
@@ -155,7 +156,7 @@
         }
       }
       const items = new Set([...sections].map(el =>
-        el.parentElement.matches('.MuiGrid-item') && el.parentElement.children.length === 1 ? el.parentElement : el
+        el.parentElement.matches(GRID_ITEM) && el.parentElement.children.length === 1 ? el.parentElement : el
       ));
       const next = new Set();
       for (const item of items) {

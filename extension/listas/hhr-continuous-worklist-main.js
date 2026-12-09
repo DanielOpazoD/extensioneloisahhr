@@ -16,7 +16,9 @@
       if (BUILD_ID_RE.test(nextId)) return nextId;
       const scripts = globalThis.document?.scripts || [];
       for (let i = 0; i < scripts.length; i += 1) {
-        const match = /\/_next\/static\/([A-Za-z0-9_-]{4,64})\/_(?:build|ssg)Manifest\.js/.exec(scripts[i]?.src || '');
+        const src = scripts[i]?.src || '';
+        const match = /\/_next\/static\/([A-Za-z0-9_-]{4,64})\/_(?:build|ssg)Manifest\.js/.exec(src) ||
+          /\/_next\/static\/chunks\/turbopack-([A-Za-z0-9_-]{4,64})\.js/.exec(src);
         if (match && BUILD_ID_RE.test(match[1])) return match[1];
       }
     } catch { /* Non-DOM or restricted context. */ }
@@ -54,13 +56,15 @@
   const isNavModule = mod =>
     Boolean(mod && typeof mod.useSearchParams === 'function' && typeof mod.useRouter === 'function');
   const resolveReact = require => {
+    const load = typeof require === 'function' ? require : typeof require?.i === 'function' ? id => require.i(id) : null;
     try {
-      const direct = require(reactModule);
+      const direct = load?.(reactModule);
       if (isReactModule(direct)) return direct;
-    } catch { /* Fallback to cached Webpack module scan below. */ }
+    } catch { /* Fallback to cached Webpack/Turbopack module scan below. */ }
     const cache = require?.c;
     if (cache && typeof cache === 'object') {
       for (const entry of Object.values(cache)) {
+        if (isReactModule(entry?.namespaceObject)) return entry.namespaceObject;
         if (isReactModule(entry?.exports)) return entry.exports;
       }
     }
@@ -96,7 +100,7 @@
             });
             if (sharedLoading) return sharedLoading;
           }
-          if (type !== nurse?.table.A) {
+          if (type !== nurse?.table.A && type !== nurse?.table.default) {
             const rawProps = props;
             const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, props, route.path);
             const wasAdapted = adapted !== props;
@@ -135,13 +139,43 @@
     }
   };
 
+  const wrapNursingRequest = result => {
+    const native = result?.A || result?.default;
+    if (typeof native !== 'function') return result;
+    const wrapped = async (path, ...options) => {
+      const response = await native(path, ...options);
+      if (/^\/encounter\/(?:novelty|uneventful)NurseList\//.test(path) && !Array.isArray(response?.data)) {
+        throw new Error('Lista de cuidados no disponible.');
+      }
+      return response;
+    };
+    return { ...result, ...(result?.A ? { A: wrapped } : {}), ...(result?.default ? { default: wrapped } : {}) };
+  };
+  const isNursingRequestResult = mod => {
+    const fn = mod?.A || mod?.default;
+    try {
+      const src = typeof fn === 'function' ? Function.prototype.toString.call(fn) : '';
+      return Boolean(src && /\bAPI_BASE_URL\b/.test(src) && /\bAuthorization\b/.test(src));
+    } catch { return false; }
+  };
+  const isNursingTableResult = mod => {
+    const fn = mod?.A || mod?.default;
+    try {
+      const src = typeof fn === 'function' ? Function.prototype.toString.call(fn) : '';
+      return Boolean(src && /\blistLenght\b/.test(src) && /\bcolumns\b/.test(src));
+    } catch { return false; }
+  };
+
   function bindRoute(factory, route) {
-    return function(module, exports, require) {
+    return function(...args) {
+      const isTurbopack = typeof args[0]?.i === 'function';
+      const source = isTurbopack ? args[0] : args[2];
+      const getExports = () => (isTurbopack ? args[0].m?.exports || args[2] : args[1]);
       let nurse;
       const nursing = () => {
         if (nurse !== undefined) return nurse;
         try {
-          nurse = globalThis.HhrNursingWorklist?.create(require, () => exports.default) || null;
+          nurse = globalThis.HhrNursingWorklist?.create(source, () => getExports()?.default) || null;
           if (!nurse && globalThis.HhrNursingWorklist) reportDegradation('webpack_drift', 'nursing-deps');
         } catch {
           // Private modules can move between Rayen builds. Leave native imports intact.
@@ -150,42 +184,51 @@
         }
         return nurse;
       };
-      const localRequire = new Proxy(require, {
-        apply(target, receiver, args) {
-          const result = Reflect.apply(target, receiver, args);
-          const id = args[0];
-          const matchedJsx = id === jsxModule || isJsxModule(result);
-          const matchedNav = id === 20063 || isNavModule(result);
-          if (route.kind === 'nursing' && (!matchedJsx || typeof result?.jsxs === 'function')) {
-            if (![40767, 65672].includes(id) && !matchedNav && !matchedJsx) return result;
+      const intercept = (id, result) => {
+        const matchedJsx = id === jsxModule || isJsxModule(result);
+        const matchedNav = id === 20063 || isNavModule(result);
+        if (route.kind === 'nursing' && (!matchedJsx || typeof result?.jsxs === 'function')) {
+          const isReq = id === 40767 || (nurse && (String(id) === String(nurse.requestId) || result === nurse.rawRequest)) ||
+            (!nurse && isNursingRequestResult(result));
+          const isTab = id === 65672 || (nurse && (String(id) === String(nurse.tableId) || result === nurse.rawTable)) ||
+            (!nurse && isNursingTableResult(result));
+          if (isReq || isTab || matchedNav || matchedJsx) {
             const adapter = nursing();
             if (!adapter) return result;
             // The native loaders turn an API error into an empty array. Let SWR
             // surface an unavailable source alongside the other nursing rows.
-            if (id === 40767) return { ...result, A: async (path, ...options) => {
-              const response = await result.A(path, ...options);
-              if (/^\/encounter\/(?:novelty|uneventful)NurseList\//.test(path) && !Array.isArray(response?.data)) {
-                throw new Error('Lista de cuidados no disponible.');
-              }
-              return response;
-            } };
+            if (isReq || String(id) === String(adapter.requestId) || result === adapter.rawRequest) return wrapNursingRequest(result);
             if (matchedNav) return adapter.navigation;
-            if (id === 65672) return adapter.table;
+            if (isTab || String(id) === String(adapter.tableId) || result === adapter.rawTable) return adapter.table;
             return { ...result, jsx: withWorklistRows(result.jsx, route, adapter),
-              jsxs: (...args) => {
-                try { return adapter.layout(result.jsxs, ...args); }
-                catch { reportDegradation('worklist_nursing_fallback'); return result.jsxs(...args); }
+              jsxs: (...jsxsArgs) => {
+                try { return adapter.layout(result.jsxs, ...jsxsArgs); }
+                catch { reportDegradation('worklist_nursing_fallback'); return result.jsxs(...jsxsArgs); }
               } };
           }
-          if (id === jsxModule && typeof result?.jsx !== 'function') {
-            reportDegradation('webpack_drift', 'jsx');
-            return result;
-          }
-          if (!matchedJsx || typeof result?.jsx !== 'function' ||
-              typeof globalThis.HhrWorklistPrintColumn?.adapt !== 'function') return result;
-          // React, for the order by days: fast path on known ID, structural scan on require.c if rotated.
-          const react = () => resolveReact(require);
-          return { ...result, jsx: withWorklistRows(result.jsx, route, undefined, react) };
+          return result;
+        }
+        if (id === jsxModule && typeof result?.jsx !== 'function') {
+          reportDegradation('webpack_drift', 'jsx');
+          return result;
+        }
+        if (!matchedJsx || typeof result?.jsx !== 'function' ||
+            typeof globalThis.HhrWorklistPrintColumn?.adapt !== 'function') return result;
+        // React, for the order by days: fast path on known ID, structural scan on cache if rotated.
+        const react = () => resolveReact(source);
+        return { ...result, jsx: withWorklistRows(result.jsx, route, undefined, react) };
+      };
+      if (isTurbopack) {
+        const ctx = args[0];
+        const scoped = Object.create(ctx);
+        scoped.i = id => intercept(id, ctx.i(id));
+        scoped.r = id => intercept(id, ctx.r(id));
+        return factory.call(this, scoped, ...args.slice(1));
+      }
+      const [module, exports, require] = args;
+      const localRequire = new Proxy(require, {
+        apply(target, receiver, callArgs) {
+          return intercept(callArgs[0], Reflect.apply(target, receiver, callArgs));
         },
       });
       return factory.call(this, module, exports, localRequire);
@@ -202,9 +245,9 @@
   const resolvedRoles = new Set();
   const units = globalThis.HhrMedicationUnits;
   const knownIds = new Set([...routes.map(r => r.id), ...(units?.modules || [])]);
-  const maybeWrapDynamic = (modules, id, factory) => {
-    const key = String(id);
-    if (wrappedIds.has(key) || knownIds.has(Number(id)) || typeof factory !== 'function') return factory;
+  const maybeWrapDynamic = (modules, id, factory, allowKnown = false) => {
+    const key = (allowKnown ? 'tp:' : '') + String(id);
+    if (wrappedIds.has(key) || (!allowKnown && knownIds.has(Number(id))) || typeof factory !== 'function') return factory;
     const matchedRoute = (!resolvedRoles.has('medical') || !resolvedRoles.has('nursing')) && classifyRouteFactory(factory);
     if (matchedRoute && !resolvedRoles.has(matchedRoute.kind)) {
       resolvedRoles.add(matchedRoute.kind);
@@ -226,6 +269,43 @@
       if (next !== map[id]) map[id] = next;
     }
   };
+  // Next.js 16 Turbopack publishes chunks via globalThis.TURBOPACK (initially an Array, then replaced with { push }).
+  const scanTurbopackEntry = entry => {
+    if (!Array.isArray(entry) || entry.length < 3) return;
+    let idx = 1;
+    while (idx < entry.length) {
+      let fnAt = idx + 1;
+      while (fnAt < entry.length && typeof entry[fnAt] !== 'function') fnAt += 1;
+      if (fnAt >= entry.length) break;
+      const factory = entry[fnAt];
+      const wrapped = maybeWrapDynamic(null, entry[idx], factory, true);
+      if (wrapped !== factory) entry[fnAt] = wrapped;
+      idx = fnAt + 1;
+    }
+  };
+  const hookTurbopackTarget = target => {
+    if (!target || typeof target !== 'object') return target;
+    if (Array.isArray(target)) target.forEach(scanTurbopackEntry);
+    if (typeof target.push === 'function' && !target.push.__hhrWrapped) {
+      const origPush = target.push.bind(target);
+      const wrappedPush = function(...entries) {
+        for (const entry of entries) scanTurbopackEntry(entry);
+        return origPush(...entries);
+      };
+      wrappedPush.__hhrWrapped = true;
+      try { target.push = wrappedPush; } catch { /* Read-only target; keep native push. */ }
+    }
+    return target;
+  };
+  let turbopackValue = hookTurbopackTarget(globalThis.TURBOPACK ?? []);
+  try {
+    Object.defineProperty(globalThis, 'TURBOPACK', {
+      configurable: true,
+      enumerable: true,
+      get() { return turbopackValue; },
+      set(next) { turbopackValue = hookTurbopackTarget(next); },
+    });
+  } catch { /* Non-configurable global; initial target already hooked. */ }
   const nativePush = chunks.push.bind(chunks);
   chunks.push = function(...entries) {
     for (const chunk of entries) {

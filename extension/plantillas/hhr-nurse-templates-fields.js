@@ -25,7 +25,8 @@
   const ownText = el => Array.from(el.childNodes).filter(node => node.nodeType === 3).map(node => node.textContent).join(' ');
 
   function vitals(root = document) {
-    const card = root.getElementById?.('vitalSignsEntry') || root.querySelector?.('#vitalSignsEntry');
+    const card = root.getElementById?.('vitalSignsEntry') || root.getElementById?.('vitalSignEntryForm') ||
+      root.querySelector?.('#vitalSignsEntry,#vitalSignEntryForm');
     const values = {};
     if (!card) return values;
     for (const tile of card.querySelectorAll('.MuiCardContent-root .MuiCardContent-root')) {

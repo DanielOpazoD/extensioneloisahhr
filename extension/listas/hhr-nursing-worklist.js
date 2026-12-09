@@ -61,37 +61,98 @@
     return { columns, listLenght: rows.length, children: sectorRows(jsx, orderRows(rows)) };
   }
 
-  const resolveCached = (require, knownId, predicate) => {
+  const loadMod = (require, id) => (typeof require === 'function' ? require(id) : typeof require?.i === 'function' ? require.i(id) : null);
+  const unwrap = mod => mod?.A ?? mod?.default ?? (typeof mod === 'function' || typeof mod?.$$typeof === 'symbol' ? mod : null);
+  const isComponent = value => typeof value === 'function' || typeof value?.$$typeof === 'symbol';
+  const sourceOf = value => {
     try {
-      const direct = require(knownId);
-      if (predicate(direct)) return direct;
-    } catch { /* Fallback to cached Webpack module scan below. */ }
+      const fn = typeof value === 'function' ? value : typeof value?.render === 'function' ? value.render : null;
+      return fn ? Function.prototype.toString.call(fn) : '';
+    } catch { return ''; }
+  };
+  const cacheCandidates = entry => (entry ? [entry.namespaceObject, entry.exports].filter(Boolean) : []);
+  const factoryEntries = require => {
+    if (typeof require?.M?.entries === 'function') return require.M.entries();
+    if (require?.m && typeof require.m === 'object') return Object.entries(require.m);
+    return [];
+  };
+  const resolveDep = (require, knownId, fastCheck, predicate, factoryCheck) => {
+    try {
+      const direct = loadMod(require, knownId);
+      if (fastCheck(direct)) return { id: knownId, mod: direct };
+    } catch { /* Fallback to cached/registered module scan below. */ }
     const cache = require?.c;
     if (cache && typeof cache === 'object') {
-      for (const entry of Object.values(cache)) {
-        if (predicate(entry?.exports)) return entry.exports;
+      for (const [id, entry] of Object.entries(cache)) {
+        for (const candidate of cacheCandidates(entry)) {
+          if (predicate(candidate)) return { id, mod: candidate };
+        }
       }
     }
-    return null;
+    if (factoryCheck) {
+      for (const [id, factory] of factoryEntries(require)) {
+        if (typeof factory !== 'function' || !factoryCheck(sourceOf(factory))) continue;
+        try {
+          const loaded = loadMod(require, id);
+          if (predicate(loaded)) return { id, mod: loaded };
+        } catch { /* Skip unrelated or incomplete chunk factories. */ }
+      }
+    }
+    return { id: null, mod: null };
   };
   const isReactMod = mod => Boolean(mod && typeof mod.useSyncExternalStore === 'function' &&
     typeof mod.createElement === 'function' && typeof mod.createContext === 'function');
   const isJsxMod = mod => Boolean(mod && typeof mod.jsx === 'function' && typeof mod.jsxs === 'function');
   const isNavMod = mod => Boolean(mod && typeof mod.useSearchParams === 'function' && typeof mod.useRouter === 'function');
+  const isTableMod = mod => {
+    const fn = unwrap(mod);
+    const src = typeof fn === 'function' ? sourceOf(fn) : '';
+    return Boolean(src && /\blistLenght\b/.test(src) && /\bcolumns\b/.test(src));
+  };
+  const isTabMod = mod => {
+    const c = unwrap(mod);
+    const src = isComponent(c) ? sourceOf(c) : '';
+    return Boolean(src && /role:\s*["']tab["']/.test(src) && /aria-selected/.test(src));
+  };
+  const isTabsMod = mod => {
+    const c = unwrap(mod);
+    const src = isComponent(c) ? sourceOf(c) : '';
+    return Boolean(src && /role:\s*["']tablist["']/.test(src));
+  };
+  const isNurseStoreMod = mod => {
+    const fn = unwrap(mod);
+    try {
+      return typeof fn === 'function' && typeof fn.getState === 'function' &&
+        Object.hasOwn(fn.getState() || {}, 'nurseStationIdQuery');
+    } catch { return false; }
+  };
+  const isRequestMod = mod => {
+    const fn = unwrap(mod);
+    const src = typeof fn === 'function' ? sourceOf(fn) : '';
+    return Boolean(src && /\bAPI_BASE_URL\b/.test(src) && /\bAuthorization\b/.test(src));
+  };
 
   function create(require, getPage) {
-    const React = resolveCached(require, 12115, isReactMod);
-    const jsxRuntime = resolveCached(require, 95155, isJsxMod) || {};
+    const React = resolveDep(require, 12115, isReactMod, isReactMod,
+      src => /\buseSyncExternalStore\b/.test(src) && /\bcreateContext\b/.test(src)).mod;
+    const jsxRuntime = resolveDep(require, 95155, isJsxMod, isJsxMod).mod || {};
     const { jsx, jsxs } = jsxRuntime;
-    const navigation = resolveCached(require, 20063, isNavMod);
-    const tableModule = require(65672);
-    const Table = tableModule?.A;
-    const Tab = require(26466)?.A;
-    const Tabs = require(68175)?.A;
-    const usePageStore = require(575)?.A;
-    const request = require(40767)?.A;
+    const navigation = resolveDep(require, 20063, isNavMod, isNavMod,
+      src => /\buseSearchParams\b/.test(src) && /\buseRouter\b/.test(src)).mod;
+    const tableHit = resolveDep(require, 65672, mod => isComponent(unwrap(mod)), isTableMod,
+      src => /\blistLenght\b/.test(src) && /\bsetCurrentPage\b/.test(src) && !/\bencounterList\b/.test(src) && !/\bnoveltyEncounterList\b/.test(src));
+    const tableModule = tableHit.mod;
+    const Table = unwrap(tableModule);
+    const Tab = unwrap(resolveDep(require, 26466, mod => isComponent(unwrap(mod)), isTabMod,
+      src => /["']MuiTab["']/.test(src) && /role:\s*["']tab["']/.test(src)).mod);
+    const Tabs = unwrap(resolveDep(require, 68175, mod => isComponent(unwrap(mod)), isTabsMod,
+      src => /["']MuiTabs["']/.test(src) && /role:\s*["']tablist["']/.test(src)).mod);
+    const usePageStore = unwrap(resolveDep(require, 575, mod => typeof unwrap(mod) === 'function', isNurseStoreMod,
+      src => /\bnurseStationIdQuery\b/.test(src) && /\bsetCurrentPage\b/.test(src)).mod);
+    const requestHit = resolveDep(require, 40767, mod => typeof unwrap(mod) === 'function', isRequestMod,
+      src => /\bAPI_BASE_URL\b/.test(src) && /\bAuthorization\b/.test(src) && /\bfetch\b/.test(src));
+    const request = unwrap(requestHit.mod);
     const { adapt, orderRows, renderNovelty, loadingTable } = globalThis.HhrWorklistPrintColumn || {};
-    const isComponent = value => typeof value === 'function' || typeof value?.$$typeof === 'symbol';
     const hooks = ['createContext', 'useContext', 'useEffect', 'useLayoutEffect', 'useMemo',
       'useRef', 'useState', 'useSyncExternalStore', 'cloneElement', 'isValidElement', 'Component'];
     if (hooks.some(name => typeof React?.[name] !== 'function') || !React.Fragment || !React.Suspense ||
@@ -406,7 +467,11 @@
     }
     return {
       navigation: { ...navigation, useSearchParams },
-      table: { ...tableModule, A: Capture },
+      table: { ...tableModule, A: Capture, default: Capture },
+      rawTable: tableModule,
+      rawRequest: requestHit.mod,
+      tableId: tableHit.id,
+      requestId: requestHit.id,
       novelty: Novelty,
       loading: NativeLoading,
       failure: SourceFailure,

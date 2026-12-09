@@ -279,8 +279,9 @@
     proxy.innerHTML =
       '<div data-hhr-reading="status-card" data-hhr-status-layout="inline">' +
       '<span class="MuiCardHeader-title">Reposo</span><p data-hhr-reading="status-message"></p></div>';
+    const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
     const ROUND_SECTION_IDS = new Set([
-      'vitalSignsEntry', 'alertEntrySection', 'medicationEntrySection',
+      'vitalSignsEntry', 'vitalSignEntryForm', 'alertEntrySection', 'medicationEntrySection',
       'freeIndicationEntrySection', 'diagnosisEntrySection', 'procedureOrderEntrySection',
       'inputOutputHydricBalanceEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
       'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
@@ -331,20 +332,20 @@
         for (let i = 0; i < directChildren.length; i += 1) {
           const child = directChildren[i];
           if (i < leadStop) setSurfaceAttr(attrs, child, 'data-hhr-round-lead-before', '');
-          if (child.matches('.MuiGrid-item') && child.childElementCount === 1 &&
+          if (child.matches(GRID_ITEM) && child.childElementCount === 1 &&
               ROUND_SECTION_IDS.has(child.firstElementChild.id)) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-item', 'section');
           }
           const role = child.getAttribute(attribute);
-          if (role === 'before' && child.matches('.MuiGrid-item') &&
-              child.querySelector(':scope > [data-hhr-update-label]') && child.querySelector('form input')) {
+          if (role === 'before' && child.matches(GRID_ITEM) &&
+              child.querySelector(':scope > [data-hhr-update-label]') && child.querySelector('form :is(input,.MuiPickersTextField-root)')) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
           }
           if ((role === 'peer' || role === 'empty-request') && child.querySelector(EMPTY_CARD)) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
           }
           if (role === 'note') {
-            for (const cell of child.querySelectorAll('.MuiGrid-item')) {
+            for (const cell of child.querySelectorAll(GRID_ITEM)) {
               if (cell.querySelector('#observationEntrySection')) setSurfaceAttr(attrs, cell, 'data-hhr-round-note-cell', '');
             }
           }
@@ -362,10 +363,10 @@
           if (care.querySelector('[data-hhr-round="care-row"]')) setSurfaceAttr(attrs, care, 'data-hhr-round-care', 'rows');
           for (const grid of care.querySelectorAll('.MuiGrid-container')) {
             const tokens = [];
-            if (grid.querySelector(':scope > .MuiGrid-item [data-hhr-round="care-row"]')) {
+            if (grid.querySelector(`:scope > :is(${GRID_ITEM}) [data-hhr-round="care-row"]`)) {
               tokens.push('rows');
               for (const item of grid.children) {
-                if (item.matches('.MuiGrid-item') && item.querySelector('[data-hhr-round="care-empty"]')) {
+                if (item.matches(GRID_ITEM) && item.querySelector('[data-hhr-round="care-empty"]')) {
                   setSurfaceAttr(attrs, item, 'data-hhr-round-care-item', 'empty');
                 }
               }
@@ -405,7 +406,7 @@
             }
           }
         }
-        const vitalGrid = round.querySelector('[data-hhr-round="vitals"] #vitalSignsEntry [data-hhr-reading="vital-grid"]');
+        const vitalGrid = round.querySelector('[data-hhr-round="vitals"] :is(#vitalSignsEntry,#vitalSignEntryForm) [data-hhr-reading="vital-grid"]');
         if (vitalGrid) {
           const tiles = [...vitalGrid.children].filter(el => el.matches('[data-hhr-reading="vital-tile"]'));
           const tokens = [];
@@ -499,7 +500,7 @@
       if (page && page !== paged) page.setAttribute(PAGE, '');
       paged = page;
       const before = round?.previousElementSibling;
-      const rail = before?.matches('.MuiGrid-item') && before.childElementCount === 1 && before.firstElementChild.matches('.MuiGrid-container') ? before : null;
+      const rail = before?.matches(GRID_ITEM) && before.childElementCount === 1 && before.firstElementChild.matches('.MuiGrid-container') ? before : null;
       if (railed && railed !== rail) railed.removeAttribute(RAIL);
       if (rail && rail !== railed) rail.setAttribute(RAIL, '');
       railed = rail;

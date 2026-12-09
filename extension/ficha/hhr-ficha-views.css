@@ -55,8 +55,8 @@
       > p { margin:4px 0 0; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }
     }
     /* The day heads its cards, as in Historial. */
-    .MuiGrid-item > .MuiStack-root { gap:12px; }
-    .MuiGrid-item > .MuiStack-root > .MuiBox-root > p.MuiTypography-root {
+    :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) > .MuiStack-root { gap:12px; }
+    :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) > .MuiStack-root > .MuiBox-root > p.MuiTypography-root {
       margin:0 0 4px; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.5 var(--hhr-ficha-sans);
     }
     .MuiCard-root > .MuiStack-root:first-child {
