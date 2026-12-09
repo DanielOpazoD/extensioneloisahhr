@@ -106,7 +106,7 @@ it.each([
   }
 });
 
-it('monta el disparador dentro de la tarjeta MUI de Evolución y abre el editor desde botones de ícono', async () => {
+it('no monta el disparador en la tarjeta de lectura de Evolución y sí en el editor o diálogo nativo (DEC-133)', async () => {
   document.body.innerHTML = `
     <div id="observationEntrySection">
       <div class="MuiCard-root">
@@ -124,18 +124,19 @@ it('monta el disparador dentro de la tarjeta MUI de Evolución y abre el editor 
         </div>
       </div>
     </div>`;
-  const host = globalThis.HhrChecklistEvolution.resolveTriggerHost(null);
-  expect(host).toBe(document.querySelector('.evo-actions'));
+  expect(globalThis.HhrChecklistEvolution.resolveTriggerHost(null)).toBeNull();
 
   const writeBtn = document.getElementById('icon-write');
   writeBtn.addEventListener('click', () => {
     const drawer = document.createElement('div');
     drawer.className = 'MuiDrawer-paper';
-    drawer.innerHTML = '<h6>Evolución médica</h6><div contenteditable="true" id="rich-evo">Nota previa</div>';
+    drawer.innerHTML = '<h6 class="MuiDialogTitle-root">Evolución médica</h6><div contenteditable="true" id="rich-evo">Nota previa</div>';
     document.body.append(drawer);
   });
 
   expect(await globalThis.HhrChecklistEvolution.openEditor(() => true)).toBe(true);
+  const drawer = document.querySelector('.MuiDrawer-paper');
+  expect(globalThis.HhrChecklistEvolution.resolveTriggerHost(drawer)).toBe(drawer.querySelector('.MuiDialogTitle-root'));
   expect(globalThis.HhrChecklistEvolution.insert(record)).toBe(true);
   const rich = document.getElementById('rich-evo');
   expect(document.activeElement).toBe(rich);
@@ -146,9 +147,9 @@ it('monta el disparador dentro de la tarjeta MUI de Evolución y abre el editor 
   expect(document.getElementById('rich-evo').textContent).toContain(record.code);
 });
 
-// With Eloísa's ⋮ on the card, the view hides its tools (owner, 28-11-2026): the launcher keeps their row, never
-// chases its own button, and Pautas still opens the editor with the hidden pencil.
-it('con las herramientas en el menú ⋮, el disparador conserva su fila y el lápiz oculto abre el editor', async () => {
+// With Eloísa's ⋮ on the card, the view hides its tools (owner, 28-11-2026) and never mounts the card trigger (DEC-133),
+// while Pautas (from Scores or an inline editor) still opens Eloísa's editor with the hidden pencil.
+it('con las herramientas en el menú ⋮, no monta el disparador en lectura y el lápiz oculto abre el editor', async () => {
   document.body.innerHTML = `
     <div id="observationEntrySection"><div class="MuiCard-root">
       <div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Evolución</span>
@@ -157,10 +158,13 @@ it('con las herramientas en el menú ⋮, el disparador conserva su fila y el l�
         <div class="evo-actions">
           <button type="button" id="icon-write" data-hhr-evo-action="amend" style="display:none"><svg data-testid="EditNoteRoundedIcon"></svg></button>
           <button type="button" id="icon-list" data-hhr-evo-action="amended" style="display:none"><svg></svg></button>
-          <span class="hhr-checklist-launcher"><button type="button" class="hhr-checklist-trigger" aria-label="Acciones de evolución"></button></span>
         </div></div></div></div>`;
   for (const id of ['icon-write', 'icon-list']) document.getElementById(id).getClientRects = () => [];
+  expect(globalThis.HhrChecklistEvolution.resolveTriggerHost(null)).toBeNull();
+  const inline = document.createElement('textarea');
+  document.querySelector('.MuiCardContent-root').prepend(inline);
   expect(globalThis.HhrChecklistEvolution.resolveTriggerHost(null)).toBe(document.querySelector('.evo-actions'));
+  inline.remove();
   let opened = 0;
   document.getElementById('icon-write').addEventListener('click', () => {
     opened++;

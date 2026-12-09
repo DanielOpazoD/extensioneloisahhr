@@ -1,6 +1,7 @@
 /**
  * What is new since your last visit (owner, 29-11-2026): opening a ficha marks, with a small dot, what was not there
- * the last time you opened it on this computer: a prescription, a free indication, an alert, the evolution.
+ * the last time you opened it on this computer: a prescription, a free indication, the evolution. Alerts and shift
+ * handoff observations are never marked (owner, 09-12-2026, DEC-133).
  * The mark goes once it is seen (pointed at or reached with the keyboard), and the next visit starts from this one.
  *
  * What is remembered, and only for you (ficha/ficha-memory-runtime.js): short fingerprints of what was shown, never
@@ -28,7 +29,7 @@
   }
 
   // What a visit shows, each with its fingerprint: the rows of Fármacos and Indicaciones libres (indication and
-  // dose, not the days, which change every day), each alert (who and what, not how long ago) and the evolution.
+  // dose, not the days, which change every day) and the evolution.
   function items(main) {
     const found = [];
     for (const id of ['medicationEntrySection', 'freeIndicationEntrySection']) {
@@ -42,10 +43,6 @@
           if (text.length > 1) found.push([row, print(id + '|' + text)]);
         }
       }
-    }
-    for (const row of main.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root > .MuiStack-root')) {
-      const said = words(row.querySelector(':scope > .MuiStack-root:first-child'));
-      if (said) found.push([row, print('alert|' + said)]);
     }
     const note = main.querySelector('#evolution'), byline = words(note?.querySelector('.MuiCardHeader-subheader'));
     if (note && byline) found.push([note, print('evolution|' + byline)]);

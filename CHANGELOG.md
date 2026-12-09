@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.427
+
+- **Limpieza puntual del Resumen clínico: Alertas, Signos vitales y Evolución** (`ficha/hhr-ficha-news.js`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-vital-strip.js`, `clinico/clinical-checklist-evolution.js`, `ficha/hhr-ficha-evolution-authors.css`, `DEC-133`):
+  - **Sin puntos verdes transitorios en Alertas ni Observaciones de entrega de turno**: se retira `#alertEntrySection` del marcado transitorio `data-hhr-new` y su regla CSS `::before`, eliminando el punto verde que se superponía sobre el inicio del texto de cada fila y desaparecía al pasar el puntero.
+  - **Tamaño y formato uniforme para «Peso» y el resto de variables de Signos vitales**: se amplía el catálogo de `HhrFichaVitalStrip` con **Peso**, **Talla**, **IMC**, superficie corporal, perímetros (cefálico, abdominal/cintura, torácico, braquial), temperaturas (rectal, timpánica, oral, central, frontal/cutánea/infrarroja, esofágica, vesical, incubadora), oxigenación y ventilación (`FiO₂`, saturación pre/postductal, capnografía/`EtCO₂`, `PEEP`, flujometría, Score de Tal), hemodinamia y perfusión (pulso, `PAS`/`PAD`/`PAM`, `PVC`/`PIC`/`PPC`/`PIA`, llene capilar), metabólico (glicemia, cetonemia, lactato, Hb capilar), dolor/sedación/alertas (`Dolor`/`ENA`/`FLACC`/`NIPS`/`CHEOPS`/`PAINAD`/`BPS`/`CPOT`, `RASS`/`SAS`/`Ramsay`, `NEWS`/`NEWS2`/`PEWS`/`MEWS`, pupilas), obstetricia/neonatología (`LCF`/`FCF`, `DU`, `AU`, `Apgar`, bilirrubina transcutánea) y eliminación/balance (`Diuresis`, `Balance hídrico`). Todas conservan su rótulo nativo, adoptan el mismo tamaño de cifra (`15 px`, peso `600`, `tabular-nums`), normalizan su antigüedad (`hace X h`) y participan en la deduplicación de antigüedad compartida del encabezado, sin alterar la barra de tabla ni tarjetas no clínicas.
+  - **Sin botón de hoja con ticket en la tarjeta Evolución**: `.hhr-checklist-trigger` deja de montarse sobre la tarjeta de lectura **Evolución** (evitando el botón suelto encima de las notas apiladas) y aparece solo cuando hay un editor activo (diálogo nativo de evolución/valoración o campo editable en línea), conservando además el acceso directo desde **Instrumentos de evaluación → «Aplicar»** (`DEC-033`). Revierte íntegro en **«Eloísa original»**.
+  - **Comprobaciones**: nuevas pruebas en `fichaMemory.test.js`, `fichaMedicalVitalCards.test.js` y `clinicalChecklistExtension.test.js`, además de aserciones actualizadas en `capture-admission-round.mjs` y `smoke-clinical-checklists.mjs`.
+
 ## 0.48.426
 
 - **Ajuste fino visual y responsivo de la barra verde del paciente** (`ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-patient-switcher.css`, `DEC-132`):

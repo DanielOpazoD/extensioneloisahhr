@@ -297,3 +297,45 @@ it('dice en cada medición, tabla y celda lo que preguntan las hojas, y lo retir
   readings.clear();
   expect(main.querySelector('[data-hhr-vital-cell],[data-hhr-narrow-table],[data-hhr-time-cell]')).toBeNull();
 });
+
+it('formatea Peso y otras variables clínicas o antropométricas con la misma escala y antigüedad que el resto (DEC-133)', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="vitalSignsEntry"><div id="vitalSignsEntry" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><div class="MuiCardHeader-content"><span class="MuiCardHeader-title">Signos vitales</span></div></div>' +
+    '<div class="MuiCardContent-root"><div class="MuiStack-root"></div></div></div></section>';
+  document.body.append(main);
+  const grid = main.querySelector('.MuiStack-root');
+  const vars = [
+    ['Peso', '95,5', '3 horas'], ['Talla', '172', '3 horas'], ['IMC', '32,3', '3 horas'],
+    ['T° rectal', '37,4', '3 horas'], ['Tº timpánica', '36,9', '3 horas'], ['FiO₂', '27', '3 horas'],
+    ['Dolor', '2', '3 horas'], ['FLACC', '1', '3 horas'], ['Perímetro cefálico', '35,2', '3 horas'],
+    ['Llene capilar', '<2', '3 horas'], ['Glicemia capilar', '114', '3 horas'], ['Cetonemia', '0,3', '3 horas'],
+    ['Diuresis', '230', '3 horas'], ['PVC', '8', '3 horas'], ['RASS', '0', '3 horas'],
+    ['LCF', '142', '3 horas'], ['PAM', '93', '3 horas'], ['NEWS2', '2', '3 horas'],
+  ];
+  for (const [name, value, age] of vars) {
+    const tile = document.createElement('div');
+    tile.className = 'MuiCard-root';
+    tile.innerHTML = '<div class="MuiCardContent-root"><p class="MuiTypography-root"></p><h5></h5><p></p></div>';
+    const label = tile.querySelector('p');
+    label.append(name);
+    const box = document.createElement('div');
+    box.className = 'MuiBox-root';
+    box.innerHTML = '<span class="MuiTypography-caption"></span>';
+    label.append(box);
+    tile.querySelector('h5').textContent = value;
+    tile.querySelectorAll('p')[1].textContent = age;
+    grid.append(tile);
+  }
+  const readings = globalThis.HhrFichaReadingSurfaces.create();
+  readings.refresh(main, true);
+  expect(grid.dataset.hhrReading).toBe('vital-grid');
+  expect(grid.querySelectorAll('[data-hhr-reading="vital-label"]')).toHaveLength(vars.length);
+  expect(grid.querySelectorAll('[data-hhr-reading="vital-value"]')).toHaveLength(vars.length);
+  expect(grid.querySelectorAll('[data-hhr-vital-elapsed="hace 3 h"]')).toHaveLength(vars.length);
+  expect(grid.querySelectorAll('[data-hhr-vital-cell="label whole"]')).toHaveLength(vars.length);
+  expect(grid.querySelectorAll('[data-hhr-vital-short]')).toHaveLength(0);
+  expect(main.querySelector('#vitalSignsEntry .MuiCardHeader-content').getAttribute('data-hhr-vital-shared')).toBe('3 h');
+  readings.clear();
+  expect(main.querySelector('[data-hhr-reading],[data-hhr-vital-elapsed],[data-hhr-vital-shared]')).toBeNull();
+});

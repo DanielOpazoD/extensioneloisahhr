@@ -87,6 +87,26 @@ it('marca lo nuevo desde la última visita, nada en la primera, y la marca se va
   window.history.replaceState(null, '', '/');
 });
 
+it('no marca con punto verde transitorio las filas de Alertas ni Observaciones de entrega de turno (DEC-133)', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/103');
+  const news = globalThis.HhrFichaNews;
+  const entry = (author, note) => `<div class="MuiStack-root"><div class="MuiStack-root"><p>${author}</p><div><span>${note}</span></div></div></div>`;
+  document.body.innerHTML = '<main>' +
+    '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root">' +
+    entry('Profesional A', 'Recontrol sintético en próximo turno') + '</div></div></div></section>' +
+    '<section id="shiftChangeEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root">' +
+    entry('Profesional B', 'Observación sintética de entrega') + '</div></div></div></section></main>';
+  const main = document.querySelector('main');
+  expect(news.items(main)).toEqual([]);
+  vi.stubGlobal('chrome', { runtime: { lastError: null, sendMessage: (message, reply) => {
+    reply(message.action === 'peek' ? { ok: true, previous: { at: 1, prints: ['older-print'] } } : { ok: true });
+  } } });
+  news.read(main);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(main.querySelector('[data-hhr-new]')).toBeNull();
+  window.history.replaceState(null, '', '/');
+});
+
 it('ofrece al reabrir el texto de Evolución y conserva el borrador al cerrar el editor para firmar', async () => {
   window.history.replaceState(null, '', '/dashboard/encounter-list/101');
   document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
