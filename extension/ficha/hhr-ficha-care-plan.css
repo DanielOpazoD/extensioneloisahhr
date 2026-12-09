@@ -36,6 +36,7 @@
       grid-column:1; min-block-size:34px; gap:12px; padding:1px var(--hhr-ficha-inset);
       .MuiCardHeader-title { color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
       .MuiCardHeader-action { align-self:center; margin:0; }
+      .MuiCardHeader-action[data-hhr-plan-care-actions] { display:inline-flex; align-items:center; gap:6px; }
       .MuiCardHeader-action :is(label,.MuiFormControlLabel-root) { margin:0; }
       /* Its filter is an icon at the height of the line of the title. */
       .MuiCardHeader-action label[data-hhr-plan-filter]:not([data-hhr-plan-filter="other"]) { inline-size:var(--hhr-ficha-button);
@@ -52,6 +53,19 @@
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
         > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       }
+      button[data-hhr-ronda-ui] { inline-size:auto; padding:0 10px 0 7px; }
+    }
+    button.hhr-ronda-btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:5px; box-sizing:border-box;
+      inline-size:auto; min-block-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control);
+      padding:0 10px 0 7px; border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer; white-space:nowrap;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans);
+      > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); flex:none; }
+      &:hover:not(:disabled) { border-color:var(--hhr-ficha-button-line-hover); background:var(--hhr-ficha-action-hover); }
+      &:active:not(:disabled) { background:var(--hhr-ficha-action-pressed); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+      &:disabled { cursor:default; opacity:.6; }
     }
     /* With room, a tool says the name Eloísa gives it. Without room the name shows on hover. */
     @container hhr-plan (min-width:62rem) {

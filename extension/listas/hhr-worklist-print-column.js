@@ -264,10 +264,13 @@
       }
       const children = present(text);
       if (children === null && text?.props && typeof node.props.title === 'string') return null;
+      const isBoldName = props => props?.fontWeight === 'bold' || props?.sx?.fontWeight === 'bold' ||
+        String(props?.fontWeight || props?.sx?.fontWeight || '') === '700';
       const nameRow = Array.isArray(text) && text[0]?.props &&
-        Object.hasOwn(text[0].props, 'administrativeSexId') && text[1]?.props?.fontWeight === 'bold';
+        Object.hasOwn(text[0].props, 'administrativeSexId') && isBoldName(text[1]?.props);
+      const restRow = nameRow ? children.slice(1).filter(child => !(typeof child === 'string' && !child.trim())) : null;
       const current = nameRow ? jsx(node.type, { ...node.props, 'data-hhr-patient-name-row': discharge ? 'discharge' : '',
-        children: [jsx('span', { className: 'hhr-patient-sex-icon', children: children[0] }, 'sex'), ...children.slice(1)],
+        children: [jsx('span', { className: 'hhr-patient-sex-icon', children: children[0] }, 'sex'), ...restRow],
       }, node.key ?? undefined) : children === text ? node : withChildren(jsx, node, children);
       if (!nursing || !node.props.href) return current;
       const edit = editId && node.props.component !== 'div';
