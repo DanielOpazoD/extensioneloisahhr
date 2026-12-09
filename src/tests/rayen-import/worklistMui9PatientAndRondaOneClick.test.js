@@ -312,7 +312,8 @@ describe('DEC-139 — Lista de trabajo MUI 9: Paciente más ancho, chip «Nuevo�
     const css = document.getElementById('hhr-native-worklist-styles')?.textContent || '';
     expect(css).toContain('width:clamp(16.5rem,22vw,22rem); min-width:16.5rem; max-width:none;');
     expect(css).toContain('block-size:var(--hhr-ficha-tag-height,18px)');
-    expect(css).toContain('flex:none; align-self:center; white-space:nowrap;');
+    expect(css).toContain('flex:none; white-space:nowrap;');
+    expect(css).toContain('[data-hhr-patient-name-row] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) { align-self:center; }');
     expect(css).toContain('td[data-hhr-patient-cell] button[data-hhr-copy-run],');
     expect(css).toContain('td[data-hhr-patient-cell] [data-hhr-patient-identifier],');
   });

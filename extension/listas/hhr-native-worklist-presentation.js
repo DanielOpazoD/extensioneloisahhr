@@ -149,10 +149,11 @@
         box-sizing:border-box; border:1px solid transparent; padding:0;
         background:var(--hhr-ficha-complete-band,#e8f3ee); color:var(--hhr-ficha-complete-ink,#225a45);
         border-radius:var(--hhr-ficha-radius-small,4px); min-block-size:var(--hhr-ficha-tag-height,18px);
-        block-size:var(--hhr-ficha-tag-height,18px); inline-size:fit-content; flex:none; align-self:center; white-space:nowrap;
+        block-size:var(--hhr-ficha-tag-height,18px); inline-size:fit-content; flex:none; white-space:nowrap;
         font:var(--hhr-ficha-weight-strong,600) var(--hhr-ficha-text-tag,.6875rem)/1.2 var(--hhr-ficha-sans,system-ui);
         .MuiChip-label { padding:0 var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
       }
+      [data-hhr-patient-name-row] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) { align-self:center; }
       table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
       table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
