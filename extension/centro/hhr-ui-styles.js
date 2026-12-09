@@ -515,6 +515,18 @@
     .account-item[hidden] {
       display:none;
     }
+    .account-open-pages {
+      display:flex; flex-direction:column; gap:1px; padding:0 0 2px;
+    }
+    .account-open-pages[hidden] {
+      display:none;
+    }
+    .account-open-link {
+      text-decoration:none; color:${r.action}; min-height:28px; padding:4px 10px; font-size:${r.textMeta};
+    }
+    .account-open-arrow {
+      justify-self:center; line-height:1; color:currentColor;
+    }
     .logout-confirm {
       position:absolute; top:calc(100% + 10px); right:-4px; z-index:9;
       width:min(268px,calc(100vw - 16px)); padding:12px 14px;

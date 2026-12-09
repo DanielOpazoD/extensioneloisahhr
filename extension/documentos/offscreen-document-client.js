@@ -47,8 +47,8 @@
     };
 
     const pdfPrint = Object.freeze({
-      preparePdfForBrowserPrint: buffer =>
-        dispatchPdfBuffer({ op: 'pdf-autoprint', base64: bufferToBase64(toArrayBuffer(buffer)) }),
+      preparePdfForBrowserPrint: (buffer, title) =>
+        dispatchPdfBuffer({ op: 'pdf-autoprint', base64: bufferToBase64(toArrayBuffer(buffer)), title }),
       mergePdfBuffers: buffers =>
         dispatchPdfBuffer({
           op: 'pdf-merge',

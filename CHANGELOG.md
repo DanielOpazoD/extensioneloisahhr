@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.434
+
+- **Accesos para abrir páginas cerradas, edad RN sin minutos, retiro de «Nombre Social» e impresión unificada de indicaciones médicas** (`centro/hhr-operations-bar-runtime.js`, `salud/hhr-connection-presentation.js`, `salud/hhr-connection-center-runtime.js`, `centro/hhr-ui-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-ui.js`, `listas/hhr-worklist-print-column.js`, `ficha/hhr-ficha-patient-bar.css/.js`, `centro/hhr-discharge-actions-runtime.js`, `contenido/content-prescription-print.js`, `centro/prescription-print.js`, `documentos/pdf-print.js`, `documentos/offscreen-document-client.js`, `documentos/offscreen-document-worker.js`, `documentos/print-pdf.js`, `clinico/clinical-report-runtime.js`, `clinico/clinical-batch-print-runtime.js`, `salud/worker-routes.js`, `DEC-140`):
+  - **Botón/hipervínculo para abrir páginas cerradas**: muestra enlaces directos (`Abrir Ficha Hospitalizados ↗`, `Abrir Gestión de Camas ↗`, `Abrir HHR Hospitalizados ↗`) debajo de **Conexiones HHR** en el menú de cuenta cuando alguna página está cerrada o pendiente, además del acceso `Abrir página ↗` en cada tarjeta desconectada del módulo **Conexiones**.
+  - **Edad de recién nacidos sin minutos**: en la columna **Edad** de **Lista de trabajo médico** (y respaldo en barra de ficha) suprime los minutos de vida en RN `< 24 h` (`5 Horas 37 min.` → `5 h`, `0 Horas 42 min.` → `< 1 h`).
+  - **«Nombre Social» oculto en ficha médica (Lista de trabajo médico y Gestión de cuidados)**: corrige la especificidad de la regla flex de `.MuiStack-root:first-child > .MuiStack-root` en `ficha/hhr-ficha-patient-bar.css` que anulaba `display:none` en `[data-hhr-bar-social-name]`, ocultando por completo `Nombre Social : ...` en la barra verde de ambas vistas y en listas de trabajo.
+  - **«Impresión de Indicaciones médicas» unificada en Gestión de cuidados**: agrega la opción en el menú de impresión (`🖨 ▾`) de **Gestión de cuidados** para reunir y unir en un único PDF las indicaciones médicas de todos los pacientes hospitalizados (en orden clínico de camas), con título `/Title` y nombre predeterminado `Indicaciones médicas DD-MM-YYYY HH-MM.pdf` en hora local de Rapa Nui (`Pacific/Easter`).
+  - **Comprobaciones**: nueva suite en `worklistIndicationsSocialAgeLinks.test.js` (`DEC-140`), verificación real en Chromium de `display:none` sobre «Nombre Social» y enlaces de páginas cerradas, y batería completa de checks, Vitest y Playwright.
+
 ## 0.48.433
 
 - **Lista de trabajo MUI 9 («Paciente», chip «Nuevo» y alineación RUN/Pasaporte) + «Ronda enfermería» en 1 clic con carga confiable de fechas/horas en `@mui/x-date-pickers` v9** (`listas/hhr-worklist-print-column.js`, `listas/hhr-native-worklist-presentation.js`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-139`):

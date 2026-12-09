@@ -212,7 +212,11 @@
     const getClinicalGuard = modal =>
       clinicalWriteClientRuntime?.getClinicalGuard(modal) || { pending: new Set(), dirty: new Set() };
 
-    const { ensureCorrectedDischargePrintItems, ensureNursingMedicalEpicrisisPrintItem } = dischargeActionsOwner.create({
+    const {
+      ensureCorrectedDischargePrintItems,
+      ensureNursingMedicalEpicrisisPrintItem,
+      ensureNursingIndicationsPrintItem,
+    } = dischargeActionsOwner.create({
       documentRef: document, windowRef: window, cryptoApi: typeof crypto !== 'undefined' ? crypto : null,
       normalizedText, resolveEncounterId: value => helper.resolveEncounterId(value),
       showPageNotice, sendMessage, runtimeMessages,
@@ -592,6 +596,7 @@
       ensureOperationsBar(encId);
       ensureCorrectedDischargePrintItems();
       ensureNursingMedicalEpicrisisPrintItem(nursingContext);
+      ensureNursingIndicationsPrintItem(fichaTheme !== 'off');
       existing?.remove();
       existingIndications?.remove();
       document.documentElement.setAttribute(

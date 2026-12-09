@@ -67,7 +67,7 @@
       try {
         const op = String(payload && payload.op || '');
         if (op === 'pdf-autoprint') {
-          const out = await pdfPrint.preparePdfForBrowserPrint(base64ToBytes(payload.base64), pdfLib);
+          const out = await pdfPrint.preparePdfForBrowserPrint(base64ToBytes(payload.base64), pdfLib, payload.title);
           return { base64: bytesToBase64(out) };
         }
         if (op === 'pdf-merge') {

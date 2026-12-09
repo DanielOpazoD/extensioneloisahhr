@@ -95,6 +95,35 @@
     return withChildren(jsx, cell, typeof content === 'string' ? cleaned : withChildren(jsx, content, cleaned));
   }
 
+  function stripAgeMinutes(text) {
+    if (typeof text !== 'string') return text;
+    const trimmed = text.trim();
+    const hoursAndMins = /^(\d+)\s*(?:horas?|h)\s*(?:y\s*)?\d+\s*(?:min\.?|minutos?)$/i.exec(trimmed);
+    if (hoursAndMins) {
+      const hours = Number(hoursAndMins[1]);
+      return hours > 0 ? hours + ' h' : '< 1 h';
+    }
+    if (/^\d+\s*(?:min\.?|minutos?)$/i.test(trimmed)) return '< 1 h';
+    return trimmed.replace(/(?:,?\s*(?:y\s+)?)?\b\d+\s*(?:min\.?|minutos?)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  function compactAge(jsx, cell) {
+    if (!cell?.props) return cell;
+    const content = cell.props.children;
+    const text = typeof content === 'string'
+      ? content
+      : Array.isArray(content) && content.every(part => typeof part === 'string')
+        ? content.join('')
+        : typeof content?.props?.children === 'string'
+          ? content.props.children
+          : null;
+    if (typeof text !== 'string') return cell;
+    const cleaned = stripAgeMinutes(text);
+    if (!cleaned || cleaned === text) return cell;
+    if (typeof content === 'string' || Array.isArray(content)) return withChildren(jsx, cell, cleaned);
+    return withChildren(jsx, cell, withChildren(jsx, content, cleaned));
+  }
+
   function compactActivity(jsx, cell) {
     const children = cell?.props?.children;
     const value = Array.isArray(children) && children.every(part => typeof part === 'string')
@@ -262,6 +291,11 @@
             children: id ? id[1].trim() : text }, node.key ?? undefined);
         }
       }
+      if (Array.isArray(text) && text.length === 2 &&
+          typeof text[0]?.props?.children === 'string' &&
+          /^\s*(?:g[eé]nero|nombre social)\s*:?\s*$/i.test(text[0].props.children)) {
+        return null;
+      }
       const children = present(text);
       if (children === null && text?.props && typeof node.props.title === 'string') return null;
       const isBoldName = props => props?.fontWeight === 'bold' || props?.sx?.fontWeight === 'bold' ||
@@ -368,6 +402,7 @@
         [0, 1, index].some(column => !row.props.children[column]?.type || !row.props.children[column].props))) return props;
     const discharge = route === '/dashboard/encounter-list' && columns.some(col => col.id === 'medicalDischargeDatetime');
     const diagnosis = columns.findIndex(column => column.id === 'diagnosisAdmission');
+    const age = columns.findIndex(column => column.id === 'age');
     const stay = columns.findIndex(column => column.id === 'stay');
     const nursing = route.endsWith('-nurse');
     const activity = nursing ? columns.findIndex(col => col.id === 'lastNovelty' ||
@@ -388,6 +423,7 @@
       }
       cells[1] = patientCell(jsx, cells[1], nursing, discharge, encId, noveltyTitle, publications?.get(encId), NoveltyLink);
       if (diagnosis >= 0) cells[diagnosis] = compactDiagnosis(jsx, cells[diagnosis]);
+      if (age >= 0) cells[age] = compactAge(jsx, cells[age]);
       if (stay >= 0) cells[stay] = compactStay(jsx, cells[stay]);
       if (cells[doctor]?.props) {
         const cell = cells[doctor];

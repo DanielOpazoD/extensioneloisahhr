@@ -5,12 +5,17 @@
 (function (root) {
   'use strict';
 
-  var preparePdfForBrowserPrint = async function (buffer, PdfLibOverride) {
-    var library = PdfLibOverride || root.PDFLib;
+  var preparePdfForBrowserPrint = async function (buffer, PdfLibOverride, title) {
+    var resolvedTitle = typeof PdfLibOverride === 'string' ? PdfLibOverride : title;
+    var library = (PdfLibOverride && typeof PdfLibOverride === 'object' ? PdfLibOverride : null) || root.PDFLib;
     if (!library || !library.PDFDocument || !library.PDFName) {
       throw new Error('pdf-lib no está disponible.');
     }
     var document = await library.PDFDocument.load(buffer);
+    var cleanTitle = String(resolvedTitle || '').replace(/\.pdf$/i, '').trim();
+    if (cleanTitle && typeof document.setTitle === 'function') {
+      document.setTitle(cleanTitle, { showInWindowTitleBar: true });
+    }
     var action = document.context.obj({
       S: library.PDFName.of('Named'),
       N: library.PDFName.of('Print'),

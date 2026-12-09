@@ -180,7 +180,7 @@
           return await prepareDocumentPreview({ buffer, filename, sender });
         }
         extensionRuntime.ensurePdf();
-        const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer);
+        const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
         const jobId = cryptoApi.randomUUID();
         const storageKey = `hhr-pdf-print-${jobId}`;
         await chromeApi.storage.session.set({

@@ -35,9 +35,11 @@
     }
 
     const EPICRISIS_MENU_ITEM_ID = 'hhr-corrected-discharge-print';
+    const NURSING_INDICATIONS_LABEL = 'Impresión de Indicaciones médicas';
     const CAPTURE_TIMEOUT_MS = 32_000;
     const epicrisisCaptureWaiters = new Map();
     let activeEpicrisisPrintReqId = '';
+    let activeNursingIndicationsPrint = false;
     let lastDischargePatientRun = '';
     let disposed = false;
 
@@ -324,6 +326,142 @@
       menu.appendChild(item);
     };
 
+    const isNursingWorklistRoute = () =>
+      /^\/dashboard\/encounter-list-nurse\/?$/i.test(String(windowRef.location.pathname || ''));
+
+    const findNursingWorklistPrintMenus = () => Array.from(documentRef.querySelectorAll(
+      '[role="menu"],ul.MuiMenu-list'
+    )).filter(menu => {
+      const labels = Array.from(menu.querySelectorAll('li,[role="menuitem"],button'))
+        .map(node => normalizedText(node.textContent));
+      return labels.some(label => label.includes('regimenes para servicios de nutricion')) &&
+        labels.some(label => label === 'lista de trabajo');
+    });
+
+    const closeWorklistPrintMenu = menu => {
+      const modal = menu?.closest('.MuiModal-root,[role="presentation"]');
+      const backdrop = modal?.querySelector('.MuiBackdrop-root');
+      if (backdrop && typeof backdrop.click === 'function') {
+        backdrop.click();
+        return;
+      }
+      if (typeof windowRef.KeyboardEvent === 'function') {
+        menu?.dispatchEvent(new windowRef.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      }
+    };
+
+    const orderedVisibleEncounterIds = () => {
+      const ids = [];
+      const seen = new Set();
+      const add = value => {
+        const id = String(value || '').trim();
+        if (/^[1-9]\d*$/.test(id) && !seen.has(id)) { seen.add(id); ids.push(id); }
+      };
+      documentRef.querySelectorAll('[data-hhr-worklist-episode]').forEach(el =>
+        add(el.getAttribute('data-hhr-worklist-episode'))
+      );
+      if (!ids.length) {
+        documentRef.querySelectorAll('table tbody tr').forEach(row => add(encounterIdFromPatientRow(row)));
+      }
+      return ids;
+    };
+
+    const requestNursingIndicationsUnifiedPrint = async (menu, item) => {
+      if (disposed || activeNursingIndicationsPrint) return;
+      if (!runtimeMessages.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST ||
+          !runtimeMessages.HOSPITALIZED_INDICATIONS_PRINT_REQUEST) {
+        showPageNotice('La impresión unificada de indicaciones no está disponible.', {
+          title: 'Indicaciones médicas', error: true,
+        });
+        return;
+      }
+      activeNursingIndicationsPrint = true;
+      closeWorklistPrintMenu(menu);
+      setCorrectedDischargeItemLabel(item, 'Generando indicaciones médicas…');
+      item.setAttribute('aria-busy', 'true');
+      item.setAttribute('aria-disabled', 'true');
+      item.style.pointerEvents = 'none';
+      showPageNotice('Reuniendo las indicaciones médicas de todos los pacientes hospitalizados…', {
+        title: 'Indicaciones médicas',
+      });
+      try {
+        const options = await sendMessage({
+          type: runtimeMessages.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST,
+        });
+        if (!options || options.error || !options.batchId) {
+          throw new Error(String(
+            (options && options.error) || 'No se pudo obtener la lista de pacientes hospitalizados.'
+          ));
+        }
+        const allowed = (Array.isArray(options.patients) ? options.patients : [])
+          .map(patient => String(patient && patient.encounterId || '').trim())
+          .filter(id => /^[1-9]\d*$/.test(id));
+        if (!allowed.length) {
+          showPageNotice('No hay pacientes hospitalizados activos para imprimir indicaciones.', {
+            title: 'Indicaciones médicas',
+          });
+          return;
+        }
+        const allowedSet = new Set(allowed);
+        const ordered = orderedVisibleEncounterIds().filter(id => allowedSet.has(id));
+        const orderedSet = new Set(ordered);
+        const encIds = ordered.concat(allowed.filter(id => !orderedSet.has(id)));
+        const printed = await sendMessage({
+          type: runtimeMessages.HOSPITALIZED_INDICATIONS_PRINT_REQUEST,
+          batchId: options.batchId,
+          encIds,
+        });
+        if (!printed || printed.error) {
+          throw new Error(String(
+            (printed && printed.error) || 'No se pudo generar el PDF unificado de indicaciones médicas.'
+          ));
+        }
+        const skippedCount = Array.isArray(printed.skipped) ? printed.skipped.length : 0;
+        const count = Number(printed.count) || encIds.length;
+        const detail = skippedCount > 0
+          ? `PDF unificado listo (${count} pacientes; ${skippedCount} sin indicaciones disponibles).`
+          : `PDF unificado de indicaciones médicas listo (${count} pacientes).`;
+        if (!disposed) showPageNotice(detail, { title: 'Indicaciones médicas' });
+      } catch (error) {
+        if (!disposed) {
+          showPageNotice(
+            String((error && error.message) || error || 'No se pudo generar el PDF de indicaciones médicas.'),
+            { title: 'Indicaciones médicas', error: true }
+          );
+        }
+      } finally {
+        activeNursingIndicationsPrint = false;
+        setCorrectedDischargeItemLabel(item, NURSING_INDICATIONS_LABEL);
+        item.removeAttribute('aria-busy');
+        item.removeAttribute('aria-disabled');
+        item.style.pointerEvents = '';
+      }
+    };
+
+    const ensureNursingIndicationsPrintItem = (enabled = true) => {
+      if (disposed || !enabled || !isNursingWorklistRoute()) {
+        documentRef.querySelectorAll('[data-hhr-nursing-all-indications="true"]').forEach(el => el.remove());
+        return;
+      }
+      findNursingWorklistPrintMenus().forEach(menu => {
+        if (menu.querySelector('[data-hhr-nursing-all-indications="true"]')) return;
+        const template = menu.querySelector('li[role="menuitem"],[role="menuitem"],button');
+        if (!template) return;
+        const item = template.cloneNode(true);
+        item.removeAttribute('id');
+        item.dataset.hhrNursingAllIndications = 'true';
+        item.removeAttribute('data-state');
+        setCorrectedDischargeItemLabel(item, NURSING_INDICATIONS_LABEL);
+        item.setAttribute('aria-label', 'Imprimir en un PDF unificado las indicaciones médicas de todos los pacientes');
+        item.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          void requestNursingIndicationsUnifiedPrint(menu, item);
+        });
+        menu.appendChild(item);
+      });
+    };
+
     const dispose = () => {
       if (disposed) return;
       disposed = true;
@@ -333,7 +471,9 @@
       Array.from(epicrisisCaptureWaiters.keys()).forEach(reqId =>
         cancelEpicrisisCapture(reqId)
       );
+      documentRef.querySelectorAll('[data-hhr-nursing-all-indications="true"]').forEach(el => el.remove());
       activeEpicrisisPrintReqId = '';
+      activeNursingIndicationsPrint = false;
     };
 
     documentRef.addEventListener('click', rememberDischargePatientFromEvent, true);
@@ -343,6 +483,7 @@
     return Object.freeze({
       ensureCorrectedDischargePrintItems,
       ensureNursingMedicalEpicrisisPrintItem,
+      ensureNursingIndicationsPrintItem,
       dispose,
     });
   };

@@ -552,6 +552,23 @@
                   <span class="account-item-label">Conexiones HHR</span>
                   <span class="account-item-sub hhr-account-conn-status">Comprobando conexiones…</span>
                 </button>
+                <div class="account-open-pages hhr-account-open-pages" hidden>
+                  <a class="account-item account-open-link" role="menuitem" tabindex="-1" data-open-page="ficha"
+                    href="https://fichamedico.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>
+                    <span class="account-open-arrow" aria-hidden="true">↗</span>
+                    <span class="account-item-label">Abrir Ficha Hospitalizados</span>
+                  </a>
+                  <a class="account-item account-open-link" role="menuitem" tabindex="-1" data-open-page="camas"
+                    href="https://hospitalizado.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>
+                    <span class="account-open-arrow" aria-hidden="true">↗</span>
+                    <span class="account-item-label">Abrir Gestión de Camas</span>
+                  </a>
+                  <a class="account-item account-open-link" role="menuitem" tabindex="-1" data-open-page="hhr"
+                    href="https://hhr-hospitalizados.app/" target="_blank" rel="noopener noreferrer" hidden>
+                    <span class="account-open-arrow" aria-hidden="true">↗</span>
+                    <span class="account-item-label">Abrir HHR Hospitalizados</span>
+                  </a>
+                </div>
                 <button class="account-item hhr-account-settings" type="button" role="menuitem" tabindex="-1"
                   data-account-action="settings">
                   ${ui.icons.settings || ''}

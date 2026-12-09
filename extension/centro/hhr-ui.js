@@ -125,7 +125,7 @@
     let preferenceReady = !storageArea?.get, preferenceDirty = false, queuedBrandOpen = false;
     const isAppBarSlot = () => host.dataset.hhrOpsSlot === 'appbar';
     const enabledItemsOf = container => Array.from(container?.querySelectorAll('[role="menuitem"]') || [])
-      .filter(item => !item.hidden && item.getAttribute('aria-disabled') !== 'true');
+      .filter(item => !item.hidden && !item.parentElement?.hidden && item.getAttribute('aria-disabled') !== 'true');
     const closeExamsMenu = (restoreFocus = false) => {
       if (!menu) return;
       menu.hidden = true;
@@ -270,6 +270,7 @@
     accountMenu?.addEventListener('click', event => {
       const item = event.target.closest('[role="menuitem"]');
       if (!item || item.hidden || item.getAttribute('aria-disabled') === 'true') return;
+      if (item.matches('a[href]')) { closeMenu(); return; }
       const action = item.dataset.accountAction;
       closeMenu();
       if (action === 'connections') onOpenConnections?.(session);

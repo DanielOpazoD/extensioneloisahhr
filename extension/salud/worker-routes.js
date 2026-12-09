@@ -262,11 +262,15 @@
         'No se pudieron preparar las indicaciones.'
       ),
       [M.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST]: runtimeRoute(
-        message => ctx.handleHospitalizedIndicationsOptionsRequest({ currentEncId: message.currentEncId }),
+        (message, sender) => ctx.handleHospitalizedIndicationsOptionsRequest({
+          currentEncId: message.currentEncId, sender,
+        }),
         'No se pudieron revisar las indicaciones de pacientes hospitalizados.'
       ),
       [M.HOSPITALIZED_INDICATIONS_PRINT_REQUEST]: runtimeRoute(
-        message => ctx.handleHospitalizedIndicationsPrintRequest({ batchId: message.batchId, encIds: message.encIds }),
+        (message, sender) => ctx.handleHospitalizedIndicationsPrintRequest({
+          batchId: message.batchId, encIds: message.encIds, sender,
+        }),
         'No se pudo generar la impresión de indicaciones.'
       ),
       [M.HOSPITALIZED_REGIMEN_OPTIONS_REQUEST]: runtimeRoute(
