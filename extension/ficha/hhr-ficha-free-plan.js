@@ -47,29 +47,19 @@
     const text = String(raw ?? '').trim();
     if (!text) return null;
     let m = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})$/.exec(text);
-    if (m) {
-      const valid = validCalendarDate(Number(m[4]), Number(m[3]), Number(m[1]));
-      return valid ? { ...valid, separator: m[2] } : null;
-    }
+    if (m) { const v = validCalendarDate(Number(m[4]), Number(m[3]), Number(m[1])); return v ? { ...v, separator: m[2] } : null; }
     m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-    if (m) {
-      const valid = validCalendarDate(Number(m[1]), Number(m[2]), Number(m[3]));
-      return valid ? { ...valid, separator: 'iso' } : null;
-    }
+    if (m) { const v = validCalendarDate(Number(m[1]), Number(m[2]), Number(m[3])); return v ? { ...v, separator: 'iso' } : null; }
     return null;
   }
-
   function addDays(dateParts, delta) {
     const d = new Date(Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day + delta));
     const year = d.getUTCFullYear(), month = d.getUTCMonth() + 1, day = d.getUTCDate();
     return { year, month, day, iso: `${year}-${pad2(month)}-${pad2(day)}` };
   }
-
-  function formatDate(dateParts, style = '/') {
-    if (style === 'iso') return dateParts.iso;
-    const sep = style === '-' ? '-' : '/';
-    return `${pad2(dateParts.day)}${sep}${pad2(dateParts.month)}${sep}${dateParts.year}`;
-  }
+  const formatDate = (dateParts, style = '/') => (style === 'iso'
+    ? dateParts.iso
+    : `${pad2(dateParts.day)}${style === '-' ? '-' : '/'}${pad2(dateParts.month)}${style === '-' ? '-' : '/'}${dateParts.year}`);
 
   function parseTimeToken(raw) {
     const text = String(raw ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
@@ -232,27 +222,35 @@
   }
 
   const readStartDateFromDialog = (paper, now = hospitalNow()) => {
+    const today = parseDateValue(now.date);
     const first = inspectDialog(paper).rows[0]?.dateControl;
-    if (!first) return parseDateValue(now.date);
+    if (!first) return today;
     const spins = [...first.querySelectorAll('[role="spinbutton"]')];
-    if (spins.length >= 3) {
-      const parsed = parseDateValue(spins.slice(0, 3).map(el => (el.textContent || '').trim()).join('/'));
-      if (parsed) return parsed;
-    }
-    return parseDateValue(first.querySelector('input:not([type="hidden"])')?.value) || parseDateValue(now.date);
+    let parsed = null;
+    if (spins.length >= 3) parsed = parseDateValue(spins.slice(0, 3).map(el => (el.textContent || '').trim()).join('/'));
+    if (!parsed) parsed = parseDateValue(first.querySelector('input:not([type="hidden"])')?.value);
+    if (!parsed || (today && parsed.iso < today.iso)) return today;
+    return parsed;
   };
 
   const hasError = control => Boolean(control?.classList?.contains('Mui-error') || control?.querySelector('.Mui-error,[aria-invalid="true"]'));
   const nextFrame = () => new Promise(resolve => (
     typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(resolve, 0)) : setTimeout(resolve, 0)
   ));
+  const spinNum = el => {
+    if (!el) return NaN;
+    const raw = el.getAttribute('aria-valuenow');
+    return Number(raw !== null && raw !== '' ? raw : (el.textContent || '').trim());
+  };
 
   const dateMatchesControl = (control, expected) => {
     if (!control || hasError(control)) return false;
     const spins = [...control.querySelectorAll('[role="spinbutton"]')];
     if (spins.length >= 3) {
-      const n = spins.slice(0, 3).map(el => Number(el.getAttribute('aria-valuenow') || el.textContent));
-      return n[0] === expected.day && n[1] === expected.month && n[2] === expected.year;
+      const d = spinNum(pickSpin(spins, '\\b(?:day|dia)s?\\b', 0));
+      const m = spinNum(pickSpin(spins, '\\b(?:month|mes(?:es)?)\\b', 1));
+      const y = spinNum(pickSpin(spins, '\\b(?:year|ano)s?\\b', 2));
+      return d === expected.day && m === expected.month && y === expected.year;
     }
     const parsed = parseDateValue(control.querySelector('input:not([type="hidden"])')?.value);
     return Boolean(parsed && parsed.year === expected.year && parsed.month === expected.month && parsed.day === expected.day);
@@ -262,11 +260,15 @@
     if (!control || hasError(control)) return false;
     const spins = [...control.querySelectorAll('[role="spinbutton"]')];
     if (spins.length >= 2) {
-      const h = Number(spins[0].getAttribute('aria-valuenow') || spins[0].textContent);
-      const m = Number(spins[1].getAttribute('aria-valuenow') || spins[1].textContent);
+      const h = spinNum(pickSpin(spins, '\\b(?:hour|hora)s?\\b', 0));
+      const m = spinNum(pickSpin(spins, '\\b(?:minute|minuto)s?\\b', 1));
       if (!Number.isInteger(h) || !Number.isInteger(m)) return false;
       if (spins.length >= 3) {
-        const parsed = parseTimeToken(`${h}:${pad2(m)} ${plain(spins[2].textContent || spins[2].getAttribute('aria-valuetext') || '')}`);
+        const merEl = pickSpin(spins, '\\b(?:meridiem|meridiano|am|pm)\\b', 2);
+        const merRaw = plain(merEl?.textContent || merEl?.getAttribute('aria-valuetext') || '');
+        const merNow = merEl?.getAttribute('aria-valuenow');
+        const merSuffix = /[ap]/.test(merRaw) ? merRaw : (merNow === '1' ? 'pm' : merNow === '0' ? 'am' : '');
+        const parsed = parseTimeToken(`${h}:${pad2(m)} ${merSuffix}`.trim());
         return Boolean(parsed && parsed.hour === expected.hour && parsed.minute === expected.minute);
       }
       return h === expected.hour && m === expected.minute;
@@ -294,28 +296,14 @@
       try { field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste', data: text })); }
       catch { field.dispatchEvent(new Event('input', { bubbles: true })); }
       field.dispatchEvent(new Event('change', { bubbles: true }));
-      await nextFrame();
-      return;
-    }
-    if (strategy === 'execInsert') {
+    } else if (strategy === 'execInsert') {
       selectAll();
       if (!tryExecInsert(text)) return;
       field.dispatchEvent(new Event('change', { bubbles: true }));
-      await nextFrame();
-      return;
-    }
-    if (strategy === 'paste') {
+    } else if (strategy === 'paste') {
       selectAll();
-      if (typeof ClipboardEvent !== 'function' || typeof DataTransfer !== 'function') return;
-      try {
-        const dt = new DataTransfer();
-        dt.setData('text/plain', text);
-        field.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
-      } catch { return; }
-      await nextFrame();
-      return;
-    }
-    if (strategy === 'digitType') {
+      if (!dispatchPaste(field, text)) return;
+    } else if (strategy === 'digitType') {
       try { field.setSelectionRange(0, 0); } catch { /* ignore */ }
       field.click();
       await nextFrame();
@@ -329,32 +317,80 @@
         await nextFrame();
       }
       field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    await nextFrame();
+  }
+
+  const dispatchPaste = (target, text) => {
+    if (!target || typeof ClipboardEvent !== 'function' || typeof DataTransfer !== 'function') return false;
+    try {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', String(text));
+      target.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }));
+      return true;
+    } catch { return false; }
+  };
+
+  async function activateSpin(el) {
+    if (!el) return;
+    // MUI X v9 useFieldRootProps flushes setFocused(true)+setSelectedSections(idx) synchronously on mousedown.
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+    el.focus();
+    await nextFrame();
+  }
+
+  async function writeSpinbuttonInput(el, value) {
+    await activateSpin(el);
+    const str = String(value);
+    const editable = Boolean(el.isContentEditable || el.getAttribute('contenteditable') === 'true');
+    if (editable) {
+      for (const ch of str.split('')) {
+        // MUI X v9 handleInput reads target.textContent as keyPressed (1 char) and reverts innerHTML on each input.
+        el.textContent = ch;
+        try { el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: ch })); }
+        catch { el.dispatchEvent(new Event('input', { bubbles: true })); }
+        await nextFrame();
+      }
+      // Passive contenteditable mocks (without a React handler reverting textContent) keep only the last char:
+      // commit the full section string once if the spinbutton still lacks aria-valuenow and doesn't equal str.
+      if (!el.hasAttribute('aria-valuenow') && (el.textContent || '').trim() !== str) {
+        el.textContent = str;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        await nextFrame();
+      }
+      return;
+    }
+    for (const ch of str.split('')) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }));
+      el.dispatchEvent(new KeyboardEvent('keyup', { key: ch, bubbles: true }));
       await nextFrame();
     }
   }
 
-  async function writeSpinbutton(el, value) {
-    el.focus();
-    const editable = Boolean(el.isContentEditable || el.getAttribute('contenteditable') === 'true');
-    for (const ch of String(value).split('')) {
-      el.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }));
-      try { el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: ch })); }
-      catch { /* ignore */ }
-      if (!tryExecInsert(ch) && editable) {
-        el.textContent = String(value);
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        break;
-      }
-      el.dispatchEvent(new KeyboardEvent('keyup', { key: ch, bubbles: true }));
+  // MUI X v9 MuiPickersSectionList (DEC-139): 1) atomic full-string paste on spins[0] calls updateValueFromValueStr;
+  // 2) per-section paste calls updateSectionValue; 3) clean single-input fallback (no beforeinput+execCommand double-typing).
+  async function commitSpinbuttons(control, pairs, matcher, fullCandidates = []) {
+    const settle = async () => {
+      await nextFrame();
+      if (hasError(control)) await nextFrame();
+      return matcher(control);
+    };
+    const first = pairs[0]?.[0];
+    for (const fullText of fullCandidates) {
+      if (!first) break;
+      await activateSpin(first);
+      if (dispatchPaste(first, fullText) && await settle()) { first.blur(); return true; }
     }
-    await nextFrame();
-  }
-
-  async function commitSpinbuttons(control, pairs, matcher) {
-    for (const [el, val] of pairs) await writeSpinbutton(el, val);
+    let anyPasted = false;
+    for (const [el, val] of pairs) {
+      await activateSpin(el);
+      if (dispatchPaste(el, val)) { anyPasted = true; await nextFrame(); }
+    }
     pairs.at(-1)?.[0]?.blur();
-    await nextFrame();
-    return matcher(control);
+    if (anyPasted && await settle()) return true;
+    for (const [el, val] of pairs) await writeSpinbuttonInput(el, val);
+    pairs.at(-1)?.[0]?.blur();
+    return settle();
   }
 
   const pickSpin = (spins, token, fallbackIdx) =>
@@ -375,44 +411,33 @@
     if (!button || button.disabled) return false;
     button.click();
     const clock = await waitForNode('.MuiMultiSectionDigitalClock-root');
-    if (!clock) {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      return false;
-    }
+    if (!clock) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false; }
     const lists = [...clock.querySelectorAll('ul[role="listbox"], .MuiMultiSectionDigitalClockSection-root')];
-    const hasMeridiem = lists.length >= 3;
-    const targetHour = hasMeridiem ? (expected.hour % 12 || 12) : expected.hour;
-    const pick = (list, fn) => { const item = list && [...list.querySelectorAll('[role="option"],li,button')].find(fn); item?.click(); };
+    const hasMeridiem = lists.length >= 3, targetHour = hasMeridiem ? (expected.hour % 12 || 12) : expected.hour;
+    const pick = (list, fn) => { list && [...list.querySelectorAll('[role="option"],li,button')].find(fn)?.click(); };
     pick(lists[0], el => Number(el.textContent.trim()) === targetHour);
     await nextFrame();
     pick(lists[1], el => Number(el.textContent.trim()) === expected.minute);
     await nextFrame();
-    if (hasMeridiem) {
-      pick(lists[2], el => (expected.hour >= 12 ? /p/i : /a/i).test(el.textContent.trim()));
-      await nextFrame();
-    }
+    if (hasMeridiem) { pick(lists[2], el => (expected.hour >= 12 ? /p/i : /a/i).test(el.textContent.trim())); await nextFrame(); }
     const layout = clock.closest('.MuiPickersLayout-root,.MuiPopover-paper,.MuiDialog-paper');
     const okBtn = [...(layout?.querySelectorAll('button') || [])].find(btn => /^(?:ok|aceptar|listo)$/.test(plain(btn.textContent)));
-    if (okBtn) okBtn.click();
-    else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (okBtn) okBtn.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await nextFrame();
     return timeMatchesControl(control, expected);
   }
 
   function detectDateStyles(input, cachedStyle) {
     if (input.type === 'date') return ['iso'];
-    const hint = `${input.placeholder || ''} ${input.value || ''}`;
-    const detected = /\d{1,2}-\d{1,2}-\d{4}|dd-mm-yyyy/i.test(hint) ? '-' : '/';
+    const detected = /\d{1,2}-\d{1,2}-\d{4}|dd-mm-yyyy/i.test(`${input.placeholder || ''} ${input.value || ''}`) ? '-' : '/';
     return [...new Set([cachedStyle, detected, '/', '-'].filter(Boolean))];
   }
 
   function detectTimeStyles(input, cachedStyle) {
     if (input.type === 'time') return ['24h'];
     const hint = `${input.placeholder || ''} ${input.value || ''}`;
-    const ordered = /[ap]\.\s*m\./i.test(hint)
-      ? ['12h-es', '12h-es-compact', '12h-upper', '12h-lower', '24h']
-      : /\b(?:aa|am|pm)\b|(?:^|\s)[ap]\s*$/i.test(hint)
-        ? ['12h-es', '12h-upper', '12h-lower', '12h-es-compact', '24h']
+    const ordered = /[ap]\.\s*m\./i.test(hint) ? ['12h-es', '12h-es-compact', '12h-upper', '12h-lower', '24h']
+      : /\b(?:aa|am|pm)\b|(?:^|\s)[ap]\s*$/i.test(hint) ? ['12h-es', '12h-upper', '12h-lower', '12h-es-compact', '24h']
         : ['24h', '12h-es', '12h-upper', '12h-lower', '12h-es-compact'];
     return [...new Set([cachedStyle, ...ordered].filter(Boolean))];
   }
@@ -422,68 +447,55 @@
       const formatted = formatFn(style);
       for (const strategy of strategies) {
         await applyTextStrategy(input, formatted, strategy);
-        if (checkMatch()) {
-          onWin(style, strategy);
-          input.blur();
-          return true;
-        }
+        if (checkMatch()) { onWin(style, strategy); input.blur(); return true; }
       }
     }
     input.blur();
     return checkMatch();
   }
 
+  const textStrategies = (input, nativeType, cached) => (input.type === nativeType
+    ? ['nativeSet'] : [...new Set([cached, 'execInsert', 'nativeSet', 'paste', 'digitType'].filter(Boolean))]);
+
   async function commitDateControl(control, expected, cache) {
     if (dateMatchesControl(control, expected)) return true;
     const spins = [...control.querySelectorAll('[role="spinbutton"]')];
     if (spins.length >= 3) {
       return commitSpinbuttons(control, [
-        [pickSpin(spins, '\\b(?:day|dia)\\b', 0), pad2(expected.day)],
-        [pickSpin(spins, '\\b(?:month|mes)\\b', 1), pad2(expected.month)],
-        [pickSpin(spins, '\\b(?:year|ano)\\b', 2), String(expected.year)],
-      ], c => dateMatchesControl(c, expected));
+        [pickSpin(spins, '\\b(?:day|dia)s?\\b', 0), pad2(expected.day)],
+        [pickSpin(spins, '\\b(?:month|mes(?:es)?)\\b', 1), pad2(expected.month)],
+        [pickSpin(spins, '\\b(?:year|ano)s?\\b', 2), String(expected.year)],
+      ], c => dateMatchesControl(c, expected), [formatDate(expected, '/'), formatDate(expected, '-')]);
     }
     const input = control.querySelector('input:not([type="hidden"])');
     if (!input || input.disabled) return false;
     if (!cache.dateStyle) { input.focus(); await nextFrame(); }
-    const styles = detectDateStyles(input, cache.dateStyle);
-    const strategies = input.type === 'date'
-      ? ['nativeSet']
-      : [...new Set([cache.dateStrategy, 'execInsert', 'nativeSet', 'paste', 'digitType'].filter(Boolean))];
-    return commitViaStrategies(
-      input, styles, s => formatDate(expected, s), strategies,
-      () => dateMatchesControl(control, expected),
-      (s, st) => { cache.dateStyle = s; cache.dateStrategy = st; },
-    );
+    return commitViaStrategies(input, detectDateStyles(input, cache.dateStyle), s => formatDate(expected, s),
+      textStrategies(input, 'date', cache.dateStrategy), () => dateMatchesControl(control, expected),
+      (s, st) => { cache.dateStyle = s; cache.dateStrategy = st; });
   }
 
   async function commitTimeControl(control, expected, cache) {
     if (timeMatchesControl(control, expected)) return true;
     const spins = [...control.querySelectorAll('[role="spinbutton"]')];
     if (spins.length >= 2) {
-      const meridiemEl = spins.length >= 3 ? pickSpin(spins, '\\b(?:meridiem|am|pm)\\b', 2) : null;
+      const meridiemEl = spins.length >= 3 ? pickSpin(spins, '\\b(?:meridiem|meridiano|am|pm)\\b', 2) : null;
       const pairs = meridiemEl
-        ? [[pickSpin(spins, '\\b(?:hour|hora)\\b', 0), pad2(expected.hour % 12 || 12)],
-          [pickSpin(spins, '\\b(?:minute|minuto)\\b', 1), pad2(expected.minute)],
-          [meridiemEl, expected.hour >= 12 ? 'p' : 'a']]
-        : [[pickSpin(spins, '\\b(?:hour|hora)\\b', 0), pad2(expected.hour)],
-          [pickSpin(spins, '\\b(?:minute|minuto)\\b', 1), pad2(expected.minute)]];
-      return commitSpinbuttons(control, pairs, c => timeMatchesControl(c, expected));
+        ? [[pickSpin(spins, '\\b(?:hour|hora)s?\\b', 0), pad2(expected.hour % 12 || 12)],
+          [pickSpin(spins, '\\b(?:minute|minuto)s?\\b', 1), pad2(expected.minute)], [meridiemEl, expected.hour >= 12 ? 'p' : 'a']]
+        : [[pickSpin(spins, '\\b(?:hour|hora)s?\\b', 0), pad2(expected.hour)], [pickSpin(spins, '\\b(?:minute|minuto)s?\\b', 1), pad2(expected.minute)]];
+      const fullTimes = meridiemEl
+        ? [formatTime(expected, '12h-es'), formatTime(expected, '12h-upper'), formatTime(expected, '12h-lower'), expected.hhmm] : [expected.hhmm];
+      if (await commitSpinbuttons(control, pairs, c => timeMatchesControl(c, expected), fullTimes)) return true;
+      return commitTimeViaPopover(control, expected);
     }
     const input = control.querySelector('input:not([type="hidden"])');
     if (!input || input.disabled) return false;
     if (!input.readOnly) {
       if (!cache.timeStyle) { input.focus(); await nextFrame(); }
-      const styles = detectTimeStyles(input, cache.timeStyle);
-      const strategies = input.type === 'time'
-        ? ['nativeSet']
-        : [...new Set([cache.timeStrategy, 'execInsert', 'nativeSet', 'paste', 'digitType'].filter(Boolean))];
-      const ok = await commitViaStrategies(
-        input, styles, s => formatTime(expected, s), strategies,
-        () => timeMatchesControl(control, expected),
-        (s, st) => { cache.timeStyle = s; cache.timeStrategy = st; },
-      );
-      if (ok) return true;
+      if (await commitViaStrategies(input, detectTimeStyles(input, cache.timeStyle), s => formatTime(expected, s),
+        textStrategies(input, 'time', cache.timeStrategy), () => timeMatchesControl(control, expected),
+        (s, st) => { cache.timeStyle = s; cache.timeStrategy = st; })) return true;
     }
     return commitTimeViaPopover(control, expected);
   }
@@ -625,24 +637,20 @@
 
   function createBar(paper) {
     const presetBtn = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-primary',
-      'data-hhr-free-plan-action': 'preset', textContent: DEFAULT_PRESET.label,
-      title: `${DEFAULT_PRESET.days} días · ${DEFAULT_PRESET.times.join(', ')} · ${DEFAULT_PRESET.observation}`,
+      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-primary', 'data-hhr-free-plan-action': 'preset',
+      textContent: DEFAULT_PRESET.label, title: `${DEFAULT_PRESET.days} días · ${DEFAULT_PRESET.times.join(', ')} · ${DEFAULT_PRESET.observation}`,
     });
     const customToggle = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet',
-      'data-hhr-free-plan-action': 'toggle-custom', 'aria-expanded': 'false', textContent: 'Personalizar',
+      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet', 'data-hhr-free-plan-action': 'toggle-custom',
+      'aria-expanded': 'false', textContent: 'Personalizar',
     });
     const stopBtn = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet',
-      'data-hhr-free-plan-action': 'stop', textContent: 'Detener', hidden: true,
+      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet', 'data-hhr-free-plan-action': 'stop', textContent: 'Detener', hidden: true,
     });
     const row = el('div', { className: 'hhr-free-plan-row' },
       el('span', { className: 'hhr-free-plan-label', textContent: 'Rápido' }), presetBtn, customToggle, stopBtn);
-
     const daysInput = el('input', {
-      type: 'number', min: '1', max: String(MAX_DAYS), value: String(DEFAULT_PRESET.days),
-      className: 'hhr-free-plan-input', 'data-hhr-free-plan-input': 'days',
+      type: 'number', min: '1', max: String(MAX_DAYS), value: String(DEFAULT_PRESET.days), className: 'hhr-free-plan-input', 'data-hhr-free-plan-input': 'days',
     });
     const timesInput = el('input', {
       type: 'text', value: DEFAULT_PRESET.times.join(', '), placeholder: '10:00, 17:00, 01:00, 03:00',
@@ -654,11 +662,8 @@
     });
     const field = (caption, input, extra = '') => el('label', { className: extra ? `hhr-free-plan-field ${extra}` : 'hhr-free-plan-field' },
       el('span', { className: 'hhr-free-plan-field-label', textContent: caption }), input);
-
     const skipInput = el('input', { type: 'checkbox', checked: DEFAULT_PRESET.skipPast, 'data-hhr-free-plan-input': 'skip-past' });
-    const applyBtn = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-primary', 'data-hhr-free-plan-action': 'apply',
-    });
+    const applyBtn = el('button', { type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-primary', 'data-hhr-free-plan-action': 'apply' });
     const panel = el('div', { className: 'hhr-free-plan-panel', hidden: true },
       el('div', { className: 'hhr-free-plan-grid' },
         field('Días', daysInput, 'hhr-free-plan-field-days'),
@@ -701,8 +706,7 @@
       setStatus('Preparando filas…', 'neutral');
       try {
         const result = await fillFreePlanDialog(paper, {
-          ...config,
-          signal: controller,
+          ...config, signal: controller,
           onProgress: ({ phase, current, total }) => {
             if (!controller.aborted) setStatus(`${phase === 'rows' ? 'Agregando filas' : 'Completando horarios'} (${current}/${total})…`, 'neutral');
           },
@@ -711,19 +715,14 @@
         setStatus(summary.text, summary.tone);
       } catch (error) {
         setStatus(`No se pudo completar automáticamente (${error?.message || 'error inesperado'}).`, 'warn');
-      } finally {
-        activeRun = null;
-        setBusy(false);
-        updateApplyPreview();
-      }
+      } finally { activeRun = null; setBusy(false); updateApplyPreview(); }
     };
 
-    presetBtn.addEventListener('click', () => {
-      void runFill({
-        days: DEFAULT_PRESET.days, times: DEFAULT_PRESET.times,
-        observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
-      });
+    const defaultConfig = () => ({
+      days: DEFAULT_PRESET.days, times: DEFAULT_PRESET.times,
+      observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
     });
+    presetBtn.addEventListener('click', () => { void runFill(defaultConfig()); });
     customToggle.addEventListener('click', () => {
       const opening = panel.hidden;
       panel.hidden = !opening;
@@ -736,9 +735,7 @@
       if (!parsed.times.length || parsed.invalid.length) { updateApplyPreview(); return; }
       const settings = {
         days: Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(daysInput.value) || 1))),
-        timesText: timesInput.value.trim(),
-        observation: obsInput.value.trim(),
-        skipPast: skipInput.checked,
+        timesText: timesInput.value.trim(), observation: obsInput.value.trim(), skipPast: skipInput.checked,
       };
       saveCustomSettings(settings);
       void runFill({ days: settings.days, times: parsed.times, observation: settings.observation, skipPast: settings.skipPast });
@@ -755,7 +752,7 @@
       obsInput.value = saved.observation; skipInput.checked = saved.skipPast;
       updateApplyPreview();
     });
-    return { element: section, abort: () => { if (activeRun) activeRun.aborted = true; } };
+    return { element: section, runFill, abort: () => { if (activeRun) activeRun.aborted = true; } };
   }
   function syncDialog(paper) {
     if (!isFreePlanDialog(paper)) return false;
@@ -766,6 +763,16 @@
     if (content) content.before(bar.element);
     else (paper.querySelector(':scope > .MuiDialogTitle-root')?.after(bar.element) ?? paper.prepend(bar.element));
     mountedBars.set(paper, bar);
+    return true;
+  }
+  async function triggerPresetOnDialog(paper, config = null) {
+    if (!syncDialog(paper)) return false;
+    const bar = mountedBars.get(paper);
+    if (!bar?.runFill) return false;
+    await bar.runFill(config || {
+      days: DEFAULT_PRESET.days, times: DEFAULT_PRESET.times,
+      observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
+    });
     return true;
   }
   function clearAll(keepPapers = null) {
@@ -780,6 +787,7 @@
   globalThis.HhrFichaFreePlan = Object.freeze({
     STORAGE_KEY, BAR_ATTR, DEFAULT_PRESET,
     hospitalNow, parseDateValue, addDays, formatDate, parseTimeToken, parseTimesList, formatTime,
-    buildSchedule, isFreePlanDialog, inspectDialog, fillFreePlanDialog, syncDialog, clearAll,
+    buildSchedule, isFreePlanDialog, inspectDialog, commitPlainTextField, fillFreePlanDialog,
+    syncDialog, triggerPresetOnDialog, clearAll,
   });
 })();

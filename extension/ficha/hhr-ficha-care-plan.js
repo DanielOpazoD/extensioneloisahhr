@@ -152,11 +152,15 @@
     // de cuidados they open once a row is chosen, in a bar that also says how many are chosen and offers
     // «Cancelar» (read on the page 27-11-2026).
     const tools = [...card.children].find(el => el !== header && el !== content);
-    const all = tools ? [...tools.querySelectorAll('button')] : [];
+    const notRonda = el => !el.closest('[data-hhr-ronda-ui]');
+    const all = tools ? [...tools.querySelectorAll('button')].filter(notRonda) : [];
     const cancel = all.filter(button => button.matches('.MuiButton-text') && /^cancelar$/i.test(button.textContent.trim()));
-    const count = tools ? [...tools.querySelectorAll('h6,p')].filter(el => /^\d+ item\(s\) seleccionado\(s\)$/i.test(el.textContent.trim())) : [];
+    const count = tools ? [...tools.querySelectorAll('h6,p')].filter(
+      el => notRonda(el) && /^\d+ item\(s\) seleccionado\(s\)$/i.test(el.textContent.trim()),
+    ) : [];
     const buttons = all.filter(button => !cancel.includes(button));
-    const onlyButtons = buttons.length && all.length === tools.querySelectorAll(controls).length && cancel.length <= 1 && count.length <= 1 &&
+    const nativeControlCount = tools ? [...tools.querySelectorAll(controls)].filter(notRonda).length : 0;
+    const onlyButtons = buttons.length && all.length === nativeControlCount && cancel.length <= 1 && count.length <= 1 &&
       (cancel.length === count.length) && buttons.every(
         button => button.matches('.MuiIconButton-root') && button.querySelector('svg') && !button.textContent.trim(),
       );
@@ -183,8 +187,257 @@
       buttons:onlyButtons ? buttons : [], selection:onlyButtons && count.length ? {count:count[0], cancel:cancel[0]} : null, empty};
   }
 
+  const RONDA_ATTR = 'data-hhr-ronda-ui';
+  const RONDA_TEXT = 'RONDA DE ENFERMERÍA';
+  const RONDA_LABEL = 'Ronda enfermería';
+  const MORE_VERT_PATH_RE = /^M12 8c1\.1 0 2-\.9 2-2/;
+  const isCareScheduleCard = card => /^programacion de cuidados$/i.test(
+    plain(card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')?.textContent),
+  );
+  const isVisibleNode = el => Boolean(el && el.isConnected && !el.closest('.MuiModal-hidden,[hidden],[aria-hidden="true"]'));
+  const waitFrame = () => new Promise(resolve => (
+    typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(resolve, 0)) : setTimeout(resolve, 0)
+  ));
+  const waitUntil = async (fn, timeoutMs = 4000, signal = null) => {
+    const started = Date.now();
+    while (!signal?.aborted && Date.now() - started < timeoutMs) {
+      const value = fn();
+      if (value) return value;
+      await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    return null;
+  };
+  const findTargetCareRow = card => {
+    const rows = [...(card?.querySelectorAll('tbody tr') || [])];
+    const matchText = (row, re) => {
+      const check = row.querySelector('td:first-child input[type="checkbox"]');
+      const cell = row.cells[1];
+      if (!check || check.disabled || !cell) return false;
+      const struck = [...cell.querySelectorAll('p,span')].some(
+        el => /line-through/i.test(el.style?.textDecoration || getComputedStyle(el).textDecorationLine || ''),
+      );
+      return !struck && re.test(plain(cell.textContent));
+    };
+    return rows.find(row => matchText(row, /ronda\s+(?:de\s+)?enfermeria/)) || rows.find(row => matchText(row, /^otro(?:\b|$)/)) || null;
+  };
+  const nextPageButton = card => {
+    const head = card?.querySelector('[data-hhr-plan-indication="head"]') ||
+      card?.querySelector('thead th:nth-child(2)') || card?.querySelector('thead th:first-child');
+    if (!head) return null;
+    const byId = head.querySelector('button svg[data-testid="ChevronRightRoundedIcon"]')?.closest('button');
+    if (byId && !byId.disabled) return byId;
+    const pageLabel = [...head.querySelectorAll('p,span')].find(el => /^\d+\s*\/\s*\d+$/.test(el.textContent.trim()));
+    if (!pageLabel) return null;
+    const [, cur, total] = /^(\d+)\s*\/\s*(\d+)$/.exec(pageLabel.textContent.trim()) || [];
+    if (Number(cur) >= Number(total)) return null;
+    const btns = [...(pageLabel.parentElement?.querySelectorAll('button') || [])];
+    const last = btns.at(-1);
+    return last && !last.disabled ? last : null;
+  };
+  const findCareRowAcrossPages = async (card, signal) => {
+    const direct = findTargetCareRow(card);
+    if (direct) return direct;
+    for (let step = 0; step < 5 && !signal?.aborted; step += 1) {
+      const nextBtn = nextPageButton(card);
+      if (!nextBtn) break;
+      const beforeSig = [...card.querySelectorAll('tbody tr td:nth-child(2)')].map(td => td.textContent.trim()).join('|');
+      nextBtn.click();
+      await waitUntil(() => {
+        const nowSig = [...card.querySelectorAll('tbody tr td:nth-child(2)')].map(td => td.textContent.trim()).join('|');
+        return (nowSig && nowSig !== beforeSig) || Boolean(findTargetCareRow(card));
+      }, 2500, signal);
+      const found = findTargetCareRow(card);
+      if (found) return found;
+    }
+    return null;
+  };
+  const findAddCareDialog = () => [...document.querySelectorAll('.MuiDialog-paper, [role="dialog"], .MuiPaper-root')]
+    .filter(el => isVisibleNode(el) && !el.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal'))
+    .find(el => el.querySelector('form') && /\bagregar cuidados\b/.test(plain(el.textContent)) &&
+      (el.querySelector('[role="combobox"]') || el.querySelector('input[type="checkbox"]') || /\bgrupo de cuidados\b/.test(plain(el.textContent)))) || null;
+  const findOtroCheckbox = dialog => {
+    for (const input of dialog?.querySelectorAll('input[type="checkbox"]') || []) {
+      const label = input.closest('label') || input.parentElement?.nextElementSibling || input.closest('.MuiCheckbox-root')?.nextElementSibling;
+      if (label && /^otro$/.test(plain(label.textContent))) return input;
+    }
+    return null;
+  };
+  const findAddCareAction = () => {
+    const labelSel = [globalThis.HhrEloisaMap?.select?.summaryFormLabels, '.MuiSpeedDialAction-staticTooltipLabel'].filter(Boolean).join(',');
+    for (const label of document.querySelectorAll(labelSel)) {
+      if (!/^agregar cuidados$/.test(plain(label.textContent))) continue;
+      const host = (label.id?.endsWith('-label') && document.getElementById(label.id.slice(0, -'-label'.length))) ||
+        label.closest('.MuiSpeedDialAction-staticTooltip');
+      const btn = host?.querySelector('button:not(:disabled):not([aria-disabled="true"])');
+      if (btn) return btn;
+    }
+    for (const btn of document.querySelectorAll('#summarybuttonform-actions button, .MuiSpeedDial-actions button, button.MuiSpeedDialAction-fab')) {
+      if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') continue;
+      const labelled = btn.getAttribute('aria-labelledby');
+      const lblText = labelled ? labelled.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ') : '';
+      const text = plain(btn.getAttribute('aria-label') || btn.getAttribute('title') || lblText || btn.textContent || '');
+      if (/^agregar cuidados$/.test(text)) return btn;
+    }
+    return null;
+  };
+  async function ensureOtherCareAdded(card, setStatus, signal) {
+    setStatus('Agregando «Otro»…');
+    let dialog = findAddCareDialog();
+    if (!dialog) {
+      const fabSel = '#summarybuttonform button.MuiSpeedDial-fab, button.MuiSpeedDial-fab[aria-label="summary button form"], .MuiSpeedDial-fab';
+      const fab = document.querySelector(fabSel);
+      let action = findAddCareAction();
+      if (action) {
+        action.click();
+        dialog = await waitUntil(findAddCareDialog, 800, signal);
+      }
+      if (!dialog && fab) {
+        fab.click();
+        action = await waitUntil(() => {
+          const el = findAddCareAction();
+          return el && !el.closest('.MuiSpeedDial-actionsClosed') ? el : null;
+        }, 1200, signal) || findAddCareAction();
+        if (action) {
+          action.click();
+          dialog = await waitUntil(findAddCareDialog, 4000, signal);
+        }
+      }
+      if (!dialog && !action) throw new Error('No se encontró «Agregar cuidados».');
+      if (!dialog) throw new Error('No se abrió «Agregar cuidados».');
+    }
+    if (!findOtroCheckbox(dialog)) {
+      const combo = await waitUntil(() => {
+        const el = dialog.querySelector('[role="combobox"]');
+        return el && el.getAttribute('aria-disabled') !== 'true' ? el : null;
+      }, 3000, signal);
+      if (combo) {
+        combo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+        if (!document.querySelector('[role="listbox"]')) combo.click();
+        const allOpt = await waitUntil(() => [...document.querySelectorAll('[role="listbox"] [role="option"]')]
+          .find(opt => /^todos(?: los cuidados)?$/.test(plain(opt.textContent))), 4000, signal);
+        if (allOpt) allOpt.click();
+        await waitUntil(() => Boolean(findOtroCheckbox(dialog) || dialog.querySelector('input[type="checkbox"]')), 3500, signal);
+      }
+    }
+    const searchField = [...dialog.querySelectorAll('.MuiFormControl-root')]
+      .find(ctrl => /\bbuscar cuidado\b/.test(plain(ctrl.querySelector('label')?.textContent)))
+      ?.querySelector('input:not([type="hidden"])');
+    if (searchField && globalThis.HhrFichaFreePlan?.commitPlainTextField) {
+      await globalThis.HhrFichaFreePlan.commitPlainTextField(searchField, 'Otro');
+    }
+    const otroBox = await waitUntil(() => findOtroCheckbox(dialog), 2000, signal);
+    if (!otroBox) throw new Error('No se encontró la opción «Otro».');
+    if (!otroBox.checked) otroBox.click();
+    const otherField = await waitUntil(() => {
+      for (const ctrl of dialog.querySelectorAll('.MuiFormControl-root')) {
+        if (/^otro$/.test(plain(ctrl.querySelector('label')?.textContent))) {
+          return ctrl.querySelector('textarea:not([aria-hidden="true"]), input:not([type="hidden"])');
+        }
+      }
+      return null;
+    }, 2000, signal);
+    if (!otherField) throw new Error('No apareció el campo de descripción «Otro».');
+    await globalThis.HhrFichaFreePlan?.commitPlainTextField?.(otherField, RONDA_TEXT);
+    const submitBtn = await waitUntil(() => {
+      const form = dialog.querySelector('form') || dialog;
+      const btn = form.querySelector('button[type="submit"]') ||
+        [...form.querySelectorAll('button')].find(b => /^(?:guardar|agregar|listo)$/.test(plain(b.textContent)));
+      return btn && !btn.disabled ? btn : null;
+    }, 2000, signal);
+    if (!submitBtn) throw new Error('El botón para guardar «Otro» no se habilitó.');
+    submitBtn.click();
+    await waitUntil(() => !isVisibleNode(dialog), 6000, signal);
+    await waitFrame();
+    const row = await waitUntil(() => findTargetCareRow(card), 700, signal) ||
+      await findCareRowAcrossPages(card, signal) ||
+      await waitUntil(() => findTargetCareRow(card), 2000, signal);
+    if (!row) throw new Error('No apareció la fila «Otro» en Programación de cuidados.');
+    return row;
+  }
+  async function openFreePlanFromCardTools(card, setStatus, signal) {
+    setStatus('Abriendo Planificación libre…');
+    const moreBtn = await waitUntil(() => {
+      const tools = card.querySelector('[data-hhr-plan="tools"]');
+      if (!tools) return null;
+      const btns = [...tools.querySelectorAll('button.MuiIconButton-root')].filter(b => !b.closest(`[${RONDA_ATTR}]`));
+      return btns.find(b => b.querySelector('svg[data-testid^="MoreVert"]') ||
+        MORE_VERT_PATH_RE.test(b.querySelector('svg path')?.getAttribute('d') || '')) || btns.at(-1) || null;
+    }, 2500, signal);
+    if (!moreBtn) throw new Error('No se encontró el menú de opciones de planificación.');
+    moreBtn.click();
+    const freeItem = await waitUntil(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')]
+      .find(item => isVisibleNode(item) && /^planificacion libre$/.test(plain(item.textContent))), 2500, signal);
+    if (!freeItem) throw new Error('No se encontró «Planificación libre» en el menú.');
+    freeItem.click();
+    const paper = await waitUntil(() => [...document.querySelectorAll('.MuiDialog-paper')]
+      .find(el => globalThis.HhrFichaFreePlan?.isFreePlanDialog?.(el)), 3500, signal);
+    if (!paper) throw new Error('No se abrió «Planificación libre».');
+    setStatus('Cargando horarios…');
+    await globalThis.HhrFichaFreePlan.triggerPresetOnDialog(paper);
+  }
+  const rondaIconSvg = () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/>' +
+      '<path d="M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>';
+    return svg;
+  };
+
   const create = () => {
     const marks = new Map(), hints = new Set();
+    let rondaRun = null;
+    const clearRondaButtons = keep => {
+      for (const node of document.querySelectorAll(`[${RONDA_ATTR}]`)) {
+        if (keep && keep.has(node)) continue;
+        node.remove();
+      }
+    };
+    const makeRondaButton = (card, place) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hhr-ronda-btn';
+      btn.setAttribute(RONDA_ATTR, place);
+      btn.title = place === 'toolbar'
+        ? 'Abrir Planificación libre y cargar Ronda de enfermería (10 d · 10:00, 17:00, 01:00, 03:00)'
+        : 'Agregar «Otro · RONDA DE ENFERMERÍA» y cargar 10 días (10:00, 17:00, 01:00, 03:00)';
+      const label = document.createElement('span');
+      label.textContent = RONDA_LABEL;
+      btn.append(rondaIconSvg(), label);
+      btn.addEventListener('click', async event => {
+        event.stopPropagation();
+        if (rondaRun) return;
+        const signal = { aborted: false };
+        rondaRun = signal;
+        btn.disabled = true;
+        const setStatus = text => { label.textContent = text; };
+        try {
+          const alreadySelected = Boolean(card.querySelector('[data-hhr-plan-selection]'));
+          if (!alreadySelected) {
+            let row = await findCareRowAcrossPages(card, signal);
+            if (!row) row = await ensureOtherCareAdded(card, setStatus, signal);
+            if (!signal.aborted && row) {
+              const cancelBtn = card.querySelector('[data-hhr-plan-cancel]');
+              const box = row.querySelector('td:first-child input[type="checkbox"]');
+              const checkedCount = card.querySelectorAll('tbody tr td:first-child input[type="checkbox"]:checked').length;
+              if (cancelBtn && (!box?.checked || checkedCount > 1)) { cancelBtn.click(); await waitFrame(); }
+              if (box && !box.checked) box.click();
+              await waitUntil(() => Boolean(card.querySelector('[data-hhr-plan-selection]')), 2500, signal);
+            }
+          }
+          if (!signal.aborted) await openFreePlanFromCardTools(card, setStatus, signal);
+        } catch (err) {
+          btn.title = err?.message || 'No se pudo preparar la ronda automáticamente.';
+          label.textContent = 'Revisar ronda';
+          setTimeout(() => { if (label.isConnected) label.textContent = RONDA_LABEL; }, 3500);
+        } finally {
+          if (rondaRun === signal) rondaRun = null;
+          btn.disabled = false;
+          if (label.textContent !== 'Revisar ronda') label.textContent = RONDA_LABEL;
+        }
+      });
+      return btn;
+    };
     const set = (next, element, name, value = '') => {
       if (element.getAttribute(name) !== value) element.setAttribute(name, value);
       next.set(element, (next.get(element) || new Set()).add(name));
@@ -244,10 +497,20 @@
         if (label.title !== words) label.title = words;
         named.add(label);
       };
+      const activeRondaNodes = new Set();
       for (const [card, plan] of found) {
         set(next, card, attribute, 'card');
-        for (const label of card.querySelectorAll(':scope > .MuiCardHeader-root > .MuiCardHeader-action label')) {
+        const headerAction = card.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-action');
+        for (const label of headerAction?.querySelectorAll('label') || []) {
           if (label.querySelector('input[type="checkbox"]')) filterOf(label);
+        }
+        const careEditable = isCareScheduleCard(card) && plan.select;
+        const toolsVisible = Boolean(plan.tools && !plan.tools.querySelector('.MuiCollapse-hidden'));
+        if (careEditable && headerAction && !toolsVisible) {
+          set(next, headerAction, attribute + '-care-actions');
+          let headerBtn = headerAction.querySelector(`:scope > [${RONDA_ATTR}="card"]`);
+          if (!headerBtn) { headerBtn = makeRondaButton(card, 'card'); headerAction.prepend(headerBtn); }
+          activeRondaNodes.add(headerBtn);
         }
         if (plan.empty) set(next, plan.table, attribute + '-empty');
         if (plan.indicationHead) set(next, plan.indicationHead, attribute + '-indication', 'head');
@@ -311,6 +574,20 @@
         if (plan.tools) {
           set(next, card, attribute + '-has-tools');
           set(next, plan.tools, attribute, 'tools');
+        }
+        if (careEditable && toolsVisible) {
+          const planningRow = plan.buttons[0]?.parentElement;
+          if (planningRow) {
+            let barBtn = planningRow.querySelector(`:scope > [${RONDA_ATTR}="toolbar"]`);
+            const moreTarget = plan.buttons.find(b => b.querySelector('svg[data-testid^="MoreVert"]') ||
+              MORE_VERT_PATH_RE.test(b.querySelector('svg path')?.getAttribute('d') || ''));
+            if (!barBtn) {
+              barBtn = makeRondaButton(card, 'toolbar');
+              if (moreTarget) moreTarget.before(barBtn);
+              else planningRow.append(barBtn);
+            }
+            activeRondaNodes.add(barBtn);
+          }
         }
         if (plan.selection) {
           set(next, plan.tools, attribute + '-selection');
@@ -414,6 +691,8 @@
         }
       }
       globalThis.HhrFichaFreePlan?.clearAll(activeFreePlanPapers);
+      if (!found.length && rondaRun) rondaRun.aborted = true;
+      clearRondaButtons(activeRondaNodes);
       for (const card of sizedBefore) if (!sized.has(card)) card.style.removeProperty('--hhr-plan-hours');
       for (const day of sizedDaysBefore) if (!sizedDays.has(day)) day.style.removeProperty('--hhr-plan-day-hours');
       sizedBefore = sized;

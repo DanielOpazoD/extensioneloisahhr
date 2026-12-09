@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.433
+
+- **Lista de trabajo MUI 9 («Paciente», chip «Nuevo» y alineación RUN/Pasaporte) + «Ronda enfermería» en 1 clic con carga confiable de fechas/horas en `@mui/x-date-pickers` v9** (`listas/hhr-worklist-print-column.js`, `listas/hhr-native-worklist-presentation.js`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-139`):
+  - **Columna «Paciente» más amplia, chip «Nuevo» independiente y RUN/Pasaporte alineados**: reconoce los nombres en negrita movidos a `sx: { fontWeight: 'bold' | '700' }` en MUI 9 (limpiando espacios sueltos junto al chip «Nuevo»), amplía la columna «Paciente» en escritorio (`clamp(16.5rem, 22vw, 22rem)` sin partir palabras por la mitad), fija el tamaño compacto e independiente de la etiqueta «Nuevo» (`18 px`, `align-self: center; flex: none`) y alinea tanto RUN como Pasaporte / Número de Identificación con el inicio del nombre del paciente.
+  - **Fechas y horas correctas en «Planificación libre» (`@mui/x-date-pickers` v9)**: activa cada `spinbutton` con `mousedown` + `focus` y usa pegado atómico (`paste` de fecha/hora completa o por sección) y respaldo de un solo evento sin doble tipeo, corrigiendo el llenado inválido (`09/02/0006` y `hh:00`), acotando la fecha inicial a hoy y conservando el respaldo por selector emergente de reloj.
+  - **Botón de 1 clic «Ronda enfermería» en «Programación de cuidados»**: aparece en el encabezado de la tarjeta (sin selección) o justo al lado de «Planificación estándar» (con fila seleccionada) sin duplicarse; agrega automáticamente «Otro · RONDA DE ENFERMERÍA» si aún no existe, selecciona la fila (incluyendo tablas paginadas), abre `⋮ → Planificación libre` y precarga los 10 días (`10:00`, `17:00`, `01:00`, `03:00`) dejando listo el formulario para que el profesional solo revise y pulse **«Listo»**. Revierte íntegro en **«Eloísa original»**.
+  - **Comprobaciones**: nuevas pruebas en `worklistMui9PatientAndRondaOneClick.test.js`, verificación directa en Chromium sobre pickers `@mui/x-date-pickers` v9 (`38/38` horarios válidos sin errores) y batería completa de checks, Vitest y Playwright (`capture-medical-worklist`, `capture-care-plan`, `capture-real-structure`).
+
 ## 0.48.432
 
 - **Barra superior compacta de una sola fila en Balance hídrico** (`ficha/hhr-ficha-themes.css`, `DEC-138`):

@@ -95,16 +95,15 @@
           > .MuiChip-root { display:inline-flex; vertical-align:middle; margin-inline:0 4px !important; }
         }
       }
-      /* The medical list reads like the care list: the patient takes the room of a whole name, which
-         breaks between words and never inside one, with «Nuevo» after it. Eloísa left that column the
-         width of a few letters. A small screen keeps the native widths and its sideways scroll. */
+      /* Both lists give the patient column room for a full name plus its independent «Nuevo» badge,
+         breaking between words and never mid-word. Small screens keep native widths and sideways scroll. */
       @media (min-width:900px) {
-        [data-hhr-worklist-layout="medical"] table[${marked}] td[data-hhr-patient-cell~="plain"] {
-          width:clamp(15rem,20vw,19rem); min-width:15rem; max-width:none;
+        table[${marked}] td[data-hhr-patient-cell~="plain"] {
+          width:clamp(16.5rem,22vw,22rem); min-width:16.5rem; max-width:none;
         }
       }
-      [data-hhr-worklist-layout="medical"] table[${marked}] td:nth-child(2) [data-hhr-patient-name-row=""] > :nth-child(2) {
-        overflow-wrap:break-word; word-break:normal;
+      table[${marked}] td[data-hhr-patient-cell] [data-hhr-patient-name-row=""] > :nth-child(2) {
+        min-width:0; overflow-wrap:break-word; word-break:normal;
       }
       td[data-hhr-worklist-doctor] { width:136px; max-width:136px; }
       td[data-hhr-worklist-doctor] :is(.MuiFormControl-root,select) { box-sizing:border-box; width:100%; min-width:0; max-width:136px; }
@@ -150,10 +149,11 @@
         box-sizing:border-box; border:1px solid transparent; padding:0;
         background:var(--hhr-ficha-complete-band,#e8f3ee); color:var(--hhr-ficha-complete-ink,#225a45);
         border-radius:var(--hhr-ficha-radius-small,4px); min-block-size:var(--hhr-ficha-tag-height,18px);
-        block-size:auto; inline-size:fit-content; flex:none;
+        block-size:var(--hhr-ficha-tag-height,18px); inline-size:fit-content; flex:none; white-space:nowrap;
         font:var(--hhr-ficha-weight-strong,600) var(--hhr-ficha-text-tag,.6875rem)/1.2 var(--hhr-ficha-sans,system-ui);
         .MuiChip-label { padding:0 var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
       }
+      [data-hhr-patient-name-row] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) { align-self:center; }
       table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
       table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
@@ -169,7 +169,7 @@
       .hhr-patient-sex-icon {
         display:grid; place-items:center; flex:0 0 var(--hhr-patient-icon-width);
       }
-      td[data-hhr-patient-cell] > button[data-hhr-copy-run],
+      td[data-hhr-patient-cell] button[data-hhr-copy-run],
       td[data-hhr-patient-cell] [data-hhr-patient-identifier],
       td[data-hhr-patient-cell] [data-hhr-discharge-chip]:not([data-hhr-patient-name-row] *) {
         margin-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
