@@ -203,10 +203,11 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px; }
       :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset); }
     }
-    /* Balance Hídrico filter row and minimalist populated table (DEC-071). */
+    /* Balance Hídrico compact header/filter bar and minimalist populated table (DEC-071, DEC-138). */
+    #inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] { container-type:inline-size; }
     #inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] > .MuiCard-root {
-      &:not([data-hhr-balance-card="empty"]) { padding-block:6px 0; overflow:hidden; }
-      > .MuiCardHeader-root { min-height:0; padding-block:3px; }
+      &:not([data-hhr-balance-card="empty"]) { padding-block:4px 0; overflow:hidden; }
+      > .MuiCardHeader-root { min-height:0; padding-block:2px; }
       > .MuiCardHeader-root > .MuiCardHeader-action { margin:0; align-self:center; }
       > .MuiCardHeader-root .MuiFormControlLabel-root { margin-block:0; }
       > .MuiCardHeader-root .MuiSwitch-root { zoom:.75; }
@@ -217,11 +218,39 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:6px;
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
       }
-      > .MuiCardContent-root { padding-block:10px 8px; }
+      > .MuiCardContent-root { padding-block:6px; }
+      > .MuiCardContent-root > .MuiStack-root {
+        gap:4px 5px; flex-wrap:wrap; align-items:center;
+        > .MuiBox-root { flex:0 1 auto; inline-size:auto; block-size:auto; min-inline-size:0; margin:0; padding:0; display:flex; align-items:center; }
+        .MuiFormControl-root { inline-size:11rem; min-inline-size:0; margin:0; }
+        .MuiPickersTextField-root { inline-size:auto; }
+        > .MuiBox-root:first-child .MuiFormControl-root:not(.MuiPickersTextField-root) { inline-size:7.75rem; }
+        > .MuiBox-root:nth-child(2) .MuiFormControl-root:not(.MuiPickersTextField-root) { inline-size:10.75rem; }
+        .MuiSelect-select { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+        .MuiButton-root { margin:0; align-self:center; }
+      }
       > .MuiCardContent-root[data-hhr-round-bleed="table"] {
-        padding-block:6px 0;
-        > .MuiStack-root[data-hhr-round-inset] { margin-block:0 8px; gap:6px 8px; flex-wrap:wrap; align-items:center; }
+        padding-block:2px 0;
+        > .MuiStack-root[data-hhr-round-inset] { margin-block:0 5px; }
         .MuiPaper-root, .MuiTableContainer-root { border-radius:0; box-shadow:none; background:transparent; }
+      }
+      @container (min-width:70rem) {
+        &:not([data-hhr-balance-card="empty"]) {
+          display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; column-gap:10px; padding-block:0;
+          > .MuiCardHeader-root, > .MuiCardContent-root[data-hhr-round-bleed="table"] { display:contents; }
+          > .MuiCardHeader-root > .MuiCardHeader-content {
+            grid-column:1; grid-row:1; padding:10px 0 6px var(--hhr-round-inset); white-space:nowrap;
+            > .MuiCardHeader-subheader:empty { display:none; }
+          }
+          > .MuiCardHeader-root > .MuiCardHeader-action {
+            grid-column:3; grid-row:1; justify-self:end; padding:8px var(--hhr-round-inset) 4px 0; white-space:nowrap;
+          }
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > .MuiStack-root[data-hhr-round-inset] {
+            grid-column:2; grid-row:1; margin:0; padding:10px 0 6px; min-inline-size:0;
+          }
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > :not(.MuiStack-root[data-hhr-round-inset]),
+          > .MuiCardContent-root:not([data-hhr-round-bleed="table"]) { grid-column:1 / -1; min-inline-size:0; }
+        }
       }
       .MuiInputLabel-root { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
       :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
@@ -244,6 +273,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       }
       .MuiPickersInputBase-sectionsContainer {
         display:flex; align-items:center; width:auto; padding:0; line-height:1.35; font-variant-numeric:tabular-nums;
+        .MuiPickersInputBase-sectionAfter { white-space:pre; }
       }
       .MuiButton-root {
         block-size:var(--hhr-ficha-control); padding:0 10px; box-shadow:none;
@@ -521,7 +551,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       order:2; flex:0 1 auto; flex-flow:row wrap; align-items:center; gap:6px 8px; margin:0; min-inline-size:0;
       > .MuiBox-root { flex:0 1 auto; inline-size:auto; block-size:auto; min-inline-size:0; }
       .MuiFormControl-root { inline-size:11rem; min-inline-size:0; }
-      .MuiFormControl-root[data-hhr-balance-select] { inline-size:9.5rem; }
+      .MuiPickersTextField-root { inline-size:auto; }
+      .MuiFormControl-root[data-hhr-balance-select] { inline-size:9.25rem; }
       .MuiSelect-select { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
     }
     > .MuiCardContent-root > [data-hhr-balance] {

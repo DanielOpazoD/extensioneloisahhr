@@ -388,3 +388,13 @@ describe('DEC-137 — Selectores de fecha @mui/x-date-pickers v9 en Balance híd
     expect(themes.includes('.MuiPickersInputBase-root')).toBe(true);
   });
 });
+
+describe('DEC-138 — Barra superior compacta de una sola fila en Balance hídrico', () => {
+  it('define container query de barra única, quita huecos de wrappers y preserva espacio fecha-hora en Pickers v9', () => {
+    const themes = readFileSync(extPath('ficha/hhr-ficha-themes.css'), 'utf8');
+    expect(themes.includes('#inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] { container-type:inline-size; }')).toBe(true);
+    expect(themes.includes('@container (min-width:70rem)')).toBe(true);
+    expect(themes.includes('grid-template-columns:auto minmax(0,1fr) auto;')).toBe(true);
+    expect(themes.includes('.MuiPickersInputBase-sectionAfter { white-space:pre; }')).toBe(true);
+  });
+});
