@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.432
+
+- **Barra superior compacta de una sola fila en Balance hídrico** (`ficha/hhr-ficha-themes.css`, `DEC-138`):
+  - **Una sola barra de ~45 px en escritorio (`>= 70 rem` de ancho de tarjeta)**: reúne en una única franja el título **Balance hídrico**, los filtros («Tipo de Registro», «Item», fechas y «Filtrar») y el bloque derecho (**Balance Hídrico Indicado** + imprimir), recortando a menos de la mitad la altura previa de ~92 px.
+  - **Sin huecos muertos ni desalineación**: retira anchos fijos y márgenes residuales de los wrappers `.MuiBox-root` entre los selectores de fecha y «Filtrar», conserva el espacio fecha-hora (`white-space:pre` en `.MuiPickersInputBase-sectionAfter`) y mantiene un repliegue limpio de dos filas ceñidas (~72 px) en pantallas más angostas.
+  - **Comprobaciones**: prueba en `eloisaMui9PolishAndVitalsRescue.test.js`, inspección visual directa en Chromium a 1440 / 1280 / 1100 px (45 px en escritorio sin recortes y 72 px en repliegue angosto) y batería completa de checks, Vitest y Playwright.
+
 ## 0.48.431
 
 - **Selectores de fecha/hora `@mui/x-date-pickers` v9 unificados en Balance hídrico y vistas de ficha** (`ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-views.css`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-discharge.css`, `ficha/hhr-ficha-reading-labels.js`, `DEC-137`):
