@@ -161,7 +161,7 @@
     .MuiCardHeader-action { display:inline-flex; align-items:center; gap:2px; margin:0; }
     .hhr-evo-entry { border-color:transparent; margin-inline-start:4px; }
     .hhr-evo-entry:hover, .hhr-evo-entry:focus-visible { background:var(--hhr-ficha-action-hover); }
-    :is(.MuiCardHeader-action, .MuiCardHeader-action > .MuiStack-root, .hhr-checklist-launcher,
+    :is(.MuiCardHeader-action, .MuiCardHeader-action > .MuiStack-root,
         .MuiCardContent-root > .MuiStack-root > :last-child > .MuiStack-root) > button:not(.hhr-evo-entry) {
       display:inline-grid; place-items:center; width:var(--hhr-ficha-control); height:var(--hhr-ficha-control); min-width:var(--hhr-ficha-control);
       box-sizing:border-box; padding:0; margin:0; border-radius:var(--hhr-ficha-button-radius);
@@ -170,8 +170,8 @@
       &:enabled:not([aria-pressed="true"]) { background:transparent; }
       &:enabled:hover { background:var(--hhr-ficha-action-hover); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-      /* Recognized actions and the guideline menu share one icon size and stroke. */
-      &:is([data-hhr-evo-action],.hhr-checklist-trigger) {
+      /* Recognized actions share one icon size and stroke. */
+      &[data-hhr-evo-action] {
         display:inline-flex; align-items:center; justify-content:center; gap:0;
         border:1px solid transparent; color:var(--hhr-ficha-action); font-size:0; white-space:nowrap;
         > :not(.MuiTouchRipple-root) { display:none; }
@@ -183,11 +183,9 @@
         @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
       }
     }
-    .hhr-checklist-launcher { margin:0; }
     [data-hhr-evo-action="more"] { --hhr-evo-icon:var(--hhr-icon-more); }
     [data-hhr-evo-action="amend"], [data-hhr-evo-action="edit"], [data-hhr-evo-action="write"] { --hhr-evo-icon:var(--hhr-icon-edit); }
     [data-hhr-evo-action="amended"] { --hhr-evo-icon:var(--hhr-icon-amend); }
-    .hhr-checklist-trigger { --hhr-evo-icon:var(--hhr-icon-guide); }
   }
 }
 

@@ -106,21 +106,6 @@
     return null;
   };
 
-  function resolveTriggerHost(nativeDialog) {
-    if (nativeDialog && visible(nativeDialog)) {
-      const titleBar = nativeDialog.querySelector('.MuiDialogTitle-root');
-      return titleBar && visible(titleBar) ? titleBar : nativeDialog;
-    }
-    const section = evolutionSection();
-    if (!section) return null;
-    const card = cardInside(section);
-    const actionRow = findActionRow(card);
-    if (actionRow) return actionRow;
-    const content = card.querySelector('.MuiCardContent-root');
-    if (content && visible(content)) return content;
-    return card;
-  }
-
   const iframeEditors = scope =>
     Array.from(scope.querySelectorAll('iframe')).flatMap(frame => {
       try {
@@ -135,6 +120,23 @@
     ...Array.from(scope.querySelectorAll(selector)).filter(el => visible(el) && !isShadowTextarea(el)),
     ...iframeEditors(scope),
   ];
+
+  // Mount the checklist trigger only inside an active editor (native dialog or inline editable field), never on the
+  // read-only Evolución summary card (owner, 09-12-2026, DEC-133).
+  function resolveTriggerHost(nativeDialog) {
+    if (nativeDialog && visible(nativeDialog)) {
+      const titleBar = nativeDialog.querySelector('.MuiDialogTitle-root');
+      return titleBar && visible(titleBar) ? titleBar : nativeDialog;
+    }
+    const section = evolutionSection();
+    if (!section || !editableCandidates(section).length) return null;
+    const card = cardInside(section);
+    const actionRow = findActionRow(card);
+    if (actionRow) return actionRow;
+    const content = card.querySelector('.MuiCardContent-root');
+    if (content && visible(content)) return content;
+    return card;
+  }
 
   const hasEvolutionHint = el =>
     /\b(?:evolucion|observacion|nota)\b/.test(

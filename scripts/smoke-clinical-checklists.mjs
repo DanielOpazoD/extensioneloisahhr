@@ -11,7 +11,7 @@ async function mockNewEvolutionMenu(native) {
   await native.evaluate(dialog => {
     dialog.close();
     const card = document.getElementById('observationEntrySection');
-    [...card.querySelectorAll('button')].find(button => button.textContent === 'Nueva evolución').remove();
+    [...card.querySelectorAll('button')].find(button => button.textContent === 'Nueva evolución')?.remove();
     const amendment = document.createElement('button');
     amendment.type = 'button';
     amendment.innerHTML = '<svg data-testid="EditNoteRoundedIcon" aria-label="Enmendar"></svg>';
@@ -360,7 +360,10 @@ export async function verifyClinicalChecklists(context, original, worker) {
     assert.equal(await ficha.getByText('Pauta insertada · guardar en Eloísa', { exact: true }).count(), 0);
     await ficha.getByRole('menuitem', { name: 'Pautas' }).press('Escape');
     await ficha.locator('#observationEntrySection textarea').evaluate(el => el.remove());
-    await openChecklistAction(ficha);
+    await actionsButton(ficha).waitFor({ state: 'detached' });
+    assert.equal(await actionsButton(ficha).count(), 0, 'La tarjeta Evolución en lectura no monta el disparador de pautas (DEC-133)');
+    await native.evaluate(dialog => dialog.showModal());
+    await openChecklistAction(native);
     try {
       await modal.getByLabel('Observación').fill('Seguimiento diferido de prueba', { timeout: 12000 });
     } catch (error) {
@@ -374,12 +377,8 @@ export async function verifyClinicalChecklists(context, original, worker) {
       const dialog = document.getElementById('test-evolution-dialog');
       const note = document.createElement('textarea');
       dialog.append(note);
-      const create = document.createElement('button');
-      create.textContent = 'Nueva evolución';
-      create.onclick = () => dialog.showModal();
-      document.getElementById('observationEntrySection').append(create);
     });
-    await openChecklistAction(ficha, 'Insertar pauta guardada');
+    await openChecklistAction(native, 'Insertar pauta guardada');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
     assert.match(await native.locator('textarea').inputValue(), /Seguimiento diferido de prueba\nCódigo de verificación: PT-/);
     assert.equal(await native.evaluate(dialog => dialog.open), true);
@@ -434,7 +433,16 @@ export async function verifyClinicalChecklists(context, original, worker) {
 
     await worker.evaluate(() => { delete globalThis.__checklistDocument; });
     await mockNewEvolutionMenu(native);
-    await openChecklistAction(ficha.locator('#observationEntrySection'), 'Caídas en adultos');
+    await actionsButton(ficha).waitFor({ state: 'detached' });
+    assert.equal(await actionsButton(ficha).count(), 0, 'La tarjeta con ⋮ tampoco muestra el botón de pautas en lectura (DEC-133)');
+    await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/661734' });
+      const [{ result }] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => globalThis.HhrChecklistDialog.openInstrument('hhr-caidas-adulto', '661734'),
+      });
+      if (result) throw new Error(result);
+    });
     await ficha.bringToFront(); mark('caídas en adultos');
     await modal.getByRole('heading', { name: 'Caídas en adultos', exact: true }).waitFor();
     await assessmentDate();
