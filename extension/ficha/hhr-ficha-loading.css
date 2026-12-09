@@ -7,7 +7,7 @@
 @media screen {
   /* Before scripts run, placeholder cards still open at the ficha page margin (DEC-086). */
   html[data-hhr-ficha-theme="compact"] main:not([data-hhr-ficha-framed]):has(
-    .MuiGrid-container > .MuiGrid-item .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child
+    .MuiGrid-container > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child
   ) {
     padding-inline:max(var(--hhr-ficha-page-margin), calc((100% - var(--hhr-ficha-page-max)) / 2));
   }
@@ -80,14 +80,18 @@
      icon that prints the orders. Until the round is recognized, and the row has its byline, none is
      drawn where Eloísa puts it, from where it would be seen to jump or to vanish. The wait ends by
      itself: if what it waits for never comes, each is drawn where Eloísa put it, with its controls. */
-  html[data-hhr-ficha-theme="compact"] main .MuiGrid-container > .MuiGrid-item:first-child:has(> .MuiStack-root > form):is(
+  html[data-hhr-ficha-theme="compact"] main .MuiGrid-container
+    > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):first-child:has(> .MuiStack-root > form):is(
       :has(> .MuiSkeleton-root),
-      .MuiGrid-container:not([data-hhr-round]) > :has(~ .MuiGrid-item .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child)),
-  html[data-hhr-ficha-theme="compact"] main .MuiGrid-item:has(> .MuiGrid-container:only-child):has(
-      + .MuiGrid-container:not([data-hhr-round]) > .MuiGrid-item .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child),
+      .MuiGrid-container:not([data-hhr-round]) > :has(
+        ~ :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child)),
+  html[data-hhr-ficha-theme="compact"] main :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> .MuiGrid-container:only-child):has(
+      + .MuiGrid-container:not([data-hhr-round]) > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container))
+        .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child),
   /* The icon that prints the orders rides beside the title of Fármacos. Alone on its line, it waits for that card. */
-  html[data-hhr-ficha-theme="compact"] main .MuiGrid-container > .MuiGrid-item:has(> button.MuiIconButton-root:only-child):has(
-      + .MuiGrid-item > .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child) {
+  html[data-hhr-ficha-theme="compact"] main .MuiGrid-container
+    > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> button.MuiIconButton-root:only-child):has(
+      + :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) > .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child) {
     animation:hhr-ficha-arrival 1.2s step-end;
   }
 }

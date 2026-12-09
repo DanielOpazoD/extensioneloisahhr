@@ -7,9 +7,10 @@
   const EMPTY_CARD = ':scope > section > [data-hhr-reading="status-card"]:only-child, :scope > [data-hhr-reading="status-card"]:only-child, ' +
     ':scope > [data-hhr-round="bridge"] > [data-hhr-reading="status-card"]:only-child, ' +
     ':scope > [data-hhr-round="bridge"] > section > [data-hhr-reading="status-card"]:only-child';
+  const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
   const wrappedEmpty = item => {
     const wrapper = item.children.length === 1 ? item.firstElementChild : null;
-    if (!wrapper?.matches('.MuiGrid-item') || wrapper.children.length !== 1) return null;
+    if (!wrapper?.matches(GRID_ITEM) || wrapper.children.length !== 1) return null;
     const inner = wrapper.firstElementChild, card = inner.matches('section') && inner.children.length === 1 ? inner.firstElementChild : inner;
     return card.matches('[data-hhr-reading="status-card"]') ? wrapper : null;
   };
@@ -94,7 +95,8 @@
     const item = branch.at(-1), bridges = [];
     for (let el = item.parentElement; el !== frame; el = el.parentElement) {
       if (!isLayout(el) || hasOwnText(el) || (el.children.length > 1 &&
-          ![...el.children].every(child => child === hidden || child.matches('.MuiGrid-item,.MuiGrid-container,section.MuiBox-root')))) return null;
+          ![...el.children].every(child =>
+            child === hidden || child.matches('.MuiGrid-item,.MuiGrid-container,.MuiGrid-root,section.MuiBox-root')))) return null;
       bridges.push(el);
     }
     return {item, branch, bridges};
@@ -169,7 +171,7 @@
     const items = flow(frame);
     const at = items.findIndex(item => {
       const button = item.children.length === 1 && item.firstElementChild;
-      return button && item.matches('.MuiGrid-item') && !marks.has(item) && button.matches('button.MuiIconButton-root:enabled') &&
+      return button && item.matches(GRID_ITEM) && !marks.has(item) && button.matches('button.MuiIconButton-root:enabled') &&
         !hasOwnText(item) && item.querySelectorAll(controls).length === 1 &&
         button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label').trim().toLowerCase() === 'imprimir indicaciones';
     });
@@ -204,12 +206,13 @@
     const note = surface(main, '#observationEntrySection') || surface(main, '#evolution.MuiPaper-root') || stand(main, 'evolucion', 'valoracion');
     let hidden = date && branchOf(date, main).at(-1);
     // The discharge card shares the column of the note. Until it loads its place is an empty item.
-    const vacant = !hidden && note?.closest('.MuiGrid-item')?.previousElementSibling;
-    if (vacant && vacant.matches('.MuiGrid-item') && !vacant.childElementCount && !vacant.textContent.trim()) hidden = vacant;
+    const vacant = !hidden && note?.closest(GRID_ITEM)?.previousElementSibling;
+    if (vacant && vacant.matches(GRID_ITEM) && !vacant.childElementCount && !vacant.textContent.trim()) hidden = vacant;
     if (hidden) marks.set(hidden, 'date');
     const handoff = surface(main, '#shiftChangeEntrySection') || stand(main, 'observaciones de entrega de turno');
     if (!note || !handoff) return marks;
-    const vitals = surface(main, '#vitalSignsEntry') || stand(main, 'signos vitales'), alerts = surface(main, '#alertEntrySection') || stand(main, 'alertas');
+    const vitals = surface(main, '#vitalSignsEntry,section#vitalSignEntryForm,#vitalSignEntryForm') || stand(main, 'signos vitales');
+    const alerts = surface(main, '#alertEntrySection') || stand(main, 'alertas');
     // Without an order, Reposo is its card alone: Eloísa adds the section once there is one.
     const rest = surface(main, '#restEntrySection') || surface(main, '#rest.MuiCard-root') || stand(main, 'reposo');
     const diet = surface(main, '#nutritionOrderEntrySection') || stand(main, 'regimen');

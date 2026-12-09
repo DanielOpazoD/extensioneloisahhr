@@ -92,7 +92,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       [data-hhr-reading="vital-history"] { position:absolute; inset-block-start:1px; inset-inline-end:6px; }
     }
   }
-  html[data-hhr-ficha-theme="compact"] :is(#vitalSignsEntry,[data-hhr-reading="vitals"]) [data-hhr-reading="vital-grid"] {
+  html[data-hhr-ficha-theme="compact"] :is(#vitalSignsEntry,#vitalSignEntryForm,[data-hhr-reading="vitals"]) [data-hhr-reading="vital-grid"] {
     container:hhr-vital-band / inline-size;
     gap:2px !important;
     :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"] {
@@ -163,10 +163,10 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
     --hhr-round-inset:var(--hhr-ficha-inset);
     --hhr-round-heading:.9375rem;
-    > .MuiGrid-item[data-hhr-round-item="section"] { padding-block-start:0 !important; }
+    > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))[data-hhr-round-item="section"] { padding-block-start:0 !important; }
     #medicationEntrySection[data-hhr-round-section="wrap"] { padding:0 !important; margin-block:0 !important; }
     :is(
-      #vitalSignsEntry, #alertEntrySection, #medicationEntrySection, #dilutionEntrySection,
+      #vitalSignsEntry, #vitalSignEntryForm, #alertEntrySection, #medicationEntrySection, #dilutionEntrySection,
       #freeIndicationEntrySection, #diagnosisEntrySection, #procedureOrderEntrySection,
       #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #referralRequestEntrySection,
       #diagnosisTestEntrySection, #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
@@ -251,10 +251,10 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         min-height:0 !important; margin:0 !important; padding:0 !important;
       }
     }
-    #vitalSignsEntry > .MuiCard-root[data-hhr-vital-has~="history"] > .MuiCardHeader-root {
+    :is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root[data-hhr-vital-has~="history"] > .MuiCardHeader-root {
       padding-inline-end:calc(var(--hhr-round-inset) + 86px) !important;
     }
-    #vitalSignsEntry > .MuiCard-root[data-hhr-vital-has~="header"] [data-hhr-reading="vital-history"] {
+    :is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root[data-hhr-vital-has~="header"] [data-hhr-reading="vital-history"] {
       border-color:transparent; color:var(--hhr-ficha-action);
       inline-size:auto; padding:0 7px 0 5px; inset-inline-end:calc(var(--hhr-round-inset) - 7px);
       &::after { content:'Historial' / ''; margin-inline-start:5px; font:600 .75rem/1 var(--hhr-ficha-sans); }
@@ -476,7 +476,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
   html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-section-slot="round"] {
     min-height:0; > [data-hhr-ficha-sections] { display:none; }
   }
-  html[data-hhr-ficha-theme="compact"] main .MuiGrid-item[data-hhr-round-rail] { min-height:0; > .MuiGrid-container { display:none; } }
+  html[data-hhr-ficha-theme="compact"] main :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))[data-hhr-round-rail] {
+    min-height:0; > .MuiGrid-container { display:none; }
+  }
   html[data-hhr-ficha-theme="compact"] [data-hhr-author] {
     font-size:0; letter-spacing:0;
     &::after { content:attr(data-hhr-author) / ''; font-size:var(--hhr-ficha-text-meta); line-height:1.3; }
@@ -608,11 +610,11 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       & + * { margin-inline-start:auto; }
     }
     [data-hhr-update-repeat="above"]::after { content:none; }
-    #vitalSignsEntry [data-hhr-vital-shared]:not([data-hhr-vital-shared=""])::after {
+    :is(#vitalSignsEntry,#vitalSignEntryForm) [data-hhr-vital-shared]:not([data-hhr-vital-shared=""])::after {
       content:'· hace ' attr(data-hhr-vital-shared) / '';
       color:var(--hhr-ficha-muted); font:normal .75rem/1.35 var(--hhr-ficha-sans);
     }
-    #vitalSignsEntry [data-hhr-reading="vital-time"][data-hhr-vital-shared=""] {
+    :is(#vitalSignsEntry,#vitalSignEntryForm) [data-hhr-reading="vital-time"][data-hhr-vital-shared=""] {
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
     }
     th[data-hhr-actions-heading] { font-size:0; }
@@ -633,7 +635,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
 @media screen and (min-width:600px) and (max-width:1099.98px) {
   html[data-hhr-ficha-theme="compact"] main [data-hhr-round="frame"] {
     row-gap:var(--hhr-ficha-block-gap);
-    > .MuiGrid-item:is([data-hhr-round]) {
+    > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))):is([data-hhr-round]) {
       flex:0 0 100%; max-inline-size:100%; inline-size:100%; margin-block:0; padding-block:0;
     }
     > [data-hhr-round="before"] { order:-9; }
@@ -649,7 +651,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       [data-hhr-reading="status-card"] { background:transparent; border-radius:0; }
     }
     > :is([data-hhr-round="peer"],[data-hhr-round="print"]) { order:-1; }
-    > [data-hhr-round="note"] .MuiGrid-item[data-hhr-round-note-cell] { flex:0 0 100%; max-inline-size:100%; }
+    > [data-hhr-round="note"] :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))[data-hhr-round-note-cell] {
+      flex:0 0 100%; max-inline-size:100%;
+    }
     [data-hhr-update-repeat="note"] {
       position:absolute; inline-size:1px; block-size:1px; overflow:hidden;
       clip-path:inset(50%); white-space:nowrap;
@@ -671,7 +675,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       }
       > .MuiGrid-container {
         column-gap:var(--hhr-ficha-block-gap); flex-wrap:nowrap; margin:0; inline-size:100%;
-        > .MuiGrid-item { flex:1 1 0; max-inline-size:none; min-inline-size:0; padding:0; }
+        > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) { flex:1 1 0; max-inline-size:none; min-inline-size:0; padding:0; }
       }
     }
   }

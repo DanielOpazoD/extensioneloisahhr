@@ -76,9 +76,10 @@
     let timelineRoot = null;
     // The item of the timeline and the grid around it, which the sheet asks instead of a :has() of every grid.
     let timelineGrid = null;
+    const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
     const markGrid = timeline => {
       const item = timeline?.parentElement, grid = item?.parentElement;
-      const next = item?.matches('.MuiGrid-item') && grid?.matches('.MuiGrid-container') ? grid : null;
+      const next = item?.matches(GRID_ITEM) && grid?.matches('.MuiGrid-container') ? grid : null;
       if (timelineGrid && timelineGrid !== next) {
         timelineGrid.removeAttribute('data-hhr-history-grid');
         for (const el of timelineGrid.querySelectorAll('[data-hhr-history-item],[data-hhr-history-filters],[data-hhr-history-field]')) {
@@ -92,7 +93,7 @@
       next.toggleAttribute('data-hhr-history-grid', true);
       for (const child of next.children) child.toggleAttribute('data-hhr-history-item', child === item);
       const first = next.firstElementChild;
-      const isFilters = Boolean(first?.matches('.MuiGrid-item') && first.querySelector('form') && !first.contains(timeline));
+      const isFilters = Boolean(first?.matches(GRID_ITEM) && first.querySelector('form') && !first.contains(timeline));
       for (const child of next.children) {
         child.toggleAttribute('data-hhr-history-filters', isFilters && child === first);
       }

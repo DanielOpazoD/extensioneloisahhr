@@ -3,22 +3,28 @@
   'use strict';
   const { words, episodeOf } = globalThis.HhrEloisaMap;
   const hiddenContext = 'dialog,[role="dialog"],[hidden],[inert],main [aria-hidden="true"]';
+  const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
 
   function dailyRow(main) {
     const labels = [...main.querySelectorAll('form label')].filter(label =>
       /^resumen diario (?:del? )?paciente$/i.test(words(label)) && !label.closest(hiddenContext));
     if (labels.length !== 1) return null;
-    const field = labels[0].control, form = field?.form, row = form?.closest('.MuiGrid-item');
-    if (!row || !field.matches('input') || form.querySelectorAll('input:not([type="hidden"])').length !== 1) return null;
+    const field = labels[0].control;
+    const form = field?.form || labels[0].closest('form'), row = form?.closest(GRID_ITEM);
+    const hasSingleDateField = form && (
+      form.querySelectorAll('.MuiPickersTextField-root').length === 1 ||
+      (field?.matches('input') && form.querySelectorAll('input:not([type="hidden"])').length === 1)
+    );
+    if (!row || !hasSingleDateField) return null;
     if (![...form.querySelectorAll('button')].some(button => /^impri(?:mir|miendo)/i.test(words(button)))) return null;
     const actions = form.parentElement;
     // Hide the complete line only when the other items are its byline and the native evolution print shortcut.
     return actions.parentElement === row && [...row.children].every(el => el === actions || el.matches('p.MuiTypography-root')) &&
-      [...actions.children].every(el => el === form || el.matches('hr,[data-hhr-print-caption="Evolución"]')) ? row : form;
+      [...actions.children].every(el => el === form || el.matches('hr,.MuiDivider-vertical,[data-hhr-print-caption="Evolución"]')) ? row : form;
   }
 
   function ordersButton(main) {
-    const buttons = [...main.querySelectorAll('.MuiGrid-item > button:only-child')].filter(button => {
+    const buttons = [...main.querySelectorAll(`:is(${GRID_ITEM}) > button:only-child`)].filter(button => {
       const label = button.getAttribute('aria-label') || button.querySelector('svg[aria-label]')?.getAttribute('aria-label') || words(button);
       return /^imprimir indicaciones$/i.test(label.trim()) && !button.closest(hiddenContext);
     });
@@ -75,7 +81,7 @@
       } else if (daily?.isConnected) {
         opened = true; paint(); repack();
         daily.scrollIntoView({block:'nearest'});
-        daily.querySelector('input:not([type="hidden"])')?.focus({preventScroll:true});
+        daily.querySelector('[role="spinbutton"], input:not([type="hidden"])')?.focus({preventScroll:true});
       }
     }
     summary.addEventListener('click', choose);

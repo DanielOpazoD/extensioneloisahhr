@@ -10,7 +10,7 @@ const CATALOG_FILE = 'ficha/hhr-eloisa-sections.js';
 // Where the extension writes an element id of a Resumen section: any `…EntrySection`, and a `…Entry` id used as a
 // selector (`#vitalSignsEntry`) or as a whole string ('invasiveDeviceEntry'). The worker and fichamedico/ name
 // Eloísa's API routes (`entrySummary/alertEntry/`), which are not element ids.
-const idPattern = /\b[a-z][A-Za-z]*EntrySection\b|#[a-z][A-Za-z]*Entry\b|(?<=['"])[a-z][A-Za-z]*Entry(?=['"])/g;
+const idPattern = /\b[a-z][A-Za-z]*Entry(?:Section|(?:Nurse)?Form)\b|#[a-z][A-Za-z]*Entry\b|(?<=['"])[a-z][A-Za-z]*Entry(?=['"])/g;
 const sources = readdirSync(root, {recursive:true}).map(name => name.split(path.sep).join('/'))
   .filter(name => /\.(js|css)$/.test(name) && !name.startsWith('vendor/') && !name.startsWith('fichamedico/') &&
     name !== 'background.js' && name !== CATALOG_FILE);
@@ -42,7 +42,8 @@ describe('catálogo de secciones de Eloísa', () => {
       if (section.view === 'native') {
         expect([...files, ...section.links], `${section.id} ya tiene presentación: cambia su view en ${CATALOG_FILE}`).toEqual([]);
       } else {
-        expect(files.length + section.links.length, `${section.id} no se usa: márcala 'native'`).toBeGreaterThan(0);
+        const aliased = section.aliasOf ? 1 : 0;
+        expect(files.length + section.links.length + aliased, `${section.id} no se usa: márcala 'native'`).toBeGreaterThan(0);
       }
     }
   });

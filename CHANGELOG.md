@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.429
+
+- **Compatibilidad completa con la actualización de Eloísa a Next.js 16.3.4 (Turbopack) + `@mui/material` 9.4.0 + `@mui/x-date-pickers` 9.13.0** (`ficha/hhr-ficha-*.js/.css`, `ficha/hhr-eloisa-sections.js`, `plantillas/hhr-nurse-templates-fields.js`, `listas/hhr-continuous-worklist-main.js`, `listas/hhr-nursing-worklist.js`, `ficha/hhr-medication-units-main.js`, `DEC-135`):
+  - **Restauración del Resumen clínico y demás vistas de ficha en MUI 9 Grid v2**: sustituye `.MuiGrid-item` por selector dual compatible con Grid v1 y v2 (`.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)`), evitando que **Diagnóstico** y las tarjetas pares colapsen a 1/12 de ancho, volviendo a ocultar la barra superior de enlaces de sección (`data-hhr-round-rail`) y manteniendo intactos Historial, Alta y Ejecución de cuidados.
+  - **Reportes del día (`⋮`), DatePicker v9 e IDs renombrados**: soporta `.MuiPickersTextField-root` / `.MuiPickersInputBase-root` (`spinbutton`) y `div.MuiDivider-vertical` de MUI 9 en el menú **Informes del día**, además de reconocer `#vitalSignEntryForm`, `#physicalExamEntryForm` («Exámenes Físicos») y `#physicalExamEntryNurseForm` («Exámenes Físicos Enfermera») junto a los IDs previos para la banda de signos vitales, plantillas de enfermería y el plegado en «Sin datos».
+  - **Listas continuas en una sola página y unidades de fármacos en Turbopack**: intercepta `globalThis.TURBOPACK` (tanto la cola inicial `Array` como el `{ push }` del runtime tras el arranque) y los factories `(ctx, mod, exp)` con `ctx.i` / `ctx.r` / `ctx.c.namespaceObject` / `ctx.M`, devolviendo las listas médicas y de enfermería sin paginación de 10 filas, la columna de impresión, el orden por cama/estadía y el resaltado de dosis en fármacos sin perder compatibilidad con Webpack.
+  - **Comprobaciones**: nuevas pruebas unitarias en `eloisaMui9TurbopackCompat.test.js`, validación directa en Chromium contra un volcado saneado de Resumen MUI 9 y contra los chunks reales de Turbopack, y suite completa de checks y Playwright.
+
 ## 0.48.428
 
 - **Programación rápida en «Planificación libre» (opción Otro) de Plan de tratamiento** (`ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `contratos/center-bundle-contract.js`, `AGENTS.md`, `DEC-134`):

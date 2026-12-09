@@ -8,13 +8,15 @@
   const isJsxRuntime = mod => Boolean(mod && typeof mod.jsx === 'function' && typeof mod.jsxs === 'function');
   const isReact = mod => Boolean(mod && typeof mod.cloneElement === 'function' && typeof mod.createContext === 'function');
   const resolveReact = require => {
+    const load = typeof require === 'function' ? require : typeof require?.i === 'function' ? id => require.i(id) : null;
     try {
-      const direct = require(reactModule);
+      const direct = load?.(reactModule);
       if (isReact(direct)) return direct;
-    } catch { /* Fallback to cached Webpack module scan below. */ }
+    } catch { /* Fallback to cached Webpack/Turbopack module scan below. */ }
     const cache = require?.c;
     if (cache && typeof cache === 'object') {
       for (const entry of Object.values(cache)) {
+        if (isReact(entry?.namespaceObject)) return entry.namespaceObject;
         if (isReact(entry?.exports)) return entry.exports;
       }
     }
@@ -96,12 +98,20 @@
   function bind(factory, id, explicitRole = null) {
     const role = explicitRole || (id === rowModule ? 'row' : id === textModule ? 'text' : classifyFactory(factory));
     if (!role) return factory;
-    return function(module, exports, require) {
-      const scoped = new Proxy(require, { apply(target, receiver, args) {
-        const value = Reflect.apply(target, receiver, args);
-        return (args[0] === jsxModule || isJsxRuntime(value)) && typeof value?.jsxs === 'function'
-          ? runtime(role, value, require)
-          : value;
+    const intercept = (depId, value, source) => (
+      (depId === jsxModule || isJsxRuntime(value)) && typeof value?.jsxs === 'function' ? runtime(role, value, source) : value
+    );
+    return function(...args) {
+      if (typeof args[0]?.i === 'function') {
+        const ctx = args[0];
+        const scoped = Object.create(ctx);
+        scoped.i = depId => intercept(depId, ctx.i(depId), ctx);
+        scoped.r = depId => intercept(depId, ctx.r(depId), ctx);
+        return factory.call(this, scoped, ...args.slice(1));
+      }
+      const [module, exports, require] = args;
+      const scoped = new Proxy(require, { apply(target, receiver, callArgs) {
+        return intercept(callArgs[0], Reflect.apply(target, receiver, callArgs), require);
       } });
       return factory.call(this, module, exports, scoped);
     };

@@ -41,13 +41,15 @@
       }
       [data-hhr-discharge="fields"] {
         display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:10px 16px; margin:0; inline-size:100%;
-        > .MuiGrid-item {
+        > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) {
           min-inline-size:0; max-inline-size:none; padding:0; margin:0; inline-size:100%;
           > .MuiGrid-container {
             inline-size:100%; margin:0; gap:6px; align-items:end; flex-wrap:nowrap;
-            > .MuiGrid-item { min-inline-size:0; max-inline-size:none; padding:0; flex:0 0 auto; }
-            > .MuiGrid-item:first-child { flex:1 1 0; }
-            > .MuiGrid-item:empty { display:none; }
+            > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) {
+              min-inline-size:0; max-inline-size:none; padding:0; flex:0 0 auto;
+            }
+            > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))):first-child { flex:1 1 0; }
+            > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))):empty { display:none; }
           }
         }
         > :is([data-hhr-discharge="full-field"],[data-hhr-discharge="narrative"]) { grid-column:1 / -1; }
@@ -65,14 +67,21 @@
       }
       [data-hhr-discharge="prescriptions"] {
         inline-size:100%; margin:10px 0 0; padding-block-start:10px; border-block-start:1px solid var(--hhr-ficha-line-soft);
-        > .MuiGrid-item { flex:0 0 100%; max-inline-size:none; min-inline-size:0; padding:0; margin:0; }
-        > .MuiGrid-item:first-child {
+        > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) {
+          flex:0 0 100%; max-inline-size:none; min-inline-size:0; padding:0; margin:0;
+        }
+        > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))):first-child {
           display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px 12px;
           margin-block-end:4px;
           > h6 { margin:0; }
         }
-        > .MuiGrid-item + .MuiGrid-item { border-block-start:1px solid var(--hhr-ficha-line-soft); }
-        > .MuiGrid-item > section { margin:0; padding:0; > section { margin:0; padding:0; } }
+        > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))
+          + :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) {
+          border-block-start:1px solid var(--hhr-ficha-line-soft);
+        }
+        > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))) > section {
+          margin:0; padding:0; > section { margin:0; padding:0; }
+        }
         .MuiCardHeader-root { padding:6px 0; }
         .MuiCardHeader-title {
           display:block;

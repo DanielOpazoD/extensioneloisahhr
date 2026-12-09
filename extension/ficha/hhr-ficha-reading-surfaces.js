@@ -13,6 +13,9 @@
     // Without an order Eloísa draws Reposo as its card alone, with this sentence: it reads with the empty sections.
     ['reposo', 'un reposo registrado'],
     ['examen físico', 'exámenes físicos registrados'],
+    ['exámenes físicos', 'exámenes físicos registrados'],
+    ['examen físico enfermera', 'exámenes físicos registrados'],
+    ['exámenes físicos enfermera', 'exámenes físicos registrados'],
     ['producto no farmacológico', 'productos no farmacológicos registrados'],
     ['procedimientos', 'procedimientos registrados'],
     ['dispositivos invasivos', 'dispositivos invasivos solicitados'],
@@ -95,10 +98,11 @@
       }
     }
   };
+  const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
   function markStatus(title, name, next, requests, meta) {
     const expected = optionalStates.get(name) || retainedStates.get(name);
     if (title.closest('dialog,[role=dialog],[role=alert],[aria-busy=true],nav')) return;
-    const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest('.MuiGrid-item');
+    const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest(GRID_ITEM);
     if (!card || card.matches(statusGuard) || card.querySelector(':scope > [data-hhr-instrument-empty]')) return;
     const labels = card.querySelectorAll('label');
     const filter = labels.length === 1 && /^mostrar suspendidos$/i.test(labels[0].textContent.trim()) &&
@@ -155,12 +159,12 @@
     next.set(title,'empty-section-title');
   }
   const anchors = {
-    diagnosisEntrySection:'diagnosis', vitalSignsEntry:'vitals',
+    diagnosisEntrySection:'diagnosis', vitalSignsEntry:'vitals', vitalSignEntryForm:'vitals',
     medicationEntrySection:'orders', freeIndicationEntrySection:'orders', procedureOrderEntrySection:'care-orders',
   };
   const label = el => el.textContent.trim().toLowerCase();
   const isPhysicalExamHeading = name =>
-    /^examen\s+f[ií]sico(?:\s+(?:enfermera|de\s+enfermer[ií]a|segmentario))?$/i.test(name);
+    /^ex[aá]men(?:es)?\s+f[ií]sicos?(?:\s+(?:enfermera|de\s+enfermer[ií]a|segmentario))?$/i.test(name);
   const isActionOnlyColumn = (rows, index) => rows.length > 0 && rows.every(row => {
     const cell = row.cells[index];
     if (!cell) return false;
@@ -308,7 +312,7 @@
     // Some nurse screens use Box/Stack for the entire card instead of MuiCard.
     for (let node=title.parentElement; node && node !== main; node=node.parentElement) {
       if (node.matches('body,html') || node.querySelector('nav,[role=tablist]')) break;
-      if (!node.matches('.MuiBox-root,.MuiStack-root,.MuiGrid-item')) continue;
+      if (!node.matches(`.MuiBox-root,.MuiStack-root,${GRID_ITEM}`)) continue;
       if (kind === 'vitals' ? [...node.querySelectorAll('p,span')].some(el => vitalLabel(el, compact)) : node.querySelector('table')) {
         if (node.querySelectorAll('table').length > 1) return null;
         return node;
