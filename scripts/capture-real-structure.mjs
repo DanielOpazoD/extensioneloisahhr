@@ -112,14 +112,33 @@ try {
   if (revision === 'WORKTREE') {
     await page.addStyleTag({content:`
       .MuiAppBar-root[id="menu-app-bar-element"] {background-color:#1e796f; color:white; position:relative; z-index:30}
-      .MuiToolbar-root {display:flex; align-items:center; min-height:64px; gap:12px; padding:4px 16px}
+      .MuiToolbar-root {display:flex; align-items:center; min-height:64px; gap:12px; padding:4px 24px}
       .MuiToolbar-root > .MuiStack-root {min-width:0}
       .MuiToolbar-root > .MuiStack-root:first-of-type {flex:1 1 auto}
-      #menu-app-bar-element .MuiStack-root:not([data-hhr-bar]) {flex-direction:row; align-items:center}
+      /* Reproduce real MUI <Stack> defaults (flex-start + sibling margin) to catch vertical/spacing drift (DEC-131). */
+      #menu-app-bar-element .MuiStack-root.mui-5ax1kt {display:flex; flex-direction:row; align-items:flex-start}
+      #menu-app-bar-element .MuiStack-root.mui-5ax1kt > :not(style) ~ :not(style) {margin-left:8px}
+      #menu-app-bar-element .MuiStack-root.mui-vf6wyc {display:flex; flex-direction:row; align-items:center}
+      #menu-app-bar-element .MuiStack-root.mui-vf6wyc > :not(style) ~ :not(style) {margin-left:8px}
+      #menu-app-bar-element svg.MuiSvgIcon-root {width:20px; height:20px; fill:currentColor}
       #menu-app-bar-element button {background:transparent; border:0; color:inherit}
       #menu-app-bar-element p {margin:0}
     `});
     await page.evaluate(() => {
+      // Populate MenuIcon and FemaleIcon paths and a native DNR warning stack between Isolation and Documents (DEC-131).
+      const menuSvg = document.querySelector('#menu-app-bar-element svg[data-testid="MenuIcon"]');
+      if (menuSvg) menuSvg.innerHTML = '<path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"></path>';
+      const genderSvg = document.querySelector('#menu-app-bar-element svg[data-testid="FemaleIcon"]');
+      if (genderSvg) genderSvg.innerHTML = '<path d="M17.5 9.5C17.5 6.46 15.04 4 12 4S6.5 6.46 6.5 9.5c0 2.7 1.94 4.93 4.5 5.4V17H9v2h2v2h2v-2h2v-2h-2v-2.1c2.56-.47 4.5-2.7 4.5-5.4zm-9 0C8.5 7.57 10.07 6 12 6s3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5z"></path>';
+      const docsBtn = document.querySelector('#menu-app-bar-element #gestor-documental-button');
+      if (docsBtn && !document.getElementById('hhr-fixture-native-dnr')) {
+        const dnrWrap = document.createElement('div');
+        dnrWrap.id = 'hhr-fixture-native-dnr';
+        dnrWrap.className = 'MuiStack-root';
+        dnrWrap.innerHTML = '<svg class="MuiSvgIcon-root" viewBox="0 0 24 24" data-testid="WarningAmberIcon" aria-label="Orden de no reanimación"><path d="M12 5.99 19.53 19H4.47L12 5.99M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-6h-2v4h2v-4z"></path></svg>';
+        docsBtn.before(dnrWrap);
+        docsBtn.setAttribute('data-hhr-bar-count', '1');
+      }
       window.HhrFichaPatientBar.setAge('4 años, 3 meses, 7 días');
       const location = document.querySelector('[data-hhr-bar-field="location"]');
       location.lastElementChild.textContent = ': AMQI Neo 2 Neo2';
@@ -137,13 +156,49 @@ try {
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height:900});
       await settle(page);
-      assert.ok(await header.evaluate(bar => {
+      const geometry = await header.evaluate(bar => {
+        const rect = el => el?.getBoundingClientRect();
+        const midY = r => r.top + r.height / 2;
         const inside = element => {
-          const box = element.getBoundingClientRect();
-          return box.left >= 0 && box.right <= innerWidth && box.height > 0;
+          const box = rect(element);
+          return Boolean(box) && box.left >= 0 && box.right <= innerWidth && box.height > 0;
         };
-        return ['[data-hhr-bed-caption]', '[data-hhr-bar-age]'].every(selector => inside(bar.querySelector(selector)));
-      }), 'La cama queda a la vista con ' + width + ' px');
+        const nativeDnr = rect(bar.querySelector('#hhr-fixture-native-dnr'));
+        const dnrPill = rect(bar.querySelector('[data-hhr-bar-dnr]'));
+        const lastMeta = [...bar.querySelectorAll('[data-hhr-bar-meta] > *')].map(rect).filter(r => r.width > 0).at(-1);
+        const tools = ['more', 'isolation', 'documents', 'alarm'].map(t => rect(bar.querySelector(`[data-hhr-bar-tool="${t}"]`)));
+        const gender = rect(bar.querySelector('svg[data-testid="FemaleIcon"]'));
+        const nameEl = rect(bar.querySelector('[data-hhr-bar-age]'));
+        const firstMeta = rect(bar.querySelector('[data-hhr-bar-meta] > *'));
+        const metaBoxes = [...bar.querySelectorAll('[data-hhr-bar-meta] > [data-hhr-bar-field]')]
+          .map(rect).filter(r => r && r.width > 0 && r.height > 0);
+        return {
+          inView: ['[data-hhr-bed-caption]', '[data-hhr-bar-age]', '[data-hhr-bar-dnr]'].every(selector => inside(bar.querySelector(selector))),
+          nativeDnrHidden: Boolean(nativeDnr) && nativeDnr.width === 0 && nativeDnr.height === 0,
+          dnrLeftOfTools: Boolean(dnrPill && tools[0]) && dnrPill.right <= tools[0].left + 1,
+          dnrNearMeta: Boolean(dnrPill && lastMeta) && dnrPill.left >= lastMeta.right - 1 && Math.abs(midY(dnrPill) - midY(lastMeta)) <= 4,
+          genderAligned: Boolean(gender && nameEl) && Math.abs(midY(gender) - midY(nameEl)) <= 2,
+          leftAxisAligned: Boolean(gender && firstMeta) && Math.abs(gender.left - firstMeta.left) <= 2,
+          metaTopSpread: Math.max(...metaBoxes.map(r => r.top)) - Math.min(...metaBoxes.map(r => r.top)),
+          metaBottomSpread: Math.max(...metaBoxes.map(r => r.bottom)) - Math.min(...metaBoxes.map(r => r.bottom)),
+          toolCenterSpread: Math.max(...tools.map(midY)) - Math.min(...tools.map(midY)),
+          toolGaps: [tools[1].left - tools[0].right, tools[2].left - tools[1].right, tools[3].left - tools[2].right].map(Math.round),
+        };
+      });
+      assert.ok(geometry.inView, 'La cama, edad y alerta DNR quedan a la vista con ' + width + ' px: ' + JSON.stringify(geometry));
+      assert.ok(geometry.nativeDnrHidden, 'El ícono DNR nativo envuelto en MuiStack queda completamente oculto (DEC-131): ' + JSON.stringify(geometry));
+      assert.ok(geometry.genderAligned, 'El ícono de sexo queda centrado verticalmente con el nombre (DEC-131): ' + JSON.stringify(geometry));
+      assert.ok(geometry.leftAxisAligned, 'La fila 1 y la fila 2 arrancan en el mismo eje izquierdo (DEC-131): ' + JSON.stringify(geometry));
+      if (width === 1440) {
+        assert.ok(geometry.metaTopSpread <= 1 && geometry.metaBottomSpread <= 1,
+          'El RUN/ID, la cama, la FI y las horas/días comparten la misma línea base vertical (DEC-131): ' + JSON.stringify(geometry));
+        assert.ok(geometry.dnrLeftOfTools && geometry.dnrNearMeta,
+          'La píldora No reanimación va junto a los metadatos en la fila 2 y a la izquierda de las herramientas (DEC-131): ' + JSON.stringify(geometry));
+        assert.ok(geometry.toolCenterSpread <= 1,
+          'Los 4 íconos de herramientas comparten la misma línea horizontal (DEC-131): ' + JSON.stringify(geometry));
+        assert.ok(Math.max(...geometry.toolGaps) - Math.min(...geometry.toolGaps) <= 1,
+          'Los 4 íconos de herramientas mantienen separación uniforme (DEC-131): ' + JSON.stringify(geometry));
+      }
       await header.screenshot({path:path.join(directory, width + '-cabecera-' + name + '.png')});
     }
   }

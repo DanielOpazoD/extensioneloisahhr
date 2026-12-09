@@ -6,35 +6,63 @@
     background-image:linear-gradient(105deg, rgb(0 28 22 / 14%), transparent 68%);
     box-shadow:inset 0 -1px rgb(255 255 255 / 14%);
     > .MuiToolbar-root {
-      gap:6px;
-      > button:first-child { margin-inline-end:4px; }
-      > [data-hhr-ops-account-slot] { gap:10px; }
+      align-items:center; gap:6px; padding-block:4px; padding-inline:16px;
+      > button:first-child {
+        flex:none; inline-size:var(--hhr-ficha-control-large); block-size:var(--hhr-ficha-control-large);
+        margin:0 6px 0 -4px; padding:0; border-radius:var(--hhr-ficha-radius);
+        > svg { inline-size:20px; block-size:20px; }
+        &:hover { background:color-mix(in srgb, currentColor 16%, transparent); }
+      }
+      > :is([data-hhr-ops-account-slot], .MuiStack-root:last-child:not([data-hhr-bar="patient"])) {
+        display:flex; flex-direction:row; align-items:center; flex:0 0 auto; gap:14px; margin:0; padding:0;
+        > * { margin:0; }
+      }
     }
   }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] {
     flex:1 1 auto; display:grid; grid-auto-flow:column; grid-template-rows:auto auto;
-    grid-template-columns:repeat(var(--hhr-bar-cols, 4), max-content) minmax(12px, 1fr);
-    grid-auto-columns:auto; align-items:center; justify-content:start; gap:2px 6px; min-inline-size:0;
+    grid-template-columns:repeat(var(--hhr-bar-cols, 4), max-content) minmax(16px, 1fr);
+    grid-auto-columns:auto; align-items:center; align-content:center; justify-content:start;
+    gap:3px 6px; min-inline-size:0; margin:0; padding-block:2px;
     > * { margin:0; }
-    > .MuiStack-root:first-child { grid-row:1; grid-column:1 / calc(var(--hhr-bar-cols, 4) + 2); min-inline-size:0; }
-    > .MuiStack-root:first-child p.MuiTypography-root {
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-lead)/1.3 var(--hhr-ficha-sans); overflow-wrap:anywhere;
+    > .MuiStack-root:first-child {
+      grid-row:1; grid-column:1 / calc(var(--hhr-bar-cols, 4) + 2); min-inline-size:0;
+      display:flex; flex-direction:row; align-items:center; justify-content:flex-start; padding:0;
+      > .MuiStack-root {
+        display:flex; flex-direction:row; align-items:center; gap:6px; min-inline-size:0; margin:0; padding:0;
+        > * { margin:0; }
+      }
+      svg.MuiSvgIcon-root {
+        flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+        margin:0; align-self:center; opacity:.88;
+      }
+      p.MuiTypography-root {
+        margin:0; padding:0;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-lead)/1.25 var(--hhr-ficha-sans);
+        overflow-wrap:anywhere;
+      }
     }
-    /* The stacks of pairs lend them to the second line; whatever else they hold stays on it too. */
-    > div.MuiStack-root:not(:first-child) { display:contents; }
-    > div.MuiStack-root:not(:first-child) > * { grid-row:2; margin:0; justify-self:start; }
+    /* Only genuine metadata stacks lend their items to the second line (DEC-131). */
+    > [data-hhr-bar-meta] { display:contents; }
+    > [data-hhr-bar-meta] > * { grid-row:2; margin:0; align-self:center; justify-self:start; }
+    > [data-hhr-bar-meta] > .MuiStack-root:not([data-hhr-bar-diagnosis],[data-hhr-bar-social-name],[data-hhr-bar-native-dnr]) {
+      display:inline-flex; flex-direction:row; align-items:baseline;
+    }
     > :is(button:not([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]), form) {
       grid-row:1 / span 2; align-self:center; margin:0;
     }
     > [data-hhr-bar-tools-start] { grid-column:calc(var(--hhr-bar-cols, 4) + 2); }
     [data-hhr-bar-field] {
-      display:inline-flex; align-items:baseline; gap:0; margin:0;
-      > span { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap; }
+      display:inline-flex; flex-direction:row; align-items:baseline; gap:0; margin:0;
+      font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+      > span { font:inherit; white-space:nowrap; }
       > span:first-child { opacity:.78; }
-      > span[data-hhr-bar-label] {
-        font-size:0; letter-spacing:0;
-        &::before { content:attr(data-hhr-bar-label) / ''; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+      > :is(span[data-hhr-bar-label], span[data-hhr-bar-text]) {
+        display:inline-flex; align-items:baseline; font-size:0; letter-spacing:0; line-height:0;
+        &::before { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
       }
+      > span[data-hhr-bar-label]::before { content:attr(data-hhr-bar-label) / ''; }
+      > span[data-hhr-bar-text]::before { content:attr(data-hhr-bar-text) / ''; }
     }
     [data-hhr-bar-field]:not([data-hhr-bar-field="run"],[data-hhr-bar-field="id"])::before { content:'·' / ''; margin-inline-end:6px; opacity:.6; }
     [data-hhr-bed-caption] {
@@ -43,18 +71,15 @@
     }
     [data-hhr-bar-field="since"] { display:inline-flex; align-items:baseline; }
     [data-hhr-copy-run] {
-      border-radius:var(--hhr-ficha-radius-small); cursor:copy; text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px;
-      &:hover { text-decoration-style:solid; }
+      border-radius:var(--hhr-ficha-radius-small); cursor:copy;
+      &::before { text-decoration:underline dotted rgb(255 255 255 / 55%); text-underline-offset:3px; }
+      &:hover::before { text-decoration-style:solid; }
       &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
       &[data-hhr-copied]::after { content:' · Copiado' / ''; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
     }
     /* The identifier is its value alone (owner, 30-11-2026): its label, «Número de Identificación» or «RUN», is not
        drawn, nor Eloísa's colon; both stay in the page for a screen reader. */
     :is([data-hhr-bar-field="run"], [data-hhr-bar-field="id"]) > span:first-child:not([data-hhr-bar-text]) { display:none; }
-    [data-hhr-bar-field] > span[data-hhr-bar-text] {
-      font-size:0; letter-spacing:0;
-      &::before { content:attr(data-hhr-bar-text) / ''; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
-    }
     /* The day the patient came to the room, named as the other data of the line; the same day as the admission is not
        drawn twice. */
     [data-hhr-bar-field="since"] {
@@ -64,12 +89,13 @@
       &[data-hhr-bar-same] { display:none; }
     }
     [data-hhr-bar-age]::after {
-      content:attr(data-hhr-bar-age); margin-inline-start:.45em;
-      font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); color:#e5f7f2; white-space:nowrap;
+      content:attr(data-hhr-bar-age); display:inline-block; margin-inline-start:.45em;
+      font:400 var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans); color:#e5f7f2;
+      text-decoration:none; white-space:nowrap;
     }
     :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
-      grid-row:2; display:inline-flex; align-items:center; gap:4px;
-      box-sizing:border-box; block-size:20px; margin:0; padding:0 7px;
+      grid-row:2; align-self:center; display:inline-flex; align-items:center; gap:5px;
+      box-sizing:border-box; block-size:22px; margin:0; padding:0 8px;
       border:1px solid rgb(255 255 255 / 55%); border-radius:var(--hhr-ficha-radius-pill);
       cursor:pointer; white-space:nowrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
@@ -77,8 +103,8 @@
       &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
       @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
     }
-    > div.MuiStack-root + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
-      margin-inline-start:4px;
+    > [data-hhr-bar-meta] + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
+      margin-inline-start:6px;
     }
     [data-hhr-bar-allergy] {
       background:#fdecea; color:#8c1d18;
@@ -115,11 +141,15 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
   /* Hide duplicated native DNR icon, social name in the green bar (DEC-119), and relocate traceability. */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element :is(
     [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
+  ),
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > :is(
+    [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
   ) { display:none; }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
      icon keeps its place, unseen; its badge (the isolations) matches the compact pill of the document count (DEC-078). */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool] {
-    position:relative; inline-size:var(--hhr-ficha-control-large); block-size:var(--hhr-ficha-control-large); margin:0; padding:0;
+    position:relative; display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box;
+    inline-size:var(--hhr-ficha-control-large); block-size:var(--hhr-ficha-control-large); margin:0; padding:0;
     border:1px solid transparent; border-radius:var(--hhr-ficha-radius); color:#fff;
     > svg, > .MuiBadge-root > svg { opacity:0; }
     &::after {
@@ -129,20 +159,28 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
     &:hover { background:rgb(255 255 255 / 16%); border-color:rgb(255 255 255 / 18%); }
     &:active { background:rgb(255 255 255 / 24%); }
     &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+    /* Subtle vertical separator between Eloísa's tool icons and the account/operations capsule (DEC-131). */
+    &[data-hhr-bar-tool="alarm"]:not(:last-child)::before {
+      content:''; position:absolute; inset-block:0; inset-inline-end:-8px; margin-block:auto;
+      inline-size:1px; block-size:18px; background:color-mix(in srgb, currentColor 24%, transparent); pointer-events:none;
+    }
     /* Respect MUI's invisible/zero badges (never show «0» over isolation or notifications); align active counts outside the icon. */
     .MuiBadge-badge:is(.MuiBadge-invisible, [data-hhr-bar-badge-zero]) { display:none; }
     .MuiBadge-badge:not(.MuiBadge-invisible, [data-hhr-bar-badge-zero]) {
-      z-index:var(--hhr-layer-content); inset-block-start:-3px; inset-inline-end:-6px; transform:none;
-      box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px;
+      z-index:var(--hhr-layer-content); inset-block-start:-2px; inset-inline-end:-4px; transform:none;
+      display:inline-flex; align-items:center; justify-content:center;
+      box-sizing:border-box; min-inline-size:15px; block-size:15px; padding:0 3px;
       border:1px solid rgb(255 255 255 / 80%); border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink);
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/14px var(--hhr-ficha-sans);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
     }
     /* How many documents the Gestor documental holds, on its folder (owner, 30-11-2026). */
     &[data-hhr-bar-count]::before {
-      content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:var(--hhr-layer-content); inset-block-start:1px; inset-inline-end:-2px;
-      box-sizing:border-box; min-inline-size:16px; block-size:16px; padding:0 4px; border-radius:var(--hhr-ficha-radius-pill); background:#fff; color:#0f6b60;
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/16px var(--hhr-ficha-sans); text-align:center;
+      content:attr(data-hhr-bar-count) / ''; position:absolute; z-index:var(--hhr-layer-content); inset-block-start:1px; inset-inline-end:0;
+      display:inline-flex; align-items:center; justify-content:center;
+      box-sizing:border-box; min-inline-size:15px; block-size:15px; padding:0 3px; border-radius:var(--hhr-ficha-radius-pill);
+      background:#fff; color:#0f6b60;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans); text-align:center;
     }
     @media (forced-colors:active) { &::after { forced-color-adjust:none; background:ButtonText; } }
   }
@@ -158,23 +196,26 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
 %3Cpath d='M4 12a8 8 0 1 0 2.3-5.6'/%3E%3Cpath d='M4 4v4h4'/%3E%3Cpath d='M12 8v4l3 2'/%3E%3C/svg%3E"); }
     [data-hhr-bar-tool="documents"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
 viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
-%3Cpath d='M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z'/%3E%3C/svg%3E"); }
+%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5z'/%3E%3C/svg%3E"); }
     [data-hhr-bar-tool="alarm"] { --hhr-bar-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' \
 viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E\
-%3Cpath d='M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 20.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E"); }
+%3Cpath d='M6 15v-5a6 6 0 0 1 12 0v5l1.5 2h-15z'/%3E%3Cpath d='M10 19.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E"); }
   }
 }
 
 @media screen and (max-width:900px) {
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] {
-    display:flex; flex-flow:row wrap; gap:2px 8px; padding-block:4px;
+    display:flex; flex-flow:row wrap; gap:4px 6px; padding-block:4px;
     > .MuiStack-root:first-child { flex:1 0 100%; }
+    > [data-hhr-bar-meta] + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) { margin-inline-start:0; }
+    > [data-hhr-bar-tools-start] { margin-inline-start:auto; }
   }
 }
 
 @media screen and (max-width:600px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-patient-header] > .MuiToolbar-root {
-    display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 8px;
+    display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 8px; padding-block:6px; padding-inline:12px;
+    > button:first-child { align-self:start; }
     > :last-child:not([data-hhr-bar="patient"]) { grid-column:1 / -1; justify-self:end; min-inline-size:0; }
   }
 }

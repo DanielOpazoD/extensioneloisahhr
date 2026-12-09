@@ -113,7 +113,7 @@
  },
  "ficha/hhr-ficha-patient-bar.css": {
   "colors": 25,
-  "sizes": 2
+  "sizes": 0
  },
  "ficha/hhr-ficha-patient-switcher.css": {
   "colors": 12,
