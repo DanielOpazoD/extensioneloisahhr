@@ -413,7 +413,11 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
       content:''; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px; border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-accent); vertical-align:middle;
     }
-    @media (forced-colors:active) { [data-hhr-new]::before, [data-hhr-new] .MuiCardHeader-title::before { forced-color-adjust:none; background:Highlight; } }
+    @media (forced-colors:active) {
+      tr[data-hhr-new] > :first-child::before, #evolution[data-hhr-new] .MuiCardHeader-title::before {
+        forced-color-adjust:none; background:Highlight;
+      }
+    }
   }
 }
 

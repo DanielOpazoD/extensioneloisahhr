@@ -141,6 +141,9 @@
         background: color-mix(in srgb, currentColor 10%, transparent); color: var(--hhr-teal-ink);
       }
       #hhr-prescription-print-modal .hhr-lab-delta.is-up { color: var(--hhr-red-ink); }
+      #hhr-prescription-print-modal .hhr-lab-value.is-alert .hhr-lab-delta.is-up {
+        background: var(--hhr-surface); border: 1px solid color-mix(in srgb, var(--hhr-red-600) 28%, transparent);
+      }
       #hhr-prescription-print-modal .hhr-lab-trend-head {
         display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       }

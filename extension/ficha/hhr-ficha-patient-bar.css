@@ -56,7 +56,7 @@
       display:inline-flex; flex-direction:row; align-items:baseline; gap:0; margin:0;
       font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
       > span { font:inherit; white-space:nowrap; }
-      > span:first-child { opacity:.78; }
+      > span:first-child { opacity:.94; }
       > :is(span[data-hhr-bar-label], span[data-hhr-bar-text]) {
         display:inline-flex; align-items:baseline; font-size:0; letter-spacing:0; line-height:0;
         &::before { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
@@ -88,7 +88,7 @@
     [data-hhr-bar-field="since"] {
       font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:nowrap;
       > label { font:inherit; color:inherit; }
-      > label::before { content:'En sala desde ' / ''; opacity:.78; }
+      > label::before { content:'En sala desde ' / ''; opacity:.94; }
       &[data-hhr-bar-same] { display:none; }
     }
     [data-hhr-bar-age]::after {

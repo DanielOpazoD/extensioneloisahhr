@@ -94,6 +94,13 @@ html body [data-hhr-rongorongo-link]:focus-visible {
   mask: var(--hhr-rongorongo-image) center / contain no-repeat;
 }
 
+@media (forced-colors: active) {
+  .hhr-rongorongo-icon {
+    forced-color-adjust: none;
+    background: LinkText;
+  }
+}
+
 /* HHR-entornodeprueba/Rongorongo.png, blob 99c68ad14de05beb5d5e0b2b20d2d958cc240f92, resized to 72 px. */
 .hhr-rongorongo-icon {
   --hhr-rongorongo-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAAAXNSR0IArs4c6QAAAHhlWElmTU0AKgAAAAgABA\

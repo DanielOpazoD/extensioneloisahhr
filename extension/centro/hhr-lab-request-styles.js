@@ -124,8 +124,9 @@
         color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-tag, .6875rem); font-weight: 400;
       }
       #hhr-prescription-print-modal .hhr-labreq-exam {
-        display: flex; align-items: center; gap: 6px; padding: 2px 8px; cursor: pointer;
-        color: var(--hhr-ink-900); font-size: var(--hhr-ficha-text-body, .8125rem); line-height: 1.12;
+        box-sizing: border-box; display: flex; align-items: center; gap: 6px;
+        min-height: var(--hhr-ficha-control-small, 24px); padding: 2px 8px; cursor: pointer;
+        color: var(--hhr-ink-900); font-size: var(--hhr-ficha-text-body, .8125rem); line-height: 1.2;
       }
       #hhr-prescription-print-modal .hhr-labreq-exam:hover { background: var(--hhr-teal-050); }
       #hhr-prescription-print-modal .hhr-labreq-exam input { width: 14px; height: 14px; margin: 0; flex: 0 0 auto; }

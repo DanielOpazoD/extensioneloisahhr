@@ -334,6 +334,7 @@
       &::before {
         content:''; flex:none; inline-size:16px; block-size:16px; background:var(--hhr-ficha-ink-soft);
         mask:var(--hhr-evo-item-icon, none) center / contain no-repeat;
+        @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
       &:hover { background:var(--hhr-ficha-band); }
       &:focus-visible { background:var(--hhr-ficha-band); outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }

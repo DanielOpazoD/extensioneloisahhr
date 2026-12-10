@@ -80,8 +80,9 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   display:flex; align-items:center; gap:4px;
 }
 .hhr-source-icon {
-  display:inline-grid; place-items:center; flex:none; width:16px; height:16px; border-radius:var(--hhr-ficha-radius-small, 4px);
-  color:var(--hhr-ficha-muted, #666);
+  display:inline-grid; place-items:center; flex:none; margin:-4px 0;
+  width:var(--hhr-ficha-control-small, 24px); height:var(--hhr-ficha-control-small, 24px);
+  border-radius:var(--hhr-ficha-radius-small, 4px); color:var(--hhr-ficha-muted, #666);
   font:400 var(--hhr-ficha-text-tag, .6875rem)/1 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif); text-decoration:none;
 }
 .hhr-source-icon:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59); }
@@ -347,7 +348,18 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
         var(--hhr-ficha-sans, Inter, system-ui, sans-serif);
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     }
-    :is(.MuiButton-contained, .MuiButton-outlined) {
+    .MuiButton-contained {
+      border:1px solid var(--hhr-ficha-action, #285f59);
+      background:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
+      &:hover:not(:disabled, .Mui-disabled) {
+        background:var(--hhr-ficha-action-fill-hover, #1f4d48); border-color:var(--hhr-ficha-action-fill-hover, #1f4d48);
+      }
+      &:is(:disabled, .Mui-disabled) {
+        border-color:var(--hhr-ficha-line-soft, #e1e9e6); background:var(--hhr-ficha-line-soft, #e1e9e6);
+        color:var(--hhr-ficha-disabled, #98a39f);
+      }
+    }
+    .MuiButton-outlined {
       border:1px solid var(--hhr-ficha-button-line, #c4d8d1);
       background:transparent; color:var(--hhr-ficha-action, #285f59);
       &:hover:not(:disabled, .Mui-disabled) {

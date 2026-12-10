@@ -727,7 +727,7 @@ const verifyLists = async (context, origin, worker) => {
         const source = drawer.getByRole('link', { name: 'Abrir Open-Meteo' });
         assert.equal(await source.getAttribute('href'), 'https://open-meteo.com/');
         assert.equal(await source.textContent(), '↗');
-        assert.ok((await source.boundingBox()).width <= 16);
+        assert.equal((await source.boundingBox()).width, 24);
         assert.equal(await source.evaluate(link => link.closest('.hhr-weather-place').querySelector('strong').textContent), 'Rapa Nui');
         const navigation = drawer.locator('[data-hhr-menu-icon="worklist"]');
         assert.equal(await navigation.evaluate(node => getComputedStyle(node, '::before').width), '16px');
@@ -933,7 +933,7 @@ const verifyLists = async (context, origin, worker) => {
           assert.equal(await markers.count(), name === 'Pacientes con novedad' ? total : 0);
           if (name === 'Pacientes con novedad') {
             const marker = markers.first();
-            assert.equal((await marker.boundingBox()).height, 17);
+            assert.equal((await marker.boundingBox()).height, 24);
             await marker.hover();
             const tooltip = page.locator('#hhr-worklist-novelty-tooltip');
             await tooltip.waitFor();

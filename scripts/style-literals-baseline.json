@@ -19,10 +19,6 @@
   "colors": 13,
   "sizes": 0
  },
- "clinico/clinical-checklist.css": {
-  "colors": 29,
-  "sizes": 27
- },
  "contenido/content-worklist-editor-destination.js": {
   "colors": 1,
   "sizes": 1
@@ -30,18 +26,6 @@
  "documentos/epicrisis-pdf.js": {
   "colors": 8,
   "sizes": 0
- },
- "entrega-enfermeria/nursing-handoff-dialog.css": {
-  "colors": 11,
-  "sizes": 2
- },
- "entrega-enfermeria/nursing-handoff-editor.css": {
-  "colors": 36,
-  "sizes": 11
- },
- "exalab/exalab-connect.css": {
-  "colors": 11,
-  "sizes": 3
  },
  "ficha/hhr-ficha-care-plan.css": {
   "colors": 8,
@@ -115,14 +99,6 @@
   "colors": 7,
   "sizes": 3
  },
- "ficha/hhr-native-ficha-presentation.js": {
-  "colors": 12,
-  "sizes": 3
- },
- "gestion-camas/gestion-camas-connection-indicator.js": {
-  "colors": 22,
-  "sizes": 8
- },
  "listas/hhr-native-worklist-presentation.js": {
   "colors": 11,
   "sizes": 0
@@ -134,17 +110,5 @@
  "listas/hhr-worklist-boot.css": {
   "colors": 6,
   "sizes": 0
- },
- "plantillas/plantillas-login.css": {
-  "colors": 12,
-  "sizes": 6
- },
- "syslab/syslab-login.js": {
-  "colors": 2,
-  "sizes": 0
- },
- "urgencia/urgency-login.css": {
-  "colors": 9,
-  "sizes": 3
  }
 }
