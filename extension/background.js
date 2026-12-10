@@ -682,6 +682,11 @@ const careUsageAuditRuntime = self.HhrCareUsageAuditRuntime.create({
   readJson: options => fichaMedicoClinicalClient.readJson(options),
   buildWorkbook: offscreenDocuments.buildWorkbook,
   mapWithConcurrency,
+  readDischargeReport: handleReportRequest,
+  resolveGestionCamasSession: () => resolveGestionCamasSession({ requireFichaScope: true }),
+  fetchWithTimeout,
+  markGestionCamasSessionVerified,
+  egresoLookup: self.HhrGestionCamasEgresoLookup,
 });
 const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoader({
   getChrome: () => chrome,

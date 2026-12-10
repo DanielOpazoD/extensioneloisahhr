@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/clinico/clinical-day-runtime.js';
+import '../../../extension/gestion-camas/gestion-camas-egreso-lookup.js';
 import '../../../extension/clinico/care-usage-audit-runtime.js';
 import { loadOffscreenDocumentStack } from '../support/offscreenHarness.js';
 
@@ -181,5 +183,176 @@ describe('Estadística 0-PHI de cuidados de Plan de tratamiento (DEC-147)', () =
     for (const forbidden of ['Paciente Secreto', '11.111.111-1', '12.345.678-9', '98765432', '1001', '1002', '2001']) {
       expect(serialized).not.toContain(forbidden);
     }
+  });
+});
+
+describe('Egresados históricos vía Gestión de Camas para estadística de cuidados (DEC-148)', () => {
+  it('calcula ventanas de período incluyendo mes anterior completo y cambio de año', () => {
+    const { resolvePeriodWindow } = auditApi();
+    expect(resolvePeriodWindow('30d', new Date('2026-12-09T18:00:00Z'))).toMatchObject({
+      key: '30d', dateStart: '2026-11-09', dateEnd: '2026-12-10', lastDay: '2026-12-09',
+    });
+    expect(resolvePeriodWindow('prev-month', new Date('2026-12-09T18:00:00Z'))).toMatchObject({
+      key: 'prev-month', dateStart: '2026-11-01', dateEnd: '2026-12-01', lastDay: '2026-11-30',
+    });
+    expect(resolvePeriodWindow('prev-month', new Date('2027-01-05T18:00:00Z'))).toMatchObject({
+      key: 'prev-month', dateStart: '2026-12-01', dateEnd: '2027-01-01', lastDay: '2026-12-31',
+    });
+    expect(resolvePeriodWindow('0d', new Date('2026-12-09T18:00:00Z'))).toMatchObject({
+      key: '0d', dateStart: '', dateEnd: '',
+    });
+  });
+
+  it('resuelve egresados de Gestión de Camas en RAM (RUN y pasaporte), filtra fuera de ventana y mantiene 0-PHI', async () => {
+    const stack = loadOffscreenDocumentStack();
+    const handlers = stack.HhrOffscreenDocumentWorker.createHandlers();
+    const buildWorkbook = async sheets => {
+      const res = await handlers.spreadsheet({ op: 'write-workbook', sheets });
+      if (res.error) throw new Error(res.error);
+      return res.base64;
+    };
+
+    const queriedGcUrls = [];
+    const readDischargeReport = vi.fn(async ({ dateStart, dateEnd }) => {
+      expect(dateStart).toBe('2026-11-01');
+      expect(dateEnd).toBe('2026-12-01');
+      return {
+        ok: true,
+        rows: [
+          { run: '11.111.111-1', patientName: 'Nombre Privado Uno', fechaEgreso: '12-11-2026 14:00' },
+          { run: '11.111.111-1', patientName: 'Nombre Privado Uno', fechaEgreso: '25-11-2026 09:00' },
+          { run: 'AB123456', patientName: 'Extranjero Privado', fechaEgreso: '18-11-2026 11:00' },
+        ],
+      };
+    });
+
+    const fetchWithTimeout = vi.fn(async url => {
+      queriedGcUrls.push(String(url));
+      const parsed = new URL(url);
+      const code = parsed.searchParams.get('prefferedIdentifierCode');
+      const idType = Number(parsed.searchParams.get('prefferedPeridentId'));
+      if (code === '111111111' && idType === 2) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 9001, dateDischarge: '2024-03-10T10:00:00-03:00' }, // outside Nov 2026
+            { id: 5001, dateDischarge: '2026-11-12T14:00:00-03:00' }, // in Nov 2026
+            { id: 5002, endPeriod: '2026-11-25T09:00:00-03:00' },     // 2nd stay in Nov 2026
+            { id: 1001, dateDischarge: '2026-11-29T10:00:00-03:00' }, // duplicate of active
+          ],
+        };
+      }
+      if (code === 'AB123456' && idType === 9) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ id: 5003, dateDischarge: '2026-11-18T11:00:00-03:00' }],
+        };
+      }
+      return { ok: true, status: 200, json: async () => [] };
+    });
+
+    const markVerified = vi.fn(async () => true);
+    const catalog = [
+      { careId: 41, subCareName: 'Verificar Brazalete' },
+      { careId: 175, subCareName: 'Revisar cama en nivel más bajo' },
+    ];
+    const plans = {
+      '1001': [{ careId: 41, assignedCareActivityGroup: [{ id: 1 }] }],
+      '5001': [{ careId: 41, assignedCareActivityGroup: [{ id: 2 }] }, { careId: 175, assignedCareActivityGroup: [] }],
+      '5002': [{ careId: 175, assignedCareActivityGroup: [{ id: 3 }] }],
+      '5003': [{ careId: 41, assignedCareActivityGroup: [] }],
+    };
+
+    const readJson = vi.fn(async ({ path, query }) => {
+      if (path === '/api/carePlan/careOfHealthcarePractitioner/getAll') return { data: catalog };
+      if (path === '/api/encounter/list/filter' && query?.filterType === '3') return { data: [{ id: 1001 }] };
+      if (path === '/api/encounter/list/filter' && query?.filterType === '2') return { data: [] };
+      if (path.startsWith('/api/encounter/')) return { data: [] };
+      const match = /^\/api\/carePlanAssignedCare\/(\d+)$/.exec(path);
+      if (match) return { data: { AssignedCare: plans[match[1]] || [] } };
+      return { data: [] };
+    });
+
+    const runtime = auditApi().create({
+      resolveSession: vi.fn(async () => ({
+        info: { facId: '1342', practitionerId: '55', practitionerRoleId: '2' },
+      })),
+      readJson,
+      buildWorkbook,
+      mapWithConcurrency,
+      readDischargeReport,
+      resolveGestionCamasSession: vi.fn(async () => ({
+        record: { apiBase: 'https://gc.example/api', facId: '1342', token: 'Bearer gc' },
+      })),
+      fetchWithTimeout,
+      markGestionCamasSessionVerified: markVerified,
+      egresoLookup: globalThis.HhrGestionCamasEgresoLookup,
+      now: () => new Date('2026-12-09T18:00:00Z'),
+    });
+
+    const result = await runtime.handleRequest(
+      { period: 'prev-month' },
+      { frameId: 0, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' }
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.summary).toMatchObject({
+      activeAnalyzed: 1,
+      dischargedAnalyzed: 3, // 5001, 5002, 5003 (9001 out of window; 1001 already active)
+      totalAnalyzed: 4,
+      usedCount: 2,
+      periodLabel: 'Mes anterior (2026-11-01 a 2026-11-30)',
+    });
+    expect(result.summary.dischargedSource).toContain('3 altas en período');
+    expect(result.summary.dischargedSource).toContain('3 episodios resueltos');
+    expect(markVerified).toHaveBeenCalledTimes(1);
+
+    // Chilean RUN matched on type 2 so maternal type 4 was never queried; passport never queried types 2 or 4.
+    expect(queriedGcUrls.some(u => u.includes('111111111') && u.includes('prefferedPeridentId=4'))).toBe(false);
+    expect(queriedGcUrls.some(u => u.includes('AB123456') && /prefferedPeridentId=[24](?:&|$)/.test(u))).toBe(false);
+
+    const wb = stack.XLSX.read(Buffer.from(result.base64, 'base64'), { type: 'buffer' });
+    const ranking = stack.XLSX.utils.sheet_to_json(wb.Sheets['Ranking cuidados']);
+    expect(ranking[0]).toMatchObject({ 'ID (careId)': 41, Actuales: 1, Egresados: 2, 'Total episodios': 3 });
+    expect(ranking[1]).toMatchObject({ 'ID (careId)': 175, Actuales: 0, Egresados: 2, 'Total episodios': 2 });
+
+    const serialized = JSON.stringify(wb.SheetNames.map(n => stack.XLSX.utils.sheet_to_json(wb.Sheets[n])));
+    for (const forbidden of ['Nombre Privado', 'Extranjero Privado', '11.111.111-1', '111111111', 'AB123456', '5001', '5002', '5003', '9001']) {
+      expect(serialized).not.toContain(forbidden);
+    }
+  });
+
+  it('degrada limpiamente a Ficha Médico cuando Gestión de Camas no está conectada', async () => {
+    const runtime = auditApi().create({
+      resolveSession: vi.fn(async () => ({
+        info: { facId: '1342', practitionerId: '55', practitionerRoleId: '2' },
+      })),
+      readJson: vi.fn(async ({ path, query }) => {
+        if (path === '/api/carePlan/careOfHealthcarePractitioner/getAll') {
+          return { data: [{ careId: 41, subCareName: 'Verificar Brazalete' }] };
+        }
+        if (path === '/api/encounter/list/filter' && query?.filterType === '3') return { data: [{ id: 1001 }] };
+        if (path === '/api/carePlanAssignedCare/1001') return { data: { AssignedCare: [{ careId: 41 }] } };
+        return { data: [] };
+      }),
+      buildWorkbook: vi.fn(async () => 'AQID'),
+      mapWithConcurrency,
+      readDischargeReport: vi.fn(async () => ({ error: 'Conecta Gestión de Camas y reintenta.' })),
+      resolveGestionCamasSession: vi.fn(async () => ({ record: null })),
+      fetchWithTimeout: vi.fn(),
+      egresoLookup: globalThis.HhrGestionCamasEgresoLookup,
+      now: () => new Date('2026-12-09T18:00:00Z'),
+    });
+
+    const result = await runtime.handleRequest(
+      { period: '30d' },
+      { frameId: 0, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list' }
+    );
+    expect(result.ok).toBe(true);
+    expect(result.summary.activeAnalyzed).toBe(1);
+    expect(result.summary.dischargedAnalyzed).toBe(0);
+    expect(result.summary.dischargedSource).toMatch(/Gestión de Camas no conectada/i);
   });
 });

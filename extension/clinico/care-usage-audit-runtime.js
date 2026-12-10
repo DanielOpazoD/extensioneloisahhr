@@ -1,9 +1,10 @@
 /**
- * Read-only, 0-PHI frequency audit of Eloísa's Plan de tratamiento assigned cares (DEC-147).
+ * Read-only, 0-PHI frequency audit of Eloísa's Plan de tratamiento assigned cares (DEC-147, DEC-148).
  *
- * Scans active hospitalized episodes and historical discharged episodes from the active
- * authenticated Ficha Médico session, aggregates strictly anonymous counts per careId, and
- * exports a 4-sheet Excel workbook via the shared offscreen SheetJS worker.
+ * Scans active hospitalized episodes from Ficha Médico and historical discharged episodes
+ * resolved locally via Gestión de Camas (Alta Administrativa report + RUN -> encounterId in RAM),
+ * aggregates strictly anonymous counts per careId, and exports a 4-sheet Excel workbook via the
+ * shared offscreen SheetJS worker.
  */
 (function (root) {
   'use strict';
@@ -53,8 +54,9 @@
 
   const stampSortValue = row => {
     if (!row || typeof row !== 'object') return 0;
-    const raw = row.dischargeDatetime || row.endDateTime || row.endDatetime ||
-      row.admissionDatetime || row.startDateTime || row.recordDatetime || '';
+    const raw = row.dateDischarge || row.endPeriod || row.dischargeDatetime ||
+      row.endDateTime || row.endDatetime || row.admissionDatetime ||
+      row.startDateTime || row.recordDatetime || '';
     const parsed = raw ? Date.parse(String(raw)) : NaN;
     if (Number.isFinite(parsed)) return parsed;
     const numericId = Number(row.id);
@@ -99,6 +101,59 @@
     } catch {
       return date.toISOString();
     }
+  };
+
+  const shiftIsoDay = (isoDay, deltaDays) => {
+    const [year, month, day] = String(isoDay || '').split('-').map(Number);
+    if (!year || !month || !day) return '';
+    return new Date(Date.UTC(year, month - 1, day + deltaDays)).toISOString().slice(0, 10);
+  };
+
+  const isoDayFromValue = value => {
+    const raw = cleanText(value);
+    if (!raw) return '';
+    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(raw)) {
+      const parsed = Date.parse(raw);
+      return Number.isFinite(parsed) ? hospitalDateStamp(new Date(parsed)) : '';
+    }
+    const iso = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+    if (iso) return iso[1];
+    const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(raw);
+    if (dmy) {
+      return `${dmy[3]}-${String(dmy[2]).padStart(2, '0')}-${String(dmy[1]).padStart(2, '0')}`;
+    }
+    return '';
+  };
+
+  const resolvePeriodWindow = (period, currentDate) => {
+    const key = cleanText(period) || '30d';
+    if (key === '0d') {
+      return { key: '0d', dateStart: '', dateEnd: '', lastDay: '', label: 'Solo hospitalizados actuales' };
+    }
+    const today = hospitalDateStamp(currentDate);
+    if (key === 'prev-month') {
+      const [year, month] = today.split('-').map(Number);
+      const dateStart = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10);
+      const dateEnd = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
+      const lastDay = shiftIsoDay(dateEnd, -1);
+      return {
+        key: 'prev-month',
+        dateStart,
+        dateEnd,
+        lastDay,
+        label: `Mes anterior (${dateStart} a ${lastDay})`,
+      };
+    }
+    const days = key === '90d' ? 90 : key === '60d' ? 60 : 30;
+    const dateStart = shiftIsoDay(today, -days);
+    const dateEnd = shiftIsoDay(today, 1);
+    return {
+      key: `${days}d`,
+      dateStart,
+      dateEnd,
+      lastDay: today,
+      label: `Últimos ${days} días (${dateStart} a ${today})`,
+    };
   };
 
   const createEntry = (careId, name, inCatalog) => ({
@@ -216,6 +271,8 @@
       otherList,
       summary: {
         generatedAt: meta.generatedAt || '',
+        periodLabel: meta.periodLabel || '',
+        dischargedSource: meta.dischargedSource || '',
         activeAvailable: Number(meta.activeAvailable) || activeAnalyzed,
         activeAnalyzed,
         dischargedAvailable: Number(meta.dischargedAvailable) || dischargedAnalyzed,
@@ -299,6 +356,8 @@
       ['Métrica', 'Valor'],
       ['Fecha y hora de análisis (Rapa Nui)', summary.generatedAt],
       ['Privacidad', '0-PHI: solo conteos agregados por careId, sin pacientes ni episodios'],
+      ...(summary.periodLabel ? [['Período de egresados', summary.periodLabel]] : []),
+      ...(summary.dischargedSource ? [['Fuente de egresados históricos', summary.dischargedSource]] : []),
       ['Hospitalizados actuales disponibles', summary.activeAvailable],
       ['Hospitalizados actuales analizados', summary.activeAnalyzed],
       ['Egresados históricos disponibles en Eloísa', summary.dischargedAvailable],
@@ -347,6 +406,11 @@
       readJson,
       buildWorkbook,
       mapWithConcurrency,
+      readDischargeReport,
+      resolveGestionCamasSession,
+      fetchWithTimeout,
+      markGestionCamasSessionVerified,
+      egresoLookup,
       now = () => new Date(),
     } = deps || {};
     if (typeof resolveSession !== 'function' || typeof readJson !== 'function' ||
@@ -372,6 +436,152 @@
       }
     };
 
+    const normalizeDischargeTarget = rawRun => {
+      if (egresoLookup && typeof egresoLookup.normalizeTargets === 'function') {
+        return egresoLookup.normalizeTargets([rawRun])[0] || null;
+      }
+      const run = String(rawRun || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+      return run ? { run } : null;
+    };
+
+    const identifierTypesFor = target => (
+      egresoLookup && typeof egresoLookup.identifierTypesForTarget === 'function'
+        ? egresoLookup.identifierTypesForTarget(target)
+        : [2, 4]
+    );
+
+    const encounterIdFromRow = row => (
+      egresoLookup && typeof egresoLookup.encounterIdOf === 'function'
+        ? egresoLookup.encounterIdOf(row, '')
+        : cleanText(row && (row.id ?? row.encounterId))
+    );
+
+    const fetchHistoricalFromGestionCamas = async ({ periodWindow, maxDischarged, activeIds }) => {
+      if (!periodWindow || periodWindow.key === '0d') {
+        return { encounters: [], sourceNote: 'Solo hospitalizados actuales (sin egresados históricos).' };
+      }
+      if (typeof readDischargeReport !== 'function' ||
+          typeof resolveGestionCamasSession !== 'function' ||
+          typeof fetchWithTimeout !== 'function') {
+        return { encounters: [], sourceNote: 'Solo Ficha Médico (sin integración de Gestión de Camas).' };
+      }
+
+      let report;
+      try {
+        report = await readDischargeReport({
+          dateStart: periodWindow.dateStart,
+          dateEnd: periodWindow.dateEnd,
+        });
+      } catch {
+        report = { error: 'No se pudo consultar el reporte de altas administrativas.' };
+      }
+      if (!report || report.error) {
+        const reason = cleanText(report && report.error) || 'sin sesión activa';
+        return {
+          encounters: [],
+          sourceNote: `Gestión de Camas no conectada (${reason}). Abre Gestión de Camas para sumar egresados.`,
+        };
+      }
+      const rows = Array.isArray(report.rows) ? report.rows : [];
+      if (!rows.length) {
+        return {
+          encounters: [],
+          sourceNote: 'Gestión de Camas: 0 altas administrativas en el período.',
+        };
+      }
+
+      // Deduplicate patient RUNs in RAM; discard all identifiers before returning.
+      const byRun = new Map();
+      for (const row of rows) {
+        if (!row || !row.run) continue;
+        const normalized = normalizeDischargeTarget(row.run);
+        if (!normalized || !normalized.run) continue;
+        const day = isoDayFromValue(row.fechaEgreso);
+        let entry = byRun.get(normalized.run);
+        if (!entry) {
+          if (byRun.size >= maxDischarged) continue;
+          entry = { ...normalized, expectedDays: new Set() };
+          byRun.set(normalized.run, entry);
+        }
+        if (day) entry.expectedDays.add(day);
+      }
+
+      let gcSession;
+      try {
+        gcSession = await resolveGestionCamasSession();
+      } catch {
+        gcSession = null;
+      }
+      const record = gcSession && gcSession.record;
+      if (!record || !record.apiBase || !record.facId || !record.token) {
+        return {
+          encounters: [],
+          sourceNote: 'Gestión de Camas sin sesión activa para resolver episodios históricos.',
+        };
+      }
+
+      const minDay = shiftIsoDay(periodWindow.dateStart, -1);
+      const maxDay = shiftIsoDay(periodWindow.lastDay, 1);
+      const resolved = new Map();
+      let verifiedAny = false;
+      let sessionStopped = false;
+      let unresolved = 0;
+
+      await mapWithConcurrency([...byRun.values()], CONCURRENCY, async target => {
+        if (sessionStopped) return;
+        const idTypes = identifierTypesFor(target);
+        let matched = false;
+        for (const idType of idTypes) {
+          if (sessionStopped) break;
+          const url =
+            `${record.apiBase}/facility/${encodeURIComponent(record.facId)}/encounter` +
+            `?facId=0&prefferedIdentifierCode=${encodeURIComponent(target.run)}` +
+            `&prefferedPeridentId=${idType}`;
+          try {
+            const response = await fetchWithTimeout(
+              url,
+              { headers: { Authorization: record.token }, credentials: 'omit', cache: 'no-store' },
+              EPISODE_TIMEOUT_MS
+            );
+            if (!response || !response.ok) {
+              if (response && (response.status === 401 || response.status === 403)) {
+                sessionStopped = true;
+              }
+              continue;
+            }
+            verifiedAny = true;
+            const payload = await response.json();
+            const list = Array.isArray(payload) ? payload : payload ? [payload] : [];
+            for (const item of list) {
+              const id = encounterIdFromRow(item);
+              if (!/^\d+$/.test(id) || activeIds.has(id)) continue;
+              const endDay = isoDayFromValue(item && (item.dateDischarge ?? item.endPeriod));
+              if (!endDay) continue;
+              const inWindow = (endDay >= minDay && endDay <= maxDay) || target.expectedDays.has(endDay);
+              if (!inWindow) continue;
+              if (!resolved.has(id)) resolved.set(id, { id, sort: stampSortValue(item) });
+              matched = true;
+            }
+            if (matched) break;
+          } catch {
+            // Tolerate individual lookup timeout/error and continue with next target.
+          }
+        }
+        if (!matched) unresolved += 1;
+      });
+
+      if (verifiedAny && typeof markGestionCamasSessionVerified === 'function') {
+        try { await markGestionCamasSessionVerified(record); } catch { /* ignore */ }
+      }
+
+      const suffix = unresolved ? `, ${unresolved} sin coincidencia` : '';
+      return {
+        encounters: [...resolved.values()],
+        sourceNote:
+          `Gestión de Camas (${rows.length} altas en período · ${resolved.size} episodios resueltos${suffix})`,
+      };
+    };
+
     const handleRequest = async (message, sender) => {
       if (!isTrustedFichaSender(sender)) {
         return { error: 'La estadística de cuidados solo puede ejecutarse desde Ficha Médico.' };
@@ -388,6 +598,9 @@
       const maxDischarged = Number.isFinite(requestedMax) && requestedMax > 0
         ? Math.min(Math.floor(requestedMax), MAX_DISCHARGED_CAP)
         : DEFAULT_MAX_DISCHARGED;
+      const currentDate = now();
+      const periodWindow = resolvePeriodWindow(message && message.period, currentDate);
+      const includeDischarged = periodWindow.key !== '0d';
 
       const [catalog, activeFilterRows, dischargedFilterRows, ...nursingLists] = await Promise.all([
         safeReadArray({
@@ -403,13 +616,15 @@
           cache: 'no-store',
           timeoutMs: EPISODE_TIMEOUT_MS,
         }),
-        safeReadArray({
-          info,
-          path: '/api/encounter/list/filter',
-          query: filterQuery(info, 2),
-          cache: 'no-store',
-          timeoutMs: EPISODE_TIMEOUT_MS,
-        }),
+        includeDischarged
+          ? safeReadArray({
+            info,
+            path: '/api/encounter/list/filter',
+            query: filterQuery(info, 2),
+            cache: 'no-store',
+            timeoutMs: EPISODE_TIMEOUT_MS,
+          })
+          : Promise.resolve([]),
         ...NURSING_LISTS.map(list => safeReadArray({
           info,
           path: `/api/encounter/${list}/${encodeURIComponent(info.facId)}`,
@@ -426,8 +641,14 @@
         if (!activeMap.has(item.id)) activeMap.set(item.id, item);
       }
 
+      const gcHistory = await fetchHistoricalFromGestionCamas({
+        periodWindow,
+        maxDischarged,
+        activeIds: activeMap,
+      });
+
       const dischargedMap = new Map();
-      for (const item of extractEncounterIds(dischargedFilterRows)) {
+      for (const item of [...extractEncounterIds(dischargedFilterRows), ...gcHistory.encounters]) {
         if (!activeMap.has(item.id) && !dischargedMap.has(item.id)) {
           dischargedMap.set(item.id, item);
         }
@@ -465,12 +686,13 @@
         }
       });
 
-      const currentDate = now();
       const aggregated = aggregate({
         catalog,
         episodeRecords,
         meta: {
           generatedAt: hospitalDateTimeLabel(currentDate),
+          periodLabel: periodWindow.label,
+          dischargedSource: gcHistory.sourceNote,
           activeAvailable: activeMap.size,
           dischargedAvailable: dischargedMap.size,
           readErrors,
@@ -492,7 +714,7 @@
     return Object.freeze({ handleRequest });
   };
 
-  const api = Object.freeze({ create, aggregate, buildSheets, sanitizeOtherText });
+  const api = Object.freeze({ create, aggregate, buildSheets, sanitizeOtherText, resolvePeriodWindow });
   root.HhrCareUsageAuditRuntime = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
