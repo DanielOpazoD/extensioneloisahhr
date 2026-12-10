@@ -119,6 +119,7 @@
     let disposed = false;
     let retry = false;
     let direct = false;
+    let reprint = false;
     const current = () => !disposed && section.isConnected &&
       (root.dataset.selectedEncounterId || root.dataset.encounterId || '') === context;
     const release = result => {
@@ -162,6 +163,7 @@
       format = nextFormat;
       retry = false;
       direct = false;
+      reprint = false;
       stopPdf(); release(prepared); prepared = null;
       print.disabled = true; print.textContent = 'Imprimir';
       status.textContent = 'Preparando vista previa…';
@@ -206,9 +208,11 @@
         }
       }
     };
-    section.querySelector('[data-preview="back"]').addEventListener('click', () => {
-      dispose(); if (previousFocus?.isConnected) previousFocus.focus();
-    });
+    const back = () => {
+      dispose();
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+    section.querySelector('[data-preview="back"]').addEventListener('click', back);
     section.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => {
       if (button.dataset.format === format) return;
       globalThis.HhrCenterPreferences?.save({ printFormat: button.dataset.format });
@@ -222,24 +226,39 @@
     });
     print.addEventListener('click', async () => {
       if (current() && retry) { prepare(format); return; }
-      if (!current() || (!prepared && !direct)) return;
+      if (!current() || (!prepared && !direct && !reprint)) return;
       print.disabled = true;
       const request = generation;
-      const document = prepared;
+      const doc = prepared;
       const printingDirect = direct;
+      const reprintingPdf = reprint && !doc && !printingDirect;
       try {
-        let printed = document;
-        if (printingDirect) {
+        let printed = doc;
+        if (printingDirect || (reprintingPdf && typeof printDirect === 'function')) {
           printed = await printDirect(format);
           if (printed?.error || !printed) throw new Error(printed?.error || 'No se pudo imprimir.');
-        } else if (document.html) await printHtml(document.html);
-        else {
-          const result = await sendMessage({ type: runtimeMessages.DOCUMENT_PREVIEW_REQUEST, jobId: document.jobId, operation: 'print' });
+        } else if (reprintingPdf) {
+          const fresh = await load(format);
+          if (!current() || request !== generation) { release(fresh); return; }
+          if (!fresh || fresh.error || !fresh.jobId) throw new Error(fresh?.error || 'No se pudo preparar la reimpresión.');
+          const result = await sendMessage({ type: runtimeMessages.DOCUMENT_PREVIEW_REQUEST, jobId: fresh.jobId, operation: 'print' });
+          if (!current() || request !== generation) return;
+          if (!result || result.error) throw new Error(result?.error || 'No se pudo abrir la impresión.');
+          printed = fresh;
+        } else if (doc.html) {
+          await printHtml(doc.html);
+        } else {
+          const result = await sendMessage({ type: runtimeMessages.DOCUMENT_PREVIEW_REQUEST, jobId: doc.jobId, operation: 'print' });
           if (!current() || request !== generation) return;
           if (!result || result.error) throw new Error(result?.error || 'No se pudo abrir la impresión.');
           prepared = null;
+          reprint = true;
         }
-        if (current() && request === generation) { status.textContent = 'Impresión solicitada.' + notes(printed); print.textContent = 'Impresión solicitada'; }
+        if (current() && request === generation) {
+          status.textContent = 'Impresión solicitada.' + notes(printed);
+          print.textContent = 'Imprimir nuevamente';
+          print.disabled = false;
+        }
       } catch (error) {
         if (current() && request === generation) {
           status.textContent = error?.message || 'No se pudo imprimir.';
@@ -248,7 +267,7 @@
       }
     });
     stopWatch = globalThis.HhrDomObserverHub.watchTree(() => { if (!current()) dispose(); });
-    root.__hhrDocumentPreview = { dispose };
+    root.__hhrDocumentPreview = { dispose, back };
     section.querySelector('[data-preview="back"]').focus();
     prepare(format);
     return root.__hhrDocumentPreview;

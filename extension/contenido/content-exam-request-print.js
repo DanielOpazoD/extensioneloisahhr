@@ -29,36 +29,112 @@
     style.id = STYLE_ID;
     style.textContent = `
       #${CONTROL_ID} { display:flex; justify-content:flex-end; margin:8px 0 10px; }
-      #${CONTROL_ID} button { border:0; border-radius:10px; padding:8px 13px; background:#157f72; color:#fff; font:600 13px/1.2 system-ui,sans-serif; cursor:pointer; box-shadow:0 2px 6px rgba(21,127,114,.22); }
-      #${CONTROL_ID} button:hover { background:#116c62; }
+      #${CONTROL_ID} button {
+        border:1px solid var(--hhr-ficha-action, #285f59); border-radius:var(--hhr-ficha-button-radius, 6px);
+        min-height:var(--hhr-ficha-control-large, 32px); padding:4px 12px;
+        background:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
+        font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-body, .8125rem)/1.2
+          var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+        cursor:pointer; box-shadow:var(--hhr-ficha-raised-shadow, 0 1px 2px rgb(17 38 34 / 10%));
+      }
+      #${CONTROL_ID} button:hover:not(:disabled) {
+        background:var(--hhr-ficha-action-fill-hover, #1f4d48);
+        border-color:var(--hhr-ficha-action-fill-hover, #1f4d48);
+      }
+      #${CONTROL_ID} button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
       #${CONTROL_ID} button:disabled { cursor:not-allowed; opacity:.55; }
-      #${MODAL_ID} { position:fixed; inset:0; z-index:2147483646; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(15,23,42,.48); font-family:system-ui,sans-serif; }
-      #${MODAL_ID} .hhr-exam-card { width:min(620px,calc(100vw - 32px)); max-height:calc(100vh - 40px); overflow:auto; border-radius:16px; background:#fff; box-shadow:0 24px 70px rgba(15,23,42,.28); color:#17202a; }
-      #${MODAL_ID} .hhr-exam-head { padding:20px 22px 14px; border-bottom:1px solid #e6eceb; }
-      #${MODAL_ID} h2 { margin:0 0 5px; font-size:20px; }
-      #${MODAL_ID} p { margin:0; color:#5f6f6d; font-size:13px; line-height:1.45; }
-      #${MODAL_ID} .hhr-exam-list { display:grid; gap:9px; padding:16px 22px; }
-      #${MODAL_ID} label { display:grid; grid-template-columns:auto 1fr; gap:11px; align-items:start; padding:12px; border:1px solid #dbe5e3; border-radius:11px; cursor:pointer; }
-      #${MODAL_ID} label.is-checked { border-color:#2b9b8c; background:#f0faf8; }
-      #${MODAL_ID} input { width:18px; height:18px; accent-color:#157f72; }
-      #${MODAL_ID} strong { display:block; font-size:14px; }
-      #${MODAL_ID} small { display:block; margin-top:3px; color:#60706e; }
-      #${MODAL_ID} .hhr-exam-feedback { min-height:20px; padding:0 22px; color:#a23d22; font-size:13px; }
-      #${MODAL_ID} .hhr-exam-actions { display:flex; justify-content:flex-end; gap:10px; padding:15px 22px 20px; }
-      #${MODAL_ID} button { border:0; border-radius:10px; padding:9px 14px; font:600 13px/1.2 system-ui,sans-serif; cursor:pointer; }
-      #${MODAL_ID} .hhr-exam-cancel { background:#edf1f1; color:#374543; }
-      #${MODAL_ID} .hhr-exam-submit { background:#157f72; color:#fff; }
-      #${MODAL_ID} .hhr-exam-submit:disabled { cursor:not-allowed; opacity:.5; }
+      #${MODAL_ID} {
+        position:fixed; inset:0; z-index:2147483646; display:flex; align-items:center; justify-content:center;
+        padding:20px; background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%));
+        font-family:var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+      }
+      #${MODAL_ID} .hhr-exam-card {
+        width:min(600px, calc(100vw - 32px)); max-height:calc(100vh - 40px); overflow:auto;
+        border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
+        background:var(--hhr-ficha-surface, #fff);
+        box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+        color:var(--hhr-ficha-ink, #212121);
+      }
+      #${MODAL_ID} .hhr-exam-head {
+        padding:16px 20px 12px; border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
+      }
+      #${MODAL_ID} h2 {
+        margin:0 0 4px; font-size:var(--hhr-ficha-text-title, .9375rem);
+        font-weight:var(--hhr-ficha-weight-strong, 600); color:var(--hhr-ficha-ink, #212121);
+      }
+      #${MODAL_ID} p {
+        margin:0; color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); line-height:1.45;
+      }
+      #${MODAL_ID} .hhr-exam-list { display:grid; gap:8px; padding:14px 20px; }
+      #${MODAL_ID} label {
+        display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:start; padding:10px 12px;
+        border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-button-radius, 6px);
+        cursor:pointer;
+      }
+      #${MODAL_ID} label.is-checked {
+        border-color:var(--hhr-ficha-accent, #31877c); background:var(--hhr-ficha-action-hover, #e8f2ef);
+      }
+      #${MODAL_ID} input { width:18px; height:18px; accent-color:var(--hhr-ficha-action, #285f59); }
+      #${MODAL_ID} strong {
+        display:block; font-size:var(--hhr-ficha-text-body, .8125rem);
+        font-weight:var(--hhr-ficha-weight-strong, 600);
+      }
+      #${MODAL_ID} small {
+        display:block; margin-top:2px; color:var(--hhr-ficha-muted, #666);
+        font-size:var(--hhr-ficha-text-meta, .75rem);
+      }
+      #${MODAL_ID} .hhr-exam-feedback {
+        min-height:20px; padding:0 20px; color:var(--hhr-ficha-alarm, #c62828);
+        font-size:var(--hhr-ficha-text-meta, .75rem);
+      }
+      #${MODAL_ID} .hhr-exam-feedback[data-tone="pending"] { color:var(--hhr-ficha-action, #285f59); }
+      #${MODAL_ID} .hhr-exam-actions {
+        display:flex; justify-content:flex-end; gap:8px; padding:12px 20px 16px;
+        border-top:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
+      }
+      #${MODAL_ID} button {
+        min-height:var(--hhr-ficha-control-large, 32px); border:1px solid var(--hhr-ficha-button-line, #c4d8d1);
+        border-radius:var(--hhr-ficha-button-radius, 6px); padding:4px 12px;
+        font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-body, .8125rem)/1.2
+          var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+        cursor:pointer;
+      }
+      #${MODAL_ID} .hhr-exam-cancel {
+        background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-ink-soft, #4a4a4a);
+      }
+      #${MODAL_ID} .hhr-exam-cancel:hover:not(:disabled) {
+        background:var(--hhr-ficha-action-hover, #e8f2ef);
+        border-color:var(--hhr-ficha-button-line-hover, #9dbfb5);
+      }
+      #${MODAL_ID} .hhr-exam-submit {
+        background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59);
+        color:var(--hhr-ficha-surface, #fff);
+      }
+      #${MODAL_ID} .hhr-exam-submit:hover:not(:disabled) {
+        background:var(--hhr-ficha-action-fill-hover, #1f4d48);
+        border-color:var(--hhr-ficha-action-fill-hover, #1f4d48);
+      }
+      #${MODAL_ID} :is(button, input):focus-visible {
+        outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px;
+      }
+      #${MODAL_ID} button:disabled { cursor:not-allowed; opacity:.5; }
     `;
     (document.head || document.documentElement).appendChild(style);
   };
 
-  const closeModal = () => {
-    document.getElementById(MODAL_ID)?.remove();
+  let modalCleanup = null;
+  let modalEncId = '';
+  const closeModal = (restoreFocus = false) => {
+    const cleanup = modalCleanup;
+    modalCleanup = null;
+    modalEncId = '';
+    if (cleanup) cleanup(restoreFocus);
+    else document.getElementById(MODAL_ID)?.remove();
   };
 
   const openModal = (encId, requests) => {
-    closeModal();
+    closeModal(false);
+    const previousFocus = document.activeElement;
     const overlay = document.createElement('div');
     overlay.id = MODAL_ID;
     overlay.setAttribute('role', 'dialog');
@@ -107,15 +183,42 @@
       });
       const result = ui.validateSelection(selection());
       submit.disabled = !result.valid;
+      delete feedback.dataset.tone;
       feedback.textContent = result.message;
     };
+    const onKeydown = event => {
+      if (!overlay.isConnected) { closeModal(false); return; }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!pending) closeModal(true);
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusables = [...overlay.querySelectorAll('input:not(:disabled), button:not(:disabled)')];
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+          event.preventDefault(); first.focus();
+        }
+      }
+    };
+    modalEncId = String(encId || '');
+    modalCleanup = restoreFocus => {
+      document.removeEventListener('keydown', onKeydown, true);
+      overlay.remove();
+      if (restoreFocus && previousFocus?.isConnected) previousFocus.focus?.();
+    };
+    document.addEventListener('keydown', onKeydown, true);
     list.addEventListener('change', refresh);
     cancel.addEventListener('click', () => {
-      if (!pending) overlay.remove();
+      if (!pending) closeModal(true);
     });
     overlay.addEventListener('click', event => {
       event.stopPropagation();
-      if (event.target === overlay && !pending) overlay.remove();
+      if (event.target === overlay && !pending) closeModal(true);
     });
     overlay.addEventListener('mousedown', event => event.stopPropagation());
     submit.addEventListener('click', async () => {
@@ -127,7 +230,7 @@
       pending = true;
       submit.disabled = true;
       cancel.disabled = true;
-      feedback.style.color = '#35645e';
+      feedback.dataset.tone = 'pending';
       feedback.textContent = 'Preparando las solicitudes oficiales…';
       const response = await sendMessage({
         type: runtimeMessages.EXAM_REQUEST_COMBINE_PRINT_REQUEST,
@@ -140,10 +243,10 @@
       if (!overlay.isConnected) return;
       if (response && response.ok) {
         feedback.textContent = 'Solicitud abierta en el visor de impresión.';
-        overlay.remove();
+        closeModal(true);
       } else {
         pending = false;
-        feedback.style.color = '#a23d22';
+        delete feedback.dataset.tone;
         feedback.textContent = response?.error || 'No se pudo combinar la selección.';
         submit.disabled = false;
         cancel.disabled = false;
@@ -151,11 +254,13 @@
     });
     document.body.appendChild(overlay);
     refresh();
+    (overlay.querySelector('input:not(:disabled)') || cancel).focus();
   };
 
   const ensureControl = () => {
     scheduled = false;
     const encId = ui.resolveEncounterId(location.href);
+    if (modalCleanup && String(encId || '') !== modalEncId) closeModal(false);
     if (!encId) {
       document.getElementById(CONTROL_ID)?.remove();
       return;
@@ -197,12 +302,20 @@
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    closeModal(false);
     window.clearTimeout(timer);
     timer = 0;
     scheduled = false;
     controller?.abort();
     stopObserver?.();
     stopObserver = null;
+  };
+
+  const onRouteChange = () => {
+    if (!owned()) { dispose(); return; }
+    const encId = ui.resolveEncounterId(location.href);
+    if (modalCleanup && String(encId || '') !== modalEncId) closeModal(false);
+    scheduleControl();
   };
 
   const scheduleControl = () => {
@@ -220,8 +333,8 @@
     stopObserver = globalThis.HhrDomObserverHub.watchTree(scheduleControl);
     window.__hhrExamRequestPrintObserver = { disconnect: dispose };
     window.addEventListener('pagehide', dispose, controller ? { once: true, signal: controller.signal } : { once: true });
-    window.addEventListener('popstate', scheduleControl, sig);
-    window.addEventListener('hhr:fichamedico-locationchange', scheduleControl, sig);
+    window.addEventListener('popstate', onRouteChange, sig);
+    window.addEventListener('hhr:fichamedico-locationchange', onRouteChange, sig);
   };
 
   globalThis.HhrExamRequestPrint = Object.freeze({ dispose });

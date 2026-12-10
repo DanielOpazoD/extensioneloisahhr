@@ -183,6 +183,19 @@
       guard.style.setProperty('--hhr-switch-top', Math.round(box.bottom + 6) + 'px');
       guard.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, box.left - 8)) + 'px');
     };
+    const trapTab = (container, event) => {
+      if (event.key !== 'Tab') return;
+      const focusables = [...container.querySelectorAll(
+        'button:not(:disabled), input:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+      )].filter(node => !node.hidden);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+        event.preventDefault(); first.focus();
+      }
+    };
     const openPendingGuard = (href, targetLabel = '', trigger = null) => {
       close(false);
       closeGuard(false);
@@ -215,7 +228,8 @@
       document.addEventListener('pointerdown', outsideGuard, true);
       window.addEventListener('resize', placeGuard);
       guard.addEventListener('keydown', event => {
-        if (event.key === 'Escape') { event.preventDefault(); closeGuard(true); }
+        if (event.key === 'Escape') { event.preventDefault(); closeGuard(true); return; }
+        trapTab(guard, event);
       });
       review.focus({ preventScroll: true });
     };
@@ -487,6 +501,7 @@
         const links = [...list.querySelectorAll('a')];
         const at = links.indexOf(document.activeElement);
         if (event.key === 'Escape') { event.preventDefault(); close(); }
+        else if (event.key === 'Tab') { trapTab(popover, event); }
         else if (event.key === 'ArrowDown') { event.preventDefault(); links[Math.min(links.length - 1, at + 1)]?.focus(); }
         else if (event.key === 'ArrowUp') { event.preventDefault(); (at <= 0 ? search : links[at - 1]).focus(); }
         else if (event.key === 'Home' && at >= 0 && links.length) { event.preventDefault(); links[0].focus(); }

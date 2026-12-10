@@ -54,9 +54,6 @@
  "clinico/clinical-panel-history.js": {
   "wide": 1
  },
- "contenido/content-exam-request-print.js": {
-  "wide": 4
- },
  "contenido/content-hhr-patient-documents.js": {
   "wide": 5
  },

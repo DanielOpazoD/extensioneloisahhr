@@ -85,7 +85,7 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   font:400 var(--hhr-ficha-text-tag, .6875rem)/1 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif); text-decoration:none;
 }
 .hhr-source-icon:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59); }
-.hhr-source-icon:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); }
+.hhr-source-icon:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
 .hhr-weather-hero { display:flex; align-items:center; justify-content:space-between; }
 .hhr-weather-hero strong { display:block; font-size:var(--hhr-ficha-text-meta, .75rem); font-weight:var(--hhr-ficha-weight-strong, 600); }
 .hhr-weather-temperature { display:block; font-size:1.625rem; line-height:1.1; letter-spacing:-.65px; font-weight:600; }
@@ -362,5 +362,6 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover, #e8f2ef); }
       &:is(:disabled, .Mui-disabled) { color:var(--hhr-ficha-disabled, #98a39f); }
     }
+    :is(a, summary):focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; border-radius:2px; }
   }
 }

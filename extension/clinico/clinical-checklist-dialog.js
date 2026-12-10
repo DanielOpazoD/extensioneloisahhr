@@ -14,6 +14,7 @@
     launcher,
     launcherEpisode,
     dialog,
+    opener = null,
     session,
     insertedReceipt,
     stopWatch = null,
@@ -51,12 +52,15 @@
     return result;
   }
 
-  function close() {
+  function close(restoreFocus = true) {
     if (!dialog) return;
     const old = dialog;
+    const target = opener;
     dialog = null;
+    opener = null;
     old.close();
     old.remove();
+    if (restoreFocus && target?.isConnected) target.focus?.();
   }
 
   function status(text) {
@@ -531,6 +535,7 @@
       if (!hasDraft(session)) session.templateId = bradenId;
     }
     const state = session;
+    opener = document.activeElement;
     dialog = make('dialog');
     dialog.className = 'hhr-checklist-dialog';
     dialog.classList.toggle('is-assessment', Boolean(state.assessment));
@@ -612,10 +617,10 @@
     }
     if (!enabled || (session && session.episode !== episode)) {
       session = null;
-      close();
+      close(false);
     }
     if (!enabled || insertedReceipt?.episode !== episode) insertedReceipt = null;
-    if (dialog && !dialog.isConnected) close();
+    if (dialog && !dialog.isConnected) close(false);
     if (dialog?.open) return;
     const nativeDialogs = evo.dialogs();
     // A portal such as Plantillas can temporarily hide Evolución with aria-hidden.
@@ -673,5 +678,6 @@
     })
     .catch(() => {});
   window.addEventListener('popstate', refresh);
+  window.addEventListener('hhr:fichamedico-locationchange', refresh);
   globalThis.HhrChecklistDialog = Object.freeze({ openInstrument });
 })();

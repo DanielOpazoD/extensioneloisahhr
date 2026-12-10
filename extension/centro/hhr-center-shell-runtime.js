@@ -185,6 +185,10 @@
         root.addEventListener('keydown', event => {
           if (event.key === 'Escape') {
             event.preventDefault();
+            if (typeof root.__hhrDocumentPreview?.back === 'function') {
+              root.__hhrDocumentPreview.back();
+              return;
+            }
             root.__hhrDismiss();
             return;
           }

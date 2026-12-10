@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.48.452
+
+- **Escape jerárquico, trampas/restauración de foco, cierre al cambiar de paciente e indicadores `:focus-visible`** (`centro/hhr-document-preview-runtime.js`, `centro/hhr-center-shell-runtime.js`, `contenido/content-exam-request-print.js`, `ficha/hhr-ficha-reminders.js/.css`, `ficha/hhr-ficha-patient-switcher.js`, `clinico/clinical-checklist-dialog.js`, `ficha/hhr-ficha-care-picker.js`, `centro/hhr-center-primitives.js`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-evolution-authors.css`, `ficha/hhr-ficha-dialogs.css`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-ui-styles.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `DEC-158`):
+  - **Vista previa de Centro HHR**: `Escape` vuelve al panel anterior en vez de cerrar todo Centro HHR, restaurando el foco previo; tras imprimir, el botón pasa a «Imprimir nuevamente» y permite sacar una segunda copia en 1 clic.
+  - **Modal de combinación de órdenes de examen**: incorpora `Escape`, foco inicial, trampa de `Tab`, restauración de foco, cierre automático al cambiar de episodio SPA y migración completa de sus 22 colores y 6 tamaños en `px` a tokens `--hhr-ficha-*`.
+  - **Modales clínicos y teclado**: Recordatorios desplaza `.hhr-reminder-shelf` sobre `--hhr-pending-room`, añade `aria-labelledby`, `aria-label` en hora, navegación por flechas en el `radiogroup`, restauración de foco y cierre en cambio de episodio; `hhr-ficha-patient-switcher.js` atrapa `Tab` en selector y resguardo de firma; `clinical-checklist-dialog.js` restaura foco y escucha `hhr:fichamedico-locationchange`; `hhr-ficha-care-picker.js` añade navegación por flechas + `tabindex` rotativo en pestañas de categoría; y `requestPageConfirmation` atrapa `Tab` y devuelve el foco.
+  - **Indicadores de foco completos**: agrega `&:is(:focus-visible, .Mui-focused)` en menús del Plan y anillos `:focus-visible` faltantes en evoluciones, diálogos, Centro HHR, barra de cuenta y listas.
+  - **Comprobaciones**: nueva suite `modalEscapeFocusAndKeyboardNav.test.js` (`DEC-158`), 9 checks estáticos, Vitest completo y capturas Playwright (`capture-center`, `capture-care-plan`, `capture-other-views`).
+
 ## 0.48.451
 
 - **Corrección de contraste en hover/botones destructivos, reimpresión de Indicaciones y guardas contra doble clic** (`ficha/hhr-ficha-reminders.css/.js`, `clinico/clinical-checklist.css`, `entrega-enfermeria/nursing-handoff-dialog.css`, `centro/hhr-center-modules-styles.js`, `ficha/hhr-ficha-discharge.css`, `nursing-handoff-editor.html`, `entrega-enfermeria/nursing-handoff-editor.css`, `clinico/clinical-batch-print-runtime.js`, `centro/hhr-hospitalized-documents-center.js`, `ficha/hhr-ficha-free-plan-bar.js`, `plantillas/hhr-nurse-templates-manager.js`, `ficha/hhr-ficha-patient-switcher.js`, `centro/hhr-imaging-center.js`, `DEC-157`):

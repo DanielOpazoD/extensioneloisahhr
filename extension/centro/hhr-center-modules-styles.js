@@ -98,6 +98,9 @@
       #hhr-prescription-print-modal .hhr-lab-comparison-search {
         width: min(220px, 100%); height: 28px; font-size: var(--hhr-ficha-text-meta, .75rem);
       }
+      #hhr-prescription-print-modal .hhr-lab-comparison-search:focus-visible {
+        outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;
+      }
       #hhr-prescription-print-modal .hhr-lab-tabs {
         display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid var(--hhr-ficha-line-soft, #e1e9e6);
       }
