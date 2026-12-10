@@ -80,6 +80,8 @@
     ['warning', /^(?:Warning|ReportProblem|ErrorOutline|GppMaybe|PriorityHigh)/i],
     ['close', /^Close/i],
     ['chevron-right', /^ChevronRight/i],
+    ['calendar', /^(?:Calendar|DateRange|Today|Event)/i],
+    ['clock', /^(?:AccessTime|Schedule|WatchLater|QueryBuilder)/i],
   ];
   const MATERIAL_ICON_PATHS = [
     ['edit', /^M3 17\.(?:25V21|46v3\.04)/],
@@ -96,6 +98,8 @@
     ['warning', /^(?:M12 5\.99|M1 21h22L12 2|M11 15h2v2h-2zm0-8)/],
     ['close', /^(?:M19 6\.41|M18\.3 5\.71)/],
     ['chevron-right', /^(?:M10 6L8\.59 7\.41|M9\.29 6\.71)/],
+    ['calendar', /^(?:M19 3h-1V1|M20 3h-1V1|M17 12h-5v5)/],
+    ['clock', /^(?:M11\.99 2C6\.47 2 2 6\.48|M12 2C6\.5 2 2 6\.5)/],
   ];
   const materialIconKind = svg => {
     if (!svg || typeof svg.getAttribute !== 'function') return '';

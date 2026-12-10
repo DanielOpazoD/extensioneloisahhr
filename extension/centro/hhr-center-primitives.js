@@ -122,15 +122,22 @@
         confirm.type = 'button';
         confirm.className = 'is-primary';
         confirm.textContent = confirmLabel;
+        const onKeydown = event => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          finish(false);
+        };
         const finish = value => {
+          documentRef.removeEventListener('keydown', onKeydown, true);
           notice.remove();
           resolve(value);
         };
+        documentRef.addEventListener('keydown', onKeydown, true);
         cancel.addEventListener('click', () => finish(false));
         confirm.addEventListener('click', () => finish(true));
         actions.append(cancel, confirm);
         notice.appendChild(actions);
-        confirm.focus();
+        cancel.focus();
       });
 
     // Combines free-text search with an optional service <select> (shown when >1 service).

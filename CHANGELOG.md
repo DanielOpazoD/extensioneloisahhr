@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.447
+
+- **Foco seguro en confirmaciones destructivas, fix de `skipPrereqs` y cierre de rezagos MUI 9 / Turbopack** (`centro/hhr-ui.js`, `centro/hhr-center-primitives.js`, `contenido/content-prescription-print.js`, `contratos/shared-text-dom.js`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.js`, `clinico/clinical-checklist-evolution.js`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-history.css`, `listas/hhr-nursing-worklist.css`, `DEC-153`):
+  - **Confirmaciones seguras por teclado**: el popover de «Cerrar sesión» y `requestPageConfirmation` ahora ponen el foco inicial en **Cancelar** (nunca en la acción destructiva) y `requestPageConfirmation` se cancela con `Escape`.
+  - **Sin reinyección redundante en fichas**: corrige `HhrSharedTextDom` → `HhrSharedUtils` para activar `skipPrereqs` al cargar `ficha-view` (~29 KB ahorrados por apertura) y agrega respaldo por texto (`Plan de tratamiento`, `Alta`) al precargar pestañas diferidas.
+  - **Resiliencia MUI 9 / DatePicker v9**: agrega reconocimiento por trazado SVG (`calendar`, `clock`, `person-add`, `logout`, `edit`) en `#menu-appbar`, nuevas evoluciones y «Planificación libre», y completa el estilado de `.MuiPickersInputBase-sectionsContainer` + `:focus-within` en Historial y Listas de trabajo.
+  - **Comprobaciones**: nueva suite `safeFocusAndMui9Resilience.test.js` (`DEC-153`) y batería completa de verificación.
+
 ## 0.48.446
 
 - **Recarga automática (`F5`) al activar o desactivar el botón ON/OFF de la barra principal** (`centro/hhr-operations-bar-runtime.js`, `ficha/hhr-ficha-themes.js`, `DEC-152`):

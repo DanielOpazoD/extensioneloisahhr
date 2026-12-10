@@ -326,7 +326,8 @@
       'encounter-event-tab-care-plan': 'ficha-care-plan',
       'encounter-event-tab-discharge': 'ficha-discharge',
     });
-    const tabBundleFor = tab => tab && (TAB_BUNDLES[tab.id] || (tab.textContent?.trim() === 'Historial' ? 'ficha-history' : null));
+    const TAB_TEXT_BUNDLES = Object.freeze({ historial: 'ficha-history', 'plan de tratamiento': 'ficha-care-plan', alta: 'ficha-discharge' });
+    const tabBundleFor = tab => tab && (TAB_BUNDLES[tab.id] || TAB_TEXT_BUNDLES[normalizedText(tab.textContent)] || null);
     const tabBundlePromises = Object.create(null);
     const ensureHistoryNavigation = () => {
       if (!fichaView || fichaView.historyNavigation || !globalThis.HhrHistoryDateNavigation) return fichaView?.historyNavigation || null;
@@ -357,7 +358,7 @@
       if (!promise) {
         const payload = { type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle };
         if (bundle === 'ficha-view' &&
-            globalThis.HhrSharedTextDom && globalThis.HhrClinicalFormatters && globalThis.HhrDomObserverHub) {
+            globalThis.HhrSharedUtils && globalThis.HhrClinicalFormatters && globalThis.HhrDomObserverHub) {
           payload.skipPrereqs = true;
         }
         promise = sendMessage(payload)

@@ -168,6 +168,15 @@
       .map(node => node.getAttribute('data-testid') || '')
       .filter(Boolean);
 
+  const iconKinds = el => {
+    const out = iconTestIds(el);
+    for (const svg of el.querySelectorAll('svg')) {
+      const kind = globalThis.HhrSharedUtils?.materialIconKind?.(svg);
+      if (kind) out.push(kind);
+    }
+    return out;
+  };
+
   function newEvolutionControl() {
     const section = evolutionSection();
     if (!section || dialogs().length) return null;
@@ -177,8 +186,9 @@
     const byLabel = buttons.filter(el => CREATE_LABEL.test(buttonText(el)));
     if (byLabel.length === 1) return byLabel[0];
     const byIcon = buttons.filter(el => {
-      const ids = iconTestIds(el);
-      return ids.some(id => EDIT_ICON.test(id)) && !ids.some(id => NON_EDIT_ICON.test(id));
+      const ids = iconKinds(el);
+      return ids.some(id => id === 'edit' || EDIT_ICON.test(id)) &&
+        !ids.some(id => /^(?:print|archive|delete|more|cancel|notes)$/.test(id) || NON_EDIT_ICON.test(id));
     });
     if (byIcon.length === 1) return byIcon[0];
     const card = cardInside(section);

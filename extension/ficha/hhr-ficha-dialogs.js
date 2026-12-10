@@ -609,11 +609,13 @@
   }
 
   function markPopups() {
+    for (const svg of document.querySelectorAll('#menu-appbar [role="menuitem"] > svg')) {
+      const k = globalThis.HhrSharedUtils?.materialIconKind?.(svg);
+      if (k === 'person-add' || k === 'logout') formMarks.set(svg, 'data-hhr-icon-kind', k);
+    }
     for (const menu of document.querySelectorAll('.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper')) {
       if (menu.closest(`${FOREIGN_MODAL},[data-hhr-daily-reports-menu],[data-hhr-patient-switcher],#discharge-action-button,#menu-appbar`)) continue;
-      if (menu.hasAttribute('data-hhr-plan-dialog') || menu.hasAttribute('data-hhr-plan-menu') || menu.hasAttribute('data-hhr-discharge-menu')) {
-        continue;
-      }
+      if (menu.hasAttribute('data-hhr-plan-dialog') || menu.hasAttribute('data-hhr-plan-menu') || menu.hasAttribute('data-hhr-discharge-menu')) continue;
       if (menu.querySelector(PICKER_NODES)) formMarks.set(menu, 'data-hhr-ficha-picker', '');
       else if (menu.querySelector('[role="menuitem"]')) formMarks.set(menu, 'data-hhr-ficha-menu', 'menu');
       else if (menu.querySelector('[role="listbox"], [role="option"]')) formMarks.set(menu, 'data-hhr-ficha-menu', 'list');

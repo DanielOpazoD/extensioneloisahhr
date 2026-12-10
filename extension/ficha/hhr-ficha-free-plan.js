@@ -144,8 +144,10 @@
   };
   const adornmentOf = control => {
     const button = control.querySelector('.MuiInputAdornment-root button, button[aria-label]') || null;
-    const svgId = button?.querySelector('svg[data-testid]')?.getAttribute('data-testid') || '';
-    return { button, hint: plain(`${svgId} ${button?.getAttribute('aria-label') || ''}`) };
+    const svg = button?.querySelector('svg') || null;
+    const svgId = svg?.getAttribute('data-testid') || '';
+    const iconKind = globalThis.HhrSharedUtils?.materialIconKind?.(svg) || '';
+    return { button, hint: plain(`${svgId} ${iconKind} ${button?.getAttribute('aria-label') || ''}`) };
   };
   const isDateControl = control => control.querySelector('input')?.type === 'date' ||
     /^fecha\b/.test(labelTextOf(control)) ||
