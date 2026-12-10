@@ -156,11 +156,37 @@
       shortcutsBound = false;
     };
 
-    const findNativeAccountTrigger = () =>
-      documentRef.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]');
+    const findNativeAccountTrigger = () => {
+      const direct = documentRef.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]');
+      if (direct) return direct;
+      return [...documentRef.querySelectorAll('header.MuiAppBar-root button')].find(btn =>
+        !btn.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') &&
+        !btn.hasAttribute('data-hhr-patient-switch') &&
+        Boolean(btn.querySelector('.MuiAvatar-root')) &&
+        (btn.hasAttribute('aria-haspopup') || btn.hasAttribute('aria-controls'))
+      ) || null;
+    };
+
+    const findNativeAccountMenu = (trigger = findNativeAccountTrigger()) => {
+      const byId = documentRef.getElementById('menu-appbar');
+      if (byId) return byId;
+      const controlled = trigger?.getAttribute('aria-controls');
+      if (controlled) {
+        const byAttr = documentRef.getElementById(controlled);
+        if (byAttr) return byAttr;
+      }
+      const actionRe = /^(?:a[nñ]adir\s+cuenta|cerrar\s+sesi[oó]n)$/i;
+      return [...documentRef.querySelectorAll('.MuiPopover-root, .MuiMenu-root, [role="menu"]')].find(node =>
+        !node.closest('#hhr-clinical-operations-bar, #hhr-prescription-print-modal') &&
+        [...node.querySelectorAll('[role="menuitem"]')].some(item =>
+          actionRe.test(cleanLine(item.textContent)) ||
+          ['person-add', 'logout'].includes(globalThis.HhrSharedUtils?.materialIconKind?.(item.querySelector('svg')))
+        )
+      ) || null;
+    };
 
     const findNativeMenuItem = action => {
-      const menu = documentRef.getElementById('menu-appbar');
+      const menu = findNativeAccountMenu();
       if (!menu) return null;
       const testId = action === 'add-account' ? 'PersonAddRoundedIcon' : 'LogoutRoundedIcon';
       const iconKind = action === 'add-account' ? 'person-add' : 'logout';
@@ -175,7 +201,7 @@
     };
 
     const readNativeAccountIdentity = trigger => {
-      const menu = documentRef.getElementById('menu-appbar');
+      const menu = findNativeAccountMenu(trigger);
       const idBox = menu?.querySelector(
         '.MuiMenu-list > .MuiBox-root:first-child, [role="menu"] > .MuiBox-root:first-child'
       );

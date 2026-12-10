@@ -343,7 +343,8 @@
 
   function navigateToSection(ids, options) {
     if (scrollToSection(ids, options)) return;
-    const summaryTab = document.getElementById('encounter-event-tab-summary');
+    const summaryTab = document.getElementById('encounter-event-tab-summary') ||
+      [...document.querySelectorAll('[role="tab"]')].find(tab => /^resumen$/i.test(cleanText(tab.textContent)));
     if (!summaryTab) return;
     const expectedKey = allergyCache?.key || '';
     summaryTab.click();
@@ -469,7 +470,8 @@
   function findPatientStack() {
     for (const candidate of document.querySelectorAll(select.barPatient)) {
       if (candidate.hasAttribute('data-hhr-ops-account-slot') ||
-          candidate.querySelector(':scope > button[aria-controls="menu-appbar"]')) continue;
+          candidate.querySelector(':scope > button[aria-controls="menu-appbar"]') ||
+          candidate.querySelector(':scope > button[aria-haspopup] .MuiAvatar-root')) continue;
       if (candidate.querySelector(':scope > .MuiStack-root:first-child p.MuiTypography-root') ||
           candidate.querySelector('.MuiStack-root > span.MuiTypography-caption')) return candidate;
     }

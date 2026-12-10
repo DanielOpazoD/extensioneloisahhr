@@ -95,11 +95,27 @@
     } };
   }
 
+  const looksLikeMedicationFactory = factory => {
+    if (typeof factory !== 'function') return false;
+    try {
+      const src = Function.prototype.toString.call(factory);
+      if (/\b(?:noveltyEncounterList|uneventfulEncounterList|encounterList)\b/.test(src)) return false;
+      return /\b95155\b|\bjsx(?:s)?\b|createElement/.test(src);
+    } catch { return false; }
+  };
+
   function bind(factory, id, explicitRole = null) {
-    const role = explicitRole || (id === rowModule ? 'row' : id === textModule ? 'text' : classifyFactory(factory));
+    if (typeof factory !== 'function') return factory;
+    const detected = classifyFactory(factory);
+    let role = explicitRole || detected;
+    if (!role && (id === rowModule || id === textModule)) {
+      if (!looksLikeMedicationFactory(factory)) return factory;
+      role = id === rowModule ? 'row' : 'text';
+    }
     if (!role) return factory;
     const intercept = (depId, value, source) => (
-      (depId === jsxModule || isJsxRuntime(value)) && typeof value?.jsxs === 'function' ? runtime(role, value, source) : value
+      (isJsxRuntime(value) || (depId === jsxModule && typeof value?.jsxs === 'function' && typeof value?.jsx === 'function'))
+        ? runtime(role, value, source) : value
     );
     return function(...args) {
       if (typeof args[0]?.i === 'function') {

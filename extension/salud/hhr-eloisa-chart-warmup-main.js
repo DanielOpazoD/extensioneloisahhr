@@ -679,27 +679,27 @@
       sessionStorageRef: (() => { try { return page.sessionStorage; } catch { return null; } })(),
     });
 
+    const TAB_SPECS = [
+      [CARE_EXECUTE_TAB_SELECTOR, 'ejecucion de cuidados', 'warmCareExecute'],
+      [CARE_PLAN_TAB_SELECTOR, 'plan de tratamiento', 'warmCarePlan'],
+      [HISTORY_TAB_SELECTOR, 'historial', 'warmHistory'],
+      [ANTECEDENTS_TAB_SELECTOR, 'antecedentes', 'warmAntecedents'],
+    ];
     const matchSecondaryTab = target => {
       if (!target || typeof target.closest !== 'function') return null;
-      const pairs = [
-        [CARE_EXECUTE_TAB_SELECTOR, 'careExecute'],
-        [CARE_PLAN_TAB_SELECTOR, 'carePlan'],
-        [HISTORY_TAB_SELECTOR, 'history'],
-        [ANTECEDENTS_TAB_SELECTOR, 'antecedents'],
-      ];
-      for (const [selector, kind] of pairs) {
-        const tab = target.closest(selector);
+      for (const [sel, _label, kind] of TAB_SPECS) {
+        const tab = target.closest(sel);
         if (tab) return tab.getAttribute('aria-selected') === 'true' ? null : { tab, kind };
       }
-      return null;
+      const roleTab = target.closest('[role="tab"]');
+      if (!roleTab || roleTab.getAttribute('aria-selected') === 'true') return null;
+      const text = String(roleTab.textContent || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const spec = TAB_SPECS.find(([, label]) => label === text);
+      return spec ? { tab: roleTab, kind: spec[2] } : null;
     };
     const triggerTabWarm = kind => {
       const encId = eloisaMap.positiveEpisodeOf(page.location);
-      if (!encId) return;
-      if (kind === 'careExecute') activeController.warmCareExecute(encId);
-      else if (kind === 'carePlan') activeController.warmCarePlan(encId);
-      else if (kind === 'history') activeController.warmHistory(encId);
-      else if (kind === 'antecedents') activeController.warmAntecedents(encId);
+      if (encId) activeController[kind]?.(encId);
     };
 
     // Warm on primary pointerdown of worklist chart links or secondary ficha tabs (~80-120 ms before click).

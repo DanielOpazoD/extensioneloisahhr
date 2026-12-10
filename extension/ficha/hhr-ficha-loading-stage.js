@@ -19,12 +19,36 @@
   const TAB_DEBOUNCE_MS = 180;
   const STYLE_CAP_MS = 900;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
-  const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"]';
+  const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"], button[data-hhr-ops-replaced-account]';
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   const COMPACT_WORKLIST_LOADING = '[data-hhr-worklist-loading], .hhr-worklist-loading, .hhr-care-loading';
   const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
   const TAB_LOADER = '.MuiLinearProgress-root, .MuiSkeleton-root, .MuiCircularProgress-root';
   const REAL_TAB = '[role="tab"][id^="encounter-event-tab-"]';
+  const KNOWN_TAB_LABELS = new Set([
+    'resumen', 'antecedentes', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
+  ]);
+  const normalizeTabLabel = value => String(value || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const isKnownChartTab = tab => Boolean(
+    tab && (tab.matches?.(REAL_TAB) || KNOWN_TAB_LABELS.has(normalizeTabLabel(tab.textContent)))
+  );
+  const findRealTab = doc => doc.querySelector(REAL_TAB) ||
+    [...doc.querySelectorAll('header.MuiAppBar-root [role="tab"], main [role="tablist"] [role="tab"]')].find(isKnownChartTab) ||
+    null;
+  const findSummaryTab = doc => doc.getElementById('encounter-event-tab-summary') ||
+    [...doc.querySelectorAll('[role="tab"]')].find(tab => normalizeTabLabel(tab.textContent) === 'resumen') ||
+    null;
+  const isSummaryTabNode = (tab, targetTabId) =>
+    targetTabId === 'encounter-event-tab-summary' || normalizeTabLabel(tab?.textContent) === 'resumen';
+  const hasNativeAccountBtn = el => Boolean(
+    el?.querySelector(ACCOUNT_TRIGGER) ||
+    [...(el?.querySelectorAll('button') || [])].some(btn =>
+      !btn.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') &&
+      Boolean(btn.querySelector('.MuiAvatar-root')) &&
+      (btn.hasAttribute('aria-haspopup') || btn.hasAttribute('aria-controls'))
+    )
+  );
   const SUMMARY_CONTENT = '.MuiCard-root, section[id], table, [role="alert"], .MuiAlert-root';
 
   function findTopBar(doc, map) {
@@ -248,11 +272,13 @@
       const hasPatientStack = isFicha && header.id === 'menu-app-bar-element' &&
         [...header.querySelectorAll('.MuiToolbar-root > .MuiStack-root')].some(
           el => !el.hasAttribute('data-hhr-ops-account-slot') &&
-            !el.querySelector(':scope > ' + ACCOUNT_TRIGGER) && Boolean(el.querySelector('p, span.MuiTypography-caption'))
+            !el.querySelector(':scope > ' + ACCOUNT_TRIGGER) &&
+            !el.querySelector(':scope > button[aria-haspopup] .MuiAvatar-root') &&
+            Boolean(el.querySelector('p, span.MuiTypography-caption'))
         );
       const needsPatient = Boolean(hasPatientStack && !header.hasAttribute('data-hhr-patient-header'));
       const needsOps = Boolean(
-        header.matches?.('header.MuiAppBar-root') && header.querySelector(ACCOUNT_TRIGGER) &&
+        header.matches?.('header.MuiAppBar-root') && hasNativeAccountBtn(header) &&
         !header.hasAttribute('data-hhr-ops-header')
       );
       if (!needsPatient && !needsOps) { headerSeenAt = 0; return true; }
@@ -411,7 +437,7 @@
       }
       const main = doc.querySelector('main');
       const header = findTopBar(doc, map);
-      const realTab = doc.querySelector(REAL_TAB);
+      const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
       const loadingNow = hasTabLoader(main, tabStageKind === 'ficha');
       if (loadingNow) {
@@ -492,7 +518,7 @@
       const hasSplash = syncSplashes();
       const main = doc.querySelector('main');
       const header = findTopBar(doc, map);
-      const realTab = doc.querySelector(REAL_TAB);
+      const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') ||
         main?.querySelector('header.MuiAppBar-root') || null;
       const tabSkeletons = Boolean(main?.querySelector('header.MuiAppBar-root .MuiSkeleton-root'));
@@ -500,7 +526,7 @@
       const frame = main?.querySelector('[data-hhr-round="frame"]') || null;
       const roundArriving = Boolean(frame?.hasAttribute('data-hhr-round-arriving'));
       const cardSkeletons = Boolean(main?.querySelector(CARD_SKELETON));
-      const summaryTab = doc.getElementById('encounter-event-tab-summary');
+      const summaryTab = findSummaryTab(doc);
       const summarySelected = summaryTab?.getAttribute('aria-selected') === 'true';
       const emptySummaryBody = Boolean(
         summarySelected && main && !main.querySelector(SUMMARY_CONTENT)
@@ -620,12 +646,11 @@
       return active;
     };
 
-    const startTabBody = (key, targetTabId = '') => {
+    const startTabBody = (key, isSummary = false) => {
       if (disposed || active) return false;
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
       const main = doc.querySelector('main');
-      const isSummary = targetTabId === 'encounter-event-tab-summary';
       if (!hasTabLoader(main, isSummary)) return false;
       routeKind = 'tab';
       tabStageKind = isSummary ? 'ficha' : 'tab';
@@ -668,18 +693,18 @@
 
     const onTabClick = event => {
       if (disposed || active || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const tab = event.target?.closest?.(REAL_TAB);
-      if (!tab || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      const tab = event.target?.closest?.('[role="tab"]');
+      if (!isKnownChartTab(tab) || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || !isThemeAllowed('ficha')) return;
       if (tabTimer) win.clearTimeout(tabTimer);
       const expectedKey = route.key;
-      const targetTabId = tab.id;
+      const isSummary = isSummaryTabNode(tab, tab.id);
       root.setAttribute(TAB_PENDING_ATTR, '');
       tabTimer = win.setTimeout(() => {
         tabTimer = 0;
         root.removeAttribute(TAB_PENDING_ATTR);
-        startTabBody(expectedKey, targetTabId);
+        startTabBody(expectedKey, isSummary);
       }, TAB_DEBOUNCE_MS);
     };
 

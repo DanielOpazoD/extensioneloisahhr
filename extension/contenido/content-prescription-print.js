@@ -640,21 +640,17 @@
     });
 
     let barPosFrame = 0;
+    const hasAccountTrigger = () => Boolean(document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]') ||
+      [...document.querySelectorAll('header.MuiAppBar-root button[aria-haspopup], header.MuiAppBar-root button[aria-controls]')].some(
+        b => !b.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') && b.querySelector('.MuiAvatar-root')));
     const flushOperationsBarPosition = () => {
       barPosFrame = 0;
       if (!active || !uiLifecycle.owns() || isAuthRoute()) return;
       const pathname = window.location.pathname;
       const bar = document.getElementById(OPERATIONS_BAR_ID);
-      if (!bar && document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]')) {
-        ensureOperationsBar(currentRouteEncounterId());
-        return;
-      }
-      if (bar && (
-        globalThis.HhrEloisaMap.isWorklist(pathname) ||
-        bar.hasAttribute('data-hhr-ops-awaiting-layout') ||
-        (bar.dataset.hhrOpsSlot !== 'appbar' &&
-          document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]'))
-      )) {
+      if (!bar && hasAccountTrigger()) { ensureOperationsBar(currentRouteEncounterId()); return; }
+      if (bar && (globalThis.HhrEloisaMap.isWorklist(pathname) || bar.hasAttribute('data-hhr-ops-awaiting-layout') ||
+        (bar.dataset.hhrOpsSlot !== 'appbar' && hasAccountTrigger()))) {
         updateOperationsBarPosition(bar);
       }
     };

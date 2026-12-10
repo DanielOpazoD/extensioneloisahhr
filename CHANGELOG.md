@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.453
+
+- **Validación estructural de módulos Webpack y respaldos semánticos ante cambios de `#menu-appbar` y pestañas** (`listas/hhr-continuous-worklist-main.js`, `ficha/hhr-medication-units-main.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, `ficha/hhr-ficha-patient-bar.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `ficha/hhr-ficha-loading-stage.js`, `ficha/hhr-ficha-discharge-caret-main.js`, `ficha/hhr-ficha-dialogs.js`, `DEC-159`):
+  - **Guardas estructurales en IDs numéricos de Webpack**: `hhr-continuous-worklist-main.js` y `hhr-medication-units-main.js` verifican la forma estructural antes de envolver IDs fijos (`25587`, `61188`, `39741`, `98207`, `20063`, `40767`, `65672`), rechazando módulos ajenos rotados, emitiendo `webpack_drift` y dejando libre la detección dinámica por firma.
+  - **Respaldo semántico para `#menu-appbar`**: la barra de operaciones, `content-prescription-print.js`, `hhr-ficha-patient-bar.js`, `hhr-ficha-loading-stage.js` y `hhr-ficha-dialogs.js` resuelven disparador y menú de cuenta mediante `.MuiAvatar-root` + `aria-haspopup`/`[role="menu"]` si cambia el ID `#menu-appbar`.
+  - **Respaldo semántico para pestañas `#encounter-event-tab-*`**: la precarga de pestañas (`hhr-eloisa-chart-warmup-main.js`), la navegación desde chips de barra del paciente (`hhr-ficha-patient-bar.js`), el escenario de carga (`hhr-ficha-loading-stage.js`) y el resguardo de cursor de Alta (`hhr-ficha-discharge-caret-main.js`) respaldan los IDs fijos con `[role="tab"]` y texto normalizado.
+  - **Comprobaciones**: nueva suite `webpackGuardsAndSemanticFallbacks.test.js` (`DEC-159`), 9 checks estáticos y suite completa de Vitest.
+
 ## 0.48.452
 
 - **Escape jerárquico, trampas/restauración de foco, cierre al cambiar de paciente e indicadores `:focus-visible`** (`centro/hhr-document-preview-runtime.js`, `centro/hhr-center-shell-runtime.js`, `contenido/content-exam-request-print.js`, `ficha/hhr-ficha-reminders.js/.css`, `ficha/hhr-ficha-patient-switcher.js`, `clinico/clinical-checklist-dialog.js`, `ficha/hhr-ficha-care-picker.js`, `centro/hhr-center-primitives.js`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-evolution-authors.css`, `ficha/hhr-ficha-dialogs.css`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-ui-styles.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `DEC-158`):
