@@ -84,6 +84,18 @@
     return null;
   };
 
+  const looksLikeRouteFactory = (factory, expectedKind) => {
+    if (typeof factory !== 'function') return false;
+    const detected = classifyRouteFactory(factory);
+    if (detected) return detected.kind === expectedKind ? 'exact' : false;
+    if (globalThis.HhrMedicationUnits?.classifyFactory?.(factory)) return false;
+    try {
+      const src = Function.prototype.toString.call(factory);
+      if (/\b95155\b|\bjsx(?:s)?\b|\b20063\b|\b65673\b/.test(src)) return 'candidate';
+    } catch { /* Native or non-inspectable factory. */ }
+    return false;
+  };
+
   const withWorklistRows = (jsx, route, nurse, react) => (type, props, ...rest) => {
     try {
       if (nurse && type === 'div' && props?.children === 'Error al cargar los datos') {
@@ -185,21 +197,37 @@
         return nurse;
       };
       const intercept = (id, result) => {
-        const matchedJsx = id === jsxModule || isJsxModule(result);
-        const matchedNav = id === 20063 || isNavModule(result);
+        const hasJsx = typeof result?.jsx === 'function';
+        if (id === jsxModule && !hasJsx) {
+          reportDegradation('webpack_drift', 'jsx');
+          return result;
+        }
+        const matchedJsx = hasJsx && (id === jsxModule || isJsxModule(result));
+        const matchedNav = isNavModule(result);
+        if (id === 20063 && !matchedNav) reportDegradation('webpack_drift', 'nav');
         if (route.kind === 'nursing' && (!matchedJsx || typeof result?.jsxs === 'function')) {
-          const isReq = id === 40767 || (nurse && (String(id) === String(nurse.requestId) || result === nurse.rawRequest)) ||
-            (!nurse && isNursingRequestResult(result));
-          const isTab = id === 65672 || (nurse && (String(id) === String(nurse.tableId) || result === nurse.rawTable)) ||
-            (!nurse && isNursingTableResult(result));
-          if (isReq || isTab || matchedNav || matchedJsx) {
+          const hasFnExport = typeof (result?.A || result?.default) === 'function';
+          const candidateReq = isNursingRequestResult(result) ||
+            (nurse && (String(id) === String(nurse.requestId) || result === nurse.rawRequest)) ||
+            (id === 40767 && hasFnExport && !matchedJsx && !matchedNav && !isNursingTableResult(result));
+          const candidateTab = isNursingTableResult(result) ||
+            (nurse && (String(id) === String(nurse.tableId) || result === nurse.rawTable)) ||
+            (id === 65672 && hasFnExport && !matchedJsx && !matchedNav && !isNursingRequestResult(result));
+          if (id === 40767 && !candidateReq) reportDegradation('webpack_drift', 'nursing-req');
+          if (id === 65672 && !candidateTab) reportDegradation('webpack_drift', 'nursing-table');
+          if (candidateReq || candidateTab || matchedNav || matchedJsx) {
             const adapter = nursing();
             if (!adapter) return result;
             // The native loaders turn an API error into an empty array. Let SWR
             // surface an unavailable source alongside the other nursing rows.
-            if (isReq || String(id) === String(adapter.requestId) || result === adapter.rawRequest) return wrapNursingRequest(result);
+            if (String(id) === String(adapter.requestId) || result === adapter.rawRequest || isNursingRequestResult(result)) {
+              return wrapNursingRequest(result);
+            }
             if (matchedNav) return adapter.navigation;
-            if (isTab || String(id) === String(adapter.tableId) || result === adapter.rawTable) return adapter.table;
+            if (String(id) === String(adapter.tableId) || result === adapter.rawTable || isNursingTableResult(result)) {
+              return adapter.table;
+            }
+            if (!matchedJsx) return result;
             return { ...result, jsx: withWorklistRows(result.jsx, route, adapter),
               jsxs: (...jsxsArgs) => {
                 try { return adapter.layout(result.jsxs, ...jsxsArgs); }
@@ -208,12 +236,7 @@
           }
           return result;
         }
-        if (id === jsxModule && typeof result?.jsx !== 'function') {
-          reportDegradation('webpack_drift', 'jsx');
-          return result;
-        }
-        if (!matchedJsx || typeof result?.jsx !== 'function' ||
-            typeof globalThis.HhrWorklistPrintColumn?.adapt !== 'function') return result;
+        if (!matchedJsx || typeof globalThis.HhrWorklistPrintColumn?.adapt !== 'function') return result;
         // React, for the order by days: fast path on known ID, structural scan on cache if rotated.
         const react = () => resolveReact(source);
         return { ...result, jsx: withWorklistRows(result.jsx, route, undefined, react) };
@@ -319,11 +342,25 @@
     for (const route of [...routes, ...(units?.modules || []).map(id => ({id}))]) {
       const wrap = factory => {
         if (typeof factory !== 'function') return factory;
+        if (route.path) {
+          const shape = looksLikeRouteFactory(factory, route.kind);
+          if (!shape) {
+            reportDegradation('webpack_drift', 'route-' + route.id);
+            return maybeWrapDynamic(modules, route.id, factory, true);
+          }
+          wrappedIds.add(String(route.id));
+          if (shape === 'exact') resolvedRoles.add(route.kind);
+          return bindRoute(factory, route);
+        }
+        const detectedMed = units?.classifyFactory?.(factory);
+        const bound = units.bind(factory, route.id);
+        if (bound === factory) {
+          reportDegradation('webpack_drift', 'med-' + route.id);
+          return maybeWrapDynamic(modules, route.id, factory, true);
+        }
         wrappedIds.add(String(route.id));
-        if (route.kind) resolvedRoles.add(route.kind);
-        else if (route.id === units?.modules?.[0]) resolvedRoles.add('med-row');
-        else if (route.id === units?.modules?.[1]) resolvedRoles.add('med-text');
-        return route.path ? bindRoute(factory, route) : units.bind(factory, route.id);
+        if (detectedMed) resolvedRoles.add('med-' + detectedMed);
+        return bound;
       };
       if (Object.hasOwn(modules, route.id)) {
         modules[route.id] = wrap(modules[route.id]);

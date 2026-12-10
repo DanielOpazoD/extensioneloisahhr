@@ -609,7 +609,7 @@
   }
 
   function markPopups() {
-    for (const svg of document.querySelectorAll('#menu-appbar [role="menuitem"] > svg')) {
+    for (const svg of document.querySelectorAll(':is(#menu-appbar, [role="menu"]) [role="menuitem"] > svg')) {
       const k = globalThis.HhrSharedUtils?.materialIconKind?.(svg);
       if (k === 'person-add' || k === 'logout') formMarks.set(svg, 'data-hhr-icon-kind', k);
     }

@@ -19,15 +19,19 @@
       TEXT_INPUT_TYPE.test(el.type || 'text');
   };
 
+  const isDischargeTabSelected = () => {
+    const byId = document.getElementById('encounter-event-tab-discharge');
+    if (byId) return byId.getAttribute('aria-selected') === 'true';
+    return [...document.querySelectorAll('[role="tab"][aria-selected="true"]')]
+      .some(tab => /^\s*alta\s*$/i.test(String(tab.textContent || '')));
+  };
+
   const inProtectedEditor = el => {
     const theme = document.documentElement?.dataset?.hhrFichaTheme;
     if (!theme || theme === 'off') return false;
     if (el.closest?.('main[data-hhr-ficha-view="discharge"]')) return true;
     if (el.closest?.('.MuiDialog-paper, #alertEntrySection, #shiftChangeEntrySection')) return true;
-    return Boolean(
-      el.closest?.('main') &&
-      document.getElementById('encounter-event-tab-discharge')?.getAttribute('aria-selected') === 'true'
-    );
+    return Boolean(el.closest?.('main') && isDischargeTabSelected());
   };
 
   function mapCaret(prevValue, nextValue, prevStart, prevEnd) {
