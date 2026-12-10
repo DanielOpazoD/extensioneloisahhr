@@ -177,6 +177,7 @@
       height:36px; padding:3px; border-radius:999px;
     }
     :host(.is-collapsed) .modules,
+    :host(.is-collapsed) .view-toggle,
     :host(.is-collapsed) .divider,
     :host(.is-collapsed) .account-wrap,
     :host(.is-collapsed) .session,
@@ -246,6 +247,42 @@
     }
     .module svg,.collapse svg {
       width:18px; height:18px; flex:0 0 auto;
+    }
+    .view-toggle {
+      display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 6px 0 5px;
+      border:1px solid ${r.line}; border-radius:7px; background:${r.rail}; color:${r.muted};
+      cursor:pointer; flex:0 0 auto; white-space:nowrap;
+      transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease;
+    }
+    .view-toggle:hover {
+      background:${r.surface}; border-color:${r.buttonLine};
+    }
+    .view-toggle[aria-checked="true"] {
+      background:${r.band}; border-color:${r.buttonLine}; color:${r.action};
+    }
+    .view-toggle[aria-checked="true"]:hover {
+      background:${r.surface}; border-color:${r.buttonLineHover};
+    }
+    .view-toggle:disabled {
+      opacity:.65; cursor:progress;
+    }
+    .view-toggle-track {
+      display:inline-flex; align-items:center; width:22px; height:12px; padding:2px; border-radius:999px;
+      background:${r.disabled}; flex:0 0 auto; transition:background-color .16s ease;
+    }
+    .view-toggle[aria-checked="true"] .view-toggle-track {
+      background:${r.action};
+    }
+    .view-toggle-knob {
+      width:8px; height:8px; border-radius:50%; background:${r.surface};
+      transition:transform .16s ease;
+    }
+    .view-toggle[aria-checked="true"] .view-toggle-knob {
+      transform:translateX(10px);
+    }
+    .view-toggle-state {
+      min-width:19px; text-align:left; font-size:${r.textTag}; font-weight:${r.strong};
+      letter-spacing:.02em; line-height:1; color:inherit;
     }
     .collapse {
       width:28px; padding:0;
@@ -579,6 +616,8 @@
         max-width:calc(100vw - 32px);
       }
       :host(:not([data-hhr-ops-slot="appbar"])) .exams-menu { top:auto; bottom:calc(100% + 8px); }
+      .view-toggle { padding:0 4px; }
+      .view-toggle-state { display:none; }
       .tip { display:none; }
     }
     @media(max-width:340px) {
@@ -588,9 +627,10 @@
       .modules { gap:1px; padding:2px; }
       .module { width:28px; padding:0 5px; }
       .module svg { width:17px; height:17px; }
+      .view-toggle { padding:0 4px; }
     }
     @media(prefers-reduced-motion:reduce) {
-      :host,.module,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
+      :host,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
         animation:none; transition:none;
       }
     }
@@ -598,6 +638,10 @@
       :host,.exams-menu,.account-menu,.logout-confirm { border:1px solid CanvasText; background:Canvas; }
       :host(.is-idle) { opacity:1; filter:none; }
       .module.is-active,.session.is-active { outline:2px solid Highlight; box-shadow:none; }
+      .view-toggle-track { border:1px solid ButtonText; }
+      .view-toggle-knob { background:ButtonText; }
+      .view-toggle[aria-checked="true"] .view-toggle-track { background:Highlight; }
+      .view-toggle[aria-checked="true"] .view-toggle-knob { background:HighlightText; }
       .logout-proceed { border-color:ButtonText; }
       button:focus-visible { outline:2px solid Highlight; outline-offset:2px; box-shadow:none; }
     }

@@ -493,7 +493,7 @@
     };
     const refresh = (encounterId, theme = 'compact') => {
       if (disposed) return;
-      actions?.refresh(encounterId ? document.querySelector('main') : null);
+      actions?.refresh(encounterId && theme !== 'off' ? document.querySelector('main') : null);
       transitions?.refresh(Boolean(encounterId) && theme === 'compact');
       if (!encounterId || theme === 'off') {
         actions?.setNewEvolution(null);

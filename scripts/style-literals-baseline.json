@@ -31,10 +31,6 @@
   "colors": 13,
   "sizes": 0
  },
- "centro/hhr-view-switch.js": {
-  "colors": 8,
-  "sizes": 1
- },
  "clinico/clinical-checklist.css": {
   "colors": 31,
   "sizes": 27
@@ -152,7 +148,7 @@
   "sizes": 8
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "colors": 52,
+  "colors": 51,
   "sizes": 2
  },
  "listas/hhr-nursing-worklist.css": {

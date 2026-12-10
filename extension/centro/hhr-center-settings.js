@@ -161,17 +161,28 @@
     main.querySelector('.hhr-settings-list').append(globalThis.HhrFavoriteLinks.create());
     showRelease(main.querySelector('[data-release-status]'), main.querySelector('[data-release-bar]'));
     const theme = main.querySelector('#hhr-setting-ficha-theme');
+    const themeStatus = main.querySelector('[data-ficha-theme-status]');
     const themes = globalThis.HhrFichaThemes;
-    for (const [id, title] of themes.choices()) theme.add(new Option(title, id));
-    theme.value = root.dataset.fichaTheme || 'off';
-    theme.disabled = !root.dataset.fichaTheme;
+    for (const [id, title] of themes.choices()) {
+      if (id !== 'off') theme.add(new Option(title, id));
+    }
+    const visualsOff = root.dataset.fichaTheme === 'off';
+    const selectedTheme = !visualsOff && root.dataset.fichaTheme ? root.dataset.fichaTheme : 'compact';
+    theme.value = [...theme.options].some(opt => opt.value === selectedTheme)
+      ? selectedTheme
+      : (theme.options[0]?.value || '');
+    theme.disabled = !root.dataset.fichaTheme || visualsOff;
+    if (visualsOff && themeStatus) {
+      themeStatus.textContent = 'Cambios visuales apagados desde el botón ON/OFF de la barra principal.';
+    }
     theme.addEventListener('change', async () => {
-      const message = main.querySelector('[data-ficha-theme-status]');
       theme.disabled = true;
-      message.textContent = '';
+      themeStatus.textContent = '';
       try { await themes.save(theme.value); }
-      catch { theme.value = root.dataset.fichaTheme; message.textContent = 'No se pudo guardar la vista.'; }
-      finally { theme.disabled = false; }
+      catch {
+        if (root.dataset.fichaTheme && root.dataset.fichaTheme !== 'off') theme.value = root.dataset.fichaTheme;
+        themeStatus.textContent = 'No se pudo guardar la vista.';
+      } finally { theme.disabled = root.dataset.fichaTheme === 'off'; }
     });
     // The size of the text: «Compacta» or «Cómoda», a point larger with more room between rows (owner, 29-11-2026).
     const textSize = main.querySelector('#hhr-setting-text-size');

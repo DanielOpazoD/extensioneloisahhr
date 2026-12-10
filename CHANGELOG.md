@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.445
+
+- **Botón único ON/OFF en la barra principal para apagar los cambios visuales de la extensión dejando solo la barra principal** (`centro/hhr-operations-bar-runtime.js`, `centro/hhr-ui-styles.js`, `centro/hhr-ui.js`, `contenido/content-prescription-print.js`, `centro/hhr-center-settings.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-themes.js`, `manifest.json`, `DEC-151`):
+  - **Interruptor ON/OFF en el sector principal de la barra**: agrega un interruptor compacto `ON`/`OFF` (`role="switch"`) junto a los módulos clínicos de la barra superior que apaga o reactiva todos los cambios visuales de la extensión en Eloísa (ficha, listas de trabajo y ejecución de cuidados) **manteniendo la barra principal intacta en el encabezado superior** (`header.MuiAppBar-root`), recordando la densidad previa al volver a encender.
+  - **Un solo control en toda la extensión**: elimina el antiguo interruptor flotante de esquina (`centro/hhr-view-switch.js`, que además aparecía antes de iniciar sesión en `/auth/`) y retira la opción duplicada `Desactivado · Eloísa original` del selector de densidad en **Centro HHR → Ajustes** (deshabilitándolo con aviso mientras la vista está apagada desde la barra).
+  - **Comprobaciones**: pruebas actualizadas en `viewSwitch.test.js` (`DEC-151`), `centerSettingsAndHomeUi.test.js`, `idleRuntimeHygiene.test.js`, `smoke-nursing-summary-density.mjs`, captura visual `capture-center.mjs` (con verificación de escala tipográfica, tintas y respaldo sin tokens) y batería completa de verificación.
+
 ## 0.48.444
 
 - **Selector categorizado con «Más frecuentes» y acceso rápido a «Otro» en el modal «Agregar cuidados»** (`ficha/hhr-ficha-care-picker.js`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan-ronda.js`, `contratos/center-bundle-contract.js`, `DEC-150`):

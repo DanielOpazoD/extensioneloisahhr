@@ -90,7 +90,7 @@
       if (root.host?.classList.contains('is-collapsed') || anyPopupOpen()) return;
       const items = Array.from(
         root.querySelectorAll(
-          '.brand, .modules > button:not(:disabled):not(.is-disabled), .session, .logout, .update, .collapse'
+          '.brand, .modules > button:not(:disabled):not(.is-disabled), .view-toggle, .session, .logout, .update, .collapse'
         )
       ).filter(item => !item.hidden && window.getComputedStyle(item).display !== 'none');
       const index = items.indexOf(root.activeElement);

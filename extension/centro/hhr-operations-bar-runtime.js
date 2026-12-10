@@ -84,6 +84,7 @@
       isWorklistPath = () => false,
       isLabAvailable = () => true,
       isHeaderReplacementEnabled = () => true,
+      fichaThemes = globalThis.HhrFichaThemes || null,
       shortName = value => globalThis.HhrConnectionLabels?.shortName?.(value) || cleanLine(value),
       initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HHR',
       onAccountActionError = null,
@@ -529,6 +530,13 @@
               </button>
             </div>
           </div>
+          <button class="view-toggle hhr-ops-view-toggle" type="button" role="switch" aria-checked="true"
+            aria-label="Cambios visuales de la extensión"
+            data-tip="Vista HHR · Activada"
+            data-tip-note="Apaga los cambios visuales de la extensión dejando solo esta barra principal.">
+            <span class="view-toggle-track" aria-hidden="true"><span class="view-toggle-knob"></span></span>
+            <span class="view-toggle-state" aria-hidden="true">ON</span>
+          </button>
           <span class="divider" aria-hidden="true"></span>
           <div class="account-wrap">
             <button class="session hhr-ops-session is-degraded" type="button" aria-label="Abrir conexiones">
@@ -624,6 +632,35 @@
         shadow.querySelector('.hhr-ops-recipes').addEventListener('click', () =>
           openCenterModule('recipes', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-recipes'))
         );
+        const viewToggle = shadow.querySelector('.hhr-ops-view-toggle');
+        const viewToggleState = shadow.querySelector('.view-toggle-state');
+        let currentVisualTheme = fichaThemes?.cached?.() || 'compact';
+        let togglingVisuals = false;
+        const syncVisualToggle = theme => {
+          currentVisualTheme = theme === 'off' ? 'off' : (theme || 'compact');
+          const enabled = currentVisualTheme !== 'off';
+          viewToggle.setAttribute('aria-checked', String(enabled));
+          viewToggleState.textContent = enabled ? 'ON' : 'OFF';
+          viewToggle.dataset.tip = enabled ? 'Vista HHR · Activada' : 'Vista HHR · Apagada';
+          viewToggle.dataset.tipNote = enabled
+            ? 'Apaga los cambios visuales de la extensión dejando solo esta barra principal.'
+            : 'Eloísa original activa (con esta barra principal). Pulsa para volver a activar los cambios visuales.';
+        };
+        syncVisualToggle(currentVisualTheme);
+        const stopVisualTheme = typeof fichaThemes?.observe === 'function'
+          ? fichaThemes.observe(syncVisualToggle)
+          : null;
+        viewToggle.addEventListener('click', async () => {
+          if (togglingVisuals || typeof fichaThemes?.setOriginal !== 'function') return;
+          togglingVisuals = true;
+          viewToggle.disabled = true;
+          try {
+            await fichaThemes.setOriginal(currentVisualTheme !== 'off');
+          } finally {
+            togglingVisuals = false;
+            viewToggle.disabled = false;
+          }
+        });
         const sessionButton = shadow.querySelector('.hhr-ops-session');
         const updateButton = shadow.querySelector('.hhr-ops-update');
         updateButton.addEventListener('click', () =>
@@ -656,7 +693,10 @@
             if (trigger) syncNativeAccountUi(bar, trigger);
           },
         });
-        bar.__hhrUi = { ...controller, dispose: () => { disposeTooltips?.(); controller.dispose(); } };
+        bar.__hhrUi = {
+          ...controller,
+          dispose: () => { stopVisualTheme?.(); disposeTooltips?.(); controller.dispose(); },
+        };
       }
       currentBar = bar;
       ensureShortcutsBound();

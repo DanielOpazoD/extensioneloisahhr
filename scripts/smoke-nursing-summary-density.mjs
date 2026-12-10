@@ -62,22 +62,36 @@ export async function verifyNursingSummary(page, worker) {
   const setTheme = mode => worker.evaluate(([key,value]) => chrome.storage.local.set({[key]:value}), [themeKey,mode]);
   const diagnosis = page.locator('#nursing-test section').first();
   const compactHeight = (await diagnosis.boundingBox()).height;
+  // Apagar/encender los cambios visuales se hace únicamente desde el botón ON/OFF de la barra principal (DEC-151).
+  const viewToggle = page.locator('#hhr-clinical-operations-bar .hhr-ops-view-toggle');
+  assert.equal(await viewToggle.getAttribute('aria-checked'), 'true');
+  await viewToggle.click();
+  await page.waitForFunction(() => !document.documentElement.dataset.hhrFichaTheme);
+  assert.equal(await viewToggle.getAttribute('aria-checked'), 'false');
+  assert.equal(await worker.evaluate(key => chrome.storage.local.get(key).then(result => result[key]), themeKey), 'off');
+  assert.equal(await page.locator('.reading').count(), 9);
+  assert.equal(await grid.count(), 0);
+  assert.equal(await page.locator('#nursing-test .reading').first().evaluate(el => getComputedStyle(el).minHeight), '122px');
   await page.locator('#hhr-clinical-operations-bar .brand').click();
   const center = page.locator('#hhr-prescription-print-modal');
   await center.locator('[data-module="settings"].hhr-center-nav-button').click();
   const picker = center.getByLabel('Vista de la ficha clínica');
-  assert.equal(await picker.locator('option').count(),4);
-  for (const mode of ['off','reading','balanced','compact']) {
+  assert.equal(await picker.locator('option').count(), 3);
+  assert.equal(await picker.isDisabled(), true);
+  await center.locator('.hhr-rx-close').click();
+  await viewToggle.click();
+  await page.waitForFunction(() => document.documentElement.dataset.hhrFichaTheme === 'compact');
+  assert.equal(await viewToggle.getAttribute('aria-checked'), 'true');
+  await page.locator('#hhr-clinical-operations-bar .brand').click();
+  await center.locator('[data-module="settings"].hhr-center-nav-button').click();
+  assert.equal(await picker.isDisabled(), false);
+  for (const mode of ['reading', 'balanced', 'compact']) {
     if (mode === 'reading') await setTheme(mode); // Change from another extension context.
     else await picker.selectOption(mode);
     await page.waitForFunction(mode => (document.documentElement.dataset.hhrFichaTheme || 'off') === mode, mode);
-    assert.equal(await picker.inputValue(),mode);
-    assert.equal(await worker.evaluate(key => chrome.storage.local.get(key).then(result => result[key]),themeKey), mode);
-    assert.equal(await page.locator('.reading').count(),9);
-    if (mode === 'off') {
-      assert.equal(await grid.count(),0);
-      assert.equal(await page.locator('#nursing-test .reading').first().evaluate(el => getComputedStyle(el).minHeight),'122px');
-    }
+    assert.equal(await picker.inputValue(), mode);
+    assert.equal(await worker.evaluate(key => chrome.storage.local.get(key).then(result => result[key]), themeKey), mode);
+    assert.equal(await page.locator('.reading').count(), 9);
     if (mode === 'balanced') assert.ok((await diagnosis.boundingBox()).height > compactHeight, 'Compacto es más denso que Equilibrado (DEC-011)');
   }
   await center.locator('.hhr-center-nav-button[data-module="home"]').click();

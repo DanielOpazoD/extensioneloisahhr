@@ -1,26 +1,38 @@
-// The corner switch: «Vista HHR» on, «Eloísa original» off, kept in the profile and told to the lists' page script.
+// Main-bar ON/OFF visual toggle (DEC-151): switches all extension visual changes OFF/ON while keeping the main bar
+// docked in Eloísa's header, remembers the previous density mode, and signals the page-world worklist script.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../../extension/centro/hhr-view-switch.js';
+import '../../../extension/centro/hhr-ui-styles.js';
+import '../../../extension/centro/hhr-ui.js';
+import '../../../extension/centro/hhr-operations-bar-runtime.js';
 
 function fakeChrome(initial = {}) {
-  const data = {...initial}, listeners = new Set();
+  const data = { ...initial };
+  const listeners = new Set();
   return {
     data,
+    runtime: { getURL: p => 'chrome-extension://test/' + p },
     storage: {
       local: {
         get: async keys => Object.fromEntries([].concat(keys).map(key => [key, data[key]])),
         set: async values => {
-          const changes = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, {oldValue: data[key], newValue: value}]));
+          const changes = Object.fromEntries(
+            Object.entries(values).map(([key, value]) => [key, { oldValue: data[key], newValue: value }])
+          );
           Object.assign(data, values);
           listeners.forEach(listener => listener(changes, 'local'));
         },
       },
-      onChanged: {addListener: listener => listeners.add(listener), removeListener: listener => listeners.delete(listener)},
+      onChanged: {
+        addListener: listener => listeners.add(listener),
+        removeListener: listener => listeners.delete(listener),
+        size: () => listeners.size,
+      },
     },
   };
 }
+
 // hhr-ficha-themes.js reads `chrome` when it runs: load it into this window with the fake in place.
 const themesSource = readFileSync(path.resolve('extension/ficha/hhr-ficha-themes.js'), 'utf8');
 function loadThemes(chrome) {
@@ -30,19 +42,64 @@ function loadThemes(chrome) {
 }
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
+function mountNativeHeader() {
+  const header = document.createElement('header');
+  header.className = 'MuiAppBar-root';
+  const toolbar = document.createElement('div');
+  toolbar.className = 'MuiToolbar-root';
+  const slot = document.createElement('div');
+  const trigger = document.createElement('button');
+  trigger.setAttribute('aria-controls', 'menu-appbar');
+  trigger.innerHTML = '<div>P</div><div><span>Profesional Prueba</span><span>Médico</span></div>';
+  slot.append(trigger);
+  toolbar.append(slot);
+  header.append(toolbar);
+  document.body.append(header);
+  return { header, trigger };
+}
+
+function createBarRuntime(chrome, themes) {
+  return globalThis.HhrOperationsBarRuntime.create({
+    documentRef: document,
+    windowRef: window,
+    chromeApi: chrome,
+    ui: globalThis.HhrUI,
+    uiLifecycle: { takeBar: id => document.getElementById(id), markBar: () => {} },
+    runtimeMessages: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' },
+    sendMessage: vi.fn(async () => ({ available: false })),
+    openCenterModule: vi.fn(),
+    refreshOperationsConnectionBadge: vi.fn(async () => {}),
+    isHeaderReplacementEnabled: () => true,
+    fichaThemes: themes,
+  });
+}
+
 // The page's localStorage, which this test window does not have.
 beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const items = new Map();
-  Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {
-    getItem: key => items.has(key) ? items.get(key) : null, setItem: (key, value) => items.set(key, String(value)),
-    removeItem: key => items.delete(key), clear: () => items.clear(),
-  }});
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: key => (items.has(key) ? items.get(key) : null),
+      setItem: (key, value) => items.set(key, String(value)),
+      removeItem: key => items.delete(key),
+      clear: () => items.clear(),
+    },
+  });
 });
-afterEach(() => { document.body.innerHTML = ''; document.head.innerHTML = ''; delete globalThis.chrome; });
 
-describe('modo Eloísa original', () => {
+afterEach(() => {
+  document.body.innerHTML = '';
+  document.head.innerHTML = '';
+  delete globalThis.chrome;
+  delete globalThis.HhrFichaThemes;
+  vi.unstubAllGlobals();
+});
+
+describe('modo Eloísa original e interruptor único en barra principal (DEC-151)', () => {
   it('apagar recuerda la vista y encender la devuelve', async () => {
-    const chrome = fakeChrome({'hhr-ficha-theme-v1': 'reading'});
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'reading' });
     const themes = loadThemes(chrome);
     await themes.setOriginal(true);
     expect(chrome.data['hhr-ficha-theme-v1']).toBe('off');
@@ -52,13 +109,13 @@ describe('modo Eloísa original', () => {
   });
 
   it('sin vista anterior vuelve a Compacto', async () => {
-    const chrome = fakeChrome({'hhr-ficha-theme-v1': 'off'});
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'off' });
     await loadThemes(chrome).setOriginal(false);
     expect(chrome.data['hhr-ficha-theme-v1']).toBe('compact');
   });
 
   it('le deja dicho al script de las listas, en el localStorage de la página', async () => {
-    const chrome = fakeChrome({'hhr-ficha-theme-v1': 'compact'});
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'compact' });
     const themes = loadThemes(chrome);
     const stop = themes.observe(() => {});
     await flush();
@@ -70,76 +127,60 @@ describe('modo Eloísa original', () => {
     stop();
   });
 
-  it('el interruptor dice el estado y alterna', async () => {
-    const chrome = fakeChrome({'hhr-ficha-theme-v1': 'compact'});
+  it('el botón ON/OFF de la barra principal alterna cambios visuales y mantiene la barra en el encabezado (DEC-151)', async () => {
+    const { header, trigger } = mountNativeHeader();
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'reading' });
     const themes = loadThemes(chrome);
-    const view = globalThis.HhrViewSwitch.mount({themes});
+    const runtime = createBarRuntime(chrome, themes);
+
+    const bar = runtime.ensureOperationsBar('141121');
     await flush();
-    const button = document.querySelector('[data-hhr-view-switch]');
-    expect(button.hidden).toBe(false);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.textContent).toBe('Vista HHR');
-    button.click();
-    await flush(); await flush();
+    const shadow = bar.shadowRoot;
+    const toggle = shadow.querySelector('.hhr-ops-view-toggle');
+
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute('role')).toBe('switch');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.querySelector('.view-toggle-state')?.textContent).toBe('ON');
+    expect(bar.dataset.hhrOpsSlot).toBe('appbar');
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
+    expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(true);
+
+    // Apagar cambios visuales desde la barra principal.
+    toggle.click();
+    await flush();
+    await flush();
     expect(chrome.data['hhr-ficha-theme-v1']).toBe('off');
-    expect(button.getAttribute('aria-pressed')).toBe('false');
-    expect(button.textContent).toBe('Eloísa original');
-    expect(button.getAttribute('aria-label')).toBe('Cambios visuales de la extensión: desactivados, Eloísa original');
-    button.click();
-    await flush(); await flush();
-    expect(chrome.data['hhr-ficha-theme-v1']).toBe('compact');
-    view.dispose();
+    expect(localStorage.getItem('hhr-eloisa-original')).toBe('1');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.querySelector('.view-toggle-state')?.textContent).toBe('OFF');
+
+    // La barra principal sigue intacta dentro del encabezado de Eloísa al apagar los cambios visuales.
+    runtime.updateOperationsBarPosition(bar);
+    expect(bar.dataset.hhrOpsSlot).toBe('appbar');
+    expect(header.contains(bar)).toBe(true);
+    expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
+
+    // Volver a encender recupera la densidad anterior (reading).
+    toggle.click();
+    await flush();
+    await flush();
+    expect(chrome.data['hhr-ficha-theme-v1']).toBe('reading');
+    expect(localStorage.getItem('hhr-eloisa-original')).toBeNull();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.querySelector('.view-toggle-state')?.textContent).toBe('ON');
+
+    // Al desmontar la barra se libera el observador de almacenamiento.
+    expect(chrome.storage.onChanged.size()).toBe(1);
+    runtime.dispose();
+    expect(chrome.storage.onChanged.size()).toBe(0);
+  });
+
+  it('no existe interruptor flotante de esquina previo al inicio de sesión (DEC-151)', () => {
+    const manifest = JSON.parse(readFileSync(path.resolve('extension/manifest.json'), 'utf8'));
+    const scripts = manifest.content_scripts.flatMap(entry => entry.js || []);
+    expect(scripts).not.toContain('centro/hhr-view-switch.js');
     expect(document.querySelector('[data-hhr-view-switch]')).toBeNull();
-  });
-
-  it('no aparece hasta saber la vista guardada', () => {
-    const themes = {observe: vi.fn(() => () => {}), setOriginal: vi.fn()};
-    globalThis.HhrViewSwitch.mount({themes});
-    const button = document.querySelector('[data-hhr-view-switch]');
-    expect(button.hidden).toBe(true);
-    button.click();
-    expect(themes.setOriginal).not.toHaveBeenCalled();
-  });
-  it('una copia anterior que se retira deja el estilo a la copia nueva que ya montó el suyo', () => {
-    const themes = {observe: vi.fn(() => () => {}), setOriginal: vi.fn()};
-    const older = globalThis.HhrViewSwitch.mount({themes});
-    const newer = globalThis.HhrViewSwitch.mount({themes});
-    older.dispose();
-    expect(document.querySelectorAll('[data-hhr-view-switch]')).toHaveLength(1);
-    expect(document.getElementById('hhr-view-switch-style')).not.toBeNull();
-    newer.dispose();
-    expect(document.getElementById('hhr-view-switch-style')).toBeNull();
-  });
-
-  it('oculta el interruptor mediante data-hhr-overlay-open al abrir modales o popovers sin usar body:has() (DEC-086)', async () => {
-    const themes = {observe: vi.fn(cb => { cb('compact'); return () => {}; }), setOriginal: vi.fn()};
-    const view = globalThis.HhrViewSwitch.mount({themes});
-    const button = view.button;
-    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(false);
-
-    const modal = document.createElement('div');
-    modal.className = 'MuiModal-root';
-    document.body.append(modal);
-    await flush();
-    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(true);
-
-    modal.classList.add('MuiModal-hidden');
-    await flush();
-    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(false);
-
-    modal.remove();
-    await flush();
-    const popover = document.createElement('div');
-    popover.setAttribute('role', 'presentation');
-    popover.innerHTML = '<div class="MuiPopover-paper">Menú</div>';
-    document.body.append(popover);
-    await flush();
-    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(true);
-
-    popover.remove();
-    await flush();
-    expect(button.hasAttribute('data-hhr-overlay-open')).toBe(false);
-    view.dispose();
   });
 });
 
