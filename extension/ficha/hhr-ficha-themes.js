@@ -9,7 +9,7 @@
     ['reading', 'Modo 3 · Lectura'],
   ]);
   const normalize = value => choices.has(value) ? value : 'compact';
-  // «Eloísa original» from the switch on the page (centro/hhr-view-switch.js): the view it leaves is kept here to
+  // «Eloísa original» from the ON/OFF switch in the main bar (centro/hhr-operations-bar-runtime.js): the view it leaves is kept here to
   // come back to. The page's own localStorage says it too, for the script that runs in the page before Eloísa
   // (listas/hhr-continuous-worklist-main.js), which cannot read the extension's storage.
   const beforeKey = 'hhr-ficha-theme-before-original-v1';

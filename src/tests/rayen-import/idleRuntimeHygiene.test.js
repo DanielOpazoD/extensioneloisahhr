@@ -1,11 +1,9 @@
 // @vitest-environment-options { "url": "https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse" }
-// Wu Wei idle-runtime hygiene (DEC-112): zero 10s polling in worklist drawer, self-retiring lazy loaders,
-// and coalesced overlay detection in the view switch.
+// Wu Wei idle-runtime hygiene (DEC-112): zero 10s polling in worklist drawer and self-retiring lazy loaders.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
 import '../../../extension/listas/hhr-worklist-drawer.js';
-import '../../../extension/centro/hhr-view-switch.js';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -133,28 +131,5 @@ describe('higiene de runtime ocioso (DEC-112)', () => {
 
     delete globalThis.__hhrNursingHandoffLoaderInstalled;
     delete globalThis.__hhrNursingHandoffMounted;
-  });
-
-  it('hhr-view-switch agrupa ráfagas de mutaciones en una sola comprobación microtarea', async () => {
-    const themes = { observe: vi.fn(cb => { cb('compact'); return () => {}; }), setOriginal: vi.fn() };
-    const view = globalThis.HhrViewSwitch.mount({ themes });
-    const querySpy = vi.spyOn(document.body, 'querySelector');
-    querySpy.mockClear();
-
-    for (let i = 0; i < 10; i += 1) {
-      const node = document.createElement('div');
-      node.className = 'noise-' + i;
-      document.body.append(node);
-    }
-    await flush();
-    expect(querySpy.mock.calls.length).toBeLessThanOrEqual(1);
-
-    const modal = document.createElement('div');
-    modal.className = 'MuiModal-root';
-    document.body.append(modal);
-    await flush();
-    expect(view.button.hasAttribute('data-hhr-overlay-open')).toBe(true);
-
-    view.dispose();
   });
 });

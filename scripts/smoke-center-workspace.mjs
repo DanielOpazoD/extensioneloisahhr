@@ -285,12 +285,12 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   assert.deepEqual([await update.textContent(), await update.getAttribute('aria-label'), await bar.getAttribute('data-update')],
     ['Actualizar', 'Hay una versión nueva de la extensión', '99.0.0']);
   assert.match(await update.getAttribute('data-tip-note'), new RegExp('^Tienes la ' + installed.replaceAll('.', '\\.') + ' y está publicada la 99\\.0\\.0\\.'));
-  // With the notice the bar may grow by the pill, never past 336 px nor out of the window, at any width.
+  // With the notice and the ON/OFF visual toggle (DEC-151) the bar stays compact and never overflows any viewport.
   const viewport = page.viewportSize();
   for (const width of [1680, 840, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const frame = await bar.boundingBox(), pill = await update.boundingBox();
-    assert.ok(frame.width <= 336 && frame.height <= 40 && frame.x >= 0 && frame.x + frame.width <= width &&
+    assert.ok(frame.width <= 416 && frame.height <= 40 && frame.x >= 0 && frame.x + frame.width <= width &&
       pill.x >= frame.x && pill.x + pill.width <= frame.x + frame.width && pill.height >= 24, `Con el aviso, la barra cabe a ${width} px: ${Math.round(frame.width)}`);
   }
   await page.setViewportSize(viewport);

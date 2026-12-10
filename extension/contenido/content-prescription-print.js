@@ -50,8 +50,7 @@
       sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, ...(options || {}) });
     // Ejecución de cuidados as Eloísa lays it out, in the type of the view: ficha/hhr-care-execution.js.
     const careExecution = globalThis.HhrCareExecution.create();
-    const viewSwitch = globalThis.HhrViewSwitch.mount();
-    // «Eloísa original» (centro/hhr-view-switch.js) leaves the lists as Eloísa draws them.
+    // «Eloísa original» (interruptor ON/OFF en la barra principal) leaves the lists as Eloísa draws them.
     const createWorklistPresentation = () => globalThis.HhrNativeWorklistPresentation?.create({
       returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
       fetchWeather: () => chrome.runtime.sendMessage({ type: runtimeMessages.RAPA_NUI_WEATHER }),
@@ -487,7 +486,8 @@
       isActive: () => active,
       isWorklistPath: pathname => globalThis.HhrEloisaMap.isWorklist(pathname),
       isLabAvailable: () => Boolean(globalThis.HhrLabViewer || runtimeMessages.LOAD_CENTER_BUNDLE),
-      isHeaderReplacementEnabled: () => (fichaTheme ?? globalThis.HhrFichaThemes?.cached?.() ?? 'compact') !== 'off',
+      isHeaderReplacementEnabled: () => true,
+      fichaThemes: globalThis.HhrFichaThemes,
       shortName: globalThis.HhrConnectionLabels.shortName,
       initials: globalThis.HhrConnectionLabels.initials,
       onAccountActionError: message => showPageNotice(message, { title: 'Cuenta Eloísa', error: true }),
@@ -630,7 +630,10 @@
       if (root) {
         root.dataset.fichaTheme = theme;
         const picker = root.querySelector('#hhr-setting-ficha-theme');
-        if (picker) { picker.value = theme; picker.disabled = false; }
+        const visualsOff = theme === 'off';
+        if (picker) { if (!visualsOff) picker.value = theme; picker.disabled = visualsOff; }
+        const status = root.querySelector('[data-ficha-theme-status]');
+        if (status) status.textContent = visualsOff ? 'Cambios visuales apagados desde el botón ON/OFF de la barra principal.' : '';
       }
       scheduleEnsureButton();
     });
@@ -641,15 +644,14 @@
       if (!active || !uiLifecycle.owns() || isAuthRoute()) return;
       const pathname = window.location.pathname;
       const bar = document.getElementById(OPERATIONS_BAR_ID);
-      if (!bar && fichaTheme !== 'off' &&
-          document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]')) {
+      if (!bar && document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]')) {
         ensureOperationsBar(currentRouteEncounterId());
         return;
       }
       if (bar && (
         globalThis.HhrEloisaMap.isWorklist(pathname) ||
         bar.hasAttribute('data-hhr-ops-awaiting-layout') ||
-        (fichaTheme !== 'off' && bar.dataset.hhrOpsSlot !== 'appbar' &&
+        (bar.dataset.hhrOpsSlot !== 'appbar' &&
           document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]'))
       )) {
         updateOperationsBarPosition(bar);
@@ -763,7 +765,7 @@
           .forEach(mod => mod?.dispose?.(superseded)),
         ...(superseded ? [] : [
           () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
-          () => viewSwitch.dispose(), () => fichaView?.nativePresentation.dispose(),
+          () => fichaView?.nativePresentation.dispose(),
           () => careExecution.clear(), () => worklistPresentation?.dispose(),
         ]),
         () => operationsBarRuntime.dispose({ keepMarks: superseded }),

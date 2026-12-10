@@ -46,6 +46,11 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       const titles = [...root.querySelectorAll('.hhr-settings-card-title')].map(node => node.textContent);
       expect(titles).toEqual(['Ficha clínica', 'Módulos clínicos', 'Ventana y barra HHR']);
 
+      // Ajustes solo elige densidad activa; el único encendido/apagado visual vive en la barra principal (DEC-151).
+      const themeSelect = root.querySelector('#hhr-setting-ficha-theme');
+      expect([...themeSelect.options].map(o => o.value)).toEqual(['compact']);
+      expect(themeSelect.disabled).toBe(false);
+
       const switches = [...root.querySelectorAll('input.hhr-switch[type="checkbox"]')];
       expect(switches).toHaveLength(3);
       switches.forEach(input => {
@@ -129,6 +134,44 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       );
       expect(line.getAttribute('data-state')).toBeNull();
       expect(bar.getAttribute('data-state')).toBeNull();
+    } finally {
+      speedTiming.stop();
+    }
+  });
+
+  it('deshabilita el selector de densidad en Ajustes cuando los cambios visuales están apagados desde la barra (DEC-151)', () => {
+    const root = document.createElement('div');
+    root.id = 'hhr-prescription-print-modal';
+    root.dataset.fichaTheme = 'off';
+    root.innerHTML = '<main class="hhr-center-main"></main>';
+    document.body.append(root);
+
+    vi.stubGlobal('chrome', {
+      runtime: {
+        getManifest: () => ({ version: '0.48.445' }),
+        getURL: path => 'chrome-extension://test/' + path,
+        sendMessage: vi.fn(async () => ({ published: '0.48.445', available: false, ahead: false })),
+      },
+      storage: { local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) } },
+    });
+    vi.stubGlobal('HhrRayenMessageContract', {
+      types: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' },
+    });
+    vi.stubGlobal('HhrCenterPreferences', { get: () => ({ mode: 'floating', density: 'normal' }), load: async () => {} });
+    vi.stubGlobal('HhrFichaThemes', {
+      choices: () => [['off', 'Desactivado · Eloísa original'], ['compact', 'Modo 1 · Compacto'], ['balanced', 'Modo 2 · Equilibrado']],
+      save: async () => {},
+    });
+    vi.stubGlobal('HhrNursingHandoffPreference', { get: () => false, load: async () => {}, set: async () => {} });
+
+    const speedTiming = globalThis.HhrEloisaSpeed.watch();
+    try {
+      globalThis.HhrCenterSettings.render({ root, speedTiming });
+      const themeSelect = root.querySelector('#hhr-setting-ficha-theme');
+      const themeStatus = root.querySelector('[data-ficha-theme-status]');
+      expect([...themeSelect.options].map(o => o.value)).toEqual(['compact', 'balanced']);
+      expect(themeSelect.disabled).toBe(true);
+      expect(themeStatus?.textContent).toContain('barra principal');
     } finally {
       speedTiming.stop();
     }
