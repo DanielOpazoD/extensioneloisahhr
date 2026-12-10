@@ -24,13 +24,15 @@ it('marca la vista, las tarjetas de programación, sus herramientas y la tabla s
   expect(marks('.MuiCard-root')).toEqual(['card', 'card']);
   expect(marks('.MuiCard-root > .MuiBox-root')).toEqual(['tools', 'tools']);
   expect([...document.querySelectorAll('table')].map(table => table.hasAttribute('data-hhr-plan-empty'))).toEqual([false, true]);
-  // The names are Eloísa's, read from the icon. The button gets no accessible name of ours.
-  const buttons = [...document.querySelector('.MuiCard-root > .MuiBox-root').querySelectorAll('button')];
-  // The two plannings read «Estándar» and «Única» under «Planificar»; the tooltip keeps Eloísa's full name.
-  expect(buttons.map(button => button.getAttribute('data-hhr-plan-caption'))).toEqual(['Estándar', 'Única', null]);
-  expect(buttons[0].parentElement.hasAttribute('data-hhr-plan-planning')).toBe(true);
-  expect(buttons.map(button => button.getAttribute('title'))).toEqual(['Planificación estandar', 'Planificación única', 'Más opciones']);
-  expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([null, null, null]);
+  // The native buttons keep Eloísa's names on their icons; DEC-149 promotes «Libre» beside «Estándar» and tucks «Única» into ⋮.
+  const visibleButtons = [...document.querySelector('.MuiCard-root > .MuiBox-root').querySelectorAll('button:not([data-hhr-plan-tucked])')];
+  const nativeButtons = [...document.querySelector('.MuiCard-root > .MuiBox-root').querySelectorAll('button:not([data-hhr-plan-ui])')];
+  expect(visibleButtons.map(button => button.getAttribute('data-hhr-plan-caption'))).toEqual(['Estándar', 'Libre', null]);
+  expect(nativeButtons.map(button => button.getAttribute('data-hhr-plan-caption'))).toEqual(['Estándar', 'Única', null]);
+  expect(nativeButtons[1].getAttribute('data-hhr-plan-tucked')).toBe('unique');
+  expect(nativeButtons[0].parentElement.hasAttribute('data-hhr-plan-planning')).toBe(true);
+  expect(nativeButtons.map(button => button.getAttribute('title'))).toEqual(['Planificación estandar', 'Planificación única', 'Más opciones']);
+  expect(nativeButtons.map(button => button.getAttribute('aria-label'))).toEqual([null, null, null]);
   expect(document.querySelector('thead button').hasAttribute('title')).toBe(false);
 });
 
@@ -86,12 +88,16 @@ it('respeta el título propio de un botón y retira solo los suyos', () => {
   first.title = 'Ayuda nativa';
   plan.refresh(main);
   plan.refresh(main);
-  expect(titles()).toEqual([['Ayuda nativa', 'Planificación única', 'Más opciones']]);
-  // Eloísa renames a tool: the hint follows.
+  const nativeTitles = () => [...document.querySelectorAll('.MuiCard-root')].map(element =>
+    [...element.querySelectorAll('.MuiBox-root button:not([data-hhr-plan-ui])')].map(button => button.getAttribute('title')));
+  expect(nativeTitles()).toEqual([['Ayuda nativa', 'Planificación única', 'Más opciones']]);
+  // Eloísa renames a tool: the hint follows and «Libre» withdraws automatically.
   second.querySelector('svg').setAttribute('aria-label', 'Planificación puntual');
   plan.refresh(main);
   expect(second.title).toBe('Planificación puntual');
   expect(second.getAttribute('data-hhr-plan-caption')).toBe('Planificación puntual');
+  expect(second.hasAttribute('data-hhr-plan-tucked')).toBe(false);
+  expect(document.querySelector('[data-hhr-plan-ui="free"]')).toBeNull();
   // The table gains a plan, then the view closes.
   main.querySelector('th p').textContent = 'Prestación';
   plan.refresh(main);
@@ -102,7 +108,7 @@ it('respeta el título propio de un botón y retira solo los suyos', () => {
   expect(marks('.MuiCard-root')).toEqual(['card']);
   plan.clear();
   expect(titles()).toEqual([['Ayuda nativa', null, null]]);
-  expect(document.querySelectorAll('[data-hhr-plan],[data-hhr-plan-caption],[data-hhr-plan-empty]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-hhr-plan],[data-hhr-plan-caption],[data-hhr-plan-empty],[data-hhr-plan-ui]')).toHaveLength(0);
 });
 
 it('dibuja como icono los interruptores de una tarjeta y deja el de la vista como nota', () => {

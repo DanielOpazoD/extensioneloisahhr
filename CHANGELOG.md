@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.443
+
+- **Plan de tratamiento («Libre» junto a «Estándar» y «Única» en el menú `⋮`), esquemas personalizados compartidos en «Planificación libre» y columna «Actividad» en una línea en Gestión de cuidados** (`ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan-ronda.js`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-free-plan-bar.js`, `ficha/hhr-ficha-free-plan-presets.js`, `plantillas/nurse-templates-firebase.js`, `plantillas/nurse-templates-runtime.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.js`, `DEC-149`):
+  - **Intercambio «Única» ↔ «Libre» en Plan de tratamiento**: oculta «Única» de la barra de herramientas, promueve **Libre** junto a **Estándar** (abriendo silenciosamente el diálogo *Planificación libre* en 1 clic) y traslada **Planificación única** al menú `⋮` (retirando la entrada duplicada de *Planificación libre*); totalmente reversible en «Eloísa original».
+  - **Esquemas personalizados compartidos para todos los usuarios en «Planificación libre»**: retira el botón fijo «Ronda enfermería (10 d)» del diálogo *Planificación libre* (manteniendo intacto el botón 1 clic «Ronda enfermería» en Programación de cuidados) y permite guardar, editar, aplicar en 1 clic y eliminar esquemas comunes (0-PHI, con nombre opcional y soporte de autoría futura) sincronizados en Firestore (`shared_free_plan_presets` con la cuenta HHR) y cacheados localmente.
+  - **Columna «Actividad» en una sola línea en Gestión de cuidados**: reduce el texto de cada fila de `Actividad` al tamaño compacto `--hhr-ficha-text-tag` (11 px) con `white-space: nowrap` y ancho ajustado (`width: 1%`) para que `Última atención 1 h` / `Última novedad 0 h` no salten a dos líneas.
+  - **Comprobaciones**: nueva suite `carePlanLibreSharedPresetsAndActivity.test.js` (`DEC-149`), pruebas actualizadas en `fichaCarePlan.test.js`, `fichaFreePlan.test.js`, `roundTabPreserveAndCustomPreset.test.js`, `worklistMui9PatientAndRondaOneClick.test.js` y `deferredFichaBundlesWorker.test.ts`, captura visual `capture-care-plan.mjs` y medición real en Chromium.
+
 ## 0.48.442
 
 - **Egresados históricos vía Gestión de Camas en la estadística 0-PHI de cuidados de Plan de tratamiento** (`clinico/care-usage-audit-runtime.js`, `centro/hhr-center-settings.js`, `centro/hhr-center-workspace-styles.js`, `contratos/message-contract.js`, `background.js`, `DEC-148`):

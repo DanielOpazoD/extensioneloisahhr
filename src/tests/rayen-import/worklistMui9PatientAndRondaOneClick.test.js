@@ -9,7 +9,10 @@ import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/listas/hhr-worklist-print-column.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
+import '../../../extension/ficha/hhr-ficha-free-plan-presets.js';
+import '../../../extension/ficha/hhr-ficha-free-plan-bar.js';
 import '../../../extension/ficha/hhr-ficha-free-plan.js';
+import '../../../extension/ficha/hhr-ficha-care-plan-ronda.js';
 import '../../../extension/ficha/hhr-ficha-care-plan.js';
 
 const jsx = (type, props, key) => ({ $$typeof: Symbol.for('react.transitional.element'), type, key: key ?? null, props: props || {} });

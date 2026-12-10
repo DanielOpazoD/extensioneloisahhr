@@ -24,7 +24,7 @@ const read = page => page.evaluate(() => {
       filter:(label => ({height:Math.round(box(label).height), width:Math.round(box(label).width), size:getComputedStyle(header.querySelector('.MuiFormControlLabel-label')).fontSize,
         icon:getComputedStyle(label.querySelector('input')).maskImage !== 'none', hint:label.title}))(header.querySelector('.MuiFormControlLabel-root')),
       title:{text:header.querySelector('.MuiCardHeader-title').textContent, size:getComputedStyle(header.querySelector('.MuiCardHeader-title')).fontSize},
-      buttons:[...tools.querySelectorAll('button')].map(button => ({
+      buttons:[...tools.querySelectorAll('button:not([data-hhr-plan-tucked])')].map(button => ({
         name:button.querySelector('svg').getAttribute('aria-label'), label:button.getAttribute('aria-label'), title:button.getAttribute('title'),
         caption:getComputedStyle(button, '::after').content, box:box(button), icon:box(button.querySelector('svg')).width})),
       heading:{sticky:getComputedStyle(table.querySelector('th')).position, size:getComputedStyle(table.querySelector('th p')).fontSize,
@@ -99,13 +99,13 @@ async function verifyPlan(page, width, native) {
       'Las herramientas cierran la línea del título');
     assert.ok(card.buttons.every(button => button.box.height === 28 && button.icon === 16 && button.box.right <= card.box.right),
       'Las herramientas miden lo que un control de la ficha, con el ícono de 16 px de toda la ficha: ' + JSON.stringify(card.buttons));
-    // Eloísa names the tools on their icons. The extension repeats that name, it does not invent one.
-    assert.deepEqual(card.buttons.map(button => button.name), ['Planificación estandar', 'Planificación única', null], 'El nombre nativo sigue en el icono');
-    assert.deepEqual(card.buttons.map(button => button.label), [null, null, null], 'El botón no recibe un nombre accesible que Eloísa no le dio');
-    assert.deepEqual(card.buttons.map(button => button.title), ['Planificación estandar', 'Planificación única', 'Más opciones'], 'Cada herramienta dice su nombre al pasar el cursor');
+    // DEC-149: «Libre» sits beside «Estándar»; native «Única» stays tucked in the DOM and moves into ⋮.
+    assert.deepEqual(card.buttons.map(button => button.name), ['Planificación estandar', null, null], 'El nombre nativo sigue en el icono de Estándar');
+    assert.deepEqual(card.buttons.map(button => button.label), [null, 'Planificación libre', null], 'Libre tiene nombre accesible y los nativos no se duplican');
+    assert.deepEqual(card.buttons.map(button => button.title), ['Planificación estandar', 'Planificación libre', 'Más opciones'], 'Cada herramienta dice su nombre al pasar el cursor');
     const captions = card.buttons.map(button => button.caption.split('"')[1] || '');
-    // With room, «Planificar» names both plannings and each says only which (owner, 28-11-2026).
-    assert.deepEqual(captions, card.box.width >= 992 ? ['Estándar', 'Única', ''] : ['', '', ''], 'Con sitio, la herramienta muestra su nombre corto');
+    // With room, «Planificar» names both plannings («Estándar» and «Libre», DEC-149).
+    assert.deepEqual(captions, card.box.width >= 992 ? ['Estándar', 'Libre', ''] : ['', '', ''], 'Con sitio, la herramienta muestra su nombre corto');
     assert.ok(card.buttons.every((button, at) => !at || button.box.left >= card.buttons[at - 1].box.right), 'Las herramientas no se montan');
 
     // The table keeps its sticky heading, its hours and its page controls.
@@ -152,10 +152,10 @@ async function verifyPlan(page, width, native) {
   const order = [];
   for (let step = 0; step < 4; step++) {
     await page.keyboard.press('Tab');
-    order.push(await page.evaluate(() => [document.activeElement.querySelector('svg')?.dataset.testid || document.activeElement.textContent.trim(),
+    order.push(await page.evaluate(() => [document.activeElement.getAttribute('data-hhr-plan-ui') || document.activeElement.querySelector('svg')?.dataset.testid || document.activeElement.textContent.trim(),
       getComputedStyle(document.activeElement).outlineStyle + ' ' + getComputedStyle(document.activeElement).outlineWidth]));
   }
-  assert.deepEqual(order.map(([name]) => name), ['AccessTimeRoundedIcon', 'TouchAppIcon', 'MoreVertIcon', 'Ir a Hoy']);
+  assert.deepEqual(order.map(([name]) => name), ['AccessTimeRoundedIcon', 'free', 'MoreVertIcon', 'Ir a Hoy']);
   assert.ok(order.every(([, outline]) => outline === 'solid 2px'), 'Cada control muestra dónde está el foco del teclado: ' + order.map(([, outline]) => outline));
   await page.evaluate(() => document.activeElement.blur());
 
@@ -175,7 +175,7 @@ async function verifyPlan(page, width, native) {
   // A tool with a tooltip of its own keeps it.
   await first.locator('.tools button').first().evaluate(button => { button.title = 'Ayuda nativa'; });
   await refresh(page);
-  assert.deepEqual((await read(page)).cards[0].buttons.map(button => button.title), ['Ayuda nativa', 'Planificación única', 'Más opciones']);
+  assert.deepEqual((await read(page)).cards[0].buttons.map(button => button.title), ['Ayuda nativa', 'Planificación libre', 'Más opciones']);
   await first.locator('.tools button').first().evaluate(button => button.removeAttribute('title'));
   await refresh(page);
 
@@ -349,10 +349,10 @@ try {
       const card = tools?.closest('.MuiCard-root'), at = el => el.getBoundingClientRect();
       return tools && {height:Math.round(at(band).height), band:getComputedStyle(band).backgroundColor, count:[getComputedStyle(tools.querySelector('[data-hhr-plan-count]')).fontSize, getComputedStyle(tools.querySelector('[data-hhr-plan-count]')).color],
         cancel:getComputedStyle(tools.querySelector('[data-hhr-plan-cancel]')).textTransform, width:Math.round(at(band).width - at(card).width),
-        buttons:[...tools.querySelectorAll('button[data-hhr-plan-caption]')].map(button => button.getAttribute('data-hhr-plan-caption'))};
+        buttons:[...tools.querySelectorAll('button[data-hhr-plan-caption]:not([data-hhr-plan-tucked])')].map(button => button.getAttribute('data-hhr-plan-caption'))};
     });
     assert.ok(bar && bar.height <= 40 && bar.band === 'rgb(232, 242, 239)' && bar.count.join() === '13px,rgb(33, 33, 33)' && bar.cancel === 'none' && Math.abs(bar.width) <= 2 &&
-      bar.buttons.join() === 'Estándar,Única', 'La barra de una fila elegida es una banda sobria con sus botones con nombre: ' + JSON.stringify(bar));
+      bar.buttons.join() === 'Estándar,Libre', 'La barra de una fila elegida es una banda sobria con sus botones con nombre: ' + JSON.stringify(bar));
     const dialog = await chosen.page.evaluate(() => {
       const paper = document.querySelector('[data-hhr-plan-dialog]'), title = paper?.querySelector('.MuiDialogTitle-root'), field = paper?.querySelector('.MuiInputBase-root');
       const label = paper?.querySelector('.MuiInputLabel-root'), done = paper?.querySelector('.MuiButton-contained');
@@ -473,19 +473,28 @@ try {
       await settle(free.page);
       const beforeFill = await free.page.evaluate(() => {
         const bar = document.querySelector('[data-hhr-free-plan-ui]');
-        const btn = bar?.querySelector('[data-hhr-free-plan-action="preset"]');
+        const toggle = bar?.querySelector('[data-hhr-free-plan-action="toggle-custom"]');
+        const fixedRonda = bar?.querySelector('[data-hhr-free-plan-action="preset"]');
         const at = el => el.getBoundingClientRect();
         return bar && {
           outsideForm: !bar.closest('form'),
-          presetText: btn?.textContent,
-          btnHeight: Math.round(at(btn).height),
+          fixedRondaGone: fixedRonda === null,
+          toggleText: toggle?.textContent,
+          btnHeight: Math.round(at(toggle).height),
           barBg: getComputedStyle(bar).backgroundColor,
         };
       });
-      assert.ok(beforeFill && beforeFill.outsideForm && beforeFill.presetText === 'Ronda enfermería (10 d)' &&
+      assert.ok(beforeFill && beforeFill.outsideForm && beforeFill.fixedRondaGone && beforeFill.toggleText === 'Personalizar' &&
         beforeFill.btnHeight === 28 && beforeFill.barBg === 'rgb(242, 246, 244)',
-        'La barra rápida de Planificación libre se monta fuera del formulario con estilo Compacto (DEC-134): ' + JSON.stringify(beforeFill));
-      await free.page.click('[data-hhr-free-plan-action="preset"]');
+        'La barra de esquemas compartidos de Planificación libre se monta fuera del formulario sin el botón fijo de Ronda (DEC-149): ' + JSON.stringify(beforeFill));
+      await free.page.click('[data-hhr-free-plan-action="toggle-custom"]');
+      await free.page.fill('[data-hhr-free-plan-input="name"]', 'Ronda enfermería');
+      await free.page.fill('[data-hhr-free-plan-input="days"]', '10');
+      await free.page.fill('[data-hhr-free-plan-input="times"]', '10:00, 17:00, 01:00, 03:00');
+      await free.page.fill('[data-hhr-free-plan-input="observation"]', 'RONDA DE ENFERMERÍA');
+      await free.page.click('[data-hhr-free-plan-action="save-preset"]');
+      await free.page.waitForSelector('[data-hhr-free-plan-action="shared-preset"]');
+      await free.page.click('[data-hhr-free-plan-action="shared-preset"]');
       await free.page.waitForFunction(() => document.querySelector('.hhr-free-plan-status')?.dataset.tone === 'ok', null, { timeout: 10000 });
       const afterFill = await free.page.evaluate(() => {
         const rows = [...document.querySelectorAll('.free-plan-row')].map(r => [...r.querySelectorAll('input')].map(i => i.value));

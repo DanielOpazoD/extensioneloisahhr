@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/ficha/hhr-ficha-free-plan-presets.js';
+import '../../../extension/ficha/hhr-ficha-free-plan-bar.js';
 import '../../../extension/ficha/hhr-ficha-free-plan.js';
 import '../../../extension/ficha/hhr-ficha-care-plan.js';
 

@@ -1,6 +1,6 @@
-// Quick-fill toolbar for Eloísa's «Planificación libre» dialog (DEC-134).
-// Adds a 1-click preset («Ronda enfermería (10 d)») and a compact customizer for days,
-// times, and observation. Never clicks «Listo»: the clinician always reviews and confirms.
+// Quick-fill engine for Eloísa's «Planificación libre» dialog (DEC-134, DEC-149).
+// Handles schedule parsing, chronological day->night slot generation, MUI X v9 picker commits,
+// and mounts the shared presets toolbar from HhrFichaFreePlanBar. Never clicks «Listo».
 (() => {
   'use strict';
 
@@ -581,187 +581,18 @@
     };
   }
 
-  const defaultCustom = () => ({
-    days: DEFAULT_PRESET.days, timesText: DEFAULT_PRESET.times.join(', '),
-    observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
-  });
-  const loadCustomSettings = async () => {
-    const fallback = defaultCustom();
-    try {
-      const saved = (await globalThis.chrome?.storage?.local?.get?.(STORAGE_KEY))?.[STORAGE_KEY];
-      if (!saved || typeof saved !== 'object') return fallback;
-      return {
-        days: Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(saved.days) || fallback.days))),
-        timesText: typeof saved.timesText === 'string' && saved.timesText.trim() ? saved.timesText : fallback.timesText,
-        observation: typeof saved.observation === 'string' ? saved.observation : fallback.observation,
-        skipPast: typeof saved.skipPast === 'boolean' ? saved.skipPast : fallback.skipPast,
-      };
-    } catch { return fallback; }
-  };
-  const saveCustomSettings = settings => {
-    try { void globalThis.chrome?.storage?.local?.set?.({ [STORAGE_KEY]: settings }); } catch { /* ignore */ }
-  };
-  const el = (tag, props = {}, ...children) => {
-    const node = document.createElement(tag);
-    for (const [key, val] of Object.entries(props)) {
-      if (key.startsWith('data-') || key.startsWith('aria-') || key === 'role') node.setAttribute(key, String(val));
-      else node[key] = val;
-    }
-    node.append(...children);
-    return node;
-  };
-  function formatStatusMessage(result) {
-    if (result.reason === 'cancelled') return { tone: 'neutral', text: `Detenido (${result.filled} de ${result.requested} horarios cargados).` };
-    if (result.reason === 'empty-schedule') {
-      return { tone: 'warn', text: 'Todas las horas generadas ya pasaron hoy. Cambia la fecha inicial o desmarca «Omitir horas ya pasadas».' };
-    }
-    const skipped = result.skippedPast
-      ? ` (${result.skippedPast} ${result.skippedPast === 1 ? 'hora pasada omitida' : 'horas pasadas omitidas'})` : '';
-    if (result.ok) return { tone: 'ok', text: `${result.filled} horarios cargados${skipped}. Revisa y pulsa «Listo».` };
-    const parts = [`${result.filled} de ${result.requested} horarios cargados${skipped}`];
-    if (result.cappedAt) parts.push(`Eloísa permitió máximo ${result.cappedAt} filas`);
-    if (!result.observationOk) parts.push('revisa Observación');
-    return { tone: 'warn', text: `${parts.join(' · ')}. Revisa antes de pulsar «Listo».` };
-  }
   const mountedBars = new WeakMap();
+  const barApi = Object.freeze({
+    BAR_ATTR, MAX_DAYS, DEFAULT_PRESET,
+    parseTimesList, buildSchedule, readStartDateFromDialog, fillFreePlanDialog,
+  });
 
-  const savedPresetLabel = saved => {
-    const raw = String(saved?.observation || '').replace(/\s+/g, ' ').trim();
-    const base = !raw ? 'Mi esquema'
-      : raw.length <= 20 ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase()
-      : raw.slice(0, 19).trimEnd().charAt(0).toUpperCase() + raw.slice(0, 19).trimEnd().slice(1).toLowerCase() + '…';
-    return `${base} (${saved.days} d)`;
-  };
-  const isCustomPreset = (saved, times) => Boolean(times.length) && (
-    saved.days !== DEFAULT_PRESET.days ||
-    plain(saved.observation) !== plain(DEFAULT_PRESET.observation) ||
-    times.map(t => t.hhmm).join(',') !== DEFAULT_PRESET.times.join(',')
-  );
-
-  function createBar(paper) {
-    const presetBtn = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-primary', 'data-hhr-free-plan-action': 'preset',
-      textContent: DEFAULT_PRESET.label, title: `${DEFAULT_PRESET.days} días · ${DEFAULT_PRESET.times.join(', ')} · ${DEFAULT_PRESET.observation}`,
-    });
-    const savedBtn = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet', 'data-hhr-free-plan-action': 'saved-preset', hidden: true,
-    });
-    const customToggle = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet', 'data-hhr-free-plan-action': 'toggle-custom',
-      'aria-expanded': 'false', textContent: 'Personalizar',
-    });
-    const stopBtn = el('button', {
-      type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet', 'data-hhr-free-plan-action': 'stop', textContent: 'Detener', hidden: true,
-    });
-    const row = el('div', { className: 'hhr-free-plan-row' },
-      el('span', { className: 'hhr-free-plan-label', textContent: 'Rápido' }), presetBtn, savedBtn, customToggle, stopBtn);
-    const daysInput = el('input', {
-      type: 'number', min: '1', max: String(MAX_DAYS), value: String(DEFAULT_PRESET.days), className: 'hhr-free-plan-input', 'data-hhr-free-plan-input': 'days',
-    });
-    const timesInput = el('input', {
-      type: 'text', value: DEFAULT_PRESET.times.join(', '), placeholder: '10:00, 17:00, 01:00, 03:00',
-      className: 'hhr-free-plan-input', 'data-hhr-free-plan-input': 'times',
-    });
-    const obsInput = el('input', {
-      type: 'text', maxLength: 200, value: DEFAULT_PRESET.observation, placeholder: 'RONDA DE ENFERMERÍA',
-      className: 'hhr-free-plan-input', 'data-hhr-free-plan-input': 'observation',
-    });
-    const field = (caption, input, extra = '') => el('label', { className: extra ? `hhr-free-plan-field ${extra}` : 'hhr-free-plan-field' },
-      el('span', { className: 'hhr-free-plan-field-label', textContent: caption }), input);
-    const skipInput = el('input', { type: 'checkbox', checked: DEFAULT_PRESET.skipPast, 'data-hhr-free-plan-input': 'skip-past' });
-    const applyBtn = el('button', { type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-primary', 'data-hhr-free-plan-action': 'apply' });
-    const panel = el('div', { className: 'hhr-free-plan-panel', hidden: true },
-      el('div', { className: 'hhr-free-plan-grid' },
-        field('Días', daysInput, 'hhr-free-plan-field-days'),
-        field('Horarios', timesInput, 'hhr-free-plan-field-times'),
-        field('Observación', obsInput, 'hhr-free-plan-field-obs')),
-      el('div', { className: 'hhr-free-plan-footer' },
-        el('label', { className: 'hhr-free-plan-check' }, skipInput, el('span', { textContent: 'Omitir horas ya pasadas hoy' })),
-        applyBtn));
-    const status = el('div', { className: 'hhr-free-plan-status', role: 'status', 'aria-live': 'polite', hidden: true });
-    const section = el('section', { [BAR_ATTR]: '', className: 'hhr-free-plan-bar', 'aria-label': 'Programación rápida' }, row, panel, status);
-
-    let activeRun = null, savedConfig = null;
-    const setStatus = (text, tone = 'neutral') => { status.textContent = text; status.dataset.tone = tone; status.hidden = !text; };
-    const setBusy = busy => {
-      for (const ctrl of [presetBtn, savedBtn, customToggle, applyBtn, daysInput, timesInput, obsInput, skipInput]) ctrl.disabled = busy;
-      stopBtn.hidden = !busy;
-    };
-    const syncSavedButton = settings => {
-      const parsed = parseTimesList(settings.timesText);
-      if (parsed.invalid.length || !isCustomPreset(settings, parsed.times)) { savedConfig = null; savedBtn.hidden = true; return; }
-      savedConfig = { days: settings.days, times: parsed.times, observation: settings.observation, skipPast: settings.skipPast };
-      savedBtn.textContent = savedPresetLabel(settings);
-      savedBtn.title = `${settings.days} días · ${parsed.times.map(t => t.hhmm).join(', ')}${settings.observation ? ' · ' + settings.observation : ''}`;
-      savedBtn.hidden = false;
-    };
-    const updateApplyPreview = () => {
-      const parsed = parseTimesList(timesInput.value);
-      const days = Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(daysInput.value) || 0)));
-      if (!parsed.times.length || parsed.invalid.length || !days) {
-        applyBtn.textContent = 'Aplicar';
-        applyBtn.disabled = Boolean(activeRun) || !parsed.times.length || parsed.invalid.length > 0;
-        if (parsed.invalid.length) setStatus(`Horario no reconocido: ${parsed.invalid.join(', ')}. Usa HH:MM o 1:00 am.`, 'warn');
-        return;
-      }
-      const preview = buildSchedule({ startDate: readStartDateFromDialog(paper), days, times: parsed.times, skipPast: skipInput.checked });
-      applyBtn.disabled = Boolean(activeRun);
-      applyBtn.textContent = `Aplicar (${preview.slots.length})`;
-      if (status.dataset.tone === 'warn' && status.textContent.startsWith('Horario no reconocido')) setStatus('');
-    };
-    const runFill = async config => {
-      if (activeRun) return;
-      const controller = { aborted: false };
-      activeRun = controller; setBusy(true); setStatus('Preparando filas…', 'neutral');
-      try {
-        const result = await fillFreePlanDialog(paper, {
-          ...config, signal: controller,
-          onProgress: ({ phase, current, total }) => {
-            if (!controller.aborted) setStatus(`${phase === 'rows' ? 'Agregando filas' : 'Completando horarios'} (${current}/${total})…`, 'neutral');
-          },
-        });
-        const summary = formatStatusMessage(result); setStatus(summary.text, summary.tone);
-      } catch (error) {
-        setStatus(`No se pudo completar automáticamente (${error?.message || 'error inesperado'}).`, 'warn');
-      } finally { activeRun = null; setBusy(false); updateApplyPreview(); }
-    };
-    const defaultConfig = () => ({
-      days: DEFAULT_PRESET.days, times: DEFAULT_PRESET.times, observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
-    });
-    presetBtn.addEventListener('click', () => { void runFill(defaultConfig()); });
-    savedBtn.addEventListener('click', () => { if (savedConfig) void runFill(savedConfig); });
-    customToggle.addEventListener('click', () => {
-      const opening = panel.hidden; panel.hidden = !opening; customToggle.setAttribute('aria-expanded', String(opening));
-      if (opening) updateApplyPreview();
-    });
-    stopBtn.addEventListener('click', () => { if (activeRun) activeRun.aborted = true; });
-    applyBtn.addEventListener('click', () => {
-      const parsed = parseTimesList(timesInput.value);
-      if (!parsed.times.length || parsed.invalid.length) { updateApplyPreview(); return; }
-      const settings = {
-        days: Math.max(1, Math.min(MAX_DAYS, Math.floor(Number(daysInput.value) || 1))),
-        timesText: timesInput.value.trim(), observation: obsInput.value.trim(), skipPast: skipInput.checked,
-      };
-      saveCustomSettings(settings); syncSavedButton(settings);
-      void runFill({ days: settings.days, times: parsed.times, observation: settings.observation, skipPast: settings.skipPast });
-    });
-    for (const input of [daysInput, timesInput, skipInput]) {
-      input.addEventListener('input', updateApplyPreview); input.addEventListener('change', updateApplyPreview);
-    }
-    section.addEventListener('keydown', event => { if (event.key !== 'Escape') event.stopPropagation(); });
-    void loadCustomSettings().then(saved => {
-      if (!section.isConnected) return;
-      daysInput.value = String(saved.days); timesInput.value = saved.timesText;
-      obsInput.value = saved.observation; skipInput.checked = saved.skipPast;
-      syncSavedButton(saved); updateApplyPreview();
-    });
-    return { element: section, runFill, abort: () => { if (activeRun) activeRun.aborted = true; } };
-  }
   function syncDialog(paper) {
     if (!isFreePlanDialog(paper)) return false;
     const existing = mountedBars.get(paper);
     if (existing?.element?.isConnected && paper.contains(existing.element)) return true;
-    const bar = createBar(paper);
+    if (typeof globalThis.HhrFichaFreePlanBar?.createBar !== 'function') return false;
+    const bar = globalThis.HhrFichaFreePlanBar.createBar(paper, barApi);
     const content = paper.querySelector(':scope > .MuiDialogContent-root');
     if (content) content.before(bar.element);
     else (paper.querySelector(':scope > .MuiDialogTitle-root')?.after(bar.element) ?? paper.prepend(bar.element));
@@ -769,13 +600,16 @@
     return true;
   }
   async function triggerPresetOnDialog(paper, config = null) {
-    if (!syncDialog(paper)) return false;
-    const bar = mountedBars.get(paper);
-    if (!bar?.runFill) return false;
-    await bar.runFill(config || {
+    const effective = config || {
       days: DEFAULT_PRESET.days, times: DEFAULT_PRESET.times,
       observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
-    });
+    };
+    if (syncDialog(paper)) {
+      const bar = mountedBars.get(paper);
+      if (bar?.runFill) { await bar.runFill(effective); return true; }
+    }
+    if (!isFreePlanDialog(paper)) return false;
+    await fillFreePlanDialog(paper, effective);
     return true;
   }
   function clearAll(keepPapers = null) {
