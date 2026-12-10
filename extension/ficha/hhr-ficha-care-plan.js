@@ -192,7 +192,6 @@
   const RONDA_LABEL = 'Ronda enfermería';
   const OTHER_CARE_EVENT = 'hhr:care-other-labels';
   const OTHER_CARE_REQUEST = 'hhr:care-other-labels-request';
-  const MORE_VERT_PATH_RE = /^M12 8c1\.1 0 2-\.9 2-2/;
   const isCareScheduleCard = card => /^programacion de cuidados$/i.test(
     plain(card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')?.textContent),
   );
@@ -291,17 +290,35 @@
     }
     return null;
   };
-  const findAddCareDialog = () => [...document.querySelectorAll('.MuiDialog-paper, [role="dialog"], .MuiPaper-root')]
+  const findAddCareDialog = () => [...document.querySelectorAll('.MuiDialog-paper, [role="dialog"]')]
     .filter(el => isVisibleNode(el) && !el.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal'))
-    .find(el => el.querySelector('form') && /\bagregar cuidados\b/.test(plain(el.textContent)) &&
-      (el.querySelector('[role="combobox"]') || el.querySelector('input[type="checkbox"]') || /\bgrupo de cuidados\b/.test(plain(el.textContent)))) || null;
+    .find(el => {
+      const heading = el.querySelector('#form-dialog-title, .MuiDialogTitle-root, h1, h2, h3, h6');
+      if (!heading || !/^agregar cuidados$/.test(plain(heading.textContent))) return false;
+      return Boolean(el.querySelector('form, [role="combobox"], input[type="checkbox"]') ||
+        [...el.querySelectorAll('label, .MuiInputLabel-root')].some(l => /^grupo de cuidados$/.test(plain(l.textContent))));
+    }) || null;
   const findOtroCheckbox = dialog => {
     for (const input of dialog?.querySelectorAll('input[type="checkbox"]') || []) {
-      const label = input.closest('label') || input.parentElement?.nextElementSibling || input.closest('.MuiCheckbox-root')?.nextElementSibling;
+      const label = input.closest('label') || input.closest('.MuiCheckbox-root')?.nextElementSibling || input.parentElement?.nextElementSibling;
       if (label && /^otro$/.test(plain(label.textContent))) return input;
     }
     return null;
   };
+  const hasVisibleListbox = () => [...document.querySelectorAll('[role="listbox"]')].some(isVisibleNode);
+  const findLabeledField = (dialog, re, sel) => [...dialog.querySelectorAll('.MuiFormControl-root')]
+    .find(ctrl => re.test(plain(ctrl.querySelector('label, .MuiInputLabel-root')?.textContent)))?.querySelector(sel) || null;
+  async function openComboListbox(combo) {
+    combo.focus?.();
+    const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
+    combo.dispatchEvent(new MouseEvent('mousedown', init));
+    combo.dispatchEvent(new MouseEvent('mouseup', init));
+    await waitFrame();
+    if (hasVisibleListbox()) return;
+    combo.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, bubbles: true, cancelable: true }));
+    await waitFrame();
+    if (!hasVisibleListbox()) combo.click();
+  }
   const findAddCareAction = () => {
     const labelSel = [globalThis.HhrEloisaMap?.select?.summaryFormLabels, '.MuiSpeedDialAction-staticTooltipLabel'].filter(Boolean).join(',');
     for (const label of document.querySelectorAll(labelSel)) {
@@ -324,23 +341,19 @@
     setStatus('Agregando «Otro»…');
     let dialog = findAddCareDialog();
     if (!dialog) {
-      const fabSel = '#summarybuttonform button.MuiSpeedDial-fab, button.MuiSpeedDial-fab[aria-label="summary button form"], .MuiSpeedDial-fab';
-      const fab = document.querySelector(fabSel);
+      const fab = document.querySelector(
+        '#summarybuttonform button.MuiSpeedDial-fab, button.MuiSpeedDial-fab[aria-label="summary button form"], .MuiSpeedDial-fab',
+      );
       let action = findAddCareAction();
-      if (action) {
-        action.click();
-        dialog = await waitUntil(findAddCareDialog, 800, signal);
-      }
+      if (action) { action.click(); dialog = await waitUntil(findAddCareDialog, 1800, signal); }
       if (!dialog && fab) {
         fab.click();
         action = await waitUntil(() => {
           const el = findAddCareAction();
           return el && !el.closest('.MuiSpeedDial-actionsClosed') ? el : null;
         }, 1200, signal) || findAddCareAction();
-        if (action) {
-          action.click();
-          dialog = await waitUntil(findAddCareDialog, 4000, signal);
-        }
+        dialog = findAddCareDialog();
+        if (!dialog && action) { action.click(); dialog = await waitUntil(findAddCareDialog, 4000, signal); }
       }
       if (!dialog && !action) throw new Error('No se encontró «Agregar cuidados».');
       if (!dialog) throw new Error('No se abrió «Agregar cuidados».');
@@ -349,33 +362,31 @@
       const combo = await waitUntil(() => {
         const el = dialog.querySelector('[role="combobox"]');
         return el && el.getAttribute('aria-disabled') !== 'true' ? el : null;
-      }, 3000, signal);
+      }, 4000, signal);
       if (combo) {
-        combo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
-        if (!document.querySelector('[role="listbox"]')) combo.click();
-        const allOpt = await waitUntil(() => [...document.querySelectorAll('[role="listbox"] [role="option"]')]
-          .find(opt => /^todos(?: los cuidados)?$/.test(plain(opt.textContent))), 4000, signal);
-        if (allOpt) allOpt.click();
-        await waitUntil(() => Boolean(findOtroCheckbox(dialog) || dialog.querySelector('input[type="checkbox"]')), 3500, signal);
-      }
-    }
-    const searchField = [...dialog.querySelectorAll('.MuiFormControl-root')]
-      .find(ctrl => /\bbuscar cuidado\b/.test(plain(ctrl.querySelector('label')?.textContent)))
-      ?.querySelector('input:not([type="hidden"])');
-    if (searchField && globalThis.HhrFichaFreePlan?.commitPlainTextField) {
-      await globalThis.HhrFichaFreePlan.commitPlainTextField(searchField, 'Otro');
-    }
-    const otroBox = await waitUntil(() => findOtroCheckbox(dialog), 2000, signal);
-    if (!otroBox) throw new Error('No se encontró la opción «Otro».');
-    if (!otroBox.checked) otroBox.click();
-    const otherField = await waitUntil(() => {
-      for (const ctrl of dialog.querySelectorAll('.MuiFormControl-root')) {
-        if (/^otro$/.test(plain(ctrl.querySelector('label')?.textContent))) {
-          return ctrl.querySelector('textarea:not([aria-hidden="true"]), input:not([type="hidden"])');
+        await openComboListbox(combo);
+        let lastReopen = Date.now();
+        const allOpt = await waitUntil(() => {
+          const opt = [...document.querySelectorAll('[role="listbox"] [role="option"]')]
+            .find(el => isVisibleNode(el) && /^todos(?: los cuidados)?$/.test(plain(el.textContent)));
+          if (opt) return opt;
+          if (!hasVisibleListbox() && Date.now() - lastReopen >= 700) { lastReopen = Date.now(); void openComboListbox(combo); }
+          return null;
+        }, 7000, signal);
+        if (allOpt) {
+          allOpt.click();
+          await waitUntil(() => Boolean(findOtroCheckbox(dialog) || dialog.querySelector('input[type="checkbox"]')), 4000, signal);
         }
       }
-      return null;
-    }, 2000, signal);
+    }
+    const searchField = findLabeledField(dialog, /^buscar cuidado\b/, 'input:not([type="hidden"])');
+    if (searchField) await globalThis.HhrFichaFreePlan?.commitPlainTextField?.(searchField, 'Otro');
+    const otroBox = await waitUntil(() => findOtroCheckbox(dialog), 2500, signal);
+    if (!otroBox) throw new Error('No se encontró la opción «Otro».');
+    if (!otroBox.checked) otroBox.click();
+    const otherField = await waitUntil(
+      () => findLabeledField(dialog, /^otro(?:\s*\*)?$/, 'textarea:not([aria-hidden="true"]), input:not([type="hidden"])'), 2500, signal,
+    );
     if (!otherField) throw new Error('No apareció el campo de descripción «Otro».');
     await globalThis.HhrFichaFreePlan?.commitPlainTextField?.(otherField, RONDA_TEXT);
     const submitBtn = await waitUntil(() => {
@@ -383,13 +394,13 @@
       const btn = form.querySelector('button[type="submit"]') ||
         [...form.querySelectorAll('button')].find(b => /^(?:guardar|agregar|listo)$/.test(plain(b.textContent)));
       return btn && !btn.disabled ? btn : null;
-    }, 2000, signal);
+    }, 2500, signal);
     if (!submitBtn) throw new Error('El botón para guardar «Otro» no se habilitó.');
     setOptimisticOtherCare(RONDA_TEXT);
     submitBtn.click();
     await waitUntil(() => !isVisibleNode(dialog), 6000, signal);
     await waitFrame();
-    const row = await waitUntil(() => findTargetCareRow(card), 700, signal) ||
+    const row = await waitUntil(() => findTargetCareRow(card), 2500, signal) ||
       await findCareRowAcrossPages(card, signal) ||
       await waitUntil(() => findTargetCareRow(card), 2000, signal);
     if (!row) throw new Error('No apareció la fila «Otro» en Programación de cuidados.');
@@ -759,7 +770,7 @@
         }
       }
       globalThis.HhrFichaFreePlan?.clearAll(activeFreePlanPapers);
-      if (!found.length && rondaRun) rondaRun.aborted = true;
+      if (!found.length && rondaRun && (!main || (!findAddCareDialog() && !activeFreePlanPapers.size))) rondaRun.aborted = true;
       clearRondaButtons(activeRondaNodes);
       for (const card of sizedBefore) if (!sized.has(card)) card.style.removeProperty('--hhr-plan-hours');
       for (const day of sizedDaysBefore) if (!sizedDays.has(day)) day.style.removeProperty('--hhr-plan-day-hours');

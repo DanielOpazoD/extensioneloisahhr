@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.440
+
+- **Corrección del botón 1 clic «Ronda enfermería» al crear el cuidado «Otro» en Eloísa real** (`ficha/hhr-ficha-care-plan.js`, `DEC-146`):
+  - **Detección exacta del modal «Agregar cuidados» en React JSX**: `findAddCareDialog` identifica el diálogo por su encabezado (`#form-dialog-title`, `.MuiDialogTitle-root`, `h1–h6`) en lugar de `\b` sobre `el.textContent`, que fallaba en Eloísa real porque React concatena nodos sin espacios (`Agregar cuidadosGrupo de cuidados…`) dejando el modal abierto y vacío.
+  - **Apertura y espera confiable del selector MUI 9 «Grupo de cuidados»**: `openComboListbox` despacha `mousedown` + `mouseup` sobre el combobox (consumiendo el listener global de MUI 9 sin cerrar la lista), incorpora respaldo por teclado `ArrowDown` y reabre el menú mientras la carga SWR de «Todos los cuidados» responde en red lenta.
+  - **Estabilidad de selección y refresco**: `findOtroCheckbox` prioriza `.MuiCheckbox-root + label`, se amplían los márgenes para evitar doble clic en SpeedDial o paginación prematura tras guardar, y `refresh()` ya no aborta la ejecución activa mientras «Agregar cuidados» o «Planificación libre» estén abiertos.
+  - **Comprobaciones**: nuevas pruebas de regresión en `worklistMui9PatientAndRondaOneClick.test.js` (`DEC-146`), verificación en Chromium real con React 19, `capture-care-plan.mjs`, todos los checks estáticos y Vitest completo.
+
 ## 0.48.439
 
 - **Navegación de ronda preservando la pestaña activa y acceso en 1 clic al esquema personalizado de «Planificación libre»** (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-free-plan.js`, `DEC-145`):

@@ -654,4 +654,248 @@ describe('DEC-139 — Botón 1 clic «Ronda enfermería» en Programación de cu
     carePlanView.clear();
     expect(document.querySelectorAll('[data-hhr-ronda-ui]')).toHaveLength(0);
   });
+
+  it('reconoce «Agregar cuidados» en JSX sin espacios, espera SWR lento en MUI 9 Select y no aborta al refrescar (DEC-146)', async () => {
+    const ws = mountCarePlanWorkspace({ hasOtroAlready: false, paginatedOtro: false });
+    const oldAction = document.querySelector('#summarybuttonform-action-0 button');
+    const actionBtn = oldAction.cloneNode(true);
+    oldAction.replaceWith(actionBtn);
+
+    let addCareOpens = 0;
+    let docMouseUpClosed = false;
+    let reopenCount = 0;
+    let submittedText = '';
+
+    actionBtn.addEventListener('click', () => {
+      addCareOpens += 1;
+      const dlgRoot = document.createElement('div');
+      dlgRoot.id = 'encounter-event-form-dialog';
+      dlgRoot.className = 'MuiDialog-root MuiModal-root';
+      const paper = document.createElement('div');
+      paper.className = 'MuiPaper-root MuiDialog-paper custom-dialog-paper';
+      paper.setAttribute('role', 'dialog');
+      // Exact React JSX shape: zero whitespace between <h2>Agregar cuidados</h2> and <label>Grupo de cuidados</label>.
+      paper.innerHTML = '<div class="MuiStack-root"><h2 id="form-dialog-title" class="MuiDialogTitle-root">Agregar cuidados</h2></div>' +
+        '<div class="MuiDialogContent-root"><form class="MuiStack-root">' +
+        '<div class="MuiFormControl-root"><label class="MuiFormLabel-root MuiInputLabel-root">Grupo de cuidados</label>' +
+        '<div class="MuiInputBase-root"><div role="combobox" tabindex="0" aria-expanded="false"><em>Seleccione una opción</em></div></div></div>' +
+        '<div class="MuiFormControl-root"><label class="MuiFormLabel-root MuiInputLabel-root">Buscar cuidado</label>' +
+        '<div class="MuiInputBase-root"><input type="text" value=""></div></div>' +
+        '<div id="care-opts"></div><div id="other-wrap"></div>' +
+        '<button type="submit" disabled>Agregar</button></form></div>';
+      dlgRoot.append(paper);
+      document.body.append(dlgRoot);
+
+      // Verify el.textContent indeed has no space between title and label (reproduces the real React JSX bug).
+      expect(paper.textContent).toContain('Agregar cuidadosGrupo de cuidados');
+
+      const combo = paper.querySelector('[role="combobox"]');
+      const opts = paper.querySelector('#care-opts');
+      const otherWrap = paper.querySelector('#other-wrap');
+      const submitBtn = paper.querySelector('button[type="submit"]');
+      let swrReady = false;
+      let lb = null;
+      let otroChecked = false;
+      const syncSubmit = () => {
+        const ta = otherWrap.querySelector('textarea:not([aria-hidden="true"])');
+        submitBtn.disabled = !(otroChecked && ta && ta.value.trim().length > 0);
+      };
+
+      const renderOptions = () => {
+        if (!lb) return;
+        lb.innerHTML = '<li role="option" aria-disabled="true"><em>Seleccione una opción</em></li>' +
+          (swrReady ? '<li role="option" tabindex="-1" data-value="-1">Todos los cuidados</li>' : '');
+        const allOpt = lb.querySelector('[data-value="-1"]');
+        allOpt?.addEventListener('click', () => {
+          lb?.remove();
+          lb = null;
+          combo.textContent = 'Todos los cuidados';
+          // Inner span around input + sibling svg inside .MuiCheckbox-root tests .MuiCheckbox-root sibling priority.
+          opts.innerHTML = '<span class="MuiCheckbox-root"><span class="inner"><input type="checkbox" id="opt-otro-jsx"></span>' +
+            '<svg class="MuiSvgIcon-root"></svg></span><label>Otro</label>';
+          opts.querySelector('#opt-otro-jsx').addEventListener('change', ev => {
+            otroChecked = ev.target.checked;
+            otherWrap.innerHTML = otroChecked
+              ? '<div class="MuiFormControl-root"><label class="MuiInputLabel-root">Otro *</label>' +
+                '<textarea maxlength="50"></textarea><textarea aria-hidden="true" readonly tabindex="-1"></textarea></div>'
+              : '';
+            otherWrap.querySelector('textarea:not([aria-hidden="true"])')?.addEventListener('input', syncSubmit);
+            syncSubmit();
+          });
+        });
+      };
+
+      const openListbox = () => {
+        reopenCount += 1;
+        lb?.remove();
+        lb = document.createElement('ul');
+        lb.setAttribute('role', 'listbox');
+        document.body.append(lb);
+        renderOptions();
+      };
+
+      // Mimic MUI 9 SelectInput: mousedown opens menu & registers a capture mouseup listener on document.
+      combo.addEventListener('mousedown', () => {
+        const onDocUp = ev => {
+          if (!combo.contains(ev.target) && !lb?.contains(ev.target)) {
+            docMouseUpClosed = true;
+            lb?.remove();
+            lb = null;
+          }
+        };
+        document.addEventListener('mouseup', onDocUp, { capture: true, once: true });
+        openListbox();
+      });
+
+      // Simulate slow Rapa Nui SWR response arriving 180 ms after the dialog opens, plus transient card refresh.
+      setTimeout(() => {
+        carePlanView.refresh(document.createElement('main'));
+        swrReady = true;
+        renderOptions();
+      }, 180);
+
+      paper.querySelector('form').addEventListener('submit', ev => {
+        ev.preventDefault();
+        submittedText = otherWrap.querySelector('textarea:not([aria-hidden="true"])')?.value || '';
+        dlgRoot.remove();
+        // Simulate delayed post-save GET /api/carePlanAssignedCare adding the new Otro row 150 ms after close.
+        setTimeout(() => {
+          const tbody = ws.careCard.querySelector('tbody');
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td><span><input type="checkbox"></span></td><td><p>Otro</p></td><td></td>';
+          tr.querySelector('input[type="checkbox"]').addEventListener('change', () => {
+            ws.careCard.querySelector('#care-tools')?.remove();
+            const tools = document.createElement('div');
+            tools.id = 'care-tools';
+            tools.className = 'MuiStack-root';
+            tools.innerHTML = '<div class="MuiStack-root"><h6>1 item(s) seleccionado(s)</h6>' +
+              '<button type="button" class="MuiButton-root MuiButton-text">Cancelar</button></div>' +
+              '<div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="Planificación estándar">' +
+              '<svg data-testid="AccessTimeIcon"></svg></button>' +
+              `<button type="button" class="MuiIconButton-root" id="jsx-more"><svg viewBox="0 0 24 24"><path d="${MORE_VERT_PATH}"></path></svg></button></div>`;
+            tools.querySelector('#jsx-more').addEventListener('click', () => {
+              const menu = document.createElement('div');
+              menu.className = 'MuiMenu-paper MuiPopover-paper';
+              menu.innerHTML = '<ul role="menu"><li role="menuitem">Planificación libre</li></ul>';
+              menu.querySelector('[role="menuitem"]').addEventListener('click', () => {
+                menu.remove();
+                createMui9FreePlanDialog({ initialDate: '09/12/2026', mode: 'paste' });
+                carePlanView.refresh(ws.main);
+              });
+              document.body.append(menu);
+            });
+            ws.careCard.querySelector(':scope > .MuiCardContent-root').before(tools);
+            carePlanView.refresh(ws.main);
+          });
+          tbody.append(tr);
+          carePlanView.refresh(ws.main);
+        }, 150);
+      });
+    });
+
+    const headerBtn = ws.careCard.querySelector('.MuiCardHeader-action [data-hhr-ronda-ui="card"]');
+    headerBtn.click();
+
+    await vi.waitFor(() => {
+      const freeTitle = [...document.querySelectorAll('.MuiDialog-paper .MuiDialogTitle-root')]
+        .find(el => el.textContent.trim() === 'Planificación libre');
+      expect(freeTitle).toBeTruthy();
+      const freePaper = freeTitle.closest('.MuiDialog-paper');
+      expect(freePaper.querySelector('textarea').value).toBe('RONDA DE ENFERMERÍA');
+      expect(freePaper.querySelectorAll('.free-plan-row').length).toBeGreaterThanOrEqual(36);
+    }, { timeout: 6000 });
+
+    expect(addCareOpens).toBe(1);
+    expect(docMouseUpClosed).toBe(false);
+    expect(reopenCount).toBe(1);
+    expect(submittedText).toBe('RONDA DE ENFERMERÍA');
+  });
+
+  it('usa respaldo ArrowDown y reabre el combo si la lista se cierra durante carga SWR (DEC-146)', async () => {
+    const ws = mountCarePlanWorkspace({ hasOtroAlready: false, paginatedOtro: false });
+    const oldAction = document.querySelector('#summarybuttonform-action-0 button');
+    const actionBtn = oldAction.cloneNode(true);
+    oldAction.replaceWith(actionBtn);
+
+    let keyOpens = 0;
+    let submitted = false;
+    actionBtn.addEventListener('click', () => {
+      const dlgRoot = document.createElement('div');
+      dlgRoot.className = 'MuiDialog-root';
+      const paper = document.createElement('div');
+      paper.className = 'MuiDialog-paper';
+      paper.setAttribute('role', 'dialog');
+      paper.innerHTML = '<h2 id="form-dialog-title">Agregar cuidados</h2><form>' +
+        '<div class="MuiFormControl-root"><label>Grupo de cuidados</label><div role="combobox" tabindex="0">Seleccione una opción</div></div>' +
+        '<div id="opts-k"></div><div id="other-k"></div><button type="submit" disabled>Agregar</button></form>';
+      dlgRoot.append(paper);
+      document.body.append(dlgRoot);
+
+      const combo = paper.querySelector('[role="combobox"]');
+      const opts = paper.querySelector('#opts-k');
+      const otherWrap = paper.querySelector('#other-k');
+      const submitBtn = paper.querySelector('button[type="submit"]');
+      let ready = false;
+      setTimeout(() => { ready = true; }, 220);
+
+      // Only opens on ArrowDown (ignores mousedown) and closes once before SWR finishes to test retry.
+      combo.addEventListener('keydown', ev => {
+        if (ev.key !== 'ArrowDown') return;
+        keyOpens += 1;
+        const lb = document.createElement('ul');
+        lb.setAttribute('role', 'listbox');
+        lb.innerHTML = ready
+          ? '<li role="option" tabindex="-1">Todos los cuidados</li>'
+          : '<li role="option" aria-disabled="true">Seleccione una opción</li>';
+        if (!ready) setTimeout(() => lb.remove(), 80);
+        lb.querySelector('[tabindex]')?.addEventListener('click', () => {
+          lb.remove();
+          opts.innerHTML = '<span class="MuiCheckbox-root"><input type="checkbox"></span><label>Otro</label>';
+          opts.querySelector('input').addEventListener('change', () => {
+            otherWrap.innerHTML = '<div class="MuiFormControl-root"><label>Otro</label><textarea></textarea></div>';
+            otherWrap.querySelector('textarea').addEventListener('input', e => { submitBtn.disabled = !e.target.value.trim(); });
+          });
+        });
+        document.body.append(lb);
+      });
+
+      paper.querySelector('form').addEventListener('submit', ev => {
+        ev.preventDefault();
+        submitted = true;
+        dlgRoot.remove();
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td><span><input type="checkbox"></span></td><td><p>Otro</p></td><td></td>';
+        tr.querySelector('input').addEventListener('change', () => {
+          const tools = document.createElement('div');
+          tools.className = 'MuiStack-root';
+          tools.innerHTML = '<div class="MuiStack-root"><h6>1 item(s) seleccionado(s)</h6>' +
+            '<button type="button" class="MuiButton-root MuiButton-text">Cancelar</button></div>' +
+            `<div class="MuiStack-root"><button type="button" class="MuiIconButton-root" id="k-more"><svg viewBox="0 0 24 24"><path d="${MORE_VERT_PATH}"></path></svg></button></div>`;
+          tools.querySelector('#k-more').addEventListener('click', () => {
+            const menu = document.createElement('div');
+            menu.className = 'MuiMenu-paper';
+            menu.innerHTML = '<ul role="menu"><li role="menuitem">Planificación libre</li></ul>';
+            menu.querySelector('[role="menuitem"]').addEventListener('click', () => {
+              menu.remove();
+              createMui9FreePlanDialog({ initialDate: '09/12/2026', mode: 'paste' });
+              carePlanView.refresh(ws.main);
+            });
+            document.body.append(menu);
+          });
+          ws.careCard.querySelector(':scope > .MuiCardContent-root').before(tools);
+          carePlanView.refresh(ws.main);
+        });
+        ws.careCard.querySelector('tbody').append(tr);
+        carePlanView.refresh(ws.main);
+      });
+    });
+
+    ws.careCard.querySelector('.MuiCardHeader-action [data-hhr-ronda-ui="card"]').click();
+
+    await vi.waitFor(() => {
+      expect(submitted).toBe(true);
+      expect(keyOpens).toBeGreaterThanOrEqual(2);
+      expect([...document.querySelectorAll('.MuiDialog-paper .MuiDialogTitle-root')].some(el => el.textContent.trim() === 'Planificación libre')).toBe(true);
+    }, { timeout: 6000 });
+  });
 });
