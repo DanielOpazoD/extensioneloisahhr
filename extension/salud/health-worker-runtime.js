@@ -255,8 +255,53 @@
     const nextPublicationSequence = root.HhrHealthPushOrderingRuntime
       .createAllocator(chromeApi.storage && chromeApi.storage.session);
 
+    const queryPatterns = Array.from(
+      new Set(
+        (Array.isArray(resolvedTargetMatchPatterns)
+          ? resolvedTargetMatchPatterns
+          : [resolvedTargetMatchPatterns]
+        ).filter(Boolean)
+      )
+    );
+    const queryTargetTabs = async () => {
+      const tabs = await chromeApi.tabs.query({ url: queryPatterns });
+      return Array.isArray(tabs) ? tabs.filter(isTargetTab) : [];
+    };
+    const clearAlarm = async () => {
+      if (!chromeApi.alarms?.clear) return;
+      await chromeApi.alarms.clear(alarmName).catch(() => false);
+    };
+    // El service worker MV3 re-evalúa TODO su top-level cada vez que despierta,
+    // y chrome.alarms.create con el mismo nombre REINICIA el contador. Solo se
+    // crea si hay pestañas objetivo y no existe; onInstalled la recrea al actualizar.
+    const ensureAlarm = async ({ recreate = false, requireTabs = false } = {}) => {
+      if (!chromeApi.alarms) return;
+      if (requireTabs) {
+        let targets = [];
+        try { targets = await queryTargetTabs(); } catch { targets = []; }
+        if (targets.length === 0) { await clearAlarm(); return; }
+      }
+      const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
+      if (existing && !recreate) return;
+      chromeApi.alarms.create(alarmName, { periodInMinutes: periodMinutes });
+    };
+
     const pushNow = async (reason, report = null) => {
       const generation = ++pushGeneration;
+      let targetTabs = [];
+      try {
+        targetTabs = await queryTargetTabs();
+      } catch (error) {
+        log('[HHR] El latido no pudo enumerar pestañas HHR/Rayen:', error);
+        return { pushed: 0 };
+      }
+      if (generation !== pushGeneration) return { pushed: 0 };
+      if (targetTabs.length === 0) {
+        await clearAlarm();
+        if (reason === 'heartbeat' || reason === 'source-tab-removed') return { pushed: 0 };
+      } else {
+        void ensureAlarm();
+      }
       invalidateHealth();
       const publicationSequence = await nextPublicationSequence().catch(error => {
         log('[HHR] El latido no pudo reservar el orden de publicación:', error);
@@ -270,26 +315,9 @@
         return { pushed: 0 };
       }
       if (generation !== pushGeneration) return { pushed: 0 };
-      let tabs = [];
-      try {
-        tabs = await chromeApi.tabs.query({
-          url: Array.from(
-            new Set(
-              (Array.isArray(resolvedTargetMatchPatterns)
-                ? resolvedTargetMatchPatterns
-                : [resolvedTargetMatchPatterns]
-              ).filter(Boolean)
-            )
-          ),
-        });
-      } catch (error) {
-        log('[HHR] El latido no pudo enumerar pestañas HHR/Rayen:', error);
-        return { pushed: 0 };
-      }
-      if (generation !== pushGeneration) return { pushed: 0 };
       let pushed = 0;
       await Promise.all(
-        tabs.filter(isTargetTab).map(async tab => {
+        targetTabs.map(async tab => {
           if (generation !== pushGeneration) return;
           try {
             await chromeApi.tabs.sendMessage(tab.id, {
@@ -308,24 +336,15 @@
       return { pushed };
     };
 
-    // El service worker MV3 re-evalúa TODO su top-level cada vez que despierta,
-    // y chrome.alarms.create con el mismo nombre REINICIA el contador. Solo se
-    // crea si no existe; onInstalled la recrea para tomar cambios de período.
-    const ensureAlarm = async ({ recreate = false } = {}) => {
-      const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
-      if (existing && !recreate) return;
-      chromeApi.alarms.create(alarmName, { periodInMinutes: periodMinutes });
-    };
-
     const start = () => {
       if (!chromeApi.alarms) return false;
       chromeApi.alarms.onAlarm.addListener(alarm => {
         if (alarm && alarm.name === alarmName) void pushNow('heartbeat');
       });
       if (chromeApi.runtime && chromeApi.runtime.onInstalled) {
-        chromeApi.runtime.onInstalled.addListener(() => void ensureAlarm({ recreate: true }));
+        chromeApi.runtime.onInstalled.addListener(() => void ensureAlarm({ recreate: true, requireTabs: true }));
       }
-      void ensureAlarm();
+      void ensureAlarm({ requireTabs: true });
       return true;
     };
 

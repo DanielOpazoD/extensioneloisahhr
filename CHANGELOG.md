@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.449
+
+- **Cierre de fugas de listeners, pausa de heartbeat ocioso del Service Worker y reducción de reflujos** (`ficha/hhr-ficha-free-plan-bar.js`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-discharge.js`, `contenido/content-prescription-print.js`, `salud/health-worker-runtime.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-instruments.js`, `DEC-155`):
+  - **Cero fugas en turnos largos**: poda automática y auto-limpieza de listeners `window.message` en «Planificación libre» al desmontar el diálogo; los 15 listeners globales de cursor en Alta solo permanecen activos mientras el asistente está montado y se limpian en `dispose`.
+  - **Service Worker silencioso sin pestañas abiertas**: pausa la alarma de 60 s (`hhr-health-heartbeat`) y evita sondas cuando no hay pestañas Eloísa/HHR abiertas.
+  - **Menos reflujos y consultas redundantes**: diferencia objetivos de `ResizeObserver` (eliminando el doble pase por mutación en la ficha), acota con `attributeFilter` + `requestAnimationFrame` los observadores de Alertas/Entrega, agrupa lecturas `getComputedStyle` antes de escribir atributos en las celdas del Plan y añade enfriamiento de 8 s en recargas por `focus`/`visibilitychange` (manteniendo recarga inmediata tras firmar).
+  - **Comprobaciones**: nueva suite `shiftEfficiencyAndLeakHygiene.test.js` (`DEC-155`) y suites relacionadas en verde.
+
 ## 0.48.448
 
 - **Resiliencia de red/SW, reinyección de ExaLab, errores visibles con reintento y navegación SPA en Next.js 16 App Router** (`centro/hhr-prescription-content-runtime.js`, `salud/relay-reinjection-runtime.js`, `ficha/hhr-ficha-instruments.js`, `ficha/hhr-ficha-reminders.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan-ronda.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `DEC-154`):

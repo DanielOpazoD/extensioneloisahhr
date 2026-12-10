@@ -763,7 +763,7 @@
         stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },
         () => fichaView?.evolutions.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
-          globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrExamRequestPrint]
+          globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrFichaDischarge, globalThis.HhrExamRequestPrint]
           .forEach(mod => mod?.dispose?.(superseded)),
         ...(superseded ? [] : [
           () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),

@@ -389,6 +389,7 @@
       carePlan?.clear();
       summaryDensity.clear();
       resizeObserver?.disconnect();
+      observedResize.clear();
       links.forEach((item, element) => removeLink(element, item));
       [...marked.keys()].forEach(unmark);
       reports?.clear();
@@ -435,6 +436,24 @@
     };
     const schedule = () => { if (!disposed && !frame) frame = requestAnimationFrame(update); };
     const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    const observedResize = new Set();
+    const syncResizeTargets = nextTargets => {
+      if (!resizeObserver) return;
+      if (typeof resizeObserver.unobserve === 'function') {
+        for (const el of [...observedResize]) {
+          if (!nextTargets.has(el) || !el.isConnected) { resizeObserver.unobserve(el); observedResize.delete(el); }
+        }
+        for (const el of nextTargets) {
+          if (el?.isConnected && !observedResize.has(el)) { resizeObserver.observe(el); observedResize.add(el); }
+        }
+        return;
+      }
+      const same = observedResize.size === nextTargets.size && [...nextTargets].every(el => observedResize.has(el));
+      if (same) return;
+      resizeObserver.disconnect();
+      observedResize.clear();
+      for (const el of nextTargets) if (el?.isConnected) { resizeObserver.observe(el); observedResize.add(el); }
+    };
     const jump = id => {
       const target = document.getElementById(id);
       if (!target?.getClientRects().length || !row?.isConnected || !primary?.isConnected) return;
@@ -516,8 +535,8 @@
       const nextPrimary = tab.closest('.MuiTabs-root');
       if (primary && primary !== nextPrimary) reset({ keepBar: true });
       primary = nextPrimary;
-      resizeObserver?.disconnect();
-      if (primary) resizeObserver?.observe(primary);
+      const resizeTargets = new Set();
+      if (primary) resizeTargets.add(primary);
       if (!style) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
       if (primary) {
         mark(primary, 'data-hhr-ficha-primary');
@@ -541,12 +560,12 @@
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
       const noteWithShortcut = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
-      if (noteWithShortcut) resizeObserver?.observe(noteWithShortcut);
+      if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       labels.refresh(compact, encounterId);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
-      if (operations) resizeObserver?.observe(operations);
+      if (operations) resizeTargets.add(operations);
       const disclosure = compact?.querySelector('#evolution [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
       const readableDisclosure = disclosure?.getClientRects().length &&
         !disclosure.closest('form,dialog,[role=dialog],main [inert],[hidden],main [aria-hidden=true]') &&
@@ -588,13 +607,15 @@
       }
       row = nextRow || null; slot = row?.parentElement || null;
       if (!row || !slot) {
+        syncResizeTargets(resizeTargets);
         setSummaryGrid(null);
         summaryDensity.refresh(encounterId, null, isSummary);
         cancelAnimationFrame(frame);
         update();
         return;
       }
-      resizeObserver?.observe(slot);
+      resizeTargets.add(slot);
+      syncResizeTargets(resizeTargets);
       mark(row, 'data-hhr-ficha-sections');
       mark(slot, 'data-hhr-ficha-section-slot', slot.nextElementSibling?.matches('[data-hhr-round="frame"]') ? 'round' : '');
       const nextGrid = slot.nextElementSibling?.matches('.MuiGrid-container') &&

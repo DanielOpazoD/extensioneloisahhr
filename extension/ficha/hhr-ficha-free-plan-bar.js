@@ -349,6 +349,7 @@
 
     const closeLogin = () => { loginHost.hidden = true; loginHost.replaceChildren(); };
     const onFrameMessage = event => {
+      if (!section.isConnected) { globalThis.removeEventListener?.('message', onFrameMessage); return; }
       const extOrigin = typeof globalThis.chrome?.runtime?.getURL === 'function'
         ? new URL(globalThis.chrome.runtime.getURL('')).origin : '';
       const frameWin = loginHost.querySelector('iframe')?.contentWindow;

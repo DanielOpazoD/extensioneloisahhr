@@ -437,14 +437,16 @@
             const leaf = [hour, ...hour.querySelectorAll('*')].find(el => !el.children.length && hour24(el.textContent));
             if (leaf) set(next, leaf, attribute + '-hour-24', hour24(leaf.textContent));
           }
+          // Read computed background for all schedule cells in one pass before mutating attributes (DEC-155).
+          const paintedMarks = [];
           for (const slot of slots) {
-            set(next, slot, attribute + '-slot');
-            // A scheduled hour is a box Eloísa paints: the view gives it the band of its headings.
             const mark = slot.querySelector(':scope > .MuiBox-root');
             if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
-              set(next, mark, attribute + '-mark');
+              paintedMarks.push(mark);
             }
           }
+          for (const slot of slots) set(next, slot, attribute + '-slot');
+          for (const mark of paintedMarks) set(next, mark, attribute + '-mark');
           if (nowCol >= 0) {
             set(next, hours[nowCol], attribute + '-now', 'head');
             for (const rowSlots of slotRows) {
