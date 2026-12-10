@@ -112,7 +112,7 @@
       ? { episode: state.episode, heading: standalone.heading }
       : { episode: state.episode, code: state.record.code };
     session = null;
-    close();
+    close(false);
     refresh();
     return true;
   }
@@ -136,7 +136,7 @@
       status,
       onRestart: () => {
         session = null;
-        close();
+        close(false);
         void open();
       },
     });
@@ -185,7 +185,7 @@
     if (previous && (previous.uid !== catalog.uid || previous.actor !== catalog.actor || previous.document !== catalog.document)) {
       session = null;
       insertedReceipt = null;
-      close();
+      close(false);
       refresh();
       await open(state.preferredMode);
       return false;
@@ -546,7 +546,7 @@
     const header = make('header');
     const heading = make('h2', 'Aplicar pauta');
     heading.id = 'hhr-checklist-heading';
-    header.append(heading, button('Cerrar', close));
+    header.append(heading, button('Cerrar', () => close(true)));
     const who = make('p');
     who.className = 'identity';
     const feedback = make('p');
@@ -603,7 +603,7 @@
       if (dialog !== surface || !current(state)) return;
       status(error.message);
       globalThis.HhrChecklistActions.loadFailure(form, () => {
-        close();
+        close(false);
         void open(session?.preferredMode);
       }, button);
     }
