@@ -261,6 +261,34 @@
       }
     }
     const comparison = [...rowsByName.values()].sort((a, b) => analysisSort(a.analysis, b.analysis));
+    for (const row of comparison) {
+      let prev = null;
+      let latestDelta = null;
+      for (const report of reports) {
+        const finding = row.values[report.examId];
+        if (!finding) continue;
+        const measurement = parseMeasurement(finding.result, finding);
+        if (!measurement || measurement.comparator !== '=') continue;
+        if (prev) {
+          const change = Number((measurement.value - prev.value).toFixed(4));
+          const pct = prev.value !== 0
+            ? Math.round(((measurement.value - prev.value) / Math.abs(prev.value)) * 100)
+            : null;
+          const delta = {
+            previousValue: prev.value,
+            previousResult: prev.result,
+            previousLabel: prev.label,
+            change,
+            pct,
+            direction: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+          };
+          finding.delta = delta;
+          latestDelta = delta;
+        }
+        prev = { value: measurement.value, result: finding.result, label: report.label };
+      }
+      if (latestDelta) row.latestDelta = latestDelta;
+    }
     const trends = comparison.map(row => {
       let refBounds = null;
       const points = reports.map(report => {
@@ -359,15 +387,59 @@
     return includeTime && match[3] ? `${day}/${month} ${match[3]}` : `${day}/${month}`;
   };
 
+  const formatDelta = delta => {
+    if (!delta || !Number.isFinite(Number(delta.change))) return '';
+    const change = Number(delta.change);
+    if (change === 0) return '=';
+    const abs = Math.abs(change);
+    const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
+    const rounded = Number(abs.toFixed(digits));
+    const text = String(rounded).replace('.', ',');
+    return (change > 0 ? '+' : '-') + text;
+  };
+
+  const formatEvolutionClipboard = (analysis, rows, dayCounts) => {
+    const firstCol = analysis.columns[0];
+    const lastCol = analysis.columns[analysis.columns.length - 1];
+    const firstDate = formatShortDate(firstCol.label, (dayCounts.get(formatShortDate(firstCol.label, false)) || 0) > 1);
+    const lastDate = formatShortDate(lastCol.label, (dayCounts.get(formatShortDate(lastCol.label, false)) || 0) > 1);
+    const items = [];
+    const seenLabels = new Set();
+    for (const row of rows) {
+      const series = analysis.columns.map(col => row.values && row.values[col.key]).filter(Boolean);
+      if (series.length < 2) continue;
+      const hasAltered = series.some(finding => Boolean(finding.alert));
+      const isKey = importantRank(row.analysis) !== -1 && isSystemicTrendEligible(series[series.length - 1]);
+      if (!hasAltered && !isKey) continue;
+      const latest = series[series.length - 1];
+      const prev = series[series.length - 2];
+      const deltaText = latest.delta && latest.delta.direction !== 'flat' ? ` (${formatDelta(latest.delta)})` : '';
+      const baseName = abbreviateAnalysisName(row.analysis);
+      const spec = specimenQualifier(latest);
+      const qualified = spec ? `${baseName} (${spec})` : baseName;
+      const label = seenLabels.has(qualified) && row.section
+        ? `${baseName} (${row.section.toLowerCase()})`
+        : qualified;
+      seenLabels.add(label);
+      items.push(`${label} ${formatClinicalResult(prev)} → ${formatClinicalResult(latest)}${deltaText}`);
+    }
+    return items.length
+      ? `Evolución Lab (${firstDate} → ${lastDate}): ${items.join(', ')}`
+      : `Evolución Lab (${firstDate} → ${lastDate}): sin pares comparables de analitos clave o alterados.`;
+  };
+
   const clinicalSummaryClipboard = (analysis, { mode = 'altered' } = {}) => {
     if (!analysis || !Array.isArray(analysis.columns) || !analysis.columns.length) return '';
-    const summaryMode = mode === 'key' ? 'key' : 'altered';
     const rows = Array.isArray(analysis.comparison) ? analysis.comparison : [];
     const dayCounts = new Map();
     analysis.columns.forEach(column => {
       const dayKey = formatShortDate(column.label, false);
       dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
     });
+    if (mode === 'evolution' && analysis.columns.length >= 2) {
+      return formatEvolutionClipboard(analysis, rows, dayCounts);
+    }
+    const summaryMode = mode === 'key' ? 'key' : 'altered';
     const lines = [];
     for (const column of analysis.columns) {
       const dayKey = formatShortDate(column.label, false);
@@ -405,6 +477,7 @@
     examRowsMatchRut,
     findingAlert,
     findingDirection,
+    formatDelta,
     extractRutBodyFromReportText,
     normalizeAnalysisName,
     normalizePatientRutBody,

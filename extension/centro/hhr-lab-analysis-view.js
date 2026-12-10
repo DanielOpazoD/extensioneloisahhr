@@ -23,6 +23,12 @@
     return '';
   };
 
+  const formatDeltaText = (delta, labHelper) => {
+    if (!delta || delta.direction === 'flat') return '';
+    const fn = labHelper?.formatDelta || globalThis.HhrLabViewer?.formatDelta;
+    return typeof fn === 'function' ? fn(delta) : '';
+  };
+
   const copyText = text => globalThis.HhrSharedUtils.copyText(text);
 
   const appendLabTrendChart = (container, trend) => {
@@ -143,10 +149,12 @@
       modeSwitch.className = 'hhr-lab-mode-switch';
       modeSwitch.setAttribute('role', 'group');
       modeSwitch.setAttribute('aria-label', 'Modo de resumen clínico');
-      const modeButtons = [
+      const modes = [
         ['altered', 'Solo alterados'],
         ['key', 'Analitos clave'],
-      ].map(([mode, label]) => {
+        ...(analysis.columns.length >= 2 ? [['evolution', 'Evolución (→)']] : []),
+      ];
+      const modeButtons = modes.map(([mode, label]) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'hhr-lab-mode-btn';
@@ -297,6 +305,14 @@
                   finding.result + (finding.unit ? ' ' + finding.unit : '') + directionArrow(finding)
                 )
               );
+              const deltaText = formatDeltaText(finding.delta, labHelper);
+              if (deltaText) {
+                const badge = document.createElement('span');
+                badge.className = 'hhr-lab-delta is-' + finding.delta.direction;
+                badge.textContent = deltaText;
+                badge.title = `Previo (${finding.delta.previousLabel}): ${finding.delta.previousResult}`;
+                td.appendChild(badge);
+              }
               if (finding.refValue) {
                 const ref = document.createElement('span');
                 ref.className = 'hhr-lab-ref';
@@ -338,9 +354,24 @@
       analysis.trends.forEach(trend => {
         const card = document.createElement('article');
         card.className = 'hhr-lab-trend-card';
+        const head = document.createElement('div');
+        head.className = 'hhr-lab-trend-head';
         const title = document.createElement('strong');
         title.textContent = trend.analysis + (trend.unit ? ' · ' + trend.unit : '');
-        card.appendChild(title);
+        head.appendChild(title);
+        if (trend.points.length >= 2) {
+          const prevPt = trend.points[trend.points.length - 2];
+          const lastPt = trend.points[trend.points.length - 1];
+          const change = Number((lastPt.value - prevPt.value).toFixed(4));
+          const dir = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+          const deltaText = formatDeltaText({ change, direction: dir }, labHelper);
+          const shift = document.createElement('span');
+          shift.className = 'hhr-lab-trend-shift' + (dir !== 'flat' ? ' is-' + dir : '');
+          shift.textContent = `${String(prevPt.value).replace('.', ',')} → ${String(lastPt.value).replace('.', ',')}` +
+            (deltaText ? ` (${deltaText})` : '');
+          head.appendChild(shift);
+        }
+        card.appendChild(head);
         appendLabTrendChart(card, trend);
         trends.appendChild(card);
       });

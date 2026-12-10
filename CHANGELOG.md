@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.437
+
+- **Tendencias automáticas con delta respecto al control previo en Laboratorio SysLab** (`syslab/lab-viewer.js`, `centro/hhr-lab-analysis-view.js`, `centro/hhr-center-modules-styles.js`, `DEC-143`):
+  - **Cálculo cronológico por muestra sin cruces**: `buildAnalysis` calcula `finding.delta` (`previousResult`, `change`, `pct`, `direction`) comparando cada medición numérica con el control previo del mismo analito y muestra (sin cruzar sangre con orina o LCR).
+  - **Indicadores visuales en Comparación y Tendencias**: muestra una insignia compacta de variación (`-1,8`, `-84`, `+1`) junto a cada valor comparado (con el control previo en tooltip) y el desplazamiento neto (`11,2 → 9,4 (-1,8)`) en la cabecera de cada gráfico de Tendencias.
+  - **Nuevo modo de copiado «Evolución (→)»**: junto a «Solo alterados» y «Analitos clave», copia en una sola línea la progresión clínica (`Evolución Lab (08/12 → 09/12): Hb 11,2↓ → 9,4↓ (-1,8), PCR 142↑ → 58↑ (-84), …`) lista para pegar en evolución, manteniendo intactos los modos previos.
+  - **Comprobaciones**: nueva suite `labAutomaticTrends.test.js` (`DEC-143`), `labAnalysisViewUi.test.js`, `eloisaLabViewerExtension.test.ts` y todos los checks estáticos y de paquete.
+
 ## 0.48.436
 
 - **Barrido final de íconos Material en MUI 9, enfoque de pestaña existente al abrir páginas e «Impresión de Indicaciones médicas» también en Lista de trabajo médico** (`contratos/shared-text-dom.js`, `contracts/extension-contracts.d.ts`, `ficha/hhr-ficha-care-plan.js/.css`, `ficha/hhr-ficha-discharge.js/.css`, `ficha/hhr-ficha-dialogs.js/.css`, `ficha/hhr-ficha-reading-labels.js/.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-summary-density.js`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-evolution-authors.js`, `centro/hhr-operations-bar-runtime.js`, `contratos/message-contract.js`, `salud/connection-repair-runtime.js`, `salud/worker-routes.js`, `centro/hhr-ui.js`, `salud/hhr-connection-center-runtime.js`, `centro/hhr-discharge-actions-runtime.js`, `DEC-142`):
