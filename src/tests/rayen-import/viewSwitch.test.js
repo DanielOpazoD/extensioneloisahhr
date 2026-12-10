@@ -58,8 +58,8 @@ function mountNativeHeader() {
   return { header, trigger };
 }
 
-function createBarRuntime(chrome, themes) {
-  return globalThis.HhrOperationsBarRuntime.create({
+function createBarRuntime(chrome, themes, reloadPage = vi.fn()) {
+  const runtime = globalThis.HhrOperationsBarRuntime.create({
     documentRef: document,
     windowRef: window,
     chromeApi: chrome,
@@ -71,7 +71,9 @@ function createBarRuntime(chrome, themes) {
     refreshOperationsConnectionBadge: vi.fn(async () => {}),
     isHeaderReplacementEnabled: () => true,
     fichaThemes: themes,
+    reloadPage,
   });
+  return { runtime, reloadPage };
 }
 
 // The page's localStorage, which this test window does not have.
@@ -127,11 +129,18 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     stop();
   });
 
-  it('el botón ON/OFF de la barra principal alterna cambios visuales y mantiene la barra en el encabezado (DEC-151)', async () => {
+  it('el botón ON/OFF de la barra principal alterna cambios visuales, dispara recarga automática F5 y mantiene la barra en el encabezado (DEC-151, DEC-152)', async () => {
     const { header, trigger } = mountNativeHeader();
     const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'reading' });
     const themes = loadThemes(chrome);
-    const runtime = createBarRuntime(chrome, themes);
+    const reloadSnapshots = [];
+    const reloadPage = vi.fn(() => {
+      reloadSnapshots.push({
+        theme: chrome.data['hhr-ficha-theme-v1'],
+        originalFlag: localStorage.getItem('hhr-eloisa-original'),
+      });
+    });
+    const { runtime } = createBarRuntime(chrome, themes, reloadPage);
 
     const bar = runtime.ensureOperationsBar('141121');
     await flush();
@@ -146,7 +155,7 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
     expect(trigger.hasAttribute('data-hhr-ops-replaced-account')).toBe(true);
 
-    // Apagar cambios visuales desde la barra principal.
+    // Apagar cambios visuales desde la barra principal persiste storage/localStorage antes de recargar (DEC-152).
     toggle.click();
     await flush();
     await flush();
@@ -154,6 +163,8 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(localStorage.getItem('hhr-eloisa-original')).toBe('1');
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect(toggle.querySelector('.view-toggle-state')?.textContent).toBe('OFF');
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(reloadSnapshots[0]).toEqual({ theme: 'off', originalFlag: '1' });
 
     // La barra principal sigue intacta dentro del encabezado de Eloísa al apagar los cambios visuales.
     runtime.updateOperationsBarPosition(bar);
@@ -161,7 +172,7 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(header.contains(bar)).toBe(true);
     expect(header.hasAttribute('data-hhr-ops-header')).toBe(true);
 
-    // Volver a encender recupera la densidad anterior (reading).
+    // Volver a encender recupera la densidad anterior (reading) y vuelve a recargar.
     toggle.click();
     await flush();
     await flush();
@@ -169,11 +180,36 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(localStorage.getItem('hhr-eloisa-original')).toBeNull();
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(toggle.querySelector('.view-toggle-state')?.textContent).toBe('ON');
+    expect(reloadPage).toHaveBeenCalledTimes(2);
+    expect(reloadSnapshots[1]).toEqual({ theme: 'reading', originalFlag: null });
 
     // Al desmontar la barra se libera el observador de almacenamiento.
     expect(chrome.storage.onChanged.size()).toBe(1);
     runtime.dispose();
     expect(chrome.storage.onChanged.size()).toBe(0);
+  });
+
+  it('save() refleja localStorage de inmediato sin depender de onChanged y no recarga si falla el guardado (DEC-152)', async () => {
+    const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'compact' });
+    const themes = loadThemes(chrome);
+    await themes.save('off');
+    expect(localStorage.getItem('hhr-eloisa-original')).toBe('1');
+    await themes.save('compact');
+    expect(localStorage.getItem('hhr-eloisa-original')).toBeNull();
+
+    const failingThemes = {
+      cached: () => 'compact',
+      observe: cb => { cb('compact'); return () => {}; },
+      setOriginal: vi.fn(async () => { throw new Error('storage failed'); }),
+    };
+    const { runtime, reloadPage } = createBarRuntime(chrome, failingThemes);
+    const bar = runtime.ensureOperationsBar('141121');
+    bar.shadowRoot.querySelector('.hhr-ops-view-toggle').click();
+    await flush();
+    await flush();
+    expect(failingThemes.setOriginal).toHaveBeenCalledTimes(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+    runtime.dispose();
   });
 
   it('no existe interruptor flotante de esquina previo al inicio de sesión (DEC-151)', () => {

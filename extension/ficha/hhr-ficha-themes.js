@@ -75,7 +75,11 @@
       else if (root.getAttribute('data-hhr-ficha-theme') !== theme) root.setAttribute('data-hhr-ficha-theme', theme);
     }).catch(() => {});
   }
-  const save = value => chrome.storage.local.set({ [key]: normalize(value) });
+  const save = async value => {
+    const next = normalize(value);
+    await chrome.storage.local.set({ [key]: next });
+    mirror(next);
+  };
   /** On: Eloísa as Rayen draws it, remembering the view it leaves. Off: back to that view (Compacto if none). */
   async function setOriginal(on) {
     const stored = await chrome.storage.local.get([key, beforeKey]);
