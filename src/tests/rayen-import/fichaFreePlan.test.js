@@ -369,6 +369,7 @@ describe('Planificación libre — generación de horarios y llenado rápido (DE
       times: ['10:00', '17:00', '01:00', '03:00'],
       observation: 'RONDA DE ENFERMERÍA',
       skipPast: false,
+      now: { date: '2026-12-09', time: '08:30', key: '2026-12-09 08:30' },
     });
 
     expect(result.ok).toBe(true);
@@ -383,12 +384,14 @@ describe('Planificación libre — generación de horarios y llenado rápido (DE
   });
 
   it('soporta secciones accesibles spinbutton y respaldo por reloj emergente en inputs readOnly', async () => {
+    const fixedNow = { date: '2026-12-09', time: '08:30', key: '2026-12-09 08:30' };
     const spinDlg = createFreePlanDialog({ initialDate: '09/12/2026', spinbuttons: true });
     const spinResult = await fillFreePlanDialog(spinDlg.paper, {
       days: 1,
       times: ['10:00', '17:00'],
       observation: 'RONDA DE ENFERMERÍA',
       skipPast: false,
+      now: fixedNow,
     });
     expect(spinResult.ok).toBe(true);
     expect(spinDlg.readValues()).toEqual([
@@ -403,6 +406,7 @@ describe('Planificación libre — generación de horarios y llenado rápido (DE
       times: ['10:00', '17:00'],
       observation: 'RONDA DE ENFERMERÍA',
       skipPast: false,
+      now: fixedNow,
     });
     expect(roResult.ok).toBe(true);
     expect(roDlg.readValues()).toEqual([
