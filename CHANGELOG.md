@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.442
+
+- **Egresados históricos vía Gestión de Camas en la estadística 0-PHI de cuidados de Plan de tratamiento** (`clinico/care-usage-audit-runtime.js`, `centro/hhr-center-settings.js`, `centro/hhr-center-workspace-styles.js`, `contratos/message-contract.js`, `background.js`, `DEC-148`):
+  - **Resolución automática en RAM de altas administrativas**: en **Centro HHR → Ajustes → Ficha clínica**, agrega un selector de período junto a **«Exportar Excel (0-PHI)»** (*Últimos 30 días*, *Mes anterior completo*, *Últimos 60 días*, *Últimos 90 días* y *Solo actuales*). Cuando Gestión de Camas está conectada, el service worker lee `Lista_Pacientes_Alta_Administrativa_Rango_Fecha.xls` del rango elegido, resuelve cada `RUN` deduplicado a sus `encounterId` del período mediante `GET /facility/{facId}/encounter` (respetando ID-01 para pasaportes y cortando al primer tipo con coincidencia), suma sus cuidados a la cohorte `Egresados` y descarta todos los identificadores personales sin escribirlos en el Excel.
+  - **Degradación clara sin Gestión de Camas**: si Gestión de Camas no está abierta, continúa exportando los hospitalizados actuales e informa en el estado y en la hoja `Resumen` (`Período de egresados` y `Fuente de egresados históricos`) cómo incluir los egresados.
+  - **Comprobaciones**: nuevas pruebas en `careUsageAuditRuntime.test.js` (`DEC-148`, verificando ventanas de período, resolución RUN/pasaporte, filtrado por fecha, degradación sin Gestión de Camas y aserción estricta 0-PHI sobre el `.xlsx`), `centerSettingsAndHomeUi.test.js`, `messageContractExtension.test.ts` y batería completa de verificación.
+
 ## 0.48.441
 
 - **Exportación Excel 0-PHI de frecuencia real de cuidados de Plan de tratamiento** (`clinico/care-usage-audit-runtime.js`, `documentos/offscreen-document-worker.js`, `documentos/offscreen-document-client.js`, `contratos/message-contract.js`, `salud/worker-routes.js`, `background.js`, `centro/hhr-center-settings.js`, `contracts/extension-contracts.d.ts`, `DEC-147`):

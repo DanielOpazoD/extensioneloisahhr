@@ -87,7 +87,7 @@
     CARE_USAGE_AUDIT_REQUEST: 'RAYEN_CARE_USAGE_AUDIT_REQUEST',
   });
   const fieldRules = Object.freeze({
-    [types.CARE_USAGE_AUDIT_REQUEST]: { maxDischarged: 'number?' },
+    [types.CARE_USAGE_AUDIT_REQUEST]: { maxDischarged: 'number?', period: 'string?' },
     [types.CLINICAL_CHECKLIST]: { encId: 'id', request: 'object', actor: 'string?', document: 'string?', hhrTabId: 'number?' },
     [types.LOAD_CENTER_BUNDLE]: { bundle: 'string?', skipPrereqs: 'boolean?' },
     [types.REPORT_DEGRADATION]: { code: 'string' },

@@ -71,9 +71,18 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+R');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+M');
 
-      // Care usage audit button sits in Ficha clínica card without adding cards or switches (DEC-147).
+      // Care usage audit button + period selector sit in Ficha clínica card without adding cards or switches (DEC-147, DEC-148).
+      const auditPeriod = root.querySelector('[data-care-usage-days]');
       const auditBtn = root.querySelector('[data-care-usage-export]');
       expect(auditBtn?.textContent).toBe('Exportar Excel (0-PHI)');
+      expect([...auditPeriod.options].map(o => o.value)).toEqual(['30d', 'prev-month', '60d', '90d', '0d']);
+      expect(auditPeriod.value).toBe('30d');
+      auditPeriod.value = 'prev-month';
+      auditBtn.click();
+      await vi.waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'RAYEN_CARE_USAGE_AUDIT_REQUEST',
+        period: 'prev-month',
+      }));
 
       // Speed tab renders inline legend and primary CTA hierarchy.
       const speedPanel = root.querySelector('[aria-labelledby="hhr-settings-speed-tab"]');

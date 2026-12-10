@@ -232,6 +232,10 @@
       background-position: calc(100% - 14px) 50%, calc(100% - 10px) 50%;
       background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; color: var(--hhr-ink-900); font-size: 12.5px;
     }
+    #hhr-prescription-print-modal .hhr-setting-inline {
+      display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end;
+    }
+    #hhr-prescription-print-modal .hhr-setting-inline select { min-width: 9rem; }
     #hhr-prescription-print-modal .hhr-setting-row input.hhr-switch {
       appearance: none; -webkit-appearance: none; position: relative; flex: none;
       width: 34px; height: 20px; margin: 0; border: 1px solid #b9c9c4; border-radius: 999px;

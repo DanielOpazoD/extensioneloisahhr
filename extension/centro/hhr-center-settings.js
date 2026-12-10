@@ -68,8 +68,17 @@
               <select id="hhr-setting-plan-hours" class="hhr-center-select" disabled></select></div>
             <small class="hhr-setting-status" role="status" data-plan-hours-status></small>
             <div class="hhr-setting-row">
-              <label for="hhr-setting-care-usage-export">Estadística de cuidados (actuales + egresados)</label>
-              <button type="button" id="hhr-setting-care-usage-export" class="hhr-center-action" data-care-usage-export>Exportar Excel (0-PHI)</button>
+              <label for="hhr-setting-care-usage-days">Estadística de cuidados (actuales + egresados)</label>
+              <span class="hhr-setting-inline">
+                <select id="hhr-setting-care-usage-days" class="hhr-center-select" data-care-usage-days>
+                  <option value="30d" selected>Últimos 30 días</option>
+                  <option value="prev-month">Mes anterior completo</option>
+                  <option value="60d">Últimos 60 días</option>
+                  <option value="90d">Últimos 90 días</option>
+                  <option value="0d">Solo actuales</option>
+                </select>
+                <button type="button" id="hhr-setting-care-usage-export" class="hhr-center-action" data-care-usage-export>Exportar Excel (0-PHI)</button>
+              </span>
             </div>
             <small class="hhr-setting-status" role="status" data-care-usage-status></small>
           </section>
@@ -197,18 +206,23 @@
         finally { planHours.disabled = false; }
       });
     } else planHours.closest('.hhr-setting-row').hidden = true;
-    // Read-only, 0-PHI care usage audit across active hospitalized + historical discharged patients (DEC-147).
+    // Read-only, 0-PHI care usage audit across active hospitalized + historical discharged patients (DEC-147, DEC-148).
     const careAuditBtn = main.querySelector('[data-care-usage-export]');
+    const careAuditPeriod = main.querySelector('[data-care-usage-days]');
     const careAuditStatus = main.querySelector('[data-care-usage-status]');
     const careAuditType = globalThis.HhrRayenMessageContract?.types?.CARE_USAGE_AUDIT_REQUEST;
     if (careAuditBtn && careAuditType) {
       careAuditBtn.addEventListener('click', async () => {
         if (careAuditBtn.disabled) return;
+        const period = careAuditPeriod ? careAuditPeriod.value : '30d';
         careAuditBtn.disabled = true;
+        if (careAuditPeriod) careAuditPeriod.disabled = true;
         careAuditBtn.textContent = 'Analizando…';
-        careAuditStatus.textContent = 'Consultando hospitalizados actuales y egresados (solo conteos 0-PHI)…';
+        careAuditStatus.textContent = period === '0d'
+          ? 'Consultando hospitalizados actuales (solo conteos 0-PHI)…'
+          : 'Consultando hospitalizados actuales y egresados vía Gestión de Camas (0-PHI)…';
         try {
-          const response = await chrome.runtime.sendMessage({ type: careAuditType });
+          const response = await chrome.runtime.sendMessage({ type: careAuditType, period });
           if (!careAuditStatus.isConnected) return;
           if (!response || response.error || !response.base64) {
             careAuditStatus.textContent = response?.error || 'No se pudo generar la estadística de cuidados.';
@@ -231,9 +245,12 @@
           setTimeout(() => URL.revokeObjectURL(url), 10_000);
           const s = response.summary || {};
           const errs = s.readErrors ? ` · ${s.readErrors} con error` : '';
+          const note = period !== '0d' && !s.dischargedAnalyzed && s.dischargedSource
+            ? ` · ${s.dischargedSource}`
+            : '';
           careAuditStatus.textContent =
             `Excel descargado: ${s.totalAnalyzed || 0} episodios (${s.activeAnalyzed || 0} actuales, ` +
-            `${s.dischargedAnalyzed || 0} egresados) · ${s.usedCount || 0}/${s.catalogCount || 0} cuidados usados${errs}.`;
+            `${s.dischargedAnalyzed || 0} egresados) · ${s.usedCount || 0}/${s.catalogCount || 0} cuidados usados${errs}${note}.`;
         } catch {
           if (careAuditStatus.isConnected) {
             careAuditStatus.textContent = 'No se pudo conectar con la extensión. Recarga Eloísa e intenta de nuevo.';
@@ -243,6 +260,7 @@
             careAuditBtn.disabled = false;
             careAuditBtn.textContent = 'Exportar Excel (0-PHI)';
           }
+          if (careAuditPeriod && careAuditPeriod.isConnected) careAuditPeriod.disabled = false;
         }
       });
     } else if (careAuditBtn) {
