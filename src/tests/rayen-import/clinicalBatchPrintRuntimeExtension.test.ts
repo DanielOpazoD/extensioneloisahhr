@@ -256,15 +256,16 @@ describe('hospitalized clinical-document batch runtime owner', () => {
     expect(verifySelected).not.toHaveBeenCalled();
   });
 
-  it('preserves the 30-minute indications TTL and consumes a successful batch', async () => {
+  it('preserves the 30-minute indications TTL, allows reprinting without consuming the batch, and removes expired batches', async () => {
     const batchId = '12345678-1234-1234-1234-123456789012';
     const storageKey = `hhr-indications-batch-${batchId}`;
     const remove = vi.fn(async () => undefined);
+    const set = vi.fn(async () => undefined);
     const session = {
       get: vi.fn(async () => ({
         [storageKey]: { allowedEncounterIds: ['901'], createdAt: 200_000 },
       })),
-      set: vi.fn(async () => undefined),
+      set,
       remove,
     };
     const runtime = loadFactory().create(createDependencies({
@@ -276,7 +277,15 @@ describe('hospitalized clinical-document batch runtime owner', () => {
       batchId,
       encIds: ['901'],
     })).resolves.toMatchObject({ ok: true, count: 1, skipped: [] });
-    expect(remove).toHaveBeenCalledWith(storageKey);
+    expect(remove).not.toHaveBeenCalled();
+    expect(set).toHaveBeenCalledWith({
+      [storageKey]: { allowedEncounterIds: ['901'], createdAt: 200_000, lastUsedAt: 2_000_000 },
+    });
+
+    await expect(runtime.handleHospitalizedIndicationsPrintRequest({
+      batchId,
+      encIds: ['901'],
+    })).resolves.toMatchObject({ ok: true, count: 1, skipped: [] });
 
     const expired = loadFactory().create(createDependencies({
       chrome: { storage: { session } },
@@ -288,6 +297,7 @@ describe('hospitalized clinical-document batch runtime owner', () => {
     })).resolves.toEqual({
       error: 'La selección de pacientes expiró. Actualiza la lista y vuelve a intentarlo.',
     });
+    expect(remove).toHaveBeenCalledWith(storageKey);
   });
 
   it('sweeps expired prescription sessions and retains only the 24 freshest valid batches', async () => {

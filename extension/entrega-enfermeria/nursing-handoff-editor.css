@@ -49,6 +49,14 @@ button:disabled { opacity: .55; cursor: default; }
   border-radius: var(--hhr-ficha-radius, 8px);
 }
 #discard .actions { flex-wrap: wrap; margin-block-start: 6px; }
+#confirm-close {
+  border-color: color-mix(in srgb, var(--hhr-ficha-alarm, #c62828) 45%, transparent);
+  background: var(--hhr-ficha-surface, #fff); color: var(--hhr-ficha-alarm, #c62828);
+}
+#confirm-close:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hhr-ficha-alarm, #c62828) 8%, var(--hhr-ficha-surface, #fff));
+  border-color: color-mix(in srgb, var(--hhr-ficha-alarm, #c62828) 65%, transparent);
+}
 footer { margin-block-start: 10px; padding-block-start: 9px; border-block-start: 1px solid #e1e9e6; }
 #status { font-size: 12px; }
 #status[data-tone="ok"] { color: #285f59; }

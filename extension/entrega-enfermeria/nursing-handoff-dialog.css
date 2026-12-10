@@ -41,10 +41,13 @@
 }
 .hhr-handoff-toolbar button:hover:not(:disabled) { background:var(--hhr-ficha-action-hover, #e8f2ef); }
 .hhr-handoff-toolbar button[aria-expanded="true"] {
-  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
 }
 .hhr-handoff-toolbar .hhr-handoff-connection button {
-  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
+}
+.hhr-handoff-toolbar :is(button[aria-expanded="true"], .hhr-handoff-connection button, .hhr-handoff-save-all):hover:not(:disabled) {
+  background:var(--hhr-ficha-action-fill-hover, #1f4d48); border-color:var(--hhr-ficha-action-fill-hover, #1f4d48); color:var(--hhr-ficha-surface, #fff);
 }
 .hhr-handoff-toolbar button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
 .hhr-handoff-toolbar button:disabled { opacity:.55; cursor:default; }
@@ -78,7 +81,7 @@
 }
 .hhr-handoff-controls > [role="status"] { flex:1 1 auto; }
 .hhr-handoff-toolbar .hhr-handoff-save-all:not(:disabled) {
-  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+  background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
 }
 .hhr-hospitalized-panel[data-hhr-handoff-state="ready"] [data-hhr-handoff-inline]:not([hidden]):empty::before {
   content:''; display:block; height:36px; border:1px solid #e3ede9; border-radius:var(--hhr-ficha-button-radius, 6px);

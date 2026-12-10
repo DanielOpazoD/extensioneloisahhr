@@ -11,6 +11,7 @@
   const PRESCRIPTION_BATCH_PREFIX = 'hhr-prescription-batch-';
   const INDICATIONS_BATCH_PREFIX = 'hhr-indications-batch-';
   const PRESCRIPTION_BATCH_LIMIT = 24;
+  const INDICATIONS_BATCH_LIMIT = 24;
   const INDICATIONS_BATCH_TTL_MS = 30 * 60 * 1000;
   const MAX_SELECTED_PATIENTS = 120;
 
@@ -136,6 +137,29 @@
           Number(left[1].lastUsedAt || left[1].createdAt || 0)
         )
         .slice(Math.max(0, PRESCRIPTION_BATCH_LIMIT))
+        .map(([key]) => key);
+      const removable = [...expiredKeys, ...overflowKeys];
+      if (removable.length) await chromeApi.storage.session.remove(removable);
+    };
+
+    const sweepIndicationsBatches = async (timestamp = now()) => {
+      const stored = await chromeApi.storage.session.get(null);
+      const entries = Object.entries(stored || {})
+        .filter(([key]) => key.startsWith(INDICATIONS_BATCH_PREFIX));
+      const expiredKeys = entries
+        .filter(([, batch]) => {
+          const createdAt = Number(batch && batch.createdAt);
+          return !batch || !Number.isFinite(createdAt) || timestamp - createdAt > INDICATIONS_BATCH_TTL_MS;
+        })
+        .map(([key]) => key);
+      const expired = new Set(expiredKeys);
+      const overflowKeys = entries
+        .filter(([key]) => !expired.has(key))
+        .sort((left, right) =>
+          Number(right[1].lastUsedAt || right[1].createdAt || 0) -
+          Number(left[1].lastUsedAt || left[1].createdAt || 0)
+        )
+        .slice(Math.max(0, INDICATIONS_BATCH_LIMIT))
         .map(([key]) => key);
       const removable = [...expiredKeys, ...overflowKeys];
       if (removable.length) await chromeApi.storage.session.remove(removable);
@@ -290,10 +314,13 @@
         isCurrent: String(patient.encounterId) === String(currentEncId || ''),
       }));
       const batchId = cryptoApi.randomUUID();
+      await sweepIndicationsBatches();
+      const createdAt = now();
       await chromeApi.storage.session.set({
         [`${INDICATIONS_BATCH_PREFIX}${batchId}`]: {
           allowedEncounterIds: patients.map(patient => patient.encounterId),
-          createdAt: now(),
+          createdAt,
+          lastUsedAt: createdAt,
         },
       });
       return { ok: true, batchId, patients };
@@ -308,6 +335,7 @@
       const stored = await chromeApi.storage.session.get(storageKey);
       const batch = stored && stored[storageKey];
       if (!batch || now() - Number(batch.createdAt || 0) > INDICATIONS_BATCH_TTL_MS) {
+        if (batch) await chromeApi.storage.session.remove(storageKey);
         return { error: 'La selección de pacientes expiró. Actualiza la lista y vuelve a intentarlo.' };
       }
       const selected = selectAllowedEncounterIds(encIds, batch.allowedEncounterIds);
@@ -352,7 +380,9 @@
         ),
       });
       if (opened.error) return opened;
-      await chromeApi.storage.session.remove(storageKey);
+      await chromeApi.storage.session.set({
+        [storageKey]: { ...batch, lastUsedAt: now() },
+      });
       return { ...opened, count: completed.length, skipped };
     };
 
@@ -446,6 +476,7 @@
       handleHospitalizedRegimenOptionsRequest,
       handleHospitalizedRegimenPrintRequest,
       sweepPrescriptionBatches,
+      sweepIndicationsBatches,
     });
   };
 

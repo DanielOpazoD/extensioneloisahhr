@@ -58,7 +58,29 @@
     const dialog = $('dialog'), list = $('.templates'), search = $('aside input'), title = $('[name="title"]'), text = $('.text');
     const message = $('.message'), editor = $('.editor'), loginPane = $('.login-pane'), patientPane = $('.patient-pane');
     const encId = episode();
-    let view = null, current = null, kind = 'template', range = null, patientData = null;
+    let view = null, current = null, kind = 'template', range = null, patientData = null, busy = false;
+    let savedSnapshot = { title: '', body: '' };
+    const currentSnapshot = () => ({ title: title.value, body: tokens.serialize(text) });
+    const markClean = () => { savedSnapshot = currentSnapshot(); };
+    const isDirty = () => {
+      const now = currentSnapshot();
+      return now.title !== savedSnapshot.title || now.body !== savedSnapshot.body;
+    };
+    const setBusy = next => {
+      busy = next;
+      for (const selector of ['.save', '.remove', '.unlink-account']) {
+        const button = $(selector);
+        if (button) button.disabled = next;
+      }
+    };
+    // Asked in a dialog of the extension, never the browser's confirm() (DEC-127): the button says what it does.
+    const confirmed = options => globalThis.HhrNurseTemplatesConfirm.ask({ container: $('.frame'), documentRef, ...options });
+    const confirmDiscard = async () => !isDirty() || await confirmed({
+      question: '¿Descartar los cambios sin guardar?',
+      detail: 'Lo que escribiste en esta plantilla se perderá.',
+      action: 'Descartar cambios',
+      danger: true,
+    });
 
     const ownNames = () => (view?.items || []).map(item => clinical.ownField(item)).filter(Boolean);
     const isOwn = item => Boolean(clinical.ownField(item));
@@ -76,7 +98,7 @@
     const insertMenu = globalThis.HhrNurseTemplatesInsert.create({ container: $('.frame'), documentRef, own: ownNames,
       drugs: async () => ((await patient()).medications || []).map(drug => drug.name),
       onPick: code => { tokens.insert(text, code, range, documentRef); keepCaret(); text.focus(); },
-      onCreateField: () => edit(null, 'field') });
+      onCreateField: async () => { if (!busy && await confirmDiscard()) edit(null, 'field'); } });
     $('.insert').addEventListener('click', event => insertMenu.toggle(event.currentTarget));
 
     function render() {
@@ -101,7 +123,7 @@
       create.type = 'button';
       create.className = 'link';
       create.textContent = '+ Crear campo';
-      create.addEventListener('click', () => edit(null, 'field'));
+      create.addEventListener('click', async () => { if (!busy && await confirmDiscard()) edit(null, 'field'); });
       const last = documentRef.createElement('li');
       last.append(create);
       $('.own-list').replaceChildren(...own.map(item => row(item, clinical.ownField(item))), last);
@@ -112,7 +134,11 @@
       button.type = 'button';
       button.textContent = words;
       if (item.id === current) button.setAttribute('aria-current', 'true');
-      button.addEventListener('click', () => edit(item));
+      button.addEventListener('click', async () => {
+        if (busy) return;
+        if (item.id === current) { showEditor(); return; }
+        if (await confirmDiscard()) edit(item);
+      });
       li.append(button);
       return li;
     }
@@ -126,7 +152,13 @@
         button.type = 'button';
         button.className = 'example';
         button.textContent = name;
-        button.addEventListener('click', () => { edit(null); title.value = name; tokens.render(text, example, documentRef); refreshPreview(); });
+        button.addEventListener('click', async () => {
+          if (busy || !(await confirmDiscard())) return;
+          edit(null);
+          title.value = name;
+          tokens.render(text, example, documentRef);
+          refreshPreview();
+        });
         li.append(button);
       }
       return li;
@@ -142,6 +174,7 @@
       range = null;
       $('.remove').hidden = !current;
       say('');
+      markClean();
       showEditor();
       render();
       refreshPreview();
@@ -176,37 +209,42 @@
     });
 
     $('.save').addEventListener('click', async () => {
+      if (busy) return;
       const name = title.value.trim().replace(/^\{|\}$/g, '');
       if (kind === 'field' && !/^[\p{L}\p{N}_-]{1,24}$/u.test(name)) { say('El nombre del campo: una palabra, sin espacios.', 'error'); return; }
+      setBusy(true);
       say('Guardando…');
       try {
         const next = await ask('save', { item: { id: current || undefined, title: kind === 'field' ? '{' + name + '}' : title.value,
           body: tokens.serialize(text) } });
         current = next.saved;
+        if (!next.error) markClean();
         apply(next);
         $('.remove').hidden = false;
         say(next.error || 'Guardada.', next.error ? 'error' : 'ok');
-      } catch (error) { fail(error); }
+      } catch (error) { fail(error); } finally { setBusy(false); }
     });
-    // Asked in a dialog of the extension, never the browser's confirm() (DEC-127): the button says what it does.
-    const confirmed = options => globalThis.HhrNurseTemplatesConfirm.ask({ container: $('.frame'), documentRef, ...options });
     $('.remove').addEventListener('click', async () => {
+      if (busy) return;
       const id = current, field = kind === 'field';
       if (!id || !(await confirmed({ question: `¿Eliminar ${field ? 'el campo' : 'la plantilla'} «${title.value}»?`,
         detail: view?.linked ? 'Se elimina también de tu cuenta HHR.' : 'Se elimina de este equipo.',
         action: field ? 'Eliminar campo' : 'Eliminar plantilla' }))) return;
-      try { apply(await ask('remove', { id })); edit(null); } catch (error) { fail(error); }
+      setBusy(true);
+      try { apply(await ask('remove', { id })); edit(null); } catch (error) { fail(error); } finally { setBusy(false); }
     });
-    $('.new').addEventListener('click', () => edit(null));
+    $('.new').addEventListener('click', async () => { if (!busy && await confirmDiscard()) edit(null); });
     search.addEventListener('input', render);
     // Signing out drops here what has not reached her account yet: only then is it said, in red.
     $('.unlink-account').addEventListener('click', async () => {
+      if (busy) return;
       const pending = view?.pending || 0;
       const lost = pending === 1 ? 'Un cambio aún no llega a tu cuenta HHR: se pierde al cerrar la sesión.'
         : `${pending} cambios aún no llegan a tu cuenta HHR: se pierden al cerrar la sesión.`;
       if (!(await confirmed({ question: '¿Cerrar tu sesión de plantillas en este equipo?', action: 'Cerrar sesión',
         detail: pending ? lost : 'Tus plantillas siguen en tu cuenta HHR.', danger: pending > 0 }))) return;
-      try { apply(await ask('signOut')); edit(null); } catch (error) { fail(error); }
+      setBusy(true);
+      try { apply(await ask('signOut')); edit(null); } catch (error) { fail(error); } finally { setBusy(false); }
     });
     $('.link-account').addEventListener('click', () => {
       editor.hidden = true;
@@ -240,10 +278,14 @@
       void globalThis.HhrNurseTemplatesPatient?.render(inner, { ask, encId, documentRef });
     }
     const close = () => { removeEventListener('message', onFrame); dialog.close(); host.remove(); onClose(); anchor?.focus?.(); };
-    $('.close').addEventListener('click', close);
+    const requestClose = async () => {
+      if (busy || shadow.querySelector('dialog.confirm')) return;
+      if (await confirmDiscard()) close();
+    };
+    $('.close').addEventListener('click', () => { void requestClose(); });
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (!insertMenu.hidden) insertMenu.close(); else close();
+      if (!insertMenu.hidden) insertMenu.close(); else void requestClose();
     });
 
     dialog.showModal();

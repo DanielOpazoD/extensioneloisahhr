@@ -90,6 +90,10 @@
         border-color: var(--hhr-red-600); background: color-mix(in srgb, var(--hhr-red-600) 8%, var(--hhr-surface));
         color: var(--hhr-red-ink);
       }
+      #hhr-prescription-print-modal .hhr-lab-filter-toggle[aria-pressed="true"]:hover:not(:disabled) {
+        border-color: var(--hhr-red-600); background: color-mix(in srgb, var(--hhr-red-600) 14%, var(--hhr-surface));
+        color: var(--hhr-red-ink);
+      }
       #hhr-prescription-print-modal .hhr-lab-filter-toggle:disabled { opacity: .5; cursor: not-allowed; }
       #hhr-prescription-print-modal .hhr-lab-comparison-search {
         width: min(220px, 100%); height: 28px; font-size: var(--hhr-ficha-text-meta, .75rem);
