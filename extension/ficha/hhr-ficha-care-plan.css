@@ -154,15 +154,25 @@
       > .MuiStack-root { row-gap:2px; column-gap:4px; flex-wrap:wrap; }
     }
     [data-hhr-plan-indication="cell"] {
-      padding-inline-end:10px; overflow-wrap:break-word;
+      box-sizing:border-box; padding-inline-end:10px; overflow:hidden; overflow-wrap:break-word; word-break:normal;
       > p:first-child { font-weight:var(--hhr-ficha-weight-strong); }
+      :is(.MuiBox-root,.MuiStack-root) { inline-size:auto; max-inline-size:100%; min-inline-size:0; box-sizing:border-box; }
+      :is(p,span.MuiTypography-root) {
+        max-inline-size:100%; min-inline-size:0; white-space:normal; overflow-wrap:break-word; word-break:normal;
+      }
+      .MuiBox-root > p.MuiTypography-root { display:block; overflow:visible; text-overflow:unset; }
+      [data-hhr-plan-other-detail]::after {
+        content:attr(data-hhr-plan-other-detail); color:var(--hhr-ficha-ink-soft); font-weight:400;
+      }
     }
     /* An indication is what is read; its posology explains it. */
     :is(table:not([data-hhr-plan-select]) td:first-child, table[data-hhr-plan-select] td:nth-child(2)) {
       > .MuiStack-root { gap:0; }
-      > .MuiStack-root > .MuiStack-root { align-items:center; gap:2px 6px; }
+      > .MuiStack-root > .MuiStack-root { flex-wrap:wrap; align-items:center; gap:2px 6px; }
       > .MuiStack-root > .MuiStack-root > p { font-weight:var(--hhr-ficha-weight-strong); }
-      > .MuiStack-root > .MuiBox-root > p { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+      > .MuiStack-root > .MuiBox-root > p,
+      > .MuiStack-root > p.MuiTypography-body2,
+      > p.MuiTypography-body2 { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
       .MuiChip-root {
         block-size:16px; border-radius:var(--hhr-ficha-radius-small); background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
@@ -179,12 +189,13 @@
     /* Without rows, the hours of the heading have nothing to situate: the heading keeps «Indicación» and its pages. */
     table[data-hhr-plan-empty] thead th:last-child > * { display:none; }
     /* Narrow first column, expanded schedule grid (owner, 02-12-2026): fixed table layout bounds the indication
-       column to 14–16 rem so scheduling columns fill the rest of the card proportionally, keeping 0 px alignment
-       between every day/hour heading and every slot (minimum 3.75 rem per hour before horizontal scroll). */
+       column to 14–16 rem (16–21 rem on medications so full drug posology fits cleanly without overflow, DEC-141),
+       keeping 0 px alignment between every day/hour heading and every slot (min 3.75 rem per hour before scroll). */
     &[style*="--hhr-plan-hours"] {
       --hhr-plan-hour:3.75rem;
       --hhr-plan-indication:clamp(14rem, 19cqi, 16rem);
       --hhr-plan-select-w:0px;
+      &[data-hhr-plan-kind="medication"] { --hhr-plan-indication:clamp(16rem, 23cqi, 21rem); }
       table {
         table-layout:fixed;
         inline-size:max(100%, calc(var(--hhr-plan-select-w) + var(--hhr-plan-indication) + var(--hhr-plan-hours) * var(--hhr-plan-hour)));

@@ -190,9 +190,47 @@
   const RONDA_ATTR = 'data-hhr-ronda-ui';
   const RONDA_TEXT = 'RONDA DE ENFERMERÍA';
   const RONDA_LABEL = 'Ronda enfermería';
+  const OTHER_CARE_EVENT = 'hhr:care-other-labels';
+  const OTHER_CARE_REQUEST = 'hhr:care-other-labels-request';
   const MORE_VERT_PATH_RE = /^M12 8c1\.1 0 2-\.9 2-2/;
   const isCareScheduleCard = card => /^programacion de cuidados$/i.test(
     plain(card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')?.textContent),
+  );
+  const isMedicationScheduleCard = card => /^programacion de medicamentos$/i.test(
+    plain(card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')?.textContent),
+  );
+  const currentEpisodeId = () => globalThis.HhrEloisaMap?.episodeOf?.(globalThis.location) || '';
+  const formatOtherCareLabel = raw => {
+    const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return '';
+    if (/^ronda\s+(?:de\s+)?enfermeria$/i.test(plain(clean))) return 'Ronda de enfermería';
+    if (clean === clean.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(clean)) {
+      const lower = clean.toLocaleLowerCase('es');
+      return lower[0].toLocaleUpperCase('es') + lower.slice(1);
+    }
+    return clean;
+  };
+  let otherCareCache = { encId: '', active: [], finalized: [] };
+  let onOtherCareUpdate = null;
+  if (globalThis.window?.addEventListener) {
+    globalThis.window.addEventListener(OTHER_CARE_EVENT, event => {
+      const detail = event?.detail;
+      if (!detail || typeof detail !== 'object') return;
+      otherCareCache = {
+        encId: String(detail.encId || ''),
+        active: Array.isArray(detail.active) ? detail.active.map(item => String(item || '').trim()) : [],
+        finalized: Array.isArray(detail.finalized) ? detail.finalized.map(item => String(item || '').trim()) : [],
+      };
+      onOtherCareUpdate?.();
+    });
+  }
+  const setOptimisticOtherCare = label => {
+    const encId = currentEpisodeId();
+    const prev = otherCareCache.encId === encId ? otherCareCache.finalized : [];
+    otherCareCache = { encId, active: [String(label || '').trim()], finalized: prev };
+  };
+  const isStruckCell = cell => [...(cell?.querySelectorAll('p,span') || [])].some(
+    el => /line-through/i.test(el.style?.textDecoration || getComputedStyle(el).textDecorationLine || ''),
   );
   const isVisibleNode = el => Boolean(el && el.isConnected && !el.closest('.MuiModal-hidden,[hidden],[aria-hidden="true"]'));
   const waitFrame = () => new Promise(resolve => (
@@ -345,6 +383,7 @@
       return btn && !btn.disabled ? btn : null;
     }, 2000, signal);
     if (!submitBtn) throw new Error('El botón para guardar «Otro» no se habilitó.');
+    setOptimisticOtherCare(RONDA_TEXT);
     submitBtn.click();
     await waitUntil(() => !isVisibleNode(dialog), 6000, signal);
     await waitFrame();
@@ -425,7 +464,13 @@
               await waitUntil(() => Boolean(card.querySelector('[data-hhr-plan-selection]')), 2500, signal);
             }
           }
-          if (!signal.aborted) await openFreePlanFromCardTools(card, setStatus, signal);
+          if (!signal.aborted) {
+            if (!otherCareCache.active[0]) {
+              setOptimisticOtherCare(RONDA_TEXT);
+              if (activeMain?.isConnected) refresh(activeMain);
+            }
+            await openFreePlanFromCardTools(card, setStatus, signal);
+          }
         } catch (err) {
           btn.title = err?.message || 'No se pudo preparar la ronda automáticamente.';
           label.textContent = 'Revisar ronda';
@@ -455,6 +500,10 @@
     };
     let sizedBefore = new Set(), sizedDaysBefore = new Set();
     let activeMain = null, hourTimer = 0;
+    onOtherCareUpdate = () => { if (activeMain?.isConnected) refresh(activeMain); };
+    if (globalThis.window?.dispatchEvent && typeof CustomEvent === 'function') {
+      globalThis.window.dispatchEvent(new CustomEvent(OTHER_CARE_REQUEST));
+    }
     const clearHourRollover = () => {
       if (hourTimer) { clearTimeout(hourTimer); hourTimer = 0; }
     };
@@ -498,13 +547,17 @@
         named.add(label);
       };
       const activeRondaNodes = new Set();
+      const episodeId = currentEpisodeId();
+      const otherLabels = (!episodeId || !otherCareCache.encId || otherCareCache.encId === episodeId) ? otherCareCache : null;
       for (const [card, plan] of found) {
         set(next, card, attribute, 'card');
+        if (isMedicationScheduleCard(card)) set(next, card, attribute + '-kind', 'medication');
         const headerAction = card.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-action');
         for (const label of headerAction?.querySelectorAll('label') || []) {
           if (label.querySelector('input[type="checkbox"]')) filterOf(label);
         }
-        const careEditable = isCareScheduleCard(card) && plan.select;
+        const careCard = isCareScheduleCard(card);
+        const careEditable = careCard && plan.select;
         const toolsVisible = Boolean(plan.tools && !plan.tools.querySelector('.MuiCollapse-hidden'));
         if (careEditable && headerAction && !toolsVisible) {
           set(next, headerAction, attribute + '-care-actions');
@@ -514,7 +567,17 @@
         }
         if (plan.empty) set(next, plan.table, attribute + '-empty');
         if (plan.indicationHead) set(next, plan.indicationHead, attribute + '-indication', 'head');
-        for (const cell of plan.indicationCells) set(next, cell, attribute + '-indication', 'cell');
+        let activeOtherIdx = 0, finalizedOtherIdx = 0;
+        for (const cell of plan.indicationCells) {
+          set(next, cell, attribute + '-indication', 'cell');
+          if (careCard && otherLabels && /^otro$/.test(plain(cell.textContent))) {
+            const struck = isStruckCell(cell);
+            const rawLabel = struck ? otherLabels.finalized[finalizedOtherIdx++] : otherLabels.active[activeOtherIdx++];
+            const formatted = formatOtherCareLabel(rawLabel);
+            const target = cell.querySelector('p, span') || cell;
+            if (formatted) set(next, target, attribute + '-other-detail', ` (${formatted})`);
+          }
+        }
         // Narrow indication column so the schedule grid gets visual priority; each day takes a proportional
         // share of the grid matching its hour count, keeping every hour and slot aligned (owner, 02-12-2026).
         if (plan.grid) {
