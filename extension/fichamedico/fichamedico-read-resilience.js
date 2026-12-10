@@ -96,6 +96,15 @@
   };
 
   const describeSessionStatus = ({ sessionReady, readBlocked, failureReason }) => {
+    if (failureReason === 'network_offline') {
+      return { ready: false, message: 'Sin conexión a la red local. Revisa la red del equipo y reintenta.' };
+    }
+    if (failureReason === 'server_unavailable') {
+      return {
+        ready: false,
+        message: 'El servidor de Eloísa no responde (error 5xx o tiempo de espera agotado). No es un fallo de tu equipo ni de la extensión.',
+      };
+    }
     if (failureReason === 'session_expired') return { ready: false, message: 'La sesión de Ficha Médico venció. Vuelve a iniciar sesión en Eloísa.' };
     if (sessionReady && readBlocked) return { ready: false, message: READ_BLOCKED_MESSAGE };
     if (sessionReady) return { ready: true, message: SESSION_READY_MESSAGE };

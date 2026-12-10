@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.438
+
+- **Diagnóstico claro de caídas de Eloísa (`5xx`/timeout vs sin red local vs sesión vencida) y resguardo de borradores ante fallo de guardado** (`fichamedico/inject-fichamedico.js`, `fichamedico/fichamedico-read-resilience.js`, `salud/hhr-connection-action-model.js`, `salud/hhr-connection-repair-controls.js`, `salud/hhr-connection-presentation.js`, `ficha/hhr-ficha-drafts.js`, `DEC-144`):
+  - **Diagnóstico diferenciado en Conexiones y menú de cuenta**: distingue `server_unavailable` (HTTP `5xx` o tiempo de espera agotado en Eloísa → *«Servidor de Eloísa sin respuesta»*) y `network_offline` (`navigator.onLine === false` → *«Sin conexión a red local»*) de `session_expired` (`401/403`), evitando borrar la sesión o pedir falsamente un nuevo inicio de sesión cuando el problema es el servidor de Rayen o la red del equipo.
+  - **Resguardo automático de borradores ante error al guardar**: si aparece una alerta de error o se pierde la red (`offline`) mientras hay texto abierto o recién enviado en Evolución, Enmienda, Interconsulta, Cirugía o Entrega de turno, re-persiste el texto en el borrador local y ofrece un aviso inmediato con botón **Copiar texto**.
+  - **Comprobaciones**: nueva suite `outageDiagnosisAndDraftSafety.test.js` (`DEC-144`), `fichaMemory.test.js`, pruebas de conexiones y todos los checks estáticos y de paquete.
+
 ## 0.48.437
 
 - **Tendencias automáticas con delta respecto al control previo en Laboratorio SysLab** (`syslab/lab-viewer.js`, `centro/hhr-lab-analysis-view.js`, `centro/hhr-center-modules-styles.js`, `DEC-143`):

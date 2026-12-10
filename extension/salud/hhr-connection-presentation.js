@@ -15,18 +15,28 @@
     const camasReady = camas.status === 'ready';
     const expiring = source => source.expiring === true ||
       (Number.isFinite(source.remainingSeconds) && source.remainingSeconds >= 0 && source.remainingSeconds < 240);
+    const networkOffline = ficha.reason === 'network_offline' || camas.reason === 'network_offline';
+    const serverDown = ficha.reason === 'server_unavailable' || camas.reason === 'server_unavailable';
     return {
-      summary: !fichaReady
-        ? 'Conecta Ficha Hospitalizados'
-        : expiring(ficha)
-          ? 'Renueva Ficha Hospitalizados'
-          : expiring(camas)
-            ? 'Renueva Gestión de Camas'
-            : camasReady
-              ? 'Ficha Hospitalizados y Gestión de Camas conectadas'
-              : 'Ficha Hospitalizados conectada · Gestión de Camas pendiente',
+      summary: networkOffline
+        ? 'Sin conexión a red local'
+        : serverDown
+          ? 'Servidor de Eloísa sin respuesta'
+          : !fichaReady
+            ? 'Conecta Ficha Hospitalizados'
+            : expiring(ficha)
+              ? 'Renueva Ficha Hospitalizados'
+              : expiring(camas)
+                ? 'Renueva Gestión de Camas'
+                : camasReady
+                  ? 'Ficha Hospitalizados y Gestión de Camas conectadas'
+                  : 'Ficha Hospitalizados conectada · Gestión de Camas pendiente',
       details: [
-        fichaReady ? 'Ficha Hospitalizados conectada.' : 'Inicia sesión en Ficha Hospitalizados.',
+        networkOffline
+          ? 'Este equipo está sin conexión a la red local. Revisa la red antes de reintentar.'
+          : serverDown
+            ? 'El servidor de Eloísa no responde (5xx o tiempo agotado); tu equipo y la extensión están operativos.'
+            : fichaReady ? 'Ficha Hospitalizados conectada.' : 'Inicia sesión en Ficha Hospitalizados.',
         camasReady ? 'Gestión de Camas conectada.' : 'Conecta Gestión de Camas.',
         'Syslab se comprueba al abrir resultados de laboratorio.',
       ],

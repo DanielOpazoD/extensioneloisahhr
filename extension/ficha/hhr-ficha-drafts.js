@@ -507,16 +507,90 @@
       let relevant = false;
       for (let i = 0; i < records.length && !relevant; i += 1) {
         const { addedNodes, removedNodes } = records[i];
-        for (let j = 0; j < addedNodes.length; j += 1) if (isRelevantBodyNode(addedNodes[j])) { relevant = true; break; }
+        for (let j = 0; j < addedNodes.length; j += 1) {
+          if (hasSaveFailureAlert(addedNodes[j])) protectActiveDraftsOnFailure();
+          if (isRelevantBodyNode(addedNodes[j])) { relevant = true; break; }
+        }
         for (let j = 0; !relevant && j < removedNodes.length; j += 1) if (isRelevantBodyNode(removedNodes[j])) { relevant = true; break; }
       }
       if (!relevant) return;
     }
     soon();
   };
+  const ERROR_ALERT_RE = /(?:error|fall[oó]|no se pudo|sin conexi[oó]n|502|503|504|tiempo de espera|sesi[oó]n|intente nuevamente)/i;
+  const RECENT_SUBMIT_MS = 15_000;
+  let lastSubmitted = null;
+  function showProtectedNotice(container, textToCopy) {
+    if (!container || !viewOn()) return;
+    const existing = container.querySelector('.hhr-draft-offer[data-hhr-draft-protected="true"]');
+    if (existing) return;
+    const bar = document.createElement('div');
+    bar.className = 'hhr-draft-offer';
+    bar.dataset.hhrDraftProtected = 'true';
+    bar.setAttribute('role', 'status');
+    const said = document.createElement('span');
+    said.textContent = 'Eloísa no pudo guardar ahora. Tu texto quedó resguardado en este equipo.';
+    const copyBtn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copiar texto' });
+    copyBtn.addEventListener('click', () => {
+      void globalThis.HhrSharedUtils?.copyText?.(textToCopy).then(() => {
+        copyBtn.textContent = 'Copiado';
+      }).catch(() => {});
+    });
+    bar.append(said, copyBtn);
+    const heading = container.querySelector(':scope > .MuiDivider-root') ||
+      container.querySelector('.MuiCardContent-root') || container.firstElementChild;
+    if (heading && heading.matches?.('.MuiCardContent-root')) heading.append(bar);
+    else if (heading) heading.after(bar);
+    else container.prepend(bar);
+  }
+  function protectActiveDraftsOnFailure() {
+    if (!viewOn()) return;
+    for (const [paper, state] of open) {
+      const value = fieldOf(paper)?.value || state.text || '';
+      if (!paper.isConnected || !value.trim()) continue;
+      clearTimeout(state.timer); state.timer = 0;
+      keep(state, value);
+      showProtectedNotice(paper, value);
+    }
+    for (const [paper, state] of openContexts) {
+      if (!paper.isConnected) continue;
+      const entries = collectEntries(paper, state.scope, f => isDialogTextField(f, paper), state.name);
+      const fields = {};
+      entries.forEach(e => { if (e.field.value.trim()) fields[e.key] = { step: e.step, label: e.label, text: e.field.value }; });
+      const combined = Object.values(fields).map(f => f.text).join('\n');
+      if (!combined.trim()) continue;
+      void ask({ action: 'keepContext', encId: state.encId, scope: state.scope, fields });
+      showProtectedNotice(paper, combined);
+    }
+    if (lastSubmitted && Date.now() - lastSubmitted.at <= RECENT_SUBMIT_MS) {
+      const snap = lastSubmitted;
+      if (snap.kind === 'context' && snap.fields && Object.keys(snap.fields).length) {
+        void ask({ action: 'keepContext', encId: snap.encId, scope: snap.scope, fields: snap.fields });
+        const text = Object.values(snap.fields).map(f => f.text).join('\n');
+        if (snap.container?.isConnected) showProtectedNotice(snap.container, text);
+      } else if (snap.kind === 'inline' && snap.text?.trim()) {
+        void ask({ action: 'keepContext', encId: snap.encId, scope: snap.scope, text: snap.text });
+        if (snap.container?.isConnected) showProtectedNotice(snap.container, snap.text);
+      }
+    }
+  }
+  function hasSaveFailureAlert(node) {
+    if (!node || node.nodeType !== 1) return false;
+    const alerts = node.matches?.('[role="alert"],.MuiAlert-standardError,.MuiAlert-filledError')
+      ? [node]
+      : [...(node.querySelectorAll?.('[role="alert"],.MuiAlert-standardError,.MuiAlert-filledError') || [])];
+    return alerts.some(el => !el.closest('.hhr-draft-offer') && ERROR_ALERT_RE.test(words(el)));
+  }
+
   function clearContextDialog(paper) {
     const ctxState = paper && openContexts.get(paper);
     if (!ctxState || ctxState.encId !== encIdOf() || !viewOn()) return;
+    const entries = collectEntries(paper, ctxState.scope, f => isDialogTextField(f, paper), ctxState.name);
+    const fields = {};
+    entries.forEach(e => { if (e.field.value.trim()) fields[e.key] = { step: e.step, label: e.label, text: e.field.value }; });
+    if (Object.keys(fields).length) {
+      lastSubmitted = { kind: 'context', encId: ctxState.encId, scope: ctxState.scope, fields, container: paper, at: Date.now() };
+    }
     if (ctxState.timer) { clearTimeout(ctxState.timer); ctxState.timer = 0; }
     ctxState.dirty.clear();
     paper.querySelector('.hhr-draft-offer[data-hhr-context-draft]')?.remove();
@@ -527,13 +601,17 @@
     const spec = INLINE_SECTIONS.find(item => item.id === section.id);
     if (!spec) return;
     const state = inlineStates.get(spec.scope);
+    const liveText = inlineFieldOf(section)?.value || state?.text || '';
+    const encId = state?.encId || encIdOf();
+    if (encId && liveText.trim() && !(spec.scope === 'alert' && IGNORED_ALERT_VALUE.test(liveText.trim()))) {
+      lastSubmitted = { kind: 'inline', encId, scope: spec.scope, text: liveText, container: section, at: Date.now() };
+    }
     if (state) {
       if (state.timer) { clearTimeout(state.timer); state.timer = 0; }
       state.hasDirty = false;
       state.text = '';
     }
     section.querySelector(`.hhr-draft-offer[data-hhr-inline-draft="${spec.scope}"]`)?.remove();
-    const encId = state?.encId || encIdOf();
     if (encId) void ask({ action: 'forgetContext', encId, scope: spec.scope });
   }
   document.addEventListener('input', event => {
@@ -632,6 +710,10 @@
       flushDischarge(); flushAllContexts();
     }, sig(false));
   }
+  window.addEventListener('offline', () => {
+    if (!owned()) { dispose(); return; }
+    flushDischarge(); flushAllContexts(); protectActiveDraftsOnFailure();
+  }, sig(false));
   for (const type of ['popstate', 'hashchange', 'hhr:fichamedico-locationchange']) {
     window.addEventListener(type, () => {
       if (!owned()) { dispose(); return; }
