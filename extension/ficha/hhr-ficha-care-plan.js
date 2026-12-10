@@ -518,7 +518,7 @@
             if (dialogRoot) set(next, dialogRoot, attribute + '-backdrop');
             const header = paper.querySelector(':scope > .MuiDialogTitle-root') ||
               ([...paper.children].find(
-                el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root,[data-hhr-free-plan-ui]') &&
+                el => !el.matches(skippedChild) && !el.matches('button,form,.MuiDialogContent-root,[data-hhr-free-plan-ui],[data-hhr-care-picker-ui]') &&
                   !el.querySelector(formFields),
               ) || null);
             if (header) set(next, header, attribute + '-form', 'header');
