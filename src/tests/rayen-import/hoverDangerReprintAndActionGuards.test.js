@@ -288,7 +288,7 @@ describe('contraste en hover/peligro, reimpresión de indicaciones y guardas de 
     switcher2.clear();
   });
 
-  it('reintenta la impresión de Imagenología en lugar de recargar el paciente al fallar imprimir', async () => {
+  it('al reconectar tras error de impresión en Imagenología avisa que ya puede imprimir sin auto-imprimir', async () => {
     const root = document.createElement('div');
     root.dataset.activeModule = 'imaging';
     root.dataset.selectedEncounterId = '141121';
@@ -298,7 +298,7 @@ describe('contraste en hover/peligro, reimpresión de indicaciones y guardas de 
     let capturedRetry = null;
     globalThis.HhrReadRecovery = { attach: ({ retry }) => { capturedRetry = retry; } };
     const fetchPatientHeaderView = vi.fn(async () => ({ patient: { name: 'Ana Riroroko' }, view: { name: 'Ana Riroroko' } }));
-    const sendMessage = vi.fn(async () => ({ error: 'Error al generar PDF' }));
+    const sendMessage = vi.fn(async () => ({ error: 'Sesión vencida (HTTP 401)' }));
 
     const runtime = globalThis.HhrImagingCenterRuntime.create({
       requestForms: {
@@ -323,8 +323,9 @@ describe('contraste en hover/peligro, reimpresión de indicaciones y guardas de 
     expect(sendMessage).toHaveBeenCalledTimes(1);
 
     await capturedRetry();
-    expect(sendMessage).toHaveBeenCalledTimes(2);
-    expect(fetchPatientHeaderView).toHaveBeenCalledTimes(1);
+    expect(fetchPatientHeaderView).toHaveBeenCalledTimes(2);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('.hhr-imaging-feedback').textContent).toBe('Conexión restablecida. Puedes imprimir.');
   });
 
   it('muestra error en recordatorios cuando falla Quitar y bloquea doble envío mientras está en vuelo', async () => {

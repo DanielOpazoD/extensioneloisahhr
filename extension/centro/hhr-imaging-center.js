@@ -312,7 +312,12 @@
           setFeedback(result?.error || 'No se pudo generar el formulario.', true);
           globalThis.HhrReadRecovery?.attach({ root, host: feedback, response: result,
             isCurrent: () => printButton.isConnected && root.dataset.selectedEncounterId === String(encId),
-            retry: runPrint, sendMessage, runtimeMessages });
+            retry: async () => {
+              await loadPatient();
+              if (printButton.isConnected && !feedback.textContent) {
+                setFeedback('Conexión restablecida. Puedes imprimir.');
+              }
+            }, sendMessage, runtimeMessages });
           return;
         }
         setFeedback('Se abrió el PDF con el diálogo de impresión. Puedes seguir marcando e imprimir de nuevo.');
