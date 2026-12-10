@@ -15,9 +15,9 @@
     .MuiSwitch-root { zoom:.75; }
     .MuiFormControlLabel-label { color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }
   }
-  /* A switch that filters what is listed reads as a note, at four fifths of its size. */
+  /* A switch that filters what is listed reads as a note, at three quarters of its size. */
   html[data-hhr-ficha-theme="compact"] :is([data-hhr-plan="filter"], [data-hhr-plan="card"] > .MuiCardHeader-root) {
-    .MuiSwitch-root { zoom:.8; }
+    .MuiSwitch-root { zoom:.75; }
     :is(.MuiFormControlLabel-label, .MuiFormControlLabel-root > .MuiTypography-root) {
       color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
     }
@@ -460,7 +460,7 @@
       &.Mui-checked { color:var(--hhr-ficha-action); }
       svg { inline-size:18px; block-size:18px; }
     }
-    .MuiSwitch-root { zoom:.8; }
+    .MuiSwitch-root { zoom:.75; }
     .MuiToggleButtonGroup-root { gap:4px; flex-wrap:wrap; }
     .MuiToggleButton-root {
       min-block-size:var(--hhr-ficha-control); padding:2px 8px;
@@ -488,9 +488,11 @@
       }
     }
     .MuiButton-contained {
-      border:1px solid var(--hhr-ficha-button-line); background:transparent; color:var(--hhr-ficha-action);
-      &:hover { background:var(--hhr-ficha-action-hover); }
-      &.Mui-disabled { border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); }
+      border:1px solid var(--hhr-ficha-action); background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface);
+      &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-fill-hover); border-color:var(--hhr-ficha-action-fill-hover); }
+      &:is(:disabled,.Mui-disabled) {
+        border-color:var(--hhr-ficha-line-soft); background:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled);
+      }
     }
     .MuiButton-outlined {
       border:1px solid var(--hhr-ficha-button-line); color:var(--hhr-ficha-action);
@@ -499,8 +501,10 @@
     .MuiButton-text { color:var(--hhr-ficha-action); &:hover { background:var(--hhr-ficha-action-hover); } }
     .MuiButton-root[data-hhr-plan-danger] {
       color:var(--hhr-ficha-alarm);
-      &:hover { background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent); }
-      &.MuiButton-contained, &.MuiButton-outlined { border-color:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent); }
+      &:hover:not(:disabled,.Mui-disabled) { background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent); }
+      &.MuiButton-contained, &.MuiButton-outlined {
+        background:transparent; border-color:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent);
+      }
     }
   }
   /* Menus and dropdown option lists opened from Plan de tratamiento: crisp border, compact 32 px rows. */

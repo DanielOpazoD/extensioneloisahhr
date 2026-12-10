@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.450
+
+- **Contraste WCAG AA y unificación del lenguaje visual sobre tokens clínicos** (`ficha/hhr-ficha-themes.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-discharge.css`, `centro/hhr-center-styles.js`, `centro/hhr-center-workspace-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-lab-request-styles.js`, `centro/hhr-center-primitives.js`, `centro/hhr-operations-bar-runtime.js`, `plantillas/hhr-nurse-templates-styles.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `estado/extension-status.css`, `DEC-156`):
+  - **4 correcciones de contraste/legibilidad WCAG AA y 1.4.11**: elimina `opacity:.68` en signos vitales rescatados antiguos, sube rangos y etiquetas de tendencias de laboratorio a 11 px (`--hhr-ficha-text-tag`) y tinta `--hhr-ink-500`, corrige metadatos/placeholder/sync en Plantillas con tokens AA (`--hhr-ficha-attention-ink`, `--hhr-ficha-muted`) y reemplaza el punto ámbar `#d8a72e` del popup de estado por `--hhr-ficha-flag`.
+  - **Un solo idioma visual en toda la extensión**: retira las sobrescrituras de cascada en `hhr-center-workspace-styles.js` (recuperando escalado «Cómoda» coherente), cierra la excepción `pending` de `hoverVeilTokens.test.js`, cambia «Ver resultados» al ícono de gráfico (`results`), añade `tabular-nums` a las tablas de laboratorio, unifica `.MuiSwitch` (`zoom:.75` y tintes clínicos en toda la ficha) y armoniza botones primarios de guardado en formularios, Alta y Planificación.
+  - **Reducción de deuda de estilos literales**: migra a tokens clínicos los mayores focos en `centro/`, `plantillas/`, `listas/` y `estado/`, bajando `scripts/style-literals-baseline.json` de 768 colores y 235 tamaños en `px` a 384 colores (−50 %) y 97 tamaños en `px` (−59 %).
+  - **Comprobaciones**: nueva suite `contrastAndVisualCoherence.test.js` (`DEC-156`), `hoverVeilTokens.test.js`, pruebas de tokens/geometría y capturas Playwright (`capture-center`, `capture-care-plan`, `capture-other-views`, `capture-summary`).
+
 ## 0.48.449
 
 - **Cierre de fugas de listeners, pausa de heartbeat ocioso del Service Worker y reducción de reflujos** (`ficha/hhr-ficha-free-plan-bar.js`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-discharge.js`, `contenido/content-prescription-print.js`, `salud/health-worker-runtime.js`, `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-reading-labels.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-instruments.js`, `DEC-155`):

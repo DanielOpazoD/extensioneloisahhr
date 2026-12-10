@@ -519,7 +519,7 @@
             <div class="exams-menu" id="hhr-exams-menu" role="menu" aria-label="Tipos de exámenes" hidden>
               <button class="exam-item hhr-exams-results" type="button" role="menuitem" tabindex="-1"
                 data-module="lab" data-flow="results">
-                ${ui.icons.lab}<strong>Ver resultados</strong><small>Laboratorio Syslab</small>
+                ${ui.icons.results}<strong>Ver resultados</strong><small>Laboratorio Syslab</small>
               </button>
               <button class="exam-item hhr-exams-lab" type="button" role="menuitem" tabindex="-1"
                 data-module="lab" data-flow="request">

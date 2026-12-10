@@ -195,9 +195,14 @@
       }
     }
     .MuiButton-contained {
-      background-color:var(--hhr-ficha-action); color:#fff; &:hover { background-color:var(--hhr-ficha-action-fill-hover); box-shadow:none; }
+      border:1px solid var(--hhr-ficha-action); background-color:var(--hhr-ficha-action); color:var(--hhr-ficha-surface);
+      &:hover:not(:disabled,.Mui-disabled) {
+        background-color:var(--hhr-ficha-action-fill-hover); border-color:var(--hhr-ficha-action-fill-hover); box-shadow:none;
+      }
     }
-    .MuiButton-contained.Mui-disabled { background-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); }
+    .MuiButton-contained:is(:disabled,.Mui-disabled) {
+      border-color:var(--hhr-ficha-line-soft); background-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled);
+    }
     .MuiButton-text { color:var(--hhr-ficha-action); text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
       &:hover { background:transparent; text-decoration-color:currentColor; } }
     .MuiButton-outlined { border-color:var(--hhr-ficha-button-line); color:var(--hhr-ficha-action); &:hover { background:var(--hhr-ficha-action-hover); } }

@@ -118,12 +118,12 @@
          (27-11-2026: the owner found the amber box out of the view's language). Nothing moves when pressed. */
       [data-hhr-resuscitation-toggle] {
         padding-inline:6px 8px; border-radius:var(--hhr-ficha-button-radius,6px);
-        .MuiSwitch-root { zoom:.72; }
+        .MuiSwitch-root { zoom:.75; }
         &[data-hhr-resuscitation-state="checked"] .MuiFormControlLabel-label {
           font-weight:var(--hhr-ficha-weight-strong,600); color:var(--hhr-ficha-alarm,#c62828);
         }
       }
-      [data-hhr-visits-toggle] .MuiSwitch-root { zoom:.72; }
+      [data-hhr-visits-toggle] .MuiSwitch-root { zoom:.75; }
       [data-hhr-resuscitation-toggle]::after {
         content:'Sin marcar' / ''; margin-inline-start:.35em; color:var(--hhr-ficha-ink-soft);
         font:400 .75rem/1.3 var(--hhr-ficha-sans);

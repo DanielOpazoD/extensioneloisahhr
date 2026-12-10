@@ -66,23 +66,18 @@ describe('la ventana de Centro HHR lee los papeles de la ficha (DEC-129)', () =>
     expect(stale).toEqual([]);
   });
 
-  it('a mano quedan solo los tonos que la ficha tampoco tiene como papel', () => {
-    // Each text takes the role the ficha gives the same job (DEC-129): secondary text muted, a table's cells ink and its
-    // head ink-soft, a state that asks for attention attention-ink, a doubt alarm. What stays has no role in the ficha
-    // either: the ficha writes the filled hover, the hover line, the veil and its shadow tint by hand too.
+  it('a mano quedan solo los tonos de la barra de desplazamiento que no tienen papel en la ficha', () => {
+    // Filled hover, hover line, veil and raised shadow now read their ficha roles (DEC-130, DEC-156);
+    // only the thin scrollbar thumb and its hover remain hand-written.
     expect(literals(windowCss())).toEqual([
-      '#1f4d48', // --hhr-teal-700, the filled action under the pointer: the ficha's own hand-written value
       '#c8d4d1', '#a9bab5', // scrollbar thumb and its hover: no role; the ficha's thin scrollbars are by hand too
-      'rgba(17,38,34,.32)', // the veil behind the window: the ficha's veil, by hand in each of its dialogs
-      'rgba(17,38,34,.08)', // checked format shadow: the ficha's shadow tint
-      '#9dbfb5', // centre action hover border: the ficha's hover line, by hand in its own buttons
     ]);
   });
 
-  it('la única variable propia con valor escrito a mano es el verde oscuro del botón principal', () => {
+  it('ninguna variable propia escribe colores a mano', () => {
     const own = [...windowCss().matchAll(/(--hhr-[a-z0-9-]+)\s*:\s*([^;]+);/g)]
       .filter(([, , value]) => literals(value).length).map(([, name, value]) => `${name}: ${value.trim()}`);
-    expect(own).toEqual(['--hhr-teal-700: #1f4d48']);
+    expect(own).toEqual([]);
   });
 
   it('tamaños de la escala de la ficha y pesos 400 y 600; el × de la ventana de aviso es un ícono', () => {
