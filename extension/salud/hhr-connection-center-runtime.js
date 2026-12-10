@@ -390,6 +390,18 @@
       };
 
       refresh.addEventListener('click', () => { void load(); });
+      [openFicha, openCamas, openHhr].filter(Boolean).forEach(link => {
+        link.addEventListener('click', event => {
+          if (!runtimeMessages.OPEN_PAGE_REQUEST ||
+              event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          const target = link.dataset.openCard;
+          if (!target) return;
+          event.preventDefault();
+          void sendMessage({ type: runtimeMessages.OPEN_PAGE_REQUEST, target }).then(res => {
+            if (!res || res.error) windowRef.open(link.href, '_blank', 'noopener,noreferrer');
+          }).catch(() => { windowRef.open(link.href, '_blank', 'noopener,noreferrer'); });
+        });
+      });
       repairControls.attach({
         repair,
         copy,

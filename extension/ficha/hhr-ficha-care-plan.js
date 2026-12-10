@@ -68,12 +68,12 @@
     return false;
   };
   const detailButtonRole = button => {
-    const id = button.querySelector('svg[data-testid]')?.getAttribute('data-testid') || '';
+    const kind = globalThis.HhrSharedUtils?.materialIconKind?.(button.querySelector('svg')) || '';
     const name = nativeName(button, false);
-    if (/delete/i.test(id) || /^(?:eliminar|borrar)\b/i.test(name)) return 'delete';
-    if (/edit|create/i.test(id) || /^(?:editar|modificar)\b/i.test(name)) return 'edit';
-    if (/morevert/i.test(id) || /^(?:m[aá]s|opciones)\b/i.test(name)) return 'more';
-    if (/close/i.test(id) || /^(?:cerrar|close)\b/i.test(name)) return 'close';
+    if (kind === 'delete' || /^(?:eliminar|borrar)\b/i.test(name)) return 'delete';
+    if (kind === 'edit' || /^(?:editar|modificar)\b/i.test(name)) return 'edit';
+    if (kind === 'more' || /^(?:m[aá]s|opciones)\b/i.test(name)) return 'more';
+    if (kind === 'close' || /^(?:cerrar|close)\b/i.test(name)) return 'close';
     return '';
   };
   const onlyIconButtons = el => {
@@ -262,7 +262,9 @@
     const head = card?.querySelector('[data-hhr-plan-indication="head"]') ||
       card?.querySelector('thead th:nth-child(2)') || card?.querySelector('thead th:first-child');
     if (!head) return null;
-    const byId = head.querySelector('button svg[data-testid="ChevronRightRoundedIcon"]')?.closest('button');
+    const byId = [...head.querySelectorAll('button')].find(
+      b => globalThis.HhrSharedUtils?.materialIconKind?.(b.querySelector('svg')) === 'chevron-right'
+    );
     if (byId && !byId.disabled) return byId;
     const pageLabel = [...head.querySelectorAll('p,span')].find(el => /^\d+\s*\/\s*\d+$/.test(el.textContent.trim()));
     if (!pageLabel) return null;
@@ -399,8 +401,7 @@
       const tools = card.querySelector('[data-hhr-plan="tools"]');
       if (!tools) return null;
       const btns = [...tools.querySelectorAll('button.MuiIconButton-root')].filter(b => !b.closest(`[${RONDA_ATTR}]`));
-      return btns.find(b => b.querySelector('svg[data-testid^="MoreVert"]') ||
-        MORE_VERT_PATH_RE.test(b.querySelector('svg path')?.getAttribute('d') || '')) || btns.at(-1) || null;
+      return btns.find(b => globalThis.HhrSharedUtils?.materialIconKind?.(b.querySelector('svg')) === 'more') || btns.at(-1) || null;
     }, 2500, signal);
     if (!moreBtn) throw new Error('No se encontró el menú de opciones de planificación.');
     moreBtn.click();
@@ -642,8 +643,8 @@
           const planningRow = plan.buttons[0]?.parentElement;
           if (planningRow) {
             let barBtn = planningRow.querySelector(`:scope > [${RONDA_ATTR}="toolbar"]`);
-            const moreTarget = plan.buttons.find(b => b.querySelector('svg[data-testid^="MoreVert"]') ||
-              MORE_VERT_PATH_RE.test(b.querySelector('svg path')?.getAttribute('d') || ''));
+            const moreTarget = plan.buttons.find(b =>
+              globalThis.HhrSharedUtils?.materialIconKind?.(b.querySelector('svg')) === 'more');
             if (!barBtn) {
               barBtn = makeRondaButton(card, 'toolbar');
               if (moreTarget) moreTarget.before(barBtn);
@@ -660,8 +661,7 @@
         for (const again of plan.repeats) set(next, again, attribute + '-repeat');
         for (const button of plan.tools ? plan.buttons : []) {
           const name = nativeName(button, hints.has(button));
-          const menu = !name && Boolean(button.querySelector('svg[data-testid^="MoreVert"]') ||
-            /^M12 8c1\.1 0 2-\.9 2-2/.test(button.querySelector('svg path')?.getAttribute('d') || ''));
+          const menu = !name && globalThis.HhrSharedUtils?.materialIconKind?.(button.querySelector('svg')) === 'more';
           if (name && name.length <= 28) {
             set(next, button, attribute + '-caption', shortCaption(name));
             if (button.parentElement?.matches('.MuiStack-root')) set(next, button.parentElement, attribute + '-captions');
@@ -736,12 +736,17 @@
           for (const btn of detail.buttons) {
             set(next, btn, attribute + '-detail', 'action');
             const role = detailButtonRole(btn);
-            if (role) set(next, btn, attribute + '-detail-role', role);
+            if (role) {
+              set(next, btn, attribute + '-detail-role', role);
+              const svg = btn.querySelector('svg');
+              if (svg && ['edit', 'delete', 'more'].includes(role)) set(next, svg, 'data-hhr-icon-kind', role);
+            }
           }
           set(next, detail.body, attribute + '-detail', 'body');
           for (const {row, icon, lines} of detail.rows) {
             set(next, row, attribute + '-detail', 'row');
             set(next, icon, attribute + '-detail', 'icon');
+            if (globalThis.HhrSharedUtils?.materialIconKind?.(icon) === 'person') set(next, icon, 'data-hhr-icon-kind', 'person');
             set(next, lines[0], attribute + '-detail', 'primary');
             for (const extra of lines.slice(1)) set(next, extra, attribute + '-detail', 'secondary');
           }

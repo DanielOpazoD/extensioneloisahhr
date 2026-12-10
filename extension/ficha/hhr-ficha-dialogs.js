@@ -555,23 +555,20 @@
     const row = anchor.closest('form, .MuiGrid-container, .MuiStack-root');
     if (row && row !== block && block.contains(row)) formMarks.set(row, 'data-hhr-dialog-part', 'anthro-row');
     let hasMeta = false;
+    const metaRe = /^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i;
     for (const el of block.querySelectorAll('p, span, h6, h5, h4, .MuiTypography-root')) {
       if (el.closest('.MuiFormControl-root, button')) continue;
       const text = words(el);
-      if (/^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i.test(text)) {
-        formMarks.set(el, 'data-hhr-dialog-part', 'anthro-meta');
-        hasMeta = true;
-      } else if (/^imc\s*:/i.test(text)) {
-        formMarks.set(el, 'data-hhr-dialog-part', 'anthro-imc');
-      }
+      if (metaRe.test(text)) { formMarks.set(el, 'data-hhr-dialog-part', 'anthro-meta'); hasMeta = true; }
+      else if (/^imc\s*:/i.test(text)) formMarks.set(el, 'data-hhr-dialog-part', 'anthro-imc');
     }
-    if (!hasMeta) {
-      const prev = block.previousElementSibling;
-      if (prev && !prev.querySelector(FORM_FIELDS) && /^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i.test(words(prev))) {
-        formMarks.set(prev, 'data-hhr-dialog-part', 'anthro-meta');
-      }
+    const prev = !hasMeta ? block.previousElementSibling : null;
+    if (prev && !prev.querySelector(FORM_FIELDS) && metaRe.test(words(prev))) formMarks.set(prev, 'data-hhr-dialog-part', 'anthro-meta');
+    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) {
+      formMarks.set(btn, 'data-hhr-dialog-part', 'anthro-action');
+      const s = btn.querySelector('svg');
+      if (globalThis.HhrSharedUtils?.materialIconKind?.(s) === 'edit') formMarks.set(s, 'data-hhr-icon-kind', 'edit');
     }
-    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) formMarks.set(btn, 'data-hhr-dialog-part', 'anthro-action');
   }
 
   function markDialogButtons(scope) {

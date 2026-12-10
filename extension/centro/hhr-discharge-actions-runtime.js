@@ -326,8 +326,8 @@
       menu.appendChild(item);
     };
 
-    const isNursingWorklistRoute = () =>
-      /^\/dashboard\/encounter-list-nurse\/?$/i.test(String(windowRef.location.pathname || ''));
+    const isWorklistPrintRoute = () =>
+      Boolean(globalThis.HhrEloisaMap?.isWorklist?.(windowRef.location.pathname || ''));
 
     const findNursingWorklistPrintMenus = () => Array.from(documentRef.querySelectorAll(
       '[role="menu"],ul.MuiMenu-list'
@@ -439,7 +439,7 @@
     };
 
     const ensureNursingIndicationsPrintItem = (enabled = true) => {
-      if (disposed || !enabled || !isNursingWorklistRoute()) {
+      if (disposed || !enabled || !isWorklistPrintRoute()) {
         documentRef.querySelectorAll('[data-hhr-nursing-all-indications="true"]').forEach(el => el.remove());
         return;
       }

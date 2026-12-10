@@ -549,11 +549,9 @@
           const validate = line.closest('[data-hhr-reading="orders"]')?.querySelector('[data-hhr-reading="order-validate"]');
           if (validate?.getClientRects().length) label(line, 'data-hhr-validator-adjacent', '');
         }
-        // Structural marks replacing hot table/form/button :has() selectors in hhr-ficha-themes.css.
         for (const [sel, attr, pick] of [
           ['td .MuiInputBase-root .MuiSelect-select', 'data-hhr-select-input', el => el.closest('.MuiInputBase-root')],
           ['td .MuiInputBase-root [role="combobox"]', 'data-hhr-combo-input', el => el.closest('.MuiInputBase-root')],
-          ['td button > svg:is([data-testid="SpeakerNotesIcon"],[aria-label="Ver notas" i])', 'data-hhr-note-icon-btn', el => el.parentElement],
           ['#invasiveDeviceEntrySection td', 'data-hhr-caption-cell',
             el => (el.childElementCount === 1 && el.firstElementChild.matches('.MuiTypography-caption') ? el : null)],
           ['.MuiFormControl-root', 'data-hhr-daily-field',
@@ -562,6 +560,13 @@
             'data-hhr-text-button', el => (!el.closest('dialog,[role=dialog]') && !el.querySelector('svg') ? el : null)],
         ]) {
           for (const node of main.querySelectorAll(sel)) { const target = pick(node); if (target) label(target, attr, ''); }
+        }
+        const iconKind = globalThis.HhrSharedUtils?.materialIconKind;
+        for (const svg of iconKind ? main.querySelectorAll('svg') : []) {
+          if (svg.closest('dialog,[role=dialog]')) continue;
+          const kind = iconKind(svg);
+          if (kind === 'print' || kind === 'archive' || kind === 'cancel' || kind === 'notes' || kind === 'note-add') label(svg, 'data-hhr-icon-kind', kind);
+          if (kind === 'notes' && svg.parentElement?.matches('td button')) label(svg.parentElement, 'data-hhr-note-icon-btn', '');
         }
         // An alert and an observation of the handoff are one row of Eloísa (read on saved pages 29-11-2026): who wrote it
         // and the message, then how long ago and the archive action. Both read as one row (owner, 29-11-2026).
@@ -767,19 +772,13 @@
         if (scroller?.scrollTop) scroller.scrollTop = 0;
       }
       for (const [row, {field, action, entry}] of nextEditors) {
-        if (!editors.has(row)) {
-          editors.set(row, createEntry(row, field, action, entry, !arrived.has(entry.id)));
-          arrived.add(entry.id);
-        }
+        if (!editors.has(row)) { editors.set(row, createEntry(row, field, action, entry, !arrived.has(entry.id))); arrived.add(entry.id); }
         editors.get(row).refresh();
       }
       episode = encounter;
       if (watchedMain !== main) {
-        watchedMain?.removeEventListener('change', togglesChanged);
-        watchedMain = main;
-        main?.addEventListener('change', togglesChanged);
+        watchedMain?.removeEventListener('change', togglesChanged); watchedMain = main; main?.addEventListener('change', togglesChanged);
       }
-      // Rayen can add feedback or mark an existing control invalid without replacing it; reuse live watches across refreshes.
       const nextSections = new Set();
       if (desktop) for (const {id} of entrySections) { const s = main.querySelector('#' + id); if (s) nextSections.add(s); }
       for (const [s, stop] of sectionWatches) if (!nextSections.has(s)) { stop(); sectionWatches.delete(s); }

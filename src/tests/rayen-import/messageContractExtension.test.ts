@@ -40,7 +40,10 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(88);
+    expect(values).toHaveLength(89);
+    expect(contract.types.OPEN_PAGE_REQUEST).toBe('RAYEN_OPEN_PAGE_REQUEST');
+    expect(contract.validateRuntimeMessage({ type: contract.types.OPEN_PAGE_REQUEST, target: 'camas' }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.OPEN_PAGE_REQUEST }).ok).toBe(false);
     expect(contract.types.LOAD_CENTER_BUNDLE).toBe('RAYEN_LOAD_CENTER_BUNDLE');
     expect(contract.validateRuntimeMessage({ type: contract.types.LOAD_CENTER_BUNDLE }).ok).toBe(true);
     expect(contract.types.EXTENSION_DIAGNOSTIC_REQUEST).toBe('RAYEN_EXTENSION_DIAGNOSTIC_REQUEST');

@@ -75,10 +75,7 @@
     ['edit', /^editar\b/],
     ['write', /^(?:nueva|nuevo|crear|redactar|agregar|anadir|escribir|ingresar|registrar)\b/],
   ];
-  const isMoreVertSvg = svg => Boolean(svg && (
-    /^MoreVert/.test(svg.getAttribute('data-testid') || '') ||
-    /^M12 8c1\.1 0 2-\.9 2-2/.test(svg.querySelector('path')?.getAttribute('d') || '')
-  ));
+  const isMoreVertSvg = svg => globalThis.HhrSharedUtils?.materialIconKind?.(svg) === 'more';
   function toolAction(button, inHeader) {
     const name = nativeName(button);
     if (inHeader) {

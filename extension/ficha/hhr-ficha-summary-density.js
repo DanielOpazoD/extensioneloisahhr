@@ -118,9 +118,11 @@
           setMeta(meta, el, 'data-hhr-summary-card-shape', 'only-card');
         }
         for (const card of el.querySelectorAll(':scope > .MuiCard-root')) {
-          if (card.querySelector(':scope > .MuiCardHeader-root') && card.querySelector(
-            ':scope > .MuiCardActions-root > button:only-child:is([aria-label*="imprimir" i],[title*="imprimir" i]), ' +
-            ':scope > .MuiCardActions-root > button:only-child [data-testid^="Print"]'
+          const soleAction = card.querySelector(':scope > .MuiCardActions-root > button:only-child');
+          if (card.querySelector(':scope > .MuiCardHeader-root') && soleAction && (
+            soleAction.matches(':is([aria-label*="imprimir" i],[title*="imprimir" i])') ||
+            Boolean(soleAction.querySelector('[data-testid^="Print"]')) ||
+            globalThis.HhrSharedUtils?.materialIconKind?.(soleAction.querySelector('svg')) === 'print'
           )) {
             setMeta(meta, card, 'data-hhr-summary-print-card', '');
           }

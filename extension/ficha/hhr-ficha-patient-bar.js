@@ -251,7 +251,7 @@
     if (!bar) return [];
     const hosts = new Set();
     const boundary = patient || bar.querySelector('.MuiToolbar-root') || bar;
-    for (const el of bar.querySelectorAll('[aria-label], [title], [aria-labelledby], svg[data-testid]')) {
+    for (const el of bar.querySelectorAll('[aria-label], [title], [aria-labelledby], svg')) {
       if (el.closest(IGNORED_DNR_ANCESTOR)) continue;
       const ariaLabel = plain(el.getAttribute('aria-label') || el.getAttribute('title') || '');
       let matched = NATIVE_DNR_RE.test(ariaLabel);
@@ -260,7 +260,10 @@
           .map(id => document.getElementById(id)?.textContent || '').join(' ');
         matched = NATIVE_DNR_RE.test(plain(refText));
       }
-      if (!matched && el.matches('svg[data-testid]') && NATIVE_DNR_SVG_RE.test(el.getAttribute('data-testid') || '')) {
+      if (!matched && el.matches('svg') && (
+        (el.hasAttribute('data-testid') && NATIVE_DNR_SVG_RE.test(el.getAttribute('data-testid') || '')) ||
+        globalThis.HhrSharedUtils?.materialIconKind?.(el) === 'warning'
+      )) {
         matched = Boolean(patient?.contains(el));
       }
       if (!matched) continue;

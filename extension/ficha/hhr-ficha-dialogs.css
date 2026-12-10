@@ -88,7 +88,7 @@
       &:active { background:var(--hhr-ficha-action-pressed); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
       > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
-      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"]) {
+      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-hhr-icon-kind="edit"]) {
         background:currentColor; mask:var(--hhr-icon-edit) center / contain no-repeat;
         > * { visibility:hidden; }
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }

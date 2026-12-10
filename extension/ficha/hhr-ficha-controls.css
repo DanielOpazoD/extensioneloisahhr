@@ -164,19 +164,21 @@
   html[data-hhr-ficha-theme="compact"] main :is(
     svg[data-testid="LocalPrintshopRoundedIcon"], svg[data-testid="PrintRoundedIcon"], svg[data-testid="ArchiveRoundedIcon"],
     svg[data-testid="CancelIcon"], svg[data-testid="SpeakerNotesIcon"], svg[data-testid="NoteAddIcon"],
+    svg[data-hhr-icon-kind="print"], svg[data-hhr-icon-kind="archive"], svg[data-hhr-icon-kind="cancel"],
+    svg[data-hhr-icon-kind="notes"], svg[data-hhr-icon-kind="note-add"],
     svg[aria-label="Imprimir" i], svg[aria-label="Imprimir indicaciones" i], svg[aria-label="Imprimir recetón" i],
     svg[aria-label="Imprimir ingresos y egresos" i], svg[aria-label="Archivar" i], svg[aria-label="Suspender" i],
     svg[aria-label="Ver notas" i], svg[aria-label="Agregar notas" i]
   ):not(:is(dialog,[role=dialog]) *) {
     background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
     > * { visibility:hidden; }
-    &:is([data-testid="LocalPrintshopRoundedIcon"], [data-testid="PrintRoundedIcon"], [aria-label^="Imprimir" i]) {
+    &:is([data-testid="LocalPrintshopRoundedIcon"], [data-testid="PrintRoundedIcon"], [data-hhr-icon-kind="print"], [aria-label^="Imprimir" i]) {
       --hhr-family-icon:var(--hhr-icon-print);
     }
-    &:is([data-testid="ArchiveRoundedIcon"], [aria-label="Archivar" i]) { --hhr-family-icon:var(--hhr-icon-archive); }
-    &:is([data-testid="CancelIcon"], [aria-label="Suspender" i]) { --hhr-family-icon:var(--hhr-icon-cancel); }
-    &:is([data-testid="SpeakerNotesIcon"], [aria-label="Ver notas" i]) { --hhr-family-icon:var(--hhr-icon-notes); }
-    &:is([data-testid="NoteAddIcon"], [aria-label="Agregar notas" i]) { --hhr-family-icon:var(--hhr-icon-note-add); }
+    &:is([data-testid="ArchiveRoundedIcon"], [data-hhr-icon-kind="archive"], [aria-label="Archivar" i]) { --hhr-family-icon:var(--hhr-icon-archive); }
+    &:is([data-testid="CancelIcon"], [data-hhr-icon-kind="cancel"], [aria-label="Suspender" i]) { --hhr-family-icon:var(--hhr-icon-cancel); }
+    &:is([data-testid="SpeakerNotesIcon"], [data-hhr-icon-kind="notes"], [aria-label="Ver notas" i]) { --hhr-family-icon:var(--hhr-icon-notes); }
+    &:is([data-testid="NoteAddIcon"], [data-hhr-icon-kind="note-add"], [aria-label="Agregar notas" i]) { --hhr-family-icon:var(--hhr-icon-note-add); }
     @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
   }
 
