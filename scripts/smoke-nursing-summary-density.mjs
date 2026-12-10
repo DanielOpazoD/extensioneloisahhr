@@ -62,13 +62,16 @@ export async function verifyNursingSummary(page, worker) {
   const setTheme = mode => worker.evaluate(([key,value]) => chrome.storage.local.set({[key]:value}), [themeKey,mode]);
   const diagnosis = page.locator('#nursing-test section').first();
   const compactHeight = (await diagnosis.boundingBox()).height;
-  // Apagar/encender los cambios visuales se hace únicamente desde el botón ON/OFF de la barra principal (DEC-151).
+  // Apagar/encender los cambios visuales se hace únicamente desde el botón ON/OFF de la barra principal y recarga la página (DEC-151, DEC-152).
   const viewToggle = page.locator('#hhr-clinical-operations-bar .hhr-ops-view-toggle');
   assert.equal(await viewToggle.getAttribute('aria-checked'), 'true');
-  await viewToggle.click();
+  await Promise.all([page.waitForEvent('load'), viewToggle.click()]);
+  await viewToggle.waitFor();
   await page.waitForFunction(() => !document.documentElement.dataset.hhrFichaTheme);
   assert.equal(await viewToggle.getAttribute('aria-checked'), 'false');
+  assert.equal(await page.evaluate(() => localStorage.getItem('hhr-eloisa-original')), '1');
   assert.equal(await worker.evaluate(key => chrome.storage.local.get(key).then(result => result[key]), themeKey), 'off');
+  await page.locator('main').evaluate((main, html) => { main.innerHTML = html; }, visualSummary);
   assert.equal(await page.locator('.reading').count(), 9);
   assert.equal(await grid.count(), 0);
   assert.equal(await page.locator('#nursing-test .reading').first().evaluate(el => getComputedStyle(el).minHeight), '122px');
@@ -79,9 +82,13 @@ export async function verifyNursingSummary(page, worker) {
   assert.equal(await picker.locator('option').count(), 3);
   assert.equal(await picker.isDisabled(), true);
   await center.locator('.hhr-rx-close').click();
-  await viewToggle.click();
+  await Promise.all([page.waitForEvent('load'), viewToggle.click()]);
+  await viewToggle.waitFor();
   await page.waitForFunction(() => document.documentElement.dataset.hhrFichaTheme === 'compact');
   assert.equal(await viewToggle.getAttribute('aria-checked'), 'true');
+  assert.equal(await page.evaluate(() => localStorage.getItem('hhr-eloisa-original')), null);
+  await page.locator('main').evaluate((main, html) => { main.innerHTML = html; }, visualSummary);
+  await grid.waitFor();
   await page.locator('#hhr-clinical-operations-bar .brand').click();
   await center.locator('[data-module="settings"].hhr-center-nav-button').click();
   assert.equal(await picker.isDisabled(), false);

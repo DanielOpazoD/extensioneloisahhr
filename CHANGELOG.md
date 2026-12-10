@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.446
+
+- **Recarga automática (`F5`) al activar o desactivar el botón ON/OFF de la barra principal** (`centro/hhr-operations-bar-runtime.js`, `ficha/hhr-ficha-themes.js`, `DEC-152`):
+  - **Recarga inmediata y sin carreras de almacenamiento**: al pulsar el interruptor `ON`/`OFF` en la barra principal, `HhrFichaThemes.save()` persiste tanto `chrome.storage.local` como `localStorage` (`hhr-eloisa-original` / caché de tema) antes de ejecutar `location.reload()`, aplicando de una sola vez el cambio entre Vista HHR y Eloísa original tanto en ficha clínica como en listas de trabajo (sin requerir F5 manual).
+  - **Comprobaciones**: pruebas actualizadas en `viewSwitch.test.js` (`DEC-152`) y recarga real verificada en Chromium con `smoke-nursing-summary-density.mjs`.
+
 ## 0.48.445
 
 - **Botón único ON/OFF en la barra principal para apagar los cambios visuales de la extensión dejando solo la barra principal** (`centro/hhr-operations-bar-runtime.js`, `centro/hhr-ui-styles.js`, `centro/hhr-ui.js`, `contenido/content-prescription-print.js`, `centro/hhr-center-settings.js`, `ficha/hhr-ficha-themes.js`, `manifest.json`, `DEC-151`):

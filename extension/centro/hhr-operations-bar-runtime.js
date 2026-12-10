@@ -85,6 +85,7 @@
       isLabAvailable = () => true,
       isHeaderReplacementEnabled = () => true,
       fichaThemes = globalThis.HhrFichaThemes || null,
+      reloadPage = () => windowRef.location?.reload?.(),
       shortName = value => globalThis.HhrConnectionLabels?.shortName?.(value) || cleanLine(value),
       initials = value => globalThis.HhrConnectionLabels?.initials?.(value) || 'HHR',
       onAccountActionError = null,
@@ -533,7 +534,7 @@
           <button class="view-toggle hhr-ops-view-toggle" type="button" role="switch" aria-checked="true"
             aria-label="Cambios visuales de la extensión"
             data-tip="Vista HHR · Activada"
-            data-tip-note="Apaga los cambios visuales de la extensión dejando solo esta barra principal.">
+            data-tip-note="Apaga los cambios visuales de la extensión dejando solo esta barra principal y recarga la página.">
             <span class="view-toggle-track" aria-hidden="true"><span class="view-toggle-knob"></span></span>
             <span class="view-toggle-state" aria-hidden="true">ON</span>
           </button>
@@ -643,8 +644,8 @@
           viewToggleState.textContent = enabled ? 'ON' : 'OFF';
           viewToggle.dataset.tip = enabled ? 'Vista HHR · Activada' : 'Vista HHR · Apagada';
           viewToggle.dataset.tipNote = enabled
-            ? 'Apaga los cambios visuales de la extensión dejando solo esta barra principal.'
-            : 'Eloísa original activa (con esta barra principal). Pulsa para volver a activar los cambios visuales.';
+            ? 'Apaga los cambios visuales de la extensión dejando solo esta barra principal y recarga la página.'
+            : 'Eloísa original activa (con esta barra principal). Pulsa para reactivar los cambios visuales y recargar la página.';
         };
         syncVisualToggle(currentVisualTheme);
         const stopVisualTheme = typeof fichaThemes?.observe === 'function'
@@ -656,6 +657,9 @@
           viewToggle.disabled = true;
           try {
             await fichaThemes.setOriginal(currentVisualTheme !== 'off');
+            reloadPage?.();
+          } catch (_error) {
+            /* Keep current page if saving the visual preference fails. */
           } finally {
             togglingVisuals = false;
             viewToggle.disabled = false;
