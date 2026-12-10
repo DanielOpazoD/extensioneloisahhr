@@ -73,17 +73,17 @@ async function verifyPlan(page, width, native) {
     const at = el => el.getBoundingClientRect(), hours = [...card.querySelectorAll('[data-hhr-plan-hour]')], slots = [...card.querySelector('tbody tr').querySelectorAll('[data-hhr-plan-slot]')];
     const marks = [...card.querySelectorAll('[data-hhr-plan-mark]')].map(mark => getComputedStyle(mark).backgroundColor);
     const column = at(card.querySelector('thead th:last-child')), indication = at(card.querySelector('[data-hhr-plan-indication="head"]'));
-    return {widths:[...new Set(hours.map(hour => Math.round(at(hour).width)))], lines:[...new Set(hours.map(hour => Math.round(at(hour).height)))],
+    return {kind:card.getAttribute('data-hhr-plan-kind') || '', widths:[...new Set(hours.map(hour => Math.round(at(hour).width)))], lines:[...new Set(hours.map(hour => Math.round(at(hour).height)))],
       column:Math.round(column.width), indication:Math.round(indication.width), cardWidth:Math.round(at(card).width), count:hours.length,
       padding:getComputedStyle(card).paddingLeft, aligned:hours.every((hour, i) => Math.abs(at(hour).left - at(slots[i]).left) <= 1 && Math.abs(at(hour).width - at(slots[i]).width) <= 1),
       marks:[...new Set(marks)], days:[...card.querySelectorAll('[data-hhr-plan-day-label]')].map(label => getComputedStyle(label, '::after').content),
       clock:[...card.querySelectorAll('[data-hhr-plan-hour-24]')].map(label => getComputedStyle(label, '::after').content.split(' / ')[0])};
   }));
   assert.ok(grid.length >= 3 && grid.every(card => card.widths.length === 1 && card.widths[0] >= 60 && card.lines.every(h => h <= 20) &&
-    card.indication >= 224 && card.indication <= 272 && card.column >= Math.round(card.cardWidth * .72) &&
+    card.indication >= 224 && card.indication <= (card.kind === 'medication' ? 340 : 272) && card.column >= Math.round(card.cardWidth * .72) &&
     card.clock.length === card.count && card.clock.every(time => /^"([01]\d|2[0-3]):\d{2}"$/.test(time)) &&
     card.padding === '0px' && card.aligned && card.marks.join() === 'rgb(242, 246, 244)' && card.days.map(day => day.split(' / ')[0]).join() === '"Ayer 14/04","Hoy 15/04"'),
-    'La columna de indicación es angosta (224–272 px) y la programación prioriza las horas alineadas (DEC-062): ' + JSON.stringify(grid));
+    'La columna de indicación es angosta (224–272 px; 256–340 px en medicamentos, DEC-062/DEC-141) y la programación prioriza las horas alineadas: ' + JSON.stringify(grid));
   // A free indication that repeats its name on its second line reads it once.
   const repeat = await page.evaluate(() => { const again = document.querySelector('[data-hhr-plan-repeat]'); return again && [again.getClientRects().length, again.previousElementSibling.getClientRects().length]; });
   assert.deepEqual(repeat, [0, 1], 'El nombre repetido de una indicación libre se lee una vez');
@@ -299,7 +299,7 @@ try {
       await settle(page);
       const wide = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-plan="card"]')].filter(card => card.querySelector('[data-hhr-plan-slot]')).map(card => {
         const at = el => el.getBoundingClientRect(), hours = [...card.querySelectorAll('[data-hhr-plan-hour]')], slots = [...card.querySelector('tbody tr').querySelectorAll('[data-hhr-plan-slot]')];
-        return {count:hours.length, right:Math.round(at(hours.at(-1)).right - at(card).right), lines:Math.max(...hours.map(hour => Math.round(at(hour).height))),
+        return {kind:card.getAttribute('data-hhr-plan-kind') || '', count:hours.length, right:Math.round(at(hours.at(-1)).right - at(card).right), lines:Math.max(...hours.map(hour => Math.round(at(hour).height))),
           aligned:hours.every((hour, i) => Math.abs(at(hour).left - at(slots[i]).left) <= 1),
           indication:Math.round(at(card.querySelector('thead th:nth-last-child(2)')).width),
           schedule:Math.round(at(card.querySelector('thead th:last-child')).width),
@@ -307,8 +307,25 @@ try {
       }).concat([{page:document.documentElement.scrollWidth}]));
       const cards = wide.filter(card => card.count);
       assert.ok(cards.length >= 3 && cards.every(card => card.count === 14 && card.right <= 1 && card.lines <= 20 && card.aligned &&
-        card.indication >= 224 && card.indication <= 272 && card.schedule >= 1000 && card.hourWidth >= 70) && wide.at(-1).page === 1440,
-        'Con catorce horas la indicación queda angosta (224–272 px) y la programación ocupa el resto alineada: ' + JSON.stringify(wide));
+        card.indication >= 224 && card.indication <= (card.kind === 'medication' ? 340 : 272) && card.schedule >= 1000 && card.hourWidth >= 70) && wide.at(-1).page === 1440,
+        'Con catorce horas la indicación queda angosta (224–272 px; 256–340 px en medicamentos) y la programación ocupa el resto alineada: ' + JSON.stringify(wide));
+      // DEC-141: even with Eloísa's fixed 600 px posology box (ey.A) and long medication text, nothing spills past the cell.
+      const medContainment = await page.evaluate(() => {
+        const medCard = document.querySelector('[data-hhr-plan-kind="medication"]');
+        const cell = medCard?.querySelector('[data-hhr-plan-indication="cell"]');
+        const box = cell?.querySelector('.MuiBox-root');
+        const posology = box?.querySelector('p');
+        if (!cell || !box || !posology) return null;
+        box.style.width = '600px';
+        posology.style.display = 'inline-flex';
+        posology.textContent = '1000 mg diluido en 100 ml suero fisiológico 0,9 % pasar en 60 minutos por vía endovenosa cada 8 horas con monitoreo estricto';
+        const cellRect = cell.getBoundingClientRect();
+        const descendants = [...cell.querySelectorAll('.MuiBox-root, .MuiStack-root, p, .MuiChip-root')];
+        const maxOverflow = Math.max(0, ...descendants.map(el => Math.round(el.getBoundingClientRect().right - cellRect.right)));
+        return { cellWidth: Math.round(cellRect.width), boxWidth: Math.round(box.getBoundingClientRect().width), maxOverflow };
+      });
+      assert.ok(medContainment && medContainment.cellWidth >= 256 && medContainment.maxOverflow <= 1,
+        'El texto de Programación de medicamentos calza dentro de su columna sin desbordar (DEC-141): ' + JSON.stringify(medContainment));
       await page.screenshot({path:path.join(directory, '1440-plan-14-horas.png')});
       await page.close();
     }

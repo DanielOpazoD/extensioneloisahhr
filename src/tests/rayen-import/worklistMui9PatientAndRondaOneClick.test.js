@@ -595,6 +595,34 @@ describe('DEC-139 — Botón 1 clic «Ronda enfermería» en Programación de cu
     expect(ws.getAddCareOpened()).toBe(1);
     expect(dlg.wasListoClicked()).toBe(false);
     expect(dlg.readSlots().every(s => /^\d{2}\/\d{2}\/\d{4}$/.test(s.date) && /^\d{2}:\d{2}$/.test(s.time))).toBe(true);
+    const otroLabel = [...ws.careCard.querySelectorAll('tbody tr td:nth-child(2) p')].find(p => p.textContent.trim() === 'Otro');
+    expect(otroLabel?.getAttribute('data-hhr-plan-other-detail')).toBe(' (Ronda de enfermería)');
+  });
+
+  it('muestra (Ronda de enfermería) junto a Otro al recibir hhr:care-other-labels y marca la tarjeta de medicamentos (DEC-141)', () => {
+    const ws = mountCarePlanWorkspace({ hasOtroAlready: true, paginatedOtro: false });
+
+    // Programación de medicamentos gets data-hhr-plan-kind="medication"; Programación de cuidados does not.
+    expect(document.getElementById('med-card').getAttribute('data-hhr-plan-kind')).toBe('medication');
+    expect(ws.careCard.hasAttribute('data-hhr-plan-kind')).toBe(false);
+
+    // Add a finalized (line-through) Otro row alongside the active Otro row.
+    const finalizedRow = document.createElement('tr');
+    finalizedRow.innerHTML = '<td><span><input type="checkbox" disabled></span></td><td><p style="text-decoration:line-through">Otro</p></td><td></td>';
+    ws.careCard.querySelector('tbody').append(finalizedRow);
+
+    window.dispatchEvent(new CustomEvent('hhr:care-other-labels', {
+      detail: { encId: '', active: ['RONDA DE ENFERMERIA'], finalized: ['CONTROL PUPILAR'] },
+    }));
+
+    const otroParagraphs = [...ws.careCard.querySelectorAll('tbody tr td:nth-child(2) p')].filter(p => p.textContent.trim() === 'Otro');
+    expect(otroParagraphs).toHaveLength(2);
+    expect(otroParagraphs[0].getAttribute('data-hhr-plan-other-detail')).toBe(' (Ronda de enfermería)');
+    expect(otroParagraphs[1].getAttribute('data-hhr-plan-other-detail')).toBe(' (Control pupilar)');
+
+    // Reverting to Eloísa original removes all marks cleanly.
+    carePlanView.clear();
+    expect(document.querySelectorAll('[data-hhr-plan-other-detail],[data-hhr-plan-kind]')).toHaveLength(0);
   });
 
   it('mueve el botón junto a Planificación estándar cuando hay una fila seleccionada y lo limpia al desactivar la vista', async () => {

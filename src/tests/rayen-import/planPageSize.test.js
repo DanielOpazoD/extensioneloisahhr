@@ -3,10 +3,25 @@ import { afterEach, expect, it } from 'vitest';
 import '../../../extension/ficha/hhr-plan-page-size-main.js';
 import '../../../extension/ficha/hhr-plan-hours.js';
 
-const { rewrite, chosen } = globalThis.HhrPlanPageSize;
+const { rewrite, chosen, extractOtherCareLabels } = globalThis.HhrPlanPageSize;
 const base = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/101';
 const api = 'https://fichamedicoback.rayensalud.cl/api/';
 afterEach(() => { delete document.documentElement.dataset.hhrFichaTheme; delete document.documentElement.dataset.hhrPlanHours; });
+
+it('extrae descripciones de cuidados Otro (activos y finalizados) con respaldo de notes (DEC-141)', () => {
+  const parsed = extractOtherCareLabels({
+    AssignedCare: [
+      { careId: 3, care: { name: 'Aseo Bucal' }, otherText: '', programmingEndDatetime: null },
+      { careId: 999, care: { name: 'Otro' }, otherText: 'RONDA DE ENFERMERÍA', programmingEndDatetime: null },
+      { careId: 999, care: { name: 'Otro' }, otherText: 'RONDA PREVIA', programmingEndDatetime: '2026-12-09T13:00:00' },
+      { careId: 999, care: { name: 'Otro' }, otherText: '', programmingEndDatetime: '2026-12-09T14:00:00', assignedCareActivityGroup: [{ notes: 'Control pupilar' }] },
+    ],
+  });
+  expect(parsed).toEqual({
+    active: ['RONDA DE ENFERMERÍA'],
+    finalized: ['RONDA PREVIA', 'Control pupilar'],
+  });
+});
 
 it('pide más horas solo a las cuatro lecturas del Plan y solo en su tamaño de página nativo', () => {
   for (const name of ['carePlanMedication/1', 'carePlanFreeIndication/1', 'carePlanAssignedCare/1', 'carePlanProcedure/1/2/3']) {

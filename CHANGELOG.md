@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.435
+
+- **«Otro (Ronda de enfermería)» en Programación de cuidados y contención/ampliación de la columna de fármacos en Programación de medicamentos** (`ficha/hhr-plan-page-size-main.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-141`):
+  - **Descripción visible junto a «Otro» en Programación de cuidados**: lee pasivamente `otherText` (con respaldo en `notes`) desde las respuestas nativas `GET /api/carePlanAssignedCare/{encId}` —sin peticiones extra— y, al agregar ronda o al cargar el plan, muestra **`Otro (Ronda de enfermería)`** (o la descripción correspondiente para otros cuidados «Otro», activos o finalizados) mediante `data-hhr-plan-other-detail` y `::after`, sin alterar los nodos de texto de React y revirtiendo íntegro en **«Eloísa original»**.
+  - **Indicaciones de fármacos contenidas en su columna y columna más amplia**: anula los anchos fijos de `600 / 500 / 400 px` y `display: inline-flex` del componente de posología expandible de Eloísa dentro de `[data-hhr-plan-indication="cell"]`, permite el salto limpio de etiquetas (`SOS`, `Externo`, `ANTIMIC`, `TACO`) y amplía la columna **Indicación** de **Programación de medicamentos** (`clamp(16rem, 23cqi, 21rem)`) para que todo el texto calce sin desbordar sobre las horas programadas.
+  - **Comprobaciones**: nuevas pruebas en `planPageSize.test.js`, `worklistMui9PatientAndRondaOneClick.test.js` y `capture-care-plan.mjs` (verificando 0 px de desborde con cajas de `600 px` y alineación con 14 horas), todos los checks estáticos y Vitest completo.
+
 ## 0.48.434
 
 - **Accesos para abrir páginas cerradas, edad RN sin minutos, retiro de «Nombre Social» e impresión unificada de indicaciones médicas** (`centro/hhr-operations-bar-runtime.js`, `salud/hhr-connection-presentation.js`, `salud/hhr-connection-center-runtime.js`, `centro/hhr-ui-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-ui.js`, `listas/hhr-worklist-print-column.js`, `ficha/hhr-ficha-patient-bar.css/.js`, `centro/hhr-discharge-actions-runtime.js`, `contenido/content-prescription-print.js`, `centro/prescription-print.js`, `documentos/pdf-print.js`, `documentos/offscreen-document-client.js`, `documentos/offscreen-document-worker.js`, `documentos/print-pdf.js`, `clinico/clinical-report-runtime.js`, `clinico/clinical-batch-print-runtime.js`, `salud/worker-routes.js`, `DEC-140`):
