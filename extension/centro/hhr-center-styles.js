@@ -377,7 +377,7 @@
       #hhr-prescription-print-modal .hhr-route-change-state {
         margin-left: 12px; padding-right: 26px; color: ${r.attentionInk}; font-size: ${r.textTag}; font-weight: ${r.strong};
       }
-      #hhr-prescription-print-modal .hhr-route-change-state.is-synced { color: ${r.accent}; }
+      #hhr-prescription-print-modal .hhr-route-change-state.is-synced { color: ${r.completeInk}; }
       #hhr-prescription-print-modal .hhr-route-change-state.is-error,
       #hhr-prescription-print-modal .hhr-route-change-state.is-uncertain { color: ${r.alarm}; }
       #hhr-prescription-print-modal .hhr-center-shell { display: grid; grid-template-columns: 92px minmax(0,1fr); min-height: 0; flex: 1; }

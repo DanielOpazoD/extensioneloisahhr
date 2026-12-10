@@ -268,7 +268,7 @@
     }
     .view-toggle-track {
       display:inline-flex; align-items:center; width:22px; height:12px; padding:2px; border-radius:999px;
-      background:${r.disabled}; flex:0 0 auto; transition:background-color .16s ease;
+      background:${r.muted}; flex:0 0 auto; transition:background-color .16s ease;
     }
     .view-toggle[aria-checked="true"] .view-toggle-track {
       background:${r.action};
@@ -633,7 +633,7 @@
       .view-toggle { padding:0 4px; }
     }
     @media(prefers-reduced-motion:reduce) {
-      :host,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
+      :host,.brand,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
         animation:none; transition:none;
       }
     }

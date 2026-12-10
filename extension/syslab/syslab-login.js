@@ -36,7 +36,7 @@
 
   const showStatus = (message, connected = false) => {
     status.textContent = String(message || '');
-    status.style.color = connected ? '#087f5b' : '#765c15';
+    status.dataset.tone = connected ? 'ok' : 'warn';
   };
 
   form.addEventListener('submit', async event => {

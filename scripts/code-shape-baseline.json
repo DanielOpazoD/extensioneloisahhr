@@ -46,7 +46,7 @@
  },
  "clinico/clinical-checklist.css": {
   "wide": 0,
-  "important": 16
+  "important": 1
  },
  "clinico/clinical-day-runtime.js": {
   "wide": 4
@@ -132,9 +132,6 @@
  },
  "gestion-camas/cudyr-capture-support.js": {
   "wide": 1
- },
- "gestion-camas/gestion-camas-connection-indicator.js": {
-  "wide": 8
  },
  "gestion-camas/inject-gestioncamas.js": {
   "wide": 1
