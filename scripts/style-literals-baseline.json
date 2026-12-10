@@ -20,7 +20,7 @@
   "sizes": 0
  },
  "clinico/clinical-checklist.css": {
-  "colors": 31,
+  "colors": 29,
   "sizes": 27
  },
  "contenido/content-exam-request-print.js": {
@@ -36,7 +36,7 @@
   "sizes": 0
  },
  "entrega-enfermeria/nursing-handoff-dialog.css": {
-  "colors": 14,
+  "colors": 11,
   "sizes": 2
  },
  "entrega-enfermeria/nursing-handoff-editor.css": {
@@ -106,10 +106,6 @@
  "ficha/hhr-ficha-reading-labels.css": {
   "colors": 3,
   "sizes": 3
- },
- "ficha/hhr-ficha-reminders.css": {
-  "colors": 1,
-  "sizes": 0
  },
  "ficha/hhr-ficha-round-layout.css": {
   "colors": 2,

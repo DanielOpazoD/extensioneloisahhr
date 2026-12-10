@@ -346,7 +346,7 @@
           border-color:var(--hhr-ficha-line-soft); background:transparent; color:var(--hhr-ficha-disabled);
         }
       }
-      [data-hhr-form-footer] .MuiButton-contained {
+      [data-hhr-form-footer] .MuiButton-contained:not([data-hhr-discharge-danger]) {
         border-color:var(--hhr-ficha-action); background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface);
         &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-fill-hover); border-color:var(--hhr-ficha-action-fill-hover); }
         &:is(:disabled,.Mui-disabled) {
@@ -366,7 +366,13 @@
       .MuiButton-root[data-hhr-discharge-danger] {
         color:var(--hhr-ficha-alarm);
         &:hover:not(:disabled,.Mui-disabled) { background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent); }
-        &:is(.MuiButton-contained,.MuiButton-outlined) { border-color:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent); }
+        &:is(.MuiButton-contained,.MuiButton-outlined) {
+          background:transparent; border-color:color-mix(in srgb, var(--hhr-ficha-alarm) 45%, transparent);
+          &:hover:not(:disabled,.Mui-disabled) {
+            background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent);
+            border-color:color-mix(in srgb, var(--hhr-ficha-alarm) 65%, transparent);
+          }
+        }
       }
     }
 

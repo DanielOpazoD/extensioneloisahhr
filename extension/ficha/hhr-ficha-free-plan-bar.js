@@ -143,8 +143,9 @@
     const section = el('section', { [api.BAR_ATTR]: '', className: 'hhr-free-plan-bar', 'aria-label': 'Esquemas de planificación libre' },
       row, panel, status);
 
-    let activeRun = null, presets = [], editingId = null, confirmDeleteId = null;
+    let activeRun = null, mutating = false, presets = [], editingId = null, confirmDeleteId = null;
     let syncState = { linked: false, expired: false, pending: 0, error: '' };
+    const isBusy = () => Boolean(activeRun || mutating);
     const setStatus = (text, tone = 'neutral') => { status.textContent = text; status.dataset.tone = tone; status.hidden = !text; };
     const setBusy = busy => {
       for (const ctrl of [customToggle, saveBtn, applyBtn, cancelEditBtn, linkBtn, nameInput, daysInput, timesInput, obsInput, skipInput]) {
@@ -183,7 +184,7 @@
     };
 
     const renderPresets = () => {
-      const busy = Boolean(activeRun);
+      const busy = isBusy();
       presetsHost.replaceChildren(...presets.map(preset => {
         const btn = el('button', {
           type: 'button', className: 'hhr-free-plan-btn hhr-free-plan-btn-quiet',
@@ -233,7 +234,7 @@
 
     const updateActionPreview = () => {
       const draft = readFormDraft();
-      const busy = Boolean(activeRun);
+      const busy = isBusy();
       if (!draft.valid) {
         applyBtn.textContent = 'Aplicar';
         applyBtn.disabled = busy || draft.parsed.invalid.length > 0;
@@ -277,6 +278,7 @@
     };
 
     const saveCurrentPreset = async () => {
+      if (isBusy()) return;
       const draft = readFormDraft();
       if (!draft.valid) {
         updateActionPreview();
@@ -289,6 +291,9 @@
         name: model.deriveName({ name: draft.name, observation: draft.observation, days: draft.days, times }),
         days: draft.days, times, observation: draft.observation, skipPast: draft.skipPast,
       };
+      mutating = true;
+      renderPresets();
+      updateActionPreview();
       setStatus('Guardando esquema…', 'neutral');
       try {
         const response = await sendPresetAction('freePlanSave', { item: payload });
@@ -310,11 +315,18 @@
         renderPresets();
         setEditing(null);
         setStatus('Esquema guardado en este equipo.', 'ok');
+      } finally {
+        mutating = false;
+        if (section.isConnected) { renderPresets(); updateActionPreview(); }
       }
     };
 
     const removePreset = async id => {
+      if (isBusy()) return;
       if (editingId === id) setEditing(null);
+      mutating = true;
+      renderPresets();
+      updateActionPreview();
       try {
         applyWorkerView(await sendPresetAction('freePlanRemove', { id }));
         setStatus('Esquema eliminado.', 'neutral');
@@ -327,11 +339,14 @@
         await writeLocalSharedPresets(model, presets);
         renderPresets();
         setStatus('Esquema eliminado.', 'neutral');
+      } finally {
+        mutating = false;
+        if (section.isConnected) { renderPresets(); updateActionPreview(); }
       }
     };
 
     const runFill = async config => {
-      if (activeRun) return;
+      if (isBusy()) return;
       const controller = { aborted: false };
       activeRun = controller; setBusy(true); setStatus('Preparando filas…', 'neutral');
       try {

@@ -375,7 +375,7 @@
 
     const stepDirection = async (dir, trigger = null) => {
       const pendingAtTrigger = hasPendingChanges();
-      try { await load(); } catch { return false; }
+      try { await load(); } catch (error) { void open(error); return false; }
       if (pendingAtTrigger && !hasPendingChanges()) return false;
       const pair = neighbors();
       const target = dir === 'prev' ? pair.prev : pair.next;
@@ -438,7 +438,13 @@
         const warmItem = () => warmEncounter(patient.encounterId);
         link.addEventListener('pointerenter', warmItem);
         link.addEventListener('focus', warmItem);
-        if (!isCurrent && href) {
+        if (isCurrent) {
+          link.addEventListener('click', event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            event.preventDefault();
+            close();
+          });
+        } else if (href) {
           link.addEventListener('click', event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
             event.preventDefault();
@@ -459,7 +465,7 @@
         : 'Ningún paciente coincide.';
     }
 
-    async function open() {
+    async function open(initialError = null) {
       closeGuard(false);
       if (popover) return close();
       opener = name;
@@ -489,6 +495,18 @@
       });
       search.focus({ preventScroll: true });
       const shownFor = popover;
+      const showError = error => {
+        // A failed read is said, and can be asked again without closing.
+        // It reads as every notice of the extension (owner, 29-11-2026): the reason in words, then «Reintentar».
+        const again = el('button', { type: 'button', class: 'hhr-switch-retry', 'data-hhr-switch-retry': '', 'data-hhr-notice-action': '' }, 'Reintentar');
+        again.addEventListener('click', () => {
+          status.removeAttribute('data-hhr-notice');
+          status.textContent = 'Cargando pacientes hospitalizados…';
+          void show();
+        });
+        status.setAttribute('data-hhr-notice', '');
+        status.replaceChildren(String(error?.message || error) + ' ', again);
+      };
       const show = async () => {
         try {
           await load();
@@ -496,18 +514,10 @@
           render(list, status, search.value);
         } catch (error) {
           if (popover !== shownFor) return;
-          // A failed read is said, and can be asked again without closing.
-          // It reads as every notice of the extension (owner, 29-11-2026): the reason in words, then «Reintentar».
-          const again = el('button', { type: 'button', class: 'hhr-switch-retry', 'data-hhr-switch-retry': '', 'data-hhr-notice-action': '' }, 'Reintentar');
-          again.addEventListener('click', () => {
-            status.removeAttribute('data-hhr-notice');
-            status.textContent = 'Cargando pacientes hospitalizados…';
-            show();
-          });
-          status.setAttribute('data-hhr-notice', '');
-          status.replaceChildren(String(error?.message || error) + ' ', again);
+          showError(error);
         }
       };
+      if (initialError) { showError(initialError); return; }
       await show();
     }
 

@@ -77,7 +77,8 @@
         submit.disabled = true;
       };
       const showSuccess = (message, restoreSubmitState) => {
-        let status = body.querySelector('.hhr-rx-print-feedback');
+        body.querySelector('.hhr-rx-error.hhr-rx-print-feedback')?.remove();
+        let status = body.querySelector('.hhr-rx-status.hhr-rx-print-feedback');
         if (!status) {
           status = document.createElement('div');
           status.className = 'hhr-rx-status hhr-rx-print-feedback';
@@ -91,6 +92,20 @@
           restoreSubmitState();
         else
           submit.textContent = 'Imprimir nuevamente';
+      };
+      const showPrintError = (message, restoreSubmitState) => {
+        body.querySelector('.hhr-rx-status.hhr-rx-print-feedback')?.remove();
+        let banner = body.querySelector('.hhr-rx-error.hhr-rx-print-feedback');
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.className = 'hhr-rx-error hhr-rx-print-feedback';
+          body.prepend(banner);
+        }
+        setLiveRegion(banner, message, 'error');
+        cancel.disabled = false;
+        if (typeof restoreSubmitState === 'function') restoreSubmitState();
+        submit.disabled = false;
+        submit.textContent = 'Reintentar impresión';
       };
       const renderPatients = response => {
         const patients = Array.isArray(response.patients) ? response.patients : [];
@@ -205,6 +220,8 @@
         });
         list.addEventListener('change', updateSelection);
         updateSelection();
+        let activeBatchId = response.batchId;
+        let batchExpired = false;
         submit.onclick = async () => {
           const selected = selectedInputs();
           if (!selected.length)
@@ -215,18 +232,30 @@
             'Preparando ' +
               selected.length +
               (selected.length === 1 ? ' indicación…' : ' indicaciones…');
+          if (batchExpired) {
+            const refreshed = await sendMessage({
+              type: runtimeMessages.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST,
+              currentEncId: encId || '',
+            });
+            if (!root.isConnected) return;
+            if (!refreshed || refreshed.error || !refreshed.batchId) {
+              showPrintError((refreshed && refreshed.error) || 'No se pudo actualizar la lista de hospitalizados.', updateSelection);
+              return;
+            }
+            activeBatchId = refreshed.batchId;
+            batchExpired = false;
+          }
           const result = await sendMessage({
             type: runtimeMessages.HOSPITALIZED_INDICATIONS_PRINT_REQUEST,
-            batchId: response.batchId,
+            batchId: activeBatchId,
             encIds: selected.map(input => input.value),
           });
           if (!root.isConnected)
             return;
           if (!result || result.error) {
-            cancel.disabled = false;
-            renderError((result && result.error) || 'No se pudo preparar el documento solicitado.');
-            submit.disabled = false;
-            submit.textContent = 'Reintentar impresión';
+            const errorMessage = (result && result.error) || 'No se pudo preparar el documento solicitado.';
+            if (/expir/i.test(errorMessage)) batchExpired = true;
+            showPrintError(errorMessage, updateSelection);
             return;
           }
           const skipped = Array.isArray(result.skipped) ? result.skipped.length : 0;

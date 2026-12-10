@@ -45,11 +45,29 @@
     return day.getTime();
   }
 
-  function buildRow(item, { showBed = false, showOpen = false, showSnooze = false, onChanged }) {
+  function buildRow(item, { showBed = false, showOpen = false, showSnooze = false, onChanged, onError }) {
     const label = (showBed && item.bed ? item.bed + ' · ' : '') + clock(item.at) + ' · ' + item.text;
     const copy = el('span', { className: 'hhr-reminder-copy', textContent: label });
     if (item.due) copy.append(' ', el('span', { className: 'hhr-reminder-due', textContent: 'Vencido' }));
     const actions = el('div', { className: 'hhr-reminder-row-actions' });
+    let pending = false;
+    const runAction = async (payload, fallbackMessage) => {
+      if (pending) return;
+      pending = true;
+      const buttons = [...actions.querySelectorAll('button')];
+      for (const btn of buttons) btn.disabled = true;
+      try {
+        const answer = await ask(payload);
+        if (!answer || answer.ok === false || answer.error) {
+          for (const btn of buttons) btn.disabled = false;
+          onError?.(answer?.error || fallbackMessage);
+          return;
+        }
+        onChanged();
+      } finally {
+        pending = false;
+      }
+    };
     if (showOpen && item.path && location.pathname !== item.path) {
       const go = el('button', { type: 'button', textContent: 'Abrir ficha' });
       go.addEventListener('click', () => location.assign(item.path));
@@ -57,11 +75,11 @@
     }
     if (showSnooze && item.due) {
       const snooze = el('button', { type: 'button', textContent: 'En 15 min' });
-      snooze.addEventListener('click', async () => { await ask({ action: 'later', id: item.id }); onChanged(); });
+      snooze.addEventListener('click', () => { void runAction({ action: 'later', id: item.id }, 'No se pudo posponer el recordatorio.'); });
       actions.append(snooze);
     }
     const done = el('button', { type: 'button', textContent: 'Quitar' });
-    done.addEventListener('click', async () => { await ask({ action: 'done', id: item.id }); onChanged(); });
+    done.addEventListener('click', () => { void runAction({ action: 'done', id: item.id }, 'No se pudo quitar el recordatorio.'); });
     actions.append(done);
     return el('li', {}, copy, actions);
   }
@@ -72,14 +90,18 @@
 
     // Outside a patient ficha (worklist or dashboard): consolidated 0-PHI shift reminders overview.
     if (!encId) {
+      const status = el('p', { className: 'hhr-reminder-status' });
+      status.setAttribute('role', 'status');
       const list = el('ul', { className: 'hhr-reminder-list' });
       const closeBtn = el('button', { type: 'button', textContent: 'Cerrar' });
       const note = 'Solo para ti, en este equipo. Para crear uno nuevo, ábrelo desde la ficha del paciente.';
       const dialog = el('dialog', { className: 'hhr-reminder-dialog' },
         el('h2', { textContent: 'Recordatorios del turno' }),
         el('p', { className: 'hhr-reminder-note', textContent: note }),
+        status,
         list,
         el('div', { className: 'hhr-reminder-actions' }, closeBtn));
+      let refreshSeq = 0;
       const drawError = retry => {
         const btn = el('button', { type: 'button', textContent: 'Reintentar' });
         btn.addEventListener('click', retry);
@@ -87,11 +109,17 @@
       };
       const drawAll = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
         if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Sin recordatorios pendientes en este turno.' });
-        return buildRow(item, { showBed: true, showOpen: true, showSnooze: true, onChanged: () => { void refreshAll(); void check(); } });
+        return buildRow(item, {
+          showBed: true, showOpen: true, showSnooze: true,
+          onChanged: () => { status.textContent = ''; void refreshAll(); void check(); },
+          onError: msg => { status.textContent = msg; },
+        });
       }));
       const refreshAll = async () => {
+        const seq = ++refreshSeq;
         list.replaceChildren(el('li', { className: 'hhr-reminder-empty', textContent: 'Cargando recordatorios…' }));
         const ans = await ask({ action: 'allReminders' });
+        if (seq !== refreshSeq || !dialog.isConnected) return;
         if (!Array.isArray(ans?.reminders)) { drawError(() => { void refreshAll(); }); return; }
         drawAll(ans.reminders);
       };
@@ -135,19 +163,29 @@
     const note = 'Solo para ti, en este equipo. Aparece dentro de Eloísa a su hora, con la cama y tu texto.';
     const dialog = el('dialog', { className: 'hhr-reminder-dialog' }, el('h2', { textContent: 'Recordatorio' + (bed ? ' · ' + bed : '') }),
       el('p', { className: 'hhr-reminder-note', textContent: note }), form);
+    let refreshSeq = 0;
     const drawPatient = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
       if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Ninguno.' });
-      return buildRow(item, { onChanged: () => { void refresh(); void check(); } });
+      return buildRow(item, {
+        onChanged: () => { void refresh(); void check(); },
+        onError: msg => { status.textContent = msg; },
+      });
     }));
     const drawOthers = items => {
       shiftBox.hidden = items.length === 0;
       shiftTitle.textContent = `Otros pendientes del turno (${items.length})`;
       shiftList.replaceChildren(...items.map(item =>
-        buildRow(item, { showBed: true, showOpen: true, onChanged: () => { void refresh(); void check(); } })));
+        buildRow(item, {
+          showBed: true, showOpen: true,
+          onChanged: () => { void refresh(); void check(); },
+          onError: msg => { status.textContent = msg; },
+        })));
     };
     const refresh = async () => {
+      const seq = ++refreshSeq;
       list.replaceChildren(el('li', { className: 'hhr-reminder-empty', textContent: 'Cargando recordatorios…' }));
       const allAns = await ask({ action: 'allReminders' });
+      if (seq !== refreshSeq || !dialog.isConnected) return;
       if (Array.isArray(allAns?.reminders)) {
         const current = allAns.reminders.filter(item => item.encId === encId);
         const others = allAns.reminders.filter(item => item.encId !== encId);
@@ -156,6 +194,7 @@
         return;
       }
       const singleAns = await ask({ action: 'reminders', encId });
+      if (seq !== refreshSeq || !dialog.isConnected) return;
       if (!Array.isArray(singleAns?.reminders)) {
         const retryBtn = el('button', { type: 'button', textContent: 'Reintentar' });
         retryBtn.addEventListener('click', () => { void refresh(); });
@@ -169,16 +208,20 @@
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (save.disabled) return;
       const at = when(chosen, hour.value);
       if (!text.value.trim() || !Number.isFinite(at)) { status.textContent = 'Escribe qué recordar y elige cuándo.'; return; }
       save.disabled = true;
-      const answer = await ask({ action: 'remind', encId, text: text.value, at, bed });
-      save.disabled = false;
-      if (!answer?.ok) { status.textContent = answer?.error || 'No se pudo guardar el recordatorio.'; return; }
-      status.textContent = 'Guardado para ' + clock(at) + '.';
-      text.value = '';
-      void refresh();
-      void check();
+      try {
+        const answer = await ask({ action: 'remind', encId, text: text.value, at, bed });
+        if (!answer?.ok) { status.textContent = answer?.error || 'No se pudo guardar el recordatorio.'; return; }
+        status.textContent = 'Guardado para ' + clock(at) + '.';
+        text.value = '';
+        void refresh();
+        void check();
+      } finally {
+        save.disabled = false;
+      }
     });
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog);
@@ -239,17 +282,43 @@
     shelf.replaceChildren(...due.slice(0, 3).map(item => {
       const card = el('article', { className: 'hhr-reminder-card' });
       card.setAttribute('role', 'status');
+      const cardStatus = el('p', { className: 'hhr-reminder-status', hidden: true });
+      let cardPending = false;
+      const actionsBox = el('div', { className: 'hhr-reminder-card-actions' });
       const act = (label, run) => {
         const button = el('button', { type: 'button', textContent: label });
         button.addEventListener('click', run);
         return button;
       };
-      const actions = [];
-      if (location.pathname !== item.path) actions.push(act('Abrir ficha', () => location.assign(item.path)));
-      actions.push(act('En 15 min', async () => { await ask({ action: 'later', id: item.id }); void check(); }));
-      actions.push(act('Listo', async () => { await ask({ action: 'done', id: item.id }); void check(); }));
-      card.append(el('strong', { textContent: 'Recordatorio' + (item.bed ? ' · ' + item.bed : '') }), el('p', { textContent: item.text }),
-        el('div', { className: 'hhr-reminder-card-actions' }, ...actions));
+      const runCardAction = async (payload, fallbackMessage) => {
+        if (cardPending) return;
+        cardPending = true;
+        const buttons = [...actionsBox.querySelectorAll('button')];
+        for (const btn of buttons) btn.disabled = true;
+        try {
+          const res = await ask(payload);
+          if (!res || res.ok === false || res.error) {
+            for (const btn of buttons) btn.disabled = false;
+            cardStatus.textContent = res?.error || fallbackMessage;
+            cardStatus.hidden = false;
+            return;
+          }
+          void check();
+        } finally {
+          cardPending = false;
+        }
+      };
+      if (location.pathname !== item.path) actionsBox.append(act('Abrir ficha', () => location.assign(item.path)));
+      actionsBox.append(
+        act('En 15 min', () => { void runCardAction({ action: 'later', id: item.id }, 'No se pudo posponer el recordatorio.'); }),
+        act('Listo', () => { void runCardAction({ action: 'done', id: item.id }, 'No se pudo completar el recordatorio.'); }),
+      );
+      card.append(
+        el('strong', { textContent: 'Recordatorio' + (item.bed ? ' · ' + item.bed : '') }),
+        el('p', { textContent: item.text }),
+        cardStatus,
+        actionsBox,
+      );
       return card;
     }));
     scheduleAt(DUE_RECHECK_MS);

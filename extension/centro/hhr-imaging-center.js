@@ -286,7 +286,7 @@
         renderOverlays();
       });
 
-      printButton.addEventListener('click', async () => {
+      const runPrint = async () => {
         if (printing || !patient.printablePatient()) return;
         printing = true;
         printButton.disabled = true;
@@ -312,11 +312,12 @@
           setFeedback(result?.error || 'No se pudo generar el formulario.', true);
           globalThis.HhrReadRecovery?.attach({ root, host: feedback, response: result,
             isCurrent: () => printButton.isConnected && root.dataset.selectedEncounterId === String(encId),
-            retry: loadPatient, sendMessage, runtimeMessages });
+            retry: runPrint, sendMessage, runtimeMessages });
           return;
         }
         setFeedback('Se abrió el PDF con el diálogo de impresión. Puedes seguir marcando e imprimir de nuevo.');
-      });
+      };
+      printButton.addEventListener('click', () => { void runPrint(); });
 
       renderDocument();
       const loadPatient = async () => {

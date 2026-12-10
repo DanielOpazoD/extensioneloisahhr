@@ -40,8 +40,13 @@
     }
     .hhr-reminder-status { min-block-size:1.2em; margin:8px 0 0; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-meta, .75rem); }
     .hhr-reminder-actions { display:flex; justify-content:flex-end; gap:8px; margin-block-start:10px; }
-    .hhr-reminder-actions .hhr-reminder-save {
-      background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:#fff;
+    .hhr-reminder-actions button.hhr-reminder-save {
+      background:var(--hhr-ficha-action, #285f59); border-color:var(--hhr-ficha-action, #285f59); color:var(--hhr-ficha-surface, #fff);
+      &:hover:not(:disabled) {
+        background:var(--hhr-ficha-action-fill-hover, #1f4d48); border-color:var(--hhr-ficha-action-fill-hover, #1f4d48);
+        color:var(--hhr-ficha-surface, #fff);
+      }
+      &:disabled { opacity:.55; cursor:default; }
     }
     .hhr-reminder-list { margin:0; padding:0; list-style:none; }
     .hhr-reminder-shift { margin-block-start:10px; padding-block-start:4px; border-block-start:1px solid var(--hhr-ficha-line-soft, #e1e9e6); }
