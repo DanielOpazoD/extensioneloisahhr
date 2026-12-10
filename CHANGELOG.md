@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.439
+
+- **Navegación de ronda preservando la pestaña activa y acceso en 1 clic al esquema personalizado de «Planificación libre»** (`ficha/hhr-ficha-patient-switcher.js`, `ficha/hhr-ficha-free-plan.js`, `DEC-145`):
+  - **Pestaña conservada entre camas (`< >`, `Alt+Shift+←/→` y selector de paciente)**: guarda temporalmente en `sessionStorage` (0 PHI, 15 s) la pestaña activa de la ficha (*Plan de tratamiento*, *Antecedentes*, *Historial*, *Alta*) al avanzar o retroceder de paciente y la reabre automáticamente en el episodio siguiente; se cancela de inmediato si el profesional pulsa manualmente otra pestaña.
+  - **Botón directo para tu esquema personalizado en «Planificación libre»**: si guardaste un esquema propio distinto a *Ronda enfermería (10 d)*, aparece como botón en 1 clic junto al preset principal sin necesidad de abrir el panel «Personalizar».
+  - **Comprobaciones**: nueva suite `roundTabPreserveAndCustomPreset.test.js` (`DEC-145`), `fichaPatientSwitcher.test.js`, `fichaFreePlan.test.js`, `worklistMui9PatientAndRondaOneClick.test.js` y todos los checks estáticos y de paquete.
+
 ## 0.48.438
 
 - **Diagnóstico claro de caídas de Eloísa (`5xx`/timeout vs sin red local vs sesión vencida) y resguardo de borradores ante fallo de guardado** (`fichamedico/inject-fichamedico.js`, `fichamedico/fichamedico-read-resilience.js`, `salud/hhr-connection-action-model.js`, `salud/hhr-connection-repair-controls.js`, `salud/hhr-connection-presentation.js`, `ficha/hhr-ficha-drafts.js`, `DEC-144`):

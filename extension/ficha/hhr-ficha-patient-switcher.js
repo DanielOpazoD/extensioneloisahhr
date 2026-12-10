@@ -23,7 +23,36 @@
   const searchable = patient => [patient.name, patient.room, patient.bed].map(part => String(part || '')).join(' ');
   const isEditable = node => Boolean(node && typeof node.closest === 'function' && node.closest(EDITABLE));
   const SPA_NAV_TIMEOUT_MS = 120;
+  const TAB_KEY = 'hhr-ficha-round-tab-v1';
+  const TAB_TTL_MS = 15_000;
   let navSeq = 0;
+
+  const mainChartTabs = () => [...document.querySelectorAll('[role="tablist"] [role="tab"]')]
+    .filter(tab => !tab.closest('dialog,[role="dialog"],.MuiDialog-paper,[hidden],[aria-hidden="true"]'));
+  const readActiveChartTab = () => {
+    const active = mainChartTabs().find(tab => tab.getAttribute('aria-selected') === 'true');
+    const name = plain(active?.textContent || '');
+    return name && name !== 'resumen' ? name : '';
+  };
+  const clearRememberedTab = () => { try { sessionStorage.removeItem(TAB_KEY); } catch { /* ignore */ } };
+  const rememberActiveChartTab = fromEnc => {
+    const tab = readActiveChartTab();
+    if (!tab) { clearRememberedTab(); return; }
+    try { sessionStorage.setItem(TAB_KEY, JSON.stringify({ tab, fromEnc: String(fromEnc || ''), at: Date.now() })); }
+    catch { /* ignore */ }
+  };
+  const peekRememberedTab = encId => {
+    try {
+      const raw = sessionStorage.getItem(TAB_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.tab !== 'string' || !parsed.tab || Date.now() - Number(parsed.at || 0) > TAB_TTL_MS) {
+        clearRememberedTab();
+        return null;
+      }
+      return String(parsed.fromEnc || '') === String(encId || '') ? null : parsed;
+    } catch { clearRememberedTab(); return null; }
+  };
 
   /** Requests SPA navigation via MAIN-world Next.js router so warm-up cache survives, with safe fallback (DEC-096). */
   function spaNavigate(href, {
@@ -78,7 +107,39 @@
     let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null, pendingPill = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
     let lastWarmedEnc = '', lastWarmedAt = 0, pendingObserver = null, pendingStopHub = null;
-    let bypassUnload = false, bypassTimer = 0;
+    let bypassUnload = false, bypassTimer = 0, tabRestoreTimer = 0, tabManualStop = null;
+    const cancelTabRestore = () => {
+      if (tabRestoreTimer) { clearTimeout(tabRestoreTimer); tabRestoreTimer = 0; }
+      if (tabManualStop) { tabManualStop(); tabManualStop = null; }
+    };
+    const restoreRememberedTab = encounterId => {
+      cancelTabRestore();
+      const pending = peekRememberedTab(encounterId);
+      if (!pending) return;
+      const onUserTab = event => {
+        if (event.isTrusted && event.target?.closest?.('[role="tab"]')) {
+          clearRememberedTab();
+          cancelTabRestore();
+        }
+      };
+      document.addEventListener('click', onUserTab, true);
+      tabManualStop = () => document.removeEventListener('click', onUserTab, true);
+      let attempts = 0;
+      const trySelect = () => {
+        tabRestoreTimer = 0;
+        if (current !== String(encounterId || '')) { cancelTabRestore(); return; }
+        const target = mainChartTabs().find(tab => plain(tab.textContent) === pending.tab);
+        if (target) {
+          clearRememberedTab();
+          cancelTabRestore();
+          if (target.getAttribute('aria-selected') !== 'true') target.click();
+          return;
+        }
+        if (++attempts >= 25) { clearRememberedTab(); cancelTabRestore(); return; }
+        tabRestoreTimer = setTimeout(trySelect, 100);
+      };
+      trySelect();
+    };
 
     const findPendingBar = () => {
       const marked = document.querySelector('[data-hhr-pending-changes="bar"]');
@@ -144,6 +205,7 @@
         bypassUnload = true;
         clearTimeout(bypassTimer);
         bypassTimer = setTimeout(() => { bypassUnload = false; bypassTimer = 0; }, 500);
+        rememberActiveChartTab(current);
         navigate(href);
       });
       actions.append(leave, review);
@@ -163,6 +225,7 @@
         openPendingGuard(href, targetLabel, trigger);
         return false;
       }
+      rememberActiveChartTab(current);
       navigate(href);
       return true;
     };
@@ -482,6 +545,7 @@
       clearTimeout(bypassTimer);
       bypassTimer = 0;
       bypassUnload = false;
+      cancelTabRestore();
       unwatchPending();
       closeGuard(false);
       if (pendingPill) { pendingPill.remove(); pendingPill = null; }
@@ -521,6 +585,7 @@
       } else if (name) {
         mountNav();
       }
+      if (active && current) restoreRememberedTab(current);
     }
     return Object.freeze({ refresh, clear: () => { close(false); release(); }, hrefFor });
   }
