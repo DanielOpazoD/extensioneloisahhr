@@ -84,8 +84,10 @@
     EXTENSION_DIAGNOSTIC_REQUEST: 'RAYEN_EXTENSION_DIAGNOSTIC_REQUEST',
     REPORT_DEGRADATION: 'RAYEN_REPORT_DEGRADATION',
     ELOISA_DRIFT_REPORT: 'RAYEN_ELOISA_DRIFT_REPORT',
+    CARE_USAGE_AUDIT_REQUEST: 'RAYEN_CARE_USAGE_AUDIT_REQUEST',
   });
   const fieldRules = Object.freeze({
+    [types.CARE_USAGE_AUDIT_REQUEST]: { maxDischarged: 'number?' },
     [types.CLINICAL_CHECKLIST]: { encId: 'id', request: 'object', actor: 'string?', document: 'string?', hhrTabId: 'number?' },
     [types.LOAD_CENTER_BUNDLE]: { bundle: 'string?', skipPrereqs: 'boolean?' },
     [types.REPORT_DEGRADATION]: { code: 'string' },

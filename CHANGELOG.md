@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.441
+
+- **Exportación Excel 0-PHI de frecuencia real de cuidados de Plan de tratamiento** (`clinico/care-usage-audit-runtime.js`, `documentos/offscreen-document-worker.js`, `documentos/offscreen-document-client.js`, `contratos/message-contract.js`, `salud/worker-routes.js`, `background.js`, `centro/hhr-center-settings.js`, `contracts/extension-contracts.d.ts`, `DEC-147`):
+  - **Auditoría 0-PHI de activos + egresados en un clic**: agrega en **Centro HHR → Ajustes → Ficha clínica** el botón **«Exportar Excel (0-PHI)»** que lee en modo solo lectura el catálogo de cuidados (`GET /api/carePlan/careOfHealthcarePractitioner/getAll`), los episodios hospitalizados actuales (`filterType=3` + listas de enfermería) y los egresados históricos más recientes (`filterType=2`, tope de 400), consultando `GET /api/carePlanAssignedCare/{id}?page=0&limit=1&showAll=true` con concurrencia acotada y tolerancia a fallos parciales.
+  - **Libro Excel de 4 hojas sin datos personales**: extiende el worker offscreen con SheetJS (`op: 'write-workbook'` / `buildWorkbook`) para generar un `.xlsx` descargable con **`Ranking cuidados`**, **`Duplicados catálogo`** (comparando los IDs repetidos del catálogo de 217 cuidados), **`Usos de Otro (999)`** (redactando RUN y secuencias numéricas de ≥ 6 dígitos en `otherText`) y **`Resumen`**, sin incluir nombres, RUN, camas ni `encounterId`.
+  - **Comprobaciones**: nueva suite `careUsageAuditRuntime.test.js` (`DEC-147`) con validación real del `.xlsx` generado (incluyendo aserción estricta 0-PHI), pruebas ampliadas en `offscreenDocumentPipelineExtension.test.ts`, `messageContractExtension.test.ts`, `workerRoutesTableExtension.test.ts` y `centerSettingsAndHomeUi.test.js`, y batería completa de verificación.
+
 ## 0.48.440
 
 - **Corrección del botón 1 clic «Ronda enfermería» al crear el cuidado «Otro» en Eloísa real** (`ficha/hhr-ficha-care-plan.js`, `DEC-146`):

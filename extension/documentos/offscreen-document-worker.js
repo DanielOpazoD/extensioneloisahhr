@@ -40,8 +40,35 @@
     const imagingPrint = deps.imagingPrint || root.HhrImagingPrint;
     const dayAnnex = deps.dayAnnex || root.HhrAuditDayAnnex;
 
+    const writeWorkbook = sheets => {
+      if (!xlsx || !xlsx.utils || typeof xlsx.write !== 'function') {
+        return { error: 'El generador de planillas Excel no está disponible.' };
+      }
+      if (!Array.isArray(sheets) || !sheets.length) {
+        return { error: 'No hay hojas válidas para generar el archivo Excel.' };
+      }
+      const wb = xlsx.utils.book_new();
+      sheets.forEach((spec, index) => {
+        const rawName = String(spec && spec.name || `Hoja ${index + 1}`)
+          .replace(/[\\/*?:[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || `Hoja ${index + 1}`;
+        const rows = Array.isArray(spec && spec.rows) ? spec.rows : [];
+        const ws = xlsx.utils.aoa_to_sheet(rows);
+        if (Array.isArray(spec && spec.cols)) {
+          ws['!cols'] = spec.cols.map(wch => ({ wch: Number(wch) || 14 }));
+        }
+        if (spec && spec.autofilter && rows.length > 0 && Array.isArray(rows[0]) && rows[0].length > 0) {
+          const lastCol = xlsx.utils.encode_col(rows[0].length - 1);
+          ws['!autofilter'] = { ref: `A1:${lastCol}${rows.length}` };
+        }
+        xlsx.utils.book_append_sheet(wb, ws, rawName);
+      });
+      const bytes = new Uint8Array(xlsx.write(wb, { type: 'array', bookType: 'xlsx' }));
+      return { base64: bytesToBase64(bytes) };
+    };
+
     const spreadsheet = async payload => {
       try {
+        if (payload && payload.op === 'write-workbook') return writeWorkbook(payload.sheets);
         if (!xlsx || !reportParser || typeof reportParser.parseWorkbook !== 'function') {
           return { error: 'El lector de planillas XLS no está disponible.' };
         }

@@ -54,6 +54,10 @@
         (message, sender) => ctx.handleEloisaDriftReport(message, sender),
         'No se pudo registrar el reporte estructural de Eloísa.'
       ),
+      [M.CARE_USAGE_AUDIT_REQUEST]: runtimeRoute(
+        (message, sender) => ctx.careUsageAuditRuntime.handleRequest(message, sender),
+        'No se pudo generar la estadística de cuidados.'
+      ),
       [M.CONNECTION_REPAIR_REQUEST]: runtimeRoute(
         hb.pushAfter(() => ctx.connectionRepairRuntime.repair(), 'connection-repair', result => result?.report),
         'No se pudo preparar una conexión limpia con Eloísa.'

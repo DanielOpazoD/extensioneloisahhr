@@ -67,6 +67,11 @@
             <div class="hhr-setting-row"><label for="hhr-setting-plan-hours">Horas por página en Plan de tratamiento</label>
               <select id="hhr-setting-plan-hours" class="hhr-center-select" disabled></select></div>
             <small class="hhr-setting-status" role="status" data-plan-hours-status></small>
+            <div class="hhr-setting-row">
+              <label for="hhr-setting-care-usage-export">Estadística de cuidados (actuales + egresados)</label>
+              <button type="button" id="hhr-setting-care-usage-export" class="hhr-center-action" data-care-usage-export>Exportar Excel (0-PHI)</button>
+            </div>
+            <small class="hhr-setting-status" role="status" data-care-usage-status></small>
           </section>
           <section class="hhr-settings-card" aria-labelledby="hhr-set-card-modules">
             <h3 class="hhr-settings-card-title" id="hhr-set-card-modules">Módulos clínicos</h3>
@@ -192,6 +197,57 @@
         finally { planHours.disabled = false; }
       });
     } else planHours.closest('.hhr-setting-row').hidden = true;
+    // Read-only, 0-PHI care usage audit across active hospitalized + historical discharged patients (DEC-147).
+    const careAuditBtn = main.querySelector('[data-care-usage-export]');
+    const careAuditStatus = main.querySelector('[data-care-usage-status]');
+    const careAuditType = globalThis.HhrRayenMessageContract?.types?.CARE_USAGE_AUDIT_REQUEST;
+    if (careAuditBtn && careAuditType) {
+      careAuditBtn.addEventListener('click', async () => {
+        if (careAuditBtn.disabled) return;
+        careAuditBtn.disabled = true;
+        careAuditBtn.textContent = 'Analizando…';
+        careAuditStatus.textContent = 'Consultando hospitalizados actuales y egresados (solo conteos 0-PHI)…';
+        try {
+          const response = await chrome.runtime.sendMessage({ type: careAuditType });
+          if (!careAuditStatus.isConnected) return;
+          if (!response || response.error || !response.base64) {
+            careAuditStatus.textContent = response?.error || 'No se pudo generar la estadística de cuidados.';
+            return;
+          }
+          const raw = atob(response.base64);
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+          const blob = new Blob([bytes], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          });
+          const url = URL.createObjectURL(blob);
+          const anchor = Object.assign(document.createElement('a'), {
+            href: url,
+            download: response.filename || 'estadistica-cuidados-hhr.xlsx',
+          });
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          const s = response.summary || {};
+          const errs = s.readErrors ? ` · ${s.readErrors} con error` : '';
+          careAuditStatus.textContent =
+            `Excel descargado: ${s.totalAnalyzed || 0} episodios (${s.activeAnalyzed || 0} actuales, ` +
+            `${s.dischargedAnalyzed || 0} egresados) · ${s.usedCount || 0}/${s.catalogCount || 0} cuidados usados${errs}.`;
+        } catch {
+          if (careAuditStatus.isConnected) {
+            careAuditStatus.textContent = 'No se pudo conectar con la extensión. Recarga Eloísa e intenta de nuevo.';
+          }
+        } finally {
+          if (careAuditBtn.isConnected) {
+            careAuditBtn.disabled = false;
+            careAuditBtn.textContent = 'Exportar Excel (0-PHI)';
+          }
+        }
+      });
+    } else if (careAuditBtn) {
+      careAuditBtn.closest('.hhr-setting-row').hidden = true;
+    }
     const checklist = main.querySelector('[data-checklist-enabled]');
     const checklistStatus = main.querySelector('[data-checklist-status]');
     const checklistKey = 'hhr-clinical-checklists-enabled';

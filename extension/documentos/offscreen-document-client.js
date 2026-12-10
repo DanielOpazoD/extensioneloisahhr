@@ -46,6 +46,11 @@
       return Array.isArray(result.rows) ? result.rows : [];
     };
 
+    const buildWorkbook = async sheets => {
+      const result = await dispatch('spreadsheet', { op: 'write-workbook', sheets });
+      return String(result.base64 || '');
+    };
+
     const pdfPrint = Object.freeze({
       preparePdfForBrowserPrint: (buffer, title) =>
         dispatchPdfBuffer({ op: 'pdf-autoprint', base64: bufferToBase64(toArrayBuffer(buffer)), title }),
@@ -133,6 +138,7 @@
 
     return Object.freeze({
       parseWorkbook,
+      buildWorkbook,
       pdfPrint,
       epicrisisPdf,
       prescriptionPdf,
