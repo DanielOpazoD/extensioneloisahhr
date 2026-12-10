@@ -84,11 +84,11 @@
           flex:none; margin:0; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
           font-size:1rem; color:var(--hhr-ficha-ink-soft);
         }
-        > svg:is([data-testid="PersonAddRoundedIcon"], [data-testid="LogoutRoundedIcon"]) {
+        > svg:is([data-testid="PersonAddRoundedIcon"], [data-testid="LogoutRoundedIcon"], [data-hhr-icon-kind="person-add"], [data-hhr-icon-kind="logout"]) {
           background:currentColor; mask:var(--hhr-account-icon) center / contain no-repeat;
           > * { visibility:hidden; }
-          &[data-testid="PersonAddRoundedIcon"] { --hhr-account-icon:var(--hhr-icon-user-add); }
-          &[data-testid="LogoutRoundedIcon"] { --hhr-account-icon:var(--hhr-icon-logout); }
+          &:is([data-testid="PersonAddRoundedIcon"], [data-hhr-icon-kind="person-add"]) { --hhr-account-icon:var(--hhr-icon-user-add); }
+          &:is([data-testid="LogoutRoundedIcon"], [data-hhr-icon-kind="logout"]) { --hhr-account-icon:var(--hhr-icon-logout); }
           @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
         }
         &:hover, &.Mui-focused {

@@ -184,7 +184,7 @@
       logoutConfirm.hidden = false;
       logoutBtn?.setAttribute('aria-expanded', 'true');
       host.classList.remove('is-idle');
-      if (focusAction) (logoutProceed || logoutCancel)?.focus();
+      if (focusAction) (logoutCancel || logoutProceed)?.focus();
     };
     const anyPopupOpen = () => Boolean(
       (menu && !menu.hidden) || (accountMenu && !accountMenu.hidden) || (logoutConfirm && !logoutConfirm.hidden)

@@ -176,12 +176,15 @@
     :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
       border-color:var(--hhr-ficha-action);
     }
-    :is(.MuiInputBase-root,.MuiPickersInputBase-root).Mui-focused :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
+    :is(.MuiInputBase-root,.MuiPickersInputBase-root):is(.Mui-focused,:focus-within)
+      :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
       border:2px solid var(--hhr-ficha-focus);
     }
-    :is(.MuiInputBase-input,.MuiSelect-select) {
+    :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer) {
       box-sizing:border-box; min-height:0; padding:4px 28px 4px 8px; line-height:1.3;
     }
+    .MuiPickersInputBase-sectionsContainer { display:flex; align-items:center; padding-inline-end:4px; font-variant-numeric:tabular-nums; }
+    .MuiPickersInputBase-sectionAfter { white-space:pre; }
     .MuiSelect-icon { inline-size:18px; block-size:18px; inset-inline-end:5px; color:var(--hhr-ficha-ink-soft); }
     .MuiButton-root {
       min-block-size:var(--hhr-ficha-button,26px); padding:2px 10px;
