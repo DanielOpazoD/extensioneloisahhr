@@ -26,7 +26,8 @@
       const table = tables[source];
       if (!table) continue;
       for (const col of table.columns) headers.set(col.id, col);
-      headers.set('activity', { id: 'activity', label: handoff ? 'Entrega de turno' : 'Actividad', style: { width: '10%' } });
+      headers.set('activity', { id: 'activity', label: handoff ? 'Entrega de turno' : 'Actividad',
+        style: handoff ? { width: '10%' } : { width: '1%', whiteSpace: 'nowrap' } });
       for (const [position, row] of table.children.entries()) {
         const cells = new Map();
         const native = row.props.children;

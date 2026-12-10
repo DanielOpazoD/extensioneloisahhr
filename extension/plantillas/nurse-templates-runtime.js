@@ -15,14 +15,15 @@
 (root => {
   'use strict';
   const STORE = 'hhr-nurse-templates-v1';
+  const SHARED_FREE_PLAN_STORE = 'hhr-free-plan-shared-v1';
   const SYNC_WAIT_MS = 8000;
   // A message written for the nurse: the route passes it on as is; anything else becomes a general one.
   const userError = message => Object.assign(new Error(message), { user: true });
 
   const OVERRIDE_DAYS = 60;
 
-  function create({ chrome, resolveSession, client, model = root.HhrNurseTemplatesModel, crypto = root.crypto, clinical = null,
-    authorize = () => false, now = () => new Date(), loginPage = 'plantillas-login.html' } = {}) {
+  function create({ chrome, resolveSession, client, model = root.HhrNurseTemplatesModel, freePlanModel = root.HhrFreePlanPresetsModel,
+    crypto = root.crypto, clinical = null, authorize = () => false, now = () => new Date(), loginPage = 'plantillas-login.html' } = {}) {
     const fieldsOf = root.HhrNurseTemplatesClinical;
     let chain = Promise.resolve();
     const tokens = new Map();
@@ -136,7 +137,122 @@
         entry.items = local;
         entry.pending = sameAccount ? entry.pending : local.map(item => ({ type: 'put', key: item.id, seq: model.newId(crypto), item }));
       });
-      return sync(person);
+      const result = await sync(person);
+      void syncSharedFreePlan(person).catch(() => {});
+      return result;
+    }
+
+    const presetModel = () => freePlanModel || root.HhrFreePlanPresetsModel;
+    const readSharedStore = async () => {
+      const raw = (await chrome.storage.local.get(SHARED_FREE_PLAN_STORE))[SHARED_FREE_PLAN_STORE];
+      return {
+        items: Array.isArray(raw?.items) ? raw.items : [],
+        pending: Array.isArray(raw?.pending) ? raw.pending : [],
+        syncedAt: raw?.syncedAt || null,
+      };
+    };
+    const updateShared = change => locked(async () => {
+      const state = await readSharedStore();
+      const result = await change(state);
+      await chrome.storage.local.set({ [SHARED_FREE_PLAN_STORE]: state });
+      return result;
+    });
+    const sharedView = (state, entry, extra = {}) => ({
+      linked: Boolean(entry?.account), expired: Boolean(entry?.account?.expired), name: entry?.account?.name || '',
+      items: presetModel() ? presetModel().sortPresets(state.items) : [...state.items],
+      pending: state.pending.length, syncedAt: state.syncedAt || null, ...extra,
+    });
+    const optionalPersonOf = async sender => {
+      try { return await personOf(sender); } catch { return null; }
+    };
+
+    async function syncSharedFreePlan(person) {
+      const entry = person ? await entryOf(person) : null;
+      const state = await readSharedStore();
+      const account = entry?.account;
+      if (!person || !account || account.expired || typeof client?.listSharedPresets !== 'function') return sharedView(state, entry);
+      try {
+        const token = await idToken(person, account);
+        const done = [];
+        for (const op of state.pending) {
+          if (op.type === 'put') await client.putSharedPreset(token, op.item);
+          else await client.removeSharedPreset(token, op.id);
+          done.push(op);
+        }
+        const remote = await client.listSharedPresets(token);
+        const next = await updateShared(current => {
+          current.pending = current.pending.filter(op => !done.some(sent => sent.seq === op.seq));
+          const waiting = new Map(current.pending.map(op => [op.type === 'put' ? op.item.id : op.id, op]));
+          const items = new Map(remote.map(item => [item.id, item]));
+          for (const [id, op] of waiting) { if (op.type === 'put') items.set(id, op.item); else items.delete(id); }
+          current.items = [...items.values()];
+          current.syncedAt = now().toISOString();
+          return current;
+        });
+        return sharedView(next, await entryOf(person));
+      } catch (error) {
+        if (error?.auth) {
+          tokens.delete(person);
+          const nextEntry = await update(person, current => {
+            if (current.account?.uid === account.uid) current.account.expired = true;
+            return current;
+          });
+          return sharedView(await readSharedStore(), nextEntry, {
+            error: 'Tu sesión HHR venció en este equipo. Vuelve a conectar para compartir esquemas.',
+          });
+        }
+        if (error?.denied) {
+          return sharedView(await readSharedStore(), entry, {
+            error: 'HHR no permitió sincronizar esquemas compartidos ahora; quedan guardados en este equipo.',
+          });
+        }
+        return sharedView(await readSharedStore(), entry, {
+          error: 'Sin conexión con HHR: los esquemas se guardan en este equipo y se sincronizan después.',
+        });
+      }
+    }
+    const syncSharedWithin = person => Promise.race([
+      syncSharedFreePlan(person),
+      new Promise(resolve => setTimeout(async () => {
+        resolve(sharedView(await readSharedStore(), person ? await entryOf(person) : null, { slow: true }));
+      }, SYNC_WAIT_MS)),
+    ]);
+
+    async function saveSharedFreePlan(sender, input) {
+      const pm = presetModel();
+      if (!pm) throw userError('El módulo de esquemas compartidos no está disponible.');
+      const person = await optionalPersonOf(sender);
+      const entry = person ? await entryOf(person) : null;
+      const existing = (await readSharedStore()).items.find(item => item.id === input?.id);
+      const item = pm.normalize({
+        ...input,
+        id: input?.id || pm.newId(crypto),
+        authorName: input?.authorName || entry?.account?.name || existing?.authorName || '',
+        authorUid: input?.authorUid || entry?.account?.uid || existing?.authorUid || '',
+        createdAt: existing?.createdAt,
+        updatedAt: now().toISOString(),
+      }, { now });
+      if (!item) throw userError('El esquema necesita días (1–30) y al menos un horario válido (HH:MM).');
+      await updateShared(current => {
+        if (!existing && current.items.length >= pm.LIMITS.count) {
+          throw userError('Llegaste al máximo de ' + pm.LIMITS.count + ' esquemas compartidos.');
+        }
+        current.items = current.items.filter(other => other.id !== item.id).concat(item);
+        current.pending = current.pending.filter(op => op.key !== item.id).concat({ type: 'put', key: item.id, seq: pm.newId(crypto), item });
+      });
+      return { ...(await syncSharedWithin(person)), saved: item.id };
+    }
+
+    async function removeSharedFreePlan(sender, id) {
+      const pm = presetModel();
+      const person = await optionalPersonOf(sender);
+      await updateShared(current => {
+        current.items = current.items.filter(item => item.id !== id);
+        current.pending = current.pending.filter(op => op.key !== id).concat({
+          type: 'delete', key: id, seq: pm ? pm.newId(crypto) : String(Date.now()), id,
+        });
+      });
+      return syncSharedWithin(person);
     }
 
     async function signOut(person) {
@@ -193,6 +309,9 @@
     };
 
     async function handle(message, sender) {
+      if (message.action === 'freePlanList') return syncSharedWithin(await optionalPersonOf(sender));
+      if (message.action === 'freePlanSave') return saveSharedFreePlan(sender, message.item);
+      if (message.action === 'freePlanRemove') return removeSharedFreePlan(sender, String(message.id || ''));
       const person = await personOf(sender);
       switch (message.action) {
         case 'status': return view(await entryOf(person));
@@ -228,5 +347,5 @@
       error => ({ ok: false, error: error?.user ? error.message : 'No se pudieron leer tus plantillas. Inténtalo de nuevo.' }));
   };
 
-  root.HhrNurseTemplatesRuntime = Object.freeze({ create, forWorker, STORE });
+  root.HhrNurseTemplatesRuntime = Object.freeze({ create, forWorker, STORE, SHARED_FREE_PLAN_STORE });
 })(typeof self !== 'undefined' ? self : globalThis);

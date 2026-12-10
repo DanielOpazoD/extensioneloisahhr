@@ -54,6 +54,7 @@
         > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       }
       button[data-hhr-ronda-ui] { inline-size:auto; padding:0 10px 0 7px; }
+      button[data-hhr-plan-tucked="unique"] { display:none; }
     }
     button.hhr-ronda-btn {
       display:inline-flex; align-items:center; justify-content:center; gap:5px; box-sizing:border-box;
@@ -516,16 +517,23 @@
       }
       .MuiListItemIcon-root { min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
+      &[data-hhr-plan-menu-tucked="free"] { display:none; }
     }
   }
+  html[data-hhr-ficha-theme="compact"][data-hhr-plan-menu-silent] .MuiMenu-root { opacity:0; pointer-events:none; }
 
-  /* Quick-fill toolbar inside «Planificación libre» (DEC-134): pinned below the dialog title,
-     outside Eloísa's form, using the view's tokens for colour, scale, height and motion. */
+  /* Quick-fill shared presets toolbar inside «Planificación libre» (DEC-134, DEC-149): pinned below the
+     dialog title, outside Eloísa's form, using the view's tokens for colour, scale, height and motion. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-free-plan-ui].hhr-free-plan-bar {
     display:flex; flex-direction:column; gap:8px; padding:10px var(--hhr-ficha-inset);
     border-block-end:1px solid var(--hhr-ficha-line-soft); background:var(--hhr-ficha-band);
     color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
-    .hhr-free-plan-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .hhr-free-plan-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+    .hhr-free-plan-presets { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; }
+    .hhr-free-plan-empty {
+      color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+      &[hidden] { display:none; }
+    }
     .hhr-free-plan-label {
       color:var(--hhr-ficha-ink-soft);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
@@ -548,14 +556,27 @@
       &:hover:not(:disabled) { border-color:var(--hhr-ficha-button-line-hover); background:var(--hhr-ficha-action-hover); }
       &[aria-expanded="true"] { border-color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover); }
     }
+    .hhr-free-plan-link {
+      border:0; padding:2px 6px; border-radius:var(--hhr-ficha-radius-small);
+      background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans);
+      &:hover:not(:disabled) { background:var(--hhr-ficha-action-hover); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+      &:disabled { cursor:default; opacity:.55; }
+      &[hidden] { display:none; }
+    }
+    .hhr-free-plan-link-danger {
+      color:var(--hhr-ficha-alarm);
+      &:hover:not(:disabled) { background:color-mix(in srgb, var(--hhr-ficha-alarm) 10%, transparent); }
+    }
     .hhr-free-plan-panel {
       display:flex; flex-direction:column; gap:8px; padding-block-start:8px;
       border-block-start:1px solid var(--hhr-ficha-line-soft);
       &[hidden] { display:none; }
     }
-    .hhr-free-plan-grid { display:grid; grid-template-columns:5.5rem minmax(0, 1fr); gap:8px; }
+    .hhr-free-plan-grid { display:grid; grid-template-columns:minmax(0, 1fr) 5.5rem; gap:8px; }
     .hhr-free-plan-field { display:flex; flex-direction:column; gap:3px; min-inline-size:0; }
-    .hhr-free-plan-field-obs { grid-column:1 / -1; }
+    .hhr-free-plan-field-times, .hhr-free-plan-field-obs { grid-column:1 / -1; }
     .hhr-free-plan-field-label {
       color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans);
     }
@@ -568,10 +589,49 @@
       &:disabled { opacity:.6; }
     }
     .hhr-free-plan-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+    .hhr-free-plan-actions { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; }
     .hhr-free-plan-check {
       display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--hhr-ficha-ink-soft);
       font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
       input { margin:0; accent-color:var(--hhr-ficha-action); }
+    }
+    .hhr-free-plan-saved-list {
+      margin:0; padding:6px 0 0; list-style:none; display:flex; flex-direction:column; gap:4px;
+      border-block-start:1px solid var(--hhr-ficha-line-soft);
+      &[hidden] { display:none; }
+    }
+    .hhr-free-plan-saved-item {
+      display:grid; grid-template-columns:minmax(0, 1fr) auto auto; align-items:center; gap:8px;
+      padding:3px 8px; border:1px solid var(--hhr-ficha-line-soft); border-radius:var(--hhr-ficha-radius-small);
+      background:var(--hhr-ficha-surface);
+    }
+    .hhr-free-plan-saved-name {
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--hhr-ficha-ink);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+    }
+    .hhr-free-plan-saved-meta {
+      color:var(--hhr-ficha-muted); font-variant-numeric:tabular-nums;
+      font:400 var(--hhr-ficha-text-tag)/1.3 var(--hhr-ficha-sans);
+    }
+    .hhr-free-plan-saved-tools { display:inline-flex; align-items:center; gap:2px; }
+    .hhr-free-plan-sync {
+      display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--hhr-ficha-muted);
+      font:400 var(--hhr-ficha-text-tag)/1.3 var(--hhr-ficha-sans);
+      &[data-state="synced"] .hhr-free-plan-sync-dot { background:var(--hhr-ficha-accent); }
+      &[data-state="pending"] .hhr-free-plan-sync-dot { background:var(--hhr-ficha-flag); }
+      &[data-state="expired"] .hhr-free-plan-sync-dot { background:var(--hhr-ficha-alarm); }
+    }
+    .hhr-free-plan-sync-dot {
+      inline-size:7px; block-size:7px; border-radius:var(--hhr-ficha-radius-pill);
+      background:var(--hhr-ficha-muted); flex:none;
+    }
+    .hhr-free-plan-login {
+      padding-block-start:6px; border-block-start:1px solid var(--hhr-ficha-line-soft);
+      &[hidden] { display:none; }
+    }
+    .hhr-free-plan-login-frame {
+      display:block; inline-size:100%; block-size:210px; border:1px solid var(--hhr-ficha-line);
+      border-radius:var(--hhr-ficha-button-radius); background:var(--hhr-ficha-surface);
     }
     .hhr-free-plan-status {
       padding:6px 10px; border-radius:var(--hhr-ficha-radius-small);

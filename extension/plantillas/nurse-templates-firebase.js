@@ -16,7 +16,12 @@
   const FALLBACK_STATUSES = new Set(['INTERNAL', 'UNAVAILABLE', 'DEADLINE_EXCEEDED']);
   const TIMEOUT_MS = 20_000;
 
-  function create({ fetch = root.fetch.bind(root), model = root.HhrNurseTemplatesModel, storage = root.chrome?.storage?.local } = {}) {
+  function create({
+    fetch = root.fetch.bind(root),
+    model = root.HhrNurseTemplatesModel,
+    freePlanModel = root.HhrFreePlanPresetsModel,
+    storage = root.chrome?.storage?.local,
+  } = {}) {
     let config = null;
     const request = async (url, init = {}) => {
       const controller = new AbortController();
@@ -119,7 +124,30 @@
       { method: 'PATCH', body: JSON.stringify(model.toFirestore(item)) });
     const remove = (uid, token, id) => firestore(`${items(uid)}/${encodeURIComponent(id)}`, token, { method: 'DELETE' });
 
-    return { signIn, refresh, list, put, remove, settings };
+    const sharedCollection = 'shared_free_plan_presets';
+    async function listSharedPresets(token) {
+      const presetModel = freePlanModel || root.HhrFreePlanPresetsModel;
+      if (!presetModel) return [];
+      const found = [];
+      let page = '';
+      do {
+        const body = await firestore(`${sharedCollection}?pageSize=100` + (page ? '&pageToken=' + encodeURIComponent(page) : ''), token);
+        for (const doc of body.documents || []) {
+          const item = presetModel.fromFirestore(doc);
+          if (item) found.push(item);
+        }
+        page = body.nextPageToken || '';
+      } while (page && found.length < presetModel.LIMITS.count);
+      return found;
+    }
+    const putSharedPreset = (token, item) => {
+      const presetModel = freePlanModel || root.HhrFreePlanPresetsModel;
+      return firestore(`${sharedCollection}/${encodeURIComponent(item.id)}`, token,
+        { method: 'PATCH', body: JSON.stringify(presetModel.toFirestore(item)) });
+    };
+    const removeSharedPreset = (token, id) => firestore(`${sharedCollection}/${encodeURIComponent(id)}`, token, { method: 'DELETE' });
+
+    return { signIn, refresh, list, put, remove, listSharedPresets, putSharedPreset, removeSharedPreset, settings };
   }
 
   root.HhrNurseTemplatesFirebase = Object.freeze({ create, CONFIG_URL, PROJECT });

@@ -64,19 +64,11 @@
   }).join('\n');
   const css = `
     @media screen {
-      .MuiBox-root:is([data-hhr-worklist-search="box"], #search-encounter-list)[data-hhr-worklist-search-state~="panel"] {
-        row-gap:6px;
-      }
-      ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"] {
-        block-size:auto;
-        min-block-size:48px;
-        padding-block:4px;
-      }
+      .MuiBox-root:is([data-hhr-worklist-search="box"], #search-encounter-list)[data-hhr-worklist-search-state~="panel"] { row-gap:6px; }
+      ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"] { block-size:auto; min-block-size:48px; padding-block:4px; }
       [role="tabpanel"] [data-hhr-worklist-before~="results"] { display:none; }
       [role="tabpanel"] [data-hhr-worklist-before~="referrals"] { padding-block:4px; }
-      table[${marked}] > tbody > tr > td button[data-hhr-worklist-announcement] {
-        display:none;
-      }
+      table[${marked}] > tbody > tr > td button[data-hhr-worklist-announcement] { display:none; }
       table[${marked}] > tbody > tr:is(:hover,:focus-within) > :is(td,th) { background-color:#e7f4f1 !important; }
       table[${marked}] tr[data-hhr-returned-row] > :first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
       .hhr-location-service,.hhr-location-bed { display:block; }
@@ -300,7 +292,9 @@
     .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { content:''; inline-size:var(--hhr-ficha-icon, 16px);
       block-size:var(--hhr-ficha-icon, 16px); background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat; }
     @media (forced-colors:active) { .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { forced-color-adjust:none; background:ButtonText; } }
-    .hhr-hospitalized-panel .hhr-worklist-activity { font-size:.8333em; color:#50625e; }
+    .hhr-hospitalized-panel .hhr-worklist-activity {
+      font-size:var(--hhr-ficha-text-tag, .6875rem); color:var(--hhr-ficha-ink-soft, #50625e); white-space:nowrap; font-variant-numeric:tabular-nums;
+    }
     .MuiTableContainer-root[data-hhr-worklist-container] { max-height:none !important; }
     @media screen {
       table[${marked}] > thead > tr > th {
@@ -362,12 +356,17 @@
           /* The list keeps Eloísa's family: a wider one on another platform broke a name onto two lines. */
           color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; font-weight:var(--hhr-ficha-weight-strong) !important; line-height:1.25 !important;
         }
-        table[${marked}] > tbody > tr > td:not([data-hhr-doctor-unassigned]),
-        table[${marked}] > tbody > tr > td :is(p,.MuiTypography-root,.MuiSelect-select):not(
+        table[${marked}] > tbody > tr > td:not([data-hhr-doctor-unassigned], .hhr-worklist-activity),
+        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) :is(p,.MuiTypography-root,.MuiSelect-select):not(
           [data-hhr-doctor-name],[data-hhr-doctor-unassigned]
         ) {
           color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body) !important;
         }
+        table[${marked}] > tbody > tr > td.hhr-worklist-activity,
+        table[${marked}] > tbody > tr > td.hhr-worklist-activity :is(p,span,.MuiTypography-root) {
+          color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-tag); font-variant-numeric:tabular-nums; white-space:nowrap;
+        }
+        table[${marked}] > tbody > tr > td.hhr-worklist-activity { width:1%; }
         .hhr-location-service { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
         .hhr-location-bed { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
         [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink) !important; font-weight:var(--hhr-ficha-weight-strong) !important; }

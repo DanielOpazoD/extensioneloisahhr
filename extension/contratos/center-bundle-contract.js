@@ -146,7 +146,13 @@
 
   const fichaHistoryFiles = Object.freeze(['ficha/hhr-history-date-navigation.js']);
   const fichaHistoryCss = Object.freeze(['ficha/hhr-ficha-history.css']);
-  const fichaCarePlanFiles = Object.freeze(['ficha/hhr-ficha-free-plan.js', 'ficha/hhr-ficha-care-plan.js']);
+  const fichaCarePlanFiles = Object.freeze([
+    'ficha/hhr-ficha-free-plan-presets.js',
+    'ficha/hhr-ficha-free-plan-bar.js',
+    'ficha/hhr-ficha-free-plan.js',
+    'ficha/hhr-ficha-care-plan-ronda.js',
+    'ficha/hhr-ficha-care-plan.js',
+  ]);
   const fichaCarePlanCss = Object.freeze(['ficha/hhr-ficha-care-plan.css']);
   const fichaDischargeFiles = Object.freeze(['ficha/hhr-ficha-discharge.js']);
   const fichaDischargeCss = Object.freeze(['ficha/hhr-ficha-discharge.css']);

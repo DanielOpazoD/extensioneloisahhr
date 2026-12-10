@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-patient-switcher.js';
+import '../../../extension/ficha/hhr-ficha-free-plan-presets.js';
+import '../../../extension/ficha/hhr-ficha-free-plan-bar.js';
 import '../../../extension/ficha/hhr-ficha-free-plan.js';
 
 describe('DEC-145: preserve active ficha tab across round navigation & 1-click saved custom free-plan preset', () => {
@@ -71,17 +73,21 @@ describe('DEC-145: preserve active ficha tab across round navigation & 1-click s
     switcher.clear();
   });
 
-  it('surfaces a 1-click button for a saved custom preset in Planificación libre when distinct from default', async () => {
-    const saved = {
+  it('surfaces a 1-click button for a saved shared custom preset in Planificación libre without fixed Ronda button', async () => {
+    const preset = {
+      id: 'presetCsv00001',
+      name: 'Control csv (5 d)',
       days: 5,
-      timesText: '08:00, 14:00, 20:00',
+      times: ['08:00', '14:00', '20:00'],
       observation: 'CONTROL CSV',
       skipPast: false,
+      createdAt: '2026-12-09T12:00:00.000Z',
+      updatedAt: '2026-12-09T12:00:00.000Z',
     };
     vi.stubGlobal('chrome', {
       storage: {
         local: {
-          get: vi.fn(async () => ({ [globalThis.HhrFichaFreePlan.STORAGE_KEY]: saved })),
+          get: vi.fn(async () => ({ [globalThis.HhrFreePlanPresetsModel.STORAGE_KEY]: { items: [preset] } })),
           set: vi.fn(async () => undefined),
         },
       },
@@ -96,10 +102,13 @@ describe('DEC-145: preserve active ficha tab across round navigation & 1-click s
     `;
     const paper = document.querySelector('.MuiDialog-paper');
     expect(globalThis.HhrFichaFreePlan.syncDialog(paper)).toBe(true);
+    expect(paper.querySelector('[data-hhr-free-plan-action="preset"]')).toBeNull();
 
-    const savedBtn = paper.querySelector('[data-hhr-free-plan-action="saved-preset"]');
-    await vi.waitFor(() => expect(savedBtn.hidden).toBe(false));
-    expect(savedBtn.textContent).toBe('Control csv (5 d)');
-    expect(savedBtn.title).toContain('5 días · 08:00, 14:00, 20:00 · CONTROL CSV');
+    await vi.waitFor(() => {
+      const btn = paper.querySelector('[data-hhr-free-plan-action="shared-preset"]');
+      expect(btn).toBeTruthy();
+      expect(btn.textContent).toBe('Control csv (5 d)');
+      expect(btn.title).toContain('5 días · 08:00, 14:00, 20:00 · CONTROL CSV');
+    });
   });
 });
