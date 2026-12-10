@@ -28,7 +28,8 @@
   const DESTRUCTIVE = /\b(?:eliminar|borrar|descartar|anular|suspender|archivar|quitar)\b/i;
   const PICKER_NODES = '.MuiPickersLayout-root,.MuiDateCalendar-root,.MuiTimeClock-root,.MuiMultiSectionDigitalClock-root,.MuiYearCalendar-root';
   const FORM_FIELDS = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
-  const SKIPPED_CHILD = 'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"]';
+  const SKIPPED_CHILD =
+    'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"],[data-hhr-care-picker-ui]';
   const FOREIGN_MODAL = '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]';
   const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
@@ -640,7 +641,7 @@
       document.documentElement.hasAttribute('data-hhr-worklist-page') ||
       document.documentElement.hasAttribute('data-hhr-care-owns-view');
     const papers = document.querySelectorAll(select.dialogPaper);
-    const activeDetails = new Set();
+    const activeDetails = new Set(), activeCarePickers = new Set();
     const onPlanOrDischarge = papers.length > 0 && styled && theme === 'compact' &&
       Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
     for (const paper of papers) {
@@ -663,15 +664,15 @@
           patientDetails(paper, activeDetails);
           signature(paper);
           markCompactSurface(paper, onPlanOrDischarge);
+          if (globalThis.HhrFichaCarePicker?.syncDialog(paper)) activeCarePickers.add(paper);
         }
       }
       if (theme && theme !== 'off') markResearchProtocol(paper);
     }
     clearPatientDetailsActions(theme === 'compact' ? activeDetails : null);
+    globalThis.HhrFichaCarePicker?.clearAll(theme === 'compact' ? activeCarePickers : new Set());
     if (styled && theme !== 'off') markPopups();
-    formMarks.end();
-    signatureMarks.end();
-    researchMarks.end();
+    formMarks.end(); signatureMarks.end(); researchMarks.end();
     if (theme === 'compact') {
       pendingChanges(document.querySelector('main'));
       announceReceipt();
@@ -765,6 +766,7 @@
       intentMarks.clear();
     }
     clearPatientDetailsActions();
+    globalThis.HhrFichaCarePicker?.clearAll(new Set());
     clearSavedPulse();
     clearNotice();
     notice.remove();

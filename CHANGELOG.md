@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.444
+
+- **Selector categorizado con «Más frecuentes» y acceso rápido a «Otro» en el modal «Agregar cuidados»** (`ficha/hhr-ficha-care-picker.js`, `ficha/hhr-ficha-dialogs.js`, `ficha/hhr-ficha-dialogs.css`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan-ronda.js`, `contratos/center-bundle-contract.js`, `DEC-150`):
+  - **Apertura directa sin paso repetitivo**: al abrir **«Agregar cuidados»** en Compacto (desde Resumen o Plan de tratamiento), selecciona automáticamente **«Todos los cuidados»** (una sola vez por diálogo, respetando cambios manuales y cediendo el paso durante el botón 1 clic *Ronda enfermería*).
+  - **«Más frecuentes» + 7 categorías clínicas + limpieza de duplicados**: construido sobre la auditoría 0-PHI de 90 días (248 episodios), abre en **«Más frecuentes»** (~19 cuidados núcleo que cubren ~90 % de las indicaciones + `Otro`), agrupa los 217 cuidados en *Higiene y confort*, *Seguridad y caídas*, *Piel y LPP*, *Signos y controles*, *Dispositivos y sondas*, *Alimentación y fármacos*, *Obstetricia* y *Todos*, y suprime en las categorías los IDs duplicados redundantes sin tocar los nodos de React.
+  - **Accesos rápidos y búsqueda global**: incorpora los botones **`+ Otro (texto libre)`** (marca `Otro` y enfoca su cuadro de texto) y **`N seleccionados`** (para revisar lo marcado entre categorías); al escribir en «Buscar cuidado» busca siempre sobre los 217 cuidados completos, y revierte íntegro en **«Eloísa original»**.
+  - **Comprobaciones**: nueva suite `fichaCarePicker.test.js` (`DEC-150`), `deferredFichaBundlesWorker.test.ts`, `worklistMui9PatientAndRondaOneClick.test.js` y batería completa de verificación.
+
 ## 0.48.443
 
 - **Plan de tratamiento («Libre» junto a «Estándar» y «Única» en el menú `⋮`), esquemas personalizados compartidos en «Planificación libre» y columna «Actividad» en una línea en Gestión de cuidados** (`ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan-ronda.js`, `ficha/hhr-ficha-care-plan.css`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-free-plan-bar.js`, `ficha/hhr-ficha-free-plan-presets.js`, `plantillas/nurse-templates-firebase.js`, `plantillas/nurse-templates-runtime.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.js`, `DEC-149`):
