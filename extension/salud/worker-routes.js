@@ -58,6 +58,10 @@
         hb.pushAfter(() => ctx.connectionRepairRuntime.repair(), 'connection-repair', result => result?.report),
         'No se pudo preparar una conexión limpia con Eloísa.'
       ),
+      [M.OPEN_PAGE_REQUEST]: runtimeRoute(
+        message => ctx.connectionRepairRuntime.openOrFocusPage(message.target),
+        'No se pudo abrir la página solicitada.'
+      ),
       [M.GC_SESSION_CAPTURED]: runtimeRoute(
         hb.pushAfter((message, sender) => ctx.captureGestionCamasSession(message.info, sender), 'gc-captured'),
         'No se pudo conservar la sesión temporal de Gestión de Camas.'

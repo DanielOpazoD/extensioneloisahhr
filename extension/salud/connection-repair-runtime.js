@@ -4,6 +4,19 @@
 
   const FICHA_MEDICO_URL = 'https://fichamedico.rayensalud.cl/';
   const GESTION_CAMAS_URL = 'https://hospitalizado.rayensalud.cl/';
+  const HHR_APP_URL = 'https://hhr-hospitalizados.app/';
+  const OPEN_PAGE_TARGETS = Object.freeze({
+    ficha: Object.freeze({ url: FICHA_MEDICO_URL, patterns: ['https://fichamedico.rayensalud.cl/*'] }),
+    camas: Object.freeze({ url: GESTION_CAMAS_URL, patterns: ['https://hospitalizado.rayensalud.cl/*'] }),
+    hhr: Object.freeze({
+      url: HHR_APP_URL,
+      patterns: [
+        'https://hhr-hospitalizados.app/*',
+        'https://testinghhr.netlify.app/*',
+        'https://hhr-entorno-prueba.netlify.app/*',
+      ],
+    }),
+  });
 
   const create = ({
     chromeApi,
@@ -72,7 +85,31 @@
       };
     };
 
-    return Object.freeze({ repair });
+    const openOrFocusPage = async targetKey => {
+      const spec = OPEN_PAGE_TARGETS[String(targetKey || '').trim()];
+      if (!spec) return { error: 'Página no reconocida.' };
+      try {
+        const tabs = typeof chromeApi?.tabs?.query === 'function'
+          ? await chromeApi.tabs.query({ url: spec.patterns })
+          : [];
+        const match = Array.isArray(tabs) && tabs.length
+          ? tabs.slice().sort((a, b) => Number(b.lastAccessed || 0) - Number(a.lastAccessed || 0))[0]
+          : null;
+        if (match && Number.isInteger(match.id) && typeof chromeApi?.tabs?.update === 'function') {
+          if (Number.isInteger(match.windowId) && typeof chromeApi?.windows?.update === 'function') {
+            await chromeApi.windows.update(match.windowId, { focused: true }).catch(() => {});
+          }
+          await chromeApi.tabs.update(match.id, { active: true });
+          return { ok: true, focused: true, tabId: match.id };
+        }
+        const created = await chromeApi.tabs.create({ url: spec.url, active: true });
+        return { ok: true, focused: false, tabId: created && created.id };
+      } catch (error) {
+        return { error: 'No se pudo abrir la página: ' + String((error && error.message) || error) };
+      }
+    };
+
+    return Object.freeze({ repair, openOrFocusPage });
   };
 
   root.HhrConnectionRepairRuntime = Object.freeze({

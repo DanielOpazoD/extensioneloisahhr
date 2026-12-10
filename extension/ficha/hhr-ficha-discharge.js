@@ -255,7 +255,11 @@
         dialogs.set(prev, partAttr, 'anthro-meta');
       }
     }
-    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) dialogs.set(btn, partAttr, 'anthro-action');
+    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) {
+      dialogs.set(btn, partAttr, 'anthro-action');
+      const svg = btn.querySelector('svg');
+      if (globalThis.HhrSharedUtils?.materialIconKind?.(svg) === 'edit') dialogs.set(svg, 'data-hhr-icon-kind', 'edit');
+    }
   }
 
   function refreshDialogs() {

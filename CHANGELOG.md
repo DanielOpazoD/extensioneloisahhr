@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.436
+
+- **Barrido final de íconos Material en MUI 9, enfoque de pestaña existente al abrir páginas e «Impresión de Indicaciones médicas» también en Lista de trabajo médico** (`contratos/shared-text-dom.js`, `contracts/extension-contracts.d.ts`, `ficha/hhr-ficha-care-plan.js/.css`, `ficha/hhr-ficha-discharge.js/.css`, `ficha/hhr-ficha-dialogs.js/.css`, `ficha/hhr-ficha-reading-labels.js/.css`, `ficha/hhr-ficha-controls.css`, `ficha/hhr-ficha-summary-density.js`, `ficha/hhr-ficha-patient-bar.js`, `ficha/hhr-ficha-evolution-authors.js`, `centro/hhr-operations-bar-runtime.js`, `contratos/message-contract.js`, `salud/connection-repair-runtime.js`, `salud/worker-routes.js`, `centro/hhr-ui.js`, `salud/hhr-connection-center-runtime.js`, `centro/hhr-discharge-actions-runtime.js`, `DEC-142`):
+  - **Reconocimiento compartido de íconos SVG sin `data-testid` (`HhrSharedUtils.materialIconKind`)**: reconoce por trazado SVG `<path>` (respaldando `data-testid` legado) los íconos de edición, eliminación, `⋮`, impresión, archivo, suspensión, notas, persona, cierre, flecha y advertencia/No reanimación en Plan de tratamiento, Alta, Diálogos, Resumen y barra verde.
+  - **Sin pestañas duplicadas al pulsar «Abrir página ↗»**: agrega la ruta segura `OPEN_PAGE_REQUEST` (lista blanca de Ficha Hospitalizados, Gestión de Camas y HHR Hospitalizados) que enfoca la pestaña existente si ya está abierta en Chrome y solo crea una nueva si realmente está cerrada.
+  - **Paridad en Lista de trabajo médico**: habilita también **Impresión de Indicaciones médicas** (PDF unificado en orden clínico de camas con nombre `Indicaciones médicas DD-MM-YYYY HH-MM.pdf`) en el menú `🖨 ▾` de Lista de trabajo médico.
+  - **Comprobaciones**: nueva suite `mui9IconsFocusTabAndMedicalIndications.test.js` (`DEC-142`) y batería completa de checks estáticos, Vitest y Playwright.
+
 ## 0.48.435
 
 - **«Otro (Ronda de enfermería)» en Programación de cuidados y contención/ampliación de la columna de fármacos en Programación de medicamentos** (`ficha/hhr-plan-page-size-main.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan.css`, `DEC-141`):

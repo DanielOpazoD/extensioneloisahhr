@@ -161,10 +161,12 @@
       const menu = documentRef.getElementById('menu-appbar');
       if (!menu) return null;
       const testId = action === 'add-account' ? 'PersonAddRoundedIcon' : 'LogoutRoundedIcon';
+      const iconKind = action === 'add-account' ? 'person-add' : 'logout';
       const pattern = action === 'add-account' ? /^a[nñ]adir\s+cuenta$/i : /^cerrar\s+sesi[oó]n$/i;
       const items = [...menu.querySelectorAll('[role="menuitem"]')];
       return (
-        items.find(item => item.querySelector(`svg[data-testid="${testId}"]`)) ||
+        items.find(item => item.querySelector(`svg[data-testid="${testId}"]`) ||
+          globalThis.HhrSharedUtils?.materialIconKind?.(item.querySelector('svg')) === iconKind) ||
         items.find(item => pattern.test(cleanLine(item.textContent))) ||
         null
       );
@@ -640,6 +642,15 @@
           onOpenSettings: trigger => openCenterModule('settings', bar.dataset.encounterId, trigger || sessionButton),
           onOpenReminders: () => globalThis.HhrFichaReminders?.open?.(),
           onNativeAccountAction: action => triggerNativeAccountAction(action),
+          onOpenPage: (target, href) => {
+            if (!runtimeMessages.OPEN_PAGE_REQUEST) {
+              windowRef.open(href, '_blank', 'noopener,noreferrer');
+              return;
+            }
+            void sendMessage({ type: runtimeMessages.OPEN_PAGE_REQUEST, target }).then(res => {
+              if (!res || res.error) windowRef.open(href, '_blank', 'noopener,noreferrer');
+            }).catch(() => { windowRef.open(href, '_blank', 'noopener,noreferrer'); });
+          },
           onBeforeOpenAccountMenu: () => {
             const trigger = findNativeAccountTrigger();
             if (trigger) syncNativeAccountUi(bar, trigger);

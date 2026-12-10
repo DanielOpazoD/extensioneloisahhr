@@ -326,14 +326,14 @@
         background:color-mix(in srgb, var(--hhr-ficha-alarm) 8%, transparent); color:var(--hhr-ficha-alarm);
       }
       > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
-      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-testid^="Delete"],[data-testid^="MoreVert"]) {
+      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-testid^="Delete"],[data-testid^="MoreVert"],[data-hhr-icon-kind]) {
         background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
         > * { visibility:hidden; }
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
-      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"]) { --hhr-family-icon:var(--hhr-icon-edit); }
-      > svg[data-testid^="Delete"] { --hhr-family-icon:var(--hhr-icon-delete); }
-      > svg[data-testid^="MoreVert"] { --hhr-family-icon:var(--hhr-icon-more); }
+      > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-hhr-icon-kind="edit"]) { --hhr-family-icon:var(--hhr-icon-edit); }
+      > svg:is([data-testid^="Delete"],[data-hhr-icon-kind="delete"]) { --hhr-family-icon:var(--hhr-icon-delete); }
+      > svg:is([data-testid^="MoreVert"],[data-hhr-icon-kind="more"]) { --hhr-family-icon:var(--hhr-icon-more); }
     }
     [data-hhr-plan-detail="body"] {
       display:flex; flex-direction:column; gap:10px; margin:0; padding:12px var(--hhr-ficha-inset) 14px;
@@ -354,7 +354,7 @@
     [data-hhr-plan-detail="icon"] {
       flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem;
       margin-block-start:2px; color:var(--hhr-ficha-tool);
-      &:is([data-testid^="Person"],[data-testid^="AccountCircle"]) {
+      &:is([data-testid^="Person"],[data-testid^="AccountCircle"],[data-hhr-icon-kind="person"]) {
         background:currentColor; mask:var(--hhr-icon-person) center / contain no-repeat;
         > * { visibility:hidden; }
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }

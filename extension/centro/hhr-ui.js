@@ -112,6 +112,7 @@
     onOpenSettings,
     onOpenReminders,
     onNativeAccountAction,
+    onOpenPage,
     onBeforeOpenAccountMenu,
   }) => {
     const brand = root.querySelector('.brand'), collapse = root.querySelector('.collapse');
@@ -270,7 +271,16 @@
     accountMenu?.addEventListener('click', event => {
       const item = event.target.closest('[role="menuitem"]');
       if (!item || item.hidden || item.getAttribute('aria-disabled') === 'true') return;
-      if (item.matches('a[href]')) { closeMenu(); return; }
+      if (item.matches('a[href]')) {
+        closeMenu();
+        const target = item.dataset.openPage;
+        if (target && typeof onOpenPage === 'function' &&
+            !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+          event.preventDefault();
+          onOpenPage(target, item.href);
+        }
+        return;
+      }
       const action = item.dataset.accountAction;
       closeMenu();
       if (action === 'connections') onOpenConnections?.(session);

@@ -52,6 +52,7 @@ export interface HhrSharedUtilsApi {
     text: unknown,
     options?: { documentRef?: Document | null; windowRef?: Window | typeof globalThis | null }
   ): Promise<boolean>;
+  materialIconKind(svg: Element | null | undefined): string;
 }
 
 export interface HhrClinicalFormattersApi {

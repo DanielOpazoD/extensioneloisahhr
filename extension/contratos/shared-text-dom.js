@@ -64,6 +64,57 @@
     }
   };
 
+  // Material SVG icon recognition resilient to MUI 9 / Turbopack stripping data-testid (DEC-142).
+  const MATERIAL_ICON_TESTIDS = [
+    ['edit', /^(?:Edit|ModeEdit|Create)/i],
+    ['delete', /^Delete/i],
+    ['more', /^MoreVert/i],
+    ['print', /^(?:LocalPrintshop|Print)/i],
+    ['archive', /^Archive/i],
+    ['cancel', /^Cancel/i],
+    ['notes', /^SpeakerNotes/i],
+    ['note-add', /^NoteAdd/i],
+    ['person-add', /^PersonAdd/i],
+    ['person', /^(?:Person|AccountCircle)/i],
+    ['logout', /^Logout/i],
+    ['warning', /^(?:Warning|ReportProblem|ErrorOutline|GppMaybe|PriorityHigh)/i],
+    ['close', /^Close/i],
+    ['chevron-right', /^ChevronRight/i],
+  ];
+  const MATERIAL_ICON_PATHS = [
+    ['edit', /^M3 17\.(?:25V21|46v3\.04)/],
+    ['delete', /^M6 19c0 1\.1\.9 2 2 2h8/],
+    ['more', /^M12 8c1\.1 0 2-\.9 2-2/],
+    ['print', /^(?:M18 7V4c0-\.55|M19 8H5c-1\.66)/],
+    ['archive', /^[Mm]20\.54 5\.23/],
+    ['cancel', /^M12 2C6\.47 2 2 6\.47/],
+    ['notes', /^M20 2H4c-1\.1 0-1\.99\.9/],
+    ['note-add', /^M14 2H6c-1\.1 0-1\.99\.9/],
+    ['person-add', /^M15 12c2\.21 0 4-1\.79/],
+    ['person', /^(?:M12 12c2\.21 0 4-1\.79|M12 2C6\.48 2 2 6\.48)/],
+    ['logout', /^(?:M5 5h6c\.55 0 1-\.45|M17 7l-1\.41 1\.41)/],
+    ['warning', /^(?:M12 5\.99|M1 21h22L12 2|M11 15h2v2h-2zm0-8)/],
+    ['close', /^(?:M19 6\.41|M18\.3 5\.71)/],
+    ['chevron-right', /^(?:M10 6L8\.59 7\.41|M9\.29 6\.71)/],
+  ];
+  const materialIconKind = svg => {
+    if (!svg || typeof svg.getAttribute !== 'function') return '';
+    const testId = svg.getAttribute('data-testid') || '';
+    if (testId) {
+      const hit = MATERIAL_ICON_TESTIDS.find(([, re]) => re.test(testId));
+      if (hit) return hit[0];
+    }
+    const paths = svg.querySelectorAll?.('path');
+    if (paths) {
+      for (const path of paths) {
+        const d = path.getAttribute('d') || '';
+        const hit = MATERIAL_ICON_PATHS.find(([, re]) => re.test(d));
+        if (hit) return hit[0];
+      }
+    }
+    return '';
+  };
+
   root.HhrSharedUtils = Object.freeze({
     stripAccents,
     collapseSpace,
@@ -72,5 +123,6 @@
     alnumUpper,
     el,
     copyText,
+    materialIconKind,
   });
 })(typeof self !== 'undefined' ? self : globalThis);
