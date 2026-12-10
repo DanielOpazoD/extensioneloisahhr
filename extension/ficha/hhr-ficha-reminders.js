@@ -80,11 +80,21 @@
         el('p', { className: 'hhr-reminder-note', textContent: note }),
         list,
         el('div', { className: 'hhr-reminder-actions' }, closeBtn));
+      const drawError = retry => {
+        const btn = el('button', { type: 'button', textContent: 'Reintentar' });
+        btn.addEventListener('click', retry);
+        list.replaceChildren(el('li', { className: 'hhr-reminder-empty' }, 'No se pudieron leer los recordatorios. ', btn));
+      };
       const drawAll = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
         if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Sin recordatorios pendientes en este turno.' });
         return buildRow(item, { showBed: true, showOpen: true, showSnooze: true, onChanged: () => { void refreshAll(); void check(); } });
       }));
-      const refreshAll = async () => drawAll((await ask({ action: 'allReminders' }))?.reminders || []);
+      const refreshAll = async () => {
+        list.replaceChildren(el('li', { className: 'hhr-reminder-empty', textContent: 'Cargando recordatorios…' }));
+        const ans = await ask({ action: 'allReminders' });
+        if (!Array.isArray(ans?.reminders)) { drawError(() => { void refreshAll(); }); return; }
+        drawAll(ans.reminders);
+      };
       closeBtn.addEventListener('click', () => dialog.close());
       dialog.addEventListener('close', () => dialog.remove());
       document.body.append(dialog);
@@ -136,6 +146,7 @@
         buildRow(item, { showBed: true, showOpen: true, onChanged: () => { void refresh(); void check(); } })));
     };
     const refresh = async () => {
+      list.replaceChildren(el('li', { className: 'hhr-reminder-empty', textContent: 'Cargando recordatorios…' }));
       const allAns = await ask({ action: 'allReminders' });
       if (Array.isArray(allAns?.reminders)) {
         const current = allAns.reminders.filter(item => item.encId === encId);
@@ -144,7 +155,15 @@
         drawOthers(others);
         return;
       }
-      drawPatient((await ask({ action: 'reminders', encId }))?.reminders || []);
+      const singleAns = await ask({ action: 'reminders', encId });
+      if (!Array.isArray(singleAns?.reminders)) {
+        const retryBtn = el('button', { type: 'button', textContent: 'Reintentar' });
+        retryBtn.addEventListener('click', () => { void refresh(); });
+        list.replaceChildren(el('li', { className: 'hhr-reminder-empty' }, 'No se pudieron leer los recordatorios. ', retryBtn));
+        drawOthers([]);
+        return;
+      }
+      drawPatient(singleAns.reminders);
       drawOthers([]);
     };
     cancel.addEventListener('click', () => dialog.close());

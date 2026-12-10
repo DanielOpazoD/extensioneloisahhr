@@ -23,6 +23,8 @@
         'contenido/content-hhr-statistical-discharge.js',
         'contenido/content-hhr-statistical-evidence.js',
         'contenido/content-hhr-syslab.js',
+        'contenido/content-hhr-exalab.js',
+        'contenido/content-hhr-exalab-auto.js',
         'clinico/clinical-checklist-hhr.js',
       ]),
     }),
@@ -468,5 +470,5 @@
     };
   };
 
-  root.HhrRelayReinjectionRuntime = Object.freeze({ create, STORAGE_KEY });
+  root.HhrRelayReinjectionRuntime = Object.freeze({ create, STORAGE_KEY, RELAYS });
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -625,6 +625,23 @@
     });
   }
 
+  /** Resolves Next.js Pages Router (`window.next.router`) or App Router (`AppRouterContext` fiber value, DEC-154). */
+  function findNextRouter(win) {
+    if (typeof win?.next?.router?.push === 'function') return win.next.router;
+    const doc = win?.document;
+    if (!doc) return null;
+    const seeds = [doc.querySelector('main'), doc.querySelector('header'), doc.body?.firstElementChild, doc.body].filter(Boolean);
+    for (const seed of seeds) {
+      const key = Object.keys(seed).find(k => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
+      for (let f = key ? seed[key] : null, d = 0; f && d < 120; d += 1, f = f.return) {
+        const v = f.memoizedProps?.value;
+        if (v && typeof v.push === 'function' && typeof v.replace === 'function' &&
+            typeof v.refresh === 'function' && typeof v.back === 'function') return v;
+      }
+    }
+    return null;
+  }
+
   /** Routes an allowlisted chart path through Eloísa's Next.js SPA router so in-memory warm-ups survive (DEC-096). */
   function attemptSpaNavigate({ href, eloisaMap: mapRef, router, locationObj, onWarm } = {}) {
     const cleanHref = typeof href === 'string' ? href.trim() : '';
@@ -747,10 +764,7 @@
         const enabled = Boolean(optimizer?.stats?.().enabled);
         const result = enabled
           ? attemptSpaNavigate({
-              href: data.href,
-              eloisaMap,
-              router: page.next?.router,
-              locationObj: page.location,
+              href: data.href, eloisaMap, router: findNextRouter(page), locationObj: page.location,
               onWarm: encId => activeController.warmPreSync(encId, { includeHeader: true }),
             })
           : { handled: false };
@@ -759,34 +773,24 @@
         } catch { /* ignore */ }
       }
     });
-
-    // Observe SPA transitions into/out of a ficha cleanly without altering History behavior.
     const hist = page.history;
     if (hist && typeof hist.pushState === 'function' && typeof hist.replaceState === 'function') {
-      const origPush = hist.pushState;
-      const origReplace = hist.replaceState;
+      const origPush = hist.pushState, origReplace = hist.replaceState;
       hist.pushState = function (state, title, url) {
-        const result = origPush.apply(this, arguments);
+        const r = origPush.apply(this, arguments);
         try { activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
-        return result;
+        return r;
       };
       hist.replaceState = function (state, title, url) {
-        const result = origReplace.apply(this, arguments);
+        const r = origReplace.apply(this, arguments);
         try { activeController.onRouteChange(url ? String(url) : page.location); } catch { /* ignore */ }
-        return result;
+        return r;
       };
     }
-    page.addEventListener('popstate', () => {
-      try { activeController.onRouteChange(page.location); } catch { /* ignore */ }
-    }, { passive: true });
+    page.addEventListener('popstate', () => { try { activeController.onRouteChange(page.location); } catch { /* ignore */ } }, { passive: true });
   }
-
   globalThis.HhrEloisaChartWarmup = Object.freeze({
-    extractTemplate,
-    extractHeaderHint,
-    buildPostSyncSeed,
-    attemptSpaNavigate,
-    createWarmup,
+    extractTemplate, extractHeaderHint, buildPostSyncSeed, findNextRouter, attemptSpaNavigate, createWarmup,
     stats: () => activeController ? activeController.stats() : Object.freeze({
       hasContext: false, preTemplates: 0, postTemplates: 0, carePlanTemplates: 0, historyTemplates: 0, active: false,
     }),

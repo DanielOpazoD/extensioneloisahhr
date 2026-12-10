@@ -287,8 +287,12 @@
             await globalThis.HhrFichaFreePlan.triggerPresetOnDialog(paper);
           }
         } catch (err) {
-          btn.title = err?.message || 'No se pudo preparar la ronda automáticamente.';
+          const errMsg = err?.message || 'No se pudo preparar la ronda automáticamente.';
+          btn.title = errMsg;
           label.textContent = 'Revisar ronda';
+          document.dispatchEvent(new CustomEvent('hhr-clinical-notice', {
+            detail: { title: 'Ronda enfermería', message: errMsg, error: true },
+          }));
           setTimeout(() => { if (label.isConnected) label.textContent = RONDA_LABEL; }, 3500);
         } finally {
           if (rondaRun === signal) rondaRun = null;

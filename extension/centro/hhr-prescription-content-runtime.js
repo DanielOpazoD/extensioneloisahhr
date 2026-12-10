@@ -5,11 +5,17 @@
     const retryableTypes = new Set([
       runtimeMessages.PRESCRIPTION_OPTIONS_REQUEST,
       runtimeMessages.HOSPITALIZED_PRESCRIPTION_OPTIONS_REQUEST,
+      runtimeMessages.HOSPITALIZED_INDICATIONS_OPTIONS_REQUEST,
+      runtimeMessages.HOSPITALIZED_ROSTER_REQUEST,
       runtimeMessages.SCALES_REPORT_REQUEST,
       runtimeMessages.PATIENT_HEADER_REQUEST,
       runtimeMessages.CENSUS_LIST_REQUEST,
       runtimeMessages.VITALS_CENSUS_REQUEST,
-    ]);
+      runtimeMessages.LOAD_CENTER_BUNDLE,
+      runtimeMessages.EVOLUTION_NOTES_REQUEST,
+      runtimeMessages.EXTENSION_HEALTH_REQUEST,
+      runtimeMessages.PATIENT_DOCUMENT_MANAGER_REQUEST,
+    ].filter(Boolean));
     const isTransient = value =>
       /message channel closed|receiving end does not exist|asynchronous response|extension context invalidated/i
         .test(String(value || ''));

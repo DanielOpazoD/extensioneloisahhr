@@ -659,7 +659,7 @@
             await fichaThemes.setOriginal(currentVisualTheme !== 'off');
             reloadPage?.();
           } catch (_error) {
-            /* Keep current page if saving the visual preference fails. */
+            onAccountActionError?.('No se pudo cambiar la vista de la extensión. Recarga la página e intenta de nuevo.');
           } finally {
             togglingVisuals = false;
             viewToggle.disabled = false;
