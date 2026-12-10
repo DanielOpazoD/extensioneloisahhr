@@ -23,6 +23,8 @@
     const binary = atob(job.base64);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const cleanTitle = String(job.filename || '').replace(/\.pdf$/i, '').trim();
+    if (cleanTitle) document.title = cleanTitle;
     const pdfUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     chrome.storage.session.remove(storageKey).catch(() => {});
     location.replace(pdfUrl);

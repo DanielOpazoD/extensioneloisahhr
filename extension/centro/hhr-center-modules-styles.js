@@ -140,6 +140,11 @@
         display: block; margin-top: 3px; color: #666; font-size: 11.5px; font-weight: 400; line-height: 1.4;
       }
       #hhr-prescription-print-modal .hhr-connection-actions { display: flex; align-items: center; gap: 7px; margin-top: 12px; }
+      #hhr-prescription-print-modal .hhr-connection-actions:empty { display: none; }
+      #hhr-prescription-print-modal a.hhr-connection-open {
+        display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+      }
+      #hhr-prescription-print-modal a.hhr-connection-open[hidden] { display: none; }
       #hhr-prescription-print-modal .hhr-connection-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
       #hhr-prescription-print-modal .hhr-connection-privacy {
         margin-top: 12px; padding: 10px 12px; border: 0; border-left: 3px solid var(--hhr-teal-600);

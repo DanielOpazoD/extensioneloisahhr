@@ -140,7 +140,7 @@ export interface OffscreenDocumentClientDeps {
 export interface HhrOffscreenDocumentClientInstance {
   parseWorkbook(unusedSpreadsheet: unknown, data: ArrayBuffer | ArrayBufferView): Promise<unknown[]>;
   readonly pdfPrint: {
-    preparePdfForBrowserPrint(buffer: ArrayBuffer | ArrayBufferView): Promise<ArrayBuffer>;
+    preparePdfForBrowserPrint(buffer: ArrayBuffer | ArrayBufferView, title?: string): Promise<ArrayBuffer>;
     mergePdfBuffers(buffers: Array<ArrayBuffer | ArrayBufferView>): Promise<ArrayBuffer>;
   };
   readonly epicrisisPdf: {

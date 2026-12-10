@@ -231,18 +231,28 @@
             <section class="hhr-connection-card hhr-connection-ficha">
               <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.ficha}</span><div><h3>Ficha Hospitalizados</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Sesión clínica<span class="hhr-connection-detail">Leyendo identidad vigente…</span></div>
+              <div class="hhr-connection-actions">
+                <a class="hhr-center-action hhr-connection-open" data-open-card="ficha"
+                  href="https://fichamedico.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
+              </div>
             </section>
             <section class="hhr-connection-card hhr-connection-camas">
               <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.camas}</span><div><h3>Gestión de Camas</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Cuenta Rayen<span class="hhr-connection-detail">Necesaria para egresos, Alta Administrativa e historial CUDYR.</span></div>
               <div class="hhr-connection-actions">
                 <button class="hhr-center-action hhr-center-action-primary hhr-connection-connect" type="button" hidden></button>
+                <a class="hhr-center-action hhr-connection-open" data-open-card="camas"
+                  href="https://hospitalizado.rayensalud.cl/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
                 <button class="hhr-center-action hhr-connection-forget" type="button" hidden>Olvidar</button>
               </div>
             </section>
             <section class="hhr-connection-card hhr-connection-hhr">
               <div class="hhr-connection-card-header"><span class="hhr-connection-icon">${CONNECTION_ICONS.hhr}</span><div><h3>Aplicación HHR</h3><span class="hhr-connection-status">Comprobando…</span></div></div>
               <div class="hhr-connection-user">Enlace con el censo<span class="hhr-connection-detail">Comprobando el relé HHR…</span></div>
+              <div class="hhr-connection-actions">
+                <a class="hhr-center-action hhr-connection-open" data-open-card="hhr"
+                  href="https://hhr-hospitalizados.app/" target="_blank" rel="noopener noreferrer" hidden>Abrir página ↗</a>
+              </div>
             </section>
           </div>
           <div class="hhr-connection-tools">
@@ -274,6 +284,9 @@
       const hhrCard = main.querySelector('.hhr-connection-hhr');
       const connect = main.querySelector('.hhr-connection-connect');
       const forget = main.querySelector('.hhr-connection-forget');
+      const openFicha = main.querySelector('[data-open-card="ficha"]');
+      const openCamas = main.querySelector('[data-open-card="camas"]');
+      const openHhr = main.querySelector('[data-open-card="hhr"]');
       const refresh = main.querySelector('.hhr-connection-refresh');
       const repair = main.querySelector('.hhr-connection-repair');
       const copy = main.querySelector('.hhr-connection-copy');
@@ -293,6 +306,7 @@
         presentation.renderPanelUnavailable({
           extensionCard, fichaCard, camasCard, hhrCard, connect, repair, forget, transportFailed,
         });
+        [openFicha, openCamas, openHhr].forEach(link => { if (link) link.hidden = true; });
         latestReport = null;
         renderDriftNotice(driftNotice, null);
         main.querySelector('.hhr-connection-capabilities strong').textContent = 'No se pudo comprobar la conexión';
@@ -345,6 +359,9 @@
         repair.hidden = nextAction.action !== 'repair';
         repair.textContent = nextAction.actionLabel;
         forget.hidden = camas.status !== 'ready' && camas.status !== 'stale';
+        if (openFicha) openFicha.hidden = ficha.status === 'ready';
+        if (openCamas) openCamas.hidden = camas.status === 'ready';
+        if (openHhr) openHhr.hidden = hhr.status === 'ready';
         const bar = documentRef.getElementById(operationsBarId);
         void refreshOperationsConnectionBadge(bar, true, report);
         return report;

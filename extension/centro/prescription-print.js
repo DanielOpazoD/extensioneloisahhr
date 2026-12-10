@@ -480,10 +480,30 @@
       (printFormat === 'compact' ? '_compactas' : '') + '.pdf';
   };
 
-  var buildBatchIndicationsFilename = function (count, date) {
-    var safeCount = Math.max(1, Number(count) || 1);
-    var safeDate = toIsoDate(date) || new Date().toISOString().slice(0, 10);
-    return 'Indicaciones_hospitalizados_' + safeDate + '_' + safeCount + '_pacientes.pdf';
+  var formatHospitalDateTimeStamp = function (date) {
+    var dateOnly = typeof date === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+    var instant = !date || dateOnly ? new Date() : (date instanceof Date ? date : new Date(date));
+    if (Number.isNaN(instant.getTime())) instant = new Date();
+    var parts = {};
+    try {
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Pacific/Easter',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(instant).forEach(function (part) {
+        if (part.type !== 'literal') parts[part.type] = part.value;
+      });
+    } catch (_error) {}
+    var dd = dateOnly ? dateOnly[3] : (parts.day || String(instant.getDate()).padStart(2, '0'));
+    var mm = dateOnly ? dateOnly[2] : (parts.month || String(instant.getMonth() + 1).padStart(2, '0'));
+    var yyyy = dateOnly ? dateOnly[1] : (parts.year || String(instant.getFullYear()));
+    var hh = parts.hour === '24' ? '00' : (parts.hour || String(instant.getHours()).padStart(2, '0'));
+    var min = parts.minute || String(instant.getMinutes()).padStart(2, '0');
+    return dd + '-' + mm + '-' + yyyy + ' ' + hh + '-' + min;
+  };
+
+  var buildBatchIndicationsFilename = function (_count, date) {
+    return 'Indicaciones médicas ' + formatHospitalDateTimeStamp(date) + '.pdf';
   };
 
   var buildRegimenFilename = function (date) {

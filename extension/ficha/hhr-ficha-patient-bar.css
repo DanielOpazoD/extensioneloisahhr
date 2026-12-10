@@ -28,7 +28,7 @@
     > .MuiStack-root:first-child {
       grid-row:1; grid-column:1 / calc(var(--hhr-bar-cols, 4) + 2); min-inline-size:0;
       display:flex; flex-direction:row; align-items:center; justify-content:flex-start; padding:0;
-      > .MuiStack-root {
+      > .MuiStack-root:not([data-hhr-bar-social-name],[data-hhr-bar-native-dnr]) {
         display:flex; flex-direction:row; align-items:center; gap:6px; min-inline-size:0; margin:0; padding:0;
         > * { margin:0; }
       }
@@ -141,12 +141,15 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
   html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="attention"] > .MuiCard-root {
     outline:2px solid #b45309; outline-offset:2px;
   }
-  /* Hide duplicated native DNR icon, social name in the green bar (DEC-119), and relocate traceability. */
+  /* Hide duplicated native DNR icon, social name in the green bar (DEC-119, DEC-140), and relocate traceability. */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element :is(
     [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
   ),
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > :is(
     [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
+  ),
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > .MuiStack-root:first-child > :is(
+    [data-hhr-bar-native-dnr], [data-hhr-bar-social-name]
   ) { display:none; }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
      icon keeps its place, unseen; its badge (the isolations) matches the compact pill of the document count (DEC-078). */

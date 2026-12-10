@@ -280,8 +280,8 @@
       return { ...opened, count: completed.length, skipped, compactFallbacks };
     };
 
-    const handleHospitalizedIndicationsOptionsRequest = async ({ currentEncId }) => {
-      const infoResult = await getFichaFetchInfo();
+    const handleHospitalizedIndicationsOptionsRequest = async ({ currentEncId, sender }) => {
+      const infoResult = await getFichaFetchInfo(sender);
       if (infoResult.error) return infoResult;
       const patientResult = await getActiveHospitalizedPatientsWithFallback(infoResult.info);
       if (patientResult.error) return patientResult;
@@ -299,7 +299,7 @@
       return { ok: true, batchId, patients };
     };
 
-    const handleHospitalizedIndicationsPrintRequest = async ({ batchId, encIds }) => {
+    const handleHospitalizedIndicationsPrintRequest = async ({ batchId, encIds, sender }) => {
       extensionRuntime.ensurePdf();
       if (!/^[a-f0-9-]{20,}$/i.test(String(batchId || ''))) {
         return { error: 'La selección de pacientes expiró. Actualiza la lista y vuelve a intentarlo.' };
@@ -316,14 +316,14 @@
         return { error: 'La selección supera el máximo seguro de 120 pacientes.' };
       }
 
-      const infoResult = await getFichaFetchInfo();
+      const infoResult = await getFichaFetchInfo(sender);
       if (infoResult.error) return infoResult;
       const activeSelection = await verifySelectedEncountersStillHospitalized(
         selected,
         infoResult.info
       );
       if (activeSelection.error) return activeSelection;
-      const generated = await mapWithConcurrency(selected, 2, async encId => {
+      const generated = await mapWithConcurrency(selected, 4, async encId => {
         const result = await fetchIndicationsReportBuffer({ encId, info: infoResult.info });
         return result.error ? { encId, error: result.error } : { encId, buffer: result.buffer };
       });
@@ -345,9 +345,10 @@
       }
       const opened = await openPdfPrintDialog({
         buffer: combinedBuffer,
+        sender,
         filename: prescriptionPrint.buildBatchIndicationsFilename(
           completed.length,
-          new Date().toISOString()
+          new Date(now())
         ),
       });
       if (opened.error) return opened;

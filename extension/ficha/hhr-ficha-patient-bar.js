@@ -51,7 +51,11 @@
       const elapsed = birth ? (clock.calendarDay(clock.hospitalDateTimeNow(now).date) - birth) / 86400000 : null;
       if (elapsed !== null && elapsed >= 0 && elapsed < 30) return unit(elapsed, 'día', 'días');
     }
-    if (!original || !matched) return original;
+    if (!original || !matched) {
+      const subDay = plain(original).match(/^(?:(\d+)\s*(?:horas?|h)\s*(?:y\s*)?)?\d+\s*(?:min\.?|minutos?)$/);
+      if (subDay) return Number(subDay[1] || 0) > 0 ? Number(subDay[1]) + ' h' : '< 1 h';
+      return original;
+    }
     const years = Number(matched[1] || 0), months = Number(matched[2] || 0), days = Number(matched[3] || 0);
     const yearsLabel = unit(years, 'año', 'años'), monthsLabel = unit(months, 'mes', 'meses');
     if (years >= 4) return yearsLabel;
@@ -225,7 +229,8 @@
         }
         if (parent.childElementCount === 2 && parent.firstElementChild === host && SOCIAL_NAME_LABEL_RE.test(hostText) &&
             parent.lastElementChild.childElementCount <= 1 &&
-            !parent.lastElementChild.querySelector('button,a,[data-hhr-bar-field],p,svg')) {
+            !parent.lastElementChild.querySelector('button,a,[data-hhr-bar-field],svg') &&
+            (!nameEl || !parent.lastElementChild.contains(nameEl))) {
           host = parent;
           continue;
         }

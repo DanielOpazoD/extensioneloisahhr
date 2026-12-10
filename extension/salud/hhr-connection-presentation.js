@@ -106,6 +106,21 @@
     }
     const connStatus = part('.hhr-account-conn-status');
     if (connStatus) connStatus.textContent = capabilities(report).summary;
+    const openPages = part('.hhr-account-open-pages');
+    if (openPages) {
+      const closed = {
+        ficha: ficha.status !== 'ready',
+        camas: camas.status !== 'ready',
+        hhr: Boolean(report.hhr && report.hhr.status !== 'ready'),
+      };
+      let anyClosed = false;
+      for (const [key, isClosed] of Object.entries(closed)) {
+        const link = openPages.querySelector(`[data-open-page="${key}"]`);
+        if (link) link.hidden = !isClosed;
+        if (isClosed) anyClosed = true;
+      }
+      openPages.hidden = !anyClosed;
+    }
     const menuFullName = part('.account-fullname');
     if (menuFullName && !menuFullName.textContent.trim()) menuFullName.textContent = fullName;
     return report;
@@ -127,6 +142,11 @@
     }
     const connStatus = part('.hhr-account-conn-status');
     if (connStatus) connStatus.textContent = label;
+    const openPages = part('.hhr-account-open-pages');
+    if (openPages) {
+      openPages.hidden = true;
+      openPages.querySelectorAll('[data-open-page]').forEach(link => { link.hidden = true; });
+    }
     return null;
   };
   const renderIndicatorUnavailable = (host, part) => {
