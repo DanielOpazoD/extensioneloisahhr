@@ -38,7 +38,7 @@ export async function verifyEditShortcut(context, source, row, worker) {
   assert.equal(await pencil.evaluate(el => getComputedStyle(el).opacity), '0');
   await pencil.focus();
   assert.equal(await pencil.evaluate(el => getComputedStyle(el).opacity), '1');
-  assert.equal(await row.locator('td').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 244, 241)');
+  assert.equal(await row.locator('td').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(232, 242, 239)');
   const url = 'https://hospitalizado.rayensalud.cl/**';
   const handler = route => route.fulfill({ contentType: 'text/html', body: bedEditorFixture() });
   await context.route(url, handler);
