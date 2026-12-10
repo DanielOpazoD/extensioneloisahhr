@@ -67,18 +67,18 @@ describe('Centro HHR style owner', () => {
 
     const workspaceCss = globalThis.HhrCenterWorkspaceStyles.css;
     expect(workspaceCss).toContain('.hhr-window-sep');
-    expect(workspaceCss).toContain('linear-gradient(90deg, #f7f9f8');
+    expect(workspaceCss).toContain('linear-gradient(90deg, var(--hhr-ficha-rail, #f7f9f8)');
   });
 
   it('unifies Recipes, Lab and Imaging controls and avoids duplicated Recetas heading (DEC-107)', () => {
     globalThis.HhrCenterStyles.ensureCenterStyles(document, globalThis.HhrUI);
     const centerCss = document.getElementById('hhr-prescription-print-styles')?.textContent || '';
-    expect(centerCss).toContain('border: 1px solid #e1e9e6; border-radius: 6px;');
-    expect(centerCss).toContain('border-radius: 6px; background: #f2f6f4;');
+    expect(centerCss).toContain('border: 1px solid var(--hhr-ficha-line-soft, #e1e9e6);');
+    expect(centerCss).toContain('border-radius: var(--hhr-radius-sm); background: var(--hhr-ficha-band, #f2f6f4);');
 
     const labCss = globalThis.HhrLabRequestStyles.css;
-    expect(labCss).toContain('border: 1px solid #c4d8d1; border-radius: 6px;');
-    expect(labCss).toContain('border: 1px solid var(--hhr-line-200); border-radius: 8px;');
+    expect(labCss).toContain('border: 1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius: var(--hhr-radius-sm);');
+    expect(labCss).toContain('border: 1px solid var(--hhr-line-200); border-radius: var(--hhr-radius);');
 
     const root = document.createElement('div');
     root.innerHTML = '<main class="hhr-center-main"></main>';

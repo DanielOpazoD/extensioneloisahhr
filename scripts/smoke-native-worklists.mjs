@@ -699,7 +699,7 @@ const verifyLists = async (context, origin, worker) => {
           const pixel = (x, row) => [...ctx.getImageData(x, row, 1, 1).data];
           return [4, canvas.width - 4].map(x => [y - 3, y - 2, y - 1, y].map(row => pixel(x, row)));
         }, image.toString('base64'));
-        const rule = [[243, 248, 246, 255], [227, 238, 234, 255], [227, 238, 234, 255], [252, 254, 253, 255]];
+        const rule = [[242, 246, 244, 255], [225, 233, 230, 255], [225, 233, 230, 255], [255, 255, 255, 255]];
         assert.deepEqual(colors, [rule, rule], 'The drawer paints one rule of equal thickness on both sides');
         const footer = drawer.locator('footer');
         assert.equal(await footer.isVisible(), false);
@@ -919,7 +919,7 @@ const verifyLists = async (context, origin, worker) => {
           assert.match(await page.locator('header.MuiAppBar-root').evaluate(header => getComputedStyle(header).backgroundImage), /linear-gradient/);
         }
         await first.hover();
-        assert.equal(await first.locator('td').last().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(231, 244, 241)');
+        assert.equal(await first.locator('td').last().evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(232, 242, 239)');
         assert.equal(await first.locator('[data-hhr-edit-episode]').count(), route.pathname.endsWith('-nurse') ? 1 : 0);
         if (name === 'Pacientes sin novedad') await verifyEditShortcut(context, page, rows.nth(2), worker);
         const referral = name === 'Mis pacientes de interconsulta';

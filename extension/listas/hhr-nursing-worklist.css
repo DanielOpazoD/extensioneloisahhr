@@ -3,7 +3,8 @@
 [data-hhr-drawer-native-clock] { display:none !important; }
 [data-hhr-drawer-enhanced] {
   display:flex; flex-direction:column; overflow-y:auto;
-  background:#fcfefd linear-gradient(to bottom, #f3f8f6 0 calc(100% - 2px), #e3eeea 0)
+  background:var(--hhr-ficha-surface, #fff)
+    linear-gradient(to bottom, var(--hhr-ficha-band, #f2f6f4) 0 calc(100% - 2px), var(--hhr-ficha-line-soft, #e1e9e6) 0)
     0 var(--hhr-drawer-brand-top, 0px) / 100% var(--hhr-drawer-brand-height, 0px) no-repeat local !important;
 }
 [data-hhr-drawer-brand] {
@@ -29,7 +30,8 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 [data-hhr-drawer-tools] {
   box-sizing:border-box; order:1; flex:none; margin:7px 10px 9px;
   display:flex; flex-direction:column; gap:3px;
-  color:#2c4943; font:12px/1.4 system-ui,sans-serif;
+  color:var(--hhr-ficha-ink, #212121);
+  font:400 var(--hhr-ficha-text-meta, .75rem)/1.4 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
 }
 [data-hhr-drawer-enhanced] li[data-hhr-menu-item] { list-style:none; margin:0 !important; padding:0 !important; }
 [data-hhr-drawer-enhanced] [data-hhr-menu-list] { margin-block:6px 0; padding-inline:0; list-style:none; }
@@ -37,7 +39,9 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 .hhr-drawer-shortcut {
   box-sizing:border-box; display:flex; align-items:center; gap:9px; min-height:36px;
   padding:7px 9px; border:0; border-radius:var(--hhr-ficha-radius, 8px); background:transparent;
-  color:#344f4a; font:500 13px/1.35 system-ui,sans-serif; text-align:start; text-decoration:none; cursor:pointer;
+  color:var(--hhr-ficha-ink-soft, #4a4a4a);
+  font:400 var(--hhr-ficha-text-body, .8125rem)/1.35 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
+  text-align:start; text-decoration:none; cursor:pointer;
 }
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon] {
   width:calc(100% - 20px); margin:2px 10px !important; padding:7px 9px !important; justify-content:flex-start;
@@ -49,43 +53,53 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon]:not([data-hhr-menu-active])
   background:transparent;
 }
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon]:not([data-hhr-menu-active]):is(:hover,:focus-visible),
-.hhr-drawer-shortcut:is(:hover,:focus-visible) { color:#185e53; background:#eaf4f0; }
+.hhr-drawer-shortcut:is(:hover,:focus-visible) {
+  color:var(--hhr-ficha-action, #285f59); background:var(--hhr-ficha-action-hover, #e8f2ef);
+}
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active],
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]:is(:disabled,.Mui-disabled,:hover) {
-  opacity:1; color:#14564c; background:#e3f1ec; font-weight:600;
+  opacity:1; color:var(--hhr-ficha-action, #285f59); background:var(--hhr-ficha-action-pressed, #dceee9);
+  font-weight:var(--hhr-ficha-weight-strong, 600);
   box-shadow:inset 3px 0 0 var(--hhr-ficha-accent, #31877c); cursor:default;
 }
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active] .Mui-disabled { opacity:1; }
-body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::before { background:#14564c; }
+body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::before { background:var(--hhr-ficha-action, #285f59); }
 [data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut):focus-visible {
   outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px;
 }
 [data-hhr-drawer-weather] {
   order:2; flex:none; margin:auto 10px 10px;
-  background:linear-gradient(145deg,#edf8f5,#f7fafc); border:1px solid #d9e9e6; border-radius:var(--hhr-ficha-radius, 8px);
-  padding:8px 8px 5px; box-shadow:var(--hhr-ficha-raised-shadow, 0 1px 2px rgb(17 38 34 / 10%)); color:#2c4943; font:12px/1.35 system-ui,sans-serif;
+  background:linear-gradient(145deg, var(--hhr-ficha-band, #f2f6f4), var(--hhr-ficha-rail, #f7f9f8));
+  border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
+  padding:8px 8px 5px; box-shadow:var(--hhr-ficha-raised-shadow, 0 1px 2px rgb(17 38 34 / 10%));
+  color:var(--hhr-ficha-ink, #212121);
+  font:400 var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
 }
-.hhr-drawer-forecast { display:grid; gap:5px; font-size:10px; }
+.hhr-drawer-forecast { display:grid; gap:5px; font-size:var(--hhr-ficha-text-tag, .6875rem); }
 .hhr-weather-place, .hhr-daily-source-heading {
   display:flex; align-items:center; gap:4px;
 }
 .hhr-source-icon {
   display:inline-grid; place-items:center; flex:none; width:16px; height:16px; border-radius:var(--hhr-ficha-radius-small, 4px);
-  color:#52726a; font:11px/1 system-ui,sans-serif; text-decoration:none;
+  color:var(--hhr-ficha-muted, #666);
+  font:400 var(--hhr-ficha-text-tag, .6875rem)/1 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif); text-decoration:none;
 }
-.hhr-source-icon:is(:hover,:focus-visible) { background:#e0eeea; color:#175f57; }
+.hhr-source-icon:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59); }
 .hhr-source-icon:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); }
 .hhr-weather-hero { display:flex; align-items:center; justify-content:space-between; }
-.hhr-weather-hero strong { display:block; font-size:12px; font-weight:650; }
-.hhr-weather-temperature { display:block; font-size:26px; line-height:1.1; letter-spacing:-.65px; font-weight:600; }
-.hhr-weather-conditions, .hhr-weather-status { margin:0; color:#425e59; font-size:10px; line-height:1.3; }
+.hhr-weather-hero strong { display:block; font-size:var(--hhr-ficha-text-meta, .75rem); font-weight:var(--hhr-ficha-weight-strong, 600); }
+.hhr-weather-temperature { display:block; font-size:1.625rem; line-height:1.1; letter-spacing:-.65px; font-weight:600; }
+.hhr-weather-conditions, .hhr-weather-status {
+  margin:0; color:var(--hhr-ficha-ink-soft, #4a4a4a); font-size:var(--hhr-ficha-text-tag, .6875rem); line-height:1.3;
+}
 .hhr-weather-status:not(:empty) { margin-top:4px; }
 .hhr-drawer-forecast-slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; }
 .hhr-drawer-forecast-slots > div {
-  display:grid; gap:1px; padding:3px; border-radius:var(--hhr-ficha-radius-small, 4px); background:#ffffffb8;
-  font-variant-numeric:tabular-nums; font-size:9px;
+  display:grid; gap:1px; padding:3px; border-radius:var(--hhr-ficha-radius-small, 4px);
+  background:color-mix(in srgb, var(--hhr-ficha-surface, #fff) 72%, transparent);
+  font-variant-numeric:tabular-nums; font-size:var(--hhr-ficha-text-tag, .6875rem);
 }
-.hhr-drawer-forecast-slots > div > strong { color:#385e55; }
+.hhr-drawer-forecast-slots > div > strong { color:var(--hhr-ficha-action, #285f59); }
 .hhr-weather-sky {
   isolation:isolate; position:relative; overflow:hidden; flex:none; width:59px; height:49px;
   border-radius:var(--hhr-ficha-radius, 8px); background:linear-gradient(160deg,#cde9f6,#f7fcff);
@@ -126,14 +140,14 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
 @keyframes hhr-sky-drift { to { transform:translateX(-4px); } }
 @keyframes hhr-sky-fall { from { transform:translateY(-1px); opacity:.9; } to { transform:translateY(3px); opacity:.4; } }
 @media (prefers-reduced-motion:reduce) { .hhr-weather-sky > span { animation:none !important; } }
-.hhr-drawer-shortcut svg { width:16px; height:16px; flex:none; color:#397a72; }
+.hhr-drawer-shortcut svg { width:16px; height:16px; flex:none; color:var(--hhr-ficha-accent, #31877c); }
 .hhr-drawer-shortcut { flex:none; }
 [data-hhr-daily-births-dialog] {
   box-sizing:border-box; width:min(416px, calc(100% - 24px)); max-height:min(550px, calc(100% - 24px));
   padding:0; overflow:hidden; border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px); margin:auto;
   color:var(--hhr-ficha-ink, #212121); background:var(--hhr-ficha-surface, #fff);
   box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
-  font:400 var(--hhr-ficha-text-body, 13px)/1.4 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
+  font:400 var(--hhr-ficha-text-body, .8125rem)/1.4 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
 }
 [data-hhr-daily-births-dialog][open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
 [data-hhr-daily-births-dialog]::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
@@ -141,7 +155,10 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center; padding:10px 16px;
   background:var(--hhr-ficha-surface, #fff); border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6);
 }
-[data-hhr-daily-births-dialog] h2 { margin:0; font-size:15px; font-weight:600; color:var(--hhr-ficha-ink, #212121); }
+[data-hhr-daily-births-dialog] h2 {
+  margin:0; font-size:var(--hhr-ficha-text-title, .9375rem); font-weight:var(--hhr-ficha-weight-strong, 600);
+  color:var(--hhr-ficha-ink, #212121);
+}
 [data-hhr-daily-births-dialog] header button {
   grid-column:2; grid-row:1; display:inline-flex; align-items:center; justify-content:center;
   width:var(--hhr-ficha-control, 28px); height:var(--hhr-ficha-control, 28px); padding:0; border:0;
@@ -157,25 +174,30 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   [data-hhr-daily-births-dialog] header button::before { forced-color-adjust:none; background:ButtonText; }
 }
 [data-hhr-daily-births-dialog] header button:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59); }
-.hhr-daily-births-date { grid-column:1; margin:0; color:var(--hhr-ficha-muted, #666); font-size:12px; }
+.hhr-daily-births-date { grid-column:1; margin:0; color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); }
 .hhr-daily-body { overflow:auto; overscroll-behavior:contain; padding:9px 15px 12px; }
 .hhr-daily-body section + section { margin-block-start:8px; }
-.hhr-daily-body h3 { margin:0; font-size:13px; }
-.hhr-daily-source-heading { margin-block-end:2px; padding:4px 7px; background:#f1f6f4; border-radius:var(--hhr-ficha-radius-small, 4px); }
-.hhr-daily-body p { margin:4px 0; color:#536a64; }
-[data-hhr-daily-births-dialog] .hhr-daily-events li { display:block; font-weight:600; }
+.hhr-daily-body h3 { margin:0; font-size:var(--hhr-ficha-text-body, .8125rem); }
+.hhr-daily-source-heading {
+  margin-block-end:2px; padding:4px 7px; background:var(--hhr-ficha-band, #f2f6f4); border-radius:var(--hhr-ficha-radius-small, 4px);
+}
+.hhr-daily-body p { margin:4px 0; color:var(--hhr-ficha-ink-soft, #4a4a4a); }
+[data-hhr-daily-births-dialog] .hhr-daily-events li { display:block; font-weight:var(--hhr-ficha-weight-strong, 600); }
 [data-hhr-daily-births-dialog] ul { margin:0; padding:0; list-style:none; }
 [data-hhr-daily-births-dialog] li {
   display:grid; grid-template-columns:39px minmax(0,1fr); gap:8px; padding:5px 3px;
-  border-bottom:1px solid #e6eeeb; overflow-wrap:anywhere;
+  border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6); overflow-wrap:anywhere;
 }
 [data-hhr-daily-births-dialog] li div { display:grid; gap:1px; }
-[data-hhr-daily-births-dialog] li div span { color:#536a64; font-size:12px; }
-[data-hhr-daily-births-dialog] li a, [data-hhr-daily-births-dialog] .hhr-daily-births-year { color:#28665a; }
+[data-hhr-daily-births-dialog] li div span { color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); }
+[data-hhr-daily-births-dialog] li a, [data-hhr-daily-births-dialog] .hhr-daily-births-year { color:var(--hhr-ficha-action, #285f59); }
 [data-hhr-daily-births-dialog] li a {
-  width:fit-content; font-weight:650; text-decoration-color:#9bb9af; text-underline-offset:2px;
+  width:fit-content; font-weight:var(--hhr-ficha-weight-strong, 600);
+  text-decoration-color:var(--hhr-ficha-button-line, #c4d8d1); text-underline-offset:2px;
 }
-.hhr-daily-more summary { color:#28665a; cursor:pointer; padding:5px 3px 2px; font-size:12px; }
+.hhr-daily-more summary {
+  color:var(--hhr-ficha-action, #285f59); cursor:pointer; padding:5px 3px 2px; font-size:var(--hhr-ficha-text-meta, .75rem);
+}
 
 #hhr-worklist-novelty-tooltip {
   position: fixed;
@@ -184,9 +206,9 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   max-width: min(265px, calc(100vw - 16px));
   padding: 5px 8px;
   border-radius: var(--hhr-ficha-radius-small, 4px);
-  background: #253a36;
-  color: white;
-  font: 12px/1.35 system-ui, sans-serif;
+  background: var(--hhr-ficha-tip, #17322d);
+  color: var(--hhr-ficha-tip-ink, #f6faf8);
+  font: 400 var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
   overflow-wrap: anywhere;
   pointer-events: none;
 }

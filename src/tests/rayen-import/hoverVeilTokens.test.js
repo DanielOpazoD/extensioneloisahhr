@@ -36,9 +36,6 @@ const written = [
   ['button-line-hover', /#9dbfb5(?![0-9a-f])/gi],
   ['veil', /rgba?\(\s*17[\s,]+38[\s,]+34\s*[,/]\s*(?:0?\.32|32%)\s*\)/gi],
 ];
-// The window of Centro HHR moves to the roles of the ficha in PR #361, which is not merged yet: until then
-// it keeps its own copies. Remove this exception with that change.
-const pending = new Set(['centro/hhr-center-styles.js']);
 
 describe('acción llena y línea bajo el puntero, y velo de las ventanas, con token (DEC-130)', () => {
   it('cada uno es un token de la ficha, con el valor que las hojas escribían a mano', () => {
@@ -50,7 +47,6 @@ describe('acción llena y línea bajo el puntero, y velo de las ventanas, con to
   it('ninguna hoja vuelve a escribir los tres valores a mano', () => {
     const found = sources.flatMap(file => {
       const name = path.relative(root, file).split(path.sep).join('/');
-      if (pending.has(name)) return [];
       const code = outside(read(file));
       return written.flatMap(([role, pattern]) => (code.match(pattern) || []).map(value => `${name} ${value} (${role})`));
     });

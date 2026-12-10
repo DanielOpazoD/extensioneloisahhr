@@ -43,6 +43,12 @@
     color:#8a9692;
   }
 
+  /* Unified checked switch tint across compact ficha views (matches dialogs and Alta). */
+  html[data-hhr-ficha-theme="compact"] :is(main, [data-hhr-plan-dialog]) .MuiSwitch-switchBase.Mui-checked:not([data-hhr-reading-toggle="suspended"] *) {
+    color:var(--hhr-ficha-action);
+    & + .MuiSwitch-track { background-color:var(--hhr-ficha-accent); }
+  }
+
   /* Summary controls: uniform height, quiet state selects, validator, disclosures & chips. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
     [data-hhr-reading-toggle]:not([data-hhr-reading-toggle="suspended"]) .MuiSwitch-root { zoom:.75; }

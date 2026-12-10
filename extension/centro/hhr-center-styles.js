@@ -50,8 +50,7 @@
       #hhr-prescription-print-button svg, #hhr-indications-print-button svg { width: 25px; height: 25px; fill: currentColor; }
       ${ui.tokenRule('#hhr-prescription-print-modal')}
       #hhr-prescription-print-modal {
-        /* The filled action under the pointer, darker than the action: the ficha too writes it by hand (its signature). */
-        --hhr-teal-700: #1f4d48;
+        --hhr-teal-700: ${r.actionFillHover};
         position: fixed; inset: 0; z-index: 2147483646;
         font-family: ${r.sans};
       }
@@ -65,7 +64,7 @@
       #hhr-prescription-print-modal ::-webkit-scrollbar-thumb:hover { background-color: #a9bab5; }
       /* The veil of the page under the window, in the tint of the ficha's shadows. */
       #hhr-prescription-print-modal .hhr-rx-backdrop {
-        position: absolute; inset: 0; background: rgba(17,38,34,.32); backdrop-filter: none; -webkit-backdrop-filter: none;
+        position: absolute; inset: 0; background: ${r.veil}; backdrop-filter: none; -webkit-backdrop-filter: none;
       }
       #hhr-prescription-print-modal .hhr-rx-dialog {
         position: relative; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 20px);
@@ -158,7 +157,8 @@
       #hhr-prescription-print-modal .hhr-rx-format-option:focus-within { box-shadow: var(--hhr-focus-ring); }
       #hhr-prescription-print-modal .hhr-rx-format-option:hover { color: ${r.action}; }
       #hhr-prescription-print-modal .hhr-rx-format-option.is-checked {
-        background: ${r.surface}; color: ${r.action}; font-weight: ${r.strong}; box-shadow: 0 1px 2px rgba(17,38,34,.08);
+        background: ${r.surface}; color: ${r.action}; font-weight: ${r.strong};
+        box-shadow: var(--hhr-ficha-raised-shadow, 0 1px 2px rgb(17 38 34 / 10%));
       }
       #hhr-prescription-print-modal .hhr-rx-date {
         display: block; font-size: ${r.textBody}; font-weight: ${r.strong}; line-height: 1.25; color: ${r.ink};
@@ -477,9 +477,8 @@
         min-height: 30px; padding: 0 12px; border: 1px solid ${r.buttonLine}; border-radius: 6px; background: ${r.surface};
         color: ${r.action}; cursor: pointer; font: inherit; font-size: ${r.textMeta}; font-weight: ${r.strong};
       }
-      /* The ficha's hover line, which its own buttons also write by hand. */
       #hhr-prescription-print-modal .hhr-center-action:hover {
-        border-color: #9dbfb5; background: ${r.actionHover}; color: ${r.action};
+        border-color: ${r.buttonLineHover}; background: ${r.actionHover}; color: ${r.action};
       }
       #hhr-prescription-print-modal .hhr-center-action:focus-visible { outline: 2px solid ${r.focus}; outline-offset: 1px; }
       #hhr-prescription-print-modal .hhr-center-action-primary {

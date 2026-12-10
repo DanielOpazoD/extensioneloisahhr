@@ -1,27 +1,15 @@
 {
  "centro/hhr-center-modules-styles.js": {
-  "colors": 87,
-  "sizes": 29
- },
- "centro/hhr-center-primitives.js": {
-  "colors": 24,
-  "sizes": 6
+  "colors": 2,
+  "sizes": 0
  },
  "centro/hhr-center-styles.js": {
-  "colors": 6,
+  "colors": 2,
   "sizes": 1
- },
- "centro/hhr-center-workspace-styles.js": {
-  "colors": 55,
-  "sizes": 25
  },
  "centro/hhr-lab-analysis-view.js": {
   "colors": 8,
   "sizes": 0
- },
- "centro/hhr-lab-request-styles.js": {
-  "colors": 23,
-  "sizes": 14
  },
  "centro/hhr-request-forms.js": {
   "colors": 18,
@@ -55,10 +43,6 @@
   "colors": 36,
   "sizes": 11
  },
- "estado/extension-status.css": {
-  "colors": 32,
-  "sizes": 10
- },
  "exalab/exalab-connect.css": {
   "colors": 11,
   "sizes": 3
@@ -80,7 +64,7 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-dialogs.css": {
-  "colors": 4,
+  "colors": 3,
   "sizes": 0
  },
  "ficha/hhr-ficha-discharge.css": {
@@ -148,20 +132,16 @@
   "sizes": 8
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "colors": 51,
-  "sizes": 2
+  "colors": 11,
+  "sizes": 0
  },
  "listas/hhr-nursing-worklist.css": {
-  "colors": 46,
-  "sizes": 15
+  "colors": 17,
+  "sizes": 0
  },
  "listas/hhr-worklist-boot.css": {
   "colors": 6,
   "sizes": 0
- },
- "plantillas/hhr-nurse-templates-styles.js": {
-  "colors": 91,
-  "sizes": 37
  },
  "plantillas/plantillas-login.css": {
   "colors": 12,

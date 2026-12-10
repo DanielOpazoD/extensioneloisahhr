@@ -69,12 +69,12 @@
       [role="tabpanel"] [data-hhr-worklist-before~="results"] { display:none; }
       [role="tabpanel"] [data-hhr-worklist-before~="referrals"] { padding-block:4px; }
       table[${marked}] > tbody > tr > td button[data-hhr-worklist-announcement] { display:none; }
-      table[${marked}] > tbody > tr:is(:hover,:focus-within) > :is(td,th) { background-color:#e7f4f1 !important; }
+      table[${marked}] > tbody > tr:is(:hover,:focus-within) > :is(td,th) { background-color:var(--hhr-ficha-action-hover, #e8f2ef) !important; }
       table[${marked}] tr[data-hhr-returned-row] > :first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
       .hhr-location-service,.hhr-location-bed { display:block; }
-      .hhr-location-service { font-weight:400; color:#526561; }
-      .hhr-location-bed { font-weight:750; color:#183a34; }
-      [data-hhr-patient-name-row] > :nth-child(2) { color:#203b36; font-weight:700; }
+      .hhr-location-service { font-weight:400; color:var(--hhr-ficha-muted, #666); }
+      .hhr-location-bed { font-weight:var(--hhr-ficha-weight-strong, 600); color:var(--hhr-ficha-ink, #212121); }
+      [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink, #212121); font-weight:var(--hhr-ficha-weight-strong, 600); }
       table[${marked}] td:nth-child(2) .MuiTypography-root { overflow-wrap:anywhere; }
       /* In medical discharges Rayen caps this cell at 150px. Keep status chips
          in normal text flow so they wrap after the name instead of squeezing it. */
@@ -113,7 +113,7 @@
       }
       tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell] [data-hhr-doctor-unassigned]:not(select)::after,
       tr:is(:hover,:focus-within) td[data-hhr-doctor-unassigned-cell][data-hhr-doctor-unassigned]::after {
-        color:#6b7c77;
+        color:var(--hhr-ficha-muted, #666);
       }
       td[data-hhr-doctor-unassigned-cell]:is(:hover,:focus-within) [data-hhr-doctor-unassigned]:not(select)::after {
         color:var(--hhr-ficha-action,#285f59);
@@ -169,28 +169,29 @@
       [data-hhr-patient-identifier] { display:block; }
       button[data-hhr-copy-run] {
         display:block; box-sizing:border-box; min-block-size:var(--hhr-ficha-control-small, 24px); min-inline-size:var(--hhr-ficha-control-small, 24px);
-        border:0; padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small, 4px); background:transparent; color:#466761;
-        font:inherit; font-size:.94em; font-variant-numeric:tabular-nums; cursor:copy;
+        border:0; padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small, 4px); background:transparent;
+        color:var(--hhr-ficha-ink-soft, #4a4a4a); font:inherit; font-size:.94em; font-variant-numeric:tabular-nums; cursor:copy;
       }
-      button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:#116962; text-decoration:underline; text-underline-offset:2px; }
+      button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action, #285f59); text-decoration:underline; text-underline-offset:2px; }
       button[data-hhr-copy-run]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
       [data-hhr-patient-novelty] {
         display:inline-grid; place-items:center; flex:none; width:17px; height:17px;
-        border-radius:var(--hhr-ficha-radius-pill, 999px); color:#775119; background:#fff0d8;
+        border-radius:var(--hhr-ficha-radius-pill, 999px);
+        color:var(--hhr-ficha-attention-ink, #7a4510); background:var(--hhr-ficha-attention-band, #fbeedd);
       }
-      a[data-hhr-patient-novelty]:hover { background:#ffe0ab; }
-      a[data-hhr-patient-novelty]:focus-visible { outline:2px solid #775119; outline-offset:2px; }
+      a[data-hhr-patient-novelty]:hover { background:color-mix(in srgb, var(--hhr-ficha-flag, #b5793f) 24%, var(--hhr-ficha-surface, #fff)); }
+      a[data-hhr-patient-novelty]:focus-visible { outline:2px solid var(--hhr-ficha-attention-ink, #7a4510); outline-offset:2px; }
       a[data-hhr-novelty-kind="indication"] { color:#0d6378; background:#e0f3f6; }
       a[data-hhr-novelty-kind="indication"]:hover { background:#c2e7ee; }
       a[data-hhr-novelty-kind="evolution"] { color:#65478b; background:#eee7f8; }
       a[data-hhr-novelty-kind="evolution"]:hover { background:#dfd1f1; }
       button[data-hhr-edit-episode] { opacity:0; display:inline-grid; place-items:center; flex:none;
         inline-size:25px; block-size:25px; border:0; border-radius:var(--hhr-ficha-radius-small, 4px); padding:2px;
-        background:transparent; color:#166963; cursor:pointer; }
+        background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer; }
       tr:is(:hover,:focus-within) button[data-hhr-edit-episode], button[data-hhr-edit-episode]:focus-visible { opacity:1; }
       @media (hover:none) { button[data-hhr-edit-episode] { opacity:1; } }
       [data-hhr-menu-icon]::before {
-        content:""; flex:none; width:16px; height:16px; background:#397a72;
+        content:""; flex:none; width:16px; height:16px; background:var(--hhr-ficha-accent, #31877c);
         -webkit-mask:var(--hhr-menu-icon) center / contain no-repeat;
         mask:var(--hhr-menu-icon) center / contain no-repeat;
       }
@@ -206,19 +207,13 @@
       }
       /* Both routes keep the filters and tab panels as siblings, including while loading. */
       ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"], ${filters} ~ [role="tabpanel"] {
-        box-sizing:border-box;
-        inline-size:100%;
-        /* Use all the space up to 1280px, then grow the gutters up to 7% per side. */
-        max-inline-size:clamp(86%, calc(60% + 512px), 100%);
-        margin-inline:auto;
+        box-sizing:border-box; inline-size:100%; max-inline-size:clamp(86%, calc(60% + 512px), 100%); margin-inline:auto;
       }
       html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
-        background:#12887b linear-gradient(105deg,#0f7b6e,#12887b); color:white;
-        box-shadow:inset 0 -1px 0 rgb(255 255 255 / 14%);
+        background:#12887b linear-gradient(105deg,#0f7b6e,#12887b); color:white; box-shadow:inset 0 -1px 0 rgb(255 255 255 / 14%);
       }
       [data-hhr-worklist-layout] {
-        --hhr-worklist-control-height:28px;
-        display:flex !important; flex-flow:row wrap !important;
+        --hhr-worklist-control-height:28px; display:flex !important; flex-flow:row wrap !important;
         align-items:center; gap:7px 8px !important; padding-block-start:4px;
       }
       [data-hhr-worklist-rail] .MuiTabs-indicator { display:none; }
@@ -226,12 +221,13 @@
       [data-hhr-worklist-rail] [role="tab"] {
         min-height:var(--hhr-worklist-control-height); min-width:0; margin-inline-end:2px;
         padding:3px 8px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
-        color:#455c57; background:transparent; cursor:pointer;
-        font-size:.8125rem; text-transform:none; white-space:normal;
+        color:var(--hhr-ficha-ink-soft, #4a4a4a); background:transparent; cursor:pointer;
+        font-size:var(--hhr-ficha-text-body, .8125rem); text-transform:none; white-space:normal;
       }
-      [data-hhr-worklist-rail] [role="tab"]:hover { background:#e8efed; }
+      [data-hhr-worklist-rail] [role="tab"]:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
       [data-hhr-worklist-rail] [role="tab"][aria-selected="true"] {
-        color:#175f57; background:#deefeb; border-color:#c8ddd7; font-weight:650;
+        color:var(--hhr-ficha-action, #285f59); background:var(--hhr-ficha-action-pressed, #dceee9);
+        border-color:transparent; font-weight:var(--hhr-ficha-weight-strong, 600);
       }
       [data-hhr-worklist-layout] > * { flex:0 0 100%; min-width:0; }
       [data-hhr-worklist-layout] > [role="tabpanel"] { order:1; }
@@ -251,26 +247,24 @@
       }
       [data-hhr-worklist-filterbar] .MuiInputBase-root legend { max-width:0 !important; }
       [data-hhr-worklist-filterbar] .MuiInputBase-root {
-        height:var(--hhr-worklist-control-height); border-radius:var(--hhr-ficha-button-radius, 6px); background:#fafcfb;
-        font-size:.8125rem;
+        height:var(--hhr-worklist-control-height); border-radius:var(--hhr-ficha-button-radius, 6px);
+        background:var(--hhr-ficha-surface, #fff); font-size:var(--hhr-ficha-text-body, .8125rem);
       }
-      [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:#c9d7d3; }
+      [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line, #c4d8d1); }
       [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="search"] { flex:0 1 138px; min-width:72px; }
       [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="select"] { flex:0 1 94px; min-width:66px; }
       [data-hhr-worklist-filterbar] .MuiInputBase-root[data-hhr-filter-input="search"] { min-width:0; max-inline-size:138px; }
-      [data-hhr-worklist-filterbar] #search-encounter-list {
-        box-sizing:border-box; min-width:0; flex:1 1 0; padding-block:3px;
-      }
+      [data-hhr-worklist-filterbar] #search-encounter-list { box-sizing:border-box; min-width:0; flex:1 1 0; padding-block:3px; }
       [data-hhr-worklist-filterbar] #search-encounter-list::placeholder { color:transparent; }
       [data-hhr-worklist-filterbar] .MuiSelect-select[role="combobox"] { padding-block:3px; padding-inline-start:7px; }
       [data-hhr-worklist-filterbar] #long-button {
         box-sizing:border-box; flex:none; min-width:29px; min-height:var(--hhr-worklist-control-height);
-        padding:2px 3px; border:1px solid #c9d7d3; border-radius:var(--hhr-ficha-button-radius, 6px);
-        background:#fafcfb; color:#315f58; cursor:pointer;
+        padding:2px 3px; border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-button-radius, 6px);
+        background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-action, #285f59); cursor:pointer;
       }
       [data-hhr-worklist-filterbar] #long-button svg { width:16px; height:16px; }
       [data-hhr-worklist-filterbar] #long-button svg + svg { width:10px; height:10px; }
-      [data-hhr-worklist-filterbar] #long-button:hover { background:#e5f1ed; }
+      [data-hhr-worklist-filterbar] #long-button:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
       [data-hhr-worklist-rail] [role="tab"]:focus-visible,
       [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
       @media(max-width:740px) {
@@ -278,32 +272,31 @@
         [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] { margin-inline-end:0; }
       }
     }
-    .hhr-hospitalized-panel { box-sizing:border-box; background:white; border-radius:var(--hhr-ficha-radius, 8px); padding:10px 12px; }
+    .hhr-hospitalized-panel { box-sizing:border-box; background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px); padding:10px 12px; }
     .hhr-care-source[hidden] { display:none !important; }
     .hhr-worklist-handoff { text-align:center; }
     .hhr-worklist-handoff button {
       display:inline-grid; place-items:center; vertical-align:middle;
       width:30px; height:var(--hhr-ficha-control, 28px); border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
-      background:transparent; color:#126559; font-size:1.08rem; cursor:pointer;
+      background:transparent; color:var(--hhr-ficha-action, #285f59); font-size:1.08rem; cursor:pointer;
     }
-    .hhr-worklist-handoff button:is(:hover,:focus-visible) { background:#d8efea; }
-    .hhr-worklist-handoff button:focus-visible { outline:2px solid #126559; outline-offset:1px; }
-    .hhr-worklist-handoff button[data-hhr-handoff-confirmed] { background:#e3f5ec; border-color:#b2dfc8; font-size:0; }
+    .hhr-worklist-handoff button:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+    .hhr-worklist-handoff button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
+    .hhr-worklist-handoff button[data-hhr-handoff-confirmed] {
+      background:var(--hhr-ficha-complete-band, #e8f3ee); border-color:var(--hhr-ficha-button-line, #c4d8d1); font-size:0; }
     .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { content:''; inline-size:var(--hhr-ficha-icon, 16px);
       block-size:var(--hhr-ficha-icon, 16px); background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat; }
     @media (forced-colors:active) { .hhr-worklist-handoff button[data-hhr-handoff-confirmed]::after { forced-color-adjust:none; background:ButtonText; } }
     .hhr-hospitalized-panel .hhr-worklist-activity {
-      font-size:var(--hhr-ficha-text-tag, .6875rem); color:var(--hhr-ficha-ink-soft, #50625e); white-space:nowrap; font-variant-numeric:tabular-nums;
+      font-size:var(--hhr-ficha-text-tag, .6875rem); color:var(--hhr-ficha-ink-soft, #4a4a4a); white-space:nowrap; font-variant-numeric:tabular-nums;
     }
     .MuiTableContainer-root[data-hhr-worklist-container] { max-height:none !important; }
     @media screen {
       table[${marked}] > thead > tr > th {
         position:sticky; inset-block-start:var(--hhr-worklist-sticky-top, 0px);
-        z-index:var(--hhr-layer-sticky, 3); background:#eaf1ee;
+        z-index:var(--hhr-layer-sticky, 3); background:var(--hhr-ficha-table-band, #edf3f0);
       }
-      @media (min-width: 900px) {
-        .MuiTableContainer-root[data-hhr-worklist-container] { overflow:visible; }
-      }
+      @media (min-width: 900px) { .MuiTableContainer-root[data-hhr-worklist-container] { overflow:visible; } }
       @media (max-width: 899px) {
         .MuiTableContainer-root[data-hhr-worklist-container] { max-height:72dvh !important; }
         table[${marked}] > thead > tr > th { inset-block-start:0; }
@@ -311,34 +304,34 @@
       @media (hover:hover) and (pointer:fine) {
         /* Quiet but legible while the row is not pointed at (owner: they barely showed at 22 % opacity): a grey
            at 3.7:1 on white, the green of the action under the pointer. */
-        table[${marked}] tr:not(:hover,:focus-within) .hhr-worklist-documents button:not(:disabled) { color:#6b7c77; }
+        table[${marked}] tr:not(:hover,:focus-within) .hhr-worklist-documents button:not(:disabled) { color:var(--hhr-ficha-muted, #666); }
       }
     }
     table[${complete}] > tfoot[data-hhr-worklist-paginated] { display:none !important; }
-    td.hhr-worklist-documents { white-space:nowrap; text-align:center; vertical-align:middle; border-bottom:1px solid #ddd; }
+    td.hhr-worklist-documents { white-space:nowrap; text-align:center; vertical-align:middle; border-bottom:1px solid var(--hhr-ficha-line-soft, #e1e9e6); }
     .hhr-worklist-documents button { display:inline-grid; place-items:center; width:var(--hhr-ficha-control, 28px); height:var(--hhr-ficha-control, 28px);
-      background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius, 6px); color:#146962; cursor:pointer; vertical-align:middle; }
-    .hhr-worklist-documents button:hover, .hhr-worklist-documents button:focus-visible { background:#e2f1ef; }
+      background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius, 6px); color:var(--hhr-ficha-action, #285f59);
+      cursor:pointer; vertical-align:middle; }
+    .hhr-worklist-documents button:hover, .hhr-worklist-documents button:focus-visible { background:var(--hhr-ficha-action-hover, #e8f2ef); }
     .hhr-worklist-documents button:disabled { opacity:.45; cursor:default; }
     .hhr-worklist-documents svg, [data-hhr-edit-episode] svg { width:16px; height:16px; }
     .hhr-novelty-preview {
       position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(330px, calc(100vw - 16px));
-      max-height:50dvh; overflow:auto; padding:12px; border:1px solid #cbded7; border-radius:var(--hhr-ficha-radius, 8px);
-      background:#fff; color:#24443d; box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%)); font:13px/1.42 system-ui,sans-serif;
+      max-height:50dvh; overflow:auto; padding:12px; border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
+      background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-ink, #212121);
+      box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+      font:400 var(--hhr-ficha-text-body, .8125rem)/1.42 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
     }
     .hhr-novelty-preview:popover-open { display:grid; gap:5px; }
-    .hhr-novelty-meta { color:#4d685f; font-size:12px; }
+    .hhr-novelty-meta { color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); }
     .hhr-novelty-preview p { margin:2px 0; overflow-wrap:anywhere; }
-    .hhr-novelty-preview a { color:#126559; font-weight:650; width:fit-content; }
+    .hhr-novelty-preview a { color:var(--hhr-ficha-action, #285f59); font-weight:var(--hhr-ficha-weight-strong, 600); width:fit-content; }
     /* A tab that was open during an extension update can retain the old injected button. */
     [data-hhr-patient-code-action="1"] { display:none !important; }
-    table[${marked}] > :is(thead,tbody) > tr > :is(th,td) {
-      padding-inline:clamp(7px, 1vw, 12px) !important;
-    }
+    table[${marked}] > :is(thead,tbody) > tr > :is(th,td) { padding-inline:clamp(7px, 1vw, 12px) !important; }
     @media screen {
       table[${marked}] > tbody > tr > :is(.hhr-worklist-documents,td[data-hhr-worklist-chart-cell]) {
-        width:1%; padding-inline:4px !important; white-space:nowrap;
-      }
+        width:1%; padding-inline:4px !important; white-space:nowrap; }
     }
     table[${marked}] > thead > tr > th { line-height:1.15 !important; padding-block:4px !important; }
     table[${marked}] > tbody > tr > :is(th,td) { line-height:1.15 !important; padding-block:2px !important; }
@@ -379,7 +372,8 @@
         [data-hhr-worklist-rail] [role="tab"][aria-selected="true"] {
           color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed); border-color:transparent; font-weight:var(--hhr-ficha-weight-strong);
         }
-        [data-hhr-worklist-filterbar] :is(.MuiInputBase-root, #long-button) { background:#fff; border-color:var(--hhr-ficha-button-line); }
+        [data-hhr-worklist-filterbar] :is(.MuiInputBase-root, #long-button) {
+          background:var(--hhr-ficha-surface, #fff); border-color:var(--hhr-ficha-button-line); }
         [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
         [data-hhr-worklist-filterbar] #long-button { color:var(--hhr-ficha-action); }
       }
