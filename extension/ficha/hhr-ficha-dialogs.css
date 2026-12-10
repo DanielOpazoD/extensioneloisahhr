@@ -327,6 +327,7 @@
     .MuiButton-root {
       box-sizing:border-box; min-block-size:var(--hhr-ficha-form-control); padding-block:0;
       border-radius:var(--hhr-ficha-button-radius);
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
     &.MuiDialogActions-root { padding-inline:var(--hhr-ficha-inset); }
   }

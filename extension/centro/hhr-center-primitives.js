@@ -38,6 +38,7 @@
       font-size: var(--hhr-ficha-text-meta, .75rem); font-weight: var(--hhr-ficha-weight-strong, 600);
     }
     #hhr-clinical-page-notices button:hover { background: var(--hhr-ficha-action-hover, #e8f2ef); }
+    #hhr-clinical-page-notices button:focus-visible { outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px; }
     #hhr-clinical-page-notices button.is-primary {
       border-color: var(--hhr-ficha-action, #285f59); background: var(--hhr-ficha-action, #285f59);
       color: var(--hhr-ficha-surface, #fff);
@@ -124,6 +125,7 @@
 
     const requestPageConfirmation = ({ title, message, confirmLabel = 'Confirmar' }) =>
       new Promise(resolve => {
+        const previousFocus = documentRef.activeElement;
         const notice = showPageNotice(message, { title, duration: 0 });
         notice.setAttribute('role', 'dialog');
         notice.setAttribute('aria-modal', 'false');
@@ -137,13 +139,25 @@
         confirm.className = 'is-primary';
         confirm.textContent = confirmLabel;
         const onKeydown = event => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          finish(false);
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            finish(false);
+            return;
+          }
+          if (event.key === 'Tab') {
+            const buttons = [cancel, confirm];
+            const first = buttons[0], last = buttons[1];
+            if (event.shiftKey && (documentRef.activeElement === first || !notice.contains(documentRef.activeElement))) {
+              event.preventDefault(); last.focus();
+            } else if (!event.shiftKey && (documentRef.activeElement === last || !notice.contains(documentRef.activeElement))) {
+              event.preventDefault(); first.focus();
+            }
+          }
         };
         const finish = value => {
           documentRef.removeEventListener('keydown', onKeydown, true);
           notice.remove();
+          if (previousFocus?.isConnected) previousFocus.focus?.();
           resolve(value);
         };
         documentRef.addEventListener('keydown', onKeydown, true);

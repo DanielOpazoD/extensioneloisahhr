@@ -84,9 +84,14 @@
     return el('li', {}, copy, actions);
   }
 
+  let activeDialog = null, activeDialogEncId = '', restoreDialogFocus = true;
+
   function open(place = location) {
     const encId = globalThis.HhrEloisaMap?.episodeOf?.(place) || '';
+    const opener = document.activeElement;
+    restoreDialogFocus = false;
     document.querySelector('dialog.hhr-reminder-dialog')?.remove();
+    restoreDialogFocus = true;
 
     // Outside a patient ficha (worklist or dashboard): consolidated 0-PHI shift reminders overview.
     if (!encId) {
@@ -94,13 +99,15 @@
       status.setAttribute('role', 'status');
       const list = el('ul', { className: 'hhr-reminder-list' });
       const closeBtn = el('button', { type: 'button', textContent: 'Cerrar' });
+      const heading = el('h2', { id: 'hhr-reminder-dialog-title', textContent: 'Recordatorios del turno' });
       const note = 'Solo para ti, en este equipo. Para crear uno nuevo, ábrelo desde la ficha del paciente.';
       const dialog = el('dialog', { className: 'hhr-reminder-dialog' },
-        el('h2', { textContent: 'Recordatorios del turno' }),
+        heading,
         el('p', { className: 'hhr-reminder-note', textContent: note }),
         status,
         list,
         el('div', { className: 'hhr-reminder-actions' }, closeBtn));
+      dialog.setAttribute('aria-labelledby', heading.id);
       let refreshSeq = 0;
       const drawError = retry => {
         const btn = el('button', { type: 'button', textContent: 'Reintentar' });
@@ -124,7 +131,13 @@
         drawAll(ans.reminders);
       };
       closeBtn.addEventListener('click', () => dialog.close());
-      dialog.addEventListener('close', () => dialog.remove());
+      dialog.addEventListener('close', () => {
+        if (activeDialog === dialog) { activeDialog = null; activeDialogEncId = ''; }
+        dialog.remove();
+        if (restoreDialogFocus && opener?.isConnected) opener.focus?.();
+      });
+      activeDialog = dialog;
+      activeDialogEncId = '';
       document.body.append(dialog);
       dialog.showModal();
       closeBtn.focus();
@@ -137,19 +150,42 @@
     const choices = [['1h', 'En 1 h'], ['2h', 'En 2 h'], ['4h', 'En 4 h'], ['tomorrow', 'Mañana 08:00'], ['at', 'A las']];
     let chosen = '2h';
     const hour = el('input', { type: 'time', hidden: true });
+    hour.setAttribute('aria-label', 'Hora del recordatorio');
     const chips = el('div', { className: 'hhr-reminder-when', role: 'radiogroup', ariaLabel: 'Cuándo' });
+    const selectChip = (id, chip, focusHour = false) => {
+      chosen = id;
+      for (const other of chips.children) {
+        const active = other === chip;
+        other.setAttribute('aria-checked', String(active));
+        other.tabIndex = active ? 0 : -1;
+      }
+      hour.hidden = id !== 'at';
+      if (focusHour && id === 'at') hour.focus();
+    };
     for (const [id, label] of choices) {
       const chip = el('button', { type: 'button', textContent: label });
       chip.setAttribute('role', 'radio');
       chip.setAttribute('aria-checked', String(id === chosen));
-      chip.addEventListener('click', () => {
-        chosen = id;
-        for (const other of chips.children) other.setAttribute('aria-checked', String(other === chip));
-        hour.hidden = id !== 'at';
-        if (id === 'at') hour.focus();
-      });
+      chip.tabIndex = id === chosen ? 0 : -1;
+      chip.dataset.choice = id;
+      chip.addEventListener('click', () => selectChip(id, chip, true));
       chips.append(chip);
     }
+    chips.addEventListener('keydown', event => {
+      const radios = [...chips.querySelectorAll('[role="radio"]')];
+      const idx = radios.indexOf(document.activeElement);
+      if (idx < 0 || !radios.length) return;
+      let next = -1;
+      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (idx + 1) % radios.length;
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (idx - 1 + radios.length) % radios.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = radios.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      const target = radios[next];
+      selectChip(target.dataset.choice, target, false);
+      target.focus();
+    });
     const status = el('p', { className: 'hhr-reminder-status' });
     status.setAttribute('role', 'status');
     const list = el('ul', { className: 'hhr-reminder-list' });
@@ -160,9 +196,11 @@
     const cancel = el('button', { type: 'button', textContent: 'Cerrar' });
     const form = el('form', { method: 'dialog' }, el('label', {}, 'Recordar', text), chips, hour, status,
       el('div', { className: 'hhr-reminder-actions' }, cancel, save), el('h3', { textContent: 'Pendientes de este paciente' }), list, shiftBox);
+    const heading = el('h2', { id: 'hhr-reminder-dialog-title', textContent: 'Recordatorio' + (bed ? ' · ' + bed : '') });
     const note = 'Solo para ti, en este equipo. Aparece dentro de Eloísa a su hora, con la cama y tu texto.';
-    const dialog = el('dialog', { className: 'hhr-reminder-dialog' }, el('h2', { textContent: 'Recordatorio' + (bed ? ' · ' + bed : '') }),
+    const dialog = el('dialog', { className: 'hhr-reminder-dialog' }, heading,
       el('p', { className: 'hhr-reminder-note', textContent: note }), form);
+    dialog.setAttribute('aria-labelledby', heading.id);
     let refreshSeq = 0;
     const drawPatient = items => list.replaceChildren(...(items.length ? items : [null]).map(item => {
       if (!item) return el('li', { className: 'hhr-reminder-empty', textContent: 'Ninguno.' });
@@ -223,7 +261,13 @@
         save.disabled = false;
       }
     });
-    dialog.addEventListener('close', () => dialog.remove());
+    dialog.addEventListener('close', () => {
+      if (activeDialog === dialog) { activeDialog = null; activeDialogEncId = ''; }
+      dialog.remove();
+      if (restoreDialogFocus && opener?.isConnected) opener.focus?.();
+    });
+    activeDialog = dialog;
+    activeDialogEncId = encId;
     document.body.append(dialog);
     dialog.showModal();
     text.focus();
@@ -333,6 +377,18 @@
     if (!owned()) { dispose(true); return; }
     if (document.visibilityState === 'visible' && (!checkedOnce || hasPending)) void check();
   };
+  const onRouteChange = () => {
+    if (!owned()) { dispose(true); return; }
+    if (!activeDialog?.isConnected) return;
+    const nextEnc = globalThis.HhrEloisaMap?.episodeOf?.(location) || '';
+    if (nextEnc !== activeDialogEncId) {
+      restoreDialogFocus = false;
+      try { activeDialog.close?.(); } finally { restoreDialogFocus = true; }
+      activeDialog?.remove();
+      activeDialog = null;
+      activeDialogEncId = '';
+    }
+  };
   function dispose(superseded = false) {
     if (disposed) return;
     disposed = true;
@@ -341,11 +397,19 @@
     clearViewWatch();
     controller?.abort();
     try { globalThis.chrome?.storage?.onChanged?.removeListener?.(onStorageChanged); } catch { /* Invalidated context. */ }
-    if (!superseded) { shelf?.remove(); shelf = null; }
+    if (!superseded) {
+      shelf?.remove(); shelf = null;
+      if (activeDialog?.isConnected) { restoreDialogFocus = false; activeDialog.remove(); restoreDialogFocus = true; }
+      activeDialog = null;
+      activeDialogEncId = '';
+    }
   }
   function start() {
     if (!owned()) return;
-    document.addEventListener('visibilitychange', onVisible, controller ? { signal: controller.signal } : undefined);
+    const opts = controller ? { signal: controller.signal } : undefined;
+    document.addEventListener('visibilitychange', onVisible, opts);
+    window.addEventListener('popstate', onRouteChange, opts);
+    window.addEventListener('hhr:fichamedico-locationchange', onRouteChange, opts);
     try { globalThis.chrome?.storage?.onChanged?.addListener?.(onStorageChanged); } catch { /* No storage listener. */ }
     timer = setTimeout(() => { timer = 0; void check(); }, 2000);
   }

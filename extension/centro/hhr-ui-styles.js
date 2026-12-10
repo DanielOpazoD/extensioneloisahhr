@@ -561,6 +561,9 @@
     .account-open-link {
       text-decoration:none; color:${r.action}; min-height:28px; padding:4px 10px; font-size:${r.textMeta};
     }
+    .account-open-link:focus-visible {
+      outline:2px solid ${r.focus}; outline-offset:-2px; background:${r.actionHover};
+    }
     .account-open-arrow {
       justify-self:center; line-height:1; color:currentColor;
     }

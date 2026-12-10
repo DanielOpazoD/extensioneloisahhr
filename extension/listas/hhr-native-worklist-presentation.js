@@ -189,6 +189,7 @@
         inline-size:25px; block-size:25px; border:0; border-radius:var(--hhr-ficha-radius-small, 4px); padding:2px;
         background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer; }
       tr:is(:hover,:focus-within) button[data-hhr-edit-episode], button[data-hhr-edit-episode]:focus-visible { opacity:1; }
+      button[data-hhr-edit-episode]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
       @media (hover:none) { button[data-hhr-edit-episode] { opacity:1; } }
       [data-hhr-menu-icon]::before {
         content:""; flex:none; width:16px; height:16px; background:var(--hhr-ficha-accent, #31877c);
@@ -313,6 +314,7 @@
       background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius, 6px); color:var(--hhr-ficha-action, #285f59);
       cursor:pointer; vertical-align:middle; }
     .hhr-worklist-documents button:hover, .hhr-worklist-documents button:focus-visible { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+    .hhr-worklist-documents button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     .hhr-worklist-documents button:disabled { opacity:.45; cursor:default; }
     .hhr-worklist-documents svg, [data-hhr-edit-episode] svg { width:16px; height:16px; }
     .hhr-novelty-preview {
@@ -326,6 +328,7 @@
     .hhr-novelty-meta { color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); }
     .hhr-novelty-preview p { margin:2px 0; overflow-wrap:anywhere; }
     .hhr-novelty-preview a { color:var(--hhr-ficha-action, #285f59); font-weight:var(--hhr-ficha-weight-strong, 600); width:fit-content; }
+    .hhr-novelty-preview a:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; border-radius:2px; }
     /* A tab that was open during an extension update can retain the old injected button. */
     [data-hhr-patient-code-action="1"] { display:none !important; }
     table[${marked}] > :is(thead,tbody) > tr > :is(th,td) { padding-inline:clamp(7px, 1vw, 12px) !important; }

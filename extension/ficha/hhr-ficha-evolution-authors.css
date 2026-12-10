@@ -335,7 +335,8 @@
         content:''; flex:none; inline-size:16px; block-size:16px; background:var(--hhr-ficha-ink-soft);
         mask:var(--hhr-evo-item-icon, none) center / contain no-repeat;
       }
-      &:is(:hover, :focus-visible) { background:var(--hhr-ficha-band); outline:none; }
+      &:hover { background:var(--hhr-ficha-band); }
+      &:focus-visible { background:var(--hhr-ficha-band); outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
     }
     > [data-hhr-evo-extra-last] { border-block-end:1px solid var(--hhr-ficha-line-soft); }
     --hhr-evo-item-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' \

@@ -516,6 +516,9 @@
       min-block-size:var(--hhr-ficha-control-large); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
       &:hover { background:var(--hhr-ficha-action-hover); }
+      &:is(:focus-visible, .Mui-focused) {
+        background:var(--hhr-ficha-action-hover); outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px;
+      }
       &[aria-selected="true"], &.Mui-selected {
         background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
       }

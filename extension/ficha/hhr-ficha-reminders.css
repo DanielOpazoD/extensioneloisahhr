@@ -65,7 +65,7 @@
   }
   :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page]) {
     .hhr-reminder-shelf {
-      position:fixed; inset-inline-start:16px; inset-block-end:16px; z-index:var(--hhr-layer-notice);
+      position:fixed; inset-inline-start:16px; inset-block-end:calc(16px + var(--hhr-pending-room, 0px)); z-index:var(--hhr-layer-notice);
       display:grid; gap:8px; inline-size:min(20rem, calc(100vw - 32px));
     }
     .hhr-reminder-card {

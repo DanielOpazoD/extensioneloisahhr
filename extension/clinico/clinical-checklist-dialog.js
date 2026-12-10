@@ -14,6 +14,7 @@
     launcher,
     launcherEpisode,
     dialog,
+    opener = null,
     session,
     insertedReceipt,
     stopWatch = null,
@@ -51,12 +52,15 @@
     return result;
   }
 
-  function close() {
+  function close(restoreFocus = true) {
     if (!dialog) return;
     const old = dialog;
+    const target = opener;
     dialog = null;
+    opener = null;
     old.close();
     old.remove();
+    if (restoreFocus && target?.isConnected) target.focus?.();
   }
 
   function status(text) {
@@ -108,7 +112,7 @@
       ? { episode: state.episode, heading: standalone.heading }
       : { episode: state.episode, code: state.record.code };
     session = null;
-    close();
+    close(false);
     refresh();
     return true;
   }
@@ -132,7 +136,7 @@
       status,
       onRestart: () => {
         session = null;
-        close();
+        close(false);
         void open();
       },
     });
@@ -181,7 +185,7 @@
     if (previous && (previous.uid !== catalog.uid || previous.actor !== catalog.actor || previous.document !== catalog.document)) {
       session = null;
       insertedReceipt = null;
-      close();
+      close(false);
       refresh();
       await open(state.preferredMode);
       return false;
@@ -531,6 +535,7 @@
       if (!hasDraft(session)) session.templateId = bradenId;
     }
     const state = session;
+    opener = document.activeElement;
     dialog = make('dialog');
     dialog.className = 'hhr-checklist-dialog';
     dialog.classList.toggle('is-assessment', Boolean(state.assessment));
@@ -541,7 +546,7 @@
     const header = make('header');
     const heading = make('h2', 'Aplicar pauta');
     heading.id = 'hhr-checklist-heading';
-    header.append(heading, button('Cerrar', close));
+    header.append(heading, button('Cerrar', () => close(true)));
     const who = make('p');
     who.className = 'identity';
     const feedback = make('p');
@@ -598,7 +603,7 @@
       if (dialog !== surface || !current(state)) return;
       status(error.message);
       globalThis.HhrChecklistActions.loadFailure(form, () => {
-        close();
+        close(false);
         void open(session?.preferredMode);
       }, button);
     }
@@ -612,10 +617,10 @@
     }
     if (!enabled || (session && session.episode !== episode)) {
       session = null;
-      close();
+      close(false);
     }
     if (!enabled || insertedReceipt?.episode !== episode) insertedReceipt = null;
-    if (dialog && !dialog.isConnected) close();
+    if (dialog && !dialog.isConnected) close(false);
     if (dialog?.open) return;
     const nativeDialogs = evo.dialogs();
     // A portal such as Plantillas can temporarily hide Evolución with aria-hidden.
@@ -673,5 +678,6 @@
     })
     .catch(() => {});
   window.addEventListener('popstate', refresh);
+  window.addEventListener('hhr:fichamedico-locationchange', refresh);
   globalThis.HhrChecklistDialog = Object.freeze({ openInstrument });
 })();

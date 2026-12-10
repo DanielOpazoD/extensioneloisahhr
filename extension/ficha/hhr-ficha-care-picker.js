@@ -329,6 +329,26 @@
       tabs.append(btn);
       buttons.set(cat.id, btn);
     }
+    tabs.addEventListener('keydown', event => {
+      const visible = [...tabs.querySelectorAll('[role="tab"]')].filter(btn => !btn.hidden);
+      const idx = visible.indexOf(document.activeElement);
+      if (idx < 0 || !visible.length) return;
+      let next = -1;
+      if (event.key === 'ArrowRight') next = (idx + 1) % visible.length;
+      else if (event.key === 'ArrowLeft') next = (idx - 1 + visible.length) % visible.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = visible.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      const target = visible[next];
+      const current = states.get(paper);
+      if (current && target.dataset.hhrCareCat) {
+        current.active = target.dataset.hhrCareCat;
+        current.userPicked = true;
+        applyFilter(paper);
+      }
+      target.focus();
+    });
 
     const metaRow = document.createElement('div');
     metaRow.className = 'hhr-care-picker-meta';
@@ -480,14 +500,22 @@
       }
     }
 
+    let hasTabStop = false;
     for (const cat of CATEGORIES) {
       const btn = state.buttons.get(cat.id);
       if (!btn) continue;
       const count = counts[cat.id] || 0;
       const selected = !searchText && state.active === cat.id;
+      const hidden = cat.id !== 'todos' && cat.id !== 'frecuentes' && count === 0;
       setAttr(btn, 'aria-selected', String(selected));
-      setHidden(btn, cat.id !== 'todos' && cat.id !== 'frecuentes' && count === 0);
+      setHidden(btn, hidden);
+      setAttr(btn, 'tabindex', selected && !hidden ? '0' : '-1');
+      if (selected && !hidden) hasTabStop = true;
       setText(btn, count > 0 ? `${cat.label} (${count})` : cat.label);
+    }
+    if (!hasTabStop) {
+      const firstVisible = [...state.buttons.values()].find(btn => !btn.hidden);
+      if (firstVisible) setAttr(firstVisible, 'tabindex', '0');
     }
 
     setHidden(state.otroBtn, !otroItem);
