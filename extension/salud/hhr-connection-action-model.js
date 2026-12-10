@@ -7,8 +7,10 @@
   const REPAIR_CAPABILITY = 'clean-connection-repair';
   const STATUS_LABELS = Object.freeze({
     connected: 'Conectado',
+    network_offline: 'Sin conexión de red',
     outdated_tab: 'Pestaña desactualizada',
     relay_disconnected: 'Relé desconectado',
+    server_unavailable: 'Eloísa sin respuesta',
     session_expired: 'Sesión vencida',
     session_unverified: 'Requiere comprobación',
     tab_missing: 'Pestaña no abierta',
@@ -83,6 +85,22 @@
 
   const repairModel = (ficha, camas) => {
     const sources = [ficha, camas];
+    if (sources.some(source => reasonIs(source, ['network_offline']))) {
+      return {
+        tone: 'offline',
+        summary: 'Sin conexión de red',
+        action: 'refresh',
+        actionLabel: 'Reintentar comprobación',
+      };
+    }
+    if (sources.some(source => reasonIs(source, ['server_unavailable']))) {
+      return {
+        tone: 'offline',
+        summary: 'Servidor de Eloísa sin respuesta',
+        action: 'refresh',
+        actionLabel: 'Reintentar comprobación',
+      };
+    }
     if (sources.some(source => reasonIs(source, ['session_expired']))) {
       return {
         tone: 'offline',

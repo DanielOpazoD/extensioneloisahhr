@@ -4,8 +4,10 @@
 
   const STATUS_LABELS = Object.freeze({
     connected: 'Conectado',
+    network_offline: 'Sin conexión de red',
     outdated_tab: 'Pestaña desactualizada',
     relay_disconnected: 'Relé desconectado',
+    server_unavailable: 'Eloísa sin respuesta',
     session_expired: 'Sesión vencida',
     tab_missing: 'Pestaña no abierta',
     session_unverified: 'Requiere comprobación',
@@ -17,6 +19,12 @@
       : source && source.status === 'missing' ? 'Pestaña no abierta' : 'Requiere comprobación'
   );
   const recommendationFor = sources => {
+    if (sources.some(source => source && source.reason === 'network_offline')) {
+      return 'revisar la conexión de red local del equipo';
+    }
+    if (sources.some(source => source && source.reason === 'server_unavailable')) {
+      return 'esperar la recuperación del servidor de Eloísa y reintentar';
+    }
     if (sources.some(source => source && source.reason === 'session_expired')) {
       return 'iniciar sesión nuevamente en Eloísa';
     }

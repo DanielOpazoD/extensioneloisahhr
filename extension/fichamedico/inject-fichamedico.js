@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.437';
+  const INJECT_VERSION = '0.48.438';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -270,7 +270,19 @@
     } catch (_) {}
   };
   const sessionFailureReason = response =>
-    [401, 403].includes(response && response.status) ? 'session_expired' : 'session_unverified';
+    [401, 403].includes(response && response.status)
+      ? 'session_expired'
+      : response && response.status >= 500
+        ? 'server_unavailable'
+        : 'session_unverified';
+  const sessionCatchReason = error => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network_offline';
+    const message = String((error && (error.message || error.name)) || error || '');
+    if (resilience.isNetworkFailure(error) || /tiempo de espera|timeout|abort/i.test(message)) {
+      return 'server_unavailable';
+    }
+    return 'session_unverified';
+  };
 
   const resolveNursingContext = ({ facilityId, practitionerId, practitionerRoleId, role }) => {
     const identityKey = [facilityId, practitionerId, practitionerRoleId].join(':');
@@ -375,8 +387,8 @@
         expiresAt,
         tokenMatchesCapturedAuth,
       };
-    } catch (_) {
-      if (revision === sessionBindingRevision) lastSessionFailureReason = 'session_unverified';
+    } catch (error) {
+      if (revision === sessionBindingRevision) lastSessionFailureReason = sessionCatchReason(error);
       return null;
     }
   };
