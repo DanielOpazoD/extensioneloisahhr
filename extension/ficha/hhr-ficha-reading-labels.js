@@ -363,17 +363,13 @@
       if (toggle.checked) toggle.form?.querySelector('[aria-label="Observación de visita"]:enabled')?.focus({preventScroll:true});
     }
     const sectionWatches = new Map();
-    let sectionFrame = 0;
-    const clearSectionWatches = () => {
-      if (sectionFrame) { cancelAnimationFrame(sectionFrame); sectionFrame = 0; }
-      for (const stop of sectionWatches.values()) stop(); sectionWatches.clear();
-    };
+    const clearSectionWatches = () => { for (const stop of sectionWatches.values()) stop(); sectionWatches.clear(); };
     const isOwnEntryRecord = r => (r.type === 'attributes' ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(r.attributeName || '')
       : r.type === 'childList' && (r.addedNodes.length + r.removedNodes.length) > 0 &&
         [...r.addedNodes, ...r.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
     const onSectionMutation = records => {
-      if ((Array.isArray(records) && records.length && records.every(isOwnEntryRecord)) || sectionFrame) return;
-      sectionFrame = requestAnimationFrame(() => { sectionFrame = 0; if (watchedMain?.isConnected) refresh(watchedMain, episode); });
+      if (Array.isArray(records) && records.length && records.every(isOwnEntryRecord)) return;
+      if (watchedMain?.isConnected) refresh(watchedMain, episode);
     };
     const refresh = (main, encounter) => {
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
@@ -786,7 +782,8 @@
       const nextSections = new Set();
       if (desktop) for (const {id} of entrySections) { const s = main.querySelector('#' + id); if (s) nextSections.add(s); }
       for (const [s, stop] of sectionWatches) if (!nextSections.has(s)) { stop(); sectionWatches.delete(s); }
-      const filter = ['hidden', 'aria-hidden', 'aria-expanded', 'aria-checked', 'disabled'];
+      const filter = ['hidden', 'aria-hidden', 'aria-expanded', 'aria-checked', 'aria-invalid', 'aria-busy',
+        'aria-label', 'aria-labelledby', 'disabled', 'readonly', 'placeholder', 'role'];
       const opts = { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: filter };
       const watch = globalThis.HhrDomObserverHub?.watchElement;
       const observeFallback = el => { const o = new MutationObserver(onSectionMutation); o.observe(el, opts); return () => o.disconnect(); };

@@ -293,15 +293,19 @@
     };
     const rememberNoteToggle = event => { keepNoteFolded = normalize(event.currentTarget.textContent) === 'leer menos'; };
     const setNoteDisclosure = (next, encounter) => {
-      if (next === noteDisclosure && encounter === noteEncounter) return;
+      if (next === noteDisclosure && encounter === noteEncounter) return false;
       noteDisclosure?.removeEventListener('click', rememberNoteToggle, true);
       if (encounter !== noteEncounter) keepNoteFolded = false;
       noteEncounter = encounter;
       noteDisclosure = next;
-      if (!next) return;
+      if (!next) return false;
       next.addEventListener('click', rememberNoteToggle, true);
       // Rayen owns the full text. Its native disclosure also works without aria-expanded.
-      if (!keepNoteFolded && normalize(next.textContent) === 'leer mas') next.click();
+      if (!keepNoteFolded && normalize(next.textContent) === 'leer mas') {
+        next.click();
+        return normalize(next.textContent) !== 'leer mas';
+      }
+      return false;
     };
     const mark = (element, attribute, value = '') => {
       if (!element) return;
@@ -570,7 +574,7 @@
       const readableDisclosure = disclosure?.getClientRects().length &&
         !disclosure.closest('form,dialog,[role=dialog],main [inert],[hidden],main [aria-hidden=true]') &&
         !disclosure.matches(':disabled,[aria-disabled=true]') ? disclosure : null;
-      setNoteDisclosure(readableDisclosure, encounterId);
+      if (setNoteDisclosure(readableDisclosure, encounterId)) labels.refresh(compact, encounterId);
       const paragraph = readableDisclosure?.parentElement.previousElementSibling;
       noteReader.refresh(paragraph?.matches('.MuiTypography-caption') ? paragraph : null, encounterId);
       const disclosureBlock = disclosure?.closest('[data-hhr-evolution-block]');
