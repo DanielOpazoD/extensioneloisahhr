@@ -101,17 +101,17 @@
       setLiveRegion, setRouteChangeState, createFeedbackModal,
     } = primitives;
 
-    // The compact view reports unrecognized Eloísa views once per patient/view.
     const unrecognizedViews = { 'Resumen': 'el Resumen', 'Plan de tratamiento': 'el Plan de tratamiento' };
-    document.addEventListener('hhr-view-unrecognized', event => {
-      const view = unrecognizedViews[event.detail];
-      if (!view || !uiLifecycle.owns()) return;
-      showPageNotice(
-        `La vista Compacta no reconoció ${view} de esta ficha y lo muestra como lo dibuja Eloísa. ` +
-          'Puede que Eloísa haya cambiado su página.',
-        { title: 'Vista Compacta', duration: 9000 }
-      );
-    });
+    const onViewUnrecognized = e => {
+      const v = unrecognizedViews[e.detail];
+      if (!v || !uiLifecycle.owns()) return;
+      showPageNotice(`La vista Compacta no reconoció ${v} de esta ficha y lo muestra como lo dibuja Eloísa.`, { title: 'Vista Compacta', duration: 9000 });
+    };
+    const onClinicalNotice = e => {
+      if (e.detail?.message && uiLifecycle.owns()) showPageNotice(e.detail.message, { title: e.detail.title || 'Centro HHR', error: Boolean(e.detail.error) });
+    };
+    document.addEventListener('hhr-view-unrecognized', onViewUnrecognized);
+    document.addEventListener('hhr-clinical-notice', onClinicalNotice);
 
     document.documentElement.dataset.hhrPrescriptionPrintScript = uiLifecycle.version;
     const driftListener = globalThis.HhrEloisaDriftSkeleton?.installListener({
@@ -757,6 +757,7 @@
           .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
         () => window.removeEventListener('message', onWarmupSignal),
         () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
+        () => [['hhr-view-unrecognized', onViewUnrecognized], ['hhr-clinical-notice', onClinicalNotice]].forEach(a => document.removeEventListener(...a)),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), () => driftListener?.dispose(),
         stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },

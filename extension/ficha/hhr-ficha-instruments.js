@@ -231,10 +231,17 @@
     grid.setAttribute('data-hhr-reading', 'vital-grid');
     const meta = document.createElement('p');
     meta.setAttribute('data-hhr-vitals-rescue-meta', '');
-    panel.append(grid, meta);
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'hhr-score-apply';
+    retryBtn.setAttribute('data-hhr-vitals-rescue-retry', '');
+    retryBtn.textContent = 'Reintentar';
+    retryBtn.hidden = true;
+    retryBtn.addEventListener('click', () => { if (episode) void load(episode); });
+    panel.append(grid, meta, retryBtn);
     const marks = globalThis.HhrFichaMarks.owner('vitals-rescue');
     let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
-    let vitals = [], paintedSig = '';
+    let vitals = [], paintedSig = '', loadFailed = false;
 
     const isEmptyVitalCard = targetCard => {
       const content = targetCard?.querySelector(':scope > .MuiCardContent-root');
@@ -255,10 +262,20 @@
 
     function paint() {
       markVitals();
-      if (!card?.isConnected || !vitals.length || !isEmptyVitalCard(card)) {
+      if (!card?.isConnected || !isEmptyVitalCard(card) || (!vitals.length && !loadFailed)) {
         panel.remove();
         return;
       }
+      if (!vitals.length && loadFailed) {
+        paintedSig = '';
+        grid.replaceChildren();
+        meta.textContent = 'No se pudieron rescatar los signos vitales desde Eloísa.';
+        retryBtn.hidden = false;
+        const content = card.querySelector(':scope > .MuiCardContent-root');
+        if (content && panel.previousElementSibling !== content) content.after(panel);
+        return;
+      }
+      retryBtn.hidden = true;
       const newest = vitals.reduce((max, item) => (item.instant ?? -Infinity) > max ? item.instant : max, -Infinity);
       const now = Date.now();
       const sig = JSON.stringify([vitals, Math.floor(now / 60_000)]);
@@ -306,11 +323,19 @@
 
     async function load(target) {
       loadedEpisode = target;
+      loadFailed = false;
       const req = ++turn;
       let answer;
       try { answer = await readNotes(target, DAYS); } catch { answer = null; }
       if (req !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
-      vitals = answer?.ok && String(answer.encId) === String(target) && Array.isArray(answer.vitals) ? answer.vitals : [];
+      if (!answer?.ok || String(answer.encId) !== String(target)) {
+        loadedEpisode = null;
+        loadFailed = true;
+        vitals = [];
+        paint();
+        return;
+      }
+      vitals = Array.isArray(answer.vitals) ? answer.vitals : [];
       paint();
     }
 
@@ -328,6 +353,7 @@
         episode = encounter;
         vitals = [];
         paintedSig = '';
+        loadFailed = false;
       }
       const section = encounter && page?.querySelector('section#vitalSignEntryForm, #vitalSignsEntry, #vitalSignEntryForm');
       const nextCard = section && !section.closest(unavailable)

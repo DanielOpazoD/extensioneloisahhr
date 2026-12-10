@@ -264,8 +264,19 @@
         event.stopPropagation();
         if (opening) return;
         opening = true;
-        try { await clickNativeFreePlanItem(card, null, true); } catch { /* menu stays visible on fallback */ }
-        finally { opening = false; }
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        try {
+          await clickNativeFreePlanItem(card, null, true);
+        } catch (err) {
+          document.dispatchEvent(new CustomEvent('hhr-clinical-notice', {
+            detail: { title: 'Planificación libre', message: err?.message || 'No se pudo abrir «Planificación libre».', error: true },
+          }));
+        } finally {
+          opening = false;
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+        }
       });
       return btn;
     };

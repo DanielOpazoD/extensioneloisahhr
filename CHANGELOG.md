@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.48.448
+
+- **Resiliencia de red/SW, reinyección de ExaLab, errores visibles con reintento y navegación SPA en Next.js 16 App Router** (`centro/hhr-prescription-content-runtime.js`, `salud/relay-reinjection-runtime.js`, `ficha/hhr-ficha-instruments.js`, `ficha/hhr-ficha-reminders.js`, `ficha/hhr-ficha-care-plan.js`, `ficha/hhr-ficha-care-plan-ronda.js`, `centro/hhr-operations-bar-runtime.js`, `contenido/content-prescription-print.js`, `salud/hhr-eloisa-chart-warmup-main.js`, `DEC-154`):
+  - **Menos fallos en frío del Service Worker y ExaLab**: amplía el reintento automático a las lecturas/cargas seguras (`LOAD_CENTER_BUNDLE`, evoluciones, censo, indicaciones, estado y documentos) e incluye `content-hhr-exalab.js` y `content-hhr-exalab-auto.js` en la reinyección automática tras actualizar la extensión.
+  - **Errores visibles en vez de fallos mudos**: muestra estado y botón «Reintentar» en signos vitales rescatados y recordatorios, estado ocupado/aviso en `Libre`, aviso visible en `Ronda enfermería` y notificación de error en el botón `ON/OFF` si falla el guardado.
+  - **Navegación fluida entre pacientes en Next.js 16**: resuelve el `AppRouterContext` desde fibras React (`findNextRouter`) para que `‹`/`›` y `Alt+Shift+P` naveguen por SPA sin recarga fría y conserven la precarga en RAM.
+  - **Comprobaciones**: nueva suite `resilienceErrorsAndAppRouterSpa.test.js` (`DEC-154`) y batería completa de verificación.
+
 ## 0.48.447
 
 - **Foco seguro en confirmaciones destructivas, fix de `skipPrereqs` y cierre de rezagos MUI 9 / Turbopack** (`centro/hhr-ui.js`, `centro/hhr-center-primitives.js`, `contenido/content-prescription-print.js`, `contratos/shared-text-dom.js`, `ficha/hhr-ficha-chrome.css`, `ficha/hhr-ficha-dialogs.js`, `clinico/clinical-checklist-evolution.js`, `ficha/hhr-ficha-free-plan.js`, `ficha/hhr-ficha-history.css`, `listas/hhr-nursing-worklist.css`, `DEC-153`):
