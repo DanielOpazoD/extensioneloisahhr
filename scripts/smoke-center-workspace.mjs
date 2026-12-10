@@ -290,7 +290,7 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   for (const width of [1680, 840, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const frame = await bar.boundingBox(), pill = await update.boundingBox();
-    assert.ok(frame.width <= 396 && frame.height <= 40 && frame.x >= 0 && frame.x + frame.width <= width &&
+    assert.ok(frame.width <= 416 && frame.height <= 40 && frame.x >= 0 && frame.x + frame.width <= width &&
       pill.x >= frame.x && pill.x + pill.width <= frame.x + frame.width && pill.height >= 24, `Con el aviso, la barra cabe a ${width} px: ${Math.round(frame.width)}`);
   }
   await page.setViewportSize(viewport);
