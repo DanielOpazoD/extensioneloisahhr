@@ -583,22 +583,34 @@
     };
   }
 
-  const mountedBars = new WeakMap();
+  const activeBars = new Map();
   const barApi = Object.freeze({
     BAR_ATTR, MAX_DAYS, DEFAULT_PRESET,
     parseTimesList, buildSchedule, readStartDateFromDialog, fillFreePlanDialog,
   });
+  const pruneDetachedBars = (keepPapers = null) => {
+    for (const [paper, bar] of [...activeBars.entries()]) {
+      if (keepPapers && keepPapers.has(paper) && paper.isConnected && bar?.element?.isConnected) continue;
+      if (!keepPapers && paper.isConnected && bar?.element?.isConnected) continue;
+      bar?.abort?.();
+      bar?.element?.remove?.();
+      activeBars.delete(paper);
+    }
+  };
 
   function syncDialog(paper) {
+    pruneDetachedBars();
     if (!isFreePlanDialog(paper)) return false;
-    const existing = mountedBars.get(paper);
+    const existing = activeBars.get(paper);
     if (existing?.element?.isConnected && paper.contains(existing.element)) return true;
+    existing?.abort?.();
+    activeBars.delete(paper);
     if (typeof globalThis.HhrFichaFreePlanBar?.createBar !== 'function') return false;
     const bar = globalThis.HhrFichaFreePlanBar.createBar(paper, barApi);
     const content = paper.querySelector(':scope > .MuiDialogContent-root');
     if (content) content.before(bar.element);
     else (paper.querySelector(':scope > .MuiDialogTitle-root')?.after(bar.element) ?? paper.prepend(bar.element));
-    mountedBars.set(paper, bar);
+    activeBars.set(paper, bar);
     return true;
   }
   async function triggerPresetOnDialog(paper, config = null) {
@@ -607,7 +619,7 @@
       observation: DEFAULT_PRESET.observation, skipPast: DEFAULT_PRESET.skipPast,
     };
     if (syncDialog(paper)) {
-      const bar = mountedBars.get(paper);
+      const bar = activeBars.get(paper);
       if (bar?.runFill) { await bar.runFill(effective); return true; }
     }
     if (!isFreePlanDialog(paper)) return false;
@@ -615,10 +627,11 @@
     return true;
   }
   function clearAll(keepPapers = null) {
+    pruneDetachedBars(keepPapers || new Set());
     for (const node of document.querySelectorAll(`[${BAR_ATTR}]`)) {
       const paper = node.closest('.MuiDialog-paper');
       if (keepPapers && paper && keepPapers.has(paper)) continue;
-      if (paper) mountedBars.get(paper)?.abort();
+      if (paper) { activeBars.get(paper)?.abort(); activeBars.delete(paper); }
       node.remove();
     }
   }

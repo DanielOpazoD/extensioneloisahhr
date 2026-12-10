@@ -364,12 +364,12 @@
     }
     const sectionWatches = new Map();
     const clearSectionWatches = () => { for (const stop of sectionWatches.values()) stop(); sectionWatches.clear(); };
-    const isOwnEntryRecord = record => (record.type === 'attributes' ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(record.attributeName || '')
-      : record.type === 'childList' && (record.addedNodes.length + record.removedNodes.length) > 0 &&
-        [...record.addedNodes, ...record.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
+    const isOwnEntryRecord = r => (r.type === 'attributes' ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(r.attributeName || '')
+      : r.type === 'childList' && (r.addedNodes.length + r.removedNodes.length) > 0 &&
+        [...r.addedNodes, ...r.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
     const onSectionMutation = records => {
       if (Array.isArray(records) && records.length && records.every(isOwnEntryRecord)) return;
-      refresh(watchedMain, episode);
+      if (watchedMain?.isConnected) refresh(watchedMain, episode);
     };
     const refresh = (main, encounter) => {
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
@@ -782,14 +782,12 @@
       const nextSections = new Set();
       if (desktop) for (const {id} of entrySections) { const s = main.querySelector('#' + id); if (s) nextSections.add(s); }
       for (const [s, stop] of sectionWatches) if (!nextSections.has(s)) { stop(); sectionWatches.delete(s); }
-      const opts = { subtree: true, childList: true, attributes: true, characterData: true };
+      const filter = ['hidden', 'aria-hidden', 'aria-expanded', 'aria-checked', 'aria-invalid', 'aria-busy',
+        'aria-label', 'aria-labelledby', 'disabled', 'readonly', 'placeholder', 'role'];
+      const opts = { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: filter };
       const watch = globalThis.HhrDomObserverHub?.watchElement;
-      for (const s of nextSections) {
-        if (sectionWatches.has(s)) continue;
-        sectionWatches.set(s, watch ? watch(s, onSectionMutation, opts) : (() => {
-          const obs = new MutationObserver(onSectionMutation); obs.observe(s, opts); return () => obs.disconnect();
-        })());
-      }
+      const observeFallback = el => { const o = new MutationObserver(onSectionMutation); o.observe(el, opts); return () => o.disconnect(); };
+      for (const s of nextSections) if (!sectionWatches.has(s)) sectionWatches.set(s, watch ? watch(s, onSectionMutation, opts) : observeFallback(s));
     };
     return { refresh, clear:() => refresh(null) };
   }

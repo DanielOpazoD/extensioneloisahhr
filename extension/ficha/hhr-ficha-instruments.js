@@ -386,8 +386,18 @@
     const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
     const instruments = create({ readNotes: shared });
     const vitalsRescue = createVitalsRescue({ readNotes: shared });
+    const FOCUS_COOLDOWN_MS = 8_000;
     let lastEpisode = null;
-    const onVisible = () => { if (!document.hidden) { shared.invalidate(); instruments.reload(); vitalsRescue.reload(); } };
+    let lastVisibleReloadAt = 0;
+    const onVisible = () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now - lastVisibleReloadAt < FOCUS_COOLDOWN_MS) return;
+      lastVisibleReloadAt = now;
+      shared.invalidate();
+      instruments.reload();
+      vitalsRescue.reload();
+    };
     const onSignature = event => {
       if (event.source !== window || event.origin !== location.origin) return;
       const data = event.data;

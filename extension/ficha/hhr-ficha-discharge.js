@@ -159,29 +159,35 @@
   };
   const prevCaret = globalThis.__hhrDischargeCaretGuard;
   prevCaret?.dispose?.();
-  for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.addEventListener(type, onPointerStart, true);
-  for (const type of ['pointerup', 'mouseup', 'touchend']) document.addEventListener(type, onPointerEnd, true);
-  document.addEventListener('keydown', onKeyDown, true);
-  document.addEventListener('compositionstart', onCompositionStart, true);
-  document.addEventListener('compositionend', onCompositionEnd, true);
-  for (const type of ['beforeinput', 'input']) document.addEventListener(type, onFieldEdit, true);
-  for (const type of ['keyup', 'select']) document.addEventListener(type, onFieldEdit, false);
-  document.addEventListener('focusin', onFocusIn, true);
-  document.addEventListener('selectionchange', onSelectionChange, true);
-  globalThis.__hhrDischargeCaretGuard = {
-    dispose() {
-      for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.removeEventListener(type, onPointerStart, true);
-      for (const type of ['pointerup', 'mouseup', 'touchend']) document.removeEventListener(type, onPointerEnd, true);
-      document.removeEventListener('keydown', onKeyDown, true);
-      document.removeEventListener('compositionstart', onCompositionStart, true);
-      document.removeEventListener('compositionend', onCompositionEnd, true);
-      for (const type of ['beforeinput', 'input']) document.removeEventListener(type, onFieldEdit, true);
-      for (const type of ['keyup', 'select']) document.removeEventListener(type, onFieldEdit, false);
-      document.removeEventListener('focusin', onFocusIn, true);
-      document.removeEventListener('selectionchange', onSelectionChange, true);
-      tracked = null;
-    },
+  let caretGuardAttached = false;
+  const attachCaretGuard = () => {
+    if (caretGuardAttached) return;
+    caretGuardAttached = true;
+    for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.addEventListener(type, onPointerStart, true);
+    for (const type of ['pointerup', 'mouseup', 'touchend']) document.addEventListener(type, onPointerEnd, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('compositionstart', onCompositionStart, true);
+    document.addEventListener('compositionend', onCompositionEnd, true);
+    for (const type of ['beforeinput', 'input']) document.addEventListener(type, onFieldEdit, true);
+    for (const type of ['keyup', 'select']) document.addEventListener(type, onFieldEdit, false);
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('selectionchange', onSelectionChange, true);
   };
+  const detachCaretGuard = () => {
+    if (!caretGuardAttached) return;
+    caretGuardAttached = false;
+    for (const type of ['pointerdown', 'mousedown', 'touchstart']) document.removeEventListener(type, onPointerStart, true);
+    for (const type of ['pointerup', 'mouseup', 'touchend']) document.removeEventListener(type, onPointerEnd, true);
+    document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('compositionstart', onCompositionStart, true);
+    document.removeEventListener('compositionend', onCompositionEnd, true);
+    for (const type of ['beforeinput', 'input']) document.removeEventListener(type, onFieldEdit, true);
+    for (const type of ['keyup', 'select']) document.removeEventListener(type, onFieldEdit, false);
+    document.removeEventListener('focusin', onFocusIn, true);
+    document.removeEventListener('selectionchange', onSelectionChange, true);
+    tracked = null;
+  };
+  globalThis.__hhrDischargeCaretGuard = { dispose: detachCaretGuard };
 
   function isForeignPaper(paper) {
     if (paper.closest('[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]')) {
@@ -404,6 +410,7 @@
     const pane = steps?.nextElementSibling;
     wizard = pane?.matches('.MuiPaper-root') ? steps.parentElement : null;
     if (wizard) {
+      attachCaretGuard();
       marks.set(wizard, attribute, 'wizard');
       marks.set(steps, attribute, 'steps');
       marks.set(pane, attribute, 'panel');
@@ -414,7 +421,7 @@
       markActions(pane.nextElementSibling);
       markPrescriptions(pane.querySelector(':scope > .MuiGrid-container'));
     } else {
-      tracked = null;
+      detachCaretGuard();
       markPrescriptions(null);
     }
     marks.end();
@@ -422,5 +429,12 @@
     globalThis.HhrFichaDrafts?.scanDischarge?.();
   }
 
-  globalThis.HhrFichaDischarge = Object.freeze({ refresh, refreshDialogs });
+  const dispose = () => {
+    detachCaretGuard();
+    wizard = null;
+    marks.clear();
+    dialogs.clear();
+  };
+
+  globalThis.HhrFichaDischarge = Object.freeze({ refresh, refreshDialogs, dispose });
 })();
