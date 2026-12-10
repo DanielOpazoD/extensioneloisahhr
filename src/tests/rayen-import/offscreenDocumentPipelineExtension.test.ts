@@ -58,6 +58,13 @@ describe('Pipeline offscreen de Excel y PDFs (Ola 2)', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ run: '10000000-8', destino: 'Domicilio' });
+
+    const outBase64 = await client.buildWorkbook([
+      { name: 'Ranking', rows: [['ID', 'Nombre'], [3, 'Aseo Bucal']], cols: [8, 30], autofilter: true },
+    ]);
+    const written = stack.XLSX.read(Buffer.from(outBase64, 'base64'), { type: 'buffer' });
+    expect(written.SheetNames).toEqual(['Ranking']);
+    expect(stack.XLSX.utils.sheet_to_json(written.Sheets.Ranking)).toEqual([{ ID: 3, Nombre: 'Aseo Bucal' }]);
   });
 
   it('ejecuta autoimpresión, fusión, conteo de páginas, anexo diario y formularios de imagenología en offscreen', async () => {

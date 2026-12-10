@@ -36,6 +36,7 @@ importScripts(
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',
   'urgencia/urgency-dau-api.js', 'urgencia/urgency-auth-runtime.js', 'clinico/clinical-write-recovery-policy.js', 'clinico/clinical-write-runtime.js',
   'clinico/clinical-handoff-runtime.js', 'clinico/clinical-checklist-broker.js', 'clinico/clinical-score-runtime.js', 'clinico/clinical-score-write-model.js',
+  'clinico/care-usage-audit-runtime.js',
   'clinico/clinical-score-write-runtime.js', 'documentos/hospitalization-report-search-runtime.js', 'documentos/hospitalization-reports-runtime.js',
   'documentos/epicrisis-pdf-download.js', 'documentos/epicrisis-download-runtime.js', 'documentos/zip-store-writer.js',
   'documentos/audit-history-segments.js', 'documentos/audit-day-annex.js', 'documentos/audit-history-reconstruction.js',
@@ -676,6 +677,12 @@ const evolutionNotes = self.HhrFichaEvolutionNotes.create({
   resolveSession: resolveFichaClinicalSession, readJson: fichaMedicoClinicalClient.readJson,
   encounterOf: self.HhrPrescriptionPrint.resolveEncounterId, authorize: authorizeEpisode,
 });
+const careUsageAuditRuntime = self.HhrCareUsageAuditRuntime.create({
+  resolveSession: resolveFichaClinicalSession,
+  readJson: options => fichaMedicoClinicalClient.readJson(options),
+  buildWorkbook: offscreenDocuments.buildWorkbook,
+  mapWithConcurrency,
+});
 const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoader({
   getChrome: () => chrome,
   getContract: () => self.HhrCenterBundleContract,
@@ -685,7 +692,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
-  handleEloisaDriftReport: eloisaDriftReporter.handleReport,
+  handleEloisaDriftReport: eloisaDriftReporter.handleReport, careUsageAuditRuntime,
   treatmentValidator: self.HhrTreatmentValidator.create({ client: fichaMedicoClinicalClient, authorize: authorizeEpisode }),
   nurseTemplates: self.HhrNurseTemplatesRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),
   fichaMemory: self.HhrFichaMemoryRuntime.forWorker(fichaMedicoClinicalClient, authorizeEpisode),

@@ -140,6 +140,7 @@ export interface OffscreenDocumentClientDeps {
 
 export interface HhrOffscreenDocumentClientInstance {
   parseWorkbook(unusedSpreadsheet: unknown, data: ArrayBuffer | ArrayBufferView): Promise<unknown[]>;
+  buildWorkbook(sheets: Array<{ name: string; rows: unknown[][]; cols?: number[]; autofilter?: boolean }>): Promise<string>;
   readonly pdfPrint: {
     preparePdfForBrowserPrint(buffer: ArrayBuffer | ArrayBufferView, title?: string): Promise<ArrayBuffer>;
     mergePdfBuffers(buffers: Array<ArrayBuffer | ArrayBufferView>): Promise<ArrayBuffer>;

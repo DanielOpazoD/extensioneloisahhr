@@ -30,7 +30,12 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       },
       storage: { local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) } },
     });
-    vi.stubGlobal('HhrRayenMessageContract', { types: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' } });
+    vi.stubGlobal('HhrRayenMessageContract', {
+      types: {
+        EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS',
+        CARE_USAGE_AUDIT_REQUEST: 'RAYEN_CARE_USAGE_AUDIT_REQUEST',
+      },
+    });
     vi.stubGlobal('HhrCenterPreferences', { get: () => ({ mode: 'floating', density: 'normal' }), load: async () => {} });
     vi.stubGlobal('HhrFichaThemes', { choices: () => [['compact', 'Compacto'], ['off', 'Eloísa original']], save: async () => {} });
     vi.stubGlobal('HhrNursingHandoffPreference', { get: () => false, load: async () => {}, set: async () => {} });
@@ -66,6 +71,10 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+R');
       expect(shortcutsRef?.textContent).toContain('Alt+Shift+M');
 
+      // Care usage audit button sits in Ficha clínica card without adding cards or switches (DEC-147).
+      const auditBtn = root.querySelector('[data-care-usage-export]');
+      expect(auditBtn?.textContent).toBe('Exportar Excel (0-PHI)');
+
       // Speed tab renders inline legend and primary CTA hierarchy.
       const speedPanel = root.querySelector('[aria-labelledby="hhr-settings-speed-tab"]');
       expect(speedPanel.querySelector('.speed-head h3')?.textContent).toBe('Última hora');
@@ -91,7 +100,12 @@ describe('Centro HHR Ajustes, Velocidad e Inicio (DEC-106)', () => {
       },
       storage: { local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}) } },
     });
-    vi.stubGlobal('HhrRayenMessageContract', { types: { EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS' } });
+    vi.stubGlobal('HhrRayenMessageContract', {
+      types: {
+        EXTENSION_RELEASE_STATUS: 'EXTENSION_RELEASE_STATUS',
+        CARE_USAGE_AUDIT_REQUEST: 'RAYEN_CARE_USAGE_AUDIT_REQUEST',
+      },
+    });
     vi.stubGlobal('HhrCenterPreferences', { get: () => ({ mode: 'floating', density: 'normal' }), load: async () => {} });
     vi.stubGlobal('HhrFichaThemes', { choices: () => [['compact', 'Compacto']], save: async () => {} });
     vi.stubGlobal('HhrNursingHandoffPreference', { get: () => false, load: async () => {}, set: async () => {} });
