@@ -44,6 +44,7 @@ type ClinicalClient = {
   }) => Promise<{
     events?: unknown[];
     nursingActivity?: unknown[];
+    vitalEvents?: unknown[];
     effectiveLookbackDays?: number;
     coverageWindowStartIsoDay?: string;
     coverageWindowEndIsoDay?: string;
@@ -154,6 +155,7 @@ describe('Ficha Médico read-only clinical client', () => {
       ok: true,
       events: [],
       nursingActivity: [],
+      vitalEvents: [],
       effectiveLookbackDays: 14,
     });
     expect(parseBody).not.toHaveBeenCalled();
@@ -471,6 +473,98 @@ describe('Ficha Médico read-only clinical client', () => {
     ]);
     expect(JSON.stringify(result.nursingActivity)).not.toContain('contenido clínico privado');
     expect(JSON.stringify(result.nursingActivity)).not.toContain('dato clínico privado');
+  });
+
+  it('projects active vital-sign readings from history without polluting scale events or staffing metadata (DEC-161)', async () => {
+    fetchWithTimeout.mockResolvedValueOnce(
+      response({
+        json: async () => [
+          {
+            encounterEventId: 8812,
+            publishDatetime: '2026-12-09T11:45:00',
+            vitalSignObsResume: [
+              {
+                LABEL: 'Presión',
+                VALUE: '124/76.',
+                PUBLISH_DATE: '2026-12-09T10:00:00',
+                HCP_NAME: 'Enf. Demo',
+                HCPR_NAME: 'Enfermera(o)',
+                OBSERVATIONS: 'Paciente tranquilo',
+                EXTRA_UNRELATED: 'omit-me',
+              },
+              {
+                LABEL: 'T° Axilar (°C)',
+                VALUE: '37.9',
+                PUBLISH_DATE: '2026-12-09T10:00:00',
+                ARCHIVED: true,
+              },
+              {
+                LABEL: 'Saturación (%)',
+                VALUE: '92',
+                PUBLISH_DATE: '2026-12-09T10:00:00',
+                IS_CROSSED_OUT: 1,
+              },
+            ],
+            evaluationInstrumentsResume: [
+              {
+                FORM_NAME: 'Control de signos vitales',
+                LABEL: 'T° Axilar (°C)',
+                VALUE: '36.5',
+                MCAM_ID: 'global_TempAxilar',
+                PUBLISH_DATE_HCP_NAME: '09-12-2026 - 11:45 - Enf. Demo - Enfermera(o)',
+                PRACTITIONER_ROLE: 'Enfermera(o)',
+              },
+              {
+                FORM_NAME: 'Control de signos vitales',
+                LABEL: 'Pulso',
+                VALUE: '80',
+                ARCHIVED: 'S',
+              },
+              {
+                FORM_NAME: 'Escala de Braden',
+                LABEL: 'Puntaje Total',
+                VALUE: '18',
+                PUBLISH_DATE_HCP_NAME: '09-12-2026 - 11:45 - Enf. Demo - Enfermera(o)',
+                PRACTITIONER_ROLE: 'Enfermera(o)',
+              },
+            ],
+          },
+        ],
+      })
+    );
+
+    const result = await client.fetchHistoryScales({ encId: '142071', info: session });
+
+    expect(result.events).toHaveLength(1);
+    expect(result.vitalEvents).toEqual([
+      {
+        encounterEventId: '8812',
+        publishDatetime: '2026-12-09T11:45:00',
+        vitalSignObsResume: [
+          {
+            LABEL: 'Presión',
+            VALUE: '124/76.',
+            PUBLISH_DATE: '2026-12-09T10:00:00',
+            HCP_NAME: 'Enf. Demo',
+            PRACTITIONER_ROLE: 'Enfermera(o)',
+            OBSERVATIONS: 'Paciente tranquilo',
+          },
+        ],
+        evaluationInstrumentsResume: [
+          {
+            FORM_NAME: 'Control de signos vitales',
+            LABEL: 'T° Axilar (°C)',
+            VALUE: '36.5',
+            MCAM_ID: 'global_TempAxilar',
+            PUBLISH_DATE_HCP_NAME: '09-12-2026 - 11:45 - Enf. Demo - Enfermera(o)',
+            PRACTITIONER_ROLE: 'Enfermera(o)',
+          },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(result.vitalEvents)).not.toContain('omit-me');
+    expect(JSON.stringify(result.nursingActivity)).not.toContain('124/76');
+    expect(JSON.stringify(result.nursingActivity)).not.toContain('Paciente tranquilo');
   });
 
   it('falls back to patientHeaderData/{encId}/true when /false returns 204 for a discharged episode', async () => {

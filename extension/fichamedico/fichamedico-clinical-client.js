@@ -202,7 +202,7 @@
             `/api/encounter/${encodeURIComponent(encId)}/` +
             `getPatientEncounterHistoryReportServer/false/0/0/-${boundedLookback}`,
         });
-        if (result.status === 204) return withCoverage({ ok: true, events: [], nursingActivity: [] });
+        if (result.status === 204) return withCoverage({ ok: true, events: [], nursingActivity: [], vitalEvents: [] });
         if (!Array.isArray(result.data)) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
         const projection = root.HhrFichaMedicoHistoryReadModel.project(result.data);
         return withCoverage({ ok: true, ...projection });

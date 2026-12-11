@@ -267,6 +267,7 @@
             reqId,
             events: (response && Array.isArray(response.events) && response.events) || [],
             nursingActivity: (response && Array.isArray(response.nursingActivity) && response.nursingActivity) || [],
+            vitalEvents: (response && Array.isArray(response.vitalEvents) && response.vitalEvents) || [],
             effectiveLookbackDays: response && response.effectiveLookbackDays,
             coverageWindowStartIsoDay: response && response.coverageWindowStartIsoDay,
             coverageWindowEndIsoDay: response && response.coverageWindowEndIsoDay,
@@ -276,7 +277,7 @@
         .catch(error => {
           // Degrade gracefully: no events → no scales synced for this patient.
           console.warn('[Rayen→HHR] History scales error:', error);
-          post({ type: 'HHR_RAYEN_HISTORY_SCALES_RESULT', reqId, events: [], nursingActivity: [], error: String(error) });
+          post({ type: 'HHR_RAYEN_HISTORY_SCALES_RESULT', reqId, events: [], nursingActivity: [], vitalEvents: [], error: String(error) });
         });
       return;
     }

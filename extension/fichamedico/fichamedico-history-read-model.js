@@ -1,7 +1,8 @@
-/** Pure projection of Ficha Médico history into minimal scale and staffing metadata. */
+/** Pure projection of Ficha Médico history into minimal scale, vital-sign and staffing metadata. */
 (function (root) {
   'use strict';
   const SCALE_FORM_RE = /braden|downton/i;
+  const VITAL_FORM_RE = /signos?\s*vitales/i;
   const text = value => String(value || '').trim();
   const list = value => Array.isArray(value) ? value : [];
   const authorFromParts = item => ['HCP_FGN', 'HCP_NGN', 'HCP_FFN', 'HCP_SFN']
@@ -55,9 +56,67 @@
       })),
     };
   };
+  const projectVitalEvent = event => {
+    const vitalSignObsResume = list(event && event.vitalSignObsResume)
+      .filter(item => item && !flag(item.ARCHIVED) && !flag(item.IS_CROSSED_OUT))
+      .map(item => {
+        const label = text(item.LABEL || item.PARAMETER || item.NAME);
+        const value = text(item.VALUE);
+        if (!label || !value) return null;
+        const publishDate = text(item.PUBLISH_DATE || item.PUBLISH_DATETIME);
+        const author = authorFromParts(item) || text(item.HCP_NAME);
+        const role = text(item.HCPR_NAME || item.HCPR_ROLE || item.HCP_ROLE || item.PRACTITIONER_ROLE);
+        const observations = text(item.OBSERVATIONS || item.OBSERVATION || item.OBS);
+        return {
+          LABEL: label,
+          VALUE: value,
+          ...(publishDate ? { PUBLISH_DATE: publishDate } : {}),
+          ...(author ? { HCP_NAME: author } : {}),
+          ...(role ? { PRACTITIONER_ROLE: role } : {}),
+          ...(observations ? { OBSERVATIONS: observations } : {}),
+        };
+      })
+      .filter(Boolean);
+    const vitalFormsResume = list(event && event.evaluationInstrumentsResume)
+      .filter(
+        item =>
+          item &&
+          VITAL_FORM_RE.test(text(item.FORM_NAME)) &&
+          !flag(item.ARCHIVED) &&
+          !flag(item.IS_CROSSED_OUT)
+      )
+      .map(item => {
+        const label = text(item.LABEL);
+        const value = text(item.VALUE);
+        if (!label || !value) return null;
+        const mcamId = text(item.MCAM_ID);
+        const publishDateHcpName = text(item.PUBLISH_DATE_HCP_NAME);
+        const author = authorFromParts(item) || text(item.HCP_NAME);
+        const role = text(item.PRACTITIONER_ROLE || item.HCPR_NAME || item.HCPR_ROLE || item.HCP_ROLE);
+        return {
+          FORM_NAME: text(item.FORM_NAME),
+          LABEL: label,
+          VALUE: value,
+          ...(mcamId ? { MCAM_ID: mcamId } : {}),
+          ...(publishDateHcpName ? { PUBLISH_DATE_HCP_NAME: publishDateHcpName } : {}),
+          ...(author ? { HCP_NAME: author } : {}),
+          ...(role ? { PRACTITIONER_ROLE: role } : {}),
+        };
+      })
+      .filter(Boolean);
+    if (!vitalSignObsResume.length && !vitalFormsResume.length) return null;
+    const encounterEventId = text(event && (event.encounterEventId ?? event.id));
+    return {
+      ...(encounterEventId && encounterEventId !== '0' ? { encounterEventId } : {}),
+      publishDatetime: event.publishDatetime || '',
+      ...(vitalSignObsResume.length ? { vitalSignObsResume } : {}),
+      ...(vitalFormsResume.length ? { evaluationInstrumentsResume: vitalFormsResume } : {}),
+    };
+  };
   const project = payload => {
     const events = [];
     const nursingActivity = [];
+    const vitalEvents = [];
     for (const event of list(payload)) {
       const activitySources = [
         [event && event.evolutionResume, 'evolution', item => item && item.OBE_PUBLISH_DATETIME || event && event.publishDatetime],
@@ -66,6 +125,8 @@
         [event && event.vitalSignObsResume, 'vital-signs', item => item && item.PUBLISH_DATE || event && event.publishDatetime],
       ];
       nursingActivity.push(...activitySources.flatMap(([rows, source, at]) => collectActivity(rows, source, at)));
+      const vitalEvent = projectVitalEvent(event);
+      if (vitalEvent) vitalEvents.push(vitalEvent);
       const scaleEvent = projectScaleEvent(event);
       if (!scaleEvent) continue;
       events.push(scaleEvent);
@@ -75,7 +136,7 @@
         ), 'evaluation-scale', item => publishedAtFromLabel(item.PUBLISH_DATE_HCP_NAME) || event.publishDatetime
       ));
     }
-    return { events, nursingActivity };
+    return { events, nursingActivity, vitalEvents };
   };
   root.HhrFichaMedicoHistoryReadModel = { project };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
