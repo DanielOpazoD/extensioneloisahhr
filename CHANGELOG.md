@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.455
+
+- **Proyección de signos vitales desde el historial clínico hacia HHR sin peticiones adicionales** (`fichamedico/fichamedico-history-read-model.js`, `fichamedico/fichamedico-clinical-client.js`, `contenido/content-hhr.js`, `DEC-161`):
+  - **Lectura clínica completa en historial (`vitalEvents`)**: `HhrFichaMedicoHistoryReadModel.project` proyecta las mediciones activas (excluyendo `ARCHIVED` e `IS_CROSSED_OUT`) desde `vitalSignObsResume` y las filas de signos vitales de `evaluationInstrumentsResume` sobre la misma respuesta de `getPatientEncounterHistoryReportServer` que ya descarga la sincronización, manteniendo `events` (solo Braden/Downton) y `nursingActivity` (solo metadatos de dotación, sin valores clínicos) intactos.
+  - **Puente hacia HHR**: `fetchHistoryScales` devuelve `vitalEvents: []` ante HTTP 204 y `content-hhr.js` reenvía `vitalEvents` en `HHR_RAYEN_HISTORY_SCALES_RESULT` además del paquete clínico por paciente, restaurando la sincronización cuando Eloísa no entrega formularios `VITAL_SIGNS` por `encounterFormEntry`.
+  - **Comprobaciones**: pruebas actualizadas en `fichamedicoClinicalClientExtension.test.ts` (`DEC-161`) y verificación completa (`npm run verify`).
+
 ## 0.48.454
 
 - **Pulido visual fino, contraste secundario WCAG AA/1.4.11, escalado en `rem`, blancos táctiles de 24 px, `forced-colors` y cierre de deuda de literales** (`centro/hhr-center-workspace-styles.js`, `centro/hhr-ui-styles.js`, `centro/hhr-center-styles.js`, `centro/hhr-center-modules-styles.js`, `centro/hhr-lab-request-styles.js`, `ficha/hhr-ficha-patient-bar.css`, `ficha/hhr-ficha-evolution-authors.css`, `ficha/hhr-ficha-reading-labels.css`, `ficha/hhr-native-ficha-presentation.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-nursing-worklist.css`, `listas/hhr-worklist-boot.css`, `entrega-enfermeria/nursing-handoff-editor.css`, `entrega-enfermeria/nursing-handoff-dialog.css`, `clinico/clinical-checklist.css`, `gestion-camas/gestion-camas-connection-indicator.js`, `exalab/exalab-connect.css`, `plantillas/plantillas-login.css`, `urgencia/urgency-login.css`, `syslab-login.html`, `syslab/syslab-login.js`, `DEC-160`):
