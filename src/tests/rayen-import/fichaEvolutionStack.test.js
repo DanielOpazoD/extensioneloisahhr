@@ -59,6 +59,10 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
     ['Enfermería', '20:00 · Nicole Palma', 'Otra nota de enfermería.'],
   ]);
   const feed = card.querySelector('[data-hhr-evo-stack]');
+  feed.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}));
+  expect(card.hasAttribute('data-hhr-evo-tall')).toBe(true);
+  feed.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}));
+  expect(card.hasAttribute('data-hhr-evo-tall')).toBe(false);
   const second = feed.querySelectorAll('article')[1];
   second.getBoundingClientRect = () => ({top:120});
   feed.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown'}));

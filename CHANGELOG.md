@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.519
+
+- Permite ampliar temporalmente el espacio de lectura con Intro dentro del panel y volver con Escape. El tamaño se restablece al abandonar la ficha.
+
 ## 0.48.518
 
 - Al enfocar el texto de Evolución clínica, las flechas arriba y abajo permiten recorrer las notas de la profesión elegida sin desplazar toda la ficha.

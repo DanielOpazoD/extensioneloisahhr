@@ -83,6 +83,7 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution[data-hhr-evo-stacked] {
     display:block;
     --hhr-stack-size:max(var(--hhr-note-min),var(--hhr-round-floor,0px));
+    &[data-hhr-evo-tall] { --hhr-stack-size:max(var(--hhr-note-min),var(--hhr-round-floor,0px),73dvh); }
     block-size:var(--hhr-stack-size); max-block-size:var(--hhr-stack-size);
     border-block-end:8px solid var(--hhr-ficha-surface);
     overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#809c95 transparent;
