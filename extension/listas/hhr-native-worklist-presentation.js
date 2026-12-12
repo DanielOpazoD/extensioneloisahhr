@@ -149,18 +149,14 @@
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
       td[data-hhr-worklist-doctor] select:not(:hover,:focus) { border-color:transparent; background-color:transparent; }
       .hhr-patient-name-line { display:flex; align-items:center; gap:3px; }
-      /* The native sex icon occupies 20px. Reserve the same track for names and documents. */
       td[data-hhr-patient-cell] { --hhr-patient-icon-width:20px; --hhr-patient-name-gap:6px; }
       [data-hhr-patient-name-row] {
         display:flex; align-items:center; column-gap:var(--hhr-patient-name-gap);
         min-block-size:var(--hhr-ficha-tag-height,18px);
       }
       [data-hhr-patient-name-row] > * + * { margin-inline-start:0 !important; }
-      .hhr-patient-sex-icon {
-        display:grid; place-items:center; grid-template-columns:minmax(0,1fr);
-        min-inline-size:0; flex:0 0 var(--hhr-patient-icon-width);
-        > svg { max-inline-size:100%; }
-      }
+      .hhr-patient-sex-icon { display:grid; place-items:center; min-inline-size:0; flex:0 0 var(--hhr-patient-icon-width); }
+      .hhr-patient-sex-icon > svg { max-inline-size:var(--hhr-patient-icon-width); }
       td[data-hhr-patient-cell] button[data-hhr-copy-run],
       td[data-hhr-patient-cell] [data-hhr-patient-identifier],
       td[data-hhr-patient-cell] [data-hhr-discharge-chip]:not([data-hhr-patient-name-row] *) {
@@ -168,8 +164,8 @@
       }
       [data-hhr-patient-identifier] { display:block; }
       button[data-hhr-copy-run] {
-        display:block; box-sizing:border-box; text-align:start; min-block-size:var(--hhr-ficha-control-small, 24px); min-inline-size:var(--hhr-ficha-control-small, 24px);
-        border:0; padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small, 4px); background:transparent;
+        display:block; box-sizing:border-box; min-block-size:var(--hhr-ficha-control-small, 24px); min-inline-size:var(--hhr-ficha-control-small, 24px);
+        text-align:start; border:0; padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small, 4px); background:transparent;
         color:var(--hhr-ficha-ink-soft, #4a4a4a); font:inherit; font-size:.94em; font-variant-numeric:tabular-nums; cursor:copy;
       }
       button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action, #285f59); text-decoration:underline; text-underline-offset:2px; }
