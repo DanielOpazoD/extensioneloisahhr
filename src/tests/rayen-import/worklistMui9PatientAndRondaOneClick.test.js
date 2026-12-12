@@ -317,8 +317,9 @@ describe('DEC-139 — Lista de trabajo MUI 9: Paciente más ancho, chip «Nuevo�
     expect(css).toContain('block-size:var(--hhr-ficha-tag-height,18px)');
     expect(css).toContain('flex:none; white-space:nowrap;');
     expect(css).toContain('[data-hhr-patient-name-row] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) { align-self:center; }');
-    expect(css).toContain('td[data-hhr-patient-cell] button[data-hhr-copy-run],');
-    expect(css).toContain('td[data-hhr-patient-cell] [data-hhr-patient-identifier],');
+    // The boot sheet targets the native row before the table decorator marks its cells.
+    expect([...document.querySelectorAll('td button[data-hhr-copy-run]')]).toEqual(copyBtns);
+    expect([...document.querySelectorAll('td [data-hhr-patient-identifier]')]).toEqual(identifiers);
   });
 });
 

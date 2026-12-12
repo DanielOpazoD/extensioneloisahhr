@@ -75,7 +75,8 @@ function draw(patients, route) {
         jsx('strong', {className:'MuiTypography-root', fontWeight:'bold', children:name}),
         ...(isNew ? [jsx('span', {className:'MuiChip-root', label:'Nuevo', color:'warning', children:jsx('span', {className:'MuiChip-label', children:'Nuevo'})})] : []),
       ]})}),
-      jsx('span', {title:'0000000' + at + '-0', children:jsx('span', {children:['RUN', ' ', ': 0.000.00' + at + '-0']})}),
+      at === 1 ? jsx('span', {children:['Número de identificación: ', 'PAS0000X']})
+        : jsx('span', {title:'0000000' + at + '-0', children:jsx('span', {children:['RUN', ' ', ': 0.000.00' + at + '-0']})}),
     ]});
     const age = at === 0 ? '0 m y 5 d' : '5' + at + ' a';
     const cells = [['AMQI', jsx('br', {}), 'Sala de prueba', jsx('br', {}), 'R' + (at + 1)], patient, age, 'No GES', 'Diagnóstico de prueba de la simulación',
@@ -93,8 +94,6 @@ function draw(patients, route) {
   const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, {columns, listLenght:rows.length, children:rows}, route);
   document.querySelector('thead tr').replaceChildren(...adapted.columns.map(column => render(jsx('th', {children:column.label}))));
   document.querySelector('tbody').replaceChildren(...adapted.children.map(row => render(row)));
-  globalThis.worklist = globalThis.HhrNativeWorklistPresentation.create({});
-  globalThis.worklist.refresh(route);
 }
 
 const read = page => page.evaluate(() => {
@@ -115,6 +114,7 @@ const read = page => page.evaluate(() => {
 });
 
 async function mount(page, route) {
+  await page.addStyleTag({content:await source('listas/hhr-worklist-boot.css')});
   // The worklist pages load the ficha's tokens too (manifest), and the lists read in them.
   await page.addStyleTag({content:await source('ficha/hhr-ficha-tokens.css')});
   await page.addStyleTag({content:await source('listas/hhr-nursing-worklist.css')});
@@ -122,7 +122,18 @@ async function mount(page, route) {
   await page.addScriptTag({content:adapter});
   await page.addScriptTag({content:presentation});
   await page.evaluate(`(${draw})(${JSON.stringify(patients)}, ${JSON.stringify(route)})`);
+  const aligned = () => page.evaluate(() => [...document.querySelectorAll('tbody tr')].every(row => {
+    const name = row.querySelector('[data-hhr-patient-name-row] strong');
+    const identifier = row.querySelector('[data-hhr-copy-run],[data-hhr-patient-identifier]');
+    return name && identifier && Math.abs(name.getBoundingClientRect().left - identifier.getBoundingClientRect().left) < 0.1;
+  }));
+  if (revision === 'WORKTREE') assert.ok(await aligned(), 'El documento se alinea desde el primer dibujo, antes de marcar la tabla');
+  await page.evaluate(path => {
+    globalThis.worklist = globalThis.HhrNativeWorklistPresentation.create({});
+    globalThis.worklist.refresh(path);
+  }, route);
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  if (revision === 'WORKTREE') assert.ok(await aligned(), 'La tabla compacta conserva la alineación inicial');
 }
 
 await mkdir(directory, {recursive:true});
@@ -143,7 +154,8 @@ try {
     console.info('Lista médica sintética', revision, width, JSON.stringify({paciente:shown.patient, filas:shown.rows, lineasDelNombre:shown.nameLines, nuevo:shown.chips[0]?.surface}));
     await page.screenshot({path:path.join(directory, width + '-lista-medica.png')});
     if (revision === 'WORKTREE') {
-      assert.ok(shown.marked && shown.layout === 'medical' && shown.runs === patients.length, 'La lista médica ficticia se reconoce como la de Eloísa: ' + JSON.stringify(shown));
+      assert.ok(shown.marked && shown.layout === 'medical' && shown.runs === patients.length - 1, 'La lista médica ficticia se reconoce como la de Eloísa: ' + JSON.stringify(shown));
+      assert.equal(await page.locator('tbody [data-hhr-patient-identifier]').textContent(), 'PAS0000X');
       // The owner asked for the medical list to read like the care list.
       assert.equal(await page.getByRole('columnheader', {name:'Origen', exact:true}).count(), 0);
       assert.equal(await page.getByRole('cell', {name:'5 d', exact:true}).count(), 1);
