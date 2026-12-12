@@ -199,12 +199,6 @@
       .MuiBox-root:is([data-hhr-worklist-search="box"], #search-encounter-list)[data-hhr-worklist-search-state~="hosp"] {
         row-gap:8px;
       }
-      #discharge-action-button .MuiMenu-paper { max-inline-size:min(270px, calc(100vw - 32px)); }
-      #discharge-action-button .MuiMenu-list { padding:4px; }
-      #discharge-action-button .MuiMenuItem-root {
-        min-height:34px; padding:6px 9px; border-radius:var(--hhr-ficha-button-radius, 6px); font-size:.8125rem;
-        line-height:1.3; white-space:normal;
-      }
       /* Both routes keep the filters and tab panels as siblings, including while loading. */
       ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"], ${filters} ~ [role="tabpanel"] {
         box-sizing:border-box; inline-size:100%; max-inline-size:clamp(86%, calc(60% + 512px), 100%); margin-inline:auto;

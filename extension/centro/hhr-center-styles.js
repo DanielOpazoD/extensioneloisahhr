@@ -28,8 +28,15 @@
   // only for whoever has not asked for less motion. Written out, so the test of one rhythm reads it.
   const motionCss = `
       @media (prefers-reduced-motion: no-preference) {
+        @keyframes hhr-center-reveal { from { opacity: .6; } to { opacity: 1; } }
+        #hhr-prescription-print-modal :is(.hhr-view-options,.hhr-center-content[role="tabpanel"]):not([hidden]) {
+          animation: hhr-center-reveal var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
+        }
+        #hhr-prescription-print-modal [data-panel="view"] svg {
+          transition: transform var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
+        }
         #hhr-prescription-print-modal :is(.hhr-rx-close, .hhr-rx-option-card, .hhr-rx-mini-action, .hhr-rx-action, .hhr-home-card,
-          .hhr-home-card-icon, .hhr-center-nav-button, .hhr-center-action) {
+          .hhr-home-card-icon, .hhr-center-nav-button, .hhr-center-action, .hhr-center-window-actions button, .hhr-settings-tabs button) {
           transition: background-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1)),
             border-color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1)),
             color var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));

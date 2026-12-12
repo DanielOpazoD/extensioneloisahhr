@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.459
+
+- **Menú lateral y pestañas.** Los accesos y favoritos comparten márgenes. La sección activa se distingue incluso dentro de las etiquetas grises de Eloísa. Las pestañas de la ficha y las listas conservan su posición al cambiar de selección.
+- **Menús y transiciones.** Imprimir y Servicio comparten formato, con una sola transición al abrirse. El menú lateral, Exámenes, Cuenta, Ajustes y Vista respetan la preferencia de movimiento reducido. En Vista, las flechas, Inicio y Fin recorren las opciones y Escape devuelve el foco al botón.
+- **Versión instalada.** Cuando la versión instalada supera la que devolvió la última consulta a GitHub, Ajustes distingue ambos datos.
+
 ## 0.48.458
 
 - **Gestión de cuidados · CRD.** El formulario CUDYR agrupa las 14 preguntas en Dependencia y Riesgo, con opciones largas legibles, datos del paciente y totales compactos. Eloísa conserva las respuestas, el cálculo y el guardado.

@@ -262,16 +262,14 @@
         if (brand) logo?.setAttribute('data-hhr-drawer-logo', '');
         record.logo = brand ? logo : undefined;
       }
-      for (const node of drawer.querySelectorAll('[data-hhr-menu-item],[data-hhr-menu-list]')) {
-        node.removeAttribute('data-hhr-menu-item');
-        node.removeAttribute('data-hhr-menu-list');
-      }
+      record.menu.begin();
       for (const icon of drawer.querySelectorAll('[data-hhr-menu-icon]')) {
         const li = icon.parentElement?.matches('li') ? icon.parentElement : null;
         if (!li) continue;
-        li.setAttribute('data-hhr-menu-item', '');
-        if (li.parentElement?.matches('ul,ol')) li.parentElement.setAttribute('data-hhr-menu-list', '');
+        record.menu.set(li, 'data-hhr-menu-item', '');
+        if (li.parentElement?.matches('ul,ol')) record.menu.set(li.parentElement, 'data-hhr-menu-list', '');
       }
+      record.menu.end();
       paintBrandBand(drawer, brand);
     };
     const hideNativeClock = (drawer, record) => {
@@ -312,7 +310,7 @@
       const weather = weatherCard();
       drawer.setAttribute('data-hhr-drawer-enhanced', '');
       drawer.append(tools, weather.card);
-      const record = { weather, tools, native: new Set() };
+      const record = { weather, tools, native: new Set(), menu: globalThis.HhrFichaMarks.owner('drawer-menu') };
       record.resize = new ResizeObserver(() => paintBrandBand(drawer, record.brand));
       record.resize.observe(drawer);
       records.set(drawer, record);
@@ -324,7 +322,7 @@
         document.addEventListener('visibilitychange', tickWhenSeen);
       }
     };
-    const removeDecoration = (drawer, { weather, tools, native, brand, brandHost, logo, logoLink, resize }) => {
+    const removeDecoration = (drawer, { weather, tools, native, menu, brand, brandHost, logo, logoLink, resize }) => {
       resize.disconnect();
       weather.dispose();
       paintBrandBand(drawer);
@@ -335,10 +333,7 @@
       brandHost?.removeAttribute('data-hhr-drawer-brand-host');
       logo?.removeAttribute('data-hhr-drawer-logo');
       logoLink?.removeAttribute('data-hhr-drawer-logo-link');
-      for (const node of drawer.querySelectorAll('[data-hhr-menu-item],[data-hhr-menu-list]')) {
-        node.removeAttribute('data-hhr-menu-item');
-        node.removeAttribute('data-hhr-menu-list');
-      }
+      menu.clear();
       native.forEach(node => node.removeAttribute('data-hhr-drawer-native-clock'));
       records.delete(drawer);
     };

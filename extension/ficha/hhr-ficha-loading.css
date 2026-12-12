@@ -20,7 +20,7 @@
   ) {
     /* The view may already know the card by its title and give it the insets of its section: a placeholder keeps its own. */
     padding:0 !important; border-radius:var(--hhr-ficha-radius); box-shadow:none;
-    &:not([data-hhr-round-placeholder]) { min-block-size:0 !important; }
+    min-block-size:var(--hhr-skeleton-height, 0px) !important;
     > .MuiCardHeader-root { padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 0 !important; min-block-size:0 !important; }
     > .MuiCardHeader-root .MuiCardHeader-title {
       color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
@@ -51,7 +51,7 @@
     display:flex; flex-direction:column;
     > .MuiCardContent-root { flex:1 1 auto; }
     [data-hhr-round="note"] & {
-      min-block-size:max(var(--hhr-ficha-note-min),var(--hhr-ficha-note-lines) * 1.45 * var(--hhr-ficha-text-body) + 2.9375rem) !important;
+      --hhr-skeleton-height:max(var(--hhr-ficha-note-min),var(--hhr-ficha-note-lines) * 1.45 * var(--hhr-ficha-text-body) + 2.9375rem);
       border-inline-start:3px solid var(--hhr-ficha-line);
     }
     /* A note is lines of text, as far down as its room; the signs, two rows of short values. */
@@ -59,7 +59,7 @@
       --hhr-skeleton-lines:repeating-linear-gradient(to bottom, var(--hhr-ficha-line-soft) 0 8px, transparent 8px 19px);
       background:var(--hhr-skeleton-lines) var(--hhr-ficha-inset) 30px / min(78%, 40rem) calc(100% - 46px) no-repeat;
     }
-    [data-hhr-round="vitals"] & { min-block-size:8.375rem !important; }
+    [data-hhr-round="vitals"] & { --hhr-skeleton-height:8.375rem; }
     [data-hhr-round="vitals"] & > .MuiCardContent-root {
       --hhr-skeleton-tiles:repeating-linear-gradient(to right, var(--hhr-ficha-line-soft) 0 3rem, transparent 3rem 7.5rem);
       --hhr-skeleton-width:calc(100% - 2 * var(--hhr-ficha-inset));
@@ -68,7 +68,7 @@
     }
     [data-hhr-round="alerts"] & { block-size:100%; }
     /* A diagnosis and a second one, the most common list: two rows. The alerts, rows of text with who wrote them. */
-    [data-hhr-round="diagnosis"] & { min-block-size:5.125rem !important; }
+    [data-hhr-round="diagnosis"] & { --hhr-skeleton-height:5.125rem; }
     :is([data-hhr-round="diagnosis"], [data-hhr-round="alerts"]) & > .MuiCardContent-root {
       --hhr-skeleton-rows:repeating-linear-gradient(to bottom, var(--hhr-ficha-line-soft) 0 8px, transparent 8px 31px);
       background:var(--hhr-skeleton-rows) var(--hhr-ficha-inset) 30px / min(70%, 36rem) calc(100% - 40px) no-repeat;
@@ -147,6 +147,23 @@
     main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
     main .MuiLinearProgress-root:not(:is(dialog, [role="dialog"]) *) { display:none; }
   }
+  /* The portal can already be opening when the presentation pass runs. Retain
+     MUI's inline transform, origin and final opacity, including on dismissal. */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+    .MuiDrawer-anchorLeft .MuiDrawer-paper[role="dialog"] {
+      box-sizing:border-box; inline-size:min(270px, calc(100vw - 24px));
+      > .MuiBox-root[role="presentation"] { inline-size:100%; }
+    }
+    :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-anchorLeft .MuiDrawer-paper)[style*="transition"]:not(
+      #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+    ) {
+      @media (prefers-reduced-motion:no-preference) {
+        transition-duration:var(--hhr-motion-fast) !important;
+        transition-timing-function:var(--hhr-motion-ease) !important;
+      }
+      @media (prefers-reduced-motion:reduce) { transition:none !important; }
+    }
+  }
   /* React can replace the tabs between two presentation passes, including after saving in the same
      episode. Style the incoming bar in CSS until the reader takes over. Keep inline editors visible. */
   html[data-hhr-ficha-theme="compact"] main > header.MuiAppBar-root .MuiTabs-root:not([data-hhr-ficha-primary]) {
@@ -158,7 +175,7 @@
       color:var(--hhr-ficha-ink-soft); border-radius:var(--hhr-ficha-button-radius);
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); text-transform:none;
       &[aria-selected="true"] {
-        color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed); font-weight:var(--hhr-ficha-weight-strong);
+        color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed); box-shadow:inset 0 -2px var(--hhr-ficha-accent);
       }
     }
   }
