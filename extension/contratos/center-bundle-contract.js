@@ -75,6 +75,7 @@
     'listas/worklist-return-navigation.js',
     fichaMarks,
     'listas/hhr-worklist-cudyr.js',
+    'listas/hhr-worklist-rows.js',
     'listas/hhr-native-worklist-presentation.js',
   ]);
 

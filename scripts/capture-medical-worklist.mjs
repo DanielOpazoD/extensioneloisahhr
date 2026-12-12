@@ -12,7 +12,12 @@ import path from 'node:path';
 
 const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-medical-worklist.mjs <ref|WORKTREE> <directorio>');
-const source = extensionSource(revision);
+const readModule = extensionSource(revision);
+const source = async name => {
+  const code = await readModule(name);
+  if (name !== 'listas/hhr-native-worklist-presentation.js' || !code.includes('HhrWorklistRows')) return code;
+  return await readModule('listas/hhr-worklist-rows.js') + '\n' + code;
+};
 const eloisaMap = await source('contratos/eloisa-map.js');
 const [adapter, presentation] = await Promise.all(['listas/hhr-worklist-print-column.js', 'listas/hhr-native-worklist-presentation.js'].map(source));
 

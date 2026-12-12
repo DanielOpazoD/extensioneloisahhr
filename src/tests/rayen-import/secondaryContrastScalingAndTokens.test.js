@@ -7,6 +7,7 @@ import '../../../extension/centro/hhr-center-styles.js';
 import '../../../extension/centro/hhr-center-workspace-styles.js';
 import '../../../extension/centro/hhr-center-modules-styles.js';
 import '../../../extension/centro/hhr-lab-request-styles.js';
+import '../../../extension/listas/hhr-worklist-rows.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
 import '../../../extension/salud/hhr-connection-action-model.js';
 import '../../../extension/salud/hhr-connection-presentation.js';

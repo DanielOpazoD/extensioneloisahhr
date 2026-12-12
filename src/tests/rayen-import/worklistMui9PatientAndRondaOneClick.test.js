@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/listas/hhr-worklist-print-column.js';
+import '../../../extension/listas/hhr-worklist-rows.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
 import '../../../extension/ficha/hhr-ficha-free-plan-presets.js';
 import '../../../extension/ficha/hhr-ficha-free-plan-bar.js';

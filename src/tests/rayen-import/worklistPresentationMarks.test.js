@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/listas/hhr-worklist-cudyr.js';
+import '../../../extension/listas/hhr-worklist-rows.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
 
 const list = (rows = '<tr><td><div data-hhr-patient-name-row=""><span></span><span>Paciente sintético</span></div></td><td>Sala</td></tr>') => {

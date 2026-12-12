@@ -10,6 +10,7 @@ import '../../../extension/ficha/hhr-ficha-care-plan-ronda.js';
 import '../../../extension/ficha/hhr-ficha-care-plan.js';
 import '../../../extension/plantillas/nurse-templates-model.js';
 import '../../../extension/plantillas/nurse-templates-runtime.js';
+import '../../../extension/listas/hhr-worklist-rows.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
 import '../../../extension/listas/hhr-worklist-print-column.js';
 import '../../../extension/listas/hhr-nursing-worklist.js';
