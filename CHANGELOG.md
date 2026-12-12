@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.501
+
+- Los cambios internos de Centro HHR y los avisos dejan de activar el repintado completo de la ficha. Se conservan las actualizaciones de Rayen simultáneas y los cambios de ruta.
+
 ## 0.48.500
 
 - Agrupa los eventos de cada vista por instancia para retirarlos juntos al salir y cancela el refresco diferido de la barra al desmontarla.

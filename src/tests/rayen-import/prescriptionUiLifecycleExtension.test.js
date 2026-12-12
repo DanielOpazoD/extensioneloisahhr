@@ -139,3 +139,22 @@ describe('Ficha UI copies after an extension update', () => {
     expect(after).toHaveBeenCalledTimes(1);
   });
 });
+
+it('separa renders internos de Centro y avisos sin perder cambios simultáneos de Rayen', () => {
+  const owner = copy();
+  const observer = new MutationObserver(() => {});
+  observer.observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true});
+  try {
+    document.body.innerHTML = '<main></main><aside id="hhr-prescription-print-modal"><p>A</p></aside><div id="hhr-clinical-page-notices"></div>';
+    expect(observer.takeRecords().some(owner.isLayerUpdate)).toBe(false);
+    const panel = document.querySelector('aside');
+    panel.firstChild.firstChild.data = 'B';
+    panel.firstChild.hidden = true;
+    document.getElementById('hhr-clinical-page-notices').textContent = 'Prueba';
+    document.querySelector('main').append(document.createElement('table'));
+    panel.remove();
+    expect(observer.takeRecords().map(owner.isLayerUpdate)).toEqual([true, true, true, false, false]);
+  } finally {
+    observer.disconnect();
+  }
+});
