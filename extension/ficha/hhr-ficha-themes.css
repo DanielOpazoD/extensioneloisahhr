@@ -333,9 +333,10 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       &[data-hhr-actions-heading] { font-size:0; }
     }
     tbody tr > td { padding-block:5px; color:var(--hhr-ficha-ink); }
-    tbody tr:not([data-hhr-balance-total]):hover > td { background-color:var(--hhr-ficha-rail); }
+    tbody tr:not([data-hhr-balance-total]):is(:hover,:focus-within) > td { background-color:var(--hhr-ficha-rail); }
     :is(th,td)[data-hhr-balance-num] { text-align:end; white-space:nowrap; font-variant-numeric:tabular-nums; }
     :is(th,td)[data-hhr-balance-date] {
+      font-variant-numeric:tabular-nums;
       color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); white-space:nowrap;
     }
     td[data-hhr-balance-staff] { color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); }
@@ -350,7 +351,12 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         padding-block:6px; border-block-start:1px solid var(--hhr-ficha-line); border-block-end:0;
         background:transparent; color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong);
       }
+      > td[data-hhr-balance-label] {
+        text-align:end; color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
+      }
       > td[data-hhr-balance-net] {
+        background:var(--hhr-ficha-action-hover); font-size:var(--hhr-ficha-text-title);
+        > .MuiTypography-root { color:inherit; font:inherit; }
         color:var(--hhr-ficha-action); text-align:end; white-space:nowrap; font-variant-numeric:tabular-nums;
       }
     }

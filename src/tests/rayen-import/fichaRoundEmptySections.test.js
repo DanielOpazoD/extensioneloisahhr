@@ -256,6 +256,16 @@ it('reconoce Examen Físico Enfermera y Balance Hídrico con registros en Compac
   expect(totalRow.hasAttribute('data-hhr-balance-total')).toBe(true);
   expect(totalRow.cells[6].hasAttribute('data-hhr-balance-net')).toBe(true);
 
+  dataRow.cells[2].textContent = 'Total ingresos y egresos';
+  totalRow.cells[2].colSpan = 3;
+  totalRow.deleteCell(0);
+  totalRow.deleteCell(0);
+  reader.refresh(main, true);
+  expect(dataRow.hasAttribute('data-hhr-balance-total')).toBe(false);
+  expect([...totalRow.querySelectorAll('[data-hhr-balance-num]')].map(cell => cell.textContent)).toEqual(['0', '-600']);
+  expect(totalRow.querySelector('[data-hhr-balance-label]').textContent).toBe('Balance Neto');
+  expect(totalRow.querySelector('[data-hhr-balance-net]').textContent).toBe('-600');
+
   // Reversibilidad total al volver a Eloísa original.
   reader.refresh(main, false);
   expect(exam.hasAttribute('data-hhr-reading')).toBe(false);
