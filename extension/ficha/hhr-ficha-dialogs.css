@@ -56,7 +56,11 @@
       border:0; background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
       overflow-y:auto; overscroll-behavior-block:contain;
-      &[data-hhr-dialog-has-footer] { padding-block-end:0; }
+      scroll-padding-block:8px;
+      &[data-hhr-dialog-has-footer] {
+        padding-block-end:0;
+        scroll-padding-block-end:calc(var(--hhr-ficha-form-control) + var(--hhr-ficha-form-footer-pad) + 18px);
+      }
     }
     .MuiDialogContent-root [data-hhr-form-footer] {
       position:sticky; inset-block-end:0; z-index:var(--hhr-layer-content);

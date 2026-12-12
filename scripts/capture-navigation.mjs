@@ -29,7 +29,7 @@ const html = `<!doctype html><html lang="es"><meta charset="utf-8"><style>
   <h2>Lista de trabajo Médico</h2>
   <div role="tablist" data-hhr-worklist-rail>${tabs.map((label, i) => `<button role="tab" aria-selected="${!i}">${label}</button>`).join('')}</div>
   <article><div id="discharge-action-button"><h2>Imprimir</h2>${menu('menu', ['Regímenes para servicios de Nutrición', 'Entrega de turno', 'Lista de trabajo'])}</div>
-  <div><h2>Servicio</h2>${menu('listbox', ['Todos', 'Medicina Interna', 'Cirugía'])}</div></article>
+  <div><h2>Servicio</h2>${menu('listbox', ['Todos', '<p class="MuiTypography-root MuiTypography-body1">Medicina Interna</p>', 'Cirugía'])}</div></article>
 </main>`;
 
 export async function captureNavigation(browser, source, directory, current) {
@@ -82,6 +82,11 @@ export async function captureNavigation(browser, source, directory, current) {
     assert.equal(papers[0][0], '1px');
     assert.ok(papers[0][3]);
     const selected = page.locator('[role="option"][aria-selected="true"]');
+    const nested = page.locator('.MuiMenu-paper [role="option"] > p');
+    assert.deepEqual(await nested.evaluate(el => {
+      const label = getComputedStyle(el), option = getComputedStyle(el.parentElement);
+      return [label.fontSize, label.lineHeight === option.lineHeight, label.marginBlockStart, option.overflowWrap];
+    }), ['13px', true, '0px', 'anywhere']);
     await selected.focus();
     assert.equal(await selected.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
     await page.evaluate(() => document.documentElement.removeAttribute('data-hhr-worklist-page'));

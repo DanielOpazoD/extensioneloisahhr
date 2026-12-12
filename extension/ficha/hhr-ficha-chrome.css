@@ -187,7 +187,10 @@
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
       background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
-      :is([role="menu"], [role="listbox"], .MuiAutocomplete-listbox) { padding-block:4px; }
+      overscroll-behavior-block:contain; scroll-padding-block:4px;
+      :is([role="menu"], [role="listbox"], .MuiAutocomplete-listbox) {
+        padding-block:4px; scroll-padding-block:4px; overscroll-behavior-block:contain;
+      }
       :is(.MuiMenu-list, [role="menu"]), &[role="menu"] {
         padding-inline:4px;
         &[role="menu"] { padding-block:4px; }
@@ -205,7 +208,13 @@
           background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
         }
         white-space:normal; overflow-wrap:anywhere;
-        .MuiListItemText-primary { color:inherit; font:inherit; }
+        .MuiListItemText-root { min-inline-size:0; margin-block:0; }
+        .MuiListItemText-primary, > .MuiTypography-body1 {
+          margin:0; min-inline-size:0; font:inherit; letter-spacing:inherit;
+          white-space:normal; overflow-wrap:anywhere;
+        }
+        .MuiListItemText-primary { color:inherit; }
+        .MuiListItemText-secondary { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
         .MuiListItemIcon-root { min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       }
@@ -252,13 +261,6 @@
     }
   }
 
-  /* Assignment options live in a portal. MUI wraps names in body1, but leaves “Sin asignación” as plain text. */
-  html[data-hhr-worklist-page] .MuiMenu-paper [role="listbox"]:not([data-hhr-crd])
-    > .MuiMenuItem-root[role="option"] > p.MuiTypography-body1 {
-    margin:0; min-inline-size:0; font:inherit; letter-spacing:inherit; color:inherit;
-    white-space:normal; overflow-wrap:anywhere;
-  }
-
   /* Preventive header and ink harmony on newly mounted worklist tables before JS compacts them (DEC-117). */
   html[data-hhr-worklist-page] [role="tabpanel"] .MuiTableContainer-root > table:not(
     [data-hhr-compact-worklist], .hhr-worklist-loading *, .hhr-care-loading *
@@ -276,6 +278,7 @@
     [data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut,.hhr-favorite-links a),
     &[data-hhr-dashboard-view="reports"] main .MuiTabs-root [role="tab"],
     :is(.MuiMenu-list,[role="menu"]) > :is([role="menuitem"],[role="option"]),
+    .MuiAutocomplete-listbox > .MuiAutocomplete-option,
     #hhr-daily-reports, #hhr-daily-reports-menu button {
       @media (prefers-reduced-motion:no-preference) {
         transition-property:background-color,color,border-color,box-shadow;
