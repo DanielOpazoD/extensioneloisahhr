@@ -17,7 +17,7 @@ export const reportsFixture = `<!doctype html><html lang="es"><meta charset="utf
   .MuiPaper-root { background:white; border-radius:12px; }
   .MuiInputBase-root, .MuiButton-root { min-height:40px; font:16px Arial; display:flex; align-items:center; }
   .MuiInputBase-root { outline:1px solid #bed0cc; padding-inline:12px; }
-  .MuiButton-root { text-transform:uppercase; }
+  .MuiButton-root { height:40px; text-transform:uppercase; }
   .MuiMenuItem-root { min-height:36px; font:16px Arial; }
 </style><body><header id="menu-app-bar-element" class="MuiAppBar-root"></header>
 <main class="MuiBox-root"><div class="MuiBox-root"><div class="MuiTabs-root"><div class="MuiTabs-scroller">
@@ -42,6 +42,8 @@ export async function verifyDashboard(context, origin) {
     await page.goto(origin + '/dashboard/reports');
     await page.waitForFunction(() => window.firstFieldSize);
     assert.equal(await page.evaluate(() => window.firstFieldSize), '13px');
+    assert.ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor ===
+      getComputedStyle(document.querySelector('main')).backgroundColor));
     await page.locator('#hhr-clinical-operations-bar').waitFor({state:'attached'});
     for (const width of [1488, 1024, 768, 390]) {
       await page.setViewportSize({ width, height: 810 });

@@ -86,8 +86,8 @@
 
   /* Informes is a sibling of the lists. Keep all five tabs reachable, even when the
      labels wrap or the window is narrow. The original tab panels still own visibility. */
+  html[data-hhr-dashboard-view="reports"] :is(body,main) { background-color:var(--hhr-ficha-page); }
   html[data-hhr-dashboard-view="reports"] main {
-    background:var(--hhr-ficha-page);
     > .MuiBox-root > .MuiTabs-root {
       box-sizing:border-box; margin-block-start:8px; padding:3px;
       min-block-size:var(--hhr-ficha-control-large);
@@ -121,14 +121,14 @@
       }
       .MuiFormControl-root { min-inline-size:0; max-inline-size:100%; margin-block:0; }
       :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) {
-        box-sizing:border-box; min-block-size:var(--hhr-ficha-form-control); border-radius:var(--hhr-ficha-button-radius);
+        box-sizing:border-box; block-size:auto; min-block-size:var(--hhr-ficha-form-control); border-radius:var(--hhr-ficha-button-radius);
       }
       :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root):not(.Mui-error,.Mui-focused,.Mui-disabled) {
         fieldset { border-color:var(--hhr-ficha-button-line); }
         &:hover fieldset { border-color:var(--hhr-ficha-button-line-hover); }
       }
       .MuiCardContent-root .MuiStack-root > .MuiButton-root.MuiButtonBase-root {
-        box-sizing:border-box; min-block-size:var(--hhr-ficha-form-control);
+        box-sizing:border-box; block-size:auto; min-block-size:var(--hhr-ficha-form-control);
       }
       .MuiInputBase-input::placeholder { color:var(--hhr-ficha-muted); opacity:1; }
       :is(th,td) {
