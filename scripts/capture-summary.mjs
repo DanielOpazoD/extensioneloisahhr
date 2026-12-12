@@ -298,8 +298,8 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(opened.fold.shown && opened.fold.expanded === 'true', 'El icono queda junto al filtro abierto: ' + JSON.stringify(opened.fold));
   assert.equal(await page.evaluate(() => document.activeElement?.closest('#inputOutputHydricBalanceEntry .MuiCardContent-root > .MuiStack-root') !== null), true, 'Abierto, el foco pasa al filtro');
   Object.assign(balance, opened);
-  assert.ok(balance.height <= native.balance.height - 40 && balance.controls.length === 5 && balance.controls.every(height => height <= 30) && balance.filter && balance.calendars === 2 && balance.edge === inset,
-    `Balance Hídrico filtra en una línea, con sus campos, su calendario y «Filtrar»: ${native.balance.height} → ${balance.height}, ${balance.controls}`);
+  assert.ok(balance.height <= native.balance.height - 40 && balance.controls.length === 5 && balance.controls.every(height => height === 24) && balance.filter && balance.calendars === 2 && balance.edge === inset,
+    `Balance hídrico filtra en una línea de 24 px (DEC-162), con sus campos, su calendario y «Filtrar»: ${native.balance.height} → ${balance.height}, ${balance.controls}`);
   for (const id of ['adverseEventEntry', 'obstetricGynecologicalExaminationEntry']) {
     const line = lines[id];
     // In half of half the line a long name with a wide letter may take two lines.
@@ -1458,7 +1458,7 @@ async function verifyShapes(browser, assets, directory) {
     const border = name.startsWith('Agregar') ? '0px rgb(40, 95, 89)' : '1px rgb(196, 216, 209)';
     assert.equal(look, 'rgba(0, 0, 0, 0) | rgb(40, 95, 89) | ' + border + ' | 6px | 12px/600 | none | none', name);
   }
-  const heights = {'Filtrar':28, 'Agregar':32, 'Agregar alerta':32, 'Imprimir':28, 'Validar tratamiento':26};
+  const heights = {'Filtrar':24, 'Agregar':32, 'Agregar alerta':32, 'Imprimir':28, 'Validar tratamiento':26};
   assert.ok(buttons.every(([name, , height, whole]) => whole && height === heights[name]),
     'y medidas que mantienen cada acción alineada con su fila: ' + JSON.stringify(buttons.map(([name, , height]) => [name, height])));
   // The filter of what is suspended answers a click and the keyboard, and reads pressed while it is on.
@@ -1634,6 +1634,19 @@ async function verifyShapes(browser, assets, directory) {
     balanceCard.closest('.MuiGrid-item').before(examItem);
     const balanceBody = balanceCard.querySelector('.MuiCardContent-root');
     balanceBody.querySelector('p')?.remove();
+    // Exercise segmented dates here. The empty state above covers the classic text inputs.
+    for (const input of balanceBody.querySelectorAll('input.MuiOutlinedInput-input')) {
+      const picker = input.parentElement;
+      picker.parentElement.className = 'MuiFormControl-root MuiPickersTextField-root';
+      picker.className = 'MuiPickersInputBase-root MuiPickersOutlinedInput-root';
+      picker.style.display = 'flex';
+      const parts = document.createElement('div');
+      parts.className = 'MuiPickersSectionList-root MuiPickersInputBase-sectionsContainer';
+      const [date, time] = input.value.split(' ');
+      parts.innerHTML = '<span role="spinbutton">' + date + '</span><span class="MuiPickersInputBase-sectionAfter"> </span>' +
+        '<span role="spinbutton">' + time + '</span>';
+      input.replaceWith(parts);
+    }
     const wrap = document.createElement('div');
     wrap.className = 'MuiPaper-root';
     wrap.innerHTML =
@@ -1690,6 +1703,27 @@ async function verifyShapes(browser, assets, directory) {
   await page.screenshot({path:path.join(directory, '1440-signos-sin-solapamiento.png')});
   await page.locator('#fixture-nurse-exam').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(directory, '1440-examen-fisico-y-balance.png')});
+  for (const width of [1440, 680]) {
+    await page.setViewportSize({ width, height:900 });
+    await settle(page);
+    const filters = await page.locator('#inputOutputHydricBalanceEntry .balance').evaluate(bar => {
+      const box = el => el.getBoundingClientRect();
+      const fields = [...bar.children].map(box);
+      const dates = [...bar.querySelectorAll('.MuiPickersInputBase-sectionsContainer')];
+      return {
+        height:box(bar).height, span:fields.at(-1).right - fields[0].left,
+        aligned:fields.slice(2).every(r => r.top === fields[2].top),
+        inside:fields.every(r => r.height === 24 && r.left >= box(bar).left && r.right <= box(bar).right + 1),
+        complete:dates.length === 2 && dates.every(el => {
+          const calendar = box(el.parentElement.querySelector('button'));
+          return box(el.lastElementChild).right <= calendar.left && calendar.width >= 24 && calendar.height >= 24;
+        }),
+      };
+    });
+    assert.ok(filters.aligned && filters.inside && filters.complete &&
+      (width === 1440 ? filters.height <= 38 && filters.span <= 630 : filters.height <= 60),
+      'DEC-162 · Balance con las dos fechas y sus calendarios en la misma línea a ' + width + ' px. ' + JSON.stringify(filters));
+  }
   await page.close();
 }
 
