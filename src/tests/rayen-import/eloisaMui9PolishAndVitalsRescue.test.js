@@ -373,7 +373,7 @@ describe('DEC-137 — Selectores de fecha @mui/x-date-pickers v9 en Balance híd
 
     // Verify every fiche stylesheet pairing .MuiOutlinedInput-notchedOutline / .MuiInputBase-root covers MUI 9 Pickers.
     for (const rel of [
-      'ficha/hhr-ficha-themes.css',
+      'ficha/hhr-ficha-controls.css',
       'ficha/hhr-ficha-chrome.css',
       'ficha/hhr-ficha-views.css',
       'ficha/hhr-ficha-dialogs.css',
@@ -383,18 +383,18 @@ describe('DEC-137 — Selectores de fecha @mui/x-date-pickers v9 en Balance híd
       const sheet = readFileSync(extPath(rel), 'utf8');
       expect(sheet.includes('.MuiPickersOutlinedInput-notchedOutline')).toBe(true);
     }
-    const themes = readFileSync(extPath('ficha/hhr-ficha-themes.css'), 'utf8');
-    expect(themes.includes('.MuiPickersInputBase-sectionsContainer')).toBe(true);
-    expect(themes.includes('.MuiPickersInputBase-root')).toBe(true);
+    const controls = readFileSync(extPath('ficha/hhr-ficha-controls.css'), 'utf8');
+    expect(controls.includes('.MuiPickersInputBase-sectionsContainer')).toBe(true);
+    expect(controls.includes('.MuiPickersInputBase-root')).toBe(true);
   });
 });
 
-describe('DEC-138 — Barra superior compacta de una sola fila en Balance hídrico', () => {
+describe('DEC-138, DEC-162 — Barra superior compacta de una sola fila en Balance hídrico', () => {
   it('define container query de barra única, quita huecos de wrappers y preserva espacio fecha-hora en Pickers v9', () => {
-    const themes = readFileSync(extPath('ficha/hhr-ficha-themes.css'), 'utf8');
-    expect(themes.includes('#inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] { container-type:inline-size; }')).toBe(true);
-    expect(themes.includes('@container (min-width:70rem)')).toBe(true);
-    expect(themes.includes('grid-template-columns:auto minmax(0,1fr) auto;')).toBe(true);
-    expect(themes.includes('.MuiPickersInputBase-sectionAfter { white-space:pre; }')).toBe(true);
+    const controls = readFileSync(extPath('ficha/hhr-ficha-controls.css'), 'utf8');
+    expect(controls.includes('#inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] { container-type:inline-size; }')).toBe(true);
+    expect(controls.includes('@container (min-width:66rem)')).toBe(true);
+    expect(controls.includes('grid-template-columns:auto minmax(0,1fr) auto;')).toBe(true);
+    expect(controls.includes('.MuiPickersInputBase-sectionAfter { white-space:pre; }')).toBe(true);
   });
 });

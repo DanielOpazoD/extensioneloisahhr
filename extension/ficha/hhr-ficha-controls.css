@@ -34,6 +34,119 @@
     .MuiIconButton-root svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
     .MuiDivider-vertical { block-size:18px; align-self:center; margin:0; }
   }
+
+  /* Balance hídrico: keep the two date pickers aligned with the filters (DEC-137, DEC-138, DEC-162). */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
+    #inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] { container-type:inline-size; }
+    #inputOutputHydricBalanceEntrySection[data-hhr-round-section="card"] > .MuiCard-root {
+      --hhr-balance-control:var(--hhr-ficha-control-small);
+      @media (pointer:coarse) { --hhr-balance-control:var(--hhr-ficha-control); }
+      &:not([data-hhr-balance-card="empty"]) { padding-block:4px 0; overflow:hidden; }
+      > .MuiCardHeader-root { min-height:0; padding-block:2px; }
+      &:not([data-hhr-balance-card="empty"]) > .MuiCardHeader-root > .MuiCardHeader-action { margin:0; align-self:center; }
+      > .MuiCardHeader-root .MuiFormControlLabel-root { margin-block:0; }
+      > .MuiCardHeader-root .MuiSwitch-root { zoom:.75; overflow:clip; }
+      > .MuiCardHeader-root .MuiFormControlLabel-label {
+        color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      }
+      .MuiIconButton-root {
+        inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:6px;
+        svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+      }
+      > .MuiCardContent-root { padding-block:6px; }
+      > .MuiCardContent-root > .MuiStack-root {
+        gap:8px 4px; flex-wrap:wrap; align-items:center;
+        > .MuiBox-root { flex:0 1 auto; inline-size:auto; block-size:auto; min-inline-size:0; margin:0; padding:0; display:flex; align-items:center; }
+        .MuiFormControl-root { inline-size:9.25rem; min-inline-size:0; margin:0; }
+        .MuiPickersTextField-root { inline-size:auto; }
+        > .MuiBox-root:first-child .MuiFormControl-root:not(.MuiPickersTextField-root) { inline-size:6.25rem; }
+        > .MuiBox-root:nth-child(2) .MuiFormControl-root:not(.MuiPickersTextField-root) { inline-size:10rem; }
+        .MuiSelect-select { padding-inline:7px 21px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+        .MuiSelect-select > em { font-style:normal; letter-spacing:normal; }
+        .MuiSelect-select ~ svg {
+          inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+          inset-inline-end:4px; top:calc(50% - var(--hhr-ficha-icon) / 2);
+        }
+        .MuiInputLabel-root {
+          font-size:var(--hhr-ficha-text-meta);
+          &:not(.Mui-focused,.Mui-error) { color:var(--hhr-ficha-muted); }
+        }
+        .MuiInputLabel-outlined.MuiInputLabel-shrink { transform:translate(9px,-7px) scale(.8); }
+        .MuiOutlinedInput-notchedOutline { padding-inline:4px; legend { font-size:.8em; } }
+        :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
+          border-radius:var(--hhr-ficha-button-radius);
+        }
+        :is(.MuiInputBase-root,.MuiPickersInputBase-root) {
+          box-sizing:border-box; block-size:var(--hhr-balance-control); min-height:0;
+          border-radius:var(--hhr-ficha-button-radius); font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-ink);
+          &:not(.Mui-error,.Mui-focused,:focus-within) {
+            > fieldset { border-color:var(--hhr-ficha-button-line); }
+            &:hover:not(.Mui-disabled) > fieldset { border-color:var(--hhr-ficha-button-line-hover); }
+          }
+        }
+        .MuiPickersInputBase-root { padding-inline:6px 2px; }
+        .MuiInputAdornment-root {
+          margin-inline:1px 0;
+          .MuiIconButton-root {
+            inline-size:var(--hhr-balance-control); block-size:var(--hhr-balance-control);
+            padding:4px; margin:0;
+            svg { inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word); }
+          }
+        }
+        input.MuiOutlinedInput-input { min-inline-size:0; padding-inline:6px 0; font-variant-numeric:tabular-nums; }
+        :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer) {
+          box-sizing:border-box; block-size:var(--hhr-balance-control); min-height:0; padding-block:0; font-size:inherit;
+          line-height:var(--hhr-balance-control);
+        }
+        .MuiPickersInputBase-sectionsContainer {
+          display:flex; align-items:center; width:auto; padding:0; line-height:1.35; font-variant-numeric:tabular-nums;
+          .MuiPickersInputBase-sectionAfter { white-space:pre; }
+        }
+        .MuiButton-root {
+          margin:0; align-self:center;
+          block-size:var(--hhr-balance-control); min-block-size:0; padding:0 8px; box-shadow:none;
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); text-transform:none;
+        }
+      }
+      > .MuiCardContent-root[data-hhr-round-bleed="table"] {
+        padding-block:2px 0;
+        > .MuiStack-root[data-hhr-round-inset] { margin-block:0 5px; }
+        .MuiPaper-root, .MuiTableContainer-root { border-radius:0; box-shadow:none; background:transparent; }
+      }
+      /* Keep the range together when the full filter row no longer fits. */
+      @container (max-width:42rem) {
+        > .MuiCardContent-root > .MuiStack-root:not([data-hhr-balance-folded]) {
+          display:grid; grid-template-columns:repeat(2,10rem) max-content; justify-content:start;
+          > .MuiBox-root:nth-child(3) { grid-column:1; }
+          > .MuiBox-root:nth-child(-n+4) .MuiFormControl-root { inline-size:100%; }
+          .MuiPickersInputBase-root { inline-size:100%; }
+          .MuiPickersInputBase-sectionsContainer { flex:1; }
+        }
+      }
+      @container (min-width:66rem) {
+        &:not([data-hhr-balance-card="empty"]) {
+          display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; column-gap:10px; padding-block:0;
+          > .MuiCardHeader-root, > .MuiCardContent-root[data-hhr-round-bleed="table"] { display:contents; }
+          > .MuiCardHeader-root > .MuiCardHeader-content {
+            grid-column:1; grid-row:1; padding:6px 0 2px var(--hhr-round-inset); white-space:nowrap;
+            > .MuiCardHeader-subheader:empty { display:none; }
+          }
+          > .MuiCardHeader-root > .MuiCardHeader-action {
+            grid-column:3; grid-row:1; justify-self:end; padding:4px var(--hhr-round-inset) 0 0; white-space:nowrap;
+          }
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > .MuiStack-root[data-hhr-round-inset] {
+            grid-column:2; grid-row:1; margin:0; padding:8px 0 4px; min-inline-size:0;
+          }
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > :not(.MuiStack-root[data-hhr-round-inset]),
+          > .MuiCardContent-root:not([data-hhr-round-bleed="table"]) { grid-column:1 / -1; min-inline-size:0; }
+        }
+      }
+      > .MuiCardContent-root > p {
+        margin-block:6px 0; color:var(--hhr-ficha-muted);
+        font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+      }
+    }
+  }
 }
 
 @media screen {

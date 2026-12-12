@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.472
+
+- **Balance hídrico.** En el Resumen médico y de enfermería, la vista Compacto reduce el espacio que ocupan «Tipo de Registro», «Item», ambas fechas y «Filtrar». Las dos fechas se mantienen juntas cuando falta ancho. Se conservan la hora, los minutos y el acceso a cada calendario.
+
 ## 0.48.471
 
 - **Lista médica y Gestión de cuidados.** El nombre y el RUT o pasaporte quedan alineados desde que aparece la fila, incluso si los demás estilos de la lista todavía se están cargando. Las filas con pasaporte mantienen la misma altura que las filas con RUT.
