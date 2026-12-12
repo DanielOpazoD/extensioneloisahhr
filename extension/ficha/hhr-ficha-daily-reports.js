@@ -131,9 +131,10 @@
       const limit = Math.min(line.right, innerWidth, overlaps ? bar.left - 4 : Infinity);
       const reserve = Math.ceil(line.right - limit + size + 8) + 'px';
       if (primary.style.getPropertyValue('--hhr-reports-space') !== reserve) primary.style.setProperty('--hhr-reports-space', reserve);
-      const left = Math.max(line.left, Math.min(tabs.at(-1).getBoundingClientRect().right + 6, limit - size - 2));
+      const last = tabs.at(-1).getBoundingClientRect();
+      const left = Math.max(line.left, Math.min(last.right + 6, limit - size - 2));
       trigger.style.left = left + 'px';
-      trigger.style.top = line.top + (line.height - parseFloat(style.height)) / 2 + 'px';
+      trigger.style.setProperty('--hhr-report-center', last.top + last.height / 2 + 'px');
       const covered = primary.closest('[aria-hidden="true"],[inert]') || document.documentElement.hasAttribute('data-hhr-summary-actions-cover');
       trigger.hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
       if (!CSS.supports('top:anchor(bottom)')) {

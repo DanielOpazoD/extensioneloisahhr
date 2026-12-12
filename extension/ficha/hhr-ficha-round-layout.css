@@ -22,12 +22,16 @@
       box-sizing:border-box; min-width:0; height:auto !important; min-height:var(--hhr-note-min,0px) !important; margin-block:0 !important;
     }
     :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
-    .MuiCard-root:is(:is([data-hhr-ficha-summary-card], #dilutionEntrySection) > *, #shiftChangeObservation, #evolution) {
+    .MuiCard-root:is(:is([data-hhr-ficha-summary-card], #dilutionEntrySection, #invasiveDeviceEntrySection,
+      #inputOutputHydricBalanceEntrySection) > *, #shiftChangeObservation, #evolution) {
       &:not([data-hhr-reading="status-card"]) {
         background-color:var(--hhr-ficha-surface);
         outline:var(--hhr-round-card-outline,1px solid var(--hhr-ficha-line)); outline-offset:-1px;
       }
       .MuiCardHeader-subheader { color:var(--hhr-ficha-muted); }
+      .MuiTable-root > thead > tr > th { border-radius:0; border-block-end:1px solid var(--hhr-ficha-line); }
+      .MuiTable-root > tfoot > tr > td { font-variant-numeric:tabular-nums; }
+      .MuiTable-root > tbody > tr:focus-within > td { box-shadow:inset 0 -1px var(--hhr-ficha-button-line); }
     }
     :is(#shiftChangeObservation, #evolution, #alertEntrySection > .MuiCard-root) > .MuiCardHeader-root {
       box-sizing:border-box; min-block-size:var(--hhr-ficha-summary-heading); align-items:center;
@@ -126,7 +130,7 @@
          for a screen reader, search and print, and a filter of the section stays beside its name. */
       &:is([data-hhr-round-holds~="empty-peer"][data-hhr-round-holds~="empty-peer"], [data-hhr-round-side~="tiles"])::before {
         content:'Sin datos'; order:1; grid-column:1 / -1; margin-block-start:4px; padding-inline-start:var(--hhr-ficha-inset);
-        color:var(--hhr-ficha-muted); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+        color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       }
       > [data-hhr-round="peer"][data-hhr-round-empty][data-hhr-round-empty] {
         order:1; grid-column:span 4; margin-block-start:calc(4px - var(--hhr-round-row-gap));

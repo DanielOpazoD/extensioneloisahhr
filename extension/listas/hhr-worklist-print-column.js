@@ -262,16 +262,16 @@
       }
       if (!node?.props) return node;
       if (node.props.size === 'small' && node.props.label?.toString().trim().toLowerCase() === 'pendiente') return null;
-      // «Alta médica» and «Nuevo» read the same in both lists. The medical list may draw them at another size.
-      if (/^alta m[eé]dica$/i.test(String(node.props.label || '').trim()) && (node.props.size === 'small' || !nursing)) {
-        const rawStyle = !nursing && node.props.style && typeof node.props.style === 'object' ? node.props.style : null;
-        const style = rawStyle
+      // MUI may omit size on either list. Keep the native label and behaviour, with shared tag styling.
+      const label = String(node.props.label || '').trim();
+      const badge = label === 'Nuevo' ? 'data-hhr-new-patient-chip'
+        : /^alta m[eé]dica$/i.test(label) ? 'data-hhr-discharge-chip' : null;
+      if (badge && (!nursing || node.props.size == null || node.props.size === 'small')) {
+        const rawStyle = node.props.style;
+        const style = rawStyle && typeof rawStyle === 'object'
           ? (({ background, backgroundColor, color, borderColor, borderRadius, height, fontSize, ...rest }) => rest)(rawStyle)
-          : node.props.style;
-        return jsx(node.type, { ...node.props, ...(rawStyle ? { style } : {}), 'data-hhr-discharge-chip': '' }, node.key ?? undefined);
-      }
-      if (node.props.label === 'Nuevo' && (node.props.size === 'small' || !nursing)) {
-        return jsx(node.type, { ...node.props, 'data-hhr-new-patient-chip': '' }, node.key ?? undefined);
+          : rawStyle;
+        return jsx(node.type, { ...node.props, ...(rawStyle ? { style } : {}), [badge]: '' }, node.key ?? undefined);
       }
       const text = node.props.children;
       // The medical worklist renders identifier and nickname labels as separate text children.

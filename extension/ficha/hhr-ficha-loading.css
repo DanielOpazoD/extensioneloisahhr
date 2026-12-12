@@ -152,12 +152,13 @@
   html[data-hhr-ficha-theme="compact"] main > header.MuiAppBar-root .MuiTabs-root:not([data-hhr-ficha-primary]) {
     padding:2px 12px; min-height:var(--hhr-ficha-control-large); box-sizing:border-box;
     background:var(--hhr-ficha-surface); border-block-end:1px solid var(--hhr-ficha-line);
+    .MuiTabs-indicator { display:none; }
     [role="tab"][id^="encounter-event-tab-"] {
       min-height:var(--hhr-ficha-control); min-width:0; padding:4px 12px;
       color:var(--hhr-ficha-ink-soft); border-radius:var(--hhr-ficha-button-radius);
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); text-transform:none;
       &[aria-selected="true"] {
-        color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover); font-weight:var(--hhr-ficha-weight-strong);
+        color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed); font-weight:var(--hhr-ficha-weight-strong);
       }
     }
   }

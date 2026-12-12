@@ -932,6 +932,17 @@ async function verifyDailyMenu(page) {
   const medication = page.locator('#fixture-print');
   const menu = page.getByRole('menu', {name:'Informes del día'});
   assert.ok(await reports.isVisible() && await daily.isHidden() && await medication.isHidden());
+  const shift = await reports.evaluate(button => {
+    const rail = document.querySelector('[data-hhr-report-tabs]');
+    const last = [...rail.querySelectorAll('[role="tab"]')].at(-1);
+    const center = el => { const box = el.getBoundingClientRect(); return box.top + box.height / 2; };
+    const padding = rail.style.paddingBottom;
+    rail.style.setProperty('padding-bottom', '30px', 'important');
+    const error = Math.abs(center(button) - center(last));
+    rail.style.paddingBottom = padding;
+    return error;
+  });
+  assert.ok(shift < 2, 'Informes del día permanece centrado al cambiar la altura de la barra (DEC-120)');
   await page.evaluate(() => {
     window.fixtureReports = [];
     const push = name => () => window.fixtureReports.push(name);

@@ -199,3 +199,77 @@ it('marca la sección activa en el menú lateral para Gestión de cuidados y el 
   view = null;
   expect(document.querySelector('[data-hhr-menu-active],[data-hhr-menu-icon]')).toBeNull();
 });
+
+it('presenta el mensaje nativo en Mis pacientes y Altas, sin transformar errores ni otros paneles', () => {
+  list();
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  const path = '/dashboard/encounter-list';
+  const panel = document.querySelector('[role="tabpanel"]');
+  panel.innerHTML = '<div><p>No hay pacientes asignados</p></div><div role="dialog"><p>No hay pacientes asignados</p></div>';
+  for (const tab of ['Mis pacientes', 'Pacientes egresados de alta']) {
+    document.querySelector('[role="tab"]').textContent = tab;
+    view.refresh(path);
+    expect([...document.querySelectorAll('[data-hhr-worklist-empty]')]).toEqual([panel.querySelector('p')]);
+    expect(panel.firstChild.textContent).toBe('No hay pacientes asignados');
+  }
+  panel.querySelector('p').firstChild.data = 'Error al cargar los datos';
+  view.refresh(path);
+  expect(document.querySelector('[data-hhr-worklist-empty]')).toBeNull();
+  panel.textContent = 'No hay pacientes asignados';
+  view.refresh('/dashboard/encounter-list-nurse');
+  expect(panel.hasAttribute('data-hhr-worklist-empty')).toBe(true);
+  view.dispose();
+  expect(panel.hasAttribute('data-hhr-worklist-empty')).toBe(false);
+});
+
+it('suma las interconsultas de los servicios y conserva el total solo en su lista, sin reescribir la etiqueta nativa', () => {
+  list();
+  const path = '/dashboard/encounter-list';
+  const tab = document.querySelector('[role="tab"]');
+  tab.textContent = 'Mis pacientes de interconsulta';
+  tab.setAttribute('aria-selected', 'true');
+  const panel = document.querySelector('[role="tabpanel"]');
+  const group = (service, total) => `<section><div><p>Mis pacientes de interconsulta en ${service} (${total})</p></div>
+    <div><div class="MuiTableContainer-root"><table><tbody><tr><td>Paciente de prueba</td></tr></tbody></table></div></div></section>`;
+  panel.innerHTML = group('Medicina Interna', 1);
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBe('(1)');
+  expect(tab.textContent).toBe('Mis pacientes de interconsulta');
+  expect(panel.querySelector('[data-hhr-worklist-before="referrals"]').textContent).toContain('Medicina Interna (1)');
+  panel.insertAdjacentHTML('beforeend', group('Cirugía', 12));
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBe('(13)');
+  tab.setAttribute('aria-selected', 'false');
+  panel.textContent = 'No hay pacientes asignados';
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBe('(13)');
+  tab.setAttribute('aria-selected', 'true');
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBe('(0)');
+  panel.textContent = 'Error al cargar los datos';
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBeUndefined();
+  panel.innerHTML = group('Medicina', 4);
+  tab.textContent += ' (4)';
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBeUndefined();
+  tab.textContent = 'Mis pacientes de interconsulta';
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBe('(4)');
+  view.refresh('/dashboard/encounter-list/1');
+  expect(tab.dataset.hhrReferralCount).toBeUndefined();
+});
+
+it('reconoce la columna Visita por su encabezado y respeta los distintivos de otras columnas', () => {
+  list('<tr><td><span class="MuiBadge-root"></span></td><td><span class="MuiBadge-root"></span></td></tr>');
+  const th = document.querySelector('th:last-child');
+  th.innerHTML = '<span>Visita</span>';
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list');
+  const cells = document.querySelectorAll('td');
+  expect([...document.querySelectorAll('[data-hhr-worklist-visit]')]).toEqual([th, cells[1]]);
+  th.textContent = 'Aislado';
+  view.refresh('/dashboard/encounter-list');
+  expect(document.querySelector('[data-hhr-worklist-visit]')).toBeNull();
+});

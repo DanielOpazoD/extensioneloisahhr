@@ -302,7 +302,7 @@ it('usa el episodio del enlace nativo para imprimir y editar la entrega, incluso
   ]);
 });
 
-it('marca «Nuevo» también en la lista médica, sea cual sea su tamaño, y solo el pequeño en Gestión de cuidados', () => {
+it('marca «Nuevo» también en la lista médica, sea cual sea su tamaño, y el pequeño o sin tamaño explícito en Gestión de cuidados', () => {
   Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
   const jsx = (type, props, key) => ({ type, props, key });
   const Chip = () => null;
@@ -326,7 +326,7 @@ it('marca «Nuevo» también en la lista médica, sea cual sea su tamaño, y sol
     return Object.hasOwn(nameRow.props.children.at(-1).props, 'data-hhr-new-patient-chip');
   };
   expect(['small', undefined, 'medium'].map(size => marked('/dashboard/encounter-list', size))).toEqual([true, true, true]);
-  expect(['small', 'medium'].map(size => marked(path, size))).toEqual([true, false]);
+  expect(['small', undefined, 'medium'].map(size => marked(path, size))).toEqual([true, true, false]);
 });
 
 it('ordena una lista con Estadía por cama, como siempre, o por días de estadía al pulsar su encabezado, y lo recuerda', async () => {

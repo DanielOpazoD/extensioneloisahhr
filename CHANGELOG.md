@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.457
+
+- **Lista de trabajo y Gestión de cuidados.** Las pestañas y filtros se alinean con la tabla. «No hay pacientes asignados» se presenta con el mismo estilo en Mis pacientes y en Egresados. El título de interconsultas conserva el servicio y su total. La pestaña muestra entre paréntesis la suma que informa Eloísa, incluso con paginación. El número de visitas se lee junto al icono, sin cubrirlo.
+- **Resumen.** La pestaña activa conserva el mismo fondo durante la carga. «Informes del día» sigue la fila de pestañas cuando cambia la cabecera. Los signos vitales se distinguen por un fondo suave y las tablas comparten bordes y cabeceras.
+- **Pruebas.** Se comprueban los estados vacíos, los errores de carga, los totales por servicio, las visitas y la navegación con datos ficticios.
+
 ## 0.48.456
 
 - **Navegación y guardado en Compacto.** Al cambiar de pestaña se interrumpe el fundido anterior y se espera al contenido dentro de los límites de tiempo existentes. Al cambiar de episodio se cancela el clic pendiente. Después de un guardado aceptado, una recarga completa de Resumen utiliza su silueta de carga. Los datos disponibles y los errores mantienen prioridad. Una lectura tardía de preferencias ya no revierte la última elección. «Informes del día» mantiene los roles de menú y sus opciones también en navegadores con navegación nativa por flechas.
