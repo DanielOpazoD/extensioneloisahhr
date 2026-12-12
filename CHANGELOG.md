@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.458
+
+- **Gestión de cuidados · CRD.** El formulario CUDYR agrupa las 14 preguntas en Dependencia y Riesgo, con opciones largas legibles, datos del paciente y totales compactos. Eloísa conserva las respuestas, el cálculo y el guardado.
+- **Último CUDYR.** Al abrir CRD desde una fila identificada, el panel muestra la categoría, la fecha y hora y el profesional que informa Gestión de Camas para el mismo paciente y episodio. Si solo está disponible el dato de Ficha Médica, indica la fuente y deja claro cuándo falta el autor. Distingue un episodio sin registros de una consulta que no se pudo verificar.
+
 ## 0.48.457
 
 - **Lista de trabajo y Gestión de cuidados.** Las pestañas y filtros se alinean con la tabla. «No hay pacientes asignados» se presenta con el mismo estilo en Mis pacientes y en Egresados. El título de interconsultas conserva el servicio y su total. La pestaña muestra entre paréntesis la suma que informa Eloísa, incluso con paginación. El número de visitas se lee junto al icono, sin cubrirlo.

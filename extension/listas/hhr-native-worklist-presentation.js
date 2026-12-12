@@ -436,6 +436,7 @@
     let onWorklist = false;
     let currentPath;
     const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext);
+    const cudyr = globalThis.HhrWorklistCudyr?.create(options?.readLastCudyr);
     const drawerTools = globalThis.HhrWorklistDrawer?.create(options);
     const renamedLabels = new Map();
     let layout;
@@ -760,6 +761,7 @@
       refresh(pathname, records) {
         const full = pathname !== currentPath || !records;
         currentPath = pathname;
+        cudyr?.refresh(pathname, full ? null : records);
         if (full || affects(records, drawers + ', .MuiDrawer-anchorLeft') || drawerNeedsActiveSync(pathname)) {
           refreshDrawer(pathname);
         }
@@ -773,6 +775,7 @@
         clearLayout();
         markPage();
         markLines(false);
+        cudyr?.dispose();
         noveltyTooltip.dispose();
         round?.dispose();
         drawerTools?.dispose();

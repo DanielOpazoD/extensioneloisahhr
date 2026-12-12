@@ -157,5 +157,69 @@
     );
   };
 
-  root.HhrGestionCamasCudyr = { buildSnapshot, mergeEncounterSnapshots, roleLabel };
+  // Require a single current mapping, with the same patient as the verified Ficha header.
+  const forActiveEpisode = (beds, { encId, patientId }) => {
+    const candidates = beds.filter(bed => {
+      const mapping = bed?.bedEncounterMapping;
+      return !bed?.isDeleted && !mapping?.isDeleted && !mapping?.endDateTime &&
+        !mapping?.encounterMapping?.isDeleted && String(bed?.encounterId) === String(encId) &&
+        String(mapping?.encounterMapping?.encounter?.id) === String(encId);
+    });
+    if (candidates.length !== 1) return [];
+    const encounter = candidates[0].bedEncounterMapping.encounterMapping.encounter;
+    return !encounter.isDeleted && String(encounter.patientId) === patientId &&
+      Array.isArray(encounter.formRegistrationSummaryList) ? candidates : [];
+  };
+
+  // Never combine the author of an older assessment with a newer category reported by Ficha.
+  const latestForWorklist = (row, official) => {
+    const format = root.HhrClinicalFormatters;
+    const record = (value, date, source, author) => {
+      const category = validCategory(value);
+      if (!/^[A-D][1-3]$/.test(category)) return null;
+      const raw = cleanText(date);
+      const stamp = format.normalizeClinicalDateTime(raw);
+      const day = format.toIsoDate(stamp || raw);
+      const validDay = day && new Date(day).toISOString().startsWith(day);
+      if (raw && (!validDay || (stamp ? !Number.isFinite(Date.parse(stamp)) : day !== raw))) return null;
+      const recordedAt = stamp ? format.formatDateTimeLabel(stamp) : format.formatDateLabel(day);
+      return { category, recordedAt, author: cleanText(author), source };
+    };
+    // Preserve seconds and offsets for ordering, including the repeated hour in Rapa Nui.
+    const compare = (a, b) => {
+      const offset = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+      if (offset.test(a) && offset.test(b)) return Date.parse(a) - Date.parse(b);
+      const clock = raw => {
+        const stamp = format.normalizeClinicalDateTime(raw);
+        if (!stamp) return format.toIsoDate(raw);
+        const instant = new Date(offset.test(stamp) ? stamp : stamp + 'Z');
+        const ms = instant.getUTCSeconds() * 1000 + instant.getUTCMilliseconds();
+        const time = format.formatDateTimeLabel(stamp).split(' ')[1];
+        return format.toPrescriptionDate(stamp) + 'T' + time + ':' + String(ms).padStart(5, '0');
+      };
+      return clock(a).localeCompare(clock(b));
+    };
+    const local = record(row.crdValue, row.crdDateTime, 'ficha_medico');
+    const history = official?.history || [];
+    const last = history[0];
+    const verified = last && record(last.category, last.recordedAt, 'gestion_camas', last.author);
+    if (last && (!verified || !last.id)) return { status: 'unavailable' };
+    if (verified && official.observations?.some(other => {
+      if (other === last || other.isDeleted) return false;
+      const order = compare(other.recordedAt, last.recordedAt);
+      return order > 0 || (order === 0 && (other.authorId !== last.authorId || other.category !== last.category));
+    })) return { status: 'unavailable' };
+    if (verified && local) {
+      const order = local.recordedAt ? compare(row.crdDateTime, last.recordedAt) : 0;
+      if (order > 0) return { status: 'found', ...local };
+      if (order === 0 && local.category !== verified.category) return { status: 'unavailable' };
+    }
+    if (verified) return { status: 'found', ...verified };
+    if (official?.observations?.length || official?.metadataComplete === false) return { status: 'unavailable' };
+    if (local) return { status: 'found', ...local };
+    const empty = official && !validCategory(row.crdValue) && !row.crdDateTime;
+    return { status: empty ? 'empty' : 'unavailable' };
+  };
+
+  root.HhrGestionCamasCudyr = { buildSnapshot, mergeEncounterSnapshots, roleLabel, forActiveEpisode, latestForWorklist };
 })(typeof self !== 'undefined' ? self : globalThis);

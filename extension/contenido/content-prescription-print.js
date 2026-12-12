@@ -56,6 +56,7 @@
     const createWorklistPresentation = () => globalThis.HhrNativeWorklistPresentation?.create({
       returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
       fetchWeather: () => chrome.runtime.sendMessage({ type: runtimeMessages.RAPA_NUI_WEATHER }),
+      readLastCudyr: encId => chrome.runtime.sendMessage({ type: runtimeMessages.WORKLIST_CUDYR_LAST, encId }),
       fetchDailyBirths: () => chrome.runtime.sendMessage({ type: runtimeMessages.DAILY_BIRTHS }),
     });
     let worklistPresentation = createWorklistPresentation();

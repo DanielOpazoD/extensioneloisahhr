@@ -136,7 +136,7 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       }
     }
     // DEC-101: hojas exclusivas de ficha y presentación de listas salen de manifest.json hacia sus bundles diferidos.
-    expect(api.bundles.worklist.css).toEqual(['listas/hhr-nursing-worklist.css']);
+    expect(api.bundles.worklist.css).toEqual(['listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-cudyr.css']);
     expect(api.bundles['ficha-view'].css.slice(0, 2)).toEqual([
       'ficha/hhr-ficha-themes.css',
       'ficha/hhr-ficha-controls.css',
