@@ -76,6 +76,7 @@
 
   root.HhrEloisaMap = Object.freeze({
     ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, formActionRows,
+    bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',
     /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
     pendingWrite(input, method) {
       let url;
