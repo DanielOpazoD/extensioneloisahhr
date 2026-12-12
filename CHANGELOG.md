@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.513
+
+- Verifica la posición tras el foco y corrige desplazamientos al cambiar la altura de la ventana o la fila en ambas listas. El control se libera al interactuar.
+
 ## 0.48.512
 
 - Añade npm run sync:installed para instalar el ZIP de la última versión estable con verificación de etiqueta, huellas e identidad, copia de respaldo y restauración si falla la comprobación final.

@@ -40,6 +40,13 @@ export async function verifyRoundReturn(context, origin) {
       assert.equal(await page.getByRole('tab', { name: tab, exact: true }).getAttribute('aria-selected'), 'true');
       const bounds = await row.boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 541);
+      // The viewport can shrink while the row itself keeps its old size.
+      await page.setViewportSize({ width: 1100, height: 410 });
+      await page.waitForFunction(() => {
+        const box = document.querySelector('[data-hhr-returned-row]')?.getBoundingClientRect();
+        return box && box.top >= 0 && box.bottom <= innerHeight + 1;
+      }, null, { timeout: 1500 });
+      await page.setViewportSize({ width: 1100, height: 540 });
       // Late wrapping can move a row without changing its index or replacing its link.
       await row.evaluate(element => {
         document.documentElement.style.overflowAnchor = 'none';

@@ -129,6 +129,8 @@
         if (port) port.scrollTop = snapshot.scrollTop;
         resize.disconnect();
         resize.observe(table);
+        resize.observe(row);
+        if (port) resize.observe(port);
       }
       const header = table.tHead;
       const top = Math.max(0, port?.getBoundingClientRect().top || 0, header?.rows[0]?.cells[0]?.getBoundingClientRect().bottom || 0);
@@ -144,6 +146,9 @@
       clearTimeout(expiry);
       marked = row;
       row.setAttribute('data-hhr-returned-row', '');
+      // Native focus and scroll anchoring may run after this frame even if
+      // the table does not resize. Check once more without stealing focus.
+      refresh();
       expiry = setTimeout(dismiss, 2200);
     };
     const refresh = () => {
@@ -188,16 +193,19 @@
     window.addEventListener('click', followHardNavigation);
     nav.addEventListener('currententrychange', onEntry);
     window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('resize', refresh);
     enter(nav.activation?.from, nav.activation?.navigationType === 'traverse');
     return {
       refresh,
       dispose() {
+        departure = null;
         cancel();
         for (const type of inputs) document.removeEventListener(type, userAction, true);
         for (const type of activations) document.removeEventListener(type, remember, true);
         window.removeEventListener('click', followHardNavigation);
         nav.removeEventListener('currententrychange', onEntry);
         window.removeEventListener('pageshow', onPageShow);
+        window.removeEventListener('resize', refresh);
       },
     };
   };
