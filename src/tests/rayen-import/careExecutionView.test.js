@@ -1,5 +1,6 @@
 // Ejecución de cuidados as Eloísa lays it out (owner, 29-11-2026), on a synthetic page shaped like Eloísa's.
 import { afterEach, describe, expect, it } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-care-execution.js';
 
 const care = globalThis.HhrCareExecution;

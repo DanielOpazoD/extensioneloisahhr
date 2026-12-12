@@ -4,7 +4,7 @@
 /* The worklists (data-hhr-worklist-page) read in the same vocabulary as the ficha. */
 /* Ejecución de cuidados from the menu (data-hhr-care-owns-view) is not a ficha and reads in it too. */
 /* Each is a mark on the root: a :has() of the root looked through the whole page on each of its changes. */
-html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-owns-view] {
+html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-owns-view], html[data-hhr-dashboard-view] {
   /* Ink: what is read, what explains it, what only situates it. Eloísa's own neutral inks
      (black at 87, 71 and 60 %), so a text the view restyles reads like the one it leaves. Colour
      is kept for what can be pressed and for flags: a grey name never looks like a link. */
@@ -224,7 +224,9 @@ stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3
 }
 
 @media screen and (pointer:coarse) {
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) { --hhr-ficha-form-control:44px; }
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
+    --hhr-ficha-form-control:44px;
+  }
 }
 
 /* «Cómoda», chosen in Centro HHR · Ajustes (owner, 29-11-2026; ficha/hhr-ficha-text-size.js): every text a point
@@ -232,7 +234,7 @@ stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3
    are written in rem, as Eloísa's: the root sets them all at once. Eloísa's own view («Eloísa original») is not
    resized: the mark only counts beside a view of the extension. */
 @media screen {
-  html[data-hhr-text-comfortable]:is([data-hhr-ficha-theme], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+  html[data-hhr-text-comfortable]:is([data-hhr-ficha-theme], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
     font-size:108%;
     --hhr-ficha-cell-y:5px;
     --hhr-ficha-tile-y:4px;
