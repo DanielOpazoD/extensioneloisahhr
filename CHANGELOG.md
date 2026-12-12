@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.461
+
+- **Ficha · Informes del día.** El menú de resumen diario e impresión de indicaciones se abre junto al botón de tres puntos y permanece dentro de la ventana al cambiar su tamaño.
+
 ## 0.48.460
 
 - **Gestión de cuidados.** El buscador, el selector «Todos» y el botón de impresión quedan a la misma altura que las pestañas «Pacientes hospitalizados» y «Egresos», incluso cuando Eloísa vuelve a aplicar sus estilos.

@@ -90,7 +90,10 @@
     print.addEventListener('click', choose);
     popup.addEventListener('beforetoggle', event => {
       trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
-      if (event.newState === 'open') closeDaily();
+      if (event.newState === 'open') {
+        closeDaily();
+        placeMenu();
+      }
     });
     function pageKey(event) {
       if (!live() || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -120,6 +123,15 @@
     function outside(event) {
       if (opened && !daily?.contains(event.target) && !event.target.closest('.MuiPopper-root,.MuiPopover-root,.MuiModal-root,[role="dialog"]')) closeDaily();
     }
+    // A popover can open without an implicit anchor. Use the rendered ⋮ (including
+    // its vertical translation) before the first paint and while the menu is open.
+    function placeMenu() {
+      const { left, top, bottom } = trigger.getBoundingClientRect();
+      const above = top > innerHeight - bottom;
+      popup.toggleAttribute('data-hhr-above', above);
+      popup.style.setProperty('--hhr-reports-edge', (above ? innerHeight - top : bottom) + 'px');
+      popup.style.setProperty('--hhr-reports-left', left + 'px');
+    }
     function place() {
       if (!primary || !trigger.isConnected) return;
       const tabs = [...primary.querySelectorAll('[role="tab"]')].filter(tab => tab.getClientRects().length);
@@ -137,11 +149,10 @@
       trigger.style.setProperty('--hhr-report-center', last.top + last.height / 2 + 'px');
       const covered = primary.closest('[aria-hidden="true"],[inert]') || document.documentElement.hasAttribute('data-hhr-summary-actions-cover');
       trigger.hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
-      if (!CSS.supports('top:anchor(bottom)')) {
-        popup.style.setProperty('--hhr-reports-top', line.bottom + 'px');
-        popup.style.setProperty('--hhr-reports-left', Math.max(6, Math.min(left, innerWidth - 262)) + 'px');
+      if (menuOpen()) {
+        if (trigger.hidden) popup.hidePopover();
+        else placeMenu();
       }
-      if (trigger.hidden && menuOpen()) popup.hidePopover();
     }
     function clear() {
       if (trigger.isConnected) {
