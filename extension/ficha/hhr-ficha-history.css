@@ -190,7 +190,7 @@
       min-block-size:var(--hhr-ficha-button,26px); padding:2px 10px;
       border:1px solid var(--hhr-ficha-button-line,#c4d8d1); border-radius:var(--hhr-ficha-button-radius,6px);
       background:transparent; color:var(--hhr-ficha-action); box-shadow:none;
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); text-transform:none;
+      font:var(--hhr-ficha-font-caption); text-transform:none;
       &:hover { background:var(--hhr-ficha-action-hover); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }

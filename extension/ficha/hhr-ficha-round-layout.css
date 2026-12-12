@@ -521,7 +521,6 @@
          the value, observation and provenance share the reading edge on the right. */
       &:is([data-hhr-round="care-card"],[data-hhr-round-care="rows"]) {
         container: hhr-care-pair / inline-size;
-        padding-block-start:0 !important;
         /* Two short instructions share a line. Either one takes its own line as soon as
            its value, observation and byline need the whole width. */
         .MuiGrid-container { display:block !important; }

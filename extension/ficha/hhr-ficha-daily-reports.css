@@ -33,7 +33,7 @@
     button {
       display:block; box-sizing:border-box; inline-size:100%; min-block-size:36px; border:0; border-radius:var(--hhr-ficha-radius-small);
       padding:6px 10px; text-align:start; background:transparent; color:inherit; cursor:pointer;
-      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      font:var(--hhr-ficha-font-option);
       &:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
       &:disabled { color:var(--hhr-ficha-muted); cursor:default; }
     }
