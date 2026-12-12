@@ -144,3 +144,18 @@
     white-space:nowrap; overflow-wrap:normal; word-break:normal;
   }
 }
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection,#freeIndicationEntrySection)
+    table:not(:is(dialog,[role=dialog],table) *) > tbody > tr {
+    > td:last-child > .MuiStack-root { align-items:center; justify-content:flex-end; }
+    &:is(:hover,:focus-within) > td:first-child { box-shadow:inset 2px 0 var(--hhr-ficha-accent); }
+    [data-hhr-dose-token], [data-hhr-reading="time-symbol"] { font-variant-numeric:tabular-nums; }
+  }
+  /* Only the structured name. The route, instructions and native status retain their own emphasis. */
+  html[data-hhr-ficha-theme="compact"] #medicationEntrySection table:not(:is(dialog,[role=dialog],table) *)
+    > tbody > tr > td:nth-child(2) > .MuiStack-root > .MuiTypography-root:first-child,
+  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection td:first-child [data-hhr-reading="order-text"] {
+    font-weight:var(--hhr-ficha-weight-strong);
+  }
+}

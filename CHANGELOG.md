@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.490
+
+- En el resumen se distingue la indicación principal de su pauta. Las cifras de las dosis usan anchos uniformes y las acciones mantienen una referencia visual al recorrer la fila con el teclado o el puntero.
+
 ## 0.48.489
 
 - La ficha recuerda el punto de lectura de cada pestaña durante la consulta del mismo episodio. El resumen y el lector destacan los encabezados escritos en líneas independientes y conservan el texto íntegro.
