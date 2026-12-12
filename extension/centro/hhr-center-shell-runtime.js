@@ -266,33 +266,49 @@
         notice.textContent = message;
         list.replaceChildren(notice);
       };
-      const renderList = () => {
-        const query = normalizedText(search.value);
-        const chartListed = census?.some(patient => String(patient.encounterId) === routeId);
-        currentChart.hidden = Boolean(query || !/^\d+$/.test(routeId) || chartListed);
-        if (!census) return;
-        list.replaceChildren();
-        const documentQuery = query.replace(/[.\s-]/g, '');
-        for (const patient of census) {
+      const documentKey = value => normalizedText(value).replace(/[.\s-]/g, '');
+      // Prepare each option once per census. Keep only matches in the focus and accessibility trees.
+      const prepareOptions = patients => {
+        const rows = [];
+        for (const patient of patients) {
           const encId = String(patient.encounterId || '');
           if (!/^\d+$/.test(encId)) continue;
-          const identity = [patient.name, patient.run, patient.bed, patient.service].join(' ');
-          const documentMatch = documentQuery && normalizedText(patient.run).replace(/[.\s-]/g, '').includes(documentQuery);
-          if (query && !normalizedText(identity).includes(query) && !documentMatch) continue;
           const option = document.createElement('button');
           option.type = 'button';
           option.className = 'hhr-patientbar-option';
           option.setAttribute('role', 'option');
-          option.setAttribute('aria-selected', String(encId === root.dataset.selectedEncounterId && trigger?.getAttribute('aria-pressed') !== 'false'));
           option.innerHTML = '<span class="hhr-rx-bed"></span><span class="hhr-patientbar-option-name"></span><span class="hhr-patientbar-option-meta"></span>';
           const [bed, name, meta] = option.children;
           bed.textContent = patient.bed || '—';
           name.textContent = patient.name || 'Paciente sin nombre';
-          meta.textContent = [patient.run, patient.service, patient.isCurrent ? 'Episodio abierto' : ''].filter(Boolean).join(' · ');
+          const details = [patient.run, patient.service].filter(Boolean).join(' · ');
           option.addEventListener('click', () => select(encId));
-          list.append(option);
+          const identity = normalizedText([patient.name, patient.run, patient.bed, patient.service].join(' '));
+          rows.push({ encId, option, identity, meta, details, document: documentKey(patient.run) });
         }
-        if (!list.childElementCount) showNotice(query ? 'Sin coincidencias en el censo.' : 'No hay pacientes en el censo.');
+        return rows;
+      };
+      const renderList = () => {
+        const query = normalizedText(search.value);
+        currentChart.hidden = Boolean(query || !/^\d+$/.test(routeId) || census?.some(row => row.encId === routeId));
+        if (!census) return;
+        const key = documentKey(query);
+        const selected = trigger?.getAttribute('aria-pressed') !== 'false' && root.dataset.selectedEncounterId;
+        const matches = [];
+        for (const row of census) {
+          if (query && !row.identity.includes(query) && !(key && row.document.includes(key))) continue;
+          const details = row.encId === routeId ? [row.details, 'Episodio abierto'].filter(Boolean).join(' · ') : row.details;
+          if (row.meta.textContent !== details) row.meta.textContent = details;
+          const pressed = String(row.encId === selected);
+          if (row.option.getAttribute('aria-selected') !== pressed) row.option.setAttribute('aria-selected', pressed);
+          matches.push(row.option);
+        }
+        if (!matches.length) {
+          showNotice(query ? 'Sin coincidencias en el censo.' : 'No hay pacientes en el censo.');
+        } else if (matches.length !== list.childElementCount || matches.some((option, i) => option !== list.children[i])) {
+          list.replaceChildren(...matches);
+          list.scrollTop = 0;
+        }
       };
       const open = async button => {
         trigger = button;
@@ -308,7 +324,7 @@
           pendingCensus ||= sendMessage({ type: runtimeMessages.CENSUS_LIST_REQUEST, currentEncId: routeId })
             .then(response => {
               if (!Array.isArray(response?.patients) || response.error) throw new Error(response?.error || 'No se pudo leer el censo.');
-              census = response.patients;
+              census = prepareOptions(response.patients);
             }).finally(() => { pendingCensus = null; });
           try { await pendingCensus; } catch (error) {
             if (picker.isConnected && trigger === button) showNotice(error.message || 'No se pudo leer el censo.');
@@ -336,6 +352,7 @@
           close(); button?.focus();
           return;
         }
+        if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
         const options = Array.from(list.querySelectorAll('[role="option"]'));
         if (!options.length) return;
         const index = options.indexOf(event.target);
