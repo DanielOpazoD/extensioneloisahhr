@@ -647,7 +647,7 @@
             </div>
           </div>
           <button class="update hhr-ops-update" type="button" hidden aria-label="Hay una versión nueva de la extensión"
-            data-tip="Versión nueva" data-tip-note="">Actualizar</button>
+            data-tip="Versión nueva" data-tip-note=""><span>Actualizar</span></button>
           <div class="tip" role="tooltip"><strong></strong><span></span></div>
         `;
         try {

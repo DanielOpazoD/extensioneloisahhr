@@ -113,6 +113,11 @@ async function region(tab, bar) {
       right:Math.max(...parts.map(r => r.right)), bottom:Math.max(...parts.map(r => r.bottom))};
   });
   const {width, height} = tab.viewportSize();
+  if (revision === 'WORKTREE') {
+    assert.ok(box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= height,
+      `Barra y menús dentro de ${width} × ${height} (DEC-076) ${JSON.stringify(box)}`);
+  }
+  if (width <= 400 && box.top < 100) return {x:0, y:0, width, height:Math.min(height, Math.ceil(box.bottom + 16))};
   const x = Math.max(0, Math.floor(box.left - 24)), y = Math.max(0, Math.floor(box.top - 12));
   return {x, y, width:Math.min(width, Math.ceil(box.right + 24)) - x, height:Math.min(height, Math.ceil(box.bottom + 16)) - y};
 }
@@ -412,6 +417,12 @@ try {
   await narrow.bar.locator('.account-menu').waitFor();
   await narrow.tab.mouse.move(0, 600);
   await shot(narrow.tab, narrow.bar, '400-barra-cuenta');
+  await narrow.tab.setViewportSize({width:320, height:640});
+  await shot(narrow.tab, narrow.bar, '320-barra-cuenta');
+  await narrow.tab.keyboard.press('Escape');
+  await narrow.bar.getByRole('button', {name:'Exámenes: laboratorio e imágenes', exact:true}).click();
+  await narrow.bar.locator('.exams-menu').waitFor();
+  await shot(narrow.tab, narrow.bar, '320-barra-examenes');
   await narrow.context.close();
 
   // 400 without a header: the floating bar at the foot of the window, and its menu of exams.

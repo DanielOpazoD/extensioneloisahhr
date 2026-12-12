@@ -117,6 +117,12 @@
       display:flex; flex-direction:row; align-items:center; gap:8px; flex:0 0 auto; overflow:visible;
     }
     button[aria-controls="menu-appbar"][data-hhr-ops-replaced-account] { display:none; }
+    @media (max-width:600px) {
+      > .MuiToolbar-root {
+        flex-wrap:wrap; height:auto; padding:6px 12px; row-gap:4px;
+        > [data-hhr-ops-account-slot] { margin-inline-start:auto; gap:6px; }
+      }
+    }
   }
 
   /* Frame-0 native portal styling & micro-tells across ficha, worklists and Ejecución de cuidados (DEC-117). */
