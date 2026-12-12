@@ -129,12 +129,13 @@
     let selected = -1;
     let frame = 0;
     let novelty;
-    let noveltyTimeout;
+    let noveltyTimeout, visibilityTimer;
     let highlighted;
     let scroller = window;
     let disposed = false;
     const cancelNovelty = () => {
       clearTimeout(noveltyTimeout);
+      clearTimeout(visibilityTimer);
       novelty = undefined;
     };
     const clearHighlight = () => {
@@ -325,6 +326,15 @@
         clearHighlight();
         history.replaceState(history.state, '', location.pathname + location.search);
         novelty = { tab: null, opened: false, minute: targetMinute };
+        // A CSS fade can reveal the tab or its cards without another DOM mutation.
+        // Do not replay the native click or issue a new read.
+        const path = location.pathname;
+        const checkVisibility = () => {
+          if (!novelty || path !== location.pathname || encounterId !== nextEncounterId) return;
+          refresh(nextEncounterId);
+          if (novelty) visibilityTimer = setTimeout(checkVisibility, 600);
+        };
+        visibilityTimer = setTimeout(checkVisibility, 180);
         noveltyTimeout = setTimeout(() => {
           cancelNovelty();
           onNoveltyUnavailable();
