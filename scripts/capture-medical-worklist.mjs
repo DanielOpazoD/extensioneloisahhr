@@ -1,3 +1,4 @@
+import { captureNavigation } from './capture-navigation.mjs';
 import { captureCudyr } from './capture-worklist-cudyr.mjs';
 // Render a fictional medical worklist with the presentation of a revision, and check what it promises.
 // The rows go through the extension's own adapter, as Eloísa's table does. The patient column is as
@@ -259,6 +260,7 @@ try {
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }
+  await captureNavigation(browser, source, directory, revision === 'WORKTREE');
   await captureCudyr(browser, source, directory, revision === 'WORKTREE');
 } finally {
   await browser.close();

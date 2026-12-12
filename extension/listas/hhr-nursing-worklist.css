@@ -7,6 +7,16 @@
     linear-gradient(to bottom, var(--hhr-ficha-band, #f2f6f4) 0 calc(100% - 2px), var(--hhr-ficha-line-soft, #e1e9e6) 0)
     0 var(--hhr-drawer-brand-top, 0px) / 100% var(--hhr-drawer-brand-height, 0px) no-repeat local !important;
 }
+/* Eloísa gives the menu 240px even when the footer is wider. Keep one rail
+   independent of the forecast and let the entire drawer scroll on short screens. */
+.MuiDrawer-paper[data-hhr-drawer-enhanced] {
+  overflow-x:hidden;
+  > .MuiBox-root[role="presentation"] { max-inline-size:none; block-size:auto; flex:none; }
+}
+[data-hhr-drawer-tools] .hhr-favorite-links {
+  box-sizing:border-box; inline-size:100%; gap:6px; padding-inline:0;
+  a { flex:1 1 48px; min-inline-size:0; overflow-wrap:anywhere; }
+}
 [data-hhr-drawer-brand] {
   box-sizing:border-box; display:flex !important; flex:none; align-items:center; justify-content:center; gap:10px;
   inline-size:100% !important; max-inline-size:none !important; margin-inline:0 !important; min-height:62px;
@@ -46,7 +56,7 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon] {
   width:calc(100% - 20px); margin:2px 10px !important; padding:7px 9px !important; justify-content:flex-start;
 }
-[data-hhr-drawer-enhanced] [data-hhr-menu-icon] :is(span,p,.MuiTypography-root) {
+[data-hhr-drawer-enhanced] [data-hhr-menu-icon] :is(.MuiBox-root,.MuiListItemText-root,span,p,.MuiTypography-root) {
   color:inherit; font:inherit;
 }
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon] .MuiListItemText-root { margin-block:0; }
@@ -396,7 +406,7 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   [data-hhr-worklist-rail] [role="tab"]:hover { background:var(--hhr-ficha-action-hover); }
   [data-hhr-worklist-rail] [role="tab"][aria-selected="true"] {
     color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed);
-    border-color:transparent; font-weight:var(--hhr-ficha-weight-strong, 600);
+    box-shadow:inset 0 -2px var(--hhr-ficha-accent);
   }
   [data-hhr-worklist-filterbar] :is(label[for="search-encounter-list"],#search-encounter-list-label,#select-label-hcp) {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
@@ -420,6 +430,12 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   [data-hhr-worklist-filterbar] #long-button svg { width:16px; height:16px; }
   [data-hhr-worklist-filterbar] #long-button svg + svg { width:10px; height:10px; }
   [data-hhr-worklist-filterbar] #long-button:hover { background:var(--hhr-ficha-action-hover); }
+  [data-hhr-worklist-filterbar] #long-button[aria-expanded="true"] {
+    background:var(--hhr-ficha-action-pressed); border-color:var(--hhr-ficha-accent);
+  }
+  [data-hhr-worklist-filterbar] .MuiInputBase-root:not(.Mui-error):focus-within .MuiOutlinedInput-notchedOutline {
+    border-color:var(--hhr-ficha-focus);
+  }
   [data-hhr-worklist-rail] [role="tab"]:focus-visible,
   [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
   @media(max-width:740px) {

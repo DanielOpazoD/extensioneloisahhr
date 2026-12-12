@@ -173,18 +173,29 @@
       }
       :is(.MuiButton-root,.MuiIconButton-root):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
+    #discharge-action-button .MuiMenu-paper {
+      box-sizing:border-box; max-inline-size:min(270px, calc(100vw - 32px));
+      .MuiMenuItem-root { white-space:normal; overflow-wrap:anywhere; }
+    }
     :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper):not(
-      #menu-appbar *, #discharge-action-button *, #hhr-prescription-print-modal *,
+      #menu-appbar *, #hhr-prescription-print-modal *,
       [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
     ) {
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
       background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
       :is([role="menu"], [role="listbox"], .MuiAutocomplete-listbox) { padding-block:4px; }
+      .MuiMenu-list {
+        padding-inline:4px;
+        > :is([role="menuitem"],[role="option"]) {
+          box-sizing:border-box; border-radius:var(--hhr-ficha-button-radius); padding:5px 9px;
+          &:is([aria-selected="true"],.Mui-selected) { box-shadow:inset 3px 0 var(--hhr-ficha-accent); }
+        }
+      }
       :is([role="menuitem"], [role="option"], .MuiAutocomplete-option) {
         min-block-size:var(--hhr-ficha-form-control); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
         font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
-        &:hover, &.Mui-focused { background:var(--hhr-ficha-action-hover); }
+        &:is(:hover,.Mui-focused):not(.Mui-disabled,[aria-disabled="true"]) { background:var(--hhr-ficha-action-hover); }
         &:is(:focus-visible,.Mui-focusVisible) { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
         &[aria-selected="true"], &.Mui-selected {
           background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
@@ -246,11 +257,26 @@
     > tbody > tr > :is(th, td) { color:var(--hhr-ficha-ink); }
   }
 
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
+    :is([data-hhr-worklist-rail],[data-hhr-ficha-primary]) [role="tab"],
+    [data-hhr-worklist-filterbar] :is(#long-button,.MuiOutlinedInput-notchedOutline),
+    [data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut,.hhr-favorite-links a),
+    .MuiMenu-list > :is([role="menuitem"],[role="option"]),
+    #hhr-daily-reports, #hhr-daily-reports-menu button {
+      @media (prefers-reduced-motion:no-preference) {
+        transition-property:background-color,color,border-color,box-shadow;
+        transition-duration:var(--hhr-motion-fast); transition-timing-function:var(--hhr-motion-ease);
+      }
+      @media (prefers-reduced-motion:reduce) { transition:none; }
+    }
+  }
   @media (prefers-reduced-motion:no-preference) {
     html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
-      :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper):not(
-        #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+      /* Let MUI own the opacity of portals with an inline transition. */
+      :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper):not(
+        [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
       ),
+      #hhr-daily-reports-menu:popover-open,
       .MuiSnackbar-root > :is(.MuiAlert-root, .MuiSnackbarContent-root),
       .MuiTooltip-popper .MuiTooltip-tooltip {
         animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease);

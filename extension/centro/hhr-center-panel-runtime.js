@@ -22,7 +22,9 @@
     actions.innerHTML = `
       <span class="hhr-window-sep" aria-hidden="true"></span>
       <div class="hhr-view-select">
-        <button type="button" data-panel="view" aria-expanded="false" aria-controls="hhr-center-view-options">Vista <span aria-hidden="true">▾</span></button>
+        <button type="button" data-panel="view" aria-expanded="false" aria-controls="hhr-center-view-options">Vista
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
         <div id="hhr-center-view-options" class="hhr-view-options" role="group" aria-label="Presentación" hidden>
           <button type="button" data-panel="density">Densidad compacta</button>
           <button type="button" data-panel="dock">Panel lateral</button>
@@ -47,9 +49,24 @@
     document.addEventListener('pointerdown', closeOutsideView, true);
     document.addEventListener('focusin', closeOutsideView, true);
     actions.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || options.hidden) return;
+      if (event.key === 'Escape' && !options.hidden) {
+        event.preventDefault(); event.stopPropagation();
+        setViewOpen(false); view.focus();
+        return;
+      }
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !view.parentElement.contains(event.target)) return;
+      const { key } = event;
+      if (key !== 'ArrowUp' && key !== 'ArrowDown' && (options.hidden || !['Home', 'End'].includes(key))) return;
+      const choices = [...options.querySelectorAll('button:not(:disabled,[hidden])')];
+      if (!choices.length) return;
       event.preventDefault(); event.stopPropagation();
-      setViewOpen(false); view.focus();
+      setViewOpen(true);
+      const index = choices.indexOf(event.target);
+      const last = choices.length - 1;
+      if (key === 'Home') choices[0].focus();
+      else if (key === 'End') choices[last].focus();
+      else if (key === 'ArrowUp') choices[index <= 0 ? last : index - 1].focus();
+      else choices[index === last ? 0 : index + 1].focus();
     });
     const handle = document.createElement('div');
     handle.className = 'hhr-center-resize';

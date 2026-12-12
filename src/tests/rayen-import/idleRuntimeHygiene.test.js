@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
+import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/listas/hhr-worklist-drawer.js';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));

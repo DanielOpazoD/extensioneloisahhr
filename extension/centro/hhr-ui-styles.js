@@ -301,18 +301,19 @@
       top:auto; bottom:calc(100% + 8px);
     }
     .exam-item {
-      display:grid; grid-template-columns:22px 1fr; gap:2px 8px; width:100%; padding:7px 10px; border-radius:6px; cursor:pointer; text-align:left;
+      display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; gap:1px 10px;
+      width:100%; min-height:32px; padding:6px 10px; border-radius:6px; cursor:pointer; text-align:left;
     }
-    .exam-item:hover,.exam-item:focus-visible {
+    .exam-item:not([aria-disabled="true"]):is(:hover,:focus-visible) {
       background:${r.actionHover}; color:${r.action};
     }
     .exam-item svg {
-      grid-row:1/3; width:18px; height:18px;
+      grid-row:1/3; width:16px; height:16px;
     }
     .exam-item strong {
       font-size:${r.textBody}; font-weight:${r.strong}; color:${r.ink};
     }
-    .exam-item:hover strong,.exam-item:focus-visible strong {
+    .exam-item:not([aria-disabled="true"]):is(:hover,:focus-visible) strong {
       color:${r.action};
     }
     .exam-item small {
@@ -508,7 +509,6 @@
       display:grid; grid-template-columns:16px minmax(0,1fr); align-items:center; gap:1px 10px;
       width:100%; min-height:32px; padding:6px 10px; border-radius:6px;
       color:${r.ink}; text-align:left; cursor:pointer; font-size:${r.textBody}; line-height:1.35;
-      transition:background-color .14s ease,color .14s ease;
     }
     .account-item:hover,
     .account-item:focus-visible {
@@ -648,6 +648,17 @@
       .module { width:28px; padding:0 5px; }
       .module svg { width:17px; height:17px; }
       .view-toggle { padding:0 4px; }
+    }
+    .account-item:focus-visible,.exam-item:focus-visible { outline-offset:-2px; }
+    @media(prefers-reduced-motion:no-preference) {
+      @keyframes hhr-ops-reveal { from { opacity:.6; } to { opacity:1; } }
+      :is(.exams-menu,.account-menu,.logout-confirm):not([hidden]) {
+        animation:hhr-ops-reveal var(--hhr-motion-fast, 120ms) var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
+      }
+      .account-item,.exam-item,.exam-item strong,.account-item svg {
+        transition-property:background-color,color;
+        transition-duration:var(--hhr-motion-fast, 120ms); transition-timing-function:var(--hhr-motion-ease, cubic-bezier(.2, 0, 0, 1));
+      }
     }
     @media(prefers-reduced-motion:reduce) {
       :host,.brand,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {

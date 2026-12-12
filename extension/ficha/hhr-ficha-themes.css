@@ -464,7 +464,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     [role="tab"] {
       font-weight:400;
       &:hover { color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-hover); }
-      &[aria-selected="true"] { font-weight:var(--hhr-ficha-weight-strong); background:var(--hhr-ficha-action-pressed); box-shadow:none; }
+      &[aria-selected="true"] {
+        color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed); box-shadow:inset 0 -2px var(--hhr-ficha-accent);
+      }
     }
   }
   html[data-hhr-ficha-theme="compact"] #evolution > .MuiCardContent-root > p.MuiTypography-body2 {

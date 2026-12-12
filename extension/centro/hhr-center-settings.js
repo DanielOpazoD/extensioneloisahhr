@@ -21,7 +21,7 @@
       if (!line.isConnected || !status?.published) return;
       // The bar and this line compare version numbers. The icon menu also checks the package.
       if (status.ahead) {
-        line.textContent = 'Versión instalada: ' + installed + ', posterior a la última publicada (' + status.published + ').';
+        line.textContent = 'Versión instalada: ' + installed + '. Última versión consultada en GitHub: ' + status.published + '.';
         return;
       }
       if (!status.available) {

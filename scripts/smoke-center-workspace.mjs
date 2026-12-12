@@ -344,7 +344,7 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   assert.equal(await update.isVisible(), false, 'Con una versión local posterior la barra no avisa');
   await bar.locator('.brand').click();
   await page.locator('#hhr-prescription-print-modal [data-module="settings"]').click();
-  await settings.locator('[data-release-status]').getByText('Versión instalada: ' + installed + ', posterior a la última publicada (0.0.1).', { exact: true }).waitFor();
+  await settings.locator('[data-release-status]').getByText('Versión instalada: ' + installed + '. Última versión consultada en GitHub: 0.0.1.', { exact: true }).waitFor();
   await page.locator('#hhr-prescription-print-modal .hhr-rx-close').click();
 
   await publish(serviceWorker, installed);
@@ -367,7 +367,16 @@ export const verifyDockedPanel = async page => {
   assert.ok(Math.abs(initial.x + initial.width / 2 - page.viewportSize().width / 2) < 2);
   const view = root.getByRole('button', { name: 'Vista', exact: true });
   const dock = root.locator('[data-panel="dock"]');
-  await view.focus();
+  const focusedPanel = () => page.evaluate(() => document.activeElement?.dataset.panel);
+  await view.press('ArrowUp');
+  assert.equal(await focusedPanel(), 'expand');
+  for (const [key, choice] of [['ArrowDown','density'], ['ArrowDown','dock'], ['End','expand'], ['Home','density']]) {
+    await page.keyboard.press(key);
+    assert.equal(await focusedPanel(), choice);
+  }
+  await page.keyboard.press('Escape');
+  assert.equal(await focusedPanel(), 'view');
+  assert.deepEqual(await root.getByRole('dialog').boundingBox(), initial);
   await view.press('Enter');
   await dock.waitFor();
   assert.equal(await view.getAttribute('aria-expanded'), 'true');
