@@ -47,7 +47,11 @@
     }
     function arrive(round) {
       if (!round || arrival?.round !== round || arrival.page !== location.pathname) {
-        if (arrival) { clearTimeout(arrival.timer); arrival.round.removeAttribute(ARRIVING); }
+        if (arrival) {
+          clearTimeout(arrival.timer);
+          arrival.round.removeAttribute(ARRIVING);
+          clearOverview();
+        }
         // Only a ficha that opens loading waits: one already drawn (a return, another tab) is shown as it is.
         arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!round.querySelector(LOADING), timer:0 } : null;
         if (!arrival || arrival.done) return;
@@ -77,8 +81,36 @@
       }
       return false;
     }
+    // In the narrow row beside care orders, only the counts contribute to the layout until opened.
+    // Keep the original sections in place, including their switches for suspended orders.
+    const overview = document.createElement('button');
+    overview.type = 'button';
+    overview.className = 'hhr-round-overview';
+    overview.addEventListener('click', () => {
+      overview.setAttribute('aria-expanded', String(overview.getAttribute('aria-expanded') !== 'true'));
+      pack();
+    });
+    function clearOverview() {
+      frame?.removeAttribute('data-hhr-round-overview');
+      overview.remove();
+    }
+    function showOverview(missing, denied) {
+      if (overview.parentElement !== frame) {
+        overview.setAttribute('aria-expanded', 'false');
+        frame.append(overview);
+      }
+      const label = [missing && 'Sin registros (' + missing + ')', denied && 'Sin permiso (' + denied + ')'].filter(Boolean).join('  ·  ');
+      if (overview.textContent !== label) overview.textContent = label;
+      const open = overview.getAttribute('aria-expanded') === 'true';
+      const state = open ? 'open' : 'closed';
+      if (frame.getAttribute('data-hhr-round-overview') !== state) {
+        frame.setAttribute('data-hhr-round-overview', state);
+        overview.title = open ? 'Ocultar detalle de secciones' : 'Ver detalle de secciones';
+      }
+      return !open;
+    }
     function pack() {
-      if (!frame?.isConnected || !desktop?.matches) return;
+      if (!frame?.isConnected || !desktop?.matches) { clearOverview(); return; }
       // Phase 1 (pure reads): collect peer spans, stack heights, note/alert metrics and visible tiles
       // before touching any attribute or custom property (DEC-087).
       const peerPlans = [];
@@ -164,6 +196,9 @@
         const floor = beside + fillMinBlockSize;
         floorChanged = set(lead, '--hhr-round-floor', Math.max(0, floor - around) + 'px');
       }
+      const compact = hasCare && !hasSigns && tiles.length > 0 && frame.hasAttribute('data-hhr-round-clinical');
+      if (!compact) clearOverview();
+      const folded = compact && showOverview(tiles.length - deniedSet.size, deniedSet.size);
       const tileSet = new Set(tiles);
       const release = tile => {
         for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
@@ -202,8 +237,8 @@
       const inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
       const frameBox = frame.getBoundingClientRect();
       const signsRect = hasSigns ? signs.getBoundingClientRect() : null;
-      const beforeHeight = tiles.length ? parseFloat(getComputedStyle(frame, '::before').height) || 20 : 0;
-      const tileBoxes = ordered.map((tile, at) => {
+      const beforeHeight = compact ? overview.offsetHeight + 2 : parseFloat(getComputedStyle(frame, '::before').height) || 20;
+      const tileBoxes = folded ? [] : ordered.map((tile, at) => {
         const box = tile.getBoundingClientRect();
         let labelOffset = 0;
         if (tileRoles[at] === 'lead') {
@@ -223,7 +258,7 @@
       const end = frameBox.right - inset;
       const step = 16;
       let top = beforeHeight, x = 0, line = 0, indent = inset;
-      for (let at = 0; at < ordered.length; at += 1) {
+      for (let at = 0; at < tileBoxes.length; at += 1) {
         const tile = ordered[at];
         const { box, labelOffset } = tileBoxes[at];
         let wrap = false;
@@ -247,7 +282,8 @@
       if (fill) set(fill, '--hhr-round-fill', Math.max(0, finalLeadHeight - offsets.get(fill)) + 'px');
       if (arrival && !arrival.done) settleArrival();
     }
-    function resetColumns() {
+    function resetColumns(nextFrame) {
+      if (nextFrame !== frame) clearOverview();
       if (pending) cancelAnimationFrame(pending);
       pending = 0;
       resize?.disconnect();
@@ -528,10 +564,11 @@
       previous = next;
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
       if (!changed && frame) { pack(); return; }
-      resetColumns();
       const roles = new Map([...next].map(([el, role]) => [role, el]));
-      if ((!roles.has('vitals') && !roles.has('alerts')) || !resize || !desktop) return;
-      frame = roles.get('frame');
+      const nextFrame = (roles.has('vitals') || roles.has('alerts')) && resize && desktop ? roles.get('frame') : null;
+      resetColumns(nextFrame);
+      if (!nextFrame) return;
+      frame = nextFrame;
       const note = roles.get('note'), handoff = roles.get('handoff');
       const items = (...roles) => [...next].filter(([,value]) => roles.includes(value)).map(([el]) => el);
       peers = [...next].filter(([,role]) => role === 'peer' || role === 'before');

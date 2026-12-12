@@ -53,7 +53,9 @@
     }
     #evolution.MuiCard-root {
       border-inline-start:3px solid #31877c;
-      > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset) !important; }
+      > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) {
+        padding:var(--hhr-evo-padding,6px var(--hhr-ficha-inset)) !important;
+      }
       [data-hhr-evolution-block] > .MuiTypography-caption { font-size:.8125rem; line-height:1.45; overflow-wrap:anywhere; }
     }
   }
@@ -280,7 +282,8 @@
            the group says its state once, before its first name. */
         [data-hhr-round="empty-request"],
         > [data-hhr-round="peer"][data-hhr-round-empty][data-hhr-round-empty] {
-          order:1; grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; justify-self:start; position:relative; overflow:visible;
+          order:1; grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; justify-self:start;
+          position:var(--hhr-tile-position,relative); overflow:visible;
           inline-size:max-content; max-inline-size:100%; min-inline-size:0;
           margin:calc(var(--hhr-round-tile,1.25rem) + var(--hhr-round-empty-lead,0px)) 0 0 var(--hhr-round-tile-x,0px) !important;
           border-radius:0; background:transparent;
@@ -594,8 +597,9 @@
    sentence stays for a screen reader. Régimen takes the block, and «Reposo» is read under «Sin datos». */
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
-    /* Repeated data attributes outweigh the round's care-item rules without fake IDs. */
-    [data-hhr-round="care-hidden"][data-hhr-round][data-hhr-round][data-hhr-round][data-hhr-round][data-hhr-round][data-hhr-round] {
+    [data-hhr-round="care-hidden"],
+    :is([data-hhr-round="care"],[data-hhr-round="care-card"]) .MuiGrid-container[data-hhr-round-care-grid~="hidden"]
+      > :is(.MuiGrid-root,.MuiGrid-item)[data-hhr-round="care-hidden"] {
       position:absolute !important; inline-size:1px !important; block-size:1px !important; overflow:hidden !important;
       clip-path:inset(50%); margin:0 !important; padding:0 !important;
     }
@@ -611,4 +615,31 @@
    view is not drawn. */
 @media screen and (max-width:1099.98px) {
   [data-hhr-round-proxy] { display:none; }
+}
+
+/* The original entries remain measurable for layout and return in their native order on expansion. */
+.hhr-round-overview { display:none; }
+@media screen and (min-width:1100px) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-overview] {
+    &::before { display:none; }
+    > .hhr-round-overview {
+      grid-column:7 / -1; grid-row:var(--hhr-round-signs); align-self:start; justify-self:start;
+      display:inline-flex; align-items:center; gap:8px; margin-inline-start:8px; padding:4px 8px;
+      min-block-size:var(--hhr-ficha-control); border:0; border-radius:var(--hhr-ficha-button-radius);
+      background:transparent; color:var(--hhr-ficha-ink-soft); cursor:pointer; white-space:pre-wrap;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+      &::after {
+        content:''; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+        mask:var(--hhr-icon-chevron-down) center / contain no-repeat; background:var(--hhr-ficha-action);
+      }
+      &[aria-expanded="true"]::after { transform:rotate(180deg); }
+      &:hover { background:var(--hhr-ficha-action-hover); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
+    }
+    &[data-hhr-round-overview="closed"] {
+      > .hhr-round-overview { align-self:center; }
+      --hhr-tile-position:absolute;
+      [data-hhr-round-tile] { visibility:hidden; inset:0 auto auto 0; }
+    }
+  }
 }

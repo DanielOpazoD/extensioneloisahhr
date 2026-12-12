@@ -89,6 +89,40 @@ async function verifyPencilTargets(page, menu, trigger) {
   await page.evaluate(() => { window.fixtureWrite = false; });
 }
 
+async function checkCompactRound(page) {
+  const header = await page.locator('#evolution > .MuiCardHeader-root').evaluate(el => {
+    const box = selector => el.querySelector(selector).getBoundingClientRect();
+    const open = box('.hhr-evo-entry'), more = box('[data-hhr-evo-more-box]'), rect = el.getBoundingClientRect();
+    return {height:rect.height, gap:more.left - open.right, inset:rect.right - more.right,
+      delta:Math.abs(open.top + open.height / 2 - more.top - more.height / 2)};
+  });
+  assert.ok(header.height <= 56 && header.gap >= 0 && header.gap <= 2 && header.inset <= 10 && header.delta <= 1,
+    'Cabecera compacta con expansión y menú juntos en la esquina (DEC-167) ' + JSON.stringify(header));
+
+  const overview = page.locator('.hhr-round-overview');
+  const measure = () => page.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const care = box('[data-hhr-round="care"]'), action = box('.hhr-round-overview');
+    const tiles = [...document.querySelectorAll('[data-hhr-round-tile]')];
+    return {inside:action.left >= care.right && action.top >= care.top && action.bottom <= care.bottom,
+      gap:Math.round(box('#medicationEntrySection').top - care.bottom),
+      visible:tiles.filter(el => getComputedStyle(el).visibility === 'visible').length};
+  });
+  const closed = await measure();
+  assert.deepEqual(closed, {inside:true, gap:12, visible:0}, 'El resumen de secciones cabe junto a Régimen (DEC-168)');
+  assert.match(await overview.textContent(), /Sin registros \(9\).*Sin permiso \(2\)/);
+  await overview.press('Enter');
+  await page.evaluate(() => window.fichaFixture.refresh());
+  await settle(page);
+  assert.equal(await overview.getAttribute('aria-expanded'), 'true');
+  assert.equal((await measure()).visible, 11);
+  await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(() => Boolean(document.activeElement.closest('[data-hhr-round-tile]'))),
+    'El detalle abierto conserva los filtros nativos por teclado (DEC-168)');
+  await overview.press('Space');
+  assert.deepEqual(await measure(), closed);
+}
+
 async function capturePencil(browser, assets, directory) {
   for (const [width, height] of [[1440,900], [390,380]]) {
     const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:1});
@@ -163,6 +197,10 @@ async function capturePencil(browser, assets, directory) {
       const circle = corner[1].endsWith('px') && parseFloat(corner[1]) >= button.width / 2;
       assert.ok(corner[0] === '+' && circle && corner[2] < 2 && Math.abs(button.width - button.height) < 1,
         'Nueva evolución es un círculo con + sin pie horizontal (DEC-052, DEC-125)');
+      const plus = await shortcut.locator('span').boundingBox();
+      assert.ok(Math.abs(plus.x + plus.width / 2 - button.x - button.width / 2) < .5
+        && Math.abs(plus.y + plus.height / 2 - button.y - button.height / 2) < .5,
+      'Los dos trazos del + comparten el centro del círculo (DEC-167)');
       await page.evaluate(() => { window.fixtureWrite = true; });
       await shortcut.press('Enter');
       const editor = page.getByRole('dialog', {name:evolutionName, exact:true});
@@ -308,6 +346,8 @@ try {
   ], 'El historial se lee de la más reciente a la más antigua, conservando la hora local de Rapa Nui sin desfase de -2 h (DEC-072)');
   await mountFicha(page, assets, {notes});
   for (let turn = 0; turn < 4; turn++) { await page.evaluate(() => document.dispatchEvent(new Event('fixture-refresh'))); await settle(page); }
+
+  if (revision === 'WORKTREE') await checkCompactRound(page);
 
   // The card as a stack of notes (owner, 29-11-2026): under Eloísa's note, the nurse's last one in the medical ficha,
   // then the earlier ones. A long note leaves them no room; a brief one shows them, and the card keeps its height.
