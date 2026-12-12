@@ -363,7 +363,7 @@
       if (!popover || !name?.isConnected) return;
       const box = name.getBoundingClientRect();
       popover.style.setProperty('--hhr-switch-top', Math.round(box.bottom + 6) + 'px');
-      popover.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, box.left - 8)) + 'px');
+      popover.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, Math.min(box.left - 8, innerWidth - popover.offsetWidth - 8))) + 'px');
     };
 
     async function load() {
@@ -453,10 +453,8 @@
       watchPending();
     };
 
-    function render(list, status, query) {
-      const words = plain(query).split(' ').filter(Boolean);
-      const shown = (roster || []).filter(patient => words.every(word => plain(searchable(patient)).includes(word)));
-      list.replaceChildren(...shown.map(patient => {
+    function render(list, status, search) {
+      const rows = (roster || []).map(patient => {
         const href = hrefFor(patient.encounterId);
         const link = el('a', { href: href || '#', 'data-hhr-switch-patient': '' });
         const isCurrent = String(patient.encounterId) === current;
@@ -484,11 +482,20 @@
           el('span', { class: 'hhr-switch-name' }, patient.name || 'Paciente sin nombre'),
         );
         const item = el('li'); item.append(link);
-        return item;
-      }));
-      status.textContent = !roster ? status.textContent
-        : shown.length ? shown.length + (shown.length === 1 ? ' paciente' : ' pacientes')
-        : 'Ningún paciente coincide.';
+        return { item, key: plain(searchable(patient)) };
+      });
+      const filter = () => {
+        const words = plain(search.value).split(' ').filter(Boolean);
+        const items = rows.filter(row => words.every(word => row.key.includes(word))).map(row => row.item);
+        if (items.length !== list.childElementCount || items.some((item, i) => item !== list.children[i])) {
+          list.replaceChildren(...items);
+          list.scrollTop = 0;
+        }
+        const message = items.length ? items.length + (items.length === 1 ? ' paciente' : ' pacientes') : 'Ningún paciente coincide.';
+        if (status.textContent !== message) status.textContent = message;
+      };
+      search.addEventListener('input', filter);
+      filter();
     }
 
     async function open(initialError = null) {
@@ -508,8 +515,8 @@
       place();
       document.addEventListener('pointerdown', outside, true);
       window.addEventListener('resize', place);
-      search.addEventListener('input', () => render(list, status, search.value));
       popover.addEventListener('keydown', event => {
+        if (event.isComposing || !['Escape', 'Tab', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter'].includes(event.key)) return;
         const links = [...list.querySelectorAll('a')];
         const at = links.indexOf(document.activeElement);
         if (event.key === 'Escape') { event.preventDefault(); close(); }
@@ -527,6 +534,7 @@
         // It reads as every notice of the extension (owner, 29-11-2026): the reason in words, then «Reintentar».
         const again = el('button', { type: 'button', class: 'hhr-switch-retry', 'data-hhr-switch-retry': '', 'data-hhr-notice-action': '' }, 'Reintentar');
         again.addEventListener('click', () => {
+          search.focus({ preventScroll: true });
           status.removeAttribute('data-hhr-notice');
           status.textContent = 'Cargando pacientes hospitalizados…';
           void show();
@@ -538,7 +546,7 @@
         try {
           await load();
           if (popover !== shownFor) return;
-          render(list, status, search.value);
+          render(list, status, search);
         } catch (error) {
           if (popover !== shownFor) return;
           showError(error);

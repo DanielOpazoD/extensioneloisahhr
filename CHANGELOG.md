@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.478
+
+- El buscador prepara cada enlace una sola vez por apertura y filtra sobre el listado cargado. Escribir durante un error conserva Reintentar y el selector se ajusta al espacio disponible.
+
 ## 0.48.477
 
 - Las flechas de ronda descartan solicitudes superadas, comprueban que la ficha siga activa y revalidan listas vencidas antes de navegar. Una respuesta tardía ya no abre el selector después de salir.

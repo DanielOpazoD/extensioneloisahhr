@@ -44,7 +44,10 @@ it('abre con el nombre del paciente la lista de hospitalizados, la filtra y la c
   search.value = 'cama 4';
   search.dispatchEvent(new Event('input'));
   expect([...document.querySelectorAll('[data-hhr-patient-switcher] a .hhr-switch-name')].map(el => el.textContent)).toEqual(['Otra Persona Ficticia']);
-  search.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+  expect(document.querySelector('[data-hhr-switch-patient]')).toBe(links[1]);
+  search.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true}));
+  expect(document.activeElement).toBe(links[1]);
+  links[1].dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
   expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
   expect(document.activeElement).toBe(name);
   // The roster is read once a minute, not on every opening.
@@ -66,7 +69,11 @@ it('dice cuando la lista no está disponible y no toma el nombre fuera de una fi
   // It reads as every notice of the extension: its reason in words, then «Reintentar».
   expect([document.querySelector('.hhr-switch-status').hasAttribute('data-hhr-notice'),
     document.querySelector('[data-hhr-switch-retry]').hasAttribute('data-hhr-notice-action')]).toEqual([true, true]);
+  const search = document.querySelector('[data-hhr-patient-switcher] input');
+  search.value = 'abc';
+  search.dispatchEvent(new Event('input'));
   document.querySelector('[data-hhr-switch-retry]').click();
+  expect(document.activeElement).toBe(search);
   await vi.waitFor(() => expect(document.querySelector('[data-hhr-switch-retry]')).not.toBeNull());
   expect(readRoster).toHaveBeenCalledTimes(2);
   switcher.clear();
