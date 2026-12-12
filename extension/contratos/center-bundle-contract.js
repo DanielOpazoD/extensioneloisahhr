@@ -69,14 +69,18 @@
     'entrega-enfermeria/nursing-handoff-dialog.css',
   ]);
 
+  const fichaMarks = 'ficha/hhr-ficha-marks.js';
   const worklistFiles = Object.freeze([
     'listas/hhr-worklist-drawer.js',
     'listas/worklist-return-navigation.js',
+    fichaMarks,
+    'listas/hhr-worklist-cudyr.js',
     'listas/hhr-native-worklist-presentation.js',
   ]);
 
   const worklistCss = Object.freeze([
     'listas/hhr-nursing-worklist.css',
+    'listas/hhr-worklist-cudyr.css',
   ]);
 
   const fichaViewPrereqs = Object.freeze([
@@ -92,7 +96,7 @@
     'ficha/hhr-ficha-vital-strip.js',
     'ficha/hhr-ficha-summary-density.js',
     'ficha/hhr-ficha-professional-name.js',
-    'ficha/hhr-ficha-marks.js',
+    fichaMarks,
     'ficha/hhr-ficha-news.js',
     'ficha/hhr-ficha-folds.js',
     'ficha/hhr-ficha-reading-labels.js',

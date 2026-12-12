@@ -67,14 +67,16 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(scriptCalls[3].files).toEqual(['entrega-enfermeria/nursing-handoff-dialog.js']);
 
     const worklist = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'worklist' }, sender);
-    expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 3 });
+    expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 5 });
     expect(cssCalls[2]).toEqual({
       target: { tabId: 42, frameIds: [0] },
-      files: ['listas/hhr-nursing-worklist.css'],
+      files: ['listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-cudyr.css'],
     });
     expect(scriptCalls[4].files).toEqual([
       'listas/hhr-worklist-drawer.js',
       'listas/worklist-return-navigation.js',
+      'ficha/hhr-ficha-marks.js',
+      'listas/hhr-worklist-cudyr.js',
       'listas/hhr-native-worklist-presentation.js',
     ]);
 

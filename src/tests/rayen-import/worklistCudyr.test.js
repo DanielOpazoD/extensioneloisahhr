@@ -1,0 +1,105 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/contratos/clinical-formatters.js';
+import '../../../extension/gestion-camas/gestion-camas-session.js';
+import '../../../extension/gestion-camas/gestion-camas-active-beds.js';
+import '../../../extension/gestion-camas/gestion-camas-clinical-cribs.js';
+import '../../../extension/gestion-camas/cudyr-capture-support.js';
+import '../../../extension/gestion-camas/cudyr-placement-support.js';
+import '../../../extension/gestion-camas/gestion-camas-cudyr.js';
+import '../../../extension/clinico/clinical-score-runtime.js';
+
+const url = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse';
+const sender = { url, frameId: 0, tab: { id: 12, url } };
+const info = { facId: '3', practitionerId: '42', practitionerRoleId: '2', token: 'demo', identityVerified: true };
+const date = '2026-01-08T03:15:00Z';
+const entry = { id: '41', value: 'B2', formId: 1, creationDate: date, healthCarePractitionerId: 7, healthCarePractitionerRoleId: 2 };
+const bed = (id, patientId, rows) => ({
+  encounterId: id, shortName: 'R1', bedEncounterMapping: {
+    encounterMapping: { encounter: { id, patientId, formRegistrationSummaryList: rows } },
+  },
+});
+function fixture({ beds, row = {}, changes = {}, authors = [{ id:7, fullName:'Autora de prueba' }] } = {}) {
+  const unused = () => { throw new Error('Unexpected operation'); };
+  const getFichaFetchInfo = vi.fn(async () => ({ info }));
+  const fetchWithTimeout = vi.fn(async url => ({
+    ok: true, json:async () => url.endsWith('/beds') ? beds || [
+      bed(91, 501, [entry, { ...entry, id:44, value:'A1', isDeleted:true, creationDate:'2026-01-09T03:15:00Z' }]),
+      bed(92, 502, [{ ...entry, value:'A1' }]),
+    ] : url.includes('healthCarePractitioners') ? authors : [],
+  }));
+  const api = globalThis.HhrClinicalScoreRuntime.create({
+    chrome:{ storage:{ session:{} } }, crypto:{ randomUUID:unused }, now:()=>1000,
+    fetchWithTimeout, getFichaFetchInfo, resolveSessionHandoffKind:()=>'nursing',
+    hasFichaClaim:(_, name)=>name === 'Ver_Instrumento_Evaluacion', fetchFichaClaims:async()=>({claims:[]}),
+    resolveGestionCamasSession:async({ requireFichaScope })=> requireFichaScope
+      ? {record:{ facId:'3', fichaScope:'3:42:2', apiBase:'https://example.invalid' }} : {},
+    classifyGestionCamasRejection:unused, markGestionCamasSessionVerified:async()=>true,
+    verifyEncounterStillHospitalized:async()=>({ok:true, encounter:{ id:91, patientId:501, ...row }}),
+    getClinicalReportContext:async()=>({patientId:'501'}),
+    nursingWorklists:['a','b','c'], fetchActiveHospitalizedPatients:unused, mapWithConcurrency:unused,
+    fetchScaleHistoryEvents:unused, fetchEvaluationForms:unused, serializeClinicalWriteProtection:unused,
+    prescriptionPrint:{ deriveScaleHistory:unused }, gestionCamasCudyr:globalThis.HhrGestionCamasCudyr,
+    ...changes,
+  });
+  return { read:(origin = sender)=>api.worklistCudyrLast({encId:'91'},origin), fetchWithTimeout, getFichaFetchInfo };
+}
+
+describe('Último CUDYR de la fila de Gestión de cuidados', () => {
+  it('devuelve solo un antecedente vigente y fechado en Rapa Nui, sin mezclar episodios de la misma cama', async () => {
+    const { read, fetchWithTimeout } = fixture();
+    expect(await read()).toEqual({status:'found', category:'B2', author:'Autora de prueba',
+      recordedAt:'07-01-2026 22:15', source:'gestion_camas'});
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    for (const [, options] of fetchWithTimeout.mock.calls) expect(options.method || 'GET').toBe('GET');
+  });
+  it('no completa un autor ausente con el profesional conectado ni convierte una fecha en medianoche', async () => {
+    expect(await fixture({authors:[]}).read()).toMatchObject({status:'found', author:''});
+    const {read, fetchWithTimeout} = fixture({ row:{crdValue:'C2',crdDateTime:'2026-01-07'},
+      changes:{resolveGestionCamasSession:async()=>({error:'Sin sesión'})} });
+    expect(await read()).toEqual({status:'found', source:'ficha_medico', category:'C2', recordedAt:'07-01-2026', author:''});
+    expect(fetchWithTimeout).not.toHaveBeenCalled();
+  });
+  it('no asocia la autora anterior con una categoría más reciente de la ficha', async () => {
+    const {read} = fixture({row:{crdValue:'A1',crdDateTime:'2026-01-09T05:30:00Z'}});
+    expect(await read()).toMatchObject({status:'found', category:'A1', recordedAt:'09-01-2026 00:30', author:'', source:'ficha_medico'});
+  });
+  it('compara segundos y zonas antes de formatear la hora, incluso con el mismo valor', async () => {
+    for (const crdDateTime of ['2026-01-07T22:15:01-05:00', '2026-01-07T22:15:01']) {
+      expect(await fixture({ row:{crdValue:'B2',crdDateTime} }).read())
+        .toMatchObject({source:'ficha_medico', recordedAt:'07-01-2026 22:15', author:''});
+    }
+    expect(await fixture({ row:{crdValue:'B2',crdDateTime:'2026-01-07T22:15:00'} }).read())
+      .toMatchObject({source:'gestion_camas', author:'Autora de prueba'});
+  });
+  it('separa una lectura vacía de una fallida, una asignación ambigua y una revisión en conflicto', async () => {
+    expect(await fixture({beds:[bed(91,501,[])]}).read()).toEqual({status:'empty'});
+    const ended = bed(91,501,[entry]);
+    ended.bedEncounterMapping.endDateTime = date;
+    for (const beds of [[], [ended], [bed(91,501,[{...entry,formId:30}])],
+      [bed(91,501,[entry,{...entry, id:42, value:'A1'}])], [bed(91,502,[entry])], [bed(91,501,[entry]),bed(91,501,[])],
+      [bed(91,501,[entry,{...entry,isDeleted:true}])]]) {
+      expect(await fixture({beds}).read()).toEqual({status:'unavailable'});
+    }
+  });
+  it('verifica origen, autorización, episodio y persona antes de consultar Camas', async () => {
+    const origin = fixture();
+    expect(await origin.read({...sender, frameId:1})).toEqual({status:'unavailable'});
+    expect(await origin.read({...sender,url:'https://example.invalid/dashboard/encounter-list-nurse'})).toEqual({status:'unavailable'});
+    expect(origin.getFichaFetchInfo).not.toHaveBeenCalled();
+    for (const changes of [{hasFichaClaim:()=>false}, {verifyEncounterStillHospitalized:async()=>({error:'alta'})},
+      {getClinicalReportContext:async()=>({patientId:'502'})},
+      {resolveGestionCamasSession:async()=>({record:{facId:'3',fichaScope:'3:11:2'}})}]) {
+      const {read,fetchWithTimeout} = fixture({changes});
+      expect(await read()).toEqual({status:'unavailable'});
+      expect(fetchWithTimeout).not.toHaveBeenCalled();
+    }
+  });
+  it('descarta la respuesta al cambiar de sesión', async () => {
+    const {read, getFichaFetchInfo} = fixture();
+    getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,practitionerId:23}});
+    expect(await read()).toEqual({status:'unavailable'});
+  });
+});

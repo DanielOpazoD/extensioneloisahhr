@@ -40,7 +40,9 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(90);
+    expect(values).toHaveLength(91);
+    expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_CUDYR_LAST, encId: '42' }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_CUDYR_LAST }).ok).toBe(false);
     expect(contract.types.CARE_USAGE_AUDIT_REQUEST).toBe('RAYEN_CARE_USAGE_AUDIT_REQUEST');
     expect(contract.validateRuntimeMessage({ type: contract.types.CARE_USAGE_AUDIT_REQUEST }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.CARE_USAGE_AUDIT_REQUEST, maxDischarged: 250, period: 'prev-month' }).ok).toBe(true);

@@ -205,7 +205,7 @@
       return outcome.rows;
     };
 
-    const fetchOfficialCudyrAttempt = async (info, allowBedsCache) => {
+    const fetchOfficialCudyrAttempt = async (info, allowBedsCache, target) => {
       const options = {
         headers: { Authorization: info.token, Accept: 'application/json' },
         credentials: 'omit',
@@ -216,7 +216,8 @@
         ? consumeRecentBeds(info)
         : null;
       const freshPractitioners = metadataCache.getFresh(scopeKey, 'practitioners');
-      const freshDefinitions = metadataCache.getFresh(scopeKey, 'definitions');
+      // The worklist needs the author and category only, so skip the form dictionary.
+      const freshDefinitions = target ? [] : metadataCache.getFresh(scopeKey, 'definitions');
       const bedsPromise = Array.isArray(cachedBeds)
         ? Promise.resolve({ cachedBeds })
         : readOfficialCudyr(`${info.apiBase}/facility/${encodeURIComponent(info.facId)}/beds`, options);
@@ -237,8 +238,9 @@
         const rejection = await classifyGestionCamasRejection(bedsResult.value, info);
         return { rejected: true, rejection, status: bedsResult.value.status };
       }
-      const beds = bedsResult.value.cachedBeds || await bedsResult.value.json();
-      if (!Array.isArray(beds)) throw new Error('Respuesta de camas inválida.');
+      const allBeds = bedsResult.value.cachedBeds || await bedsResult.value.json();
+      if (!Array.isArray(allBeds)) throw new Error('Respuesta de camas inválida.');
+      const beds = target ? gestionCamasCudyr.forActiveEpisode(allBeds, target) : allBeds;
       const metadataWarnings = [];
       const [practitionersOutcome, definitionsOutcome] = await Promise.all([
         resolveMetadataChannel(practitionersResult, 'practitioners', 'los autores CUDYR', scopeKey, metadataWarnings),
@@ -259,6 +261,7 @@
         includeObservations: true,
         warnings: snapshotWarnings,
       });
+      if (target && snapshotWarnings.length) return { items: [] };
       return {
         items,
         source: 'gestion_camas',
@@ -516,7 +519,7 @@
     const scoresTabId = sender => sender?.tab?.id;
     const scoresIdentityReady = info => Boolean(info.identityVerified &&
       /^\d+$/.test(String(info.practitionerId || '')) && /^\d+$/.test(String(info.practitionerRoleId || '')));
-    const handleScoresOptionsRequest = async ({ currentEncId, sender }) => {
+    const readScoresAccess = async sender => {
       const senderTabId = scoresTabId(sender);
       if (!Number.isInteger(senderTabId)) return { error: 'La pestaña de Scores no es válida.' };
       const infoResult = await getFichaFetchInfo(sender);
@@ -531,6 +534,46 @@
       if (clinicalRoleKind !== 'medical' && !hasFichaClaim(claimsResult, 'Ver_Instrumento_Evaluacion')) {
         return { error: 'El perfil no tiene permiso para ver instrumentos de evaluación.' };
       }
+      return { info, clinicalRoleKind, claimsResult };
+    };
+
+    // A CRD click gets one verified episode, never the census, form answers or a write batch.
+    const worklistCudyrLast = async ({ encId }, sender) => {
+      const unavailable = { status: 'unavailable' };
+      const fromList = url => root.HhrEloisaMap.isFichaMedico(url) && root.HhrEloisaMap.isWorklist(url) &&
+        root.HhrClinicalFormatters.isNursingRouteUrl(url);
+      if (sender?.frameId !== 0 || !fromList(sender.url) || !fromList(sender.tab?.url) ||
+          !/^[1-9]\d{0,15}$/.test(String(encId))) return unavailable;
+      const access = await readScoresAccess(sender);
+      if (access.error) return unavailable;
+      const { info } = access;
+      const scope = root.HhrGestionCamasSession.fichaScopeOf(info);
+      if (!scope) return unavailable;
+      const active = await verifyEncounterStillHospitalized(encId, { ...info, listSource: 'nursing' });
+      if (!active.ok || String(active.encounter?.id) !== String(encId)) return unavailable;
+      const row = active.encounter;
+      const context = await dependencies.getClinicalReportContext(encId, info);
+      const patientId = String(context.patientId || '');
+      if (!/^[1-9]\d*$/.test(patientId) ||
+          [row.patientId, row.patient?.patID, row.patient?.patientId].some(id => id != null && String(id) !== patientId)) return unavailable;
+      let official;
+      try {
+        const { record } = await resolveGestionCamasSession({ requireFichaScope: true });
+        if (record?.fichaScope === scope && String(record.facId) === String(info.facId)) {
+          const result = await fetchOfficialCudyrAttempt(record, false, { encId, patientId });
+          official = result.items?.find(item => item.encId === String(encId));
+        }
+      } catch { /* A verified nursing list may still supply the latest category and date. */ }
+      const current = (await getFichaFetchInfo(sender)).info;
+      if (!current || root.HhrGestionCamasSession.fichaScopeOf(current) !== scope || current.token !== info.token) return unavailable;
+      return gestionCamasCudyr.latestForWorklist(row, official);
+    };
+
+    const handleScoresOptionsRequest = async ({ currentEncId, sender }) => {
+      const access = await readScoresAccess(sender);
+      if (access.error) return access;
+      const { info, clinicalRoleKind, claimsResult } = access;
+      const senderTabId = scoresTabId(sender);
       const patientResult = await fetchActiveHospitalizedPatients(info);
       if (patientResult.error) return patientResult;
       const cudyrResult = await resolveCudyrCategories(info, {
@@ -701,6 +744,7 @@
       getScaleDefinition,
       resolveCudyrFormId,
       readScoresBatch,
+      worklistCudyrLast,
       handleOptionsRequest: handleScoresOptionsRequest,
       handleFormRequest: handleScoreFormRequest,
       handleCudyrCategoriesRequest,

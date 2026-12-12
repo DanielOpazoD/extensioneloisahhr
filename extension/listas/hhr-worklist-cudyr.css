@@ -1,0 +1,143 @@
+/* Only the native risk/dependency dialog opened from the nursing worklist. */
+@media screen {
+  html[data-hhr-worklist-page] {
+    [data-hhr-crd-cell] {
+      text-align:center; font-variant-numeric:tabular-nums;
+      :is(button,[role="button"]):not(:disabled,.Mui-disabled) {
+        min-inline-size:var(--hhr-ficha-control); min-block-size:var(--hhr-ficha-control-small);
+        padding:2px 6px; border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-action);
+        font-weight:var(--hhr-ficha-weight-strong); background:var(--hhr-ficha-band);
+        &:hover { background:var(--hhr-ficha-action-pressed); }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+      }
+    }
+
+    :is([role="dialog"],.MuiDialog-paper,dialog[open])[data-hhr-cudyr]:not(#hhr-prescription-print-modal) {
+      box-sizing:border-box; width:min(1120px, 100vw - 24px); max-width:calc(100vw - 24px);
+      max-height:calc(100dvh - 24px); margin:12px; color:var(--hhr-ficha-ink);
+      display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain;
+      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      > form { display:flex; flex-direction:column; min-height:0; max-height:inherit; }
+      .MuiDialogTitle-root {
+        flex:none; position:relative; inset:auto; padding:9px var(--hhr-ficha-inset);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
+        .MuiTypography-root { font:inherit; }
+        .MuiIconButton-root { margin:0; top:5px; right:10px; }
+      }
+      .MuiDialogContent-root {
+        box-sizing:border-box; flex:1 1 auto; min-height:0; margin:0; padding:12px var(--hhr-ficha-inset);
+        overflow:auto; scroll-padding-block:12px; scrollbar-width:thin;
+      }
+      [data-hhr-crd]:is([data-hhr-crd="three"],[data-hhr-crd="columns"],[data-hhr-crd="pair"],[data-hhr-crd="flat"]) {
+        --crd-two:repeat(2,minmax(0,1fr)); --crd-patient:minmax(210px,.69fr);
+        box-sizing:border-box; display:grid; grid-template-columns:var(--crd-two); align-items:start;
+        gap:10px 18px; width:100%; min-width:0; margin:0; max-height:none;
+        &:not(.MuiDialogContent-root) { padding:0; }
+        > :where(:not(style,[data-hhr-crd="patient"])) { box-sizing:border-box; padding:0; margin:0; min-width:0; max-width:100%; width:auto; }
+        &[data-hhr-crd="columns"] { grid-template-columns:minmax(0,2fr) var(--crd-patient); }
+        &[data-hhr-crd="three"] { grid-template-columns:var(--crd-two) var(--crd-patient); }
+        @media (max-width:900px) {
+          &[data-hhr-crd="three"] { grid-template-columns:var(--crd-two); }
+          &[data-hhr-crd="columns"] { grid-template-columns:minmax(0,1fr); }
+          > [data-hhr-crd="patient"] { grid-column:1 / -1; }
+        }
+        @media (max-width:660px) { --crd-two:minmax(0,1fr); }
+      }
+      :is([data-hhr-crd="dependency"],[data-hhr-crd="risk"]) {
+        display:grid; grid-template-columns:minmax(0,1fr); gap:9px; align-content:start;
+        min-width:0; width:100%; margin:0; padding:0;
+        &::before {
+          padding-bottom:5px; border-bottom:1px solid var(--hhr-ficha-line); color:var(--hhr-ficha-action);
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        }
+      }
+      [data-hhr-crd="dependency"]::before { content:"Dependencia"; }
+      [data-hhr-crd="risk"]::before { content:"Riesgo"; }
+      [data-hhr-crd="field"] {
+        box-sizing:border-box; width:100%; max-width:100%; min-width:0; margin:0; padding:0; gap:3px;
+        color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+        :is(p,label,legend,.MuiTypography-root):not(.Mui-error,.MuiInputLabel-root,.MuiFormHelperText-root,.MuiInputBase-root *) {
+          margin:0; color:inherit; font:inherit; white-space:normal; overflow-wrap:anywhere;
+        }
+        .MuiFormControl-root { margin-block:0; width:100%; min-width:0; }
+      }
+      :is(.MuiInputBase-root,select) {
+        margin:0; min-width:0; font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        min-height:var(--hhr-ficha-form-control);
+      }
+      .MuiSelect-select:is([role="combobox"],[role="button"]) {
+        box-sizing:border-box; min-height:var(--hhr-ficha-form-control); padding:6px 30px 6px 10px;
+        display:flex; align-items:center; white-space:normal; overflow-wrap:anywhere; line-height:1.35;
+        :is(p,span,em,.MuiTypography-root) { margin:0; font:inherit; white-space:normal; }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+      }
+      .MuiSelect-icon { width:18px; height:18px; top:calc(50% - 9px); }
+      :is([data-hhr-crd="three"],[data-hhr-crd="columns"]) > [data-hhr-crd="patient"], [data-hhr-crd="patient"] {
+        box-sizing:border-box; min-width:0; padding:12px; border-radius:var(--hhr-ficha-radius);
+        background:var(--hhr-ficha-rail); border:1px solid var(--hhr-ficha-line-soft);
+        color:var(--hhr-ficha-ink-soft); gap:0;
+        > :is(.MuiStack-root,.MuiGrid-root,.MuiBox-root) { background:transparent; }
+        :is(.MuiFormControl-root,.MuiStack-root,.MuiGrid-root,.MuiBox-root) {
+          width:100%; min-width:0; max-width:100%; margin:0; padding:0; gap:3px;
+        }
+        > :not(.hhr-crd-last,style) + :not(style) { margin-block-start:9px; }
+        :is(.MuiTypography-root,.MuiFormLabel-root,label) {
+          margin:0; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted);
+        }
+      }
+      :is([data-hhr-crd="patient"],.MuiDialogActions-root) {
+        .MuiInputBase-root.Mui-disabled, .MuiInputBase-root.Mui-readOnly {
+          min-block-size:0; margin:0;
+          &::before, &::after { border:0; }
+        }
+        :is(input,textarea):is(:disabled,[readonly]), .MuiInputBase-input.Mui-disabled {
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+          color:var(--hhr-ficha-ink); -webkit-text-fill-color:currentColor; opacity:1; padding-block:1px;
+        }
+      }
+      .hhr-crd-last {
+        display:grid; gap:3px; padding:10px; margin:-3px -3px 12px; border-radius:var(--hhr-ficha-button-radius);
+        background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-ink); overflow-wrap:anywhere;
+        font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+        strong { display:flex; align-items:center; justify-content:space-between; gap:6px; color:var(--hhr-ficha-action); }
+        b { padding:1px 6px; background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); border-radius:var(--hhr-ficha-radius-small); }
+        small { font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-ink-soft); }
+      }
+      .MuiDialogActions-root {
+        position:relative; inset:auto; flex:none; flex-wrap:wrap; padding:9px var(--hhr-ficha-inset);
+        background:var(--hhr-ficha-rail); gap:8px 14px; font-variant-numeric:tabular-nums;
+        :is(.MuiGrid-root,.MuiStack-root,.MuiFormControl-root) { min-width:0; margin:0; padding:0; }
+        :is(.MuiFormLabel-root,.MuiTypography-root,label) {
+          color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+        }
+        > .MuiFormControl-root {
+          flex:1 1 16%; gap:1px;
+          + .MuiFormControl-root { padding-left:12px; border-left:1px solid var(--hhr-ficha-line); }
+        }
+        .MuiButton-root { text-transform:none; white-space:nowrap; margin:0; }
+        .MuiButton-contained:is(:disabled,.Mui-disabled) { color:var(--hhr-ficha-muted); }
+      }
+      @media (max-height:690px) {
+        .MuiDialogTitle-root, .MuiDialogActions-root { padding-block:6px; }
+        .MuiDialogContent-root { padding-block:9px; }
+        :is([data-hhr-crd="dependency"],[data-hhr-crd="risk"]) { gap:6px; }
+      }
+      @media (max-width:660px) {
+        .MuiDialogActions-root { gap:5px; padding:7px 10px; }
+        .MuiDialogActions-root .MuiButton-root { width:100%; }
+        .MuiDialogActions-root > .MuiFormControl-root { flex:1 1 27%; }
+      }
+    }
+    [role="listbox"][data-hhr-crd="options"] {
+      padding:4px;
+      [role="option"] {
+        padding:7px 10px; min-height:var(--hhr-ficha-form-control); white-space:normal; overflow-wrap:anywhere;
+        font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); border-radius:var(--hhr-ficha-radius-small);
+        :is(span,p,.MuiTypography-root) { font:inherit; white-space:normal; overflow-wrap:anywhere; }
+        &:hover { background:var(--hhr-ficha-action-hover); }
+        &[aria-selected="true"] { background:var(--hhr-ficha-action-pressed); color:var(--hhr-ficha-action); }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+      }
+    }
+  }
+}

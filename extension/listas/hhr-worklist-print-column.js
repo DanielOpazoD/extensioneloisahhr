@@ -405,6 +405,7 @@
     const age = columns.findIndex(column => column.id === 'age');
     const stay = columns.findIndex(column => column.id === 'stay');
     const nursing = route.endsWith('-nurse');
+    const crd = nursing ? columns.findIndex(column => column.id === 'crd') : -1;
     const activity = nursing ? columns.findIndex(col => col.id === 'lastNovelty' ||
       col.id === '"lastNursePublishDatetime"' || /última atención/i.test(col.label)) : -1;
     const hasNovelty = columns[activity]?.id === 'lastNovelty';
@@ -413,6 +414,10 @@
       const { encId, patientId } = encounterForRow(cells, discharge, route);
       if (encId) cells[cells.length - 1] = chartAction(jsx, cells.at(-1), route, encId);
       cells[0] = compactLocation(jsx, cells[0]);
+      if (cells[crd]?.props) {
+        const cell = cells[crd];
+        cells[crd] = jsx(cell.type, { ...cell.props, 'data-hhr-crd-cell': '' }, cell.key ?? undefined);
+      }
       if (activity >= 0) cells[activity] = compactActivity(jsx, cells[activity]);
       let noveltyTitle;
       if (hasNovelty) {

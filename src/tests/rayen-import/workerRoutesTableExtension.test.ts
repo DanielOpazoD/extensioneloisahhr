@@ -47,6 +47,7 @@ const buildMockContext = () => {
       operate: vi.fn(async () => ({ ok: true })),
     },
     worklistReturnHandle: vi.fn(async () => ({ ok: true })),
+    worklistCudyrLast: vi.fn(async () => ({ status: 'unavailable' })),
     worklistPatientEditor: { start: vi.fn(async () => ({ ok: true })), resume: vi.fn(async () => ({ ok: true })) },
     clinicalReportRuntime: { printWorklistDocument: vi.fn(async () => ({ ok: true })) },
     handleExtensionHealth: vi.fn(async () => ({ ok: true, mode: 'read' })),
