@@ -83,5 +83,35 @@
       return promise;
     };
   };
-  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage, createRouteLoader });
+  // Moving across the tab strip is cheap. Only dwell prefetches a view, while focus
+  // and pointerdown keep the existing instant path, including touch and keyboard.
+  const bindTabPreload = ({ document, signal, bundleFor, load }) => {
+    let pending, timer;
+    const cancel = () => {
+      clearTimeout(timer);
+      pending?.removeEventListener('pointerleave', cancel);
+      pending = null;
+    };
+    const onTab = event => {
+      const tab = event.target?.closest?.('[role="tab"]');
+      if (!tab) return;
+      const hover = event.type === 'pointerover';
+      if (hover && (event.pointerType === 'touch' || tab.contains(event.relatedTarget))) return;
+      const name = bundleFor(tab);
+      if (!name) return;
+      cancel();
+      if (!hover) return void load(name);
+      pending = tab;
+      tab.addEventListener('pointerleave', cancel, { once:true });
+      timer = setTimeout(() => {
+        cancel();
+        if (tab.isConnected && bundleFor(tab) === name) void load(name);
+      }, 80);
+    };
+    signal.addEventListener('abort', cancel, { once:true });
+    for (const type of ['pointerover', 'pointerdown', 'focusin']) {
+      document.addEventListener(type, onTab, { capture:true, passive:true, signal });
+    }
+  };
+  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage, createRouteLoader, bindTabPreload });
 })(typeof self !== 'undefined' ? self : globalThis);
