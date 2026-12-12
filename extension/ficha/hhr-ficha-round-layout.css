@@ -393,7 +393,8 @@
       /* Against the forced min-height:0 every card of the round takes (line 20): a brief note must reach the floor.
          Removed by the measure of 29-11-2026 (its pages hold long notes) and seen on the real page by the owner. */
       > [data-hhr-round="note"] #evolution.MuiCard-root {
-        box-sizing:border-box; min-block-size:max(var(--hhr-note-min),var(--hhr-round-floor,0px)) !important; align-content:start;
+        box-sizing:border-box; align-content:start;
+        min-block-size:var(--hhr-stack-size,max(var(--hhr-note-min),var(--hhr-round-floor,0px))) !important;
       }
       /* The alerts take the height the handoff leaves beside the note, and never less than their own list
          needs, up to some six alerts: a brief note does not cut the list in the middle of an alert. Beyond

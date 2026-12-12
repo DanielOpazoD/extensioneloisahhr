@@ -151,13 +151,29 @@
     stack.setAttribute('aria-label', 'Evoluciones del resumen');
     stack.id = 'hhr-evo-panel';
     stack.tabIndex = 0;
-    stack.title = 'Con el panel enfocado, usa ↑ y ↓ para recorrer las evoluciones';
-    stack.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+    stack.title = '↑ y ↓ recorren las notas · Intro amplía la lectura · Escape restaura el tamaño';
+    stack.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown Enter Escape');
+    let expandedCard;
+    const collapse = () => {
+      expandedCard?.removeAttribute('data-hhr-evo-tall');
+      expandedCard = null;
+    };
     stack.addEventListener('keydown', event => {
       if (event.target !== stack || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
-      if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
+
       const card = stack.parentElement;
       if (!card || String(currentEpisode()) !== String(episode)) return;
+      if (event.key === 'Enter' || (event.key === 'Escape' && expandedCard)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (expandedCard) collapse();
+        else {
+          expandedCard = card;
+          card.setAttribute('data-hhr-evo-tall', '');
+        }
+        return;
+      }
+      if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
       const edge = card.querySelector(':scope > .MuiCardHeader-root')?.getBoundingClientRect().bottom ??
         card.getBoundingClientRect().top;
       const rows = [...stack.querySelectorAll(':scope > article')];
@@ -191,6 +207,7 @@
     };
 
     function detach() {
+      collapse();
       stopDayWatch?.();
       stopDayWatch = null;
       window.removeEventListener('focus', updateDay);
@@ -279,6 +296,7 @@
         drawnDay = today;
         drawn = chosen;
       }
+      if (expandedCard && expandedCard !== summary) collapse();
       if (stack.previousElementSibling !== content) content.after(stack);
       if (!stopDayWatch) {
         stopDayWatch = globalThis.HhrDomObserverHub?.watchDayChange
