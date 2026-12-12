@@ -382,3 +382,32 @@ it('abre el buscador de pacientes con Alt+Shift+P (incluyendo macOS KeyP) y se i
 
   switcher.clear();
 });
+
+it('ignora pasos en espera si cambia el episodio aunque Rayen reutilice la barra', async () => {
+  document.body.innerHTML = bar;
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  let resolve;
+  const navigate = vi.fn();
+  const picker = globalThis.HhrFichaPatientSwitcher.create({readRoster: () => new Promise(done => { resolve = done; }), navigate});
+  picker.refresh('101');
+  const next = document.querySelector('[data-hhr-round-step="next"]');
+  next.click();
+  picker.refresh('102');
+  resolve({ok:true, patients:[...roster, {encounterId:'103'}]});
+  await vi.waitFor(() => expect(next.dataset.hhrRoundEnc).toBe('103'));
+  expect(navigate).not.toHaveBeenCalled();
+  picker.clear();
+});
+
+it('un error tardío no abre el selector después de salir de la ficha', async () => {
+  document.body.innerHTML = bar;
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  let resolve;
+  const picker = globalThis.HhrFichaPatientSwitcher.create({readRoster: () => new Promise(done => { resolve = done; })});
+  picker.refresh('101');
+  document.querySelector('[data-hhr-round-step="next"]').click();
+  picker.clear();
+  resolve({error:'Sin sesión'});
+  await new Promise(done => setTimeout(done, 0));
+  expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
+});
