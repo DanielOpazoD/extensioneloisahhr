@@ -252,6 +252,13 @@
     }
   }
 
+  /* Assignment options live in a portal. MUI wraps names in body1, but leaves “Sin asignación” as plain text. */
+  html[data-hhr-worklist-page] .MuiMenu-paper [role="listbox"]:not([data-hhr-crd])
+    > .MuiMenuItem-root[role="option"] > p.MuiTypography-body1 {
+    margin:0; min-inline-size:0; font:inherit; letter-spacing:inherit; color:inherit;
+    white-space:normal; overflow-wrap:anywhere;
+  }
+
   /* Preventive header and ink harmony on newly mounted worklist tables before JS compacts them (DEC-117). */
   html[data-hhr-worklist-page] [role="tabpanel"] .MuiTableContainer-root > table:not(
     [data-hhr-compact-worklist], .hhr-worklist-loading *, .hhr-care-loading *
