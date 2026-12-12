@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.498
+
+- Añade una prueba de treinta cambios de episodio simulados que mide el coste del Resumen y detecta acumulación de suscripciones.
+
 ## 0.48.497
 
 - Sin registros y Sin permiso se abren en un panel junto al contador. Reposo, Régimen y las secciones siguientes mantienen su posición.

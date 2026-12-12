@@ -124,6 +124,7 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
     };
     window.fichaFixture = {
       refresh, authors, stack, instruments,
+      changeEncounter(id) { encounter = instrumentEpisode = id; refresh(); },
       openInstruments(next) { instrumentEpisode = next; refreshInstruments(); },
     };
     document.addEventListener('fixture-refresh', refresh);

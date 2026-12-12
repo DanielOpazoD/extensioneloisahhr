@@ -177,3 +177,13 @@ caracteres, 495 `!important` en el CSS, 275 comprobaciones que buscan texto en e
 | 10 | Blindaje zero-crash MAIN, diagnóstico de degradaciones 0-PHI y tercera ola diferida por ruta (0.48.341–0.48.342) | Hecho: `ErrorBoundary` + `try/catch` fail-safe y verificación estructural Webpack en los 4 hooks `MAIN` + ring-buffer 0-PHI en Diagnóstico Técnico (`RAYEN_REPORT_DEGRADATION`); tercera ola diferida por ruta (`worklist` ~61 KB y `ficha-view` ~427 KB JS + ~188 KB CSS) reduciendo `document_idle` eager a **264,8 KB JS** (`34` scripts, **-78,5 %** acumulado desde `1.229 KB`) y **77,9 KB CSS** (`7` hojas, **-70,7 %**) |
 | 11 | Deuda final: 0 `source-tests` de runtime, poda `:has()` caliente y presupuesto de latencia DOM (0.48.343) | Hecho: 13 suites residuales migradas a pruebas conductuales (`source-tests` **45 → 20**, **-92,7 %** desde `275`, **0 en runtime**); `:has()` podados en listas, menú, historial y evoluciones (**135 → 97**, **-48,4 %** desde `188`) con atributos `data-hhr-*` O(1); telemetría `perf()`/`resetPerf()` en `HhrDomObserverHub` (9 interfaces / 70 miembros) y aserción de presupuesto real de latencia DOM en `capture-evolution-reader.mjs` |
 | 12 | CI con caché Playwright por versión, `MAIN document_start` liviano, hub DOM único y holgura en troncales (0.48.344–0.48.346) | Hecho: caché Chromium fijada por versión de `playwright` + shards rebalanceados (<2 min por shard); `MAIN document_start` reducido de **22 a 16 scripts** (**162,8 → 123,2 KB**, **-24,3 %**) con respaldo de censo `MAIN` diferido (`mainCensusFallbackFiles`, 30 mundos / 71 miembros); 4 `MutationObserver` globales unificados en `HhrDomObserverHub` con drenaje `takeRecords()`; holgura real en troncales (`content-prescription-print.js` 796 → 693, `clinical-checklist-dialog.js` 793 → 676, `hhr-lab-center.js` 792 → 562, `background.js` 789 → 716, `inject-fichamedico.js` 766 → 624) |
+
+## Medir una navegación repetida
+
+Con Chromium de Playwright instalado, ejecutar `node scripts/bench-ficha.mjs` y repetir con
+`node scripts/bench-ficha.mjs v0.48.497` en el mismo equipo y sin otras pruebas en paralelo.
+Se conserva el DOM sintético y se cambia la ruta y la identidad del episodio cinco veces para
+calentar la vista y treinta para medir. Se comparan los percentiles del refresco síncrono,
+los callbacks del observador, los nodos, los manejadores y la memoria JS tras recolección.
+El ensayo falla si se acumulan suscripciones o desaparece la ronda. La memoria y los tiempos
+se informan como tendencias. Una muestra aislada no acredita una fuga ni mide la red de Rayen.
