@@ -35,6 +35,22 @@ afterEach(() => {
 });
 
 describe('Compact native history dates', () => {
+  it('finds an event revealed after mount without another application refresh', () => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, '', '/dashboard/encounter-list-nurse/22#hhr-ultima-publicacion');
+    document.body.innerHTML = historyTab + '<div>' + group('Hoy', event('Médico', 'Evolución')) + '</div>';
+    const card = document.querySelector('.MuiCard-root');
+    card.hidden = true;
+    history = globalThis.HhrHistoryDateNavigation.create();
+    history.refresh('22');
+    expect(card.hasAttribute('data-hhr-history-novelty-target')).toBe(false);
+    card.hidden = false;
+    vi.advanceTimersByTime(200);
+    expect(document.activeElement).toBe(card);
+    history.dispose();
+    expect(card.hasAttribute('data-hhr-history-novelty-target')).toBe(false);
+  });
+
   it('opens native history once and focuses the newest medical publication after loading', () => {
     window.history.replaceState(null, '', '/dashboard/encounter-list-nurse/22#hhr-ultima-publicacion');
     document.body.innerHTML = historyTab + '<div id="timeline"></div>';

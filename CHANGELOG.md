@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.514
+
+- Vuelve a comprobar la novedad cuando Historial se hace visible sin cambiar el DOM. Detiene la espera al cambiar de episodio o desmontar la ficha.
+
 ## 0.48.513
 
 - Verifica la posición tras el foco y corrige desplazamientos al cambiar la altura de la ventana o la fila en ambas listas. El control se libera al interactuar.
