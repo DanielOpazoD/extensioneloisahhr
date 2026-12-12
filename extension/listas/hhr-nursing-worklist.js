@@ -4,7 +4,7 @@
   'use strict';
   const sources = ['Ingresos', 'Con novedad', 'Sin novedad'];
   const activity = ['Estadía', 'Última novedad', 'Última atención'];
-  const columnIds = ['location', 'patient', 'hhrPrint', 'diagnosisAdmission', 'crd', 'assignesDoctor', 'isolated', 'activity', 'actions', 'link'];
+  const columnIds = ['location', 'patient', 'age', 'hhrPrint', 'diagnosisAdmission', 'crd', 'assignesDoctor', 'isolated', 'activity', 'actions', 'link'];
   const handoffColumns = new Set(['location', 'patient', 'hhrPrint', 'diagnosisAdmission', 'activity']);
   const loadingColumns = [
     ['location', 'Ubicación', '8%'], ['patient', 'Paciente', '20%'], ['hhrPrint', 'Imprimir', '1%'],

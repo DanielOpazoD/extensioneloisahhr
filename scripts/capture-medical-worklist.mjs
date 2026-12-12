@@ -71,13 +71,14 @@ function draw(patients, route) {
     const href = route + '/' + (9001 + at);
     const patient = jsx('div', {className:'MuiStack-root', children:[
       jsx('a', {href, children:jsx('span', {className:'fixture-name', children:[
-        jsx('span', {administrativeSexId:2, 'aria-hidden':true, children:'♀'}),
+        jsx('span', {administrativeSexId:2, 'aria-hidden':true, style:{width:'20px', textAlign:'center'}, children:'♀'}),
         jsx('strong', {className:'MuiTypography-root', fontWeight:'bold', children:name}),
         ...(isNew ? [jsx('span', {className:'MuiChip-root', label:'Nuevo', color:'warning', children:jsx('span', {className:'MuiChip-label', children:'Nuevo'})})] : []),
       ]})}),
       jsx('span', {title:'0000000' + at + '-0', children:jsx('span', {children:['RUN', ' ', ': 0.000.00' + at + '-0']})}),
     ]});
-    const cells = [['AMQI', jsx('br', {}), 'Sala de prueba', jsx('br', {}), 'R' + (at + 1)], patient, '5' + at + ' a', 'No GES', 'Diagnóstico de prueba de la simulación',
+    const age = at === 0 ? '0 m y 5 d' : '5' + at + ' a';
+    const cells = [['AMQI', jsx('br', {}), 'Sala de prueba', jsx('br', {}), 'R' + (at + 1)], patient, age, 'No GES', 'Diagnóstico de prueba de la simulación',
       'AMQI', ['0' + at + ' días', jsx('br', {}), '26-11-2026'], jsx('select', {'aria-label':'Asignación', children:jsx('option', {children:'Sin asignación'})}),
       at > 1 ? '' : jsx('span', {className:'MuiBadge-root', children:[
         jsx('svg', {viewBox:'0 0 24 24', width:24, height:24, fill:'currentColor', children:[
@@ -144,6 +145,11 @@ try {
     if (revision === 'WORKTREE') {
       assert.ok(shown.marked && shown.layout === 'medical' && shown.runs === patients.length, 'La lista médica ficticia se reconoce como la de Eloísa: ' + JSON.stringify(shown));
       // The owner asked for the medical list to read like the care list.
+      assert.equal(await page.getByRole('columnheader', {name:'Origen', exact:true}).count(), 0);
+      assert.equal(await page.getByRole('cell', {name:'5 d', exact:true}).count(), 1);
+      assert.ok(await page.locator('table').evaluate(table => [...table.tBodies[0].rows].every(row =>
+        row.cells.length === table.tHead.rows[0].cells.length &&
+        row.cells[5].querySelector('[data-hhr-stay]'))), 'Estadía sigue al diagnóstico en todas las filas');
       assert.deepEqual(shown.broken, [], 'Ningún nombre se parte dentro de una palabra');
       assert.ok(shown.nameLines.every(count => count === 1) && shown.patient >= 240, 'Cada nombre de la ficha de prueba cabe en una línea de su columna: ' + JSON.stringify([shown.patient, shown.nameLines]));
       assert.ok(Math.max(...shown.rows) - Math.min(...shown.rows) <= 1 && shown.rows[0] <= 56, 'Todas las filas miden lo mismo, un nombre y su RUN: ' + shown.rows);

@@ -273,6 +273,31 @@ it('ordena las camas visibles y mantiene ambos episodios cuando comparten ubicac
   expect(ordered.children.map(row => row.props.children[2].props['data-hhr-worklist-episode'])).toEqual(expected);
 });
 
+it('muestra solo días cuando hay cero meses en ambas listas y conserva la edad al reunir los controles', () => {
+  Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
+  Function(readExtensionAsset('listas/hhr-nursing-worklist.js'))();
+  const { jsx } = runtime;
+  const ages = ['0 m y 5 d', [0, ' m y ', 1, ' d'], '0 meses y 23 días', '1 m y 5 d', '0 m y 5 h', '1 a y 0 m'];
+  const columns = ['location', 'patient', 'age', 'ges', 'origin', 'link'].map(id => ({ id }));
+  const rows = ages.map((value, key) => jsx('tr', {
+    children: ['R1', 'Ejemplo', value, 'GES', 'Servicio', 'Ficha'].map((children, i) => jsx('td', { children }, i)),
+  }, key));
+  const props = { columns, children:rows, listLenght:rows.length };
+  const { adapt } = globalThis.HhrWorklistPrintColumn;
+  const medical = adapt(jsx, props, '/dashboard/encounter-list');
+  const nursing = adapt(jsx, props, path);
+  expect(medical.columns.map(col => col.id)).toEqual(['location', 'patient', 'age', 'hhrPrint', 'link']);
+  expect(nursing.columns[4].id).toBe('origin');
+  expect(nursing.children[0].props.children[4].props.children).toBe('Servicio');
+  const joined = globalThis.HhrNursingWorklist.joinTables(jsx, [nursing]);
+  for (const table of [medical, joined]) {
+    expect(table.columns[2].id).toBe('age');
+    expect(table.children.map(row => row.props.children[2].props.children))
+      .toEqual(['5 d', '1 d', '23 d', '1 m y 5 d', '0 m y 5 h', '1 a y 0 m']);
+  }
+  expect(rows[0].props.children[2].props.children).toBe('0 m y 5 d');
+});
+
 it('usa el episodio del enlace nativo para imprimir y editar la entrega, incluso si cambia la clave de React', () => {
   Function(readExtensionAsset('listas/hhr-worklist-print-column.js'))();
   Function(readExtensionAsset('listas/hhr-nursing-worklist.js'))();
@@ -385,7 +410,7 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
   expect(byStay(undefined)).toBeUndefined();
   expect(orderRows(undefined)).toBeUndefined();
 
-  const columns = ['location', 'patient', 'ges', 'stay'].map(id => ({ id, label: id === 'stay' ? 'Estadía' : id }));
+  const columns = ['location', 'patient', 'ges', 'Origen', 'stay'].map(id => ({ id, label: id === 'stay' ? 'Estadía' : id }));
   const Table = ({ columns: cols, children, isLoading }) => createElement(
     'table',
     { 'data-loading': isLoading ? '1' : '0' },
@@ -424,6 +449,7 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
         jsx('td', { children: ['AMQI', jsx('br', {}), 'Sala', jsx('br', {}), bed] }),
         jsx('td', { children: jsx('a', { href: '/dashboard/encounter-list/' + id, children: 'Paciente ' + id }) }),
         jsx('td', { children: 'GES' }),
+        jsx('td', { children: 'Servicio de prueba' }),
         jsx('td', { children: [stay, jsx('br', {}), '01-11-2026'] }),
       ] }, id);
       return localJsx.jsx(Table, {

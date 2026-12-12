@@ -89,7 +89,7 @@ function startFixture(route, patientName) {
           const chip = (label, small = true) => nativeJsx('span', {className:'MuiChip-root', ...(small ? {size:'small'} : {}), label,
             children:nativeJsx('span', {className:'MuiChip-label', children:label})});
           const nameParts = [
-            nativeJsx('span', {administrativeSexId:1, 'aria-hidden':true, children:'♂'}),
+            nativeJsx('span', {administrativeSexId:1, 'aria-hidden':true, style:'width:20px;text-align:center', children:'♂'}),
             nativeJsx('strong', {className:'MuiTypography-root', fontWeight:'bold',
               children:patientName(id, nursing, discharge)}),
           ];
