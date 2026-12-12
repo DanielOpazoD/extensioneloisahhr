@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.512
+
+- Añade npm run sync:installed para instalar el ZIP de la última versión estable con verificación de etiqueta, huellas e identidad, copia de respaldo y restauración si falla la comprobación final.
+
 ## 0.48.511
 
 - Valida la sintaxis de los scripts clásicos sin ejecutarlos ni abrir un proceso por archivo, detecta retornos inválidos en el nivel superior y verifica la versión efectiva de los lectores de prueba.

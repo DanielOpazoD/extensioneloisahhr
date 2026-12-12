@@ -5,3 +5,4 @@ export function packageRayenExtension(root: string): {
   version: string;
   buildId: string;
 };
+export function fingerprint(names: Iterable<string>, read: (name: string) => Uint8Array): string;
