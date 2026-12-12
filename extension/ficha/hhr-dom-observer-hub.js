@@ -54,6 +54,16 @@
     sync();
   };
 
+  // Pending DOM changes belong to subscribers already present, never to a newly opened view.
+  const subscribe = (subs, sub, observer, dispatch) => {
+    const records = observer?.takeRecords();
+    if (records?.length) {
+      const recipients = [...subs];
+      queueMicrotask(() => dispatch(records, recipients));
+    }
+    subs.add(sub);
+  };
+
   // Channel 1: single subtree observer on document.documentElement with dynamic attributeFilter union.
   const treeSubs = new Set();
   let treeObserver = null;
@@ -64,8 +74,8 @@
     (sub.childList && record.type === 'childList') ||
     (sub.attrSet && record.type === 'attributes' && sub.attrSet.has(record.attributeName));
 
-  const dispatchTree = records => {
-    for (const sub of [...treeSubs]) {
+  const dispatchTree = (records, recipients = [...treeSubs]) => {
+    for (const sub of recipients) {
       if (!sub.active) continue;
       if (sub.coalesce === 'raf') {
         if (sub.frameId !== null) continue;
@@ -90,24 +100,23 @@
     }
     const sorted = [...attrs].sort();
     const target = document.documentElement;
-    const key = sorted.join(',');
+    const childList = !sorted.length || [...treeSubs].some(sub => sub.childList);
+    const key = JSON.stringify([childList, sorted]);
     if (treeTarget === target && treeConfigKey === key) return;
-    treeObserver ||= new MutationObserver(dispatchTree);
-    const pending = treeObserver.takeRecords();
-    treeObserver.disconnect();
+    treeObserver ||= new MutationObserver(records => dispatchTree(records));
+    if (treeTarget !== target) treeObserver.disconnect();
     const options = sorted.length
-      ? { childList: true, subtree: true, attributes: true, attributeFilter: sorted }
+      ? { childList, subtree: true, attributes: true, attributeFilter: sorted }
       : { childList: true, subtree: true };
     treeObserver.observe(target, options);
     treeTarget = target;
     treeConfigKey = key;
-    if (pending.length) queueMicrotask(() => dispatchTree(pending));
   };
 
   const watchTree = (callback, { childList = true, attributes = [], coalesce = 'none' } = {}) => {
     const attrSet = Array.isArray(attributes) && attributes.length ? new Set(attributes) : null;
     const sub = { callback, childList, attrSet, coalesce, active: true, frameId: null };
-    treeSubs.add(sub);
+    subscribe(treeSubs, sub, treeObserver, dispatchTree);
     syncTree();
     return () => stopSub(treeSubs, sub, syncTree);
   };
@@ -118,8 +127,8 @@
   let bodyTarget = null;
   let bodyDeferred = false;
 
-  const dispatchBody = records => {
-    for (const sub of [...bodySubs]) {
+  const dispatchBody = (records, recipients = [...bodySubs]) => {
+    for (const sub of recipients) {
       if (!sub.active || (sub.coalesce === 'raf' && sub.frameId !== null)) continue;
       deliver(sub, records);
     }
@@ -140,7 +149,7 @@
       return;
     }
     if (bodyTarget === body) return;
-    bodyObserver ||= new MutationObserver(dispatchBody);
+    bodyObserver ||= new MutationObserver(records => dispatchBody(records));
     bodyObserver.disconnect();
     bodyObserver.observe(body, { childList: true });
     bodyTarget = body;
@@ -148,7 +157,7 @@
 
   const watchBodyChildren = (callback, { coalesce = 'none' } = {}) => {
     const sub = { callback, coalesce, active: true, frameId: null };
-    bodySubs.add(sub);
+    subscribe(bodySubs, sub, bodyObserver, dispatchBody);
     syncBody();
     return () => stopSub(bodySubs, sub, syncBody);
   };
@@ -159,8 +168,8 @@
   let attrTarget = null;
   let attrConfigKey = '';
 
-  const dispatchAttr = records => {
-    for (const sub of [...attrSubs]) {
+  const dispatchAttr = (records, recipients = [...attrSubs]) => {
+    for (const sub of recipients) {
       if (!sub.active) continue;
       if (sub.coalesce === 'raf') {
         if (sub.frameId !== null) continue;
@@ -181,20 +190,18 @@
     }
     const names = [...new Set([...attrSubs].map(sub => sub.attributeName))].sort();
     const target = document.documentElement;
-    const key = names.join(',');
+    const key = JSON.stringify(names);
     if (attrTarget === target && attrConfigKey === key) return;
-    attrObserver ||= new MutationObserver(dispatchAttr);
-    const pending = attrObserver.takeRecords();
-    attrObserver.disconnect();
+    attrObserver ||= new MutationObserver(records => dispatchAttr(records));
+    if (attrTarget !== target) attrObserver.disconnect();
     attrObserver.observe(target, { attributes: true, attributeFilter: names, attributeOldValue: true });
     attrTarget = target;
     attrConfigKey = key;
-    if (pending.length) queueMicrotask(() => dispatchAttr(pending));
   };
 
   const watchRootAttribute = (attributeName, callback, { coalesce = 'none' } = {}) => {
     const sub = { attributeName, callback, coalesce, active: true, frameId: null };
-    attrSubs.add(sub);
+    subscribe(attrSubs, sub, attrObserver, dispatchAttr);
     syncAttr();
     return () => stopSub(attrSubs, sub, syncAttr);
   };
@@ -238,12 +245,7 @@
     let bucket = byConfig.get(key);
     if (!bucket) {
       const subs = new Set();
-      const observer = new MutationObserver(records => {
-        for (const item of [...subs]) {
-          if (!item.active || (item.coalesce === 'raf' && item.frameId !== null)) continue;
-          deliver(item, records);
-        }
-      });
+      const observer = new MutationObserver(records => dispatchBody(records, [...subs]));
       const options = {
         ...(childList ? { childList: true } : {}),
         ...(subtree ? { subtree: true } : {}),
@@ -257,7 +259,7 @@
       activeScopedBuckets.add(bucket);
     }
     const sub = { callback, coalesce, active: true, frameId: null };
-    bucket.subs.add(sub);
+    subscribe(bucket.subs, sub, bucket.observer, dispatchBody);
     return () => {
       if (!sub.active) return;
       sub.active = false;

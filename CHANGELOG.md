@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.476
+
+- Los observadores de la ficha dejan de enviar cambios anteriores a un menú o una vista recién abiertos. Se conserva la entrega a la vista original y se evita escuchar inserciones cuando solo interesan atributos.
+
 ## 0.48.475
 
 - La ficha recupera las etiquetas y los controles originales si Rayen interrumpe un redibujado. Se evitan escrituras repetidas en atributos sin cambios.

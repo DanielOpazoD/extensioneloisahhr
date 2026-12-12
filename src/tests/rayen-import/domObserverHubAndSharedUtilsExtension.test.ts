@@ -293,6 +293,31 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(new Set(allFiles).size).toBe(allFiles.length);
   });
 
+  it('keeps queued changes with the original view when a second view mounts in the same tick', async () => {
+    type Listen = (fn: (records: MutationRecord[]) => void, opts?: object) => () => void;
+    const hub = (globalThis as unknown as {HhrDomObserverHub: {
+      watchTree: Listen; watchBodyChildren: Listen;
+      watchElement: (target: Element, fn: Parameters<Listen>[0], opts: object) => () => void;
+    }}).HhrDomObserverHub;
+    for (const watch of [hub.watchTree, hub.watchBodyChildren,
+      (fn: Parameters<Listen>[0]) => hub.watchElement(document.body, fn, {childList:true})]) {
+      const old = vi.fn(), fresh = vi.fn();
+      const stop = watch(old);
+      document.body.append(document.createElement('div'));
+      const close = watch(fresh, {attributes:['aria-selected']});
+      cleanups.push(stop, close);
+      await flushMicrotasks();
+      expect(old).toHaveBeenCalledOnce();
+      expect(fresh).not.toHaveBeenCalled();
+      document.body.append(document.createElement('div'));
+      stop();
+      await flushMicrotasks();
+      expect(old).toHaveBeenCalledOnce();
+      expect(fresh).toHaveBeenCalledOnce();
+      close();
+    }
+  });
+
   it('preserves pending mutations across dynamic attributeFilter reconfigurations and routes lifecycle watchers through the hub', async () => {
     await import('../../../extension/centro/hhr-prescription-ui-lifecycle.js');
     const hub = (globalThis as unknown as {
