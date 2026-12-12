@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.493
+
+- La columna estrecha de Signos vitales alinea las cifras aunque una etiqueta ocupe dos líneas. Los fondos se suavizan y las horas conservan su sitio junto a cada medición.
+
 ## 0.48.492
 
 - Las opciones con etiquetas anidadas y los submenús comparten la tipografía compacta desde su apertura. Los menús largos contienen el desplazamiento y los formularios reservan espacio para enfocar los campos sobre el pie fijo.
