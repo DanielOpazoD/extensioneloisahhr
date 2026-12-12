@@ -767,7 +767,7 @@
           .forEach(mod => mod?.dispose?.(superseded)),
         () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
         () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),
-        ...(superseded ? [] : [() => careExecution.clear(), () => worklistPresentation?.dispose()]),
+        () => { if (!superseded) careExecution.clear(); }, () => worklistPresentation?.dispose({ keepMarks:superseded }),
         () => operationsBarRuntime.dispose({ keepMarks: superseded }),
         () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
         () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)
