@@ -109,21 +109,42 @@ async function checkCompactRound(page) {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
     const care = box('[data-hhr-round="care"]'), action = box('.hhr-round-overview');
     const tiles = [...document.querySelectorAll('[data-hhr-round-tile]')];
-    return {inside:action.left >= care.right && action.top >= care.top && action.bottom <= care.bottom,
+    return {careHeight:care.height, triggerTop:action.top + scrollY, medicationTop:box('#medicationEntrySection').top + scrollY,
+      inside:action.left >= care.right && action.top >= care.top && action.bottom <= care.bottom,
       gap:Math.round(box('#medicationEntrySection').top - care.bottom),
       visible:tiles.filter(el => getComputedStyle(el).visibility === 'visible').length};
   });
   const closed = await measure();
-  assert.deepEqual(closed, {inside:true, gap:12, visible:0}, 'El resumen de secciones cabe junto a Régimen (DEC-168)');
+  assert.deepEqual([closed.inside, closed.gap, closed.visible], [true, 12, 0], 'El resumen de secciones cabe junto a Régimen (DEC-168)');
   assert.match(await overview.textContent(), /Sin registros \(9\).*Sin permiso \(2\)/);
   await overview.press('Enter');
   await page.evaluate(() => window.fichaFixture.refresh());
   await settle(page);
   assert.equal(await overview.getAttribute('aria-expanded'), 'true');
-  assert.equal((await measure()).visible, 11);
+  assert.deepEqual(await measure(), {...closed, visible:11}, 'El detalle no desplaza el contador, los cuidados ni Fármacos (DEC-168)');
+  const anchored = await page.evaluate(() => {
+    const trigger = document.querySelector('.hhr-round-overview').getBoundingClientRect();
+    return [...document.querySelectorAll('[data-hhr-round-tile]')].every(tile => {
+      const rect = tile.getBoundingClientRect();
+      return rect.left >= trigger.left - 8 && rect.right <= innerWidth && (rect.top > trigger.bottom || rect.bottom < trigger.top)
+        && tile.contains(document.elementFromPoint(rect.left + 5, rect.top + 5));
+    });
+  });
+  assert.ok(anchored, 'Todas las secciones quedan visibles y accesibles sobre las tarjetas (DEC-168)');
   await page.keyboard.press('Tab');
   assert.ok(await page.evaluate(() => Boolean(document.activeElement.closest('[data-hhr-round-tile]'))),
     'El detalle abierto conserva los filtros nativos por teclado (DEC-168)');
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await measure(), closed, 'Tab sale del último filtro y cierra el detalle');
+  await overview.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  assert.ok(await overview.evaluate(el => document.activeElement === el));
+  assert.deepEqual(await measure(), closed);
+  await overview.click();
+  await page.locator('[data-hhr-round="care"]').first().click({position:{x:6,y:6}});
+  assert.deepEqual(await measure(), closed);
+  await overview.press('Enter');
   await overview.press('Space');
   assert.deepEqual(await measure(), closed);
 }
