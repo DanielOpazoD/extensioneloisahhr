@@ -49,6 +49,10 @@ img[data-hhr-drawer-logo] { max-width:114px !important; max-height:38px; height:
 [data-hhr-drawer-enhanced] [data-hhr-menu-icon] :is(span,p,.MuiTypography-root) {
   color:inherit; font:inherit;
 }
+[data-hhr-drawer-enhanced] [data-hhr-menu-icon] .MuiListItemText-root { margin-block:0; }
+[data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut):active:not([data-hhr-menu-active]) {
+  box-shadow:inset 0 0 0 1px var(--hhr-ficha-button-line);
+}
 body [data-hhr-drawer-enhanced] [data-hhr-menu-icon]:not([data-hhr-menu-active]):not(:hover,:focus-visible) {
   background:transparent;
 }
@@ -375,5 +379,121 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       &:is(:disabled, .Mui-disabled) { color:var(--hhr-ficha-disabled, #98a39f); }
     }
     :is(a, summary):focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; border-radius:2px; }
+  }
+}
+
+/* Shared rail for medical and nursing worklists. */
+@media screen {
+  [data-hhr-worklist-rail][role="tablist"] { overflow-x:auto; scrollbar-width:thin; }
+  [data-hhr-worklist-rail] .MuiTabs-indicator { display:none; }
+  [data-hhr-worklist-rail], [data-hhr-worklist-rail] .MuiTabs-root { min-height:var(--hhr-worklist-control-height); }
+  [data-hhr-worklist-rail] [role="tab"] {
+    min-height:var(--hhr-worklist-control-height); min-width:0; margin-inline-end:2px;
+    box-sizing:border-box; padding:3px 8px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
+    color:var(--hhr-ficha-ink-soft); background:transparent; cursor:pointer;
+    font:400 var(--hhr-ficha-text-body)/1.3 var(--hhr-ficha-sans); text-transform:none; white-space:nowrap; flex-shrink:0;
+  }
+  [data-hhr-worklist-rail] [role="tab"]:hover { background:var(--hhr-ficha-action-hover); }
+  [data-hhr-worklist-rail] [role="tab"][aria-selected="true"] {
+    color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed);
+    border-color:transparent; font-weight:var(--hhr-ficha-weight-strong, 600);
+  }
+  [data-hhr-worklist-filterbar] :is(label[for="search-encounter-list"],#search-encounter-list-label,#select-label-hcp) {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  [data-hhr-worklist-filterbar] .MuiInputBase-root {
+    height:var(--hhr-worklist-control-height); border-radius:var(--hhr-ficha-button-radius, 6px);
+    background:var(--hhr-ficha-surface); font-size:var(--hhr-ficha-text-body, .8125rem);
+  }
+  [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
+  [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="search"] { flex:0 1 138px; min-width:72px; }
+  [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="select"] { flex:0 1 94px; min-width:66px; }
+  [data-hhr-worklist-filterbar] .MuiInputBase-root[data-hhr-filter-input="search"] { min-width:0; max-inline-size:138px; }
+  [data-hhr-worklist-filterbar] #search-encounter-list { box-sizing:border-box; min-width:0; flex:1 1 0; padding-block:3px; }
+  [data-hhr-worklist-filterbar] #search-encounter-list::placeholder { color:transparent; }
+  [data-hhr-worklist-filterbar] .MuiSelect-select[role="combobox"] { padding-block:3px; padding-inline-start:7px; }
+  [data-hhr-worklist-filterbar] #long-button {
+    box-sizing:border-box; flex:none; min-width:29px; min-height:var(--hhr-worklist-control-height);
+    padding:2px 3px; border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius, 6px);
+    background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer;
+  }
+  [data-hhr-worklist-filterbar] #long-button svg { width:16px; height:16px; }
+  [data-hhr-worklist-filterbar] #long-button svg + svg { width:10px; height:10px; }
+  [data-hhr-worklist-filterbar] #long-button:hover { background:var(--hhr-ficha-action-hover); }
+  [data-hhr-worklist-rail] [role="tab"]:focus-visible,
+  [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
+  @media(max-width:740px) {
+    [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex-basis:100%; }
+    [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] { margin-inline-end:0; }
+  }
+}
+
+@media screen {
+  html[data-hhr-worklist-page] {
+    [data-hhr-worklist-rail] [role="tab"][data-hhr-referral-count] {
+      display:inline-flex; flex-direction:row; align-items:center; gap:4px; max-inline-size:none;
+      &::after {
+        content:attr(data-hhr-referral-count) / ""; color:var(--hhr-ficha-action);
+        font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong); font-variant-numeric:tabular-nums;
+      }
+    }
+    header.MuiAppBar-root .MuiToolbar-root > .MuiIconButton-root:first-child {
+      border-radius:var(--hhr-ficha-radius);
+      &:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+      svg { width:20px; height:20px; }
+    }
+    [data-hhr-worklist-filterbar] .MuiInputAdornment-root svg {
+      width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); color:var(--hhr-ficha-action);
+    }
+    [data-hhr-worklist-filterbar] .MuiInputBase-root:is(:hover,.Mui-focused) .MuiOutlinedInput-notchedOutline {
+      border-color:var(--hhr-ficha-accent);
+    }
+    [data-hhr-worklist-surface], [data-hhr-worklist-empty] {
+      box-sizing:border-box; background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line);
+      border-radius:var(--hhr-ficha-radius); box-shadow:none; padding:10px 12px;
+    }
+    [data-hhr-worklist-empty]:not([hidden]) {
+      display:flex; align-items:center; gap:9px; inline-size:100%; min-height:54px; margin-block:0;
+      color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+      &::before {
+        content:""; flex:none; width:18px; height:18px; background:var(--hhr-ficha-accent);
+        mask:var(--hhr-icon-person) center / contain no-repeat;
+      }
+    }
+    [data-hhr-worklist-before~="referrals"] {
+      margin:0 0 8px; padding-inline-start:9px; border-inline-start:3px solid var(--hhr-ficha-accent);
+      &, :is(h1,h2,h3,h4,h5,h6,p,span,.MuiTypography-root) {
+        color:var(--hhr-ficha-action); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
+        font-variant-numeric:tabular-nums;
+      }
+      :is(h1,h2,h3,h4,h5,h6,p,.MuiTypography-root) { margin:0; }
+    }
+    table[data-hhr-compact-worklist] {
+      > thead > tr > th { border-block-end:1px solid var(--hhr-ficha-line); }
+      > thead > tr > th:first-child { border-start-start-radius:var(--hhr-ficha-button-radius); }
+      > thead > tr > th:last-child { border-start-end-radius:var(--hhr-ficha-button-radius); }
+      > thead > tr > th:is([data-hhr-worklist-duration],[data-hhr-worklist-visit]) {
+        width:1%; min-width:4.5rem; white-space:nowrap;
+      }
+      > tbody > tr > td.hhr-worklist-documents { text-align:center; }
+      > tbody > tr > td { border-block-end:1px solid var(--hhr-ficha-line-soft); }
+      > tbody > tr:last-child > td { border-block-end-color:transparent; }
+      > tbody > tr:is(:hover,:focus-within):not([data-hhr-returned-row]) > td:first-child {
+        box-shadow:inset 2px 0 var(--hhr-ficha-accent);
+      }
+      .hhr-location-bed { color:var(--hhr-ficha-action); margin-block-start:2px; }
+      :is(.hhr-location-bed,[data-hhr-stay],[data-hhr-copy-run]) { font-variant-numeric:tabular-nums; }
+      :is([data-hhr-worklist-visit],[data-hhr-worklist-print-head]) { text-align:center; }
+      td[data-hhr-worklist-visit] .MuiBadge-root {
+        display:inline-flex; align-items:center; vertical-align:middle; gap:3px; color:var(--hhr-ficha-action);
+        > svg { width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); }
+        > .MuiBadge-badge:not(.MuiBadge-dot,.MuiBadge-invisible,[hidden]) {
+          position:static; transform:none; box-sizing:border-box; background:var(--hhr-ficha-action-pressed);
+          color:var(--hhr-ficha-action); border-radius:var(--hhr-ficha-button-radius); min-width:16px; height:16px;
+          display:inline-grid; place-items:center; padding:0 4px; font-variant-numeric:tabular-nums;
+          font-size:var(--hhr-ficha-text-tag); font-weight:var(--hhr-ficha-weight-strong); line-height:1;
+        }
+      }
+    }
   }
 }

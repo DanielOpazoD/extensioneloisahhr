@@ -67,14 +67,10 @@
       .MuiBox-root:is([data-hhr-worklist-search="box"], #search-encounter-list)[data-hhr-worklist-search-state~="panel"] { row-gap:6px; }
       ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"] { block-size:auto; min-block-size:48px; padding-block:4px; }
       [role="tabpanel"] [data-hhr-worklist-before~="results"] { display:none; }
-      [role="tabpanel"] [data-hhr-worklist-before~="referrals"] { padding-block:4px; }
       table[${marked}] > tbody > tr > td button[data-hhr-worklist-announcement] { display:none; }
       table[${marked}] > tbody > tr:is(:hover,:focus-within) > :is(td,th) { background-color:var(--hhr-ficha-action-hover, #e8f2ef) !important; }
       table[${marked}] tr[data-hhr-returned-row] > :first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
       .hhr-location-service,.hhr-location-bed { display:block; }
-      .hhr-location-service { font-weight:400; color:var(--hhr-ficha-muted, #666); }
-      .hhr-location-bed { font-weight:var(--hhr-ficha-weight-strong, 600); color:var(--hhr-ficha-ink, #212121); }
-      [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink, #212121); font-weight:var(--hhr-ficha-weight-strong, 600); }
       table[${marked}] td:nth-child(2) .MuiTypography-root { overflow-wrap:anywhere; }
       /* In medical discharges Rayen caps this cell at 150px. Keep status chips
          in normal text flow so they wrap after the name instead of squeezing it. */
@@ -187,7 +183,8 @@
       a[data-hhr-novelty-kind="evolution"] { color:#65478b; background:#eee7f8; }
       a[data-hhr-novelty-kind="evolution"]:hover { background:#dfd1f1; }
       button[data-hhr-edit-episode] { opacity:0; display:inline-grid; place-items:center; flex:none;
-        inline-size:25px; block-size:25px; border:0; border-radius:var(--hhr-ficha-radius-small, 4px); padding:2px;
+        inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); margin-block:-2px -4px;
+        border:0; border-radius:var(--hhr-ficha-radius-small, 4px); padding:2px;
         background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer; }
       tr:is(:hover,:focus-within) button[data-hhr-edit-episode], button[data-hhr-edit-episode]:focus-visible { opacity:1; }
       button[data-hhr-edit-episode]:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
@@ -212,25 +209,9 @@
       ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"], ${filters} ~ [role="tabpanel"] {
         box-sizing:border-box; inline-size:100%; max-inline-size:clamp(86%, calc(60% + 512px), 100%); margin-inline:auto;
       }
-      html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
-        background:#12887b linear-gradient(105deg,#0f7b6e,#12887b); color:white; box-shadow:inset 0 -1px 0 rgb(255 255 255 / 14%);
-      }
       [data-hhr-worklist-layout] {
-        --hhr-worklist-control-height:28px; display:flex !important; flex-flow:row wrap !important;
-        align-items:center; gap:7px 8px !important; padding-block-start:4px;
-      }
-      [data-hhr-worklist-rail] .MuiTabs-indicator { display:none; }
-      [data-hhr-worklist-rail], [data-hhr-worklist-rail] .MuiTabs-root { min-height:var(--hhr-worklist-control-height); }
-      [data-hhr-worklist-rail] [role="tab"] {
-        min-height:var(--hhr-worklist-control-height); min-width:0; margin-inline-end:2px;
-        padding:3px 8px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
-        color:var(--hhr-ficha-ink-soft, #4a4a4a); background:transparent; cursor:pointer;
-        font-size:var(--hhr-ficha-text-body, .8125rem); text-transform:none; white-space:normal;
-      }
-      [data-hhr-worklist-rail] [role="tab"]:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
-      [data-hhr-worklist-rail] [role="tab"][aria-selected="true"] {
-        color:var(--hhr-ficha-action, #285f59); background:var(--hhr-ficha-action-pressed, #dceee9);
-        border-color:transparent; font-weight:var(--hhr-ficha-weight-strong, 600);
+        --hhr-worklist-control-height:var(--hhr-ficha-control); display:flex !important; flex-flow:row wrap !important;
+        align-items:center; gap:7px 8px !important; padding-block-start:6px;
       }
       [data-hhr-worklist-layout] > * { flex:0 0 100%; min-width:0; }
       [data-hhr-worklist-layout] > [role="tabpanel"] { order:1; }
@@ -238,41 +219,16 @@
         position:relative; inset:auto; flex:0 0 auto; margin-inline-start:auto;
         z-index:calc(var(--hhr-layer-sticky, 3) + 1);
       }
-      [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex:0 1 auto; max-width:100%; }
+      [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex:0 1 auto; max-width:100%; margin-inline-start:clamp(0px,calc(20% - 256px),7%); }
       [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] {
         flex:0 1 278px; width:auto !important; height:auto !important;
         min-height:var(--hhr-worklist-control-height); padding:0 !important; gap:5px !important; box-sizing:border-box;
         display:flex; align-items:center; background:transparent; box-shadow:none;
         max-inline-size:278px;
       }
-      [data-hhr-worklist-filterbar] :is(label[for="search-encounter-list"],#search-encounter-list-label,#select-label-hcp) {
-        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
-      }
       [data-hhr-worklist-filterbar] .MuiInputBase-root legend { max-width:0 !important; }
-      [data-hhr-worklist-filterbar] .MuiInputBase-root {
-        height:var(--hhr-worklist-control-height); border-radius:var(--hhr-ficha-button-radius, 6px);
-        background:var(--hhr-ficha-surface, #fff); font-size:var(--hhr-ficha-text-body, .8125rem);
-      }
-      [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line, #c4d8d1); }
-      [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="search"] { flex:0 1 138px; min-width:72px; }
-      [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="select"] { flex:0 1 94px; min-width:66px; }
-      [data-hhr-worklist-filterbar] .MuiInputBase-root[data-hhr-filter-input="search"] { min-width:0; max-inline-size:138px; }
-      [data-hhr-worklist-filterbar] #search-encounter-list { box-sizing:border-box; min-width:0; flex:1 1 0; padding-block:3px; }
-      [data-hhr-worklist-filterbar] #search-encounter-list::placeholder { color:transparent; }
-      [data-hhr-worklist-filterbar] .MuiSelect-select[role="combobox"] { padding-block:3px; padding-inline-start:7px; }
-      [data-hhr-worklist-filterbar] #long-button {
-        box-sizing:border-box; flex:none; min-width:29px; min-height:var(--hhr-worklist-control-height);
-        padding:2px 3px; border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-button-radius, 6px);
-        background:var(--hhr-ficha-surface, #fff); color:var(--hhr-ficha-action, #285f59); cursor:pointer;
-      }
-      [data-hhr-worklist-filterbar] #long-button svg { width:16px; height:16px; }
-      [data-hhr-worklist-filterbar] #long-button svg + svg { width:10px; height:10px; }
-      [data-hhr-worklist-filterbar] #long-button:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
-      [data-hhr-worklist-rail] [role="tab"]:focus-visible,
-      [data-hhr-worklist-filterbar] #long-button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; }
-      @media(max-width:740px) {
-        [data-hhr-worklist-layout] > [data-hhr-worklist-rail] { flex-basis:100%; }
-        [data-hhr-worklist-layout] > [data-hhr-worklist-filterbar] { margin-inline-end:0; }
+      html[data-hhr-worklist-page="layout"] header.MuiAppBar-root {
+        background:#12887b linear-gradient(105deg,#0f7b6e,#12887b); color:white; box-shadow:inset 0 -1px 0 rgb(255 255 255 / 14%);
       }
     }
     .hhr-hospitalized-panel { box-sizing:border-box; background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px); padding:10px 12px; }
@@ -333,7 +289,7 @@
     .hhr-novelty-preview a:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; border-radius:2px; }
     /* A tab that was open during an extension update can retain the old injected button. */
     [data-hhr-patient-code-action="1"] { display:none !important; }
-    table[${marked}] > :is(thead,tbody) > tr > :is(th,td) { padding-inline:clamp(7px, 1vw, 12px) !important; }
+    table[${marked}] > :is(thead,tbody) > tr > :is(th,td) { padding-inline:clamp(7px, .68vw, 11px) !important; }
     @media screen {
       table[${marked}] > tbody > tr > :is(.hhr-worklist-documents,td[data-hhr-worklist-chart-cell]) {
         width:1%; padding-inline:4px !important; white-space:nowrap; }
@@ -365,22 +321,11 @@
           color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-tag); font-variant-numeric:tabular-nums; white-space:nowrap;
         }
         table[${marked}] > tbody > tr > td.hhr-worklist-activity { width:1%; }
-        .hhr-location-service { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
+        .hhr-location-service { font-weight:400; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
         .hhr-location-bed { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
         [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink) !important; font-weight:var(--hhr-ficha-weight-strong) !important; }
         :is(button[data-hhr-copy-run], [data-hhr-patient-identifier]) { color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; }
         button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action) !important; }
-      }
-      /* The rail and the filters exist only with the layout of the list. */
-      [data-hhr-worklist-layout] {
-        [data-hhr-worklist-rail] [role="tab"] { color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-body); font-weight:400; }
-        [data-hhr-worklist-rail] [role="tab"][aria-selected="true"] {
-          color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed); border-color:transparent; font-weight:var(--hhr-ficha-weight-strong);
-        }
-        [data-hhr-worklist-filterbar] :is(.MuiInputBase-root, #long-button) {
-          background:var(--hhr-ficha-surface, #fff); border-color:var(--hhr-ficha-button-line); }
-        [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
-        [data-hhr-worklist-filterbar] #long-button { color:var(--hhr-ficha-action); }
       }
     }
   `;
@@ -452,6 +397,41 @@
     return null;
   }
 
+  // Rayen renders a plain sentence instead of a table on some tabs. Skip the table subtrees
+  // entirely and only decorate the element that owns the native message.
+  const markPanelDetails = ({ parent, rail }, entries, add, previous) => {
+    const tab = [...rail.querySelectorAll('[role="tab"]')].find(el =>
+      /^mis pacientes (?:de )?interconsulta$/i.test(el.textContent.trim().replace(/\s+/g, ' ')));
+    let empty = false;
+    for (const panel of parent.querySelectorAll(':scope > [role="tabpanel"]:not([hidden])')) {
+      if (entries.some(({ table }) => panel.contains(table))) continue;
+      const walker = document.createTreeWalker(panel, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node => {
+        if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+        return node.matches('table,script,style,[hidden],button,[role="alert"],.MuiAlert-root,' + overlay)
+          ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      });
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (!/^no hay pacientes asignados[.]?$/i.test(text.data.trim().replace(/\s+/g, ' '))) continue;
+        const el = text.parentElement;
+        if (el.textContent.trim() !== text.data.trim()) continue;
+        add(el, 'data-hhr-worklist-empty');
+        if (!tab?.getAttribute('aria-controls') || tab.getAttribute('aria-controls') === panel.id) empty = true;
+      }
+    }
+    if (!tab) return;
+    const selected = tab.getAttribute('aria-selected') === 'true';
+    const groups = entries.filter(({ kind, table }) => kind === 'referrals' && parent.contains(table)
+      && !table.closest('[role="tabpanel"][hidden]'));
+    // The totals belong to services, not to the currently rendered page of ten rows.
+    const total = groups.length ? groups.reduce((n, entry) => n + Number(entry.result[1]), 0) : selected && empty ? 0 : null;
+    const label = total !== null ? '(' + total + ')' : !selected && previous.get(tab)?.get('data-hhr-referral-count')?.[0];
+    if (!label) return;
+    add(tab, 'data-hhr-referral-count', label);
+    if (!tab.hasAttribute('aria-description') || previous.get(tab)?.has('aria-description')) {
+      add(tab, 'aria-description', 'Total de interconsultas ' + label);
+    }
+  };
+
   const create = options => {
     let onWorklist = false;
     let currentPath;
@@ -510,7 +490,7 @@
     // Marks the sheet asks instead of a :has() of every node: the Paper of the search (and the Box that holds it),
     // the line right before a list, the container of a list and the cell of a patient (discharge or plain).
     let lineMarks = new Map();
-    const markLines = (on = true, markedTables = null) => {
+    const markLines = (on = true, entries = []) => {
       const next = new Map();
       const add = (el, name, value) => {
         let names = next.get(el);
@@ -545,12 +525,27 @@
           if (box.querySelector(':scope > .hhr-hospitalized-panel')) add(box, 'data-hhr-worklist-search-state', 'hosp');
         }
       }
-      for (const table of on ? (markedTables || document.querySelectorAll(`table[${marked}]`)) : []) {
+      if (on && layout) markPanelDetails(layout, entries, add, lineMarks);
+      for (const { table, kind } of entries) {
         const container = table.parentElement;
-        if (container?.matches('.MuiTableContainer-root')) {
-          add(container, 'data-hhr-worklist-container');
-          const before = container.parentElement?.previousElementSibling;
-          if (before?.parentElement?.closest('[role="tabpanel"]')) add(before, 'data-hhr-worklist-before', table.getAttribute(marked));
+        add(container, 'data-hhr-worklist-container');
+        const before = container.parentElement.previousElementSibling;
+        if (before?.parentElement?.closest('[role="tabpanel"]')) {
+          add(before, 'data-hhr-worklist-before', kind);
+          const paper = before.closest('.MuiPaper-root,.MuiCard-root');
+          if (paper && paper.contains(table) && !paper.contains(search)) add(paper, 'data-hhr-worklist-surface');
+        }
+        const header = table.tHead?.rows[0];
+        if (header) for (const cell of header.cells) {
+          const label = cell.textContent.trim();
+          if (/^(edad|estad[ií]a)$/i.test(label)) add(cell, 'data-hhr-worklist-duration');
+          if (/^imprimir$/i.test(label)) add(cell, 'data-hhr-worklist-print-head');
+          if (!/^visitas?$/i.test(label)) continue;
+          add(cell, 'data-hhr-worklist-visit');
+          const index = cell.cellIndex;
+          for (const row of table.tBodies[0].rows) {
+            if (row.cells[index]?.colSpan === 1) add(row.cells[index], 'data-hhr-worklist-visit');
+          }
         }
         if (table.tFoot?.querySelector('.MuiPagination-root')) add(table.tFoot, 'data-hhr-worklist-paginated');
         for (const btn of table.querySelectorAll(':scope > tbody > tr > td button[id="fade-button"][aria-haspopup="true"]')) {
@@ -731,10 +726,11 @@
       // Phase 2 (writes): mutate layout/table/line attributes without interleaving geometry reads.
       markLayout(pathname);
       noveltyTooltip.position();
-      const matchedTables = [];
-      for (const { table, result, kind, isComplete, offset } of entries) {
+      const matched = [];
+      for (const entry of entries) {
+        const { table, result, kind, isComplete, offset } = entry;
         if (result) {
-          matchedTables.push(table);
+          matched.push(entry);
           if (table.getAttribute(marked) !== kind) table.setAttribute(marked, kind);
           if (table.style.getPropertyValue('--hhr-worklist-sticky-top') !== offset) {
             table.style.setProperty('--hhr-worklist-sticky-top', offset);
@@ -747,8 +743,8 @@
         }
         if (table.hasAttribute(complete) !== isComplete) table.toggleAttribute(complete, isComplete);
       }
-      markPage(matchedTables.length > 0);
-      markLines(true, matchedTables);
+      markPage(matched.length > 0);
+      markLines(true, matched);
     };
     const drawerNeedsActiveSync = pathname => {
       const activeKey = activeDrawerKey(pathname);

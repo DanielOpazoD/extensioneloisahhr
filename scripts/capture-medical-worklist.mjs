@@ -11,7 +11,7 @@ import path from 'node:path';
 const [revision, directory] = process.argv.slice(2);
 if (!revision || !directory) throw Error('Uso: node scripts/capture-medical-worklist.mjs <ref|WORKTREE> <directorio>');
 const source = extensionSource(revision);
-const eloisaMap = await source('contratos/eloisa-map.js').catch(() => '');
+const eloisaMap = await source('contratos/eloisa-map.js');
 const [adapter, presentation] = await Promise.all(['listas/hhr-worklist-print-column.js', 'listas/hhr-native-worklist-presentation.js'].map(source));
 
 // Invented patients. The second and the fourth are new, as Eloísa marks them.
@@ -26,11 +26,23 @@ const html = `<!doctype html><html lang="es"><meta charset="utf-8"><style>
   .MuiStack-root{display:flex;flex-direction:column}.fixture-name{display:flex;align-items:center}.MuiTypography-root{margin:0}
   .MuiChip-root{display:inline-flex;align-items:center;height:24px;border-radius:16px;background:#ed6c02;color:#fff;font-size:13px}.MuiChip-label{padding:0 8px}
   .MuiPaper-root{background:#fff}a{color:inherit;text-decoration:none}
-</style><header class="MuiAppBar-root"></header><main><div class="MuiBox-root" style="display:flex;flex-direction:column">
-  <div role="tablist"><button role="tab" aria-selected="true">Pacientes sin médico</button></div>
-  <div class="MuiPaper-root"><input id="search-encounter-list"></div>
-  <div role="tabpanel"><div><h6>Resultados de búsqueda no asignados (${patients.length})</h6></div>
-    <div><div class="MuiTableContainer-root"><table><thead><tr></tr></thead><tbody></tbody></table></div></div></div>
+  header{display:flex;align-items:center;color:white;gap:20px;padding-inline:30px;font-size:19px}
+  [role=tablist]{display:flex;overflow:auto}button,select,input{font:inherit;border:0;background:transparent;color:inherit}
+  .MuiInputBase-root{display:flex;align-items:center;border:1px solid #c4d8d1;padding:0 10px;box-sizing:border-box}
+  section{border-radius:12px;padding:16px}h6{font:400 16px/1.6 Arial;color:#009688;margin:0}
+  .MuiBadge-root{display:inline-flex;position:relative;color:#757575}
+  .MuiBadge-badge{position:absolute;top:0;right:0;transform:translate(50%,-50%);background:#e64a19;color:white;
+    font:500 12px/1 Arial;display:grid;place-items:center;min-width:20px;height:20px;border-radius:20px}
+</style><header class="MuiAppBar-root"><svg width="20" height="20" stroke="currentColor" stroke-width="2"><path d="M1 5h18M1 10h18M1 15h18"/></svg>Lista de trabajo Médico</header>
+<main><div class="MuiBox-root" style="display:flex;flex-direction:column">
+  <div role="tablist"><button role="tab" aria-selected="true">Pacientes sin médico</button>
+    <button role="tab">Mis pacientes de interconsulta</button><button role="tab">Mis pacientes</button>
+    <button role="tab">Pacientes egresados de alta</button></div>
+  <div class="MuiPaper-root"><div class="MuiInputBase-root"><div class="MuiInputAdornment-root">
+    <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
+  </div><input id="search-encounter-list"></div><select class="MuiInputBase-root"><option>Todos</option></select></div>
+  <div role="tabpanel"><section class="MuiPaper-root"><div><h6>Resultados de búsqueda no asignados (${patients.length})</h6></div>
+    <div><div class="MuiTableContainer-root"><table><thead><tr></tr></thead><tbody></tbody></table></div></div></section></div>
 </div></main>`;
 
 // Stand-in for React: the adapter only needs elements it can read and rebuild.
@@ -52,7 +64,7 @@ function draw(patients, route) {
     return el;
   };
   const columns = [['location', 'Ubicación'], ['patient', 'Paciente'], ['age', 'Edad'], ['ges', 'GES'], ['diagnosisAdmission', 'Diagnóstico Ingreso'],
-    ['origin', 'Origen'], ['stay', 'Estadía'], ['assignment', 'Asignación'], ['link', '']].map(([id, label]) => ({id, label}));
+    ['origin', 'Origen'], ['stay', 'Estadía'], ['assignment', 'Asignación'], ['visits', 'Visita'], ['link', '']].map(([id, label]) => ({id, label}));
   const rows = patients.map(([name, isNew], at) => {
     const href = route + '/' + (9001 + at);
     const patient = jsx('div', {className:'MuiStack-root', children:[
@@ -63,15 +75,23 @@ function draw(patients, route) {
       ]})}),
       jsx('span', {title:'0000000' + at + '-0', children:jsx('span', {children:['RUN', ' ', ': 0.000.00' + at + '-0']})}),
     ]});
-    const cells = [['AMQI', jsx('br', {}), 'R' + (at + 1)], patient, '5' + at + ' a', 'No GES', 'Diagnóstico de prueba de la simulación',
+    const cells = [['AMQI', jsx('br', {}), 'Sala de prueba', jsx('br', {}), 'R' + (at + 1)], patient, '5' + at + ' a', 'No GES', 'Diagnóstico de prueba de la simulación',
       'AMQI', ['0' + at + ' días', jsx('br', {}), '26-11-2026'], jsx('select', {'aria-label':'Asignación', children:jsx('option', {children:'Sin asignación'})}),
+      at > 1 ? '' : jsx('span', {className:'MuiBadge-root', children:[
+        jsx('svg', {viewBox:'0 0 24 24', width:24, height:24, fill:'currentColor', children:[
+          jsx('circle', {cx:9, cy:7, r:4}), jsx('circle', {cx:17, cy:8, r:3}),
+          jsx('path', {d:'M1 19v-2c0-6 16-6 16 0v2zM16 13q7 0 7 4v2h-4v-2q0-2-3-4'}),
+        ]}),
+        jsx('span', {className:'MuiBadge-badge', children:at ? 12 : 1}),
+      ]}),
       jsx('a', {LinkComponent:'a', href, children:'>'})];
     return jsx('tr', {children:cells.map((child, index) => jsx('td', {className:index === 1 ? 'fixture-patient' : undefined, children:child}))}, at);
   });
   const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, {columns, listLenght:rows.length, children:rows}, route);
   document.querySelector('thead tr').replaceChildren(...adapted.columns.map(column => render(jsx('th', {children:column.label}))));
   document.querySelector('tbody').replaceChildren(...adapted.children.map(row => render(row)));
-  globalThis.HhrNativeWorklistPresentation.create({}).refresh(route);
+  globalThis.worklist = globalThis.HhrNativeWorklistPresentation.create({});
+  globalThis.worklist.refresh(route);
 }
 
 const read = page => page.evaluate(() => {
@@ -91,6 +111,17 @@ const read = page => page.evaluate(() => {
     overflow:document.documentElement.scrollWidth > innerWidth};
 });
 
+async function mount(page, route) {
+  // The worklist pages load the ficha's tokens too (manifest), and the lists read in them.
+  await page.addStyleTag({content:await source('ficha/hhr-ficha-tokens.css')});
+  await page.addStyleTag({content:await source('listas/hhr-nursing-worklist.css')});
+  if (eloisaMap) await page.addScriptTag({content:eloisaMap});
+  await page.addScriptTag({content:adapter});
+  await page.addScriptTag({content:presentation});
+  await page.evaluate(`(${draw})(${JSON.stringify(patients)}, ${JSON.stringify(route)})`);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
 await mkdir(directory, {recursive:true});
 const browser = await chromium.launch();
 try {
@@ -99,13 +130,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setContent(html);
-    // The worklist pages load the ficha's tokens too (manifest), and the lists read in them.
-    if (revision === 'WORKTREE') await page.addStyleTag({content:await source('ficha/hhr-ficha-tokens.css')});
-    if (eloisaMap) await page.addScriptTag({content:eloisaMap});
-    await page.addScriptTag({content:adapter});
-    await page.addScriptTag({content:presentation});
-    await page.evaluate(`(${draw})(${JSON.stringify(patients)}, '/dashboard/encounter-list')`);
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await mount(page, '/dashboard/encounter-list');
     const shown = await read(page);
     // «Estadía» in one line, its date on hover (owner): «3 días», never «03 días» over a date.
     const stay = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-stay]')].map(cell => [cell.firstChild.textContent, cell.title,
@@ -167,7 +192,7 @@ try {
           const adapted = globalThis.HhrWorklistPrintColumn.adapt(jsx, {columns:cols, listLenght:rows.length, children:rows}, '/dashboard/encounter-list');
           document.querySelector('thead tr').replaceChildren(...adapted.columns.map(c => render(jsx('th', {children:c.label}))));
           document.querySelector('tbody').replaceChildren(...adapted.children.map(r => render(r)));
-          globalThis.HhrNativeWorklistPresentation.create({}).refresh('/dashboard/encounter-list');
+          globalThis.worklist.refresh('/dashboard/encounter-list');
         });
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         const dischargeChips = await page.evaluate(() => [...document.querySelectorAll('tbody [data-hhr-discharge-chip]')].map(chip => {
@@ -179,6 +204,56 @@ try {
           '«Alta médica» en Lista de trabajo Médico comparte el estilo minimalista (DEC-074): ' + JSON.stringify(dischargeChips));
         await page.screenshot({path:path.join(directory, '1280-lista-medica-altas.png')});
       }
+    }
+    if (width === 1440) {
+      await page.setViewportSize({width, height});
+      for (const [index, name] of [[1,'interconsultas'], [2,'asignados'], [3,'egresados']]) {
+        await page.evaluate(index => {
+          document.querySelectorAll('[role="tab"]').forEach((tab, i) => tab.setAttribute('aria-selected', String(i === index)));
+          if (index === 1) {
+            document.querySelector('h6').textContent = 'Mis pacientes de interconsulta en Medicina Interna (1)';
+            document.querySelectorAll('tbody tr:not(:first-child)').forEach(row => row.remove());
+          } else {
+            const message = document.createElement('p');
+            message.textContent = 'No hay pacientes asignados';
+            document.querySelector('[role="tabpanel"]').replaceChildren(message);
+          }
+          globalThis.worklist.refresh('/dashboard/encounter-list');
+        }, index);
+        await page.screenshot({path:path.join(directory, width + '-' + name + '.png')});
+        if (revision !== 'WORKTREE') continue;
+        const tab = page.getByRole('tab', {name:'Mis pacientes de interconsulta', exact:true});
+        assert.equal(await tab.getAttribute('aria-description'), 'Total de interconsultas (1)');
+        assert.match(await tab.evaluate(el => getComputedStyle(el, '::after').content), /\(1\)/);
+        if (index === 1) {
+          assert.equal(await page.locator('h6').evaluate(el => getComputedStyle(el).fontSize), '13px');
+          const visit = await page.locator('.MuiBadge-badge').evaluate(el => {
+            const icon = el.previousElementSibling.getBoundingClientRect(), box = el.getBoundingClientRect();
+            return [getComputedStyle(el).fontSize, box.height, icon.width, box.left >= icon.right];
+          });
+          assert.deepEqual(visit, ['11px', 16, 16, true], 'El contador queda al lado del icono de visita');
+        } else {
+          assert.ok(await page.locator('[data-hhr-worklist-empty]').evaluate(el =>
+            el.offsetHeight >= 48 && getComputedStyle(el, '::before').maskImage !== 'none'));
+        }
+      }
+    }
+    if (width === 1440 && revision === 'WORKTREE') {
+      await page.evaluate(() => globalThis.worklist.dispose());
+      await page.setContent(html);
+      await page.evaluate(() => {
+        document.querySelector('header').lastChild.data = 'Gestión de cuidados';
+        const names = ['Ingresos', 'Pacientes con novedad', 'Pacientes sin novedad', 'Pacientes egresados'];
+        document.querySelectorAll('[role="tab"]').forEach((tab, i) => { tab.textContent = names[i]; });
+        document.querySelector('h6').textContent = 'Resultados de búsqueda ingresos (5)';
+      });
+      await mount(page, '/dashboard/encounter-list-nurse');
+      const nursing = await read(page);
+      assert.equal(nursing.layout, 'care');
+      assert.deepEqual(nursing.chips, shown.chips, '«Nuevo» se presenta igual en ambas listas');
+      assert.deepEqual(nursing.rows, shown.rows, 'Ambas listas conservan la misma altura con los mismos datos');
+      assert.ok(!nursing.overflow && nursing.marked && !nursing.broken.length);
+      await page.screenshot({path:path.join(directory, width + '-cuidados.png')});
     }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
