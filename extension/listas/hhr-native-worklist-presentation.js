@@ -757,16 +757,18 @@
           round?.refresh();
         }
       },
-      dispose() {
-        clear();
-        clearLayout();
-        markPage();
-        markLines(false);
+      dispose({ keepMarks = false } = {}) {
         cudyr?.dispose();
         noveltyTooltip.dispose();
         round?.dispose();
         openDrawers = [];
         drawerTools?.dispose();
+        // A replacement instance takes over the rows and stylesheet on its first paint.
+        if (keepMarks) return;
+        clear();
+        clearLayout();
+        markPage();
+        markLines(false);
         for (const [node, original] of renamedLabels) {
           if (node.isConnected && node.data === carePlanLabel) node.data = original;
         }

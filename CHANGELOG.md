@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.499
+
+- Retira los eventos de navegación, ayudas y observadores de la instancia anterior al actualizar, conservando las marcas de la tabla durante el relevo.
+
 ## 0.48.498
 
 - Añade una prueba de treinta cambios de episodio simulados que mide el coste del Resumen y detecta acumulación de suscripciones.

@@ -368,3 +368,25 @@ it('la ayuda de novedad conserva la descripción nativa y el foco si se aparta e
   expect(tip.isConnected).toBe(false);
   expect(anchor.getAttribute('aria-describedby')).toBe('native');
 });
+
+it('al actualizar retira los eventos de la instancia anterior y conserva la presentación de la tabla', () => {
+  list();
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list-nurse');
+  const anchor = document.querySelector('td');
+  anchor.dataset.hhrNoveltyHelp = 'Evolución';
+  anchor.getClientRects = () => [anchor.getBoundingClientRect()];
+  anchor.getBoundingClientRect = () => ({ top:100, left:50, bottom:120, right:70, width:20 });
+  const show = () => anchor.dispatchEvent(new Event('pointerover', {bubbles:true}));
+  const tips = () => document.querySelectorAll('#hhr-worklist-novelty-tooltip').length;
+  show();
+  expect(tips()).toBe(1);
+  view.dispose({keepMarks:true});
+  show();
+  expect(tips()).toBe(0);
+  expect(document.documentElement.hasAttribute('data-hhr-worklist-page')).toBe(true);
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list-nurse');
+  show();
+  expect(tips()).toBe(1);
+});
