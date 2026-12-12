@@ -32,7 +32,9 @@
         return warmed.promise;
       }
       if (!pending.has(key)) {
-        const request = Promise.resolve().then(() => callRead(encounter, days)).finally(() => pending.delete(key));
+        const request = Promise.resolve().then(() => callRead(encounter, days)).finally(() => {
+          if (pending.get(key) === request) pending.delete(key);
+        });
         pending.set(key, request);
       }
       return pending.get(key);
@@ -56,7 +58,10 @@
       warmed = { key, at: Date.now(), promise };
       void promise.catch(() => {});
     };
-    read.invalidate = () => { warmed = null; };
+    read.invalidate = signedEpisode => {
+      warmed = null;
+      if (signedEpisode) pending.delete(signedEpisode + ':' + DAYS);
+    };
     return read;
   }
 
@@ -402,10 +407,11 @@
       if (event.source !== window || event.origin !== location.origin) return;
       const data = event.data;
       if (data?.type !== SIGNATURE_RESULT || data.operation !== 'sign' || data.accepted !== true) return;
-      shared.invalidate();
+      if (!lastEpisode || String(data.episode) !== String(lastEpisode)) return;
+      shared.invalidate(lastEpisode);
       instruments.reload();
       vitalsRescue.reload();
-      if (lastEpisode && String(data.episode) === String(lastEpisode)) stack.reload?.(lastEpisode);
+      stack.reload?.(lastEpisode);
     };
     window.addEventListener('focus', onVisible);
     window.addEventListener('pageshow', onVisible);
