@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.485
+
+- La ficha conserva la transición si Rayen reemplaza la pestaña pulsada o deja el panel vacío mientras carga. Tras guardar, la misma protección cubre el intervalo sin contenido y cede ante errores.
+- Al actualizar la extensión con una ficha abierta se retiran los controles anteriores de ronda, evoluciones, informes y balance. Se mantiene la protección de los formularios abiertos.
+
 ## 0.48.484
 
 - La ayuda se mantiene junto al icono con ratón y teclado, conserva las descripciones de Rayen y se retira si el dato desaparece. Solo escucha desplazamientos mientras está visible.

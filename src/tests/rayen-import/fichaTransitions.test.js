@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/ficha/hhr-ficha-loading-dom.js';
 import '../../../extension/ficha/hhr-ficha-transitions.js';
 
 const page = `<main><header class="MuiAppBar-root"><div role="tablist">
   <button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>
   <button role="tab" id="encounter-event-tab-care-plan" aria-selected="false">Plan de tratamiento</button>
-</div></header><div class="content"></div></main>`;
+</div></header><div class="content">Resumen</div></main>`;
 // jsdom cannot make a trusted click: the person's click is the one this flag marks.
 const person = new WeakSet();
 const trusted = target => {
@@ -156,10 +157,46 @@ it('el temporizador de Chrome no captura un esqueleto si el módulo sigue cargan
     await vi.advanceTimersByTimeAsync(220);
     expect(finished).toBeFalsy();
     content.firstChild.hidden = true;
+    content.append('Contenido disponible');
     transitions.presented(tab.id);
     await vi.advanceTimersByTimeAsync(0);
     expect(finished).toBe(true);
     expect(document.documentElement.hasAttribute('data-hhr-ficha-switching')).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { delete document.startViewTransition; }
+});
+
+it('conserva un único clic al reemplazar pestañas y no captura el intervalo vacío (DEC-118)', async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const content = document.querySelector('.content');
+  let update;
+  document.startViewTransition = callback => {
+    update = callback;
+    return { finished: new Promise(() => {}) };
+  };
+  try {
+    const transitions = create();
+    transitions.refresh(true);
+    trusted(tab);
+    const next = tab.cloneNode(true);
+    tab.replaceWith(next);
+    const click = vi.fn(() => {
+      next.setAttribute('aria-selected', 'true');
+      content.replaceChildren();
+    });
+    next.addEventListener('click', click);
+    const done = vi.fn();
+    const pending = update().then(done);
+    expect(click).toHaveBeenCalledOnce();
+    transitions.presented(next.id);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(done).not.toHaveBeenCalled();
+    content.textContent = 'Plan disponible';
+    transitions.presented(next.id);
+    await pending;
+    expect(done).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   } finally { delete document.startViewTransition; }
 });

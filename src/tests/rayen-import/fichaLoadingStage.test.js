@@ -721,6 +721,32 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     root.removeAttribute('data-hhr-care-owns-view');
   });
 
+  it.each(['pestaña', 'guardado'])('mantiene la misma cubierta si falta el panel tras un cambio de %s (DEC-118)', kind => {
+    vi.useFakeTimers();
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML = '<header id="menu-app-bar-element"></header>' +
+      '<main><header class="MuiAppBar-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>' +
+      '<button role="tab" id="encounter-event-tab-history" aria-selected="false">Historial</button>' +
+      '</div></header><section id="summary-ok"><p>Listo</p></section></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    expect(stage.start()).toBe(false);
+    if (kind === 'guardado') stage.afterWrite();
+    else document.getElementById('encounter-event-tab-history').click();
+    const panel = document.querySelector('section');
+    panel.remove();
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 1);
+    const cover = document.getElementById('hhr-ficha-loading-stage');
+    expect(cover).toBeTruthy();
+    panel.innerHTML = '<span class="MuiSkeleton-root"></span>';
+    document.querySelector('main').append(panel);
+    stage.sync();
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBe(cover);
+    panel.textContent = 'Módulo disponible';
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+  });
+
   it('cubre el regreso lento a Resumen con silueta de ficha y silencia spinners durante el debounce (DEC-118)', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');

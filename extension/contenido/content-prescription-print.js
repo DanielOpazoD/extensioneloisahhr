@@ -343,7 +343,7 @@
       if (fichaView || !centerBundleContract.getBundle('ficha-view')?.isLoaded(globalThis)) return fichaView;
       fichaView = {
         evolutions: globalThis.HhrFichaInstruments?.createPresentation(readEvolutionNotes),
-        nativePresentation: globalThis.HhrNativeFichaPresentation?.create(),
+        nativePresentation: globalThis.HhrNativeFichaPresentation?.create(uiLifecycle.takeOverview()),
         patientSwitcher: globalThis.HhrFichaPatientSwitcher?.create({
           readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
         }),
@@ -523,6 +523,7 @@
       }
       const encId = helper.resolveEncounterId(window.location.href);
       if (encId && !fichaView) void ensureFichaView();
+      if (fichaView || !encId) uiLifecycle.takeFicha();
       if (fichaView) {
         if (window.location.hash.startsWith('#hhr-ultima-publicacion')) void ensureTabBundle('ficha-history');
         const activeTab = document.querySelector('[role="tab"][aria-selected="true"][id^="encounter-event-tab-"]') ||
@@ -764,11 +765,9 @@
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
           globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrFichaDischarge, globalThis.HhrExamRequestPrint]
           .forEach(mod => mod?.dispose?.(superseded)),
-        ...(superseded ? [] : [
-          () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
-          () => fichaView?.nativePresentation.dispose(),
-          () => careExecution.clear(), () => worklistPresentation?.dispose(),
-        ]),
+        () => fichaView?.patientSwitcher?.clear(), () => fichaView?.historyNavigation?.dispose(),
+        () => fichaView?.nativePresentation.dispose(superseded ? uiLifecycle.onFichaTakeover : null),
+        ...(superseded ? [] : [() => careExecution.clear(), () => worklistPresentation?.dispose()]),
         () => operationsBarRuntime.dispose({ keepMarks: superseded }),
         () => modal?.__hhrDocumentPreview?.dispose(), () => modal?.__hhrPanel?.dispose(),
         () => superseded ? uiLifecycle.removeOwnBars(OPERATIONS_BAR_ID)

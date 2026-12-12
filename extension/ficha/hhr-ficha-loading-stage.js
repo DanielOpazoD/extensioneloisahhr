@@ -14,7 +14,7 @@
   const {
     STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, hasPanelContent,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -349,10 +349,12 @@
       setRootVar('--hhr-loading-bar', 'barSize', topbarReady ? bar + 'px' : fallbackBar);
     };
 
-    const hasTabLoader = (main, isSummary) => Boolean(
-      hasVisibleLoader(main, TAB_LOADER) ||
-      (isSummary && main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]'))
-    );
+    const tabPending = (main, isSummary, saved) => {
+      if (saved) return ['loading', 'gap'].includes(readReload(main, false));
+      if (hasVisibleAlert(main)) return false;
+      return hasVisibleLoader(main, TAB_LOADER) ||
+        (isSummary && main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]')) || !hasPanelContent(main);
+    };
 
     // Same-route replacements are independent of any particular button or server response.
     // Keep the same fixed surface across header replacement, an empty main and the arriving round.
@@ -416,7 +418,7 @@
       syncReload(false, state);
     };
 
-    const syncTabBody = () => {
+    const syncTabBody = (pending = false) => {
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
         finish({ remember: false });
@@ -430,8 +432,7 @@
       const header = findTopBar(doc, map);
       const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
-      const loadingNow = afterSave ? ['loading', 'gap'].includes(readReload(main, false)) : hasTabLoader(main, tabStageKind === 'ficha');
-      if (loadingNow) {
+      if (pending || tabPending(main, tabStageKind === 'ficha', afterSave)) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
@@ -645,7 +646,7 @@
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
       const main = doc.querySelector('main');
-      if (!hasTabLoader(main, isSummary) || (saved && readReload(main, false) !== 'loading')) return false;
+      if (!tabPending(main, isSummary, saved)) return false;
       afterSave = saved;
       routeKind = 'tab';
       tabStageKind = isSummary ? 'ficha' : 'tab';
@@ -656,7 +657,7 @@
       capTimer = win.setTimeout(() => {
         if (!disposed && active) finish({ remember: false, fade: true });
       }, MAX_TAB_MS);
-      syncTabBody();
+      syncTabBody(true);
       return active;
     };
 
