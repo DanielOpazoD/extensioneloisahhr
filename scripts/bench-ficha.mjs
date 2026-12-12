@@ -4,6 +4,9 @@ import { chromium } from 'playwright';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 
+// node scripts/bench-ficha.mjs WORKTREE 300
+const changes = Number(process.argv[3] ?? 30);
+assert.ok(Number.isInteger(changes) && changes >= 10 && changes <= 1000, 'Usa entre 10 y 1000 cambios');
 const assets = await fichaAssets(process.argv[2] || 'WORKTREE');
 const browser = await chromium.launch();
 try {
@@ -38,13 +41,16 @@ try {
   for (let i = 1; i <= 5; i++) await cycle(i);
   const before = await sample();
   await page.evaluate(() => window.HhrDomObserverHub.resetPerf());
-  for (let i = 6; i <= 35; i++) durations.push(await cycle(i));
+  for (let i = 6; i <= changes + 5; i++) durations.push(await cycle(i));
   const after = await sample();
   const observers = await page.evaluate(() => window.HhrDomObserverHub.perf());
+  const mean = values => +(values.reduce((a,b) => a+b,0) / values.length).toFixed(2);
+  const blocks = { first10:mean(durations.slice(0,10)), last10:mean(durations.slice(-10)) };
   durations.sort((a,b) => a - b);
   const ms = p => +durations[Math.ceil(p * durations.length) - 1].toFixed(2);
-  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs:{p50:ms(.5), p95:ms(.95)}, before, after, observers}, null, 2));
+  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs:{blocks, p50:ms(.5), p95:ms(.95)}, before, after, observers}, null, 2));
   assert.deepEqual(errors, []);
+  assert.ok(after.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
   assert.deepEqual(after.hub, before.hub, 'Suscripciones acumuladas tras cambiar de episodio');
 } finally {
   await browser.close();

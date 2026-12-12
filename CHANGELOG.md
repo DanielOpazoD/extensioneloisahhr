@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.517
+
+- Permite repetir hasta mil cambios de ficha con datos ficticios, compara la primera y la última tanda y verifica que los eventos y observadores no crezcan.
+
 ## 0.48.516
 
 - Mantiene la presentación de carga cuando solo llegó el aviso de guardado y el panel sigue ocupado. Los errores visibles de la página conservan prioridad.
