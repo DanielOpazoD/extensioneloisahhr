@@ -63,9 +63,7 @@
       fetchDailyBirths: () => chrome.runtime.sendMessage({ type: runtimeMessages.DAILY_BIRTHS }),
     });
     let worklistPresentation = createWorklistPresentation();
-    let worklistBundlePromise = null;
     let fichaView = null;
-    let fichaViewPromise = null;
 
     const BUTTON_ID = 'hhr-prescription-print-button';
     const INDICATIONS_BUTTON_ID = 'hhr-indications-print-button';
@@ -333,7 +331,6 @@
     });
     const TAB_TEXT_BUNDLES = Object.freeze({ historial: 'ficha-history', 'plan de tratamiento': 'ficha-care-plan', alta: 'ficha-discharge' });
     const tabBundleFor = tab => tab && (TAB_BUNDLES[tab.id] || TAB_TEXT_BUNDLES[normalizedText(tab.textContent)] || null);
-    const tabBundlePromises = Object.create(null);
     const ensureHistoryNavigation = () => {
       if (!fichaView || fichaView.historyNavigation || !globalThis.HhrHistoryDateNavigation) return fichaView?.historyNavigation || null;
       return (fichaView.historyNavigation = globalThis.HhrHistoryDateNavigation?.create({
@@ -358,34 +355,18 @@
       if (currentEnc && fichaTheme !== 'off') fichaView.evolutions?.warm?.(currentEnc);
       return fichaView;
     };
-    const loadDeferredRoute = (bundle, getPromise, setPromise, onReady) => {
-      let promise = getPromise();
-      if (!promise) {
-        const payload = { type: runtimeMessages.LOAD_CENTER_BUNDLE, bundle };
-        if (bundle === 'ficha-view' &&
-            globalThis.HhrSharedUtils && globalThis.HhrClinicalFormatters && globalThis.HhrDomObserverHub) {
-          payload.skipPrereqs = true;
-        }
-        promise = sendMessage(payload)
-          .then(result => {
-            const ready = result?.ok ? onReady() : null;
-            if (ready && active && uiLifecycle.owns()) scheduleEnsureButton();
-            return ready;
-          })
-          .catch(() => null)
-          .finally(() => setPromise(null));
-        setPromise(promise);
-      }
-      return promise;
-    };
+    const loadDeferredRoute = globalThis.HhrPrescriptionContentRuntime.createRouteLoader({
+      sendMessage, type:runtimeMessages.LOAD_CENTER_BUNDLE,
+      owns:() => active && uiLifecycle.owns(), refresh:() => scheduleEnsureButton(),
+    });
     const ensureFichaView = () => (fichaView || initFichaView()
       ? Promise.resolve(fichaView)
-      : loadDeferredRoute('ficha-view', () => fichaViewPromise, p => { fichaViewPromise = p; }, initFichaView));
+      : loadDeferredRoute('ficha-view', initFichaView));
     const ensureTabBundle = name => {
       const bundle = centerBundleContract.getBundle(name);
       if (!bundle || !fichaView || (name !== 'ficha-history' && fichaTheme === 'off')) return Promise.resolve(false);
       if (bundle.isLoaded(globalThis)) { if (name === 'ficha-history') ensureHistoryNavigation(); return Promise.resolve(true); }
-      return loadDeferredRoute(name, () => tabBundlePromises[name], p => { tabBundlePromises[name] = p; }, () => {
+      return loadDeferredRoute(name, () => {
         if (name === 'ficha-history') ensureHistoryNavigation();
         return bundle.isLoaded(globalThis);
       });
@@ -394,7 +375,7 @@
       if (fichaTheme === 'off') return Promise.resolve(null);
       if (worklistPresentation) return Promise.resolve(worklistPresentation);
       if (globalThis.HhrNativeWorklistPresentation) return Promise.resolve(worklistPresentation = createWorklistPresentation());
-      return loadDeferredRoute('worklist', () => worklistBundlePromise, p => { worklistBundlePromise = p; },
+      return loadDeferredRoute('worklist',
         () => (fichaTheme !== 'off' && globalThis.HhrNativeWorklistPresentation
           ? (worklistPresentation ||= createWorklistPresentation()) : null));
     };
@@ -450,6 +431,7 @@
             if (!result?.ok || !centerBundleContract.isLoaded(globalThis)) {
               throw new Error(result?.error || 'No se pudo cargar Centro HHR. Recarga la pestaña.');
             }
+            if (!active || !uiLifecycle.owns()) return null;
             return initCenterBundle();
           })
           .catch(error => {

@@ -185,3 +185,23 @@ describe('resiliencia de red, errores visibles y navegación SPA en App Router (
     expect(push).toHaveBeenCalledWith('/dashboard/encounter-list/141122');
   });
 });
+
+it('comparte la carga de una vista y descarta respuestas tras el relevo sin bloquear reintentos', async () => {
+  const api = globalThis.HhrPrescriptionContentRuntime;
+  const sendMessage = vi.fn().mockResolvedValue({ok:true});
+  const refresh = vi.fn(), mount = vi.fn(() => true);
+  let owner = true;
+  const load = api.createRouteLoader({sendMessage, type:'load', owns:() => owner, refresh});
+  const first = load('worklist', mount);
+  expect(load('worklist', mount)).toBe(first);
+  expect(sendMessage).toHaveBeenCalledTimes(1);
+  owner = false;
+  expect(await first).toBeNull();
+  expect(mount).not.toHaveBeenCalled();
+  owner = true;
+  sendMessage.mockResolvedValueOnce({ok:false});
+  expect(await load('worklist', mount)).toBeNull();
+  expect(await load('worklist', mount)).toBe(true);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(mount).toHaveBeenCalledTimes(1);
+});
