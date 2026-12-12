@@ -196,7 +196,7 @@
     main .MuiSpeedDial-root {
     opacity:0; visibility:hidden; pointer-events:none;
   }
-  html[data-hhr-ficha-loading] #hhr-clinical-operations-bar:not([data-hhr-ops-slot="appbar"]) {
+  html[data-hhr-ficha-loading]:not([data-hhr-loading-topbar]) #hhr-clinical-operations-bar:not([data-hhr-ops-slot="appbar"]) {
     visibility:hidden; pointer-events:none;
   }
   html[data-hhr-ficha-theme="compact"][data-hhr-ficha-loading="full"]:not([data-hhr-loading-topbar])
@@ -295,6 +295,12 @@
   #hhr-ficha-loading-stage[data-hhr-loading-fading][data-hhr-stage-mode="worklist-body"] {
     inset:var(--hhr-loading-bar, 64px) 0 0 0; z-index:var(--hhr-layer-veil, 950);
     padding-block-start:16px;
+  }
+  /* Keep a signature dialog, menus and errors above a background rebuild, including during its fade. */
+  html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar])
+    #hhr-ficha-loading-stage[data-hhr-reload],
+  #hhr-ficha-loading-stage[data-hhr-reload][data-hhr-loading-fading]:not([data-hhr-loading-topbar]) {
+    z-index:calc(var(--hhr-layer-menu, 1160) + 1);
   }
   /* Subtle translucent silhouette inside the green topbar before real header reveals (DEC-095). */
   #hhr-ficha-loading-stage .hhr-loading-topbar-hint { display:none; }

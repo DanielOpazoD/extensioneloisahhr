@@ -212,6 +212,7 @@ try {
     await page.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
     await page.evaluate(() => document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact'));
     await page.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
+    await page.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-dom.js')});
     await page.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
     await settle(page);
 
@@ -328,6 +329,62 @@ try {
     assert.ok(stepDone.mode === null && !stepDone.stageVisible,
       'Tras la disolución de 160 ms, el estado único de carga desaparece por completo (DEC-061, DEC-070): ' + JSON.stringify(stepDone));
 
+    // A save can replace the page twice without navigating. The first replacement precedes the
+    // reply and the other comes after it. Sample the very first frame, including a scrolled gap.
+    await page.addScriptTag({content:await assets.source('ficha/hhr-dom-observer-hub.js')});
+    await page.evaluate(() => {
+      const stage = window.HhrFichaLoadingStage.live;
+      window.stopReloadTest = window.HhrDomObserverHub.watchTree(stage.onMutations);
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.style.cssText = 'position:fixed;inset:0;background:rgb(17 38 34 / 32%);z-index:1300';
+      document.body.append(dialog);
+      document.querySelector('main').style.minHeight = '2500px';
+      window.scrollTo(0, 660);
+    });
+    const firstFrame = action => page.evaluate(async step => {
+      const main = document.querySelector('main');
+      const slot = main.querySelector('[data-hhr-round]');
+      const header = document.getElementById('menu-app-bar-element');
+      if (step === 'reload') {
+        header.innerHTML = '<span class="MuiSkeleton-root">Cargando</span>';
+        slot.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>';
+      } else if (step === 'gap') {
+        header.replaceChildren();
+        slot.replaceChildren();
+        document.querySelector('[role="dialog"]')?.remove();
+      } else if (step === 'round') {
+        slot.setAttribute('data-hhr-round-arriving', '');
+        slot.innerHTML = '<table><tbody><tr><td>Datos ficticios</td></tr></tbody></table>';
+      } else if (step === 'ready') {
+        slot.removeAttribute('data-hhr-round-arriving');
+      } else if (step === 'error') {
+        main.insertAdjacentHTML('beforeend', '<div role="alert">No se pudo cargar</div>');
+      }
+      await new Promise(requestAnimationFrame);
+      const layer = document.querySelector('#hhr-ficha-loading-stage');
+      const rect = layer?.getBoundingClientRect();
+      return {
+        covered: !!layer && getComputedStyle(layer).opacity === '1' && rect.y <= 104 && rect.bottom >= innerHeight,
+        dialog: document.elementFromPoint(50, 50)?.getAttribute('role') === 'dialog',
+        scrolled: scrollY > 500,
+      };
+    }, action);
+    assert.deepEqual(await firstFrame('reload'), {covered:true, dialog:true, scrolled:true},
+      'El diálogo se mantiene delante desde el primer cuadro de la recarga sin esperar la firma (DEC-118)');
+    assert.ok((await firstFrame('gap')).covered);
+    await page.waitForTimeout(210);
+    assert.ok((await firstFrame('round')).covered, 'La silueta cubre el intervalo vacío y la ronda que vuelve a montarse (DEC-061)');
+    await firstFrame('ready');
+    await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
+    await page.evaluate(() => window.HhrFichaLoadingStage.live.afterWrite());
+    await page.waitForTimeout(220);
+    assert.ok((await firstFrame('reload')).covered, 'La segunda recarga puede llegar después de la confirmación (DEC-118)');
+    await firstFrame('error');
+    await settle(page);
+    assert.ok(!(await readStage()).stageVisible, 'Los errores de carga siguen visibles (DEC-118)');
+    await page.evaluate(() => window.stopReloadTest());
+
     // Paso 5: equivalencia compartida en listas de trabajo (médica y Gestión de cuidados, DEC-070).
     for (const [kind, routePath] of [['medica', '/dashboard/encounter-list'], ['enfermeria', '/dashboard/encounter-list-nurse']]) {
       const wl = await browser.newPage({viewport:{width:1280, height:800}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
@@ -344,6 +401,7 @@ try {
       await wl.addStyleTag({content:await assets.source('listas/hhr-worklist-boot.css').catch(() => assets.source('listas/hhr-nursing-worklist.css'))});
       await wl.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
       await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-themes.js')});
+      await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-dom.js')});
       await wl.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
       await wl.addScriptTag({content:await assets.source('listas/hhr-worklist-print-column.js')});
       await settle(wl);
@@ -450,6 +508,7 @@ try {
       await f5.addStyleTag({content:await assets.source('ficha/hhr-ficha-loading.css')});
       await f5.evaluate(() => document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact'));
       await f5.addScriptTag({content:await assets.source('contratos/eloisa-map.js')});
+      await f5.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-dom.js')});
       await f5.addScriptTag({content:await assets.source('ficha/hhr-ficha-loading-stage.js')});
       await settle(f5);
       // Eloísa monta #menu-app-bar-element crudo SIN pestañas ni tarjetas todavía (brecha F5 de ~400 ms).

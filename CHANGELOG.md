@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.462
+
+- **Recargas en Compacto.** La ficha médica, Gestión de cuidados y las listas detectan la sustitución de la pantalla aunque el guardado todavía no se haya confirmado o la carga empiece más tarde. La silueta de carga permanece detrás del diálogo mientras se reconstruyen la cabecera y el contenido. Las alertas y las actualizaciones parciales mantienen prioridad.
+
 ## 0.48.461
 
 - **Ficha · Informes del día.** El menú de resumen diario e impresión de indicaciones se abre junto al botón de tres puntos y permanece dentro de la ventana al cambiar su tamaño.

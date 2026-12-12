@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-ficha-loading-dom.js';
 import '../../../extension/ficha/hhr-ficha-loading-stage.js';
 
 const themesSource = readFileSync(path.resolve('extension/ficha/hhr-ficha-themes.js'), 'utf8');
@@ -656,6 +657,49 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     vi.advanceTimersByTime(delay);
     expect(root.hasAttribute('data-hhr-tab-pending')).toBe(false);
     expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
+  it.each([
+    ['/dashboard/encounter-list/42', 'ficha'],
+    ['/dashboard/encounter-list-nurse/42', 'tab'],
+    ['/dashboard/encounter-list', 'worklist'],
+    ['/dashboard/encounter-list-nurse', 'worklist'],
+    ['/dashboard/care-plan-execute', 'tab'],
+  ])('recarga en la misma ruta %s sin tapar actualizaciones parciales ni diálogos (DEC-070, DEC-118)', (path, kind) => {
+    vi.useFakeTimers();
+    setPath(path);
+    const root = document.documentElement;
+    root.dataset.hhrFichaTheme = 'compact';
+    const care = path.endsWith('execute');
+    if (care) root.setAttribute('data-hhr-care-owns-view', '');
+    const summary = '<button role="tab" id="encounter-event-tab-summary" aria-selected="' + (kind === 'ficha') + '">Resumen</button>';
+    document.body.innerHTML = '<main><header class="MuiAppBar-root">' + summary + '</header><section></section></main>';
+    const section = document.querySelector('section');
+    stage = globalThis.HhrFichaLoadingStage.create({ themes:{ cached:() => 'compact' } });
+    const notify = () => stage.onMutations([{type:'childList', addedNodes:[section]}]);
+    const load = '<table><tbody><tr><td><span class="MuiSkeleton-root"></span></td></tr></tbody></table>';
+    section.innerHTML = '<button><i class="MuiCircularProgress-root"></i></button><div role="dialog">' + load + '</div>';
+    notify();
+    expect(stage.isActive()).toBe(false);
+    section.innerHTML = '<table><tbody><tr><td>Disponible</td></tr></tbody></table>' + load;
+    notify();
+    expect(stage.isActive()).toBe(false);
+    section.innerHTML = load;
+    notify();
+    const layer = document.getElementById('hhr-ficha-loading-stage');
+    expect(layer?.dataset.hhrStageKind).toBe(kind);
+    stage.afterWrite();
+    notify();
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBe(layer);
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.MAX_TAB_MS + 200);
+    expect(stage.isActive()).toBe(false);
+    expect(layer.isConnected).toBe(false);
+    notify();
+    expect(stage.isActive()).toBe(true);
+    setPath('/auth/login');
+    window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+    root.removeAttribute('data-hhr-care-owns-view');
   });
 
   it('cubre el regreso lento a Resumen con silueta de ficha y silencia spinners durante el debounce (DEC-118)', () => {
