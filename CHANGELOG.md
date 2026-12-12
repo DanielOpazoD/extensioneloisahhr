@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.487
+
+- La transición espera cuando Rayen marca el panel como ocupado, incluso si queda texto de la vista anterior. Los indicadores de botones, menús y ventanas independientes no retrasan la ficha y los errores visibles tienen prioridad.
+
 ## 0.48.486
 
 - En Evolución clínica, los botones de ampliar y más opciones quedan juntos en la esquina superior derecha. La fecha se ve más pequeña. La hora, el autor y el texto de la nota conservan su tamaño.

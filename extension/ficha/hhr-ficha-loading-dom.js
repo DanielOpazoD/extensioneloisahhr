@@ -100,6 +100,11 @@
   const BUSY = ':is(main,[role="tabpanel"],[data-hhr-round="frame"])[aria-busy="true"]';
   const SIGNAL = TAB_LOADER + ', ' + ARRIVING + ', ' + BUSY;
   const EXCLUDE = DIALOG_OR_HIDDEN + ',button,[role="button"],[role="menu"],[role="listbox"],.MuiPopover-root,.MuiSnackbar-root';
+  const panelBusy = main => main.matches(BUSY) || hasVisible(main, BUSY, EXCLUDE);
+  const tabPending = main => !main || (!hasVisibleAlert(main) && (
+    panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) ||
+    hasVisible(main, TAB_LOADER, EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main)
+  ));
   const PANEL = 'main,[data-hhr-round="frame"],[role="tabpanel"]';
   function mayReload(records) {
     for (const record of records) {
@@ -129,7 +134,7 @@
   function readReload(main, worklist) {
     if (!main) return 'gap';
     if (hasVisibleAlert(main)) return 'alert';
-    const busy = main.matches(BUSY) || hasVisible(main, BUSY, EXCLUDE);
+    const busy = panelBusy(main);
     if (worklist) {
       if (hasRealWorklistRow(main) || hasCompactWorklistLoader(main)) return 'ready';
       if (busy || hasVisibleLoader(main, WORKLIST_SKELETON + ', .MuiLinearProgress-root')) return 'loading';
@@ -159,6 +164,6 @@
   globalThis.HhrFichaLoadingDom = Object.freeze({
     STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, hasPanelContent,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   });
 })();
