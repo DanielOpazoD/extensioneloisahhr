@@ -396,7 +396,9 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
 @media screen {
   [data-hhr-worklist-rail][role="tablist"] { overflow-x:auto; scrollbar-width:thin; }
   [data-hhr-worklist-rail] .MuiTabs-indicator { display:none; }
-  [data-hhr-worklist-rail], [data-hhr-worklist-rail] .MuiTabs-root { min-height:var(--hhr-worklist-control-height); }
+  /* In care the rail is the MUI tabs root. In the medical list it wraps that root. */
+  [data-hhr-worklist-layout] > [data-hhr-worklist-rail],
+  [data-hhr-worklist-rail] .MuiTabs-root { min-height:var(--hhr-worklist-control-height); }
   [data-hhr-worklist-rail] [role="tab"] {
     min-height:var(--hhr-worklist-control-height); min-width:0; margin-inline-end:2px;
     box-sizing:border-box; padding:3px 8px; border:1px solid transparent; border-radius:var(--hhr-ficha-button-radius, 6px);
