@@ -81,18 +81,57 @@
       }
       return false;
     }
-    // In the narrow row beside care orders, only the counts contribute to the layout until opened.
+    // In the narrow row beside care orders, only the counts contribute to layout, even with the detail open.
     // Keep the original sections in place, including their switches for suspended orders.
     const overview = previousOverview || document.createElement('button');
     overview.type = 'button';
     overview.className = 'hhr-round-overview';
+    let dismiss;
+    function closeOverview() {
+      dismiss?.abort();
+      dismiss = null;
+      overview.setAttribute('aria-expanded', 'false');
+      if (frame?.hasAttribute('data-hhr-round-overview')) frame.setAttribute('data-hhr-round-overview', 'closed');
+      overview.title = 'Ver detalle de secciones';
+    }
     function toggleOverview(event) {
       if (previousOverview) event.stopImmediatePropagation();
-      overview.setAttribute('aria-expanded', String(overview.getAttribute('aria-expanded') !== 'true'));
+      if (dismiss) { closeOverview(); return; }
+      dismiss = new AbortController();
+      const options = { capture:true, signal:dismiss.signal };
+      const outside = e => {
+        if (!overview.contains(e.target) && !placed.some(tile => tile.contains(e.target))) closeOverview();
+      };
+      document.addEventListener('pointerdown', outside, options);
+      document.addEventListener('focusin', outside, options);
+      document.addEventListener('keydown', e => {
+        // Absolute grid items no longer follow the trigger in Chrome's reading flow.
+        if (e.key === 'Tab') {
+          const controls = placed.flatMap(tile => [...tile.querySelectorAll('button,input,a[href],[tabindex]')])
+            .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+          const at = controls.indexOf(e.target);
+          if (at < 0 && (e.target !== overview || e.shiftKey || !controls.length)) return;
+          const next = controls[at + (e.shiftKey ? -1 : 1)];
+          if (next || e.shiftKey) e.preventDefault();
+          else closeOverview();
+          (next || overview).focus({preventScroll:true});
+          return;
+        }
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeOverview();
+        overview.focus({preventScroll:true});
+      }, options);
+      overview.setAttribute('aria-expanded', 'true');
       pack();
     }
     function clearOverview() {
+      if (dismiss) closeOverview();
       frame?.removeAttribute('data-hhr-round-overview');
+      frame?.style.removeProperty('--hhr-detail-top');
+      frame?.style.removeProperty('--hhr-detail-height');
+      frame?.style.removeProperty('--hhr-detail-width');
       overview.removeEventListener('click', toggleOverview, true);
       overview.remove();
     }
@@ -240,7 +279,8 @@
       const inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
       const frameBox = frame.getBoundingClientRect();
       const signsRect = hasSigns ? signs.getBoundingClientRect() : null;
-      const beforeHeight = compact ? overview.offsetHeight + 2 : parseFloat(getComputedStyle(frame, '::before').height) || 20;
+      const trigger = compact && !folded ? overview.getBoundingClientRect() : null;
+      const beforeHeight = compact ? 10 : parseFloat(getComputedStyle(frame, '::before').height) || 20;
       const tileBoxes = folded ? [] : ordered.map((tile, at) => {
         const box = tile.getBoundingClientRect();
         let labelOffset = 0;
@@ -258,7 +298,8 @@
       const start = hasSigns
         ? signsRect.right + colGap
         : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
-      const end = frameBox.right - inset;
+      const width = Math.min(560, frameBox.right - start);
+      const end = (trigger ? start + width : frameBox.right) - inset;
       const step = 16;
       let top = beforeHeight, x = 0, line = 0, indent = inset;
       for (let at = 0; at < tileBoxes.length; at += 1) {
@@ -266,7 +307,7 @@
         const { box, labelOffset } = tileBoxes[at];
         let wrap = false;
         if (tileRoles[at] === 'lead') {
-          if (line) top += line + 2;
+          if (line) top += line + (trigger ? 6 : 2);
           x = inset; line = 0;
           indent = inset + labelOffset;
         } else if (start + x + step + box.width > end && x > indent) {
@@ -276,6 +317,15 @@
         set(tile, '--hhr-round-tile', top + 'px');
         set(tile, '--hhr-round-tile-x', x + 'px');
         x += box.width; line = Math.max(line, box.height);
+      }
+      if (trigger) {
+        // Both the background and the native controls are anchored to the centre of the same grid cell.
+        const height = top + line + beforeHeight;
+        const above = innerHeight - trigger.bottom < height + 8 && trigger.top > innerHeight - trigger.bottom;
+        const offset = trigger.height / 2 + 5;
+        set(frame, '--hhr-detail-top', (above ? -offset - height : offset) + 'px');
+        set(frame, '--hhr-detail-height', height + 'px');
+        set(frame, '--hhr-detail-width', width + 'px');
       }
       set(frame, '--hhr-round-under', hasSigns ? signsRect.height + gap + 'px' : '0px');
       if (needChanged && lead) {

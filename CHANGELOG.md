@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.497
+
+- Sin registros y Sin permiso se abren en un panel junto al contador. Reposo, Régimen y las secciones siguientes mantienen su posición.
+
 ## 0.48.496
 
 - En Laboratorio e Imagenología el buscador reutiliza las opciones del censo mientras el panel está abierto. La cama y el documento se leen sin recortes, la navegación por teclado incluye solo coincidencias y Favoritos avisa qué enlaces abren otra pestaña.
