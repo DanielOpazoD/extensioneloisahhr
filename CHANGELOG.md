@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.492
+
+- Las opciones con etiquetas anidadas y los submenús comparten la tipografía compacta desde su apertura. Los menús largos contienen el desplazamiento y los formularios reservan espacio para enfocar los campos sobre el pie fijo.
+
 ## 0.48.491
 
 - Al consultar el censo, las flechas de la ficha muestran la posición del episodio en la ronda. El buscador indica por separado el lugar en los resultados filtrados y evita mostrar una posición cuando el episodio no figura en ellos.
