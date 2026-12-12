@@ -24,6 +24,30 @@
   // at once, where it stays.
   const ARRIVING = 'data-hhr-round-arriving', STILL = 200, ARRIVAL_MOST = 2500;
   const LOADING = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
+  // Pure geometry. The native sections stay in DOM order, even when the panel opens upwards.
+  function planTiles(items, available, inset, padding, trigger, viewport) {
+    const width = trigger ? Math.min(560, available) : available;
+    const step = 16;
+    let top = padding, x = 0, line = 0, indent = inset;
+    const placements = items.map(item => {
+      let wrap = false;
+      if (item.lead) {
+        if (line) top += line + (trigger ? 6 : 2);
+        x = inset; line = 0; indent = inset + item.labelOffset;
+      } else if (x + step + item.width > width - inset && x > indent) {
+        top += line + 2; x = indent; line = 0; wrap = true;
+      } else x += step;
+      const result = { top, x, wrap };
+      x += item.width; line = Math.max(line, item.height);
+      return result;
+    });
+    if (!trigger) return { placements, panel:null };
+    const height = top + line + padding;
+    const below = viewport - trigger.bottom;
+    const above = below < height + 8 && trigger.top > below;
+    const gap = trigger.height / 2 + 5;
+    return { placements, panel:{ width, height, offset:above ? -gap - height : gap } };
+  }
   function create(previousOverview) {
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
     let arrival = null;
@@ -288,7 +312,7 @@
           const label = tile.querySelector(':is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])');
           if (label) labelOffset = label.getBoundingClientRect().right - box.left + 10;
         }
-        return { box, labelOffset };
+        return { width:box.width, height:box.height, lead:tileRoles[at] === 'lead', labelOffset };
       });
       let finalLeadHeight = !needChanged && fill
         ? (floorChanged ? lead.getBoundingClientRect().height : leadHeight)
@@ -298,34 +322,19 @@
       const start = hasSigns
         ? signsRect.right + colGap
         : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
-      const width = Math.min(560, frameBox.right - start);
-      const end = (trigger ? start + width : frameBox.right) - inset;
-      const step = 16;
-      let top = beforeHeight, x = 0, line = 0, indent = inset;
-      for (let at = 0; at < tileBoxes.length; at += 1) {
-        const tile = ordered[at];
-        const { box, labelOffset } = tileBoxes[at];
-        let wrap = false;
-        if (tileRoles[at] === 'lead') {
-          if (line) top += line + (trigger ? 6 : 2);
-          x = inset; line = 0;
-          indent = inset + labelOffset;
-        } else if (start + x + step + box.width > end && x > indent) {
-          top += line + 2; x = indent; line = 0; wrap = true;
-        } else x += step;
-        attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
-        set(tile, '--hhr-round-tile', top + 'px');
-        set(tile, '--hhr-round-tile-x', x + 'px');
-        x += box.width; line = Math.max(line, box.height);
-      }
-      if (trigger) {
-        // Both the background and the native controls are anchored to the centre of the same grid cell.
-        const height = top + line + beforeHeight;
-        const above = innerHeight - trigger.bottom < height + 8 && trigger.top > innerHeight - trigger.bottom;
-        const offset = trigger.height / 2 + 5;
-        set(frame, '--hhr-detail-top', (above ? -offset - height : offset) + 'px');
-        set(frame, '--hhr-detail-height', height + 'px');
-        set(frame, '--hhr-detail-width', width + 'px');
+      if (tileBoxes.length) {
+        const { placements, panel } = planTiles(tileBoxes, frameBox.right - start, inset, beforeHeight, trigger, innerHeight);
+        placements.forEach(({ top, x, wrap }, at) => {
+          const tile = ordered[at];
+          attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
+          set(tile, '--hhr-round-tile', top + 'px');
+          set(tile, '--hhr-round-tile-x', x + 'px');
+        });
+        if (panel) {
+          set(frame, '--hhr-detail-top', panel.offset + 'px');
+          set(frame, '--hhr-detail-height', panel.height + 'px');
+          set(frame, '--hhr-detail-width', panel.width + 'px');
+        }
       }
       set(frame, '--hhr-round-under', hasSigns ? signsRect.height + gap + 'px' : '0px');
       if (needChanged && lead) {
@@ -670,5 +679,5 @@
     // For a caller that changes the position of the tabs or which leading rows take a line.
     return {refresh, stopWatching, clear:() => refresh(null), repack:pack, placeTableHeads, revealTableControl};
   }
-  globalThis.HhrFichaRoundLayout = Object.freeze({create});
+  globalThis.HhrFichaRoundLayout = Object.freeze({create, planTiles});
 })();
