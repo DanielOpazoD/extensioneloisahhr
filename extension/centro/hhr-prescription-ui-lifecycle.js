@@ -7,10 +7,42 @@
     let version = '';
     try { version = chromeApi.runtime.getManifest().version; } catch (_error) {}
     const modal = () => root.document?.getElementById(MODAL_ID);
+    // The new world claims the bar before its deferred ficha bundle arrives. Release the old
+    // layout in the same task as the first replacement render. No patient data crosses worlds.
+    const HANDOFF = 'hhr:ficha-takeover';
+    const onFichaTakeover = release => {
+      const finish = () => {
+        root.clearTimeout(timer);
+        root.document.removeEventListener(HANDOFF, finish);
+        release();
+      };
+      const timer = root.setTimeout(finish, 3000);
+      root.document.addEventListener(HANDOFF, finish);
+    };
+    // A pre-handoff resize observer can reinsert the very same button after its removal.
+    let previousOverview = root.document.querySelector('[data-hhr-round="frame"] > button.hhr-round-overview');
+    const takeOverview = () => {
+      const button = previousOverview;
+      previousOverview = null;
+      return button;
+    };
+    let tookFicha = false;
+    const takeFicha = () => {
+      if (tookFicha) return;
+      tookFicha = true;
+      root.document.dispatchEvent(new Event(HANDOFF));
+      // Invalidated worlds can also leave several orphan controls with identical IDs.
+      root.document.querySelectorAll([
+        'button#hhr-daily-reports', 'div#hhr-daily-reports-menu', 'button#hhr-summary-new-evolution',
+        'span[data-hhr-round-nav]', 'button[data-hhr-round-pending]', 'button.hhr-round-overview',
+        'button.hhr-evo-entry', 'button.hhr-evo-print', 'button[data-hhr-balance-filter]',
+      ].join(',')).forEach(control => control.remove());
+    };
     const removeOrphans = () => {
-      ['hhr-prescription-print-button', 'hhr-indications-print-button',
-        'hhr-clinical-operations-bar', 'hhr-clinical-page-notices', 'hhr-history-date-navigation']
-        .forEach(name => root.document?.getElementById(name)?.remove());
+      root.document.querySelectorAll([
+        '#hhr-prescription-print-button', '#hhr-indications-print-button',
+        '#hhr-clinical-operations-bar', '#hhr-clinical-page-notices', '#hhr-history-date-navigation',
+      ].join(',')).forEach(control => control.remove());
       delete root.document.documentElement.dataset.hhrCenterDocked;
       root.document.documentElement.style.removeProperty('--hhr-center-reserved');
       root.__hhrPrescriptionPrintInjected = false;
@@ -98,7 +130,7 @@
       return () => { done = true; stop(); };
     };
     return Object.freeze({
-      version, canReuse, preparePrevious, waitForModalClosure, takeBar, watchSupersession,
+      version, canReuse, preparePrevious, waitForModalClosure, takeBar, watchSupersession, takeFicha, onFichaTakeover, takeOverview,
       claim: () => { root.document.documentElement.dataset.hhrUiActiveInstance = id; },
       owns: () => root.document.documentElement.dataset.hhrUiActiveInstance === id,
       ownsBar: bar => bar?.dataset.hhrUiInstance === id,

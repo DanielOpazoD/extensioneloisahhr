@@ -146,15 +146,19 @@
       }
     }
     // Between unmount and the new panel only tabs may remain. No text, values or identifiers are retained.
-    return Array.from(main.childNodes).some(el => el.nodeType === 3 ? /\S/.test(el.nodeValue) : el.nodeType === 1 &&
+    return hasPanelContent(main) ? 'ready' : 'gap';
+  }
+
+  function hasPanelContent(main) {
+    return Boolean(main) && Array.from(main.childNodes).some(el => el.nodeType === 3 ? /\S/.test(el.nodeValue) : el.nodeType === 1 &&
       !el.matches('header,.MuiAppBar-root,.MuiSpeedDial-root,[role="tablist"],' + EXCLUDE) &&
       (el.matches('table,form,.MuiCard-root') || el.querySelector('table,form,.MuiCard-root') || hasVisibleText(el))
-    ) ? 'ready' : 'gap';
+    );
   }
 
   globalThis.HhrFichaLoadingDom = Object.freeze({
     STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, hasPanelContent,
   });
 })();

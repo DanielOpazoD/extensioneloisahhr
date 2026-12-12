@@ -263,14 +263,14 @@
       [data-hhr-ficha-primary] [role="tab"] { padding:4px 9px !important; font-size:var(--hhr-ficha-text-meta, .75rem); }
     }
   `;
-  const create = () => {
+  const create = previousOverview => {
     const surfaces = globalThis.HhrFichaReadingSurfaces.create();
     const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.summaryIds ? SECTIONS.summaryIds() : SECTIONS.linkedIds());
     // Sections of the Resumen the catalogue does not know, for the status window: ficha/hhr-ficha-section-report.js.
     const sectionReport = globalThis.HhrFichaSectionReport.create();
     const labels = globalThis.HhrFichaReadingLabels.create();
     const actions = globalThis.HhrFichaSummaryActions?.create();
-    const round = globalThis.HhrFichaRoundLayout.create();
+    const round = globalThis.HhrFichaRoundLayout.create(previousOverview);
     let carePlan = null;
     const marked = new Map();
     const links = new Map();
@@ -661,14 +661,22 @@
     window.addEventListener('focusin', revealFocus);
     window.addEventListener('scroll', schedule, true);
     window.addEventListener('resize', schedule);
-    return Object.freeze({ refresh, dispose: () => {
-      setNoteDisclosure(null, null);
-      disposed = true; cancelAnimationFrame(frame); reset(); transitions?.dispose();
-      actions?.setNewEvolution(null);
-      actions?.refresh(null);
-      delete document.documentElement.dataset.hhrFichaTheme;
+    return Object.freeze({ refresh, dispose: onTakeover => {
+      disposed = true; cancelAnimationFrame(frame); transitions?.dispose();
       window.removeEventListener('focusin', revealFocus);
       window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule);
+      setNoteDisclosure(null, null);
+      const release = () => {
+        reset();
+        actions?.setNewEvolution(null);
+        actions?.refresh(null);
+      };
+      if (onTakeover) {
+        round.stopWatching();
+        return onTakeover(release);
+      }
+      release();
+      delete document.documentElement.dataset.hhrFichaTheme;
     } });
   };
   globalThis.HhrNativeFichaPresentation = Object.freeze({ create });

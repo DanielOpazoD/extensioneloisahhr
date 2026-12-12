@@ -20,6 +20,46 @@ afterEach(() => {
 });
 
 describe('Ficha UI copies after an extension update', () => {
+  it('reclaims every stale ficha control only after the open clinical form closes', () => {
+    const controls = '<button id="hhr-daily-reports"></button><div id="hhr-daily-reports-menu"></div>' +
+      '<button id="hhr-summary-new-evolution"></button><span data-hhr-round-nav></span>' +
+      '<button class="hhr-evo-entry"></button><button class="hhr-evo-print"></button>' +
+      '<button class="hhr-round-overview"></button><button data-hhr-balance-filter></button>';
+    document.body.innerHTML = '<main data-hhr-round="frame"><button>Acción nativa</button>' + controls.repeat(2) + '</main>' +
+      '<div id="hhr-prescription-print-modal"><textarea>Edición pendiente</textarea></div>';
+    const owner = copy();
+    const previous = document.querySelector('.hhr-round-overview');
+    expect(owner.preparePrevious()).toBe(false);
+    expect(document.querySelector('textarea').value).toBe('Edición pendiente');
+    expect(document.querySelectorAll('#hhr-daily-reports')).toHaveLength(2);
+    document.getElementById('hhr-prescription-print-modal').remove();
+    expect(owner.preparePrevious()).toBe(true);
+    previous.remove();
+    expect(owner.takeOverview()).toBe(previous);
+    expect(owner.takeOverview()).toBeNull();
+    const retire = vi.fn();
+    copy().onFichaTakeover(retire);
+    expect(retire).not.toHaveBeenCalled();
+    owner.takeFicha();
+    expect(document.querySelector('main').innerHTML).toBe('<button>Acción nativa</button>');
+    document.querySelector('main').insertAdjacentHTML('beforeend', controls);
+    owner.takeFicha();
+    expect(document.querySelectorAll('#hhr-daily-reports')).toHaveLength(1);
+    expect(retire).toHaveBeenCalledOnce();
+  });
+
+  it('bounds the lifetime of the previous layout if the replacement bundle never arrives', () => {
+    vi.useFakeTimers();
+    try {
+      const release = vi.fn();
+      copy().onFichaTakeover(release);
+      vi.advanceTimersByTime(3000);
+      expect(release).toHaveBeenCalledOnce();
+      copy().takeFicha();
+      expect(release).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('only reuses a live owner, bar and listener in the same isolated world and version', () => {
     const owner = copy(), current = bar(owner), onRuntimeMessage = vi.fn();
     const hasListener = vi.fn(listener => listener === onRuntimeMessage);

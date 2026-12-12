@@ -24,7 +24,7 @@
   // at once, where it stays.
   const ARRIVING = 'data-hhr-round-arriving', STILL = 200, ARRIVAL_MOST = 2500;
   const LOADING = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
-  function create() {
+  function create(previousOverview) {
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
     let arrival = null;
     function settleArrival() {
@@ -83,19 +83,22 @@
     }
     // In the narrow row beside care orders, only the counts contribute to the layout until opened.
     // Keep the original sections in place, including their switches for suspended orders.
-    const overview = document.createElement('button');
+    const overview = previousOverview || document.createElement('button');
     overview.type = 'button';
     overview.className = 'hhr-round-overview';
-    overview.addEventListener('click', () => {
+    function toggleOverview(event) {
+      if (previousOverview) event.stopImmediatePropagation();
       overview.setAttribute('aria-expanded', String(overview.getAttribute('aria-expanded') !== 'true'));
       pack();
-    });
+    }
     function clearOverview() {
       frame?.removeAttribute('data-hhr-round-overview');
+      overview.removeEventListener('click', toggleOverview, true);
       overview.remove();
     }
     function showOverview(missing, denied) {
       if (overview.parentElement !== frame) {
+        overview.addEventListener('click', toggleOverview, true);
         overview.setAttribute('aria-expanded', 'false');
         frame.append(overview);
       }
@@ -282,14 +285,17 @@
       if (fill) set(fill, '--hhr-round-fill', Math.max(0, finalLeadHeight - offsets.get(fill)) + 'px');
       if (arrival && !arrival.done) settleArrival();
     }
-    function resetColumns(nextFrame) {
-      if (nextFrame !== frame) clearOverview();
+    function stopWatching() {
       if (pending) cancelAnimationFrame(pending);
       pending = 0;
       resize?.disconnect();
       clearContentWatches();
+      if (frame) desktop?.removeEventListener('change', schedule);
+    }
+    function resetColumns(nextFrame) {
+      if (nextFrame !== frame) clearOverview();
+      stopWatching();
       if (frame) {
-        desktop?.removeEventListener('change', schedule);
         frame.removeAttribute('data-hhr-round-columns');
         frame.removeAttribute('data-hhr-round-side');
         frame.style.removeProperty('--hhr-round-line');
@@ -612,7 +618,7 @@
       if (room < 0) (tableScrollPort() || window).scrollBy({top:room - 4, behavior:'instant'});
     }
     // For a caller that changes the position of the tabs or which leading rows take a line.
-    return {refresh, clear:() => refresh(null), repack:pack, placeTableHeads, revealTableControl};
+    return {refresh, stopWatching, clear:() => refresh(null), repack:pack, placeTableHeads, revealTableControl};
   }
   globalThis.HhrFichaRoundLayout = Object.freeze({create});
 })();

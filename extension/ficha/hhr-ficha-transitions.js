@@ -51,7 +51,7 @@
     // Check both paths, including the grace timer when React is still mounting the module.
     const readyToShow = () => {
       const main = doc.querySelector('main');
-      return main && !main.querySelector(
+      return main && globalThis.HhrFichaLoadingDom?.hasPanelContent(main) !== false && !main.querySelector(
         ':is(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root,[data-hhr-round-arriving])' +
         ':not([hidden],:is([hidden],dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root) *)'
       );
@@ -99,13 +99,18 @@
       event.stopPropagation();
       event.preventDefault();
       root.setAttribute('data-hhr-ficha-switching', '');
-      const run = { path: win.location?.pathname };
+      const run = { path: win.location?.pathname, id: tab.id };
       current = run;
       const replay = veil => {
-        if (current !== run || !active || !tab.isConnected || run.path !== win.location?.pathname) return;
-        const done = wait(tab.id, { veil });
+        if (current !== run || !active || run.path !== win.location?.pathname) return;
+        // React may have replaced the tab strip while Chrome captured the outgoing frame.
+        const target = doc.getElementById(run.id);
+        if (!target?.matches(TAB) || target.disabled || target.getAttribute('aria-disabled') === 'true' ||
+            target.closest('[hidden],[inert],[aria-hidden="true"]')) return;
+        const done = wait(run.id, { veil });
+        if (target.getAttribute('aria-selected') === 'true') return done;
         replaying = true;
-        try { tab.click(); } finally { replaying = false; }
+        try { target.click(); } finally { replaying = false; }
         return done;
       };
       const finish = () => {
