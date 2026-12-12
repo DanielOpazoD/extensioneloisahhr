@@ -12,9 +12,9 @@
   const FADE_ATTR = 'data-hhr-loading-fading';
   const TAB_PENDING_ATTR = 'data-hhr-tab-pending';
   const {
-    STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
+    STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
-    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, hasPanelContent,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
@@ -349,12 +349,7 @@
       setRootVar('--hhr-loading-bar', 'barSize', topbarReady ? bar + 'px' : fallbackBar);
     };
 
-    const tabPending = (main, isSummary, saved) => {
-      if (saved) return ['loading', 'gap'].includes(readReload(main, false));
-      if (hasVisibleAlert(main)) return false;
-      return hasVisibleLoader(main, TAB_LOADER) ||
-        (isSummary && main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]')) || !hasPanelContent(main);
-    };
+    const needsCover = (main, saved) => saved ? ['loading', 'gap'].includes(readReload(main, false)) : tabPending(main);
 
     // Same-route replacements are independent of any particular button or server response.
     // Keep the same fixed surface across header replacement, an empty main and the arriving round.
@@ -432,7 +427,7 @@
       const header = findTopBar(doc, map);
       const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
-      if (pending || tabPending(main, tabStageKind === 'ficha', afterSave)) {
+      if (pending || needsCover(main, afterSave)) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
@@ -646,7 +641,7 @@
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
       const main = doc.querySelector('main');
-      if (!tabPending(main, isSummary, saved)) return false;
+      if (!needsCover(main, saved)) return false;
       afterSave = saved;
       routeKind = 'tab';
       tabStageKind = isSummary ? 'ficha' : 'tab';

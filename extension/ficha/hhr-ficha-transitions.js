@@ -51,7 +51,9 @@
     // Check both paths, including the grace timer when React is still mounting the module.
     const readyToShow = () => {
       const main = doc.querySelector('main');
-      return main && globalThis.HhrFichaLoadingDom?.hasPanelContent(main) !== false && !main.querySelector(
+      const loading = globalThis.HhrFichaLoadingDom;
+      if (loading?.tabPending) return !loading.tabPending(main);
+      return main && !main.querySelector(
         ':is(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root,[data-hhr-round-arriving])' +
         ':not([hidden],:is([hidden],dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root) *)'
       );

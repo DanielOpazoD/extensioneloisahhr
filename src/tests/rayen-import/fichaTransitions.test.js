@@ -200,3 +200,23 @@ it('conserva un único clic al reemplazar pestañas y no captura el intervalo va
     expect(vi.getTimerCount()).toBe(0);
   } finally { delete document.startViewTransition; }
 });
+
+it('espera al panel ocupado aunque conserve texto y cede a los errores o menús locales (DEC-118)', () => {
+  document.body.innerHTML = page;
+  const transitions = create();
+  transitions.refresh(true);
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const panel = document.querySelector('.content');
+  panel.setAttribute('role', 'tabpanel');
+  const covered = () => document.documentElement.hasAttribute('data-hhr-ficha-settling');
+  for (const next of ['<div role="menu"><i class="MuiSkeleton-root"></i></div>', '<p role="alert">Error</p>']) {
+    trusted(tab);
+    panel.setAttribute('aria-busy', 'true');
+    transitions.presented(tab.id);
+    expect(covered()).toBe(true);
+    panel.innerHTML = 'Contenido' + next;
+    if (!panel.querySelector('[role="alert"]')) panel.removeAttribute('aria-busy');
+    transitions.presented(tab.id);
+    expect(covered()).toBe(false);
+  }
+});
