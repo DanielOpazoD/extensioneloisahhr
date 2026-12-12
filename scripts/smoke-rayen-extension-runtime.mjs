@@ -425,7 +425,7 @@ const settledOperationsBar = async (page, previous) => {
   assert.deepEqual(state.bars, [state.active], "Two copies of the extension left their bars in the Ficha");
   return state.active;
 };
-const verifyInstallRace = async context => {
+const verifyInstallRace = async (context, worker) => {
   const pattern = "https://fichamedico.rayensalud.cl/**";
   const handler = route => route.fulfill(route.request().url().includes("/api/")
     ? { status: 401, contentType: "application/json", body: "{}" }
@@ -442,6 +442,15 @@ const verifyInstallRace = async context => {
       changed = state.active !== active;
       if (changed) active = await settledOperationsBar(page, active);
     }
+    // The installation scan can deliver document_end again while the first UI is in use.
+    // Replaying that exact entry must preserve the active instance. A real reload below must replace it.
+    await worker.evaluate(async url => {
+      const tab = (await chrome.tabs.query({})).find(t => t.url === url);
+      const entry = chrome.runtime.getManifest().content_scripts.find(item =>
+        item.js?.includes('contenido/content-prescription-print.js'));
+      await chrome.scripting.executeScript({target:{tabId:tab.id}, files:entry.js});
+    }, page.url());
+    assert.deepEqual(await operationsBars(page), {active, bars:[active]});
   } finally {
     await page.close();
     await context.unroute(pattern, handler);
@@ -488,7 +497,7 @@ try {
   await context.route(releaseApi, route => route.fulfill({
     status: available ? 200 : 403, headers: { "access-control-allow-origin": "*" }, json: releaseFixture(published),
   }));
-  await verifyInstallRace(context);
+  await verifyInstallRace(context, serviceWorker);
   const statusPage = await context.newPage();
   statusPage.on("pageerror", (error) =>
     runtimeErrors.push(`status page: ${error.message}`),

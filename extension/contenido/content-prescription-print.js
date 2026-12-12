@@ -31,11 +31,11 @@
     !operationsBarOwner || !runtimeMessages || !globalThis.HhrPrescriptionContentRuntime ||
     !globalThis.HhrPrescriptionUiLifecycle
   ) return;
-
   const uiLifecycle = globalThis.HhrPrescriptionUiLifecycle.create(chrome);
   const OPERATIONS_BAR_ID = 'hhr-clinical-operations-bar';
   const initialize = () => {
     const previousBar = document.getElementById(OPERATIONS_BAR_ID);
+    if (uiLifecycle.canReuse(previousBar)) return;
     if (!uiLifecycle.preparePrevious()) {
       uiLifecycle.waitForModalClosure(initialize);
       return;
@@ -779,7 +779,7 @@
     };
 
     const startupTimers = [];
-    const runtime = { dispose: () => dispose() };
+    const runtime = { owner: uiLifecycle, onRuntimeMessage, isActive: () => active, dispose: () => dispose() };
     const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
     globalThis.__hhrPrescriptionPrintRuntime = runtime;
     if (!isAuthRoute()) {

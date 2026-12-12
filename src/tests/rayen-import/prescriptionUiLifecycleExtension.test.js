@@ -16,9 +16,32 @@ const bar = owner => {
 afterEach(() => {
   document.body.replaceChildren();
   delete document.documentElement.dataset.hhrUiActiveInstance;
+  delete globalThis.__hhrPrescriptionPrintRuntime;
 });
 
 describe('Ficha UI copies after an extension update', () => {
+  it('only reuses a live owner, bar and listener in the same isolated world and version', () => {
+    const owner = copy(), current = bar(owner), onRuntimeMessage = vi.fn();
+    const hasListener = vi.fn(listener => listener === onRuntimeMessage);
+    const next = globalThis.HhrPrescriptionUiLifecycle.create({runtime: {...chromeApi.runtime, onMessage: {hasListener}}});
+    owner.claim();
+    expect(next.canReuse(current)).toBe(false);
+    const runtime = {owner, onRuntimeMessage, isActive: () => true};
+    globalThis.__hhrPrescriptionPrintRuntime = runtime;
+    expect(next.canReuse(current)).toBe(true);
+    expect(next.canReuse(bar(next))).toBe(false);
+    hasListener.mockReturnValueOnce(false);
+    expect(next.canReuse(current)).toBe(false);
+    runtime.isActive = () => false;
+    expect(next.canReuse(current)).toBe(false);
+    runtime.isActive = () => true;
+    runtime.owner = {...owner, version:'9.9.8'};
+    expect(next.canReuse(current)).toBe(false);
+    runtime.owner = owner;
+    next.claim();
+    expect(next.canReuse(current)).toBe(false);
+  });
+
   it('tells the copy that owned the page when a newer one claims it, once, and not for its own claim', async () => {
     const older = copy(), newer = copy();
     const superseded = vi.fn();

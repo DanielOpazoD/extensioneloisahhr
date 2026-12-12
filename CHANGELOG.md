@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.464
+
+- **Apertura de la ficha y las listas.** Si Chrome inicia dos veces la misma interfaz al instalar la extensión, se conserva la que ya está activa. Se evita que reaparezca la vista original o se cierre un menú recién abierto. Una actualización real o una interfaz desconectada sigue activando la recuperación.
+
 ## 0.48.463
 
 - **Informes y Ejecución de cuidados.** En Compacto, el estilo se aplica desde el primer dibujo, incluso al volver con el navegador o renovar la pantalla. Informes comparte el aspecto de las pestañas, filtros, búsqueda y tablas de la ficha. Las cinco pestañas se distribuyen en varias filas cuando falta espacio.
