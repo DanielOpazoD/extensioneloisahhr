@@ -192,6 +192,28 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
     runtime.dispose();
   });
 
+  it('abre ambos menús por el último elemento habilitado y devuelve el foco al pulsar Escape', () => {
+    mountNativeAppBar();
+    const { runtime } = createRuntime();
+    const root = runtime.ensureOperationsBar('1').shadowRoot!;
+    const key = (el: Element, key: string) => el.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}));
+    for (const [trigger, menu] of [['.hhr-ops-session', '.account-menu'], ['.hhr-ops-exams', '.exams-menu']]) {
+      const button = root.querySelector<HTMLButtonElement>(trigger)!;
+      const panel = root.querySelector<HTMLElement>(menu)!;
+      key(button, 'ArrowUp');
+      const items = [...panel.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .filter(el => !el.closest('[hidden], [inert]') && !el.matches(':disabled,[aria-disabled="true"]'));
+      expect(items.length).toBeGreaterThan(0);
+      expect(root.activeElement).toBe(items.at(-1));
+      key(root.activeElement!, 'Home');
+      expect(root.activeElement).toBe(items[0]);
+      key(root.activeElement!, 'Escape');
+      expect(panel.hidden).toBe(true);
+      expect(root.activeElement).toBe(button);
+    }
+    runtime.dispose();
+  });
+
   it('guards the direct logout icon with a quiet confirm popover before invoking native logout (DEC-076)', () => {
     const { actions } = mountNativeAppBar();
     const { runtime } = createRuntime();

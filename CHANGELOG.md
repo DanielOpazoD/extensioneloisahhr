@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.507
+
+- Unifica el manejo de Escape y el retorno del foco en Exámenes, Cuenta y el diálogo de salida. Las flechas abren cada menú por su primer o último elemento disponible.
+
 ## 0.48.506
 
 - Separa el cálculo del espacio disponible, los saltos de línea y el panel de secciones de las escrituras sobre la ficha. Prueba ambas direcciones de apertura.
