@@ -379,7 +379,8 @@ export const verifyNativeFicha = async (page, worker) => {
     assert.equal(await measurements.count(),9);
     const tops = await medical.locator('.vitals-grid > *').evaluateAll(tiles =>
       tiles.map(tile => Math.round(tile.getBoundingClientRect().top)));
-    assert.ok(new Set(tops).size <= 2, 'Las nueve mediciones deben caber en la columna de Evolución');
+    assert.deepEqual([...new Set(tops)].map(top => tops.filter(t => t === top).length), [1,2,2,2,2],
+      'Los signos vitales ocupan dos columnas bajo la presión, sin dejar una medición aislada al final (DEC-163)');
     assert.equal(await medical.locator('#estimatedDischargeSection').isVisible(),false);
     const handoff = medical.locator('#shiftChangeObservation');
     const disclosure = medical.locator('#evolution button[data-hhr-note-disclosure]');
@@ -401,9 +402,9 @@ export const verifyNativeFicha = async (page, worker) => {
       assert.ok(boxes.note.width > boxes.handoff.width && boxes.note.right <= boxes.handoff.left + 1);
       assert.ok(Math.abs(boxes.handoff.left-boxes.alerts.left) < 2 && Math.abs(boxes.handoff.right-boxes.alerts.right) < 2 &&
         boxes.alerts.top >= boxes.handoff.bottom - 1, JSON.stringify({expanded, boxes}));
-      // The signs follow the note from its edge. They take the whole line, or its first half with the care instructions beside them.
-      assert.ok(Math.abs(boxes.note.left-boxes.vitals.left) < 2 && boxes.vitals.right <= boxes.alerts.right + 1 &&
-        boxes.vitals.top >= boxes.note.bottom - 1, JSON.stringify({expanded, boxes}));
+      // DEC-163. Even when history is unavailable the three cards keep their edges on native disclosure.
+      assert.ok(Math.abs(boxes.note.right-boxes.vitals.left) < 2 && Math.abs(boxes.vitals.right-boxes.alerts.left) < 3 &&
+        Math.abs(boxes.vitals.top-boxes.note.top) < 2 && Math.abs(boxes.vitals.bottom-boxes.note.bottom) < 2, JSON.stringify({expanded, boxes}));
       if (!expanded) closed = boxes;
       else {
         for (const key of Object.keys(boxes)) {

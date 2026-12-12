@@ -24,6 +24,48 @@
 
 /* One column of notes within the height of Entrega and Alertas, with a full-width sticky header. */
 @media screen and (min-width:1100px) {
+  /* DEC-163. The live reading view reserves the row while the recent notes load. */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-columns][data-hhr-round-clinical] {
+    [data-hhr-round="note"] { --hhr-ficha-note-min:var(--hhr-ficha-clinical-height); }
+    @media (min-width:1152px) {
+      &[data-hhr-round-holds~="vitals"] {
+        --hhr-round-care:var(--hhr-round-signs);
+        [data-hhr-round="note"] { grid-column:1 / 7; }
+        :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:10 / -1; }
+        [data-hhr-round="vitals"] {
+          --hhr-signs-beside:1;
+          grid-row:var(--hhr-round-top); grid-column:7 / 10;
+          background:var(--hhr-ficha-surface); border-inline-end:1px solid var(--hhr-round-edge);
+          &, > section:is(#vitalSignsEntry,#vitalSignEntryForm) {
+            display:grid; grid-template-columns:minmax(0,1fr); align-self:stretch;
+          }
+          section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
+            --hhr-round-card-outline:0; --hhr-signs-radius:0; --hhr-signs-inset:0px;
+            --hhr-signs-columns:repeat(2,minmax(0,1fr)); --hhr-signs-gap:5px; --hhr-signs-pad:8px 10px;
+            .MuiCardHeader-title { box-sizing:border-box; flex:1 0 100%; padding-inline-end:86px; }
+            .MuiCardHeader-content::after { white-space:nowrap; }
+            [data-hhr-reading="vital-grid"] {
+              > [data-hhr-reading="vital-tile"]:first-child:nth-last-child(odd) { grid-column:1 / -1; }
+              + p { padding-block-start:6px; }
+            }
+          }
+        }
+        #shiftChangeObservation > .MuiCardHeader-root {
+          flex-wrap:wrap;
+          .MuiCardHeader-title { text-wrap:balance; }
+        }
+        #alertEntrySection [data-hhr-round-alert-toggle] { flex-wrap:wrap; }
+        /* Keep the exam full-width immediately after the vitals, before care and empty sections. */
+        &[data-hhr-round-holds~="nurse-exam"] {
+          --hhr-round-signs:calc(var(--hhr-round-top) + 2);
+          [data-hhr-round="nurse-exam"] { grid-row:calc(var(--hhr-round-top) + 1); }
+        }
+        &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+          grid-column:1 / 7; grid-row:var(--hhr-round-signs);
+        }
+      }
+    }
+  }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution[data-hhr-evo-stacked] {
     display:block;
     --hhr-stack-size:max(var(--hhr-note-min),var(--hhr-round-floor,0px));
@@ -53,7 +95,7 @@
           }
         }
         @media (prefers-reduced-motion:no-preference) {
-          transition:background-color var(--hhr-motion-fade) var(--hhr-motion-ease);
+          transition:background-color var(--hhr-motion-fast) var(--hhr-motion-ease);
         }
       }
     }

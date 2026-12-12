@@ -2,7 +2,7 @@
 
 ## 0.48.473
 
-- **Resumen compacto.** «Evolución clínica» gana altura debajo de Diagnóstico y deja de mostrar el punto verde. Desde 1240 px de ancho, Signos vitales ocupa el centro y la entrega de turno y las alertas quedan a la derecha. El examen físico de enfermería sigue a los signos.
+- **Resumen compacto.** «Evolución clínica» gana altura debajo de Diagnóstico y deja de mostrar el punto verde. Desde 1152 px de ancho, Signos vitales ocupa el centro y la entrega de turno y las alertas quedan a la derecha. El examen físico de enfermería sigue a los signos.
 - **Lectura por profesión.** «Recientes» conserva la vista conjunta. Las pestañas de Enfermería, Medicina y Otros profesionales filtran las notas disponibles de los últimos 14 días. El icono de expansión abre el lector completo.
 
 ## 0.48.472

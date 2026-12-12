@@ -475,7 +475,7 @@
       }
     }
   }
-  @media (min-width:1240px) {
+  @media (min-width:1152px) {
     #hhr-ficha-loading-stage {
       .hhr-loading-round, .hhr-loading-lower { display:contents; }
       .hhr-loading-grid { column-gap:1px; }
