@@ -528,7 +528,7 @@
     const refresh = (encounterId, theme = 'compact') => {
       if (disposed) return;
       const page = encounterId ? document.querySelector('main') : null;
-      actions?.refresh(page);
+      actions?.refresh(page, theme === 'compact');
       transitions?.refresh(Boolean(encounterId) && theme === 'compact', encounterId);
       if (!encounterId || theme === 'off') {
         actions?.setNewEvolution(null);

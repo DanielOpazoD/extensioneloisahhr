@@ -22,6 +22,8 @@ export async function addPencilFixture(page, evolutionName) {
     .fixture-pencil .MuiSpeedDial-fab { pointer-events:auto; inline-size:40px; block-size:40px; border-radius:50%; background:#e64a19; color:white; }
     .fixture-pencil .MuiSpeedDial-actions { position:absolute; inset-inline-end:0; inset-block-end:100%; display:flex; flex-direction:column-reverse; }
     .fixture-pencil .MuiSpeedDial-actionsClosed { visibility:hidden; }
+    .fixture-pencil .MuiSpeedDial-actionsClosed .MuiSpeedDialAction-staticTooltipLabel { opacity:0; }
+    .fixture-pencil :is(.MuiSpeedDialAction-staticTooltipLabel,.MuiSpeedDialAction-fab) { transition:opacity 800ms,transform 200ms; }
     .fixture-pencil .MuiSpeedDialAction-staticTooltip { width:46px; height:46px; position:relative; display:flex; align-items:center; justify-content:end; }
     .fixture-pencil .MuiSpeedDialAction-staticTooltipLabel { width:max-content; position:absolute; inset-inline-end:100%; white-space:nowrap; font-size:14px;
       padding:6px 12px; background:white; color:#555; border-radius:4px; box-shadow:0 2px 2px #0003; }
@@ -33,9 +35,9 @@ export async function addPencilFixture(page, evolutionName) {
     const html = labels.map(([name, short], index) => {
       const actionId = 'summarybuttonform-action-' + index;
       return `<span id="${actionId}" class="MuiSpeedDialAction-staticTooltip">
-        <span id="${actionId}-label" class="MuiSpeedDialAction-staticTooltipLabel">${name}</span>
+        <span id="${actionId}-label" class="MuiSpeedDialAction-staticTooltipLabel" style="transition-delay:${index * 30}ms">${name}</span>
         <button type="button" tabindex="-1" class="MuiFab-root MuiFab-sizeSmall MuiSpeedDialAction-fab"
-          role="menuitem" aria-labelledby="${actionId}-label">
+          role="menuitem" aria-labelledby="${actionId}-label" style="transition-delay:${index * 30}ms">
         <span class="MuiAvatar-root">${short}</span></button></span>`;
     }).join('');
     const main = document.querySelector('main');

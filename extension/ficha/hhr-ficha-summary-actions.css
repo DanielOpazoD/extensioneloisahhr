@@ -11,19 +11,35 @@
     }
   }
 
-  /* Keep the native menu next to its trigger, with a single surface and one line per command. */
+  /* MUI staggers the native buttons and labels with inline delays. Animate only the surface. */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions].MuiSpeedDial-actions {
+    &[data-hhr-summary-actions="closed"] { visibility:hidden; pointer-events:none; }
+    > .MuiSpeedDialAction-staticTooltip > :is(.MuiSpeedDialAction-staticTooltipLabel,button.MuiSpeedDialAction-fab) {
+      transition:none;
+    }
+  }
+
   html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions="open"].MuiSpeedDial-actions {
     position:absolute; inset-block-end:100%; inset-inline-end:0; box-sizing:border-box; align-items:stretch;
-    gap:2px; inline-size:min(19rem,calc(100dvi - 3rem)); max-block-size:calc(100dvb - 5rem);
+    gap:2px; inline-size:min(19rem,calc(100dvi - 3rem)); max-block-size:calc(100dvb - 4rem);
+    @media (max-height:32rem) { gap:1px; }
     margin:0; padding:5px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
     background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
     overflow-y:auto; overscroll-behavior:contain; pointer-events:auto;
+    @media (prefers-reduced-motion:no-preference) {
+      animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease);
+    }
 
     > .MuiSpeedDialAction-staticTooltip {
       position:relative; display:grid; grid-template-columns:minmax(0,1fr); align-items:center;
-      /* Eloísa sets the tooltip wrapper to 46px, which also bounds its absolute button. */
-      box-sizing:border-box; inline-size:100%; flex:0 0 auto; min-block-size:var(--hhr-ficha-control-large); min-inline-size:0;
-      border-radius:var(--hhr-ficha-button-radius);
+      /* Replace the 46px square while leaving room for wrapped labels and touch targets. */
+      box-sizing:border-box; inline-size:100%; block-size:auto; flex:0 0 auto;
+      min-block-size:var(--hhr-ficha-control-large); min-inline-size:0;
+      @media (pointer:coarse) { min-block-size:44px; }
+      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
+      @media (prefers-reduced-motion:no-preference) {
+        transition:background-color var(--hhr-motion-fast) var(--hhr-motion-ease);
+      }
       &::before {
         content:''; position:absolute; z-index:calc(var(--hhr-layer-content) + 1); inset-inline-start:11px; inset-block-start:50%;
         inline-size:6px; block-size:6px; box-sizing:border-box; transform:translateY(-50%);
@@ -31,18 +47,15 @@
         color:var(--hhr-ficha-action); pointer-events:none;
       }
       &:is(:hover,:focus-within)::before { border-color:currentColor; background:currentColor; }
-      &:is(:hover,:focus-within) .MuiSpeedDialAction-staticTooltipLabel {
+      &:is(:hover,:focus-within) {
         background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
       }
     }
     .MuiSpeedDialAction-staticTooltipLabel {
       inline-size:auto; min-inline-size:0; position:relative; inset:auto; z-index:var(--hhr-layer-content); margin:0;
       padding:6px 10px 6px 24px; transform:none; border-radius:var(--hhr-ficha-button-radius);
-      background:transparent; box-shadow:none; color:var(--hhr-ficha-ink); opacity:1; pointer-events:none;
+      background:transparent; box-shadow:none; color:inherit; opacity:1; pointer-events:none;
       font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
-      @media (prefers-reduced-motion:no-preference) {
-        transition:background-color var(--hhr-motion-fast) var(--hhr-motion-ease),color var(--hhr-motion-fast) var(--hhr-motion-ease);
-      }
     }
     > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab {
       position:absolute; inset:0; inline-size:100%; block-size:100%; min-block-size:0; min-inline-size:0;
@@ -81,9 +94,6 @@
 @media print { #hhr-summary-new-evolution { display:none; } }
 
 @media screen and (pointer:coarse) {
-  html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions="open"] > .MuiSpeedDialAction-staticTooltip {
-    min-block-size:44px;
-  }
   html[data-hhr-ficha-theme="compact"] {
     [data-hhr-new-evolution] { --hhr-evo-corner:52px; }
     #hhr-summary-new-evolution:not([hidden]) { inline-size:44px; block-size:44px; }

@@ -106,6 +106,9 @@ async function capturePencil(browser, assets, directory) {
       body.querySelector('.MuiTypography-caption').textContent = 'Evolución: texto escrito en una nota ficticia.';
     });
     const actionCount = await addPencilFixture(page, evolutionName);
+    if (revision === 'WORKTREE' && width === 1440) {
+      await page.locator('.fixture-pencil .MuiSpeedDial-fab').evaluate(el => el.setAttribute('aria-label', 'summary button form'));
+    }
     await mountFicha(page, assets, {});
     await settle(page);
     const note = page.locator('#evolution');
@@ -217,6 +220,11 @@ async function capturePencil(browser, assets, directory) {
           element.scrollHeight > element.clientHeight, Math.max(...axis) - Math.min(...axis) <= 1];
       });
       assert.deepEqual(limits, [true, true, width < 500, true], 'El menú se mantiene junto al lápiz y sus rótulos comparten un eje (DEC-038)');
+      assert.ok(await menu.evaluate(panel => [...panel.children].every(row =>
+        row.offsetHeight === Math.max(32, row.firstElementChild.offsetHeight) &&
+        getComputedStyle(row).transitionDelay.split(',').every(delay => parseFloat(delay) === 0) &&
+        [...row.children].every(child => getComputedStyle(child).transitionProperty === 'none'))),
+        'Las filas se adaptan al texto y responden sin las demoras escalonadas del lápiz (DEC-038)');
       assert.equal(await menu.getByRole('menuitem').count(), actionCount);
       assert.ok(await bar.evaluate((element, width) => {
         const box = element.getBoundingClientRect();
@@ -232,6 +240,18 @@ async function capturePencil(browser, assets, directory) {
       await page.keyboard.press('Escape');
       assert.ok(await trigger.evaluate(element => document.activeElement === element && element.getAttribute('aria-expanded') === 'false'));
       assert.equal(await bar.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'La barra espera el fin del desvanecimiento');
+      await bar.waitFor({state:'visible'});
+      // Rayen can also move focus back to the pencil without closing the controlled menu.
+      await trigger.click();
+      await trigger.press('ArrowUp');
+      await menu.evaluate(panel => panel.addEventListener('keydown', event => {
+        event.stopPropagation();
+        panel.previousElementSibling.focus({preventScroll:true});
+      }, {once:true}));
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state:'hidden'});
+      assert.ok(await trigger.evaluate(el => document.activeElement === el && el.getAttribute('aria-expanded') === 'false'),
+        'Escape cierra también el lápiz controlado y conserva el foco en su botón');
       await bar.waitFor({state:'visible'});
       await trigger.click();
       const label = menu.getByText(evolutionName, {exact:true});
@@ -250,11 +270,12 @@ async function capturePencil(browser, assets, directory) {
       await verifyPencilTargets(page, menu, trigger);
       if (width === 1440) {
         await page.evaluate(() => document.dispatchEvent(new CustomEvent('fixture-theme', {detail:'off'})));
-        await trigger.click();
+        const originalTrigger = page.getByRole('button', {name:'summary button form'});
+        await originalTrigger.click();
         assert.equal(await bar.evaluate(element => getComputedStyle(element).visibility), 'hidden', 'La barra también espera con Eloísa original');
         await shade.click({position:{x:5,y:5}});
         await bar.waitFor({state:'visible'});
-        await trigger.click();
+        await originalTrigger.click();
         await page.evaluate(() => {
           document.querySelector('.fixture-pencil').remove();
           document.querySelector('.fixture-pencil-shade').remove();
