@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.488
+
+- Al volver desde la ficha, la lista médica y Gestión de cuidados conservan la fila a la vista aunque se expanda el contenido anterior. Cualquier interacción devuelve de inmediato el control del desplazamiento.
+
 ## 0.48.487
 
 - La transición espera cuando Rayen marca el panel como ocupado, incluso si queda texto de la vista anterior. Los indicadores de botones, menús y ventanas independientes no retrasan la ficha y los errores visibles tienen prioridad.
