@@ -15,6 +15,15 @@
       root.document.documentElement.style.removeProperty('--hhr-center-reserved');
       root.__hhrPrescriptionPrintInjected = false;
     };
+    // Installation can deliver the same document_end entry twice. Only the live isolated
+    // world can prove ownership and an attached listener. A stale DOM mark alone never can.
+    const canReuse = bar => {
+      const prior = root.__hhrPrescriptionPrintRuntime;
+      try {
+        return Boolean(version && prior?.owner?.version === version && prior.owner.owns() &&
+          prior.owner.ownsBar(bar) && prior.isActive() && chromeApi.runtime.onMessage.hasListener(prior.onRuntimeMessage));
+      } catch (_error) { return false; }
+    };
     const preparePrevious = () => {
       const previous = root.__hhrPrescriptionPrintRuntime;
       if (!previous) {
@@ -89,7 +98,7 @@
       return () => { done = true; stop(); };
     };
     return Object.freeze({
-      version, preparePrevious, waitForModalClosure, takeBar, watchSupersession,
+      version, canReuse, preparePrevious, waitForModalClosure, takeBar, watchSupersession,
       claim: () => { root.document.documentElement.dataset.hhrUiActiveInstance = id; },
       owns: () => root.document.documentElement.dataset.hhrUiActiveInstance === id,
       ownsBar: bar => bar?.dataset.hhrUiInstance === id,
