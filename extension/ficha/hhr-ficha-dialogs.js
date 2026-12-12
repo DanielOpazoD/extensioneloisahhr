@@ -15,23 +15,19 @@
   // A reinjection must give back native attributes before the new observer reads the same dialog.
   const previous = globalThis.HhrFichaDialogs?.dispose?.();
   const OWNER = 'hhrDialogsOwner', token = Math.random().toString(36).slice(2);
-  const { select, words, barDiagnosisLabel, episodeOf, formActionRows, SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
+  const { select, words, barDiagnosisLabel, episodeOf, SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
   const { owner, pass } = globalThis.HhrFichaMarks;
   const researchMarks = owner('evolution-research-protocol');
   const signatureMarks = owner('signature-confirmation');
   const pendingMarks = owner('pending-changes-confirmation');
   const intentMarks = owner('pending-write-intent');
   const formMarks = owner('form-action-rows');
-  const DANGER = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar|rechazar|salir sin guardar)\b/i;
+  const { create, DANGER, PICKER_NODES } = globalThis.HhrFichaDialogParts;
+  const dialogParts = create(formMarks, 'data-hhr-dialog');
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
   const DESTRUCTIVE = /\b(?:eliminar|borrar|descartar|anular|suspender|archivar|quitar)\b/i;
-  const PICKER_NODES = '.MuiPickersLayout-root,.MuiDateCalendar-root,.MuiTimeClock-root,.MuiMultiSectionDigitalClock-root,.MuiYearCalendar-root';
-  const FORM_FIELDS = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
-  const SKIPPED_CHILD =
-    'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"],[data-hhr-care-picker-ui]';
   const FOREIGN_MODAL = '[data-hhr-templates-ui],#hhr-prescription-print-modal,.hhr-checklist-dialog,.MuiModal-hidden,[hidden],[aria-hidden="true"]';
-  const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const styledSurface = () => compact() ||
     document.documentElement.hasAttribute('data-hhr-worklist-page') ||
@@ -63,31 +59,30 @@
     return field.maxLength > 0 ? `${intFmt.format(n)} / ${intFmt.format(field.maxLength)}`
       : `${intFmt.format(n)} ${n === 1 ? 'carácter' : 'caracteres'}`;
   };
-  const set = (el, name, value) => { if (el && el.getAttribute(name) !== value) el.setAttribute(name, value); };
   const counterHost = field => field.closest('.MuiFormControl-root') || field.parentElement;
   const NATIVE_COUNTER = /(?:^|\s)\d[\d.,]*\s*\/\s*\d[\d.,]*(?:\s|$)/;
   const hasNativeCounter = host => Boolean(host && [...host.querySelectorAll('.MuiFormHelperText-root')].some(el => NATIVE_COUNTER.test(words(el))));
   const syncCharCount = field => {
     const host = counterHost(field);
-    if (!host) return;
-    if (hasNativeCounter(host)) host.removeAttribute('data-hhr-chars');
-    else set(host, 'data-hhr-chars', count(field));
+    if (host) formMarks.update(host, 'data-hhr-chars', hasNativeCounter(host) ? null : count(field));
   };
 
-  function mark(paper) {
-    if (!styledSurface() || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
+  const ACTIONS = ':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root';
+  function mark(paper, styled = styledSurface(), onPlan = Boolean(document.querySelector('[data-hhr-plan="card"]'))) {
+    if (!styled || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
     const title = paper.querySelector(select.dialogTitle);
-    const fields = paper.querySelectorAll('textarea:not([aria-hidden="true"]), input:not([type="hidden"]):not([type="checkbox"]), select, [role="combobox"]');
-    const planForm = Boolean(document.querySelector('[data-hhr-plan="card"]')) && !paper.querySelector('#form-dialog-title');
-    if (compact() && title && fields.length && !planForm) {
-      set(paper, 'data-hhr-form-dialog', '');
+    const fields = paper.querySelector('textarea:not([aria-hidden="true"]),input:not([type="hidden"],[type="checkbox"]),select,[role="combobox"]');
+    const planForm = onPlan && !paper.querySelector('#form-dialog-title');
+    const actions = paper.querySelector(ACTIONS);
+    if (compact() && title && fields && !planForm) {
+      formMarks.set(paper, 'data-hhr-form-dialog', '');
       if (!opened.has(paper)) opened.set(paper, new Date());
       const patient = words(document.querySelector(select.barName));
-      set(title, 'data-hhr-form-context', [patient, time(opened.get(paper))].filter(Boolean).join(' · '));
+      formMarks.set(title, 'data-hhr-form-context', [patient, time(opened.get(paper))].filter(Boolean).join(' · '));
       for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) syncCharCount(field);
-      return;
+      return actions;
     }
-    const actions = paper.querySelector(':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root');
+    opened.delete(paper);
     if (!actions) return;
     const question = words(paper.querySelector('.MuiDialogTitle-root')) + ' ' + words(paper.querySelector('.MuiDialogContent-root'));
     const buttons = [...actions.querySelectorAll('button')];
@@ -97,14 +92,17 @@
       if (DANGER.test(said) || (AFFIRM.test(said) && DESTRUCTIVE.test(question))) danger = button;
       else if (SAFE.test(said)) safe = button;
     }
-    if (danger) set(danger, 'data-hhr-confirm', 'danger');
+    if (danger) formMarks.set(danger, 'data-hhr-confirm', 'danger');
+    else focused.delete(paper);
     // Enter never deletes: the way back has the focus when the dialog opens.
     if (danger && safe && !focused.has(paper)) {
       focused.add(paper);
       requestAnimationFrame(() => {
-        if (safe.isConnected && (paper.contains(document.activeElement) || document.activeElement === document.body)) safe.focus();
+        if (!safe.isConnected || !owned() || !danger.hasAttribute('data-hhr-confirm') || !styledSurface()) return;
+        if (paper.contains(document.activeElement) || document.activeElement === document.body) safe.focus({ preventScroll:true });
       });
     }
+    return actions;
   }
 
   const findNativeTraceButton = () => {
@@ -504,6 +502,7 @@
         typeof data.accepted !== 'boolean') return;
     intents.delete(data.operation);
     markIntents();
+    if (data.accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
     if (data.operation === 'stage') {
       if (data.accepted) globalThis.HhrFichaDrafts?.staged?.(intent.draft, data.event);
       return;
@@ -528,64 +527,9 @@
     announceReceipt();
   }
 
-  function markDialogHeader(paper) {
-    const first = [...paper.children].find(el => !el.matches(SKIPPED_CHILD));
-    const header = paper.querySelector(':scope > .MuiDialogTitle-root, :scope > form > .MuiDialogTitle-root') ||
-      (first && !first.matches('button,form,.MuiDialogContent-root,.MuiDialogActions-root') && !first.querySelector(FORM_FIELDS) ? first : null);
-    if (!header) return;
-    formMarks.set(header, 'data-hhr-dialog-part', 'header');
-    const floatingClose = paper.querySelector(':scope > button.MuiIconButton-root');
-    if (floatingClose) {
-      formMarks.set(header, 'data-hhr-dialog-floating', '');
-      formMarks.set(floatingClose, 'data-hhr-dialog-part', 'close');
-    }
-    for (const btn of header.querySelectorAll('button.MuiIconButton-root')) formMarks.set(btn, 'data-hhr-dialog-part', 'tool');
-  }
-
-  function markDialogAnthropometry(content) {
-    if (!content || !content.querySelector('.MuiTabs-root')) return;
-    const labels = [...content.querySelectorAll('.MuiInputLabel-root')];
-    const anchor = labels.find(el => /^peso\b/.test(fieldName(el))) || labels.find(el => /^talla\b/.test(fieldName(el)));
-    if (!anchor) return;
-    let block = anchor.closest('form, .MuiGrid-container, .MuiStack-root, .MuiBox-root');
-    while (block && block.parentElement && block.parentElement !== content && !block.parentElement.querySelector('.MuiTabs-root')) {
-      block = block.parentElement;
-    }
-    if (!block || block.querySelector('.MuiTabs-root')) return;
-    formMarks.set(block, 'data-hhr-dialog-part', 'anthropometry');
-    const row = anchor.closest('form, .MuiGrid-container, .MuiStack-root');
-    if (row && row !== block && block.contains(row)) formMarks.set(row, 'data-hhr-dialog-part', 'anthro-row');
-    let hasMeta = false;
-    const metaRe = /^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i;
-    for (const el of block.querySelectorAll('p, span, h6, h5, h4, .MuiTypography-root')) {
-      if (el.closest('.MuiFormControl-root, button')) continue;
-      const text = words(el);
-      if (metaRe.test(text)) { formMarks.set(el, 'data-hhr-dialog-part', 'anthro-meta'); hasMeta = true; }
-      else if (/^imc\s*:/i.test(text)) formMarks.set(el, 'data-hhr-dialog-part', 'anthro-imc');
-    }
-    const prev = !hasMeta ? block.previousElementSibling : null;
-    if (prev && !prev.querySelector(FORM_FIELDS) && metaRe.test(words(prev))) formMarks.set(prev, 'data-hhr-dialog-part', 'anthro-meta');
-    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) {
-      formMarks.set(btn, 'data-hhr-dialog-part', 'anthro-action');
-      const s = btn.querySelector('svg');
-      if (globalThis.HhrSharedUtils?.materialIconKind?.(s) === 'edit') formMarks.set(s, 'data-hhr-icon-kind', 'edit');
-    }
-  }
-
-  function markDialogButtons(scope) {
-    for (const button of scope.querySelectorAll('.MuiButton-root')) {
-      const text = words(button);
-      if (!button.style.font && !button.style.fontSize && text && text === text.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(text)) {
-        const lower = text.toLocaleLowerCase('es');
-        formMarks.set(button, 'data-hhr-dialog-words', lower[0].toLocaleUpperCase('es') + lower.slice(1));
-      }
-      if (text && DANGER.test(text)) formMarks.set(button, 'data-hhr-dialog-danger', '');
-    }
-  }
-
   function markCompactSurface(paper, onPlanOrDischarge) {
     if (paper.closest(FOREIGN_MODAL) || paper.hasAttribute('data-hhr-plan-dialog') || paper.hasAttribute('data-hhr-discharge')) return;
-    if (paper.hasAttribute('data-hhr-patient-details') || paper.hasAttribute('data-hhr-signature') ||
+    if (formMarks.value(paper, 'data-hhr-patient-details') != null || signatureMarks.value(paper, 'data-hhr-signature') ||
         paper.matches(select.pendingDiscardDialog)) return;
     const dialogRoot = paper.closest('.MuiDialog-root');
     if (paper.querySelector(PICKER_NODES)) {
@@ -593,19 +537,12 @@
       if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-backdrop', '');
       return;
     }
-    if (paper.hasAttribute('data-hhr-confirm-dialog')) return;
-    const isForm = paper.hasAttribute('data-hhr-form-dialog');
+    if (formMarks.value(paper, 'data-hhr-confirm-dialog') != null) return;
+    const isForm = formMarks.value(paper, 'data-hhr-form-dialog') != null;
     if (onPlanOrDischarge && !globalThis.HhrChecklistEvolution?.evolutionDialog?.(paper)) return;
     if (!isForm) formMarks.set(paper, 'data-hhr-detail-dialog', '');
     if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-backdrop', '');
-    markDialogHeader(paper);
-    const content = paper.querySelector(':scope > .MuiDialogContent-root, :scope > form > .MuiDialogContent-root');
-    if (isForm) markDialogAnthropometry(content);
-    for (const row of formActionRows(paper)) {
-      formMarks.set(row, 'data-hhr-form-footer', '');
-      if (content?.contains(row)) formMarks.set(content, 'data-hhr-dialog-has-footer', '');
-    }
-    markDialogButtons(paper);
+    dialogParts.surface(paper, isForm);
   }
 
   function markPopups() {
@@ -639,27 +576,24 @@
     signatureMarks.begin();
     formMarks.begin();
     const theme = document.documentElement.dataset.hhrFichaTheme;
-    const styled = theme === 'compact' ||
-      document.documentElement.hasAttribute('data-hhr-worklist-page') ||
-      document.documentElement.hasAttribute('data-hhr-care-owns-view');
+    const styled = styledSurface();
     const papers = document.querySelectorAll(select.dialogPaper);
     const activeDetails = new Set(), activeCarePickers = new Set();
-    const onPlanOrDischarge = papers.length > 0 && styled && theme === 'compact' &&
-      Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"], [data-hhr-plan="card"]'));
+    const onPlan = papers.length && Boolean(document.querySelector('[data-hhr-plan="card"]'));
+    const onPlanOrDischarge = onPlan || (papers.length && document.querySelector('main[data-hhr-ficha-view="discharge"]'));
     for (const paper of papers) {
-      mark(paper);
+      const actions = mark(paper, styled, onPlan);
       if (styled) {
         if (theme === 'compact' && paper.closest('.MuiModal-root') && !paper.closest('[hidden],[inert],[aria-hidden="true"]') &&
             paper.getClientRects().length) {
           formMarks.set(document.documentElement, 'data-hhr-ficha-modal-open', '');
         }
-        const actions = paper.querySelector(':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root');
         if (actions) {
           const dialogRoot = paper.closest('.MuiDialog-root');
           if (dialogRoot) formMarks.set(dialogRoot, 'data-hhr-dialog-actions', '');
           if (!paper.querySelector('input:not([type="hidden"]),textarea,select,[role="combobox"],[contenteditable="true"],table')) {
             formMarks.set(paper, 'data-hhr-confirm-dialog', '');
-            markDialogButtons(paper);
+            dialogParts.buttons(paper, true);
           }
         }
         if (theme === 'compact') {
@@ -727,8 +661,8 @@
   };
   let watchedTargets = [];
   function watchPortals() {
-    const modals = document.body.querySelectorAll(':scope > .MuiModal-root, :scope > .MuiPopper-root:not(.MuiTooltip-popper)');
-    const bar = modals.length ? document.querySelector(select.bar) : null;
+    const modals = document.body.querySelectorAll(':scope > :is(.MuiModal-root,.MuiPopper-root:not(.MuiTooltip-popper),.MuiSnackbar-root,.MuiDialog-root)');
+    const bar = [...modals].some(el => el.matches('.MuiModal-root,.MuiDialog-root')) ? document.querySelector(select.bar) : null;
     const nextTargets = bar ? [...modals, bar] : [...modals];
     if (nextTargets.length === watchedTargets.length && nextTargets.every((el, i) => el === watchedTargets[i])) return;
     inside.disconnect();

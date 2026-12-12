@@ -34,23 +34,33 @@
     } catch (_error) { return 'compact'; }
   };
 
+  // A slow storage read must never undo a newer choice in the page cache or on the next navigation.
+  let revision = 0;
+  async function readInitial(listener, active) {
+    const initial = revision;
+    let theme;
+    try { theme = normalize((await chrome.storage.local.get(key))[key]); }
+    catch {
+      if (active() && initial === revision) listener(readCachedTheme());
+      return;
+    }
+    if (!active() || initial !== revision) return;
+    mirror(theme);
+    listener(theme);
+  }
+
   function observe(listener) {
-    let revision = 0;
     let active = true;
     const changed = (changes, area) => {
-      if (area === 'local' && Object.hasOwn(changes, key)) {
-        revision++;
-        mirror(normalize(changes[key].newValue));
-        listener(normalize(changes[key].newValue));
-      }
+      if (!active || area !== 'local' || !Object.hasOwn(changes, key)) return;
+      revision++;
+      const theme = normalize(changes[key].newValue);
+      mirror(theme);
+      listener(theme);
     };
     const storage = chrome.storage;
     storage.onChanged.addListener(changed);
-    const initial = revision;
-    storage.local.get(key).then(result => {
-      mirror(normalize(result[key]));
-      if (active && revision === initial) listener(normalize(result[key]));
-    }).catch(() => { if (active && revision === initial) listener('off'); });
+    void readInitial(listener, () => active);
     return () => { active = false; storage.onChanged.removeListener(changed); };
   }
   // A reload opens in the saved view: this file also runs before Eloísa draws anything, and names the
@@ -67,13 +77,11 @@
     if (early !== 'off' && !root.hasAttribute('data-hhr-ficha-theme')) {
       root.setAttribute('data-hhr-ficha-theme', early);
     }
-    chrome.storage.local.get(key).then(result => {
-      const theme = normalize(result[key]);
-      mirror(theme);
+    void readInitial(theme => {
       if (!ficha.test(location.pathname)) return;
       if (theme === 'off') root.removeAttribute('data-hhr-ficha-theme');
       else if (root.getAttribute('data-hhr-ficha-theme') !== theme) root.setAttribute('data-hhr-ficha-theme', theme);
-    }).catch(() => {});
+    }, () => true);
   }
   const save = async value => {
     const next = normalize(value);

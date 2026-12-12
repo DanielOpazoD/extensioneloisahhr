@@ -36,15 +36,15 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-chrome.css": {
-  "colors": 18,
-  "sizes": 2
+  "colors": 13,
+  "sizes": 0
  },
  "ficha/hhr-ficha-controls.css": {
   "colors": 4,
   "sizes": 0
  },
  "ficha/hhr-ficha-dialogs.css": {
-  "colors": 3,
+  "colors": 2,
   "sizes": 0
  },
  "ficha/hhr-ficha-discharge.css": {

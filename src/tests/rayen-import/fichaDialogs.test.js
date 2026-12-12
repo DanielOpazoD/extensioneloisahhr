@@ -66,6 +66,39 @@ describe('diálogos de Eloísa', () => {
     expect(document.querySelector('#b [data-hhr-confirm]')).toBeNull();
   });
 
+  it('reclasifica el mismo cuadro de formulario a confirmación y de vuelta sin residuos (DEC-066)', () => {
+    document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper" role="dialog">
+      <h2 class="MuiDialogTitle-root">Evolución</h2><div class="MuiFormControl-root"><textarea>Prueba</textarea></div>
+      <div class="MuiDialogActions-root"><button>Cancelar</button><button>Guardar</button></div></div>`);
+    const paper = document.querySelector('.MuiDialog-paper');
+    const title = paper.querySelector('h2'), action = paper.querySelector('button:last-child');
+    const field = paper.querySelector('textarea');
+    dialogs().scan();
+    expect(title.dataset.hhrFormContext).toContain('Paciente Sintético');
+    field.remove();
+    title.textContent = '¿Descartar cambios?';
+    action.textContent = 'Confirmar';
+    dialogs().scan();
+    expect(paper.hasAttribute('data-hhr-confirm-dialog')).toBe(true);
+    expect(action.dataset.hhrConfirm).toBe('danger');
+    expect(paper.hasAttribute('data-hhr-form-dialog')).toBe(false);
+    expect(paper.querySelector('[data-hhr-form-context],[data-hhr-chars]')).toBeNull();
+    title.textContent = 'Evolución';
+    paper.querySelector('.MuiFormControl-root').append(field);
+    action.textContent = 'Guardar';
+    dialogs().scan();
+    expect(paper.querySelector('[data-hhr-dialog-part="header"]')).toBe(title);
+    expect(paper.hasAttribute('data-hhr-confirm-dialog')).toBe(false);
+    expect(action.hasAttribute('data-hhr-confirm')).toBe(false);
+    field.value = 'Cambio';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(field.parentElement.dataset.hhrChars).toBe('6 caracteres');
+    delete document.documentElement.dataset.hhrFichaTheme;
+    dialogs().scan();
+    expect(document.querySelector('[data-hhr-form-dialog],[data-hhr-form-context],[data-hhr-chars]')).toBeNull();
+    expect(field.value).toBe('Cambio');
+  });
+
   it('no duplica el contador de caracteres si Eloísa ya muestra uno nativo como 0/4000 (DEC-065)', () => {
     document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
       <div class="MuiStack-root"><h2 id="form-dialog-title" class="MuiDialogTitle-root">Indicaciones - Fármacos</h2></div>

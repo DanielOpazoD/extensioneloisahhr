@@ -319,6 +319,8 @@ describe('Escape jerárquico, foco, cierre por ruta y navegación por teclado (D
     });
     const dialog = document.querySelector('.hhr-page-notice[role="dialog"]');
     const [cancel, confirm] = dialog.querySelectorAll('button');
+    expect(dialog.getAttribute('aria-label')).toBe('Confirmar');
+    expect(confirm.classList.contains('is-destructive')).toBe(true);
     expect(document.activeElement).toBe(cancel);
 
     const shiftTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });

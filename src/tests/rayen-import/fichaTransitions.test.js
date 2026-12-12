@@ -54,6 +54,44 @@ it('levanta el velo solo al cumplirse la espera, e ignora la pestaña ya elegida
   expect(document.documentElement.hasAttribute('data-hhr-ficha-settling')).toBe(false);
 });
 
+it('un segundo cambio rápido cancela el fundido anterior y espera al contenido, salvo cargadores locales (DEC-118)', () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const transitions = create();
+  transitions.refresh(true);
+  const root = document.documentElement, tab = document.getElementById('encounter-event-tab-care-plan');
+  trusted(tab);
+  transitions.presented(tab.id);
+  trusted(tab);
+  expect(root.hasAttribute('data-hhr-ficha-revealing')).toBe(false);
+  const content = document.querySelector('.content');
+  content.innerHTML = '<span class="MuiSkeleton-root"></span>';
+  transitions.presented(tab.id);
+  expect(root.hasAttribute('data-hhr-ficha-settling')).toBe(true);
+  content.innerHTML = '<button>Guardar<span class="MuiCircularProgress-root"></span></button><div hidden><i class="MuiSkeleton-root"></i></div>';
+  transitions.presented(tab.id);
+  expect(root.hasAttribute('data-hhr-ficha-settling')).toBe(false);
+});
+
+it('no reproduce un clic tardío tras cambiar de ficha y limpia la transición inmediatamente', async () => {
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const eloisa = vi.fn(), skipTransition = vi.fn();
+  tab.addEventListener('click', eloisa);
+  let update;
+  document.startViewTransition = callback => { update = callback; return { finished:Promise.resolve(), skipTransition }; };
+  try {
+    const transitions = create();
+    transitions.refresh(true, '1');
+    trusted(tab);
+    transitions.refresh(true, '2');
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-switching')).toBe(false);
+    await update();
+    expect(eloisa).not.toHaveBeenCalled();
+    expect(skipTransition).toHaveBeenCalledOnce();
+  } finally { delete document.startViewTransition; }
+});
+
 it('con transiciones, el clic de Eloísa llega una vez, dentro de la transición', async () => {
   document.body.innerHTML = page;
   const tab = document.getElementById('encounter-event-tab-care-plan');

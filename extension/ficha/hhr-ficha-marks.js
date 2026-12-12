@@ -24,14 +24,19 @@
     let next = null;
     const begin = () => { next = new Map(); };
     function set(el, attribute, value) {
-      if (!el) return;
       if (!next) begin();
-      const prior = previous.get(el)?.get(attribute) || next.get(el)?.get(attribute);
+      write(next, el, attribute, value);
+    }
+    // Counters change between scans. Remember their latest value so clear() can restore the original.
+    const update = (el, attribute, value) => write(next || previous, el, attribute, value);
+    function write(target, el, attribute, value) {
+      if (!el) return;
+      const prior = target.get(el)?.get(attribute) || previous.get(el)?.get(attribute);
       const current = el.getAttribute(attribute);
       // Eloísa's value before the first mark: kept until the mark goes.
       const original = prior && prior.value === current ? prior.original : current;
-      if (!next.has(el)) next.set(el, new Map());
-      next.get(el).set(attribute, { original, value });
+      if (!target.has(el)) target.set(el, new Map());
+      target.get(el).set(attribute, { original, value });
       if (value === null) { if (current !== null) el.removeAttribute(attribute); }
       else if (current !== value) el.setAttribute(attribute, value);
     }
@@ -58,7 +63,7 @@
     }
     /** The value this owner gives an attribute in the pass under way, or undefined. */
     const value = (el, attribute) => next?.get(el)?.get(attribute)?.value;
-    return Object.freeze({ name, begin, set, end, clear, marked, original, value });
+    return Object.freeze({ name, begin, set, update, end, clear, marked, original, value });
   }
 
   const passes = [];

@@ -3,17 +3,12 @@
   'use strict';
   const marks = globalThis.HhrFichaMarks.owner('discharge');
   const dialogs = globalThis.HhrFichaMarks.owner('discharge-prescriptions');
-  const { select: { dialogPaper }, formActionRows, words } = globalThis.HhrEloisaMap;
+  const { select: { dialogPaper }, words } = globalThis.HhrEloisaMap;
   const attribute = 'data-hhr-discharge';
-  const partAttr = 'data-hhr-discharge-part';
+  const { create, FORM_FIELDS: formFields, PICKER_NODES: pickerNodes, fieldName } = globalThis.HhrFichaDialogParts;
+  const dialogParts = create(dialogs, attribute);
   const wordsAttr = 'data-hhr-discharge-words';
-  const dangerAttr = 'data-hhr-discharge-danger';
   const menuAttr = 'data-hhr-discharge-menu';
-  const formFields = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
-  const pickerNodes = '.MuiPickersLayout-root,.MuiDateCalendar-root,.MuiTimeClock-root,.MuiMultiSectionDigitalClock-root,.MuiYearCalendar-root';
-  const skippedChild = 'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"]';
-  const dangerAction = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar)\b/i;
-  const fieldName = label => (label?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   const sentenceTitles = new Set(['Producto no Farmacológico', 'Indicaciones Libres']);
   const disclosureText = /^(?:leer|ver)\s+(?:m[aá]s|menos)$/i;
   let orderDetails = null;
@@ -206,68 +201,6 @@
     return Boolean(sigTitle && /^confirmar firma$/i.test(words(sigTitle)));
   }
 
-  function markButtons(scope) {
-    for (const button of scope.querySelectorAll('.MuiButton-root')) {
-      const text = words(button);
-      if (text && text === text.toLocaleUpperCase('es') && /[A-ZÁÉÍÓÚÑ]{2}/.test(text) && !button.style.font && !button.style.fontSize) {
-        const lower = text.toLocaleLowerCase('es');
-        dialogs.set(button, wordsAttr, lower[0].toLocaleUpperCase('es') + lower.slice(1));
-      }
-      if (text && dangerAction.test(text)) dialogs.set(button, dangerAttr, '');
-    }
-  }
-
-  function markHeader(paper) {
-    const first = [...paper.children].find(el => !el.matches(skippedChild));
-    const header = paper.querySelector(':scope > .MuiDialogTitle-root, :scope > form > .MuiDialogTitle-root') ||
-      (first && !first.matches('button,form,.MuiDialogContent-root,.MuiDialogActions-root') && !first.querySelector(formFields) ? first : null);
-    if (!header) return;
-    dialogs.set(header, partAttr, 'header');
-    const floatingClose = paper.querySelector(':scope > button.MuiIconButton-root');
-    if (floatingClose) {
-      dialogs.set(header, 'data-hhr-discharge-floating', '');
-      dialogs.set(floatingClose, partAttr, 'close');
-    }
-    for (const btn of header.querySelectorAll('button.MuiIconButton-root')) dialogs.set(btn, partAttr, 'tool');
-  }
-
-  function markAnthropometry(content) {
-    if (!content || !content.querySelector('.MuiTabs-root')) return;
-    const labels = [...content.querySelectorAll('.MuiInputLabel-root')];
-    const anchor = labels.find(el => /^peso\b/.test(fieldName(el))) || labels.find(el => /^talla\b/.test(fieldName(el)));
-    if (!anchor) return;
-    let block = anchor.closest('form, .MuiGrid-container, .MuiStack-root, .MuiBox-root');
-    while (block && block.parentElement && block.parentElement !== content && !block.parentElement.querySelector('.MuiTabs-root')) {
-      block = block.parentElement;
-    }
-    if (!block || block.querySelector('.MuiTabs-root')) return;
-    dialogs.set(block, partAttr, 'anthropometry');
-    const row = anchor.closest('form, .MuiGrid-container, .MuiStack-root');
-    if (row && row !== block && block.contains(row)) dialogs.set(row, partAttr, 'anthro-row');
-    let hasMeta = false;
-    for (const el of block.querySelectorAll('p, span, h6, h5, h4, .MuiTypography-root')) {
-      if (el.closest('.MuiFormControl-root, button')) continue;
-      const text = words(el);
-      if (/^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i.test(text)) {
-        dialogs.set(el, partAttr, 'anthro-meta');
-        hasMeta = true;
-      } else if (/^imc\s*:/i.test(text)) {
-        dialogs.set(el, partAttr, 'anthro-imc');
-      }
-    }
-    if (!hasMeta) {
-      const prev = block.previousElementSibling;
-      if (prev && !prev.querySelector(formFields) && /^(?:[uú]ltima actualizaci[oó]n|datos de referencia)\b/i.test(words(prev))) {
-        dialogs.set(prev, partAttr, 'anthro-meta');
-      }
-    }
-    for (const btn of block.querySelectorAll('button.MuiIconButton-root')) {
-      dialogs.set(btn, partAttr, 'anthro-action');
-      const svg = btn.querySelector('svg');
-      if (globalThis.HhrSharedUtils?.materialIconKind?.(svg) === 'edit') dialogs.set(svg, 'data-hhr-icon-kind', 'edit');
-    }
-  }
-
   function refreshDialogs() {
     dialogs.begin();
     if (onDischarge()) {
@@ -276,7 +209,8 @@
         const dialogRoot = paper.closest('.MuiDialog-root');
         const tabs = [...paper.querySelectorAll('.MuiTabs-root [role="tab"]')].map(fieldName);
         const isPrescription = tabs.join('|') === 'medicamento|dilucion|indicaciones libres';
-        const isConfirm = !isPrescription && Boolean(paper.querySelector(':scope > .MuiDialogActions-root')) &&
+        const isConfirm = !isPrescription &&
+          Boolean(paper.querySelector(':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root')) &&
           !paper.querySelector(`${formFields}, [contenteditable="true"], table`);
         if (dialogRoot) dialogs.set(dialogRoot, 'data-hhr-discharge-backdrop', '');
         if (isConfirm) {
@@ -284,14 +218,7 @@
           continue;
         }
         dialogs.set(paper, attribute, isPrescription ? 'prescription-dialog' : 'dialog');
-        markHeader(paper);
-        const content = paper.querySelector(':scope > .MuiDialogContent-root, :scope > form > .MuiDialogContent-root');
-        markAnthropometry(content);
-        for (const row of formActionRows(paper)) {
-          dialogs.set(row, 'data-hhr-form-footer', '');
-          if (content?.contains(row)) dialogs.set(content, 'data-hhr-discharge-has-footer', '');
-        }
-        markButtons(paper);
+        dialogParts.surface(paper);
       }
       for (const menu of document.querySelectorAll('.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper')) {
         if (isForeignPaper(menu) || menu.closest('[data-hhr-daily-reports-menu],#menu-appbar')) continue;
