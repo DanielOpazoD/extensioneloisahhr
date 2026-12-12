@@ -181,6 +181,7 @@
      records keep their original flow. Both sections read their entries as one row (owner, 29-11-2026). */
   html[data-hhr-ficha-theme="compact"] :is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root > [data-hhr-entry-row] {
     display:grid; align-items:start; min-height:0; margin:0; padding-inline:0;
+    border-block-end:0;
     + [data-hhr-entry-row] { border-block-start:1px solid var(--hhr-ficha-line-soft); }
     > .MuiStack-root > * { margin:0; min-width:0; }
     .MuiIconButton-sizeSmall { padding:3px; min-height:var(--hhr-ficha-control-small); min-width:var(--hhr-ficha-control-small); }
@@ -390,6 +391,12 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
       > .MuiOutlinedInput-notchedOutline {
         inset:0; border-radius:var(--hhr-ficha-button-radius);
         > legend { display:none; }
+      }
+    }
+    /* MUI may cap the selected label independently from the available table width. */
+    #diagnosisEntrySection td [data-hhr-state-control] {
+      &, [data-hhr-state-box], [data-hhr-state-box] > [role="combobox"][data-hhr-state], [data-hhr-state] > .MuiTypography-root {
+        min-inline-size:max-content; max-inline-size:none;
       }
     }
   }

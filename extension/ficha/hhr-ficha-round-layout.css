@@ -221,7 +221,10 @@
       :is([data-hhr-round="care"],[data-hhr-round="care-card"]) .MuiGrid-container[data-hhr-round-care-grid~="rows"] {
         border-radius:0;
         > :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
-          display:flex; align-items:center; > * { flex:1 1 auto; min-inline-size:0; }
+          display:flex; align-items:stretch; align-self:stretch;
+          > * { flex:1 1 auto; min-inline-size:0; }
+          > :is(#restEntrySection,#nutritionOrderEntrySection) { display:grid; grid-template-columns:minmax(0,1fr); }
+          [data-hhr-round="care-row"] { align-content:center; }
         }
       }
       :is([data-hhr-round="care"],[data-hhr-round="care-card"]):is(

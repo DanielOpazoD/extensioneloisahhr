@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.494
+
+- Diagnóstico reserva sitio para el estado completo y la flecha del selector. Se eliminan los separadores dobles entre avisos y se igualan los bordes de Reposo y Régimen aunque uno tenga más texto.
+
 ## 0.48.493
 
 - La columna estrecha de Signos vitales alinea las cifras aunque una etiqueta ocupe dos líneas. Los fondos se suavizan y las horas conservan su sitio junto a cada medición.
