@@ -8,6 +8,7 @@
  */
 (() => {
   'use strict';
+  const { tabIds } = globalThis.HhrEloisaMap;
 
   const helper = globalThis.HhrClinicalFormatters;
   const sharedUtils = globalThis.HhrSharedUtils;
@@ -326,9 +327,9 @@
       };
     };
     const TAB_BUNDLES = Object.freeze({
-      'encounter-event-tab-history': 'ficha-history',
-      'encounter-event-tab-care-plan': 'ficha-care-plan',
-      'encounter-event-tab-discharge': 'ficha-discharge',
+      [tabIds.history]: 'ficha-history',
+      [tabIds.plan]: 'ficha-care-plan',
+      [tabIds.discharge]: 'ficha-discharge',
     });
     const TAB_TEXT_BUNDLES = Object.freeze({ historial: 'ficha-history', 'plan de tratamiento': 'ficha-care-plan', alta: 'ficha-discharge' });
     const tabBundleFor = tab => tab && (TAB_BUNDLES[tab.id] || TAB_TEXT_BUNDLES[normalizedText(tab.textContent)] || null);
@@ -530,7 +531,7 @@
       if (fichaView || !encId) uiLifecycle.takeFicha();
       if (fichaView) {
         if (window.location.hash.startsWith('#hhr-ultima-publicacion')) void ensureTabBundle('ficha-history');
-        const activeTab = document.querySelector('[role="tab"][aria-selected="true"][id^="encounter-event-tab-"]') ||
+        const activeTab = document.querySelector(globalThis.HhrEloisaMap.select.chartTab + '[aria-selected="true"]') ||
           [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
         const tabBundle = tabBundleFor(activeTab);
         if (tabBundle) void ensureTabBundle(tabBundle);
@@ -540,7 +541,7 @@
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
       const onWorklist = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
-      const hasLeftDrawer = Boolean(document.querySelector('.MuiDrawer-anchorLeft, .MuiDrawer-paperAnchorLeft'));
+      const hasLeftDrawer = Boolean(document.querySelector(globalThis.HhrEloisaMap.select.leftDrawer));
       if ((onWorklist || hasLeftDrawer) && fichaTheme !== 'off' && !worklistPresentation) {
         void ensureWorklistBundle();
       }
@@ -674,7 +675,7 @@
         return;
       }
       if (!worklistPresentation && fichaTheme !== 'off' && (globalThis.HhrEloisaMap.isWorklist(pathname) ||
-          document.querySelector('.MuiDrawer-anchorLeft, .MuiDrawer-paperAnchorLeft'))) {
+          document.querySelector(globalThis.HhrEloisaMap.select.leftDrawer))) {
         void ensureWorklistBundle();
       }
       worklistPresentation?.refresh(pathname, relevant);

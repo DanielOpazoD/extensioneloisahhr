@@ -31,7 +31,14 @@
     return String(place.pathname ?? '');
   };
 
+  const tabPrefix = 'encounter-event-tab-';
+  const tabIds = Object.freeze({
+    summary: tabPrefix + 'summary', history: tabPrefix + 'history', plan: tabPrefix + 'care-plan',
+    execution: tabPrefix + 'care-plan-execute', discharge: tabPrefix + 'discharge', antecedents: tabPrefix + 'antecedents',
+  });
   const select = Object.freeze({
+    chartTab: '[role="tab"][id^="' + tabPrefix + '"]',
+    leftDrawer: '.MuiDrawer-anchorLeft, .MuiDrawer-paperAnchorLeft',
     // The green bar; its first stack holds the patient: the name, then pairs «label» «: value».
     bar: '#menu-app-bar-element',
     barPatient: '#menu-app-bar-element .MuiToolbar-root > .MuiStack-root',
@@ -75,7 +82,7 @@
   }
 
   root.HhrEloisaMap = Object.freeze({
-    ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, formActionRows,
+    ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, tabIds, tabPrefix, formActionRows,
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',
     /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
     pendingWrite(input, method) {
