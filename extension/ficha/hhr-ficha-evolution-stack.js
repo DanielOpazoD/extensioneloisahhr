@@ -93,9 +93,47 @@
     return near.length === 1 ? near[0] : null;
   }
 
+  const profession = note => MEDICAL.test(note.role) ? 'medical' : NURSING.test(note.role) ? 'nursing' : 'other';
+  const filters = { recent:'Recientes', nursing:'Enfermería', medical:'Medicina', other:'Otros profesionales' };
+
+  function professionTabs(panel, selectTab) {
+    const bar = document.createElement('div');
+    bar.className = 'hhr-evo-tabs';
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', 'Evoluciones por profesión');
+    const tabs = Object.entries(filters).map(([key, label], index) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.id = 'hhr-evo-tab-' + key;
+      tab.textContent = label;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panel.id);
+      tab.addEventListener('click', () => selectTab(key));
+      tab.addEventListener('keydown', event => {
+        const last = tabs.length - 1;
+        const target = { ArrowLeft:index ? index - 1 : last, ArrowRight:index === last ? 0 : index + 1, Home:0, End:last }[event.key];
+        if (!Number.isInteger(target)) return;
+        event.preventDefault();
+        tabs[target].focus({ preventScroll:true });
+        tabs[target].click();
+      });
+      bar.append(tab);
+      return tab;
+    });
+    function update(key) {
+      for (const tab of tabs) {
+        const active = tab.id === 'hhr-evo-tab-' + key;
+        tab.tabIndex = active ? 0 : -1;
+        tab.setAttribute('aria-selected', String(active));
+        if (active) panel.setAttribute('aria-labelledby', tab.id);
+      }
+    }
+    return { bar, update };
+  }
+
   function noteRow(note) {
     const item = document.createElement('article');
-    item.setAttribute('data-hhr-evo-stack-note', MEDICAL.test(note.role) ? 'medical' : NURSING.test(note.role) ? 'nursing' : 'other');
+    item.setAttribute('data-hhr-evo-stack-note', profession(note));
     const head = document.createElement('header');
     const role = document.createElement('strong');
     role.textContent = roleWord(note.role);
@@ -113,7 +151,17 @@
     const stack = document.createElement('section');
     stack.setAttribute('data-hhr-evo-stack', '');
     stack.setAttribute('aria-label', 'Evoluciones del resumen');
+    stack.id = 'hhr-evo-panel';
     stack.tabIndex = 0;
+    const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
+    let filter = 'recent', drawnFilter = '';
+    const tabs = professionTabs(stack, next => {
+      if (filter === next || !episode || !stack.isConnected || String(currentEpisode()) !== String(episode)) return;
+      filter = next;
+      refresh(episode);
+      const card = stack.parentElement;
+      if (card) card.scrollTop = 0;
+    });
     const marks = globalThis.HhrFichaMarks.owner('evolution-stack');
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     let episode = null, key = '', request = 0, notes = null, drawn = [], drawnDay = '';
@@ -127,13 +175,17 @@
       stopDayWatch?.();
       stopDayWatch = null;
       window.removeEventListener('focus', updateDay);
+      tabs.bar.remove();
       stack.remove();
+      filter = 'recent';
+      drawnFilter = '';
       marks.clear();
       drawn = [];
     }
 
     function clear() {
       detach();
+      layout.clear();
       request++;
       episode = null; key = ''; notes = null;
     }
@@ -163,7 +215,14 @@
       if (encounter !== episode) { clear(); episode = encounter; }
       const summary = encounter && desktop?.matches !== false && typeof readNotes === 'function' ? document.querySelector(select.evolutionCard) : null;
       const content = summary?.querySelector(':scope > .MuiCardContent-root');
-      if (!content || !summary.closest('[data-hhr-round="note"]')) { detach(); return; }
+      // Reserve the desktop columns before the history resolves, including when the native note stands alone.
+      const round = content && summary.closest('[data-hhr-round="note"]');
+      layout.begin();
+      if (round) layout.set(round.closest('[data-hhr-round="frame"]'), 'data-hhr-round-clinical', '');
+      const title = round && summary.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
+      if (title?.textContent.trim() === 'Evolución') layout.set(title, 'data-hhr-evo-clinical-title', '');
+      layout.end();
+      if (!round) { detach(); return; }
       const caption = summary.querySelector(select.evolutionCaption);
       const preview = caption || summary.querySelector(select.evolutionStandaloneText);
       const byline = summary.querySelector(select.cardByline);
@@ -173,10 +232,31 @@
 
       const editing = content.querySelector('form,input,textarea,[contenteditable],[role="textbox"]');
       const primary = editing || summary.hasAttribute('data-hhr-instrument-current') ? null : currentNote(preview, byline, notes);
-      const chosen = choose(notes, { nursing: isNursingFicha(location), primary });
+      const header = summary.querySelector(':scope > .MuiCardHeader-root');
+      if (header && tabs.bar.parentElement !== header) {
+        header.append(tabs.bar);
+        stack.setAttribute('role', 'tabpanel');
+        tabs.update(filter);
+      } else if (!header) {
+        tabs.bar.remove();
+        stack.removeAttribute('role');
+        stack.removeAttribute('aria-labelledby');
+        filter = 'recent';
+      }
+      // Filter the full 14-day answer, before limiting the mixed overview to its usual short list.
+      const chosen = filter === 'recent' ? choose(notes, { nursing: isNursingFicha(location), primary })
+        : notes.filter(note => profession(note) === filter);
       const today = reader.hospitalDay();
-      if (drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => note !== drawn[index])) {
-        stack.replaceChildren(...reader.datedRows(chosen, noteRow, today));
+      if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => note !== drawn[index])) {
+        if (header && drawnFilter && drawnFilter !== filter) tabs.update(filter);
+        drawnFilter = filter;
+        if (chosen.length) stack.replaceChildren(...reader.datedRows(chosen, noteRow, today));
+        else {
+          const empty = document.createElement('p');
+          empty.className = 'hhr-evo-empty';
+          empty.textContent = 'Sin evoluciones de este grupo en los últimos ' + DAYS + ' días.';
+          stack.replaceChildren(empty);
+        }
         drawnDay = today;
         drawn = chosen;
       }
@@ -193,6 +273,8 @@
 
       marks.begin();
       marks.set(summary, 'data-hhr-evo-stacked', '');
+      // A fresh, unmatched native note must stay visible without being attributed to the selected profession.
+      if (!primary && preview && !editing && filter !== 'recent') marks.set(content, 'data-hhr-evo-unfiltered', '');
       const nativeHead = summary.querySelector(':scope > [data-hhr-evo-native-head]');
       if (primary) {
         const duplicate = 'data-hhr-evo-duplicate';

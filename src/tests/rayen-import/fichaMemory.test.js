@@ -87,11 +87,12 @@ it('marca lo nuevo desde la última visita, nada en la primera, y la marca se va
   window.history.replaceState(null, '', '/');
 });
 
-it('no marca con punto verde transitorio las filas de Alertas ni Observaciones de entrega de turno (DEC-133)', async () => {
+it('no marca con punto verde transitorio Evolución, Alertas ni Observaciones de entrega de turno (DEC-133, DEC-163)', async () => {
   window.history.replaceState(null, '', '/dashboard/encounter-list/103');
   const news = globalThis.HhrFichaNews;
   const entry = (author, note) => `<div class="MuiStack-root"><div class="MuiStack-root"><p>${author}</p><div><span>${note}</span></div></div></div>`;
   document.body.innerHTML = '<main>' +
+    '<div id="evolution"><span class="MuiCardHeader-subheader">Nueva firma</span></div>' +
     '<section id="alertEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root">' +
     entry('Profesional A', 'Recontrol sintético en próximo turno') + '</div></div></div></section>' +
     '<section id="shiftChangeEntrySection"><div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root">' +

@@ -353,6 +353,45 @@
         /* The filter of what is suspended is an icon right after the state of its section. */
         [data-hhr-reading="status-card"] > .MuiCardHeader-root > .MuiCardHeader-action[data-hhr-round-action="suspended"] { margin:0 !important; }
       }
+      /* DEC-163. The live reading view reserves the row while the recent notes load. */
+      &[data-hhr-round-clinical] {
+        [data-hhr-round="note"] { --hhr-ficha-note-min:var(--hhr-ficha-clinical-height); }
+        @media (min-width:1240px) {
+          &[data-hhr-round-holds~="vitals"] {
+            --hhr-round-care:var(--hhr-round-signs);
+            [data-hhr-round="note"] { grid-column:1 / 7; }
+            :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:10 / -1; }
+            [data-hhr-round="vitals"] {
+              --hhr-signs-beside:1;
+              grid-row:var(--hhr-round-top); grid-column:7 / 10; align-self:stretch;
+              background:var(--hhr-ficha-surface); border-inline-end:1px solid var(--hhr-round-edge);
+              section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
+                --hhr-round-card-outline:0; --hhr-signs-radius:0; --hhr-signs-inset:0px;
+                --hhr-signs-columns:repeat(2,minmax(0,1fr)); --hhr-signs-gap:5px; --hhr-signs-pad:8px 10px;
+                .MuiCardHeader-title { box-sizing:border-box; flex:1 0 100%; padding-inline-end:86px; }
+                .MuiCardHeader-content::after { white-space:nowrap; }
+                [data-hhr-reading="vital-grid"] {
+                  > [data-hhr-reading="vital-tile"]:first-child:nth-last-child(odd) { grid-column:1 / -1; }
+                  + p { padding-block-start:6px; }
+                }
+              }
+            }
+            #shiftChangeObservation > .MuiCardHeader-root {
+              flex-wrap:wrap;
+              .MuiCardHeader-title { text-wrap:balance; }
+            }
+            #alertEntrySection [data-hhr-round-alert-toggle] { flex-wrap:wrap; }
+            /* Keep the exam full-width immediately after the vitals, before care and empty sections. */
+            &[data-hhr-round-holds~="nurse-exam"] {
+              --hhr-round-signs:calc(var(--hhr-round-top) + 2);
+              [data-hhr-round="nurse-exam"] { grid-row:calc(var(--hhr-round-top) + 1); }
+            }
+            &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+              grid-column:1 / 7; grid-row:var(--hhr-round-signs);
+            }
+          }
+        }
+      }
       /* The note and the cards beside it are one block: its corners are the outer ones. */
       [data-hhr-round="note"] #evolution { border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius) !important; }
       [data-hhr-round="handoff"] #shiftChangeObservation { border-radius:0 var(--hhr-ficha-radius) 0 0 !important; }
@@ -363,7 +402,7 @@
         border-block-start:1px solid var(--hhr-round-edge); border-radius:0 0 var(--hhr-ficha-radius) 0 !important;
       }
       [data-hhr-round="vitals"] section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
-        border-radius:var(--hhr-ficha-radius) !important;
+        border-radius:var(--hhr-signs-radius,var(--hhr-ficha-radius)) !important;
       }
       /* The note never takes less than its lines, so the cards beside it and below it start at the same
          place for every patient with a short one. A longer note takes the room it needs, up to what the

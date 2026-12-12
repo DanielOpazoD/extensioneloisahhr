@@ -48,7 +48,7 @@
     const parent = left.parentElement;
     if (!parent || parent.matches('main,body,html') || parent.children.length !== 2 ||
         parent.firstElementChild !== left || !parent.lastElementChild.contains(evolution) ||
-        parent.querySelector('[role="tablist"],[data-hhr-ficha-sections]')) return null;
+        parent.querySelector('[role="tablist"]:not(.hhr-evo-tabs),[data-hhr-ficha-sections]')) return null;
     return parent;
   }
 

@@ -381,10 +381,11 @@ try {
     const handoffHeight = handoff.getBoundingClientRect().height;
     clear.forEach((list,i) => list.replaceChildren(...saved[i]));
     document.dispatchEvent(new Event('fixture-refresh')); await paint();
-    return {height, handoffHeight};
+    const title = handoff.querySelector(".MuiCardHeader-title");
+    return {height, handoffHeight, titleHeight:title.getBoundingClientRect().height};
   });
-  assert.ok(minimum.handoffHeight >= 32 && minimum.handoffHeight <= 42, 'Entrega vacía: ' + minimum.handoffHeight);
-  assert.ok(minimum.height >= 288, 'La pila de Evolución conserva su mínimo con ambas listas vacías (DEC-058): ' + minimum);
+  assert.ok(minimum.handoffHeight >= 32 && minimum.handoffHeight <= Math.max(42, minimum.titleHeight + 14) && minimum.titleHeight <= 42, 'Entrega vacía: ' + minimum.handoffHeight);
+  assert.ok(minimum.height >= 460, 'La pila de Evolución conserva su mínimo con ambas listas vacías (DEC-058): ' + minimum);
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
   const preview = page.locator('#evolution [data-hhr-evolution-block] > .MuiTypography-caption');
   const current = notes[14].find(note => note.id === '41');
@@ -394,6 +395,24 @@ try {
   }, current.note);
   await page.waitForFunction(() => document.querySelector('[data-hhr-evo-current-content]'));
   assert.ok(await preview.isHidden(), 'La nota de origen queda representada por la primera fila');
+  // DEC-163. The profession tabs are local to the note, never another native tab strip around the round.
+  const professionBar = page.getByRole('tablist', {name:'Evoluciones por profesión'});
+  const stackReads = await page.evaluate(() => window.fichaStackRequests.length);
+  for (const [name, role] of [['Enfermería','nursing'], ['Medicina','medical'], ['Otros profesionales','other'], ['Recientes',null]]) {
+    await professionBar.getByRole('tab', {name, exact:true}).click();
+    await page.evaluate(() => window.fichaFixture.refresh());
+    assert.equal(await professionBar.getByRole('tab', {selected:true}).textContent(), name);
+    const roles = await page.locator('[data-hhr-evo-stack-note]').evaluateAll(list => list.map(el => el.dataset.hhrEvoStackNote));
+    assert.ok(roles.length && (role ? roles.every(value => value === role) : new Set(roles).size === 3));
+    const [left, center, right] = await Promise.all(['note','vitals','handoff'].map(part =>
+      page.locator('[data-hhr-round="' + part + '"]').first().boundingBox()));
+    assert.ok(left.height >= 460 && left.x + left.width <= center.x && center.x + center.width <= right.x &&
+      Math.abs(left.y - center.y) <= 1 && Math.abs(center.y - right.y) <= 1, 'La fila mantiene las tres columnas al cambiar de profesión');
+  }
+  assert.equal(await page.evaluate(() => window.fichaStackRequests.length), stackReads, 'Cambiar de profesión reutiliza la lectura del episodio');
+  assert.ok(await open.evaluate(button => getComputedStyle(button).fontSize === '0px' &&
+    getComputedStyle(button,'::before').maskImage !== 'none' && button.title === 'Ver evoluciones'), 'Acceso de expansión sin texto visible');
+
   const uniformRows = await page.locator('[data-hhr-evo-stack] > article').evaluateAll(rows => rows.slice(0, 2).map(row => {
     const article = getComputedStyle(row), header = getComputedStyle(row.firstElementChild), body = row.lastElementChild, text = getComputedStyle(body);
     const inset = parseFloat(article.paddingLeft) + parseFloat(article.paddingRight);

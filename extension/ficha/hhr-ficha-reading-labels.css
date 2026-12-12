@@ -397,8 +397,8 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
 }
 
 /* What is new since your last visit on this computer (owner, 29-11-2026): a small dot in the green of the view at
-   the start of a row of Fármacos or Indicaciones libres, and before the title of the evolution. Alerts and handoff
-   observations never carry this transient dot (owner, 09-12-2026, DEC-133). Marked by ficha/hhr-ficha-news.js. */
+   the start of a row of Fármacos or Indicaciones libres only (DEC-133, DEC-163).
+   Marked by ficha/hhr-ficha-news.js. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
     tr[data-hhr-new] > :first-child { position:relative; }
@@ -406,12 +406,8 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
       content:''; position:absolute; inset-inline-start:1px; inset-block-start:50%; inline-size:6px; block-size:6px; margin-block-start:-3px;
       border-radius:var(--hhr-ficha-radius-pill); background:var(--hhr-ficha-accent);
     }
-    #evolution[data-hhr-new] .MuiCardHeader-title::before {
-      content:''; display:inline-block; inline-size:6px; block-size:6px; margin-inline-end:6px; border-radius:var(--hhr-ficha-radius-pill);
-      background:var(--hhr-ficha-accent); vertical-align:middle;
-    }
     @media (forced-colors:active) {
-      tr[data-hhr-new] > :first-child::before, #evolution[data-hhr-new] .MuiCardHeader-title::before {
+      tr[data-hhr-new] > :first-child::before {
         forced-color-adjust:none; background:Highlight;
       }
     }
