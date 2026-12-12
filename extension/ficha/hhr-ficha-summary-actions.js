@@ -37,8 +37,9 @@
       const rect = card?.isConnected && (!round?.hasAttribute('data-hhr-round-arriving') ||
         getComputedStyle(card).visibility === 'visible') && card.getBoundingClientRect();
       const bottom = rect && unobstructedBottom(rect.left + card.clientLeft + card.clientWidth - 6, rect.bottom - 6);
-      const visible = rect?.width && rect.bottom <= innerHeight && bottom - 48 >= Math.max(top, rect.top) &&
-        rect.right >= 50 && rect.right <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
+      // scrollIntoView can leave a fractional pixel past the viewport. The button sits 6px inside the card.
+      const visible = rect?.width && Math.round(rect.bottom) <= innerHeight && bottom - 48 >= Math.max(top, rect.top) &&
+        rect.right >= 50 && Math.round(rect.right) <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
       if (visible) {
         const lift = rect.bottom - 6 - bottom + 'px';
         if (shortcut.style.getPropertyValue('--hhr-note-lift') !== lift) shortcut.style.setProperty('--hhr-note-lift', lift);
