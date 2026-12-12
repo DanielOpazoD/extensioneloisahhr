@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.475
+
+- La ficha recupera las etiquetas y los controles originales si Rayen interrumpe un redibujado. Se evitan escrituras repetidas en atributos sin cambios.
+
 ## 0.48.474
 
 - **Evolución clínica.** La cabecera deja más espacio para leer y «Otros profesionales» se abrevia a «Otros». Los botones de expansión y menú quedan juntos en la esquina y el signo + está centrado en el círculo.

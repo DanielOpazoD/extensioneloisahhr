@@ -40,3 +40,28 @@ it('corre cada pasada por su cuenta: una que falla no detiene a las demás, y si
   expect(seen.filter(item => !/^(?:news|folds)/.test(item))).toEqual(['sigue m', 'falla limpia', 'sigue limpia']);
   expect(warn).toHaveBeenCalledWith('[HHR] prueba-falla:', expect.any(Error));
 });
+
+it('recovers pending marks after an interrupted refresh without rewriting unchanged native labels', () => {
+  const marks = owner('partial');
+  const el = document.createElement('button');
+  el.title = 'Original';
+  marks.begin();
+  marks.set(el, 'title', 'Parcial');
+  marks.set(el, 'data-hhr-pending', '');
+  marks.begin();
+  marks.set(el, 'title', 'Nueva');
+  marks.end();
+  expect(el.hasAttribute('data-hhr-pending')).toBe(false);
+  marks.begin();
+  marks.set(el, 'role', 'tab');
+  marks.clear();
+  expect(el.title).toBe('Original');
+  expect(el.hasAttribute('role')).toBe(false);
+  const observer = new MutationObserver(() => {});
+  observer.observe(el, {attributes:true});
+  marks.set(el, 'title', 'Original');
+  marks.end();
+  marks.clear();
+  expect(observer.takeRecords()).toHaveLength(0);
+  observer.disconnect();
+});

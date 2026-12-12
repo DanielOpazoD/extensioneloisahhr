@@ -22,7 +22,11 @@
   function owner(name) {
     let previous = new Map();
     let next = null;
-    const begin = () => { next = new Map(); };
+    function begin() {
+      // A React replacement can interrupt a pass before end(). Keep its writes recoverable.
+      if (next) end();
+      next = new Map();
+    }
     function set(el, attribute, value) {
       if (!next) begin();
       write(next, el, attribute, value);
@@ -36,7 +40,7 @@
       // Eloísa's value before the first mark: kept until the mark goes.
       const original = prior && prior.value === current ? prior.original : current;
       if (!target.has(el)) target.set(el, new Map());
-      target.get(el).set(attribute, { original, value });
+      target.get(el).set(attribute, prior && prior.value === value && prior.original === original ? prior : { original, value });
       if (value === null) { if (current !== null) el.removeAttribute(attribute); }
       else if (current !== value) el.setAttribute(attribute, value);
     }
@@ -46,7 +50,7 @@
         for (const [attribute, { original, value }] of attributes) {
           if (kept.get(el)?.has(attribute)) continue;
           // Someone else changed it since: theirs now.
-          if (el.getAttribute(attribute) !== value) continue;
+          if (original === value || el.getAttribute(attribute) !== value) continue;
           if (original === null) el.removeAttribute(attribute); else el.setAttribute(attribute, original);
         }
       }
