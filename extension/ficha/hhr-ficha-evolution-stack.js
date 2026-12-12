@@ -141,9 +141,7 @@
     when.textContent = [note.time, note.author].filter(Boolean).join(' · ');
     if (note.day) when.title = note.day + ' ' + note.time;
     head.append(role, when);
-    const text = document.createElement('p');
-    text.textContent = note.text;
-    item.append(head, text);
+    item.append(head, reader.noteBody(note.text));
     return item;
   }
 
@@ -155,12 +153,14 @@
     stack.tabIndex = 0;
     const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
     let filter = 'recent', drawnFilter = '';
+    const scroll = new Map();
     const tabs = professionTabs(stack, next => {
       if (filter === next || !episode || !stack.isConnected || String(currentEpisode()) !== String(episode)) return;
+      const card = stack.parentElement;
+      scroll.set(filter, card.scrollTop);
       filter = next;
       refresh(episode);
-      const card = stack.parentElement;
-      if (card) card.scrollTop = 0;
+      card.scrollTop = scroll.get(next) || 0;
     });
     const marks = globalThis.HhrFichaMarks.owner('evolution-stack');
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
@@ -177,6 +177,7 @@
       window.removeEventListener('focus', updateDay);
       tabs.bar.remove();
       stack.remove();
+      scroll.clear();
       filter = 'recent';
       drawnFilter = '';
       marks.clear();

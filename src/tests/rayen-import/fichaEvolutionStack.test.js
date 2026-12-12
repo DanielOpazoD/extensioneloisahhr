@@ -99,6 +99,12 @@ it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección
     view.refresh(episode);
     await vi.waitFor(() => expect(active()?.textContent).toBe('Recientes'));
     const first = active();
+    const scroller = panel().parentElement;
+    scroller.scrollTop = 91;
+    key('ArrowRight');
+    expect(scroller.scrollTop).toBe(0);
+    key('Home');
+    expect(scroller.scrollTop).toBe(91);
     expect(content()).not.toContain('Kinesioterapia');
     key('ArrowRight');
     expect(active().textContent).toBe('Enfermería');
@@ -376,4 +382,11 @@ it('conserva el foco y la posición al repetir un filtro del lector de evolucion
   } finally {
     modal.close();
   }
+});
+
+it('resalta únicamente títulos completos y conserva literalmente el texto de la evolución', () => {
+  const text = 'Diagnósticos:\nA < B\n  EXAMEN FÍSICO\nEvolución clínica\nPlan\nPlan a definir\n<img src=x>';
+  const body = globalThis.HhrFichaEvolutionReader.noteBody(text);
+  expect(body.textContent).toBe(text);
+  expect([...body.children].map(item => item.textContent)).toEqual(['Diagnósticos:', '  EXAMEN FÍSICO', 'Evolución clínica', 'Plan']);
 });

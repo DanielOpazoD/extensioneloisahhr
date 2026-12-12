@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.489
+
+- La ficha recuerda el punto de lectura de cada pestaña durante la consulta del mismo episodio. El resumen y el lector destacan los encabezados escritos en líneas independientes y conservan el texto íntegro.
+
 ## 0.48.488
 
 - Al volver desde la ficha, la lista médica y Gestión de cuidados conservan la fila a la vista aunque se expanda el contenido anterior. Cualquier interacción devuelve de inmediato el control del desplazamiento.
