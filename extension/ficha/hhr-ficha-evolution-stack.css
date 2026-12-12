@@ -45,6 +45,20 @@
             .MuiCardHeader-title { box-sizing:border-box; flex:1 0 100%; padding-inline-end:86px; }
             .MuiCardHeader-content::after { white-space:nowrap; }
             [data-hhr-reading="vital-grid"] {
+              > [data-hhr-reading="vital-tile"] {
+                background:color-mix(in srgb, var(--hhr-ficha-rail) 74%, var(--hhr-ficha-surface));
+              }
+              /* Share the label, value and detail baselines across each pair, including nested MUI content. */
+              &:not([data-hhr-vital-has-source]) {
+                > [data-hhr-reading="vital-tile"] { grid-row:span 3; }
+                [data-hhr-reading="vital-tile"][data-hhr-vital-cell~="inner"] {
+                  display:grid; grid-template-rows:subgrid;
+                  > [data-hhr-reading="vital-inner"] { grid-row:span 3; }
+                }
+                :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="whole"] {
+                  grid-template-rows:subgrid;
+                }
+              }
               > [data-hhr-reading="vital-tile"]:first-child:nth-last-child(odd) { grid-column:1 / -1; }
               + p.MuiTypography-body2 { padding-block-start:6px; font-size:var(--hhr-ficha-text-meta); }
             }
