@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.495
+
+- El balance separa los totales de los registros y destaca el neto informado por Rayen. Una mención en Observaciones ya no se presenta como total. Se mantiene la alineación de ingresos y egresos cuando el pie agrupa columnas.
+
 ## 0.48.494
 
 - Diagnóstico reserva sitio para el estado completo y la flecha del selector. Se eliminan los separadores dobles entre avisos y se igualan los bordes de Reposo y Régimen aunque uno tenga más texto.

@@ -539,14 +539,18 @@
             const allRows = [...bodyRows, ...footRows];
             const totalRows = new Set();
             for (const row of allRows) {
-              if (!/total\s+ingresos\s+y\s+egresos|balance\s+neto/i.test(row.textContent || '')) continue;
+              // A free-text observation can mention the balance. Only recognize labelled totals.
+              const cells = [...row.cells];
+              const netLabel = cells.findIndex(cell => /^balance\s+neto\s*:?$/i.test(cell.textContent.trim()));
+              const netCell = netLabel < 0 ? null : cells[netLabel + 1];
+              const hasTotal = cells.some(cell => /^total\s+ingresos\s+y\s+egresos\s*:?$/i.test(cell.textContent.trim()));
+              const endsWithNet = netLabel >= 0 && netLabel + 2 === cells.length;
+              if (!endsWithNet && (!hasTotal || cells[0]?.textContent.trim().match(/^\d/))) continue;
               totalRows.add(row);
               setMeta(meta, row, 'data-hhr-balance-total', '');
-              const cells = [...row.cells];
-              const netLabel = cells.findIndex(cell => /^balance\s+neto$/i.test(cell.textContent.trim()));
-              const netCell = netLabel >= 0 ? cells[netLabel + 1] : cells.at(-1);
               if (netCell && /^[−+-]?\s*\d/.test(netCell.textContent.trim())) {
                 setMeta(meta, netCell, 'data-hhr-balance-net', '');
+                setMeta(meta, cells[netLabel], 'data-hhr-balance-label', '');
               }
             }
             const dataRows = bodyRows.filter(row => !totalRows.has(row));
@@ -557,7 +561,14 @@
                 for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-date', '');
               } else if (/^(?:ingreso|egreso)s?$/i.test(heading)) {
                 setMeta(meta, th, 'data-hhr-balance-num', '');
-                for (const row of allRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-num', '');
+                for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-num', '');
+                for (const row of totalRows) {
+                  let column = 0;
+                  for (const cell of row.cells) {
+                    if (column === index && cell.colSpan === 1) setMeta(meta, cell, 'data-hhr-balance-num', '');
+                    column += cell.colSpan;
+                  }
+                }
               } else if (/^funcionario/i.test(heading)) {
                 for (const row of dataRows) if (row.cells[index]) setMeta(meta, row.cells[index], 'data-hhr-balance-staff', '');
               } else if (heading === 'acciones') {
