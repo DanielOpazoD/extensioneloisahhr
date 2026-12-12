@@ -953,15 +953,28 @@ async function verifyDailyMenu(page) {
       window.fixtureReports.push(event.target.querySelector('input').value);
     });
   });
+  const popup = page.locator('#hhr-daily-reports-menu');
+  const checkPosition = async () => {
+    const [button, box] = await Promise.all([reports.boundingBox(), popup.boundingBox()]);
+    const viewport = page.viewportSize();
+    const left = Math.min(button.x, viewport.width - box.width - 6);
+    assert.ok(Math.abs(box.y - button.y - button.height - 4) < 1 && Math.abs(box.x - left) < 1,
+      'El menú se abre junto al botón visible de informes (DEC-059): ' + JSON.stringify({button,box}));
+    assert.ok(box.x >= 6 && box.x + box.width <= viewport.width - 6 && box.y + box.height <= viewport.height - 6);
+  };
+  // No implicit CSS anchor, as on hosts where the browser cannot resolve the invoker.
+  await popup.evaluate(el => el.showPopover());
+  await checkPosition();
+  await popup.evaluate(el => el.hidePopover());
   await reports.click();
   await menu.waitFor();
+  await checkPosition();
   assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['Resumen diario del paciente','Imprimir indicaciones del día']);
-  const menuBox = await menu.boundingBox();
-  assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= page.viewportSize().width + 1);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   assert.deepEqual(await page.evaluate(() => window.fixtureReports), ['indicaciones']);
   await reports.press('ArrowDown');
+  await checkPosition();
   await page.keyboard.press('Enter');
   await daily.waitFor();
   assert.ok(await daily.evaluate(el => el === document.activeElement));
