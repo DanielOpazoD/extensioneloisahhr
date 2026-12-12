@@ -106,6 +106,7 @@
   } = {}) {
     let name = null, nameRow = null, nav = null, prevLink = null, nextLink = null, pendingPill = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
+    let step = 0;
     let lastWarmedEnc = '', lastWarmedAt = 0, pendingObserver = null, pendingStopHub = null;
     let bypassUnload = false, bypassTimer = 0, tabRestoreTimer = 0, tabManualStop = null;
     const cancelTabRestore = () => {
@@ -367,20 +368,25 @@
 
     async function load() {
       if (roster && Date.now() - readAt < fresh) return roster;
-      reading ||= Promise.resolve(typeof readRoster === 'function' ? readRoster() : null)
+      if (reading) return reading;
+      const request = Promise.resolve(typeof readRoster === 'function' ? readRoster() : null)
         .then(answer => {
+          if (reading !== request) return null;
           if (!answer?.ok || !Array.isArray(answer.patients)) throw new Error(answer?.error || 'La lista de hospitalizados no está disponible.');
           roster = answer.patients.filter(patient => /^\d+$/.test(String(patient.encounterId || '')));
           readAt = Date.now();
           syncNav();
           return roster;
         })
-        .finally(() => { reading = null; });
-      return reading;
+        .finally(() => { if (reading === request) reading = null; });
+      reading = request;
+      return request;
     }
 
     const warmDirection = dir => {
-      load().then(() => {
+      const origin = current;
+      load().then(result => {
+        if (!result || current !== origin || !name?.isConnected) return;
         const pair = neighbors();
         const target = dir === 'prev' ? pair.prev : pair.next;
         if (target) warmEncounter(target.encounterId);
@@ -388,9 +394,14 @@
     };
 
     const stepDirection = async (dir, trigger = null) => {
+      const turn = ++step, path = location.pathname;
+      const valid = () => turn === step && path === location.pathname && name?.isConnected && !popover && !guard;
       const pendingAtTrigger = hasPendingChanges();
-      try { await load(); } catch (error) { void open(error); return false; }
-      if (pendingAtTrigger && !hasPendingChanges()) return false;
+      try { await load(); } catch (error) {
+        if (valid()) void open(error);
+        return false;
+      }
+      if (!valid() || (pendingAtTrigger && !hasPendingChanges())) return false;
       const pair = neighbors();
       const target = dir === 'prev' ? pair.prev : pair.next;
       const href = target ? hrefFor(target.encounterId) : null;
@@ -412,7 +423,8 @@
         event.preventDefault();
         const encId = link.getAttribute('data-hhr-round-enc');
         const href = link.getAttribute('href');
-        if (encId && href && href !== '#') {
+        if (encId && href && href !== '#' && Date.now() - readAt < fresh) {
+          step++;
           warmEncounter(encId);
           const pair = neighbors();
           const target = dir === 'prev' ? pair.prev : pair.next;
@@ -565,6 +577,8 @@
     const warm = () => { load().catch(() => {}); };
     const onKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
     const release = () => {
+      step++;
+      reading = roster = null;
       document.removeEventListener('keydown', onGlobalKey);
       window.removeEventListener('beforeunload', onBeforeUnload);
       clearTimeout(bypassTimer);
@@ -586,7 +600,13 @@
     };
 
     function refresh(encounterId, active = true) {
-      current = String(encounterId || '');
+      const episode = String(encounterId || '');
+      if (current !== episode) {
+        step++;
+        close(false);
+        closeGuard(false);
+        current = episode;
+      }
       const next = active && hrefFor(current || 0) ? document.querySelector(NAME) : null;
       if (next !== name) {
         close(false);

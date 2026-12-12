@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.477
+
+- Las flechas de ronda descartan solicitudes superadas, comprueban que la ficha siga activa y revalidan listas vencidas antes de navegar. Una respuesta tardía ya no abre el selector después de salir.
+
 ## 0.48.476
 
 - Los observadores de la ficha dejan de enviar cambios anteriores a un menú o una vista recién abiertos. Se conserva la entrega a la vista original y se evita escuchar inserciones cuando solo interesan atributos.
