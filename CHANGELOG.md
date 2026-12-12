@@ -5,6 +5,7 @@
 - **Resumen compacto.** «Evolución clínica» gana altura debajo de Diagnóstico y deja de mostrar el punto verde. Desde 1152 px de ancho, Signos vitales ocupa el centro y la entrega de turno y las alertas quedan a la derecha. El examen físico de enfermería sigue a los signos.
 - **Observaciones.** Título de entrega de turno más pequeño y texto compacto en las observaciones del turno y de signos vitales. Las alertas y las mediciones conservan su tamaño.
 - **Lectura por profesión.** «Recientes» conserva la vista conjunta. Las pestañas de Enfermería, Medicina y Otros profesionales filtran las notas disponibles de los últimos 14 días. El icono de expansión abre el lector completo.
+- **Alertas.** «No reanimación» deja de mostrar «Sin marcar» cuando está desactivado. Conserva «Marcado» e «Indeterminado» cuando corresponden.
 - **Lista médica y Gestión de cuidados.** El desplegable de asignación muestra los nombres al mismo tamaño que «Sin asignación» y permite leer los apellidos largos completos.
 
 ## 0.48.472

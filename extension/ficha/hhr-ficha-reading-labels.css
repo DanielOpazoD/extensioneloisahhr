@@ -113,9 +113,7 @@
         > [data-hhr-resuscitation-toggle] { margin-inline-start:-6px; }
         > [data-hhr-entry-prompt="Observación de visita"] { margin-block-start:4px; }
       }
-      /* «No reanimación» reads like the other switches of the view: a small switch, its name at 12 px and its
-         state after it. On, its name takes the alarm ink and the weight of a title, with no box of its own
-         (27-11-2026: the owner found the amber box out of the view's language). Nothing moves when pressed. */
+      /* The native switch carries its state. Keep an explicit caption for checked and mixed only. */
       [data-hhr-resuscitation-toggle] {
         padding-inline:6px 8px; border-radius:var(--hhr-ficha-button-radius,6px);
         .MuiSwitch-root { zoom:.75; }
@@ -125,7 +123,7 @@
       }
       [data-hhr-visits-toggle] .MuiSwitch-root { zoom:.75; }
       [data-hhr-resuscitation-toggle]::after {
-        content:'Sin marcar' / ''; margin-inline-start:.35em; color:var(--hhr-ficha-ink-soft);
+        margin-inline-start:.35em; color:var(--hhr-ficha-ink-soft);
         font:400 .75rem/1.3 var(--hhr-ficha-sans);
       }
       [data-hhr-resuscitation-toggle][data-hhr-resuscitation-state="checked"]::after { content:'Marcado' / ''; }

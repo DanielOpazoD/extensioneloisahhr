@@ -454,8 +454,10 @@ export const verifyNativeFicha = async (page, worker) => {
     const toggle = alertSection.getByRole('checkbox',{name:'No reanimación',exact:true});
     const visits = alertSection.getByRole('checkbox', {name:'Gestión de Visitas'});
     const toggleCaption = () => toggle.evaluate(box => getComputedStyle(box.closest('label'),'::after').content);
-    assert.match(await toggleCaption(),/Sin marcar/);
+    assert.equal(await toggle.isChecked(),false);
+    assert.equal(await toggleCaption(),'none','Sin leyenda adicional cuando está desactivado (DEC-166)');
     await toggle.press('Space');
+    assert.equal(await toggle.isChecked(),true);
     assert.match(await toggleCaption(),/Marcado/);
     assert.equal(await visits.isChecked(),false);
     await visits.press('Space');
