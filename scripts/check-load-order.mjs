@@ -7,6 +7,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import vm from 'node:vm';
+import { checkBindings } from './eager-dependencies.mjs';
 
 const dir = new URL('../extension/', import.meta.url);
 const source = async name => readFile(new URL(name, dir), 'utf8');
@@ -166,6 +167,7 @@ for (const world of worlds) {
   for (const file of world.files) texts.set(file, await source(file).catch(() => { problems.push(`${world.name}: ${file} no existe`); return ''; }));
   const defined = new Map();
   for (const [file, text] of texts) for (const name of defines(text)) defined.set(name, [...(defined.get(name) || []), file]);
+  for (const error of checkBindings(texts, defined)) problems.push(world.name + ': ' + error);
   for (const [file, text] of texts) {
     for (const name of uses(text)) if (!defined.has(name) && !explained.has(file + ' ' + name)) problems.push(`${world.name}: ${file} usa ${name}, que ningún archivo de ese mundo define`);
   }

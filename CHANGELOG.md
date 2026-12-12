@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.510
+
+- Corrige la carga del modelo antes de resolver campos de plantillas en el proceso de fondo y comprueba las dependencias directas de arranque en cada contexto de la extensión.
+
 ## 0.48.509
 
 - Evita cargar módulos al cruzar las pestañas de paso. La pulsación, el foco y la navegación directa siguen cargando de inmediato y la precarga pendiente se cancela al salir.
