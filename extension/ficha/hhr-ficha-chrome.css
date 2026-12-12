@@ -117,6 +117,12 @@
       display:flex; flex-direction:row; align-items:center; gap:8px; flex:0 0 auto; overflow:visible;
     }
     button[aria-controls="menu-appbar"][data-hhr-ops-replaced-account] { display:none; }
+    @media (max-width:600px) {
+      > .MuiToolbar-root {
+        flex-wrap:wrap; height:auto; padding:6px 12px; row-gap:4px;
+        > [data-hhr-ops-account-slot] { margin-inline-start:auto; gap:6px; }
+      }
+    }
   }
 
   /* Frame-0 native portal styling & micro-tells across ficha, worklists and Ejecución de cuidados (DEC-117). */
@@ -131,6 +137,42 @@
       background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
     }
+    /* While the deferred view loads, match the final type and control metrics. Lower specificity
+       lets Alta, Plan, CUDYR, signature review and date pickers keep their own geometry. */
+    :where(.MuiDialog-root,.MuiModal-root) .MuiDialog-paper:where(:not(
+      #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *, .hhr-nursing-handoff-dialog
+    )) {
+      box-sizing:border-box; overflow-wrap:anywhere;
+      @media (max-width:599px) {
+        &:not(.MuiDialog-paperFullScreen) { max-inline-size:calc(100vw - 24px); margin:12px; }
+      }
+      > :is(.MuiDialogTitle-root, .MuiStack-root:first-child), > form > .MuiDialogTitle-root {
+        margin:0; padding:10px var(--hhr-ficha-inset); color:var(--hhr-ficha-ink);
+        background:transparent;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.3 var(--hhr-ficha-sans);
+        > :is(.MuiDialogTitle-root,h6) { margin:0; padding:0; color:inherit; font:inherit; }
+      }
+      .MuiDialogContent-root {
+        min-inline-size:0; padding:12px var(--hhr-ficha-inset); overscroll-behavior:contain;
+        font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
+      }
+      .MuiDialogContentText-root { margin:0; font:inherit; color:var(--hhr-ficha-ink-soft); }
+      .MuiDialogActions-root {
+        flex-wrap:wrap; gap:8px; padding:var(--hhr-ficha-form-footer-pad) var(--hhr-ficha-inset);
+        border-block-start:1px solid var(--hhr-ficha-line-soft);
+        > :not(:first-child) { margin-inline-start:0; }
+      }
+      .MuiButton-root {
+        min-block-size:var(--hhr-ficha-form-control); text-transform:none; letter-spacing:normal;
+        border-radius:var(--hhr-ficha-button-radius); box-shadow:none;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+      }
+      :where(.MuiDialogActions-root) .MuiButton-root:where(:not(.Mui-disabled,:disabled,.MuiButton-colorError)) {
+        color:var(--hhr-ficha-action);
+        &:where(.MuiButton-contained) { background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); }
+      }
+      :is(.MuiButton-root,.MuiIconButton-root):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    }
     :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper):not(
       #menu-appbar *, #discharge-action-button *, #hhr-prescription-print-modal *,
       [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
@@ -143,6 +185,7 @@
         min-block-size:var(--hhr-ficha-form-control); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
         font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
         &:hover, &.Mui-focused { background:var(--hhr-ficha-action-hover); }
+        &:is(:focus-visible,.Mui-focusVisible) { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
         &[aria-selected="true"], &.Mui-selected {
           background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
         }
@@ -156,7 +199,15 @@
       border:1px solid var(--hhr-ficha-line); border-inline-start:3px solid var(--hhr-ficha-accent);
       border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       box-shadow:var(--hhr-ficha-floating-shadow); font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+      overflow-wrap:anywhere;
       .MuiAlert-icon { color:var(--hhr-ficha-accent); }
+      .MuiAlert-action .MuiIconButton-root {
+        inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
+        border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
+        svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+        &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+      }
+
       &:is(.MuiAlert-standardError, .MuiAlert-filledError, .MuiAlert-outlinedError) {
         border-inline-start-color:var(--hhr-ficha-alarm);
         .MuiAlert-icon { color:var(--hhr-ficha-alarm); }
@@ -202,7 +253,7 @@
       ),
       .MuiSnackbar-root > :is(.MuiAlert-root, .MuiSnackbarContent-root),
       .MuiTooltip-popper .MuiTooltip-tooltip {
-        animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease) both;
+        animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease);
       }
     }
   }
@@ -212,14 +263,16 @@
 /* Favorite shortcuts shared between the worklist sidebar drawer and Centro HHR · Ajustes. */
 .hhr-favorite-links {
   display:flex; flex-wrap:wrap; gap:4px; width:fit-content; max-width:100%; padding:3px 3px 5px;
-  color:#344f4a; font:600 11px/1.3 system-ui,sans-serif;
+  color:var(--hhr-ficha-ink-soft, #4a4a4a); font:600 var(--hhr-ficha-text-tag, .6875rem)/1.3 var(--hhr-ficha-sans, system-ui,sans-serif);
 }
 .hhr-favorite-links p { flex-basis:100%; margin:0 0 3px; padding-inline:6px; }
 .hhr-favorite-links a {
   box-sizing:border-box; display:grid; place-items:center; gap:4px; width:56px; min-height:51px;
-  padding:5px 3px; border:1px solid #deebe6; border-radius:var(--hhr-ficha-radius, 8px); background:#f3f8f6;
-  color:inherit; text-decoration:none; font-size:10px;
+  padding:5px 3px; border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px); background:var(--hhr-ficha-band, #f2f6f4);
+  color:inherit; text-decoration:none; font-size:inherit;
 }
 .hhr-favorite-links img { display:block; width:20px; height:20px; object-fit:contain; }
-.hhr-favorite-links a:is(:hover,:focus-visible) { background:#e6f3ef; border-color:#9ec9bd; }
+.hhr-favorite-links a:is(:hover,:focus-visible) {
+  background:var(--hhr-ficha-action-hover, #e8f2ef); border-color:var(--hhr-ficha-button-line-hover, #9dbfb5);
+}
 .hhr-favorite-links a:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:-2px; }

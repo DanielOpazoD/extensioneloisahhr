@@ -320,7 +320,7 @@
     };
     const mark = (element, attribute, value = '') => {
       if (!element) return;
-      element.setAttribute(attribute, value);
+      if (element.getAttribute(attribute) !== value) element.setAttribute(attribute, value);
       if (!marked.has(element)) marked.set(element, new Set());
       marked.get(element).add(attribute);
     };
@@ -527,15 +527,17 @@
     };
     const refresh = (encounterId, theme = 'compact') => {
       if (disposed) return;
-      actions?.refresh(encounterId ? document.querySelector('main') : null);
-      transitions?.refresh(Boolean(encounterId) && theme === 'compact');
+      const page = encounterId ? document.querySelector('main') : null;
+      actions?.refresh(page);
+      transitions?.refresh(Boolean(encounterId) && theme === 'compact', encounterId);
       if (!encounterId || theme === 'off') {
         actions?.setNewEvolution(null);
         setNoteDisclosure(null, encounterId);
         delete document.documentElement.dataset.hhrFichaTheme;
         reset(); return;
       }
-      document.documentElement.dataset.hhrFichaTheme = theme;
+      const root = document.documentElement;
+      if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
       const isFichaTab = element => element.id?.startsWith('encounter-event-tab-') ||
         (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
       const tab = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
@@ -568,9 +570,9 @@
         }
       }
       enhanceEvolution();
-      setView(theme === 'compact' ? document.querySelector('main') : null, views[tab.id]);
+      setView(theme === 'compact' ? page : null, views[tab.id]);
       const isSummary = tab.id === 'encounter-event-tab-summary' || normalize(tab.textContent) === 'resumen';
-      const main = isSummary ? document.querySelector('main') : null;
+      const main = isSummary ? page : null;
       surfaces.refresh(main, theme === 'compact');
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
@@ -593,7 +595,7 @@
         disclosureBlock.querySelector(':scope > [data-hhr-note-text]') ? disclosureBlock.parentElement : null;
       setInlineDisclosureHost(disclosureHost);
       round.refresh(compact);
-      const planMain = theme === 'compact' && tab.id === 'encounter-event-tab-care-plan' ? document.querySelector('main') : null;
+      const planMain = theme === 'compact' && tab.id === 'encounter-event-tab-care-plan' ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
       carePlan?.refresh(planMain);
       const settled = view => view && !view.querySelector('.MuiSkeleton-root,[role="progressbar"]');

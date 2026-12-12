@@ -629,6 +629,35 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
   });
 
+  it('tras guardar solo cubre una recarga completa, cede ante errores y cancela al salir de la ficha (DEC-118)', () => {
+    vi.useFakeTimers();
+    const root = document.documentElement;
+    root.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML = '<main><header class="MuiAppBar-root"><button id="encounter-event-tab-summary" ' +
+      'role="tab" aria-selected="true">Resumen</button></header><section class="MuiCard-root">' +
+      '<div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span><p>Contenido disponible</p></div></section></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes:{ cached:() => 'compact' } });
+    const delay = globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS;
+    stage.afterWrite();
+    expect(root.hasAttribute('data-hhr-tab-pending')).toBe(true);
+    vi.advanceTimersByTime(delay);
+    expect(stage.isActive()).toBe(false);
+    document.querySelector('main p').remove();
+    stage.afterWrite();
+    vi.advanceTimersByTime(delay);
+    expect(root.dataset.hhrFichaLoading).toBe('tab-body');
+    expect(document.querySelector('#hhr-ficha-loading-stage').dataset.hhrStageKind).toBe('ficha');
+    document.querySelector('main').insertAdjacentHTML('beforeend','<div role="alert">Error de carga</div>');
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+    stage.afterWrite();
+    setPath('/auth/login');
+    window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+    vi.advanceTimersByTime(delay);
+    expect(root.hasAttribute('data-hhr-tab-pending')).toBe(false);
+    expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+  });
+
   it('cubre el regreso lento a Resumen con silueta de ficha y silencia spinners durante el debounce (DEC-118)', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');

@@ -77,7 +77,7 @@
   const DIALOG_OR_HIDDEN = '[hidden],dialog,[role="dialog"]';
   const LOADER_EXCLUDED = 'dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root,[hidden]';
   const hasVisible = (scope, selector, excluded = DIALOG_OR_HIDDEN) => Boolean(scope) &&
-    [...scope.querySelectorAll(selector)].some(el => !el.hidden && !el.closest(excluded));
+    Array.prototype.some.call(scope.querySelectorAll(selector), el => !el.hidden && !el.closest(excluded));
   const hasVisibleProgress = scope => hasVisible(scope, '.MuiLinearProgress-root');
   const hasVisibleLoader = (scope, selector, ignoreSelector = '') =>
     hasVisible(scope, selector, ignoreSelector ? LOADER_EXCLUDED + ',' + ignoreSelector : LOADER_EXCLUDED);
@@ -185,7 +185,7 @@
     now = () => Date.now(),
   } = {}) {
     const root = doc.documentElement;
-    let active = false, disposed = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
+    let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
@@ -325,6 +325,7 @@
       const prevTopbarSize = root.style.getPropertyValue('--hhr-loading-topbar');
       const wasPainted = Boolean(sawNativeLoader || fromRouteChange || finishedKind === 'tab');
       active = false;
+      afterSave = false;
       routeKind = '';
       sawNativeLoader = false;
       sawRoundArriving = false;
@@ -425,6 +426,11 @@
       (isSummary && main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]'))
     );
 
+    // A background refresh of one card never warrants covering the rest of the summary.
+    const summaryAvailable = main => hasVisibleAlert(main) || hasVisible(main,
+      'table tbody td, .MuiCardContent-root > :not(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root)'
+    );
+
     const syncTabBody = () => {
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
@@ -439,7 +445,7 @@
       const header = findTopBar(doc, map);
       const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
-      const loadingNow = hasTabLoader(main, tabStageKind === 'ficha');
+      const loadingNow = hasTabLoader(main, tabStageKind === 'ficha') && !(afterSave && summaryAvailable(main));
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
@@ -646,12 +652,13 @@
       return active;
     };
 
-    const startTabBody = (key, isSummary = false) => {
+    const startTabBody = (key, isSummary, saved) => {
       if (disposed || active) return false;
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
       const main = doc.querySelector('main');
-      if (!hasTabLoader(main, isSummary)) return false;
+      if (!hasTabLoader(main, isSummary) || (saved && summaryAvailable(main))) return false;
+      afterSave = saved;
       routeKind = 'tab';
       tabStageKind = isSummary ? 'ficha' : 'tab';
       episodeKey = key;
@@ -670,6 +677,8 @@
       root.removeAttribute(TAB_PENDING_ATTR);
       const route = currentRoute();
       if (!route) {
+        clearFade();
+        episodeKey = '';
         completedEpisode = '';
         latestHint = null;
         if (active) finish({ remember: false });
@@ -691,21 +700,32 @@
       else if (map?.isWorklist?.(href)) warmWorklistBundle();
     };
 
-    const onTabClick = event => {
-      if (disposed || active || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const tab = event.target?.closest?.('[role="tab"]');
-      if (!isKnownChartTab(tab) || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
-      const route = currentRoute();
-      if (!route || route.kind !== 'ficha' || !isThemeAllowed('ficha')) return;
+    const queueBody = (key, isSummary, saved = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
-      const expectedKey = route.key;
-      const isSummary = isSummaryTabNode(tab, tab.id);
+      clearFade();
       root.setAttribute(TAB_PENDING_ATTR, '');
       tabTimer = win.setTimeout(() => {
         tabTimer = 0;
         root.removeAttribute(TAB_PENDING_ATTR);
-        startTabBody(expectedKey, isSummary);
+        startTabBody(key, isSummary, saved);
       }, TAB_DEBOUNCE_MS);
+    };
+
+    const afterWrite = () => {
+      if (active || disposed || tabTimer || !isThemeAllowed('ficha')) return;
+      const route = currentRoute();
+      if (route?.kind !== 'ficha' || findSummaryTab(doc)?.getAttribute('aria-selected') !== 'true') return;
+      queueBody(route.key, true, true);
+    };
+
+    const onTabClick = event => {
+      if (disposed || (active && routeKind !== 'tab') || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const tab = event.target?.closest?.('[role="tab"]');
+      if (!isKnownChartTab(tab) || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      const route = currentRoute();
+      if (!route || route.kind !== 'ficha' || !isThemeAllowed('ficha')) return;
+      if (active) finish({ remember: false });
+      queueBody(route.key, isSummaryTabNode(tab, tab.id));
     };
 
     const onWindowMessage = event => {
@@ -744,7 +764,7 @@
     };
 
     return Object.freeze({
-      start, sync, warmFichaBundle, warmWorklistBundle,
+      start, sync, afterWrite, warmFichaBundle, warmWorklistBundle,
       latestHeaderHint: () => latestHint, dispose, isActive: () => active,
     });
   }

@@ -33,7 +33,9 @@
   ) return;
 
   const uiLifecycle = globalThis.HhrPrescriptionUiLifecycle.create(chrome);
+  const OPERATIONS_BAR_ID = 'hhr-clinical-operations-bar';
   const initialize = () => {
+    const previousBar = document.getElementById(OPERATIONS_BAR_ID);
     if (!uiLifecycle.preparePrevious()) {
       uiLifecycle.waitForModalClosure(initialize);
       return;
@@ -63,7 +65,6 @@
 
     const BUTTON_ID = 'hhr-prescription-print-button';
     const INDICATIONS_BUTTON_ID = 'hhr-indications-print-button';
-    const OPERATIONS_BAR_ID = 'hhr-clinical-operations-bar';
     const MODAL_ID = 'hhr-prescription-print-modal';
     const NOTICE_HOST_ID = 'hhr-clinical-page-notices';
     const normalizedText = sharedUtils.plain;
@@ -780,6 +781,7 @@
     const stopSupersession = uiLifecycle.watchSupersession(() => dispose({ superseded: true }));
     globalThis.__hhrPrescriptionPrintRuntime = runtime;
     if (!isAuthRoute()) {
+      if (previousBar && document.body) ensureOperationsBar(currentRouteEncounterId(), previousBar);
       if (helper.resolveEncounterId(window.location.href)) void ensureFichaView();
       else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
       scheduleEnsureButton();

@@ -46,13 +46,15 @@
     trigger.popoverTargetElement = popup;
     list.setAttribute('focusgroup', 'menu nomemory');
     const fallback = !('focusGroup' in HTMLElement.prototype);
-    if (fallback) list.setAttribute('role', 'menu');
+    // focusgroup handles arrow keys on supporting engines. Keep the menu semantics explicit in both paths.
+    list.setAttribute('role', 'menu');
     list.setAttribute('aria-labelledby', trigger.id);
     const item = name => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
-      if (fallback) { button.setAttribute('role', 'menuitem'); button.tabIndex = -1; }
+      button.setAttribute('role', 'menuitem');
+      if (fallback) button.tabIndex = -1;
       list.append(button);
       return button;
     };

@@ -277,6 +277,7 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
           const menu = document.querySelector('.fixture-rx-popper .MuiAutocomplete-paper');
           const style = el => getComputedStyle(el);
           return {
+            titleInset:style(paper.querySelector('.MuiDialogTitle-root')).paddingInlineStart,
             headerBg: style(paper.querySelector('[data-hhr-discharge-part="header"]')).backgroundColor,
             words: [...paper.querySelectorAll('[data-hhr-discharge-words]')].map(b => b.getAttribute('data-hhr-discharge-words')),
             menuAttr: menu.getAttribute('data-hhr-discharge-menu'),
@@ -285,7 +286,7 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
             optionSize: style(menu.querySelector('[role="option"]')).fontSize,
           };
         });
-        assert.deepEqual(secExtras, {headerBg:'rgb(255, 255, 255)', words:['Cancelar', 'Guardar'], menuAttr:'list',
+        assert.deepEqual(secExtras, {titleInset:'16px', headerBg:'rgb(255, 255, 255)', words:['Cancelar', 'Guardar'], menuAttr:'list',
           menuRadius:'8px', optionHeight:32, optionSize:'13px'}, 'Diálogo secundario y lista desplegable de Alta usan estilo Compacto (DEC-065)');
         await page.evaluate(() => {
           document.querySelector('.fixture-secondary').remove();
@@ -696,6 +697,11 @@ try {
         buttons:[...paper.querySelectorAll('.MuiButton-root')].map(button => [style(button).textTransform, style(button).backgroundColor, style(button).borderTopColor, style(button).color].join(' | '))};
     }));
     const [confirm, form] = look;
+    const captions = await page.locator('#confirm .MuiButton-root').evaluateAll(buttons => buttons.map(button => [
+      getComputedStyle(button).fontSize, getComputedStyle(button, '::after').content.split(' / ')[0], button.textContent
+    ]));
+    assert.deepEqual(captions, [['0px','"Continuar"','CONTINUAR'],['0px','"Salir"','SALIR']],
+      'La etiqueta visual se normaliza aunque el botón traiga una fuente en línea, preservando su texto nativo (DEC-078)');
     assert.deepEqual([confirm.corner, confirm.title, confirm.text], ['8px', '15px/600', '13px'], 'Una confirmación de Eloísa se lee como el Resumen: ' + JSON.stringify(confirm));
     assert.ok(confirm.width <= 480, 'y no ocupa más que su pregunta: ' + confirm.width);
     assert.deepEqual(confirm.buttons, ['none | rgba(0, 0, 0, 0) | rgb(196, 216, 209) | rgb(40, 95, 89)', 'none | rgba(0, 0, 0, 0) | rgba(0, 0, 0, 0) | rgb(74, 74, 74)'],

@@ -15,7 +15,7 @@
     &:not(.MuiDialog-paperFullScreen) { max-block-size:calc(100dvh - 32px); }
     /* The heading: clean white surface, 15 px title, optional patient+time context, quiet 28 px tools. */
     > .MuiStack-root:first-child, > .MuiDialogTitle-root, [data-hhr-dialog-part="header"] {
-      flex:none; margin:0; padding:10px var(--hhr-ficha-inset);
+      flex:none; margin:0; padding:10px var(--hhr-ficha-inset); overflow-wrap:anywhere;
       background-color:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       border-block-end:1px solid var(--hhr-ficha-line-soft);
       &[data-hhr-dialog-floating] { padding-inline-end:48px; }
@@ -30,7 +30,9 @@
       > .MuiStack-root { display:flex; flex-direction:row; align-items:center; gap:2px; }
     }
     [data-hhr-form-context] {
-      padding:0; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.3 var(--hhr-ficha-sans);
+      min-inline-size:0; overflow-wrap:anywhere; color:var(--hhr-ficha-ink);
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.3 var(--hhr-ficha-sans);
+      &:not([data-hhr-dialog-part="header"],[data-hhr-discharge-part="header"]) { padding:0; }
       &::after {
         content:attr(data-hhr-form-context); display:block; margin-block-start:2px;
         color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
@@ -218,23 +220,6 @@
       }
     }
   }
-  /* Global MUI menus, select lists and autocomplete popovers across compact ficha, worklists and care execution (DEC-117). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) [data-hhr-ficha-menu] {
-    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
-    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
-    color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
-    :is([role="menu"],[role="listbox"],.MuiAutocomplete-listbox) { padding-block:4px; }
-    :is([role="menuitem"],[role="option"],.MuiAutocomplete-option) {
-      min-block-size:var(--hhr-ficha-form-control); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
-      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
-      &:hover, &.Mui-focused { background:var(--hhr-ficha-action-hover); }
-      &[aria-selected="true"], &.Mui-selected {
-        background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
-      }
-      .MuiListItemIcon-root { min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
-      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
-    }
-  }
   /* MUI Date & Time pickers across compact ficha, worklists and care execution (DEC-117). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) [data-hhr-ficha-picker] {
     border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
@@ -276,33 +261,10 @@
       }
     }
   }
-  /* Native Eloísa toast notifications (excluding Cambios pendientes) across all compact surfaces (DEC-117). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) [data-hhr-ficha-toast] {
-    border:1px solid var(--hhr-ficha-line); border-inline-start:3px solid var(--hhr-ficha-accent);
-    border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
-    box-shadow:var(--hhr-ficha-floating-shadow);
-    font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
-    .MuiAlert-icon { color:var(--hhr-ficha-accent); }
-    .MuiAlert-action .MuiIconButton-root {
-      inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
-      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
-      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
-      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
-    }
-    &:is(.MuiAlert-standardError,.MuiAlert-filledError,.MuiAlert-outlinedError) {
-      border-inline-start-color:var(--hhr-ficha-alarm);
-      .MuiAlert-icon { color:var(--hhr-ficha-alarm); }
-    }
-    &:is(.MuiAlert-standardWarning,.MuiAlert-filledWarning,.MuiAlert-outlinedWarning) {
-      border-inline-start-color:var(--hhr-ficha-flag);
-      .MuiAlert-icon { color:var(--hhr-ficha-flag); }
-    }
-    &:is(.MuiAlert-standardInfo,.MuiAlert-filledInfo,.MuiAlert-outlinedInfo) {
-      border-inline-start-color:var(--hhr-ficha-handoff-flag);
-      .MuiAlert-icon { color:var(--hhr-ficha-handoff-flag); }
-    }
-    &[data-hhr-ficha-toast="superseded"] { display:none; }
-  }
+  /* React can turn a success into an error before our next scan. Only the success may be suppressed. */
+  html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-toast="superseded"]:is(
+    .MuiAlert-standardSuccess,.MuiAlert-filledSuccess,.MuiAlert-outlinedSuccess
+  ) { display:none; }
   html[data-hhr-ficha-theme="compact"] :is(
     .MuiDialog-paper[data-hhr-form-dialog],
     .MuiDialog-paper[data-hhr-discharge],
@@ -380,9 +342,9 @@
       box-sizing:border-box; min-block-size:var(--hhr-pending-room);
       padding-block:6px max(6px, env(safe-area-inset-bottom));
       padding-inline:max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
-      border-block-start:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-surface); box-shadow:0 -3px 12px rgb(17 38 34 / 8%);
+      border-block-start:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-raised-shadow);
       @media (prefers-reduced-motion:no-preference) {
-        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease) both;
+        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease);
       }
     }
     [data-hhr-pending-changes="bar"] {
@@ -530,7 +492,7 @@
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink); box-shadow:var(--hhr-ficha-floating-shadow);
       font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       @media (prefers-reduced-motion:no-preference) {
-        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease) both;
+        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease);
       }
     }
     &[data-kind="failed"]:not(:empty) { border-inline-start-color:var(--hhr-ficha-alarm); }

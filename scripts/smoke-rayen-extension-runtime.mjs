@@ -862,6 +862,16 @@ try {
   await removeMainBridgeListener(context, gestionCamasPage, "Gestion de Camas");
 
   const barBeforeUpdate = (await operationsBars(page)).active;
+  // Check the handoff itself, before the delayed refresh can repair a missing bar.
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      const bars = document.querySelectorAll("#hhr-clinical-operations-bar");
+      window.__hhrBarHandoff = bars.length === 1 && bars[0].dataset.hhrUiInstance === root.dataset.hhrUiActiveInstance;
+      observer.disconnect();
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-hhr-ui-active-instance"] });
+  });
   const extensionsPage = await context.newPage();
   await extensionsPage.goto("chrome://extensions/");
   const developerMode = extensionsPage.locator(
@@ -958,6 +968,8 @@ try {
 
   // The reloaded copy runs in a new isolated world: the old one, which it cannot see, leaves on its claim.
   await settledOperationsBar(page, barBeforeUpdate);
+  assert.equal(await page.evaluate(() => window.__hhrBarHandoff), true,
+    "The new copy must replace the operations bar before the next paint");
 
   const survivingDocuments = await Promise.all(
     [page, gestionCamasPage, hhrPage].map((fixturePage) =>

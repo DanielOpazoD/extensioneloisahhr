@@ -609,7 +609,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
 
   /* Confirmation dialogs (no form controls) match the quiet compact style across ficha, worklists and care execution (DEC-078). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) .MuiDialog-root .MuiDialog-paper[data-hhr-confirm-dialog] {
-    inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)); margin:16px;
+    box-sizing:border-box; inline-size:auto; max-inline-size:min(30rem, calc(100vw - 32px)); margin:16px;
+    max-block-size:calc(100dvh - 32px); overflow-wrap:anywhere; overscroll-behavior:contain;
     border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
     box-shadow:var(--hhr-ficha-floating-shadow); color:var(--hhr-ficha-ink);
     > .MuiDialogTitle-root, > form > .MuiDialogTitle-root {
@@ -621,7 +622,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       margin:0; color:var(--hhr-ficha-ink-soft) !important; font:400 var(--hhr-ficha-text-body)/1.5 var(--hhr-ficha-sans) !important;
     }
     > .MuiDialogActions-root, > form > .MuiDialogActions-root {
-      gap:8px; padding:10px 18px 12px !important; border-block-start:1px solid var(--hhr-ficha-line-soft);
+      flex-wrap:wrap; gap:8px; padding:10px 18px 12px !important; border-block-start:1px solid var(--hhr-ficha-line-soft);
       > :not(:first-child) { margin-inline-start:0; }
       .MuiButton-root {
         min-inline-size:0; min-block-size:var(--hhr-ficha-control-large); padding:0 12px !important;
@@ -630,17 +631,19 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
         text-transform:none;
         &[data-hhr-dialog-words] {
-          font-size:0;
+          font-size:0 !important;
           &::after { content:attr(data-hhr-dialog-words) / ''; font-size:var(--hhr-ficha-text-meta); }
         }
         &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-confirm-hover, var(--hhr-ficha-action-hover)) !important; }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
-        &:is(:disabled, .Mui-disabled) { color:var(--hhr-ficha-disabled) !important; }
       }
       .MuiButton-root:is(.MuiButton-contained, [type="submit"]) {
         border-color:var(--hhr-confirm-line, var(--hhr-ficha-button-line)) !important;
         color:var(--hhr-confirm-ink, var(--hhr-ficha-action)) !important;
-        &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft) !important; color:var(--hhr-ficha-disabled) !important; }
+        &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft) !important; }
+      }
+      .MuiButton-root:is(:disabled, .Mui-disabled) {
+        color:var(--hhr-ficha-disabled) !important;
       }
     }
   }

@@ -613,6 +613,15 @@
     @media(max-width:820px) {
       :host(:not([data-hhr-ops-slot="appbar"])) { right:10px; }
     }
+    @media(max-width:600px) {
+      /* Use the entire toolbar as the anchor. The small module group cannot fit its own popup. */
+      .modules,.account-wrap { position:static; }
+      .exams-menu { left:0; right:auto; }
+      .account-menu,.logout-confirm { right:0; }
+      .exams-menu,.account-menu,.logout-confirm {
+        max-height:calc(100dvh - 100px); overflow-y:auto; overscroll-behavior:contain;
+      }
+    }
     @media(max-width:560px) {
       :host(:not([data-hhr-ops-slot="appbar"])) {
         top:auto; right:auto; left:16px; bottom:calc(16px + env(safe-area-inset-bottom,0px));
@@ -622,6 +631,14 @@
       .view-toggle { padding:0 4px; }
       .view-toggle-state { display:none; }
       .tip { display:none; }
+    }
+    @media(max-width:379px) {
+      :host([data-hhr-ops-slot="appbar"]) { gap:2px; }
+      .update { justify-content:center; width:24px; padding:0; }
+      .update span { display:none; }
+      .update::before {
+        content:"↑"; width:auto; height:auto; background:none; font-size:${r.textTitle};
+      }
     }
     @media(max-width:340px) {
       :host { gap:3px; padding:3px; }

@@ -110,6 +110,20 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(chrome.data['hhr-ficha-theme-v1']).toBe('reading');
   });
 
+  it('una lectura inicial atrasada no cambia la vista guardada para la próxima navegación (DEC-151)', async () => {
+    const chrome = fakeChrome();
+    let resolve;
+    chrome.storage.local.get = () => new Promise(done => { resolve = done; });
+    const themes = loadThemes(chrome), listener = vi.fn();
+    const stop = themes.observe(listener);
+    await themes.save('off');
+    resolve({ 'hhr-ficha-theme-v1': 'compact' });
+    await flush();
+    expect(themes.cached()).toBe('off');
+    expect(listener.mock.calls).toEqual([['off']]);
+    stop();
+  });
+
   it('sin vista anterior vuelve a Compacto', async () => {
     const chrome = fakeChrome({ 'hhr-ficha-theme-v1': 'off' });
     await loadThemes(chrome).setOriginal(false);

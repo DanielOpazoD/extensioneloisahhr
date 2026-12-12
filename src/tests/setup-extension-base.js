@@ -6,3 +6,4 @@ import '../../extension/contratos/eloisa-map.js';
 import '../../extension/contratos/clinical-formatters.js';
 import '../../extension/ficha/hhr-ficha-marks.js';
 import '../../extension/ficha/hhr-dom-observer-hub.js';
+import '../../extension/ficha/hhr-ficha-dialog-parts.js';

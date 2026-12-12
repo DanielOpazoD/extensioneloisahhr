@@ -19,10 +19,11 @@
   // `trusted` says whether a click came from the person: only theirs is taken over.
   function create({ doc = globalThis.document, win = globalThis, trusted = event => event.isTrusted } = {}) {
     const root = doc.documentElement;
-    let active = false, listening = false, waiting = null, revealTimer = 0, replaying = false;
+    let active = false, waiting = null, revealTimer = 0, replaying = false;
+    let episode = null, current = null;
 
     const reduced = () => Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    const release = () => {
+    const release = (reveal = true) => {
       if (!waiting) return;
       const done = waiting;
       waiting = null;
@@ -31,18 +32,26 @@
       done.stop?.();
       if (root.hasAttribute('data-hhr-ficha-settling')) {
         root.removeAttribute('data-hhr-ficha-settling');
-        // The new module fades in from the veil, once.
+        if (!reveal) return done.resolve();
         root.setAttribute('data-hhr-ficha-revealing', '');
         win.clearTimeout(revealTimer);
         revealTimer = win.setTimeout(() => root.removeAttribute('data-hhr-ficha-revealing'), 220);
       }
       done.resolve();
     };
+    const cancel = () => {
+      const previous = current;
+      current = null;
+      previous?.transition?.skipTransition?.();
+      release(false);
+      win.clearTimeout(revealTimer);
+      root.removeAttribute('data-hhr-ficha-revealing');
+      root.removeAttribute('data-hhr-ficha-switching');
+    };
     // Waits for the target tab to be the selected one and for Eloísa to have committed it, or the cap.
     const wait = (target, { veil }) => new Promise(resolve => {
-      release();
       if (veil) root.setAttribute('data-hhr-ficha-settling', '');
-      waiting = { target, resolve, veil, timer: win.setTimeout(release, cap) };
+      waiting = { target, resolve, timer: win.setTimeout(release, cap) };
       if (!veil) {
         // Inside a transition the page is not painted: a task after Eloísa selects the tab, its view is
         // drawn and the presentation marks it in the frame that the new state is taken from.
@@ -74,42 +83,62 @@
       if (!active || replaying || !trusted(event) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const tab = event.target.closest?.(TAB);
       if (!tab || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      cancel();
       if (typeof doc.startViewTransition !== 'function' || reduced()) { wait(tab.id, { veil: true }); return; }
       // The click reaches Eloísa inside the transition, once its old view has been taken.
       event.stopPropagation();
       event.preventDefault();
       root.setAttribute('data-hhr-ficha-switching', '');
-      let transition;
-      try {
-        transition = doc.startViewTransition(() => {
-          const done = wait(tab.id, { veil: false });
-          replaying = true;
-          try { tab.click(); } finally { replaying = false; }
-          return done;
-        });
-      } catch {
-        root.removeAttribute('data-hhr-ficha-switching');
+      const run = { path: win.location?.pathname };
+      current = run;
+      const replay = veil => {
+        if (current !== run || !active || !tab.isConnected || run.path !== win.location?.pathname) return;
+        const done = wait(tab.id, { veil });
         replaying = true;
         try { tab.click(); } finally { replaying = false; }
+        return done;
+      };
+      const finish = () => {
+        if (current !== run) return;
+        current = null;
+        root.removeAttribute('data-hhr-ficha-switching');
+      };
+      try {
+        run.transition = doc.startViewTransition(() => replay(false));
+      } catch {
+        replay(true);
+        finish();
         return;
       }
-      transition.finished.catch(() => {}).finally(() => root.removeAttribute('data-hhr-ficha-switching'));
+      // An older animation may finish after a second tab has already taken over.
+      const complete = async () => {
+        try { await run.transition.finished; } catch { /* Chrome skipped the animation. */ }
+        finally { finish(); }
+      };
+      void complete();
     }
 
     return Object.freeze({
-      /** Turns the transitions on in the compact view and off elsewhere. */
-      refresh(compact) {
+      refresh(compact, encounterId = null) {
+        if (active && (!compact || episode !== encounterId)) cancel();
+        episode = encounterId;
+        if (active === Boolean(compact)) return;
         active = Boolean(compact);
-        if (active && !listening) { doc.addEventListener('click', onClick, true); listening = true; }
-        if (!active) {
-          release();
-          if (listening) { doc.removeEventListener('click', onClick, true); listening = false; }
-          root.removeAttribute('data-hhr-ficha-revealing');
-        }
+        if (active) doc.addEventListener('click', onClick, true);
+        else doc.removeEventListener('click', onClick, true);
       },
       /** The presentation has marked the module of this tab: the veil or transition may proceed (DEC-118). */
-      presented(tabId) { if (waiting && waiting.target === tabId) release(); },
-      dispose() { this.refresh(false); win.clearTimeout(revealTimer); },
+      presented(tabId) {
+        if (!waiting || waiting.target !== tabId) return;
+        // aria-selected and the lazy module can both be ready while React still paints a skeleton.
+        const main = doc.querySelector('main');
+        if (!main || main.querySelector(
+          ':is(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root,[data-hhr-round-arriving])' +
+          ':not(:is([hidden],dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root) *)'
+        )) return;
+        release();
+      },
+      dispose() { this.refresh(false); },
     });
   }
   globalThis.HhrFichaTransitions = Object.freeze({ create, cap });

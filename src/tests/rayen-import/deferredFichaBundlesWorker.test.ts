@@ -83,7 +83,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 37 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 38 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
     expect((cssCalls[3].files as string[])).toHaveLength(17);
@@ -183,8 +183,11 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(events).toEqual(['css:start', 'js:start']);
     resolveCss();
     const result = await loadPromise;
-    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 37 });
-    expect(scriptFiles[0]).toHaveLength(37);
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 38 });
+    expect(scriptFiles[0]).toHaveLength(38);
+    const parts = scriptFiles[0].indexOf('ficha/hhr-ficha-dialog-parts.js');
+    expect(parts).toBeGreaterThan(-1);
+    expect(scriptFiles[0][parts + 1]).toBe('ficha/hhr-ficha-dialogs.js');
     expect(scriptFiles[0][0]).toBe('ficha/hhr-ficha-order-details.js');
   });
 });

@@ -113,6 +113,11 @@ async function region(tab, bar) {
       right:Math.max(...parts.map(r => r.right)), bottom:Math.max(...parts.map(r => r.bottom))};
   });
   const {width, height} = tab.viewportSize();
+  if (revision === 'WORKTREE') {
+    assert.ok(box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= height,
+      `Barra y menús dentro de ${width} × ${height} (DEC-076) ${JSON.stringify(box)}`);
+  }
+  if (width <= 400 && box.top < 100) return {x:0, y:0, width, height:Math.min(height, Math.ceil(box.bottom + 16))};
   const x = Math.max(0, Math.floor(box.left - 24)), y = Math.max(0, Math.floor(box.top - 12));
   return {x, y, width:Math.min(width, Math.ceil(box.right + 24)) - x, height:Math.min(height, Math.ceil(box.bottom + 16)) - y};
 }
@@ -337,6 +342,35 @@ const windowTexts = tab => tab.evaluate(() => {
 
 const browser = await chromium.launch();
 try {
+  // A long confirmation must share the viewport with an alert, including at high zoom.
+  const small = await browser.newPage({viewport:{width:320, height:360}});
+  await small.setContent('<html lang="es"><button id="trigger">Revisar cambios</button></html>');
+  for (const file of ['contratos/shared-text-dom.js', 'centro/hhr-center-primitives.js']) {
+    await small.addScriptTag({content:await source(file)});
+  }
+  await small.evaluate(() => {
+    const ui = window.HhrCenterPrimitives.create({ensureCenterStyles() {}, closeModal() {}});
+    document.getElementById('trigger').focus();
+    ui.showPageNotice('Una actualización sigue pendiente.', {error:true, duration:0});
+    void ui.requestPageConfirmation({title:'Cambios sin guardar', confirmLabel:'Descartar y continuar',
+      message:'Hay cambios sin guardar. ¿Quieres descartarlos y continuar?\n' + 'Línea de revisión de ejemplo.\n'.repeat(17)});
+  });
+  await small.screenshot({path:path.join(directory, '320-confirmacion.png')});
+  if (revision === 'WORKTREE') {
+    const dialog = small.getByRole('dialog', {name:'Cambios sin guardar'});
+    const fits = await dialog.evaluate(node => [document.querySelector('[role="alert"]'), node, ...node.querySelectorAll('button')]
+      .every(el => {
+        const b = el.getBoundingClientRect();
+        return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth;
+      }));
+    assert.ok(fits, 'La confirmación y el aviso deben caber juntos');
+    await small.keyboard.press('Shift+Tab');
+    assert.ok(await dialog.locator('span').evaluate(el => el === document.activeElement && el.scrollHeight > el.clientHeight));
+    await small.keyboard.press('Escape');
+    assert.equal(await small.evaluate(() => document.activeElement.id), 'trigger');
+  }
+  await small.close();
+
   // 1440: the bar in Eloísa's header, then each of what it opens.
   const wide = await mount(browser, 1440);
   const measured = await wide.tab.evaluate(() => Boolean(window.HhrUiStyles?.roles));
@@ -383,6 +417,12 @@ try {
   await narrow.bar.locator('.account-menu').waitFor();
   await narrow.tab.mouse.move(0, 600);
   await shot(narrow.tab, narrow.bar, '400-barra-cuenta');
+  await narrow.tab.setViewportSize({width:320, height:640});
+  await shot(narrow.tab, narrow.bar, '320-barra-cuenta');
+  await narrow.tab.keyboard.press('Escape');
+  await narrow.bar.getByRole('button', {name:'Exámenes: laboratorio e imágenes', exact:true}).click();
+  await narrow.bar.locator('.exams-menu').waitFor();
+  await shot(narrow.tab, narrow.bar, '320-barra-examenes');
   await narrow.context.close();
 
   // 400 without a header: the floating bar at the foot of the window, and its menu of exams.

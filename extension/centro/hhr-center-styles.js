@@ -375,7 +375,8 @@
       }
       #hhr-prescription-print-modal .hhr-home-conn-link:hover { background:${r.actionHover}; }
       #hhr-prescription-print-modal .hhr-route-change-state {
-        margin-left: 12px; padding-right: 26px; color: ${r.attentionInk}; font-size: ${r.textTag}; font-weight: ${r.strong};
+        display: inline-block; max-inline-size: 100%; margin-inline: 4px; padding: 3px 6px; overflow-wrap: anywhere;
+        color: ${r.attentionInk}; font-size: ${r.textMeta}; font-weight: ${r.strong}; line-height: 1.35;
       }
       #hhr-prescription-print-modal .hhr-route-change-state.is-synced { color: ${r.completeInk}; }
       #hhr-prescription-print-modal .hhr-route-change-state.is-error,

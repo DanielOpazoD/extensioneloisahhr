@@ -10,11 +10,16 @@
   const NOTICE_STYLE_ID = 'hhr-clinical-page-notice-styles';
   const NOTICE_CSS = `
     #hhr-clinical-page-notices {
-      position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; display: grid; gap: 8px;
-      width: min(390px, calc(100vw - 36px));
+      position: fixed; right: 12px; bottom: calc(var(--hhr-pending-room, env(safe-area-inset-bottom)) + 12px);
+      z-index: 2147483647; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, max-content);
+      align-content: end; gap: 8px;
+      width: min(390px, calc(100vw - 24px));
+      height: calc(100dvh - var(--hhr-pending-room, env(safe-area-inset-bottom)) - 24px);
+      overflow-wrap: anywhere; pointer-events: none;
       font-family: var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
     }
     #hhr-clinical-page-notices .hhr-page-notice {
+      pointer-events: auto; box-sizing: border-box; min-width: 0; overflow-y: auto;
       padding: 10px 12px; border: 1px solid var(--hhr-ficha-line, #dce5e2); border-left: 3px solid var(--hhr-ficha-accent, #31877c);
       border-radius: var(--hhr-ficha-radius, 8px); background: var(--hhr-ficha-surface, #fff); color: var(--hhr-ficha-ink, #212121);
       box-shadow: var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
@@ -29,10 +34,10 @@
     }
     #hhr-clinical-page-notices .hhr-page-notice > span { white-space: pre-line; color: var(--hhr-ficha-ink-soft, #4a4a4a); }
     #hhr-clinical-page-notices .hhr-page-notice-actions {
-      display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px;
+      display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px;
     }
     #hhr-clinical-page-notices button {
-      min-height: 30px; padding: 0 12px; border: 1px solid var(--hhr-ficha-button-line, #c4d8d1);
+      min-height: var(--hhr-ficha-form-control, 32px); padding: 3px 12px; border: 1px solid var(--hhr-ficha-button-line, #c4d8d1);
       border-radius: var(--hhr-ficha-button-radius, 6px); background: transparent;
       color: var(--hhr-ficha-action, #285f59); cursor: pointer; font: inherit;
       font-size: var(--hhr-ficha-text-meta, .75rem); font-weight: var(--hhr-ficha-weight-strong, 600);
@@ -44,27 +49,29 @@
       color: var(--hhr-ficha-surface, #fff);
     }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] {
-      padding: 16px 18px 14px; border: 1px solid var(--hhr-ficha-line, #dce5e2); border-radius: var(--hhr-ficha-radius, 8px);
-      box-shadow: var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+      display: grid; grid-template-rows: auto minmax(0, 1fr) auto; order: 1;
+      max-height: calc(100dvh - var(--hhr-pending-room, env(safe-area-inset-bottom)) - 24px);
+      padding: 14px var(--hhr-ficha-inset, 16px) 12px; border-left-width: 1px; border-color: var(--hhr-ficha-line, #dce5e2);
     }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] strong {
       margin-bottom: 6px; color: var(--hhr-ficha-ink, #212121);
       font-size: var(--hhr-ficha-text-title, .9375rem); font-weight: var(--hhr-ficha-weight-strong, 600);
     }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] > span {
-      color: var(--hhr-ficha-ink-soft, #4a4a4a); font-size: var(--hhr-ficha-text-body, .8125rem); line-height: 1.5;
+      overflow-y: auto; overscroll-behavior: contain; line-height: 1.5;
     }
-    #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] .hhr-page-notice-actions { gap: 8px; margin-top: 14px; }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button {
-      min-height: 30px; padding: 0 12px; border-color: transparent; border-radius: var(--hhr-ficha-button-radius, 6px);
-      background: transparent; color: var(--hhr-ficha-ink-soft, #4a4a4a); font-size: var(--hhr-ficha-text-meta, .75rem);
+      border-color: transparent; color: var(--hhr-ficha-ink-soft, #4a4a4a);
     }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button.is-primary {
       border-color: var(--hhr-ficha-button-line, #c4d8d1); background: transparent; color: var(--hhr-ficha-action, #285f59);
     }
     #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:hover { background: var(--hhr-ficha-action-hover, #e8f2ef); }
-    #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button:focus-visible {
-      outline: 2px solid var(--hhr-ficha-focus, #086b63); outline-offset: 1px;
+    #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button.is-destructive {
+      color: var(--hhr-ficha-alarm, #c62828); border-color: color-mix(in srgb, currentColor 45%, transparent);
+    }
+    #hhr-clinical-page-notices .hhr-page-notice[role="dialog"] button.is-destructive:hover {
+      background: color-mix(in srgb, currentColor 8%, transparent);
     }
   `;
 
@@ -129,6 +136,8 @@
         const notice = showPageNotice(message, { title, duration: 0 });
         notice.setAttribute('role', 'dialog');
         notice.setAttribute('aria-modal', 'false');
+        notice.setAttribute('aria-label', notice.querySelector('strong').textContent);
+        const messageBox = notice.querySelector('span');
         const actions = documentRef.createElement('div');
         actions.className = 'hhr-page-notice-actions';
         const cancel = documentRef.createElement('button');
@@ -137,6 +146,7 @@
         const confirm = documentRef.createElement('button');
         confirm.type = 'button';
         confirm.className = 'is-primary';
+        if (/^descartar\b/i.test(confirmLabel)) confirm.classList.add('is-destructive');
         confirm.textContent = confirmLabel;
         const onKeydown = event => {
           if (event.key === 'Escape') {
@@ -145,8 +155,10 @@
             return;
           }
           if (event.key === 'Tab') {
-            const buttons = [cancel, confirm];
-            const first = buttons[0], last = buttons[1];
+            // Keep the scrollable message inside the Tab cycle, even after a resize.
+            const scrollable = messageBox.scrollHeight > messageBox.clientHeight;
+            messageBox.tabIndex = scrollable ? 0 : -1;
+            const first = scrollable ? messageBox : cancel, last = confirm;
             if (event.shiftKey && (documentRef.activeElement === first || !notice.contains(documentRef.activeElement))) {
               event.preventDefault(); last.focus();
             } else if (!event.shiftKey && (documentRef.activeElement === last || !notice.contains(documentRef.activeElement))) {
@@ -157,7 +169,7 @@
         const finish = value => {
           documentRef.removeEventListener('keydown', onKeydown, true);
           notice.remove();
-          if (previousFocus?.isConnected) previousFocus.focus?.();
+          if (previousFocus?.isConnected) previousFocus.focus?.({ preventScroll: true });
           resolve(value);
         };
         documentRef.addEventListener('keydown', onKeydown, true);
