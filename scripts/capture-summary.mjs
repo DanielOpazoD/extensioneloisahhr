@@ -162,7 +162,9 @@ const read = page => page.evaluate(() => {
         statusTitle:(title => getComputedStyle(title).fontSize + ' ' + getComputedStyle(title).fontWeight)(one('#ramEntry .MuiCardHeader-title')),
         families:[...new Set(texts.map(el => getComputedStyle(el).fontFamily.split(',')[0].trim()))],
         weights:[...new Set(texts.map(el => getComputedStyle(el).fontWeight))].sort(),
-        sizes:[...new Set(texts.map(el => parseFloat(getComputedStyle(el).fontSize)))].sort((a, b) => a - b),
+        sizes:[...new Set(texts.filter(el => !el.matches('#evolution .hhr-evo-day'))
+          .map(el => parseFloat(getComputedStyle(el).fontSize)))].sort((a, b) => a - b),
+        daySizes:texts.filter(el => el.matches('#evolution .hhr-evo-day')).map(el => getComputedStyle(el).fontSize),
         titles:[...new Set(peers.concat([one('#diagnosisEntry'), one('#evolution'), one('section#vitalSignsEntry > .MuiCard-root'), one('#alertEntries')])
           .filter(card => !card.matches('[data-hhr-reading="status-card"]'))
           .map(card => { const title = getComputedStyle(card.querySelector('.MuiCardHeader-title')); return title.fontSize + ' ' + title.fontWeight; }))],
@@ -256,6 +258,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.deepEqual(look.weights, ['400', '600'], 'Dos pesos de letra');
   // The tag (11 px) joins the scale since a value of Régimen reads as the other tags (27-11-2026).
   assert.ok(look.sizes.every(size => [11, 12, 13, 15, 16].includes(size)), 'Los tamaños de letra de la vista: ' + look.sizes);
+  assert.ok(look.daySizes.every(size => size === '10px'), 'Solo la fecha de Evolución clínica usa 10 px (DEC-167)');
   assert.deepEqual(look.titles, ['15px 600'], 'Todas las tarjetas salvo la entrega de turno comparten título de 15 px');
   assert.deepEqual(look.surfaces, ['8px none'], 'Diagnóstico y las tarjetas bajo la ronda tienen la misma superficie');
   assert.ok(alignedTableStarts(look.tables), 'Las tablas comparten el eje de lectura de Fármacos (DEC-034): ' + JSON.stringify(look.tables));

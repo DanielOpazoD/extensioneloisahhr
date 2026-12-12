@@ -90,14 +90,19 @@ async function verifyPencilTargets(page, menu, trigger) {
 }
 
 async function checkCompactRound(page) {
+  // The native Stack reserves another 16 px after the icon. Measure the button, not its wrapper.
+  await page.addStyleTag({content:'.MuiCardHeader-action > .MuiStack-root[data-hhr-evo-more-box] { padding-right:16px; }'});
   const header = await page.locator('#evolution > .MuiCardHeader-root').evaluate(el => {
     const box = selector => el.querySelector(selector).getBoundingClientRect();
-    const open = box('.hhr-evo-entry'), more = box('[data-hhr-evo-more-box]'), rect = el.getBoundingClientRect();
+    const open = box('.hhr-evo-entry'), more = box('[data-hhr-evo-more-box] button'), rect = el.getBoundingClientRect();
     return {height:rect.height, gap:more.left - open.right, inset:rect.right - more.right,
       delta:Math.abs(open.top + open.height / 2 - more.top - more.height / 2)};
   });
   assert.ok(header.height <= 56 && header.gap >= 0 && header.gap <= 2 && header.inset <= 10 && header.delta <= 1,
     'Cabecera compacta con expansión y menú juntos en la esquina (DEC-167) ' + JSON.stringify(header));
+
+  const dates = await page.locator('#evolution .hhr-evo-day:visible').evaluateAll(days => days.map(day => getComputedStyle(day).fontSize));
+  assert.ok(dates.length && dates.every(size => size === '10px'), 'Fecha discreta en Evolución clínica (DEC-167)');
 
   const overview = page.locator('.hhr-round-overview');
   const measure = () => page.evaluate(() => {

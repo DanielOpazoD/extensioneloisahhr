@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.486
+
+- En Evolución clínica, los botones de ampliar y más opciones quedan juntos en la esquina superior derecha. La fecha se ve más pequeña. La hora, el autor y el texto de la nota conservan su tamaño.
+
 ## 0.48.485
 
 - La ficha conserva la transición si Rayen reemplaza la pestaña pulsada o deja el panel vacío mientras carga. Tras guardar, la misma protección cubre el intervalo sin contenido y cede ante errores.

@@ -111,7 +111,12 @@ export async function typeScale(page, root = 'main') {
       // A text the view replaces is read by the words it draws before or after it; an arrow or a dot is not a word.
       const drawn = look.fontSize !== '0px' ? [look] : ['::before', '::after'].map(pseudo => getComputedStyle(el, pseudo))
         .filter(part => part.fontSize !== '0px' && /[A-Za-zÁÉÍÓÚáéíóúñÑ0-9]/.test(part.content.replace(/\/ .*$/, '')));
-      for (const part of drawn) if (!sizes.includes(part.fontSize) || !weights.includes(part.fontWeight)) odd.push(name(el) + ' ' + part.fontSize + '/' + part.fontWeight);
+      const day = el.matches('#evolution .hhr-evo-day');
+      for (const part of drawn) {
+        const valid = day ? part.fontSize === '10px' && part.fontWeight === '400'
+          : sizes.includes(part.fontSize) && weights.includes(part.fontWeight);
+        if (!valid) odd.push(name(el) + ' ' + part.fontSize + '/' + part.fontWeight);
+      }
     }
     return [...new Set(odd)];
   }, [root, TYPE_SIZES, TYPE_WEIGHTS]);
