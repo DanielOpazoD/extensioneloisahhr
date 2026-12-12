@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.484
+
+- La ayuda se mantiene junto al icono con ratón y teclado, conserva las descripciones de Rayen y se retira si el dato desaparece. Solo escucha desplazamientos mientras está visible.
+
 ## 0.48.483
 
 - El fundido comprueba que el módulo siga seleccionado y que la ficha esté lista antes de capturar la vista entrante. Se ignoran los indicadores locales y se mantiene el límite de espera de 450 ms.

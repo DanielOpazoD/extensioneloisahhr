@@ -350,3 +350,21 @@ it('evita recorrer filas y CUDYR al cambiar la barra, y recoge cambios simultán
     fields.mockRestore();
   }
 });
+
+it('la ayuda de novedad conserva la descripción nativa y el foco si se aparta el puntero', async () => {
+  list('<tr><td><button aria-describedby="native" data-hhr-novelty-help="Evolución">Novedad</button></td></tr>');
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list-nurse');
+  const anchor = document.querySelector('[data-hhr-novelty-help]');
+  anchor.getClientRects = () => [anchor.getBoundingClientRect()];
+  anchor.getBoundingClientRect = () => ({ top:100, left:50, bottom:120, right:70, width:20 });
+  anchor.focus();
+  const tip = document.getElementById('hhr-worklist-novelty-tooltip');
+  expect(anchor.getAttribute('aria-describedby')).toBe('native ' + tip.id);
+  anchor.dispatchEvent(new Event('pointerout', { bubbles:true }));
+  expect(tip.isConnected).toBe(true);
+  anchor.removeAttribute('data-hhr-novelty-help');
+  await Promise.resolve();
+  expect(tip.isConnected).toBe(false);
+  expect(anchor.getAttribute('aria-describedby')).toBe('native');
+});
