@@ -58,6 +58,13 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
     ['Enfermería', '22:13 · Constanza Salinas', 'Nota de enfermería de hoy.'],
     ['Enfermería', '20:00 · Nicole Palma', 'Otra nota de enfermería.'],
   ]);
+  const feed = card.querySelector('[data-hhr-evo-stack]');
+  const second = feed.querySelectorAll('article')[1];
+  second.getBoundingClientRect = () => ({top:120});
+  feed.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown'}));
+  expect(card.scrollTop).toBe(120);
+  feed.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowUp'}));
+  expect(card.scrollTop).toBe(0);
   const days = () => [...card.querySelectorAll('.hhr-evo-day')].map(node => node.textContent);
   expect(days()).toEqual(['Hoy · 29-11-2026', 'Ayer · 28-11-2026', '26-11-2026']);
   vi.setSystemTime(new Date('2026-11-30T06:00:00Z'));

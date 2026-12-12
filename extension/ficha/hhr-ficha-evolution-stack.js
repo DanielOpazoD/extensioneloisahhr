@@ -151,6 +151,25 @@
     stack.setAttribute('aria-label', 'Evoluciones del resumen');
     stack.id = 'hhr-evo-panel';
     stack.tabIndex = 0;
+    stack.title = 'Con el panel enfocado, usa ↑ y ↓ para recorrer las evoluciones';
+    stack.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+    stack.addEventListener('keydown', event => {
+      if (event.target !== stack || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+      if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
+      const card = stack.parentElement;
+      if (!card || String(currentEpisode()) !== String(episode)) return;
+      const edge = card.querySelector(':scope > .MuiCardHeader-root')?.getBoundingClientRect().bottom ??
+        card.getBoundingClientRect().top;
+      const rows = [...stack.querySelectorAll(':scope > article')];
+      const forward = event.key === 'ArrowDown';
+      const target = (forward ? rows : rows.reverse()).find(row => {
+        const top = row.getBoundingClientRect().top;
+        return forward ? top > edge + 2 : top < edge - 2;
+      });
+      event.preventDefault();
+      if (target) card.scrollTop += target.getBoundingClientRect().top - edge;
+      else card.scrollTop = forward ? card.scrollHeight : 0;
+    });
     const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
     let filter = 'recent', drawnFilter = '';
     const scroll = new Map();

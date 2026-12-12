@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.518
+
+- Al enfocar el texto de Evolución clínica, las flechas arriba y abajo permiten recorrer las notas de la profesión elegida sin desplazar toda la ficha.
+
 ## 0.48.517
 
 - Permite repetir hasta mil cambios de ficha con datos ficticios, compara la primera y la última tanda y verifica que los eventos y observadores no crezcan.
