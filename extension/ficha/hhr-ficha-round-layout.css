@@ -446,7 +446,14 @@
           td [role="combobox"]:not([data-hhr-state]) { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
           thead th:nth-child(2) > * { font-size:0; }
+          td:first-child :is([data-testid="StarRoundedIcon"],[data-testid="StarIcon"]) {
+            color:var(--hhr-ficha-action);
+          }
+          td:nth-child(2) { overflow-wrap:anywhere; }
+          td [data-hhr-state] { text-overflow:clip; font-variant-numeric:tabular-nums; }
           td > .MuiStack-root[data-hhr-round-diag-stack] {
+            min-inline-size:0; overflow-wrap:anywhere;
+            > :is(.MuiBox-root,.MuiTypography-root) { min-inline-size:0; white-space:normal; }
             display:flex; flex-flow:row wrap; align-items:baseline; gap:0 6px;
             > :is(.MuiBox-root,.MuiTypography-root) { inline-size:auto; max-inline-size:100%; flex:0 1 auto; line-height:1.25; }
             > .MuiBox-root { display:inline-flex; align-items:baseline; }

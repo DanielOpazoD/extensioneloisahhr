@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.520
+
+- Distingue la estrella de diagnóstico principal cuando Rayen la identifica y permite partir descripciones extensas sin recortar el código ni el estado.
+
 ## 0.48.519
 
 - Permite ampliar temporalmente el espacio de lectura con Intro dentro del panel y volver con Escape. El tamaño se restablece al abandonar la ficha.
