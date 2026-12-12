@@ -176,7 +176,7 @@
       border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
     }
     [role="listbox"][data-hhr-crd="options"]:not(#hhr-prescription-print-modal *) {
-      --hhr-ficha-text-body:var(--hhr-ficha-text-meta);
+      --hhr-ficha-font-option:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
       box-sizing:border-box; padding:4px; margin:0;
       font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       [role="option"] {
