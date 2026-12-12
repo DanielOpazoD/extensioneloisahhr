@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.504
+
+- Centraliza las cargas simultáneas por módulo y evita que una instancia reemplazada monte la vista después de recibir una respuesta tardía.
+
 ## 0.48.503
 
 - El arranque, las transiciones, la barra y la presentación de la ficha consultan los mismos identificadores de pestañas de Rayen y conservan el reconocimiento por texto.

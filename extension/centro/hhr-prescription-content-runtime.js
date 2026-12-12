@@ -59,5 +59,29 @@
       attempt(0);
     });
   };
-  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage });
+  // Deduplicate only in-flight UI loads. A previous isolated world cannot mount a view
+  // or schedule a paint after another instance has taken ownership of the document.
+  const createRouteLoader = ({ sendMessage, type, owns, refresh }) => {
+    const pending = new Map();
+    return (bundle, mount) => {
+      if (!owns()) return Promise.resolve(null);
+      if (pending.has(bundle)) return pending.get(bundle);
+      const payload = { type, bundle };
+      if (bundle === 'ficha-view' && root.HhrSharedUtils && root.HhrClinicalFormatters && root.HhrDomObserverHub) {
+        payload.skipPrereqs = true;
+      }
+      const promise = sendMessage(payload)
+        .then(result => {
+          if (!result?.ok || !owns()) return null;
+          const ready = mount();
+          if (ready && owns()) refresh();
+          return ready;
+        })
+        .catch(() => null)
+        .finally(() => pending.delete(bundle));
+      pending.set(bundle, promise);
+      return promise;
+    };
+  };
+  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage, createRouteLoader });
 })(typeof self !== 'undefined' ? self : globalThis);
