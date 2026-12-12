@@ -191,7 +191,7 @@
       }
       [data-hhr-reading^="time-symbol"] { zoom:.68; }
       [data-hhr-reading="vital-grid"] {
-        display:grid !important; grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr)) !important;
+        display:grid !important; grid-template-columns:var(--hhr-signs-columns,repeat(auto-fit,minmax(min(100%,7.5rem),1fr))) !important;
         gap:3px !important; margin:0 !important; width:100% !important; align-items:stretch;
       }
       :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"]) {

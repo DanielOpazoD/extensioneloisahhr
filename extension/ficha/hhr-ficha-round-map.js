@@ -229,7 +229,7 @@
       if (!grid.contains(handoff)) continue;
       const noteSlot = placement(note, grid, hidden), handoffSlot = placement(handoff, grid, hidden);
       if (!noteSlot || !handoffSlot || noteSlot.item === handoffSlot.item) continue;
-      if (grid.querySelector('[data-hhr-ficha-sections],[role=tablist]')) continue;
+      if (grid.querySelector('[data-hhr-ficha-sections],[role=tablist]:not(.hhr-evo-tabs)')) continue;
       const count = nodes.filter(node => grid.contains(node)).length;
       if (count > score) {
         frame = grid; left = noteSlot; right = handoffSlot; score = count;

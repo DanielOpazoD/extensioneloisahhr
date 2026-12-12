@@ -37,10 +37,12 @@
       box-sizing:border-box; min-block-size:var(--hhr-ficha-summary-heading); align-items:center;
       .MuiCardHeader-title {
         color:var(--hhr-ficha-ink);
-        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
+        font:var(--hhr-ficha-weight-strong) var(--hhr-round-title-size,var(--hhr-ficha-text-title))/1.35 var(--hhr-ficha-sans);
       }
     }
     #shiftChangeObservation {
+      --hhr-round-title-size:var(--hhr-ficha-text-body);
+      --hhr-entry-message-size:var(--hhr-ficha-text-meta);
       > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset); margin:0; }
       :is(.MuiTextField-root,.MuiInputBase-root,input,textarea) { min-width:0; max-width:100%; }
     }
@@ -363,7 +365,7 @@
         border-block-start:1px solid var(--hhr-round-edge); border-radius:0 0 var(--hhr-ficha-radius) 0 !important;
       }
       [data-hhr-round="vitals"] section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
-        border-radius:var(--hhr-ficha-radius) !important;
+        border-radius:var(--hhr-signs-radius,var(--hhr-ficha-radius)) !important;
       }
       /* The note never takes less than its lines, so the cards beside it and below it start at the same
          place for every patient with a short one. A longer note takes the room it needs, up to what the

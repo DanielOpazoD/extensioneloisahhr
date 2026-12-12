@@ -458,7 +458,8 @@
       .hhr-loading-grid { grid-template-columns:repeat(12, minmax(0, 1fr)); }
       .hhr-loading-diagnosis { grid-column:1 / -1; block-size:96px; }
       .hhr-loading-round { grid-column:1 / -1; grid-template-columns:repeat(12, minmax(0, 1fr)); gap:0; }
-      .hhr-loading-note { grid-column:1 / 9; border-radius:var(--hhr-ficha-radius, 8px) 0 0 var(--hhr-ficha-radius, 8px); }
+      .hhr-loading-note { --hhr-ficha-note-min:var(--hhr-ficha-clinical-height,29rem);
+        grid-column:1 / 9; border-radius:var(--hhr-ficha-radius, 8px) 0 0 var(--hhr-ficha-radius, 8px); }
       .hhr-loading-side { display:grid; grid-column:9 / -1; grid-template-rows:44px 1fr; gap:0; }
       .hhr-loading-handoff { border-inline-start:0; border-radius:0 var(--hhr-ficha-radius, 8px) 0 0; }
       .hhr-loading-alerts { border-inline-start:0; border-block-start:0; border-radius:0 0 var(--hhr-ficha-radius, 8px) 0; }
@@ -474,10 +475,15 @@
       }
     }
   }
-  @media (min-width:1360px) {
+  @media (min-width:1152px) {
     #hhr-ficha-loading-stage {
-      .hhr-loading-note { grid-column:1 / 8; }
-      .hhr-loading-side { grid-column:8 / -1; }
+      .hhr-loading-round, .hhr-loading-lower { display:contents; }
+      .hhr-loading-grid { column-gap:1px; }
+      .hhr-loading-note { grid-area:2 / 1 / 3 / 7; }
+      .hhr-loading-vitals { grid-area:2 / 7 / 3 / 10; block-size:auto; border-inline-start:0; border-radius:0; }
+      .hhr-loading-side { grid-area:2 / 10 / 3 / -1; grid-template-rows:54px 1fr; }
+      .hhr-loading-care { grid-area:3 / 1 / 4 / 7; }
+      .hhr-loading-quiet { grid-row:3; }
     }
   }
 }

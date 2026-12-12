@@ -123,8 +123,9 @@
       const leadHeight = lead ? (heights.get(lead) ?? lead.getBoundingClientRect().height) : 0;
       const card = lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length);
       const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
-      const signsInitialHeight = signs ? signs.getBoundingClientRect().height : 0;
-      const hasSigns = signsInitialHeight > 0;
+      // Only the traditional second row reserves space below the vital signs for the care orders.
+      const hasSigns = signs && signs.getBoundingClientRect().height > 0 &&
+        !getComputedStyle(signs).getPropertyValue('--hhr-signs-beside');
       const hasCare = stacks[2].some(el => (heights.get(el) ?? 0) > 0);
       const candidateTiles = [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
         el.querySelector(EMPTY_CARD))];

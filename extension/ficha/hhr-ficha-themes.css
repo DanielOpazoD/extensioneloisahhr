@@ -100,9 +100,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
   }
   html[data-hhr-ficha-theme="compact"] :is(#vitalSignsEntry,#vitalSignEntryForm,[data-hhr-reading="vitals"]) [data-hhr-reading="vital-grid"] {
     container:hhr-vital-band / inline-size;
-    gap:2px !important;
+    gap:var(--hhr-signs-gap,2px) !important;
     :is([data-hhr-reading="vital-tile"],[data-hhr-reading="vital-inner"])[data-hhr-vital-cell~="label"] {
-      padding:2px 5px !important; align-items:center; row-gap:0 !important;
+      padding:var(--hhr-signs-pad,2px 5px) !important; align-items:center; row-gap:0 !important;
       > [data-hhr-reading] { margin-block:0 !important; }
     }
     [data-hhr-reading="vital-tile"] {
@@ -222,7 +222,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       }
     }
     :is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root[data-hhr-vital-has~="history"] > .MuiCardHeader-root {
-      padding-inline-end:calc(var(--hhr-round-inset) + 86px) !important;
+      padding-inline-end:calc(var(--hhr-round-inset) + var(--hhr-signs-inset,86px)) !important;
     }
     :is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root[data-hhr-vital-has~="header"] [data-hhr-reading="vital-history"] {
       border-color:transparent; color:var(--hhr-ficha-action);

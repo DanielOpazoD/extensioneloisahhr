@@ -92,6 +92,7 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-disabled:#98a39f;
   /* The lines of the note that the desktop round always gives it, and the most it grows to on a tall window. */
   --hhr-ficha-note-lines:14;
+  --hhr-ficha-clinical-height:29rem;
   --hhr-ficha-note-min:clamp(18rem,40dvh,23rem);
   --hhr-ficha-note-most:30;
   /* Motion in one rhythm (DEC-123). What answers the hand (hover, focus, press) and a small surface opening under it

@@ -80,6 +80,57 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
   expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(false);
 });
 
+it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección al cambiar de episodio (DEC-163)', async () => {
+  const card = document.createElement('div');
+  card.innerHTML = '<div data-hhr-round="frame"><div data-hhr-round="note"><div id="evolution">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Evolución</span></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Nota de enfermería de hoy.</p></div>' +
+    '</div></div></div>';
+  document.body.append(card);
+  const earlier = Array.from({ length:10 }, (_, i) => note('x' + i, '29-11-2026', '10:00', 'Médico', 'A', 'Otra ' + i));
+  let episode = '7';
+  const readNotes = vi.fn(async encId => ({ ok:true, encId, notes:encId === '7' ? [...notes.slice(0, 3), ...earlier, ...notes.slice(3)] : [notes[0]] }));
+  const view = stack.create({ readNotes, currentEpisode:() => episode });
+  const active = () => card.querySelector('[aria-selected="true"]');
+  const panel = () => card.querySelector('[role="tabpanel"]');
+  const content = () => panel()?.textContent;
+  const key = value => active().dispatchEvent(new KeyboardEvent('keydown', {key:value}));
+  try {
+    view.refresh(episode);
+    await vi.waitFor(() => expect(active()?.textContent).toBe('Recientes'));
+    const first = active();
+    expect(content()).not.toContain('Kinesioterapia');
+    key('ArrowRight');
+    expect(active().textContent).toBe('Enfermería');
+    expect(content()).toContain('Otra nota de enfermería.');
+    expect(content()).not.toContain('Evolución médica');
+    key('ArrowRight');
+    expect(active().textContent).toBe('Medicina');
+    expect(content()).toContain('Evolución médica anterior.');
+    expect(content()).not.toContain('Nota tachada.');
+    expect(content()).not.toContain('enfermería');
+    key('End');
+    expect(active().textContent).toBe('Otros profesionales');
+    expect(content()).toContain('Kinesioterapia');
+    expect(document.activeElement).toBe(active());
+    expect(panel().getAttribute('aria-labelledby')).toBe(active().id);
+    view.refresh(episode);
+    expect(card.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+    expect(readNotes).toHaveBeenCalledTimes(1);
+    key('Home');
+    expect(active()).toBe(first);
+    key('ArrowLeft');
+    episode = '8';
+    view.refresh(episode);
+    expect(panel()).toBeNull();
+    await vi.waitFor(() => expect(active()?.textContent).toBe('Recientes'));
+    key('End');
+    expect(content()).toContain('Sin evoluciones de este grupo');
+    expect(content()).not.toContain('Kinesioterapia');
+  } finally { view.clear(); }
+  expect(card.querySelector('[role="tablist"],[role="tabpanel"],[data-hhr-round-clinical]')).toBeNull();
+});
+
 it('una lectura fallida no dibuja nada', async () => {
   history.replaceState(null, '', '/dashboard/encounter-list/7');
   document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution"><div class="MuiCardContent-root">Nota</div></div></div></main>';

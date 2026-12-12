@@ -325,6 +325,32 @@ async function printAndCheck(context, worker, button, filename, encId) {
   } finally { await printed.close(); }
 }
 
+// DEC-164. The native select portals its options to body, outside the table and its font rules.
+async function verifyAssignmentOptions(page) {
+  const result = await page.evaluate(() => {
+    const paper = document.createElement('div');
+    paper.className = 'MuiPaper-root MuiPopover-paper MuiMenu-paper';
+    paper.style.cssText = 'position:fixed;inset:8px auto auto 8px;width:216px';
+    paper.innerHTML = '<style>.fixture-assignment .MuiTypography-body1{font:400 1rem/1.5 sans-serif;white-space:nowrap}</style>' +
+      '<ul role="listbox" class="MuiMenu-list fixture-assignment">' +
+      '<li role="option" class="MuiMenuItem-root">Sin asignación</li>' +
+      '<li role="option" class="MuiMenuItem-root"><p class="MuiTypography-root MuiTypography-body1">Dra. A. Ejemplo</p></li>' +
+      '<li role="option" class="MuiMenuItem-root Mui-selected" aria-selected="true">' +
+      '<p class="MuiTypography-root MuiTypography-body1">Dr. Profesional de prueba con dos apellidos largos</p></li></ul>';
+    document.body.append(paper);
+    try {
+      const reference = getComputedStyle(paper.querySelector('li'));
+      return [...paper.querySelectorAll('p')].map(label => {
+        const style = getComputedStyle(label);
+        return style.fontSize === reference.fontSize && style.fontFamily === reference.fontFamily &&
+          style.lineHeight === reference.lineHeight && style.fontWeight === getComputedStyle(label.parentElement).fontWeight &&
+          label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1;
+      });
+    } finally { paper.remove(); }
+  });
+  assert.deepEqual(result, [true,true], 'La asignación respeta la tipografía del menú, incluso al seleccionar un nombre largo');
+}
+
 async function verifyWorklistWidth(page) {
   for (const width of [1800, 390, 1100]) {
     await page.setViewportSize({ width, height: 450 });
@@ -858,7 +884,10 @@ const verifyLists = async (context, origin, worker) => {
         await page.locator('table[data-hhr-complete-worklist]').waitFor();
         await verifyWorklistWidth(page);
         assert.equal(await page.locator('[data-hhr-bed-index]').count(), 0);
-        if (name === route.sections[0][0]) await verifyTableHeader(page, table);
+        if (name === route.sections[0][0]) {
+          await verifyAssignmentOptions(page);
+          await verifyTableHeader(page, table);
+        }
         const first = rows.first();
         if (name === 'Pacientes egresados de alta') {
           for (const [index, expectedLabels] of [[1, ['Alta médica']], [4, ['Alta médica', 'Fallecimiento']]]) {

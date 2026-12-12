@@ -120,6 +120,8 @@
   // Without it, or in Historial, it filters the timeline Eloísa has drawn, as it always did.
   function create({ readNotes } = {}) {
     const entry = button('Ver evoluciones', 'hhr-evo-entry');
+    entry.title = entry.textContent;
+    entry.setAttribute('aria-label', entry.textContent);
     // Printing the evolution belongs to its card: Eloísa puts the icon in the daily row, named only
     // «Imprimir» (it prints Reporte_Evolucion_Paciente, read on the page 27-11-2026). This button, beside
     // «Ver evoluciones», presses Eloísa's own icon; the icon stays in the page, out of sight.
@@ -203,7 +205,7 @@
       if (box && !box.hasAttribute('data-hhr-evo-more-box')) box.setAttribute('data-hhr-evo-more-box', '');
       moreBox = box || null;
       const nextHeader = next?.querySelector(':scope > .MuiCardHeader-root');
-      const gridHead = nextHeader && [...nextHeader.children].every(child => child.matches('.MuiCardHeader-content,.MuiCardHeader-action'))
+      const gridHead = nextHeader && [...nextHeader.children].every(child => child.matches('.MuiCardHeader-content,.MuiCardHeader-action,.hhr-evo-tabs'))
         ? nextHeader : null;
       if (headerGrid && headerGrid !== gridHead) headerGrid.removeAttribute('data-hhr-evo-header-grid');
       if (gridHead && !gridHead.hasAttribute('data-hhr-evo-header-grid')) gridHead.setAttribute('data-hhr-evo-header-grid', '');

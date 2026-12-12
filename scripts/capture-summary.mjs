@@ -163,7 +163,7 @@ const read = page => page.evaluate(() => {
         families:[...new Set(texts.map(el => getComputedStyle(el).fontFamily.split(',')[0].trim()))],
         weights:[...new Set(texts.map(el => getComputedStyle(el).fontWeight))].sort(),
         sizes:[...new Set(texts.map(el => parseFloat(getComputedStyle(el).fontSize)))].sort((a, b) => a - b),
-        titles:[...new Set(peers.concat([one('#diagnosisEntry'), one('#evolution'), one('#shiftChangeObservation'), one('section#vitalSignsEntry > .MuiCard-root'), one('#alertEntries')])
+        titles:[...new Set(peers.concat([one('#diagnosisEntry'), one('#evolution'), one('section#vitalSignsEntry > .MuiCard-root'), one('#alertEntries')])
           .filter(card => !card.matches('[data-hhr-reading="status-card"]'))
           .map(card => { const title = getComputedStyle(card.querySelector('.MuiCardHeader-title')); return title.fontSize + ' ' + title.fontWeight; }))],
         surfaces:[...new Set(peers.concat([one('#diagnosisEntry')]).map(card => { const look = getComputedStyle(card); return look.borderTopLeftRadius + ' ' + look.boxShadow; }))],
@@ -248,7 +248,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.ok(look.rail[0] >= 32, 'El margen nunca es menor que el de Eloísa: ' + look.rail[0]);
   assert.equal(look.tabEdge, 0, 'Las pestañas empiezan donde empiezan los títulos de las tarjetas');
   assert.ok(look.lefts[0] === look.rail[0] && look.rights[0] === look.rail[1], `Las tarjetas empiezan y terminan en los bordes de esa columna: ${look.lefts[0]}/${look.rights[0]} frente a ${look.rail}`);
-  // One gap between blocks, one typeface, two weights, four sizes, one title, one surface.
+  // Standard headings, with a smaller title for the handoff (DEC-165).
   assert.ok(look.gaps.length >= 3 && look.gaps.every(gap => gap === gap0), `Los bloques bajo la ronda se separan siempre ${gap0} px: ` + look.gaps);
   assert.deepEqual(look.edges, [look.rail.join('/')], 'Cada tarjeta bajo la ronda, Fármacos en su segunda sección incluida, termina en los bordes de la columna: ' + look.edges);
   // The wide pass swaps only the view's family, to measure another platform: there two are expected.
@@ -256,7 +256,7 @@ async function verifySummary(page, width, native, off, sans) {
   assert.deepEqual(look.weights, ['400', '600'], 'Dos pesos de letra');
   // The tag (11 px) joins the scale since a value of Régimen reads as the other tags (27-11-2026).
   assert.ok(look.sizes.every(size => [11, 12, 13, 15, 16].includes(size)), 'Los tamaños de letra de la vista: ' + look.sizes);
-  assert.deepEqual(look.titles, ['15px 600'], 'Cada tarjeta se titula igual');
+  assert.deepEqual(look.titles, ['15px 600'], 'Todas las tarjetas salvo la entrega de turno comparten título de 15 px');
   assert.deepEqual(look.surfaces, ['8px none'], 'Diagnóstico y las tarjetas bajo la ronda tienen la misma superficie');
   assert.ok(alignedTableStarts(look.tables), 'Las tablas comparten el eje de lectura de Fármacos (DEC-034): ' + JSON.stringify(look.tables));
   // Under «Sin datos» a section is its name alone: the state is said once by its group.
@@ -1076,7 +1076,8 @@ async function verifyShapes(browser, assets, directory) {
       divider:[divider.borderLeftWidth, divider.blockSize, divider.borderLeftColor] };
   });
   assert.ok(polish.page === 'rgb(242, 245, 243)' && polish.cards.every(([surface]) => surface === 'rgb(255, 255, 255)') &&
-    polish.pair <= 1 && polish.headings.every(type => type === '15px/600'), 'Las superficies y cabeceras comparten medidas (DEC-043): ' + JSON.stringify(polish));
+    polish.pair <= 1, 'Las cabeceras comparten eje (DEC-043): ' + JSON.stringify(polish));
+  assert.deepEqual(polish.headings, ['15px/600', '13px/600', '15px/600'], 'Solo se reduce el título de entrega de turno (DEC-165)');
   assert.ok(polish.cards.every(([, edge]) => edge === '0px') && polish.seams.every(edge => edge === '1px'),
     'La ronda tiene dos separadores interiores y ninguna tarjeta repite el borde (DEC-046): ' + JSON.stringify(polish));
   assert.deepEqual(polish.frame, ['1px', 'rgb(220, 229, 226)', '1 / -1', 'none'], 'Un contorno común cubre toda la fila (DEC-046)');
