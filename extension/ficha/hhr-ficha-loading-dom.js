@@ -100,8 +100,10 @@
   const BUSY = ':is(main,[role="tabpanel"],[data-hhr-round="frame"])[aria-busy="true"]';
   const SIGNAL = TAB_LOADER + ', ' + ARRIVING + ', ' + BUSY;
   const EXCLUDE = DIALOG_OR_HIDDEN + ',button,[role="button"],[role="menu"],[role="listbox"],.MuiPopover-root,.MuiSnackbar-root';
+  // A floating confirmation belongs to the preceding action, not the new panel.
+  const panelAlert = main => hasVisible(main, '[role="alert"], .MuiAlert-root', EXCLUDE);
   const panelBusy = main => main.matches(BUSY) || hasVisible(main, BUSY, EXCLUDE);
-  const tabPending = main => !main || (!hasVisibleAlert(main) && (
+  const tabPending = main => !main || (!panelAlert(main) && (
     panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) ||
     hasVisible(main, TAB_LOADER, EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main)
   ));
@@ -133,7 +135,7 @@
   );
   function readReload(main, worklist) {
     if (!main) return 'gap';
-    if (hasVisibleAlert(main)) return 'alert';
+    if (panelAlert(main)) return 'alert';
     const busy = panelBusy(main);
     if (worklist) {
       if (hasRealWorklistRow(main) || hasCompactWorklistLoader(main)) return 'ready';

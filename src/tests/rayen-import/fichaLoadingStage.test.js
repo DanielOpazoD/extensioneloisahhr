@@ -780,3 +780,14 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(stage.isActive()).toBe(false);
   });
 });
+
+it('un aviso flotante de guardado no da por listo el siguiente panel (DEC-061)', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<div class="MuiSnackbar-root"><p role="alert">Guardado</p></div><div role="tabpanel" aria-busy="true"></div>';
+  const loading = globalThis.HhrFichaLoadingDom;
+  expect(loading.tabPending(main)).toBe(true);
+  expect(loading.readReload(main, false)).toBe('loading');
+  main.querySelector('[role="tabpanel"]').innerHTML = '<span role="alert">Error de carga</span>';
+  expect(loading.tabPending(main)).toBe(false);
+  expect(loading.readReload(main, false)).toBe('alert');
+});

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.516
+
+- Mantiene la presentación de carga cuando solo llegó el aviso de guardado y el panel sigue ocupado. Los errores visibles de la página conservan prioridad.
+
 ## 0.48.515
 
 - Descarta el clic pendiente si se vuelve a elegir la pestaña actual antes de la captura. Reconoce también una barra que Rayen haya reconstruido durante la transición.
