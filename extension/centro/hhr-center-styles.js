@@ -309,7 +309,8 @@
       #hhr-prescription-print-modal .hhr-patientbar-search { box-sizing: border-box; width: 100%; height: 34px; margin-bottom: 7px; }
       #hhr-prescription-print-modal .hhr-census-current { margin-top: 6px; }
       #hhr-prescription-print-modal .hhr-patientbar-list {
-        max-height: min(300px, 36dvh); overflow: auto; border: 1px solid ${r.lineSoft}; border-radius: 8px;
+        max-height: min(300px, 36dvh); overflow: auto; overscroll-behavior: contain; scroll-padding-block: 4px;
+        border: 1px solid ${r.lineSoft}; border-radius: 8px;
       }
       #hhr-prescription-print-modal .hhr-patientbar-option {
         display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 8px; align-items: center;
@@ -317,17 +318,18 @@
         color: ${r.ink}; cursor: pointer; text-align: left; font: inherit;
       }
       #hhr-prescription-print-modal .hhr-patientbar-option:last-child { border-bottom: 0; }
-      #hhr-prescription-print-modal .hhr-patientbar-option .hhr-rx-bed { grid-row: 1 / span 2; align-self: center; }
+      #hhr-prescription-print-modal .hhr-patientbar-option .hhr-rx-bed { grid-row: 1 / span 2; align-self: center; font-variant-numeric: tabular-nums; }
       #hhr-prescription-print-modal .hhr-patientbar-option:hover { background: ${r.band}; }
       #hhr-prescription-print-modal .hhr-patientbar-option:focus-visible {
         background: ${r.band}; outline: 2px solid ${r.focus}; outline-offset: -2px;
       }
       #hhr-prescription-print-modal .hhr-patientbar-option[aria-selected="true"] { background: ${r.actionHover}; box-shadow: inset 3px 0 0 ${r.action}; }
       #hhr-prescription-print-modal .hhr-patientbar-option-name {
-        font-size: ${r.textMeta}; font-weight: ${r.strong}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: ${r.textMeta}; font-weight: ${r.strong}; overflow-wrap: anywhere; white-space: normal; line-height: 1.35;
       }
       #hhr-prescription-print-modal .hhr-patientbar-option-meta {
-        grid-column: 2; color: ${r.muted}; font-size: ${r.textTag}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        grid-column: 2; font-variant-numeric: tabular-nums; color: ${r.muted}; font-size: ${r.textTag};
+        overflow-wrap: anywhere; white-space: normal; line-height: 1.35;
       }
       #hhr-prescription-print-modal .hhr-patientbar-empty { padding: 18px 10px; color: ${r.muted}; text-align: center; font-size: ${r.textMeta}; }
       #hhr-prescription-print-modal .hhr-flow-tabs { flex: 0 0 auto; min-width: 230px; margin: 0; }

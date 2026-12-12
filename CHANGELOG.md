@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.496
+
+- En Laboratorio e Imagenología el buscador reutiliza las opciones del censo mientras el panel está abierto. La cama y el documento se leen sin recortes, la navegación por teclado incluye solo coincidencias y Favoritos avisa qué enlaces abren otra pestaña.
+
 ## 0.48.495
 
 - El balance separa los totales de los registros y destaca el neto informado por Rayen. Una mención en Observaciones ya no se presenta como total. Se mantiene la alineación de ingresos y egresos cuando el pie agrupa columnas.

@@ -20,6 +20,7 @@
       const link = document.createElement('a');
       link.href = href;
       link.target = '_blank';
+      link.title = label + ' · Abrir en otra pestaña';
       link.rel = 'noopener noreferrer';
       const image = document.createElement('img');
       image.src = chrome.runtime.getURL(icon);
