@@ -128,6 +128,7 @@
     const request = requestAnchors.get(name);
     if (!denied && (!record || plain(record[1]) !== plain(expected))) return;
     next.set(card,'status-card');
+    if (!denied && name === 'diagnóstico') setMeta(meta, card, 'data-hhr-diagnosis-empty', '');
     // Without permission is not the same as without records: each says its own short state where they are grouped.
     if (message.parentElement !== card) next.set(message.parentElement, denied ? 'status-denied' : 'status-message');
     const header = card.querySelector(':scope > .MuiCardHeader-root');
@@ -379,7 +380,7 @@
     function refresh(main, compact) {
       const next = new Map(), cards = new Map(), elapsed = new Map(), meta = new Map();
       const older = new Set(), sources = new Map(), requests = new Map(), labelsToShorten = new Map(), flagged = new Set();
-      const orderCells = new Map(), shared = new Map(), actions = new Set();
+      const orderCells = new Map(), shared = new Map(), actions = new Set(), nursingExams = new Set();
       if (main) {
         for (const [id,kind] of Object.entries(anchors)) {
           const el = document.getElementById(id);
@@ -394,9 +395,13 @@
             : names.get(name);
           if (!kind) continue;
           const card = cardForTitle(title,kind,main,compact);
-          if (card) cards.set(card,kind);
+          if (!card) continue;
+          cards.set(card,kind);
+          if (kind === 'physical-exam' && (card.closest('#physicalExamEntryNurseForm') || /enfermera|enfermer[ií]a/.test(name))) {
+            nursingExams.add(card);
+          }
         }
-        // An empty Diagnóstico or Órdenes de atención reads like every other empty section, not like its table.
+        // A verified empty state keeps its own message, separate from the table styling.
         const statusCards = [...next].filter(([, mark]) => mark === 'status-card').map(([el]) => el);
         for (const [card,kind] of cards) {
           if (statusCards.some(el => el === card || (card.contains(el) && !card.querySelector('table')))) continue;
@@ -408,7 +413,9 @@
               const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]);
               head.forEach((th, index) => {
                 const heading = label(th);
-                if (heading === 'acciones') {
+                if (heading === 'detalle' && nursingExams.has(card) && bodyRows.some(row => row.cells[index]?.textContent.trim())) {
+                  setMeta(meta, card, 'data-hhr-nurse-exam', '');
+                } else if (heading === 'acciones') {
                   if (compact && !th.childElementCount && isActionOnlyColumn(bodyRows, index)) actions.add(th);
                   next.set(th, 'narrow');
                   for (const row of bodyRows) if (row.cells[index]) next.set(row.cells[index], 'narrow');

@@ -267,7 +267,12 @@ const daily = `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 daily"><
 // «Imprimir indicaciones» is an icon button alone on its line, at the end.
 const printOrders = `<div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-12 print">${iconButton('LocalPrintshopRoundedIcon', 'Imprimir indicaciones', 'Medium', ' id="fixture-print"')}</div>`;
 const grid = 'MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2';
-const frame = ({alertList = summaryAlerts, diagnoses = summaryDiagnoses, careOrders = summaryCareOrders, procedureList = [], referralList = [], testList = [], surgeryList = [], ...shape} = {}) => `<div class="${grid} frame">${daily}
+const nursingExam = section('physicalExamEntryNurseForm', 'physicalExamEntryNurseForm', 'Exámenes Físicos Enfermera',
+  table(['Detalle', 'Fecha realización', 'Acciones'], [[
+    message('Examen físico segmentario') + message('<strong>Examen general</strong> Registro de simulación. <strong>Movilidad</strong> Evaluación de ejemplo del turno de la mañana.'),
+    caption('2 horas'), iconButton('ArchiveRoundedIcon', 'Archivar') + iconButton('MoreVertRoundedIcon', 'Más opciones'),
+  ]]));
+const frame = ({withNursingExam = false, alertList = summaryAlerts, diagnoses = summaryDiagnoses, careOrders = summaryCareOrders, procedureList = [], referralList = [], testList = [], surgeryList = [], ...shape} = {}) => `<div class="${grid} frame">${daily}
   ${item(card('encounterFormEntry', 'Instrumentos de evaluación', message('No presentan instrumentos de evaluación registrados')))}
   ${item(`<div class="${grid}">${item(discharge)}${item(evolution)}</div>`, 'xs-6')}
   ${item(handoff, 'xs-12 md-6')}
@@ -276,7 +281,8 @@ const frame = ({alertList = summaryAlerts, diagnoses = summaryDiagnoses, careOrd
   ${item(`<div class="MuiGrid-root MuiGrid-container">${item(rest)}${item(diet)}</div>`, 'xs-6')}
   ${item(alerts(alertList), 'xs-12 md-6')}
   ${[medication(shape), noPharma, free, procedures(procedureList), diagnosis(diagnoses), referral(referralList), orders(careOrders), tests(testList), reactions, allergies, surgery(surgeryList), balance, adverse, gyneco]
-    .map(content => item(content)).join('')}</div>`;
+    .map(content => item(content)).join('')}
+  ${withNursingExam ? item(nursingExam) : ''}</div>`;
 
 // The section links in the order Eloísa gives them, which is not the order of the page.
 export const summaryLinks = ['Alertas', 'Diagnóstico', 'Solicitud de examen', 'Indicaciones (Indicación Libre)', 'Indicaciones (Medicamento)', 'Indicaciones (Régimen)',

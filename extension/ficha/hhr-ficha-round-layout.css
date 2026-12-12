@@ -94,11 +94,11 @@
          grid itself stays on the page edges, and so do the round, the cards under it and the section
          links above, with the same margin left and right. */
       inline-size:100%; margin-inline:0;
-      :is([data-hhr-round="before"],[data-hhr-round="peer"]) { padding-block-start:0 !important; padding-inline-start:0; }
+      :is([data-hhr-round="before"],[data-hhr-round="peer"],[data-hhr-round="nurse-exam"]) { padding-block-start:0 !important; padding-inline-start:0; }
       /* One card style under the round: Eloísa's white surface without shadow, the corners of the view
          (8 px, denser than Eloísa's 12) and the same gap. */
       [data-hhr-round="peer"] > :is(section, .MuiCard-root),
-      [data-hhr-round="peer"] > section > .MuiCard-root { margin-block:0 !important; }
+      :is([data-hhr-round="peer"],[data-hhr-round="diagnosis"]) > section > .MuiCard-root { margin-block:0 !important; }
       [data-hhr-round="peer"] > section > .MuiCard-root,
       [data-hhr-round="peer"] > .MuiCard-root { border-radius:var(--hhr-ficha-radius) !important; }
       /* And one title, whatever Eloísa draws inside the card. An empty section keeps the line of its status. */
@@ -186,6 +186,17 @@
         :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:8 / -1; }
       }
       [data-hhr-round="vitals"] { grid-row:var(--hhr-round-signs); grid-column:1 / -1; }
+      &[data-hhr-round-holds~="nurse-exam"] {
+        --hhr-round-care:calc(var(--hhr-round-signs) + 2);
+        [data-hhr-round="nurse-exam"] {
+          grid-row:calc(var(--hhr-round-signs) + 1); grid-column:1 / -1;
+          width:100%; min-width:0; max-width:100%; align-self:start;
+          > section { padding:0; margin:0; }
+        }
+        &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+          grid-column:1 / -1; grid-row:var(--hhr-round-care);
+        }
+      }
       /* The last line: the care instructions at the start and the requests without records at the end.
          They end on the same line, also when only one of them wraps, and each takes the whole line
          when the other is missing. */
@@ -249,7 +260,7 @@
         :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
           grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; border-radius:var(--hhr-ficha-radius);
         }
-        &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="nurse-exam"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
           grid-column:1 / 7; margin-block-start:calc(var(--hhr-round-under,0px) + var(--hhr-round-offset,0px)) !important;
         }
         &::before {
@@ -407,7 +418,7 @@
         padding:0 !important;
         /* It opens the round only where the Tab key follows what is seen. Elsewhere it keeps its place. */
         @supports (reading-flow:grid-rows) { grid-row:var(--hhr-round-line,2); order:-2; }
-        #diagnosisEntrySection > .MuiCard-root {
+        #diagnosisEntrySection > .MuiCard-root:not([data-hhr-diagnosis-empty]) {
           --hhr-ficha-cell-y:2px;
           display:grid; grid-template-columns:fit-content(18rem) minmax(0,1fr); align-items:start;
           > .MuiCardHeader-root > .MuiCardHeader-content { flex-direction:column; align-items:start; gap:0; }

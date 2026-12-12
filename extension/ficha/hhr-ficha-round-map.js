@@ -30,7 +30,10 @@
     ['print', ':scope > [data-hhr-round="print"]'],
   ];
   // Marks the round reads anywhere inside it: every one of them is a mark of the layout, inside the frame.
-  const FRAME_ROLES = [['vitals', ['vitals']], ['alerts', ['alerts']], ['care', ['care', 'care-card']], ['empty-request', ['empty-request']]];
+  const FRAME_ROLES = [
+    ['vitals', ['vitals']], ['nurse-exam', ['nurse-exam']], ['alerts', ['alerts']],
+    ['care', ['care', 'care-card']], ['empty-request', ['empty-request']],
+  ];
   // The item right before the round that holds nothing but a grid: Eloísa's line of section links.
   const RAIL = 'data-hhr-round-rail';
   // main, when the round opens it: the frame in the first Stack of the page.
@@ -244,7 +247,11 @@
     // Signs without a measurement are an empty section: they read under «Sin datos», not as the band of signs.
     const signsEmpty = vitals?.matches('[data-hhr-reading="status-card"]') || vitals?.querySelector(':scope > [data-hhr-reading="status-card"]');
     const signs = !signsEmpty && placement(vitals, frame, hidden), notices = placement(alerts, frame, hidden);
-    if (signs) markSlot(signs, 'vitals');
+    if (signs) {
+      markSlot(signs, 'vitals');
+      const exam = placement(surface(frame, '[data-hhr-nurse-exam]'), frame, hidden);
+      if (exam && !marks.has(exam.item)) markSlot(exam, 'nurse-exam');
+    }
     if (notices) markSlot(notices, 'alerts');
     // Reposo without an order says so in a sentence (marked a status card). It keeps its place in the block
     // it shares with Régimen, out of sight, and is read under «Sin datos» with the other empty sections.
@@ -281,11 +288,12 @@
       if (slot) markSlot(slot, 'empty-request');
     }
     if (signs || notices) {
-      // The diagnosis says why the patient is here. Its card opens the ones under the round when it
-      // is the table Eloísa draws: a heading and one table whose second column is «Diagnóstico».
-      const diagnosis = surface(main, '#diagnosisEntrySection'), loading = !diagnosis && stand(main, 'diagnostico');
-      const reason = loading ? placement(loading, frame, hidden) : diagnosis && diagnosisTable(diagnosis) && placement(diagnosis, frame, hidden);
-      if (reason && !reason.bridges.length) markSlot(reason, 'diagnosis');
+      // An explicit empty message keeps the diagnosis slot. Never infer it from a missing table.
+      const diagnosis = surface(main, '#diagnosisEntrySection');
+      const reason = diagnosis && diagnosisTable(diagnosis) ? diagnosis :
+        surface(main, '[data-hhr-diagnosis-empty]') || (!diagnosis && stand(main, 'diagnostico'));
+      const slot = placement(reason, frame, hidden);
+      if (slot && !slot.bridges.length) markSlot(slot, 'diagnosis');
       const printing = printLine(frame, marks);
       if (printing) marks.set(printing, 'print');
       // These are the actual CSS grid items after display:contents. Preserve

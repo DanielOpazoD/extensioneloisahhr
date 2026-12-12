@@ -998,13 +998,30 @@ async function verifyShapes(browser, assets, directory) {
     await refresh(page);
     return page;
   };
-  // A patient without diagnoses nor care orders, as the one read on 26-11-2026: both are lines like RAM, kept in view.
-  let page = await open({diagnoses:[], careOrders:[]});
+  // The empty diagnosis keeps the same slot as a populated one. Other empty orders stay in the legend.
+  let page = await open({diagnoses:[], careOrders:[], withNursingExam:true});
   let shown = await read(page);
-  for (const id of ['diagnosisEntry', 'procedureOrderEntry']) {
-    const line = shown.lines[id];
-    assert.ok(line.mark === 'status-card' && line.round === 'peer' && line.height <= 30 && line.oneLine && line.title === shown.look.statusTitle,
-      `Una sección vacía con tabla se lee como las demás vacías: ${id} ${JSON.stringify(line)}`);
+  const orders = shown.lines.procedureOrderEntry, diagnosis = shown.lines.diagnosisEntry;
+  assert.ok(orders.mark === 'status-card' && orders.round === 'peer' && orders.height <= 30 && orders.oneLine && orders.title === shown.look.statusTitle,
+    'Órdenes sin registros conserva su línea en Sin datos ' + JSON.stringify(orders));
+  assert.ok(diagnosis.mark === 'status-card' && diagnosis.round === 'diagnosis' && diagnosis.height <= 30 && diagnosis.oneLine,
+    'Diagnóstico vacío conserva su propia línea ' + JSON.stringify(diagnosis));
+  const dx = shown.diagnosis.card;
+  assert.ok(dx.left === shown.note.left && dx.right === shown.alerts.right && Math.round(shown.note.top - dx.bottom) === 12);
+  const message = page.locator('#diagnosisEntry [data-hhr-reading="status-message"]');
+  assert.match(await message.evaluate(el => getComputedStyle(el, '::after').content), /Sin registrar/);
+  assert.equal(await message.textContent(), 'No se presentan diagnosticos registrados para este paciente');
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({width, height:900});
+    await refresh(page);
+    const sequence = await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const exam = rect('[data-hhr-nurse-exam]'), signs = rect('section#vitalSignsEntry > .MuiCard-root');
+      return {gap:Math.round(exam.top - signs.bottom), width:Math.round(exam.width - rect('#diagnosisEntry').width),
+        before:exam.bottom <= rect('#medicationEntry').top, tools:document.querySelectorAll('[data-hhr-nurse-exam] td button').length};
+    });
+    assert.ok(sequence.gap >= 0 && sequence.gap <= 24 && !sequence.width && sequence.before && sequence.tools === 2,
+      'El examen de enfermería sigue a Signos vitales a ' + width + ' px ' + JSON.stringify(sequence));
   }
   assert.ok(shown.look.gaps.every(gap => gap === 12) && shown.look.edges.length === 1, 'Los bloques conservan su separación y sus bordes: ' + shown.look.gaps + ' ' + shown.look.edges);
   assert.equal(await page.locator('[data-hhr-ficha-folded] #diagnosisEntry, [data-hhr-ficha-folded]#diagnosisEntry').count(), 0, 'Un diagnóstico ausente no se pliega con las secciones vacías');

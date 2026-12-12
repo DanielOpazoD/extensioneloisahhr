@@ -153,9 +153,21 @@ it('lee como una línea las secciones vacías o sin permiso que Eloísa dibuja c
   // Kept in view: an empty diagnosis is worth reading, and a section without permission is never folded.
   for (const id of ['diagnosisEntry','procedureOrderEntry','gyneco']) expect(document.getElementById(id).closest('[data-hhr-ficha-folded]')).toBeNull();
   expect(document.getElementById('unknown').hasAttribute('data-hhr-reading')).toBe(false);
+  const diagnosis = document.getElementById('diagnosisEntry');
+  expect(diagnosis.hasAttribute('data-hhr-diagnosis-empty')).toBe(true);
+  diagnosis.setAttribute('aria-busy', 'true');
+  reader.refresh(main,true);
+  expect(diagnosis.hasAttribute('data-hhr-diagnosis-empty')).toBe(false);
+  diagnosis.removeAttribute('aria-busy');
+  for (const message of ['No tiene permiso para visualizar', 'No se pudo cargar', '']) {
+    diagnosis.querySelector('p').textContent = message;
+    reader.refresh(main,true);
+    expect(diagnosis.hasAttribute('data-hhr-diagnosis-empty')).toBe(false);
+  }
   // With a record the diagnosis is its table again.
   document.querySelector('#diagnosisEntry .MuiCardContent-root').innerHTML = '<table><thead><tr><th>Diagnóstico</th></tr></thead><tbody><tr><td>Z00</td></tr></tbody></table>';
   reader.refresh(main,true);
+  expect(diagnosis.hasAttribute('data-hhr-diagnosis-empty')).toBe(false);
   expect([document.querySelector('#diagnosisEntrySection').dataset.hhrReading, document.getElementById('diagnosisEntry').dataset.hhrReading]).toEqual(['diagnosis','diagnosis']);
   // Two sentences in two elements are not one message.
   document.querySelector('#gyneco p').insertAdjacentHTML('afterend','<p>Solicitar acceso</p>');
