@@ -196,7 +196,8 @@
     padding-block:3px;
     > .MuiStack-root { display:contents; }
     > :first-child > :last-child {
-      grid-area:message; margin:0 !important; font-size:.8125rem; line-height:1.35; overflow-wrap:anywhere;
+      grid-area:message; margin:0 !important; line-height:1.35; overflow-wrap:anywhere;
+      font-size:var(--hhr-entry-message-size,var(--hhr-ficha-text-body));
       > .MuiTypography-body2 { color:var(--hhr-ficha-ink); font-weight:400; font-size:inherit; line-height:inherit; }
     }
     > :first-child > p.MuiTypography-body2 {

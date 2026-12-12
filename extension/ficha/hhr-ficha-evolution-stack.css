@@ -46,7 +46,7 @@
             .MuiCardHeader-content::after { white-space:nowrap; }
             [data-hhr-reading="vital-grid"] {
               > [data-hhr-reading="vital-tile"]:first-child:nth-last-child(odd) { grid-column:1 / -1; }
-              + p { padding-block-start:6px; }
+              + p.MuiTypography-body2 { padding-block-start:6px; font-size:var(--hhr-ficha-text-meta); }
             }
           }
         }

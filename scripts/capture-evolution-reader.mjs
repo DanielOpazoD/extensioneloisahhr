@@ -382,8 +382,15 @@ try {
     clear.forEach((list,i) => list.replaceChildren(...saved[i]));
     document.dispatchEvent(new Event('fixture-refresh')); await paint();
     const title = handoff.querySelector(".MuiCardHeader-title");
-    return {height, handoffHeight, titleHeight:title.getBoundingClientRect().height};
+    const alert = document.querySelector('#alertEntrySection [data-hhr-entry-row]');
+    const observation = alert.cloneNode(true);
+    handoff.querySelector('.MuiCardContent-root > .MuiBox-root').append(observation);
+    const messageSize = row => getComputedStyle(row.querySelector(':scope > :first-child > :last-child > .MuiTypography-body2')).fontSize;
+    const sizes = [getComputedStyle(title).fontSize, messageSize(observation), messageSize(alert)];
+    observation.remove();
+    return {height, handoffHeight, titleHeight:title.getBoundingClientRect().height, sizes};
   });
+  assert.deepEqual(minimum.sizes, ['13px','12px','13px'], 'Observaciones más pequeñas sin reducir las alertas (DEC-165)');
   assert.ok(minimum.handoffHeight >= 32 && minimum.handoffHeight <= Math.max(42, minimum.titleHeight + 14) && minimum.titleHeight <= 42, 'Entrega vacía: ' + minimum.handoffHeight);
   assert.ok(minimum.height >= 460, 'La pila de Evolución conserva su mínimo con ambas listas vacías (DEC-058): ' + minimum);
   const open = page.locator('#evolution').getByRole('button', {name:'Ver evoluciones', exact:true});
