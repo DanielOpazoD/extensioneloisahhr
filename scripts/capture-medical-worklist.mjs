@@ -240,22 +240,42 @@ try {
         }
       }
     }
-    if (width === 1440 && revision === 'WORKTREE') {
+    if (width === 1440) {
       await page.evaluate(() => globalThis.worklist.dispose());
       await page.setContent(html);
       await page.evaluate(() => {
         document.querySelector('header').lastChild.data = 'Gestión de cuidados';
-        const names = ['Ingresos', 'Pacientes con novedad', 'Pacientes sin novedad', 'Pacientes egresados'];
-        document.querySelectorAll('[role="tab"]').forEach((tab, i) => { tab.textContent = names[i]; });
+        // In the combined nursing list the rail is the MUI root itself, unlike the medical wrapper.
+        document.querySelector('[role="tablist"]').outerHTML = `<div class="MuiTabs-root"><div class="MuiTabs-scroller">
+          <div role="tablist"><button role="tab" aria-selected="true">Pacientes hospitalizados (5)</button>
+          <button role="tab" aria-selected="false">Egresos (0)</button></div></div></div>`;
+        document.querySelector('select.MuiInputBase-root').insertAdjacentHTML('afterend',
+          `<button id="long-button" aria-label="Imprimir"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 3h12v4H6zM4 8h16a2 2 0 0 1 2 2v7h-4v4H6v-4H2v-7a2 2 0 0 1 2-2m4 7v4h8v-4z"/></svg>
+            <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 4l3 3 3-3" fill="none" stroke="currentColor"/></svg></button>`);
         document.querySelector('h6').textContent = 'Resultados de búsqueda ingresos (5)';
       });
       await mount(page, '/dashboard/encounter-list-nurse');
-      const nursing = await read(page);
-      assert.equal(nursing.layout, 'care');
-      assert.deepEqual(nursing.chips, shown.chips, '«Nuevo» se presenta igual en ambas listas');
-      assert.deepEqual(nursing.rows, shown.rows, 'Ambas listas conservan la misma altura con los mismos datos');
-      assert.ok(!nursing.overflow && nursing.marked && !nursing.broken.length);
+      // MUI can insert its native minimum after the extension sheet.
+      await page.addStyleTag({content:`
+        .MuiTabs-root { display:flex; min-height:48px }
+        .MuiInputAdornment-root, #long-button { display:flex; align-items:center; justify-content:center }
+      `});
       await page.screenshot({path:path.join(directory, width + '-cuidados.png')});
+      if (revision === 'WORKTREE') {
+        const centers = await page.locator('[role="tab"], [data-hhr-worklist-filterbar] :is(.MuiInputBase-root, #long-button)')
+          .evaluateAll(nodes => nodes.map(node => {
+            const { top, height } = node.getBoundingClientRect();
+            return top + height / 2;
+          }));
+        assert.equal(centers.length, 5);
+        assert.ok(Math.max(...centers) - Math.min(...centers) < 1, 'Pestañas, búsqueda, selector e impresión desalineados: ' + centers);
+        const nursing = await read(page);
+        assert.equal(nursing.layout, 'care');
+        assert.deepEqual(nursing.chips, shown.chips, '«Nuevo» se presenta igual en ambas listas');
+        assert.deepEqual(nursing.rows, shown.rows, 'Ambas listas conservan la misma altura con los mismos datos');
+        assert.ok(!nursing.overflow && nursing.marked && !nursing.broken.length);
+      }
     }
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();

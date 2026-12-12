@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.460
+
+- **Gestión de cuidados.** El buscador, el selector «Todos» y el botón de impresión quedan a la misma altura que las pestañas «Pacientes hospitalizados» y «Egresos», incluso cuando Eloísa vuelve a aplicar sus estilos.
+
 ## 0.48.459
 
 - **Menú lateral y pestañas.** Los accesos y favoritos comparten márgenes. La sección activa se distingue incluso dentro de las etiquetas grises de Eloísa. Las pestañas de la ficha y las listas conservan su posición al cambiar de selección.
