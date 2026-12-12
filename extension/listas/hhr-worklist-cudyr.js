@@ -28,15 +28,78 @@
     return node;
   }
 
+  // The menu is a portal. MUI measured its unwrapped text before our styles applied.
+  // Compensate for that offset without replacing its inline coordinates, focus or animation.
+  function alignMenu(control, paper) {
+    const anchor = control.closest('.MuiInputBase-root') || control;
+    const put = (key, value) => {
+      if (paper.style.getPropertyValue(key) !== value) paper.style.setProperty(key, value);
+    };
+    function align() {
+      if (!paper.isConnected || !anchor.isConnected) return;
+      const box = anchor.getBoundingClientRect();
+      if (!box.width) return;
+      put('--crd-width', box.width + 'px');
+      const height = paper.offsetHeight;
+      const x = Math.max(8, Math.min(box.left, innerWidth - paper.offsetWidth - 8));
+      const fieldTop = anchor.closest('[data-hhr-crd="field"]')?.getBoundingClientRect().top ?? box.top;
+      const content = body?.getBoundingClientRect();
+      const fitsAbove = fieldTop - height - 4 >= (content?.top ?? 8);
+      const above = (fitsAbove && box.bottom + height + 4 > (content?.bottom ?? innerHeight - 8)) ||
+        (box.bottom + height + 12 > innerHeight && fieldTop > innerHeight - box.bottom);
+      const y = Math.max(8, Math.min(above ? fieldTop - height - 4 : box.bottom + 4, innerHeight - height - 8));
+      put('--crd-shift', (x - paper.offsetLeft) + 'px ' + (y - paper.offsetTop) + 'px');
+    }
+    const resized = new ResizeObserver(align);
+    resized.observe(anchor);
+    resized.observe(paper);
+    const moved = new MutationObserver(align);
+    moved.observe(paper, { attributes:true, attributeFilter:['style'] });
+    const body = anchor.closest('.MuiDialogContent-root');
+    body?.addEventListener('scroll', align, { passive:true });
+    window.addEventListener('resize', align);
+    align();
+    return () => {
+      resized.disconnect();
+      moved.disconnect();
+      body?.removeEventListener('scroll', align);
+      window.removeEventListener('resize', align);
+      paper.style.removeProperty('--crd-width');
+      paper.style.removeProperty('--crd-shift');
+    };
+  }
+
+  function markOptions(fields, marks, current) {
+    let open;
+    for (const control of fields) {
+      const id = control.getAttribute('aria-controls');
+      const list = id && document.getElementById(id);
+      if (!list || !list.matches('[role="listbox"]')) continue;
+      const paper = list.closest('.MuiMenu-paper,.MuiPopover-paper');
+      if (paper) open = { control, list, paper };
+      else marks.set(list, 'data-hhr-crd', 'options');
+    }
+    const last = current.menu;
+    // aria-controls disappears before the closing transition finishes.
+    if (!open && last?.list.isConnected && last.paper.contains(last.list) && fields.includes(last.control)) open = last;
+    if (open) {
+      if (!words(open.control).replace(/\u200b/g, '')) {
+        marks.set(open.control.closest('.MuiFormControl-root')?.querySelector('.MuiInputLabel-root'), 'data-hhr-crd', 'prompt');
+      }
+      marks.set(open.list, 'data-hhr-crd', 'options');
+      marks.set(open.paper, 'data-hhr-crd', 'popup');
+    }
+    if (last?.paper === open?.paper && last?.control === open?.control && last?.list === open?.list) return;
+    last?.dispose();
+    current.menu = open && { ...open, dispose:alignMenu(open.control, open.paper) };
+  }
+
   // Accept both MUI Grid variants. Unknown layouts keep their own geometry.
-  function markForm(dialog, marks) {
+  function markForm(dialog, marks, current) {
     const tag = (node, part) => marks.set(node, 'data-hhr-crd', part);
     const body = dialog.querySelector('.MuiDialogContent-root') || dialog.querySelector('form') || dialog;
     const fields = [...body.querySelectorAll(question)].filter(el => !el.closest('[hidden],.MuiDialogActions-root'));
-    for (const control of fields) {
-      const list = document.getElementById(control.getAttribute('aria-controls'));
-      if (list?.matches('[role="listbox"]')) tag(list, 'options');
-    }
+    markOptions(fields, marks, current);
     if (fields.length !== 14) return null;
     const pair = common(fields[0], fields[13]);
     const left = branch(pair, fields[0]), right = branch(pair, fields[6]);
@@ -74,7 +137,7 @@
     node.textContent = text;
     return node;
   };
-  function showResult(panel, result) {
+  function showResult(panel, result, retry) {
     const title = element('strong', 'Último CUDYR');
     panel.replaceChildren(title);
     if (result?.status === 'found') {
@@ -86,6 +149,19 @@
       const text = result?.status === 'empty' ? 'Sin registros en este episodio' :
         result?.status === 'loading' ? 'Consultando…' : 'No se pudo verificar el último registro';
       panel.append(element('span', text));
+      if (result?.status === 'empty' || result?.status === 'loading') return;
+      const actions = element('div', '');
+      actions.className = 'hhr-crd-recovery';
+      const link = element('a', 'Gestión de Camas');
+      link.href = globalThis.HhrEloisaMap.bedListUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', 'Abrir Gestión de Camas en otra pestaña');
+      const button = element('button', 'Reintentar');
+      button.type = 'button';
+      button.addEventListener('click', event => { if (event.isTrusted) retry(); });
+      actions.append(link, button);
+      panel.append(actions);
     }
   }
 
@@ -107,6 +183,7 @@
       if (/^[1-9]\d{0,15}$/.test(encId)) pending = { row, encId, at:performance.now() };
     }
     function reset() {
+      current?.menu?.dispose();
       current?.panel?.remove();
       current = null;
       marks.clear();
@@ -138,7 +215,7 @@
       if (!dialog) return;
       marks.begin();
       marks.set(dialog, 'data-hhr-cudyr', '');
-      const host = markForm(dialog, marks);
+      const host = markForm(dialog, marks, current);
       marks.end();
       const { context } = current;
       if (!host || !valid(context) || !readLast || (current.panel && current.panel.parentElement !== host)) {
@@ -151,12 +228,18 @@
       panel.setAttribute('role', 'status');
       panel.setAttribute('aria-atomic', 'true');
       current.panel = panel;
-      showResult(panel, { status: 'loading' });
       host.prepend(panel);
-      const finish = result => {
-        if (current?.panel === panel && panel.isConnected && valid(context) && current.context === context) showResult(panel, result);
+      const attached = () => current?.panel === panel && panel.isConnected && valid(context) && current.context === context;
+      const load = async () => {
+        if (!attached()) return;
+        if (panel.contains(document.activeElement)) panel.focus({ preventScroll:true });
+        showResult(panel, { status:'loading' });
+        let result;
+        try { result = await readLast(context.encId); } catch { /* Keep the native questions usable. */ }
+        if (attached()) showResult(panel, result, load);
       };
-      Promise.resolve().then(() => readLast(context.encId)).then(finish, () => finish(null));
+      panel.tabIndex = -1;
+      void load();
     };
     return { refresh, dispose };
   }

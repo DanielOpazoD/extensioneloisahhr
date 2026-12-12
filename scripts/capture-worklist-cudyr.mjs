@@ -8,20 +8,23 @@ const questions = ['Cuidados de Confort. Cambio de ropa','Cuidados de Confort. M
   'Cuidados de Oxigenoterapia','Balance Hídrico','Cuidados de la Vía aérea'];
 const text = (label, value) => `<div class="MuiFormControl-root"><label class="MuiFormLabel-root">${label}</label>
   <div class="MuiInputBase-root Mui-disabled"><input class="MuiInputBase-input Mui-disabled" disabled value="${value}"></div></div>`;
-const cells = questions.map((label, i) => `<div class="MuiFormControl-root"><p class="MuiTypography-root">${i+1}.- ${label}:</p>
-  <div class="MuiInputBase-root"><div class="MuiSelect-select" role="combobox" aria-expanded="false" tabindex="0">
-  <span>Seleccione una opción</span></div><svg class="MuiSelect-icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
-  <fieldset class="MuiOutlinedInput-notchedOutline"></fieldset></div></div>`);
+const cells = questions.map((label, i) => `<div class="MuiGrid-container"><div><p class="MuiTypography-root">${i+1}.- ${label}:</p>
+  <div class="MuiFormControl-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-outlined" id="label-${i}"
+    data-shrink="false">Seleccione una opción</label>
+  <div class="MuiInputBase-root MuiOutlinedInput-root MuiSelect-root">
+  <div class="MuiSelect-select MuiInputBase-input" role="combobox" aria-labelledby="label-${i}" aria-expanded="false" tabindex="0">
+  <span></span></div><svg class="MuiSelect-icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+  <fieldset class="MuiOutlinedInput-notchedOutline"><legend></legend></fieldset></div></div></div></div>`);
 const fixture = `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><style>
   *{box-sizing:border-box}body{margin:0;font:14px Arial;color:#222;background:#f1f1f1}header{background:#12887b;padding:20px;color:#fff;font-size:19px}
   main{padding:10px}table{background:white;width:100%}td,th{text-align:left;padding:14px}button{font:inherit;cursor:pointer}
-  .MuiDialog-root{display:grid;grid-template-rows:minmax(0,1fr);place-items:center;position:fixed;inset:0}.MuiBackdrop-root{background:#0003;position:absolute;inset:0}
+  .MuiDialog-root{z-index:1300;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;position:fixed;inset:0}.MuiBackdrop-root{background:#0003;position:absolute;inset:0}
   .MuiDialog-paper{position:relative;background:#fff;border-radius:12px;max-height:calc(100% - 32px);width:calc(100% - 32px);max-width:1200px;display:flex;flex-direction:column}
   .MuiDialogTitle-root,.MuiDialogActions-root{display:flex;align-items:center;justify-content:space-between}.MuiDialogContent-root{overflow:auto}
   .MuiGrid-root{display:grid;grid-template-columns:1fr 1fr minmax(220px,.65fr);gap:24px;align-items:start}
   .MuiStack-root{display:flex;flex-direction:column;gap:16px}aside{padding:16px;border-radius:7px;background:#f1f1f1}
   .MuiGrid-root>aside{width:calc(25% - 16px);max-width:25%;flex-direction:row}
-  .MuiFormControl-root{min-width:0;width:100%;display:grid;gap:8px}p{font:14px/1.4 Arial;margin:0}
+  .MuiFormControl-root{position:relative;min-width:0;width:100%;display:grid;gap:8px}p{font:14px/1.4 Arial;margin:0}
   .MuiFormLabel-root{font:16px/1.4 Arial;color:#666}.MuiInputBase-root{position:relative;color:#777;display:flex;align-items:center}
   .MuiSelect-select{font-size:16px;width:100%;padding:9px 30px 9px 12px;cursor:pointer}.MuiSelect-select span{font:16px Arial;color:#666}
   .MuiSelect-icon{position:absolute;right:7px;fill:#666;width:24px;height:24px}
@@ -29,7 +32,10 @@ const fixture = `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><style>
   input{font:14px Arial;width:100%;min-width:0;border:0;background:none;padding:5px 0}
   .MuiInputBase-root.Mui-disabled:before{content:"";position:absolute;inset:0;border-bottom:1px dotted #888}
   .MuiButton-contained{text-transform:uppercase;white-space:nowrap}h2 button{border:none;background:transparent}
-  [role=listbox]{position:fixed;left:18px;top:170px;max-width:320px;box-shadow:0 2px 16px #0002;background:white;list-style:none}
+  .MuiInputLabel-root{position:absolute;left:0;top:0;transform:translate(14px,9px);z-index:1;pointer-events:none}
+  .MuiInputLabel-root[data-shrink=true]{transform:translate(14px,-9px) scale(.75);transform-origin:top left}
+  .MuiMenu-root{position:fixed;inset:0;z-index:1300}.MuiMenu-paper{position:absolute;background:white;overflow:auto}
+  [role=listbox]{list-style:none;margin:0;padding:8px 0}.MuiMenuItem-root{white-space:nowrap;font:16px Arial;padding:8px 16px}
 </style><header class="MuiAppBar-root">Gestión de cuidados</header>
 <main><table><thead><tr><th>Paciente</th><th>CRD</th></tr></thead><tbody>
 ${[91,92].map(id=>`<tr><td data-hhr-worklist-episode="${id}">Caso de prueba ${id}</td><td data-hhr-crd-cell><button>CRD</button></td></tr>`).join('')}
@@ -44,12 +50,27 @@ ${text('Días hospitalizado:', '2 días')}${text('Sexo:', 'Mujer')}${text('Géne
 </div></div><div class="MuiDialogActions-root">${text('Total dependencia','')}${text('Total riesgo','')}${text('CDR','')}
 <button class="MuiButton-root MuiButton-contained Mui-disabled" disabled>Guardar y cerrar</button></div></div></div></template></html>`;
 
+function openOptions(control) {
+  control.focus();
+  const {width, bottom} = control.getBoundingClientRect();
+  control.closest('.MuiFormControl-root').querySelector('label').dataset.shrink = 'true';
+  control.setAttribute('aria-expanded','true');
+  control.setAttribute('aria-controls','opts');
+  const entries = ['Opción de demostración con un texto largo para comprobar el ajuste a varias líneas sin ocultar ninguna palabra.',
+    'Segunda opción para comprobar la separación entre respuestas.', 'Otra opción de prueba.', 'Última opción de prueba.'];
+  const items = entries.map((label,i)=>`<li role="option" class="MuiMenuItem-root">[${3-i}] ${label}</li>`).join('');
+  document.body.insertAdjacentHTML('beforeend',`<div class="MuiMenu-root">
+    <div class="MuiPaper-root MuiMenu-paper MuiPopover-paper" style="top:${bottom}px;left:16px;min-width:${width}px">
+      <ul class="MuiMenu-list" role="listbox" id="opts">${items}</ul>
+    </div></div>`);
+}
+
 export async function captureCudyr(browser, source, directory, current) {
   const page = await browser.newPage({viewport:{width:1280,height:740}});
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.setContent(fixture);
-  for (const file of ['ficha/hhr-ficha-tokens.css','listas/hhr-nursing-worklist.css',...(current?['listas/hhr-worklist-cudyr.css']:[])]) {
+  for (const file of ['ficha/hhr-ficha-tokens.css','ficha/hhr-ficha-chrome.css','listas/hhr-nursing-worklist.css',...(current?['listas/hhr-worklist-cudyr.css']:[])]) {
     await page.addStyleTag({content:await source(file)});
   }
   for (const file of ['contratos/eloisa-map.js','ficha/hhr-ficha-marks.js',...(current?['listas/hhr-worklist-cudyr.js']:[]),
@@ -77,7 +98,10 @@ export async function captureCudyr(browser, source, directory, current) {
   const panel = page.locator('.hhr-crd-last');
   await panel.waitFor({timeout:2500});
   const result = {status:'found',category:'B2',author:'Profesional de prueba',recordedAt:'07-01-2026 22:15',source:'gestion_camas'};
+  const recovery = panel.getByRole('link', {name:/Gestión de Camas/});
+  assert.equal(await recovery.count(),0);
   await page.evaluate(record=>window.reads[0].resolve(record),result);
+  assert.equal(await recovery.count(),0);
   assert.match(await panel.innerText(),/Profesional de prueba/);
   const controls = page.getByRole('combobox');
   for (const [width,height] of [[1488,833],[1280,740],[1024,650],[820,740],[390,680]]) {
@@ -93,7 +117,7 @@ export async function captureCudyr(browser, source, directory, current) {
       return [fields.length, first.top >= bounds.top,
         fields.every(el => el.clientWidth >= 200 && el.scrollWidth <= el.clientWidth+1),
         innerWidth < 900 || fields.at(-1).getBoundingClientRect().bottom <= bounds.bottom, body.scrollWidth <= body.clientWidth + 1,
-        button.disabled, button.getBoundingClientRect().bottom <= innerHeight, fields.every(el=>el.textContent.trim()==='Seleccione una opción')];
+        button.disabled, button.getBoundingClientRect().bottom <= innerHeight, fields.every(el=>!el.textContent.trim() && el.getAttribute('aria-expanded')==='false')];
     });
     await shot(width+'-cudyr');
     assert.deepEqual(dims,[14,true,true,true,true,true,true,true], 'Los 14 campos y Guardar conservan su estado a '+width);
@@ -101,12 +125,14 @@ export async function captureCudyr(browser, source, directory, current) {
       const rail = status.parentElement;
       const body = rail.closest('.MuiDialogContent-root');
       const title = status.querySelector('strong');
-      const field = body.querySelector('[role=combobox] span');
+      const field = body.querySelector('[role=combobox]');
+      const label = body.querySelector('.MuiInputLabel-root');
       return {
         fillsColumn:rail.clientWidth >= 200 && status.clientWidth >= rail.clientWidth - 30,
         horizontal:title.clientHeight < parseFloat(getComputedStyle(title).lineHeight) * 1.5,
         separate:status.getBoundingClientRect().bottom <= rail.querySelector('label').getBoundingClientRect().top,
-        compact:parseFloat(getComputedStyle(field).fontSize) <= parseFloat(getComputedStyle(status).fontSize),
+        compact:getComputedStyle(field).fontSize === '12px' && getComputedStyle(label).fontSize === '12px' &&
+          field.offsetHeight === 28 && label.getBoundingClientRect().top >= field.getBoundingClientRect().top,
         fits:rail.scrollWidth <= rail.clientWidth + 1,
       };
     });
@@ -116,13 +142,33 @@ export async function captureCudyr(browser, source, directory, current) {
       document.querySelector('.MuiDialogActions-root').getBoundingClientRect().top+1), 'Última pregunta accesible a '+width);
   }
   await page.setViewportSize({width:1280,height:740});
-  await controls.first().evaluate(el=>{
-    el.setAttribute('aria-controls','opts');
-    document.body.insertAdjacentHTML('beforeend','<ul role="listbox" id="opts"><li role="option">Una opción ficticia especialmente larga para comprobar el ajuste a dos líneas</li></ul>');
-  });
-  assert.equal(await page.getByRole('listbox').getAttribute('data-hhr-crd'),'options');
-  assert.ok(await page.getByRole('option').evaluate(el => el.clientHeight > 35 && el.scrollWidth <= el.clientWidth));
-  await page.getByRole('listbox').evaluate(el=>el.remove());
+  for (const control of [controls.first(), controls.last()]) {
+    await control.evaluate(openOptions);
+    const list = page.getByRole('listbox');
+    assert.equal(await list.getAttribute('data-hhr-crd'),'options');
+    const aligned = () => list.evaluate(el => {
+      const paper = el.parentElement.getBoundingClientRect();
+      const anchor = document.querySelector('[aria-controls="opts"]');
+      const field = anchor.getBoundingClientRect();
+      const label = anchor.closest('[data-hhr-crd="field"]').getBoundingClientRect();
+      return Math.abs(paper.width - field.width) < 1 && Math.abs(paper.left - field.left) < 1 &&
+        (paper.top >= field.bottom || paper.bottom <= label.top) && paper.top >= 0 &&
+        paper.bottom <= document.querySelector('.MuiDialogActions-root').getBoundingClientRect().top;
+    });
+    assert.ok(await aligned(), 'El menú sigue el ancho del control y abre donde hay espacio');
+    assert.ok(await page.getByRole('option').first().evaluate(el =>
+      getComputedStyle(el).fontSize === '12px' && el.clientHeight > 35 && el.scrollWidth <= el.clientWidth));
+    await list.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
+    await shot('options-' + await control.getAttribute('aria-labelledby'));
+    await list.evaluate(el => { el.parentElement.style.left = '32px'; });
+    assert.ok(await aligned(), 'Otro cálculo de posición de Rayen no desplaza el menú');
+    await control.evaluate(el => {
+      el.removeAttribute('aria-controls');
+      el.setAttribute('aria-expanded','false');
+      el.closest('.MuiFormControl-root').querySelector('label').dataset.shrink = 'false';
+      document.querySelector('.MuiMenu-root').remove();
+    });
+  }
   const close = page.getByRole('button',{name:'Cerrar',exact:true});
   await close.click();
   await buttons.first().click();
@@ -132,7 +178,18 @@ export async function captureCudyr(browser, source, directory, current) {
   assert.doesNotMatch(await panel.innerText(),/Profesional de prueba/);
   await page.evaluate(()=>window.reads[2].resolve({status:'unavailable'}));
   assert.match(await panel.innerText(),/No se pudo verificar/);
-  assert.deepEqual(await page.evaluate(()=>window.reads.map(x=>x.encId)),['91','91','92']);
+  assert.equal(await recovery.getAttribute('href'),'https://hospitalizado.rayensalud.cl/#/bed');
+  assert.equal(await recovery.getAttribute('target'),'_blank');
+  assert.equal(await recovery.getAttribute('rel'),'noopener noreferrer');
+  await shot('cudyr-recovery');
+  const retry = panel.getByRole('button',{name:'Reintentar'});
+  assert.equal(await retry.getAttribute('type'),'button');
+  await retry.click();
+  assert.deepEqual(await page.evaluate(()=>window.reads.map(x=>x.encId)),['91','91','92','92']);
+  await page.evaluate(()=>window.reads[3].resolve({status:'empty'}));
+  assert.match(await panel.innerText(),/Sin registros/);
+  assert.equal(await recovery.count(),0);
+  assert.equal(await retry.count(),0);
   await close.click();
   // A nested grid and an unmarked native cell still require a trusted CRD action.
   await page.evaluate(()=>{
@@ -145,7 +202,7 @@ export async function captureCudyr(browser, source, directory, current) {
     document.querySelector('td[data-hhr-crd-cell]').removeAttribute('data-hhr-crd-cell');
   });
   await buttons.first().click();
-  await page.evaluate(()=>window.reads[3].resolve({status:'found', source:'ficha_medico', category:'A2', recordedAt:'07-01-2026'}));
+  await page.evaluate(()=>window.reads[4].resolve({status:'found', source:'ficha_medico', category:'A2', recordedAt:'07-01-2026'}));
   assert.match(await panel.innerText(), /Autor no informado/);
   assert.match(await panel.innerText(), /Ficha Médica/);
   assert.equal(await page.locator('[data-hhr-crd="field"]').count(), 14);

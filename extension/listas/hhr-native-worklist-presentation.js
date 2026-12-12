@@ -663,7 +663,7 @@
           const link = document.createElement('a');
           link.dataset.hhrBedLink = '';
           link.dataset.hhrMenuIcon = 'beds';
-          link.href = 'https://hospitalizado.rayensalud.cl/#/bed';
+          link.href = globalThis.HhrEloisaMap.bedListUrl;
           link.target = '_blank';
           link.rel = 'noopener';
           link.textContent = 'Gestión de Camas';

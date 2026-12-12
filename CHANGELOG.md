@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.466
+
+- **Gestión de cuidados · CUDYR.** Los selectores, las etiquetas y las opciones usan la misma letra compacta. El menú se ajusta al ancho de cada campo, muestra las respuestas largas en varias líneas y se abre hacia arriba si necesita espacio para dejar visibles los totales.
+- **Último CUDYR.** Si no se pudo verificar el registro, se puede abrir Gestión de Camas en otra pestaña y reintentar la consulta sin cerrar el formulario. Un episodio verificado sin registros se identifica por separado.
+
 ## 0.48.465
 
 - **Gestión de cuidados y Lista de trabajo médico.** El nombre del médico tratante usa el tamaño de «Actividad», también cuando Rayen abrevia el nombre en el selector.
