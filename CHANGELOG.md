@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.511
+
+- Valida la sintaxis de los scripts clásicos sin ejecutarlos ni abrir un proceso por archivo, detecta retornos inválidos en el nivel superior y verifica la versión efectiva de los lectores de prueba.
+
 ## 0.48.510
 
 - Corrige la carga del modelo antes de resolver campos de plantillas en el proceso de fondo y comprueba las dependencias directas de arranque en cada contexto de la extensión.

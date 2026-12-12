@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { Script } from "node:vm";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
@@ -503,17 +503,17 @@ for (const file of extensionFiles.filter((candidate) =>
 )) {
   fail(`No se permiten source maps en el paquete clínico: ${relative(file)}`);
 }
-// A structurally invalid package is already rejected. Avoid launching a Node process
-// per script until integrity and references pass; valid packages still check every script.
+// Chrome loads these files as classic scripts. Compile each independently without
+// executing it or accepting Node's CommonJS wrapper (e.g. a top-level return).
 if (errors.length === 0) {
   for (const file of extensionFiles.filter(
     (candidate) => candidate.endsWith(".js") && !candidate.endsWith(".min.js"),
   )) {
-    const check = spawnSync(process.execPath, ["--check", file], {
-      encoding: "utf8",
-    });
-    if (check.status !== 0)
-      fail(`Sintaxis inválida en ${relative(file)}: ${check.stderr.trim()}`);
+    try {
+      new Script(readFileSync(file, "utf8"), { filename: relative(file) });
+    } catch (error) {
+      fail(`Sintaxis inválida en ${relative(file)}: ${error.message}`);
+    }
   }
 }
 
