@@ -7,6 +7,12 @@ import { fichaSender, loadWorker } from '../support/workerHarness.js';
 describe('service worker', () => {
   const worker = loadWorker();
 
+  it('resuelve campos de Enfermería en el orden de carga real del worker', () => {
+    const templates = worker.context.HhrNurseTemplatesClinical;
+    const fields = templates.ownFields([{ title:'{Campo}', body:'prueba' }]);
+    expect(templates.expandOwn('{campo} {otro}', fields)).toBe('prueba {otro}');
+  });
+
   it('carga sus módulos y registra su enrutador', () => {
     expect(worker.listeners.filter(([route]) => route === 'chrome.runtime.onMessage').length).toBeGreaterThan(0);
     expect(typeof worker.context.HhrClinicalPanelRuntime.create).toBe('function');
