@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.502
+
+- Comprueba cada fotograma de una transición simulada con presentación tardía del plan, también en movimiento reducido. Detecta si aparece el estilo nativo o se desplazan las pestañas.
+
 ## 0.48.501
 
 - Los cambios internos de Centro HHR y los avisos dejan de activar el repintado completo de la ficha. Se conservan las actualizaciones de Rayen simultáneas y los cambios de ruta.

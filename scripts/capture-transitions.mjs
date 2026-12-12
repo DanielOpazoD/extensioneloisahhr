@@ -104,6 +104,29 @@ const veil = page => page.evaluate(() => {
   const style = getComputedStyle(document.querySelector('main > :not(.MuiAppBar-root)'));
   return `${style.animationDelay} ${style.animationDuration} ${style.animationTimingFunction}`;
 });
+// Sample across a delayed render, including the frame immediately before presentation.
+// When the browser owns a transition its outgoing snapshot covers the new DOM.
+async function presentAfterFrames(page) {
+  const frames = await page.evaluate(async () => {
+    const log = [];
+    for (let i = 0; i < 5; i++) {
+      await new Promise(resolve => requestAnimationFrame(() => {
+        if (i === 3) window.present();
+        const content = document.querySelector('main > :not(.MuiAppBar-root)');
+        log.push({
+          visible:Number(getComputedStyle(content).opacity) > 0,
+          ready:Boolean(document.querySelector('[data-hhr-plan="card"]')),
+          tabs:Math.round(document.querySelector('main > .MuiAppBar-root').getBoundingClientRect().top),
+        });
+        resolve();
+      }));
+    }
+    return log;
+  });
+  assert.ok(frames.every(frame => (!frame.visible || frame.ready) && frame.tabs === frames[0].tabs),
+    'El plan nativo no aparece entre dos pasadas y las pestañas no saltan (DEC-123) ' + JSON.stringify(frames));
+  assert.ok(!frames[0].ready && frames.at(-1).ready, 'Se probaron ambos lados del cambio de vista');
+}
 const curve = 'cubic-bezier(0.2, 0, 0, 1)';
 
 const browser = await chromium.launch();
@@ -136,7 +159,7 @@ try {
   seen = await under(page);
   assert.ok(seen.settling && seen.opacity === 0 && !seen.marked, 'Sin transiciones, lo nuevo espera velado a la vista: ' + JSON.stringify(seen));
   assert.equal(await veil(page), `0.3s 0.16s ${curve}`, 'El velo se levanta solo a los 300 ms, en el paso estándar (DEC-123, regla 44)');
-  await page.evaluate(() => window.present());
+  await presentAfterFrames(page);
   // The veil goes with the pass and the module fades in: wait for what is seen, not for a time.
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-hhr-ficha-settling') &&
     getComputedStyle(document.querySelector('main > :not(.MuiAppBar-root)')).opacity === '1', null, {timeout:2000});
@@ -160,7 +183,7 @@ try {
   await page.click('#encounter-event-tab-care-plan');
   seen = await under(page);
   assert.ok(seen.settling && await page.evaluate(() => window.transitionLog.length) === 0, 'Con movimiento reducido no hay transición: ' + JSON.stringify(seen));
-  await page.evaluate(() => window.present());
+  await presentAfterFrames(page);
   assert.deepEqual(await rhythm(page), {hand:'0s ease', menu:'0s ease', layer:'0s ease'}, 'Con movimiento reducido nada se desliza (DEC-123)');
   await page.close();
   console.info('Transiciones', assets.version, 'comprobadas');
