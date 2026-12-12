@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.483
+
+- El fundido comprueba que el módulo siga seleccionado y que la ficha esté lista antes de capturar la vista entrante. Se ignoran los indicadores locales y se mantiene el límite de espera de 450 ms.
+
 ## 0.48.482
 
 - Los desplegables de CUDYR se adaptan al ancho del campo incluso al cambiar el tamaño de la pantalla con el menú abierto. Las opciones largas se desplazan dentro del espacio disponible entre el título y los totales.
