@@ -423,7 +423,7 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="search"] { flex:0 1 138px; min-width:72px; }
   [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="select"] { flex:0 1 94px; min-width:66px; }
   [data-hhr-worklist-filterbar] .MuiInputBase-root[data-hhr-filter-input="search"] {
-    min-width:0; max-inline-size:138px; padding-inline-start:8px;
+    box-sizing:border-box; min-width:0; max-inline-size:138px; padding-inline-start:8px;
     .MuiInputAdornment-root { margin-inline-end:0; }
     > svg:first-child, .MuiInputAdornment-positionStart svg {
       width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); flex:none; color:var(--hhr-ficha-action);
@@ -440,7 +440,10 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   }
   /* The floating assignment prompt crossed the row above on focus. Keep its accessible label and the outline. */
   td[data-hhr-worklist-doctor] .MuiFormControl-root .MuiInputLabel-shrink { opacity:0; }
-  td[data-hhr-worklist-doctor] .MuiOutlinedInput-notchedOutline legend { max-width:0; }
+  td[data-hhr-worklist-doctor] .MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline {
+    top:0; border-radius:var(--hhr-ficha-button-radius);
+    > legend { display:none; }
+  }
   td[data-hhr-worklist-doctor] .MuiSelect-select[role="combobox"] { padding-inline:7px 23px; }
   [data-hhr-worklist-filterbar] #long-button {
     box-sizing:border-box; flex:none; min-width:29px; min-height:var(--hhr-worklist-control-height);
