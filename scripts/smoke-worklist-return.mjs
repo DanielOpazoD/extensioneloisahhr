@@ -19,7 +19,7 @@ export async function verifyRoundReturn(context, origin) {
       if (back) await name.press('Enter');
       else await name.click();
       await page.waitForURL(url => url.pathname === route + '/2013');
-      await page.evaluate(() => sessionStorage.setItem('fixture-bed-2013', 'R1'));
+      await page.evaluate(() => sessionStorage.setItem('fixture-bed-2013', 'H2C2'));
       if (back) {
         await page.goBack();
       } else {
@@ -30,7 +30,7 @@ export async function verifyRoundReturn(context, origin) {
         }, route);
         await page.getByRole('link', { name: 'Volver a la lista' }).click();
       }
-      await row.locator('.hhr-location-bed', { hasText: 'R1' }).waitFor();
+      await row.locator('.hhr-location-bed', { hasText: 'H2C2' }).waitFor();
       await page.waitForFunction(() => document.activeElement?.closest('tr')?.querySelector('[data-hhr-worklist-episode="2013"]') &&
         document.activeElement.closest('tr').hasAttribute('data-hhr-returned-row'));
       // A delayed native update may replace the entire body after the first paint.
@@ -40,6 +40,15 @@ export async function verifyRoundReturn(context, origin) {
       assert.equal(await page.getByRole('tab', { name: tab, exact: true }).getAttribute('aria-selected'), 'true');
       const bounds = await row.boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 541);
+      // Late wrapping can move a row without changing its index or replacing its link.
+      await row.evaluate(element => {
+        document.documentElement.style.overflowAnchor = 'none';
+        element.previousElementSibling.style.height = '600px';
+      });
+      await page.waitForFunction(() => {
+        const box = document.querySelector('[data-hhr-returned-row]')?.getBoundingClientRect();
+        return box && box.top >= 0 && box.bottom <= innerHeight + 1;
+      }, null, { timeout: 2000 });
       const runArea = await page.locator('[data-hhr-copy-run]').first().boundingBox();
       assert.ok(runArea.height >= 24 && runArea.width >= 24);
       if (back) {

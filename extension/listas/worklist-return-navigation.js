@@ -21,7 +21,9 @@
     const nav = window.navigation;
     if (!nav || !send) return;
     let pending, frame, expiry, marked, departure;
+    const resize = new ResizeObserver(() => refresh());
     const cancel = () => {
+      resize.disconnect();
       pending = undefined;
       cancelAnimationFrame(frame);
       frame = 0;
@@ -117,20 +119,26 @@
       }
       if (matches.length !== 1) return;
       const { row, target } = matches[0];
-      if (pending.target === target && pending.rowIndex === row.rowIndex) return;
+      const sameTarget = pending.target === target && marked === row;
       // Rayen may replace provisional rows after its filtered data arrives. Keep
       // the return anchored to this episode until the cue fades or the user acts.
-      pending.target = target;
-      pending.rowIndex = row.rowIndex;
+      const table = row.closest('table');
       const port = portFor(row);
-      window.scrollTo({ top: snapshot.windowY, behavior: 'instant' });
-      if (port) port.scrollTop = snapshot.scrollTop;
-      const header = row.closest('table').tHead;
+      if (!sameTarget) {
+        window.scrollTo({ top: snapshot.windowY, behavior: 'instant' });
+        if (port) port.scrollTop = snapshot.scrollTop;
+        resize.disconnect();
+        resize.observe(table);
+      }
+      const header = table.tHead;
       const top = Math.max(0, port?.getBoundingClientRect().top || 0, header?.rows[0]?.cells[0]?.getBoundingClientRect().bottom || 0);
       const bottom = Math.min(innerHeight, port?.getBoundingClientRect().bottom ?? innerHeight);
       const rect = row.getBoundingClientRect();
       const desired = Math.max(top, Math.min(snapshot.rowTop, bottom - rect.height));
-      (port || window).scrollBy({ top: rect.top - desired, behavior: 'instant' });
+      const delta = rect.top - desired;
+      if (Math.abs(delta) >= 1) (port || window).scrollBy({ top: delta, behavior: 'instant' });
+      if (sameTarget) return;
+      pending.target = target;
       target.focus({ preventScroll: true });
       marked?.removeAttribute('data-hhr-returned-row');
       clearTimeout(expiry);
