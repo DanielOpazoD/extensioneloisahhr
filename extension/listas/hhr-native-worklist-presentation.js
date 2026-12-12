@@ -93,11 +93,14 @@
       table[${marked}] td[data-hhr-patient-cell] [data-hhr-patient-name-row=""] > :nth-child(2) {
         min-width:0; overflow-wrap:break-word; word-break:normal;
       }
-      td[data-hhr-worklist-doctor] { width:136px; max-width:136px; }
+      td[data-hhr-worklist-doctor] { width:136px; max-width:136px; --hhr-worklist-cell-size:var(--hhr-ficha-text-tag, .6875rem); }
+      td[data-hhr-worklist-doctor] :is(select,[role="combobox"],span):not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]) {
+        font-size:var(--hhr-worklist-cell-size);
+      }
       td[data-hhr-worklist-doctor] :is(.MuiFormControl-root,select) { box-sizing:border-box; width:100%; min-width:0; max-width:136px; }
       td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
-      td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:.8125rem; }
+      td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:var(--hhr-worklist-cell-size); }
       :is(td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
         td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select)) {
         font-size:0; letter-spacing:0;
@@ -308,7 +311,7 @@
         table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) :is(p,.MuiTypography-root,.MuiSelect-select):not(
           [data-hhr-doctor-name],[data-hhr-doctor-unassigned]
         ) {
-          color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body) !important;
+          color:var(--hhr-ficha-ink); font-size:var(--hhr-worklist-cell-size,var(--hhr-ficha-text-body)) !important;
         }
         table[${marked}] > tbody > tr > td.hhr-worklist-activity,
         table[${marked}] > tbody > tr > td.hhr-worklist-activity :is(p,span,.MuiTypography-root) {
@@ -329,7 +332,9 @@
     tooltip.id = 'hhr-worklist-novelty-tooltip';
     tooltip.setAttribute('role', 'tooltip');
     let anchor;
+    const changes = new MutationObserver(() => position());
     const hide = () => {
+      changes.disconnect();
       anchor?.removeAttribute('aria-describedby');
       anchor = undefined;
       tooltip.remove();
@@ -352,6 +357,7 @@
       if (!target || target === anchor) return;
       hide();
       anchor = target;
+      changes.observe(anchor, { attributes:true, attributeFilter:['data-hhr-novelty-help'] });
       anchor.setAttribute('aria-describedby', tooltip.id);
       document.body.append(tooltip);
       position();

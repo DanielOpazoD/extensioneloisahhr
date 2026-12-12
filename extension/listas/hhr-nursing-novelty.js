@@ -3,7 +3,6 @@
   'use strict';
 
   const medical = /^m[eé]dic[oa](?:\s+(?:cirujan[oa]|especialista|tratante))?$/i;
-  const indications = ['patientPharmaIndicationResume', 'patientFreeIndicationResume', 'nutritionOrderResume', 'restResume'];
   const nameKey = name => typeof name === 'string'
     ? name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase() : '';
 
@@ -24,13 +23,23 @@
   });
   const tidy = value => typeof value === 'string'
     ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim() : '';
-  const excerpts = {
-    evolutionResume: entry => entry.OBE_NOTES,
-    patientPharmaIndicationResume: entry => entry.VIRTUAL_MEDICAL_PRODUCT || entry.DESCRIPTOR,
-    patientFreeIndicationResume: entry => entry.INDICATION,
-    nutritionOrderResume: entry => entry.DIET_type || entry.OBSERVATION,
-    restResume: entry => entry.rest_type || entry.OBSERVATION,
+  // Only labels reach the tooltip. Excerpts stay in the explicit preview.
+  const sections = {
+    evolutionResume: ['evolution', 'Evolución', entry => entry.OBE_NOTES],
+    diagnosisResume: ['diagnosis', 'Diagnóstico'],
+    patientPharmaIndicationResume: ['indication', 'Indicaciones de fármacos', entry => entry.VIRTUAL_MEDICAL_PRODUCT || entry.DESCRIPTOR],
+    patientFreeIndicationResume: ['indication', 'Indicaciones libres', entry => entry.INDICATION],
+    patientProcedureIndicationResume: ['indication', 'Indicaciones de procedimientos'],
+    nutritionOrderResume: ['indication', 'Régimen', entry => entry.DIET_type || entry.OBSERVATION],
+    restResume: ['indication', 'Reposo', entry => entry.rest_type || entry.OBSERVATION],
+    patientProcedureOrderResume: ['procedure', 'Solicitudes de procedimientos'],
+    examsRequestResume: ['exam', 'Solicitudes de exámenes'],
+    alertResume: ['alert', 'Alertas'],
+    isolationResume: ['isolation', 'Aislamiento'],
   };
+  const authorOf = entry => tidy(entry.HCP_LEGAL || entry.HCP_NAME) ||
+    [entry.HCP_FGN, entry.HCP_NGN, entry.HCP_FFN, entry.HCP_SFN].map(tidy).filter(Boolean).join(' ');
+  const inactive = entry => [true, 1, 'true', '1'].some(flag => entry.ARCHIVED === flag || entry.IS_CROSSED_OUT === flag);
   function localMinute(publication, key) {
     if (key.startsWith('wall:')) return publication.slice(0, 16);
     const parts = Object.fromEntries(hospitalTime.formatToParts(new Date(publication)).map(({ type, value }) => [type, value]));
@@ -43,26 +52,39 @@
     const matches = events.filter(event => publicationKey(event?.publishDatetime) === key);
     if (matches.length !== 1) return undefined;
     const event = matches[0];
-    const hasEntries = resume => Array.isArray(event[resume]) && event[resume].length > 0;
     const author = nameKey(publisher);
-    // Offsetless timestamps cannot identify the same instant on their own.
-    const physicianEntered = resume => hasEntries(resume) && event[resume].every(entry =>
-      medical.test(String(entry?.HCPR_NAME || entry?.HCP_ROLE || '').trim()) &&
-      (!key.startsWith('wall:') || (author && nameKey(entry?.HCP_LEGAL || entry?.HCP_NAME) === author)));
-    const orders = indications.filter(hasEntries);
-    const evolution = hasEntries('evolutionResume');
-    if (evolution ? (orders.length || !physicianEntered('evolutionResume')) : (!orders.length || !orders.every(physicianEntered))) return;
-    const sections = evolution ? ['evolutionResume'] : orders;
-    const entries = sections.flatMap(key => event[key].map(entry => ({ key, entry })));
-    const authorNames = new Set(entries.map(({ entry }) => tidy(entry.HCP_LEGAL || entry.HCP_NAME)).filter(Boolean));
-    const pieces = entries.filter(({ entry }) => ![true, 1, 'true', '1'].some(flag =>
-      entry.ARCHIVED === flag || entry.IS_CROSSED_OUT === flag))
-      .map(({ key, entry }) => tidy(excerpts[key](entry))).filter(Boolean);
+    const labels = [], kinds = new Set(), pieces = [];
+    let physician = '';
+    for (const [keyName, [kind, label, excerpt]] of Object.entries(sections)) {
+      const entries = event[keyName];
+      if (!Array.isArray(entries) || !entries.length) continue;
+      let present = false;
+      for (const entry of entries) {
+        if (!entry || typeof entry !== 'object') return;
+        if (inactive(entry)) continue;
+        const role = entry.HCPR_NAME || entry.HCP_ROLE || entry.HCPR_ROLE || entry.PRACTITIONER_ROLE;
+        if (!medical.test(tidy(role))) return;
+        const name = authorOf(entry);
+        // Local wall times require a named match. Never combine conflicting authors.
+        if (key.startsWith('wall:') && (!author || nameKey(name) !== author)) return;
+        if (name && (author || physician) && nameKey(name) !== (author || nameKey(physician))) return;
+        if (name) physician = name;
+        present = true;
+        const piece = tidy(excerpt?.(entry));
+        if (piece) pieces.push(piece);
+      }
+      if (present) {
+        kinds.add(kind);
+        labels.push(label);
+      }
+    }
+    if (!labels.length) return;
     const excerpt = pieces.join(' · ');
     return {
-      kind: evolution ? 'evolution' : 'indication',
+      kind: kinds.size === 1 ? [...kinds][0] : undefined,
+      section: labels.join(' · '),
       minute: localMinute(publication, key),
-      author: (authorNames.size === 1 ? [...authorNames][0] : authorNames.size === 0 ? tidy(publisher) : '').slice(0, 140),
+      author: (physician || tidy(publisher)).slice(0, 140),
       excerpt: excerpt.length > 220 ? excerpt.slice(0, 219).trimEnd() + '…' : excerpt,
     };
   }

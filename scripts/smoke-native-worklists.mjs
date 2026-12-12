@@ -358,6 +358,23 @@ async function verifyWorklistWidth(page) {
       assert.ok(left >= 70 && left <= 125, 'Wide worklists need moderate side margins');
       const doctor = page.locator('td[data-hhr-worklist-doctor]').first();
       assert.ok((await doctor.getByRole('combobox').boundingBox()).width <= 137, 'Compact assignment selector');
+      const matchingSizes = await doctor.evaluate(cell => {
+        const sample = cell.cloneNode(false);
+        const activity = document.createElement('td');
+        activity.className = 'hhr-worklist-activity';
+        activity.textContent = 'Última atención 1 h';
+        sample.innerHTML = '<div class="MuiSelect-select" role="combobox">Nombre breve</div>' +
+          '<div class="MuiSelect-select" role="combobox"><p data-hhr-doctor-name="Nombre breve">Nombre de prueba</p></div>';
+        cell.after(sample, activity);
+        const name = sample.querySelector('p');
+        const size = getComputedStyle(activity).fontSize;
+        const ok = parseFloat(size) > 0 && getComputedStyle(sample.firstChild).fontSize === size &&
+          getComputedStyle(name, '::after').fontSize === size && getComputedStyle(name).fontSize === '0px';
+        sample.remove();
+        activity.remove();
+        return ok;
+      });
+      assert.ok(matchingSizes, 'El nombre del tratante y la abreviación de MUI usan la escala de Actividad');
     }
     else assert.ok(Math.abs(left) < 1, 'Narrow worklists need all the available width');
   }
@@ -937,7 +954,10 @@ const verifyLists = async (context, origin, worker) => {
             await marker.hover();
             const tooltip = page.locator('#hhr-worklist-novelty-tooltip');
             await tooltip.waitFor();
-            assert.equal(await tooltip.textContent(), 'Último cambio médico hace 1 h');
+            assert.equal(await tooltip.textContent(), 'Sección sin confirmar\nÚltimo cambio médico hace 1 h');
+            // A history answer arrives while the pointer remains over the same marker.
+            await marker.evaluate(el => { el.dataset.hhrNoveltyHelp = 'Diagnóstico\nÚltimo cambio médico hace 1 h'; });
+            assert.equal(await tooltip.textContent(), 'Diagnóstico\nÚltimo cambio médico hace 1 h');
             const target = await marker.boundingBox();
             const bubble = await tooltip.boundingBox();
             assert.ok(Math.abs(Math.max(target.y - bubble.y - bubble.height, bubble.y - target.y - target.height) - 6) < 2);

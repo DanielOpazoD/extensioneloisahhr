@@ -152,9 +152,6 @@
  "listas/hhr-nursing-worklist.js": {
   "wide": 1
  },
- "listas/hhr-worklist-print-column.js": {
-  "wide": 1
- },
  "salud/hhr-connection-center-runtime.js": {
   "wide": 6
  },

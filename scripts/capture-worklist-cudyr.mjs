@@ -20,9 +20,10 @@ const fixture = `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><style>
   .MuiDialogTitle-root,.MuiDialogActions-root{display:flex;align-items:center;justify-content:space-between}.MuiDialogContent-root{overflow:auto}
   .MuiGrid-root{display:grid;grid-template-columns:1fr 1fr minmax(220px,.65fr);gap:24px;align-items:start}
   .MuiStack-root{display:flex;flex-direction:column;gap:16px}aside{padding:16px;border-radius:7px;background:#f1f1f1}
+  .MuiGrid-root>aside{width:calc(25% - 16px);max-width:25%;flex-direction:row}
   .MuiFormControl-root{min-width:0;width:100%;display:grid;gap:8px}p{font:14px/1.4 Arial;margin:0}
   .MuiFormLabel-root{font:16px/1.4 Arial;color:#666}.MuiInputBase-root{position:relative;color:#777;display:flex;align-items:center}
-  .MuiSelect-select{width:100%;padding:9px 30px 9px 12px;cursor:pointer}.MuiSelect-select span{font:16px Arial;color:#666}
+  .MuiSelect-select{font-size:16px;width:100%;padding:9px 30px 9px 12px;cursor:pointer}.MuiSelect-select span{font:16px Arial;color:#666}
   .MuiSelect-icon{position:absolute;right:7px;fill:#666;width:24px;height:24px}
   fieldset{position:absolute;inset:0;border-radius:6px;border:1px solid #adc6be;margin:0;pointer-events:none;min-width:0}
   input{font:14px Arial;width:100%;min-width:0;border:0;background:none;padding:5px 0}
@@ -79,7 +80,7 @@ export async function captureCudyr(browser, source, directory, current) {
   await page.evaluate(record=>window.reads[0].resolve(record),result);
   assert.match(await panel.innerText(),/Profesional de prueba/);
   const controls = page.getByRole('combobox');
-  for (const [width,height] of [[1280,740],[1024,650],[820,740],[390,680]]) {
+  for (const [width,height] of [[1488,833],[1280,740],[1024,650],[820,740],[390,680]]) {
     await page.setViewportSize({width,height});
     await controls.last().evaluate(el => el.blur());
     const dims = await page.evaluate(()=>{
@@ -96,6 +97,20 @@ export async function captureCudyr(browser, source, directory, current) {
     });
     await shot(width+'-cudyr');
     assert.deepEqual(dims,[14,true,true,true,true,true,true,true], 'Los 14 campos y Guardar conservan su estado a '+width);
+    const layout = await panel.evaluate(status => {
+      const rail = status.parentElement;
+      const body = rail.closest('.MuiDialogContent-root');
+      const title = status.querySelector('strong');
+      const field = body.querySelector('[role=combobox] span');
+      return {
+        fillsColumn:rail.clientWidth >= 200 && status.clientWidth >= rail.clientWidth - 30,
+        horizontal:title.clientHeight < parseFloat(getComputedStyle(title).lineHeight) * 1.5,
+        separate:status.getBoundingClientRect().bottom <= rail.querySelector('label').getBoundingClientRect().top,
+        compact:parseFloat(getComputedStyle(field).fontSize) <= parseFloat(getComputedStyle(status).fontSize),
+        fits:rail.scrollWidth <= rail.clientWidth + 1,
+      };
+    });
+    assert.deepEqual(layout, { fillsColumn:true, horizontal:true, separate:true, compact:true, fits:true }, 'Panel del paciente a '+width);
     await controls.last().focus();
     assert.ok(await controls.last().evaluate(el => el.getBoundingClientRect().bottom <=
       document.querySelector('.MuiDialogActions-root').getBoundingClientRect().top+1), 'Última pregunta accesible a '+width);
