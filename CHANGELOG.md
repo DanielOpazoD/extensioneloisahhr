@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.491
+
+- Al consultar el censo, las flechas de la ficha muestran la posición del episodio en la ronda. El buscador indica por separado el lugar en los resultados filtrados y evita mostrar una posición cuando el episodio no figura en ellos.
+
 ## 0.48.490
 
 - En el resumen se distingue la indicación principal de su pauta. Las cifras de las dosis usan anchos uniformes y las acciones mantienen una referencia visual al recorrer la fila con el teclado o el puntero.

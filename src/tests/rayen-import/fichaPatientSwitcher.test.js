@@ -41,9 +41,15 @@ it('abre con el nombre del paciente la lista de hospitalizados, la filtra y la c
     ['/dashboard/encounter-list-nurse/101', 'page'], ['/dashboard/encounter-list-nurse/102', null]]);
   const search = document.querySelector('[data-hhr-patient-switcher] input');
   expect(document.activeElement).toBe(search);
+  const status = document.querySelector('.hhr-switch-status');
+  expect(status.textContent).toBe('Actual · 1 de 2');
+  search.value = 'cama 1';
+  search.dispatchEvent(new Event('input'));
+  expect(status.textContent).toBe('Actual · 1 de 1');
   search.value = 'cama 4';
   search.dispatchEvent(new Event('input'));
   expect([...document.querySelectorAll('[data-hhr-patient-switcher] a .hhr-switch-name')].map(el => el.textContent)).toEqual(['Otra Persona Ficticia']);
+  expect(status.textContent).toBe('1 paciente');
   expect(document.querySelector('[data-hhr-switch-patient]')).toBe(links[1]);
   search.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true}));
   expect(document.activeElement).toBe(links[1]);
@@ -98,6 +104,8 @@ it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar
 
   const prev = document.querySelector('[data-hhr-round-step="prev"]');
   const next = document.querySelector('[data-hhr-round-step="next"]');
+  const position = document.querySelector('.hhr-round-position');
+  expect(position.textContent).toBe('');
   expect(prev).not.toBeNull();
   expect(next).not.toBeNull();
 
@@ -105,6 +113,7 @@ it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar
   next.dispatchEvent(new Event('pointerenter'));
   await vi.waitFor(() => expect(next.getAttribute('href')).toBe('/dashboard/encounter-list/103'));
   expect(prev.getAttribute('href')).toBe('/dashboard/encounter-list/101');
+  expect(position.textContent).toBe('2 de 3');
   expect(prev.title).toBe('Anterior · H1C1 (Alt+Shift+←)');
   expect(next.title).toBe('Siguiente · H2C1 (Alt+Shift+→)');
   expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '103' });
@@ -123,6 +132,7 @@ it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar
   window.history.replaceState(null, '', '/dashboard/encounter-list/103');
   switcher.refresh('103', true);
   expect(next.getAttribute('aria-disabled')).toBe('true');
+  expect(position.textContent).toBe('3 de 3');
   expect(next.title).toBe('Último paciente de la ronda');
 
   // Al apuntar a un paciente en la lista desplegable también precalienta ese episodio, nunca el actual.
