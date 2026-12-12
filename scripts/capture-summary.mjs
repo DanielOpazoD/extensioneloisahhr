@@ -547,6 +547,8 @@ async function verifySummary(page, width, native, off, sans) {
     const style = document.createElement('style');
     style.textContent =
       '.MuiFormControl-fullWidth{width:100%}' +
+      '#diagnosisEntrySection .MuiSelect-select, #diagnosisEntrySection .MuiSelect-select > span' +
+      '{max-width:42px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.MuiSelect-select.MuiInputBase-input.MuiOutlinedInput-input{padding:16.5px 14px;padding-right:32px}' +
       '#diagnosisEntrySection td:nth-child(2)>.MuiStack-root>.MuiBox-root{width:100%}';
     document.head.append(style);
@@ -566,6 +568,7 @@ async function verifySummary(page, width, native, off, sans) {
     const result = {
       starDiff: Math.round(Math.abs(stars[0] - stars[1]) * 10) / 10,
       heights: rows.map(r => Math.round(r.getBoundingClientRect().height)),
+      wholeState: [combo, combo.firstElementChild].every(el => el.scrollWidth <= el.clientWidth + 1),
       boxWidth: Math.round(box.width),
       boxHeight: Math.round(box.height),
       outlineTopDiff: Math.round(Math.abs(outline.top - box.top)),
@@ -578,7 +581,7 @@ async function verifySummary(page, width, native, off, sans) {
     return result;
   });
   assert.ok(
-    diagPolish.starDiff <= 1 && diagPolish.heights.every(h => h <= 34) &&
+    diagPolish.wholeState && diagPolish.starDiff <= 1 && diagPolish.heights.every(h => h <= 34) &&
       diagPolish.boxWidth <= 105 && diagPolish.boxHeight <= 28 && diagPolish.outlineTopDiff <= 1,
     'Diagnóstico alinea estrellas, compacta filas y ciñe el selector de Estado (DEC-077): ' + JSON.stringify(diagPolish)
   );
