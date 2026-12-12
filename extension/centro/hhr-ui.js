@@ -126,7 +126,7 @@
     let preferenceReady = !storageArea?.get, preferenceDirty = false, queuedBrandOpen = false;
     const isAppBarSlot = () => host.dataset.hhrOpsSlot === 'appbar';
     const enabledItemsOf = container => Array.from(container?.querySelectorAll('[role="menuitem"]') || [])
-      .filter(item => !item.hidden && !item.parentElement?.hidden && item.getAttribute('aria-disabled') !== 'true');
+      .filter(item => !item.closest('[hidden], [inert]') && !item.matches(':disabled, [aria-disabled="true"]'));
     const closeExamsMenu = (restoreFocus = false) => {
       if (!menu) return;
       menu.hidden = true;
@@ -234,15 +234,29 @@
       activateBrand();
     });
     exams.addEventListener('click', event => menu.hidden ? openMenu(event.detail === 0) : closeMenu());
-    exams.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown') { event.preventDefault(); openMenu(true); }
-      else if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); closeMenu(true); }
-    });
-    menu.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
-      else if (event.key === 'Tab') closeMenu();
-      else moveMenuFocus(menu, event);
-    });
+    const bindPopupKeys = (trigger, panel, open, enabled = () => true) => {
+      if (!panel || !trigger) return;
+      const escape = event => {
+        if (event.key !== 'Escape' || panel.hidden) return;
+        event.preventDefault();
+        closeMenu(true);
+      };
+      trigger.addEventListener('keydown', event => {
+        if (!enabled()) return;
+        if (!open || !['ArrowDown', 'ArrowUp'].includes(event.key)) return escape(event);
+        event.preventDefault();
+        open(false);
+        enabledItemsOf(panel).at(event.key === 'ArrowUp' ? -1 : 0)?.focus();
+      });
+      panel.addEventListener('keydown', event => {
+        if (event.key === 'Escape') escape(event);
+        else if (open && event.key === 'Tab') closeMenu();
+        else if (open) moveMenuFocus(panel, event);
+      });
+    };
+    bindPopupKeys(exams, menu, openMenu);
+    bindPopupKeys(session, accountMenu, openAccountMenu, isAppBarSlot);
+    bindPopupKeys(logoutBtn, logoutConfirm);
     menu.addEventListener('click', event => {
       const item = event.target.closest('[role="menuitem"]');
       if (!item || item.getAttribute('aria-disabled') === 'true') return;
@@ -257,16 +271,6 @@
       }
       if (accountMenu.hidden) openAccountMenu(event.detail === 0);
       else closeMenu();
-    });
-    session?.addEventListener('keydown', event => {
-      if (!isAppBarSlot() || !accountMenu) return;
-      if (event.key === 'ArrowDown') { event.preventDefault(); openAccountMenu(true); }
-      else if (event.key === 'Escape' && !accountMenu.hidden) { event.preventDefault(); closeMenu(true); }
-    });
-    accountMenu?.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
-      else if (event.key === 'Tab') closeMenu();
-      else moveMenuFocus(accountMenu, event);
     });
     accountMenu?.addEventListener('click', event => {
       const item = event.target.closest('[role="menuitem"]');
@@ -295,15 +299,6 @@
       }
       if (logoutConfirm.hidden) openLogoutConfirm(true);
       else closeMenu();
-    });
-    logoutBtn?.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && logoutConfirm && !logoutConfirm.hidden) {
-        event.preventDefault();
-        closeMenu(true);
-      }
-    });
-    logoutConfirm?.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); closeMenu(true); }
     });
     logoutCancel?.addEventListener('click', () => closeMenu(true));
     logoutProceed?.addEventListener('click', () => {
