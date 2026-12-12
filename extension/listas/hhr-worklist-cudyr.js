@@ -35,18 +35,25 @@
     const put = (key, value) => {
       if (paper.style.getPropertyValue(key) !== value) paper.style.setProperty(key, value);
     };
+    let minimum;
     function align() {
       if (!paper.isConnected || !anchor.isConnected) return;
       const box = anchor.getBoundingClientRect();
       if (!box.width) return;
-      put('--crd-width', box.width + 'px');
-      const height = paper.offsetHeight;
-      const x = Math.max(8, Math.min(box.left, innerWidth - paper.offsetWidth - 8));
+      // MUI keeps the opening width as an inline minimum across zoom and resize.
+      if (paper.style.minWidth && paper.style.minWidth !== '0px' && paper.offsetWidth > Math.ceil(box.width)) {
+        minimum = paper.style.minWidth;
+        paper.style.minWidth = '0px';
+      }
       const fieldTop = anchor.closest('[data-hhr-crd="field"]')?.getBoundingClientRect().top ?? box.top;
       const content = body?.getBoundingClientRect();
-      const fitsAbove = fieldTop - height - 4 >= (content?.top ?? 8);
-      const above = (fitsAbove && box.bottom + height + 4 > (content?.bottom ?? innerHeight - 8)) ||
-        (box.bottom + height + 12 > innerHeight && fieldTop > innerHeight - box.bottom);
+      const up = fieldTop - Math.max(8, content?.top ?? 8) - 4;
+      const down = Math.min(innerHeight - 8, content?.bottom ?? innerHeight - 8) - box.bottom - 4;
+      put('--crd-width', box.width + 'px');
+      put('--crd-space', Math.max(72, Math.floor(up), Math.floor(down)) + 'px');
+      const height = paper.offsetHeight;
+      const x = Math.max(8, Math.min(box.left, innerWidth - paper.offsetWidth - 8));
+      const above = height > down && up > down;
       const y = Math.max(8, Math.min(above ? fieldTop - height - 4 : box.bottom + 4, innerHeight - height - 8));
       put('--crd-shift', (x - paper.offsetLeft) + 'px ' + (y - paper.offsetTop) + 'px');
     }
@@ -64,6 +71,8 @@
       moved.disconnect();
       body?.removeEventListener('scroll', align);
       window.removeEventListener('resize', align);
+      if (minimum !== undefined && paper.style.minWidth === '0px') paper.style.minWidth = minimum;
+      paper.style.removeProperty('--crd-space');
       paper.style.removeProperty('--crd-width');
       paper.style.removeProperty('--crd-shift');
     };

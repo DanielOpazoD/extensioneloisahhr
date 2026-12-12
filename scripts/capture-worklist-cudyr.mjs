@@ -162,6 +162,12 @@ export async function captureCudyr(browser, source, directory, current) {
     await shot('options-' + await control.getAttribute('aria-labelledby'));
     await list.evaluate(el => { el.parentElement.style.left = '32px'; });
     assert.ok(await aligned(), 'Otro cálculo de posición de Rayen no desplaza el menú');
+    await page.setViewportSize({width:980,height:650});
+    await control.evaluate(el => el.scrollIntoView({block:'center'}));
+    await list.evaluate(el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(await aligned(), 'El menú abierto se adapta al estrechar la pantalla sin tapar el pie ni la etiqueta');
+    assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.setViewportSize({width:1280,height:740});
     await control.evaluate(el => {
       el.removeAttribute('aria-controls');
       el.setAttribute('aria-expanded','false');
