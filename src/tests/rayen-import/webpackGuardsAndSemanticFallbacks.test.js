@@ -9,6 +9,7 @@ import '../../../extension/centro/hhr-operations-bar-runtime.js';
 import '../../../extension/ficha/hhr-medication-units-main.js';
 import '../../../extension/listas/hhr-worklist-print-column.js';
 import '../../../extension/ficha/hhr-ficha-patient-bar.js';
+import '../../../extension/ficha/hhr-ficha-loading-dom.js';
 import '../../../extension/ficha/hhr-ficha-loading-stage.js';
 import '../../../extension/ficha/hhr-ficha-discharge-caret-main.js';
 import '../../../extension/salud/hhr-eloisa-chart-warmup-main.js';

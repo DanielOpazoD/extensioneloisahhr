@@ -663,6 +663,7 @@
       if (isAuthRoute(pathname)) return;
       const relevant = records.filter(record => !isNoiseRecord(record));
       if (!relevant.length) return;
+      globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
         return;
@@ -688,7 +689,7 @@
     };
     const stopDomObserver = globalThis.HhrDomObserverHub.watchTree(
       records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
-      { attributes: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime'] }
+      { attributes: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime', 'data-hhr-round-arriving'] }
     );
 
     let stopTextWatch = null;

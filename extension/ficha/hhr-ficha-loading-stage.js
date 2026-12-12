@@ -10,7 +10,11 @@
   const SPLASH_ATTR = 'data-hhr-ficha-splash';
   const FADE_ATTR = 'data-hhr-loading-fading';
   const TAB_PENDING_ATTR = 'data-hhr-tab-pending';
-  const STAGE_ID = 'hhr-ficha-loading-stage';
+  const {
+    STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
+    hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload,
+  } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
   const MAX_ROUND_MS = 2500;
   const MAX_TAB_MS = 2500;
@@ -20,10 +24,6 @@
   const STYLE_CAP_MS = 900;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
   const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"], button[data-hhr-ops-replaced-account]';
-  const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
-  const COMPACT_WORKLIST_LOADING = '[data-hhr-worklist-loading], .hhr-worklist-loading, .hhr-care-loading';
-  const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
-  const TAB_LOADER = '.MuiLinearProgress-root, .MuiSkeleton-root, .MuiCircularProgress-root';
   const REAL_TAB = '[role="tab"][id^="encounter-event-tab-"]';
   const KNOWN_TAB_LABELS = new Set([
     'resumen', 'antecedentes', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
@@ -74,58 +74,6 @@
     return candidate;
   }
 
-  const DIALOG_OR_HIDDEN = '[hidden],dialog,[role="dialog"]';
-  const LOADER_EXCLUDED = 'dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root,[hidden]';
-  const hasVisible = (scope, selector, excluded = DIALOG_OR_HIDDEN) => Boolean(scope) &&
-    Array.prototype.some.call(scope.querySelectorAll(selector), el => !el.hidden && !el.closest(excluded));
-  const hasVisibleProgress = scope => hasVisible(scope, '.MuiLinearProgress-root');
-  const hasVisibleLoader = (scope, selector, ignoreSelector = '') =>
-    hasVisible(scope, selector, ignoreSelector ? LOADER_EXCLUDED + ',' + ignoreSelector : LOADER_EXCLUDED);
-  const hasCompactWorklistLoader = scope => hasVisible(scope, COMPACT_WORKLIST_LOADING);
-  const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
-
-  function hasRealWorklistRow(scope) {
-    if (!scope) return false;
-    return [...scope.querySelectorAll('table tbody tr')].some(
-      row => !row.hidden && row.getAttribute('aria-hidden') !== 'true' &&
-        !row.closest(DIALOG_OR_HIDDEN + ',' + COMPACT_WORKLIST_LOADING) &&
-        !row.querySelector('.MuiSkeleton-root, .MuiCircularProgress-root')
-    );
-  }
-
-  function hasVisibleText(root) {
-    const stack = [root];
-    while (stack.length) {
-      const node = stack.pop();
-      if (!node) continue;
-      if (node.nodeType === 3) {
-        if (/\S/.test(node.nodeValue || '')) return true;
-        continue;
-      }
-      if (node.nodeType !== 1) continue;
-      const tag = node.tagName;
-      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'LINK' ||
-          node.classList?.contains('MuiSpeedDial-root')) continue;
-      for (let child = node.lastChild; child; child = child.previousSibling) {
-        stack.push(child);
-      }
-    }
-    return false;
-  }
-
-  function hasNonScriptBodyContent(doc) {
-    if (!doc.body) return false;
-    for (const el of doc.body.children) {
-      if (el.id === STAGE_ID || el.hidden || el.matches?.('script,style,template,link')) continue;
-      if (el.matches?.('main,header') ||
-          el.querySelector?.('main,header,h1,h2,h3,table,button,input,form,[role="tab"]')) {
-        return true;
-      }
-      if (hasVisibleText(el)) return true;
-    }
-    return false;
-  }
-
   function isStageNode(node) {
     return node?.nodeType === 1 && node.id === STAGE_ID;
   }
@@ -139,40 +87,6 @@
       for (const node of rec.removedNodes) if (!isStageNode(node)) return false;
     }
     return true;
-  }
-
-  function createStageElement(doc, kind = 'ficha') {
-    const stage = doc.createElement('div');
-    stage.id = STAGE_ID;
-    stage.dataset.hhrStageKind = kind;
-    stage.setAttribute('aria-hidden', 'true');
-    const topHint = kind === 'tab' ? '' : '<div class="hhr-loading-topbar-hint"></div>';
-    if (kind === 'worklist' || kind === 'tab') {
-      const rows = '<div class="hhr-loading-row"></div>'.repeat(6);
-      stage.innerHTML = topHint +
-        '<div class="hhr-loading-worklist">' +
-          (kind === 'worklist' ? '<div class="hhr-loading-card hhr-loading-toolbar"></div>' : '') +
-          '<div class="hhr-loading-card hhr-loading-table">' + rows + '</div>' +
-        '</div>';
-      return stage;
-    }
-    stage.innerHTML = topHint +
-      '<div class="hhr-loading-grid">' +
-        '<div class="hhr-loading-card hhr-loading-diagnosis"></div>' +
-        '<div class="hhr-loading-round">' +
-          '<div class="hhr-loading-card hhr-loading-note"></div>' +
-          '<div class="hhr-loading-side">' +
-            '<div class="hhr-loading-card hhr-loading-handoff"></div>' +
-            '<div class="hhr-loading-card hhr-loading-alerts"></div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="hhr-loading-lower">' +
-          '<div class="hhr-loading-card hhr-loading-vitals"></div>' +
-          '<div class="hhr-loading-card hhr-loading-care"></div>' +
-        '</div>' +
-        '<div class="hhr-loading-quiet"></div>' +
-      '</div>';
-    return stage;
   }
 
   function create({
@@ -426,10 +340,67 @@
       (isSummary && main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]'))
     );
 
-    // A background refresh of one card never warrants covering the rest of the summary.
-    const summaryAvailable = main => hasVisibleAlert(main) || hasVisible(main,
-      'table tbody td, .MuiCardContent-root > :not(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root)'
-    );
+    // Same-route replacements are independent of any particular button or server response.
+    // Keep the same fixed surface across header replacement, an empty main and the arriving round.
+    const reloadRoute = () => {
+      const route = currentRoute();
+      if (route) return isThemeAllowed(route.kind) ? route : null;
+      return root.hasAttribute('data-hhr-care-owns-view') ? { kind: 'care', key: win.location.pathname } : null;
+    };
+    const syncReload = (settled = false, initialState) => {
+      const route = reloadRoute();
+      if (route?.key !== episodeKey) { finish({ remember: false }); return; }
+      const worklist = route.kind === 'worklist';
+      const ficha = route.kind === 'ficha';
+      const main = doc.querySelector('main');
+      const state = initialState || readReload(main, worklist);
+      if (state === 'alert') { finish({ remember: false }); return; }
+      const header = findTopBar(doc, map);
+      const realTab = ficha && findRealTab(doc);
+      const tabsBar = realTab && (realTab.closest('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root'));
+      const splash = syncSplashes();
+      const headerLoading = header?.querySelector('.MuiSkeleton-root');
+      const topbarReady = !headerLoading && isTopBarReady(header, splash, ficha);
+      const tabsReady = realTab && areTabsStyled(realTab);
+      const full = ficha ? 'full' : 'worklist';
+      const body = ficha ? 'body' : 'worklist-body';
+      applyChrome({ mode: topbarReady && (!ficha || tabsReady) ? body : full, header, tabsBar, topbarReady, isFicha: ficha });
+      ensureStageMounted(tabStageKind);
+      stageNode?.toggleAttribute('data-hhr-reload', true);
+      if (!splash && state === 'ready' && (!header || topbarReady) && (!realTab || tabsReady)) {
+        if (settled) { finish({ remember: false, fade: true }); return; }
+        if (!graceTimer) graceTimer = win.setTimeout(() => {
+          graceTimer = 0;
+          if (active && routeKind === 'reload') syncReload(true);
+        }, GRACE_MS);
+      } else if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
+    };
+
+    // Called by the shared DOM observer in the mutation microtask, before the first native paint.
+    const onMutations = records => {
+      if (disposed || active || !mayReload(records)) return;
+      // During an explicit tab transition Chrome already holds the old frame. Preserve the fast path.
+      if (tabTimer && (root.hasAttribute('data-hhr-ficha-switching') || root.hasAttribute('data-hhr-ficha-settling'))) return;
+      const route = reloadRoute();
+      if (!route) return;
+      const worklist = route.kind === 'worklist';
+      const main = doc.querySelector('main');
+      const state = readReload(main, worklist);
+      if (state !== 'loading' && state !== 'gap') return;
+      clearTimers();
+      clearFade();
+      const tab = !worklist && findSummaryTab(doc);
+      const secondary = route.kind === 'care' || (tab && tab.getAttribute('aria-selected') === 'false');
+      tabStageKind = worklist ? 'worklist' : secondary ? 'tab' : 'ficha';
+      episodeKey = route.key;
+      routeKind = 'reload';
+      startedAt = now();
+      active = true;
+      sawNativeLoader = true;
+      attachObserver();
+      capTimer = win.setTimeout(() => finish({ remember: false, fade: true }), MAX_TAB_MS);
+      syncReload(false, state);
+    };
 
     const syncTabBody = () => {
       const route = currentRoute();
@@ -445,7 +416,7 @@
       const header = findTopBar(doc, map);
       const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
-      const loadingNow = hasTabLoader(main, tabStageKind === 'ficha') && !(afterSave && summaryAvailable(main));
+      const loadingNow = afterSave ? ['loading', 'gap'].includes(readReload(main, false)) : hasTabLoader(main, tabStageKind === 'ficha');
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
@@ -506,6 +477,7 @@
     const sync = () => {
       cancelScheduledSync();
       if (disposed || !active) return;
+      if (routeKind === 'reload') { syncReload(); return; }
       if (routeKind === 'tab') { syncTabBody(); return; }
       const route = currentRoute();
       if (!route) { finish({ remember: false }); return; }
@@ -600,7 +572,9 @@
       observer = new win.MutationObserver(records => {
         if (disposed || !active) return;
         if (doc.body && !stageNode?.isConnected) {
-          ensureStageMounted(routeKind === 'worklist' ? 'worklist' : routeKind === 'tab' ? tabStageKind : 'ficha');
+          const bodyOnly = routeKind === 'tab' || routeKind === 'reload';
+          ensureStageMounted(bodyOnly ? tabStageKind : routeKind);
+          if (routeKind === 'reload') stageNode?.toggleAttribute('data-hhr-reload', true);
         }
         for (const rec of records) {
           if (rec.type !== 'attributes') continue;
@@ -615,7 +589,7 @@
         subtree: true,
         attributes: true,
         attributeFilter: [
-          'data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected',
+          'data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected', 'aria-busy', 'hidden',
           'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
         ],
       });
@@ -657,7 +631,7 @@
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== key || !isThemeAllowed('ficha')) return false;
       const main = doc.querySelector('main');
-      if (!hasTabLoader(main, isSummary) || (saved && summaryAvailable(main))) return false;
+      if (!hasTabLoader(main, isSummary) || (saved && readReload(main, false) !== 'loading')) return false;
       afterSave = saved;
       routeKind = 'tab';
       tabStageKind = isSummary ? 'ficha' : 'tab';
@@ -714,12 +688,13 @@
     const afterWrite = () => {
       if (active || disposed || tabTimer || !isThemeAllowed('ficha')) return;
       const route = currentRoute();
-      if (route?.kind !== 'ficha' || findSummaryTab(doc)?.getAttribute('aria-selected') !== 'true') return;
-      queueBody(route.key, true, true);
+      if (route?.kind !== 'ficha') return;
+      queueBody(route.key, findSummaryTab(doc)?.getAttribute('aria-selected') === 'true', true);
     };
 
     const onTabClick = event => {
-      if (disposed || (active && routeKind !== 'tab') || event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (disposed || (active && routeKind !== 'tab' && routeKind !== 'reload')) return;
+      if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const tab = event.target?.closest?.('[role="tab"]');
       if (!isKnownChartTab(tab) || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       const route = currentRoute();
@@ -764,7 +739,7 @@
     };
 
     return Object.freeze({
-      start, sync, afterWrite, warmFichaBundle, warmWorklistBundle,
+      start, sync, afterWrite, onMutations, warmFichaBundle, warmWorklistBundle,
       latestHeaderHint: () => latestHint, dispose, isActive: () => active,
     });
   }
