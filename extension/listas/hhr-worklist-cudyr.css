@@ -72,7 +72,7 @@
         .MuiTypography-root + .MuiFormControl-root { margin-top:3px; }
         /* Rayen draws the empty prompt as a floating label, separate from the combobox. */
         .MuiFormControl-root > .MuiInputLabel-root.MuiInputLabel-outlined {
-          position:absolute; inset:0 28px 0 10px; display:flex; align-items:center; z-index:1;
+          position:absolute; inset:0 28px 0 10px; display:flex; align-items:center; z-index:var(--hhr-layer-content);
           max-width:none; margin:0; transform:none; transition:none; pointer-events:none;
           color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
           &[data-shrink="true"]:not([data-hhr-crd="prompt"]) { clip-path:inset(50%); }
