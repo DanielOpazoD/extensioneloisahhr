@@ -2,7 +2,7 @@
 
 ## 0.48.471
 
-- **Lista médica y Gestión de cuidados.** El nombre y el RUT o pasaporte quedan alineados desde que aparece la fila, incluso si los demás estilos de la lista todavía se están cargando.
+- **Lista médica y Gestión de cuidados.** El nombre y el RUT o pasaporte quedan alineados desde que aparece la fila, incluso si los demás estilos de la lista todavía se están cargando. Las filas con pasaporte mantienen la misma altura que las filas con RUT.
 
 ## 0.48.470
 

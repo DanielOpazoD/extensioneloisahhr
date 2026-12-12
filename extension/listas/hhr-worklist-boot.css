@@ -160,7 +160,9 @@ curIWqqhGoRqAagWoEqhGoRqBWI/Af3+Q+2VniuvkAAAAASUVORK5CYII=");
   td [data-hhr-discharge-chip]:not([data-hhr-patient-name-row] *) {
     margin-inline-start:calc(var(--hhr-patient-icon-width) + var(--hhr-patient-name-gap));
   }
-  td [data-hhr-patient-identifier] { display:block; }
+  td [data-hhr-patient-identifier] {
+    display:flex; align-items:center; min-block-size:var(--hhr-ficha-control-small,24px);
+  }
   td button[data-hhr-copy-run] {
     display:block; box-sizing:border-box; min-block-size:var(--hhr-ficha-control-small,24px); min-inline-size:var(--hhr-ficha-control-small,24px);
     text-align:start; border:0; padding:1px 3px 1px 0; border-radius:var(--hhr-ficha-radius-small,4px); background:transparent;
