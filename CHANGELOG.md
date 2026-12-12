@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.470
+
+- **Lista de trabajo médico.** Se retira la columna «Origen» del encabezado, de las filas y de la vista de carga. El espacio queda disponible para el diagnóstico.
+- **Lista médica y Gestión de cuidados.** El RUT o pasaporte empieza justo debajo del nombre. Cuando la edad viene expresada como «0 m y 5 d», se muestra «5 d». Las edades con meses cumplidos se conservan.
+
 ## 0.48.469
 
 - **Resumen.** El menú del lápiz se abre de una sola vez. Las filas resaltan sin espera al pasar el puntero o navegar con el teclado. En pantallas táctiles conservan al menos 44 píxeles y los títulos largos pueden ocupar varias líneas.

@@ -95,9 +95,10 @@
     return withChildren(jsx, cell, typeof content === 'string' ? cleaned : withChildren(jsx, content, cleaned));
   }
 
-  function stripAgeMinutes(text) {
-    if (typeof text !== 'string') return text;
+  function formatAge(text) {
     const trimmed = text.trim();
+    const days = /^0+\s*m(?:es(?:es)?)?\.?(?:\s*[y,]\s*|\s+)(\d+)\s*d(?:[ií]as?)?\.?$/i.exec(trimmed);
+    if (days) return days[1] + ' d';
     const hoursAndMins = /^(\d+)\s*(?:horas?|h)\s*(?:y\s*)?\d+\s*(?:min\.?|minutos?)$/i.exec(trimmed);
     if (hoursAndMins) {
       const hours = Number(hoursAndMins[1]);
@@ -112,13 +113,13 @@
     const content = cell.props.children;
     const text = typeof content === 'string'
       ? content
-      : Array.isArray(content) && content.every(part => typeof part === 'string')
+      : Array.isArray(content) && content.every(part => typeof part === 'string' || typeof part === 'number')
         ? content.join('')
         : typeof content?.props?.children === 'string'
           ? content.props.children
           : null;
     if (typeof text !== 'string') return cell;
-    const cleaned = stripAgeMinutes(text);
+    const cleaned = formatAge(text);
     if (!cleaned || cleaned === text) return cell;
     if (typeof content === 'string' || Array.isArray(content)) return withChildren(jsx, cell, cleaned);
     return withChildren(jsx, cell, withChildren(jsx, content, cleaned));
@@ -333,7 +334,7 @@
     }, 'copy-run')]);
   }
 
-  function adaptColumns(columns) {
+  function adaptColumns(columns, route) {
     if (!Array.isArray(columns) || columns[0]?.id !== 'location' || columns[1]?.id !== 'patient') return null;
     if (columns.some(column => column.id === 'hhrPrint')) {
       return { columns, index: -1, referral: false, alreadyAdapted: true };
@@ -342,6 +343,13 @@
     const referral = ges < 0 && columns.some(column => column.id === 'referralReason');
     if (ges < 0 && !referral) return null;
     const index = referral ? 2 : ges;
+    const origin = route === '/dashboard/encounter-list' ? columns.findIndex(column =>
+      column.id === 'origin' || (typeof column.label === 'string' && /^origen$/i.test(column.label.trim()))) : -1;
+    // Transform header and rows together, after all lookups by native column index.
+    const project = (items, print) => {
+      items.splice(index, referral ? 0 : 1, print);
+      if (origin >= 2) items.splice(origin + (referral ? 1 : 0), 1);
+    };
     const doctor = columns.findIndex(column => ['assignment', 'assignesDoctor'].includes(column.id));
     const nextColumns = columns.map(column => {
       if (column.id === 'diagnosisAdmission') return { ...column, width:'auto', style:{ ...column.style, width:'auto' } };
@@ -354,18 +362,19 @@
       const column = nextColumns[doctor];
       nextColumns[doctor] = { ...column, width: '136px', style: { ...column.style, width: '136px' } };
     }
-    nextColumns.splice(index, referral ? 0 : 1, { id: 'hhrPrint', label: 'Imprimir', style: { width: '1%' } });
-    return { columns: nextColumns, index, referral, doctor, alreadyAdapted: false };
+    project(nextColumns, { id: 'hhrPrint', label: 'Imprimir', style: { width: '1%' } });
+    return { columns: nextColumns, index, referral, doctor, project, alreadyAdapted: false };
   }
 
   // One shared compact loading table for both medical and nursing worklists (DEC-070).
   function loadingTable(jsx, Table, rawColumns, {
+    route,
     label = 'Cargando lista de pacientes',
     rows = 5,
     tableProps = {},
     key = 'loading',
   } = {}) {
-    const adaptedCols = adaptColumns(rawColumns);
+    const adaptedCols = adaptColumns(rawColumns, route);
     if (!adaptedCols) return null;
     const columns = adaptedCols.columns;
     const placeholderRows = Array.from({ length: rows }, (_, rowIndex) => jsx('tr', {
@@ -396,14 +405,14 @@
   const adapt = (jsx, props, route, { publications, NoveltyLink } = {}) => {
     const { columns, children: rows } = props;
     if (!Array.isArray(columns) || !Array.isArray(rows) || !Number.isInteger(props.listLenght)) return props;
-    const adaptedCols = adaptColumns(columns);
+    const adaptedCols = adaptColumns(columns, route);
     if (!adaptedCols || adaptedCols.alreadyAdapted) return props;
-    const { columns: nextColumns, index, referral, doctor } = adaptedCols;
+    const { columns: nextColumns, index, project, doctor } = adaptedCols;
     if (rows.some(row => !Array.isArray(row?.props?.children) ||
         [0, 1, index].some(column => !row.props.children[column]?.type || !row.props.children[column].props))) return props;
     const discharge = route === '/dashboard/encounter-list' && columns.some(col => col.id === 'medicalDischargeDatetime');
     const diagnosis = columns.findIndex(column => column.id === 'diagnosisAdmission');
-    const age = columns.findIndex(column => column.id === 'age');
+    const age = columns.findIndex(column => column.id === 'age' || /^edad$/i.test(String(column.label).trim()));
     const stay = columns.findIndex(column => column.id === 'stay');
     const nursing = route.endsWith('-nurse');
     const crd = nursing ? columns.findIndex(column => column.id === 'crd') : -1;
@@ -442,7 +451,7 @@
           stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
           'aria-hidden': true, children: jsx('path', { d: path }) }),
       }, kind));
-      cells.splice(index, referral ? 0 : 1, jsx('td', { className: 'hhr-worklist-documents',
+      project(cells, jsx('td', { className: 'hhr-worklist-documents',
         'data-hhr-worklist-episode': encId, 'data-hhr-worklist-patient': patientId, children: buttons }, 'hhrPrint'));
       return jsx(row.type, { ...row.props, children: cells }, row.key ?? undefined);
     });

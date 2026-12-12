@@ -106,6 +106,7 @@
           if (props.isLoading === true) {
             if (nurse) return jsx(nurse.loading, { type, props }, rest[0]);
             const sharedLoading = globalThis.HhrWorklistPrintColumn.loadingTable?.(jsx, type, props.columns, {
+              route: route.path,
               label: 'Cargando lista de pacientes',
               tableProps: props,
               key: rest[0],
