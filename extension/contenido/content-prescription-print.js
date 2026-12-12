@@ -43,6 +43,8 @@
     uiLifecycle.claim();
     globalThis.__hhrPrescriptionPrintInjected = true;
     let active = true;
+    const events = new AbortController();
+    const { signal } = events;
     const speedTiming = globalThis.HhrEloisaSpeed.watch();
     let fichaTheme = globalThis.HhrFichaThemes?.cached?.() || null;
     const sendMessage = globalThis.HhrPrescriptionContentRuntime.createSendMessage({
@@ -112,8 +114,8 @@
     const onClinicalNotice = e => {
       if (e.detail?.message && uiLifecycle.owns()) showPageNotice(e.detail.message, { title: e.detail.title || 'Centro HHR', error: Boolean(e.detail.error) });
     };
-    document.addEventListener('hhr-view-unrecognized', onViewUnrecognized);
-    document.addEventListener('hhr-clinical-notice', onClinicalNotice);
+    document.addEventListener('hhr-view-unrecognized', onViewUnrecognized, { signal });
+    document.addEventListener('hhr-clinical-notice', onClinicalNotice, { signal });
 
     document.documentElement.dataset.hhrPrescriptionPrintScript = uiLifecycle.version;
     const driftListener = globalThis.HhrEloisaDriftSkeleton?.installListener({
@@ -141,7 +143,7 @@
         button.disabled = false;
       }
     };
-    document.addEventListener('click', onWorklistEdit, true);
+    document.addEventListener('click', onWorklistEdit, { capture:true, signal });
 
     const onWorklistCopyRun = async event => {
       const button = event.target.closest?.('button[data-hhr-copy-run]');
@@ -157,7 +159,7 @@
         if (active) showPageNotice('No se pudo copiar el RUN.', { title: 'Portapapeles', error: true });
       }
     };
-    document.addEventListener('click', onWorklistCopyRun, true);
+    document.addEventListener('click', onWorklistCopyRun, { capture:true, signal });
 
     const pendingWorklistPrints = new Set();
     const onWorklistPrint = async event => {
@@ -189,7 +191,7 @@
         button.removeAttribute('aria-busy');
       }
     };
-    document.addEventListener('click', onWorklistPrint, true);
+    document.addEventListener('click', onWorklistPrint, { capture:true, signal });
 
     let clinicalWriteClientRuntime = null;
     const ensureClinicalWriteClient = () => {
@@ -608,7 +610,7 @@
       );
     };
 
-    let scheduled = false;
+    let scheduled = 0;
     const scheduleEnsureButton = () => {
       if (!active || !uiLifecycle.owns()) return;
       if (isAuthRoute()) {
@@ -617,9 +619,8 @@
       }
       schedulePresentation();
       if (scheduled) return;
-      scheduled = true;
-      window.setTimeout(() => {
-        scheduled = false;
+      scheduled = window.setTimeout(() => {
+        scheduled = 0;
         if (!active || !uiLifecycle.owns()) return;
         ensureButton();
       }, 80);
@@ -726,17 +727,17 @@
       const bundle = tabBundleFor(event.target?.closest?.('[role="tab"]'));
       if (bundle) void ensureTabBundle(bundle);
     };
-    TAB_PRELOAD_EVENTS.forEach(name => document.addEventListener(name, onTabPreload, { capture: true, passive: true }));
-    window.addEventListener('message', onWarmupSignal);
-    window.addEventListener('popstate', scheduleEnsureButton);
-    window.addEventListener('hashchange', scheduleEnsureButton);
-    window.addEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton);
+    TAB_PRELOAD_EVENTS.forEach(name => document.addEventListener(name, onTabPreload, { capture:true, passive:true, signal }));
+    window.addEventListener('message', onWarmupSignal, { signal });
+    window.addEventListener('popstate', scheduleEnsureButton, { signal });
+    window.addEventListener('hashchange', scheduleEnsureButton, { signal });
+    window.addEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton, { signal });
     const onResize = () => { resized = true; scheduleEnsureButton(); };
-    window.addEventListener('resize', onResize);
-    window.addEventListener('focus', scheduleEnsureButton);
-    window.addEventListener('pageshow', scheduleEnsureButton);
+    window.addEventListener('resize', onResize, { signal });
+    window.addEventListener('focus', scheduleEnsureButton, { signal });
+    window.addEventListener('pageshow', scheduleEnsureButton, { signal });
     const onVisibilityChange = () => { if (!document.hidden) scheduleEnsureButton(); };
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange, { signal });
 
     const dispose = ({ superseded = false } = {}) => {
       const modal = superseded ? null : document.getElementById(MODAL_ID);
@@ -750,14 +751,7 @@
         () => { cancelAnimationFrame(barPosFrame); barPosFrame = 0; },
         () => { while (startupTimers.length) window.clearTimeout(startupTimers.pop()); },
         () => lateFrame?.disconnect(), stopDomObserver,
-        () => [onWorklistPrint, onWorklistEdit, onWorklistCopyRun]
-          .forEach(listener => document.removeEventListener('click', listener, true)),
-        () => TAB_PRELOAD_EVENTS.forEach(name => document.removeEventListener(name, onTabPreload, true)),
-        () => ['popstate', 'hashchange', 'hhr:fichamedico-locationchange', 'focus', 'pageshow']
-          .forEach(name => window.removeEventListener(name, scheduleEnsureButton)),
-        () => window.removeEventListener('message', onWarmupSignal),
-        () => { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVisibilityChange); },
-        () => [['hhr-view-unrecognized', onViewUnrecognized], ['hhr-clinical-notice', onClinicalNotice]].forEach(a => document.removeEventListener(...a)),
+        () => events.abort(), () => window.clearTimeout(scheduled),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), () => driftListener?.dispose(),
         stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },
