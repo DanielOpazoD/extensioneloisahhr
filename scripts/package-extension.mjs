@@ -38,7 +38,6 @@ export function packageRayenExtension(root) {
     files.add("installation/chrome-extensions.png");
   }
   const entries = {};
-  const identity = createHash("sha256");
   for (const name of [...files].sort()) {
     if (
       !/^[\w./-]+$/.test(name) ||
@@ -61,10 +60,9 @@ export function packageRayenExtension(root) {
       name === "manifest.json"
         ? Buffer.from(JSON.stringify(manifest, null, 2) + "\n")
         : fs.readFileSync(file);
-    identity.update(JSON.stringify([name, bytes.length]) + "\n").update(bytes);
     entries[name] = [bytes, { mtime: new Date(2020, 0, 1) }];
   }
-  const buildId = identity.digest("hex");
+  const buildId = fingerprint(Object.keys(entries), name => entries[name][0]);
   entries["manifest.json"] = [
     Buffer.from(
       JSON.stringify(
@@ -78,4 +76,14 @@ export function packageRayenExtension(root) {
   const zip = zipSync(entries, { level: 6 });
   const fileName = `downloads/eloisa-extension-${manifest.version}-${buildId.slice(0, 12)}.zip`;
   return { zip, fileName, version: manifest.version, buildId };
+}
+
+// The unpacked installer checks the same ordered bytes as the release packager.
+export function fingerprint(names, read) {
+  const identity = createHash("sha256");
+  for (const name of [...names].sort()) {
+    const bytes = read(name);
+    identity.update(JSON.stringify([name, bytes.length]) + "\n").update(bytes);
+  }
+  return identity.digest("hex");
 }
