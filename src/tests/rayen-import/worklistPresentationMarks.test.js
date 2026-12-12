@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 // The marks the worklist view sets for its sheets, on a synthetic list shaped like Eloísa's (structure only).
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-ficha-marks.js';
+import '../../../extension/listas/hhr-worklist-cudyr.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
 
 const list = (rows = '<tr><td><div data-hhr-patient-name-row=""><span></span><span>Paciente sintético</span></div></td><td>Sala</td></tr>') => {
@@ -272,4 +275,78 @@ it('reconoce la columna Visita por su encabezado y respeta los distintivos de ot
   th.textContent = 'Aislado';
   view.refresh('/dashboard/encounter-list');
   expect(document.querySelector('[data-hhr-worklist-visit]')).toBeNull();
+});
+
+it('mantiene la búsqueda nativa y devuelve las etiquetas al desmontar o reemplazar el campo', () => {
+  list();
+  const path = '/dashboard/encounter-list';
+  const filters = document.querySelector('#filters');
+  filters.insertAdjacentHTML('beforeend', '<button id="long-button" aria-label="more"></button>');
+  const input = filters.querySelector('input');
+  input.value = 'Prueba';
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh(path);
+  expect(input.placeholder).toBe('Nombre o RUN');
+  expect(input.value).toBe('Prueba');
+  expect(filters.querySelector('button').getAttribute('aria-label')).toBe('Imprimir');
+  const next = document.createElement('input');
+  next.id = input.id;
+  next.placeholder = 'Buscar en el servicio';
+  next.setAttribute('aria-label', 'Búsqueda nativa');
+  input.replaceWith(next);
+  view.refresh(path);
+  expect(input.hasAttribute('placeholder')).toBe(false);
+  expect(input.hasAttribute('aria-label')).toBe(false);
+  expect(next.placeholder).toBe('Buscar en el servicio');
+  expect(next.getAttribute('aria-label')).toBe('Búsqueda nativa');
+  view.refresh('/dashboard/reports');
+  expect(filters.querySelector('button').getAttribute('aria-label')).toBe('more');
+});
+
+it('evita recorrer filas y CUDYR al cambiar la barra, y recoge cambios simultáneos y menús externos', () => {
+  list('<tr><td data-hhr-worklist-doctor><span role="combobox">Dra. Ana Ejemplo</span></td></tr>');
+  const path = '/dashboard/encounter-list-nurse';
+  document.querySelector('#heading').textContent = 'Pacientes hospitalizados (1)';
+  document.body.insertAdjacentHTML('beforeend', '<header class="MuiAppBar-root" style="position:fixed"></header>' +
+    '<div role="dialog" aria-label="CUDYR"><div class="MuiDialogContent-root"><div role="combobox"></div></div></div>');
+  const header = document.querySelector('header');
+  const cell = document.querySelector('td');
+  const dialog = document.querySelector('[role="dialog"]');
+  const control = dialog.querySelector('[role="combobox"]');
+  const table = document.querySelector('table');
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh(path);
+  const rows = vi.spyOn(cell, 'querySelector');
+  const fields = vi.spyOn(control.parentElement, 'querySelectorAll');
+  const observer = new MutationObserver(() => {});
+  observer.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['aria-selected'] });
+  try {
+    Object.defineProperty(header, 'offsetHeight', { value:60 });
+    header.textContent = 'Aviso';
+    document.querySelector('[role="tab"]').setAttribute('aria-selected', 'true');
+    view.refresh(path, observer.takeRecords());
+    expect(rows).not.toHaveBeenCalled();
+    expect(fields).not.toHaveBeenCalled();
+    expect(table.style.getPropertyValue('--hhr-worklist-sticky-top')).toBe('60px');
+    expect(cell.firstChild.dataset.hhrDoctorName).toBe('Ana Ejemplo');
+    header.textContent = 'Otro aviso';
+    cell.firstChild.textContent = 'Sin asignar';
+    control.setAttribute('aria-controls', 'options');
+    document.body.insertAdjacentHTML('beforeend', '<div><ul id="options" role="listbox"></ul></div>');
+    view.refresh(path, observer.takeRecords());
+    expect(cell.firstChild.hasAttribute('data-hhr-doctor-name')).toBe(false);
+    expect(cell.firstChild.hasAttribute('data-hhr-doctor-unassigned')).toBe(true);
+    expect(document.querySelector('#options').dataset.hhrCrd).toBe('options');
+    dialog.remove();
+    table.tBodies[0].replaceChildren();
+    view.refresh(path, observer.takeRecords());
+    expect(dialog.hasAttribute('data-hhr-cudyr')).toBe(false);
+    expect(document.querySelector('#options').hasAttribute('data-hhr-crd')).toBe(false);
+    expect(table.hasAttribute('data-hhr-complete-worklist')).toBe(false);
+    expect(cell.firstChild.hasAttribute('data-hhr-doctor-unassigned')).toBe(false);
+  } finally {
+    observer.disconnect();
+    rows.mockRestore();
+    fields.mockRestore();
+  }
 });

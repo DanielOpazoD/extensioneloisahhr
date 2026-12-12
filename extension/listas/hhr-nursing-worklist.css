@@ -422,10 +422,29 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-button-line); }
   [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="search"] { flex:0 1 138px; min-width:72px; }
   [data-hhr-worklist-filterbar] .MuiFormControl-root[data-hhr-filter-field="select"] { flex:0 1 94px; min-width:66px; }
-  [data-hhr-worklist-filterbar] .MuiInputBase-root[data-hhr-filter-input="search"] { min-width:0; max-inline-size:138px; }
-  [data-hhr-worklist-filterbar] #search-encounter-list { box-sizing:border-box; min-width:0; flex:1 1 0; padding-block:3px; }
-  [data-hhr-worklist-filterbar] #search-encounter-list::placeholder { color:transparent; }
-  [data-hhr-worklist-filterbar] .MuiSelect-select[role="combobox"] { padding-block:3px; padding-inline-start:7px; }
+  [data-hhr-worklist-filterbar] .MuiInputBase-root[data-hhr-filter-input="search"] {
+    box-sizing:border-box; min-width:0; max-inline-size:138px; padding-inline-start:8px;
+    .MuiInputAdornment-root { margin-inline-end:0; }
+    > svg:first-child, .MuiInputAdornment-positionStart svg {
+      width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); flex:none; color:var(--hhr-ficha-action);
+    }
+  }
+  [data-hhr-worklist-filterbar] #search-encounter-list {
+    box-sizing:border-box; min-width:0; flex:1 1 0; padding:3px 6px; color:var(--hhr-ficha-ink);
+    &::placeholder { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); opacity:1; }
+  }
+  [data-hhr-worklist-filterbar] .MuiSelect-select[role="combobox"] { padding-block:3px; padding-inline:8px 24px; }
+  [data-hhr-worklist-filterbar] .MuiSelect-icon, td[data-hhr-worklist-doctor] .MuiSelect-icon {
+    width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); top:calc(50% - var(--hhr-ficha-icon) / 2); right:5px;
+    color:var(--hhr-ficha-action);
+  }
+  /* The floating assignment prompt crossed the row above on focus. Keep its accessible label and the outline. */
+  td[data-hhr-worklist-doctor] .MuiFormControl-root .MuiInputLabel-shrink { opacity:0; }
+  td[data-hhr-worklist-doctor] .MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline {
+    top:0; border-radius:var(--hhr-ficha-button-radius);
+    > legend { display:none; }
+  }
+  td[data-hhr-worklist-doctor] .MuiSelect-select[role="combobox"] { padding-inline:7px 23px; }
   [data-hhr-worklist-filterbar] #long-button {
     box-sizing:border-box; flex:none; min-width:29px; min-height:var(--hhr-worklist-control-height);
     padding:2px 3px; border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius, 6px);
@@ -461,9 +480,6 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       border-radius:var(--hhr-ficha-radius);
       &:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
       svg { width:20px; height:20px; }
-    }
-    [data-hhr-worklist-filterbar] .MuiInputAdornment-root svg {
-      width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); color:var(--hhr-ficha-action);
     }
     [data-hhr-worklist-filterbar] .MuiInputBase-root:is(:hover,.Mui-focused) .MuiOutlinedInput-notchedOutline {
       border-color:var(--hhr-ficha-accent);

@@ -194,6 +194,20 @@
       pending = null;
       reset();
     }
+    // The options can mount outside the dialog. Keep watching that portal and the original episode,
+    // but do not reclassify fourteen questions for an unrelated header or toolbar update.
+    const needsRefresh = records => {
+      if (!records) return true;
+      const scope = current ? dialogSelector + ',[role="listbox"]' : dialogSelector;
+      if (current && (!current.dialog.isConnected || current.dialog.closest('[hidden],dialog:not([open])') ||
+          (current.context && !valid(current.context)) || (current.menu && !current.menu.list.isConnected))) return true;
+      return records.some(({ target, addedNodes, attributeName }) => {
+        const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
+        if (element?.closest(scope) || (attributeName === 'hidden' && element?.querySelector(scope))) return true;
+        for (const node of addedNodes) if (node.matches?.(scope) || node.querySelector?.(scope)) return true;
+        return false;
+      });
+    };
     const refresh = (path, records) => {
       if (!globalThis.HhrEloisaMap.isWorklist(path) || !path.replace(/\/$/, '').endsWith('-nurse')) {
         if (listening) dispose();
@@ -202,8 +216,7 @@
       if (!listening) {
         document.addEventListener('click', remember, true);
         listening = true;
-      } else if (!current && records && !records.some(r =>
-        r.target.closest?.(dialogSelector) || [...r.addedNodes].some(el => el.matches?.(dialogSelector) || el.querySelector?.(dialogSelector)))) return;
+      } else if (!needsRefresh(records)) return;
       const dialog = findDialog();
       if (current?.dialog !== dialog) {
         reset();

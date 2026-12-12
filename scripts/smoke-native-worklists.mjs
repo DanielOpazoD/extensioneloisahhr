@@ -213,7 +213,12 @@ export const nativeWorklistFixture = pathname => {
     ${[route.other, ...route.sections.map(s => s[0])].map((tab, i) => `<button role="tab" aria-selected="${i === 0}" aria-controls="worklist">${tab}</button>`).join('')}
   </div><div class="MuiPaper-root" id="filters">
   <label for="search-encounter-list">Nombre del Paciente / RUN</label>
-  <div class="MuiInputBase-root fixture-search"><span aria-hidden="true">⌕</span><input id="search-encounter-list" aria-label="Buscar paciente"></div>
+  <div class="MuiInputBase-root fixture-search">
+    <svg class="MuiSvgIcon-root" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2">
+      <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+    </svg>
+    <input id="search-encounter-list" aria-label="Buscar paciente">
+  </div>
   <div class="MuiFormControl-root">
     <label id="select-label-hcp" for="${nursing ? 'select-nurse-station-list' : 'fixture-worklist-filter'}">${nursing ? 'Estaciones de enfermería' : 'Servicio'}</label>
     <div class="MuiInputBase-root"><select id="${nursing ? 'select-nurse-station-list' : 'fixture-worklist-filter'}" role="combobox"
@@ -331,7 +336,8 @@ async function verifyWorklistWidth(page) {
       return { main: rect('main'), filters: rect('#filters'), tabs: rect('[role=tablist]'),
         operations: rect('#hhr-clinical-operations-bar'),
         panel: rect('#worklist'), table: rect('#worklist table'), tab: rect('[role=tab][aria-selected=true]'),
-        search: rect('#search-encounter-list'), searchBox: rect('.fixture-search'),
+        search: rect('#search-encounter-list'), searchBox: rect('.fixture-search'), icon: rect('.fixture-search svg'),
+        hint: document.querySelector('#search-encounter-list').placeholder,
         station: rect('#filters select'), stationBox: rect('#filters .MuiFormControl-root .MuiInputBase-root'), print: rect('#long-button') };
     });
     const left = bounds.panel.left - bounds.main.left;
@@ -343,6 +349,9 @@ async function verifyWorklistWidth(page) {
     assert.ok(bounds.operations.left >= bounds.filters.right || bounds.operations.top >= bounds.filters.bottom);
     assert.ok(bounds.search.width >= 44 && bounds.search.right <= bounds.station.left + 1 && bounds.station.right <= bounds.print.left + 1,
       `Filter controls overlap at ${width}px: ${JSON.stringify(bounds)}`);
+    assert.equal(bounds.hint, 'Nombre o RUN');
+    assert.equal(bounds.icon.width, 16);
+    assert.ok(Math.abs(bounds.icon.top + bounds.icon.bottom - bounds.searchBox.top - bounds.searchBox.bottom) < 2);
     assert.ok(bounds.filters.width <= 278 && bounds.searchBox.width <= 138 && bounds.stationBox.width <= 95 && bounds.print.width <= 35);
     assert.deepEqual([bounds.tab, bounds.searchBox, bounds.stationBox, bounds.print].map(rect => Math.round(rect.height)),
       [28, 28, 28, 28], 'Tabs and filters use the same control height');
