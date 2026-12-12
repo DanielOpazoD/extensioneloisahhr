@@ -218,11 +218,14 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   position: fixed;
   z-index: var(--hhr-layer-notice, 1300);
   box-sizing: border-box;
+  width: max-content;
   max-width: min(265px, calc(100vw - 16px));
+  box-shadow: var(--hhr-ficha-floating-shadow);
+  font-variant-numeric: tabular-nums;
   white-space: pre-line;
   &::first-line { font-weight: var(--hhr-ficha-weight-strong, 600); }
-  padding: 5px 8px;
-  border-radius: var(--hhr-ficha-radius-small, 4px);
+  padding: 6px 9px;
+  border-radius: var(--hhr-ficha-button-radius);
   background: var(--hhr-ficha-tip, #17322d);
   color: var(--hhr-ficha-tip-ink, #f6faf8);
   font: 400 var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);

@@ -309,7 +309,12 @@
     const changes = new MutationObserver(() => position());
     const hide = () => {
       changes.disconnect();
-      anchor?.removeAttribute('aria-describedby');
+      if (!anchor) return;
+      window.removeEventListener('scroll', position, true);
+      window.removeEventListener('resize', position);
+      const ids = (anchor.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== tooltip.id);
+      if (ids.length) anchor.setAttribute('aria-describedby', ids.join(' '));
+      else anchor.removeAttribute('aria-describedby');
       anchor = undefined;
       tooltip.remove();
     };
@@ -319,12 +324,14 @@
       const box = anchor.getBoundingClientRect();
       if (box.bottom <= 0 || box.top >= innerHeight || box.right <= 0 || box.left >= innerWidth) { hide(); return; }
       const text = anchor.dataset.hhrNoveltyHelp;
+      if (!text?.trim()) { hide(); return; }
       if (tooltip.textContent !== text) tooltip.textContent = text;
       const { width, height } = tooltip.getBoundingClientRect();
       const left = Math.max(8, Math.min(innerWidth - width - 8, box.left + (box.width - width) / 2));
-      const top = box.top >= height + 12 ? box.top - height - 6 : box.bottom + 6;
-      tooltip.style.left = left + 'px';
-      tooltip.style.top = top + 'px';
+      const preferred = box.top >= height + 14 ? box.top - height - 6 : box.bottom + 6;
+      const top = Math.max(8, Math.min(innerHeight - height - 8, preferred));
+      if (tooltip.style.left !== left + 'px') tooltip.style.left = left + 'px';
+      if (tooltip.style.top !== top + 'px') tooltip.style.top = top + 'px';
     };
     const show = event => {
       const target = event.target.closest?.(selector);
@@ -332,12 +339,15 @@
       hide();
       anchor = target;
       changes.observe(anchor, { attributes:true, attributeFilter:['data-hhr-novelty-help'] });
-      anchor.setAttribute('aria-describedby', tooltip.id);
+      window.addEventListener('scroll', position, { capture:true, passive:true });
+      window.addEventListener('resize', position);
+      anchor.setAttribute('aria-describedby', [anchor.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));
       document.body.append(tooltip);
       position();
     };
     const leave = event => {
       if (!anchor || !anchor.contains(event.target) || (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget))) return;
+      if (event.type === 'pointerout' && anchor.contains(document.activeElement)) return;
       hide();
     };
     const dismiss = event => {
@@ -345,15 +355,11 @@
     };
     const events = [['pointerover', show], ['pointerout', leave], ['focusin', show], ['focusout', leave], ['keydown', dismiss]];
     for (const [type, listener] of events) document.addEventListener(type, listener);
-    window.addEventListener('scroll', position, true);
-    window.addEventListener('resize', position);
     return {
       hide, position,
       dispose() {
         hide();
         for (const [type, listener] of events) document.removeEventListener(type, listener);
-        window.removeEventListener('scroll', position, true);
-        window.removeEventListener('resize', position);
       },
     };
   };
