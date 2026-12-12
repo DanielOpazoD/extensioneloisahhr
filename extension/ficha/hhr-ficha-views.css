@@ -4,7 +4,7 @@
    Eloísa's nodes, words, order and actions stay as they are. Read on the page 27-11-2026. */
 @media screen {
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view],
-  html[data-hhr-dashboard-view] main {
+  html:is([data-hhr-dashboard-view="care-execution"],[data-hhr-dashboard-view="reports"]) main {
     /* The cards of the view. */
     .MuiPaper-root:not(:is(dialog,[role=dialog],.MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper) *):not(
       .MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper

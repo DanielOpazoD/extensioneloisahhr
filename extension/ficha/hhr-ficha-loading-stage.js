@@ -146,7 +146,10 @@
     // React can replace main before the next presentation pass. Name standalone routes on html
     // synchronously, including back/forward and cold entry, without enabling patient features.
     const syncDashboard = (theme = themes?.cached?.()) => {
-      const view = theme === 'compact' && map?.dashboardView?.(win.location?.pathname);
+      const path = win.location?.pathname;
+      // Worklist chrome is also enabled outside Compacto. The layout mark follows only once rows exist.
+      const view = theme && theme !== 'off' && map?.isWorklist?.(path)
+        ? 'worklist' : theme === 'compact' && map?.dashboardView?.(path);
       if (view) {
         if (root.getAttribute(DASHBOARD) !== view) root.setAttribute(DASHBOARD, view);
       } else if (root.hasAttribute(DASHBOARD)) root.removeAttribute(DASHBOARD);

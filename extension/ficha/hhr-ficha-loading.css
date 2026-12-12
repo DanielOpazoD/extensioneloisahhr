@@ -207,7 +207,7 @@
   }
   /* Between two native account slots, keep the floating bar in the header band, off the first row. */
   @media (min-width:561px) {
-    html[data-hhr-dashboard-view] body > #hhr-clinical-operations-bar:not([data-hhr-ops-slot]) {
+    html:is([data-hhr-dashboard-view="reports"],[data-hhr-dashboard-view="care-execution"]) body > #hhr-clinical-operations-bar:not([data-hhr-ops-slot]) {
       top:12px;
     }
   }

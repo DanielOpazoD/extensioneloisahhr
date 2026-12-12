@@ -3,7 +3,7 @@
    inside the deferred ficha-view bundle. */
 @media screen {
   /* Single clean focus ring on MUI outlined inputs across all compact views (DEC-078). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view], [data-hhr-dashboard-view])
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view], [data-hhr-dashboard-view]:not([data-hhr-dashboard-view="worklist"]))
     main :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) {
     > :is(input, textarea).MuiOutlinedInput-input:focus-visible,
     > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }

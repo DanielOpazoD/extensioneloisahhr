@@ -77,6 +77,25 @@ export async function verifyDashboard(context, origin) {
       assert.deepEqual(frames[0], [motion === 'reduce' ? '0s' : '0.12s','13px','13px','8px']);
       assert.deepEqual(frames[1],frames[0]);
     }
+    // A drawer can outlive a route and be reopened before a worklist has any rows.
+    const rail = await page.evaluate(async () => {
+      const drawer = document.createElement('div');
+      drawer.className = 'MuiDrawer-root MuiDrawer-anchorLeft';
+      drawer.innerHTML = '<div class="MuiDrawer-paper" role="dialog" style="transition:transform 225ms">' +
+        '<ul class="MuiList-root"><li class="MuiListItem-root"><div class="MuiListItemButton-root">' +
+        '<span class="MuiListItemText-primary">Informes</span></div></li></ul></div>';
+      const frames = [];
+      for (const route of ['encounter-list','encounter-list-nurse','care-plan-execute','reports']) {
+        history.pushState({},'', '/dashboard/'+route);
+        document.body.append(drawer);
+        await new Promise(requestAnimationFrame);
+        const panel = getComputedStyle(drawer.firstElementChild);
+        frames.push([panel.width,panel.transitionDuration,getComputedStyle(drawer.querySelector('span')).fontSize]);
+        drawer.remove();
+      }
+      return frames;
+    });
+    for (const frame of rail) assert.deepEqual(frame,['270px','0s','13px']);
     const sequence = await page.evaluate(() => {
       const size = () => getComputedStyle(document.querySelector('main .MuiInputBase-root')).fontSize;
       history.pushState({},'', '/dashboard/care-plan-execute');
