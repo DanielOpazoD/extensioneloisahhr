@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.506
+
+- Separa el cálculo del espacio disponible, los saltos de línea y el panel de secciones de las escrituras sobre la ficha. Prueba ambas direcciones de apertura.
+
 ## 0.48.505
 
 - Separa las marcas de las filas y los controles de médico tratante de la navegación, filtros y menús. Las dos listas siguen usando la misma lógica.

@@ -793,3 +793,15 @@ it('agrupa lecturas geométricas antes de escrituras en pack() y coalesca watchC
     vi.restoreAllMocks();
   }
 });
+
+it('DEC-168 separa la distribución de la pantalla y conserva las sangrías al abrir arriba o abajo', () => {
+  const items = [{width:170, height:20, lead:true, labelOffset:90}, {width:150, height:24}, {width:120, height:20, lead:true, labelOffset:90}];
+  const plan = (viewport, trigger = {top:400, bottom:428, height:28}) =>
+    globalThis.HhrFichaRoundLayout.planTiles(items, 300, 16, 10, trigger, viewport);
+  const down = plan(800), up = plan(450);
+  expect(down.placements[1]).toEqual({x:106, top:32, wrap:true});
+  expect(down.placements[2]).toEqual({x:16, top:62, wrap:false});
+  expect(up.placements).toEqual(down.placements);
+  expect(up.panel.offset + up.panel.height).toBe(-down.panel.offset);
+  expect(plan(800, null).panel).toBeNull();
+});
