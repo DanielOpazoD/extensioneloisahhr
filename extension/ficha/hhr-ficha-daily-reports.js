@@ -75,7 +75,7 @@
       if (opened) { opened = false; paint(); repack(); }
     }
     function choose(event) {
-      if (!live()) return;
+      if (!live() || !menuOpen() || trigger.hidden) return;
       popup.hidePopover();
       if (event.currentTarget === print) {
         const main = orders?.closest('main');
@@ -104,7 +104,8 @@
         event.preventDefault();
         if (!menuOpen()) trigger.click();
         items().at(event.key === 'ArrowUp' ? -1 : 0)?.focus();
-      } else if (event.key === 'Tab' && !event.shiftKey && primary.contains(target) && target.matches('[role="tab"][aria-selected="true"]')) {
+      } else if (event.key === 'Tab' && !event.shiftKey && !trigger.hidden && primary.contains(target) &&
+          target.matches('[role="tab"][aria-selected="true"]')) {
         event.preventDefault(); trigger.focus();
       } else if (event.key === 'Tab' && (target === trigger || popup.contains(target))) {
         if (menuOpen()) popup.hidePopover();
@@ -157,10 +158,11 @@
     function clear() {
       if (trigger.isConnected) {
         if (menuOpen()) popup.hidePopover();
-        trigger.remove(); popup.remove();
-        document.removeEventListener('keydown', pageKey);
-        document.removeEventListener('pointerdown', outside, true);
+        trigger.remove();
       }
+      popup.remove();
+      document.removeEventListener('keydown', pageKey);
+      document.removeEventListener('pointerdown', outside, true);
       primary?.style.removeProperty('--hhr-reports-space');
       opened = false; primary = daily = orders = route = null; marks.clear();
     }
@@ -168,7 +170,10 @@
       if (!main || !tabs || (episodeOf(location) && episodeOf(location) !== String(encounter))) { clear(); return; }
       const row = dailyRow(main), button = ordersButton(main);
       if (!row && !button) { clear(); return; }
-      if (route !== location.pathname || primary !== tabs || daily !== row) closeDaily();
+      const replaced = route !== location.pathname || primary !== tabs || daily !== row;
+      if (primary && (replaced || orders !== button) && menuOpen()) popup.hidePopover();
+      if (primary !== tabs) primary?.style.removeProperty('--hhr-reports-space');
+      if (replaced) closeDaily();
       primary = tabs; daily = row; orders = button; route = location.pathname;
       summary.hidden = !row; summary.autofocus = Boolean(row);
       print.hidden = !button; print.autofocus = !row; print.disabled = Boolean(button?.matches(':disabled,[aria-disabled="true"]'));

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.481
+
+- El menú se cierra si cambia la ficha, la barra o el formulario de destino. Se libera el espacio de la barra anterior y el teclado omite el botón cuando está cubierto.
+
 ## 0.48.480
 
 - El lector conserva la fecha durante el desplazamiento y el foco al filtrar. Pulsar de nuevo la profesión activa mantiene la posición de lectura y los filtros largos dejan espacio para leer en pantallas pequeñas.

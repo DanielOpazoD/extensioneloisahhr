@@ -193,7 +193,24 @@ describe('DEC-135 — MUI 9 Grid v2, DatePicker v9 e IDs renombrados en ficha', 
     expect(document.getElementById('daily-row').getAttribute('data-hhr-daily-report')).toBe('closed');
     expect(document.getElementById('orders-print-row').hasAttribute('data-hhr-orders-report')).toBe(true);
     expect(document.getElementById('orders-print-row').getAttribute('data-hhr-round')).toBe('print');
-    expect(document.getElementById('hhr-daily-reports')).not.toBeNull();
+    const trigger = document.getElementById('hhr-daily-reports');
+    const popup = document.getElementById('hhr-daily-reports-menu');
+    let open = true;
+    popup.matches = selector => selector === ':popover-open' && open;
+    popup.hidePopover = vi.fn(() => { open = false; });
+    tabs.style.setProperty('--hhr-reports-space', '48px');
+    reports.refresh(main, tabs, '999');
+    expect(popup.hidePopover).not.toHaveBeenCalled();
+    const changed = tabs.cloneNode(true);
+    tabs.after(changed);
+    reports.refresh(main, changed, '999');
+    expect(popup.hidePopover).toHaveBeenCalledOnce();
+    expect(tabs.style.getPropertyValue('--hhr-reports-space')).toBe('');
+    trigger.remove();
+    reports.clear();
+    expect(popup.isConnected).toBe(false);
+    changed.remove();
+    reports.refresh(main, tabs, '999');
     expect(document.getElementById('exam-col').hasAttribute('data-hhr-round-empty')).toBe(true);
     expect(document.getElementById('nurse-exam-col').hasAttribute('data-hhr-round-empty')).toBe(true);
 
