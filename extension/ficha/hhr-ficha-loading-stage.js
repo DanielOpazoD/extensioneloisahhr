@@ -5,6 +5,7 @@
   'use strict';
   if (globalThis.HhrFichaLoadingStage) return;
 
+  const DASHBOARD = 'data-hhr-dashboard-view';
   const ROOT_ATTR = 'data-hhr-ficha-loading';
   const TOPBAR_ATTR = 'data-hhr-loading-topbar';
   const SPLASH_ATTR = 'data-hhr-ficha-splash';
@@ -141,6 +142,16 @@
     };
     const warmFichaBundle = () => warmBundle('ficha-view', 'HhrNativeFichaPresentation');
     const warmWorklistBundle = () => warmBundle('worklist', 'HhrNativeWorklistPresentation');
+
+    // React can replace main before the next presentation pass. Name standalone routes on html
+    // synchronously, including back/forward and cold entry, without enabling patient features.
+    const syncDashboard = (theme = themes?.cached?.()) => {
+      const view = theme === 'compact' && map?.dashboardView?.(win.location?.pathname);
+      if (view) {
+        if (root.getAttribute(DASHBOARD) !== view) root.setAttribute(DASHBOARD, view);
+      } else if (root.hasAttribute(DASHBOARD)) root.removeAttribute(DASHBOARD);
+    };
+    syncDashboard();
 
     const currentRoute = () => {
       const path = win.location?.pathname || '';
@@ -345,7 +356,7 @@
     const reloadRoute = () => {
       const route = currentRoute();
       if (route) return isThemeAllowed(route.kind) ? route : null;
-      return root.hasAttribute('data-hhr-care-owns-view') ? { kind: 'care', key: win.location.pathname } : null;
+      return root.hasAttribute(DASHBOARD) ? { kind: 'dashboard', key: win.location.pathname } : null;
     };
     const syncReload = (settled = false, initialState) => {
       const route = reloadRoute();
@@ -390,7 +401,7 @@
       clearTimers();
       clearFade();
       const tab = !worklist && findSummaryTab(doc);
-      const secondary = route.kind === 'care' || (tab && tab.getAttribute('aria-selected') === 'false');
+      const secondary = route.kind === 'dashboard' || (tab && tab.getAttribute('aria-selected') === 'false');
       tabStageKind = worklist ? 'worklist' : secondary ? 'tab' : 'ficha';
       episodeKey = route.key;
       routeKind = 'reload';
@@ -647,6 +658,7 @@
     };
 
     const onRouteChange = () => {
+      syncDashboard();
       if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
       root.removeAttribute(TAB_PENDING_ATTR);
       const route = currentRoute();
@@ -732,6 +744,7 @@
 
     const dispose = () => {
       disposed = true;
+      root.removeAttribute(DASHBOARD);
       latestHint = null;
       finish({ remember: false });
       for (const [ev, fn, opts] of docListeners) doc.removeEventListener(ev, fn, Boolean(opts?.capture));
@@ -739,7 +752,7 @@
     };
 
     return Object.freeze({
-      start, sync, afterWrite, onMutations, warmFichaBundle, warmWorklistBundle,
+      start, sync, syncDashboard, afterWrite, onMutations, warmFichaBundle, warmWorklistBundle,
       latestHeaderHint: () => latestHint, dispose, isActive: () => active,
     });
   }

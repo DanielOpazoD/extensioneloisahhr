@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.463
+
+- **Informes y Ejecución de cuidados.** En Compacto, el estilo se aplica desde el primer dibujo, incluso al volver con el navegador o renovar la pantalla. Informes comparte el aspecto de las pestañas, filtros, búsqueda y tablas de la ficha. Las cinco pestañas se distribuyen en varias filas cuando falta espacio.
+- **Menús y submenús.** El panel lateral, los desplegables y las opciones anidadas conservan la tipografía y los tiempos de apertura durante la navegación. La barra HHR deja libre la primera fila mientras reaparece la cuenta. Se respeta la preferencia de movimiento reducido.
+
 ## 0.48.462
 
 - **Recargas en Compacto.** La ficha médica, Gestión de cuidados y las listas detectan la sustitución de la pantalla aunque el guardado todavía no se haya confirmado o la carga empiece más tarde. La silueta de carga permanece detrás del diálogo mientras se reconstruyen la cabecera y el contenido. Las alertas y las actualizaciones parciales mantienen prioridad.

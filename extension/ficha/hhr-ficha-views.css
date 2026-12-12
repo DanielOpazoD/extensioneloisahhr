@@ -3,7 +3,8 @@
    switch at the size of the others. The presentation names the view on main (data-hhr-ficha-view);
    Eloísa's nodes, words, order and actions stay as they are. Read on the page 27-11-2026. */
 @media screen {
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view] {
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view],
+  html[data-hhr-dashboard-view] main {
     /* The cards of the view. */
     .MuiPaper-root:not(:is(dialog,[role=dialog],.MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper) *):not(
       .MuiAppBar-root,.MuiPopover-paper,.MuiMenu-paper
@@ -48,8 +49,9 @@
 
   /* Ejecución de cuidados: the filters as a card of the view, as in Historial, and each hour a card
      with its table at the rhythm of the summary (DEC-078). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view="care-execution"] {
-    form.MuiStack-root[data-hhr-care-form] {
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view]) main[data-hhr-ficha-view="care-execution"],
+  html[data-hhr-dashboard-view="care-execution"] main {
+    form.MuiStack-root:is([data-hhr-care-form], [data-hhr-dashboard-view="care-execution"] form) {
       gap:10px; padding:10px var(--hhr-ficha-inset) 14px;
       > h6 { margin:0; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans); }
       > p { margin:4px 0 0; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans); }
@@ -80,6 +82,62 @@
     table :is(th,td):first-child { padding-inline-start:calc(var(--hhr-ficha-inset) - 5px); }
     table tbody tr:last-child > td { border-block-end:0; }
     table .MuiCheckbox-root { padding:3px; svg { inline-size:18px; block-size:18px; } }
+  }
+
+  /* Informes is a sibling of the lists. Keep all five tabs reachable, even when the
+     labels wrap or the window is narrow. The original tab panels still own visibility. */
+  html[data-hhr-dashboard-view="reports"] main {
+    background:var(--hhr-ficha-page);
+    > .MuiBox-root > .MuiTabs-root {
+      box-sizing:border-box; margin-block-start:8px; padding:3px;
+      min-block-size:var(--hhr-ficha-control-large);
+      background:var(--hhr-ficha-surface); border-radius:var(--hhr-ficha-radius);
+      box-shadow:inset 0 0 0 1px var(--hhr-ficha-line);
+      .MuiTabs-indicator { display:none; }
+      [role="tablist"] { flex-wrap:wrap; align-items:stretch; gap:2px; }
+      [role="tab"] {
+        box-sizing:border-box; flex:1 1 auto; margin:0; padding:5px 10px;
+        @media (max-width:1150px) { flex-basis:30%; }
+        @media (max-width:720px) { flex-basis:45%; }
+        @media (max-width:480px) { flex-basis:100%; }
+        min-inline-size:0; max-inline-size:100%; min-block-size:var(--hhr-ficha-control);
+        border-radius:var(--hhr-ficha-button-radius); background:transparent;
+        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        color:var(--hhr-ficha-ink-soft); text-transform:none; letter-spacing:normal; white-space:normal;
+        &:hover:not(.Mui-disabled) { background:var(--hhr-ficha-action-hover); }
+        &[aria-selected="true"] {
+          color:var(--hhr-ficha-action); background:var(--hhr-ficha-action-pressed);
+          box-shadow:inset 0 -2px var(--hhr-ficha-accent);
+        }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+        &.Mui-disabled { color:var(--hhr-ficha-disabled); }
+      }
+    }
+    [role="tabpanel"] {
+      .MuiCard-root { background:var(--hhr-ficha-surface); outline:1px solid var(--hhr-ficha-line); outline-offset:-1px; }
+      .MuiCardContent-root {
+        padding:14px var(--hhr-ficha-inset);
+        > .MuiStack-root { flex-wrap:wrap; align-items:center; gap:12px; }
+      }
+      .MuiFormControl-root { min-inline-size:0; max-inline-size:100%; margin-block:0; }
+      :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) {
+        box-sizing:border-box; min-block-size:var(--hhr-ficha-form-control); border-radius:var(--hhr-ficha-button-radius);
+      }
+      :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root):not(.Mui-error,.Mui-focused,.Mui-disabled) {
+        fieldset { border-color:var(--hhr-ficha-button-line); }
+        &:hover fieldset { border-color:var(--hhr-ficha-button-line-hover); }
+      }
+      .MuiCardContent-root .MuiStack-root > .MuiButton-root.MuiButtonBase-root {
+        box-sizing:border-box; min-block-size:var(--hhr-ficha-form-control);
+      }
+      .MuiInputBase-input::placeholder { color:var(--hhr-ficha-muted); opacity:1; }
+      :is(th,td) {
+        padding:6px 10px; font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
+        border-block-end:1px solid var(--hhr-ficha-line-soft);
+      }
+      th { background:var(--hhr-ficha-table-band); color:var(--hhr-ficha-ink-soft);
+        font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong); }
+    }
   }
 
   /* Antecedentes: shadowless bordered cards, 15 px titles, 13 px clinical rows and quiet tags (DEC-069). */

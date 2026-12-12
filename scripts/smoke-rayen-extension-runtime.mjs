@@ -15,6 +15,7 @@ import {
   verifyReleaseNotice,
 } from "./smoke-center-workspace.mjs";
 import { verifyHistoryNavigation, verifyLabActionLayout, verifyPrescriptionFormats } from "./smoke-extension-visual.mjs";
+import { verifyDashboard } from "./smoke-dashboard.mjs";
 import { verifyNativeFicha } from "./smoke-native-ficha.mjs";
 import { verifyClinicalChecklists } from "./smoke-clinical-checklists.mjs";
 import { nativeWorklistFixture, verifyNativeWorklists } from "./smoke-native-worklists.mjs";
@@ -671,6 +672,8 @@ try {
   await verifyHistoryNavigation(page);
   phase("ficha nativa");
   await verifyNativeFicha(page, serviceWorker);
+  phase("informes y menús");
+  await verifyDashboard(context, new URL(fixtureUrl).origin);
   phase("listas nativas");
   await verifyNativeWorklists(context, new URL(fixtureUrl).origin, serviceWorker);
 

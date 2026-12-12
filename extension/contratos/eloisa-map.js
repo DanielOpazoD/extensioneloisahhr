@@ -113,6 +113,14 @@
     isFicha: place => FICHA_PATH.test(pathOf(place)),
     isNursingFicha: place => FICHA_PATH.test(pathOf(place)) && pathOf(place).startsWith('/dashboard/encounter-list-nurse/'),
     isWorklist: place => WORKLIST_PATH.test(pathOf(place)),
+    /** Standalone pages opened from the left drawer. Neither is a patient's chart. */
+    dashboardView(place) {
+      switch (pathOf(place).replace(/\/$/, '')) {
+        case '/dashboard/care-plan-execute': return 'care-execution';
+        case '/dashboard/reports': return 'reports';
+        default: return '';
+      }
+    },
     /** Whether an address is a page of Eloísa's Ficha Médico. */
     isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },
     /** The index of the first column whose heading matches `name` (a RegExp or exact words), or -1. */

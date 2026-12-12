@@ -72,6 +72,24 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     document.documentElement.style.removeProperty('--hhr-loading-bar');
   });
 
+  it('presenta las rutas del menú antes de montar main y respeta el tema sin activar la ficha (DEC-078, DEC-117)', () => {
+    const root = document.documentElement;
+    setPath('/dashboard/reports/?tab=2');
+    stage = globalThis.HhrFichaLoadingStage.create({ themes:{cached:()=> 'compact'} });
+    expect(root.dataset.hhrDashboardView).toBe('reports');
+    expect(root.hasAttribute('data-hhr-ficha-theme')).toBe(false);
+    stage.syncDashboard('off');
+    expect(root.hasAttribute('data-hhr-dashboard-view')).toBe(false);
+    stage.syncDashboard('reading');
+    expect(root.hasAttribute('data-hhr-dashboard-view')).toBe(false);
+    setPath('/dashboard/care-plan-execute');
+    window.dispatchEvent(new Event('popstate'));
+    expect(root.dataset.hhrDashboardView).toBe('care-execution');
+    setPath('/dashboard/reports/other');
+    window.dispatchEvent(new Event('hhr:fichamedico-locationchange'));
+    expect(root.hasAttribute('data-hhr-dashboard-view')).toBe(false);
+  });
+
   it('mantiene un único estado continuo desde el logo de Eloísa hasta el Resumen quieto sin saltos (DEC-061)', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
@@ -665,6 +683,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     ['/dashboard/encounter-list', 'worklist'],
     ['/dashboard/encounter-list-nurse', 'worklist'],
     ['/dashboard/care-plan-execute', 'tab'],
+    ['/dashboard/reports', 'tab'],
   ])('recarga en la misma ruta %s sin tapar actualizaciones parciales ni diálogos (DEC-070, DEC-118)', (path, kind) => {
     vi.useFakeTimers();
     setPath(path);

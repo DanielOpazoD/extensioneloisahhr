@@ -149,12 +149,26 @@
   }
   /* The portal can already be opening when the presentation pass runs. Retain
      MUI's inline transform, origin and final opacity, including on dismissal. */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) {
-    .MuiDrawer-anchorLeft .MuiDrawer-paper[role="dialog"] {
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
+    :is(.MuiDrawer-paperAnchorLeft,.MuiDrawer-anchorLeft .MuiDrawer-paper)[role="dialog"] {
       box-sizing:border-box; inline-size:min(270px, calc(100vw - 24px));
       > .MuiBox-root[role="presentation"] { inline-size:100%; }
     }
-    :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-anchorLeft .MuiDrawer-paper)[style*="transition"]:not(
+    /* On first open the lazy drawer bundle can still be in flight. Match its geometry until takeover. */
+    :is(.MuiDrawer-paperAnchorLeft,.MuiDrawer-anchorLeft .MuiDrawer-paper):not([data-hhr-drawer-enhanced]) {
+      .MuiList-root { margin-block:6px 0; padding-inline:0; }
+      .MuiListItem-root { margin:0; padding:0; }
+      .MuiListItemButton-root {
+        box-sizing:border-box; min-block-size:36px; inline-size:calc(100% - 20px);
+        margin:2px 10px; padding:7px 9px; gap:9px; border-radius:var(--hhr-ficha-radius);
+        color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        .MuiListItemText-root { margin-block:0; }
+        :is(.MuiBox-root,.MuiListItemText-root,.MuiTypography-root,span,p) { color:inherit; font:inherit; }
+      }
+    }
+    :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-paperAnchorLeft,
+      .MuiDrawer-anchorLeft .MuiDrawer-paper,.MuiPopper-root > .MuiPaper-root > [role="menu"],
+      .MuiDrawer-root .MuiCollapse-root,.MuiMenu-root .MuiCollapse-root)[style*="transition"]:not(
       #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
     ) {
       @media (prefers-reduced-motion:no-preference) {
@@ -190,6 +204,12 @@
       :is(dialog, [role="dialog"], button, [role="button"], header.MuiAppBar-root) *
     ) {
     opacity:0;
+  }
+  /* Between two native account slots, keep the floating bar in the header band, off the first row. */
+  @media (min-width:561px) {
+    html[data-hhr-dashboard-view] body > #hhr-clinical-operations-bar:not([data-hhr-ops-slot]) {
+      top:12px;
+    }
   }
   /* Keep floating controls calm until the settled view dissolves in, and glide chrome contents in smoothly (DEC-094). */
   html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="body"])

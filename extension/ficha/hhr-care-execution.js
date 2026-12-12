@@ -9,7 +9,6 @@
  */
 (() => {
   'use strict';
-  const ROUTE = /^\/dashboard\/care-plan-execute\/?$/;
 
   function create({documentRef = document} = {}) {
     let main = null;
@@ -35,7 +34,7 @@
     /** `page` is the page's main; `pathname` its route; `compact` whether the compact theme is on. */
     function refresh(page, {pathname = '', compact = false} = {}) {
       forget();
-      if (!compact || !page || !ROUTE.test(pathname)) { clear(); return; }
+      if (!compact || !page || globalThis.HhrEloisaMap?.dashboardView(pathname) !== 'care-execution') { clear(); return; }
       if (main && main !== page) clear();
       main = page;
       if (!page.hasAttribute('data-hhr-ficha-view')) {

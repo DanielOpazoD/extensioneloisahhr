@@ -626,6 +626,7 @@
 
     const stopTheme = globalThis.HhrFichaThemes.observe(theme => {
       fichaTheme = theme;
+      globalThis.HhrFichaLoadingStage?.live?.syncDashboard?.(theme);
       if (theme === 'off') { worklistPresentation?.dispose(); worklistPresentation = null; }
       else if (globalThis.HhrNativeWorklistPresentation) worklistPresentation ||= createWorklistPresentation();
       else if (globalThis.HhrEloisaMap.isWorklist(window.location.pathname)) void ensureWorklistBundle();
@@ -640,7 +641,6 @@
       }
       scheduleEnsureButton();
     });
-
     let barPosFrame = 0;
     const hasAccountTrigger = () => Boolean(document.querySelector('header.MuiAppBar-root button[aria-controls="menu-appbar"]') ||
       [...document.querySelectorAll('header.MuiAppBar-root button[aria-haspopup], header.MuiAppBar-root button[aria-controls]')].some(
