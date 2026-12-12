@@ -187,8 +187,9 @@
         observer.observe(link);
         return () => { active = false; observer.disconnect(); };
       }, [episode, publication, publisher, read]);
-      const detail = resolved?.episode === episode && resolved.publication === publication &&
-        resolved.publisher === publisher ? resolved.detail : undefined;
+      const ready = resolved?.episode === episode && resolved.publication === publication && resolved.publisher === publisher;
+      const detail = ready ? resolved.detail : undefined;
+      const pending = !ready && read && typeof IntersectionObserver === 'function';
       const open = event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
         const preview = previewRef.current;
@@ -217,7 +218,7 @@
         };
       }, [expanded]);
       return jsx(React.Fragment, { children: [
-        renderNovelty(jsx, { ...marker, kind: detail?.kind, linkRef, onClick: open, expanded }),
+        renderNovelty(jsx, { ...marker, kind: detail?.kind, section: detail?.section, pending, linkRef, onClick: open, expanded }),
         jsx('div', {
           ref: previewRef, popover: 'auto', className: 'hhr-novelty-preview', role: 'dialog', 'aria-label': 'Novedad médica',
           onToggle: event => setExpanded(event.currentTarget.matches(':popover-open')),
@@ -228,7 +229,7 @@
             }
           },
           children: [
-            jsx('strong', { children: detail?.kind === 'evolution' ? 'Evolución' : detail?.kind === 'indication' ? 'Indicación' : 'Novedad médica' }, 'type'),
+            jsx('strong', { children: detail?.section || 'Novedad médica' }, 'type'),
             jsx('span', { className: 'hhr-novelty-meta',
               // clinical-clock-allow raw-offset-clock: detail.minute is already converted to Pacific/Easter wall time (YYYY-MM-DDTHH:MM) by hhr-nursing-novelty.js.
               children: [detail?.minute.slice(11), detail?.author].filter(Boolean).join(' · ') || marker.title }, 'meta'),

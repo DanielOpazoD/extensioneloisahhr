@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.465
+
+- **Gestión de cuidados y Lista de trabajo médico.** El nombre del médico tratante usa el tamaño de «Actividad», también cuando Rayen abrevia el nombre en el selector.
+- **Novedad médica.** Al pasar el cursor o enfocar el icono se muestran las secciones identificadas en la publicación y el tiempo transcurrido. Si el Historial no permite atribuirla con certeza, se indica «Sección sin confirmar». El clic conserva la vista breve y el acceso al Historial.
+- **CUDYR.** El panel del último registro y los datos del paciente ocupan el ancho de su columna. En pantallas estrechas pasan debajo de las preguntas. Se mantienen las respuestas, los totales y el guardado de Rayen.
+
 ## 0.48.464
 
 - **Apertura de la ficha y las listas.** Si Chrome inicia dos veces la misma interfaz al instalar la extensión, se conserva la que ya está activa. Se evita que reaparezca la vista original o se cierre un menú recién abierto. Una actualización real o una interfaz desconectada sigue activando la recuperación.

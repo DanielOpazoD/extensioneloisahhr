@@ -139,6 +139,10 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   expect([...document.querySelectorAll('a[data-hhr-patient-novelty]')].map(link=>link.dataset.hhrNoveltyKind))
     .toEqual(['indication', 'evolution']);
   const evolution = document.querySelector('a[data-hhr-novelty-kind="evolution"]');
+  expect(evolution.dataset.hhrNoveltyHelp).toBe('Evolución\nÚltimo cambio médico hace 0 h');
+  expect(evolution.getAttribute('aria-label')).toContain('Evolución');
+  expect(document.querySelector('a[data-hhr-novelty-kind="indication"]').dataset.hhrNoveltyHelp)
+    .toBe('Indicaciones de fármacos\nÚltimo cambio médico hace 0 h');
   const preview = evolution.nextElementSibling;
   expect(preview.getAttribute('popover')).toBe('auto');
   expect(preview.textContent).toContain('09:10 · Profesional de prueba');

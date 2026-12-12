@@ -219,6 +219,8 @@ body [data-hhr-drawer-enhanced] [data-hhr-menu-icon][data-hhr-menu-active]::befo
   z-index: var(--hhr-layer-notice, 1300);
   box-sizing: border-box;
   max-width: min(265px, calc(100vw - 16px));
+  white-space: pre-line;
+  &::first-line { font-weight: var(--hhr-ficha-weight-strong, 600); }
   padding: 5px 8px;
   border-radius: var(--hhr-ficha-radius-small, 4px);
   background: var(--hhr-ficha-tip, #17322d);

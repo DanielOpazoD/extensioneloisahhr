@@ -27,6 +27,21 @@ it('requires the same professional for matching wall times and never guesses a t
   expect(classify([event], stamp, author)).toBeUndefined();
 });
 
+it('identifies the sections of one publication, without forcing a mixed event into one icon', async () => {
+  const diagnosis = { HCPR_ROLE:'Médico', HCP_LEGAL:author, DIAGNOSIS:'Texto de prueba' };
+  const read = event => createReader(async () => [event])('42', stamp, author, () => true);
+  const one = { publishDatetime:stamp, diagnosisResume:[diagnosis] };
+  expect(await read(one)).toMatchObject({ kind:'diagnosis', section:'Diagnóstico', excerpt:'' });
+  const mixed = { ...evolution, ...indication, ...one };
+  expect(await read(mixed)).toMatchObject({ kind:undefined, section:'Evolución · Diagnóstico · Indicaciones libres' });
+  expect(await read({ ...mixed, diagnosisResume:[{ ...diagnosis, IS_CROSSED_OUT:true }] }))
+    .toMatchObject({ section:'Evolución · Indicaciones libres' });
+  expect(await read({ ...one, diagnosisResume:[{ ...diagnosis, ARCHIVED:1 }] })).toBeUndefined();
+  expect(await read({ ...mixed, diagnosisResume:[{ ...diagnosis, HCP_LEGAL:'Otra persona' }] })).toBeUndefined();
+  expect(await read({ ...mixed, diagnosisResume:[{ HCP_ROLE:'Enfermera' }] })).toBeUndefined();
+  expect(await read({ ...one, diagnosisResume:[{}] })).toBeUndefined();
+});
+
 it('bounds history reads and ignores a superseded response for the same episode', async () => {
   const first = Promise.withResolvers();
   const second = Promise.withResolvers();
@@ -50,7 +65,7 @@ it('bounds history reads and ignores a superseded response for the same episode'
   expect(await old).toBeUndefined();
   expect(await other).toBeUndefined();
   expect(await newer).toEqual({
-    kind: 'evolution', minute: '2026-11-20T09:12', author, excerpt: 'Texto sintético para la vista breve.',
+    kind: 'evolution', section: 'Evolución', minute: '2026-11-20T09:12', author, excerpt: 'Texto sintético para la vista breve.',
   });
   expect(readHistory.mock.calls).toEqual([['1'], ['2'], ['1']]);
 });
