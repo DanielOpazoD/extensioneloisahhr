@@ -110,7 +110,7 @@ it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección
     expect(content()).not.toContain('Nota tachada.');
     expect(content()).not.toContain('enfermería');
     key('End');
-    expect(active().textContent).toBe('Otros profesionales');
+    expect(active().textContent).toBe('Otros');
     expect(content()).toContain('Kinesioterapia');
     expect(document.activeElement).toBe(active());
     expect(panel().getAttribute('aria-labelledby')).toBe(active().id);

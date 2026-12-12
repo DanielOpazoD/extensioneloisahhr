@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.474
+
+- **Evolución clínica.** La cabecera deja más espacio para leer y «Otros profesionales» se abrevia a «Otros». Los botones de expansión y menú quedan juntos en la esquina y el signo + está centrado en el círculo.
+- **Resumen.** Junto a Reposo y Régimen se muestran los recuentos de secciones sin registros y sin permiso. Al desplegarlos se recuperan los nombres y los filtros de cada sección.
+
 ## 0.48.473
 
 - **Resumen compacto.** «Evolución clínica» gana altura debajo de Diagnóstico y deja de mostrar el punto verde. Desde 1152 px de ancho, Signos vitales ocupa el centro y la entrega de turno y las alertas quedan a la derecha. El examen físico de enfermería sigue a los signos.

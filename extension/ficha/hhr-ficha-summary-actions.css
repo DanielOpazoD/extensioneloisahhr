@@ -81,7 +81,16 @@
       inline-size:34px; block-size:34px; padding:0;
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer;
-      font:400 1.375rem/1 var(--hhr-ficha-sans); transform:translate(-100%, calc(-100% - var(--hhr-note-lift,0px)));
+      /* Draw both arms around the same centre, independent of the font's plus glyph. */
+      > span {
+        display:grid; place-items:center; font-size:0; line-height:0;
+        &::before, &::after {
+          content:''; grid-area:1 / 1; inline-size:14px; block-size:2px; border-radius:var(--hhr-ficha-radius-pill); background:currentColor;
+          @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
+        }
+        &::after { transform:rotate(90deg); }
+      }
+      transform:translate(-100%, calc(-100% - var(--hhr-note-lift,0px)));
       @supports (position-anchor:--hhr-note-corner) {
         position-anchor:--hhr-note-corner; left:calc(anchor(right) - var(--hhr-note-end,6px)); top:calc(anchor(bottom) - 6px);
       }

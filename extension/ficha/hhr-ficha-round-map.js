@@ -302,6 +302,7 @@
       let leading = true;
       function markPeers(parent) {
         for (const child of parent.children) {
+          if (child.classList.contains('hhr-round-overview')) continue;
           const role = marks.get(child);
           if (role === 'bridge') markPeers(child);
           else if (role === 'note' || role === 'handoff') leading = false;
