@@ -272,12 +272,11 @@
       });
     }
 
-    function drawEvolutions() {
+    function buildFilters() {
       const roles = new Map();
       for (const note of notes) roles.set(roleOf(note), (roles.get(roleOf(note)) || 0) + 1);
       if (selected && !roles.has(selected)) selected = '';
       const choices = [['', 'Todas', notes.length], ...[...roles].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([role, count]) => [role, role, count])];
-      const focused = filters.contains(document.activeElement) ? document.activeElement.dataset.role : null;
       filters.replaceChildren(...(notes.length ? choices : []).map(([role, label, count]) => {
         const choice = button(label, 'hhr-evo-reader-filter');
         choice.dataset.role = role;
@@ -285,7 +284,9 @@
         choice.append(el('span', '', String(count)));
         return choice;
       }));
-      if (focused !== null) [...filters.children].find(choice => choice.dataset.role === focused)?.focus({ preventScroll: true });
+    }
+
+    function drawEvolutions() {
       const shown = notes.filter(note => !selected || roleOf(note) === selected);
       notesDay = hospitalDay();
       feed.replaceChildren(...datedRows(shown, note => {
@@ -325,7 +326,10 @@
         feed.hidden = true;
         if (scores.length) drawScorePage();
         else clearScores();
-      } else drawEvolutions();
+      } else {
+        buildFilters();
+        drawEvolutions();
+      }
       dialog.toggleAttribute('data-hhr-evo-reader-empty', feed.hidden && scoreFeed.hidden);
     }
     async function load(window) {
@@ -395,9 +399,11 @@
       retry.addEventListener('click', () => load(pendingDays));
       filters.addEventListener('click', event => {
         const choice = event.target.closest?.('.hhr-evo-reader-filter');
-        if (!choice) return;
+        if (!choice || choice.dataset.role === selected) return;
+        filters.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
         selected = choice.dataset.role;
-        draw();
+        choice.setAttribute('aria-pressed', 'true');
+        drawEvolutions();
         feed.scrollTop = 0;
       });
       dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });

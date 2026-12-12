@@ -354,3 +354,26 @@ it('al firmar no reutiliza una lectura en vuelo ni duplica la nueva al pintar', 
     presentation.dispose(false);
   }
 });
+
+it('conserva el foco y la posición al repetir un filtro del lector de evoluciones', async () => {
+  const modal = globalThis.HhrFichaEvolutionReader.create({ readNotes: async () => ({ ok:true, encId:'7', days:14, notes }) });
+  try {
+    modal.open('7');
+    const feed = document.querySelector('.hhr-evo-reader-feed');
+    const option = () => document.querySelector('.hhr-evo-reader-filter[data-role="Médico"]');
+    await vi.waitFor(() => expect(option()).not.toBeNull());
+    const active = option();
+    active.focus();
+    active.querySelector('span').click();
+    expect(document.activeElement).toBe(active);
+    expect(active.getAttribute('aria-pressed')).toBe('true');
+    expect(feed.textContent).not.toContain(notes[0].note);
+    const article = feed.querySelector('article');
+    feed.scrollTop = 91;
+    active.click();
+    expect(feed.scrollTop).toBe(91);
+    expect(feed.querySelector('article')).toBe(article);
+  } finally {
+    modal.close();
+  }
+});

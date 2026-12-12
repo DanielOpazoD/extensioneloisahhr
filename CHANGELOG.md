@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.480
+
+- El lector conserva la fecha durante el desplazamiento y el foco al filtrar. Pulsar de nuevo la profesión activa mantiene la posición de lectura y los filtros largos dejan espacio para leer en pantallas pequeñas.
+
 ## 0.48.479
 
 - Al confirmar la firma se inicia una lectura compartida nueva para el episodio. Una respuesta anterior ya no puede sustituirla y se evita repetir la consulta al pintar las evoluciones.
