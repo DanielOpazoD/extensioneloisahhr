@@ -300,6 +300,7 @@
       const index = roster.findIndex(patient => String(patient.encounterId) === current);
       if (index < 0) return { prev: null, next: null, known: true };
       return {
+        position: index + 1,
         prev: index > 0 ? roster[index - 1] : null,
         next: index < roster.length - 1 ? roster[index + 1] : null,
         known: true,
@@ -345,7 +346,10 @@
 
     const syncNav = () => {
       if (!nav) return;
-      const { prev, next, known } = neighbors();
+      const { prev, next, known, position } = neighbors();
+      const count = nav.lastElementChild;
+      const label = position ? position + ' de ' + roster.length : '';
+      if (count.textContent !== label) count.textContent = label;
       applyNavLink(prevLink, 'prev', prev, known);
       applyNavLink(nextLink, 'next', next, known);
     };
@@ -373,7 +377,13 @@
         .then(answer => {
           if (reading !== request) return null;
           if (!answer?.ok || !Array.isArray(answer.patients)) throw new Error(answer?.error || 'La lista de hospitalizados no está disponible.');
-          roster = answer.patients.filter(patient => /^\d+$/.test(String(patient.encounterId || '')));
+          const seen = new Set();
+          roster = answer.patients.filter(patient => {
+            const id = String(patient?.encounterId || '');
+            if (!/^[1-9]\d{0,15}$/.test(id) || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
           readAt = Date.now();
           syncNav();
           return roster;
@@ -443,7 +453,7 @@
         nav = el('span', { 'data-hhr-round-nav': '', role: 'group', 'aria-label': 'Recorrer pacientes de la ronda' });
         prevLink = createNavLink('prev', CHEVRON_LEFT);
         nextLink = createNavLink('next', CHEVRON_RIGHT);
-        nav.append(prevLink, nextLink);
+        nav.append(prevLink, nextLink, el('span', { class: 'hhr-round-position', title: 'Posición en el censo de la ronda' }));
       }
       nameRow = name.parentElement;
       nameRow.setAttribute('data-hhr-round-nav-host', '');
@@ -454,6 +464,7 @@
     };
 
     function render(list, status, search) {
+      let currentItem;
       const rows = (roster || []).map(patient => {
         const href = hrefFor(patient.encounterId);
         const link = el('a', { href: href || '#', 'data-hhr-switch-patient': '' });
@@ -482,6 +493,7 @@
           el('span', { class: 'hhr-switch-name' }, patient.name || 'Paciente sin nombre'),
         );
         const item = el('li'); item.append(link);
+        if (isCurrent) currentItem = item;
         return { item, key: plain(searchable(patient)) };
       });
       const filter = () => {
@@ -491,7 +503,9 @@
           list.replaceChildren(...items);
           list.scrollTop = 0;
         }
-        const message = items.length ? items.length + (items.length === 1 ? ' paciente' : ' pacientes') : 'Ningún paciente coincide.';
+        const index = items.indexOf(currentItem);
+        const message = index >= 0 ? 'Actual · ' + (index + 1) + ' de ' + items.length :
+          items.length ? items.length + (items.length === 1 ? ' paciente' : ' pacientes') : 'Ningún paciente coincide.';
         if (status.textContent !== message) status.textContent = message;
       };
       search.addEventListener('input', filter);
