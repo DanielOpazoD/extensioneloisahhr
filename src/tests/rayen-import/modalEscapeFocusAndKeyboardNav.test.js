@@ -17,6 +17,7 @@ import '../../../extension/centro/hhr-center-shell-runtime.js';
 import '../../../extension/ficha/hhr-ficha-reminders.js';
 import '../../../extension/ficha/hhr-ficha-patient-switcher.js';
 import '../../../extension/ficha/hhr-ficha-care-picker.js';
+import '../../../extension/listas/hhr-worklist-rows.js';
 import '../../../extension/listas/hhr-native-worklist-presentation.js';
 import '../../../extension/clinico/clinical-checklist-evolution.js';
 import '../../../extension/clinico/clinical-assessment-clock.js';
