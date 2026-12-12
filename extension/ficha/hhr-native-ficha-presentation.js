@@ -658,13 +658,14 @@
       update();
     };
     const revealFocus = event => round.revealTableControl(event.target);
-    window.addEventListener('focusin', revealFocus);
-    window.addEventListener('scroll', schedule, true);
-    window.addEventListener('resize', schedule);
+    const events = new AbortController();
+    const { signal } = events;
+    window.addEventListener('focusin', revealFocus, { signal });
+    window.addEventListener('scroll', schedule, { capture:true, passive:true, signal });
+    window.addEventListener('resize', schedule, { signal });
     return Object.freeze({ refresh, dispose: onTakeover => {
       disposed = true; cancelAnimationFrame(frame); transitions?.dispose();
-      window.removeEventListener('focusin', revealFocus);
-      window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule);
+      events.abort();
       setNoteDisclosure(null, null);
       const release = () => {
         reset();

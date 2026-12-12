@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.500
+
+- Agrupa los eventos de cada vista por instancia para retirarlos juntos al salir y cancela el refresco diferido de la barra al desmontarla.
+
 ## 0.48.499
 
 - Retira los eventos de navegación, ayudas y observadores de la instancia anterior al actualizar, conservando las marcas de la tabla durante el relevo.
