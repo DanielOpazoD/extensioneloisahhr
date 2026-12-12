@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.479
+
+- Al confirmar la firma se inicia una lectura compartida nueva para el episodio. Una respuesta anterior ya no puede sustituirla y se evita repetir la consulta al pintar las evoluciones.
+
 ## 0.48.478
 
 - El buscador prepara cada enlace una sola vez por apertura y filtra sobre el listado cargado. Escribir durante un error conserva Reintentar y el selector se ajusta al espacio disponible.

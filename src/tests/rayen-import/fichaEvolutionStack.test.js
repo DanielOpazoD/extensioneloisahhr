@@ -322,3 +322,35 @@ it('invalida la caché tibia al confirmar firma y recarga la pila de Evolución 
     presentation.dispose(false);
   }
 });
+
+it('al firmar no reutiliza una lectura en vuelo ni duplica la nueva al pintar', async () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Nota inicial</p></div></div></div></main>';
+  const pending = [];
+  const readNotes = vi.fn(() => new Promise(resolve => pending.push(resolve)));
+  const presentation = globalThis.HhrFichaInstruments.createPresentation(readNotes);
+  const signed = episode => window.dispatchEvent(new MessageEvent('message', {
+    source: window, origin: location.origin,
+    data: { type: globalThis.HhrEloisaMap.SIGNATURE_RESULT, operation: 'sign', episode, accepted: true },
+  }));
+  try {
+    presentation.refresh('7', 'compact', document.querySelector('main'));
+    await Promise.resolve();
+    signed('8');
+    await Promise.resolve();
+    expect(readNotes).toHaveBeenCalledTimes(1);
+    signed('7');
+    await Promise.resolve();
+    expect(readNotes).toHaveBeenCalledTimes(2);
+    pending[1]({ ok: true, encId: '7', notes: [notes[0]] });
+    const text = () => document.querySelector('[data-hhr-evo-stack]')?.textContent;
+    await vi.waitFor(() => expect(text()).toContain(notes[0].note));
+    pending[0]({ ok: true, encId: '7', notes: [notes[1]] });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(text()).toContain(notes[0].note);
+    expect(readNotes).toHaveBeenCalledTimes(2);
+  } finally {
+    presentation.dispose(false);
+  }
+});

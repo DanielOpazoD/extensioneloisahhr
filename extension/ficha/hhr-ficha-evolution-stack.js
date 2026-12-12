@@ -207,7 +207,6 @@
 
     function reload(encounter = episode) {
       if (!encounter || String(encounter) !== String(episode)) return;
-      key = '';
       void read(encounter);
     }
 
