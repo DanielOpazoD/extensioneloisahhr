@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.515
+
+- Descarta el clic pendiente si se vuelve a elegir la pestaña actual antes de la captura. Reconoce también una barra que Rayen haya reconstruido durante la transición.
+
 ## 0.48.514
 
 - Vuelve a comprobar la novedad cuando Historial se hace visible sin cambiar el DOM. Detiene la espera al cambiar de episodio o desmontar la ficha.

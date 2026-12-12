@@ -221,3 +221,23 @@ it('espera al panel ocupado aunque conserve texto y cede a los errores o menús 
     expect(covered()).toBe(false);
   }
 });
+
+it('descarta una captura pendiente al volver a pulsar la pestaña seleccionada', async () => {
+  document.body.innerHTML = page;
+  let update;
+  const skipTransition = vi.fn();
+  document.startViewTransition = callback => { update = callback; return { finished:Promise.resolve(), skipTransition }; };
+  try {
+    const transitions = create();
+    transitions.refresh(true, '1');
+    const [summary, plan] = document.querySelectorAll('[role="tab"]');
+    const openPlan = vi.fn();
+    plan.addEventListener('click', openPlan);
+    trusted(plan);
+    trusted(summary);
+    await update();
+    expect(skipTransition).toHaveBeenCalledOnce();
+    expect(openPlan).not.toHaveBeenCalled();
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-switching')).toBe(false);
+  } finally { delete document.startViewTransition; }
+});

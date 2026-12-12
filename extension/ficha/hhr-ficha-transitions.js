@@ -78,12 +78,12 @@
           const check = () => { if (selected()) { stop(); settle(); } };
           if (doc === globalThis.document && globalThis.HhrDomObserverHub) {
             stop = globalThis.HhrDomObserverHub.watchTree(check, {
-              childList: false,
+              childList: true,
               attributes: ['aria-selected'],
             });
           } else {
             const observer = new MutationObserver(check);
-            observer.observe(doc.body, { attributes: true, attributeFilter: ['aria-selected'], subtree: true });
+            observer.observe(doc.body, { childList: true, attributes: true, attributeFilter: ['aria-selected'], subtree: true });
             stop = () => observer.disconnect();
           }
           waiting.stop = stop;
@@ -94,7 +94,11 @@
     function onClick(event) {
       if (!active || replaying || !trusted(event) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const tab = event.target.closest?.(TAB);
-      if (!tab || tab.getAttribute('aria-selected') === 'true' || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      if (!tab || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      if (tab.getAttribute('aria-selected') === 'true') {
+        if (current && current.id !== tab.id) cancel();
+        return;
+      }
       cancel();
       if (typeof doc.startViewTransition !== 'function' || reduced()) { wait(tab.id, { veil: true }); return; }
       // The click reaches Eloísa inside the transition, once its old view has been taken.
