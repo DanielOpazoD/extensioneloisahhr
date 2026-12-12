@@ -445,7 +445,7 @@ try {
   // DEC-163. The profession tabs are local to the note, never another native tab strip around the round.
   const professionBar = page.getByRole('tablist', {name:'Evoluciones por profesión'});
   const stackReads = await page.evaluate(() => window.fichaStackRequests.length);
-  for (const [name, role] of [['Enfermería','nursing'], ['Medicina','medical'], ['Otros profesionales','other'], ['Recientes',null]]) {
+  for (const [name, role] of [['Enfermería','nursing'], ['Medicina','medical'], ['Otros','other'], ['Recientes',null]]) {
     await professionBar.getByRole('tab', {name, exact:true}).click();
     await page.evaluate(() => window.fichaFixture.refresh());
     assert.equal(await professionBar.getByRole('tab', {selected:true}).textContent(), name);

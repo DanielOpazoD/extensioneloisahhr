@@ -94,7 +94,7 @@
   }
 
   const profession = note => MEDICAL.test(note.role) ? 'medical' : NURSING.test(note.role) ? 'nursing' : 'other';
-  const filters = { recent:'Recientes', nursing:'Enfermería', medical:'Medicina', other:'Otros profesionales' };
+  const filters = { recent:'Recientes', nursing:'Enfermería', medical:'Medicina', other:'Otros' };
 
   function professionTabs(panel, selectTab) {
     const bar = document.createElement('div');

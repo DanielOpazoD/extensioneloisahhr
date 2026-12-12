@@ -85,7 +85,7 @@
       > span {
         display:grid; place-items:center; font-size:0; line-height:0;
         &::before, &::after {
-          content:''; grid-area:1 / 1; inline-size:14px; block-size:2px; border-radius:1px; background:currentColor;
+          content:''; grid-area:1 / 1; inline-size:14px; block-size:2px; border-radius:var(--hhr-ficha-radius-pill); background:currentColor;
           @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
         }
         &::after { transform:rotate(90deg); }
