@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.469
+
+- **Resumen.** El menú del lápiz se abre de una sola vez. Las filas resaltan sin espera al pasar el puntero o navegar con el teclado. En pantallas táctiles conservan al menos 44 píxeles y los títulos largos pueden ocupar varias líneas.
+- **Teclado.** Escape cierra el menú incluso cuando Eloísa solo devuelve el foco al lápiz. En la vista compacta el lector de pantalla anuncia «Acciones del resumen».
+- **Rendimiento.** Mientras el menú cubre la ficha se suspenden los cálculos de posición de «Nueva evolución». Al desaparecer el fondo se ajusta de nuevo el acceso.
+
 ## 0.48.468
 
 - **Resumen.** El examen físico de enfermería con registros aparece justo debajo de Signos vitales. Conserva todo el ancho para leer el detalle, la fecha y las acciones.

@@ -90,7 +90,12 @@ const rhythm = page => page.evaluate(() => {
     const style = getComputedStyle(probe.querySelector(selector));
     return `${style.transitionDuration} ${style.transitionTimingFunction}`;
   };
-  const seen = {hand:step('.MuiSpeedDialAction-staticTooltipLabel'), layer:step('[data-hhr-evo-stack]')};
+  // The whole row responds to the pointer. The label keeps MUI's inline delay but never animates.
+  const panel = getComputedStyle(probe.querySelector('.MuiSpeedDial-actions'));
+  const seen = {
+    hand:step('.MuiSpeedDialAction-staticTooltip'), layer:step('[data-hhr-evo-stack]'),
+    menu:panel.animationDuration + ' ' + panel.animationTimingFunction,
+  };
   probe.remove();
   return seen;
 });
@@ -121,7 +126,7 @@ try {
   assert.deepEqual({leave:log[0].leave, arrive:log[0].arrive}, {leave:'0.12s ease-in', arrive:'0.17s ' + curve},
     'La vista vieja se va en el paso rápido y la nueva llega en 170 ms con la curva única (DEC-123, regla 44)');
   await page.screenshot({path:path.join(directory, '1440-plan-tras-transicion.png')});
-  assert.deepEqual(await rhythm(page), {hand:`0.12s, 0.12s ${curve}, ${curve}`, layer:'0.15s ' + curve},
+  assert.deepEqual(await rhythm(page), {hand:'0.12s ' + curve, menu:'0.12s ' + curve, layer:'0.15s ' + curve},
     'Lo que responde a la mano cambia en 120 ms y una capa se atenúa en 150 ms, con la curva única (DEC-123)');
   await page.close();
 
@@ -156,7 +161,7 @@ try {
   seen = await under(page);
   assert.ok(seen.settling && await page.evaluate(() => window.transitionLog.length) === 0, 'Con movimiento reducido no hay transición: ' + JSON.stringify(seen));
   await page.evaluate(() => window.present());
-  assert.deepEqual(await rhythm(page), {hand:'0s ease', layer:'0s ease'}, 'Con movimiento reducido nada se desliza (DEC-123)');
+  assert.deepEqual(await rhythm(page), {hand:'0s ease', menu:'0s ease', layer:'0s ease'}, 'Con movimiento reducido nada se desliza (DEC-123)');
   await page.close();
   console.info('Transiciones', assets.version, 'comprobadas');
 } finally {

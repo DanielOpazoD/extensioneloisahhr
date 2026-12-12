@@ -5,7 +5,7 @@
 
   function create() {
     const marks = globalThis.HhrFichaMarks.owner('summary-actions');
-    let menu = null, trigger = null, backdrop = null;
+    let menu = null, trigger = null, backdrop = null, compact = false;
     let card = null, episode = '', shortcut = null, round = null, tabsBottom = 0;
     const anchored = globalThis.CSS?.supports('position-anchor: --hhr-note-corner');
 
@@ -33,7 +33,7 @@
 
     function placeNewEvolution(top = 0) {
       tabsBottom = top;
-      if (!shortcut) return;
+      if (!shortcut || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
       const rect = card?.isConnected && (!round?.hasAttribute('data-hhr-round-arriving') ||
         getComputedStyle(card).visibility === 'visible') && card.getBoundingClientRect();
       const bottom = rect && unobstructedBottom(rect.left + card.clientLeft + card.clientWidth - 6, rect.bottom - 6);
@@ -69,23 +69,55 @@
     }
 
     function paint() {
+      const root = document.documentElement;
+      const covered = root.hasAttribute('data-hhr-summary-actions-cover');
       marks.begin();
       if (trigger?.isConnected) {
         marks.set(menu.parentElement, 'data-hhr-summary-pencil', '');
+        if (compact && marks.original(trigger, 'aria-label') === 'summary button form') {
+          marks.set(trigger, 'aria-label', 'Acciones del resumen');
+        }
         const expanded = trigger.getAttribute('aria-expanded') === 'true';
         marks.set(menu, 'data-hhr-summary-actions', expanded ? 'open' : 'closed');
         // The bar reserves its place until the native shade finishes fading out.
         if ((expanded && trigger.getClientRects().length) || paintedShade()) {
-          marks.set(document.documentElement, 'data-hhr-summary-actions-cover', '');
+          marks.set(root, 'data-hhr-summary-actions-cover', '');
         }
       }
       if (card) marks.set(card, 'data-hhr-new-evolution', '');
       marks.end();
+      if (covered && !root.hasAttribute('data-hhr-summary-actions-cover')) placeNewEvolution(tabsBottom);
+    }
+
+    // Some controlled SpeedDials only return focus on Escape. Let Eloísa handle the
+    // key first, then close via the same trigger if the same menu is still open.
+    function watchEscape(button, list) {
+      const host = list.parentElement;
+      let frame = 0;
+      const open = () => compact && button.isConnected && button.getAttribute('aria-expanded') === 'true' &&
+        list.previousElementSibling === button && button.getAttribute('aria-controls') === list.id;
+      const onKey = event => {
+        if (event.key !== 'Escape' || event.isComposing || event.repeat || event.defaultPrevented || frame ||
+            event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            (!button.contains(event.target) && !list.contains(event.target)) || !open()) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (!open() || !(document.activeElement === button || list.contains(document.activeElement))) return;
+          button.focus({ preventScroll:true });
+          if (open()) button.click();
+        });
+      };
+      host.addEventListener('keydown', onKey, true);
+      return () => {
+        host.removeEventListener('keydown', onKey, true);
+        if (frame) cancelAnimationFrame(frame);
+      };
     }
 
     let stopControlWatches = [];
     const clearControlWatches = () => { while (stopControlWatches.length) stopControlWatches.pop()(); };
-    function refresh(main) {
+    function refresh(main, isCompact = false) {
+      compact = isCompact;
       const nextMenu = main?.querySelector(select.summaryActionsMenu);
       const nextTrigger = nextMenu?.previousElementSibling;
       const shade = nextMenu?.parentElement.previousElementSibling;
@@ -98,7 +130,10 @@
         menu = valid ? nextMenu : null;
         trigger = valid ? nextTrigger : null;
         backdrop = nextBackdrop;
-        if (trigger) stopControlWatches.push(observeNode(trigger, paint, { attributes: true, attributeFilter: ['aria-expanded'] }));
+        if (trigger) {
+          stopControlWatches.push(observeNode(trigger, paint, { attributes: true, attributeFilter: ['aria-expanded'] }),
+            watchEscape(trigger, menu));
+        }
         if (backdrop) {
           stopControlWatches.push(observeNode(backdrop, paint, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] }));
           backdrop.addEventListener('transitionend', paint);
