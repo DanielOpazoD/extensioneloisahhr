@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.471
+
+- **Lista médica y Gestión de cuidados.** El nombre y el RUT o pasaporte quedan alineados desde que aparece la fila, incluso si los demás estilos de la lista todavía se están cargando. Las filas con pasaporte mantienen la misma altura que las filas con RUT.
+
 ## 0.48.470
 
 - **Lista de trabajo médico.** Se retira la columna «Origen» del encabezado, de las filas y de la vista de carga. El espacio queda disponible para el diagnóstico.
