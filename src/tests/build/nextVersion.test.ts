@@ -1,5 +1,6 @@
 // @vitest-environment node
 import fs from "node:fs";
+import { runInNewContext } from "node:vm";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -65,8 +66,8 @@ it("prepares one version from the actual base, updates the lock and readers, and
     expect(json("package-lock.json").packages[""].version).toBe("0.48.89");
     for (const name of ["fichamedico/inject-fichamedico.js", "gestion-camas/inject-gestioncamas.js"])
       expect(
-        fs.readFileSync(path.join(root, "extension", name), "utf8"),
-      ).toContain("INJECT_VERSION = '0.48.89'");
+        runInNewContext(fs.readFileSync(path.join(root, "extension", name), "utf8") + "\nINJECT_VERSION"),
+      ).toBe("0.48.89");
     expect(
       fs
         .readFileSync(path.join(root, "CHANGELOG.md"), "utf8")

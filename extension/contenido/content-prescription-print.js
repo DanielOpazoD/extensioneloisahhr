@@ -19,11 +19,6 @@
   const connectionBadgeOwner = globalThis.HhrConnectionBadgeRuntime;
   const centerPrimitivesOwner = globalThis.HhrCenterPrimitives;
   const operationsBarOwner = globalThis.HhrOperationsBarRuntime;
-  // Imaging interaction contracts (owned by hhr-imaging-center.js):
-  // class="hhr-imaging-canvas" role="group" tabindex="0"
-  // event.key === 'Enter' || event.key === ' '
-  // editor.addEventListener('keydown' -> event.stopPropagation(); restoreCanvasFocus = true;
-  // canvas.focus({ preventScroll: true }); overlaysHost.appendChild(editor)
   const runtimeMessages = globalThis.HhrRayenMessageContract &&
     globalThis.HhrRayenMessageContract.types;
   if (
