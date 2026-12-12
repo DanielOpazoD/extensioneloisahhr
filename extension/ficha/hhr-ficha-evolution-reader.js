@@ -21,6 +21,19 @@
     .replace(/&(?:nbsp|#160|amp|lt|gt|quot|#39|#x27|apos);/gi, entity => ENTITIES[entity.toLowerCase()] ?? entity)
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const comparable = text => readable(text).normalize('NFC').replace(/\s+/g, ' ').trim();
+  // Match whole heading lines only. Keep all text, punctuation and whitespace selectable.
+  function noteBody(text) {
+    const body = el('p');
+    const headings = /^[ \t]*(?:diagn[oó]sticos?|evoluci[oó]n(?: cl[ií]nica)?|examen f[ií]sico|plan)[ \t]*:?[ \t]*$/gim;
+    let start = 0;
+    for (const match of text.matchAll(headings)) {
+      body.append(text.slice(start, match.index), el('b', 'hhr-evo-heading', match[0]));
+      start = match.index + match[0].length;
+    }
+    body.append(text.slice(start));
+    return body;
+  }
+
   function previewOf(node) {
     const rendered = comparable(node.innerHTML), plain = comparable(node.textContent);
     const ellipsis = /(?:\.{3}|…)$/;
@@ -299,7 +312,7 @@
         for (const [on, label] of flagsOf(note)) {
           if (on) head.append(el('mark', '', label));
         }
-        item.append(head, el('p', '', note.text));
+        item.append(head, noteBody(note.text));
         return item;
       }, notesDay));
       feed.hidden = !shown.length;
@@ -430,6 +443,6 @@
     };
   }
   globalThis.HhrFichaEvolutionReader = Object.freeze({
-    create, readable, comparable, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
+    create, readable, noteBody, comparable, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
   });
 })();
