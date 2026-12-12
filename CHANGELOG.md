@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.503
+
+- El arranque, las transiciones, la barra y la presentación de la ficha consultan los mismos identificadores de pestañas de Rayen y conservan el reconocimiento por texto.
+
 ## 0.48.502
 
 - Comprueba cada fotograma de una transición simulada con presentación tardía del plan, también en movimiento reducido. Detecta si aparece el estilo nativo o se desplazan las pestañas.

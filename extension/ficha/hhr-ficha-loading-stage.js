@@ -25,7 +25,7 @@
   const STYLE_CAP_MS = 900;
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
   const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"], button[data-hhr-ops-replaced-account]';
-  const REAL_TAB = '[role="tab"][id^="encounter-event-tab-"]';
+  const REAL_TAB = globalThis.HhrEloisaMap.select.chartTab;
   const KNOWN_TAB_LABELS = new Set([
     'resumen', 'antecedentes', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
   ]);
@@ -37,11 +37,11 @@
   const findRealTab = doc => doc.querySelector(REAL_TAB) ||
     [...doc.querySelectorAll('header.MuiAppBar-root [role="tab"], main [role="tablist"] [role="tab"]')].find(isKnownChartTab) ||
     null;
-  const findSummaryTab = doc => doc.getElementById('encounter-event-tab-summary') ||
+  const findSummaryTab = doc => doc.getElementById(globalThis.HhrEloisaMap.tabIds.summary) ||
     [...doc.querySelectorAll('[role="tab"]')].find(tab => normalizeTabLabel(tab.textContent) === 'resumen') ||
     null;
   const isSummaryTabNode = (tab, targetTabId) =>
-    targetTabId === 'encounter-event-tab-summary' || normalizeTabLabel(tab?.textContent) === 'resumen';
+    targetTabId === globalThis.HhrEloisaMap.tabIds.summary || normalizeTabLabel(tab?.textContent) === 'resumen';
   const hasNativeAccountBtn = el => Boolean(
     el?.querySelector(ACCOUNT_TRIGGER) ||
     [...(el?.querySelectorAll('button') || [])].some(btn =>

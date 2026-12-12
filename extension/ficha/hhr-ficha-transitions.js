@@ -9,7 +9,7 @@
 // Eloísa's tabs keep their words, their focus and what they do: the replayed click is the same click.
 (() => {
   'use strict';
-  const TAB = '[role="tab"][id^="encounter-event-tab-"]';
+  const TAB = globalThis.HhrEloisaMap.select.chartTab;
   // The longest the old view waits for the new one; past it, the new one shows as it is.
   const cap = 450;
   // Once aria-selected flips inside a view transition, wait briefly for presented(tabId) so Compacto

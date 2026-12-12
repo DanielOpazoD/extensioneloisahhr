@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const COPIES = [
+  ['el selector de pestañas de ficha', /'\[role="tab"\]\[id\^="encounter-event-tab-"/],
   ['la ruta de una ficha', /encounter-list\(\?:-nurse\)\?/],
   ['la barra verde', /#menu-app-bar-element \.MuiToolbar-root/],
 ];

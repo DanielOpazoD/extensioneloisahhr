@@ -1,6 +1,7 @@
 /** Native navigation and read-only evolution layout. Uses Eloísa's existing sections. */
 (() => {
   'use strict';
+  const { tabIds } = globalThis.HhrEloisaMap;
   const normalize = globalThis.HhrSharedUtils.foldLower;
   // Which caption of the section bar jumps to which section: ficha/hhr-eloisa-sections.js.
   const SECTIONS = globalThis.HhrEloisaSections;
@@ -340,9 +341,9 @@
     // Antecedentes, Alta and Ejecución de cuidados read in the language of the summary. Their stylesheet
     // (hhr-ficha-views.css) presents them by the name of the view on main; their nodes stay Eloísa's.
     const views = {
-      'encounter-event-tab-antecedents':'antecedents',
-      'encounter-event-tab-discharge':'discharge',
-      'encounter-event-tab-care-plan-execute':'care-execution',
+      [tabIds.antecedents]:'antecedents',
+      [tabIds.discharge]:'discharge',
+      [tabIds.execution]:'care-execution',
     };
     let viewMain = null;
     let inlineDisclosureHost = null;
@@ -538,7 +539,7 @@
       }
       const root = document.documentElement;
       if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
-      const isFichaTab = element => element.id?.startsWith('encounter-event-tab-') ||
+      const isFichaTab = element => element.id?.startsWith(globalThis.HhrEloisaMap.tabPrefix) ||
         (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
       const tab = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
         .find(element => isFichaTab(element) && element.getClientRects().length);
@@ -560,7 +561,7 @@
         if (primary.parentElement?.matches('.MuiAppBar-root') && primary.parentElement.childElementCount === 1) {
           mark(primary.parentElement, 'data-hhr-ficha-appbar', 'primary-only');
         }
-        if (tab.id?.startsWith('encounter-event-tab-')) {
+        if (tab.id?.startsWith(globalThis.HhrEloisaMap.tabPrefix)) {
           const framedMain = primary.closest('main');
           if (framedMain) {
             mark(framedMain, 'data-hhr-ficha-framed');
@@ -571,7 +572,7 @@
       }
       enhanceEvolution();
       setView(theme === 'compact' ? page : null, views[tab.id]);
-      const isSummary = tab.id === 'encounter-event-tab-summary' || normalize(tab.textContent) === 'resumen';
+      const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? page : null;
       surfaces.refresh(main, theme === 'compact');
       sectionReport.note(main);
@@ -595,7 +596,7 @@
         disclosureBlock.querySelector(':scope > [data-hhr-note-text]') ? disclosureBlock.parentElement : null;
       setInlineDisclosureHost(disclosureHost);
       round.refresh(compact);
-      const planMain = theme === 'compact' && tab.id === 'encounter-event-tab-care-plan' ? page : null;
+      const planMain = theme === 'compact' && tab.id === tabIds.plan ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
       carePlan?.refresh(planMain);
       const settled = view => view && !view.querySelector('.MuiSkeleton-root,[role="progressbar"]');
@@ -606,9 +607,9 @@
       } else recognition(null, false, encounterId);
       // The module of this tab is marked in this pass: the veil of a change of tab may go.
       const tabReady =
-        (tab.id !== 'encounter-event-tab-care-plan' || Boolean(carePlan)) &&
-        (tab.id !== 'encounter-event-tab-discharge' || Boolean(globalThis.HhrFichaDischarge)) &&
-        (tab.id !== 'encounter-event-tab-history' || Boolean(globalThis.HhrHistoryDateNavigation));
+        (tab.id !== tabIds.plan || Boolean(carePlan)) &&
+        (tab.id !== tabIds.discharge || Boolean(globalThis.HhrFichaDischarge)) &&
+        (tab.id !== tabIds.history || Boolean(globalThis.HhrHistoryDateNavigation));
       if (tabReady) transitions?.presented(tab.id);
       const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
         // The line this view already holds counts while the round keeps it out of sight, and so does the

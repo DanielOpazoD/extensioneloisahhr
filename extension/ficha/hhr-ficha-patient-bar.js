@@ -343,7 +343,7 @@
 
   function navigateToSection(ids, options) {
     if (scrollToSection(ids, options)) return;
-    const summaryTab = document.getElementById('encounter-event-tab-summary') ||
+    const summaryTab = document.getElementById(globalThis.HhrEloisaMap.tabIds.summary) ||
       [...document.querySelectorAll('[role="tab"]')].find(tab => /^resumen$/i.test(cleanText(tab.textContent)));
     if (!summaryTab) return;
     const expectedKey = allergyCache?.key || '';
