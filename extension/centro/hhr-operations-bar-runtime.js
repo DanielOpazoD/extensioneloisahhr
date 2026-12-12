@@ -512,7 +512,7 @@
       }).catch(() => {});
     };
 
-    const ensureOperationsBar = encId => {
+    const ensureOperationsBar = (encId, previousBar = null) => {
       let bar = uiLifecycle.takeBar(operationsBarId);
       if (!bar && currentBar && !currentBar.isConnected) {
         currentBar.__hhrUi?.dispose?.();
@@ -723,6 +723,12 @@
             if (trigger) syncNativeAccountUi(bar, trigger);
           },
         });
+        // On reinjection keep the last resolved layout until storage answers, without writing it back.
+        if (previousBar && bar.hasAttribute('data-hhr-ops-awaiting-preference') &&
+            !previousBar.hasAttribute('data-hhr-ops-awaiting-preference')) {
+          controller.setCollapsed(previousBar.classList.contains('is-collapsed'), false);
+          bar.removeAttribute('data-hhr-ops-awaiting-preference');
+        }
         bar.__hhrUi = {
           ...controller,
           dispose: () => { stopVisualTheme?.(); disposeTooltips?.(); controller.dispose(); },
