@@ -564,7 +564,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
         min-inline-size:0; min-block-size:var(--hhr-ficha-control-large); padding:0 12px !important;
         border:1px solid transparent !important; border-radius:var(--hhr-ficha-button-radius);
         background:transparent !important; box-shadow:none; color:var(--hhr-confirm-ink, var(--hhr-ficha-ink-soft)) !important;
-        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+        font:var(--hhr-ficha-font-caption);
         text-transform:none;
         &[data-hhr-dialog-words] {
           font-size:0 !important;
@@ -686,7 +686,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       .MuiCardHeader-root { padding:6px var(--hhr-ficha-inset) 0 !important; }
       .MuiCardHeader-title {
         color:var(--hhr-ficha-ink);
-        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        font:var(--hhr-ficha-font-action);
       }
       .MuiCardContent-root { padding:2px var(--hhr-ficha-inset) 6px !important; }
       .MuiCardContent-root :is(p,span,strong,b,.MuiTypography-root):not(.MuiChip-label) {

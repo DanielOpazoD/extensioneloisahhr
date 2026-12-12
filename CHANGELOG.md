@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.508
+
+- Reúne 62 declaraciones de títulos, opciones, acciones y etiquetas en cuatro estilos comunes para que menús, diálogos y vistas diferidas conserven las mismas medidas al actualizar.
+
 ## 0.48.507
 
 - Unifica el manejo de Escape y el retorno del foco en Exámenes, Cuenta y el diálogo de salida. Las flechas abren cada menú por su primer o último elemento disponible.

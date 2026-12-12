@@ -78,7 +78,7 @@
       }
       &:hover::before { text-decoration-style:solid; text-decoration-color:currentColor; }
       &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-      &[data-hhr-copied]::after { content:' · Copiado' / ''; font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
+      &[data-hhr-copied]::after { content:' · Copiado' / ''; font:var(--hhr-ficha-font-caption); }
     }
     /* The identifier is its value alone (owner, 30-11-2026): its label, «Número de Identificación» or «RUN», is not
        drawn, nor Eloísa's colon; both stay in the page for a screen reader. */

@@ -55,7 +55,7 @@
       inline-size:auto; min-inline-size:0; position:relative; inset:auto; z-index:var(--hhr-layer-content); margin:0;
       padding:6px 10px 6px 24px; transform:none; border-radius:var(--hhr-ficha-button-radius);
       background:transparent; box-shadow:none; color:inherit; opacity:1; pointer-events:none;
-      font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
+      font:var(--hhr-ficha-font-option); white-space:normal; overflow-wrap:anywhere;
     }
     > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab {
       position:absolute; inset:0; inline-size:100%; block-size:100%; min-block-size:0; min-inline-size:0;

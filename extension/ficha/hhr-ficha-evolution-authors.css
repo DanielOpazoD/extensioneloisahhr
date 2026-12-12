@@ -334,7 +334,7 @@
       &[data-state="void"] p { color:var(--hhr-ficha-muted); } }
     > footer { display:flex; align-items:center; gap:10px; flex:none; min-block-size:var(--hhr-ficha-button); padding:8px 24px 10px;
       border-block-start:1px solid var(--hhr-ficha-line-soft);
-      > span { flex:1 1 auto; color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans); }
+      > span { flex:1 1 auto; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-font-option); }
       > span[data-hhr-notice] { flex:0 1 auto; color:var(--hhr-ficha-attention-ink); }
       > [hidden] { display:none; } }
     /* Nothing to list yet: the message takes the place of the notes. */

@@ -14,7 +14,7 @@
     [data-hhr-notice-action] {
       margin-inline-start:2px; padding:2px 4px; min-block-size:var(--hhr-ficha-control-small); border:0; border-radius:var(--hhr-ficha-button-radius);
       background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
-      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+      font:var(--hhr-ficha-font-caption);
       text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
       &:hover { background:var(--hhr-ficha-action-hover); text-decoration-color:currentColor; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }

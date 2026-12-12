@@ -47,7 +47,7 @@
       > .MuiCardHeader-root .MuiFormControlLabel-root { margin-block:0; }
       > .MuiCardHeader-root .MuiSwitch-root { zoom:.75; overflow:clip; }
       > .MuiCardHeader-root .MuiFormControlLabel-label {
-        color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+        color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-font-option);
       }
       .MuiIconButton-root {
         inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:6px;
@@ -105,7 +105,7 @@
         .MuiButton-root {
           margin:0; align-self:center;
           block-size:var(--hhr-balance-control); min-block-size:0; padding:0 8px; box-shadow:none;
-          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); text-transform:none;
+          font:var(--hhr-ficha-font-caption); text-transform:none;
         }
       }
       > .MuiCardContent-root[data-hhr-round-bleed="table"] {
@@ -250,7 +250,7 @@
     min-block-size:var(--hhr-ficha-button); padding:0 10px;
     border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
     background:transparent; color:var(--hhr-ficha-action); box-shadow:none;
-    font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+    font:var(--hhr-ficha-font-caption);
     text-transform:none; white-space:nowrap;
     &::first-letter { text-transform:uppercase; }
     &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover); }
