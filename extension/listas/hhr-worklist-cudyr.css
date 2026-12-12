@@ -1,6 +1,10 @@
 /* Only the native risk/dependency dialog opened from the nursing worklist. */
 @media screen {
   html[data-hhr-worklist-page] {
+    :is([data-hhr-cudyr], [data-hhr-crd="options"]) {
+      --crd-height:var(--hhr-ficha-control);
+      @media (pointer:coarse) { --crd-height:var(--hhr-ficha-form-control); }
+    }
     [data-hhr-crd-cell] {
       text-align:center; font-variant-numeric:tabular-nums;
       :is(button,[role="button"]):not(:disabled,.Mui-disabled) {
@@ -65,14 +69,29 @@
           margin:0; color:inherit; font:inherit; white-space:normal; overflow-wrap:anywhere;
         }
         .MuiFormControl-root { margin-block:0; width:100%; min-width:0; }
+        .MuiTypography-root + .MuiFormControl-root { margin-top:3px; }
+        /* Rayen draws the empty prompt as a floating label, separate from the combobox. */
+        .MuiFormControl-root > .MuiInputLabel-root.MuiInputLabel-outlined {
+          position:absolute; inset:0 28px 0 10px; display:flex; align-items:center; z-index:var(--hhr-layer-content);
+          max-width:none; margin:0; transform:none; transition:none; pointer-events:none;
+          color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+          &[data-shrink="true"]:not([data-hhr-crd="prompt"]) { clip-path:inset(50%); }
+        }
+        .MuiInputLabel-root + .MuiInputBase-root .MuiOutlinedInput-notchedOutline {
+          inset-block-start:0;
+          legend { display:none; }
+        }
+        :is(.MuiInputBase-root,select) {
+          min-height:var(--crd-height); height:auto; font-size:var(--hhr-ficha-text-meta);
+        }
       }
       :is(.MuiInputBase-root,select) {
         margin:0; min-width:0; font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
         min-height:var(--hhr-ficha-form-control);
       }
       [data-hhr-crd="field"] :is(.MuiSelect-select,[role="combobox"]:not(input)) {
-        font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
-        box-sizing:border-box; min-height:var(--hhr-ficha-form-control); padding:6px 30px 6px 10px;
+        font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+        box-sizing:border-box; min-height:var(--crd-height); height:auto; padding:5px 28px 5px 10px;
         display:flex; align-items:center; white-space:normal; overflow-wrap:anywhere;
         :is(p,span,em,.MuiTypography-root) { margin:0; font:inherit; white-space:normal; }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
@@ -110,6 +129,21 @@
         b { padding:1px 6px; background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); border-radius:var(--hhr-ficha-radius-small); }
         small { font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-ink-soft); }
       }
+      .hhr-crd-recovery {
+        display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; margin-top:2px;
+        :is(a,button) {
+          display:inline-flex; align-items:center; min-height:var(--hhr-ficha-control-small); color:var(--hhr-ficha-action);
+          font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+          &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+        }
+        a { text-underline-offset:3px; }
+        a::after { content:"↗" / ""; margin-left:4px; }
+        button {
+          border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+          background:var(--hhr-ficha-surface); padding:2px 7px; cursor:pointer;
+          &:hover { background:var(--hhr-ficha-action-pressed); }
+        }
+      }
       .MuiDialogActions-root {
         position:relative; inset:auto; flex:none; flex-wrap:wrap; padding:9px var(--hhr-ficha-inset);
         background:var(--hhr-ficha-rail); gap:8px 14px; font-variant-numeric:tabular-nums;
@@ -135,11 +169,22 @@
         .MuiDialogActions-root > .MuiFormControl-root { flex:1 1 27%; }
       }
     }
-    [role="listbox"][data-hhr-crd="options"] {
-      padding:4px;
+    [data-hhr-crd="popup"] {
+      box-sizing:border-box; width:var(--crd-width,min-content); max-width:calc(100vw - 16px);
+      translate:var(--crd-shift,none); max-height:clamp(110px, 50dvh - 32px, 360px);
+      overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+    }
+    [role="listbox"][data-hhr-crd="options"]:not(#hhr-prescription-print-modal *) {
+      --hhr-ficha-text-body:var(--hhr-ficha-text-meta);
+      box-sizing:border-box; padding:4px; margin:0;
+      font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       [role="option"] {
-        padding:7px 10px; min-height:var(--hhr-ficha-form-control); white-space:normal; overflow-wrap:anywhere;
-        font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); border-radius:var(--hhr-ficha-radius-small);
+        padding:6px 9px; min-height:var(--crd-height); white-space:normal; overflow-wrap:anywhere;
+        font:inherit; border-radius:var(--hhr-ficha-radius-small);
+        position:relative;
+        + [role="option"]::before {
+          content:""; position:absolute; inset:0 9px auto; border-top:1px solid var(--hhr-ficha-line-soft);
+        }
         :is(span,p,.MuiTypography-root) { font:inherit; white-space:normal; overflow-wrap:anywhere; }
         &:hover { background:var(--hhr-ficha-action-hover); }
         &[aria-selected="true"] { background:var(--hhr-ficha-action-pressed); color:var(--hhr-ficha-action); }
