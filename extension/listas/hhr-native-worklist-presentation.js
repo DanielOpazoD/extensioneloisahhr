@@ -13,12 +13,11 @@
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
   const tableSelector = '.MuiTableContainer-root > table';
   const markedSelector = `table[${marked}],table[${complete}]`;
-  // The Paper around the search of a worklist, marked by this view (data-hhr-worklist-search). As a :has() of
-  // every Paper, the sheet looked through each card of every Eloísa page, the ficha too, for that field. The id
-  // in :is() is never a Paper: it keeps the weight of the :has() it replaced.
+  // Keep the search rule local to its marked Paper without scanning every card.
   const filters = '.MuiPaper-root:is([data-hhr-worklist-search], #search-encounter-list)';
   const drawers = '.MuiDrawer-paperAnchorLeft, .MuiDrawer-anchorLeft .MuiDrawer-paper';
-  const tableScope = '#search-encounter-list,[role="tablist"],[role="tabpanel"],.MuiTableContainer-root,header.MuiAppBar-root';
+  const rowScope = '[role="tabpanel"],.MuiTableContainer-root';
+  const toolbarScope = '#search-encounter-list,[data-hhr-worklist-filterbar],[role="tablist"],header.MuiAppBar-root';
   const nodeAffects = (nodes, selector, ignored) => {
     for (let i = 0; i < nodes.length; i += 1) {
       const node = nodes[i];
@@ -148,7 +147,6 @@
       table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
       table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
-      td[data-hhr-worklist-doctor] .MuiFormControl-root:not(:focus-within) .MuiInputLabel-shrink { opacity:0; }
       td[data-hhr-worklist-doctor] select:not(:hover,:focus) { border-color:transparent; background-color:transparent; }
       .hhr-patient-name-line { display:flex; align-items:center; gap:3px; }
       td[data-hhr-patient-cell] { --hhr-patient-icon-width:16px; --hhr-patient-name-gap:6px; }
@@ -298,9 +296,6 @@
     table[${marked}] > tbody > tr > :is(th,td) .MuiStack-root > :not(style) ~ :not(style) {
       margin-block-start:0 !important;
     }
-    /* The lists read in the language of the ficha (27-11-2026): its inks and its sizes, read in the ficha's
-       tokens. A list had ten inks and seven sizes; it now has the ficha's. Read on the page: headings at
-       14 px in black, cells at 14 px, the assignment at 16 px, the identifier in a 3.9:1 grey. */
     @media screen {
       :root {
         table[${marked}] > thead > tr > th, table[${marked}] > thead > tr > th :is(p,span,.MuiTypography-root) {
@@ -439,8 +434,10 @@
     const cudyr = globalThis.HhrWorklistCudyr?.create(options?.readLastCudyr);
     const drawerTools = globalThis.HhrWorklistDrawer?.create(options);
     const renamedLabels = new Map();
+    const labels = globalThis.HhrFichaMarks?.owner('worklist-labels');
     let layout;
     const clearLayout = () => {
+      labels?.clear();
       if (!layout) return;
       const { parent, rail, filters } = layout;
       parent.removeAttribute('data-hhr-worklist-layout');
@@ -457,20 +454,23 @@
         clearLayout();
         return;
       }
-      if (layout?.filters !== filters || layout.rail !== rail) clearLayout();
+      if (layout?.filters !== filters || layout.rail !== rail || layout.parent !== parent) clearLayout();
       layout = { parent, rail, filters };
       const layoutKind = pathname.replace(/\/$/, '').endsWith('-nurse') ? 'care' : 'medical';
       if (parent.dataset.hhrWorklistLayout !== layoutKind) parent.dataset.hhrWorklistLayout = layoutKind;
       if (rail.dataset.hhrWorklistRail !== '') rail.dataset.hhrWorklistRail = '';
       if (filters.dataset.hhrWorklistFilterbar !== '') filters.dataset.hhrWorklistFilterbar = '';
-      if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', 'Buscar por nombre o RUN');
+      if (!labels) return;
+      labels.begin();
+      if (!labels.original(control, 'placeholder')) labels.set(control, 'placeholder', 'Nombre o RUN');
+      if (!labels.original(control, 'aria-label')) labels.set(control, 'aria-label', 'Buscar por nombre o RUN');
       const station = filters.querySelector('#select-nurse-station-list[role="combobox"]');
       if (station && filters.querySelector('#select-label-hcp')) {
-        const label = 'select-label-hcp select-nurse-station-list';
-        if (station.getAttribute('aria-labelledby') !== label) station.setAttribute('aria-labelledby', label);
+        labels.set(station, 'aria-labelledby', 'select-label-hcp select-nurse-station-list');
       }
-      const printBtn = filters.querySelector('#long-button[aria-label="more"]');
-      if (printBtn) printBtn.setAttribute('aria-label', 'Imprimir');
+      const printBtn = filters.querySelector('#long-button');
+      if (printBtn && labels.original(printBtn, 'aria-label') === 'more') labels.set(printBtn, 'aria-label', 'Imprimir');
+      labels.end();
     };
     const noveltyTooltip = createNoveltyTooltip();
     const style = document.createElement('style');
@@ -479,8 +479,6 @@
     document.getElementById(styleId)?.remove();
     document.head.append(style);
 
-    // The root says that the page is a worklist («layout» once its filters are laid out), which the sheets ask
-    // instead of looking through the page with html:has().
     const markPage = (hasMarkedTable = null) => {
       const root = document.documentElement;
       const markedPresent = hasMarkedTable === null ? Boolean(document.querySelector(`table[${marked}]`)) : hasMarkedTable;
@@ -488,10 +486,9 @@
       if (page === null) root.removeAttribute('data-hhr-worklist-page');
       else if (root.getAttribute('data-hhr-worklist-page') !== page) root.setAttribute('data-hhr-worklist-page', page);
     };
-    // Marks the sheet asks instead of a :has() of every node: the Paper of the search (and the Box that holds it),
-    // the line right before a list, the container of a list and the cell of a patient (discharge or plain).
-    let lineMarks = new Map();
-    const markLines = (on = true, entries = []) => {
+    // Reconcile controls and table rows separately. A badge or a tab can change without touching a single cell.
+    let lineMarks = new Map(), rowMarks = new Map();
+    const reconcile = (previous, apply) => {
       const next = new Map();
       const add = (el, name, value) => {
         let names = next.get(el);
@@ -500,14 +497,22 @@
         if (!list) names.set(name, value !== undefined ? [value] : []);
         else if (value !== undefined && !list.includes(value)) list.push(value);
       };
-      const search = on ? document.getElementById('search-encounter-list') : null;
+      apply(add);
+      for (const [el, names] of previous) for (const name of names.keys()) if (!next.get(el)?.has(name)) el.removeAttribute(name);
+      for (const [el, names] of next) for (const [name, values] of names) {
+        const joined = values.join(' ');
+        if (el.getAttribute(name) !== joined) el.setAttribute(name, joined);
+      }
+      return next;
+    };
+    const markControls = (on, entries, add, search) => {
       if (search) {
         const searchField = search.closest('.MuiFormControl-root');
         if (searchField) add(searchField, 'data-hhr-filter-field', 'search');
         const searchInput = search.closest('.MuiInputBase-root');
         if (searchInput) add(searchInput, 'data-hhr-filter-input', 'search');
       }
-      for (const combo of on ? document.querySelectorAll('[data-hhr-worklist-filterbar] [role="combobox"]') : []) {
+      for (const combo of layout?.filters.querySelectorAll('[role="combobox"]') || []) {
         const field = combo.closest('.MuiFormControl-root');
         if (field) add(field, 'data-hhr-filter-field', 'select');
       }
@@ -527,6 +532,8 @@
         }
       }
       if (on && layout) markPanelDetails(layout, entries, add, lineMarks);
+    };
+    const markRows = (on, entries, add, search) => {
       for (const { table, kind } of entries) {
         const container = table.parentElement;
         add(container, 'data-hhr-worklist-container');
@@ -557,7 +564,7 @@
           if (td) add(td, 'data-hhr-worklist-chart-cell');
         }
         for (const chip of table.querySelectorAll(':scope > tbody > tr > td .MuiChip-root')) {
-          const domMarked = lineMarks.get(chip)?.has('data-hhr-discharge-chip');
+          const domMarked = rowMarks.get(chip)?.has('data-hhr-discharge-chip');
           if ((!chip.hasAttribute('data-hhr-discharge-chip') || domMarked) &&
               /^alta m[eé]dica$/i.test(chip.textContent.trim())) {
             add(chip, 'data-hhr-discharge-chip', '');
@@ -569,8 +576,7 @@
         const kind = name === 'discharge' ? 'discharge' : name === '' ? 'plain' : undefined;
         for (let cell = row.parentElement?.closest('td'); cell; cell = cell.parentElement?.closest('td')) add(cell, 'data-hhr-patient-cell', kind);
       }
-      // A professional reads «Nombre Apellido» in every list, as in the ficha (owner, 29-11-2026), and unassigned
-      // rows render a quiet dash «—» at rest without mutating Eloísa's text or control (DEC-119).
+      // Preserve the original name and assignment control under the compact label (DEC-119).
       const singleLeaf = root => {
         let node = root;
         while (node.children.length === 1 && !node.querySelector('input,button,select,textarea')) {
@@ -612,12 +618,11 @@
           add(cell, 'data-hhr-doctor-unassigned-cell', '');
         }
       }
-      for (const [el, names] of lineMarks) for (const name of names.keys()) if (!next.get(el)?.has(name)) el.removeAttribute(name);
-      for (const [el, names] of next) for (const [name, values] of names) {
-        const joined = values.join(' ');
-        if (el.getAttribute(name) !== joined) el.setAttribute(name, joined);
-      }
-      lineMarks = next;
+    };
+    const markLines = (on = true, entries = [], updateRows = true) => {
+      const search = on ? document.getElementById('search-encounter-list') : null;
+      lineMarks = reconcile(lineMarks, add => markControls(on, entries, add, search));
+      if (updateRows) rowMarks = reconcile(rowMarks, add => markRows(on, entries, add, search));
     };
     const clear = () => {
       for (const table of document.querySelectorAll(markedSelector)) {
@@ -626,11 +631,13 @@
         table.style.removeProperty('--hhr-worklist-sticky-top');
       }
     };
+    let openDrawers = [];
     const refreshDrawer = pathname => {
       drawerTools?.prune();
       const activeKey = activeDrawerKey(pathname);
       for (const node of renamedLabels.keys()) if (!node.isConnected) renamedLabels.delete(node);
-      for (const drawer of document.querySelectorAll(drawers)) {
+      openDrawers = document.querySelectorAll(drawers);
+      for (const drawer of openDrawers) {
         let hasWorklist = false;
         for (const item of drawer.querySelectorAll('a,button,[role="button"]')) {
           const label = item.textContent.trim().replace(/\s+/g, ' ');
@@ -677,7 +684,7 @@
         drawerTools?.decorate(drawer);
       }
     };
-    const refreshTables = pathname => {
+    const refreshTables = (pathname, updateRows) => {
       const heading = headings[pathname.replace(/\/$/, '')];
       if (!heading) {
         if (onWorklist) { clear(); clearLayout(); markPage(false); markLines(false); }
@@ -688,24 +695,20 @@
       onWorklist = true;
       if (!style.isConnected) document.head?.append(style);
       // Phase 1 (reads): classify candidate tables and read banner/scrollport geometry before any DOM writes.
-      const candidates = [...document.querySelectorAll(`${tableSelector},${markedSelector}`)];
-      const entries = [];
-      let matchedCount = 0;
-      for (const table of candidates) {
+      const entries = Array.from(document.querySelectorAll(`${tableSelector},${markedSelector}`), table => {
         const container = table.parentElement;
         const title = container?.parentElement?.previousElementSibling;
         const result = container?.matches('.MuiTableContainer-root') && table.tBodies.length &&
           !table.closest(overlay) && title?.textContent.trim().match(heading);
-        if (result) matchedCount += 1;
-        entries.push({
-          table,
-          result,
+        return {
+          table, result,
           kind: result ? (/^Mis pacientes de interconsulta/i.test(result[0]) ? 'referrals' : 'results') : null,
           isComplete: Boolean(result && Number(result[1]) === table.tBodies[0].rows.length),
           offset: '0px',
-        });
-      }
-      if (matchedCount > 0) {
+        };
+      });
+      const matched = entries.filter(entry => entry.result);
+      if (matched.length) {
         const banner = document.querySelector('header.MuiAppBar-root');
         const bannerStyle = banner && getComputedStyle(banner);
         const position = bannerStyle?.position;
@@ -716,8 +719,7 @@
           const bannerHeight = banner.offsetHeight;
           const bannerScrollport = Number.isFinite(stickyTop) ? localScrollport(banner, overflowCache) : null;
           const fixedBottom = position === 'fixed' ? bannerHeight + (bannerTop || 0) : 0;
-          for (const entry of entries) {
-            if (!entry.result) continue;
+          for (const entry of matched) {
             const scrollport = localScrollport(entry.table, overflowCache);
             const stickyBottom = Number.isFinite(stickyTop) && scrollport === bannerScrollport ? stickyTop + bannerHeight : 0;
             entry.offset = Math.max(0, !scrollport && fixedBottom ? fixedBottom : stickyBottom) + 'px';
@@ -727,11 +729,8 @@
       // Phase 2 (writes): mutate layout/table/line attributes without interleaving geometry reads.
       markLayout(pathname);
       noveltyTooltip.position();
-      const matched = [];
-      for (const entry of entries) {
-        const { table, result, kind, isComplete, offset } = entry;
+      for (const { table, result, kind, isComplete, offset } of entries) {
         if (result) {
-          matched.push(entry);
           if (table.getAttribute(marked) !== kind) table.setAttribute(marked, kind);
           if (table.style.getPropertyValue('--hhr-worklist-sticky-top') !== offset) {
             table.style.setProperty('--hhr-worklist-sticky-top', offset);
@@ -745,11 +744,13 @@
         if (table.hasAttribute(complete) !== isComplete) table.toggleAttribute(complete, isComplete);
       }
       markPage(matched.length > 0);
-      markLines(true, matched);
+      markLines(true, matched, updateRows);
     };
     const drawerNeedsActiveSync = pathname => {
+      if (!openDrawers.length) return false;
       const activeKey = activeDrawerKey(pathname);
-      for (const drawer of document.querySelectorAll(drawers)) {
+      for (const drawer of openDrawers) {
+        if (!drawer.isConnected) return true;
         if (!drawer.hasAttribute('data-hhr-drawer-enhanced')) continue;
         const current = drawer.querySelector('[data-hhr-menu-active]')?.dataset.hhrMenuIcon || '';
         if (current !== activeKey) return true;
@@ -765,8 +766,9 @@
         if (full || affects(records, drawers + ', .MuiDrawer-anchorLeft') || drawerNeedsActiveSync(pathname)) {
           refreshDrawer(pathname);
         }
-        if (full || (onWorklist && affects(records, tableScope, overlay))) {
-          refreshTables(pathname);
+        const updateRows = full || (onWorklist && affects(records, rowScope, overlay));
+        if (updateRows || (onWorklist && affects(records, toolbarScope, overlay))) {
+          refreshTables(pathname, updateRows);
           round?.refresh();
         }
       },
@@ -778,6 +780,7 @@
         cudyr?.dispose();
         noveltyTooltip.dispose();
         round?.dispose();
+        openDrawers = [];
         drawerTools?.dispose();
         for (const [node, original] of renamedLabels) {
           if (node.isConnected && node.data === carePlanLabel) node.data = original;

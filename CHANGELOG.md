@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.467
+
+- **Lista médica y Gestión de cuidados.** El buscador muestra «Nombre o RUN» cuando está vacío. La lupa y las flechas dejan más espacio para escribir y leer. Al elegir médico, la etiqueta ya no invade la fila anterior.
+- **Rendimiento.** Los cambios de la barra y las pestañas conservan el formato de las filas intactas. CUDYR evita revisar las 14 preguntas cuando cambia otra zona de la página. Los cambios de episodio, las opciones y las filas nuevas siguen actualizándose en el momento.
+
 ## 0.48.466
 
 - **Gestión de cuidados · CUDYR.** Los selectores, las etiquetas y las opciones usan la misma letra compacta. El menú se ajusta al ancho de cada campo, muestra las respuestas largas en varias líneas y se abre hacia arriba si necesita espacio para dejar visibles los totales.
