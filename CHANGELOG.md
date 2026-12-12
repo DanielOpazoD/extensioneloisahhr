@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.482
+
+- Los desplegables de CUDYR se adaptan al ancho del campo incluso al cambiar el tamaño de la pantalla con el menú abierto. Las opciones largas se desplazan dentro del espacio disponible entre el título y los totales.
+
 ## 0.48.481
 
 - El menú se cierra si cambia la ficha, la barra o el formulario de destino. Se libera el espacio de la barra anterior y el teclado omite el botón cuando está cubierto.

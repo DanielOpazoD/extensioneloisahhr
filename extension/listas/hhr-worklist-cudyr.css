@@ -171,8 +171,9 @@
     }
     [data-hhr-crd="popup"] {
       box-sizing:border-box; width:var(--crd-width,min-content); max-width:calc(100vw - 16px);
-      translate:var(--crd-shift,none); max-height:clamp(110px, 50dvh - 32px, 360px);
-      overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+      translate:var(--crd-shift,none); max-height:min(var(--crd-space, 360px), clamp(110px, 50dvh - 32px, 360px));
+      overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scroll-padding-block:4px;
+      border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
     }
     [role="listbox"][data-hhr-crd="options"]:not(#hhr-prescription-print-modal *) {
       --hhr-ficha-text-body:var(--hhr-ficha-text-meta);
