@@ -707,13 +707,10 @@
         else void ensureFichaView();
       }
     };
-    const TAB_PRELOAD_EVENTS = ['pointerover', 'pointerdown', 'focusin'];
-    const onTabPreload = event => {
-      if (!active || !uiLifecycle.owns() || !fichaView) return;
-      const bundle = tabBundleFor(event.target?.closest?.('[role="tab"]'));
-      if (bundle) void ensureTabBundle(bundle);
-    };
-    TAB_PRELOAD_EVENTS.forEach(name => document.addEventListener(name, onTabPreload, { capture:true, passive:true, signal }));
+    globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
+      document, signal, load:ensureTabBundle,
+      bundleFor:tab => active && uiLifecycle.owns() && fichaView && tabBundleFor(tab),
+    });
     window.addEventListener('message', onWarmupSignal, { signal });
     window.addEventListener('popstate', scheduleEnsureButton, { signal });
     window.addEventListener('hashchange', scheduleEnsureButton, { signal });

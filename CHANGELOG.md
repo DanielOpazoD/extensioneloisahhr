@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.509
+
+- Evita cargar módulos al cruzar las pestañas de paso. La pulsación, el foco y la navegación directa siguen cargando de inmediato y la precarga pendiente se cancela al salir.
+
 ## 0.48.508
 
 - Reúne 62 declaraciones de títulos, opciones, acciones y etiquetas en cuatro estilos comunes para que menús, diálogos y vistas diferidas conserven las mismas medidas al actualizar.

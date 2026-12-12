@@ -205,3 +205,31 @@ it('comparte la carga de una vista y descarta respuestas tras el relevo sin bloq
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(mount).toHaveBeenCalledTimes(1);
 });
+
+it('precarga al detenerse, pulsar o enfocar una pestaña y cancela al salir o desmontar', () => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const load = vi.fn();
+  globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
+    document, signal:controller.signal, bundleFor:tab => tab.id, load,
+  });
+  document.body.innerHTML = '<button role="tab" id="plan"><span>Plan</span></button>';
+  const tab = document.querySelector('button');
+  const fire = type => tab.firstChild.dispatchEvent(new MouseEvent(type, { bubbles:true }));
+  fire('pointerover');
+  tab.dispatchEvent(new Event('pointerleave'));
+  vi.advanceTimersByTime(100);
+  expect(load).not.toHaveBeenCalled();
+  fire('pointerover');
+  vi.advanceTimersByTime(100);
+  expect(load).toHaveBeenCalledWith('plan');
+  fire('pointerover');
+  fire('pointerdown');
+  fire('focusin');
+  expect(load).toHaveBeenCalledTimes(3);
+  fire('pointerover');
+  controller.abort();
+  fire('focusin');
+  vi.runAllTimers();
+  expect(load).toHaveBeenCalledTimes(3);
+});
