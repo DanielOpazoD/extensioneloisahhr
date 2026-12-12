@@ -503,6 +503,7 @@
     let stale = true;
     let presenting = 0;
     let watched = null;
+    let presentedRoute;
     const lateFrame = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
       if (!active || !stale || !document.body || !uiLifecycle.owns()) return;
       lateFrame.disconnect();
@@ -512,6 +513,7 @@
     const present = () => globalThis.HhrExtensionCost.page.measure(presentView);
     const presentView = () => {
       watchText();
+      presentedRoute = window.location.href;
       stale = false;
       const page = document.querySelector('main');
       if (lateFrame && page !== watched) {
@@ -663,7 +665,8 @@
       if (!active || !uiLifecycle.owns()) return;
       const pathname = window.location.pathname;
       if (isAuthRoute(pathname)) return;
-      const relevant = records.filter(record => !isNoiseRecord(record));
+      const sameRoute = presentedRoute === window.location.href;
+      const relevant = records.filter(record => !isNoiseRecord(record) && !(sameRoute && uiLifecycle.isLayerUpdate(record)));
       if (!relevant.length) return;
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
