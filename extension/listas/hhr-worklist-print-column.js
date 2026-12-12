@@ -266,7 +266,7 @@
       const label = String(node.props.label || '').trim();
       const badge = label === 'Nuevo' ? 'data-hhr-new-patient-chip'
         : /^alta m[eé]dica$/i.test(label) ? 'data-hhr-discharge-chip' : null;
-      if (badge) {
+      if (badge && (!nursing || node.props.size == null || node.props.size === 'small')) {
         const rawStyle = node.props.style;
         const style = rawStyle && typeof rawStyle === 'object'
           ? (({ background, backgroundColor, color, borderColor, borderRadius, height, fontSize, ...rest }) => rest)(rawStyle)
