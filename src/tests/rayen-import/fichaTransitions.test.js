@@ -136,3 +136,30 @@ it('en View Transitions espera a presented(tabId) antes de capturar el cuadro nu
     delete document.startViewTransition;
   }
 });
+
+it('el temporizador de Chrome no captura un esqueleto si el módulo sigue cargando (DEC-118)', async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const content = document.querySelector('.content');
+  tab.onclick = () => {
+    tab.setAttribute('aria-selected', 'true');
+    content.innerHTML = '<span class="MuiSkeleton-root"></span>';
+  };
+  let finished;
+  document.startViewTransition = callback => ({ finished: callback().then(() => { finished = true; }) });
+  try {
+    const transitions = create();
+    transitions.refresh(true);
+    trusted(tab);
+    transitions.presented(tab.id);
+    await vi.advanceTimersByTimeAsync(220);
+    expect(finished).toBeFalsy();
+    content.firstChild.hidden = true;
+    transitions.presented(tab.id);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(finished).toBe(true);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-switching')).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { delete document.startViewTransition; }
+});

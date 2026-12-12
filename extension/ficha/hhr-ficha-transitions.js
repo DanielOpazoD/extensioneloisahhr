@@ -48,6 +48,14 @@
       root.removeAttribute('data-hhr-ficha-revealing');
       root.removeAttribute('data-hhr-ficha-switching');
     };
+    // Check both paths, including the grace timer when React is still mounting the module.
+    const readyToShow = () => {
+      const main = doc.querySelector('main');
+      return main && !main.querySelector(
+        ':is(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root,[data-hhr-round-arriving])' +
+        ':not([hidden],:is([hidden],dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root) *)'
+      );
+    };
     // Waits for the target tab to be the selected one and for Eloísa to have committed it, or the cap.
     const wait = (target, { veil }) => new Promise(resolve => {
       if (veil) root.setAttribute('data-hhr-ficha-settling', '');
@@ -58,7 +66,9 @@
         const selected = () => doc.getElementById(target)?.getAttribute('aria-selected') === 'true';
         const settle = () => {
           if (waiting?.target !== target || waiting.settleTimer) return;
-          waiting.settleTimer = win.setTimeout(() => { if (waiting?.target === target) release(); }, presentGrace);
+          waiting.settleTimer = win.setTimeout(() => {
+            if (waiting?.target === target && selected() && readyToShow()) release();
+          }, presentGrace);
         };
         if (selected()) settle();
         else {
@@ -105,6 +115,8 @@
       };
       try {
         run.transition = doc.startViewTransition(() => replay(false));
+        // skipTransition rejects ready independently of finished.
+        run.transition.ready?.catch(() => {});
       } catch {
         replay(true);
         finish();
@@ -130,13 +142,7 @@
       /** The presentation has marked the module of this tab: the veil or transition may proceed (DEC-118). */
       presented(tabId) {
         if (!waiting || waiting.target !== tabId) return;
-        // aria-selected and the lazy module can both be ready while React still paints a skeleton.
-        const main = doc.querySelector('main');
-        if (!main || main.querySelector(
-          ':is(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root,[data-hhr-round-arriving])' +
-          ':not(:is([hidden],dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root) *)'
-        )) return;
-        release();
+        if (readyToShow()) release();
       },
       dispose() { this.refresh(false); },
     });
