@@ -41,6 +41,12 @@
         &::after { font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
       }
       [data-hhr-reading="status-message"]::after { content:'Sin registros' / ''; }
+      /* Keep Eloísa's verified empty diagnosis accessible in its own card. */
+      &[data-hhr-diagnosis-empty] {
+        background:var(--hhr-ficha-surface); border-radius:var(--hhr-ficha-radius);
+        box-shadow:none; outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
+        [data-hhr-reading="status-message"]::after { content:'Sin registrar' / ''; }
+      }
       [data-hhr-reading="status-denied"]::after { content:'Sin permiso' / ''; }
       /* A filter of the section («Mostrar Suspendidos») closes the line instead of splitting it. */
       &[data-hhr-status-layout~="filter"] {
@@ -708,6 +714,23 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
   }
 }
 
+/* Preserve the same sequence in a single column, including when a section has an extra grid wrapper. */
+@media screen and (width < 1100px) {
+  html[data-hhr-ficha-theme="compact"] main [data-hhr-round="frame"] {
+    > [data-hhr-round="before"] { order:-10; }
+    > [data-hhr-round="diagnosis"] { order:-9; }
+    > [data-hhr-round="note"] { order:-8; }
+    > [data-hhr-round="handoff"] { order:-7; }
+    > [data-hhr-round="alerts"] { order:-6; }
+    [data-hhr-round="vitals"] { order:-5; }
+    &[data-hhr-round-holds~="nurse-exam"] [data-hhr-round="bridge"] { display:contents; }
+    [data-hhr-round="nurse-exam"] {
+      order:-4; flex:0 0 100%; min-width:0; max-width:100%;
+      @media (width < 600px) { padding-inline-end:8px; > section { margin-inline-start:8px; } }
+    }
+  }
+}
+
 /* Tablet/small-notebook single-column summary preserving desktop reading order. */
 @media screen and (min-width:600px) and (max-width:1099.98px) {
   html[data-hhr-ficha-theme="compact"] main [data-hhr-round="frame"] {
@@ -715,12 +738,6 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))):is([data-hhr-round]) {
       flex:0 0 100%; max-inline-size:100%; inline-size:100%; margin-block:0; padding-block:0;
     }
-    > [data-hhr-round="before"] { order:-9; }
-    > [data-hhr-round="diagnosis"] { order:-8; }
-    > [data-hhr-round="note"] { order:-7; }
-    > [data-hhr-round="handoff"] { order:-6; }
-    > [data-hhr-round="alerts"] { order:-5; }
-    > [data-hhr-round="vitals"] { order:-4; }
     > :is([data-hhr-round="care"],[data-hhr-round="care-card"]) { order:-3; }
     > :is([data-hhr-round="peer"],[data-hhr-round="empty-request"])[data-hhr-round-empty] {
       order:-2;

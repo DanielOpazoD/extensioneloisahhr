@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.468
+
+- **Resumen.** El examen físico de enfermería con registros aparece justo debajo de Signos vitales. Conserva todo el ancho para leer el detalle, la fecha y las acciones.
+- **Diagnóstico.** La tarjeta conserva su lugar al inicio del Resumen y muestra «Sin registrar» solo cuando Eloísa confirma que no hay diagnósticos. Los avisos de permisos y carga se mantienen separados.
+- **Nueva evolución.** En pantallas pequeñas, el botón sigue visible al desplazar la tarjeta hasta el borde de la ventana.
+
 ## 0.48.467
 
 - **Lista médica y Gestión de cuidados.** El buscador muestra «Nombre o RUN» cuando está vacío. La lupa y las flechas dejan más espacio para escribir y leer. Al elegir médico, la etiqueta ya no invade la fila anterior.

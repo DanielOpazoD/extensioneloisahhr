@@ -197,6 +197,26 @@ describe('DEC-135 — MUI 9 Grid v2, DatePicker v9 e IDs renombrados en ficha', 
     expect(document.getElementById('exam-col').hasAttribute('data-hhr-round-empty')).toBe(true);
     expect(document.getElementById('nurse-exam-col').hasAttribute('data-hhr-round-empty')).toBe(true);
 
+    const exam = document.getElementById('nurse-exam-col');
+    const content = exam.querySelector('.MuiCardContent-root');
+    const empty = content.innerHTML;
+    const rows = '<table><thead><tr><th></th><th>Detalle</th><th>Acciones</th></tr></thead>' +
+      '<tbody><tr><td></td><td>Examen de ejemplo</td><td><button>Más</button></td></tr></tbody></table>';
+    content.innerHTML = rows;
+    document.querySelector('#exam-col .MuiCardContent-root').innerHTML = rows;
+    const button = content.querySelector('button');
+    surfaces.refresh(main, true);
+    round.refresh(main);
+    expect(exam.dataset.hhrRound).toBe('nurse-exam');
+    expect(exam.hasAttribute('data-hhr-round-empty')).toBe(false);
+    expect(document.getElementById('exam-col').dataset.hhrRound).toBe('peer');
+    expect(content.querySelector('button')).toBe(button);
+    content.innerHTML = empty;
+    surfaces.refresh(main, true);
+    round.refresh(main);
+    expect(exam.hasAttribute('data-hhr-round-empty')).toBe(true);
+    expect(main.querySelector('[data-hhr-nurse-exam],[data-hhr-round="nurse-exam"]')).toBeNull();
+
     // Catalog alias resolution + nurse template vital reading on renamed #vitalSignEntryForm
     expect(globalThis.HhrEloisaSections.resolveTarget('signos vitales', document)).toBe('vitalSignEntryForm');
     expect(globalThis.HhrEloisaSections.resolveTarget('examen fisico', document)).toBe('physicalExamEntryForm');
