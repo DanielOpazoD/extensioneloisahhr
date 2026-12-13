@@ -85,22 +85,35 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 }
 .hhr-episode-labs {
   grid-column:1/-1; min-inline-size:0;
-  padding:5px var(--hhr-ficha-inset) 8px;
+  padding:3px var(--hhr-ficha-inset) 5px;
   border-block-start:1px solid var(--hhr-ficha-line-soft);
+  .hhr-labs-head {
+    gap:2px;
+    .hhr-labs-configure, .hhr-labs-sync {
+      display:grid; place-items:center; padding:0; min-inline-size:var(--hhr-ficha-control-small); min-block-size:var(--hhr-ficha-control-small);
+      &::before {
+        content:""; inline-size:16px; block-size:16px; background:currentColor;
+        mask:var(--hhr-icon-refresh) center / contain no-repeat;
+      }
+    }
+    .hhr-labs-configure::before { mask-image:var(--hhr-icon-sliders); }
+    @media (prefers-reduced-motion:no-preference) {
+      &[aria-busy="true"] .hhr-labs-sync::before { animation:hhr-lab-refresh 1s linear infinite; }
+    }
+  }
   .hhr-labs-grid {
-    display:grid; gap:0 8px; max-height:168px; overflow:auto; margin-block-start:4px;
-    grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));
+    display:grid; gap:0 12px; max-height:168px; overflow:auto; margin-block-start:2px;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr));
     > button {
       display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
       gap:0 4px; text-align:start; min-width:0; overflow-wrap:anywhere;
       border-block-start:1px solid var(--hhr-ficha-line-soft);
-      border-radius:0; padding:3px;
+      border-radius:0; padding:2px; min-block-size:var(--hhr-ficha-control-small);
       strong { color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body); }
-      small { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-tag); font-weight:400; }
-      .hhr-labs-time { width:100%; }
     }
   }
 }
+@keyframes hhr-lab-refresh { to { transform:rotate(1turn); } }
 dialog.hhr-labs-dialog {
   margin:auto; padding:14px 16px; inline-size:min(410px,94vw); max-block-size:85dvh;
   background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line-soft);

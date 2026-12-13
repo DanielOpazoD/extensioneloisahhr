@@ -45,7 +45,11 @@
           }
           section:is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root {
             --hhr-round-card-outline:0; --hhr-signs-radius:0; --hhr-signs-inset:0px;
-            --hhr-signs-columns:repeat(2,minmax(0,1fr)); --hhr-signs-gap:5px; --hhr-signs-pad:8px 10px;
+            --hhr-signs-columns:repeat(2,minmax(0,1fr)); --hhr-signs-gap:2px; --hhr-signs-pad:3px 7px;
+            [data-hhr-reading="vital-grid"] {
+              --hhr-ficha-text-lead:.875rem;
+              --hhr-ficha-text-meta:var(--hhr-ficha-text-tag);
+            }
             .MuiCardHeader-title { box-sizing:border-box; flex:1 0 100%; padding-inline-end:86px; }
             .MuiCardHeader-content::after { white-space:nowrap; }
             [data-hhr-reading="vital-grid"] {
@@ -64,7 +68,7 @@
                 }
               }
               > [data-hhr-reading="vital-tile"]:first-child:nth-last-child(odd) { grid-column:1 / -1; }
-              + p.MuiTypography-body2 { padding-block-start:6px; font-size:var(--hhr-ficha-text-meta); }
+              + p.MuiTypography-body2 { padding-block-start:3px; font-size:var(--hhr-ficha-text-meta); }
             }
           }
         }

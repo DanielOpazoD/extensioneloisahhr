@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.591
+
+- Signos vitales y Laboratorio ocupan menos espacio en el Resumen. Los iconos de ajustes y sincronización reúnen las acciones. Cada resultado muestra el valor y la tendencia. Al abrirlo se ven la unidad, la fecha y la hora sin segundos. Se muestra BUN cuando está informado y se omite Uremia.
+- La búsqueda por episodio incluye desde siete días antes del ingreso en Rapa Nui. La sincronización reemplaza el límite de seis informes por lotes de hasta 24 y conserva hasta 48 informes validados. El mismo período rige al leer resultados guardados.
+
 ## 0.48.590
 
 - Gestión de cuidados y Lista de trabajo médico comparten desde la carga la misma tipografía, peso, interlineado y espaciado de sus encabezados. Las etiquetas internas de Rayen mantienen el formato compacto al cambiar de pestaña.

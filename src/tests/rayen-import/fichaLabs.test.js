@@ -35,3 +35,28 @@ it('discards a late response, clears on leaving and does not read again on DOM u
   view.clear();
   expect(document.querySelector('.hhr-episode-labs')).toBeNull();
 });
+
+it('omits urea even in old selections and never substitutes its value for BUN', () => {
+  const urea = ['Bioquímica','Uremia','mg/dl'];
+  const bun = ['Bioquímica','Nitrógeno Ureico','mg/dl'];
+  const values = [[...urea,'40']];
+  const data = { reports:[{ at:2, label:'01/02/2026 18:19:20', values }], selected:[urea] };
+  expect(seriesOf(data).all).toEqual([]);
+  values.push([...bun,'19'], ['Bioquímica','Sodio ( Na )','mmol/L','130'], ['Bioquímica','Potasio ( K )','mmol/L','4']);
+  expect(seriesOf(data).visible[0]).toMatchObject({ short:'BUN', points:[{ result:'19',label:'01/02/2026 18:19' }] });
+  expect(seriesOf({ ...data, selected:[urea,bun] }).visible).toHaveLength(1);
+  expect(seriesOf({ reports:data.reports }).visible.map(s => s.short)).toEqual(['Na','K','BUN']);
+});
+
+it('keeps a compact grid with accessible controls and units only in the detail', async () => {
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const view = create(async () => ({ reports, syncedAt:1 }));
+  view.refresh('2', document);
+  await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
+  const panel = document.querySelector('.hhr-episode-labs');
+  expect(panel.textContent).toBe('LaboratorioNa136 ↑Trop< 5');
+  expect(panel.querySelector('.hhr-labs-configure').getAttribute('aria-label')).toMatch(/Configurar/);
+  expect(panel.querySelector('.hhr-labs-sync').getAttribute('aria-label')).toMatch(/Sincronizar/);
+  expect(panel.querySelector('.hhr-labs-grid button').title).toContain('mmol/L');
+  view.clear();
+});

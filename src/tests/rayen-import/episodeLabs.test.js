@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
+import '../../../extension/contratos/clinical-formatters.js';
+import '../../../extension/syslab/lab-result-parser.js';
+import '../../../extension/syslab/lab-viewer.js';
+import '../../../extension/syslab/episode-labs.js';
 
-for (const path of ['lab-result-parser', 'lab-viewer', 'episode-labs']) {
-  Function(readFileSync('extension/syslab/' + path + '.js', 'utf8'))();
-}
 const { create, professional } = globalThis.HhrEpisodeLabs;
 const info = { identityVerified: true, professionalRun: '11111111', facId: '1', practitionerId: '2' };
 const tab = { id: 4, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/42' };
@@ -13,10 +13,10 @@ function fixture() {
   const deps = {
     chrome: { tabs: { get: async () => tab } }, authorize: async () => true,
     encounterOf: url => url.split('/').at(-1), resolveSession: vi.fn(async () => ({ info })),
-    getContext: async () => ({ patientId: '3', patient: { run } }),
+    getContext: vi.fn(async () => ({ patientId: '3', patient: { run }, admissionDatetime: '2026-01-08T01:30:00Z' })),
     gateway: { access: vi.fn(async () => ({ deviceId: 'linked' })), send: vi.fn(async data => ({ reports: data.reports || [] })) },
     syslab: {
-      search: vi.fn(async () => ({ rutBody: '22222222', batchId: 'demo', exams: [{ id: 'example' }] })),
+      search: vi.fn(async () => ({ rutBody: '22222222', batchId: 'demo', exams: [{ id: 'example', date: '01/01/2026' }] })),
       details: vi.fn(async () => ({ analysis: { reports: [{
         examId: 'example', label: '01/01/2026', timestamp: 1767225600000,
         findings: ['Sangre','Orina'].map(section => ({ section, analysis: 'Sodio', unit: 'mmol/L', result: '< 100' })),
@@ -54,4 +54,44 @@ it('never uses a different staff registration on a shared PC', async () => {
   expect(await handle(sync, sender)).toEqual({ link: true });
   expect(syslab.search).not.toHaveBeenCalled();
   expect(gateway.send).not.toHaveBeenCalled();
+});
+
+it('uses the entire seventh island day for the viewer, sync and previously stored reports', async () => {
+  const { handle, syslab, gateway } = fixture();
+  // At 01:30 UTC the local admission day is Jan 7, so Dec 31 is included.
+  const exams = ['01/01/2026','31/12/2025','30/12/2025','31/11/2025',''].map((date, id) => ({ id: String(id), date }));
+  syslab.search.mockResolvedValue({ rutBody:'22222222', batchId:'demo', exams });
+  expect((await handle({ ...sync, action:'search' }, sender)).exams).toEqual(exams.slice(0,2));
+  const reports = exams.map(({ date }) => ({ label: date + ' 00:00:01' }));
+  gateway.send.mockResolvedValue({ reports });
+  for (const action of ['sync','read','select']) {
+    expect((await handle({ ...sync, action }, sender)).reports).toEqual(reports.slice(0,2));
+  }
+  expect(syslab.details).toHaveBeenCalledWith(expect.objectContaining({ examIds:['0','1'] }));
+});
+
+it('stops before querying when admission cannot be verified', async () => {
+  const { handle, getContext, syslab, gateway } = fixture();
+  for (const admissionDatetime of ['', '2026-02-31', 'unknown']) {
+    getContext.mockResolvedValue({ patientId:'3', patient:{ run }, admissionDatetime });
+    expect((await handle(sync, sender)).error).toMatch(/fecha de ingreso/);
+  }
+  expect(syslab.search).not.toHaveBeenCalled();
+  expect(gateway.send).not.toHaveBeenCalled();
+});
+
+it('reads more than six reports in bounded groups and skips pending orders', async () => {
+  const { handle, syslab, gateway } = fixture();
+  const exams = Array.from({ length: 52 }, (_,id) => ({ id:String(id), date:'03/01/2026' }));
+  syslab.search.mockResolvedValue({ rutBody:'22222222', batchId:'demo', exams });
+  syslab.details.mockImplementation(async ({ examIds }) => ({
+    analysis:{ reports:examIds.filter(id => id !== '0').map(id => ({
+      examId:id, label:'03/01/2026', timestamp:1767500000000 - Number(id),
+      findings:[{ section:'Sangre', analysis:'Sodio', unit:'mmol/L', result:'138' }],
+    })) },
+  }));
+  await handle(sync, sender);
+  expect(syslab.details.mock.calls.map(([d]) => d.examIds.length)).toEqual([24,24,4]);
+  expect(gateway.send.mock.calls.map(([d]) => d.reports.length)).toEqual([24,24]);
+  expect(new Set(gateway.send.mock.calls.flatMap(([d]) => d.reports.map(row => row.id))).size).toBe(48);
 });
