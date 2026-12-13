@@ -699,3 +699,12 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
   }
 }
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .hhr-vital-series {
+    summary { cursor:pointer; color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong); }
+    summary:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
+    > span { display:block; font-variant-numeric:tabular-nums; line-height:1.45; margin-block:5px; }
+    > span > i { display:block; block-size:2px; background:var(--hhr-ficha-accent); }
+  }
+}

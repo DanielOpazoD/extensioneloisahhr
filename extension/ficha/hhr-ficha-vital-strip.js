@@ -149,12 +149,17 @@
     if (new Set(keys).size !== keys.length || (sign < 0 && (value >= 0 || unit >= 0)) ||
         (sign >= 0 && columns.some(Boolean))) return null;
     if (keys.some((_, i) => ![time,date,sign,value,unit].includes(i) && !columns[i])) return null;
-    const latest = new Map();
+    const latest = new Map(), series = new Map();
     function add(kind, raw, stamp, units) {
       if (!kind || !raw || !stamp || !/\b\d{1,2}:\d{2}\b/.test(stamp)) return false;
       const suffix = units || kind.unit;
       if (kind.pairedPressure && !isArterialPair(raw,suffix)) return false;
       const display = suffix && !raw.toLowerCase().endsWith(suffix.toLowerCase()) ? raw+' '+suffix : raw;
+      if (compact) {
+        if (!series.has(kind.label)) series.set(kind.label, []);
+        series.get(kind.label).push({ date:dateKey(stamp), stamp, display, unit:suffix,
+          number:/^\d+(?:[.,]\d+)?$/.test(raw) ? Number(raw.replace(',', '.')) : NaN });
+      }
       const prev = latest.get(kind.label);
       if (prev) {
         if (prev.stamp === stamp) return prev.display === display;
@@ -178,7 +183,30 @@
         }
       }
     }
+    for (const [label, points] of series) {
+      if (points.length < 2 || new Set(points.map(item => item.date)).size !== points.length) continue;
+      if (!points.every(item => item.date && item.unit && item.unit === points[0].unit && Number.isFinite(item.number))) continue;
+      latest.get(label).history = points.sort((a,b) => b.date.localeCompare(a.date)).slice(0,6);
+    }
     return signs.map(([label]) => latest.get(label)).filter(Boolean);
+  }
+
+  function addSeries(title, points) {
+    const series = document.createElement('details');
+    series.className = 'hhr-vital-series';
+    const trigger = document.createElement('summary');
+    trigger.textContent = title.textContent;
+    trigger.title = 'Ver mediciones de ' + title.title.toLowerCase();
+    const peak = Math.max(1, ...points.map(item => item.number));
+    series.append(trigger);
+    for (const point of points) {
+      const row = document.createElement('span');
+      const bar = document.createElement('i');
+      bar.style.inlineSize = (point.number / peak * 100) + '%';
+      row.append(point.stamp + ' · ' + point.display, bar);
+      series.append(row);
+    }
+    title.replaceChildren(series);
   }
 
   function create() {
@@ -233,6 +261,7 @@
         const reading = document.createElement('dd'), time = document.createElement('small');
         title.textContent = label; title.title = full;
         title.setAttribute('aria-label', full);
+        if (data[index].history) addSeries(title, data[index].history);
         reading.textContent = display; time.textContent = stamp;
         if (newest && dates[index] < newest) time.setAttribute('data-hhr-vital-older','');
         reading.append(time); cell.append(title,reading);
