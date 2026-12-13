@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.600
+
+- En Laboratorio del Resumen, «Copiar resultados» permite elegir variables y copiar una línea por examen con el valor más reciente al final.
+- «Por día» genera un párrafo por informe con fecha y hora, abreviaturas y unidades solo para PCR y troponina. Se pueden seleccionar varios días y revisar el texto antes de copiar.
+- La selección de copia es temporal. Usa los resultados ya sincronizados del episodio sin modificar los exámenes visibles para el equipo.
+
 ## 0.48.599
 
 - «Exámenes realizados» y los PDF pueden consultarse desde la ficha y el Centro HHR por el puente del Mac mini cuando falta acceso local a Syslab. Se usa la vinculación del profesional.

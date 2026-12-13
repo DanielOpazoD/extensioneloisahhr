@@ -344,6 +344,105 @@
       }
       d.showModal();
     }
+    function copyResults(all) {
+      if (!data || pending || !onEpisode(episode)) return;
+      const ticket = generation;
+      const { variables, days } = globalThis.HhrFichaLabCopy.prepare(all, data.reports);
+      const d = dialog('Copiar resultados');
+      d.classList.add('hhr-labs-copy-dialog');
+      const current = () => modal === d && d.open && ticket === generation && !document.hidden && onEpisode(episode);
+      const byVariable = new Set();
+      const byDay = new Set(days.slice(0, 1));
+      let chosen = byVariable;
+      const modes = el('div', '', 'hhr-labs-modes');
+      const trends = button('Por variable', () => show(byVariable));
+      const dates = button('Por día', () => show(byDay));
+      dates.disabled = !days.length;
+      modes.append(trends, dates);
+      const list = el('div', '', 'hhr-labs-scroll');
+      const search = searchField('Buscar variable', list);
+      const hint = el('span', '', 'hhr-labs-caption');
+      const reset = button('Limpiar', () => {
+        chosen.clear();
+        for (const input of list.querySelectorAll('input')) input.checked = false;
+        update();
+      }, 'Limpiar selección');
+      const tools = el('div', '', 'hhr-labs-copy-tools');
+      tools.append(hint, reset);
+      const preview = el('textarea');
+      preview.readOnly = true;
+      preview.spellcheck = false;
+      preview.setAttribute('aria-label', 'Vista previa');
+      const status = el('span');
+      status.setAttribute('role', 'status');
+      const copy = button('Copiar', async () => {
+        if (!current()) { if (modal === d) close(); return; }
+        const text = format();
+        if (!text || text !== preview.value) return update();
+        copy.disabled = true;
+        try {
+          await globalThis.HhrSharedUtils.copyText(text, { fallbackArea: preview });
+          if (current() && text === format()) status.textContent = 'Copiado al portapapeles';
+        } catch {
+          if (!current() || text !== format()) return;
+          preview.focus();
+          preview.select();
+          status.textContent = 'Copia el texto seleccionado con ⌘C o Ctrl+C.';
+        } finally {
+          if (current()) copy.disabled = !preview.value;
+        }
+      });
+      const foot = el('div', '', 'hhr-labs-foot');
+      foot.append(status, copy);
+      const format = () => {
+        const rows = chosen === byDay ? days.filter(day => chosen.has(day)).reverse() : [...chosen];
+        return rows.map(row => row.text).join('\n');
+      };
+      function update() {
+        preview.value = format();
+        copy.disabled = reset.disabled = !preview.value;
+        const noun = chosen === byDay ? 'día' : 'variable';
+        status.textContent = chosen.size + ' ' + noun + (chosen.size === 1 ? '' : 's');
+      }
+      function renderOptions() {
+        list.replaceChildren();
+        const key = token(search.value);
+        for (const item of chosen === byDay ? days : variables) {
+          if (key && !item.search.includes(key)) continue;
+          const label = el('label');
+          if (item.description) label.title = item.description;
+          const input = el('input');
+          input.type = 'checkbox';
+          input.checked = chosen.has(item);
+          input.addEventListener('change', () => {
+            if (input.checked) chosen.add(item);
+            else chosen.delete(item);
+            update();
+          });
+          label.append(input, el('span', item.label), el('span', item.meta));
+          list.append(label);
+        }
+        if (!list.childElementCount) list.append(el('span', 'Sin coincidencias', 'hhr-labs-caption'));
+        list.scrollTop = 0;
+      }
+      function show(selection) {
+        chosen = selection;
+        const daily = chosen === byDay;
+        trends.setAttribute('aria-pressed', String(!daily));
+        dates.setAttribute('aria-pressed', String(daily));
+        search.value = '';
+        search.hidden = daily;
+        d.toggleAttribute('data-by-day', daily);
+        hint.textContent = daily ? 'Un párrafo por informe, en orden cronológico' : 'Un examen por línea, del más antiguo al más reciente';
+        preview.placeholder = daily ? 'Selecciona uno o más días' : 'Selecciona una o más variables';
+        renderOptions();
+        update();
+      }
+      search.addEventListener('input', renderOptions);
+      d.append(modes, search, list, tools, preview, foot);
+      show(byVariable);
+      d.showModal();
+    }
     function configure(all, visible) {
       const d = dialog('Exámenes visibles');
       const chosen = new Set(visible.map(s => s.id));
@@ -524,6 +623,7 @@
         btn.disabled = Boolean(pending);
         head.append(btn);
       };
+      if (all.length) icon('copy', 'Copiar resultados', () => copyResults(all));
       icon('list', 'Ver exámenes realizados y abrir PDF', examList);
       if (all.length) icon('configure', 'Configurar exámenes visibles', () => configure(all, visible));
       icon('sync', pending === 'sync' ? 'Sincronizando…' : 'Sincronizar con Syslab', () => request('sync'));
