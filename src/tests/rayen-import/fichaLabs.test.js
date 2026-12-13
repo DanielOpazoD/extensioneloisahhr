@@ -37,6 +37,22 @@ it('discards a late response, clears on leaving and does not read again on DOM u
   expect(document.querySelector('.hhr-episode-labs')).toBeNull();
 });
 
+it('shows a loading state and retries only the read after a failed episode check', async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const send = vi.fn().mockResolvedValueOnce({error:'No se pudo verificar el episodio.'}).mockResolvedValueOnce({reports});
+  const view = create(send);
+  try {
+    view.refresh('2', document);
+    expect(document.querySelector('[role="status"]').textContent).toContain('Consultando');
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-caption button')).toBeTruthy());
+    expect(document.querySelector('.hhr-labs-copy')).toBeNull();
+    document.querySelector('.hhr-labs-caption button').click();
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-copy')).toBeTruthy());
+    expect(send.mock.calls.map(([m]) => [m.action, m.encId])).toEqual([['read','2'],['read','2']]);
+  } finally { view.clear(); }
+});
+
 it('omits urea even in old selections and never substitutes its value for BUN', () => {
   const urea = ['Bioquímica','Uremia','mg/dl'];
   const bun = ['Bioquímica','Nitrógeno Ureico','mg/dl'];

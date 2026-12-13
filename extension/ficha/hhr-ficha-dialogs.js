@@ -622,7 +622,6 @@
       formMarks.set(toast, 'data-hhr-ficha-toast', duplicateSuccess ? 'superseded' : '');
     }
   }
-
   const formObservers = new Set();
   const observeForms = fn => { formObservers.add(fn); return () => formObservers.delete(fn); };
   let hadDialogPapers = false;
@@ -690,7 +689,9 @@
   const owned = () => document.documentElement.dataset[OWNER] === token && (!globalThis.chrome?.runtime || Boolean(globalThis.chrome.runtime.id));
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
-  const inside = new MutationObserver(later);
+  const inside = new MutationObserver(records => {
+    if (records.some(r => !r.target.closest?.('#hhr-evolution-reference'))) later();
+  });
   let stopBodyWatch = null;
   let stopThemeWatch = null;
   const onThemeChange = records => {
@@ -741,6 +742,7 @@
     }
     if (!relevant) return;
     watchPortals();
+    if (formObservers.size && owned() && document.querySelector('.MuiDialog-paper.custom-dialog-paper')) return scan();
     later();
   };
   const onInput = event => {
