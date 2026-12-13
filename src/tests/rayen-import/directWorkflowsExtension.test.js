@@ -203,7 +203,7 @@ describe('Session-local request drafts', () => {
 
 describe('Reconnect and continue reads', () => {
   it('reloads results after login when a refresh superseded the failed PDF continuation', async () => {
-    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', LAB_SEARCH_REQUEST: 'search', LAB_PDF_OPEN_REQUEST: 'pdf' };
+    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', EPISODE_LABS_REQUEST: 'search', LAB_PDF_OPEN_REQUEST: 'pdf' };
     let connected = true;
     const send = vi.fn(async message => {
       if (message.type === 'status') return { connected };
@@ -231,7 +231,7 @@ describe('Reconnect and continue reads', () => {
     expect(send.mock.calls.filter(([message]) => message.type === 'pdf')).toHaveLength(1);
   });
   it.each([[false, false], [true, false], [false, true], [true, true]])('resumes the selected Syslab read only while its view remains current (leave=%s, pdf=%s)', async (leave, pdf) => {
-    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', LAB_SEARCH_REQUEST: 'search', LAB_DETAILS_REQUEST: 'details', LAB_PDF_OPEN_REQUEST: 'pdf' };
+    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', EPISODE_LABS_REQUEST: 'search', LAB_DETAILS_REQUEST: 'details', LAB_PDF_OPEN_REQUEST: 'pdf' };
     const readType = pdf ? 'pdf' : 'details';
     let finishLogin;
     const login = new Promise(resolve => { finishLogin = resolve; });

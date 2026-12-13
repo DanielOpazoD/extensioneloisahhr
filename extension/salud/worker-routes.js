@@ -179,6 +179,7 @@
       ),
 
       // --- Syslab external integration ---
+      [M.EPISODE_LABS_REQUEST]: runtimeRoute(ctx.episodeLabs, 'No se pudo consultar el resumen de laboratorio.'),
       [M.LAB_SEARCH_REQUEST]: runtimeRoute(
         (message, sender) => ctx.syslabRuntime.search({ ...message, sender }),
         'No se pudieron buscar los exámenes de laboratorio.'

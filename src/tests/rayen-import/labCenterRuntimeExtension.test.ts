@@ -20,7 +20,7 @@ const runtimeOwner = () =>
 const runtimeMessages = {
   SYSLAB_STATUS_REQUEST: 'RAYEN_SYSLAB_STATUS_REQUEST',
   SYSLAB_LOGIN_REQUEST: 'RAYEN_SYSLAB_LOGIN_REQUEST',
-  LAB_SEARCH_REQUEST: 'RAYEN_LAB_SEARCH_REQUEST',
+  EPISODE_LABS_REQUEST: 'RAYEN_EPISODE_LABS_REQUEST',
   LAB_DETAILS_REQUEST: 'RAYEN_LAB_DETAILS_REQUEST',
   LAB_PDF_OPEN_REQUEST: 'RAYEN_LAB_PDF_OPEN_REQUEST',
 };
@@ -117,7 +117,7 @@ describe('Centro HHR Laboratorio runtime', () => {
       if (message.type === runtimeMessages.SYSLAB_STATUS_REQUEST) {
         return { connected: true };
       }
-      if (message.type === runtimeMessages.LAB_SEARCH_REQUEST) {
+      if (message.type === runtimeMessages.EPISODE_LABS_REQUEST) {
         return {
           batchId: 'batch-lab-1',
           patient: { name: 'Ana Riroroko', run: '12.345.678-5', bed: 'H1', service: 'MQ' },
@@ -178,7 +178,7 @@ describe('Centro HHR Laboratorio runtime', () => {
         syslabConnected = true;
         return { connected: true };
       }
-      if (message.type === runtimeMessages.LAB_SEARCH_REQUEST) {
+      if (message.type === runtimeMessages.EPISODE_LABS_REQUEST) {
         return { batchId: 'empty-batch', patient: { name: 'Ana Riroroko' }, exams: [] };
       }
       return { ok: true };

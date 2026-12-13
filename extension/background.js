@@ -46,6 +46,7 @@ importScripts(
   'syslab/lab-result-parser.js', 'syslab/lab-viewer.js',
   'contratos/offscreen-contract.js', 'syslab/offscreen-coordinator.js', 'documentos/offscreen-document-client.js',
   'syslab/syslab-login-window.js', 'syslab/syslab-session-transport.js', 'syslab/syslab-pdf-filename.js', 'syslab/syslab-pdf-bundle.js',
+  'syslab/episode-labs.js',
   'syslab/syslab-runtime.js', 'centro/exam-request-print.js', 'clinico/worker-clinical-handlers.js', 'salud/worker-routes.js',
   'fichamedico/fichamedico-session-dom-helpers.js', 'fichamedico/fichamedico-isolation-normalization.js',
   'fichamedico/fichamedico-treating-physician-sources.js', 'fichamedico/fichamedico-diagnosis-coding.js',
@@ -696,6 +697,11 @@ const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoad
 });
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
+  episodeLabs: self.HhrEpisodeLabs.create({
+    chrome, authorize: authorizeEpisode, encounterOf: self.HhrPrescriptionPrint.resolveEncounterId,
+    resolveSession: resolveFichaClinicalSession, getContext: getClinicalReportContext, syslab: syslabRuntime,
+    gateway: nursingHandoffPilot.episodeLabs,
+  }),
   handleLoadCenterBundle, handleExtensionDiagnostic: extensionDiagnosticTracker.handleRequest,
   handleReportDegradation: extensionDiagnosticTracker.handleDegradationReport,
   handleEloisaDriftReport: eloisaDriftReporter.handleReport, careUsageAuditRuntime,

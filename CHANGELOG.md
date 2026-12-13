@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.587
+
+- El servicio de laboratorio identifica el episodio desde la ficha y comprueba la vinculación del equipo con el RUN profesional. El Centro consulta Syslab con el RUN del paciente que confirma Eloísa.
+
 ## 0.48.586
 
 - Evolución clínica abre la profesión de la nota actual y conserva tres pestañas. Si no hay coincidencia, usa la profesión de la vista cuando hay notas de ese grupo. Se conservan el acceso al historial, la navegación por teclado y la posición de lectura de cada pestaña.
