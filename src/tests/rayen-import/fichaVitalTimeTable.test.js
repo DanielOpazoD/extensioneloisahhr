@@ -99,3 +99,19 @@ it('retira el énfasis cuando Eloísa cambia de tabla y al salir de la ficha', (
   strip.clear();
   expect(another.querySelector('[data-hhr-vital-older]')).toBeNull();
 });
+
+it('ordena solo series fechadas con una misma unidad sin ocultar cambios de unidad', () => {
+  document.documentElement.dataset.hhrFichaTheme = 'compact';
+  document.body.innerHTML = '<section><table><thead><tr><th>Signo</th><th>Valor</th><th>Unidad</th><th>Fecha y hora</th></tr></thead>' +
+    '<tbody><tr><td>FC</td><td>78</td><td>lpm</td><td>24-11-2026 23:59</td></tr>' +
+    '<tr><td>FC</td><td>81</td><td>lpm</td><td>25-11-2026 00:08</td></tr></tbody></table></section>';
+  const section = document.querySelector('section');
+  const strip = globalThis.HhrFichaVitalStrip.create();
+  strip.refresh(section);
+  expect([...section.querySelectorAll('details > span')].map(el => el.textContent))
+    .toEqual(['25-11-2026 00:08 · 81 lpm', '24-11-2026 23:59 · 78 lpm']);
+  section.querySelector('tbody td:nth-child(3)').textContent = 'otra';
+  strip.refresh(section);
+  expect(section.querySelector('details')).toBeNull();
+  strip.clear();
+});

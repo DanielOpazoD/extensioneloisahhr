@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.521
+
+- Permite desplegar hasta seis mediciones de una variable ya presentes en la tabla de signos. Solo se ofrece para valores numéricos con fecha completa, hora inequívoca y la misma unidad explícita.
+
 ## 0.48.520
 
 - Distingue la estrella de diagnóstico principal cuando Rayen la identifica y permite partir descripciones extensas sin recortar el código ni el estado.
