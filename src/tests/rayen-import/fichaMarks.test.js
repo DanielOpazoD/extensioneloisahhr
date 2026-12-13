@@ -36,9 +36,10 @@ it('corre cada pasada por su cuenta: una que falla no detiene a las demás, y si
   pass('prueba-sigue', () => seen.push('duplicada'));
   const main = Object.assign(document.createElement('main'), { id: 'm' });
   run(main);
+  expect(seen).toContain('falla limpia');
   run(null);
-  expect(seen.filter(item => !/^(?:news|folds)/.test(item))).toEqual(['sigue m', 'falla limpia', 'sigue limpia']);
-  expect(warn).toHaveBeenCalledWith('[HHR] prueba-falla:', expect.any(Error));
+  expect(seen.filter(item => !/^(?:news|folds)/.test(item))).toEqual(['falla limpia', 'sigue m', 'falla limpia', 'sigue limpia']);
+  expect(warn).toHaveBeenCalledWith('[HHR] Fallo de presentación', 'prueba-falla', 'run');
 });
 
 it('recovers pending marks after an interrupted refresh without rewriting unchanged native labels', () => {

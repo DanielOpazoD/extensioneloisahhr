@@ -78,7 +78,13 @@
   }
   const each = (method, main) => {
     for (const entry of passes) {
-      try { entry[method]?.(main); } catch (error) { console.warn('[HHR] ' + entry.name + ':', error); }
+      try { entry[method]?.(main); } catch {
+        // A DOM error can include clinical text. Report only the static module and operation.
+        console.warn('[HHR] Fallo de presentación', entry.name, method);
+        if (method === 'run') {
+          try { entry.clear?.(); } catch { console.warn('[HHR] Fallo de limpieza', entry.name); }
+        }
+      }
     }
   };
 
