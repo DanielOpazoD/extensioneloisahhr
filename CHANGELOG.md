@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.553
+
+- El menú diario busca la última pestaña visible desde el extremo derecho. Evita escrituras repetidas de posición y visibilidad al desplazarse.
+
 ## 0.48.552
 
 - La barra de secciones identifica el apartado visible con una sola pasada y actualiza la indicación de ubicación solo cuando cambia. Conserva la prioridad del último salto al pie de la ficha.
