@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.573
+
+- La prueba en Chromium comprueba los paneles que se pintan y la posición de las pestañas durante el cambio, también con movimiento reducido. Se verifica que la interacción solo dispare un clic. El ensayo de ronda sin comparador verifica el formato actual de antigüedad y las filas de signos vitales a 1366 y 390 px.
+
 ## 0.48.572
 
 - Las pruebas esperan el fotograma del navegador en lugar de un tiempo fijo. También comprueban que retirar una suscripción en vuelo no silencie a las demás.

@@ -79,8 +79,9 @@ try {
       });
       assert.equal(vitals.count, 9, 'Deben estar las nueve lecturas nativas');
       assert.equal(vitals.flagged, 'rgb(33, 33, 33)', 'La temperatura fuera de rango se lee en la tinta de todo valor: Signos vitales sin rojo');
-      assert.match(vitals.label, /"2h"/, 'La antigüedad debe abreviarse sin perderse');
-      assert.equal(metrics.vitalsRows, width === 1366 ? 1 : 3);
+      const label = comparison ? /"2h"/ : /"hace 2 h"/;
+      assert.match(vitals.label, label, 'La antigüedad sigue la escala de tiempo de la vista (DEC-007)');
+      assert.equal(metrics.vitalsRows, width === 1366 ? (comparison ? 1 : 2) : 3);
     }
     await page.screenshot({path:path.join(directory,width + '.png')});
     if (width === 1366) {
