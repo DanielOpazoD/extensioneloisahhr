@@ -276,20 +276,12 @@
     }
     const sub = { callback, coalesce, active: true, frameId: null };
     subscribe(bucket.subs, sub, bucket.observer, dispatchBody);
-    return () => {
-      if (!sub.active) return;
-      sub.active = false;
-      if (sub.frameId !== null) {
-        cancelFrame(sub.frameId);
-        sub.frameId = null;
-      }
-      bucket.subs.delete(sub);
-      if (!bucket.subs.size) {
-        bucket.observer.disconnect();
-        activeScopedBuckets.delete(bucket);
-        byConfig.delete(key);
-      }
-    };
+    return () => stopSub(bucket.subs, sub, () => {
+      if (bucket.subs.size) return;
+      bucket.observer.disconnect();
+      activeScopedBuckets.delete(bucket);
+      byConfig.delete(key);
+    });
   };
 
   // Channel 5: shared Rapa Nui midnight rollover watcher replacing 60-second setInterval polling.
@@ -344,7 +336,7 @@
     const current = calendarParts(new Date()).key;
     if (!force && current === lastDayKey) return;
     lastDayKey = current;
-    for (const sub of [...daySubs]) invoke(sub, current);
+    for (const sub of [...daySubs]) if (sub.active) invoke(sub, current);
   };
 
   const scheduleDayTick = () => {
@@ -368,6 +360,7 @@
     if (!daySubs.size) {
       clearTimeout(dayTimer);
       dayTimer = 0;
+      lastDayKey = '';
       if (dayListening) {
         document?.removeEventListener('visibilitychange', onDayWake);
         root.removeEventListener?.('focus', onDayWake);
@@ -389,12 +382,7 @@
     const sub = { callback, active: true, frameId: null };
     daySubs.add(sub);
     syncDayWatchers();
-    return () => {
-      if (!sub.active) return;
-      sub.active = false;
-      daySubs.delete(sub);
-      syncDayWatchers();
-    };
+    return () => stopSub(daySubs, sub, syncDayWatchers);
   };
 
   const scopedCount = () => {
