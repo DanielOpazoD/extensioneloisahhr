@@ -135,21 +135,27 @@
     }
     function place() {
       if (!primary || !trigger.isConnected) return;
-      const tabs = [...primary.querySelectorAll('[role="tab"]')].filter(tab => tab.getClientRects().length);
+      const tabs = primary.querySelectorAll('[role="tab"]');
+      let anchor;
+      for (let i = tabs.length - 1; i >= 0; i--) {
+        if (tabs[i].getClientRects().length) { anchor = tabs[i]; break; }
+      }
       const line = primary.getBoundingClientRect();
-      if (!tabs.length || !line.width) { clear(); return; }
+      if (!anchor || !line.width) { clear(); return; }
       const style = getComputedStyle(trigger), size = parseFloat(style.width);
       const bar = document.getElementById('hhr-clinical-operations-bar')?.getBoundingClientRect();
       const overlaps = bar?.width && bar.top < line.bottom && bar.bottom > line.top && bar.left > line.left && bar.left < line.right;
       const limit = Math.min(line.right, innerWidth, overlaps ? bar.left - 4 : Infinity);
       const reserve = Math.ceil(line.right - limit + size + 8) + 'px';
       if (primary.style.getPropertyValue('--hhr-reports-space') !== reserve) primary.style.setProperty('--hhr-reports-space', reserve);
-      const last = tabs.at(-1).getBoundingClientRect();
+      const last = anchor.getBoundingClientRect();
       const left = Math.max(line.left, Math.min(last.right + 6, limit - size - 2));
-      trigger.style.left = left + 'px';
-      trigger.style.setProperty('--hhr-report-center', last.top + last.height / 2 + 'px');
+      if (trigger.style.left !== left + 'px') trigger.style.left = left + 'px';
+      const center = last.top + last.height / 2 + 'px';
+      if (trigger.style.getPropertyValue('--hhr-report-center') !== center) trigger.style.setProperty('--hhr-report-center', center);
       const covered = primary.closest('[aria-hidden="true"],[inert]') || document.documentElement.hasAttribute('data-hhr-summary-actions-cover');
-      trigger.hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
+      const hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
+      if (trigger.hidden !== hidden) trigger.hidden = hidden;
       if (menuOpen()) {
         if (trigger.hidden) popup.hidePopover();
         else placeMenu();
