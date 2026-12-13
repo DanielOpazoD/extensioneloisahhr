@@ -41,3 +41,22 @@ it('busca por inicial sin activar ni enfocar opciones no disponibles', () => {
   expect(root.activeElement.textContent).toBe('Ayuda');
   controller.dispose();
 });
+
+it('una preferencia tardía de una barra reemplazada no abre Centro', () => {
+  vi.useFakeTimers();
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({mode:'open'});
+  root.innerHTML = '<button class="brand"></button><button class="hhr-ops-exams"></button><div class="exams-menu" hidden></div>';
+  const onOpenBrand = vi.fn();
+  let reply;
+  const control = globalThis.HhrUI.createOperationsBarController({
+    root,host,onOpenBrand,storageArea:{get:(_,done) => { reply = done; }},
+  });
+  root.querySelector('.brand').click();
+  root.dispatchEvent(new Event('focusout'));
+  control.dispose();
+  reply({});
+  root.querySelector('.brand').click();
+  expect(onOpenBrand).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+});

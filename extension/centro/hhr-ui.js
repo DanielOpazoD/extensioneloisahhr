@@ -119,6 +119,9 @@
     onOpenPage,
     onBeforeOpenAccountMenu,
   }) => {
+    const life = new AbortController();
+    const listen = (el, type, fn) => el?.addEventListener(type, fn, { signal:life.signal });
+    let focusTimer;
     const brand = root.querySelector('.brand'), collapse = root.querySelector('.collapse');
     const exams = root.querySelector('.hhr-ops-exams'), menu = root.querySelector('.exams-menu');
     const session = root.querySelector('.hhr-ops-session');
@@ -243,12 +246,12 @@
       items[next].focus();
     };
     const activateBrand = () => host.classList.contains('is-collapsed') ? setCollapsed(false) : onOpenBrand();
-    collapse?.addEventListener('click', () => setCollapsed(true));
-    brand.addEventListener('click', () => {
+    listen(collapse, 'click', () => setCollapsed(true));
+    listen(brand, 'click', () => {
       if (!preferenceReady) { queuedBrandOpen = true; return; }
       activateBrand();
     });
-    exams.addEventListener('click', event => menu.hidden ? openMenu(event.detail === 0) : closeMenu());
+    listen(exams, 'click', event => menu.hidden ? openMenu(event.detail === 0) : closeMenu());
     const bindPopupKeys = (trigger, panel, open, enabled = () => true) => {
       if (!panel || !trigger) return;
       const escape = event => {
@@ -256,14 +259,14 @@
         event.preventDefault();
         closeMenu(true);
       };
-      trigger.addEventListener('keydown', event => {
+      listen(trigger, 'keydown', event => {
         if (!enabled()) return;
         if (!open || !['ArrowDown', 'ArrowUp'].includes(event.key)) return escape(event);
         event.preventDefault();
         open(false);
         enabledItemsOf(panel).at(event.key === 'ArrowUp' ? -1 : 0)?.focus();
       });
-      panel.addEventListener('keydown', event => {
+      listen(panel, 'keydown', event => {
         if (event.key === 'Escape') escape(event);
         else if (open && event.key === 'Tab') closeMenu();
         else if (open) moveMenuFocus(panel, event);
@@ -272,14 +275,14 @@
     bindPopupKeys(exams, menu, openMenu);
     bindPopupKeys(session, accountMenu, openAccountMenu, isAppBarSlot);
     bindPopupKeys(logoutBtn, logoutConfirm);
-    menu.addEventListener('click', event => {
+    listen(menu, 'click', event => {
       const item = event.target.closest('[role="menuitem"]');
       if (!item || item.getAttribute('aria-disabled') === 'true') return;
       closeMenu();
       if (item.dataset.flow) onExamSelect(item.dataset.module, exams, item.dataset.flow);
       else onExamSelect(item.dataset.module, exams);
     });
-    session?.addEventListener('click', event => {
+    listen(session, 'click', event => {
       if (!isAppBarSlot() || !accountMenu) {
         onSessionClick?.();
         return;
@@ -287,7 +290,7 @@
       if (accountMenu.hidden) openAccountMenu(event.detail === 0);
       else closeMenu();
     });
-    accountMenu?.addEventListener('click', event => {
+    listen(accountMenu, 'click', event => {
       const item = event.target.closest('[role="menuitem"]');
       if (!item || item.hidden || item.getAttribute('aria-disabled') === 'true') return;
       if (item.matches('a[href]')) {
@@ -307,7 +310,7 @@
       else if (action === 'reminders') onOpenReminders?.(session);
       else if (action === 'add-account' || action === 'logout') onNativeAccountAction?.(action);
     });
-    logoutBtn?.addEventListener('click', () => {
+    listen(logoutBtn, 'click', () => {
       if (!logoutConfirm) {
         onNativeAccountAction?.('logout');
         return;
@@ -315,12 +318,12 @@
       if (logoutConfirm.hidden) openLogoutConfirm(true);
       else closeMenu();
     });
-    logoutCancel?.addEventListener('click', () => closeMenu(true));
-    logoutProceed?.addEventListener('click', () => {
+    listen(logoutCancel, 'click', () => closeMenu(true));
+    listen(logoutProceed, 'click', () => {
       closeMenu();
       onNativeAccountAction?.('logout');
     });
-    root.addEventListener('click', event => {
+    listen(root, 'click', event => {
       if (!event.target.closest('.hhr-ops-exams, .exams-menu')) closeExamsMenu();
       if (!event.target.closest('.hhr-ops-session, .account-menu')) closeAccountMenu();
       if (!event.target.closest('.hhr-ops-logout, .logout-confirm')) closeLogoutConfirm();
@@ -328,17 +331,17 @@
     const onOutsidePointerDown = event => {
       if (anyPopupOpen() && !event.composedPath().includes(host)) closeMenu();
     };
-    document.addEventListener('pointerdown', onOutsidePointerDown);
-    host.addEventListener('pointerenter', () => {
+    listen(document, 'pointerdown', onOutsidePointerDown);
+    listen(host, 'pointerenter', () => {
       window.clearTimeout(host.__hhrIdleTimer);
       host.classList.remove('is-idle');
     });
-    host.addEventListener('pointerleave', scheduleIdle);
-    root.addEventListener('focusin', () => {
+    listen(host, 'pointerleave', scheduleIdle);
+    listen(root, 'focusin', () => {
       window.clearTimeout(host.__hhrIdleTimer);
       host.classList.remove('is-idle');
     });
-    root.addEventListener('focusout', () => window.setTimeout(() => {
+    const settleFocus = () => {
       const active = root.activeElement;
       if (menu && !menu.hidden && !menu.contains(active) && active !== exams) closeExamsMenu();
       if (accountMenu && !accountMenu.hidden && !accountMenu.contains(active) && active !== session) {
@@ -348,10 +351,15 @@
         closeLogoutConfirm();
       }
       scheduleIdle();
-    }, 0));
+    };
+    listen(root, 'focusout', () => {
+      window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(settleFocus, 0);
+    });
     if (!preferenceReady) {
       host.setAttribute('data-hhr-ops-awaiting-preference', '');
       const applyPreference = value => {
+        if (life.signal.aborted) return;
         if (!preferenceDirty) setCollapsed(Boolean(value?.hhrOperationsBarCollapsed), false);
         preferenceReady = true;
         host.removeAttribute('data-hhr-ops-awaiting-preference');
@@ -366,7 +374,8 @@
     scheduleIdle();
     const dispose = () => {
       window.clearTimeout(host.__hhrIdleTimer);
-      document.removeEventListener('pointerdown', onOutsidePointerDown);
+      window.clearTimeout(focusTimer);
+      life.abort();
     };
     return { closeMenu, scheduleIdle, setActive, setCollapsed, dispose };
   };
