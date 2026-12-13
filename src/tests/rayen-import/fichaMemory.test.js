@@ -257,6 +257,36 @@ it('recuerda las tarjetas plegadas de cada persona y pliega desde el título, ta
   folds.reset();
 });
 
+it('starts exams folded per encounter and restores the controls after a quick remount (DEC-015)', async () => {
+  let episode = '1';
+  vi.stubGlobal('HhrEloisaMap', { episodeOf: () => episode });
+  const sendMessage = vi.fn((_, done) => done({ ok:true, folds:[] }));
+  vi.stubGlobal('chrome', { runtime:{ sendMessage } });
+  await import('../../../extension/ficha/hhr-ficha-folds.js');
+  const folds = globalThis.HhrFichaFolds;
+  document.body.innerHTML = '<main><section id="diagnosisTestEntrySection">' +
+    '<span class="MuiCardHeader-title">Solicitud de examen</span><table><tbody><tr><td>Prueba</td></tr></tbody></table></section></main>';
+  const main = document.querySelector('main'), title = main.querySelector('span');
+  const expanded = () => title.getAttribute('aria-expanded');
+  folds.apply(main);
+  expect(expanded()).toBe('false');
+  title.click();
+  await Promise.resolve();
+  folds.apply(main);
+  expect(expanded()).toBe('true');
+  episode = '2';
+  folds.apply(main);
+  expect(expanded()).toBe('false');
+  folds.dispose();
+  expect(expanded()).toBeNull();
+  folds.apply(main);
+  folds.apply(main);
+  title.click();
+  expect(expanded()).toBe('true');
+  expect(sendMessage.mock.calls.some(([m]) => m.action === 'fold')).toBe(false);
+  folds.reset();
+});
+
 // DEC-074 (docs/decisiones.md)
 it('conserva borradores locales de todos los campos de Alta aislados por profesional, episodio y paso sin pisar Evolución (DEC-074)', async () => {
   let at = Date.parse('2026-12-03T15:00:00Z');

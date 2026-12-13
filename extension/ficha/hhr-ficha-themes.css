@@ -307,7 +307,16 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       tbody tr:hover > td { background-color:var(--hhr-ficha-rail); }
       [data-hhr-reading="narrow"] { width:1%; white-space:nowrap; }
       td :is(p,.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
-      td:first-child > :is(p,.MuiTypography-root):first-child { font-weight:500; }
+      td[data-hhr-exam-detail] {
+        font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans); overflow-wrap:anywhere;
+        [data-hhr-exam-line] { display:block; }
+        :is([data-hhr-exam-name],[data-hhr-exam-body]) { display:inline; margin:0; font:inherit; letter-spacing:normal; }
+        [data-hhr-exam-name] {
+          font-weight:var(--hhr-ficha-weight-strong); margin-inline-end:.3em;
+          &[data-hhr-exam-name=""]::after { content:':'; }
+        }
+        [data-hhr-exam-prefix] { display:none; }
+      }
       td :is(p + p,.MuiTypography-root + .MuiTypography-root,div + p,p + div) { margin-block-start:4px; }
       td :is(strong,b) { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
       :is(th,td):first-child { padding-inline:var(--hhr-summary-cell-start,var(--hhr-ficha-inset)) 8px; }

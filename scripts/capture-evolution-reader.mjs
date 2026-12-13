@@ -95,10 +95,12 @@ async function checkCompactRound(page) {
   const header = await page.locator('#evolution > .MuiCardHeader-root').evaluate(el => {
     const box = selector => el.querySelector(selector).getBoundingClientRect();
     const open = box('.hhr-evo-entry'), more = box('[data-hhr-evo-more-box] button'), rect = el.getBoundingClientRect();
-    return {height:rect.height, gap:more.left - open.right, inset:rect.right - more.right,
+    const tab = box('.hhr-evo-tabs button'), title = box('.MuiCardHeader-title');
+    return {height:rect.height, title:title.height, offset:Math.abs(tab.top + tab.height / 2 - open.top - open.height / 2),
+      gap:more.left - open.right, inset:rect.right - more.right,
       delta:Math.abs(open.top + open.height / 2 - more.top - more.height / 2)};
   });
-  assert.ok(header.height <= 56 && header.gap >= 0 && header.gap <= 2 && header.inset <= 10 && header.delta <= 1,
+  assert.ok(header.height <= 34 && header.title <= 1 && header.offset <= 1 && header.gap >= 0 && header.gap <= 2 && header.inset <= 10 && header.delta <= 1,
     'Cabecera compacta con expansión y menú juntos en la esquina (DEC-167) ' + JSON.stringify(header));
 
   const dates = await page.locator('#evolution .hhr-evo-day:visible').evaluateAll(days => days.map(day => getComputedStyle(day).fontSize));
@@ -587,10 +589,10 @@ try {
   assert.ok(await content.isHidden(), 'La tarjeta omite la evolución completa que contiene el instrumento (DEC-030)');
   assert.ok(await open.isVisible(), 'Ver evoluciones permanece accesible');
   const geometry = await page.locator('#evolution').evaluate(card => {
-    const header = card.querySelector('.MuiCardHeader-root'), title = header.querySelector('.MuiCardHeader-title');
+    const header = card.querySelector('.MuiCardHeader-root'), tabs = header.querySelector('.hhr-evo-tabs');
     const stack = card.querySelector('[data-hhr-evo-stack]');
     card.scrollTop = 0;
-    const before = header.getBoundingClientRect(), name = title.getBoundingClientRect();
+    const before = header.getBoundingClientRect(), name = tabs.getBoundingClientRect();
     const list = stack.getBoundingClientRect();
     // Three separate filters can fit within the card. Exercise sticky positioning with a long list.
     const extra = card.scrollHeight <= card.clientHeight ? [...stack.cloneNode(true).children] : [];

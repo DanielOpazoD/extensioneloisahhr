@@ -184,6 +184,10 @@ dialog.hhr-labs-dialog {
     svg, .hhr-labs-tip { pointer-events:none; }
     line { stroke:var(--hhr-ficha-line); stroke-dasharray:3 4; }
     circle { fill:var(--hhr-ficha-surface); stroke:currentColor; stroke-width:1.8; }
+    text {
+      font:var(--hhr-ficha-font-action); font-variant-numeric:tabular-nums;
+      fill:currentColor; stroke:var(--hhr-ficha-surface); stroke-width:3; stroke-linejoin:round; paint-order:stroke;
+    }
     .hhr-labs-cursor { fill:currentColor; stroke:var(--hhr-ficha-surface); }
     .hhr-labs-halo { fill:currentColor; stroke:none; opacity:.14; }
     .hhr-labs-guide { stroke:var(--hhr-ficha-accent); }
