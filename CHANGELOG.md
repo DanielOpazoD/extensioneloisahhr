@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.577
+
+- La vista compacta mantiene la presentación de carga cuando Rayen reemplaza el contenedor del panel o muestra indicadores anidados. Los menús, avisos flotantes y pestañas que quedan visibles no adelantan la transición. Los errores del panel y el contenido disponible siguen visibles.
+
 ## 0.48.576
 
 - La documentación identifica el módulo responsable de cada etapa de carga, las reglas para recuperar la vista original y las pruebas reproducibles de transiciones y rendimiento.
