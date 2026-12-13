@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.579
+
+- Al volver al Resumen, el foco automático de Alertas ya no desplaza la página al estrenarse un campo vacío. La recarga de las tarjetas mantiene plegados los editores vacíos de Alertas y Entrega de turno. Los calendarios de Balance hídrico usan el estilo compacto desde la apertura y conservan su tamaño durante el fundido.
+
 ## 0.48.578
 
 - Los menús y selectores de Rayen conservan el tamaño de las letras durante el fundido. Informes del día vuelve a ser accesible al cerrar otra ventana. En escritorio, las notas largas se desplazan dentro de la tarjeta mientras se carga el historial para evitar saltos del Resumen.

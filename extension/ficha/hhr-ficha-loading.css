@@ -167,10 +167,10 @@
     }
     /* MUI Grow compresses menu labels vertically more than horizontally. Keep its fade
        and positioning, including on close. Popper translations and drawer slides stay native. */
-    .MuiMenu-paper:is([style*="transform: scale("],[style*="transform:scale("]):not(
+    :is(.MuiMenu-paper,.MuiPickerPopper-paper):is([style*="transform: scale("],[style*="transform:scale("]):not(
       [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
     ) { transform:none !important; }
-    :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-paperAnchorLeft,
+    :is(.MuiMenu-paper,.MuiPickerPopper-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-paperAnchorLeft,
       .MuiDrawer-anchorLeft .MuiDrawer-paper,.MuiPopper-root > .MuiPaper-root > [role="menu"],
       .MuiDrawer-root .MuiCollapse-root,.MuiMenu-root .MuiCollapse-root)[style*="transition"]:not(
       #hhr-prescription-print-modal *, [data-hhr-templates-ui] *

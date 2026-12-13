@@ -126,6 +126,45 @@
     }
   }
 
+  /* MUI Date & Time pickers across compact ficha, worklists and care execution (DEC-117). */
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view])
+    :is([data-hhr-ficha-picker],.MuiPickerPopper-paper):not(#hhr-prescription-print-modal *,[data-hhr-templates-ui] *) {
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+    .MuiPickersCalendarHeader-label {
+      color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-action);
+    }
+    .MuiPickersCalendarHeader-root .MuiIconButton-root:not(.Mui-disabled,:disabled) {
+      inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
+      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
+      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+    }
+    .MuiDayCalendar-weekDayLabel {
+      color:var(--hhr-ficha-muted); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+    }
+    :is(.MuiPickerDay-root,.MuiPickersDay-root,.MuiPickersYear-yearButton,
+      .MuiPickersMonth-monthButton,.MuiMultiSectionDigitalClockSection-item):not(.Mui-disabled,:disabled) {
+      &:is(.MuiPickerDay-today,.MuiPickersDay-today) { border-color:var(--hhr-ficha-action); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
+      font:400 var(--hhr-ficha-text-body)/1.3 var(--hhr-ficha-sans);
+      &:hover { background:var(--hhr-ficha-action-hover); }
+      &.Mui-selected { background-color:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); font-weight:var(--hhr-ficha-weight-strong); }
+    }
+    .MuiPickersToolbar-root { border-block-end:1px solid var(--hhr-ficha-line-soft); background:var(--hhr-ficha-surface); }
+    .MuiPickersLayout-actionBar {
+      border-block-start:1px solid var(--hhr-ficha-line-soft); padding:8px 12px;
+      .MuiButton-root:not(.Mui-disabled,:disabled) {
+        min-block-size:var(--hhr-ficha-button); padding:0 10px; border-radius:var(--hhr-ficha-button-radius);
+        color:var(--hhr-ficha-action); text-transform:none;
+        font:var(--hhr-ficha-font-caption);
+        &:hover { background:var(--hhr-ficha-action-hover); }
+        &.MuiButton-contained { color:var(--hhr-ficha-surface); background:var(--hhr-ficha-action); }
+      }
+    }
+  }
   /* Frame-0 native portal styling & micro-tells across ficha, worklists and Ejecución de cuidados (DEC-117). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
     .MuiDialog-root:not(#hhr-prescription-print-modal, .hhr-checklist-dialog, [data-hhr-templates-ui]) > .MuiBackdrop-root {

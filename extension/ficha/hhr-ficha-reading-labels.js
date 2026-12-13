@@ -120,6 +120,11 @@
   const pendingEntry = ['[aria-busy=true]', '[aria-invalid=true]', '[aria-errormessage]', '[role=alert]', '[role=status]',
     '[role=progressbar]', '[aria-live]', '.Mui-error', '.MuiAlert-root', '.MuiSkeleton-root', '.MuiCircularProgress-root',
     '.MuiLinearProgress-root', '.MuiLoadingButton-loading', '.MuiButton-loading'].join(',');
+  // A card refresh draws its own overlay next to the content. Form feedback must still reveal the editor.
+  const cardProgress = '.MuiCard-root > .MuiCardContent-root + .MuiBox-root > .MuiBox-root:only-child > ' +
+    '.MuiLinearProgress-root[role=progressbar]:only-child:not([aria-live],[aria-invalid=true],[aria-busy=true],[aria-errormessage],.Mui-error)';
+  const entryBusy = section => section.closest(pendingEntry) ||
+    [...section.querySelectorAll(pendingEntry)].some(el => !el.matches(cardProgress) || el.closest('form'));
   // Collapse only the native pair. Extra text, feedback, links or controls
   // inside either branch make this row unsuitable for a disclosure.
   function isolatedEntry(row, field, action, entry) {
@@ -159,7 +164,11 @@
   }
 
   // The last time the person scrolled, pressed or typed anywhere on the page.
-  let lastInput = -1;
+  let lastInput = -1, summaryReturn = -1;
+  globalThis.addEventListener?.('click', event => {
+    const tab = event.target?.closest?.('[role=tab][aria-selected=false]');
+    if (tab && tab.id === globalThis.HhrEloisaMap?.tabIds?.summary) summaryReturn = performance.now();
+  }, true);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
     globalThis.addEventListener?.(type, () => { lastInput = performance.now(); }, {capture:true, passive:true});
   }
@@ -178,11 +187,7 @@
     opener.textContent = entry.open;
     const generatedId = 'hhr-' + entry.id + '-editor';
     let createdId = false;
-    // Focus opens the editor only when it came through the editor: the opener, a field the person
-    // could already see, or typing. Eloísa focuses the empty alert field by itself when the summary
-    // of a patient opens (measured 26-11-2026); that focus would hold the editor open and take the
-    // next keys. A focus that was already there when the editor came back, after a narrow window
-    // or a change of view, is the person's.
+    // Native autofocus on arrival should not open a blank editor. Keep focus on a returning editor.
     let wanted = !arriving && row.contains(document.activeElement);
     const form = field.form;
     const visitControl = () => entry.id === 'alertEntrySection' && form?.querySelector(visitSelector);
@@ -282,7 +287,7 @@
       if (entry.id === 'alertEntrySection' || !section.querySelector('.MuiCardHeader-title,h2,h3,h4')) {
         mark(row, 'data-hhr-entry-prompt', entry.field);
       }
-      if (editors && identified && !section.closest(pendingEntry) && !section.querySelector(pendingEntry) && isolatedEntry(row, field, action, entry)) {
+      if (editors && identified && !entryBusy(section) && isolatedEntry(row, field, action, entry)) {
         // A native label can identify an outlined field without a placeholder.
         // :placeholder-shown then tracks silent value updates as well as typing.
         if (!placeholder?.trim()) mark(field, 'placeholder', entry.placeholder);
@@ -380,9 +385,7 @@
   }
 
   function create() {
-    // The forms already seen in this patient's summary: only their first appearance can carry Eloísa's own focus.
-    // The alerts and handoffs this view opened, each with the text it had when it was opened. Without the
-    // view, those still open are cut again, as Eloísa drew them.
+    // Only collapse notices previously expanded by this view.
     const opened = new Map();
     let editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null, nativeEvoHead = null;
     const clearNativeEvoHead = () => {
@@ -760,15 +763,12 @@
         editors.delete(row);
       }
       if (episode !== encounter) { arrived = new Set(); openedAt = performance.now(); seenFields = new WeakSet(); }
-      // Below the desk the alert field is not folded, and Eloísa still focuses it as the summary opens: the
-      // page followed it far down (seen at 1024 px, 27-11-2026). On a field's first appearance for this patient,
-      // with nobody having scrolled, pressed or typed, the summary opens at its top, as on the desk. A field
-      // seen before keeps the focus of whoever had it.
+      // Rayen autofocuses new alert fields even on a return to Resumen. Respect subsequent input and drafts.
       const entryInputs = ':is(#alertEntrySection,#shiftChangeEntrySection) :is(textarea,input:not([type="checkbox"]))';
       for (const field of main?.querySelectorAll(entryInputs) || []) {
         const first = !seenFields.has(field);
         seenFields.add(field);
-        if (!first || field !== document.activeElement || lastInput >= openedAt || field.value) continue;
+        if (!first || field !== document.activeElement || lastInput >= Math.max(openedAt, summaryReturn) || field.value) continue;
         field.blur();
         const scroller = pageScroller(field);
         if (scroller?.scrollTop) scroller.scrollTop = 0;

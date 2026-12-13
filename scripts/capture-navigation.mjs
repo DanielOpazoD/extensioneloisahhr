@@ -71,11 +71,16 @@ export async function captureNavigation(browser, source, directory, current) {
     const initial = await tabBoxes();
     await page.getByRole('tab').evaluateAll(items => items.forEach((el, i) => el.ariaSelected = String(i === 1)));
     assert.deepEqual(await tabBoxes(), initial, 'Cambiar la selección no desplaza las pestañas');
-    const motion = () => page.locator('.MuiMenu-paper,.MuiDrawer-paper,[aria-selected=true][role=tab]')
+    // Date/time lists open in a separate Popper. Only its paper scales, the outer translation anchors it.
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<div class="MuiPickerPopper-root" style="transform:translate(8px,12px)">
+      <div class="MuiPaper-root MuiPickerPopper-paper" style="transition:opacity 334ms,transform 222ms">
+        <span class="MuiPickersCalendarHeader-label">Mes</span><ul><li class="MuiMultiSectionDigitalClockSection-item">00</li></ul>
+      </div></div>`));
+    const motion = () => page.locator('.MuiPickerPopper-paper,.MuiMenu-paper,.MuiDrawer-paper,[aria-selected=true][role=tab]')
       .evaluateAll(els => els.map(el => [getComputedStyle(el).transitionDuration,getComputedStyle(el).animationName]));
-    assert.deepEqual(await motion(), Array(4).fill(['0.12s','none']), 'Sin doble fundido sobre la transición de MUI');
+    assert.deepEqual(await motion(), Array(5).fill(['0.12s','none']), 'Sin doble fundido sobre la transición de MUI');
     // MUI Grow starts and ends with a non-uniform scale. Text must keep its final size throughout.
-    const menuSize = async () => page.locator('.MuiMenu-paper').evaluateAll(async panels => {
+    const menuSize = async () => page.locator('.MuiMenu-paper,.MuiPickerPopper-paper').evaluateAll(async panels => {
       const boxes = () => panels.map(panel => panel.querySelector('li').getBoundingClientRect());
       const initial = boxes();
       for (const transform of ['scale(0.75, 0.5625)', 'scale(1, 1)', 'scale(0.75, 0.5625)', 'none']) {
@@ -88,6 +93,10 @@ export async function captureNavigation(browser, source, directory, current) {
       return true;
     });
     assert.ok(await menuSize(), 'El texto de menús y selectores conserva su tamaño al abrir y cerrar (DEC-123)');
+    const picker = page.locator('.MuiPickerPopper-paper');
+    assert.deepEqual(await picker.evaluate(el => [getComputedStyle(el.parentElement).transform, getComputedStyle(el).borderRadius,
+      getComputedStyle(el.firstElementChild).fontSize, getComputedStyle(el.querySelector('li')).fontSize]),
+      ['matrix(1, 0, 0, 1, 8, 12)', '8px', '13px', '13px']);
     const papers = await page.locator('.MuiMenu-paper').evaluateAll(els => els.map(el => {
       const style = getComputedStyle(el);
       return [style.borderTopWidth,style.borderRadius,style.boxShadow,el.scrollWidth <= el.clientWidth];
@@ -107,7 +116,7 @@ export async function captureNavigation(browser, source, directory, current) {
     assert.equal(await page.locator('.MuiMenu-paper').first().evaluate(el => getComputedStyle(el).borderRadius), '12px');
     await page.evaluate(() => { document.documentElement.dataset.hhrWorklistPage = 'layout'; });
     await page.emulateMedia({reducedMotion:'reduce'});
-    assert.deepEqual(await motion(), Array(4).fill(['0s','none']));
+    assert.deepEqual(await motion(), Array(5).fill(['0s','none']));
     assert.ok(await menuSize());
     await page.setViewportSize({width:280, height:320});
     assert.ok(await page.getByRole('dialog').evaluate(el => el.clientWidth <= innerWidth - 24 &&

@@ -230,47 +230,6 @@
       }
     }
   }
-  /* MUI Date & Time pickers across compact ficha, worklists and care execution (DEC-117). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view]) [data-hhr-ficha-picker] {
-    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
-    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
-    color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
-    .MuiPickersCalendarHeader-label {
-      color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-action);
-    }
-    .MuiPickersCalendarHeader-root .MuiIconButton-root {
-      inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
-      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
-      svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
-      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
-    }
-    .MuiDayCalendar-weekDayLabel {
-      color:var(--hhr-ficha-muted); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
-    }
-    .MuiPickersDay-root {
-      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
-      font:400 var(--hhr-ficha-text-body)/1 var(--hhr-ficha-sans);
-      &:hover { background:var(--hhr-ficha-action-hover); }
-      &.MuiPickersDay-today { border-color:var(--hhr-ficha-action); }
-      &.Mui-selected { background-color:var(--hhr-ficha-action); color:#fff; font-weight:var(--hhr-ficha-weight-strong); }
-    }
-    :is(.MuiPickersYear-yearButton,.MuiPickersMonth-monthButton,.MuiMultiSectionDigitalClockSection-item) {
-      border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
-      font:400 var(--hhr-ficha-text-body)/1.3 var(--hhr-ficha-sans);
-      &:hover { background:var(--hhr-ficha-action-hover); }
-      &.Mui-selected { background-color:var(--hhr-ficha-action); color:#fff; font-weight:var(--hhr-ficha-weight-strong); }
-    }
-    .MuiPickersToolbar-root { border-block-end:1px solid var(--hhr-ficha-line-soft); background:var(--hhr-ficha-surface); }
-    .MuiPickersLayout-actionBar {
-      border-block-start:1px solid var(--hhr-ficha-line-soft); padding:8px 12px;
-      .MuiButton-root {
-        min-block-size:var(--hhr-ficha-button); padding:0 10px; border-radius:var(--hhr-ficha-button-radius);
-        color:var(--hhr-ficha-action); text-transform:none;
-        font:var(--hhr-ficha-font-caption);
-        &:hover { background:var(--hhr-ficha-action-hover); }
-      }
-    }
-  }
   /* React can turn a success into an error before our next scan. Only the success may be suppressed. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-toast="superseded"]:is(
     .MuiAlert-standardSuccess,.MuiAlert-filledSuccess,.MuiAlert-outlinedSuccess
