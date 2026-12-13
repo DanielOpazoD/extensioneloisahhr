@@ -264,6 +264,23 @@
       [data-hhr-ficha-primary] [role="tab"] { padding:4px 9px !important; font-size:var(--hhr-ficha-text-meta, .75rem); }
     }
   `;
+  function selectedChartTab() {
+    const isFichaTab = element => element.id?.startsWith(globalThis.HhrEloisaMap.tabPrefix) ||
+      (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
+    return Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
+      .find(element => isFichaTab(element) &&
+        !element.closest('dialog,[role="dialog"],[hidden],[inert]') && element.getClientRects().length);
+  }
+
+  function sectionRail(main, row) {
+    const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
+      // The line this view already holds counts while the round keeps it out of sight, and so does the
+      // one right before the round, which is not drawn from the start.
+      ['evolucion','valoracion'].includes(normalize(element.textContent)) && (element.getClientRects().length || row?.contains(element) ||
+        element.closest('.MuiGrid-container')?.parentElement?.nextElementSibling?.matches('[data-hhr-round="frame"]')));
+    return caption?.closest('.MuiGrid-container');
+  }
+
   const create = previousOverview => {
     const surfaces = globalThis.HhrFichaReadingSurfaces.create();
     const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.summaryIds ? SECTIONS.summaryIds() : SECTIONS.linkedIds());
@@ -540,10 +557,7 @@
       }
       const root = document.documentElement;
       if (root.dataset.hhrFichaTheme !== theme) root.dataset.hhrFichaTheme = theme;
-      const isFichaTab = element => element.id?.startsWith(globalThis.HhrEloisaMap.tabPrefix) ||
-        (normalize(element.textContent) === 'resumen' && element.closest('.MuiTabs-root'));
-      const tab = Array.from(document.querySelectorAll('[role="tab"][aria-selected="true"]'))
-        .find(element => isFichaTab(element) && element.getClientRects().length);
+      const tab = selectedChartTab();
       if (!tab) {
         setBarDiagnosis(theme === 'compact');
         actions?.setIndex?.(null);
@@ -614,12 +628,7 @@
         (tab.id !== tabIds.discharge || Boolean(globalThis.HhrFichaDischarge)) &&
         (tab.id !== tabIds.history || Boolean(globalThis.HhrHistoryDateNavigation));
       if (tabReady) transitions?.presented(tab.id);
-      const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
-        // The line this view already holds counts while the round keeps it out of sight, and so does the
-        // one right before the round, which is not drawn from the start.
-        ['evolucion','valoracion'].includes(normalize(element.textContent)) && (element.getClientRects().length || row?.contains(element) ||
-          element.closest('.MuiGrid-container')?.parentElement?.nextElementSibling?.matches('[data-hhr-round="frame"]')));
-      const nextRow = caption?.closest('.MuiGrid-container');
+      const nextRow = sectionRail(main, row);
       if (row && row !== nextRow) {
         links.forEach((item, element) => removeLink(element, item));
         unmark(row); unmark(slot);
