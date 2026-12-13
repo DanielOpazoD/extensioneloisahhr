@@ -94,7 +94,7 @@
     function onClick(event) {
       if (!active || replaying || !trusted(event) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const tab = event.target.closest?.(TAB);
-      if (!tab || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
+      if (!tab || tab.closest('dialog,[role="dialog"],[role="menu"],[hidden],[inert]') || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       if (tab.getAttribute('aria-selected') === 'true') {
         const pending = current?.id || waiting?.target;
         if (pending && pending !== tab.id) cancel();

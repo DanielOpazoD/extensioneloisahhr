@@ -166,21 +166,24 @@
 
   const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
   const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"], button[data-hhr-ops-replaced-account]';
-  const REAL_TAB = globalThis.HhrEloisaMap?.select.chartTab;
+  const localTab = tab => tab?.closest('dialog,[role="dialog"],[role="menu"],[hidden],[inert]');
+  const chartSelector = () => globalThis.HhrEloisaMap.select.chartTab;
   const KNOWN_TAB_LABELS = new Set([
     'resumen', 'antecedentes', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
   ]);
   const normalizeTabLabel = value => String(value || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   const isKnownChartTab = tab => Boolean(
-    tab && (tab.matches?.(REAL_TAB) || KNOWN_TAB_LABELS.has(normalizeTabLabel(tab.textContent)))
+    tab && !localTab(tab) && (tab.matches?.(chartSelector()) || KNOWN_TAB_LABELS.has(normalizeTabLabel(tab.textContent)))
   );
-  const findRealTab = doc => doc.querySelector(REAL_TAB) ||
+  const findRealTab = doc => Array.prototype.find.call(doc.querySelectorAll(chartSelector()), isKnownChartTab) ||
     [...doc.querySelectorAll('header.MuiAppBar-root [role="tab"], main [role="tablist"] [role="tab"]')].find(isKnownChartTab) ||
     null;
-  const findSummaryTab = doc => doc.getElementById(globalThis.HhrEloisaMap.tabIds.summary) ||
-    [...doc.querySelectorAll('[role="tab"]')].find(tab => normalizeTabLabel(tab.textContent) === 'resumen') ||
-    null;
+  const findSummaryTab = doc => {
+    const tab = doc.getElementById(globalThis.HhrEloisaMap.tabIds.summary);
+    if (tab && !localTab(tab)) return tab;
+    return [...doc.querySelectorAll('[role="tab"]')].find(el => !localTab(el) && normalizeTabLabel(el.textContent) === 'resumen') || null;
+  };
   const isSummaryTabNode = (tab, targetTabId) =>
     targetTabId === globalThis.HhrEloisaMap.tabIds.summary || normalizeTabLabel(tab?.textContent) === 'resumen';
   const hasNativeAccountBtn = el => Boolean(

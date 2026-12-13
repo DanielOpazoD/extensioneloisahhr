@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.557
+
+- Abrir un apartado interno llamado Resumen dentro de un diálogo ya no activa la espera de la ficha completa. La navegación interna conserva su clic nativo.
+
 ## 0.48.556
 
 - Las tablas y los textos de pestañas ocultas o diálogos ya no cuentan como contenido disponible mientras Rayen reemplaza el panel.
