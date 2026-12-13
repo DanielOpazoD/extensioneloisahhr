@@ -123,6 +123,12 @@
     }
     input { border:1px solid var(--hhr-ficha-button-line); min-inline-size:0; }
     button { cursor:pointer; color:var(--hhr-ficha-action); text-align:start; }
+    button.hhr-index-reading {
+      grid-column:1/-1; border:1px solid var(--hhr-ficha-line);
+      &::after { content:"Activar"; float:right; }
+      &[aria-pressed=true] { background:var(--hhr-ficha-action-hover); }
+      &[aria-pressed=true]::after { content:"Desactivar"; }
+    }
     button.hhr-index-news { font-weight:var(--hhr-ficha-weight-strong); border-inline-start:3px solid var(--hhr-ficha-accent); }
     div button { display:block; inline-size:100%; }
     button:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover); }
