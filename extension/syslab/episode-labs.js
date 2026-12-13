@@ -54,7 +54,7 @@
       const encId = String(message.encId || '');
       const { action } = message;
       if (sender?.frameId !== 0 || !sender.tab?.id || !/^\d+$/.test(encId) ||
-          !['search', 'read', 'sync', 'select', 'connect'].includes(action) || !await authorize(sender, encId)) return unverified();
+          !['search', 'pdf', 'read', 'sync', 'select', 'connect'].includes(action) || !await authorize(sender, encId)) return unverified();
       const current = async () => {
         const tab = await chrome.tabs.get(sender.tab.id);
         return new URL(tab.url).origin === 'https://fichamedico.rayensalud.cl' && encounterOf(tab.url) === encId;
@@ -87,15 +87,23 @@
         const result = await search();
         return result.error ? result : { ...result, patient };
       }
-      const episode = await digest(JSON.stringify(['eloisa-v1', info.facId, encId, context.patientId, rutBody]));
-      const data = { episode, action: 'labs-' + action };
-      if (action === 'select') data.selected = message.selected;
       const sameUser = async () => {
         if (!await current()) return false;
         const latest = await resolveSession({ sender });
         return !latest.error && latest.info?.identityVerified && latest.info.practitionerId === info.practitionerId &&
           latest.info.facId === info.facId && professional(latest.info.professionalRun) === owner;
       };
+      if (action === 'pdf') {
+        const { batchId, examId } = message;
+        if (!batchId || !examId) return unverified();
+        const result = await syslab.readPdf({ batchId, examId, sender },
+          (batchRun, date) => batchRun === rutBody && reportDay(date) >= since);
+        if (!await sameUser()) return unverified();
+        return result.error ? fail(result.error) : { pdfBase64: result.pdfBase64 };
+      }
+      const episode = await digest(JSON.stringify(['eloisa-v1', info.facId, encId, context.patientId, rutBody]));
+      const data = { episode, action: 'labs-' + action };
+      if (action === 'select') data.selected = message.selected;
       // Syslab and HHR accept 24 reports per call. HHR retains the 48 newest
       // validated reports, so pending orders must not consume a slot.
       const batchSize = 24, capacity = 48;
