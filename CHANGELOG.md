@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.539
+
+- El índice de Resumen agrupa las filas señaladas desde la última visita y permite saltar a la primera de cada sección. El recuento usa solo marcas ya existentes y se comprueba de nuevo antes del salto.
+
 ## 0.48.538
 
 - Desde el Resumen compacto, / abre un índice de las secciones visibles. Busca sin tildes por nombre de sección y permite saltar con Intro o las flechas. Se cierra al cambiar de ficha y no lee texto clínico.

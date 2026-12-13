@@ -1,0 +1,47 @@
+import { expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-eloisa-sections.js';
+import '../../../extension/ficha/hhr-ficha-summary-actions.js';
+
+it('navigates only current, visible sections and rechecks the first unread row', () => {
+  // jsdom has no native dialog top layer.
+  const proto = HTMLDialogElement.prototype;
+  proto.showModal = function () { this.open = true; };
+  proto.close = function () { this.open = false; };
+  const previous = location.href;
+  const { setIndex } = globalThis.HhrFichaSummaryActions.create();
+  history.replaceState(null, '', '/dashboard/encounter-list/12');
+  document.body.innerHTML = '<main><section id="medicationEntrySection"><table><tbody>' +
+    '<tr data-hhr-new><td>demo</td></tr><tr data-hhr-new><td>demo</td></tr></tbody></table></section>' +
+    '<section hidden id="diagnosisEntrySection"></section></main>';
+  const page = document.querySelector('main');
+  const [a,b] = page.querySelectorAll('tr');
+  for (const item of page.querySelectorAll('section,tr')) item.getClientRects = () => [{}];
+  b.scrollIntoView = vi.fn();
+  const slash = () => document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'/',bubbles:true}));
+  const panel = () => document.querySelector('#hhr-section-index');
+  try {
+    setIndex(page, '12');
+    slash();
+    expect(panel().textContent).toContain('Fármacos · Novedades (2)');
+    expect(panel().textContent).not.toMatch(/demo|Diagnóstico/);
+    const field = panel().querySelector('input');
+    field.value = 'farmacos';
+    field.dispatchEvent(new Event('input'));
+    a.removeAttribute('data-hhr-new');
+    field.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
+    expect(b.scrollIntoView).toHaveBeenCalledOnce();
+    expect(panel()).toBeNull();
+    slash();
+    setIndex(page, '13');
+    expect(panel()).toBeNull();
+    slash();
+    expect(panel()).toBeNull();
+  } finally {
+    setIndex(null);
+    page.remove();
+    delete proto.showModal;
+    delete proto.close;
+    history.replaceState(null, '', previous);
+  }
+});

@@ -123,6 +123,7 @@
     }
     input { border:1px solid var(--hhr-ficha-button-line); min-inline-size:0; }
     button { cursor:pointer; color:var(--hhr-ficha-action); text-align:start; }
+    button.hhr-index-news { font-weight:var(--hhr-ficha-weight-strong); border-inline-start:3px solid var(--hhr-ficha-accent); }
     div button { display:block; inline-size:100%; }
     button:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover); }
     :focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }

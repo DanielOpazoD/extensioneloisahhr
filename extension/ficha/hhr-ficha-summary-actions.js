@@ -26,6 +26,15 @@
         if (node && visible(node) && !sections.some(section => section.name === name)) sections.push({node, name, links});
       }
       if (!sections.length) return;
+      const news = [];
+      const changes = section => [...section.querySelectorAll('tr[data-hhr-new]')]
+        .filter(row => row.closest(select.section) === section && visible(row));
+      for (const {node, name} of sections) {
+        const rows = changes(node);
+        if (!rows.length) continue;
+        news.push({node, name:name + ' · Novedades (' + rows.length + ')', links:['nuevas'], changed:true});
+      }
+      sections.unshift(...news);
       event.preventDefault();
       dialog = document.createElement('dialog');
       const box = dialog;
@@ -45,19 +54,23 @@
       function filter() {
         const query = plain(input.value);
         list.replaceChildren();
-        for (const {node,name,links} of sections) {
+        for (const {node,name,links,changed} of sections) {
           if (!plain([name,...links].join(' ')).includes(query)) continue;
           const button = document.createElement('button');
           button.type = 'button';
           button.textContent = name;
+          if (changed) button.className = 'hhr-index-news';
           button.onclick = () => {
             close();
             if (!valid() || !visible(node)) return;
-            const temporary = !node.hasAttribute('tabindex');
-            if (temporary) node.tabIndex = -1;
-            node.focus({preventScroll:true});
-            if (temporary) node.removeAttribute('tabindex');
-            node.scrollIntoView({block:'center', behavior:'instant'});
+            const target = changed ? changes(node)[0] : node;
+            if (!target) return;
+            const temporary = !target.hasAttribute('tabindex');
+            if (temporary) target.tabIndex = -1;
+            target.focus({preventScroll:true});
+            if (temporary) target.removeAttribute('tabindex');
+            const heading = !changed && node.querySelector(select.cardTitle);
+            (heading && visible(heading) ? heading : target).scrollIntoView({block:'center', behavior:'instant'});
           };
           list.append(button);
         }
