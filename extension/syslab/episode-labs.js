@@ -36,7 +36,7 @@
       const encId = String(message.encId || '');
       const { action } = message;
       if (sender?.frameId !== 0 || !sender.tab?.id || !/^\d+$/.test(encId) ||
-          !['search', 'read', 'sync', 'select'].includes(action) || !await authorize(sender, encId)) return unverified();
+          !['search', 'read', 'sync', 'select', 'connect'].includes(action) || !await authorize(sender, encId)) return unverified();
       const current = async () => {
         const tab = await chrome.tabs.get(sender.tab.id);
         return new URL(tab.url).origin === 'https://fichamedico.rayensalud.cl' && encounterOf(tab.url) === encId;
@@ -45,6 +45,8 @@
       if (error || !info?.practitionerId || !info.facId || !info.identityVerified) return unverified();
       const owner = professional(info.professionalRun);
       if (action !== 'search' && !await current()) return unverified();
+      if (action !== 'search' && !owner) return fail('Eloísa no confirmó el RUN profesional.');
+      if (action === 'connect') return gateway.connect(owner, sender.tab.id);
       const access = owner && action !== 'search' && await gateway.access(owner);
       if (action !== 'search' && !access) return { link: true };
       const context = await getContext(encId, info, undefined, sender);

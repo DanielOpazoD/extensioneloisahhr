@@ -62,3 +62,65 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     }
   }
 }
+
+/* Current episode only. Native dialog keeps trend and selection out of the clinical grid. */
+.hhr-episode-labs, dialog.hhr-labs-dialog {
+  box-sizing:border-box;
+  color:var(--hhr-ficha-ink);
+  font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+  font-variant-numeric:tabular-nums;
+  .hhr-labs-head {
+    display:flex; align-items:center; gap:6px; justify-content:space-between;
+    > strong { margin-inline-end:auto; font-size:var(--hhr-ficha-text-body); }
+  }
+  button {
+    cursor:pointer; color:var(--hhr-ficha-action);
+    font:inherit; font-weight:600; border:0; border-radius:var(--hhr-ficha-radius-small);
+    background:transparent; padding:4px 5px; min-block-size:var(--hhr-ficha-button);
+    &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
+    &:enabled:hover { background:var(--hhr-ficha-action-hover); }
+    &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+  }
+  .hhr-labs-caption { color:var(--hhr-ficha-muted); }
+}
+.hhr-episode-labs {
+  grid-column:1/-1; min-inline-size:0;
+  padding:5px var(--hhr-ficha-inset) 8px;
+  border-block-start:1px solid var(--hhr-ficha-line-soft);
+  .hhr-labs-grid {
+    display:grid; gap:0 8px; max-height:168px; overflow:auto; margin-block-start:4px;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));
+    > button {
+      display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+      gap:0 4px; text-align:start; min-width:0; overflow-wrap:anywhere;
+      border-block-start:1px solid var(--hhr-ficha-line-soft);
+      border-radius:0; padding:3px;
+      strong { color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body); }
+      small { color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-tag); font-weight:400; }
+      .hhr-labs-time { width:100%; }
+    }
+  }
+}
+dialog.hhr-labs-dialog {
+  margin:auto; padding:14px 16px; inline-size:min(410px,94vw); max-block-size:85dvh;
+  background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line-soft);
+  border-radius:var(--hhr-ficha-radius);
+  &::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
+  .hhr-labs-head button {
+    display:grid; place-items:center; min-width:var(--hhr-ficha-control);
+    &::before {
+      content:""; display:block; width:16px; height:16px;
+      background:currentColor; mask:var(--hhr-icon-close) center / contain no-repeat;
+    }
+  }
+  .hhr-labs-scroll { margin-block-start:8px; max-height:46dvh; overflow:auto; overscroll-behavior:contain; }
+  label, .hhr-labs-row {
+    display:flex; align-items:center; gap:8px; padding-block:7px; border-top:1px solid var(--hhr-ficha-line-soft);
+    overflow-wrap:anywhere;
+  }
+  label { cursor:pointer; }
+  input { accent-color:var(--hhr-ficha-action); }
+  .hhr-labs-row { justify-content:space-between; }
+  svg { display:block; width:100%; stroke:var(--hhr-ficha-action); fill:var(--hhr-ficha-action); }
+  > button { display:block; margin:10px 0 0 auto; background:var(--hhr-ficha-action-hover); }
+}
