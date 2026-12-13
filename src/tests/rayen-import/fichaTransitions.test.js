@@ -268,3 +268,14 @@ it('no descubre una pestaña vacía por textos o tablas de paneles ocultos', () 
   body.append('Actual');
   expect(globalThis.HhrFichaLoadingDom.tabPending(main)).toBe(false);
 });
+
+it('respeta los controles locales aun con nombres de pestañas de ficha', () => {
+  document.body.innerHTML = '<main><dialog open><button role="tab" id="encounter-event-tab-summary">Resumen</button></dialog></main>';
+  const tab = document.querySelector('button');
+  const dom = globalThis.HhrFichaLoadingDom;
+  expect(dom.findSummaryTab(document)).toBeNull();
+  expect(dom.findRealTab(document)).toBeNull();
+  create().refresh(true);
+  expect(trusted(tab).defaultPrevented).toBe(false);
+  expect(document.documentElement.hasAttribute('data-hhr-ficha-settling')).toBe(false);
+});
