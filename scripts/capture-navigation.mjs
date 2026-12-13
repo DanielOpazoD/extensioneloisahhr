@@ -21,7 +21,8 @@ const html = `<!doctype html><html lang="es"><meta charset="utf-8"><style>
  .MuiMenu-paper { background:white; border-radius:12px; box-shadow:0 5px 12px #0003; width:max-content }
  .MuiMenuItem-root { box-sizing:border-box; display:flex; align-items:center; white-space:nowrap; min-width:150px }
  ul { margin:0; padding:0; list-style:none }
-</style><div class="MuiDrawer-anchorLeft"><div role="dialog" class="MuiDrawer-paper" style="transition:transform 225ms ease">
+</style><div class="MuiDrawer-root MuiDrawer-anchorLeft">
+  <div class="MuiBackdrop-root" style="transition:opacity 225ms ease"></div><div role="dialog" class="MuiDrawer-paper" style="transition:transform 225ms ease">
   <div class="MuiBox-root" role="presentation"><ul>${entries.map((label, i) => `<li>
     <div role="button" class="MuiListItemButton-root ${i ? '' : 'Mui-disabled'}"><div class="MuiBox-root"><div class="MuiListItemText-root">
     <span class="MuiTypography-root">${label}</span></div></div></div></li>`).join('')}</ul></div>
@@ -76,9 +77,14 @@ export async function captureNavigation(browser, source, directory, current) {
       <div class="MuiPaper-root MuiPickerPopper-paper" style="transition:opacity 334ms,transform 222ms">
         <span class="MuiPickersCalendarHeader-label">Mes</span><ul><li class="MuiMultiSectionDigitalClockSection-item">00</li></ul>
       </div></div>`));
-    const motion = () => page.locator('.MuiPickerPopper-paper,.MuiMenu-paper,.MuiDrawer-paper,[aria-selected=true][role=tab]')
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root">
+      <div class="MuiBackdrop-root" style="transition:opacity 225ms ease"></div>
+      <div class="MuiDialog-container" style="transition:opacity 225ms ease"></div>
+    </div>`));
+    const motion = () => page.locator(
+      '.MuiPickerPopper-paper,.MuiMenu-paper,.MuiDrawer-paper,[aria-selected=true][role=tab],.MuiBackdrop-root,.MuiDialog-container')
       .evaluateAll(els => els.map(el => [getComputedStyle(el).transitionDuration,getComputedStyle(el).animationName]));
-    assert.deepEqual(await motion(), Array(5).fill(['0.12s','none']), 'Sin doble fundido sobre la transición de MUI');
+    assert.deepEqual(await motion(), Array(8).fill(['0.12s','none']), 'Sin doble fundido sobre la transición de MUI');
     // MUI Grow starts and ends with a non-uniform scale. Text must keep its final size throughout.
     const menuSize = async () => page.locator('.MuiMenu-paper,.MuiPickerPopper-paper').evaluateAll(async panels => {
       const boxes = () => panels.map(panel => panel.querySelector('li').getBoundingClientRect());
@@ -114,9 +120,10 @@ export async function captureNavigation(browser, source, directory, current) {
     assert.equal(await selected.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
     await page.evaluate(() => document.documentElement.removeAttribute('data-hhr-worklist-page'));
     assert.equal(await page.locator('.MuiMenu-paper').first().evaluate(el => getComputedStyle(el).borderRadius), '12px');
+    assert.equal(await page.locator('.MuiDialog-container').evaluate(el => getComputedStyle(el).transitionDuration), '0.225s');
     await page.evaluate(() => { document.documentElement.dataset.hhrWorklistPage = 'layout'; });
     await page.emulateMedia({reducedMotion:'reduce'});
-    assert.deepEqual(await motion(), Array(5).fill(['0s','none']));
+    assert.deepEqual(await motion(), Array(8).fill(['0s','none']));
     assert.ok(await menuSize());
     await page.setViewportSize({width:280, height:320});
     assert.ok(await page.getByRole('dialog').evaluate(el => el.clientWidth <= innerWidth - 24 &&

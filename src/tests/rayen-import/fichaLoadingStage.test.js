@@ -839,11 +839,14 @@ it('detecta el retiro del contenedor del panel, pero no un traslado ni el cierre
 });
 
 it.each([
+  '<div class="MuiCard-root"><div class="MuiCardContent-root"></div></div>',
+  '<table><tbody></tbody></table>',
+  '<form><input type="hidden"></form>',
   '<div role="menu">Opciones</div>',
   '<div class="MuiSnackbar-root"><span role="alert">Guardado</span></div>',
   '<div role="tablist"><button role="tab">Resumen</button></div>',
   '<div class="MuiPopover-root"><table><tr><td>Filtro</td></tr></table></div>',
-])('una capa anidada no adelanta el primer cuadro del panel %s (DEC-118)', html => {
+])('una estructura vacía o flotante no adelanta el primer cuadro del panel %s (DEC-118)', html => {
   const main = document.createElement('main');
   main.innerHTML = '<div>' + html + '<section role="tabpanel"></section></div>';
   const { tabPending, readReload } = globalThis.HhrFichaLoadingDom;
@@ -868,4 +871,24 @@ it('distingue un marcador anidado de una tarjeta con datos utilizables (DEC-061)
   expect(readReload(main, false)).toBe('loading');
   main.querySelector('.MuiCardContent-root').append('Disponible');
   expect(readReload(main, false)).toBe('ready');
+});
+
+it('detecta el vaciado de un panel persistente y libera los controles sin texto (DEC-118)', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<section role="tabpanel"><p>Listo</p></section>';
+  document.body.append(main);
+  try {
+    const target = main.firstElementChild;
+    const record = { type:'childList', target, removedNodes:[target.firstElementChild] };
+    const { mayReload, readReload, tabPending } = globalThis.HhrFichaLoadingDom;
+    target.replaceChildren();
+    expect(mayReload([record])).toBe(true);
+    expect(readReload(main, false)).toBe('gap');
+    target.innerHTML = '<form></form>';
+    expect(mayReload([record])).toBe(true);
+    expect(tabPending(main)).toBe(true);
+    target.firstElementChild.append(document.createElement('textarea'));
+    expect(readReload(main, false)).toBe('ready');
+    expect(tabPending(main)).toBe(false);
+  } finally { main.remove(); }
 });
