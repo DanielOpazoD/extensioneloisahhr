@@ -42,6 +42,33 @@ afterEach(() => {
 });
 
 describe('Centro HHR workspace', () => {
+  it('coalesces drag frames, rolls back interruptions and commits only on pointerup', async () => {
+    vi.stubGlobal('innerWidth', 1280);
+    const { preferences } = setupPreferences();
+    await preferences.save({ mode:'docked', width:500 });
+    const root = rootWithShell();
+    globalThis.HhrCenterPanelRuntime.attach(root);
+    const handle = root.querySelector('[role=separator]');
+    handle.setPointerCapture = vi.fn();
+    const move = (type, clientX = 0) => handle.dispatchEvent(new MouseEvent(type, {clientX}));
+    const raf = vi.fn(() => 9);
+    vi.stubGlobal('requestAnimationFrame', raf);
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    move('pointerdown');
+    move('pointermove', 660);
+    move('pointermove', 650);
+    expect(raf).toHaveBeenCalledOnce();
+    raf.mock.calls[0][0]();
+    expect(handle.getAttribute('aria-valuenow')).toBe('630');
+    move('pointercancel');
+    expect(handle.getAttribute('aria-valuenow')).toBe('500');
+    expect(preferences.get().width).toBe(500);
+    move('pointerdown');
+    move('pointermove', 600);
+    move('pointerup');
+    expect(preferences.get().width).toBe(680);
+  });
+
   it('opens display preferences from Vista and returns focus when it closes with Escape', async () => {
     setupPreferences();
     const root = rootWithShell();

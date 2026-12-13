@@ -38,14 +38,30 @@ export async function verifyRoundReturn(context, origin) {
       await page.waitForFunction(() => document.activeElement?.closest('tr')?.querySelector('[data-hhr-worklist-episode="2013"]'));
       assert.equal(await search.inputValue(), 'sintético 1');
       assert.equal(await page.getByRole('tab', { name: tab, exact: true }).getAttribute('aria-selected'), 'true');
+      // Require consecutive frames, not just the position before the delayed native layout.
+      const settled = () => page.waitForFunction(async () => {
+        for (let frame = 0; frame < 3; frame++) {
+          await new Promise(requestAnimationFrame);
+          const row = document.activeElement?.closest('tr[data-hhr-returned-row]');
+          const box = row?.getBoundingClientRect();
+          if (!box || box.top < 0 || box.bottom > innerHeight + 1) return false;
+        }
+        return true;
+      }, null, { timeout: 1500 });
+      await settled();
+      // Simulate an operations bar arriving after focus. The table keeps its dimensions.
+      await row.evaluate(el => {
+        document.documentElement.style.overflowAnchor = 'none';
+        const spacer = document.createElement('div');
+        spacer.style.height = '64px';
+        el.closest('table').parentElement.before(spacer);
+      });
+      await settled();
       const bounds = await row.boundingBox();
       assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 541);
       // The viewport can shrink while the row itself keeps its old size.
       await page.setViewportSize({ width: 1100, height: 410 });
-      await page.waitForFunction(() => {
-        const box = document.querySelector('[data-hhr-returned-row]')?.getBoundingClientRect();
-        return box && box.top >= 0 && box.bottom <= innerHeight + 1;
-      }, null, { timeout: 1500 });
+      await settled();
       await page.setViewportSize({ width: 1100, height: 540 });
       // Late wrapping can move a row without changing its index or replacing its link.
       await row.evaluate(element => {

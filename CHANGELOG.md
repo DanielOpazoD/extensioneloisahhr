@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.542
+
+- Al volver a una lista, corrige el desplazamiento si la barra superior llega tarde. La prueba exige que el foco y la fila completa permanezcan visibles durante tres fotogramas consecutivos. Ajusta el ancho de Centro HHR una vez por fotograma y restaura la medida previa si se interrumpe el arrastre. La prueba de impresión espera la carga del PDF antes de cerrar la vista previa.
+
 ## 0.48.541
 
 - Una estrella permite priorizar las secciones más usadas en esta pestaña, detrás de las novedades. Solo recuerda nombres del catálogo en memoria y muestra los apartados disponibles en la ficha abierta.

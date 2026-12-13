@@ -245,6 +245,9 @@ async function verifyLocalOrders(page, worker, root, nav) {
           }
           assert.match(printed, /Firma Paciente/);
         }
+        // Wait for the extension print tab to finish replacing itself with the PDF.
+        // Closing during the plugin handoff can stall headless Chromium indefinitely.
+        await order.waitForURL(url => url.protocol === 'blob:', { waitUntil:'load', timeout:15000 });
         await order.close();
         if (!blank) {
           const undo = root.getByRole('button', { name: 'Deshacer', exact: true });
