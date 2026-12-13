@@ -166,6 +166,28 @@ describe('Centro HHR Laboratorio runtime', () => {
     });
   });
 
+  it('shows the linked bridge list without a local login and restores local analysis on refresh', async () => {
+    let remote = true;
+    const send = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.action === 'center-pdf') return { ok: true };
+      return { remote, batchId: 'batch', patient: { name: 'Prueba' },
+        exams: [{ id: '12', date: '01/01/2026', exams: ['Hemograma'] }] };
+    });
+    const root = makeRoot();
+    runtimeOwner().create(makeDependencies(send)).renderLabCenter(root, '42');
+    await vi.waitFor(() => expect(root.querySelector('.hhr-lab-status')?.textContent).toContain('Puente HHR'));
+    expect(root.querySelector<HTMLElement>('.hhr-syslab-access')?.hidden).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('.hhr-lab-analyze')?.disabled).toBe(true);
+    root.querySelector<HTMLButtonElement>('.hhr-lab-exam-row button')?.click();
+    expect(send).toHaveBeenLastCalledWith({
+      type: runtimeMessages.EPISODE_LABS_REQUEST, action: 'center-pdf', encId: '42', batchId: 'batch', examId: '12',
+    });
+    remote = false;
+    root.querySelector<HTMLButtonElement>('.hhr-center-refresh')?.click();
+    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('.hhr-lab-analyze')?.disabled).toBe(false));
+    expect(root.querySelector('.hhr-lab-status')?.textContent).toContain('directamente');
+  });
+
   it('prints an unmarked request and keeps one root while navigating to results', async () => {
     vi.stubGlobal('chrome', {
       runtime: { getURL: (value: string) => `chrome-extension://test/${value}` },
@@ -179,6 +201,7 @@ describe('Centro HHR Laboratorio runtime', () => {
         return { connected: true };
       }
       if (message.type === runtimeMessages.EPISODE_LABS_REQUEST) {
+        if (!syslabConnected) return { link:true };
         return { batchId: 'empty-batch', patient: { name: 'Ana Riroroko' }, exams: [] };
       }
       return { ok: true };

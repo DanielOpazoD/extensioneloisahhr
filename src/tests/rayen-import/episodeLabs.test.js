@@ -17,6 +17,7 @@ function fixture() {
     getContext: vi.fn(async () => ({ patientId: '3', patient: { run }, admissionDatetime: '2026-01-08T01:30:00Z' })),
     gateway: { access: vi.fn(async () => ({ deviceId: 'linked' })), send: vi.fn(async data => ({ reports: data.reports || [] })) },
     syslab: {
+      listedExam: vi.fn(async () => ({ exam: { id: '7', date: '31/12/2025', time: '' } })),
       currentSession: vi.fn(async () => ({ connected: true, networkVerified: true })),
       search: vi.fn(async () => ({ rutBody: '22222222', batchId: 'demo', exams: [{ id: 'example', date: '01/01/2026' }] })),
       details: vi.fn(async () => ({ analysis: { reports: [{
@@ -35,7 +36,7 @@ it('matches the staff login and uploads only verified text from the current epis
   expect(professional('11111111-2')).toBe('');
   const data = await handle({ ...sync, reports: ['fake'] }, sender);
   expect(gateway.access).toHaveBeenCalledWith('11111111-1');
-  expect(syslab.search).toHaveBeenCalledWith(expect.objectContaining({ rutBody: '22222222' }));
+  expect(syslab.search).toHaveBeenCalledWith(expect.objectContaining({ rutBody: '22222222' }), undefined);
   expect(data.reports[0].values).toEqual([['Sangre','Sodio','mmol/L','< 100']]);
   expect(JSON.stringify(gateway.send.mock.calls)).not.toMatch(/example|22222222|fake/);
 });
@@ -260,4 +261,113 @@ it('uses the bridge without a local login and stops polling when the open episod
     expect(gateway.send).toHaveBeenCalledTimes(2);
     expect(syslab.search).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
+});
+
+const order = { id: '12', date: '31/12/2025', time: '09:10:02', exams: ['Hemograma'] };
+const pdfBase64 = btoa('%PDF-1.7\nsynthetic\n%%EOF');
+function viewer() {
+  const f = fixture();
+  const saved = {};
+  const chrome = { storage: { session: {
+    set: async items => Object.assign(saved, items),
+    get: async key => key ? { [key]: saved[key] } : saved,
+    remove: async key => { delete saved[key]; },
+  } }, tabs: { create: vi.fn(async () => ({ id: 99 })) }, runtime: { getURL: value => value } };
+  const lan = { connected: true, networkVerified: false };
+  const local = { rutBody: '22222222', exams: [{ ...order, rutBody: '22222222', link: 'local' }] };
+  const transport = {
+    currentSession: vi.fn(async () => lan), resolve: async () => ({ status: {} }),
+    withVisibleFallback: (session, run) => run(session),
+    send: async (_, message) => message.type.endsWith('READ_RESULTS') ? local : {},
+    sendWithVisibleFallback: vi.fn(async () => ({ rutBody: '22222222', pdfBase64 })),
+  };
+  Object.assign(f.syslab, globalThis.HhrSyslabRuntime.create({
+    chrome, offscreenCoordinator: { request: vi.fn() }, labViewer: globalThis.HhrLabViewer,
+    syslabSessionTransport: { create: () => transport },
+    syslabPdfBundle: { download: vi.fn(), buildFilename: () => 'demo.pdf', createHandler: vi.fn() }, withTimeout: vi.fn(),
+  }));
+  f.gateway.send.mockImplementation(async data => {
+    if (data.action === 'labs-remote-list') return { exams: [order] };
+    if (data.action === 'labs-remote-pdf') return { ...order, pdfBase64 };
+    throw Error('Unexpected write');
+  });
+  const list = (center = false) => f.handle({ encId: '42', action: center ? 'center-search' : 'search' }, sender);
+  const pdf = (batchId, center = false) => f.handle({ encId: '42', action: center ? 'center-pdf' : 'pdf',
+    batchId, examId: order.id, date: 'forged', link: 'ignored' }, sender);
+  return { ...f, list, pdf, chrome, saved, lan, local, transport };
+}
+
+it.each([[false,false], [true,false], [false,true], [true,true]])('resolves the same PDF when LAN availability changes (%s → %s)', async (first, second) => {
+  const { list, pdf, gateway, lan, transport, saved } = viewer();
+  lan.networkVerified = first;
+  const batch = await list();
+  expect(batch.exams[0]).toMatchObject(order);
+  lan.networkVerified = second;
+  expect(await pdf(batch.batchId)).toEqual({ pdfBase64 });
+  expect(transport.currentSession.mock.calls).toEqual([[{verifyNetwork:true}],[{verifyNetwork:true}]]);
+  expect(transport.sendWithVisibleFallback).toHaveBeenCalledTimes(second ? 1 : 0);
+  expect(gateway.send.mock.calls.map(([q]) => q.action)).toEqual([
+    ...first ? [] : ['labs-remote-list'], ...second ? [] : ['labs-remote-pdf'],
+  ]);
+  if (!second) expect(gateway.send).toHaveBeenLastCalledWith(expect.objectContaining({
+    action:'labs-remote-pdf', examId:order.id, date:order.date, time:order.time, admission:'2026-01-07', patientRun:run,
+  }));
+  expect(JSON.stringify(saved)).not.toContain(pdfBase64);
+});
+
+it('isolates lists by tab, episode, staff and expiry and rejects an unlisted order', async () => {
+  const { list, pdf, handle, saved, gateway, resolveSession, getContext } = viewer();
+  const { batchId } = await list();
+  const req = { encId: '42', action: 'pdf', batchId, examId: order.id };
+  expect((await handle(req, { ...sender, tab: { ...tab, id: 6 } })).error).toBeTruthy();
+  expect((await handle({ ...req, examId:'13' }, sender)).error).toBeTruthy();
+  resolveSession.mockResolvedValueOnce({ info: { ...info, practitionerId:'4' } });
+  expect((await pdf(batchId)).error).toBeTruthy();
+  getContext.mockResolvedValueOnce({ patientId: 'new', patient: { run }, admissionDatetime:'2026-01-07' });
+  expect((await pdf(batchId)).error).toBeTruthy();
+  Object.values(saved)[0].createdAt -= 16*60_000;
+  expect((await pdf(batchId)).error).toMatch(/caducó/);
+  expect(gateway.send).toHaveBeenCalledTimes(1);
+});
+
+it('stops on mismatched orders or a different staff member, without a second transport', async () => {
+  const { list, pdf, gateway, local, lan, transport, resolveSession } = viewer();
+  const { batchId } = await list();
+  gateway.send.mockResolvedValueOnce({ ...order, time:'09:10:03', pdfBase64 });
+  expect((await pdf(batchId)).error).toBeTruthy();
+  gateway.send.mockImplementationOnce(async () => {
+    resolveSession.mockResolvedValueOnce({ info: { ...info, practitionerId:'changed' } });
+    return { ...order, pdfBase64 };
+  });
+  expect((await pdf(batchId)).error).toBeTruthy();
+  lan.networkVerified = true;
+  local.exams[0].date = '01/01/2026';
+  expect((await pdf(batchId)).error).toBeTruthy();
+  expect(transport.sendWithVisibleFallback).not.toHaveBeenCalled();
+  expect(gateway.send).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the Centro viewer separate and does not need a remote grant for local results', async () => {
+  const { list, pdf, gateway, lan, chrome } = viewer();
+  const { batchId } = await list(true);
+  expect((await pdf(batchId)).error).toBeTruthy();
+  expect(await pdf(batchId, true)).toEqual({ ok:true, viewerTabId:99 });
+  gateway.access.mockResolvedValue(null);
+  expect(await list(true)).toEqual({ link:true });
+  lan.networkVerified = true;
+  expect(await pdf((await list(true)).batchId, true)).toEqual({ ok:true, viewerTabId:99 });
+  expect(chrome.tabs.create).toHaveBeenCalledTimes(2);
+});
+
+it('requires authorization for a remote list and rejects incomplete, duplicate or old responses', async () => {
+  const { list, gateway } = viewer();
+  gateway.access.mockResolvedValueOnce(null);
+  expect(await list()).toEqual({ link:true });
+  expect(gateway.send).not.toHaveBeenCalled();
+  for (const exams of [null,[order,order],[{...order,date:'30/12/2025'}]]) {
+    gateway.send.mockResolvedValueOnce({exams});
+    expect((await list()).error).toBeTruthy();
+  }
+  gateway.send.mockResolvedValueOnce({exams:[]});
+  expect((await list()).exams).toEqual([]);
 });

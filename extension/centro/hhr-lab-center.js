@@ -65,7 +65,7 @@
         <div class="hhr-center-content">
           <div class="hhr-lab-patient hhr-census-anchor">
             ${labRequestPatient.pickerButtonHtml()}
-            <div class="hhr-lab-patient-identity"><strong>Verificación Syslab</strong><span>Cruzando identidad Eloísa ↔ Syslab…</span><span class="hhr-lab-status">Conectando a Syslab local</span></div>
+            <div class="hhr-lab-patient-identity"><strong>Verificación Syslab</strong><span>Cruzando identidad Eloísa ↔ Syslab…</span><span class="hhr-lab-status">Comprobando conexión a Syslab</span></div>
             ${labRequestPatient.routeNoticeHtml}
           </div>
           <div class="hhr-syslab-access" role="region" aria-label="Acceso seguro a Syslab" hidden>
@@ -105,6 +105,7 @@
       let activeTab = 'comparison';
       let requestGeneration = 0;
       let isAnalyzing = false;
+      let remote = false;
       let afterLogin = null;
       const viewCurrent = () => refresh.isConnected && root.dataset.activeModule === 'lab' &&
         (root.dataset.selectedEncounterId || root.dataset.encounterId) === String(encId);
@@ -116,12 +117,6 @@
         syslabAccessMessage.textContent = message || 'Ingresa tus credenciales de Syslab. No se guardan.';
       };
 
-      const checkSyslabAccess = async () => {
-        const report = await sendMessage({ type: runtimeMessages.SYSLAB_STATUS_REQUEST });
-        const connected = Boolean(report && !report.error && report.connected);
-        setSyslabAccess(connected, report && (report.error || report.message) || 'No se pudo comprobar Syslab.');
-        return connected;
-      };
       syslabAccessForm.addEventListener('submit', async event => {
         event.preventDefault();
         const username = syslabUsername.value.trim();
@@ -159,6 +154,15 @@
         ].join(' ')).includes(query));
       };
       const updateSelection = () => {
+        if (remote) {
+          status.textContent = exams.length
+            ? exams.length + (exams.length === 1 ? ' informe' : ' informes') + ' · Análisis disponible en la red local'
+            : 'Sin informes disponibles.';
+          analyze.disabled = selectAll.disabled = true;
+          analyze.textContent = 'Analizar';
+          selectAll.textContent = 'Seleccionar todos';
+          return;
+        }
         const selectableCount = Math.min(exams.length, LAB_MAX_SELECTED_EXAMS);
         if (!isAnalyzing) {
           status.textContent = exams.length
@@ -189,7 +193,7 @@
           checkbox.type = 'checkbox';
           checkbox.checked = selected.has(exam.id);
           row.classList.toggle('is-checked', checkbox.checked);
-          checkbox.disabled = isAnalyzing || (!checkbox.checked && selected.size >= LAB_MAX_SELECTED_EXAMS);
+          checkbox.disabled = remote || isAnalyzing || (!checkbox.checked && selected.size >= LAB_MAX_SELECTED_EXAMS);
           checkbox.addEventListener('change', () => {
             const selectionBefore = selected.has(exam.id);
             if (checkbox.checked && selected.size < LAB_MAX_SELECTED_EXAMS) selected.add(exam.id);
@@ -215,12 +219,19 @@
             event.preventDefault();
             event.stopPropagation();
             pdf.disabled = true;
+            pdf.textContent = 'Verificando…';
             const generation = requestGeneration, requestBatchId = batchId;
-            const response = await sendMessage({ type: runtimeMessages.LAB_PDF_OPEN_REQUEST, batchId: requestBatchId, examId: exam.id });
+            const response = await sendMessage({
+              type: runtimeMessages.EPISODE_LABS_REQUEST, action: 'center-pdf', encId, batchId: requestBatchId, examId: exam.id,
+            });
             const stillCurrent = () => pdf.isConnected && viewCurrent() && generation === requestGeneration && requestBatchId === batchId;
             if (!stillCurrent()) return;
             pdf.disabled = false;
-            if (!response || response.error) {
+            pdf.textContent = 'PDF';
+            if (response?.link) {
+              setSyslabAccess(false, 'Conecta Syslab o vincula HHR desde la ficha para abrir el informe.');
+              afterLogin = () => { if (stillCurrent()) pdf.click(); };
+            } else if (!response || response.error) {
               status.textContent = (response && response.error) || 'No se pudo abrir el PDF.';
               if (globalThis.HhrReadRecovery?.isSessionFailure(response) && /syslab/i.test(response.error || '')) {
                 setSyslabAccess(false, response.error);
@@ -258,30 +269,29 @@
           selectAll.disabled = true;
           return;
         }
-        const connected = await checkSyslabAccess();
-        if (!viewCurrent() || generation !== requestGeneration) return;
-        if (!connected) {
-          status.textContent = 'Inicio de sesión requerido';
-          list.innerHTML = '<div class="hhr-center-empty">Conecta Syslab para consultar los exámenes de este paciente.</div>';
-          results.innerHTML = '';
-          analyze.disabled = true;
-          selectAll.disabled = true;
-          filter.disabled = true;
-          refresh.disabled = false;
-          return;
-        }
+        remote = false;
+        syslabAccess.hidden = true;
+        const badge = patientHost.querySelector('.hhr-lab-status');
+        if (badge) badge.textContent = 'Comprobando conexión a Syslab';
         status.textContent = 'Buscando exámenes en Syslab…';
-        list.innerHTML = '<div class="hhr-center-empty">Consultando la sesión oficial de Syslab en la red local…</div>';
+        list.innerHTML = '<div class="hhr-center-empty">Consultando informes de laboratorio…</div>';
         results.innerHTML = '';
         analyze.disabled = true;
         selectAll.disabled = true;
         filter.disabled = true;
         refresh.disabled = true;
-        const response = await sendMessage({ type: runtimeMessages.EPISODE_LABS_REQUEST, action: 'search', encId: encId || '' });
-        if (!root.isConnected || root.dataset.activeModule !== 'lab' || generation !== requestGeneration) return;
-        filter.disabled = false;
+        const response = await sendMessage({ type: runtimeMessages.EPISODE_LABS_REQUEST, action: 'center-search', encId: encId || '' });
+        if (!viewCurrent() || generation !== requestGeneration) return;
         refresh.disabled = false;
+        if (response?.link) {
+          setSyslabAccess(false, 'Conecta Syslab o vincula HHR desde la ficha para consultar fuera de la red local.');
+          status.textContent = 'Inicio de sesión requerido';
+          list.replaceChildren();
+          return;
+        }
+        filter.disabled = false;
         if (!response || response.error) {
+          if (badge) badge.textContent = 'Sin conexión confirmada';
           status.textContent = 'Syslab no disponible';
           list.innerHTML = '';
           const error = document.createElement('div');
@@ -294,9 +304,10 @@
             isCurrent: () => viewCurrent() && generation === requestGeneration, retry: load, sendMessage, runtimeMessages });
           return;
         }
+        remote = response.remote === true;
         batchId = response.batchId;
         exams = Array.isArray(response.exams) ? response.exams : [];
-        selected = new Set(exams.slice(0, 6).map(exam => exam.id));
+        selected = new Set(remote ? [] : exams.slice(0, 6).map(exam => exam.id));
         analysis = null;
         patientHost.innerHTML = '';
         const patientName = document.createElement('strong');
@@ -310,7 +321,7 @@
         ].filter(Boolean).join(' · ');
         const connection = document.createElement('span');
         connection.className = 'hhr-lab-status';
-        connection.textContent = 'Syslab conectado directamente';
+        connection.textContent = remote ? 'Syslab · Puente HHR' : 'Syslab conectado directamente';
         patientHost.append(patientName, patientMeta, connection);
         renderList();
       };

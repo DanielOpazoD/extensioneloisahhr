@@ -122,24 +122,82 @@
     return { reports: await compact(analysis.reports) };
   }
 
+  const listError = () => fail('No se pudo obtener la lista por el puente de HHR. Vuelve a intentarlo.');
+  const viewError = () => fail('No se pudo verificar el informe. Actualiza la lista y vuelve a intentarlo.');
+  const matchesOrder = (row, exam) => row?.id === exam.id && row.date === exam.date && (row.time || '') === exam.time;
+
+  async function viewReports({ message, sender, syslab, search, sameUser, requestReport, patient, rutBody, since, scope, center }) {
+    const listing = message.action === 'search' || message.action === 'center-search';
+    const { batchId, examId } = message;
+    let exam, remote;
+    if (!listing) {
+      if (!batchId || !examId) return unverified();
+      const selected = await syslab.listedExam({ batchId, examId: String(examId), sender, rutBody, scope });
+      if (selected.error) return selected;
+      if (!(reportDay(selected.exam?.date) >= since)) return unverified();
+      exam = { id: selected.exam.id, date: selected.exam.date, time: selected.exam.time || '' };
+      remote = selected.remote;
+    }
+    const local = await localReady(syslab);
+    if (!await sameUser()) return unverified();
+    if (!local) {
+      const operation = listing ? { action: 'labs-remote-list' } :
+        { action: 'labs-remote-pdf', examId: exam.id, date: exam.date, time: exam.time };
+      const result = await requestReport(operation);
+      if (!await sameUser()) return unverified();
+      if (result?.link === true || needsLink(result)) return { link: true };
+      if (!result || result.error) return listing ? listError() : viewError();
+      if (listing) {
+        const { exams } = result;
+        if (!Array.isArray(exams) || exams.length > 100 || new Set(exams.map(row => row?.id)).size !== exams.length ||
+            exams.some(row => !/^\d+$/.test(row?.id) || !(reportDay(row.date) >= since))) return listError();
+        const list = await syslab.remoteList({ sender, scope, rutBody, exams });
+        return await sameUser() ? { ...list, patient } : unverified();
+      }
+      if (!matchesOrder(result, exam) || typeof result.pdfBase64 !== 'string' || !result.pdfBase64.startsWith('JVBERi0')) return viewError();
+      const pdf = { pdfBase64: result.pdfBase64 };
+      return center ? syslab.showPdf({ ...pdf, exams: [{ ...exam, patientName: patient.name }], rutDisplay: rutBody }) : pdf;
+    }
+    // When the LAN returns, only a fresh local match can supply a local link.
+    let localBatch = batchId;
+    if (listing || remote) {
+      const list = await search(scope);
+      if (!await sameUser()) return unverified();
+      if (list.error) return list;
+      if (listing) return { ...list, patient };
+      const rows = list.exams.filter(row => row.id === exam.id);
+      if (rows.length !== 1 || !matchesOrder(rows[0], exam)) return viewError();
+      localBatch = list.batchId;
+    }
+    const result = await syslab.readPdf({ batchId: localBatch, examId: exam.id, sender },
+      (batchRun, date) => batchRun === rutBody && date === exam.date && reportDay(date) >= since);
+    if (!await sameUser()) return unverified();
+    if (result.error) return fail(result.error);
+    return center ? syslab.showPdf(result) : { pdfBase64: result.pdfBase64 };
+  }
+
   function create({ chrome, authorize, encounterOf, resolveSession, getContext, syslab, gateway }) {
     return async (message, sender) => {
       const encId = String(message.encId || '');
       const { action } = message;
+      const center = action === 'center-search' || action === 'center-pdf';
+      const view = center || action === 'search' || action === 'pdf';
       if (sender?.frameId !== 0 || !sender.tab?.id || !/^\d+$/.test(encId) ||
-          !['search', 'pdf', 'read', 'sync', 'select', 'connect'].includes(action) || !await authorize(sender, encId)) return unverified();
+          (!view && !['read', 'sync', 'select', 'connect'].includes(action)) || !await authorize(sender, encId)) return unverified();
       const current = async () => {
         const tab = await chrome.tabs.get(sender.tab.id);
-        return new URL(tab.url).origin === 'https://fichamedico.rayensalud.cl' && encounterOf(tab.url) === encId;
+        return new URL(tab.url).origin === 'https://fichamedico.rayensalud.cl' &&
+          (center ? tab.url === sender.tab.url : encounterOf(tab.url) === encId);
       };
       const { info, error } = await resolveSession({ sender });
       if (error || !info?.practitionerId || !info.facId || !info.identityVerified) return unverified();
       const owner = professional(info.professionalRun);
-      if (action !== 'search' && !await current()) return unverified();
-      if (action !== 'search' && !owner) return fail('Eloísa no confirmó el RUN profesional.');
+      if (!await current()) return unverified();
+      if (!center && !owner) return fail('Eloísa no confirmó el RUN profesional.');
       if (action === 'connect') return gateway.connect(owner, sender.tab.id);
-      const access = owner && action !== 'search' && await gateway.access(owner);
-      if (action !== 'search' && !access) return { link: true };
+      const requiresLink = !center && action !== 'search';
+      const access = requiresLink && await gateway.access(owner);
+      if (requiresLink && !access) return { link: true };
       const context = await getContext(encId, info, undefined, sender);
       const patient = context.patient;
       const run = String(patient?.run || '').replace(/[.\s]/g, '').toUpperCase();
@@ -151,31 +209,29 @@
       const since = admitted - 7;
       if (!Number.isFinite(since)) return fail('No se pudo verificar la fecha de ingreso en Eloísa.');
       const inWindow = report => reportDay(report.label) >= since;
-      const search = async () => {
-        const result = await syslab.search({ rutBody, rutDisplay: rutBody, sender });
+      const search = async scope => {
+        const result = await syslab.search({ rutBody, rutDisplay: rutBody, sender }, scope);
         if (result.error) return result;
         if (result.rutBody !== rutBody) return unverified();
         return { ...result, exams: result.exams.filter(exam => reportDay(exam.date) >= since) };
       };
-      if (action === 'search') {
-        const result = await search();
-        return result.error ? result : { ...result, patient };
-      }
       const sameUser = async () => {
         if (!await current()) return false;
         const latest = await resolveSession({ sender });
         return !latest.error && latest.info?.identityVerified && latest.info.practitionerId === info.practitionerId &&
           latest.info.facId === info.facId && professional(latest.info.professionalRun) === owner;
       };
-      if (action === 'pdf') {
-        const { batchId, examId } = message;
-        if (!batchId || !examId) return unverified();
-        const result = await syslab.readPdf({ batchId, examId, sender },
-          (batchRun, date) => batchRun === rutBody && reportDay(date) >= since);
-        if (!await sameUser()) return unverified();
-        return result.error ? fail(result.error) : { pdfBase64: result.pdfBase64 };
-      }
       const episode = await digest(JSON.stringify(['eloisa-v1', info.facId, encId, context.patientId, rutBody]));
+      const admission = new Date(admitted * 86400000).toISOString().split('T')[0];
+      if (view) {
+        const scope = await digest(JSON.stringify([episode, admission, owner, info.practitionerId, sender.documentId, center]));
+        const requestReport = async operation => {
+          const grant = access || (owner && await gateway.access(owner));
+          if (!grant) return { link: true };
+          return gateway.send({ ...grant, ...operation, episode, patientRun: run, admission });
+        };
+        return viewReports({ message, sender, syslab, search, sameUser, requestReport, patient, rutBody, since, scope, center });
+      }
       const data = { episode, action: 'labs-' + action };
       if (action === 'select') data.selected = message.selected;
       // Syslab and HHR accept 24 reports per call. HHR retains the 48 newest
@@ -200,7 +256,7 @@
           }
         } else {
           const batch = await remoteReports({
-            episode, run, admission: new Date(admitted * 86400000).toISOString().split('T')[0],
+            episode, run, admission,
             since, sameUser, gateway, access,
           });
           if (batch.link || batch.error) return batch;
