@@ -96,7 +96,8 @@
       const tab = event.target.closest?.(TAB);
       if (!tab || tab.disabled || tab.getAttribute('aria-disabled') === 'true') return;
       if (tab.getAttribute('aria-selected') === 'true') {
-        if (current && current.id !== tab.id) cancel();
+        const pending = current?.id || waiting?.target;
+        if (pending && pending !== tab.id) cancel();
         return;
       }
       cancel();
@@ -147,8 +148,13 @@
         episode = encounterId;
         if (active === Boolean(compact)) return;
         active = Boolean(compact);
-        if (active) doc.addEventListener('click', onClick, true);
-        else doc.removeEventListener('click', onClick, true);
+        if (active) {
+          doc.addEventListener('click', onClick, true);
+          win.addEventListener?.('pagehide', cancel);
+        } else {
+          doc.removeEventListener('click', onClick, true);
+          win.removeEventListener?.('pagehide', cancel);
+        }
       },
       /** The presentation has marked the module of this tab: the veil or transition may proceed (DEC-118). */
       presented(tabId) {
