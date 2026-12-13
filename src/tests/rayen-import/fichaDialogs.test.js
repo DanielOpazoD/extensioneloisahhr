@@ -456,6 +456,47 @@ describe('diálogos de Eloísa', () => {
     document.documentElement.removeAttribute('data-hhr-care-owns-view');
   });
 
+  it('retira solo la entrega confirmada y deja de ocultarla si Rayen recicla su fila (DEC-018)', async () => {
+    const originalPath = location.pathname;
+    history.replaceState(null, '', '/dashboard/encounter-list/123');
+    document.body.innerHTML = '<main><div id="shiftChangeObservation"><div data-hhr-entry-row>' +
+      '<div>Observación de prueba</div><div><button aria-label="Archivar"></button></div></div></div></main>';
+    const spy = vi.spyOn(document, 'addEventListener');
+    await import('../../../extension/ficha/hhr-ficha-dialogs.js?archive=' + Math.random());
+    const clicks = spy.mock.calls.filter(([type]) => type === 'click').map(([, fn]) => fn);
+    spy.mockRestore();
+    const row = document.querySelector('[data-hhr-entry-row]');
+    const button = row.querySelector('button');
+    const press = () => clicks.forEach(fn => fn({ type:'click', target:button, isTrusted:true }));
+    const toast = (text, kind = 'Success') => {
+      document.body.insertAdjacentHTML('beforeend', '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standard' +
+        kind + '">' + text + '</div></div>');
+      dialogs().scan();
+    };
+    const refresh = vi.fn();
+    row.addEventListener('hhr:handoff-archived', refresh);
+    try {
+      toast('Observación de entrega de turno archivada');
+      press();
+      toast('Guardado');
+      toast('Error al archivar', 'Error');
+      toast('Observación archivada');
+      expect(refresh).not.toHaveBeenCalled();
+      expect(dialogs().archivedHandoff(row)).toBe(false);
+      press();
+      toast('Se archivó la observación de entrega de turno');
+      dialogs().scan();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(dialogs().archivedHandoff(row)).toBe(true);
+      row.firstElementChild.textContent = 'Otra observación';
+      expect(dialogs().archivedHandoff(row)).toBe(false);
+      expect(row.querySelector('button')).toBe(button);
+    } finally {
+      history.replaceState(null, '', originalPath);
+      dialogs().dispose();
+    }
+  });
+
   it('resalta brevemente la tarjeta firmada y suprime el toast verde redundante de Eloísa tras confirmar firma (DEC-118)', async () => {
     vi.useFakeTimers();
     history.replaceState(null, '', '/dashboard/encounter-list/141121');

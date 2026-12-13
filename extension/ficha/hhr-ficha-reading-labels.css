@@ -188,8 +188,10 @@
       .MuiTypography-caption { white-space:nowrap; }
     }
   }
+  html[data-hhr-ficha-theme="compact"] #shiftChangeObservation [data-hhr-handoff-archived] { display:none; }
   /* Only flatten the two columns of a recognized entry. Leave forms and unfamiliar actions in their native flow. */
-  html[data-hhr-ficha-theme="compact"] :is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root [data-hhr-entry-row] {
+  html[data-hhr-ficha-theme="compact"] :is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root
+    [data-hhr-entry-row]:not([hidden],[aria-hidden="true"]) {
     display:grid; align-items:start; min-height:0; margin:0; padding-inline:var(--hhr-entry-inset,0) 0;
     border-block-end:0;
     + [data-hhr-entry-row] { border-block-start:1px solid var(--hhr-ficha-line-soft); }

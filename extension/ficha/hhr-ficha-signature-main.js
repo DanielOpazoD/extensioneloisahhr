@@ -27,9 +27,38 @@
     }
   }
 
+  // A native archive can return the entry or refresh the list. Read only the matching response
+  // while a handoff action is pending. A write acknowledgement alone cannot identify an archived row.
+  async function checkHandoff(input, method, pending, attempt) {
+    try {
+      const url = new URL(input, location.origin), episode = episodeOf(location);
+      if (!episode || url.origin !== 'https://fichamedicoback.rayensalud.cl' ||
+          !/\/shiftChangeObservationEntry(?:\/|$)/i.test(url.pathname)) return;
+      const list = method === 'GET';
+      const route = /^\/api\/encounter\/entrySummary\/shiftChangeObservationEntry\/(\d+)\/[1-9]\d*$/.exec(url.pathname);
+      if (list && route?.[1] !== episode) return;
+      const response = await pending;
+      if (!response.ok || response.redirected) return;
+      const data = await response.clone().json();
+      const row = document.querySelector('#shiftChangeObservation [data-hhr-handoff-attempt]');
+      if (row?.getAttribute('data-hhr-handoff-attempt') !== attempt || episode !== episodeOf(location)) return;
+      const message = el => el.firstElementChild?.lastElementChild?.textContent.trim();
+      const text = message(row);
+      const rows = row.closest('#shiftChangeObservation').querySelectorAll('[data-hhr-entry-row]');
+      if (!text || [...rows].filter(el => message(el) === text).length !== 1) return;
+      const matches = (Array.isArray(data) ? data : [data]).filter(item => item?.observation?.trim() === text);
+      const entry = matches[0];
+      if (matches.length !== 1 || entry.archived !== true || entry.success === false || entry.status === 'error' ||
+          ((!list || entry.encounterId != null) && String(entry.encounterId) !== episode)) return;
+      window.postMessage({ type:SIGNATURE_RESULT, operation:'handoff', episode, attempt, accepted:true }, location.origin);
+    } catch { /* An unreadable or ambiguous result leaves the observation in place. */ }
+  }
+
   window.fetch = function (input, init) {
     const result = fetchBefore.apply(this, arguments);
     const root = document.documentElement;
+    const handoff = root?.getAttribute('data-hhr-pending-handoff');
+    if (handoff) void checkHandoff(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase(), result, handoff);
     if (!root?.matches('[data-hhr-pending-sign],[data-hhr-pending-discard],[data-hhr-pending-stage]')) return result;
     const request = pendingWrite(input?.url || input, String(init?.method || input?.method || 'GET').toUpperCase());
     if (request && request.episode === episodeOf(location)) {
