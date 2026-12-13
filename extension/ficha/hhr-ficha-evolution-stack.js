@@ -94,7 +94,7 @@
   }
 
   const profession = note => MEDICAL.test(note.role) ? 'medical' : NURSING.test(note.role) ? 'nursing' : 'other';
-  const filters = { recent:'Recientes', nursing:'Enfermería', medical:'Medicina', other:'Otros' };
+  const filters = { nursing:'Enfermería', medical:'Medicina', other:'Otros' };
 
   function professionTabs(panel, selectTab) {
     const bar = document.createElement('div');
@@ -187,7 +187,7 @@
       else card.scrollTop = forward ? card.scrollHeight : 0;
     });
     const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
-    let filter = 'recent', drawnFilter = '';
+    let filter = '', drawnFilter = '';
     const scroll = new Map();
     const tabs = professionTabs(stack, next => {
       if (filter === next || !episode || !stack.isConnected || String(currentEpisode()) !== String(episode)) return;
@@ -214,7 +214,7 @@
       tabs.bar.remove();
       stack.remove();
       scroll.clear();
-      filter = 'recent';
+      filter = '';
       drawnFilter = '';
       marks.clear();
       drawn = [];
@@ -275,6 +275,10 @@
       const editing = content.querySelector('form,input,textarea,[contenteditable],[role="textbox"]');
       const primary = editing || summary.hasAttribute('data-hhr-instrument-current') ? null : currentNote(preview, byline, notes);
       const header = summary.querySelector(':scope > .MuiCardHeader-root');
+      if (header && !filter) {
+        const preferred = isNursingFicha(location) ? 'nursing' : 'medical';
+        filter = primary ? profession(primary) : notes.some(note => profession(note) === preferred) ? preferred : profession(notes[0]);
+      }
       if (header && tabs.bar.parentElement !== header) {
         header.append(tabs.bar);
         stack.setAttribute('role', 'tabpanel');
@@ -283,10 +287,10 @@
         tabs.bar.remove();
         stack.removeAttribute('role');
         stack.removeAttribute('aria-labelledby');
-        filter = 'recent';
+        filter = '';
       }
-      // Filter the full 14-day answer, before limiting the mixed overview to its usual short list.
-      const chosen = filter === 'recent' ? choose(notes, { nursing: isNursingFicha(location), primary })
+      // A headerless card has no profession controls. Keep the other groups accessible there.
+      const chosen = !filter ? choose(notes, { nursing: isNursingFicha(location), primary })
         : notes.filter(note => profession(note) === filter);
       const today = reader.hospitalDay();
       if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => note !== drawn[index])) {
@@ -317,7 +321,7 @@
       marks.begin();
       marks.set(summary, 'data-hhr-evo-stacked', '');
       // A fresh, unmatched native note must stay visible without being attributed to the selected profession.
-      if (!primary && preview && !editing && filter !== 'recent') marks.set(content, 'data-hhr-evo-unfiltered', '');
+      if (!primary && preview && !editing && filter) marks.set(content, 'data-hhr-evo-unfiltered', '');
       const nativeHead = summary.querySelector(':scope > [data-hhr-evo-native-head]');
       if (primary) {
         const duplicate = 'data-hhr-evo-duplicate';
