@@ -406,6 +406,7 @@
     insert,
     insertStandalone,
     evolutionDialog,
+    dialogTitle,
     templateDialog,
     dialogs,
     resolveTriggerHost,

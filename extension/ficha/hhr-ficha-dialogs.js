@@ -623,6 +623,8 @@
     }
   }
 
+  const formObservers = new Set();
+  const observeForms = fn => { formObservers.add(fn); return () => formObservers.delete(fn); };
   let hadDialogPapers = false;
   function scan() {
     researchMarks.begin();
@@ -662,6 +664,7 @@
     globalThis.HhrFichaCarePicker?.clearAll(theme === 'compact' ? activeCarePickers : new Set());
     if (styled && theme !== 'off') markPopups();
     formMarks.end(); signatureMarks.end(); researchMarks.end();
+    for (const fn of formObservers) fn(papers);
     if (theme === 'compact') {
       pendingChanges(document.querySelector('main'));
       announceReceipt();
@@ -745,6 +748,8 @@
     if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) syncCharCount(field);
   };
   function dispose() {
+    for (const fn of formObservers) fn([]);
+    formObservers.clear();
     clearTimeout(archiveTimer);
     stopBodyWatch?.();
     stopBodyWatch = null;
@@ -787,5 +792,6 @@
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
-  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose, stageDraft, pendingChanges, archivedHandoff, clearPending: pendingMarks.clear });
+  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose, stageDraft, pendingChanges, archivedHandoff, observeForms,
+    clearPending: pendingMarks.clear });
 })();
