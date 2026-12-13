@@ -66,6 +66,13 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     const {read} = fixture({row:{crdValue:'A1',crdDateTime:'2026-01-09T05:30:00Z'}});
     expect(await read()).toMatchObject({status:'found', category:'A1', recordedAt:'09-01-2026 00:30', author:'', source:'ficha_medico'});
   });
+  it('no desempata por una hora inventada ni usa fechas imposibles', async () => {
+    for (const crdDateTime of ['2026-01-07','2026-02-30','fecha inválida']) {
+      expect(await fixture({row:{crdValue:'A1',crdDateTime}}).read()).toEqual({status:'unavailable'});
+    }
+    expect(await fixture({row:{crdValue:'A1',crdDateTime:'2026-01-08'}}).read())
+      .toMatchObject({status:'found', source:'ficha_medico', recordedAt:'08-01-2026', author:''});
+  });
   it('compara segundos y zonas antes de formatear la hora, incluso con el mismo valor', async () => {
     for (const crdDateTime of ['2026-01-07T22:15:01-05:00', '2026-01-07T22:15:01']) {
       expect(await fixture({ row:{crdValue:'B2',crdDateTime} }).read())
