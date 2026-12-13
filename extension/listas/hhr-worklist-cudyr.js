@@ -35,8 +35,14 @@
     const put = (key, value) => {
       if (paper.style.getPropertyValue(key) !== value) paper.style.setProperty(key, value);
     };
-    let minimum;
+    let minimum, measured, frame;
+    const placement = () => [paper.style.left, paper.style.top, paper.style.minWidth].join('|');
+    const scroll = () => {
+      if (!frame) frame = requestAnimationFrame(align);
+    };
     function align() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
       if (!paper.isConnected || !anchor.isConnected) return;
       const box = anchor.getBoundingClientRect();
       if (!box.width) return;
@@ -55,21 +61,25 @@
       const x = Math.max(8, Math.min(box.left, innerWidth - paper.offsetWidth - 8));
       const above = height > down && up > down;
       const y = Math.max(8, Math.min(above ? fieldTop - height - 4 : box.bottom + 4, innerHeight - height - 8));
+      measured = placement();
       put('--crd-shift', (x - paper.offsetLeft) + 'px ' + (y - paper.offsetTop) + 'px');
     }
     const resized = new ResizeObserver(align);
     resized.observe(anchor);
     resized.observe(paper);
-    const moved = new MutationObserver(align);
+    const moved = new MutationObserver(() => {
+      if (placement() !== measured) align();
+    });
     moved.observe(paper, { attributes:true, attributeFilter:['style'] });
     const body = anchor.closest('.MuiDialogContent-root');
-    body?.addEventListener('scroll', align, { passive:true });
+    body?.addEventListener('scroll', scroll, { passive:true });
     window.addEventListener('resize', align);
     align();
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       resized.disconnect();
       moved.disconnect();
-      body?.removeEventListener('scroll', align);
+      body?.removeEventListener('scroll', scroll);
       window.removeEventListener('resize', align);
       if (minimum !== undefined && paper.style.minWidth === '0px') paper.style.minWidth = minimum;
       paper.style.removeProperty('--crd-space');

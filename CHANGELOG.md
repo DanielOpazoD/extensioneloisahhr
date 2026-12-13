@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.530
+
+- Conserva la alineación inmediata al abrir y al reposicionar el menú. Agrupa el desplazamiento por fotograma e ignora las mutaciones generadas por el propio ajuste de ancho y posición.
+
 ## 0.48.529
 
 - Reajusta la ventana al llegar el detalle de la novedad y permite recorrer textos largos sin arrastrar la tabla. Cierra el detalle anterior si se reutiliza la fila para otra publicación.
