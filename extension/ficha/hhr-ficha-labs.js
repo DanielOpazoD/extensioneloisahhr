@@ -6,23 +6,56 @@
     ['Na', /^(sodio(?: *\( *na *\))?|na)$/], ['K', /^(potasio(?: *\( *k *\))?|k)$/], ['Creat', /^(creatinina|crea)$/],
     ['BUN', /^(nitrogeno ureico(?: *\( *bun *\))?|bun)$/], ['PCR', /^(proteina c reactiva|pcr)$/], ['Trop', /^troponina\b/],
   ];
-  const token = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const token = name => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const number = value => /^[+-]?\d+(?:[.,]\d+)?$/.test(value) && !/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(value)
     ? Number(value.replace(',', '.')) : null;
 
+  // Display only. The original section/name/unit tuple identifies a series in HHR.
+  const isUrea = name => /^(uremia|urea)\b/.test(token(name));
+  const hiddenTests = new Set([
+    'baciliformes', 'basofilos', 'blastos', 'juveniles', 'mielocitos', 'monocitos', 'promielocitos', 'rdw',
+    'recuentohematies', 'recuentodehematies', 'chcm', 'conchbcorpmediachcm', 'hcm', 'hbcorpmediahcm',
+    'vcm', 'volcorpmediovcm', 'co2total', 'so2c',
+  ]);
+  const cleanTitle = text => text.replace(/#\s*nuevo\b/gi, '').replace(/^\s*\+\s*/, '')
+    .replace(/\s+/g, ' ').trim().replace(/\bVFG MDRD (HOMBRE|MUJER)\b/gi, (_, sex) => 'VFG MDRD (' + sex.toLowerCase() + ')');
+  const sectionNames = new Map([
+    ['hemograma', 'Hemograma'], ['bioquimica', 'Bioquímica'], ['gases venosos', 'Gases venosos'],
+    ['gases arteriales', 'Gases arteriales'], ['coagulacion', 'Coagulación'], ['general', 'General'],
+  ]);
+  function sectionLabel(section) {
+    const title = cleanTitle(section);
+    if (/^(?:creatinina\s*\+\s*)?vfg\s+mdrd\b/i.test(title)) return 'Función renal';
+    return sectionNames.get(token(title)) || title;
+  }
+  const unitLabel = unit => unit.trim().replace(/^o\/o$/i, '%')
+    .replace(/^1[0o]\s*\^\s*([36])\s*\/\s*[uµμ]l$/i, (_, power) => power === '3' ? '10³/µL' : '10⁶/µL');
+  function displayName(name) {
+    const title = cleanTitle(name);
+    return sectionNames.get(token(title)) || title
+      .replace(/^creatinina\s*\+\s*VFG MDRD\b/i, 'Creatinina · VFG MDRD')
+      .replace(/^recuento (?:de )?leucocitos$/i, 'Recuento de leucocitos')
+      .replace(/^nitrogeno ureico$/i, 'Nitrógeno ureico').replace(/^proteina c reactiva$/i, 'Proteína C reactiva')
+      .replace(/\(\s*(Na|K)\s*\)/g, '($1)');
+  }
+
+  const minute = label => label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1');
+  const onEpisode = id => !globalThis.HhrEloisaMap || String(globalThis.HhrEloisaMap.episodeOf(location)) === id;
   function seriesOf({ reports, selected }) {
     const map = new Map();
-    const omit = name => /^(uremia|urea)\b/.test(token(name));
     for (const { at, label, values } of reports) {
       for (const [section, name, unit, result] of values) {
-        if (omit(name)) continue;
         const fields = [section, name, unit];
         const id = JSON.stringify(fields);
         if (!map.has(id)) {
-          const preset = presets.find(([_, test]) => test.test(token(name)));
-          map.set(id, { id, fields, name, unit, section, short: preset?.[0] || name, points: [] });
+          const title = displayName(name);
+          const key = token(title);
+          if (isUrea(title) || hiddenTests.has(key.replace(/[^a-z0-9]/g, ''))) continue;
+          const preset = presets.find(([_, test]) => test.test(key));
+          map.set(id, { id, fields, name: title, unit: unitLabel(unit), section: sectionLabel(section),
+            short: preset?.[0] || title, points: [] });
         }
-        map.get(id).points.push({ at, label: label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1'), result, n: number(result) });
+        map.get(id).points.push({ at, label: minute(label), result, n: number(result) });
       }
     }
     const all = [...map.values()];
@@ -31,7 +64,7 @@
     // A previous shared selection may still contain Uremia. Only show a
     // genuine BUN result in its place, never convert or relabel the value.
     const bun = all.find(s => s.short === 'BUN');
-    const visible = selected ? [...new Set(selected.map(key => omit(key[1]) ? bun : map.get(JSON.stringify(key))).filter(Boolean))]
+    const visible = selected ? [...new Set(selected.map(key => isUrea(key[1]) ? bun : map.get(JSON.stringify(key))).filter(Boolean))]
       : presets.map(([name]) => all.find(s => s.short === name)).filter(Boolean);
     return { all, visible };
   }
@@ -53,39 +86,160 @@
     btn.addEventListener('click', click);
     return btn;
   }
-  function graph({ points, unit }) {
+  function searchField(label, list) {
+    const search = el('input', '', 'hhr-labs-search');
+    search.type = 'search';
+    search.placeholder = label;
+    search.setAttribute('aria-label', search.placeholder);
+    search.autocomplete = 'off';
+    search.autofocus = true;
+    // Keep the search field still as the modal filters down to one or zero rows.
+    search.addEventListener('input', () => {
+      list.style.minBlockSize = 'min(' + list.offsetHeight + 'px, 50dvh)';
+    }, { once: true });
+    return search;
+  }
+  function svg(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  }
+
+  function graph({ points, unit, name }) {
     if (!unit || points.length < 2) return null;
-    const valid = points.filter(p => p.n != null);
+    const valid = points.filter(p => p.n != null).reverse();
+    if (valid.length < 2) return null;
+    const start = valid[0].at, span = valid.at(-1).at - start;
+    if (!span) return null;
     const low = Math.min(...valid.map(p => p.n)), high = Math.max(...valid.map(p => p.n));
-    const start = points.at(-1).at, span = points[0].at - start;
-    if (!span || valid.length < 2) return null;
-    function svg(tag, attrs) {
-      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-      return node;
-    }
-    const plot = svg('svg', { viewBox: '0 0 360 112', 'aria-hidden': 'true' });
-    for (const y of [14,56,98]) plot.append(svg('line', { x1: 12, x2: 348, y1: y, y2: y, opacity: 0.14 }));
+    const decimal = n => String(n).replace('.', ',');
+    const range = el('span', '[' + decimal(low) + ' – ' + decimal(high) + ']', 'hhr-labs-range');
+    range.title = 'Mínimo y máximo de los resultados numéricos';
+
+    const chart = el('div', '', 'hhr-labs-chart');
+    chart.tabIndex = 0;
+    chart.setAttribute('role', 'slider');
+    chart.setAttribute('aria-label', 'Tendencia de ' + name);
+    chart.setAttribute('aria-valuemin', '1');
+    chart.setAttribute('aria-valuemax', String(valid.length));
+    const plot = svg('svg', { viewBox: '0 0 400 136', 'aria-hidden': 'true' });
+    const fade = svg('linearGradient', { id: 'hhr-labs-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 12, y2: 136 });
+    fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .16 }),
+      svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
+    plot.append(fade);
+    for (const y of [18, 68, 118]) plot.append(svg('line', { x1: 12, x2: 388, y1: y, y2: y }));
+
+    // Keep real time spacing. Never connect across a limit or qualitative result.
+    const dots = [];
     let prev;
-    for (const { at, n, label, result } of [...points].reverse()) {
-      if (n == null) { prev = null; continue; }
-      const x = 12 + (at - start) / span * 336;
-      const y = low === high ? 56 : 98 - (n - low) / (high - low) * 84;
-      if (prev && x > prev.x) plot.append(svg('line', { x1: prev.x, y1: prev.y, x2: x, y2: y, 'stroke-width': 2 }));
-      const dot = svg('circle', { cx: x, cy: y, r: 3 });
-      const title = svg('title', {});
-      title.textContent = [label, result, unit].join(' · ');
-      dot.append(title);
-      plot.append(dot);
+    for (const p of [...points].reverse()) {
+      if (p.n == null) { prev = null; continue; }
+      const x = 12 + (p.at - start) / span * 376;
+      const y = low === high ? 68 : 118 - (p.n - low) / (high - low) * 100;
+      if (prev && x > prev.x) {
+        const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
+        plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
+          svg('path', { d: path, stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }));
+      }
+      dots.push({ x, y, point: p });
       prev = { x, y };
     }
-    return plot;
+    const guide = svg('line', { y1: 6, y2: 130, class: 'hhr-labs-guide' });
+    const halo = svg('circle', { r: 10, class: 'hhr-labs-halo' });
+    const cursor = svg('circle', { r: 4.5, class: 'hhr-labs-cursor' });
+    plot.append(guide, ...dots.map(({ x, y }) => svg('circle', { cx: x, cy: y, r: 3.5 })), halo, cursor);
+    const tip = el('div', '', 'hhr-labs-tip');
+    tip.setAttribute('aria-hidden', 'true');
+    const value = el('strong'), stamp = el('span');
+    tip.append(value, stamp);
+    chart.append(plot, tip);
+    let index;
+    function show(i, active = true) {
+      chart.toggleAttribute('data-active', active);
+      if (i === index) return;
+      index = i;
+      const { x, y, point } = dots[i];
+      for (const node of [halo, cursor]) {
+        node.setAttribute('cx', x);
+        node.setAttribute('cy', y);
+      }
+      guide.setAttribute('x1', x);
+      guide.setAttribute('x2', x);
+      tip.style.left = 'clamp(var(--tip-half), ' + (x / 4) + '%, 100% - var(--tip-half))';
+      tip.style.top = (y / 136 * 100) + '%';
+      tip.classList.toggle('is-below', y < 68);
+      value.textContent = point.result + ' ' + unit;
+      stamp.textContent = point.label;
+      chart.setAttribute('aria-valuenow', String(i + 1));
+      chart.setAttribute('aria-valuetext', point.label + ', ' + value.textContent);
+    }
+    function track(event) {
+      const rect = plot.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * 400 / rect.width;
+      const y = (event.clientY - rect.top) * 136 / rect.height;
+      let nearest = 0;
+      for (let i = 1; i < dots.length; i++) {
+        const a = dots[nearest], b = dots[i];
+        if (Math.abs(b.x - x) < Math.abs(a.x - x) ||
+            (a.x === b.x && Math.abs(b.y - y) < Math.abs(a.y - y))) nearest = i;
+      }
+      show(nearest);
+    }
+    const last = dots.length - 1;
+    const reset = () => show(last, false);
+    if (points[0].n == null) chart.classList.add('hhr-labs-last-limit');
+    chart.addEventListener('pointermove', track);
+    chart.addEventListener('pointerdown', track);
+    chart.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') reset(); });
+    chart.addEventListener('blur', reset);
+    chart.addEventListener('focus', () => show(index));
+    chart.addEventListener('keydown', e => {
+      const keys = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: last };
+      if (!Object.hasOwn(keys, e.key)) return;
+      e.preventDefault();
+      show(Math.max(0, Math.min(last, keys[e.key])));
+    });
+    reset();
+    return { chart, range };
   }
+  // Print an index of the current filter. Clinical values stay in the original PDFs.
+  function printList(identity, rows, total) {
+    const popup = window.open('', '_blank', 'popup,width=850,height=780');
+    if (!popup) return false;
+    popup.opener = null;
+    const doc = popup.document;
+    doc.documentElement.lang = 'es';
+    doc.title = 'Listado de exámenes';
+    doc.head.append(el('style', [
+      '@page { margin: 16mm; } body { font: 10pt/1.4 system-ui,sans-serif; }',
+      'table { width:100%; border-collapse:collapse; } tr { break-inside:avoid; }',
+      'th,td { text-align:left; padding:6pt; vertical-align:top; border-bottom:1px solid; overflow-wrap:anywhere; }',
+      'td:first-child { width:105pt; white-space:nowrap; } h1 { font-size:14pt; margin:0; }',
+    ].join(' ')));
+    const table = el('table');
+    const header = table.createTHead();
+    const summary = el('th');
+    summary.colSpan = 2;
+    summary.append(el('h1', doc.title), el('div', identity));
+    summary.append(el('div', 'Syslab · ' + rows.length + ' de ' + total + ' informes'));
+    header.insertRow().append(summary);
+    header.insertRow().append(el('th', 'Fecha y hora'), el('th', 'Exámenes'));
+    const body = table.createTBody();
+    for (const row of rows) body.insertRow().append(el('td', row.date), el('td', row.names));
+    doc.body.append(table);
+    // Let Chromium finish writing the PDF before discarding the print document.
+    popup.addEventListener('afterprint', () => popup.setTimeout(() => popup.close(), 500), { once: true });
+    popup.focus();
+    popup.print();
+    return true;
+  }
+
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
     let episode, box, modal, data, pending, generation = 0;
     const close = () => { modal?.close(); modal?.remove(); modal = null; };
     const accessChanged = message => {
       if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
+      close();
       if (message.registrationError) paint('Comprueba que tu cuenta HHR corresponda al RUN de Eloísa.', true);
       else void request('read');
     };
@@ -104,40 +258,48 @@
       box?.remove();
       box = data = episode = pending = null;
     };
-    function dialog(heading, description) {
+    function dialog(heading) {
       close();
       const d = modal = el('dialog', '', 'hhr-labs-dialog');
       d.setAttribute('aria-label', heading);
       const head = el('div', '', 'hhr-labs-head');
       head.append(el('strong', heading), button('', close, 'Cerrar'));
-      d.append(head, el('div', description, 'hhr-labs-caption'));
+      d.append(head);
       d.addEventListener('close', () => { d.remove(); if (modal === d) modal = null; });
       document.body.append(d);
       return d;
     }
     function history(s) {
-      const d = dialog(s.name, [s.section, 'Syslab', 'Fecha del informe'].filter(Boolean).join(' · '));
+      const d = dialog(s.name);
       const plot = graph(s);
-      if (plot) {
-        const ends = el('div', '', 'hhr-labs-head');
-        ends.append(el('span', s.points.at(-1).label), el('span', s.points[0].label));
-        const values = s.points.filter(p => p.n != null).map(p => p.n);
-        const range = 'Mín. ' + Math.min(...values) + ' · Máx. ' + Math.max(...values) + ' ' + s.unit;
-        d.append(el('div', range, 'hhr-labs-caption'), plot, ends);
+      const latest = s.points[0];
+      const result = el('div', '', 'hhr-labs-stats');
+      result.append(el('strong', latest.result), el('span', s.unit));
+      if (plot) result.append(plot.range);
+      result.append(el('time', latest.label));
+      d.append(result);
+      if (plot) d.append(plot.chart);
+      if (s.points.length > 1) {
+        const details = el('details');
+        details.open = !plot;
+        const list = el('div', '', 'hhr-labs-scroll');
+        for (const p of s.points) {
+          const row = el('div', '', 'hhr-labs-row');
+          row.append(el('time', p.label), el('strong', p.result + ' ' + s.unit));
+          list.append(row);
+        }
+        details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'), list);
+        d.append(details);
       }
-      const list = el('div', '', 'hhr-labs-scroll');
-      for (const p of s.points) {
-        const row = el('div', '', 'hhr-labs-row');
-        row.append(el('span', p.label), el('strong', p.result + ' ' + s.unit));
-        list.append(row);
-      }
-      d.append(list);
       d.showModal();
     }
     function configure(all, visible) {
-      const d = dialog('Exámenes visibles', 'Elige hasta ocho para este episodio. La selección se comparte con el equipo.');
+      const d = dialog('Exámenes visibles');
       const chosen = new Set(visible.map(s => s.id));
       const list = el('div', '', 'hhr-labs-scroll');
+      const search = searchField('Buscar examen', list);
+      const count = el('span');
+      count.setAttribute('role', 'status');
       const save = button('Guardar', () => {
         const selected = [...chosen].map(id => JSON.parse(id));
         close();
@@ -145,21 +307,135 @@
       });
       const update = () => {
         save.disabled = !chosen.size;
-        save.textContent = 'Guardar · ' + chosen.size + '/8';
+        count.textContent = chosen.size + ' de 8 seleccionados';
         for (const input of list.querySelectorAll('input')) input.disabled = !input.checked && chosen.size >= 8;
       };
-      for (const s of [...all].sort((a,b) => a.name.localeCompare(b.name, 'es'))) {
+      const groups = new Map();
+      const sorted = [...all].sort((a,b) => a.section.localeCompare(b.section, 'es') || a.name.localeCompare(b.name, 'es'));
+      for (const s of sorted) {
+        const title = s.section || 'Otros';
+        if (!groups.has(title)) {
+          const group = el('fieldset');
+          group.append(el('legend', title));
+          list.append(group);
+          groups.set(title, group);
+        }
         const label = el('label');
         const input = el('input');
         input.type = 'checkbox';
         input.checked = chosen.has(s.id);
         input.addEventListener('change', () => { if (input.checked) chosen.add(s.id); else chosen.delete(s.id); update(); });
-        label.append(input, el('span', [s.name, s.unit, s.section].filter(Boolean).join(' · ')));
-        list.append(label);
+        label.dataset.search = token([title, s.name, s.short].join(' '));
+        label.append(input, el('span', s.name), el('span', s.unit));
+        groups.get(title).append(label);
       }
+      const empty = el('div', 'Sin coincidencias', 'hhr-labs-caption');
+      empty.hidden = true;
+      list.append(empty);
+      search.addEventListener('input', () => {
+        const key = token(search.value);
+        let matches = 0;
+        for (const group of groups.values()) {
+          const before = matches;
+          for (const label of group.querySelectorAll('label')) {
+            label.hidden = !label.dataset.search.includes(key);
+            if (!label.hidden) matches++;
+          }
+          group.hidden = matches === before;
+        }
+        empty.hidden = matches > 0;
+      });
+      const foot = el('div', '', 'hhr-labs-foot');
+      foot.append(count, save);
       update();
-      d.append(list, save);
+      d.append(el('div', 'Selección compartida con el equipo en este episodio.', 'hhr-labs-caption'), search, list, foot);
       d.showModal();
+    }
+
+    // The compact HHR series exclude some specimens and do not store Syslab's PDF links.
+    // Resolve a fresh batch for this episode only when the list is requested.
+    async function examList() {
+      if (!episode || !onEpisode(episode)) return;
+      const d = dialog('Exámenes realizados');
+      d.classList.add('hhr-labs-reports');
+      const id = episode;
+      const current = () => modal === d && d.open && box?.isConnected && !document.hidden && episode === id && onEpisode(id);
+      const status = el('div', 'Consultando informes…', 'hhr-labs-caption');
+      status.setAttribute('role', 'status');
+      d.append(status);
+      d.showModal();
+      const types = globalThis.HhrRayenMessageContract?.types;
+      let response;
+      try { response = await send({ type: types?.EPISODE_LABS_REQUEST, action: 'search', encId: id }); }
+      catch { response = null; }
+      if (!current()) return;
+      const { exams, batchId, patient, error } = response || {};
+      if (error || !Array.isArray(exams) || !batchId || !patient?.run) {
+        status.textContent = error || 'No se pudieron verificar los informes del episodio.';
+        d.append(button('Reintentar', examList));
+        return;
+      }
+      const identity = [patient.name, patient.run, 'Episodio ' + id].filter(Boolean).join(' · ');
+      const who = el('div', identity, 'hhr-labs-caption');
+      d.insertBefore(who, status);
+      if (!exams.length) {
+        status.textContent = 'Sin informes desde siete días antes del ingreso.';
+        return;
+      }
+      const list = el('div', '', 'hhr-labs-scroll');
+      const search = searchField('Buscar examen o fecha', list);
+      const count = el('span');
+      count.setAttribute('role', 'status');
+      let opening = false;
+      async function openPdf(row) {
+        if (!current() || opening) return;
+        opening = true;
+        for (const item of rows) item.pdf.disabled = true;
+        status.textContent = '';
+        count.textContent = 'Verificando…';
+        let result;
+        try { result = await send({ type: types?.LAB_PDF_OPEN_REQUEST, batchId, examId: row.id }); }
+        catch { result = null; }
+        if (!current()) return;
+        opening = false;
+        for (const item of rows) item.pdf.disabled = false;
+        updateCount();
+        status.textContent = result?.ok ? '' : result?.error || 'No se pudo abrir el PDF. Vuelve a consultar la lista.';
+      }
+      const rows = exams.map(exam => {
+        const date = [exam.date, minute(exam.time || '')].filter(Boolean).join(' ');
+        const names = (exam.exams || []).map(displayName).filter(Boolean).join(' · ') || 'Informe de laboratorio';
+        const row = { id: exam.id, date, names, key: token(date + ' ' + names), node: el('div', '', 'hhr-labs-report') };
+        row.pdf = button('PDF', () => openPdf(row), 'Abrir PDF para imprimir · ' + date + ' · ' + names);
+        row.node.append(el('time', date), el('span', names), row.pdf);
+        list.append(row.node);
+        return row;
+      });
+      const print = button('Imprimir lista', () => {
+        if (!current()) return;
+        if (!printList(identity, rows.filter(row => !row.node.hidden), rows.length)) {
+          status.textContent = 'Permite las ventanas emergentes para imprimir la lista.';
+        }
+      });
+      const foot = el('div', '', 'hhr-labs-foot');
+      foot.append(count, print);
+      function updateCount() {
+        const shown = rows.filter(row => !row.node.hidden).length;
+        print.disabled = !shown;
+        if (opening) return;
+        count.textContent = shown === rows.length ? shown + (shown === 1 ? ' informe' : ' informes') : shown + ' de ' + rows.length + ' informes';
+        status.textContent = shown ? '' : 'Sin coincidencias';
+      }
+      search.addEventListener('input', () => {
+        const key = token(search.value);
+        for (const row of rows) row.node.hidden = !row.key.includes(key);
+        list.scrollTop = 0;
+        updateCount();
+      });
+      updateCount();
+      d.insertBefore(search, status);
+      d.append(list, foot);
+      if (document.activeElement === d.querySelector('button')) search.focus();
     }
 
     function paint(error, link = false) {
@@ -178,6 +454,7 @@
         btn.disabled = Boolean(pending);
         head.append(btn);
       };
+      icon('list', 'Ver exámenes realizados y abrir PDF', examList);
       if (all.length) icon('configure', 'Configurar exámenes visibles', () => configure(all, visible));
       icon('sync', pending === 'sync' ? 'Sincronizando…' : 'Sincronizar con Syslab', () => request('sync'));
       head.setAttribute('aria-busy', String(Boolean(pending)));
@@ -209,7 +486,7 @@
         result = await send({ type, encId: episode, action, ...(selected ? { selected } : {}) });
       } catch { result = null; }
       if (ticket !== generation || !box) return;
-      if (globalThis.HhrEloisaMap && String(globalThis.HhrEloisaMap.episodeOf(location)) !== episode) return clear();
+      if (!onEpisode(episode)) return clear();
       pending = null;
       if (document.hidden) return;
       if (action === 'connect') {

@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.592
+
+- El portapapeles de Laboratorio abre «Exámenes realizados». Busca por nombre o fecha, abre el PDF original de cada informe o imprime el listado filtrado en una ventana aparte.
+- En Laboratorio, recorre la curva con el puntero, el dedo o las flechas para consultar cada valor y su fecha. El último resultado lleva la unidad y los extremos entre corchetes. El historial completo se despliega al pulsarlo.
+- Exámenes visibles agrupa las opciones, permite buscar por nombre o abreviatura y omite las variables solicitadas del hemograma y de gases. El cambio solo afecta al resumen y su selector. Los informes de Syslab se conservan íntegros.
+
 ## 0.48.591
 
 - Signos vitales y Laboratorio ocupan menos espacio en el Resumen. Los iconos de ajustes y sincronización reúnen las acciones. Cada resultado muestra el valor y la tendencia. Al abrirlo se ven la unidad, la fecha y la hora sin segundos. Se muestra BUN cuando está informado y se omite Uremia.
