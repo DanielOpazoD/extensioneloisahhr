@@ -29,7 +29,7 @@ it('orders and abbreviates the paragraph, preserving results and only reported P
     ['Hemograma','Recuento de Plaquetas','10^3/uL','220'], ['Hemograma','RDW','%','14'],
   ];
   const { days } = prepare([{ at:1, label:'2/1/2026 7:20:55', values }]);
-  expect(days[0].text).toEqual('Lab HHR (02-01-2026, 07:20): Hg 12,0 HTO 37 Plaq 220 RGB 8,2 PCR 0,40 mg/L VHS 15 ' +
+  expect(days[0].text).toEqual('Lab HHR (02-01-2026, 07:20): Hg 12,0 HTO 37 Plaq 220.000 RGB 8,2 PCR 0 mg/L VHS 15 ' +
     'Creat 1,04 BUN 19 Na 141 K 3,90 Cl 101 GOT 31 GPT 25 Trop I < 5 ng/L Trop T 0.02 ng/mL');
 });
 
@@ -133,4 +133,34 @@ it('disposes of the selection and does not retry an old copy after changing epis
   expect(document.execCommand).not.toHaveBeenCalled();
   find('.hhr-labs-copy').click();
   expect(preview().value).toBe('');
+});
+
+it('shares a serum Creat series and the same simplified vocabulary across the grid, timelines and paragraphs', () => {
+  const hidden = ['BEecf','Veloc. Filtr. Glomer.','Índice riesgo COL/ HDL','HDL','Eosinófilos','Linfocitos','Segmentados','Basófilos'];
+  const a = ['BIOQUIMICA','Creatinina','mg/dl'];
+  const b = ['CREA + VFG MDRD (mujer)','Creatinina','mg/dL'];
+  const values = [
+    [...a,'0,84'], [...b,'0.84'], ['HEMOGRAMA','Recuento Plaquetas','1O^3/uL','300'],
+    chemistry('PCR','11,6','mg/L'), chemistry('HCO3','21,3','mmol/L'), chemistry('Triglic#ridos','90'),
+    chemistry('CK total','100','U/L'), chemistry('Neutrófilos','65,4','o/o'), chemistry('Neutrófilos','6','10^3/uL'),
+    ...hidden.flatMap(name => ['o/o','10^3/uL'].map(unit => chemistry(name,'5',unit))),
+  ];
+  const rows = [{at:1,label:'1/1/2026',values}, {at:2,label:'2/1/2026',values:[[...b,'0,77']]}];
+  const { variables, days } = prepare(rows);
+  expect(variables.map(x => x.text)).toEqual(['Plaq 300.000','PCR 12','Creat 0,84 > 0,77','HCO3 21','TG 90','CK 100','PMN 65,4%']);
+  expect(days[1].text).toBe('Lab HHR (01-01-2026): Plaq 300.000 PCR 12 mg/L Creat 0,84 HCO3 21 TG 90 CK 100 PMN 65,4%');
+  const { visible } = seriesOf({reports:rows,selected:[a,b]});
+  expect(visible).toHaveLength(1);
+  expect(visible[0].points.map(p => p.result)).toEqual(['0,77','0,84']);
+  expect(seriesOf({reports:rows.slice(1),selected:[a]}).visible[0].short).toBe('Creat');
+  expect(values[3][3]).toBe('11,6');
+});
+
+it('keeps separate samples and limits, never multiplies an absolute platelet count twice', () => {
+  const values = [chemistry('Creatinina','1'), ['CREA + VFG MDRD HOMBRE','Creatinina','mg/dL','2'],
+    ['Orina','Creatinina','mg/dL','42'], chemistry('PCR','< 0,5','mg/L'), chemistry('Plaquetas','182000','/µL')];
+  const {variables,days} = prepare([{at:1,label:'1/1/2026',values}]);
+  expect(variables.filter(x => x.label.startsWith('Creat'))).toHaveLength(2);
+  expect(days[0].text).toContain('Plaq 182.000 PCR < 0,5 mg/L');
+  expect(days[0].text).toContain('Creat (Orina) 42');
 });

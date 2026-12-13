@@ -42,6 +42,13 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         ],
       }));
       window.labs = HhrFichaLabs.create(async m => {
+        if (m.vitalAnalysis) {
+          return { ok:true, encId:m.encId, now:{day:'12-03-2026', time:'17:00'}, rows:[
+            {stamp:'2026-03-12T06:20',PAS:132,PAM:92,HGT:96,estimated:true},
+            {stamp:'2026-03-11T13:00',PAS:116,PAM:84,HGT:112},
+            {stamp:'2026-03-10T21:00',PAS:120,PAM:86.7,HGT:134,estimated:true},
+          ] };
+        }
         window.labCalls.push(m.action);
         if (m.action === 'search') return {patient:{name:'Prueba',run:'TEST'},exams:[],batchId:'test'};
         return {reports};
@@ -86,12 +93,14 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       minimize.onclick = () => toggle(true);
       restore.onclick = () => toggle(false);
       root.querySelector('.MuiDialogContent-root').innerHTML = `<form class="MuiStack-root">
-        <div class="MuiStack-root" style="display:flex;flex-direction:column;gap:16px">
+        <div class="MuiStack-root" style="flex-direction:column;gap:16px">
           <div class="MuiFormControl-root"><label>Evolución *</label><div class="MuiInputBase-root MuiInputBase-multiline">
             <textarea rows="10" style="height:220px;overflow:hidden"></textarea>
             <textarea aria-hidden="true" readonly style="position:absolute;visibility:hidden"></textarea>
           </div><p class="MuiFormHelperText-root" style="margin:0">34/8000</p></div>
-          <div class="MuiStack-root fixture-tools"><button class="MuiIconButton-root" type="button" aria-label="more">⋮</button></div>
+          <div class="MuiStack-root fixture-tools"><button class="MuiIconButton-root" type="button" aria-label="Plantillas">☷</button>
+            <button class="MuiIconButton-root" type="button" aria-label="Editar" disabled>✎</button>
+            <button class="MuiIconButton-root" type="button" aria-label="Eliminar" disabled>×</button></div>
         </div>
         <div class="MuiStack-root" style="display:flex;flex-direction:row;justify-content:flex-end;gap:8px">
           <button type="submit" class="MuiButton-root MuiButton-contained">Agregar</button>
@@ -127,6 +136,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await settle(page);
     const box = await measure();
     const loaded = await paper.boundingBox();
+    const controls = await paper.locator('.fixture-tools').boundingBox();
+    const submit = await paper.locator('button[type=submit]').boundingBox();
+    assert.ok(controls.x + controls.width <= submit.x && Math.abs(controls.y - submit.y) <= 6);
+    assert.ok(box.text > 425, 'El espacio recuperado debe quedar disponible para escribir');
     assert.ok(Math.abs(initial.x-loaded.x) < 1 && Math.abs(initial.y-loaded.y) < 1 && Math.abs(initial.width-loaded.width) < 1);
     assert.ok(box.clickable && Math.abs(box.dx) <= 1 && Math.abs(box.dw) <= 1 && box.gap > 0 && box.height > box.old && box.text > 310 &&
       box.save <= box.bottom && box.right <= 1488, JSON.stringify(box));
@@ -162,6 +175,46 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
     await rail.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.match(await page.evaluate(() => window.copied),/^Lab HHR \(03-03-2026, 09:20\):/);
+    await page.locator('[data-hhr-vital-older]').first().evaluate(el => { el.title = '06:03:22'; });
+    await settle(page);
+    await rail.getByRole('button',{name:/copiar signos vitales/}).click();
+    const signs = rail.locator('.hhr-vitals-copy');
+    await signs.waitFor();
+    const preview = signs.locator('textarea');
+    assert.equal(await signs.locator('input:checked').count(),9);
+    await page.screenshot({path:path.join(directory,'evolucion-signos.png')});
+    assert.match(await preview.inputValue(), /PA 118\/72 PAM 87\b/);
+    await signs.locator('label').filter({hasText:'Glasgow'}).click();
+    const sv = await preview.inputValue();
+    assert.ok(sv.startsWith('SV (08:15): PA') && sv.includes('FC 78') && sv.includes('SV (06:03): HGT 104'),sv);
+    assert.doesNotMatch(sv, /Glasgow|hace |06:03:22/i);
+    await signs.getByRole('button',{name:'Copiar',exact:true}).click();
+    await signs.getByText('Copiado al portapapeles',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(() => window.copied),sv);
+    assert.equal(await page.evaluate(() => document.activeElement === originalNote && !window.saved),true);
+    const savedNote = await note.inputValue();
+    await page.locator('[data-hhr-vital-older]').first().evaluate(el => {
+      el.removeAttribute('title');
+      el.closest('[data-hhr-vital-source]')?.removeAttribute('data-hhr-vital-source');
+    });
+    await page.locator('[data-hhr-reading="vital-value"]').nth(1).evaluate(node => { node.textContent = '82'; });
+    await signs.getByRole('button',{name:'Copiar',exact:true}).click();
+    await signs.getByText(/Cambió el resumen/).waitFor();
+    assert.match(await preview.inputValue(), /SV \(anterior\): HGT 104/);
+    assert.equal(await page.evaluate(() => window.copied),sv);
+    assert.equal(await note.inputValue(),savedNote);
+    await signs.getByRole('button',{name:'Promedios'}).click();
+    const analysis = rail.locator('.hhr-sv-summary');
+    await analysis.locator('table').first().waitFor();
+    assert.deepEqual(await analysis.locator('table').first().locator('tbody tr').nth(1).locator('td').allTextContents(),['PAM','88','84–92','3']);
+    await page.screenshot({path:path.join(directory,'evolucion-promedios.png')});
+    await analysis.locator('input').first().fill('2026-03-12T00:00');
+    await analysis.getByRole('button',{name:'Copiar promedios'}).click();
+    await analysis.getByText('Copiado al portapapeles',{exact:true}).waitFor();
+    assert.match(await page.evaluate(() => window.copied),/HGT 96 mg\/dL/);
+    assert.equal(await note.inputValue(),savedNote);
+    await rail.getByText('Mediciones',{exact:true}).click();
+    await signs.waitFor();
     await rail.locator('.hhr-labs-list').click();
     await rail.getByText('Sin informes desde siete días antes del ingreso.').waitFor();
     await page.keyboard.press('Escape');

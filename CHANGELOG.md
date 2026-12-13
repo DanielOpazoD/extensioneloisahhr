@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.603
+
+- «Signos vitales → Promedios» muestra PAS, PAM y HGT del episodio por intervalo y día, con rangos, cantidad de mediciones y franjas horarias ajustables para HGT. Los datos de laboratorio quedan fuera del cálculo.
+- Al escribir una evolución, «Signos vitales» permite seleccionar mediciones del resumen, ver su hora y copiarlas por grupo. El editor gana altura y agrupa las herramientas junto a «Agregar».
+- Laboratorio agrupa los duplicados de Creat del mismo informe, abrevia TG y CK, redondea PCR y bicarbonato y presenta las plaquetas por microlitro cuando la unidad lo permite.
+- El selector y las dos formas de copia omiten filtración glomerular, HDL, índice COL/HDL, BEecf y diferencial salvo PMN porcentual informado. Los resultados originales y sus PDF se conservan.
+
 ## 0.48.602
 
 - Corregimos el editor de Evolución que cubría Laboratorio e interceptaba los clics. Se alinea con la nota desde la carga inicial y aprovecha el espacio libre para escribir.

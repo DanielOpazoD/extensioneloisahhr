@@ -148,6 +148,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       align-content:start; max-block-size:min(30dvh,16rem); scrollbar-gutter:stable;
       label { border-block-end:1px solid var(--hhr-ficha-line-soft); padding:2px 6px; box-sizing:border-box; }
     }
+    .hhr-labs-scroll label > span:last-child { white-space:nowrap; }
     .hhr-labs-copy-tools {
       display:flex; justify-content:space-between; align-items:center; gap:8px; margin-block:6px 3px;
     }
@@ -280,4 +281,27 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       &:disabled { background:var(--hhr-ficha-band); }
     }
   }
+}
+
+/* Compact historical controls in the writing sidebar. */
+#hhr-evolution-reference .hhr-sv-summary {
+  .hhr-sv-dates, .hhr-sv-slots {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:6px; margin-block:5px;
+    label { display:grid; gap:2px; min-inline-size:0; padding:0; color:var(--hhr-ficha-ink-soft); font:inherit; }
+    input {
+      min-inline-size:0; inline-size:100%; box-sizing:border-box; padding:3px 4px; color:var(--hhr-ficha-ink); font:inherit;
+      background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small);
+      &:focus-visible { outline:1px solid var(--hhr-ficha-focus); }
+    }
+  }
+  .hhr-sv-slots { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  table {
+    width:100%; border-collapse:collapse; margin:6px 0; font:inherit; color:inherit;
+    th, td { text-align:end; padding:4px 6px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
+    th { background:var(--hhr-ficha-band); color:var(--hhr-ficha-action); }
+    :is(th,td):first-child { text-align:start; }
+    td:nth-child(2) { font-weight:var(--hhr-ficha-weight-strong); }
+  }
+  details { margin:0; }
+  details summary { min-height:var(--hhr-ficha-control); padding-block:3px; }
 }

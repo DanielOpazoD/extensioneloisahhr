@@ -106,11 +106,13 @@
     const u = m[1].trim();
     return /^(?:%|°c|mmhg|lpm|rpm|kg|cm|mg\/dl)$/i.test(u) ? u : '';
   };
-  const computePam = raw => {
+  const computePam = (raw, round = true) => {
     const m = /^\s*(\d{2,3})\s*\/\s*(\d{2,3})\b/.exec(text(raw));
     if (!m) return null;
     const sys = Number(m[1]), dia = Number(m[2]);
-    return sys >= 40 && sys <= 300 && dia >= 20 && dia <= 200 && sys > dia ? Math.round((sys + 2 * dia) / 3) : null;
+    if (!(sys >= 40 && sys <= 300 && dia >= 20 && dia <= 200 && sys > dia)) return null;
+    const mean = (sys + 2 * dia) / 3;
+    return round ? Math.round(mean) : mean;
   };
   const cleanVitalValue = (raw, label) => {
     const v = text(raw).replace(/\s*\/\s*/g, '/').replace(/[.:]+$/, '').trim();
@@ -152,17 +154,72 @@
     if (latest.has('PA')) { latest.delete('PAS'); latest.delete('PAD'); }
     return [...latest.values()].sort((a, b) => (VITAL_ORDER.get(a.key) ?? 99) - (VITAL_ORDER.get(b.key) ?? 99));
   };
-  const projectVitals = rawHistory => {
+  // Analysis is opt-in. Only timed, numeric measurements leave the worker; no author or note.
+  const analysisValue = value => text(value).replace(/\s*\/\s*/g,'/').replace(/\.$/,'');
+  function analysisField(label) {
+    const def = identifyVital(label);
+    const key = /^(pam|presion (arterial )?media)$/.test(vitalNameKey(label)) ? 'PAM' : def?.key;
+    if (!['PA','PAS','PAD','PAM','HGT'].includes(key)) return;
+    if (key === 'HGT' && !/^(?:hgt|hemoglucotest|gl[ui]cemia capilar)$/.test(vitalNameKey(label))) return;
+    const unit = text(label).match(/[\[(]([^\])]*)[\])]/)?.[1];
+    if (unit && !(key === 'HGT' ? /^mg\/dl$/i : /^mm\s*hg$/i).test(unit.trim())) return;
+    return { key };
+  }
+
+  function samples(records) {
+    const times = new Map();
+    const put = (row, key, value) => {
+      if (!(key in row)) row[key] = value;
+      else if (row[key] !== value) row[key] = null; // Conflicting observations at the same instant.
+    };
+    for (const { key, value, instant, day, time, group } of records) {
+      if (!Number.isFinite(instant)) continue;
+      const measure = key === 'HGT' ? /^(\d+(?:[.,]\d+)?)\s*(?:mg\/dl)?$/i : /^(\d+(?:[.,]\d+)?)\s*(?:mm\s*hg)?$/i;
+      const pair = key === 'PA' && /^(\d{2,3})\/(\d{2,3})\s*(?:mm\s*hg)?$/i.exec(value);
+      const match = key !== 'PA' && measure.exec(value);
+      if (!pair && !match) continue;
+      if (!times.has(instant)) times.set(instant, { stamp:day.split('-').reverse().join('-') + 'T' + time, pairs:new Map() });
+      const row = times.get(instant);
+      if (!row.pairs.has(group)) row.pairs.set(group, {});
+      const parts = row.pairs.get(group);
+      if (pair) {
+        put(parts, 'PAS', Number(pair[1]));
+        put(parts, 'PAD', Number(pair[2]));
+      } else {
+        const n = Number(match[1].replace(',', '.'));
+        if (!Number.isFinite(n)) continue;
+        put(key === 'PAS' || key === 'PAD' ? parts : row, key, n);
+      }
+    }
+    const output = [];
+    for (const row of times.values()) {
+      for (const parts of row.pairs.values()) {
+        if ('PAS' in parts) put(row, 'PAS', parts.PAS);
+        if (!Number.isInteger(parts.PAS) || !Number.isInteger(parts.PAD)) continue;
+        const pam = computePam(parts.PAS + '/' + parts.PAD, false);
+        if (pam !== null) put(row, 'computed', pam);
+      }
+      const { stamp, PAS, HGT } = row;
+      const estimated = !('PAM' in row) && Number.isFinite(row.computed) && Number.isFinite(PAS);
+      const PAM = estimated ? row.computed : row.PAM;
+      if ([PAS, HGT, PAM].some(Number.isFinite)) output.push({ stamp, PAS, HGT, PAM, estimated });
+    }
+    return output;
+  }
+
+  const projectVitals = (rawHistory, analysis = false) => {
+    const field = analysis ? analysisField : identifyVital;
     const records = [];
     for (const event of list(rawHistory)) {
+      if (analysis && [event?.ARCHIVED,event?.IS_CROSSED_OUT,event?.archived,event?.deleted].some(flag)) continue;
       for (const item of list(event && event.vitalSignObsResume)) {
         if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT)) continue;
-        const def = identifyVital(item.LABEL || item.PARAMETER || item.NAME);
-        const value = def && cleanVitalValue(item.VALUE, item.LABEL);
+        const def = field(item.LABEL || item.PARAMETER || item.NAME);
+        const value = def && (analysis ? analysisValue(item.VALUE) : cleanVitalValue(item.VALUE, item.LABEL));
         if (!def || !value) continue;
         const instant = instantOf(item.PUBLISH_DATE || item.PUBLISH_DATETIME || event.publishDatetime);
         records.push({
-          key: def.key, label: def.label, full: def.full, value,
+          ...(analysis && { group:event }), key: def.key, label: def.label, full: def.full, value,
           pam: def.key === 'PA' ? computePam(value) : null,
           instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
           author: authorOf(item),
@@ -171,41 +228,42 @@
       for (const item of list(event && event.evaluationInstrumentsResume)) {
         if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT)) continue;
         if (!/signos?\s*vitales/i.test(text(item.FORM_NAME))) continue;
-        const def = identifyVital(item.LABEL);
-        const value = def && cleanVitalValue(item.VALUE, item.LABEL);
+        const def = field(item.LABEL);
+        const value = def && (analysis ? analysisValue(item.VALUE) : cleanVitalValue(item.VALUE, item.LABEL));
         if (!def || !value) continue;
         const parsed = parsePublishedLabel(item.PUBLISH_DATE_HCP_NAME);
-        const instant = parsed.instant ?? instantOf(event.publishDatetime);
+        const instant = parsed.instant ?? instantOf((analysis && item.PUBLISH_DATE) || event.publishDatetime);
         records.push({
-          key: def.key, label: def.label, full: def.full, value,
+          ...(analysis && { group:event }), key: def.key, label: def.label, full: def.full, value,
           pam: def.key === 'PA' ? computePam(value) : null,
           instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
           author: authorOf(item) || parsed.author,
         });
       }
     }
-    return mergeVitalRecords(records);
+    return analysis ? samples(records) : mergeVitalRecords(records);
   };
-  const projectVitalForms = rawForms => {
+  const projectVitalForms = (rawForms, analysis = false) => {
+    const field = analysis ? analysisField : identifyVital;
     const records = [];
     for (const form of list(rawForms)) {
       if (!form || flag(form.deleted) || flag(form.archived)) continue;
       const baseInstant = instantOf(form.startDateTime || form.createDateTime || form.timestamp);
       for (const camp of list(form.metaCampList)) {
-        if (!camp) continue;
-        const def = identifyVital(camp.label);
-        const value = def && cleanVitalValue(camp.value, camp.label);
+        if (!camp || (analysis && [camp.deleted,camp.archived,camp.ARCHIVED,camp.IS_CROSSED_OUT].some(flag))) continue;
+        const def = field(camp.label);
+        const value = def && (analysis ? analysisValue(camp.value) : cleanVitalValue(camp.value, camp.label));
         if (!def || !value) continue;
         const instant = instantOf(camp.createDatetime) ?? baseInstant;
         records.push({
-          key: def.key, label: def.label, full: def.full, value,
+          ...(analysis && { group:form }), key: def.key, label: def.label, full: def.full, value,
           pam: def.key === 'PA' ? computePam(value) : null,
           instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
           author: '',
         });
       }
     }
-    return mergeVitalRecords(records);
+    return analysis ? samples(records) : mergeVitalRecords(records);
   };
 
   /** The evolutions of a history report, the latest first. A note read twice is listed once. */
@@ -251,6 +309,7 @@
       const days = WINDOWS.includes(message.lookbackDays) ? message.lookbackDays : WINDOWS[0];
       const session = await resolveSession({ sender });
       if (session.error) return { error: session.error, errorCode: 'session_required' };
+      const analysis = message.vitalAnalysis === true;
       const wantVitals = Boolean(message && message.includeVitals);
       const readLegacyVitalForms = async () => {
         const hcpId = text(session.info && (session.info.healthCarePractitionerId || session.info.hcpId)) || '0';
@@ -260,8 +319,10 @@
             path: `/api/encounter/entrySummary/encounterFormEntry/${encodeURIComponent(encId)}/2/VITAL_SIGNS/${encodeURIComponent(hcpId)}`,
             timeoutMs: Math.min(timeoutMs, 8_000), timeoutMessage: 'Tiempo de espera agotado consultando signos vitales.',
           });
-          return Array.isArray(fb && fb.data) ? projectVitalForms(fb.data) : [];
-        } catch {
+          if (analysis && fb?.status !== 204 && !Array.isArray(fb?.data)) throw new Error('Historial no verificable');
+          return Array.isArray(fb && fb.data) ? projectVitalForms(fb.data, analysis) : [];
+        } catch (error) {
+          if (analysis) throw error;
           return [];
         }
       };
@@ -272,6 +333,12 @@
           timeoutMs, timeoutMessage: 'Tiempo de espera agotado consultando Ficha Médico.',
         });
         const older = WINDOWS[WINDOWS.indexOf(days) + 1] || null;
+        if (analysis) {
+          if (result.status !== 204 && !Array.isArray(result.data)) return { error:'Historial no verificable.' };
+          const history = projectVitals(result.data, true);
+          const rows = history.length ? history : await readLegacyVitalForms();
+          return { ok:true, encId, days, rows, now:hospitalClock(Date.now()) };
+        }
         if (result.status === 204) {
           if (!wantVitals) return { ok: true, encId, days, older, notes: [] };
           const formVitals = await readLegacyVitalForms();

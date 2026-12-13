@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { it, expect, vi, afterAll } from 'vitest';
 import '../../../extension/contratos/message-contract.js';
+import '../../../extension/ficha/hhr-ficha-labs-copy.js';
 import '../../../extension/ficha/hhr-ficha-labs.js';
 const { create, seriesOf, change } = globalThis.HhrFichaLabs;
 const sodium = ['Bioquímica', 'Sodio', 'mmol/L'];
@@ -84,10 +85,11 @@ it('filters unwanted parameters in both the grid and picker without changing the
     'Juveniles', 'Mielocitos', 'Monocitos', 'Promielocitos', 'RDW', 'Recuento Hematies', 'Vol. Corp. Medio VCM',
   ].map(name => ['HEMOGRAMA #NUEVO', name, '1O^3/uL']);
   hidden.push(['HEMOGRAMA #NUEVO','Basófilos','o/o'], ['HEMOGRAMA #NUEVO','Monocitos','o/o'],
-    ['GASES VENOSOS','CO2 TOTAL','mmol/L'], ['GASES VENOSOS','sO2c','o/o']);
+    ['GASES VENOSOS','CO2 TOTAL','mmol/L'], ['GASES VENOSOS','sO2c','o/o'],
+    ['CREATININA + VFG MDRD HOMBRE','+ VFG MDRD HOMBRE','mL/min']);
   const keep = [
     ['HEMOGRAMA #NUEVO','Recuento Leucocitos','1O^3/uL'], ['HEMOGRAMA #NUEVO','Hemoglobina','g/dL'],
-    ['GASES VENOSOS','pCO2','mmHg'], ['CREATININA + VFG MDRD HOMBRE','+ VFG MDRD HOMBRE','mL/min'],
+    ['GASES VENOSOS','pCO2','mmHg'],
   ];
   const selected = [...hidden, ...keep];
   const values = selected.map(fields => [...fields, '5']);
@@ -95,7 +97,6 @@ it('filters unwanted parameters in both the grid and picker without changing the
   expect(all).toHaveLength(keep.length);
   expect(visible.map(s => s.fields)).toEqual(keep);
   expect(visible[0]).toMatchObject({ name:'Recuento de leucocitos', unit:'10³/µL', section:'Hemograma' });
-  expect(visible[3]).toMatchObject({ name:'VFG MDRD (hombre)', section:'Función renal' });
   expect(values).toEqual(selected.map(fields => [...fields, '5']));
 });
 
