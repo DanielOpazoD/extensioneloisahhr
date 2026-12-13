@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.550
+
+- Las tarjetas actualizan solo las marcas de disposición que cambian. Los signos y el contador de registros se invalidan al cambiar de episodio y se recalculan desde la vista actual.
+
 ## 0.48.549
 
 - Los canales de atributos y de cambios del documento usan el mismo filtro. Los módulos que esperan al siguiente fotograma conservan una sola tarea pendiente.

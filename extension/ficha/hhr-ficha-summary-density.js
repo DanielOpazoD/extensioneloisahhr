@@ -85,7 +85,7 @@
       }
       for (const [el, nextMap] of nextMeta) {
         const prevMap = previousMeta.get(el);
-        for (const [attr, value] of nextMap) if (!prevMap || prevMap.get(attr) !== value) el.setAttribute(attr, value);
+        for (const [attr, value] of nextMap) if (!prevMap || prevMap.get(attr) !== value || el.getAttribute(attr) !== value) el.setAttribute(attr, value);
       }
       previousMeta = nextMeta;
     };
@@ -185,8 +185,12 @@
       episode = null;
     }
     function refresh(encounter, row, isSummary = Boolean(row)) {
-      if (episode !== encounter || !isSummary) clear();
-      if (!isSummary) return;
+      if (!isSummary) { clear(); return; }
+      // Keep only layout bookkeeping. Never carry measurements or counts across encounters.
+      if (episode !== encounter) {
+        vitals.clear();
+        updateCount(null);
+      }
       episode = encounter;
       updateGrids();
     }
