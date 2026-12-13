@@ -662,6 +662,12 @@
       };
     };
 
+    const onPageHide = () => {
+      latestHint = null;
+      finish({ remember:false });
+      episodeKey = completedEpisode = '';
+    };
+    const onPageShow = event => { if (event.persisted) onRouteChange(); };
     const onReady = () => { if (active) sync(); };
     const docListeners = [
       ['DOMContentLoaded', onReady],
@@ -669,6 +675,7 @@
       ['click', onTabClick, { capture: true, passive: true }],
     ];
     const winListeners = [
+      ['pagehide', onPageHide], ['pageshow', onPageShow],
       ['message', onWindowMessage], ['hhr:fichamedico-locationchange', onRouteChange],
       ['popstate', onRouteChange], ['hashchange', onRouteChange],
       ['resize', invalidateBarMetrics, { passive: true }],
