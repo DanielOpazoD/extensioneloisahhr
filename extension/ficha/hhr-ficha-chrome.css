@@ -109,6 +109,23 @@
     }
   }
 
+  /* Hanga Roa in the native menu SVG. Preserve the button, its hit area and React's drawer/focus handling. */
+  html:is([data-hhr-ficha-theme]:not([data-hhr-ficha-theme="off"]),[data-hhr-worklist-page],[data-hhr-care-owns-view],[data-hhr-dashboard-view])
+    #menu-app-bar-element > * > button.MuiIconButton-root[aria-label="menu" i]:first-child {
+    &:focus-visible { outline:2px solid currentColor; outline-offset:1px; }
+    > svg[viewBox="0 0 24 24"] {
+      inline-size:var(--hhr-ficha-control-small,24px); block-size:var(--hhr-ficha-control-small,24px);
+      > path:only-child {
+        fill:currentColor;
+        d:path("M12 2C5.6 2 .6 6.4 .6 12.1C.6 16.6 3 19.4 6.5 19.4C10 19.4 11.8 16.6 11.8 13.1C11.8 10.1 10.2 8.3 8.1 8.3\
+          C6.2 8.3 6.2 11 8 11C10.1 11 9.8 17.5 6.5 17.5C1.2 17.5 1.2 5.7 12 5.7C22.8 5.7 22.8 17.5 17.5 17.5\
+          C14.2 17.5 13.9 11 16 11C17.8 11 17.8 8.3 15.9 8.3C13.8 8.3 12.2 10.1 12.2 13.1C12.2 16.6 14 19.4 17.5 19.4\
+          C21 19.4 23.4 16.6 23.4 12.1C23.4 6.4 18.4 2 12 2ZM12 15.4C11.5 17.7 9.9 18.4 9.9 19.6A2.1 2.1 0 0 0 14.1 19.6\
+          C14.1 18.4 12.5 17.7 12 15.4Z");
+      }
+    }
+  }
+
   /* Replace Eloísa's top-right user trigger with our operations bar while keeping React's node intact (DEC-076). */
   html header.MuiAppBar-root[data-hhr-ops-header],
   html #menu-app-bar-element.MuiAppBar-root[data-hhr-ops-header] {

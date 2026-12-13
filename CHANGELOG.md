@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.580
+
+- El emblema blanco de Hanga Roa abre el menú lateral de Rayen. El Centro HHR conserva el acceso directo con una cuadrícula y las versiones nuevas se anuncian con un icono de descarga. La barra conserva los textos y atributos que no cambian al actualizar la ficha.
+
 ## 0.48.579
 
 - Al volver al Resumen, el foco automático de Alertas ya no desplaza la página al estrenarse un campo vacío. La recarga de las tarjetas mantiene plegados los editores vacíos de Alertas y Entrega de turno. Los calendarios de Balance hídrico usan el estilo compacto desde la apertura y conservan su tamaño durante el fundido.
