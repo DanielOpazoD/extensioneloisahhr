@@ -5,7 +5,7 @@
 
   // Resolve the catalogue only on demand. Never index free text or keep results between charts.
   function sectionIndex() {
-    let page, episode, dialog;
+    let page, episode, dialog, reading = false;
     const close = () => {
       dialog?.close();
       dialog?.remove();
@@ -50,6 +50,21 @@
       exit.textContent = 'Cerrar';
       exit.onclick = close;
       box.append(input, exit, list);
+      if (page.querySelector('[data-hhr-evo-stacked]')) {
+        const mode = document.createElement('button');
+        mode.type = 'button';
+        mode.className = 'hhr-index-reading';
+        mode.textContent = 'Lectura de ronda';
+        mode.title = 'Más altura para Evolución clínica en esta pestaña';
+        mode.setAttribute('aria-pressed', String(reading));
+        mode.onclick = () => {
+          if (!valid()) { close(); return; }
+          reading = !reading;
+          page.toggleAttribute('data-hhr-round-reading', reading);
+          mode.setAttribute('aria-pressed', String(reading));
+        };
+        box.append(mode);
+      }
       const plain = globalThis.HhrSharedUtils.plain;
       function filter() {
         const query = plain(input.value);
@@ -98,7 +113,9 @@
       if (page === main && episode === String(id)) return;
       close();
       document.removeEventListener('keydown', open);
+      page?.removeAttribute('data-hhr-round-reading');
       page = main;
+      if (reading) page?.setAttribute('data-hhr-round-reading', '');
       episode = String(id);
       if (page) document.addEventListener('keydown', open);
     };

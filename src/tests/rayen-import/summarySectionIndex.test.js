@@ -15,6 +15,7 @@ it('navigates only current, visible sections and rechecks the first unread row',
     '<tr data-hhr-new><td>demo</td></tr><tr data-hhr-new><td>demo</td></tr></tbody></table></section>' +
     '<section hidden id="diagnosisEntrySection"></section></main>';
   const page = document.querySelector('main');
+  page.firstElementChild.setAttribute('data-hhr-evo-stacked', '');
   const [a,b] = page.querySelectorAll('tr');
   for (const item of page.querySelectorAll('section,tr')) item.getClientRects = () => [{}];
   b.scrollIntoView = vi.fn();
@@ -25,6 +26,8 @@ it('navigates only current, visible sections and rechecks the first unread row',
     slash();
     expect(panel().textContent).toContain('Fármacos · Novedades (2)');
     expect(panel().textContent).not.toMatch(/demo|Diagnóstico/);
+    panel().querySelector('[aria-pressed=false]').click();
+    expect(page.hasAttribute('data-hhr-round-reading')).toBe(true);
     const field = panel().querySelector('input');
     field.value = 'farmacos';
     field.dispatchEvent(new Event('input'));
@@ -39,6 +42,7 @@ it('navigates only current, visible sections and rechecks the first unread row',
     expect(panel()).toBeNull();
   } finally {
     setIndex(null);
+    expect(page.hasAttribute('data-hhr-round-reading')).toBe(false);
     page.remove();
     delete proto.showModal;
     delete proto.close;

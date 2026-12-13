@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.540
+
+- El índice del Resumen permite activar Lectura de ronda en esta pestaña. Aumenta la altura de Evolución clínica en escritorio sin ocultar alertas ni signos, y conserva la ampliación temporal con Intro.
+
 ## 0.48.539
 
 - El índice de Resumen agrupa las filas señaladas desde la última visita y permite saltar a la primera de cada sección. El recuento usa solo marcas ya existentes y se comprueba de nuevo antes del salto.
