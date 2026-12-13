@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.555
+
+- El Resumen reutiliza la búsqueda de tarjetas directas y revisa cada contenedor de secciones una sola vez por pasada, sin guardar referencias adicionales entre fichas.
+
 ## 0.48.554
 
 - Signos, alertas y evolución comparten una sola actualización de geometría por fotograma cuando se modifican a la vez. Los cambios iniciales siguen aplicándose antes de pintar.
