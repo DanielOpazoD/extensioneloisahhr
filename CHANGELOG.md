@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.595
+
+- El Resumen conserva el formato compacto al reemplazar tarjetas y encabezados, incluso cuando la ficha mantiene su altura. Así se evita que reaparezca por un instante el título de Evolución.
+- Los menús y submenús desplegables mantienen la letra de 13 px al abrir y cerrar. En Cuenta e informes diarios, las opciones aparecen sobre un fondo opaco.
+- Si una pestaña tarda en cargar, la animación de la vista anterior termina al aparecer la pantalla de carga de HHR para que puedas volver a cambiar de pestaña.
+
 ## 0.48.594
 
 - Exámenes físicos y Solicitud de examen se abren desde el título y empiezan plegados en cada ficha. El tipo de examen se destaca en negrita y la descripción continúa en la misma línea.

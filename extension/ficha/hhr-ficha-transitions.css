@@ -23,6 +23,13 @@
   ::view-transition-old(root) { animation:hhr-ficha-leave var(--hhr-motion-fast) var(--hhr-motion-ease-exit) both; }
   ::view-transition-new(root) { animation:hhr-ficha-arrive var(--hhr-motion-view) var(--hhr-motion-ease) both; }
 
+  /* When the opaque loading surface has taken over, a second snapshot fade would
+     keep Chrome intercepting tab clicks. The surface has its own exit fade. */
+  html[data-hhr-ficha-switching][data-hhr-ficha-loading="tab-body"] {
+    &::view-transition-old(*) { display:none; }
+    &::view-transition-group(*), &::view-transition-old(*), &::view-transition-new(*) { animation:none; }
+  }
+
   @media (prefers-reduced-motion:reduce) {
     html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > :not(.MuiAppBar-root) { animation-duration:1ms; }
     ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation:none !important; }

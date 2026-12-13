@@ -155,6 +155,19 @@ try {
     'Lo que responde a la mano cambia en 120 ms y una capa se atenúa en 150 ms, con la curva única (DEC-123)');
   await page.close();
 
+  // The loading surface has its own exit fade. While it is up, do not add
+  // another snapshot animation that would swallow the next click on a tab.
+  page = await open(browser, {transitions:true});
+  await page.evaluate(async () => {
+    const root = document.documentElement;
+    root.setAttribute('data-hhr-ficha-switching', '');
+    root.dataset.hhrFichaLoading = 'tab-body';
+    await document.startViewTransition(() => {}).finished;
+  });
+  const [covered] = await page.evaluate(() => window.transitionLog);
+  assert.ok(covered.leave.startsWith('0s ') && covered.arrive.startsWith('0s '), 'Sin doble animación al pasar a la cubierta (DEC-118)');
+  await page.close();
+
   // 2. Without view transitions: the content under the tabs is veiled until the presentation marks the plan.
   page = await open(browser, {transitions:false});
   await page.click('#encounter-event-tab-care-plan');

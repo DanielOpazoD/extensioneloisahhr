@@ -639,6 +639,18 @@
       }
     };
 
+    // React can replace a summary card inside an animation frame without resizing main.
+    // Re-arm the existing pre-paint pass only for structural inserts. The usual frame
+    // still wins when it arrives first, and clears stale so the observer does no work.
+    const cardParts = 'section[id],.MuiCard-root,.MuiCardHeader-root,.MuiCardContent-root,' + globalThis.HhrEloisaMap.select.cardTitle;
+    const insertsSummaryCard = record => {
+      if (record.type !== 'childList') return false;
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && node.matches(cardParts) && node.closest('[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]')) return true;
+      }
+      return false;
+    };
+
     const onMutations = records => {
       if (!active || !uiLifecycle.owns()) return;
       const pathname = window.location.pathname;
@@ -647,6 +659,11 @@
       const relevant = records.filter(record => !isNoiseRecord(record) && !(sameRoute && uiLifecycle.isLayerUpdate(record)));
       if (!relevant.length) return;
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
+      if (sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
+          relevant.some(insertsSummaryCard)) {
+        lateFrame.unobserve(watched);
+        lateFrame.observe(watched);
+      }
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
         return;

@@ -274,7 +274,8 @@
         }
         white-space:normal; overflow-wrap:anywhere;
         .MuiListItemText-root { min-inline-size:0; margin-block:0; }
-        .MuiListItemText-primary, > .MuiTypography-body1 {
+        .MuiListItemText-primary, > .MuiTypography-body1,
+        > :is(.MuiBox-root,.MuiStack-root) > .MuiTypography-body1 {
           margin:0; min-inline-size:0; font:inherit; letter-spacing:inherit;
           white-space:normal; overflow-wrap:anywhere;
         }
@@ -357,11 +358,12 @@
   }
   @media (prefers-reduced-motion:no-preference) {
     html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
-      /* Let MUI own the opacity of portals with an inline transition. */
+      /* Keep the paper opaque over the previous view. Fade only the list, and
+         let MUI own portals that already have an inline transition. */
       :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper):not(
         [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-      ),
-      #hhr-daily-reports-menu:popover-open,
+      ) > :is(.MuiMenu-list, .MuiAutocomplete-listbox, [role="menu"], [role="listbox"]),
+      #hhr-daily-reports-menu:popover-open > [role="menu"],
       .MuiSnackbar-root > :is(.MuiAlert-root, .MuiSnackbarContent-root),
       .MuiTooltip-popper .MuiTooltip-tooltip {
         animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease);
