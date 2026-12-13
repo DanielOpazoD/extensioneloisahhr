@@ -27,7 +27,7 @@
     );
   }
 
-  function hasVisibleText(root) {
+  function hasVisibleText(root, excluded) {
     const stack = [root];
     while (stack.length) {
       const node = stack.pop();
@@ -37,6 +37,7 @@
         continue;
       }
       if (node.nodeType !== 1) continue;
+      if (excluded && node.matches(excluded)) continue;
       const tag = node.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE' || tag === 'LINK' ||
           node.classList?.contains('MuiSpeedDial-root')) continue;
@@ -159,7 +160,7 @@
   function hasPanelContent(main) {
     return Boolean(main) && Array.from(main.childNodes).some(el => el.nodeType === 3 ? /\S/.test(el.nodeValue) : el.nodeType === 1 &&
       !el.matches('header,.MuiAppBar-root,.MuiSpeedDial-root,[role="tablist"],' + EXCLUDE) &&
-      (el.matches('table,form,.MuiCard-root') || el.querySelector('table,form,.MuiCard-root') || hasVisibleText(el))
+      (el.matches('table,form,.MuiCard-root') || hasVisible(el, 'table,form,.MuiCard-root', EXCLUDE) || hasVisibleText(el, DIALOG_OR_HIDDEN))
     );
   }
 

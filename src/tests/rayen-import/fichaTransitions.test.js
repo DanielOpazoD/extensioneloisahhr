@@ -259,3 +259,12 @@ it('clears fallback state on departure and on a return to the current tab', () =
   expect(settling()).toBe(false);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('no descubre una pestaña vacía por textos o tablas de paneles ocultos', () => {
+  document.body.innerHTML = page;
+  const main = document.querySelector('main'), body = main.querySelector('.content');
+  body.innerHTML = '<div hidden><table></table>Anterior</div><div role="dialog">Otro</div>';
+  expect(globalThis.HhrFichaLoadingDom.tabPending(main)).toBe(true);
+  body.append('Actual');
+  expect(globalThis.HhrFichaLoadingDom.tabPending(main)).toBe(false);
+});

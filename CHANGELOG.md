@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.556
+
+- Las tablas y los textos de pestañas ocultas o diálogos ya no cuentan como contenido disponible mientras Rayen reemplaza el panel.
+
 ## 0.48.555
 
 - El Resumen reutiliza la búsqueda de tarjetas directas y revisa cada contenedor de secciones una sola vez por pasada, sin guardar referencias adicionales entre fichas.
