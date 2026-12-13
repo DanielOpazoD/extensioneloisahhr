@@ -26,7 +26,11 @@
 @media screen and (min-width:1100px) {
   /* DEC-163. The live reading view reserves the row while the recent notes load. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-columns][data-hhr-round-clinical] {
-    [data-hhr-round="note"] { --hhr-ficha-note-min:var(--hhr-ficha-clinical-height); }
+    [data-hhr-round="note"] {
+      --hhr-ficha-note-min:var(--hhr-ficha-clinical-height);
+      /* Leave room for the toolbar and byline before the history arrives. Longer notes scroll in place. */
+      #evolution[data-hhr-evo-toolbar]:not([data-hhr-evo-stacked]) { --hhr-ficha-note-most:19; }
+    }
     @media (min-width:1152px) {
       &[data-hhr-round-holds~="vitals"] {
         --hhr-round-care:var(--hhr-round-signs);

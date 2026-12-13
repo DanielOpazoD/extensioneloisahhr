@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.578
+
+- Los menús y selectores de Rayen conservan el tamaño de las letras durante el fundido. Informes del día vuelve a ser accesible al cerrar otra ventana. En escritorio, las notas largas se desplazan dentro de la tarjeta mientras se carga el historial para evitar saltos del Resumen.
+
 ## 0.48.577
 
 - La vista compacta mantiene la presentación de carga cuando Rayen reemplaza el contenedor del panel o muestra indicadores anidados. Los menús, avisos flotantes y pestañas que quedan visibles no adelantan la transición. Los errores del panel y el contenido disponible siguen visibles.
