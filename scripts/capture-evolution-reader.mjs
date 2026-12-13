@@ -494,12 +494,13 @@ try {
   // DEC-163. The profession tabs are local to the note, never another native tab strip around the round.
   const professionBar = page.getByRole('tablist', {name:'Evoluciones por profesión'});
   const stackReads = await page.evaluate(() => window.fichaStackRequests.length);
-  for (const [name, role] of [['Enfermería','nursing'], ['Medicina','medical'], ['Otros','other'], ['Recientes',null]]) {
+  assert.deepEqual(await professionBar.getByRole('tab').allTextContents(), ['Enfermería','Medicina','Otros']);
+  for (const [name, role] of [['Enfermería','nursing'], ['Otros','other'], ['Medicina','medical']]) {
     await professionBar.getByRole('tab', {name, exact:true}).click();
     await page.evaluate(() => window.fichaFixture.refresh());
     assert.equal(await professionBar.getByRole('tab', {selected:true}).textContent(), name);
     const roles = await page.locator('[data-hhr-evo-stack-note]').evaluateAll(list => list.map(el => el.dataset.hhrEvoStackNote));
-    assert.ok(roles.length && (role ? roles.every(value => value === role) : new Set(roles).size === 3));
+    assert.ok(roles.length && roles.every(value => value === role));
     const [left, center, right] = await Promise.all(['note','vitals','handoff'].map(part =>
       page.locator('[data-hhr-round="' + part + '"]').first().boundingBox()));
     assert.ok(left.height >= 460 && left.x + left.width <= center.x && center.x + center.width <= right.x &&
@@ -516,7 +517,7 @@ try {
       width:body.getBoundingClientRect().width, availableWidth:row.getBoundingClientRect().width - inset, measure:text.maxInlineSize,
       style:[text.fontFamily, text.fontSize, text.lineHeight, text.color, article.paddingBlock]};
   }));
-  assert.deepEqual(uniformRows.map(row => row.role), ['Médico', 'Enfermería']);
+  assert.deepEqual(uniformRows.map(row => row.role), ['Médico', 'Médico']);
   assert.equal(uniformRows[0].display, 'flex');
   assert.deepEqual(uniformRows[0].style, uniformRows[1].style, 'La nota actual y las anteriores tienen el mismo formato (DEC-031)');
   assert.ok(uniformRows[0].width === uniformRows[1].width && uniformRows.every(row => row.measure === 'none' &&
@@ -591,9 +592,13 @@ try {
     card.scrollTop = 0;
     const before = header.getBoundingClientRect(), name = title.getBoundingClientRect();
     const list = stack.getBoundingClientRect();
+    // Three separate filters can fit within the card. Exercise sticky positioning with a long list.
+    const extra = card.scrollHeight <= card.clientHeight ? [...stack.cloneNode(true).children] : [];
+    stack.append(...extra);
     card.scrollTop = 120;
     const stays = card.scrollTop > 0 && Math.abs(header.getBoundingClientRect().top - before.top) < 1;
     card.scrollTop = 0;
+    extra.forEach(el => el.remove());
     return {headerAbove:before.bottom <= list.top + 1, full:Math.abs(before.width - list.width) < 2,
       horizontal:name.width > name.height * 2, stays};
   });

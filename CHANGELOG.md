@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.586
+
+- Evolución clínica abre la profesión de la nota actual y conserva tres pestañas. Si no hay coincidencia, usa la profesión de la vista cuando hay notas de ese grupo. Se conservan el acceso al historial, la navegación por teclado y la posición de lectura de cada pestaña.
+
 ## 0.48.585
 
 - El nombre abre el selector de pacientes. Se retiran las flechas y el contador de la cabecera y se conservan los atajos, el aviso de cambios pendientes y la pestaña activa. En Dispositivos invasivos solo la VVP muestra caducidad. Los demás dispositivos muestran un guion y mantienen la información de instalación y retiro.

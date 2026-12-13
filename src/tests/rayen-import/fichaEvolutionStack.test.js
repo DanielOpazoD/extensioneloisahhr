@@ -70,10 +70,10 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
   feed.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowUp'}));
   expect(card.scrollTop).toBe(0);
   const days = () => [...card.querySelectorAll('.hhr-evo-day')].map(node => node.textContent);
-  expect(days()).toEqual(['Hoy · 29-11-2026', 'Ayer · 28-11-2026', '26-11-2026']);
+  expect(days()).toEqual(['Hoy · 29-11-2026']);
   vi.setSystemTime(new Date('2026-11-30T06:00:00Z'));
   view.refresh('7');
-  expect(days()).toEqual(['Ayer · 29-11-2026', '28-11-2026', '26-11-2026']);
+  expect(days()).toEqual(['Ayer · 29-11-2026']);
   vi.setSystemTime(new Date('2026-11-30T03:00:00Z'));
   view.refresh('7');
   const preview = card.querySelector('.MuiCardContent-root p');
@@ -91,7 +91,7 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
   expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(false);
 });
 
-it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección al cambiar de episodio (DEC-163)', async () => {
+it('filtra sin releer, encuentra notas antiguas y limpia la selección al cambiar de episodio (DEC-163)', async () => {
   const card = document.createElement('div');
   card.innerHTML = '<div data-hhr-round="frame"><div data-hhr-round="note"><div id="evolution">' +
     '<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">Evolución</span></div>' +
@@ -108,7 +108,8 @@ it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección
   const key = value => active().dispatchEvent(new KeyboardEvent('keydown', {key:value}));
   try {
     view.refresh(episode);
-    await vi.waitFor(() => expect(active()?.textContent).toBe('Recientes'));
+    await vi.waitFor(() => expect(active()?.textContent).toBe('Enfermería'));
+    expect([...card.querySelectorAll('[role=tab]')].map(tab => tab.textContent)).toEqual(['Enfermería', 'Medicina', 'Otros']);
     const first = active();
     const scroller = panel().parentElement;
     scroller.scrollTop = 91;
@@ -117,7 +118,6 @@ it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección
     key('Home');
     expect(scroller.scrollTop).toBe(91);
     expect(content()).not.toContain('Kinesioterapia');
-    key('ArrowRight');
     expect(active().textContent).toBe('Enfermería');
     expect(content()).toContain('Otra nota de enfermería.');
     expect(content()).not.toContain('Evolución médica');
@@ -140,7 +140,7 @@ it('filtra sin releer, encuentra notas fuera de Recientes y limpia la selección
     episode = '8';
     view.refresh(episode);
     expect(panel()).toBeNull();
-    await vi.waitFor(() => expect(active()?.textContent).toBe('Recientes'));
+    await vi.waitFor(() => expect(active()?.textContent).toBe('Enfermería'));
     key('End');
     expect(content()).toContain('Sin evoluciones de este grupo');
     expect(content()).not.toContain('Kinesioterapia');
@@ -253,6 +253,10 @@ it('sin desfase de -2 h ni duplicación de la primera evolución en ficha médic
   ]);
   expect(medicalRows).toEqual([
     ['Médico', '08:40 · Tomás Ejemplo', 'Evolución médica matinal de prueba sin cambios relevantes.'],
+  ]);
+  document.querySelector('#hhr-evo-tab-nursing').click();
+  expect([...document.querySelectorAll('[data-hhr-evo-stack] article')].map(item =>
+    [item.querySelector('strong').textContent, item.querySelector('header > span').textContent, item.querySelector('p').textContent])).toEqual([
     ['Enfermería', '07:15 · Elena María Ejemplo Soto', 'Valoración de enfermería de prueba, paciente tranquilo.'],
     ['Enfermería', '00:35 · Marta Ejemplo', 'Control nocturno de enfermería de prueba.'],
   ]);
@@ -271,7 +275,7 @@ it('sin desfase de -2 h ni duplicación de la primera evolución en ficha médic
   expect(document.querySelector('#evolution .MuiCardHeader-subheader').hasAttribute('data-hhr-evo-duplicate')).toBe(true);
   expect(document.querySelector('#evolution .MuiCardContent-root > p').hasAttribute('data-hhr-evo-duplicate')).toBe(true);
   expect(document.querySelector('#evolution .MuiTypography-caption').parentElement.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
-  expect(document.querySelectorAll('[data-hhr-evo-stack] article')).toHaveLength(3);
+  expect(document.querySelectorAll('[data-hhr-evo-stack] article')).toHaveLength(2);
   nursingView.clear();
 
   // 3. Vista nativa truncada con «Leer más» también se deduplica sin repetir la primera evolución.
