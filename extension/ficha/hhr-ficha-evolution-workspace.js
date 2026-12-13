@@ -38,13 +38,67 @@
     };
   }
 
+  // Suppress only the length hints. Leave the native validity, save state and all other errors alone.
+  function quietLengthHints(field) {
+    const host = field.closest('form') || field.closest('.MuiDialogContent-root');
+    if (!host) return;
+    const marked = new Set();
+    const clear = () => {
+      for (const node of marked) node.removeAttribute('data-hhr-length-hint');
+      marked.clear();
+    };
+    function update() {
+      clear();
+      for (const node of host.querySelectorAll('.MuiFormHelperText-root, p, span, div')) {
+        if ((node.childElementCount && !node.matches('p,.MuiFormHelperText-root')) || node.closest('button,[role="button"]')) continue;
+        const text = node.textContent.trim().replace(/\s+/g,' ');
+        if (!/^(?:\d[\d. ,]*\/\s*8[. ,]?000|Debe tener al menos 5 caracteres\.?)$/i.test(text)) continue;
+        node.setAttribute('data-hhr-length-hint','');
+        marked.add(node);
+      }
+    }
+    const observer = new MutationObserver(update);
+    observer.observe(host, { childList:true, characterData:true, subtree:true });
+    update();
+    return () => { observer.disconnect(); clear(); };
+  }
+
+  const keys = new Map([['SatO₂','SatO2'], ['T° ax.','Tax'], ['T°','T'], ['Sup. Oxígeno','O2'], ['Suplemento de oxígeno','O2']]);
+  const normalize = value => String(value).replace(',','.').replace(/\s+/g,'').toLowerCase();
+  const withoutUnit = value => value.replace(/(mmhg|lpm|rpm|mg\/dl|%|°c)$/,'');
+  function stamp(age, update, record, value, unit, singleNewest) {
+    const source = age?.closest('[data-hhr-vital-source]')?.dataset.hhrVitalSource || age?.title || '';
+    const time = /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.exec(source)?.[0].padStart(5,'0');
+    const date = /\b(\d{2})[-/](\d{2})[-/](\d{4}|\d{2})\b/.exec(source);
+    const day = date && [date[1], date[2], date[3].padStart(4,'20')].join('-');
+    const format = (day, clock) => day.replaceAll('/','-') + ', ' + clock;
+    if (time && day) return format(day,time);
+    const older = age?.hasAttribute('data-hhr-vital-older');
+    const current = update && format(update.date,update.time);
+    const recent = !older && (age?.hasAttribute('data-hhr-vital-shared') || singleNewest);
+    // The history is already limited to the latest entry per sign in this encounter.
+    // Never search backwards for a repeated value or attach the update time to an older measurement.
+    if (record?.day && record.time && (!time || time === record.time) && (!day || day === record.day)) {
+      const raw = normalize(record.value), visible = normalize(value + unit);
+      const same = raw === visible || ((raw === withoutUnit(raw) || visible === withoutUnit(visible)) && withoutUnit(raw) === withoutUnit(visible));
+      const at = format(record.day,record.time);
+      if (same && !(older && at === current) && !(recent && current && at !== current)) return at;
+    }
+    if (!record && current && recent &&
+        (!time || time === update.time) && (!day || day === update.date.replaceAll('/','-'))) return current;
+    return time ? 'Fecha sin confirmar, ' + time : 'Fecha y hora sin confirmar';
+  }
+
   // Read only measurements marked by the summary, never observations, the author or another episode.
-  function measurements(card) {
+  function measurements(card, records) {
     if (!card?.isConnected || card.closest('[hidden],[inert]')) return [];
     const heading = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader');
     const update = heading && globalThis.HhrFichaReadingLabels.readStamp(heading.textContent);
     const rows = [];
-    for (const tile of card.querySelectorAll('[data-hhr-reading="vital-tile"]')) {
+    const ages = card.querySelectorAll('[data-hhr-reading="vital-time"]');
+    const tiles = card.querySelectorAll('[data-hhr-reading="vital-tile"]');
+    const single = ages.length === tiles.length && [...ages].filter(age => !age.hasAttribute('data-hhr-vital-older')).length === 1;
+    for (const tile of tiles) {
       const part = name => tile.querySelector('[data-hhr-reading="vital-' + name + '"]');
       const title = part('label');
       const value = part('value')?.textContent.trim().replace(/\s*\/\s*/g, '/');
@@ -54,21 +108,210 @@
       const unit = title.querySelector('.MuiBox-root')?.textContent.trim() || '';
       const name = label.dataset.hhrVitalShort || raw;
       if (!name || !/^[−+<>≤≥-]?\s*\d/.test(value)) continue;
-      const rawPam = part('pam')?.textContent.trim().replace(/^pam\s*:\s*/i,'');
+      const rawPam = part('pam')?.textContent.trim().replace(/^pam\s*:?\s*/i,'');
       const pam = rawPam && 'PAM ' + (/^\d+(?:[.,]\d+)?$/.test(rawPam) ? Math.round(Number(rawPam.replace(',','.'))) : rawPam);
       const age = part('time');
-      // Only the common, most recent set can use the card's update time. Older signs need their own stamp.
-      const source = age?.closest('[data-hhr-vital-source]')?.dataset.hhrVitalSource || age?.title || '';
-      const own = /\b([01]?\d|2[0-3]):([0-5]\d)\b/.exec(source);
-      const shared = age?.hasAttribute('data-hhr-vital-shared') && update?.time;
-      const meta = own ? own[0].padStart(5,'0') : shared || (age?.hasAttribute('data-hhr-vital-older') ? 'anterior' : '');
-      const text = [name, value, unit, pam].filter(Boolean).join(' ');
-      rows.push({ label:text, meta, text });
+      const sign = globalThis.HhrFichaVitalStrip.identify(raw);
+      const key = keys.get(name) || keys.get(sign?.label) || sign?.label || name;
+      const meta = stamp(age, update, records.get(key), value, unit, single && !!age);
+      const reading = [value,unit,pam].filter(Boolean).join(' ');
+      rows.push({ key, name, reading, meta, text:name + ' ' + reading });
     }
     return rows;
   }
 
-  function create(card, box, episode, close, vitalButton) {
+  function vitalPanel({ readVitals, analysis, el, button }, episode, getCard, current, resume) {
+    const panel = el('div', '', 'hhr-vitals-copy');
+    const heading = el('div', '', 'hhr-sv-head');
+    const picker = el('select');
+    picker.setAttribute('aria-label','Fecha y hora del control de signos vitales');
+    const notice = el('div','','hhr-sv-notice');
+    const list = el('div', '', 'hhr-sv-groups');
+    const details = el('details');
+    const preview = el('textarea');
+    preview.readOnly = true;
+    preview.setAttribute('aria-label', 'Signos para copiar');
+    details.append(el('summary','Vista previa'), preview);
+    const status = el('span');
+    status.setAttribute('role','status');
+    const records = new Map(), omitted = new Set();
+    const selectAll = button('Limpiar', () => {
+      if (omitted.size) omitted.clear();
+      else for (const row of rows) omitted.add(row.key);
+      render();
+    });
+    heading.append(el('strong','Signos vitales'), button('Promedios', analysis));
+    const foot = el('div', '', 'hhr-sv-actions');
+    const copy = button('Copiar signos', copySelection, 'Copiar signos vitales');
+    foot.append(status,selectAll,copy);
+    panel.append(heading,picker,notice,list,foot,details);
+    const live = () => current() && panel.isConnected && !document.hidden;
+    let rows = [], signature, loading = true, summary = [], controls = [], selectedId = '', older, failure;
+    const options = new Map();
+    const dateOrder = meta => meta.slice(0,10).split('-').reverse().join('') + meta.slice(12);
+    function choose() {
+      options.clear();
+      for (const {instant,day,time,values} of controls) {
+        const meta = day + ', ' + time;
+        const entries = values.map(({key,label,value,pam}) => {
+          const name = label === 'O₂' ? 'Sup. Oxígeno' : label;
+          const reading = value.replace(/^(\d+)\.(\d+)(?=\s|%|$)/,'$1,$2') + (Number.isFinite(pam) ? ' PAM ' + pam : '');
+          return {key, name, reading, meta, text:name + ' ' + reading};
+        });
+        options.set(String(instant), { meta, entries });
+      }
+      // Keep a newer native control selectable even if the history is late or unavailable.
+      const dated = summary.filter(row => /^\d{2}-\d{2}-\d{4}, \d{2}:\d{2}$/.test(row.meta));
+      const reported = new Set([...options.values()].map(item => item.meta));
+      for (const row of dated) {
+        if (reported.has(row.meta)) continue;
+        if (!options.has(row.meta)) options.set(row.meta,{meta:row.meta, entries:[]});
+        options.get(row.meta).entries.push(row);
+      }
+      // The worker already orders instants, including a repeated wall hour during a clock change.
+      const ordered = [...options].sort(([a,left],[b,right]) =>
+        /^\d+$/.test(a) && /^\d+$/.test(b) ? Number(b) - Number(a) : dateOrder(right.meta).localeCompare(dateOrder(left.meta)));
+      const latest = ordered[0]?.[0];
+      if (!options.has(selectedId) && !(selectedId === 'summary' && summary.length)) selectedId = latest || 'summary';
+      const add = (id,text) => {
+        const option = el('option',text);
+        option.value = id;
+        picker.append(option);
+      };
+      picker.replaceChildren();
+      if (summary.length) add('summary','Último valor de cada signo');
+      const occurrences = new Map();
+      for (const [id,{meta,entries}] of ordered) {
+        const n = (occurrences.get(meta) || 0) + 1;
+        occurrences.set(meta,n);
+        const caption = entries.length === 1 ? entries[0].name : entries.length + ' signos';
+        const suffix = id === latest ? ' · Más reciente' : n > 1 ? ' · Control ' + n : '';
+        add(id,meta + ' · ' + caption + suffix);
+      }
+      if (older) add('older','Buscar controles de los últimos ' + older + ' días…');
+      picker.hidden = !picker.length;
+      picker.disabled = loading;
+      picker.value = selectedId;
+      notice.replaceChildren();
+      if (failure) notice.append(el('span','No se pudo verificar el historial. '),button('Reintentar',() => load(failure)));
+      showSelection();
+    }
+    function showSelection() {
+      rows = options.get(selectedId)?.entries || summary;
+      for (const key of omitted) if (!rows.some(row => row.key === key)) omitted.delete(key);
+      render();
+    }
+    picker.addEventListener('change', () => {
+      if (!live() || loading) return;
+      if (picker.value === 'older') {
+        picker.value = selectedId;
+        void load(older);
+        return;
+      }
+      selectedId = picker.value;
+      omitted.clear();
+      showSelection();
+    });
+    function update() {
+      const selected = rows.filter(row => !omitted.has(row.key));
+      preview.value = globalThis.HhrFichaLabCopy.vitalText(selected);
+      selectAll.textContent = omitted.size ? 'Seleccionar todos' : 'Limpiar';
+      selectAll.title = selectAll.textContent;
+      selectAll.setAttribute('aria-label', selectAll.title);
+      copy.disabled = !selected.length || loading;
+      status.textContent = loading ? 'Verificando fechas…' : selected.length + ' de ' + rows.length;
+    }
+    function render() {
+      list.replaceChildren();
+      foot.hidden = details.hidden = !rows.length;
+      if (!rows.length) {
+        preview.value = '';
+        copy.disabled = true;
+        list.append(el('span', loading ? 'Consultando mediciones…' : 'Sin mediciones disponibles.'));
+        return;
+      }
+      const groups = new Map();
+      for (const { key, meta, name, reading } of rows) {
+        if (!groups.has(meta)) {
+          const group = el('div','','hhr-sv-set');
+          const title = el('div',meta,'hhr-sv-stamp');
+          if (meta.includes('sin confirmar')) title.classList.add('hhr-sv-undated');
+          if (selectedId === 'summary') group.append(title);
+          list.append(group);
+          groups.set(meta,group);
+        }
+        const label = el('label'), input = el('input');
+        input.type = 'checkbox';
+        input.checked = !omitted.has(key);
+        input.addEventListener('change', () => {
+          if (input.checked) omitted.delete(key);
+          else omitted.add(key);
+          update();
+        });
+        label.append(input, el('span',name), el('strong',reading));
+        groups.get(meta).append(label);
+      }
+      update();
+    }
+    function refresh() {
+      if (!current() || !panel.isConnected) return;
+      const next = measurements(getCard(), records);
+      const id = JSON.stringify([loading,next]);
+      if (id === signature) return false;
+      signature = id;
+      summary = next;
+      choose();
+      return true;
+    }
+    async function copySelection() {
+      if (!live() || loading) return;
+      if (refresh()) {
+        status.textContent = 'Cambió el resumen. Revisa los valores.';
+        return;
+      }
+      const text = globalThis.HhrFichaLabCopy.vitalText(rows.filter(row => !omitted.has(row.key)));
+      if (!text || text !== preview.value) return update();
+      copy.disabled = true;
+      try {
+        await globalThis.HhrSharedUtils.copyText(text, { fallbackArea:preview });
+        if (live() && text === preview.value) {
+          status.textContent = 'Copiado al portapapeles';
+          resume();
+        }
+      } catch {
+        if (!live() || text !== preview.value) return;
+        details.open = true;
+        preview.focus();
+        preview.select();
+        status.textContent = 'Usa ⌘C o Ctrl+C';
+      } finally {
+        if (live()) copy.disabled = !preview.value;
+      }
+    }
+    async function load(days = 14) {
+      loading = true;
+      failure = null;
+      signature = null;
+      refresh();
+      let result;
+      try { result = await readVitals(episode,days); } catch { result = null; }
+      if (!current() || !panel.isConnected) return;
+      if (result?.ok && String(result.encId) === episode && Array.isArray(result.controls)) {
+        controls = result.controls;
+        older = result.older;
+        records.clear();
+        for (const { day, time, values } of controls) {
+          for (const { key, value } of values) if (!records.has(key)) records.set(key,{value,day,time});
+        }
+      } else failure = days;
+      if (days === 14) selectedId = '';
+      loading = false;
+      refresh();
+    }
+    return { panel, load, refresh, update };
+  }
+
+  function create(card, box, episode, close, options) {
     const marks = globalThis.HhrFichaMarks.owner('evolution-writing');
     let active;
     const main = card.closest('main');
@@ -100,7 +343,7 @@
       set('--hhr-write-y', rect.top);
       set('--hhr-write-width', rect.width);
       if (!field?.isConnected) return;
-      // Reserve the actual header, native actions, counter and any extra fields (including a draft offer).
+      // Reserve the actual header, native actions and any extra fields (including a draft offer).
       const content = field.closest('.MuiDialogContent-root') || paper;
       const form = field.closest('form');
       const body = form && content.contains(form) ? form : content;
@@ -113,7 +356,8 @@
     }
     function release() {
       if (!active) return;
-      const { rail, root, observer, restoreScroll } = active;
+      const { rail, root, observer, restoreScroll, restoreHints } = active;
+      restoreHints?.();
       active = null;
       close();
       observer?.disconnect();
@@ -123,19 +367,19 @@
       for (const key of ['x','y','width','text']) root.style.removeProperty('--hhr-write-' + key);
       marks.clear();
       if (card.isConnected) card.append(box);
-      box.querySelector('.hhr-open-vitals')?.remove();
       rail.remove();
     }
     function attach(anchor, paper) {
       const root = paper.parentElement;
       const rail = document.createElement('aside');
       rail.id = 'hhr-evolution-reference';
-      rail.setAttribute('aria-label', 'Laboratorio de la evolución');
+      rail.setAttribute('aria-label', 'Laboratorio y signos vitales');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
-      box.querySelector('.hhr-labs-head > strong')?.after(vitalButton());
-      rail.append(box);
+      active.signs = vitalPanel(options, episode, () => card, current, resume);
+      rail.append(box,active.signs.panel);
       root.append(rail);
+      void active.signs.load();
       root.addEventListener('keydown', escape);
       window.addEventListener('resize', place);
     }
@@ -155,6 +399,8 @@
         const { root, rail, observer } = active;
         observer?.disconnect();
         active.restoreScroll?.();
+        active.restoreHints?.();
+        active.restoreHints = field && quietLengthHints(field);
         active.field = field;
         active.restoreScroll = field && keepScrollable(field);
         marks.begin();
@@ -183,13 +429,21 @@
     const stop = globalThis.HhrFichaDialogs.observeForms(sync);
     sync(document.querySelectorAll(select.dialogPaper));
     return {
-      vitals:() => active && current() ? measurements(card) : [],
+      detail(open) {
+        active?.rail.toggleAttribute('data-hhr-detail',open);
+        if (open) active?.signs.update();
+      },
       resume, get rail() { return active?.rail; },
       // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
       retain(nextMain, nextCard) {
         if (!current() || nextMain !== main) return false;
-        if (nextCard) { card = nextCard; return true; }
+        if (nextCard) {
+          card = nextCard;
+          active?.signs.refresh();
+          return true;
+        }
         if (!active) sync(document.querySelectorAll(select.dialogPaper));
+        active?.signs.refresh();
         return !!(active?.paper.isConnected && active.anchor.isConnected && active.rail.isConnected);
       },
       clear() { stop(); release(); },

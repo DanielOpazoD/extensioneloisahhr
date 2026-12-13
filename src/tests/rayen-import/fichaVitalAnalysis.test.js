@@ -65,3 +65,26 @@ it('authorizes the open episode and returns only timed values on demand, without
   expect(answer.rows[0].stamp).toBe(date+'05:59');
   expect(readJson).toHaveBeenCalledTimes(1);
 });
+
+it('offers timed controls newest first without notes, archived events, glucose from labs or values from another control', async () => {
+  const data = [
+    event('07:30',[['FC','66'],['HGT','99'],['Presión','118/72'],['PAM','89,7']]),
+    event('08:30',[['HGT','105'],['HGT','105'],['FC','90',{ARCHIVED:true}],['Glicemia','130']]),
+    {...event('09:30',[['HGT','143']]),archived:true},
+    event('10:30',[['PAS','122']]),event('10:30',[['PAD','76']]),
+  ];
+  const readJson = vi.fn(async () => ({status:200,data}));
+  const worker = create({authorize:async()=>true,resolveSession:async()=>({info:{}}),encounterOf:()=> '42',readJson});
+  const sender = {frameId:0,tab:{url:'example'}};
+  const request = {encId:'42',lookbackDays:14,vitalControls:true};
+  expect(await worker.handle({...request,encId:'41'},sender)).toHaveProperty('errorCode','episode_not_authorized');
+  expect(readJson).not.toHaveBeenCalled();
+  const result = await worker.handle(request,sender);
+  expect(result).not.toHaveProperty('notes');
+  expect(result.older).toBe(60);
+  expect(result.controls.map(c=>c.time)).toEqual(['10:30','08:30','07:30']);
+  expect(result.controls[0].values.map(v=>v.key)).toEqual(['PAS','PAD']);
+  expect(result.controls[1].values).toEqual([{key:'HGT',label:'HGT',value:'105'}]);
+  expect(result.controls[2].values[0]).toEqual({key:'PA',label:'PA',value:'118/72',pam:90});
+  expect(readJson).toHaveBeenCalledTimes(1);
+});

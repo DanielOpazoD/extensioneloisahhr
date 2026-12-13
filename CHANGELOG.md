@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.604
+
+- Evolución abre Laboratorio y Signos vitales juntos, con acciones rotuladas y selección de mediciones para copiar.
+- Al hacer clic en la fecha se elige otro control del episodio. Se abre el más reciente y se puede volver al último valor de cada signo.
+- Cada grupo de signos muestra su fecha y hora en pantalla y en el portapapeles. Si el episodio no permite verificarlas se indica explícitamente.
+- Se ocultan el contador y el aviso de cinco caracteres en el editor compacto. Se mantienen la validación, el guardado y los demás errores de Eloísa.
+
 ## 0.48.603
 
 - «Signos vitales → Promedios» muestra PAS, PAM y HGT del episodio por intervalo y día, con rangos, cantidad de mediciones y franjas horarias ajustables para HGT. Los datos de laboratorio quedan fuera del cálculo.

@@ -42,6 +42,19 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         ],
       }));
       window.labs = HhrFichaLabs.create(async m => {
+        if (m.vitalControls) {
+          const hgt = window.historySigns ? 112 : 104;
+          const first = {instant:3,day:'15-04-2026',time:'08:15'};
+          const second = {instant:2,day:'14-04-2026',time:window.historySigns ? '23:35' : '06:03'};
+          const full = ['PA','FC','SatO2','Tax','FR','Glasgow','O2','EVA'].map((key,i) => ({
+            key, label:['PA','FC','SatO₂','T° ax.','FR','Glasgow','O₂','EVA'][i],
+            value:['118/72',window.historySigns ? '82' : '78','96%','38.1 °C','17','15','21','2'][i], pam:i === 0 ? 87 : null,
+          }));
+          const single = [{key:'HGT',label:'HGT',value:hgt + ' mg/dL'}];
+          const controls = [{...first,values:window.historySigns ? single : full},{...second,values:window.historySigns ? full : single}];
+          if (m.lookbackDays === 60) controls.push({instant:1,day:'15-03-2026',time:'12:00',values:[{key:'FC',label:'FC',value:'70'}]});
+          return {ok:true,encId:m.encId,controls,older:m.lookbackDays === 14 ? 60 : null};
+        }
         if (m.vitalAnalysis) {
           return { ok:true, encId:m.encId, now:{day:'12-03-2026', time:'17:00'}, rows:[
             {stamp:'2026-03-12T06:20',PAS:132,PAM:92,HGT:96,estimated:true},
@@ -76,6 +89,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const paper = page.locator('.fixture-writing .MuiDialog-paper');
     const rail = page.locator('#hhr-evolution-reference');
     await rail.waitFor();
+    const signs = rail.locator('.hhr-vitals-copy');
+    await signs.waitFor();
+    assert.equal(await rail.locator('.hhr-labs-head [data-label]').count(),4);
     const initial = await paper.boundingBox();
     assert.equal(await page.locator('.hhr-episode-labs').count(),1);
     assert.ok(initial.x < 100 && initial.width < 1000, JSON.stringify(initial));
@@ -97,7 +113,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
           <div class="MuiFormControl-root"><label>Evolución *</label><div class="MuiInputBase-root MuiInputBase-multiline">
             <textarea rows="10" style="height:220px;overflow:hidden"></textarea>
             <textarea aria-hidden="true" readonly style="position:absolute;visibility:hidden"></textarea>
-          </div><p class="MuiFormHelperText-root" style="margin:0">34/8000</p></div>
+          </div><p class="MuiFormHelperText-root" style="margin:0">0 / 8.000</p>
+          <p class="MuiFormHelperText-root fixture-error">Debe tener al menos 5 caracteres</p></div>
           <div class="MuiStack-root fixture-tools"><button class="MuiIconButton-root" type="button" aria-label="Plantillas">☷</button>
             <button class="MuiIconButton-root" type="button" aria-label="Editar" disabled>✎</button>
             <button class="MuiIconButton-root" type="button" aria-label="Eliminar" disabled>×</button></div>
@@ -134,6 +151,12 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     });
     await rail.waitFor();
     await settle(page);
+    assert.equal(await paper.locator('.MuiFormHelperText-root:visible').count(),0);
+    const error = paper.locator('.fixture-error');
+    await error.evaluate(el => { el.textContent = 'No se pudo guardar'; });
+    await error.waitFor();
+    await error.evaluate(el => { el.textContent = 'Debe tener al menos 5 caracteres'; });
+    await error.waitFor({state:'hidden'});
     const box = await measure();
     const loaded = await paper.boundingBox();
     const controls = await paper.locator('.fixture-tools').boundingBox();
@@ -158,6 +181,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await note.focus();
     await page.keyboard.press('Escape');
     assert.equal(await rail.locator('.hhr-labs-chart').count(),0);
+    await signs.waitFor();
     await rail.locator('.hhr-labs-copy').click();
     await rail.getByText('Na',{exact:true}).last().click();
     await rail.getByText('Creat',{exact:true}).last().click();
@@ -175,32 +199,49 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
     await rail.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.match(await page.evaluate(() => window.copied),/^Lab HHR \(03-03-2026, 09:20\):/);
-    await page.locator('[data-hhr-vital-older]').first().evaluate(el => { el.title = '06:03:22'; });
-    await settle(page);
-    await rail.getByRole('button',{name:/copiar signos vitales/}).click();
-    const signs = rail.locator('.hhr-vitals-copy');
+    await page.keyboard.press('Escape');
     await signs.waitFor();
     const preview = signs.locator('textarea');
-    assert.equal(await signs.locator('input:checked').count(),9);
+    const picker = signs.getByRole('combobox',{name:'Fecha y hora del control de signos vitales'});
+    assert.equal(await picker.inputValue(),'3');
+    assert.equal(await signs.locator('input:checked').count(),8);
+    assert.doesNotMatch(await preview.inputValue(),/HGT/);
     await page.screenshot({path:path.join(directory,'evolucion-signos.png')});
+    await picker.selectOption('2');
+    assert.equal(await preview.inputValue(),'SV (14-04-2026, 06:03): HGT 104 mg/dL');
+    await picker.selectOption('older');
+    await picker.locator('option[value="1"]').waitFor({state:'attached'});
+    assert.equal(await picker.inputValue(),'2');
+    await picker.selectOption('1');
+    assert.equal(await preview.inputValue(),'SV (15-03-2026, 12:00): FC 70');
+    await signs.getByRole('button',{name:'Copiar signos vitales'}).click();
+    await signs.getByText('Copiado al portapapeles',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(() => window.copied),'SV (15-03-2026, 12:00): FC 70');
+    await picker.selectOption('summary');
+    assert.equal(await signs.locator('input:checked').count(),9);
+    await signs.getByRole('button',{name:'Limpiar'}).click();
+    assert.equal(await signs.locator('input:checked').count(),0);
+    assert.ok(await signs.getByRole('button',{name:'Copiar signos vitales'}).isDisabled());
+    await signs.getByRole('button',{name:'Seleccionar todos'}).click();
     assert.match(await preview.inputValue(), /PA 118\/72 PAM 87\b/);
     await signs.locator('label').filter({hasText:'Glasgow'}).click();
     const sv = await preview.inputValue();
-    assert.ok(sv.startsWith('SV (08:15): PA') && sv.includes('FC 78') && sv.includes('SV (06:03): HGT 104'),sv);
+    assert.ok(sv.startsWith('SV (15-04-2026, 08:15): PA') && sv.includes('FC 78') && sv.includes('SV (14-04-2026, 06:03): HGT 104'),sv);
     assert.doesNotMatch(sv, /Glasgow|hace |06:03:22/i);
-    await signs.getByRole('button',{name:'Copiar',exact:true}).click();
+    await signs.getByRole('button',{name:'Copiar signos vitales'}).click();
     await signs.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.equal(await page.evaluate(() => window.copied),sv);
     assert.equal(await page.evaluate(() => document.activeElement === originalNote && !window.saved),true);
     const savedNote = await note.inputValue();
     await page.locator('[data-hhr-vital-older]').first().evaluate(el => {
+      el.closest('[data-hhr-reading="vital-tile"]').querySelector('[data-hhr-reading="vital-value"]').textContent = '112';
       el.removeAttribute('title');
       el.closest('[data-hhr-vital-source]')?.removeAttribute('data-hhr-vital-source');
     });
     await page.locator('[data-hhr-reading="vital-value"]').nth(1).evaluate(node => { node.textContent = '82'; });
-    await signs.getByRole('button',{name:'Copiar',exact:true}).click();
+    await signs.getByRole('button',{name:'Copiar signos vitales'}).click();
     await signs.getByText(/Cambió el resumen/).waitFor();
-    assert.match(await preview.inputValue(), /SV \(anterior\): HGT 104/);
+    assert.match(await preview.inputValue(), /SV \(Fecha y hora sin confirmar\): FC 82 · HGT 112/);
     assert.equal(await page.evaluate(() => window.copied),sv);
     assert.equal(await note.inputValue(),savedNote);
     await signs.getByRole('button',{name:'Promedios'}).click();
@@ -224,11 +265,46 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await paper.getByRole('button',{name:'minimize-form'}).click();
     await rail.waitFor({state:'detached'});
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();
+    // A newer HGT is the sole control in the heading. Other measurements belong to a different day.
+    await page.evaluate(() => {
+      window.historySigns = true;
+      for (const [i,age] of document.querySelectorAll('[data-hhr-reading="vital-time"]').entries()) {
+        age.removeAttribute('data-hhr-vital-shared');
+        age.toggleAttribute('data-hhr-vital-older',i !== 7);
+        age.textContent = i === 7 ? '1 hora' : '10 horas';
+      }
+    });
     await paper.getByRole('button',{name:'maximize-form'}).click();
     await rail.waitFor();
     assert.equal(await note.inputValue(),draft);
     assert.ok((await measure()).clickable);
     assert.deepEqual(await page.evaluate(() => window.labCalls),['read','search']);
+    await signs.waitFor();
+    assert.equal(await picker.inputValue(),'3');
+    assert.equal(await preview.inputValue(),'SV (15-04-2026, 08:15): HGT 112 mg/dL');
+    await picker.selectOption('2');
+    assert.doesNotMatch(await preview.inputValue(),/HGT/);
+    await page.screenshot({path:path.join(directory,'evolucion-control.png')});
+    await picker.selectOption('summary');
+    assert.deepEqual(await signs.locator('.hhr-sv-stamp').allTextContents(),['14-04-2026, 23:35','15-04-2026, 08:15']);
+    assert.match(await preview.inputValue(),/SV \(14-04-2026, 23:35\): PA .+\nSV \(15-04-2026, 08:15\): HGT 112$/);
+    await signs.locator('summary').click();
+    await page.screenshot({path:path.join(directory,'evolucion-hgt.png')});
+    await signs.locator('summary').click();
+    await page.evaluate(() => {
+      window.originalWrite = navigator.clipboard.writeText;
+      navigator.clipboard.writeText = async () => { throw new Error('Sin permiso'); };
+      window.originalCommand = document.execCommand;
+      document.execCommand = command => command === 'copy' && document.activeElement === document.querySelector('.hhr-vitals-copy textarea');
+    });
+    await signs.getByRole('button',{name:'Copiar signos vitales'}).click();
+    await signs.getByText('Copiado al portapapeles',{exact:true}).waitFor();
+    assert.equal(await preview.isVisible(),true);
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = window.originalWrite;
+      document.execCommand = window.originalCommand;
+    });
+    await signs.locator('summary').click();
     for (const width of [1152, 960, 390]) {
       await page.setViewportSize({width,height:720});
       await settle(page);
