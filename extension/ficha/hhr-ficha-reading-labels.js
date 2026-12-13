@@ -333,6 +333,52 @@
 
   const SENTENCE_TITLES = new Set(['Indicaciones Libres', 'Balance Hídrico', 'Eventos Adversos', 'Producto no Farmacológico',
     'Examen Gíneco Obstétrico', 'Examen Físico Enfermera']);
+  const iconName = button => (button.getAttribute('aria-label') ||
+    button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
+  const svgPath = svg => svg?.querySelector('path')?.getAttribute('d') || '';
+  const isPrintSvg = svg => Boolean(svg && (svg.dataset.testid === 'LocalPrintshopRoundedIcon' ||
+    /^M18 7V4c0-\.55/.test(svgPath(svg)) || /^imprimir(?:\s+recet[oó]n)?$/i.test((svg.getAttribute('aria-label') || '').trim())));
+  const isMoreVertSvg = svg => Boolean(svg && (/^MoreVert/.test(svg.dataset.testid || '') || /^M12 8c1\.1 0 2-\.9 2-2/.test(svgPath(svg))));
+  const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
+    isPrintSvg(button.querySelector(':scope > svg'));
+  const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
+
+  function labelActions(main, label, source) {
+    // «Imprimir selección (n órdenes)», over the table of exam requests: the owner asked for the summary
+    // without it. Each order keeps its own print action in its row.
+    for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
+      const printsSelection = /^imprimir selecci[oó]n\b/i.test(button.textContent.trim());
+      if (!button.closest('table,dialog,[role=dialog]') && printsSelection) {
+        label(button, 'data-hhr-print-selection', '');
+        const wrap = button.parentElement;
+        if (wrap?.matches('.MuiBox-root') && wrap.childElementCount === 1) label(wrap, 'data-hhr-print-selection-wrap', '');
+      }
+    }
+    // Each print says what it prints, in one look: an icon and its words (read on the page 27-11-2026).
+    // Eloísa names the icon of the daily row only «Imprimir»: it prints the report of the evolution.
+    // The one at the end of Fármacos prints the recetón. Their own names stay theirs.
+    const dailyPrint = [...main.querySelectorAll(`:is(${GRID_ITEM}) > .MuiStack-root > .MuiDivider-vertical + button:last-child`)]
+      .find(button => button.parentElement?.querySelector(':scope > form :is(input,.MuiPickersTextField-root)')) || null;
+    if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
+      label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
+      if (dailyPrint.previousElementSibling?.matches('.MuiDivider-vertical')) {
+        label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
+      }
+    }
+    for (const button of main.querySelectorAll('#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button')) {
+      if (printed(button) && /^imprimir recet[oó]n$/i.test(iconName(button))) label(button, 'data-hhr-print-caption', 'Imprimir recetón');
+    }
+    // Keep original accessible names and avoid repeating printed captions.
+    for (const button of main.querySelectorAll('button.MuiIconButton-root:not([data-hhr-print-caption])')) {
+      const apart = 'dialog,[role=dialog],#hhr-prescription-print-modal,[data-hhr-evo-toolbar],[data-hhr-round="print"]';
+      if (button.closest(apart) || button.textContent.trim() ||
+          button.hasAttribute('aria-label') || (source(button, 'title') ?? '') !== '') continue;
+      const svg = button.querySelector(':scope > svg');
+      const name = (svg?.getAttribute('aria-label') || (isMoreVertSvg(svg) ? 'Más opciones' : '')).trim();
+      if (name) label(button, 'title', name);
+    }
+  }
+
   function create() {
     // The forms already seen in this patient's summary: only their first appearance can carry Eloísa's own focus.
     // The alerts and handoffs this view opened, each with the text it had when it was opened. Without the
@@ -432,51 +478,7 @@
           const card = row.closest('#shiftChangeEntrySection > .MuiCard-root, #alertEntrySection > .MuiCard-root');
           if (card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) label(card, 'data-hhr-entry-card', '');
         }
-        // «Imprimir selección (n órdenes)», over the table of exam requests: the owner asked for the summary
-        // without it. Each order keeps its own print action in its row.
-        for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
-          const printsSelection = /^imprimir selecci[oó]n\b/i.test(button.textContent.trim());
-          if (!button.closest('table,dialog,[role=dialog]') && printsSelection) {
-            label(button, 'data-hhr-print-selection', '');
-            const wrap = button.parentElement;
-            if (wrap?.matches('.MuiBox-root') && wrap.childElementCount === 1) label(wrap, 'data-hhr-print-selection-wrap', '');
-          }
-        }
-        // Each print says what it prints, in one look: an icon and its words (read on the page 27-11-2026).
-        // Eloísa names the icon of the daily row only «Imprimir»: it prints the report of the evolution.
-        // The one at the end of Fármacos prints the recetón. Their own names stay theirs.
-        const iconName = button => (button.getAttribute('aria-label') ||
-          button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
-        const svgPath = svg => svg?.querySelector('path')?.getAttribute('d') || '';
-        const isPrintSvg = svg => Boolean(svg && (svg.dataset.testid === 'LocalPrintshopRoundedIcon' ||
-          /^M18 7V4c0-\.55/.test(svgPath(svg)) || /^imprimir(?:\s+recet[oó]n)?$/i.test((svg.getAttribute('aria-label') || '').trim())));
-        const isMoreVertSvg = svg => Boolean(svg && (/^MoreVert/.test(svg.dataset.testid || '') || /^M12 8c1\.1 0 2-\.9 2-2/.test(svgPath(svg))));
-        const printed = button => button?.matches('button.MuiIconButton-root') && !button.textContent.trim() &&
-          isPrintSvg(button.querySelector(':scope > svg'));
-        const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
-        const dailyPrint = [...main.querySelectorAll(`:is(${GRID_ITEM}) > .MuiStack-root > .MuiDivider-vertical + button:last-child`)]
-          .find(button => button.parentElement?.querySelector(':scope > form :is(input,.MuiPickersTextField-root)')) || null;
-        if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
-          label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
-          if (dailyPrint.previousElementSibling?.matches('.MuiDivider-vertical')) {
-            label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
-          }
-        }
-        for (const button of main.querySelectorAll('#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button')) {
-          if (printed(button) && /^imprimir recet[oó]n$/i.test(iconName(button))) label(button, 'data-hhr-print-caption', 'Imprimir recetón');
-        }
-        // Every icon says its name when the pointer rests on it (owner, 29-11-2026). Eloísa names most of them on the
-        // drawing («Suspender», «Validar», «Ver notas», «Archivar», read on saved pages 29-11-2026), where a pointer
-        // shows nothing; its ⋮ has no name. A button that already has a title or its own name, or that shows its words
-        // (a print with its caption), keeps it.
-        for (const button of main.querySelectorAll('button.MuiIconButton-root:not([data-hhr-print-caption])')) {
-          const apart = 'dialog,[role=dialog],#hhr-prescription-print-modal,[data-hhr-evo-toolbar],[data-hhr-round="print"]';
-          if (button.closest(apart) || button.textContent.trim() ||
-              button.hasAttribute('aria-label') || (source(button, 'title') ?? '') !== '') continue;
-          const svg = button.querySelector(':scope > svg');
-          const name = (svg?.getAttribute('aria-label') || (isMoreVertSvg(svg) ? 'Más opciones' : '')).trim();
-          if (name) label(button, 'title', name);
-        }
+        labelActions(main, label, source);
         const candidates = main.querySelectorAll(`.MuiCardHeader-subheader, :is(${GRID_ITEM}) > p.MuiTypography-body2`);
         for (const el of candidates) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') ||

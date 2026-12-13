@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.546
+
+- La detección de iconos y los rótulos de impresión quedan separados del recorrido principal. Se conservan los nombres accesibles y las acciones originales de Rayen.
+
 ## 0.48.545
 
 - Cada observador local usa la misma configuración para suscribirse y para decidir si puede compartirse. Se evita ordenar dos veces los mismos atributos y confundir filtros distintos.
