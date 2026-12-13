@@ -23,3 +23,21 @@ it('retira ayudas abiertas y pendientes sin dejar eventos en la barra', () => {
   vi.advanceTimersByTime(250);
   expect(root.querySelector('.is-visible')).toBeNull();
 });
+
+it('busca por inicial sin activar ni enfocar opciones no disponibles', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = host.attachShadow({mode:'open'});
+  root.innerHTML = '<button class="brand"></button><button class="hhr-ops-exams"></button>' +
+    '<div class="exams-menu" hidden><button role="menuitem">Uno</button><button role="menuitem" disabled>Antes</button>' +
+    '<button role="menuitem">Ámbito</button><button role="menuitem">Ayuda</button></div>';
+  const controller = globalThis.HhrUI.createOperationsBarController({host,root});
+  root.querySelector('.hhr-ops-exams').click();
+  const key = ctrlKey => root.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'a',ctrlKey,bubbles:true}));
+  key(false);
+  expect(root.activeElement.textContent).toBe('Ámbito');
+  key(true);
+  expect(root.activeElement.textContent).toBe('Ámbito');
+  key(false);
+  expect(root.activeElement.textContent).toBe('Ayuda');
+  controller.dispose();
+});
