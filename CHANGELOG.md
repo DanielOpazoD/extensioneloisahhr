@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.531
+
+- La tecla / lleva al buscador de pacientes sin borrar la consulta actual. Respeta la escritura, los atajos con modificadores y las ventanas o menús abiertos en ambas listas.
+
 ## 0.48.530
 
 - Conserva la alineación inmediata al abrir y al reposicionar el menú. Agrupa el desplazamiento por fotograma e ignora las mutaciones generadas por el propio ajuste de ancho y posición.

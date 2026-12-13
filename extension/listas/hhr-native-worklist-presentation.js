@@ -413,6 +413,17 @@
     const { markRows } = globalThis.HhrWorklistRows;
     let onWorklist = false;
     let currentPath;
+    const focusSearch = event => {
+      if (!onWorklist || event.key !== '/' || event.defaultPrevented || event.repeat || event.isComposing ||
+          event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.target.isContentEditable ||
+          event.target.closest?.('input,textarea,select,[role=textbox],[role=combobox],[contenteditable]')) return;
+      const input = document.getElementById('search-encounter-list');
+      if (!input?.getClientRects().length || input.disabled || input.closest('[inert],[hidden],[aria-hidden=true]')) return;
+      if ([...document.querySelectorAll(overlay + ',[popover]:popover-open')].some(el => el.getClientRects().length)) return;
+      input.focus();
+      if (document.activeElement === input) event.preventDefault();
+    };
+    document.addEventListener('keydown', focusSearch);
     const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext);
     const cudyr = globalThis.HhrWorklistCudyr?.create(options?.readLastCudyr);
     const drawerTools = globalThis.HhrWorklistDrawer?.create(options);
@@ -490,6 +501,7 @@
     };
     const markControls = (on, entries, add, search) => {
       if (search) {
+        if (!search.hasAttribute('aria-keyshortcuts') || lineMarks.get(search)?.has('aria-keyshortcuts')) add(search, 'aria-keyshortcuts', '/');
         const searchField = search.closest('.MuiFormControl-root');
         if (searchField) add(searchField, 'data-hhr-filter-field', 'search');
         const searchInput = search.closest('.MuiInputBase-root');
@@ -670,6 +682,7 @@
         }
       },
       dispose({ keepMarks = false } = {}) {
+        document.removeEventListener('keydown', focusSearch);
         cudyr?.dispose();
         noveltyTooltip.dispose();
         round?.dispose();
