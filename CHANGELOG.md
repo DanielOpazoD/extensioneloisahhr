@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.527
+
+- Extiende el desplazamiento interno de los menús de Cuenta y Exámenes a las ventanas anchas de poca altura. Permite ver los últimos elementos con el teclado y evita desplazar la ficha al llegar al borde.
+
 ## 0.48.526
 
 - Ajusta la separación en ventanas de poca altura, reserva espacio para el foco y permite que textos y acciones largas se distribuyan en varias líneas.
