@@ -924,6 +924,8 @@ try {
         </div>`);
     });
     await settle(page);
+    const paperMotion = await page.locator('#menu-appbar .MuiMenu-paper').evaluate(el => getComputedStyle(el).animationName);
+    assert.equal(paperMotion, 'none', 'El fondo del menú de usuario permanece opaco mientras aparecen sus opciones');
     await page.screenshot({path:path.join(directory, '1440-menu-usuario.png'), clip:{x:1080, y:0, width:360, height:320}});
     await assertQuality(page, 'Menú de usuario', assert, '#menu-appbar .MuiMenu-paper');
     await assertPalette(page, 'Menú de usuario', assert, '#menu-appbar .MuiMenu-paper');

@@ -116,6 +116,24 @@ export const verifyNativeFicha = async (page, worker) => {
         });
       }));
       assert.equal(late, true, 'Un apartado que Eloísa dibuja dentro del cuadro también toma la forma de la vista antes de pintarse');
+      // A replacement inside a fixed-height row does not trigger a normal resize. Queue the
+      // next sample before the mutation observer can request its next animation frame.
+      const sameSize = await page.locator('#procedureEntrySection').evaluate(el => new Promise(done => {
+        const drawn = el.cloneNode(true);
+        drawn.removeAttribute('data-hhr-ficha-summary-card');
+        const main = el.closest('main');
+        const height = main.style.height;
+        main.style.height = getComputedStyle(main).height;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          el.replaceWith(drawn);
+          requestAnimationFrame(() => {
+            const ready = drawn.hasAttribute('data-hhr-ficha-summary-card');
+            main.style.height = height;
+            done(ready);
+          });
+        }));
+      }));
+      assert.equal(sameSize, true, 'La tarjeta repuesta se pinta en Compacto aunque la ficha conserve su altura');
       // A section left without records stays in view: nothing folds it and no button unfolds it.
       const optional = page.locator('#procedureEntrySection');
       await optional.evaluate(el => el.lastChild.textContent = 'Sin registros');

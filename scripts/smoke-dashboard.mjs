@@ -18,7 +18,8 @@ export const reportsFixture = `<!doctype html><html lang="es"><meta charset="utf
   .MuiInputBase-root, .MuiButton-root { min-height:40px; font:16px Arial; display:flex; align-items:center; }
   .MuiInputBase-root { outline:1px solid #bed0cc; padding-inline:12px; }
   .MuiButton-root { height:40px; text-transform:uppercase; }
-  .MuiMenuItem-root { min-height:36px; font:16px Arial; }
+  .MuiMenuItem-root, .MuiTypography-body1 { font:16px Arial; }
+  .MuiMenuItem-root { min-height:36px; }
 </style><body><header id="menu-app-bar-element" class="MuiAppBar-root"></header>
 <main class="MuiBox-root"><div class="MuiBox-root"><div class="MuiTabs-root"><div class="MuiTabs-scroller">
 <div role="tablist">${reports.map((name,i)=>`<button class="MuiTab-root" role="tab" aria-selected="${!i}">${name}</button>`).join('')}</div>
@@ -64,19 +65,28 @@ export async function verifyDashboard(context, origin) {
         portal.className = 'MuiPopover-root MuiMenu-root';
         portal.innerHTML = '<div class="MuiPaper-root MuiMenu-paper MuiPopover-paper" style="transition:opacity 339ms, transform 226ms">' +
           '<ul role="listbox" class="MuiMenu-list"><li class="MuiMenuItem-root" role="option">Documento</li></ul></div>' +
-          '<div class="MuiPopper-root"><div class="MuiPaper-root"><ul role="menu"><li role="menuitem">' +
-          '<span class="MuiListItemText-primary">Opciones</span></li></ul></div></div>';
+          '<div class="MuiPopper-root" style="transform:translate(10px,20px)">' +
+          '<div class="MuiPaper-root" style="transition:opacity 270ms,transform 180ms;transform:scale(0.75,0.5625)">' +
+          '<ul role="menu"><li role="menuitem"><span class="MuiListItemText-primary">Opciones</span></li>' +
+          '<li role="menuitem"><div class="MuiStack-root"><p class="MuiTypography-body1">Detalle</p></div></li></ul></div></div>';
         document.body.append(portal);
         const look = selector => getComputedStyle(portal.querySelector(selector));
-        const read = () => [look('.MuiMenu-paper').transitionDuration,look('[role=option]').fontSize,
-          look('.MuiListItemText-primary').fontSize,look('.MuiMenu-paper').borderRadius];
+        const read = () => [look('.MuiPopover-paper').transitionDuration,look('[role=option]').fontSize,
+          look('.MuiListItemText-primary').fontSize,look('.MuiPopover-paper').borderRadius,look('.MuiTypography-body1').fontSize,
+          look('.MuiPopper-root').transform,look('.MuiPopper-root > div').transitionDuration,look('.MuiPopper-root > div').transform,
+          look('.MuiPopover-paper').transform];
         const first = read();
+        // A cascading menu may use Popover without the MuiMenu class.
+        const paper = portal.querySelector('.MuiMenu-paper');
+        paper.classList.remove('MuiMenu-paper');
+        paper.style.transform = 'scale(0.75, 0.5625)';
         await new Promise(requestAnimationFrame);
         const next = read();
         portal.remove();
         return [first,next];
       });
-      assert.deepEqual(frames[0], [motion === 'reduce' ? '0s' : '0.12s','13px','13px','8px']);
+      const duration = motion === 'reduce' ? '0s' : '0.12s';
+      assert.deepEqual(frames[0], [duration,'13px','13px','8px','13px','matrix(1, 0, 0, 1, 10, 20)',duration,'none','none']);
       assert.deepEqual(frames[1],frames[0]);
     }
     // A drawer can outlive a route and be reopened before a worklist has any rows.
