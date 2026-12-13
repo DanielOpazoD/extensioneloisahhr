@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.526
+
+- Ajusta la separación en ventanas de poca altura, reserva espacio para el foco y permite que textos y acciones largas se distribuyan en varias líneas.
+
 ## 0.48.525
 
 - Evita que la barra anterior reabra Centro HHR si una preferencia llega después del cambio de vista. Agrupa las comprobaciones de foco y cancela eventos y temporizadores al salir.

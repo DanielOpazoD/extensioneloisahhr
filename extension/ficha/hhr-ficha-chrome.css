@@ -144,6 +144,12 @@
       #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *, .hhr-nursing-handoff-dialog
     )) {
       box-sizing:border-box; overflow-wrap:anywhere;
+      @media (max-height:620px) {
+        &:not(.MuiDialog-paperFullScreen) {
+          margin-block:10px; max-block-size:calc(100dvh - 20px);
+          .MuiDialogActions-root { padding-block:5px; }
+        }
+      }
       @media (max-width:599px) {
         &:not(.MuiDialog-paperFullScreen) { max-inline-size:calc(100vw - 24px); margin:12px; }
       }
@@ -155,6 +161,8 @@
       }
       .MuiDialogContent-root {
         min-inline-size:0; padding:12px var(--hhr-ficha-inset); overscroll-behavior:contain;
+        scroll-padding-block:var(--hhr-ficha-inset);
+        :is(input,textarea,[role="combobox"]) { scroll-margin-block:5px; }
         font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
       }
       .MuiDialogContentText-root { margin:0; font:inherit; color:var(--hhr-ficha-ink-soft); }
@@ -162,6 +170,7 @@
         flex-wrap:wrap; gap:8px; padding:var(--hhr-ficha-form-footer-pad) var(--hhr-ficha-inset);
         border-block-start:1px solid var(--hhr-ficha-line-soft);
         > :not(:first-child) { margin-inline-start:0; }
+        .MuiButton-root { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
       }
       .MuiButton-root {
         min-block-size:var(--hhr-ficha-form-control); text-transform:none; letter-spacing:normal;
