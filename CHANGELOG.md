@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.588
+
+- En Resumen puedes vincular HHR y sincronizar los seis últimos informes de Syslab. Elige hasta ocho exámenes por episodio y pulsa un valor para consultar su serie con fechas y unidades. El panel retira los resultados al cambiar de ficha o salir de la pestaña.
+
 ## 0.48.587
 
 - El servicio de laboratorio identifica el episodio desde la ficha y comprueba la vinculación del equipo con el RUN profesional. El Centro consulta Syslab con el RUN del paciente que confirma Eloísa.

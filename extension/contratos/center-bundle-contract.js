@@ -112,6 +112,7 @@
     'ficha/hhr-ficha-evolution-reader.js',
     'ficha/hhr-ficha-evolution-stack.js',
     'ficha/hhr-ficha-evolution-authors.js',
+    'ficha/hhr-ficha-labs.js',
     'ficha/hhr-ficha-instruments.js',
     'ficha/hhr-ficha-note-reader.js',
     'ficha/hhr-ficha-patient-switcher.js',

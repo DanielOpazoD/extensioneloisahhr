@@ -388,6 +388,7 @@
     const { SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
     const shared = shareReads(readNotes);
     const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
+    const labs = globalThis.HhrFichaLabs?.create();
     const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
     const instruments = create({ readNotes: shared });
     const vitalsRescue = createVitalsRescue({ readNotes: shared });
@@ -434,6 +435,7 @@
         const compact = theme === 'compact' ? encounter : null;
         authors.refresh(compact);
         stack.refresh(compact);
+        labs?.refresh(compact, main);
       },
       dispose(superseded) {
         window.removeEventListener('focus', onVisible);
@@ -443,6 +445,7 @@
         shared.invalidate();
         instruments.clear();
         vitalsRescue.clear();
+        labs?.clear();
         stack.clear();
         authors.dispose(superseded);
       },

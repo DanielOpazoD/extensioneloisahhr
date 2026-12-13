@@ -427,7 +427,11 @@
     let saving = Promise.resolve();
     return {
       table,
-      episodeLabs: { access: owner => registration && connection.authorized(owner), send: call },
+      episodeLabs: {
+        access: owner => registration && connection.authorized(owner),
+        connect: (owner, tab) => registration ? connection.open(owner, tab) : needsHhr(),
+        send: call,
+      },
       start,
       operate(message, sender) {
         if (message.action !== 'save' || message.ticket !== undefined || !(sender.frameId > 0) ||
