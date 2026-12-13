@@ -573,37 +573,38 @@
           if (kind === 'print' || kind === 'archive' || kind === 'cancel' || kind === 'notes' || kind === 'note-add') label(svg, 'data-hhr-icon-kind', kind);
           if (kind === 'notes' && svg.parentElement?.matches('td button')) label(svg.parentElement, 'data-hhr-note-icon-btn', '');
         }
-        // An alert and an observation of the handoff are one row of Eloísa (read on saved pages 29-11-2026): who wrote it
-        // and the message, then how long ago and the archive action. Both read as one row (owner, 29-11-2026).
-        const entryRows = [];
-        for (const row of main.querySelectorAll(':is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root > .MuiStack-root')) {
-          const [said, when] = row.children;
-          const shaped = row.children.length === 2 && said.matches('.MuiStack-root') && when.matches('.MuiStack-root') &&
-            said.children.length === 2 && said.firstElementChild.matches('p.MuiTypography-body2') &&
-            said.lastElementChild.matches('div') && said.lastElementChild.querySelector(':scope > .MuiTypography-body2') &&
-            when.children.length === 2 && when.firstElementChild.matches('.MuiTypography-caption') &&
-            when.lastElementChild.matches('.MuiStack-root') && when.lastElementChild.querySelector(':scope > button.MuiIconButton-sizeSmall:only-child');
-          if (!shaped || row.closest('dialog,[role=dialog]')) continue;
+        const handoff = main.querySelector('#shiftChangeObservation');
+        const list = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
+        const authors = [];
+        // Find the two columns by their contents. Rayen can wrap the new rows together or change the icon size.
+        const captions = ':is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root .MuiTypography-caption';
+        for (const caption of main.querySelectorAll(captions)) {
+          const when = caption.parentElement, row = when.parentElement;
+          const said = row.firstElementChild, action = when.lastElementChild;
+          if (row.children.length !== 2 || row.lastElementChild !== when || when.children.length !== 2 ||
+              when.firstElementChild !== caption || said.children.length !== 2 || !said.firstElementChild.matches('p.MuiTypography-body2') ||
+              row.closest('dialog,[role=dialog],form')) continue;
+          const message = said.lastElementChild;
+          const observation = list?.contains(row);
+          const button = action.matches('button') ? action : action.querySelector(':scope > button:only-child,:scope > :only-child > button:only-child');
+          if (!button || !said.matches('div') || !when.matches('div')) continue;
+          if (observation) {
+            if (!button.matches('.MuiIconButton-root,.MuiIconButton-sizeSmall')) continue;
+          } else if (!row.matches('.MuiBox-root > .MuiStack-root') || !said.matches('.MuiStack-root') || !when.matches('.MuiStack-root') ||
+            !action.matches('.MuiStack-root') || button.parentElement !== action || !button.matches('.MuiIconButton-sizeSmall')) continue;
+          const wrapped = message.matches('div') && message.querySelector(':scope > .MuiTypography-body2');
+          if (!wrapped && !(observation && message.matches('.MuiTypography-body2'))) continue;
           label(row, 'data-hhr-entry-row', '');
-          entryRows.push(row);
-          // A card with entries carries its flag beside its title (hhr-ficha-reading-labels.css).
+          authors.push(said.firstElementChild);
+          const elapsed = !caption.children.length && age(caption.textContent);
+          if (elapsed) label(caption, 'data-hhr-age', elapsed);
           const card = row.closest('[id$="EntrySection"] > .MuiCard-root');
           if (card) label(card, 'data-hhr-entries', '');
         }
-        const handoff = main.querySelector('#shiftChangeObservation');
-        const list = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
         const formOnly = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiStack-root:only-child > form:only-child');
         if ((formOnly || (list && !list.childElementCount && !list.textContent.trim())) && !handoff.querySelector(pendingEntry)) {
           label(handoff, 'data-hhr-empty-handoff', '');
         }
-        // An entry says how long ago it was written in the words of every age of the ficha.
-        for (const row of entryRows) {
-          const caption = row.lastElementChild.firstElementChild;
-          const said = !caption.children.length && age(caption.textContent);
-          if (said) label(caption, 'data-hhr-age', said);
-        }
-        // Who wrote an entry and who asked for a prescription read as a first name and a first surname.
-        const authors = entryRows.map(row => row.firstElementChild.firstElementChild);
         for (const cell of main.querySelectorAll('td[data-hhr-reading="order-requester"]')) {
           let leaf = cell;
           const ownText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());

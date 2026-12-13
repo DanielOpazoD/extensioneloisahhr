@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.583
+
+- En Resumen, las observaciones de entrega de turno mantienen el texto de 12 px, la firma y el tiempo en una segunda línea aunque Rayen cambie el tamaño o el contenedor del botón de archivo. El destacado conserva una franja fina y un fondo suave. Se mantiene el botón original con su acción y su foco.
+
 ## 0.48.582
 
 - Cuando la pestaña seleccionada ya está protegida por la cubierta compacta, Chrome puede soltar la captura anterior sin esperar el límite de 450 ms. Se mantiene la protección del contenido durante la carga y se retira la escucha temporal al terminar o cancelar el cambio.
