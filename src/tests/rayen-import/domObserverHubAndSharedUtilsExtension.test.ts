@@ -10,7 +10,7 @@ const flushMicrotasks = async () => {
   await Promise.resolve();
 };
 
-const flushFrame = () => new Promise<void>(resolve => setTimeout(resolve, 25));
+const flushFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
 describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
   const cleanups: Array<() => void> = [];
@@ -180,6 +180,28 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     // Stop all subscribers created in this test and verify counts return cleanly to baseline.
     while (cleanups.length) cleanups.pop()?.();
     expect(hub.stats()).toEqual(baseline);
+  });
+
+  it('cancela solo el suscriptor retirado antes de pintar', async () => {
+    const hub = (globalThis as any).HhrDomObserverHub;
+    const element = document.createElement('div');
+    const released = vi.fn(), live = vi.fn();
+    const opts = { childList:true, coalesce:'raf' };
+    const before = hub.stats();
+    const stop = hub.watchElement(element, released, opts);
+    const keep = hub.watchElement(element, live, opts);
+    cleanups.push(stop, keep);
+    element.append('uno');
+    await flushMicrotasks();
+    stop();
+    stop();
+    element.append('dos');
+    await flushMicrotasks();
+    await flushFrame();
+    expect(released).not.toHaveBeenCalled();
+    expect(live).toHaveBeenCalledOnce();
+    keep();
+    expect(hub.stats()).toEqual(before);
   });
 
   it('tracks observer callback latency and resets budget counters cleanly', async () => {
