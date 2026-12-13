@@ -604,7 +604,7 @@
         if (active) finish({ remember: false });
         return;
       }
-      if (route.kind !== 'ficha') latestHint = null;
+      if (route.kind !== 'ficha' || latestHint?.encId !== map.episodeOf(route.key)) latestHint = null;
       if (route.key !== episodeKey) {
         completedEpisode = '';
         start({ force: true, routeChange: true });
@@ -653,6 +653,7 @@
       if (disposed || event.source !== win || event.origin !== win.location?.origin) return;
       const data = event.data;
       if (data?.type !== 'HHR_PATIENT_HEADER_HINT' || !/^[1-9]\d{0,15}$/.test(String(data.encId || ''))) return;
+      if (map.episodeOf(win.location.pathname) !== String(data.encId)) return;
       latestHint = {
         encId: String(data.encId),
         bed: typeof data.bed === 'string' ? data.bed.trim().slice(0, 24) : '',

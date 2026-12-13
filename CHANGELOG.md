@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.567
+
+- La cabecera solo acepta datos anticipados del episodio abierto. Al navegar se descartan las referencias anteriores, incluso si después se vuelve a la primera ficha.
+
 ## 0.48.566
 
 - Los menús distinguen la opción seleccionada del foco del teclado, incluso en alto contraste. Las explicaciones largas se ajustan al ancho disponible y los iconos mantienen su proporción.
