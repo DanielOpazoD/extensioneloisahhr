@@ -391,3 +391,24 @@ it('al actualizar retira los eventos de la instancia anterior y conserva la pres
   show();
   expect(tips()).toBe(1);
 });
+
+it('focuses search without clearing it and leaves typing and dialogs alone', () => {
+  list();
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  view.refresh('/dashboard/encounter-list-nurse');
+  const input = document.querySelector('input');
+  input.getClientRects = () => [{}];
+  input.value = 'demo';
+  const slash = el => el.dispatchEvent(new KeyboardEvent('keydown', { key:'/', bubbles:true, cancelable:true }));
+  const dialog = document.createElement('dialog');
+  dialog.getClientRects = () => [{}];
+  document.body.append(dialog);
+  expect(slash(document.body)).toBe(true);
+  dialog.remove();
+  expect(slash(document.body)).toBe(false);
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe('demo');
+  expect(slash(input)).toBe(true);
+  view.dispose();
+  expect(slash(document.body)).toBe(true);
+});
