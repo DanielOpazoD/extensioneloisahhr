@@ -7,6 +7,8 @@ import { summaryPage } from './summary-visual-fixture.mjs';
 // node scripts/bench-ficha.mjs WORKTREE 300
 const changes = Number(process.argv[3] ?? 30);
 assert.ok(Number.isInteger(changes) && changes >= 10 && changes <= 1000, 'Usa entre 10 y 1000 cambios');
+const budget = process.env.HHR_FICHA_P95_MS;
+if (budget !== undefined) assert.ok(Number.isFinite(+budget) && +budget > 0, 'Presupuesto p95 inválido');
 const assets = await fichaAssets(process.argv[2] || 'WORKTREE');
 const browser = await chromium.launch();
 try {
@@ -41,14 +43,21 @@ try {
   for (let i = 1; i <= 5; i++) await cycle(i);
   const before = await sample();
   await page.evaluate(() => window.HhrDomObserverHub.resetPerf());
-  for (let i = 6; i <= changes + 5; i++) durations.push(await cycle(i));
+  let midpoint;
+  for (let step = 1; step <= changes; step++) {
+    durations.push(await cycle(step + 5));
+    if (step === Math.floor(changes / 2)) midpoint = await sample();
+  }
   const after = await sample();
   const observers = await page.evaluate(() => window.HhrDomObserverHub.perf());
   const mean = values => +(values.reduce((a,b) => a+b,0) / values.length).toFixed(2);
   const blocks = { first10:mean(durations.slice(0,10)), last10:mean(durations.slice(-10)) };
   durations.sort((a,b) => a - b);
   const ms = p => +durations[Math.ceil(p * durations.length) - 1].toFixed(2);
-  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs:{blocks, p50:ms(.5), p95:ms(.95)}, before, after, observers}, null, 2));
+  const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
+  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs, before, midpoint, after, observers}, null, 2));
+  assert.ok(!(before.nodes < midpoint.nodes && midpoint.nodes < after.nodes), 'Crecimiento sostenido de nodos en la ronda');
+  if (budget !== undefined) assert.ok(refreshMs.p95 <= +budget, 'El p95 de refresco supera el presupuesto local');
   assert.deepEqual(errors, []);
   assert.ok(after.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
   assert.deepEqual(after.hub, before.hub, 'Suscripciones acumuladas tras cambiar de episodio');
