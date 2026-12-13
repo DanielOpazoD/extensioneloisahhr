@@ -52,6 +52,8 @@
     // A modal makes a textarea appended to body inert. Reuse its preview only while still current.
     if (fallbackArea) {
       if (!fallbackArea.isConnected || fallbackArea.value !== value) throw new Error('La vista previa cambió.');
+      const disclosure = fallbackArea.closest?.('details');
+      if (disclosure) disclosure.open = true;
       fallbackArea.focus();
       fallbackArea.select();
       if (documentRef.execCommand('copy') !== true) throw new Error('No se pudo copiar.');

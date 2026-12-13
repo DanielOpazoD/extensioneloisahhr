@@ -312,6 +312,7 @@
     const close = () => {
       box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
       modal?.close?.();
+      if (modal) workspace?.detail(false);
       modal?.remove();
       modal = null;
     };
@@ -342,6 +343,7 @@
       close();
       const rail = workspace?.rail;
       const inline = rail && allowInline;
+      if (inline) workspace.detail(true);
       const d = modal = el(inline ? 'section' : 'dialog', '', 'hhr-labs-dialog');
       d.setAttribute('aria-label', heading);
       const head = el('div', '', 'hhr-labs-head');
@@ -387,42 +389,32 @@
       }
       showDetail(d);
     }
+    function readVitals(encId, lookbackDays) {
+      if (!onEpisode(encId) || document.hidden) return;
+      return send({ type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, vitalControls:true });
+    }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
       const panel = dialog('Signos vitales', true);
       const current = () => modal === panel && panel.isConnected && !document.hidden && onEpisode(episode);
-      globalThis.HhrFichaVitalAnalysis.mount({ panel, episode, send, current, resume:workspace.resume, el, button, back:openVitals });
+      globalThis.HhrFichaVitalAnalysis.mount({ panel, episode, send, current, resume:workspace.resume, el, button,
+        back:() => { close(); workspace?.resume(); } });
       showDetail(panel);
-    }
-    function openVitals() {
-      if (!workspace?.rail || !onEpisode(episode)) return;
-      const rows = workspace.vitals();
-      if (rows.length) return copyResults(null, rows);
-      const d = dialog('Signos vitales', true);
-      d.append(el('p', 'No hay mediciones visibles en el resumen.', 'hhr-labs-caption'), button('Reintentar', openVitals), button('Promedios',analysis));
-      showDetail(d);
-    }
-    function vitalButton() {
-      const vitals = button('Signos vitales', openVitals, 'Consultar y copiar signos vitales');
-      vitals.className = 'hhr-open-vitals';
-      return vitals;
     }
     function labHeader() {
       const head = el('div', '', 'hhr-labs-head');
       head.append(el('strong', 'Laboratorio'));
-      if (workspace?.rail) head.append(vitalButton());
       return head;
     }
-    function copyResults(all, vitals = null) {
-      if ((!vitals && (!data || pending)) || !onEpisode(episode)) return;
+    function copyResults(all) {
+      if (!data || pending || !onEpisode(episode)) return;
       const ticket = generation;
-      const { variables, days } = vitals ? { variables:vitals, days:[] } : presentation.prepare(all, data.reports);
-      const d = dialog(vitals ? 'Signos vitales' : 'Copiar resultados', true);
-      if (vitals) d.classList.add('hhr-vitals-copy');
+      const { variables, days } = presentation.prepare(all, data.reports);
+      const d = dialog('Copiar resultados', true);
       d.classList.add('hhr-labs-copy-dialog');
       const current = () => modal === d && d.isConnected && (!d.matches('dialog') || d.open) &&
         ticket === generation && !document.hidden && onEpisode(episode);
-      const byVariable = new Set(vitals);
+      const byVariable = new Set();
       const byDay = new Set(days.slice(0, 1));
       let chosen = byVariable;
       const modes = el('div', '', 'hhr-labs-modes');
@@ -448,12 +440,6 @@
       status.setAttribute('role', 'status');
       const copy = button('Copiar', async () => {
         if (!current()) { if (modal === d) close(); return; }
-        if (vitals && JSON.stringify(workspace?.vitals()) !== JSON.stringify(vitals)) {
-          openVitals();
-          const hint = modal?.querySelector('.hhr-labs-caption');
-          if (hint) hint.textContent = 'Cambió el resumen. Revisa los valores antes de copiar.';
-          return;
-        }
         const text = format();
         if (!text || text !== preview.value) return update();
         copy.disabled = true;
@@ -475,14 +461,13 @@
       const foot = el('div', '', 'hhr-labs-foot');
       foot.append(status, copy);
       const format = () => {
-        if (vitals) return presentation.vitalText(variables.filter(row => chosen.has(row)));
         const rows = chosen === byDay ? days.filter(day => chosen.has(day)).reverse() : [...chosen];
         return rows.map(row => row.text).join('\n');
       };
       function update() {
         preview.value = format();
         copy.disabled = reset.disabled = !preview.value;
-        const noun = vitals ? 'signo' : chosen === byDay ? 'día' : 'variable';
+        const noun = chosen === byDay ? 'día' : 'variable';
         status.textContent = chosen.size + ' ' + noun + (chosen.size === 1 ? '' : 's');
       }
       function renderOptions() {
@@ -520,15 +505,8 @@
         update();
       }
       search.addEventListener('input', renderOptions);
-      if (vitals) {
-        trends.textContent = 'Mediciones';
-        modes.replaceChildren(trends, button('Promedios', analysis));
-      }
-      d.append(modes);
-      if (!vitals) d.append(search);
-      d.append(list, tools, preview, foot);
+      d.append(modes, search, list, tools, preview, foot);
       show(byVariable);
-      if (vitals) { hint.textContent = 'Mediciones del resumen'; preview.placeholder = 'Selecciona los signos que quieres copiar'; }
       showDetail(d);
     }
     function configure(all, visible) {
@@ -707,6 +685,8 @@
       const icon = (name, title, click) => {
         const btn = button('', click, title);
         btn.className = 'hhr-labs-' + name;
+        btn.dataset.label = { copy:'Copiar resultados', list:'Informes PDF', configure:'Configurar',
+          sync:pending === 'sync' ? 'Sincronizando…' : 'Sincronizar' }[name];
         btn.disabled = Boolean(pending);
         head.append(btn);
       };
@@ -786,7 +766,7 @@
       }
       if (!workspace?.retain(main, card)) {
         workspace?.clear();
-        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, vitalButton);
+        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, { readVitals, analysis, el, button });
       }
       const host = workspace?.rail || card;
       if (box.parentElement !== host) host.append(box);

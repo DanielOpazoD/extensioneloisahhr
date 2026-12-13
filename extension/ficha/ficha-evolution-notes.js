@@ -207,63 +207,111 @@
     return output;
   }
 
-  const projectVitals = (rawHistory, analysis = false) => {
-    const field = analysis ? analysisField : identifyVital;
+  // One control per clinical instant. Combine PAS and PAD only within their own form and timestamp.
+  function controlsOf(records) {
+    const groups = new Map();
+    for (const record of records) {
+      const { instant, group, value } = record;
+      if (!Number.isFinite(instant) || !/^[−+<>≤≥-]?\s*\d/.test(value)) continue;
+      if (!groups.has(instant)) groups.set(instant,new Map());
+      const forms = groups.get(instant);
+      if (!forms.has(group)) forms.set(group,[]);
+      forms.get(group).push(record);
+    }
+    const controls = [];
+    for (const [instant, forms] of groups) {
+      const unique = new Map();
+      const add = (map,item) => {
+        if (!map.has(item.key)) map.set(item.key,item);
+        else if (map.get(item.key)?.value !== item.value) map.set(item.key,null);
+      };
+      for (const form of forms.values()) {
+        const items = new Map();
+        for (const record of form) add(items,record);
+        for (const item of mergeVitalRecords([...items.values()])) add(unique,item);
+      }
+      const values = [];
+      for (const item of unique.values()) {
+        if (!item || item.key === 'PAM') continue;
+        const { key, label, value, pam } = item;
+        const reading = { key, label, value };
+        if (key === 'PA') {
+          const reported = /^(\d+(?:[.,]\d+)?)\s*(?:mm\s*hg)?$/i.exec(unique.get('PAM')?.value || '');
+          reading.pam = reported ? Math.round(Number(reported[1].replace(',','.'))) : unique.has('PAM') ? null : pam;
+        }
+        values.push(reading);
+      }
+      if (values.length) controls.push({ instant, ...hospitalClock(instant), values });
+    }
+    return controls.sort((a,b) => b.instant - a.instant);
+  }
+  function controlField(label) {
+    const def = identifyVital(label);
+    if (!def || ['PA','PAS','PAD','HGT'].includes(def.key)) {
+      const field = analysisField(label);
+      if (!field) return;
+      return def || {key:'PAM',label:'PAM'};
+    }
+    return def;
+  }
+
+  const projectVitals = (rawHistory, analysis = false, controls = false) => {
+    const field = analysis ? analysisField : controls ? controlField : identifyVital;
     const records = [];
     for (const event of list(rawHistory)) {
-      if (analysis && [event?.ARCHIVED,event?.IS_CROSSED_OUT,event?.archived,event?.deleted].some(flag)) continue;
+      if ((analysis || controls) && [event?.ARCHIVED,event?.IS_CROSSED_OUT,event?.archived,event?.deleted].some(flag)) continue;
       for (const item of list(event && event.vitalSignObsResume)) {
-        if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT)) continue;
+        if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT) || (controls && (flag(item.archived) || flag(item.deleted)))) continue;
         const def = field(item.LABEL || item.PARAMETER || item.NAME);
         const value = def && (analysis ? analysisValue(item.VALUE) : cleanVitalValue(item.VALUE, item.LABEL));
         if (!def || !value) continue;
         const instant = instantOf(item.PUBLISH_DATE || item.PUBLISH_DATETIME || event.publishDatetime);
         records.push({
-          ...(analysis && { group:event }), key: def.key, label: def.label, full: def.full, value,
+          ...((analysis || controls) && { group:event }), key: def.key, label: def.label, full: def.full, value,
           pam: def.key === 'PA' ? computePam(value) : null,
           instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
           author: authorOf(item),
         });
       }
       for (const item of list(event && event.evaluationInstrumentsResume)) {
-        if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT)) continue;
+        if (!item || flag(item.ARCHIVED) || flag(item.IS_CROSSED_OUT) || (controls && (flag(item.archived) || flag(item.deleted)))) continue;
         if (!/signos?\s*vitales/i.test(text(item.FORM_NAME))) continue;
         const def = field(item.LABEL);
         const value = def && (analysis ? analysisValue(item.VALUE) : cleanVitalValue(item.VALUE, item.LABEL));
         if (!def || !value) continue;
         const parsed = parsePublishedLabel(item.PUBLISH_DATE_HCP_NAME);
-        const instant = parsed.instant ?? instantOf((analysis && item.PUBLISH_DATE) || event.publishDatetime);
+        const instant = parsed.instant ?? instantOf(((analysis || controls) && item.PUBLISH_DATE) || event.publishDatetime);
         records.push({
-          ...(analysis && { group:event }), key: def.key, label: def.label, full: def.full, value,
+          ...((analysis || controls) && { group:event }), key: def.key, label: def.label, full: def.full, value,
           pam: def.key === 'PA' ? computePam(value) : null,
           instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
           author: authorOf(item) || parsed.author,
         });
       }
     }
-    return analysis ? samples(records) : mergeVitalRecords(records);
+    return analysis ? samples(records) : controls ? controlsOf(records) : mergeVitalRecords(records);
   };
-  const projectVitalForms = (rawForms, analysis = false) => {
-    const field = analysis ? analysisField : identifyVital;
+  const projectVitalForms = (rawForms, analysis = false, controls = false) => {
+    const field = analysis ? analysisField : controls ? controlField : identifyVital;
     const records = [];
     for (const form of list(rawForms)) {
       if (!form || flag(form.deleted) || flag(form.archived)) continue;
       const baseInstant = instantOf(form.startDateTime || form.createDateTime || form.timestamp);
       for (const camp of list(form.metaCampList)) {
-        if (!camp || (analysis && [camp.deleted,camp.archived,camp.ARCHIVED,camp.IS_CROSSED_OUT].some(flag))) continue;
+        if (!camp || ((analysis || controls) && [camp.deleted,camp.archived,camp.ARCHIVED,camp.IS_CROSSED_OUT].some(flag))) continue;
         const def = field(camp.label);
         const value = def && (analysis ? analysisValue(camp.value) : cleanVitalValue(camp.value, camp.label));
         if (!def || !value) continue;
         const instant = instantOf(camp.createDatetime) ?? baseInstant;
         records.push({
-          ...(analysis && { group:form }), key: def.key, label: def.label, full: def.full, value,
+          ...((analysis || controls) && { group:form }), key: def.key, label: def.label, full: def.full, value,
           pam: def.key === 'PA' ? computePam(value) : null,
           instant, ...(instant === null ? { day: '', time: '' } : hospitalClock(instant)),
           author: '',
         });
       }
     }
-    return analysis ? samples(records) : mergeVitalRecords(records);
+    return analysis ? samples(records) : controls ? controlsOf(records) : mergeVitalRecords(records);
   };
 
   /** The evolutions of a history report, the latest first. A note read twice is listed once. */
@@ -310,6 +358,7 @@
       const session = await resolveSession({ sender });
       if (session.error) return { error: session.error, errorCode: 'session_required' };
       const analysis = message.vitalAnalysis === true;
+      const controls = !analysis && message.vitalControls === true;
       const wantVitals = Boolean(message && message.includeVitals);
       const readLegacyVitalForms = async () => {
         const hcpId = text(session.info && (session.info.healthCarePractitionerId || session.info.hcpId)) || '0';
@@ -319,10 +368,10 @@
             path: `/api/encounter/entrySummary/encounterFormEntry/${encodeURIComponent(encId)}/2/VITAL_SIGNS/${encodeURIComponent(hcpId)}`,
             timeoutMs: Math.min(timeoutMs, 8_000), timeoutMessage: 'Tiempo de espera agotado consultando signos vitales.',
           });
-          if (analysis && fb?.status !== 204 && !Array.isArray(fb?.data)) throw new Error('Historial no verificable');
-          return Array.isArray(fb && fb.data) ? projectVitalForms(fb.data, analysis) : [];
+          if ((analysis || controls) && fb?.status !== 204 && !Array.isArray(fb?.data)) throw new Error('Historial no verificable');
+          return Array.isArray(fb && fb.data) ? projectVitalForms(fb.data, analysis, controls) : [];
         } catch (error) {
-          if (analysis) throw error;
+          if (analysis || controls) throw error;
           return [];
         }
       };
@@ -333,10 +382,11 @@
           timeoutMs, timeoutMessage: 'Tiempo de espera agotado consultando Ficha Médico.',
         });
         const older = WINDOWS[WINDOWS.indexOf(days) + 1] || null;
-        if (analysis) {
+        if (analysis || controls) {
           if (result.status !== 204 && !Array.isArray(result.data)) return { error:'Historial no verificable.' };
-          const history = projectVitals(result.data, true);
+          const history = projectVitals(result.data, analysis, controls);
           const rows = history.length ? history : await readLegacyVitalForms();
+          if (controls) return { ok:true, encId, days, older, controls:rows };
           return { ok:true, encId, days, rows, now:hospitalClock(Date.now()) };
         }
         if (result.status === 204) {
