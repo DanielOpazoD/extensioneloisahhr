@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.548
+
+- Un aviso de estructura desconocida se retira al cambiar de ficha o módulo. Se limita el historial en memoria y se cancela el aviso pendiente si vuelve a reconocerse la vista.
+
 ## 0.48.547
 
 - El Resumen reconoce su pestaña activa y la barra de secciones antes de aplicar estilos. Ignora las pestañas de diálogos que también se llaman Resumen.
