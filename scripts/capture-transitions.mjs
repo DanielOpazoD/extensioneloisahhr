@@ -112,9 +112,11 @@ async function presentAfterFrames(page) {
     for (let i = 0; i < 5; i++) {
       await new Promise(resolve => requestAnimationFrame(() => {
         if (i === 3) window.present();
-        const content = document.querySelector('main > :not(.MuiAppBar-root)');
+        const panels = [...document.querySelectorAll('main > :not(.MuiAppBar-root)')];
+        const visible = panels.some(el => el.getClientRects().length &&
+          getComputedStyle(el).visibility === 'visible' && Number(getComputedStyle(el).opacity) > 0);
         log.push({
-          visible:Number(getComputedStyle(content).opacity) > 0,
+          visible, clicks:window.fixtureClicks,
           ready:Boolean(document.querySelector('[data-hhr-plan="card"]')),
           tabs:Math.round(document.querySelector('main > .MuiAppBar-root').getBoundingClientRect().top),
         });
@@ -123,7 +125,7 @@ async function presentAfterFrames(page) {
     }
     return log;
   });
-  assert.ok(frames.every(frame => (!frame.visible || frame.ready) && frame.tabs === frames[0].tabs),
+  assert.ok(frames.every(frame => frame.clicks === 1 && (!frame.visible || frame.ready) && frame.tabs === frames[0].tabs),
     'El plan nativo no aparece entre dos pasadas y las pestañas no saltan (DEC-123) ' + JSON.stringify(frames));
   assert.ok(!frames[0].ready && frames.at(-1).ready, 'Se probaron ambos lados del cambio de vista');
 }
