@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.551
+
+- Se evita retirar y reponer las columnas del Resumen cuando Rayen reutiliza la estructura. Las notas, las solicitudes pendientes y la posición de lectura siguen aisladas por episodio.
+
 ## 0.48.550
 
 - Las tarjetas actualizan solo las marcas de disposición que cambian. Los signos y el contador de registros se invalidan al cambiar de episodio y se recalculan desde la vista actual.

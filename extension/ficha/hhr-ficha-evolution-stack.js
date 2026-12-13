@@ -220,11 +220,15 @@
       drawn = [];
     }
 
-    function clear() {
+    function resetEpisode(next) {
       detach();
-      layout.clear();
       request++;
-      episode = null; key = ''; notes = null;
+      stack.removeAttribute('data-hhr-evo-refreshing');
+      episode = next; key = ''; notes = null;
+    }
+    function clear() {
+      resetEpisode(null);
+      layout.clear();
     }
 
     async function read(encounter) {
@@ -248,7 +252,7 @@
     }
 
     function refresh(encounter) {
-      if (encounter !== episode) { clear(); episode = encounter; }
+      if (encounter !== episode) resetEpisode(encounter);
       const summary = encounter && desktop?.matches !== false && typeof readNotes === 'function' ? document.querySelector(select.evolutionCard) : null;
       const content = summary?.querySelector(':scope > .MuiCardContent-root');
       // Reserve the desktop columns before the history resolves, including when the native note stands alone.
