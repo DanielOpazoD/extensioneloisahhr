@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.558
+
+- Al salir de la página se cancelan esperas, observadores y fundidos pendientes. Al volver desde la caché de navegación se revisa la ruta actual.
+
 ## 0.48.557
 
 - Abrir un apartado interno llamado Resumen dentro de un diálogo ya no activa la espera de la ficha completa. La navegación interna conserva su clic nativo.

@@ -72,6 +72,22 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     document.documentElement.style.removeProperty('--hhr-loading-bar');
   });
 
+  it('cancela el guardado pendiente al salir y reconoce la ruta al restaurar', () => {
+    vi.useFakeTimers();
+    const root = document.documentElement;
+    root.dataset.hhrFichaTheme = 'compact';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes:{cached:()=> 'compact'} });
+    stage.afterWrite();
+    expect(root.hasAttribute('data-hhr-tab-pending')).toBe(true);
+    window.dispatchEvent(new Event('pagehide'));
+    vi.advanceTimersByTime(300);
+    expect(stage.isActive()).toBe(false);
+    expect(root.hasAttribute('data-hhr-tab-pending')).toBe(false);
+    setPath('/dashboard/reports');
+    window.dispatchEvent(Object.assign(new Event('pageshow'), {persisted:true}));
+    expect(root.dataset.hhrDashboardView).toBe('reports');
+  });
+
   it('presenta las rutas del menú antes de montar main y respeta el tema sin activar la ficha (DEC-078, DEC-117)', () => {
     const root = document.documentElement;
     setPath('/dashboard/reports/?tab=2');
