@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.543
+
+- Los observadores de la ficha liberan sus tareas pendientes por la misma vía. Al cambiar el día se omiten las suscripciones retiradas por otro módulo durante el aviso.
+
 ## 0.48.542
 
 - Al volver a una lista, corrige el desplazamiento si la barra superior llega tarde. La prueba exige que el foco y la fila completa permanezcan visibles durante tres fotogramas consecutivos. Ajusta el ancho de Centro HHR una vez por fotograma y restaura la medida previa si se interrumpe el arrastre. La prueba de impresión espera la carga del PDF antes de cerrar la vista previa.
