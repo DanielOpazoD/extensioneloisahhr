@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.534
+
+- Entrega primero los cambios pendientes a la vista que los recibió, incluso si Rayen vuelve a modificar el DOM antes de la siguiente microtarea. Evita aplicar un estado anterior después del nuevo.
+
 ## 0.48.533
 
 - Si falla una mejora del Resumen, intenta restaurar sus atributos nativos de inmediato y continúa con las demás. Los avisos de las pasadas y los observadores omiten el contenido de la excepción.

@@ -314,6 +314,15 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
       await flushMicrotasks();
       expect(old).toHaveBeenCalledOnce();
       expect(fresh).toHaveBeenCalledOnce();
+      fresh.mockClear();
+      const first = document.createElement('p');
+      const second = document.createElement('span');
+      document.body.append(first);
+      const unsubscribe = watch(() => {});
+      document.body.append(second);
+      await flushMicrotasks();
+      expect(fresh.mock.calls.flatMap(([records]) => records.map((r: MutationRecord) => r.addedNodes[0]))).toEqual([first, second]);
+      unsubscribe();
       close();
     }
   });

@@ -55,11 +55,27 @@
   };
 
   // Pending DOM changes belong to subscribers already present, never to a newly opened view.
+  const pending = new WeakMap();
+  const flush = (observer, dispatch) => {
+    const batches = pending.get(observer);
+    if (!batches) return;
+    pending.delete(observer);
+    for (const batch of batches) dispatch(batch.records, batch.recipients);
+  };
+  const observe = (subs, dispatch) => new MutationObserver((records, observer) => {
+    const recipients = [...subs];
+    // A queued native delivery may beat the microtask below. Always drain older changes first.
+    flush(observer, dispatch);
+    dispatch(records, recipients);
+  });
   const subscribe = (subs, sub, observer, dispatch) => {
     const records = observer?.takeRecords();
     if (records?.length) {
-      const recipients = [...subs];
-      queueMicrotask(() => dispatch(records, recipients));
+      if (!pending.has(observer)) {
+        pending.set(observer, []);
+        queueMicrotask(() => flush(observer, dispatch));
+      }
+      pending.get(observer).push({ records, recipients:[...subs] });
     }
     subs.add(sub);
   };
@@ -103,7 +119,7 @@
     const childList = !sorted.length || [...treeSubs].some(sub => sub.childList);
     const key = JSON.stringify([childList, sorted]);
     if (treeTarget === target && treeConfigKey === key) return;
-    treeObserver ||= new MutationObserver(records => dispatchTree(records));
+    treeObserver ||= observe(treeSubs, dispatchTree);
     if (treeTarget !== target) treeObserver.disconnect();
     const options = sorted.length
       ? { childList, subtree: true, attributes: true, attributeFilter: sorted }
@@ -149,7 +165,7 @@
       return;
     }
     if (bodyTarget === body) return;
-    bodyObserver ||= new MutationObserver(records => dispatchBody(records));
+    bodyObserver ||= observe(bodySubs, dispatchBody);
     bodyObserver.disconnect();
     bodyObserver.observe(body, { childList: true });
     bodyTarget = body;
@@ -192,7 +208,7 @@
     const target = document.documentElement;
     const key = JSON.stringify(names);
     if (attrTarget === target && attrConfigKey === key) return;
-    attrObserver ||= new MutationObserver(records => dispatchAttr(records));
+    attrObserver ||= observe(attrSubs, dispatchAttr);
     if (attrTarget !== target) attrObserver.disconnect();
     attrObserver.observe(target, { attributes: true, attributeFilter: names, attributeOldValue: true });
     attrTarget = target;
@@ -245,7 +261,7 @@
     let bucket = byConfig.get(key);
     if (!bucket) {
       const subs = new Set();
-      const observer = new MutationObserver(records => dispatchBody(records, [...subs]));
+      const observer = observe(subs, dispatchBody);
       const options = {
         ...(childList ? { childList: true } : {}),
         ...(subtree ? { subtree: true } : {}),
