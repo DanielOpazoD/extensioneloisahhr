@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.599
+
+- «Exámenes realizados» y los PDF pueden consultarse desde la ficha y el Centro HHR por el puente del Mac mini cuando falta acceso local a Syslab. Se usa la vinculación del profesional.
+- Cada apertura comprueba la conexión. Si cambia la red, se vuelve a buscar la misma orden por paciente, número, fecha y hora. La ficha conserva su visor e impresión en la misma pestaña.
+
 ## 0.48.598
 
 - Al sincronizar Laboratorio en el Resumen, la extensión comprueba la conexión local a Syslab. Si no hay una sesión local con red confirmada, consulta la cola del Mac mini a través del equipo vinculado a HHR.

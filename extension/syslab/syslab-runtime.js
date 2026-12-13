@@ -150,7 +150,25 @@
       if (expiredKeys.length) await chromeApi.storage.session.remove(expiredKeys);
     };
 
-    const search = async ({ rutBody: requestedRutBody, rutDisplay, sender }) => {
+    // Use the same tab binding and lifetime on either network. A remote list
+    // contains no PDF, credential or link and cannot be sent to the LAN reader.
+    const saveBatch = async (sender, data) => {
+      const batchId = crypto.randomUUID();
+      await sweepExpiredLabBatches();
+      await chromeApi.storage.session.set({
+        [LAB_BATCH_PREFIX + batchId]: { ...data, senderTabId: sender?.tab?.id, createdAt: Date.now() },
+      });
+      return batchId;
+    };
+    const remoteList = async ({ sender, scope, rutBody, exams }) => {
+      const rows = labViewer.sanitizeExamList(exams);
+      const batchId = await saveBatch(sender, {
+        scope, rutBody, remote: true, exams: rows.map(({ id, date, time }) => ({ id, date, time })),
+      });
+      return { ok: true, remote: true, batchId, exams: rows };
+    };
+
+    const search = async ({ rutBody: requestedRutBody, rutDisplay, sender }, scope) => {
       const rutBody = labViewer.normalizeRutBody(requestedRutBody);
       if (!/^\d{5,9}$/.test(rutBody) || rutBody !== String(requestedRutBody || '')) {
         return { error: 'HHR no informó un RUT válido, sin dígito verificador, para Syslab.' };
@@ -179,18 +197,7 @@
       if (exams.some(exam => !linksByExamId[exam.id])) {
         return { error: 'Syslab entregó uno o más informes sin una ruta interna válida.' };
       }
-      const batchId = crypto.randomUUID();
-      await sweepExpiredLabBatches();
-      await chromeApi.storage.session.set({
-        [LAB_BATCH_PREFIX + batchId]: {
-          senderTabId: sender && sender.tab && sender.tab.id,
-          rutBody,
-          rutDisplay: safeRutDisplay,
-          createdAt: Date.now(),
-          exams,
-          linksByExamId,
-        },
-      });
+      const batchId = await saveBatch(sender, { scope, rutBody, rutDisplay: safeRutDisplay, exams, linksByExamId });
       return {
         ok: true,
         batchId,
@@ -240,11 +247,24 @@
         : { error: 'La búsqueda de laboratorio no pertenece a esta pestaña HHR.' };
     };
 
+    const listedExam = async ({ sender, batchId, examId, scope, rutBody }) => {
+      const { batch, error } = await readLabBatch(batchId);
+      if (error) return { error };
+      const senderError = await validateLabBatchSender(batch, sender);
+      if (senderError) return senderError;
+      const rows = batch.exams.filter(row => row.id === examId);
+      if (!scope || batch.scope !== scope || batch.rutBody !== rutBody || rows.length !== 1) {
+        return { error: 'La selección ya no corresponde a esta ficha. Actualiza los exámenes.' };
+      }
+      return { exam: rows[0], remote: batch.remote === true };
+    };
+
     const details = async ({ batchId, examIds, sender }) => {
       const batchResult = await readLabBatch(batchId);
       if (batchResult.error) return batchResult;
       const senderError = await validateLabBatchSender(batchResult.batch, sender);
       if (senderError) return senderError;
+      if (batchResult.batch.remote) return { error: 'Para analizar los informes, actualiza la lista con acceso local a Syslab.' };
       const requestedIds = [...new Set((Array.isArray(examIds) ? examIds : []).map(String).filter(Boolean))];
       if (requestedIds.length > LAB_MAX_SELECTED_EXAMS) {
         return { error: 'Puedes analizar como máximo 24 informes por operación.' };
@@ -346,6 +366,9 @@
     const openPdf = async request => {
       const result = await readPdf(request);
       if (result.error) return result;
+      return showPdf(result);
+    };
+    const showPdf = async result => {
       const jobId = crypto.randomUUID();
       await chromeApi.storage.session.set({
         [`hhr-pdf-print-${jobId}`]: {
@@ -381,7 +404,7 @@
       }
     );
 
-    return Object.freeze({ currentSession, login, search, details, readPdf, openPdf, downloadPdfBundle });
+    return Object.freeze({ currentSession, login, search, remoteList, listedExam, details, readPdf, openPdf, showPdf, downloadPdfBundle });
   };
 
   root.HhrSyslabRuntime = Object.freeze({ create });

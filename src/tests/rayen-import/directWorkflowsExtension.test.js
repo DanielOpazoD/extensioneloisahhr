@@ -203,13 +203,13 @@ describe('Session-local request drafts', () => {
 
 describe('Reconnect and continue reads', () => {
   it('reloads results after login when a refresh superseded the failed PDF continuation', async () => {
-    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', EPISODE_LABS_REQUEST: 'search', LAB_PDF_OPEN_REQUEST: 'pdf' };
+    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', EPISODE_LABS_REQUEST: 'episode', LAB_PDF_OPEN_REQUEST: 'pdf' };
     let connected = true;
     const send = vi.fn(async message => {
-      if (message.type === 'status') return { connected };
-      if (message.type === 'search') return { batchId: 'batch-synthetic', patient: { name: 'Paciente sintético' },
+      if (message.action === 'center-search' && !connected) return { link:true };
+      if (message.action === 'center-search') return { batchId: 'batch-synthetic', patient: { name: 'Paciente sintético' },
         exams: [{ id: 'exam-1', date: '17-11-2026', exams: ['Hemograma'] }] };
-      if (message.type === 'pdf') { connected = false; return { error: 'La sesión de Syslab venció.' }; }
+      if (message.action === 'center-pdf') { connected = false; return { error: 'La sesión de Syslab venció.' }; }
       if (message.type === 'login') { connected = true; return { connected: true }; }
       throw new Error('Unexpected request');
     });
@@ -226,21 +226,21 @@ describe('Reconnect and continue reads', () => {
     await vi.waitFor(() => expect(root.querySelectorAll('.hhr-lab-exam-row')).toHaveLength(0));
     input(root, '[name="username"]', 'synthetic-user'); input(root, '[name="password"]', crypto.randomUUID());
     root.querySelector('.hhr-syslab-access-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(send.mock.calls.filter(([message]) => message.type === 'search')).toHaveLength(2));
+    await vi.waitFor(() => expect(send.mock.calls.filter(([message]) => message.action === 'center-search')).toHaveLength(3));
     expect(root.querySelectorAll('.hhr-lab-exam-row')).toHaveLength(1);
-    expect(send.mock.calls.filter(([message]) => message.type === 'pdf')).toHaveLength(1);
+    expect(send.mock.calls.filter(([message]) => message.action === 'center-pdf')).toHaveLength(1);
   });
   it.each([[false, false], [true, false], [false, true], [true, true]])('resumes the selected Syslab read only while its view remains current (leave=%s, pdf=%s)', async (leave, pdf) => {
-    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', EPISODE_LABS_REQUEST: 'search', LAB_DETAILS_REQUEST: 'details', LAB_PDF_OPEN_REQUEST: 'pdf' };
-    const readType = pdf ? 'pdf' : 'details';
+    const types = { SYSLAB_STATUS_REQUEST: 'status', SYSLAB_LOGIN_REQUEST: 'login', EPISODE_LABS_REQUEST: 'episode', LAB_DETAILS_REQUEST: 'details', LAB_PDF_OPEN_REQUEST: 'pdf' };
+    const isRead = message => pdf ? message.action === 'center-pdf' : message.type === 'details';
     let finishLogin;
     const login = new Promise(resolve => { finishLogin = resolve; });
     let detailCalls = 0;
     const send = vi.fn(async message => {
       if (message.type === 'status') return { connected: true };
-      if (message.type === 'search') return { batchId: 'batch-synthetic', patient: { name: 'Paciente sintético' },
+      if (message.action === 'center-search') return { batchId: 'batch-synthetic', patient: { name: 'Paciente sintético' },
         exams: [{ id: 'exam-1', date: '17-11-2026', exams: ['Hemograma'] }, { id: 'exam-2', date: '16-11-2026', exams: ['Creatinina'] }] };
-      if (message.type === readType) {
+      if (isRead(message)) {
         if (++detailCalls === 1) return { error: 'La sesión de Syslab venció. Inicia sesión desde la extensión.' };
         if (pdf) return { ok: true };
         return { analysis: { summary: { reportCount: 1, findingCount: 0, alertCount: 0 }, columns: [], comparison: [], trends: [], reports: [] } };
@@ -266,12 +266,12 @@ describe('Reconnect and continue reads', () => {
     if (leave) { root.dataset.activeModule = 'imaging'; root.querySelector('main').replaceChildren(); }
     finishLogin({ connected: true }); await login; await new Promise(resolve => setTimeout(resolve, 0));
     expect(passwordInput.value).toBe('');
-    const details = send.mock.calls.map(([message]) => message).filter(message => message.type === readType);
+    const details = send.mock.calls.map(([message]) => message).filter(isRead);
     expect(details).toHaveLength(leave ? 1 : 2);
     if (pdf) expect(details[0].examId).toBe('exam-2');
     else expect(details[0].examIds).toEqual(['exam-2']);
     if (!leave) expect(details[1]).toEqual(details[0]);
-    expect(send.mock.calls.filter(([message]) => message.type === 'search')).toHaveLength(1);
+    expect(send.mock.calls.filter(([message]) => message.action === 'center-search')).toHaveLength(1);
   });
   const mount = sendMessage => {
     const root = rootFor('1'), host = document.createElement('div'); root.querySelector('main').append(host);

@@ -420,6 +420,11 @@
       try { response = await send({ type: types?.EPISODE_LABS_REQUEST, action: 'search', encId: id }); }
       catch { response = null; }
       if (!current()) return;
+      if (response?.link) {
+        status.textContent = 'Vuelve a vincular tu cuenta para consultar los informes.';
+        d.append(button('Vincular HHR', () => { close(); void request('connect'); }));
+        return;
+      }
       const { exams, batchId, patient, error } = response || {};
       if (error || !Array.isArray(exams) || !batchId || !patient?.run) {
         status.textContent = error || 'No se pudieron verificar los informes del episodio.';
