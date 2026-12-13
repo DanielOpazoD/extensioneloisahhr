@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.590
+
+- Gestión de cuidados y Lista de trabajo médico comparten desde la carga la misma tipografía, peso, interlineado y espaciado de sus encabezados. Las etiquetas internas de Rayen mantienen el formato compacto al cambiar de pestaña.
+
 ## 0.48.589
 
 - En Gestión de cuidados y Lista de trabajo médico, la columna Aislado muestra un escudo ámbar con la cantidad a su lado. El detalle de Rayen conserva todos los tipos de aislamiento con letra compacta y ajuste de línea.
