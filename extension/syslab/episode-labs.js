@@ -49,6 +49,79 @@
     return rows;
   }
 
+  // Use the same fresh, patient-free probe as HHR's automatic transport. A tab
+  // displaying an old Syslab page is not proof of LAN access.
+  async function localReady(syslab) {
+    let timer;
+    try {
+      const status = await Promise.race([
+        syslab.currentSession({ verifyNetwork: true }),
+        new Promise(resolve => { timer = setTimeout(resolve, 4500); }),
+      ]);
+      return status?.connected === true && status.networkVerified === true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const noOrders = () => fail('Sin informes desde siete días antes del ingreso.');
+  const bridgeError = () => fail('No se pudo completar la consulta por el puente de HHR. Vuelve a sincronizar.');
+  const needsLink = response => ['UNAUTHENTICATED', 'PERMISSION_DENIED'].includes(response?.code);
+
+  // A completed Mac mini job returns indices into its original, ordered selection.
+  // Pending orders are explicit omissions. Never import a missing or repeated index.
+  function readPage(page, exams, offset, details) {
+    const { rows, omittedIndices, nextOffset } = page;
+    const end = nextOffset === null ? exams.length : nextOffset;
+    if (!Number.isInteger(end) || end <= offset || end > exams.length ||
+        (nextOffset !== null && end === exams.length) ||
+        !Array.isArray(rows) || !Array.isArray(omittedIndices) || rows.length + omittedIndices.length !== end - offset) return false;
+    const indices = new Set([...rows.map(row => row?.index), ...omittedIndices]);
+    if (indices.size !== end - offset) return false;
+    for (let i = offset; i < end; i++) if (!indices.has(i)) return false;
+    for (const row of rows) {
+      if (!Array.isArray(row.findings) || row.findings.length > 500 || row.findings.some(f =>
+        typeof f?.analysis !== 'string' || typeof f.result !== 'string' || !f.analysis.trim() || !f.result.trim())) return false;
+      details.push({ examId: exams[row.index].id, findings: row.findings });
+    }
+    return true;
+  }
+
+  async function remoteReports({ episode, run, admission, since, sameUser, gateway, access }) {
+    const request = async fields => {
+      if (!await sameUser()) return unverified();
+      const result = await gateway.send({ ...access, episode, ...fields });
+      if (needsLink(result)) return { link: true };
+      return !result || result.error ? bridgeError() : result;
+    };
+    const batch = await request({ action: 'labs-remote-start', patientRun: run, admission });
+    if (batch.link || batch.error) return batch;
+    const { exams, jobId } = batch;
+    if (!Array.isArray(exams) || exams.length > 100) return bridgeError();
+    if (!exams.length) return noOrders();
+    if (!jobId || exams.some(exam => !/^\d+$/.test(exam?.id) || !(reportDay(exam.date) >= since)) ||
+        new Set(exams.map(exam => exam.id)).size !== exams.length) return bridgeError();
+    const deadline = Date.now() + 180_000;
+    const details = [];
+    let offset = 0;
+    do {
+      if (Date.now() > deadline) return fail('El puente sigue ocupado. Vuelve a sincronizar en unos minutos.');
+      const page = await request({ action: 'labs-remote-poll', jobId, offset });
+      if (page.link || page.error) return page;
+      if (page.pending === true) {
+        await new Promise(resolve => setTimeout(resolve, 4000));
+        continue;
+      }
+      if (page.jobId !== jobId || page.total !== exams.length || !readPage(page, exams, offset, details)) return bridgeError();
+      offset = page.nextOffset;
+    } while (offset !== null);
+    if (!await sameUser()) return unverified();
+    const analysis = root.HhrLabViewer.buildAnalysis(details, exams);
+    return { reports: await compact(analysis.reports) };
+  }
+
   function create({ chrome, authorize, encounterOf, resolveSession, getContext, syslab, gateway }) {
     return async (message, sender) => {
       const encId = String(message.encId || '');
@@ -74,7 +147,8 @@
         return unverified();
       }
       const rutBody = root.HhrLabViewer.normalizePatientRutBody(run);
-      const since = admissionDay(context.admissionDatetime) - 7;
+      const admitted = admissionDay(context.admissionDatetime);
+      const since = admitted - 7;
       if (!Number.isFinite(since)) return fail('No se pudo verificar la fecha de ingreso en Eloísa.');
       const inWindow = report => reportDay(report.label) >= since;
       const search = async () => {
@@ -109,16 +183,28 @@
       const batchSize = 24, capacity = 48;
       let reports = [];
       if (action === 'sync') {
-        const batch = await search();
-        if (batch.error) return fail('Verifica tu conexión a Syslab en el Centro HHR.');
-        if (!batch.exams.length) return fail('Sin informes desde siete días antes del ingreso.');
-        for (let i = 0; i < batch.exams.length && reports.length < capacity; i += batchSize) {
+        // Pin the transport before the search. An empty local search, an identity
+        // mismatch or a failed PDF must never trigger a second source.
+        if (await localReady(syslab)) {
           if (!await sameUser()) return unverified();
-          const examIds = batch.exams.slice(i, i + batchSize).map(exam => exam.id);
-          const response = await syslab.details({ batchId: batch.batchId, examIds, sender });
-          if (response.error) return fail('No se pudieron validar los informes en Syslab.');
-          const rows = await compact(response.analysis?.reports);
-          reports.push(...rows.filter(inWindow).sort((a, b) => b.at - a.at));
+          const batch = await search();
+          if (batch.error) return fail('Verifica tu conexión a Syslab en el Centro HHR.');
+          if (!batch.exams.length) return noOrders();
+          for (let i = 0; i < batch.exams.length && reports.length < capacity; i += batchSize) {
+            if (!await sameUser()) return unverified();
+            const examIds = batch.exams.slice(i, i + batchSize).map(exam => exam.id);
+            const response = await syslab.details({ batchId: batch.batchId, examIds, sender });
+            if (response.error) return fail('No se pudieron validar los informes en Syslab.');
+            const rows = await compact(response.analysis?.reports);
+            reports.push(...rows.filter(inWindow).sort((a, b) => b.at - a.at));
+          }
+        } else {
+          const batch = await remoteReports({
+            episode, run, admission: new Date(admitted * 86400000).toISOString().split('T')[0],
+            since, sameUser, gateway, access,
+          });
+          if (batch.link || batch.error) return batch;
+          reports = batch.reports.sort((a, b) => b.at - a.at);
         }
         if (!reports.length) return fail('Sin resultados validados para este resumen.');
         reports = reports.slice(0, capacity);
@@ -129,7 +215,7 @@
         if (action === 'sync') data.reports = reports.splice(0, batchSize);
         result = await gateway.send({ ...data, ...access });
         if (!await sameUser()) return unverified();
-        if (['UNAUTHENTICATED', 'PERMISSION_DENIED'].includes(result.code)) return { link: true };
+        if (needsLink(result)) return { link: true };
         if (!Array.isArray(result.reports)) return fail('Sin conexión con HHR. Intenta de nuevo.');
       } while (reports.length);
       return { ...result, reports: result.reports.filter(inWindow) };

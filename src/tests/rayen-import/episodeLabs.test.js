@@ -17,6 +17,7 @@ function fixture() {
     getContext: vi.fn(async () => ({ patientId: '3', patient: { run }, admissionDatetime: '2026-01-08T01:30:00Z' })),
     gateway: { access: vi.fn(async () => ({ deviceId: 'linked' })), send: vi.fn(async data => ({ reports: data.reports || [] })) },
     syslab: {
+      currentSession: vi.fn(async () => ({ connected: true, networkVerified: true })),
       search: vi.fn(async () => ({ rutBody: '22222222', batchId: 'demo', exams: [{ id: 'example', date: '01/01/2026' }] })),
       details: vi.fn(async () => ({ analysis: { reports: [{
         examId: 'example', label: '01/01/2026', timestamp: 1767225600000,
@@ -140,4 +141,123 @@ it('checks the saved Syslab batch and the actual PDF before returning bytes with
   expect(await handle(request, sender)).toEqual({ pdfBase64:'demo' });
   expect(tabs.create).not.toHaveBeenCalled();
   expect(session.set).not.toHaveBeenCalled();
+});
+
+const remoteBatch = {
+  jobId:'job-1',
+  exams:[
+    { id:'71', date:'02/01/2026', time:'10:30:00' },
+    { id:'70', date:'01/01/2026', time:'08:30:00' },
+    { id:'69', date:'31/12/2025', time:'00:00:00' },
+  ],
+};
+const finding = { section:'Sangre', analysis:'Sodio', unit:'mmol/L', result:'138' };
+const page = {
+  jobId:remoteBatch.jobId, total:3, nextOffset:null, omittedIndices:[1],
+  rows:[{ index:2, findings:[finding] }, { index:0, findings:[{ ...finding, result:'< 135' }] }],
+};
+function remoteFixture() {
+  const deps = fixture();
+  deps.syslab.currentSession.mockResolvedValue({ connected:true, networkVerified:false });
+  deps.gateway.send.mockResolvedValueOnce(remoteBatch);
+  return deps;
+}
+
+it('requires a fresh local probe and never repeats a negative or unsafe local result remotely', async () => {
+  for (const batch of [{ rutBody:'22222222', exams:[] }, { rutBody:'99999999' }, { error:'No verification' }]) {
+    const { syslab, handle, gateway } = fixture();
+    syslab.search.mockResolvedValueOnce(batch);
+    expect((await handle(sync,sender)).error).toBeTruthy();
+    expect(syslab.currentSession).toHaveBeenCalledWith({ verifyNetwork:true });
+    expect(gateway.send).not.toHaveBeenCalled();
+  }
+});
+
+it('uses the HHR queue on an unverified LAN and sends only verified report text back to the episode', async () => {
+  const { handle, gateway, syslab } = remoteFixture();
+  gateway.send.mockResolvedValueOnce({ ...page, rows:page.rows.slice(1), nextOffset:2 })
+    .mockResolvedValueOnce({ ...page, rows:page.rows.slice(0,1), omittedIndices:[] });
+  const response = await handle({ ...sync, patientRun:'33333333-3', admission:'1999-01-01', jobId:'fake' }, sender);
+  expect(syslab.search).not.toHaveBeenCalled();
+  expect(syslab.details).not.toHaveBeenCalled();
+  const calls = gateway.send.mock.calls.map(([d]) => d);
+  const { episode } = calls[0];
+  expect(episode).toMatch(/^[a-f0-9]{64}$/);
+  expect(calls).toEqual([
+    { deviceId:'linked', episode, action:'labs-remote-start', patientRun:run, admission:'2026-01-07' },
+    { deviceId:'linked', episode, action:'labs-remote-poll', jobId:'job-1', offset:0 },
+    { deviceId:'linked', episode, action:'labs-remote-poll', jobId:'job-1', offset:2 },
+    { deviceId:'linked', episode, action:'labs-sync', reports:response.reports },
+  ]);
+  expect(response.reports.map(r => [r.label,r.values[0][3]])).toEqual([['02/01/2026 10:30:00','< 135'],['31/12/2025 00:00:00','138']]);
+  expect(JSON.stringify(response)).not.toMatch(/job-1|linked|22222222|fake/);
+  syslab.currentSession.mockResolvedValueOnce({ connected:true, networkVerified:true });
+  await handle(sync,sender);
+  expect(syslab.search).toHaveBeenCalledTimes(1);
+  expect(gateway.send.mock.calls.at(-1)[0].action).toBe('labs-sync');
+});
+
+it('accepts only a complete job, explicitly accounting for unvalidated orders', async () => {
+  for (const invalid of [
+    { ...page, jobId:'other' }, { ...page, total:2 }, { ...page, omittedIndices:[] },
+    { ...page, omittedIndices:[0] }, { ...page, nextOffset:0 }, { ...page, nextOffset:3 },
+    { ...page, rows:[page.rows[0],page.rows[0]] }, { ...page, rows:[page.rows[0],{index:0, findings:null}] },
+    { error:'private',code:'UNAVAILABLE' },
+  ]) {
+    const { handle, gateway } = remoteFixture();
+    gateway.send.mockResolvedValueOnce(invalid);
+    expect((await handle(sync,sender)).error).toMatch(/puente/);
+    expect(gateway.send).toHaveBeenCalledTimes(2);
+  }
+});
+
+it('stops a queued lookup on account revocation, out-of-window orders or an Eloísa session change', async () => {
+  const a = remoteFixture();
+  a.gateway.send.mockResolvedValueOnce({code:'UNAUTHENTICATED'});
+  expect(await a.handle(sync,sender)).toEqual({link:true});
+  const b = fixture();
+  b.syslab.currentSession.mockRejectedValueOnce(new Error('offline'));
+  b.gateway.send.mockResolvedValueOnce({ ...remoteBatch, exams:[{id:'70',date:'30/12/2025'}] });
+  expect((await b.handle(sync,sender)).error).toMatch(/puente/);
+  expect(b.gateway.send).toHaveBeenCalledTimes(1);
+  const c = remoteFixture();
+  c.gateway.send.mockImplementationOnce(async () => {
+    c.resolveSession.mockResolvedValue({info:{...info,practitionerId:'9'}});
+    return page;
+  });
+  expect((await c.handle(sync,sender)).error).toMatch(/episodio/);
+  expect(c.gateway.send).toHaveBeenCalledTimes(2);
+});
+
+it('bounds the local probe and wait for the remote queue without publishing a timeout', async () => {
+  vi.useFakeTimers();
+  try {
+    const { syslab, handle, gateway } = remoteFixture();
+    syslab.currentSession.mockImplementationOnce(() => new Promise(() => {}));
+    gateway.send.mockResolvedValue({pending:true});
+    const response = handle(sync,sender);
+    await vi.waitFor(() => expect(syslab.currentSession).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(190000);
+    expect((await response).error).toMatch(/ocupado/);
+    expect(gateway.send.mock.calls.length).toBeLessThan(50);
+    expect(gateway.send.mock.calls.every(([d]) => d.action.startsWith('labs-remote-'))).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
+
+it('uses the bridge without a local login and stops polling when the open episode changes', async () => {
+  vi.useFakeTimers();
+  try {
+    const { handle, gateway, chrome, syslab } = remoteFixture();
+    syslab.currentSession.mockResolvedValueOnce({ connected:false, networkVerified:true, loginRequired:true });
+    gateway.send.mockImplementationOnce(async () => {
+      chrome.tabs.get = async () => ({ ...tab, url:tab.url.replace('/42','/43') });
+      return {pending:true};
+    });
+    const result = handle(sync,sender);
+    await vi.waitFor(() => expect(gateway.send).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(4100);
+    expect((await result).error).toMatch(/episodio/);
+    expect(gateway.send).toHaveBeenCalledTimes(2);
+    expect(syslab.search).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
 });
