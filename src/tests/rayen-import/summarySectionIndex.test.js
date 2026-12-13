@@ -26,7 +26,9 @@ it('navigates only current, visible sections and rechecks the first unread row',
     slash();
     expect(panel().textContent).toContain('Fármacos · Novedades (2)');
     expect(panel().textContent).not.toMatch(/demo|Diagnóstico/);
-    panel().querySelector('[aria-pressed=false]').click();
+    panel().querySelector('.hhr-index-pin').click();
+    expect(panel().querySelector('.hhr-index-pin').getAttribute('aria-pressed')).toBe('true');
+    panel().querySelector('.hhr-index-reading').click();
     expect(page.hasAttribute('data-hhr-round-reading')).toBe(true);
     const field = panel().querySelector('input');
     field.value = 'farmacos';
@@ -36,6 +38,7 @@ it('navigates only current, visible sections and rechecks the first unread row',
     expect(b.scrollIntoView).toHaveBeenCalledOnce();
     expect(panel()).toBeNull();
     slash();
+    expect(panel().querySelector('.hhr-index-pin').getAttribute('aria-pressed')).toBe('true');
     setIndex(page, '13');
     expect(panel()).toBeNull();
     slash();

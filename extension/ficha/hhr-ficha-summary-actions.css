@@ -130,7 +130,17 @@
       &[aria-pressed=true]::after { content:"Desactivar"; }
     }
     button.hhr-index-news { font-weight:var(--hhr-ficha-weight-strong); border-inline-start:3px solid var(--hhr-ficha-accent); }
-    div button { display:block; inline-size:100%; }
+    > div > div { display:flex; align-items:center; }
+    div button:first-child { flex:1; }
+    button.hhr-index-pin {
+      color:var(--hhr-ficha-muted);
+      &::before {
+        content:""; display:block; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+        mask:var(--hhr-icon-star) center/contain no-repeat; background:currentColor;
+      }
+      &[aria-pressed=true] { color:var(--hhr-ficha-action); }
+      &[aria-pressed=true]::before { mask-image:var(--hhr-icon-star-filled); }
+    }
     button:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover); }
     :focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
   }

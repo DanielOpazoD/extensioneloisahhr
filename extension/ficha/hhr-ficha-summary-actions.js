@@ -6,6 +6,7 @@
   // Resolve the catalogue only on demand. Never index free text or keep results between charts.
   function sectionIndex() {
     let page, episode, dialog, reading = false;
+    const pins = new Set();
     const close = () => {
       dialog?.close();
       dialog?.remove();
@@ -34,7 +35,7 @@
         if (!rows.length) continue;
         news.push({node, name:name + ' · Novedades (' + rows.length + ')', links:['nuevas'], changed:true});
       }
-      sections.unshift(...news);
+
       event.preventDefault();
       dialog = document.createElement('dialog');
       const box = dialog;
@@ -69,7 +70,8 @@
       function filter() {
         const query = plain(input.value);
         list.replaceChildren();
-        for (const {node,name,links,changed} of sections) {
+        const sorted = [...sections].sort((a,b) => Number(pins.has(b.name)) - Number(pins.has(a.name)));
+        for (const {node,name,links,changed} of [...news,...sorted]) {
           if (!plain([name,...links].join(' ')).includes(query)) continue;
           const button = document.createElement('button');
           button.type = 'button';
@@ -87,7 +89,24 @@
             const heading = !changed && node.querySelector(select.cardTitle);
             (heading && visible(heading) ? heading : target).scrollIntoView({block:'center', behavior:'instant'});
           };
-          list.append(button);
+          const row = document.createElement('div');
+          row.append(button);
+          if (!changed) {
+            const pin = document.createElement('button');
+            pin.type = 'button';
+            pin.className = 'hhr-index-pin';
+            pin.title = 'Fijar ' + name + ' en esta pestaña';
+            pin.setAttribute('aria-label', pin.title);
+            pin.setAttribute('aria-pressed', String(pins.has(name)));
+            pin.onclick = () => {
+              if (pins.has(name)) pins.delete(name);
+              else pins.add(name);
+              filter();
+              [...list.querySelectorAll('.hhr-index-pin')].find(el => el.title === pin.title)?.focus();
+            };
+            row.append(pin);
+          }
+          list.append(row);
         }
         if (!list.childElementCount) list.textContent = 'Sin coincidencias';
       }
@@ -96,10 +115,10 @@
         if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
         if (e.key === 'Enter' && e.target === input) {
           e.preventDefault();
-          list.firstElementChild?.click();
+          list.querySelector('button')?.click();
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
-          const items = [input, ...list.children];
+          const items = [input, ...list.querySelectorAll('button:first-child')];
           items[(items.indexOf(e.target) + items.length + (e.key === 'ArrowDown' ? 1 : -1)) % items.length].focus();
         }
       };
