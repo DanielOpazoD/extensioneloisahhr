@@ -1,0 +1,136 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/ficha/hhr-ficha-labs-copy.js';
+import '../../../extension/ficha/hhr-ficha-labs.js';
+
+const { create, seriesOf } = globalThis.HhrFichaLabs;
+const chemistry = (name, result, unit = 'mg/dL') => ['Bioquímica', name, unit, result];
+const sodium = value => chemistry('Sodio (Na)', value, 'mmol/L');
+const reports = [
+  { at: 3, label: '12/12/2026 18:40:50', values: [sodium('150'), chemistry('Creatinina', '2.6'), chemistry('BUN', '31')] },
+  { at: 4, label: '13/12/2026 07:15:30', values: [sodium('160'), chemistry('Creatinina', '1'), chemistry('BUN', '21')] },
+  { at: 1, label: '11/12/2026', values: [sodium('130'), chemistry('Creatinina', '4')] },
+  { at: 2, label: '12/12/2026 9:05:33', values: [sodium('140'), chemistry('Creatinina', '3'), chemistry('BUN', '40')] },
+];
+function prepare(rows) {
+  const { all } = seriesOf({ reports: rows });
+  return globalThis.HhrFichaLabCopy.prepare(all, rows);
+}
+
+it('orders and abbreviates the paragraph, preserving results and only reported PCR and troponin units', () => {
+  const blood = name => ['Hemograma', name, 'g/dl', '12,0'];
+  const values = [
+    chemistry('Troponina I', '< 5', 'ng/L'), chemistry('Troponina T', '0.02', 'ng/mL'), chemistry('Potasio', '3,90', 'mmol/L'),
+    chemistry('VHS', '15', 'mm/h'), chemistry('Creatinina', '1,04'), chemistry('ASAT/GOT', '31', 'U/L'), sodium('141'),
+    chemistry('Proteína C reactiva', '0,40', 'mg/L'), chemistry('Nitrógeno Ureico', '19'), chemistry('ALAT/GPT', '25', 'U/L'),
+    chemistry('Cloro (Cl)', '101', 'mmol/L'), chemistry('Uremia', '42'), blood('Hemoglobina'),
+    ['Hemograma','Recuento Leucocitos','10^3/uL','8,2'], ['Hemograma','Hematocrito','%','37'],
+    ['Hemograma','Recuento de Plaquetas','10^3/uL','220'], ['Hemograma','RDW','%','14'],
+  ];
+  const { days } = prepare([{ at:1, label:'2/1/2026 7:20:55', values }]);
+  expect(days[0].text).toEqual('Lab HHR (02-01-2026, 07:20): Hg 12,0 HTO 37 Plaq 220 RGB 8,2 PCR 0,40 mg/L VHS 15 ' +
+    'Creat 1,04 BUN 19 Na 141 K 3,90 Cl 101 GOT 31 GPT 25 Trop I < 5 ng/L Trop T 0.02 ng/mL');
+});
+
+it('preserves distinct series, repeated reports, date-only labels, qualitative results and limits', () => {
+  const label = '1/2/2026';
+  const { variables, days } = prepare([
+    { at:1, label, values:[sodium('> 141'), chemistry('PCR','Negativo',''), ['Gases venosos','pH','','7,32']] },
+    { at:1, label, values:[chemistry('Sodio (Na)','131','mEq/L'), ['Gases arteriales','pH','','7,40']] },
+  ]);
+  expect(variables.map(v => v.text)).toEqual(expect.arrayContaining([
+    'Na [mmol/L] > 141', 'Na [mEq/L] 131', 'pH (Gases venosos) 7,32', 'pH (Gases arteriales) 7,40', 'PCR Negativo',
+  ]));
+  expect(days[0].text).toBe('Lab HHR (01-02-2026): PCR Negativo Na > 141 pH (Gases venosos) 7,32\n' +
+    'Lab HHR (01-02-2026): Na 131 pH (Gases arteriales) 7,40');
+});
+
+const find = selector => document.querySelector(selector);
+const preview = () => find('dialog textarea');
+const copy = () => find('.hhr-labs-foot button');
+const click = text => [...document.querySelectorAll('dialog button,dialog label span')].find(n => n.textContent === text).click();
+let view;
+async function mount(writeText) {
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  if (!HTMLDialogElement.prototype.showModal) HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  if (!HTMLDialogElement.prototype.close) HTMLDialogElement.prototype.close = function () { this.open = false; };
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const send = vi.fn().mockResolvedValue({ reports, selected:[sodium('130').slice(0,3)] });
+  view = create(send);
+  history.replaceState(null, '', '/dashboard/encounter-list/44');
+  view.refresh('44', document);
+  await vi.waitFor(() => expect(find('.hhr-labs-copy:enabled')).toBeTruthy());
+  find('.hhr-labs-copy').click();
+  return send;
+}
+afterEach(() => {
+  view?.clear();
+  vi.unstubAllGlobals();
+  delete document.execCommand;
+  document.body.replaceChildren();
+});
+
+it('copies in selection order, keeps all values chronological and isolates copy selection from episode preferences', async () => {
+  const write = vi.fn().mockResolvedValue(undefined);
+  const send = await mount(write);
+  expect(copy().disabled).toBe(true);
+  click('Na');
+  const filter = find('.hhr-labs-search');
+  filter.value = 'creatinina';
+  filter.dispatchEvent(new Event('input'));
+  expect(document.querySelectorAll('dialog label')).toHaveLength(1);
+  click('Creat');
+  filter.value = '';
+  filter.dispatchEvent(new Event('input'));
+  click('BUN');
+  const expected = 'Na 130 > 140 > 150 > 160\nCreat 4 > 3 > 2.6 > 1\nBUN 40 > 31 > 21';
+  expect(preview().value).toBe(expected);
+  expect(write).not.toHaveBeenCalled();
+  copy().click();
+  await vi.waitFor(() => expect(find('[role=status]').textContent).toContain('Copiado'));
+  expect(write).toHaveBeenCalledWith(expected);
+  click('Por día');
+  expect(preview().value).toBe('Lab HHR (13-12-2026, 07:15): Creat 1 BUN 21 Na 160');
+  click('12-12-2026');
+  copy().click();
+  expect(write).toHaveBeenLastCalledWith([
+    'Lab HHR (12-12-2026, 09:05): Creat 3 BUN 40 Na 140',
+    'Lab HHR (12-12-2026, 18:40): Creat 2.6 BUN 31 Na 150',
+    'Lab HHR (13-12-2026, 07:15): Creat 1 BUN 21 Na 160',
+  ].join('\n'));
+  click('Limpiar');
+  expect(copy().disabled).toBe(true);
+  click('Por variable');
+  expect(preview().value).toBe(expected);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(document.querySelectorAll('.hhr-labs-grid button')).toHaveLength(1);
+});
+
+it('selects the preview for manual copy on denial without claiming success (DEC-113)', async () => {
+  await mount(vi.fn().mockRejectedValue(new Error('denied')));
+  document.execCommand = vi.fn(() => false);
+  click('Na');
+  copy().click();
+  await vi.waitFor(() => expect(find('[role=status]').textContent).toContain('Ctrl+C'));
+  expect(document.execCommand).toHaveBeenCalledWith('copy');
+  expect(preview().selectionEnd).toBe(preview().value.length);
+  expect(preview().selectionStart).toBe(0);
+  expect(copy().disabled).toBe(false);
+});
+
+it('disposes of the selection and does not retry an old copy after changing episode', async () => {
+  let reject;
+  await mount(() => new Promise((_, fail) => { reject = fail; }));
+  document.execCommand = vi.fn(() => true);
+  click('Creat');
+  copy().click();
+  history.replaceState(null, '', '/dashboard/encounter-list/45');
+  view.refresh('45', document);
+  expect(preview()).toBeNull();
+  reject(new Error('denied'));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(document.execCommand).not.toHaveBeenCalled();
+  find('.hhr-labs-copy').click();
+  expect(preview().value).toBe('');
+});

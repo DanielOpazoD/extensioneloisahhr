@@ -50,7 +50,7 @@ export interface HhrSharedUtilsApi {
   el(tag: string, attributes?: Record<string, unknown>, text?: string): HTMLElement;
   copyText(
     text: unknown,
-    options?: { documentRef?: Document | null; windowRef?: Window | typeof globalThis | null }
+    options?: { documentRef?: Document | null; windowRef?: Window | typeof globalThis | null; fallbackArea?: HTMLTextAreaElement }
   ): Promise<boolean>;
   materialIconKind(svg: Element | null | undefined): string;
 }

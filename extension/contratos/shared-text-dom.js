@@ -33,7 +33,7 @@
   /** Copy text to clipboard via Clipboard API with offscreen textarea fallback (DEC-113). */
   const copyText = async (
     text,
-    { documentRef = typeof document !== 'undefined' ? document : null, windowRef = root } = {}
+    { documentRef = typeof document !== 'undefined' ? document : null, windowRef = root, fallbackArea } = {}
   ) => {
     const value = String(text ?? '');
     const clip = windowRef?.navigator?.clipboard;
@@ -48,6 +48,14 @@
     if (!documentRef?.body || typeof documentRef.createElement !== 'function' ||
         typeof documentRef.execCommand !== 'function') {
       throw new Error('Portapapeles no disponible.');
+    }
+    // A modal makes a textarea appended to body inert. Reuse its preview only while still current.
+    if (fallbackArea) {
+      if (!fallbackArea.isConnected || fallbackArea.value !== value) throw new Error('La vista previa cambió.');
+      fallbackArea.focus();
+      fallbackArea.select();
+      if (documentRef.execCommand('copy') !== true) throw new Error('No se pudo copiar.');
+      return true;
     }
     const area = documentRef.createElement('textarea');
     area.value = value;
