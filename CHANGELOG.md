@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.529
+
+- Reajusta la ventana al llegar el detalle de la novedad y permite recorrer textos largos sin arrastrar la tabla. Cierra el detalle anterior si se reutiliza la fila para otra publicación.
+
 ## 0.48.528
 
 - Comparte solo las consultas de novedad en curso. Libera el texto y la referencia a la fila al terminar, permite recuperarse de un fallo al volver a la lista y mantiene el máximo de dos consultas simultáneas.

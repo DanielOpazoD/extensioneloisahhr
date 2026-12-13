@@ -172,6 +172,7 @@
       const [expanded, setExpanded] = React.useState(false);
       const [resolved, setResolved] = React.useState();
       React.useEffect(() => {
+        setExpanded(false);
         const link = linkRef.current;
         if (!read || !link || typeof IntersectionObserver !== 'function') return;
         let active = true;
@@ -190,6 +191,14 @@
       const ready = resolved?.episode === episode && resolved.publication === publication && resolved.publisher === publisher;
       const detail = ready ? resolved.detail : undefined;
       const pending = !ready && read && typeof IntersectionObserver === 'function';
+      const align = preview => {
+        if (!linkRef.current?.isConnected || !preview.matches(':popover-open')) return;
+        const anchor = linkRef.current.getBoundingClientRect();
+        const { width, height } = preview.getBoundingClientRect();
+        const above = anchor.top - height - 8;
+        preview.style.left = Math.max(8, Math.min(innerWidth - width - 8, anchor.left)) + 'px';
+        preview.style.top = Math.max(8, Math.min(innerHeight - height - 8, above >= 8 ? above : anchor.bottom + 8)) + 'px';
+      };
       const open = event => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
         const preview = previewRef.current;
@@ -197,22 +206,21 @@
         event.preventDefault();
         if (preview.matches(':popover-open')) { preview.hidePopover(); return; }
         preview.showPopover();
-        const anchor = linkRef.current.getBoundingClientRect();
-        const { width, height } = preview.getBoundingClientRect();
-        const above = anchor.top - height - 8;
-        preview.style.left = Math.max(8, Math.min(innerWidth - width - 8, anchor.left)) + 'px';
-        preview.style.top = Math.max(8, Math.min(innerHeight - height - 8, above >= 8 ? above : anchor.bottom + 8)) + 'px';
+        align(preview);
         preview.querySelector('a').focus({ preventScroll: true });
       };
       React.useEffect(() => {
         if (!expanded) return;
         const preview = previewRef.current;
+        const size = new ResizeObserver(() => align(preview));
+        size.observe(preview);
         const close = event => {
           if (!(event.target instanceof Node) || !preview.contains(event.target)) preview.hidePopover();
         };
         window.addEventListener('scroll', close, true);
         window.addEventListener('resize', close);
         return () => {
+          size.disconnect();
           window.removeEventListener('scroll', close, true);
           window.removeEventListener('resize', close);
         };
@@ -236,7 +244,7 @@
             jsx('p', { children: detail?.excerpt || 'Abre el Historial para leer la publicación.' }, 'excerpt'),
             jsx('a', { href: detail ? marker.href + '=' + detail.minute : marker.href, children: 'Abrir en Historial ↗' }, 'history'),
           ],
-        }, publication),
+        }, JSON.stringify([episode, publication, publisher])),
       ] });
     }
     function Capture(props) {
