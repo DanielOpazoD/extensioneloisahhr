@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.563
+
+- Las opciones del menú diario se adaptan al zoom y a textos largos. Se mantienen áreas amplias en pantallas táctiles y el desplazamiento queda dentro del menú.
+
 ## 0.48.562
 
 - El índice respeta el alto disponible y deja espacio al filtro y al cierre. Los títulos largos pasan a otra línea sin empujar la estrella fuera del panel.
