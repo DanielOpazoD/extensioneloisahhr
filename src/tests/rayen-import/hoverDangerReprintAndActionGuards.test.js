@@ -277,12 +277,12 @@ describe('contraste en hover/peligro, reimpresión de indicaciones y guardas de 
     expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
 
-    // Si falla leer el censo al usar ‹/›, muestra el popover con aviso y Reintentar.
+    // Si falla leer el censo al usar el atajo, muestra el popover con aviso y Reintentar.
     switcher.clear();
     shouldFail = true;
     const switcher2 = globalThis.HhrFichaPatientSwitcher.create({ readRoster, navigate });
     switcher2.refresh('101', true);
-    document.querySelector('[data-hhr-round-step="next"]').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true, altKey:true, bubbles:true }));
     await vi.waitFor(() => expect(document.querySelector('[data-hhr-switch-retry]')).not.toBeNull());
     expect(document.querySelector('.hhr-switch-status').textContent).toContain('Error temporal del censo.');
     switcher2.clear();

@@ -88,7 +88,7 @@ it('dice cuando la lista no está disponible y no toma el nombre fuera de una fi
   expect(document.querySelector('[data-hhr-patient-switch]')).toBeNull();
 });
 
-it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar y deshabilita los extremos', async () => {
+it('solo muestra el selector por nombre y precalienta el destino al apuntar', async () => {
   const three = [
     { encounterId: '101', name: 'Primero', room: 'H1', bed: 'H1C1' },
     { encounterId: '102', name: 'Segundo', room: 'H1', bed: 'H1C2' },
@@ -102,38 +102,10 @@ it('ofrece navegación cama por cama (‹ / ›), precalienta vecinos al apuntar
   const switcher = globalThis.HhrFichaPatientSwitcher.create({ readRoster, postWarmup, navigate });
   switcher.refresh('102', true);
 
-  const prev = document.querySelector('[data-hhr-round-step="prev"]');
-  const next = document.querySelector('[data-hhr-round-step="next"]');
-  const position = document.querySelector('.hhr-round-position');
-  expect(position.textContent).toBe('');
-  expect(prev).not.toBeNull();
-  expect(next).not.toBeNull();
-
-  // Al apuntar a › carga el censo una vez, rellena enlaces y precalienta el episodio 103.
-  next.dispatchEvent(new Event('pointerenter'));
-  await vi.waitFor(() => expect(next.getAttribute('href')).toBe('/dashboard/encounter-list/103'));
-  expect(prev.getAttribute('href')).toBe('/dashboard/encounter-list/101');
-  expect(position.textContent).toBe('2 de 3');
-  expect(prev.title).toBe('Anterior · H1C1 (Alt+Shift+←)');
-  expect(next.title).toBe('Siguiente · H2C1 (Alt+Shift+→)');
-  expect(postWarmup).toHaveBeenCalledWith({ type: 'HHR_WARMUP_ENCOUNTER', encId: '103' });
-
-  // Clic en › navega al siguiente episodio.
-  next.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
-  expect(navigate).toHaveBeenCalledWith('/dashboard/encounter-list/103');
-
-  // En el primer paciente, ‹ queda deshabilitado; en el último, › queda deshabilitado.
-  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
-  switcher.refresh('101', true);
-  expect(prev.getAttribute('aria-disabled')).toBe('true');
-  expect(prev.title).toBe('Primer paciente de la ronda');
-  expect(next.getAttribute('href')).toBe('/dashboard/encounter-list/102');
-
+  expect(document.querySelector('[data-hhr-round-nav],[data-hhr-round-step],.hhr-round-position')).toBeNull();
+  expect(readRoster).not.toHaveBeenCalled();
   window.history.replaceState(null, '', '/dashboard/encounter-list/103');
   switcher.refresh('103', true);
-  expect(next.getAttribute('aria-disabled')).toBe('true');
-  expect(position.textContent).toBe('3 de 3');
-  expect(next.title).toBe('Último paciente de la ronda');
 
   // Al apuntar a un paciente en la lista desplegable también precalienta ese episodio, nunca el actual.
   postWarmup.mockClear();
@@ -228,9 +200,7 @@ it('muestra aviso «Sin firmar» en la barra superior y pide confirmación antes
   pill.click();
   expect(reviewClicked).toHaveBeenCalledTimes(1);
 
-  // Al pulsar › con cambios pendientes no navega: abre resguardo con foco seguro en «Revisar firma».
-  const next = document.querySelector('[data-hhr-round-step="next"]');
-  next.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true, altKey:true, bubbles:true }));
   await vi.waitFor(() => expect(document.querySelector('[data-hhr-pending-guard]')).not.toBeNull());
   expect(navigate).not.toHaveBeenCalled();
   expect(document.activeElement?.getAttribute('data-hhr-guard-action')).toBe('review');
@@ -407,11 +377,10 @@ it('ignora pasos en espera si cambia el episodio aunque Rayen reutilice la barra
   const navigate = vi.fn();
   const picker = globalThis.HhrFichaPatientSwitcher.create({readRoster: () => new Promise(done => { resolve = done; }), navigate});
   picker.refresh('101');
-  const next = document.querySelector('[data-hhr-round-step="next"]');
-  next.click();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true, altKey:true, bubbles:true }));
   picker.refresh('102');
   resolve({ok:true, patients:[...roster, {encounterId:'103'}]});
-  await vi.waitFor(() => expect(next.dataset.hhrRoundEnc).toBe('103'));
+  await new Promise(done => setTimeout(done, 0));
   expect(navigate).not.toHaveBeenCalled();
   picker.clear();
 });
@@ -422,7 +391,7 @@ it('un error tardío no abre el selector después de salir de la ficha', async (
   let resolve;
   const picker = globalThis.HhrFichaPatientSwitcher.create({readRoster: () => new Promise(done => { resolve = done; })});
   picker.refresh('101');
-  document.querySelector('[data-hhr-round-step="next"]').click();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true, altKey:true, bubbles:true }));
   picker.clear();
   resolve({error:'Sin sesión'});
   await new Promise(done => setTimeout(done, 0));

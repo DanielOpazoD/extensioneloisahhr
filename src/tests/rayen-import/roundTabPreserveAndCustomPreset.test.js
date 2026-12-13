@@ -55,10 +55,10 @@ describe('DEC-145: preserve active ficha tab across round navigation & 1-click s
     });
 
     switcher.refresh('101', true);
-    await vi.waitFor(() => expect(document.querySelector('[data-hhr-round-step="next"]')).toBeTruthy());
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-patient-switch]')).toBeTruthy());
 
     // Step to next patient while on "Plan de tratamiento".
-    document.querySelector('[data-hhr-round-step="next"]').click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight', shiftKey:true, altKey:true, bubbles:true }));
     await vi.waitFor(() => expect(navigated).toEqual(['/dashboard/encounter-list/102']));
 
     // Next patient loads back on default "Resumen"; switcher should click "Plan de tratamiento" once.
