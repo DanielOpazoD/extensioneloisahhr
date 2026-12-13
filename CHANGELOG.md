@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.547
+
+- El Resumen reconoce su pestaña activa y la barra de secciones antes de aplicar estilos. Ignora las pestañas de diálogos que también se llaman Resumen.
+
 ## 0.48.546
 
 - La detección de iconos y los rótulos de impresión quedan separados del recorrido principal. Se conservan los nombres accesibles y las acciones originales de Rayen.
