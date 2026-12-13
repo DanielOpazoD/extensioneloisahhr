@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.536
+
+- El diagnóstico de estructura deja de recorrer el documento al completar su presupuesto, incluso ante miles de filas idénticas, elementos descartados o niveles muy profundos.
+
 ## 0.48.535
 
 - Conserva ambas huellas si terminan dos informes a la vez. Mantiene el envío opcional desactivado por defecto y comprueba con un servicio simulado que los reintentos no dupliquen los avisos entregados.

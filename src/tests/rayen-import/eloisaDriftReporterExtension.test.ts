@@ -61,6 +61,16 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
     vi.restoreAllMocks();
   });
 
+  it('bounds actual traversal even when thousands of identical rows collapse', () => {
+    const list = document.createElement('ul');
+    list.innerHTML = '<li>demo</li>'.repeat(1200);
+    const scan = vi.spyOn(list.lastElementChild!, 'matches');
+    const output = skeletonApi().captureStructuralSkeleton(list);
+    expect(output).toContain('<li>');
+    expect(output).not.toContain('demo');
+    expect(scan).not.toHaveBeenCalled();
+  });
+
   it('normalizes routes and strips 100% of patient/clinician PHI from DOM skeletons while preserving structure', () => {
     expect(skeletonApi().normalizeRoutePattern('/dashboard/encounter-list/998877?tab=summary#x'))
       .toBe('/dashboard/encounter-list/:id');
