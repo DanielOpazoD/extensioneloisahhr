@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.560
+
+- Se reconoce un indicador de progreso indeterminado del panel por su función accesible. Los indicadores con valor y los que están en botones o menús no bloquean la ficha.
+
 ## 0.48.559
 
 - Si el navegador interrumpe una transición, el cambio de pestaña se ejecuta como máximo una vez. La limpieza sigue funcionando aunque falle la cancelación de la animación.

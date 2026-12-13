@@ -6,7 +6,7 @@
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   const COMPACT_WORKLIST_LOADING = '[data-hhr-worklist-loading], .hhr-worklist-loading, .hhr-care-loading';
   const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
-  const TAB_LOADER = '.MuiLinearProgress-root, .MuiSkeleton-root, .MuiCircularProgress-root';
+  const TAB_LOADER = '.MuiLinearProgress-root, .MuiSkeleton-root, .MuiCircularProgress-root, [role="progressbar"]:not([aria-valuenow])';
 
   const DIALOG_OR_HIDDEN = '[hidden],dialog,[role="dialog"]';
   const LOADER_EXCLUDED = 'dialog,[role="dialog"],button,[role="button"],header.MuiAppBar-root,[hidden]';

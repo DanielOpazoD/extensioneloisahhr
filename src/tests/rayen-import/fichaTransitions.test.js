@@ -295,3 +295,14 @@ it('limpia la transición incluso si el motor aborta después de ejecutar el cli
     transitions.dispose();
   } finally { delete document.startViewTransition; }
 });
+
+it('distingue el indicador indeterminado de los progresos locales o con valor', () => {
+  document.body.innerHTML = page;
+  const main = document.querySelector('main'), body = main.querySelector('.content');
+  body.innerHTML = 'Cargando <span role="progressbar"></span>';
+  const { tabPending, readReload } = globalThis.HhrFichaLoadingDom;
+  expect(tabPending(main)).toBe(true);
+  expect(readReload(main, false)).toBe('loading');
+  body.innerHTML = 'Listo <span role="progressbar" aria-valuenow="12"></span><button><i role="progressbar"></i></button>';
+  expect(tabPending(main)).toBe(false);
+});
