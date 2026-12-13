@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.559
+
+- Si el navegador interrumpe una transición, el cambio de pestaña se ejecuta como máximo una vez. La limpieza sigue funcionando aunque falle la cancelación de la animación.
+
 ## 0.48.558
 
 - Al salir de la página se cancelan esperas, observadores y fundidos pendientes. Al volver desde la caché de navegación se revisa la ruta actual.

@@ -279,3 +279,19 @@ it('respeta los controles locales aun con nombres de pestañas de ficha', () => 
   expect(trusted(tab).defaultPrevented).toBe(false);
   expect(document.documentElement.hasAttribute('data-hhr-ficha-settling')).toBe(false);
 });
+
+it('limpia la transición incluso si el motor aborta después de ejecutar el clic', () => {
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const click = vi.fn();
+  tab.addEventListener('click', click);
+  document.startViewTransition = callback => { callback(); throw new Error('interrupted'); };
+  try {
+    const transitions = create();
+    transitions.refresh(true);
+    trusted(tab);
+    expect(click).toHaveBeenCalledOnce();
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-switching')).toBe(false);
+    transitions.dispose();
+  } finally { delete document.startViewTransition; }
+});

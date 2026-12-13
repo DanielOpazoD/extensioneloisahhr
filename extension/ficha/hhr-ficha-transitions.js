@@ -42,7 +42,7 @@
     const cancel = () => {
       const previous = current;
       current = null;
-      previous?.transition?.skipTransition?.();
+      try { previous?.transition?.skipTransition?.(); } catch { /* Already closed by the browser. */ }
       release(false);
       win.clearTimeout(revealTimer);
       root.removeAttribute('data-hhr-ficha-revealing');
@@ -109,11 +109,12 @@
       const run = { path: win.location?.pathname, id: tab.id };
       current = run;
       const replay = veil => {
-        if (current !== run || !active || run.path !== win.location?.pathname) return;
+        if (current !== run || run.replayed || !active || run.path !== win.location?.pathname) return;
         // React may have replaced the tab strip while Chrome captured the outgoing frame.
         const target = doc.getElementById(run.id);
         if (!target?.matches(TAB) || target.disabled || target.getAttribute('aria-disabled') === 'true' ||
             target.closest('[hidden],[inert],[aria-hidden="true"]')) return;
+        run.replayed = true;
         const done = wait(run.id, { veil });
         if (target.getAttribute('aria-selected') === 'true') return done;
         replaying = true;
@@ -130,8 +131,7 @@
         // skipTransition rejects ready independently of finished.
         run.transition.ready?.catch(() => {});
       } catch {
-        replay(true);
-        finish();
+        try { replay(true); } finally { finish(); }
         return;
       }
       // An older animation may finish after a second tab has already taken over.
