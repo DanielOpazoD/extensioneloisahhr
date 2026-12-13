@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.566
+
+- Los menús distinguen la opción seleccionada del foco del teclado, incluso en alto contraste. Las explicaciones largas se ajustan al ancho disponible y los iconos mantienen su proporción.
+
 ## 0.48.565
 
 - Los diálogos compactos reducen márgenes en ventanas bajas. En esa altura el pie interno vuelve al flujo del formulario para que no tape el campo enfocado ni sus mensajes.

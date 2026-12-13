@@ -223,8 +223,14 @@
           white-space:normal; overflow-wrap:anywhere;
         }
         .MuiListItemText-primary { color:inherit; }
-        .MuiListItemText-secondary { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
-        .MuiListItemIcon-root { min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
+        .MuiListItemText-secondary {
+          font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
+        }
+        @media (forced-colors:active) {
+          &:is([aria-selected="true"],.Mui-selected) { text-decoration:underline; text-underline-offset:.2em; }
+          &:is(:focus-visible,.Mui-focusVisible) { outline-color:Highlight; }
+        }
+        .MuiListItemIcon-root { flex-shrink:0; min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       }
     }
