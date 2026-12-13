@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.565
+
+- Los diálogos compactos reducen márgenes en ventanas bajas. En esa altura el pie interno vuelve al flujo del formulario para que no tape el campo enfocado ni sus mensajes.
+
 ## 0.48.564
 
 - Las pestañas de Evolución clínica conservan el mismo peso y ancho al cambiar de profesión. El subrayado, el contraste y el foco identifican la selección. Se ajustan las firmas largas.

@@ -67,6 +67,12 @@
       padding-block:var(--hhr-ficha-form-footer-pad) 10px;
       background:var(--hhr-ficha-surface);
     }
+    @media (max-height:500px) {
+      &:not(.MuiDialog-paperFullScreen) { margin-block:6px; max-block-size:calc(100dvh - 12px); }
+      .MuiDialogContent-root { padding-block-start:6px; }
+      .MuiDialogContent-root[data-hhr-dialog-has-footer] { scroll-padding-block-end:8px; }
+      .MuiDialogContent-root [data-hhr-form-footer] { position:static; padding-block:6px; }
+    }
     /* Shared anthropometry reference strip (e.g. Fármacos opened from Resumen). */
     [data-hhr-dialog-part="anthropometry"] {
       display:flex; flex-direction:column; gap:6px; margin:0; padding:8px 12px;
