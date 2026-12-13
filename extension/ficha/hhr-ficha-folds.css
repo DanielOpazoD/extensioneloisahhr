@@ -16,6 +16,8 @@
       &:is(:hover, :focus-visible)::after { opacity:1; }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
     }
+    [data-hhr-exam-heading][data-hhr-fold-title],
+    [data-hhr-fold-title="diagnosisTestEntrySection"] { display:block; }
     [data-hhr-folded] {
       [data-hhr-fold-title]::after { mask-image:var(--hhr-icon-chevron-right); opacity:1; }
       /* With how many it holds, «· 8» and the chevron after it share the one ::after: the words are shown whole, and
@@ -27,6 +29,7 @@
         mask:var(--hhr-icon-chevron-right) right center / var(--hhr-ficha-icon-word) no-repeat,
           linear-gradient(currentColor 0 0) left / calc(100% - var(--hhr-ficha-icon-word)) 100% no-repeat;
       }
+      &:is(.MuiCard-root) > :is(.MuiCardContent-root, .MuiCardActions-root),
       .MuiCard-root > :is(.MuiCardContent-root, .MuiCardActions-root), table { display:none; }
     }
     @media (forced-colors:active) { [data-hhr-fold-title]::after { forced-color-adjust:none; color:CanvasText; } }

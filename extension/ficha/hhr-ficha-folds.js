@@ -5,7 +5,7 @@
  * (ficha/ficha-memory-runtime.js, by the Eloísa session) and holds for every patient.
  *
  * Only attributes on Eloísa's nodes, read by ficha/hhr-ficha-folds.css. Asked on each pass of
- * ficha/hhr-ficha-reading-labels.js; nothing is folded until the choice is known.
+ * ficha/hhr-ficha-reading-labels.js. Exams start folded per encounter, independently of stored choices.
  */
 (() => {
   'use strict';
@@ -14,6 +14,9 @@
   const FOLDABLE = ['medicationEntrySection', 'freeIndicationEntrySection', 'noPharmaEntrySection', 'procedureOrderEntrySection',
     'procedureEntrySection', 'referralRequestEntrySection', 'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection',
     'invasiveDeviceEntrySection'];
+  const examSections = new Set(['diagnosisTestEntrySection', 'physicalExaminationEntry', 'physicalExamEntryNurseForm']);
+  const openExams = new Set();
+  let episode;
   const ask = message => new Promise(resolve => {
     try {
       chrome.runtime.sendMessage({ type: TYPE, ...message }, answer => resolve(chrome.runtime.lastError || !answer?.ok ? null : answer));
@@ -37,16 +40,28 @@
       const rows = section.querySelectorAll('table > tbody > tr').length;
       if (title && rows) found.push({ id, section, title, rows });
     }
+    // The summary recognises both physical exam layouts, including cards without a section anchor.
+    for (const section of main.querySelectorAll('[data-hhr-reading="physical-exam"]')) {
+      const title = section.querySelector('[data-hhr-exam-heading]');
+      const rows = section.querySelectorAll('table > tbody > tr').length;
+      const id = section.hasAttribute('data-hhr-nurse-exam') ? 'physicalExamEntryNurseForm' : 'physicalExaminationEntry';
+      if (title && rows) found.push({ id, section, title, rows });
+    }
     return found;
   }
   function apply(main) {
+    if (main && !owned()) return;
+    const current = main && globalThis.HhrEloisaMap?.episodeOf(location);
+    if (!main || episode !== current || lastMain !== main) openExams.clear();
+    episode = current;
     lastMain = main;
     const set = marks.set;
     marks.begin();
     if (main) {
+      listen();
       load();
       for (const { id, section, title, rows } of cards(main)) {
-        const folded = Boolean(folds?.has(id));
+        const folded = examSections.has(id) ? !openExams.has(id) : Boolean(folds?.has(id));
         set(title, 'role', 'button');
         set(title, 'tabindex', '0');
         set(title, 'aria-expanded', String(!folded));
@@ -62,6 +77,11 @@
   }
   function toggle(title) {
     const id = title.getAttribute('data-hhr-fold-title');
+    if (examSections.has(id)) {
+      if (openExams.has(id)) openExams.delete(id); else openExams.add(id);
+      apply(lastMain);
+      return;
+    }
     if (!id || !folds) return;
     const folded = !folds.has(id);
     if (folded) folds.add(id); else folds.delete(id);
@@ -72,27 +92,35 @@
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
   const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
   document.documentElement.dataset[OWNER] = token;
-  let disposed = false;
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const owned = () => !disposed && document.documentElement.dataset[OWNER] === token &&
+  // A quick reinjection can restart the presentation in the same isolated world.
+  // Reuse its marks and restore the two listeners when the summary mounts again.
+  let listening = false, retired = false;
+  const owned = () => !retired && document.documentElement.dataset[OWNER] === token &&
     (!hadRuntimeId || Boolean(globalThis.chrome?.runtime?.id));
-  const dispose = (superseded = false) => {
-    if (disposed) return;
-    disposed = true;
-    controller?.abort();
+  function dispose(superseded = false) {
+    if (superseded) retired = true;
+    document.removeEventListener('click', onToggle, true);
+    document.removeEventListener('keydown', onToggle, true);
+    listening = false;
     if (!superseded) apply(null);
-  };
-  const captureOpts = controller ? { capture: true, signal: controller.signal } : true;
-  document.addEventListener('click', event => {
+  }
+  function onToggle(event) {
     if (!owned()) { dispose(true); return; }
     const title = event.target.closest?.('[data-hhr-fold-title]');
-    if (title) toggle(title);
-  }, captureOpts);
-  document.addEventListener('keydown', event => {
-    if (!owned()) { dispose(true); return; }
-    const title = event.target.closest?.('[data-hhr-fold-title]');
-    if (title && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(title); }
-  }, captureOpts);
+    if (!title) return;
+    if (event.type === 'keydown') {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (event.repeat) return;
+    }
+    toggle(title);
+  }
+  function listen() {
+    if (listening || !owned()) return;
+    document.addEventListener('click', onToggle, true);
+    document.addEventListener('keydown', onToggle, true);
+    listening = true;
+  }
 
   globalThis.HhrFichaFolds = Object.freeze({ apply, dispose, clear: () => apply(null), reset: () => { apply(null); folds = null; asked = false; } });
   globalThis.HhrFichaMarks.pass('folds', apply, () => apply(null));

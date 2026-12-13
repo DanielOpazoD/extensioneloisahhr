@@ -166,6 +166,24 @@
   const label = el => el.textContent.trim().toLowerCase();
   const isPhysicalExamHeading = name =>
     /^ex[aá]men(?:es)?\s+f[ií]sicos?(?:\s+(?:enfermera|de\s+enfermer[ií]a|segmentario))?$/i.test(name);
+  function markExamDetail(cell, meta) {
+    if (!cell || cell.querySelector('button,input,textarea,[contenteditable],a,[role=button]')) return;
+    const title = cell.querySelector('p,.MuiTypography-root,strong,b,span');
+    if (!title || !/^examen fisico (general|segmentario)\s*:?$/.test(plain(label(title)))) return;
+    const body = title.nextElementSibling;
+    if (!body || !body.textContent.trim()) return;
+    setMeta(meta, cell, 'data-hhr-exam-detail', '');
+    if (title.parentElement !== cell && title.parentElement.childElementCount === 2) {
+      setMeta(meta, title.parentElement, 'data-hhr-exam-line', '');
+    }
+    setMeta(meta, title, 'data-hhr-exam-name', title.textContent.trim().endsWith(':') ? 'punctuated' : '');
+    setMeta(meta, body, 'data-hhr-exam-body', '');
+    const prefix = body.firstElementChild;
+    if (prefix && /^observaciones\s*:$/.test(label(prefix)) && !prefix.previousSibling?.textContent.trim() &&
+        body.textContent.trim().length > prefix.textContent.trim().length) {
+      setMeta(meta, prefix, 'data-hhr-exam-prefix', '');
+    }
+  }
   const isActionOnlyColumn = (rows, index) => rows.length > 0 && rows.every(row => {
     const cell = row.cells[index];
     if (!cell) return false;
@@ -397,6 +415,9 @@
           const card = cardForTitle(title,kind,main,compact);
           if (!card) continue;
           cards.set(card,kind);
+          if (kind === 'physical-exam' && !title.closest('button,a,[role=link]') && !title.querySelector('button,a,input,[role=button]')) {
+            setMeta(meta, title, 'data-hhr-exam-heading', '');
+          }
           if (kind === 'physical-exam' && (card.closest('#physicalExamEntryNurseForm') || /enfermera|enfermer[ií]a/.test(name))) {
             nursingExams.add(card);
           }
@@ -413,8 +434,11 @@
               const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]);
               head.forEach((th, index) => {
                 const heading = label(th);
-                if (heading === 'detalle' && nursingExams.has(card) && bodyRows.some(row => row.cells[index]?.textContent.trim())) {
-                  setMeta(meta, card, 'data-hhr-nurse-exam', '');
+                if (heading === 'detalle') {
+                  for (const row of bodyRows) markExamDetail(row.cells[index], meta);
+                  if (nursingExams.has(card) && bodyRows.some(row => row.cells[index]?.textContent.trim())) {
+                    setMeta(meta, card, 'data-hhr-nurse-exam', '');
+                  }
                 } else if (heading === 'acciones') {
                   if (compact && !th.childElementCount && isActionOnlyColumn(bodyRows, index)) actions.add(th);
                   next.set(th, 'narrow');

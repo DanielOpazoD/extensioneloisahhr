@@ -96,6 +96,41 @@ afterAll(() => {
   if (!close) delete proto.close;
 });
 
+it('offers ten defaults, keeps exact results and respects an episode selection', async () => {
+  const names = ['Hb', 'RGB', 'Sodio', 'Potasio', 'Creatinina', 'BUN', 'PCR', 'Troponina I', 'HCO3 actual', 'Cloro ( Cl )'];
+  const values = [...names, 'HCO3 estándar', 'ClCr', 'Glucosa'].map(name => ['Panel', name, 'u', '7']);
+  const data = { reports: [{ at:1, label:'01/01/2026', values }] };
+  const selected = values.slice(0, 10).map(row => row.slice(0, 3));
+  expect(seriesOf(data).visible.map(s => s.fields)).toEqual(selected);
+  expect(seriesOf({ ...data, selected:selected.slice(0, 8) }).visible).toHaveLength(8);
+  const aliases = ['Bicarbonato', 'Cl-', 'HCO₃', 'Cloruro'].map(name => ['Panel', name, 'u', '2']);
+  expect(seriesOf({ reports:[{ ...data.reports[0], values:aliases }] }).all.map(s => s.short))
+    .toEqual(['HCO₃','Cl','HCO₃','Cl']);
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const send = vi.fn().mockResolvedValue(data);
+  const view = create(send);
+  try {
+    view.refresh('2', document);
+    await vi.waitFor(() => expect(document.querySelectorAll('.hhr-labs-grid button')).toHaveLength(10));
+    document.querySelector('.hhr-labs-configure').click();
+    const dialog = document.querySelector('.hhr-labs-dialog');
+    expect(dialog.textContent).toContain('10 de 10 seleccionados');
+    expect(dialog.querySelectorAll('input:checked')).toHaveLength(10);
+    const extra = dialog.querySelector('input[type=checkbox]:not(:checked)');
+    expect(extra.disabled).toBe(true);
+    const first = dialog.querySelector('input:checked');
+    first.click();
+    expect(extra.disabled).toBe(false);
+    extra.click();
+    const saved = [...dialog.querySelectorAll('input:checked')].map(input => input.closest('label').querySelector('span').textContent);
+    [...dialog.querySelectorAll('button')].find(b => b.textContent === 'Guardar').click();
+    const request = send.mock.calls.at(-1)[0];
+    expect(request.action).toBe('select');
+    expect(request.selected).toHaveLength(10);
+    expect(request.selected.map(row => row[1]).sort()).toEqual(saved.sort());
+  } finally { view.clear(); }
+});
+
 it('shows only bracketed extremes, tracks dates by pointer and keyboard and skips nonnumeric results', async () => {
   document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
   const samples = ['0,68', '< 0,5', '1,34', '0,90'].map((value, i) => ({
@@ -113,6 +148,7 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
     expect(dialog.querySelectorAll('.hhr-labs-row')).toHaveLength(4);
     const chart = dialog.querySelector('[role=slider]');
     expect(chart.querySelectorAll('path[stroke]')).toHaveLength(1);
+    expect([...chart.querySelectorAll('svg text')].map(t => t.textContent)).toEqual(['0,68', '1,34', '0,90']);
     chart.querySelector('svg').getBoundingClientRect = () => ({ left:0, top:0, width:400, height:136 });
     chart.dispatchEvent(new MouseEvent('pointermove', { clientX:12, clientY:118 }));
     expect(chart.getAttribute('aria-valuetext')).toBe('01/01/2026 12:30, 0,68 mg/dl');
@@ -123,6 +159,29 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
   } finally {
     view.clear();
   }
+});
+
+it('spaces numeric labels without removing dense points, history or keyboard values', async () => {
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const samples = Array.from({ length:48 }, (_, i) => ({
+    at:i + 1, label:'Muestra ' + i, values:[[...sodium, '139,0']],
+  }));
+  const view = create(async () => ({ reports:samples }));
+  try {
+    view.refresh('2', document);
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
+    document.querySelector('.hhr-labs-grid button').click();
+    const chart = document.querySelector('.hhr-labs-chart');
+    const labels = [...chart.querySelectorAll('svg text')];
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labels.length).toBeLessThan(48);
+    expect(labels.at(-1).textContent).toBe('139,0');
+    expect(document.querySelectorAll('.hhr-labs-row')).toHaveLength(48);
+    for (let i = 47; i >= 0; i--) {
+      expect(chart.getAttribute('aria-valuetext')).toBe('Muestra ' + i + ', 139,0 mmol/L');
+      chart.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowLeft' }));
+    }
+  } finally { view.clear(); }
 });
 
 it('keeps full-name search, cleans report labels and prints only a verified PDF in place', async () => {

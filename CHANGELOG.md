@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.594
+
+- Exámenes físicos y Solicitud de examen se abren desde el título y empiezan plegados en cada ficha. El tipo de examen se destaca en negrita y la descripción continúa en la misma línea.
+- Las pestañas de evolución y sus acciones ocupan una sola fila en el Resumen compacto de escritorio.
+- Laboratorio admite diez variables por episodio. La vista inicial añade HCO₃ y Cl si hay resultados. Se conservan las selecciones personalizadas.
+- El gráfico muestra los valores junto a los puntos y deja espacio entre las cifras en series densas. Se puede consultar cada medición con el puntero, el tacto o el teclado.
+
 ## 0.48.593
 
 - «Exámenes realizados» usa nombres abreviados, reúne las etiquetas repetidas de cada informe y permite buscar por nombre o sigla. Se retiran el número de episodio, los sufijos de Syslab y «Imprimir lista».

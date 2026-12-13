@@ -5,6 +5,8 @@
     ['Hb', /^(hemoglobina|hb)$/], ['RGB', /^(recuento (de )?)?(leucocitos|globulos blancos|rgb)$/],
     ['Na', /^(sodio(?: *\( *na *\))?|na)$/], ['K', /^(potasio(?: *\( *k *\))?|k)$/], ['Creat', /^(creatinina|crea)$/],
     ['BUN', /^(nitrogeno ureico(?: *\( *bun *\))?|bun)$/], ['PCR', /^(proteina c reactiva|pcr)$/], ['Trop', /^troponina\b/],
+    ['HCO₃', /^(?:hco3\s*[-−]?(?:\s+actual)?|bicarbonato(?:\s+actual)?(?:\s*\(\s*hco3\s*[-−]?\s*\))?)$/],
+    ['Cl', /^(?:cl[-−]?|(?:cloro|cloruros?)(?:\s*\(\s*cl\s*[-−]?\s*\))?)$/],
   ];
   const token = name => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const number = value => /^[+-]?\d+(?:[.,]\d+)?$/.test(value) && !/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(value)
@@ -105,6 +107,26 @@
     return node;
   }
 
+  // Give the latest measurement first choice. In a cluster, the cursor and history
+  // still expose every value even when there is no room for a permanent label.
+  function labelDots(plot, dots) {
+    const placed = [];
+    for (const { x, y, point } of [...dots].reverse()) {
+      const half = point.result.length * 4.5 + 3;
+      if (half > 100) continue;
+      const cx = Math.max(half, Math.min(400 - half, x));
+      const positions = y > 68 ? [y + 15, y - 15] : [y - 15, y + 15];
+      const cy = positions.find(pos => pos >= 8 && pos <= 128 &&
+        !placed.some(p => Math.abs(p.x - cx) < p.half + half && Math.abs(p.y - pos) < 19) &&
+        !dots.some(p => Math.abs(p.x - cx) < half + 5 && Math.abs(p.y - pos) < 13));
+      if (cy == null) continue;
+      const label = svg('text', { x:cx, y:cy, 'text-anchor':'middle', 'dominant-baseline':'central' });
+      label.textContent = point.result;
+      placed.push({ x:cx, y:cy, half, label });
+    }
+    plot.append(...placed.reverse().map(p => p.label));
+  }
+
   function graph({ points, unit, name }) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
@@ -127,7 +149,7 @@
     fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .16 }),
       svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
     plot.append(fade);
-    for (const y of [18, 68, 118]) plot.append(svg('line', { x1: 12, x2: 388, y1: y, y2: y }));
+    for (const y of [24, 68, 112]) plot.append(svg('line', { x1: 12, x2: 388, y1: y, y2: y }));
 
     // Keep real time spacing. Never connect across a limit or qualitative result.
     const dots = [];
@@ -135,7 +157,7 @@
     for (const p of [...points].reverse()) {
       if (p.n == null) { prev = null; continue; }
       const x = 12 + (p.at - start) / span * 376;
-      const y = low === high ? 68 : 118 - (p.n - low) / (high - low) * 100;
+      const y = low === high ? 68 : 112 - (p.n - low) / (high - low) * 88;
       if (prev && x > prev.x) {
         const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
         plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
@@ -148,6 +170,7 @@
     const halo = svg('circle', { r: 10, class: 'hhr-labs-halo' });
     const cursor = svg('circle', { r: 4.5, class: 'hhr-labs-cursor' });
     plot.append(guide, ...dots.map(({ x, y }) => svg('circle', { cx: x, cy: y, r: 3.5 })), halo, cursor);
+    labelDots(plot, dots);
     const tip = el('div', '', 'hhr-labs-tip');
     tip.setAttribute('aria-hidden', 'true');
     const value = el('strong'), stamp = el('span');
@@ -335,8 +358,8 @@
       });
       const update = () => {
         save.disabled = !chosen.size;
-        count.textContent = chosen.size + ' de 8 seleccionados';
-        for (const input of list.querySelectorAll('input')) input.disabled = !input.checked && chosen.size >= 8;
+        count.textContent = chosen.size + ' de ' + presets.length + ' seleccionados';
+        for (const input of list.querySelectorAll('input')) input.disabled = !input.checked && chosen.size >= presets.length;
       };
       const groups = new Map();
       const sorted = [...all].sort((a,b) => a.section.localeCompare(b.section, 'es') || a.name.localeCompare(b.name, 'es'));

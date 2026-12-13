@@ -1062,6 +1062,12 @@ async function verifyShapes(browser, assets, directory) {
   // Procedimientos, Solicitud interconsulta, Solicitud de examen and Solicitudes de intervención quirúrgica with records
   // read like the other tables: the title, the headings and the first cell on one edge, and the same rhythm.
   page = await open({procedureList:summaryProcedures, referralList:summaryReferrals, testList:summaryTests, surgeryList:summarySurgeries});
+  const request = page.locator('#diagnosisTestEntrySection');
+  assert.equal(await request.locator('[data-hhr-fold-title]').getAttribute('aria-expanded'), 'false');
+  assert.ok(!await request.locator('table').isVisible(), 'Solicitud de examen empieza plegada');
+  await request.locator('[data-hhr-fold-title]').press('Enter');
+  await refresh(page);
+  assert.ok(await request.locator('table').isVisible(), 'La solicitud sigue abierta al refrescar el resumen');
   shown = await read(page);
   assert.equal(shown.look.tables.length, 7, 'Las cuatro secciones dibujan su tabla: ' + shown.look.tables.length);
   assert.ok(alignedTableStarts(shown.look.tables), 'Procedimientos y las demás tablas empiezan en el mismo eje (DEC-034): ' +
@@ -1680,6 +1686,10 @@ async function verifyShapes(browser, assets, directory) {
     balanceBody.append(wrap);
   });
   await refresh(page);
+  const nurse = page.locator('#fixture-nurse-exam');
+  assert.ok(!await nurse.locator('table').isVisible());
+  await nurse.locator('[data-hhr-fold-title]').click();
+  assert.ok(await nurse.locator('table').isVisible());
   const dec071 = await page.evaluate(() => {
     const box = el => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) }; };
     const signs = box(document.querySelector('[data-hhr-round="vitals"]'));
@@ -1723,6 +1733,32 @@ async function verifyShapes(browser, assets, directory) {
   await page.screenshot({path:path.join(directory, '1440-signos-sin-solapamiento.png')});
   await page.locator('#fixture-nurse-exam').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(directory, '1440-examen-fisico-y-balance.png')});
+  // Same React card, now showing the medical exam with its two free-text rows.
+  await nurse.evaluate(card => {
+    card.querySelector('.MuiCardHeader-title').textContent = 'Exámenes Físicos';
+    card.querySelector('tbody').innerHTML = ['segmentario','general:'].map(kind =>
+      '<tr><td><div class="MuiStack-root"><p class="MuiTypography-root">Examen físico ' + kind + '</p>' +
+      '<p class="MuiTypography-root"><strong>Observaciones:</strong> Texto de simulación. <b>Detalle:</b> Otro dato.</p></div></td>' +
+      '<td>1 día</td><td><button>Acciones</button></td></tr>').join('');
+  });
+  await refresh(page);
+  const medicalTitle = nurse.locator('[data-hhr-fold-title]');
+  assert.equal(await medicalTitle.getAttribute('aria-expanded'), 'false');
+  await medicalTitle.click();
+  await refresh(page);
+  assert.equal(await nurse.locator('tbody button:visible').count(), 2);
+  assert.equal(await nurse.locator('tbody b:visible').count(), 2);
+  assert.equal(await nurse.locator('tbody strong:visible').count(), 0);
+  const lines = await nurse.locator('tbody tr').evaluateAll(rows => rows.map(row => {
+    const [name, text] = row.querySelectorAll('p');
+    return [getComputedStyle(name).fontWeight, getComputedStyle(text).fontSize, getComputedStyle(text).fontWeight,
+      Math.abs(name.getBoundingClientRect().top - text.getBoundingClientRect().top) < 2,
+      name.textContent.endsWith(':') ? getComputedStyle(name, '::after').content === 'none' : getComputedStyle(name, '::after').content === '":"'];
+  }));
+  assert.deepEqual(lines, Array(2).fill(['600','13px','400',true,true]));
+  await nurse.screenshot({path:path.join(directory, '1440-examen-medico.png')});
+  await medicalTitle.press('Space');
+  assert.ok(!await nurse.locator('table').isVisible());
   for (const width of [1440, 680]) {
     await page.setViewportSize({ width, height:900 });
     await settle(page);

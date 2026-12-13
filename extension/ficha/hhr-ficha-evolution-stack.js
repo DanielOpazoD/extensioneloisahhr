@@ -262,7 +262,7 @@
       layout.begin();
       if (round) layout.set(round.closest('[data-hhr-round="frame"]'), 'data-hhr-round-clinical', '');
       const title = round && summary.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
-      if (title?.textContent.trim() === 'Evolución') layout.set(title, 'data-hhr-evo-clinical-title', '');
+      if (/^Evolución(?: clínica)?$/i.test(title?.textContent.trim())) layout.set(title, 'data-hhr-evo-clinical-title', '');
       layout.end();
       if (!round) { detach(); return; }
       const caption = summary.querySelector(select.evolutionCaption);
