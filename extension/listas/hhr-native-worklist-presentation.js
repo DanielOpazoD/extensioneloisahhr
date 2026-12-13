@@ -253,7 +253,7 @@
       box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
       font:400 var(--hhr-ficha-text-body, .8125rem)/1.42 var(--hhr-ficha-sans, Inter, "Inter Fallback", system-ui, sans-serif);
     }
-    .hhr-novelty-preview:popover-open { display:grid; gap:5px; }
+    .hhr-novelty-preview:popover-open { display:grid; gap:5px; overscroll-behavior:contain; overflow-wrap:anywhere; }
     .hhr-novelty-meta { color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); }
     .hhr-novelty-preview p { margin:2px 0; overflow-wrap:anywhere; }
     .hhr-novelty-preview a { color:var(--hhr-ficha-action, #285f59); font-weight:var(--hhr-ficha-weight-strong, 600); width:fit-content; }
