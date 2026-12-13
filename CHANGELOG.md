@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.535
+
+- Conserva ambas huellas si terminan dos informes a la vez. Mantiene el envío opcional desactivado por defecto y comprueba con un servicio simulado que los reintentos no dupliquen los avisos entregados.
+
 ## 0.48.534
 
 - Entrega primero los cambios pendientes a la vista que los recibió, incluso si Rayen vuelve a modificar el DOM antes de la siguiente microtarea. Evita aplicar un estado anterior después del nuevo.

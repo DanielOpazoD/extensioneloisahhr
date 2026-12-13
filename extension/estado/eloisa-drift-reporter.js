@@ -127,6 +127,7 @@
   } = {}) => {
     let lastSummary = null;
     const inFlight = new Set();
+    let saving = Promise.resolve();
 
     const isAllowedSender = sender => {
       if (!sender || sender.id !== chromeApi?.runtime?.id) return false;
@@ -208,22 +209,22 @@
         return { ok: true, recorded: true, sent: false, reason: 'webhook_disabled', fingerprint };
       }
 
-      const sentMapRaw = await readStorage(SENT_STORAGE_KEY);
-      const sentMap = sentMapRaw && typeof sentMapRaw === 'object' ? { ...sentMapRaw } : {};
-      if (sentMap[fingerprint]?.sent === true || inFlight.has(fingerprint)) {
-        return { ok: true, recorded: true, sent: false, deduplicated: true, fingerprint };
-      }
-
+      if (inFlight.has(fingerprint)) return { ok: true, recorded: true, sent: false, deduplicated: true, fingerprint };
       inFlight.add(fingerprint);
       try {
+        const sent = await readStorage(SENT_STORAGE_KEY);
+        if (sent?.[fingerprint]?.sent === true) return { ok: true, recorded: true, sent: false, deduplicated: true, fingerprint };
         const outcome = await postOneWay(config, report, fingerprint);
         if (outcome.sent) {
-          sentMap[fingerprint] = { at: report.capturedAt, sent: true, status: outcome.status };
-          const keys = Object.keys(sentMap);
-          if (keys.length > MAX_SENT_ENTRIES) {
-            for (const stale of keys.slice(0, keys.length - MAX_SENT_ENTRIES)) delete sentMap[stale];
-          }
-          await writeStorage({ [SENT_STORAGE_KEY]: sentMap });
+          // Serialize only the storage update. Each completion must see the other successful posts.
+          saving = saving.then(async () => {
+            const stored = await readStorage(SENT_STORAGE_KEY);
+            const entries = stored && typeof stored === 'object' ? Object.entries(stored) : [];
+            const next = Object.fromEntries(entries.slice(1 - MAX_SENT_ENTRIES));
+            next[fingerprint] = { at: report.capturedAt, sent: true, status: outcome.status };
+            await writeStorage({ [SENT_STORAGE_KEY]: next });
+          });
+          await saving;
         }
         return {
           ok: true,
