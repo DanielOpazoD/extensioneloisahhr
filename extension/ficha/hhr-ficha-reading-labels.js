@@ -794,5 +794,5 @@
     };
     return { refresh, clear:() => refresh(null) };
   }
-  globalThis.HhrFichaReadingLabels = Object.freeze({ create, stamp, age, dayWord });
+  globalThis.HhrFichaReadingLabels = Object.freeze({ create, stamp, readStamp, age, dayWord });
 })();

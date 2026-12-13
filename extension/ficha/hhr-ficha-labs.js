@@ -3,7 +3,7 @@
   'use strict';
   const presets = [
     ['Hb', /^(hemoglobina|hb)$/], ['RGB', /^(recuento (de )?)?(leucocitos|globulos blancos|rgb)$/],
-    ['Na', /^(sodio(?: *\( *na *\))?|na)$/], ['K', /^(potasio(?: *\( *k *\))?|k)$/], ['Creat', /^(creatinina|crea)$/],
+    ['Na', /^(sodio(?: *\( *na *\))?|na)$/], ['K', /^(potasio(?: *\( *k *\))?|k)$/], ['Creat', /^(creatinina|crea|creat)$/],
     ['BUN', /^(nitrogeno ureico(?: *\( *bun *\))?|bun)$/], ['PCR', /^(proteina c reactiva|pcr)$/], ['Trop', /^troponina\b/],
     ['HCO₃', /^(?:hco3\s*[-−]?(?:\s+actual)?|bicarbonato(?:\s+actual)?(?:\s*\(\s*hco3\s*[-−]?\s*\))?)$/],
     ['Cl', /^(?:cl[-−]?|(?:cloro|cloruros?)(?:\s*\(\s*cl\s*[-−]?\s*\))?)$/],
@@ -12,6 +12,7 @@
   const number = value => /^[+-]?\d+(?:[.,]\d+)?$/.test(value) && !/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(value)
     ? Number(value.replace(',', '.')) : null;
 
+  const presentation = globalThis.HhrFichaLabCopy;
   // Display only. The original section/name/unit tuple identifies a series in HHR.
   const isUrea = name => /^(uremia|urea)\b/.test(token(name));
   const hiddenTests = new Set([
@@ -27,7 +28,7 @@
   ]);
   function sectionLabel(section) {
     const title = cleanTitle(section);
-    if (/^(?:creatinina\s*\+\s*)?vfg\s+mdrd\b/i.test(title)) return 'Función renal';
+    if (/^(?:crea(?:tinina)?\s*\+\s*)?vfg\s+mdrd\b/i.test(title)) return 'Función renal';
     return sectionNames.get(token(title)) || title;
   }
   const unitLabel = unit => unit.trim().replace(/^o\/o$/i, '%')
@@ -44,9 +45,10 @@
   const minute = label => label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1');
   const onEpisode = id => !globalThis.HhrEloisaMap || String(globalThis.HhrEloisaMap.episodeOf(location)) === id;
   function seriesOf({ reports, selected }) {
-    const map = new Map();
-    for (const { at, label, values } of reports) {
-      for (const [section, name, unit, result] of values) {
+    const map = new Map(), serum = new Map();
+    for (const [report, { at, label, values }] of reports.entries()) {
+      const seen = new Set();
+      for (const [index, [section, name, unit, result]] of values.entries()) {
         const fields = [section, name, unit];
         const id = JSON.stringify(fields);
         if (!map.has(id)) {
@@ -54,19 +56,38 @@
           const key = token(title);
           if (isUrea(title) || hiddenTests.has(key.replace(/[^a-z0-9]/g, ''))) continue;
           const preset = presets.find(([_, test]) => test.test(key));
-          map.set(id, { id, fields, name: title, unit: unitLabel(unit), section: sectionLabel(section),
-            short: preset?.[0] || title, points: [] });
+          const view = presentation.describe(key, token(section), unitLabel(unit), preset?.[0]);
+          if (!view) continue;
+          const series = { id, fields, name: view.name || title, section: view.serum ? 'Bioquímica' : sectionLabel(section),
+            short: view.name || preset?.[0] || title, points: [], ...view };
+          if (view.serum && !serum.has(view.key)) serum.set(view.key, series);
+          map.set(id, view.serum ? serum.get(view.key) : series);
         }
-        map.get(id).points.push({ at, label: minute(label), result, n: number(result) });
+        const series = map.get(id);
+        const n = number(result);
+        if (series.serum) {
+          const signature = JSON.stringify([series.unit, n ?? result]);
+          if (seen.has(signature)) continue;
+          seen.add(signature);
+        }
+        const point = presentation.format(series, result, n);
+        series.points.push({ at, label: minute(label), report, index, ...point });
       }
     }
-    const all = [...map.values()];
+    const all = [...new Set(map.values())];
     for (const series of all) series.points.sort((a,b) => b.at - a.at);
     all.sort((a,b) => b.points[0].at - a.points[0].at);
     // A previous shared selection may still contain Uremia. Only show a
     // genuine BUN result in its place, never convert or relabel the value.
     const bun = all.find(s => s.short === 'BUN');
-    const visible = selected ? [...new Set(selected.map(key => isUrea(key[1]) ? bun : map.get(JSON.stringify(key))).filter(Boolean))]
+    function resolve(key) {
+      if (isUrea(key[1])) return bun;
+      const exact = map.get(JSON.stringify(key));
+      if (exact || !serum.size) return exact;
+      const view = presentation.describe(token(key[1]), token(key[0]), unitLabel(key[2]));
+      return view?.serum && serum.get(view.key);
+    }
+    const visible = selected ? [...new Set(selected.map(resolve).filter(Boolean))]
       : presets.map(([name]) => all.find(s => s.short === name)).filter(Boolean);
     return { all, visible };
   }
@@ -127,14 +148,14 @@
     plot.append(...placed.reverse().map(p => p.label));
   }
 
-  function graph({ points, unit, name }) {
+  function graph({ points, unit, name, platelets, rounded }) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
     if (valid.length < 2) return null;
     const start = valid[0].at, span = valid.at(-1).at - start;
     if (!span) return null;
     const low = Math.min(...valid.map(p => p.n)), high = Math.max(...valid.map(p => p.n));
-    const decimal = n => String(n).replace('.', ',');
+    const decimal = n => platelets ? presentation.count(n) : String(rounded ? Math.round(n) : n).replace('.', ',');
     const range = el('span', '[' + decimal(low) + ' – ' + decimal(high) + ']', 'hhr-labs-range');
     range.title = 'Mínimo y máximo de los resultados numéricos';
 
@@ -231,10 +252,11 @@
     ['gases venosos', 'GSV'], ['gases arteriales', 'GSA'], ['creatinina', 'CREAT'], ['cretinina', 'CREAT'],
     ['crea', 'CREAT'], ['proteinas totales', 'PROT TOT'], ['perfil hepatico', 'P. HEPÁTICO'],
     ['troponina i', 'TROP I'], ['troponina t', 'TROP T'], ['albumina', 'ALB'], ['hemograma', 'Hemograma'],
-    ['glicemia', 'GLU'], ['glucosa', 'GLU'], ['ck total', 'CK total'], ['cetonemia', 'Cetonemia'],
+    ['glicemia', 'GLU'], ['glucosa', 'GLU'], ['ck total', 'CK'], ['trigliceridos', 'TG'], ['cetonemia', 'Cetonemia'],
   ]);
   function reportLabel(raw) {
-    const name = raw.replace(/#\s*(?:nuevo\b|\d+)?/gi, ' ')
+    if (presentation.excluded(token(raw))) return '';
+    const name = raw.replace(/triglic#ridos/gi, 'TG').replace(/#\s*(?:nuevo\b|\d+)?/gi, ' ')
       .trim().replace(/(?:^|\s*\+\s*)VFG\s+MDRD(?:\s*\(?\s*(?:hombre|mujer)\s*\)?)?/gi, ' ')
       .replace(/^[+.\s]+|[+.\s]+$/g, '').replace(/\s+/g, ' ');
     return reportLabels.get(token(name).replace(/\s*[-–]\s*/g, ' ')) || name;
@@ -365,15 +387,42 @@
       }
       showDetail(d);
     }
-    function copyResults(all) {
-      if (!data || pending || !onEpisode(episode)) return;
+    function analysis() {
+      if (!workspace?.rail || !onEpisode(episode)) return;
+      const panel = dialog('Signos vitales', true);
+      const current = () => modal === panel && panel.isConnected && !document.hidden && onEpisode(episode);
+      globalThis.HhrFichaVitalAnalysis.mount({ panel, episode, send, current, resume:workspace.resume, el, button, back:openVitals });
+      showDetail(panel);
+    }
+    function openVitals() {
+      if (!workspace?.rail || !onEpisode(episode)) return;
+      const rows = workspace.vitals();
+      if (rows.length) return copyResults(null, rows);
+      const d = dialog('Signos vitales', true);
+      d.append(el('p', 'No hay mediciones visibles en el resumen.', 'hhr-labs-caption'), button('Reintentar', openVitals), button('Promedios',analysis));
+      showDetail(d);
+    }
+    function vitalButton() {
+      const vitals = button('Signos vitales', openVitals, 'Consultar y copiar signos vitales');
+      vitals.className = 'hhr-open-vitals';
+      return vitals;
+    }
+    function labHeader() {
+      const head = el('div', '', 'hhr-labs-head');
+      head.append(el('strong', 'Laboratorio'));
+      if (workspace?.rail) head.append(vitalButton());
+      return head;
+    }
+    function copyResults(all, vitals = null) {
+      if ((!vitals && (!data || pending)) || !onEpisode(episode)) return;
       const ticket = generation;
-      const { variables, days } = globalThis.HhrFichaLabCopy.prepare(all, data.reports);
-      const d = dialog('Copiar resultados', true);
+      const { variables, days } = vitals ? { variables:vitals, days:[] } : presentation.prepare(all, data.reports);
+      const d = dialog(vitals ? 'Signos vitales' : 'Copiar resultados', true);
+      if (vitals) d.classList.add('hhr-vitals-copy');
       d.classList.add('hhr-labs-copy-dialog');
       const current = () => modal === d && d.isConnected && (!d.matches('dialog') || d.open) &&
         ticket === generation && !document.hidden && onEpisode(episode);
-      const byVariable = new Set();
+      const byVariable = new Set(vitals);
       const byDay = new Set(days.slice(0, 1));
       let chosen = byVariable;
       const modes = el('div', '', 'hhr-labs-modes');
@@ -399,6 +448,12 @@
       status.setAttribute('role', 'status');
       const copy = button('Copiar', async () => {
         if (!current()) { if (modal === d) close(); return; }
+        if (vitals && JSON.stringify(workspace?.vitals()) !== JSON.stringify(vitals)) {
+          openVitals();
+          const hint = modal?.querySelector('.hhr-labs-caption');
+          if (hint) hint.textContent = 'Cambió el resumen. Revisa los valores antes de copiar.';
+          return;
+        }
         const text = format();
         if (!text || text !== preview.value) return update();
         copy.disabled = true;
@@ -420,13 +475,14 @@
       const foot = el('div', '', 'hhr-labs-foot');
       foot.append(status, copy);
       const format = () => {
+        if (vitals) return presentation.vitalText(variables.filter(row => chosen.has(row)));
         const rows = chosen === byDay ? days.filter(day => chosen.has(day)).reverse() : [...chosen];
         return rows.map(row => row.text).join('\n');
       };
       function update() {
         preview.value = format();
         copy.disabled = reset.disabled = !preview.value;
-        const noun = chosen === byDay ? 'día' : 'variable';
+        const noun = vitals ? 'signo' : chosen === byDay ? 'día' : 'variable';
         status.textContent = chosen.size + ' ' + noun + (chosen.size === 1 ? '' : 's');
       }
       function renderOptions() {
@@ -464,8 +520,15 @@
         update();
       }
       search.addEventListener('input', renderOptions);
-      d.append(modes, search, list, tools, preview, foot);
+      if (vitals) {
+        trends.textContent = 'Mediciones';
+        modes.replaceChildren(trends, button('Promedios', analysis));
+      }
+      d.append(modes);
+      if (!vitals) d.append(search);
+      d.append(list, tools, preview, foot);
       show(byVariable);
+      if (vitals) { hint.textContent = 'Mediciones del resumen'; preview.placeholder = 'Selecciona los signos que quieres copiar'; }
       showDetail(d);
     }
     function configure(all, visible) {
@@ -634,8 +697,7 @@
 
     function paint(error, link = false) {
       const { all, visible } = seriesOf(data || { reports: [] });
-      const head = el('div', '', 'hhr-labs-head');
-      head.append(el('strong', 'Laboratorio'));
+      const head = labHeader();
       if (link) {
         head.append(button('Vincular HHR', () => request('connect'), 'Vincular mi cuenta de HHR en este equipo'));
         box.replaceChildren(head);
@@ -664,7 +726,8 @@
         const p = s.points[0];
         const title = [s.name, s.section, p.result, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
         const btn = button('', () => history(s, btn), title);
-        btn.append(el('span', s.short), el('strong', [p.result, change(s)].filter(Boolean).join(' ')));
+        const value = s.short === 'PMN' ? p.result + '%' : p.result;
+        btn.append(el('span', s.short), el('strong', [value, change(s)].filter(Boolean).join(' ')));
         grid.append(btn);
       }
       if (grid.childElementCount) box.append(grid);
@@ -676,9 +739,9 @@
       const ticket = ++generation;
       pending = action;
       if (action === 'read') {
-        const head = el('div', '', 'hhr-labs-head');
+        const head = labHeader();
         head.setAttribute('role', 'status');
-        head.append(el('strong', 'Laboratorio'), el('span', 'Consultando…', 'hhr-labs-caption'));
+        head.append(el('span', 'Consultando…', 'hhr-labs-caption'));
         box.replaceChildren(head);
       } else paint();
       const type = globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST;
@@ -723,7 +786,7 @@
       }
       if (!workspace?.retain(main, card)) {
         workspace?.clear();
-        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close);
+        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, vitalButton);
       }
       const host = workspace?.rail || card;
       if (box.parentElement !== host) host.append(box);

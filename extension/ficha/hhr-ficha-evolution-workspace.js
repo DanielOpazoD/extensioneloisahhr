@@ -38,7 +38,37 @@
     };
   }
 
-  function create(card, box, episode, close) {
+  // Read only measurements marked by the summary, never observations, the author or another episode.
+  function measurements(card) {
+    if (!card?.isConnected || card.closest('[hidden],[inert]')) return [];
+    const heading = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader');
+    const update = heading && globalThis.HhrFichaReadingLabels.readStamp(heading.textContent);
+    const rows = [];
+    for (const tile of card.querySelectorAll('[data-hhr-reading="vital-tile"]')) {
+      const part = name => tile.querySelector('[data-hhr-reading="vital-' + name + '"]');
+      const title = part('label');
+      const value = part('value')?.textContent.trim().replace(/\s*\/\s*/g, '/');
+      if (!title || !value || tile.closest('[hidden]') || !tile.getClientRects().length) continue;
+      const label = title.querySelector('[data-hhr-vital-short]') || title;
+      const raw = [...label.childNodes].filter(n => !n.matches?.('.MuiBox-root')).map(n => n.textContent).join('').trim();
+      const unit = title.querySelector('.MuiBox-root')?.textContent.trim() || '';
+      const name = label.dataset.hhrVitalShort || raw;
+      if (!name || !/^[−+<>≤≥-]?\s*\d/.test(value)) continue;
+      const rawPam = part('pam')?.textContent.trim().replace(/^pam\s*:\s*/i,'');
+      const pam = rawPam && 'PAM ' + (/^\d+(?:[.,]\d+)?$/.test(rawPam) ? Math.round(Number(rawPam.replace(',','.'))) : rawPam);
+      const age = part('time');
+      // Only the common, most recent set can use the card's update time. Older signs need their own stamp.
+      const source = age?.closest('[data-hhr-vital-source]')?.dataset.hhrVitalSource || age?.title || '';
+      const own = /\b([01]?\d|2[0-3]):([0-5]\d)\b/.exec(source);
+      const shared = age?.hasAttribute('data-hhr-vital-shared') && update?.time;
+      const meta = own ? own[0].padStart(5,'0') : shared || (age?.hasAttribute('data-hhr-vital-older') ? 'anterior' : '');
+      const text = [name, value, unit, pam].filter(Boolean).join(' ');
+      rows.push({ label:text, meta, text });
+    }
+    return rows;
+  }
+
+  function create(card, box, episode, close, vitalButton) {
     const marks = globalThis.HhrFichaMarks.owner('evolution-writing');
     let active;
     const main = card.closest('main');
@@ -93,6 +123,7 @@
       for (const key of ['x','y','width','text']) root.style.removeProperty('--hhr-write-' + key);
       marks.clear();
       if (card.isConnected) card.append(box);
+      box.querySelector('.hhr-open-vitals')?.remove();
       rail.remove();
     }
     function attach(anchor, paper) {
@@ -102,6 +133,7 @@
       rail.setAttribute('aria-label', 'Laboratorio de la evolución');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
+      box.querySelector('.hhr-labs-head > strong')?.after(vitalButton());
       rail.append(box);
       root.append(rail);
       root.addEventListener('keydown', escape);
@@ -129,7 +161,16 @@
         marks.set(root, 'data-hhr-writing', field ? 'ready' : 'loading');
         const previous = marks.original(paper, 'aria-owns');
         marks.set(paper, 'aria-owns', [previous, rail.id].filter(Boolean).join(' '));
-        if (field) marks.set(field, 'data-hhr-writing-field', '');
+        if (field) {
+          marks.set(field, 'data-hhr-writing-field', '');
+          const form = field.closest('form');
+          const controls = form?.firstElementChild;
+          const tools = controls?.lastElementChild;
+          if (form?.childElementCount === 2 && controls.contains(field) && !tools.contains(field) &&
+              tools.querySelector('.MuiIconButton-root') && form.lastElementChild.querySelector('.MuiButton-root')) {
+            marks.set(form, 'data-hhr-writing-tools', '');
+          }
+        }
         marks.end();
         for (const node of [anchor, paper, field?.closest('.MuiDialogContent-root'), field?.closest('form')]) {
           if (node) observer?.observe(node);
@@ -142,6 +183,7 @@
     const stop = globalThis.HhrFichaDialogs.observeForms(sync);
     sync(document.querySelectorAll(select.dialogPaper));
     return {
+      vitals:() => active && current() ? measurements(card) : [],
       resume, get rail() { return active?.rail; },
       // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
       retain(nextMain, nextCard) {
