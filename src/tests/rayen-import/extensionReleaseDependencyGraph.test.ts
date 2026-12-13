@@ -28,6 +28,14 @@ const runChecker = (root: string) =>
     encoding: 'utf8',
   });
 
+function expectCheck(result: ReturnType<typeof runChecker>, status: 0 | 1, ...messages: string[]) {
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
+  expect(result.status, result.stderr).toBe(status);
+  const output = status === 0 ? result.stdout : result.stderr;
+  for (const message of messages) expect(output).toContain(message);
+}
+
 afterEach(() => {
   for (const root of temporaryRoots.splice(0)) {
     fs.rmSync(root, { recursive: true, force: true });
@@ -49,15 +57,17 @@ describe('Rayen extension release dependency graph', () => {
     }
     fs.writeFileSync(manifestPath, JSON.stringify(manifest));
     const result = runChecker(root);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('exalab-background.js debe registrarse');
-    expect(result.stderr).toContain('conservar la conexión personal Exalab');
+    expectCheck(result, 1,
+      'exalab-background.js debe registrarse',
+      'conservar la conexión personal Exalab',
+    );
   });
   it('accepts the complete packaged extension', () => {
     const result = runChecker(createPackageFixture());
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('dependencias verificadas');
+    expectCheck(result, 0,
+      'dependencias verificadas',
+    );
   });
 
   it('reports structural failures before inspecting script syntax', () => {
@@ -70,8 +80,9 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('minimum_chrome_version 118');
+    expectCheck(result, 1,
+      'minimum_chrome_version 118',
+    );
     expect(result.stderr).not.toContain('Sintaxis inválida');
   });
 
@@ -82,9 +93,10 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Sintaxis inválida en extension/documentos/print-pdf.js');
-    expect(result.stderr).toContain('Sintaxis inválida en extension/background.js');
+    expectCheck(result, 1,
+      'Sintaxis inválida en extension/documentos/print-pdf.js',
+      'Sintaxis inválida en extension/background.js',
+    );
   });
 
   it('accepts inline scripts and commented references without executing packaged scripts', () => {
@@ -105,8 +117,9 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('paquete válido');
+    expectCheck(result, 0,
+      'paquete válido',
+    );
   });
 
   it('rejects a Chrome minimum below the supported PDF.js legacy baseline', () => {
@@ -118,8 +131,9 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('minimum_chrome_version 118 para el contrato legacy de PDF.js');
+    expectCheck(result, 1,
+      'minimum_chrome_version 118 para el contrato legacy de PDF.js',
+    );
   });
 
   it('rejects PDF.js vendors without the reviewed legacy provenance', () => {
@@ -135,9 +149,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'extension/vendor/pdf.min.mjs debe provenir del build legacy de pdfjs-dist 5.5.207.'
+    expectCheck(result, 1,
+      'extension/vendor/pdf.min.mjs debe provenir del build legacy de pdfjs-dist 5.5.207.',
     );
   });
 
@@ -150,9 +163,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'Falta la dependencia de background.js importScripts(): extension/clinico/clinical-handoff-runtime.js'
+    expectCheck(result, 1,
+      'Falta la dependencia de background.js importScripts(): extension/clinico/clinical-handoff-runtime.js',
     );
   });
 
@@ -165,9 +177,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'Falta la dependencia de print-pdf.html <script src>: extension/documentos/print-pdf.js'
+    expectCheck(result, 1,
+      'Falta la dependencia de print-pdf.html <script src>: extension/documentos/print-pdf.js',
     );
   });
 
@@ -186,9 +197,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'Referencia duplicada en background.js importScripts(): extension/contratos/message-contract.js'
+    expectCheck(result, 1,
+      'Referencia duplicada en background.js importScripts(): extension/contratos/message-contract.js',
     );
   });
 
@@ -204,8 +214,9 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Referencia insegura o externa en print-pdf.html <script src>');
+    expectCheck(result, 1,
+      'Referencia insegura o externa en print-pdf.html <script src>',
+    );
   });
 
   it('rejects path traversal even when the target exists outside the extension', () => {
@@ -218,9 +229,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'Referencia insegura o externa en manifest.content_scripts[0].js: ../outside.js'
+    expectCheck(result, 1,
+      'Referencia insegura o externa en manifest.content_scripts[0].js: ../outside.js',
     );
   });
 
@@ -239,9 +249,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'Falta la dependencia de print-pdf.html <script src>: extension/missing-after-quote.js'
+    expectCheck(result, 1,
+      'Falta la dependencia de print-pdf.html <script src>: extension/missing-after-quote.js',
     );
   });
 
@@ -260,9 +269,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'Falta la dependencia de print-pdf.html <script src>: extension/missing-real-src.js'
+    expectCheck(result, 1,
+      'Falta la dependencia de print-pdf.html <script src>: extension/missing-real-src.js',
     );
   });
 
@@ -275,9 +283,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'runtime-loader.js debe registrarse durante la evaluación inicial del service worker MV3.'
+    expectCheck(result, 1,
+      'runtime-loader.js debe registrarse durante la evaluación inicial del service worker MV3.',
     );
   });
 
@@ -296,9 +303,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      'background.js debe registrar sus runtimes en una única llamada importScripts() inicial.'
+    expectCheck(result, 1,
+      'background.js debe registrar sus runtimes en una única llamada importScripts() inicial.',
     );
   });
 
@@ -314,7 +320,8 @@ describe('Rayen extension release dependency graph', () => {
 
     const result = runChecker(root);
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain('No se permite <base> en extension/print-pdf.html');
+    expectCheck(result, 1,
+      'No se permite <base> en extension/print-pdf.html',
+    );
   });
 });
