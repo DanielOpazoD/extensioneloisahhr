@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.562
+
+- El índice respeta el alto disponible y deja espacio al filtro y al cierre. Los títulos largos pasan a otra línea sin empujar la estrella fuera del panel.
+
 ## 0.48.561
 
 - Al guardar, un indicador o un aviso dentro de un menú, selector o diálogo no cambia la decisión de mostrar la ficha. Los errores del panel permanecen visibles.
