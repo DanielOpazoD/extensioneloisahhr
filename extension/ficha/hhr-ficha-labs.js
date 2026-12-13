@@ -286,8 +286,13 @@
   }
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
-    let episode, box, modal, data, pending, generation = 0;
-    const close = () => { modal?.close(); modal?.remove(); modal = null; };
+    let episode, box, modal, data, pending, workspace, generation = 0;
+    const close = () => {
+      box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
+      modal?.close?.();
+      modal?.remove();
+      modal = null;
+    };
     const accessChanged = message => {
       if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
       close();
@@ -306,22 +311,37 @@
       globalThis.chrome?.runtime?.onMessage?.removeListener(accessChanged);
       generation++;
       close();
+      workspace?.clear();
+      workspace = null;
       box?.remove();
       box = data = episode = pending = null;
     };
-    function dialog(heading) {
+    function dialog(heading, allowInline = false) {
       close();
-      const d = modal = el('dialog', '', 'hhr-labs-dialog');
+      const rail = workspace?.rail;
+      const inline = rail && allowInline;
+      const d = modal = el(inline ? 'section' : 'dialog', '', 'hhr-labs-dialog');
       d.setAttribute('aria-label', heading);
       const head = el('div', '', 'hhr-labs-head');
-      head.append(el('strong', heading), button('', close, 'Cerrar'));
+      head.append(el('strong', heading), button('', () => {
+        close();
+        if (inline) workspace?.resume();
+      }, 'Cerrar'));
       d.append(head);
       d.addEventListener('close', () => { d.remove(); if (modal === d) modal = null; });
-      document.body.append(d);
+      (rail || document.body).append(d);
       return d;
     }
-    function history(s) {
-      const d = dialog(s.name);
+    function showDetail(d) {
+      if (d.matches('dialog')) return d.showModal();
+      d.tabIndex = -1;
+      (d.querySelector('[autofocus]') || d).focus({ preventScroll:true });
+      d.parentElement.scrollTop = 0;
+    }
+    function history(s, trigger) {
+      if (trigger.hasAttribute('aria-expanded')) { close(); workspace?.resume(); return; }
+      const d = dialog(s.name, true);
+      if (workspace?.rail) trigger.setAttribute('aria-expanded', 'true');
       const plot = graph(s);
       const latest = s.points[0];
       const result = el('div', '', 'hhr-labs-stats');
@@ -342,15 +362,16 @@
         details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'), list);
         d.append(details);
       }
-      d.showModal();
+      showDetail(d);
     }
     function copyResults(all) {
       if (!data || pending || !onEpisode(episode)) return;
       const ticket = generation;
       const { variables, days } = globalThis.HhrFichaLabCopy.prepare(all, data.reports);
-      const d = dialog('Copiar resultados');
+      const d = dialog('Copiar resultados', true);
       d.classList.add('hhr-labs-copy-dialog');
-      const current = () => modal === d && d.open && ticket === generation && !document.hidden && onEpisode(episode);
+      const current = () => modal === d && d.isConnected && (!d.matches('dialog') || d.open) &&
+        ticket === generation && !document.hidden && onEpisode(episode);
       const byVariable = new Set();
       const byDay = new Set(days.slice(0, 1));
       let chosen = byVariable;
@@ -382,7 +403,10 @@
         copy.disabled = true;
         try {
           await globalThis.HhrSharedUtils.copyText(text, { fallbackArea: preview });
-          if (current() && text === format()) status.textContent = 'Copiado al portapapeles';
+          if (current() && text === format()) {
+            status.textContent = 'Copiado al portapapeles';
+            workspace?.resume();
+          }
         } catch {
           if (!current() || text !== format()) return;
           preview.focus();
@@ -441,7 +465,7 @@
       search.addEventListener('input', renderOptions);
       d.append(modes, search, list, tools, preview, foot);
       show(byVariable);
-      d.showModal();
+      showDetail(d);
     }
     function configure(all, visible) {
       const d = dialog('Exámenes visibles');
@@ -638,7 +662,7 @@
       for (const s of visible) {
         const p = s.points[0];
         const title = [s.name, s.section, p.result, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
-        const btn = button('', () => history(s), title);
+        const btn = button('', () => history(s, btn), title);
         btn.append(el('span', s.short), el('strong', [p.result, change(s)].filter(Boolean).join(' ')));
         grid.append(btn);
       }
@@ -647,6 +671,7 @@
     }
     async function request(action, selected) {
       if (pending) return;
+      if (workspace?.rail) close();
       const ticket = ++generation;
       pending = action;
       if (action !== 'read') paint();
@@ -684,7 +709,13 @@
         globalThis.chrome?.runtime?.onMessage?.addListener(accessChanged);
         document.addEventListener('visibilitychange', visibility);
         if (!document.hidden) void request('read');
-      } else if (box.parentElement !== card) card.append(box);
+      }
+      if (workspace?.card !== card) {
+        workspace?.clear();
+        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close);
+      }
+      const host = workspace?.rail || card;
+      if (box.parentElement !== host) host.append(box);
     }
     return { refresh, clear };
   }

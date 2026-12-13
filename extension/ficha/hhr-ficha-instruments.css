@@ -64,7 +64,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 }
 
 /* Current episode only. Native dialog keeps trend and selection out of the clinical grid. */
-.hhr-episode-labs, dialog.hhr-labs-dialog {
+.hhr-episode-labs, :is(dialog,section).hhr-labs-dialog {
   box-sizing:border-box;
   color:var(--hhr-ficha-ink);
   font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
@@ -116,7 +116,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   }
 }
 @keyframes hhr-lab-refresh { to { transform:rotate(1turn); } }
-dialog.hhr-labs-dialog {
+:is(dialog,section).hhr-labs-dialog {
   margin:auto; padding:14px 18px 10px; inline-size:min(444px,94vw); max-block-size:90dvh;
   background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line-soft);
   border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);

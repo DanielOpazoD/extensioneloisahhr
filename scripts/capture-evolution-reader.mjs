@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { extensionSource, fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
+import { checkEvolutionWorkspace } from './check-evolution-workspace.mjs';
 import { addPencilFixture } from './fixtures/summary-pencil.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 import '../extension/clinico/clinical-assessment-clock.js';
@@ -380,7 +381,10 @@ await mkdir(directory, {recursive:true});
 const assets = await fichaAssets(revision);
 const browser = await chromium.launch();
 try {
-  if (revision === 'WORKTREE') await checkLongPreview(browser, assets);
+  if (revision === 'WORKTREE') {
+    await checkLongPreview(browser, assets);
+    await checkEvolutionWorkspace(browser, assets, directory);
+  }
   await capturePencil(browser, assets, directory);
   const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
   const errors = [];

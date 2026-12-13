@@ -536,3 +536,61 @@
     animation:none; stroke-dasharray:45 120;
   }
 }
+
+/* The two columns live inside the native focus trap. Only the form is in the write path. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-container[data-hhr-writing] {
+    --write-left:clamp(12px,var(--hhr-write-x),10vw);
+    --write-top:clamp(12px,var(--hhr-write-y),min(30dvh,100dvh - 612px));
+    --write-width:clamp(370px,var(--hhr-write-width),calc(100vw - var(--write-left) - 348px));
+    display:grid; grid-template-columns:var(--write-width) minmax(0,460px); grid-template-rows:minmax(0,1fr);
+    justify-content:start; align-items:stretch; gap:12px; box-sizing:border-box;
+    padding:var(--write-top) 12px 14px var(--write-left); text-align:start;
+    &::after { display:none; }
+    > .MuiDialog-paper[data-hhr-form-dialog] {
+      grid-area:1 / 1; margin:0; min-inline-size:100%; max-inline-size:100%; min-block-size:100%; max-block-size:100%;
+      overflow:auto; overscroll-behavior:contain;
+      textarea[data-hhr-writing-field] {
+        box-sizing:border-box; min-block-size:var(--hhr-write-text,40dvh); max-block-size:var(--hhr-write-text,40dvh);
+        resize:none; overflow-y:auto; scrollbar-gutter:stable;
+      }
+    }
+    > #hhr-evolution-reference {
+      grid-area:1 / 2; min-inline-size:0; min-block-size:0; align-self:start; max-block-size:100%;
+      display:flex; flex-direction:column; background:var(--hhr-ficha-surface);
+      border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
+      .hhr-episode-labs {
+        flex:none; border:0; padding-block:9px;
+        .hhr-labs-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-block-size:min(154px,22dvh); }
+      }
+      .hhr-labs-grid > button[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
+      > section.hhr-labs-dialog {
+        margin:0; min-block-size:0; inline-size:100%; padding:10px var(--hhr-ficha-inset);
+        border:0; border-block-start:1px solid var(--hhr-ficha-line); border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
+        box-shadow:none; overflow:auto; outline-offset:-2px;
+        .hhr-labs-head > strong { font:var(--hhr-ficha-font-action); }
+        .hhr-labs-scroll { max-block-size:18dvh; }
+        .hhr-labs-modes { margin-block:3px 6px; }
+        .hhr-labs-search { min-block-size:var(--hhr-ficha-control); margin-block-end:4px; }
+        label { min-block-size:var(--hhr-ficha-control); gap:6px; }
+        textarea { height:clamp(4rem,10dvh,7rem); }
+        &[data-by-day] textarea { height:clamp(6rem,19dvh,12rem); }
+        .hhr-labs-foot { position:sticky; inset-block-end:0; background:var(--hhr-ficha-surface); }
+      }
+    }
+    @media (max-width:819px) {
+      padding:8px; gap:6px; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto;
+      > #hhr-evolution-reference {
+        grid-area:2 / 1; max-block-size:44dvh; overflow:auto;
+        .hhr-episode-labs { padding-block:4px; }
+        .hhr-labs-grid { max-block-size:13dvh; }
+        > section.hhr-labs-dialog { flex:none; }
+      }
+    }
+    @media (max-height:560px) {
+      padding-block:6px;
+      > #hhr-evolution-reference { overflow:auto; }
+      > #hhr-evolution-reference > section.hhr-labs-dialog { flex:none; }
+    }
+  }
+}

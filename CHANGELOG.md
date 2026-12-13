@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.601
+
+- En el Resumen compacto, el editor de Evolución o Valoración se alinea con la columna de la nota y aprovecha la altura disponible. Laboratorio queda a la derecha o debajo en ventanas estrechas.
+- Puedes consultar tendencias y copiar resultados sin cerrar el borrador. Al copiar, el cursor vuelve a la nota para que pegues el texto donde prefieras.
+
 ## 0.48.600
 
 - En Laboratorio del Resumen, «Copiar resultados» permite elegir variables y copiar una línea por examen con el valor más reciente al final.
