@@ -385,14 +385,12 @@
   }
 
   function create() {
-    // Only collapse notices previously expanded by this view.
     const opened = new Map();
     let editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null, nativeEvoHead = null;
     const clearNativeEvoHead = () => {
       nativeEvoHead?.remove();
       nativeEvoHead = null;
     };
-    // Its marks on Eloísa's nodes, given back as Eloísa had them when a pass no longer gives them (ficha/hhr-ficha-marks.js).
     const marks = globalThis.HhrFichaMarks.owner('reading-labels');
     const resuscitationMarks = globalThis.HhrFichaMarks.owner('resuscitation-state');
     let openedAt = performance.now(), seenFields = new WeakSet();
@@ -431,8 +429,6 @@
       if (!main) {
         for (const button of opened.keys()) if (button.isConnected && !button.disabled && /^leer menos$/i.test(button.textContent.trim())) button.click();
       }
-      // The passes of the modules that mark the summary (ficha/hhr-ficha-marks.js): what is new since your last visit,
-      // the cards that fold… Each on its own; without the view, each gives its marks back.
       globalThis.HhrFichaMarks?.run(main);
       for (const button of opened.keys()) if (!button.isConnected || !main) opened.delete(button);
       if (main) {
@@ -576,6 +572,7 @@
         const handoff = main.querySelector('#shiftChangeObservation');
         const list = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
         const authors = [];
+        const archivedRows = new Set();
         // Find the two columns by their contents. Rayen can wrap the new rows together or change the icon size.
         const captions = ':is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root .MuiTypography-caption';
         for (const caption of main.querySelectorAll(captions)) {
@@ -594,6 +591,11 @@
             !action.matches('.MuiStack-root') || button.parentElement !== action || !button.matches('.MuiIconButton-sizeSmall')) continue;
           const wrapped = message.matches('div') && message.querySelector(':scope > .MuiTypography-body2');
           if (!wrapped && !(observation && message.matches('.MuiTypography-body2'))) continue;
+          if (observation && globalThis.HhrFichaDialogs?.archivedHandoff?.(row)) {
+            label(row, 'data-hhr-handoff-archived', '');
+            archivedRows.add(row);
+            continue;
+          }
           label(row, 'data-hhr-entry-row', '');
           authors.push(said.firstElementChild);
           const elapsed = !caption.children.length && age(caption.textContent);
@@ -602,7 +604,9 @@
           if (card) label(card, 'data-hhr-entries', '');
         }
         const formOnly = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiStack-root:only-child > form:only-child');
-        if ((formOnly || (list && !list.childElementCount && !list.textContent.trim())) && !handoff.querySelector(pendingEntry)) {
+        const empty = list && (archivedRows.size ? [...list.children].every(el => archivedRows.has(el)) :
+          !list.childElementCount && !list.textContent.trim());
+        if ((formOnly || empty) && !handoff.querySelector(pendingEntry)) {
           label(handoff, 'data-hhr-empty-handoff', '');
         }
         for (const cell of main.querySelectorAll('td[data-hhr-reading="order-requester"]')) {
@@ -613,12 +617,10 @@
         }
         for (const el of authors) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') || el.children.length) continue;
-          // An entry reads who wrote it, without the role: the owner asked for a name and a surname.
           const brief = el.closest('[data-hhr-entry-row]') ? personOnly(el.textContent) : shortAuthor(el.textContent);
           if (brief) label(el, 'data-hhr-author', brief);
         }
-        // PAM is a mean: Eloísa writes it with two decimals (read on the page 27-11-2026). It reads as a
-        // whole number, as the pressure beside it; Eloísa's figure stays in the page.
+        // Round the display only. The original PAM stays in the page.
         for (const pam of main.querySelectorAll('[data-hhr-reading="vital-pam"]')) {
           const value = [...pam.querySelectorAll('p,span')].filter(el => !el.children.length).at(-1) || (!pam.children.length ? pam : null);
           const figure = /^\s*(?:pam\s*:\s*)?(\d+)[.,](\d+)\s*$/i.exec(value?.textContent || '');
@@ -640,9 +642,7 @@
           const filters = idle.parentElement.querySelector(':scope > .MuiStack-root');
           if (filters?.querySelector('button')) nextFold = {stack:filters, sentence:idle};
         }
-        // Say a byline once. The daily row repeats the note's own, and the three
-        // prescription cards often carry the byline of the card just above.
-        // «Above» means painted above: a copy hidden by its own styles is not a card the reader can see.
+        // Suppress repeated bylines only across cards that are actually visible.
         const shown = el => Boolean(el) && !el.closest('[hidden],main [aria-hidden=true],dialog,[role=dialog]') &&
           (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true}) : el.getClientRects().length > 0);
         const daily = [...candidates].find(el => !el.matches('.MuiCardHeader-subheader') && marks.value(el, 'data-hhr-update-label') !== undefined &&
@@ -697,20 +697,16 @@
           }
           above = text || null;
         }
-        // One case for the names of the summary (owner, 29-11-2026): Eloísa capitalizes some words inside a few
-        // titles. Those, by name, read in sentence case; an acronym (RAM, GES) is never among them.
         for (const title of main?.querySelectorAll('.MuiCardHeader-title') || []) {
           if (SENTENCE_TITLES.has(title.textContent.trim())) label(title, 'data-hhr-title-case', '');
         }
-        // Gestión de cuidados titles the nurse's note «Valoración»; it reads «Evolución», as in the medical ficha
-        // (owner, 29-11-2026). Only the card: Eloísa's word stays in the page for a screen reader.
+        // Rename only the card. Keep the original nursing heading available to assistive technology.
         if (/^valoraci[oó]n$/i.test(titleText)) label(noteTitle, 'data-hhr-title-words', 'Evolución');
         const duplicateTitle = noteCard?.querySelector(select.evolutionLeadLabel);
         if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText) && duplicateTitle && !duplicateTitle.children.length &&
             /^(?:evoluci[oó]n|valoraci[oó]n)\s*:?$/i.test(duplicateTitle.textContent.trim()) && noteCard.querySelector(select.evolutionCaption)) {
           label(duplicateTitle, 'data-hhr-evo-lead-label', '');
         }
-        // The editor of an evolution (Evolución, or Valoración in Gestión de cuidados) reads at the size of the ficha.
         for (const paper of document.querySelectorAll('.MuiDialog-paper')) {
           const title = paper.querySelector('.MuiDialogTitle-root, h2');
           const note = /^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(title?.textContent.trim() || '');
@@ -780,7 +776,11 @@
       }
       episode = encounter;
       if (watchedMain !== main) {
-        watchedMain?.removeEventListener('change', togglesChanged); watchedMain = main; main?.addEventListener('change', togglesChanged);
+        watchedMain?.removeEventListener('change', togglesChanged);
+        watchedMain?.removeEventListener('hhr:handoff-archived', onSectionMutation);
+        watchedMain = main;
+        main?.addEventListener('change', togglesChanged);
+        main?.addEventListener('hhr:handoff-archived', onSectionMutation);
       }
       const nextSections = new Set();
       if (desktop) for (const {id} of entrySections) { const s = main.querySelector('#' + id); if (s) nextSections.add(s); }

@@ -409,6 +409,8 @@
   function markIntents() {
     intentMarks.begin();
     for (const [operation, intent] of intents) intentMarks.set(document.documentElement, `data-hhr-pending-${operation}`, intent.id);
+    const handoff = intents.get('handoff');
+    if (handoff) intentMarks.set(handoff.row, 'data-hhr-handoff-attempt', handoff.id);
     intentMarks.end();
   }
 
@@ -458,12 +460,53 @@
     markIntents();
   }
 
+  // Keep the confirmation tied to the pressed button and its original row. React can recycle a row
+  // after removing it, even while the success notification is still visible.
+  let archived = new WeakMap(), archiveTimer;
+  const archiveButton = button => /^archivar\b/i.test(button.getAttribute('aria-label') || button.title) ||
+    button.querySelector('svg[data-hhr-icon-kind="archive"],svg[data-testid^="Archive"]');
+  function sameHandoff(intent) {
+    return intent.path === location.pathname && intent.row.isConnected && intent.row.contains(intent.button) &&
+      intent.content === intent.row.firstElementChild?.textContent && intent.episode === episodeOf(location);
+  }
+  function archivedHandoff(row) {
+    const intent = archived.get(row);
+    if (!intent) return false;
+    if (sameHandoff(intent)) return true;
+    archived.delete(row);
+    return false;
+  }
+  function endArchive(accepted) {
+    const intent = intents.get('handoff');
+    if (!intent) return;
+    clearTimeout(archiveTimer);
+    intents.delete('handoff');
+    markIntents();
+    if (!accepted || !compact() || !sameHandoff(intent)) return;
+    const { row, button, content, path, episode } = intent;
+    archived.set(row, { row, button, content, path, episode });
+    intent.row.dispatchEvent(new Event('hhr:handoff-archived', { bubbles:true }));
+  }
+  function watchArchive(row, button, episode) {
+    // A delayed success toast cannot distinguish two overlapping actions.
+    const overlap = intents.has('handoff');
+    endArchive(false);
+    const existing = new WeakSet(document.querySelectorAll('.MuiSnackbar-root > *'));
+    intents.set('handoff', { id:crypto.randomUUID(), path:location.pathname, episode, row, button, existing, overlap,
+      content:row.firstElementChild.textContent });
+    markIntents();
+    archiveTimer = setTimeout(() => endArchive(false), 30000);
+  }
+
   function onFlowClick(event) {
     if (!event.isTrusted || !owned()) return;
     const theme = document.documentElement.dataset.hhrFichaTheme, episode = episodeOf(location);
     if (!theme || theme === 'off' || !episode) return;
     const button = event.target.closest?.('button');
     if (!button || button.disabled) return;
+    const row = button.closest('#shiftChangeObservation [data-hhr-entry-row]');
+    if (row && compact() && row.lastElementChild.contains(button) && archiveButton(button)) { watchArchive(row, button, episode); return; }
+    if (intents.has('handoff') && /^(?:cancelar|volver|no)$/i.test(words(button))) endArchive(false);
     if (button.matches('[data-hhr-confirm-action="continue"]')) {
       Object.assign(focusReturn, { episode, button, requested: false });
       clearNotice();
@@ -500,6 +543,7 @@
     const intent = intents.get(data.operation);
     if (!intent || intent.id !== data.attempt || intent.episode !== data.episode || intent.path !== location.pathname ||
         typeof data.accepted !== 'boolean') return;
+    if (data.operation === 'handoff') { endArchive(data.accepted); return; }
     intents.delete(data.operation);
     markIntents();
     if (data.accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
@@ -564,6 +608,15 @@
       if (toast.closest('[data-hhr-pending-changes="host"],[hidden],[aria-hidden="true"]') ||
           toast.hasAttribute('data-hhr-pending-changes') ||
           /^¿desea confirmar los cambios ingresados\?$/i.test(words(toast.querySelector(select.pendingChangesMessage)))) continue;
+      const handoff = intents.get('handoff');
+      if (handoff && !handoff.overlap && !handoff.existing.has(toast) && words(toast)) {
+        handoff.existing.add(toast);
+        const message = words(toast);
+        if (toast.matches('.MuiAlert-standardError,.MuiAlert-filledError,.MuiAlert-outlinedError')) endArchive(false);
+        else if (toast.matches('.MuiAlert-standardSuccess,.MuiAlert-filledSuccess,.MuiAlert-outlinedSuccess') &&
+          /(?:observaci[oó]n|entrega de turno)/i.test(message) && /\barchivad[ao]\b|\bse archiv[oó](?:\s|$)/i.test(message) &&
+          !/\b(no|error|deshacer)\b/i.test(message)) endArchive(true);
+      }
       const duplicateSuccess = activeSignReceipt &&
         toast.matches('.MuiAlert-standardSuccess, .MuiAlert-filledSuccess, .MuiAlert-outlinedSuccess');
       formMarks.set(toast, 'data-hhr-ficha-toast', duplicateSuccess ? 'superseded' : '');
@@ -614,6 +667,8 @@
       announceReceipt();
     } else {
       pendingMarks.clear();
+      endArchive(false);
+      archived = new WeakMap();
       clearSavedPulse();
       clearNotice();
     }
@@ -641,6 +696,8 @@
   function onLocation() {
     if (location.pathname !== currentPath) {
       currentPath = location.pathname;
+      clearTimeout(archiveTimer);
+      archived = new WeakMap();
       intents.clear();
       markIntents();
       Object.assign(focusReturn, { episode: '', button: null, requested: false });
@@ -688,6 +745,7 @@
     if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) syncCharCount(field);
   };
   function dispose() {
+    clearTimeout(archiveTimer);
     stopBodyWatch?.();
     stopBodyWatch = null;
     inside.disconnect();
@@ -729,5 +787,5 @@
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
-  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose, stageDraft, pendingChanges, clearPending: pendingMarks.clear });
+  globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose, stageDraft, pendingChanges, archivedHandoff, clearPending: pendingMarks.clear });
 })();

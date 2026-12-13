@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.584
+
+- Al archivar desde Resumen se retira la observación de la lista activa cuando Rayen confirma el archivo mediante un aviso específico o un registro archivado coincidente del episodio. Se recalcula el espacio de la tarjeta, sin recargar la ficha ni repetir la escritura. Un error, un aviso genérico o una fila reutilizada dejan el contenido visible.
+
 ## 0.48.583
 
 - En Resumen, las observaciones de entrega de turno mantienen el texto de 12 px, la firma y el tiempo en una segunda línea aunque Rayen cambie el tamaño o el contenedor del botón de archivo. El destacado conserva una franja fina y un fondo suave. Se mantiene el botón original con su acción y su foco.
