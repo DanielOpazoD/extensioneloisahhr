@@ -245,7 +245,7 @@
     }
     /* A cascading menu can be portalled to its own Popper instead of a Popover. */
     :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper,
-      .MuiPopper-root > .MuiPaper-root > [role="menu"]):not(
+      .MuiPopper-root > .MuiPaper-root:not(:where(.MuiAutocomplete-paper,.MuiMenu-paper,.MuiPopover-paper)) > :is([role="menu"],[role="listbox"])):not(
       #menu-appbar *, #hhr-prescription-print-modal *,
       [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
     ) {
@@ -256,9 +256,9 @@
       :is([role="menu"], [role="listbox"], .MuiAutocomplete-listbox) {
         padding-block:4px; scroll-padding-block:4px; overscroll-behavior-block:contain;
       }
-      :is(.MuiMenu-list, [role="menu"]), &[role="menu"] {
+      :is(.MuiMenu-list, [role="menu"]), &:is([role="menu"],[role="listbox"]) {
         padding-inline:4px;
-        &[role="menu"] { padding-block:4px; }
+        &:is([role="menu"],[role="listbox"]) { padding-block:4px; }
         > :is([role="menuitem"],[role="option"]) {
           box-sizing:border-box; border-radius:var(--hhr-ficha-button-radius); padding:5px 9px;
           &:is([aria-selected="true"],.Mui-selected) { box-shadow:inset 3px 0 var(--hhr-ficha-accent); }
