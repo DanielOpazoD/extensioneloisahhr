@@ -97,6 +97,16 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
       expect(fetchWithTimeout).not.toHaveBeenCalled();
     }
   });
+  it('rechaza contextos parciales y una sesión que pierde su verificación', async () => {
+    for (const context of [null, {patientId:'501',error:'incomplete'}, {patientId:'501',ok:false}]) {
+      const {read,fetchWithTimeout} = fixture({changes:{getClinicalReportContext:async()=>context}});
+      expect(await read()).toEqual({status:'unavailable'});
+      expect(fetchWithTimeout).not.toHaveBeenCalled();
+    }
+    const {read,getFichaFetchInfo} = fixture();
+    getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,identityVerified:false}});
+    expect(await read()).toEqual({status:'unavailable'});
+  });
   it('descarta la respuesta al cambiar de sesión', async () => {
     const {read, getFichaFetchInfo} = fixture();
     getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,practitionerId:23}});

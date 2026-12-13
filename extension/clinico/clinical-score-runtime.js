@@ -553,6 +553,7 @@
       if (!active.ok || String(active.encounter?.id) !== String(encId)) return unavailable;
       const row = active.encounter;
       const context = await dependencies.getClinicalReportContext(encId, info);
+      if (!context || context.error || context.ok === false) return unavailable;
       const patientId = String(context.patientId || '');
       if (!/^[1-9]\d*$/.test(patientId) ||
           [row.patientId, row.patient?.patID, row.patient?.patientId].some(id => id != null && String(id) !== patientId)) return unavailable;
@@ -564,8 +565,10 @@
           official = result.items?.find(item => item.encId === String(encId));
         }
       } catch { /* A verified nursing list may still supply the latest category and date. */ }
-      const current = (await getFichaFetchInfo(sender)).info;
-      if (!current || root.HhrGestionCamasSession.fichaScopeOf(current) !== scope || current.token !== info.token) return unavailable;
+      const session = await getFichaFetchInfo(sender);
+      const current = session?.info;
+      if (session?.error || !current?.identityVerified || current.token !== info.token ||
+          root.HhrGestionCamasSession.fichaScopeOf(current) !== scope) return unavailable;
       return gestionCamasCudyr.latestForWorklist(row, official);
     };
 
