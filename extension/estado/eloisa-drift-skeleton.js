@@ -143,9 +143,14 @@
     const lines = [];
     let count = 0;
     let totalChars = 0;
+    // Ignored and compressed siblings must also consume a traversal budget.
+    let remaining = maxNodes * 4;
 
     const pushLine = line => {
-      if (totalChars + line.length + 1 > maxChars) return false;
+      if (totalChars + line.length + 1 > maxChars) {
+        remaining = 0;
+        return false;
+      }
       lines.push(line);
       totalChars += line.length + 1;
       return true;
@@ -157,7 +162,7 @@
       count += 1;
       const indent = '  '.repeat(depth);
       if (!pushLine(indent + formatElementOpen(el))) return;
-      if (el.matches?.('svg,canvas,img,video,select,textarea')) return;
+      if (depth >= maxDepth || el.matches?.('svg,canvas,img,video,select,textarea')) return;
 
       let prevSig = '';
       let run = 0;
@@ -168,7 +173,8 @@
           omitted = 0;
         }
       };
-      for (let child = el.firstElementChild; child && count < maxNodes; child = child.nextElementSibling) {
+      for (let child = el.firstElementChild; child && count < maxNodes && remaining > 0; child = child.nextElementSibling) {
+        remaining -= 1;
         if (child.matches?.(SKIPPED_SELECTOR)) continue;
         const sig = elementSignature(child);
         run = sig === prevSig ? run + 1 : 0;
