@@ -532,6 +532,7 @@
       actions?.refresh(page, theme === 'compact');
       transitions?.refresh(Boolean(encounterId) && theme === 'compact', encounterId);
       if (!encounterId || theme === 'off') {
+        actions?.setIndex?.(null);
         actions?.setNewEvolution(null);
         setNoteDisclosure(null, encounterId);
         delete document.documentElement.dataset.hhrFichaTheme;
@@ -545,6 +546,7 @@
         .find(element => isFichaTab(element) && element.getClientRects().length);
       if (!tab) {
         setBarDiagnosis(theme === 'compact');
+        actions?.setIndex?.(null);
         actions?.setNewEvolution(null);
         setNoteDisclosure(null, encounterId);
         reset({ keepBar: true });
@@ -577,6 +579,7 @@
       surfaces.refresh(main, theme === 'compact');
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
+      actions?.setIndex?.(compact, encounterId);
       const noteWithShortcut = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       labels.refresh(compact, encounterId);
@@ -670,6 +673,7 @@
       setNoteDisclosure(null, null);
       const release = () => {
         reset();
+        actions?.setIndex?.(null);
         actions?.setNewEvolution(null);
         actions?.refresh(null);
       };

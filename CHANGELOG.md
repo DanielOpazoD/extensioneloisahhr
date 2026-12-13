@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.538
+
+- Desde el Resumen compacto, / abre un índice de las secciones visibles. Busca sin tildes por nombre de sección y permite saltar con Intro o las flechas. Se cierra al cambiar de ficha y no lee texto clínico.
+
 ## 0.48.537
 
 - Retira el velo y los temporizadores cuando la página se suspende o cuando se vuelve a la pestaña activa sin animaciones. Al regresar, la ficha puede iniciar otra transición sin reproducir la anterior.
