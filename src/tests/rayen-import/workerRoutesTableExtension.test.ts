@@ -33,6 +33,7 @@ const buildMockContext = () => {
     healthHeartbeat: { pushNow, pushAfter },
     handleLoadCenterBundle: vi.fn(async () => ({ ok: true })),
     hospitalizedRoster: vi.fn(async () => ({ rows: [] })),
+    episodeLabs: vi.fn(async () => ({ reports: [] })),
     evolutionNotes: { handle: vi.fn(async () => ({ notes: [] })) },
     clinicalChecklists: { handle: vi.fn(async () => ({ ok: true })) },
     treatmentValidator: { handle: vi.fn(async () => ({ valid: true })) },

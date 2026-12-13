@@ -276,7 +276,7 @@
         selectAll.disabled = true;
         filter.disabled = true;
         refresh.disabled = true;
-        const response = await sendMessage({ type: runtimeMessages.LAB_SEARCH_REQUEST, encId: encId || '' });
+        const response = await sendMessage({ type: runtimeMessages.EPISODE_LABS_REQUEST, action: 'search', encId: encId || '' });
         if (!root.isConnected || root.dataset.activeModule !== 'lab' || generation !== requestGeneration) return;
         filter.disabled = false;
         refresh.disabled = false;

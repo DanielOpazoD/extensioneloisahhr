@@ -26,6 +26,7 @@
     const registration = !isPilot && hosted?.registeredMode === true;
     const connectionOwner = info => {
       if (!registration) return identity(info);
+      if (globalThis.HhrEpisodeLabs) return globalThis.HhrEpisodeLabs.professional(info?.professionalRun) || null;
       const value = typeof info?.professionalRun === 'string'
         ? info.professionalRun.replace(/[.\s-]/g, '').toUpperCase() : '';
       return /^[1-9]\d{6,7}[0-9K]$/.test(value) ? value.slice(0, -1) + '-' + value.slice(-1) : null;
@@ -426,6 +427,7 @@
     let saving = Promise.resolve();
     return {
       table,
+      episodeLabs: { access: owner => registration && connection.authorized(owner), send: call },
       start,
       operate(message, sender) {
         if (message.action !== 'save' || message.ticket !== undefined || !(sender.frameId > 0) ||
