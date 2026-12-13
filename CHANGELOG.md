@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.582
+
+- Cuando la pestaña seleccionada ya está protegida por la cubierta compacta, Chrome puede soltar la captura anterior sin esperar el límite de 450 ms. Se mantiene la protección del contenido durante la carga y se retira la escucha temporal al terminar o cancelar el cambio.
+
 ## 0.48.581
 
 - La ficha mantiene la cubierta de carga mientras Rayen vacía o sustituye un panel por tarjetas, tablas o formularios sin contenido. Los errores y los campos utilizables siguen a la vista. El fondo del menú lateral y los diálogos comparten el fundido breve y respetan la preferencia de movimiento reducido.

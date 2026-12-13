@@ -30,6 +30,7 @@
       win.clearTimeout(done.timer);
       win.clearTimeout(done.settleTimer);
       done.stop?.();
+      done.stopCover?.();
       if (root.hasAttribute('data-hhr-ficha-settling')) {
         root.removeAttribute('data-hhr-ficha-settling');
         if (!reveal) return done.resolve();
@@ -66,6 +67,16 @@
         // Inside a transition the page is not painted: a task after Eloísa selects the tab, its view is
         // drawn and the presentation marks it in the frame that the new state is taken from.
         const selected = () => doc.getElementById(target)?.getAttribute('aria-selected') === 'true';
+        // Chrome intercepts pointer events while the old snapshot is held. Once the selected tab
+        // has its own opaque HHR cover, let that cover handle the remaining network wait.
+        const hub = doc === globalThis.document && globalThis.HhrDomObserverHub;
+        if (hub?.watchRootAttribute && globalThis.HhrFichaLoadingDom) {
+          waiting.stopCover = hub.watchRootAttribute('data-hhr-ficha-loading', () => {
+            if (waiting?.target !== target || root.dataset.hhrFichaLoading !== 'tab-body' || !selected()) return;
+            const stage = doc.getElementById(globalThis.HhrFichaLoadingDom.STAGE_ID);
+            if (stage && !stage.hasAttribute('data-hhr-loading-fading')) release();
+          });
+        }
         const settle = () => {
           if (waiting?.target !== target || waiting.settleTimer) return;
           waiting.settleTimer = win.setTimeout(() => {
@@ -76,8 +87,8 @@
         else {
           let stop = () => {};
           const check = () => { if (selected()) { stop(); settle(); } };
-          if (doc === globalThis.document && globalThis.HhrDomObserverHub) {
-            stop = globalThis.HhrDomObserverHub.watchTree(check, {
+          if (hub?.watchTree) {
+            stop = hub.watchTree(check, {
               childList: true,
               attributes: ['aria-selected'],
             });
