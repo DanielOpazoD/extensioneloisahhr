@@ -3,7 +3,96 @@
   'use strict';
   const { select, episodeOf } = globalThis.HhrEloisaMap;
 
+  // Resolve the catalogue only on demand. Never index free text or keep results between charts.
+  function sectionIndex() {
+    let page, episode, dialog;
+    const close = () => {
+      dialog?.close();
+      dialog?.remove();
+      dialog = null;
+    };
+    const valid = () => page?.isConnected && episode && episodeOf(location) === episode;
+    const visible = node => page.contains(node) && !node.closest('[hidden],[inert],[aria-hidden=true],dialog,[role=dialog]') &&
+      node.getClientRects().length && getComputedStyle(node).visibility === 'visible';
+    function open(event) {
+      if (event.key !== '/' || event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey ||
+          event.metaKey || event.shiftKey || event.target.isContentEditable || dialog || !valid() ||
+          event.target.closest?.('input,select,textarea,[role=textbox],[role=combobox],[contenteditable]')) return;
+      const overlays = 'dialog[open],[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[popover]:popover-open';
+      if ([...document.querySelectorAll(overlays)].some(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible')) return;
+      const sections = [];
+      for (const {id, name, links} of globalThis.HhrEloisaSections.all) {
+        const node = document.getElementById(id);
+        if (node && visible(node) && !sections.some(section => section.name === name)) sections.push({node, name, links});
+      }
+      if (!sections.length) return;
+      event.preventDefault();
+      dialog = document.createElement('dialog');
+      const box = dialog;
+      box.id = 'hhr-section-index';
+      box.setAttribute('aria-label', 'Ir a una sección del Resumen');
+      const input = document.createElement('input'), list = document.createElement('div');
+      input.type = 'text';
+      input.autocomplete = 'off';
+      input.placeholder = 'Buscar sección del Resumen';
+      input.setAttribute('aria-label', input.placeholder);
+      const exit = document.createElement('button');
+      exit.type = 'button';
+      exit.textContent = 'Cerrar';
+      exit.onclick = close;
+      box.append(input, exit, list);
+      const plain = globalThis.HhrSharedUtils.plain;
+      function filter() {
+        const query = plain(input.value);
+        list.replaceChildren();
+        for (const {node,name,links} of sections) {
+          if (!plain([name,...links].join(' ')).includes(query)) continue;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = name;
+          button.onclick = () => {
+            close();
+            if (!valid() || !visible(node)) return;
+            const temporary = !node.hasAttribute('tabindex');
+            if (temporary) node.tabIndex = -1;
+            node.focus({preventScroll:true});
+            if (temporary) node.removeAttribute('tabindex');
+            node.scrollIntoView({block:'center', behavior:'instant'});
+          };
+          list.append(button);
+        }
+        if (!list.childElementCount) list.textContent = 'Sin coincidencias';
+      }
+      input.oninput = filter;
+      box.onkeydown = e => {
+        if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.key === 'Enter' && e.target === input) {
+          e.preventDefault();
+          list.firstElementChild?.click();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const items = [input, ...list.children];
+          items[(items.indexOf(e.target) + items.length + (e.key === 'ArrowDown' ? 1 : -1)) % items.length].focus();
+        }
+      };
+      box.onclose = () => { if (dialog === box) close(); };
+      filter();
+      document.body.append(box);
+      box.showModal();
+      input.focus();
+    }
+    return (main, id) => {
+      if (page === main && episode === String(id)) return;
+      close();
+      document.removeEventListener('keydown', open);
+      page = main;
+      episode = String(id);
+      if (page) document.addEventListener('keydown', open);
+    };
+  }
+
   function create() {
+    const setIndex = sectionIndex();
     const marks = globalThis.HhrFichaMarks.owner('summary-actions');
     let menu = null, trigger = null, backdrop = null, compact = false;
     let card = null, episode = '', shortcut = null, round = null, tabsBottom = 0;
@@ -179,7 +268,7 @@
       return card;
     }
 
-    return { refresh, setNewEvolution, placeNewEvolution };
+    return { refresh, setNewEvolution, placeNewEvolution, setIndex };
   }
 
   globalThis.HhrFichaSummaryActions = Object.freeze({ create });
