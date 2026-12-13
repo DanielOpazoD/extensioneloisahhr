@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.552
+
+- La barra de secciones identifica el apartado visible con una sola pasada y actualiza la indicación de ubicación solo cuando cambia. Conserva la prioridad del último salto al pie de la ficha.
+
 ## 0.48.551
 
 - Se evita retirar y reponer las columnas del Resumen cuando Rayen reutiliza la estructura. Las notas, las solicitudes pendientes y la posición de lectura siguen aisladas por episodio.

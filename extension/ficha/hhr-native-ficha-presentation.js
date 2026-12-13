@@ -456,22 +456,28 @@
       reports?.place();
       if (!rail) return;
       const boundary = row.getBoundingClientRect().bottom + 14;
-      const targets = [...links.entries()].flatMap(([element, item]) => {
-        const target = document.getElementById(item.id);
-        return target?.getClientRects().length ? [{ element, target, rect: target.getBoundingClientRect() }] : [];
-      });
       // With shorter cards the final section may be visible before it can reach the top rail.
       const scroll = lastTarget?.scroller;
       const atEnd = scroll && scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2;
       const visibleBottom = scroll && scroll !== document.scrollingElement ? Math.min(innerHeight, scroll.getBoundingClientRect().bottom) : innerHeight;
-      const active = targets.find(item => item.target === lastTarget?.target && item.rect.bottom > boundary &&
-        (item.rect.top <= boundary + 2 || (atEnd && item.rect.top < visibleBottom))) ||
-        targets.filter(item => item.rect.top <= boundary && item.rect.bottom > boundary).sort((a, b) => b.rect.top - a.rect.top)[0] ||
-        targets.filter(item => item.rect.bottom > boundary).sort((a, b) => a.rect.top - b.rect.top)[0];
-      links.forEach((_item, element) => {
-        if (element === active?.element) element.setAttribute('aria-current', 'location');
-        else element.removeAttribute('aria-current');
-      });
+      let pinned, crossing, upcoming;
+      for (const [element, item] of links) {
+        const target = document.getElementById(item.id);
+        if (!target?.getClientRects().length) continue;
+        const rect = target.getBoundingClientRect();
+        if (rect.bottom <= boundary) continue;
+        if (target === lastTarget?.target && (rect.top <= boundary + 2 || (atEnd && rect.top < visibleBottom))) {
+          pinned = element;
+          break;
+        }
+        if (rect.top <= boundary && (!crossing || rect.top > crossing.top)) crossing = { element, top:rect.top };
+        if (!upcoming || rect.top < upcoming.top) upcoming = { element, top:rect.top };
+      }
+      const active = pinned || crossing?.element || upcoming?.element;
+      for (const element of links.keys()) {
+        if (element !== active) element.removeAttribute('aria-current');
+        else if (element.getAttribute('aria-current') !== 'location') element.setAttribute('aria-current', 'location');
+      }
     };
     const schedule = () => { if (!disposed && !frame) frame = requestAnimationFrame(update); };
     const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
