@@ -80,6 +80,39 @@ it('una observación de entrega de turno se lee como una alerta: la misma fila, 
   }
 });
 
+it('mantiene las observaciones compactas al cambiar el botón de archivo, sin sustituirlo ni tocar el editor (DEC-018)', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="shiftChangeEntrySection"><div id="shiftChangeObservation" class="MuiCard-root">' +
+    '<div class="MuiCardContent-root"><div class="MuiBox-root"><div><div class="MuiStack-root" id="entry">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-body2">Médico Ana  Ejemplo</p><span class="MuiTypography-body2">Texto</span></div>' +
+    '<div class="MuiStack-root"><span class="MuiTypography-caption">0 minuto</span><div class="MuiStack-root">' +
+    '<span><button class="MuiIconButton-root MuiIconButton-sizeMedium" aria-label="Archivar"></button></span></div></div></div></div></div>' +
+    '<form><textarea>Texto pendiente</textarea></form></div></div></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  const row = main.querySelector('#entry'), button = row.querySelector('button'), time = row.querySelector('.MuiTypography-caption');
+  try {
+    button.focus();
+    labels.refresh(main);
+    expect(row.hasAttribute('data-hhr-entry-row')).toBe(true);
+    expect(row.querySelector('p').getAttribute('data-hhr-author')).toBe('Ana Ejemplo');
+    expect(time.getAttribute('data-hhr-age')).toBe('hace 0 min');
+    expect(document.activeElement).toBe(button);
+    time.textContent = '1 minuto';
+    button.parentElement.parentElement.replaceWith(button);
+    labels.refresh(main);
+    expect(time.getAttribute('data-hhr-age')).toBe('hace 1 min');
+    expect(row.querySelector('button')).toBe(button);
+    button.after(button.cloneNode());
+    labels.refresh(main);
+    expect(main.querySelector('[data-hhr-entry-row],[data-hhr-age],[data-hhr-author]')).toBeNull();
+    expect(main.querySelector('textarea').value).toBe('Texto pendiente');
+  } finally {
+    labels.clear();
+    main.remove();
+  }
+});
+
 it('una alerta dice hace cuánto se escribió como el resto de la ficha, y su firma de hoy lleva la fecha al pasar el mouse', () => {
   vi.useFakeTimers({ now: Date.parse('2026-11-29T15:00:00Z'), toFake: ['Date'] });
   const main = document.createElement('main');
