@@ -112,12 +112,12 @@
         if (el.parentElement?.matches(GRID_ITEM) && (size === 'wide' || size === 'brief')) {
           setMeta(meta, el.parentElement, 'data-hhr-summary-item', size);
         }
-        const directCard = el.querySelector(':scope > .MuiCard-root');
-        if (!directCard) setMeta(meta, el, 'data-hhr-summary-card-shape', 'bare');
-        else if (el.childElementCount === 1 && el.firstElementChild === directCard) {
+        const cards = el.querySelectorAll(':scope > .MuiCard-root');
+        if (!cards.length) setMeta(meta, el, 'data-hhr-summary-card-shape', 'bare');
+        else if (el.childElementCount === 1 && el.firstElementChild === cards[0]) {
           setMeta(meta, el, 'data-hhr-summary-card-shape', 'only-card');
         }
-        for (const card of el.querySelectorAll(':scope > .MuiCard-root')) {
+        for (const card of cards) {
           const soleAction = card.querySelector(':scope > .MuiCardActions-root > button:only-child');
           if (card.querySelector(':scope > .MuiCardHeader-root') && soleAction && (
             soleAction.matches(':is([aria-label*="imprimir" i],[title*="imprimir" i])') ||
@@ -161,9 +161,10 @@
         el.parentElement.matches(GRID_ITEM) && el.parentElement.children.length === 1 ? el.parentElement : el
       ));
       const next = new Set();
-      for (const item of items) {
-        const parent = item.parentElement;
-        if (parent.children.length > 1 && [...parent.children].every(child => items.has(child))) next.add(parent);
+      const parents = new Set();
+      for (const item of items) parents.add(item.parentElement);
+      for (const parent of parents) {
+        if (parent?.childElementCount > 1 && Array.prototype.every.call(parent.children, child => items.has(child))) next.add(parent);
       }
       for (const grid of grids) if (!next.has(grid)) grid.removeAttribute('data-hhr-ficha-summary-grid');
       for (const grid of next) grid.toggleAttribute('data-hhr-ficha-summary-grid', true);
