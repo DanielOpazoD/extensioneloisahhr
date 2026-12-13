@@ -134,6 +134,34 @@ export const verifyNativeFicha = async (page, worker) => {
         }));
       }));
       assert.equal(sameSize, true, 'La tarjeta repuesta se pinta en Compacto aunque la ficha conserve su altura');
+      // Replace the entire grid, then mount an already expanded pencil outside it.
+      // Neither operation resizes the fixed viewport or inserts a card in the old grid.
+      const redraw = await page.locator('#native-summary').evaluate(async grid => {
+        const frame = () => new Promise(requestAnimationFrame);
+        const main = grid.closest('main');
+        const height = main.style.height;
+        main.style.height = getComputedStyle(main).height;
+        const next = grid.cloneNode(false);
+        next.removeAttribute('data-hhr-ficha-summary-grid');
+        const pencil = document.createElement('div');
+        pencil.className = 'MuiSpeedDial-root';
+        pencil.innerHTML = '<button aria-controls="summarybuttonform-actions" aria-expanded="true">Acciones</button>' +
+          '<div id="summarybuttonform-actions" role="menu" class="MuiSpeedDial-actions"></div>';
+        await frame();
+        await frame();
+        next.append(...grid.childNodes);
+        grid.replaceWith(next);
+        await frame();
+        const ready = next.hasAttribute('data-hhr-ficha-summary-grid');
+        await frame();
+        main.append(pencil);
+        await frame();
+        const state = pencil.lastElementChild.dataset.hhrSummaryActions;
+        pencil.remove();
+        main.style.height = height;
+        return [ready, state];
+      });
+      assert.deepEqual(redraw, [true, 'open'], 'Resumen y lápiz conservan el formato desde el primer cuadro');
       // A section left without records stays in view: nothing folds it and no button unfolds it.
       const optional = page.locator('#procedureEntrySection');
       await optional.evaluate(el => el.lastChild.textContent = 'Sin registros');

@@ -69,12 +69,20 @@ export async function verifyDashboard(context, origin) {
           '<div class="MuiPaper-root" style="transition:opacity 270ms,transform 180ms;transform:scale(0.75,0.5625)">' +
           '<ul role="menu"><li role="menuitem"><span class="MuiListItemText-primary">Opciones</span></li>' +
           '<li role="menuitem"><div class="MuiStack-root"><p class="MuiTypography-body1">Detalle</p></div></li></ul></div></div>';
-        document.body.append(portal);
+        const tip = document.createElement('div');
+        tip.className = 'MuiTooltip-popper MuiPopper-root';
+        tip.style.transform = 'translate(8px,12px)';
+        tip.innerHTML = '<div class="MuiTooltip-tooltip" style="transform:scale(0.75,0.5625);transition:opacity 250ms,transform 175ms">' +
+          '<p class="MuiTypography-root MuiTypography-body1">Historial</p></div>';
+        document.body.append(portal, tip);
+        const label = getComputedStyle(tip.firstElementChild);
+        const text = getComputedStyle(tip.querySelector('p'));
         const look = selector => getComputedStyle(portal.querySelector(selector));
         const read = () => [look('.MuiPopover-paper').transitionDuration,look('[role=option]').fontSize,
           look('.MuiListItemText-primary').fontSize,look('.MuiPopover-paper').borderRadius,look('.MuiTypography-body1').fontSize,
           look('.MuiPopper-root').transform,look('.MuiPopper-root > div').transitionDuration,look('.MuiPopper-root > div').transform,
-          look('.MuiPopover-paper').transform];
+          look('.MuiPopover-paper').transform, getComputedStyle(tip).transform, label.transform, label.transitionDuration,
+          label.animationName, text.fontSize === label.fontSize];
         const first = read();
         // A cascading menu may use Popover without the MuiMenu class.
         const paper = portal.querySelector('.MuiMenu-paper');
@@ -83,10 +91,12 @@ export async function verifyDashboard(context, origin) {
         await new Promise(requestAnimationFrame);
         const next = read();
         portal.remove();
+        tip.remove();
         return [first,next];
       });
       const duration = motion === 'reduce' ? '0s' : '0.12s';
-      assert.deepEqual(frames[0], [duration,'13px','13px','8px','13px','matrix(1, 0, 0, 1, 10, 20)',duration,'none','none']);
+      assert.deepEqual(frames[0], [duration,'13px','13px','8px','13px','matrix(1, 0, 0, 1, 10, 20)',duration,'none','none',
+        'matrix(1, 0, 0, 1, 8, 12)','none',duration,'none',true]);
       assert.deepEqual(frames[1],frames[0]);
     }
     // A drawer can outlive a route and be reopened before a worklist has any rows.

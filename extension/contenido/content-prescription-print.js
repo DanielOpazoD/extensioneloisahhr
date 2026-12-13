@@ -512,9 +512,10 @@
           [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
         const tabBundle = tabBundleFor(activeTab);
         if (tabBundle) void ensureTabBundle(tabBundle);
-        if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme);
+        fichaView.evolutions.refresh(encId, fichaTheme, page, () => {
+          if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme);
+        });
         (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
-        fichaView.evolutions.refresh(encId, fichaTheme, page);
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
       const onWorklist = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
@@ -642,11 +643,19 @@
     // React can replace a summary card inside an animation frame without resizing main.
     // Re-arm the existing pre-paint pass only for structural inserts. The usual frame
     // still wins when it arrives first, and clears stale so the observer does no work.
-    const cardParts = 'section[id],.MuiCard-root,.MuiCardHeader-root,.MuiCardContent-root,' + globalThis.HhrEloisaMap.select.cardTitle;
-    const insertsSummaryCard = record => {
+    const { cardTitle, summaryActionsMenu } = globalThis.HhrEloisaMap.select;
+    const cardParts = 'section[id],.MuiCard-root,.MuiCardHeader-root,.MuiCardContent-root,.MuiGrid-root,' + cardTitle;
+    const summaryGrid = '[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]';
+    const redrawsSummary = record => {
       if (record.type !== 'childList') return false;
+      // A new grid has no marks yet. Recognise it by the grid React detached.
+      for (const node of record.removedNodes) {
+        if (node.nodeType === 1 && node.matches(summaryGrid)) return true;
+      }
       for (const node of record.addedNodes) {
-        if (node.nodeType === 1 && node.matches(cardParts) && node.closest('[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]')) return true;
+        if (node.nodeType !== 1 || !node.isConnected) continue;
+        if (node.matches(cardParts) && node.closest(summaryGrid)) return true;
+        if (node.matches(summaryActionsMenu) || (node.classList.contains('MuiSpeedDial-root') && node.querySelector(summaryActionsMenu))) return true;
       }
       return false;
     };
@@ -660,7 +669,7 @@
       if (!relevant.length) return;
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
       if (sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
-          relevant.some(insertsSummaryCard)) {
+          relevant.some(redrawsSummary)) {
         lateFrame.unobserve(watched);
         lateFrame.observe(watched);
       }
