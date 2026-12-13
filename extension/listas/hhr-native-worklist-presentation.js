@@ -381,7 +381,10 @@
       /^mis pacientes (?:de )?interconsulta$/i.test(el.textContent.trim().replace(/\s+/g, ' ')));
     let empty = false;
     for (const panel of parent.querySelectorAll(':scope > [role="tabpanel"]:not([hidden])')) {
-      if (entries.some(({ table }) => panel.contains(table))) continue;
+      if (panel.matches('[inert],[aria-hidden=true]')) continue;
+      if (tab?.getAttribute('aria-selected') === 'true' &&
+          (panel.matches('[aria-busy=true]') || panel.querySelector('[aria-busy=true]:not([hidden])'))) return;
+      if (entries.some(({ table }) => panel.contains(table) && !table.closest('[hidden],[inert]'))) continue;
       const walker = document.createTreeWalker(panel, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node => {
         if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
         return node.matches('table,script,style,[hidden],button,[role="alert"],.MuiAlert-root,' + overlay)
@@ -398,7 +401,7 @@
     if (!tab) return;
     const selected = tab.getAttribute('aria-selected') === 'true';
     const groups = entries.filter(({ kind, table }) => kind === 'referrals' && parent.contains(table)
-      && !table.closest('[role="tabpanel"][hidden]'));
+      && !table.closest('[hidden], [inert], [role=tabpanel][aria-hidden=true], [role=tabpanel] [aria-hidden=true]'));
     // The totals belong to services, not to the currently rendered page of ten rows.
     const total = groups.length ? groups.reduce((n, entry) => n + Number(entry.result[1]), 0) : selected && empty ? 0 : null;
     const label = total !== null ? '(' + total + ')' : !selected && previous.get(tab)?.get('data-hhr-referral-count')?.[0];

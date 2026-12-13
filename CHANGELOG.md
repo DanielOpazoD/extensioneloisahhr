@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.532
+
+- Descarta tablas ocultas o inactivas y evita mostrar un total parcial mientras se está cargando el panel. Conserva el recuento de cada servicio cuando termina la carga.
+
 ## 0.48.531
 
 - La tecla / lleva al buscador de pacientes sin borrar la consulta actual. Respeta la escritura, los atajos con modificadores y las ventanas o menús abiertos en ambas listas.

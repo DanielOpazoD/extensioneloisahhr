@@ -242,6 +242,14 @@ it('suma las interconsultas de los servicios y conserva el total solo en su list
   expect(tab.textContent).toBe('Mis pacientes de interconsulta');
   expect(panel.querySelector('[data-hhr-worklist-before="referrals"]').textContent).toContain('Medicina Interna (1)');
   panel.insertAdjacentHTML('beforeend', group('Cirugía', 12));
+  panel.lastElementChild.hidden = true;
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBe('(1)');
+  panel.lastElementChild.hidden = false;
+  panel.setAttribute('aria-busy', 'true');
+  view.refresh(path);
+  expect(tab.dataset.hhrReferralCount).toBeUndefined();
+  panel.removeAttribute('aria-busy');
   view.refresh(path);
   expect(tab.dataset.hhrReferralCount).toBe('(13)');
   tab.setAttribute('aria-selected', 'false');
