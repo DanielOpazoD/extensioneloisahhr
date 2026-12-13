@@ -249,6 +249,12 @@ describe('0-PHI Eloísa drift skeleton, worker reporter, and serverless alert te
     const secondSend = await reporter.handleReport({ report: cleanReport }, validSender);
     expect(secondSend).toMatchObject({ ok: true, recorded: true, sent: false, deduplicated: true });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    const concurrent = () => Promise.all(['summary', 'history', 'summary'].map(target =>
+      reporter.handleReport({ report: { ...cleanReport, target } }, validSender)));
+    await concurrent();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await concurrent();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('validates, deduplicates, analyzes via LLM, and emails alerts cleanly in the serverless webhook template', async () => {
