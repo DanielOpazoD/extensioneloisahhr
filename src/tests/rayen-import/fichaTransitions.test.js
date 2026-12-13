@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-loading-dom.js';
+import '../../../extension/ficha/hhr-dom-observer-hub.js';
 import '../../../extension/ficha/hhr-ficha-transitions.js';
 
 const page = `<main><header class="MuiAppBar-root"><div role="tablist">
@@ -316,4 +317,39 @@ it('un menú abierto no suplanta al panel al guardar y un error real sí se mues
   expect(readReload(main, false)).toBe('loading');
   body.insertAdjacentHTML('afterbegin', '<div role="alert">Error al guardar</div>');
   expect(readReload(main, false)).toBe('alert');
+});
+
+it('devuelve la navegación cuando la pestaña elegida ya tiene cubierta compacta (DEC-118)', async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const root = document.documentElement;
+  const stats = globalThis.HhrDomObserverHub.stats;
+  const before = stats().rootAttributes;
+  const finished = vi.fn();
+  document.startViewTransition = callback => ({ finished: callback().then(finished) });
+  const clicked = vi.fn(() => {
+    tab.ariaSelected = 'true';
+    document.querySelector('.content').replaceChildren();
+  });
+  tab.addEventListener('click', clicked);
+  try {
+    const transitions = create();
+    transitions.refresh(true);
+    trusted(tab);
+    root.dataset.hhrFichaLoading = 'tab-body';
+    await vi.advanceTimersByTimeAsync(180);
+    expect(finished).not.toHaveBeenCalled();
+    document.body.append(globalThis.HhrFichaLoadingDom.createStageElement(document, 'tab'));
+    root.dataset.hhrFichaLoading = 'tab-body';
+    await vi.advanceTimersByTimeAsync(0);
+    expect(finished).toHaveBeenCalledOnce();
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(root.hasAttribute('data-hhr-ficha-switching')).toBe(false);
+    expect(stats().rootAttributes).toBe(before);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    delete root.dataset.hhrFichaLoading;
+    delete document.startViewTransition;
+  }
 });
