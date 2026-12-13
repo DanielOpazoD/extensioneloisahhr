@@ -18,11 +18,11 @@
   const hasCompactWorklistLoader = scope => hasVisible(scope, COMPACT_WORKLIST_LOADING);
   const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
 
-  function hasRealWorklistRow(scope) {
+  function hasRealWorklistRow(scope, excluded = DIALOG_OR_HIDDEN) {
     if (!scope) return false;
     return [...scope.querySelectorAll('table tbody tr')].some(
       row => !row.hidden && row.getAttribute('aria-hidden') !== 'true' &&
-        !row.closest(DIALOG_OR_HIDDEN + ',' + COMPACT_WORKLIST_LOADING) &&
+        !row.closest(excluded + ',' + COMPACT_WORKLIST_LOADING) &&
         !row.querySelector('.MuiSkeleton-root, .MuiCircularProgress-root')
     );
   }
@@ -131,8 +131,8 @@
   }
 
   // A loading button, floating menu or a background refresh of one card must not veil usable content.
-  const summaryAvailable = main => hasRealWorklistRow(main) || hasVisible(main,
-    '.MuiCardContent-root > :not(.MuiSkeleton-root,.MuiLinearProgress-root,.MuiCircularProgress-root)'
+  const summaryAvailable = main => hasRealWorklistRow(main, EXCLUDE) || hasVisible(main,
+    '.MuiCardContent-root > :not(' + TAB_LOADER + ')', EXCLUDE
   );
   function readReload(main, worklist) {
     if (!main) return 'gap';
@@ -142,7 +142,7 @@
       if (hasRealWorklistRow(main) || hasCompactWorklistLoader(main)) return 'ready';
       if (busy || hasVisibleLoader(main, WORKLIST_SKELETON + ', .MuiLinearProgress-root')) return 'loading';
     } else {
-      if (hasVisible(main, ARRIVING)) return 'loading';
+      if (hasVisible(main, ARRIVING, EXCLUDE)) return 'loading';
       const pending = busy || hasVisible(main, TAB_LOADER, EXCLUDE);
       if (pending) {
         // An estimated-discharge form may already exist among a whole page of placeholders.

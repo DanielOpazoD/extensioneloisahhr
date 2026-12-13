@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.561
+
+- Al guardar, un indicador o un aviso dentro de un menú, selector o diálogo no cambia la decisión de mostrar la ficha. Los errores del panel permanecen visibles.
+
 ## 0.48.560
 
 - Se reconoce un indicador de progreso indeterminado del panel por su función accesible. Los indicadores con valor y los que están en botones o menús no bloquean la ficha.
