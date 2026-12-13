@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.564
+
+- Las pestañas de Evolución clínica conservan el mismo peso y ancho al cambiar de profesión. El subrayado, el contraste y el foco identifican la selección. Se ajustan las firmas largas.
+
 ## 0.48.563
 
 - Las opciones del menú diario se adaptan al zoom y a textos largos. Se mantienen áreas amplias en pantallas táctiles y el desplazamiento queda dentro del menú.
