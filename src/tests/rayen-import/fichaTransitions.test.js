@@ -306,3 +306,14 @@ it('distingue el indicador indeterminado de los progresos locales o con valor', 
   body.innerHTML = 'Listo <span role="progressbar" aria-valuenow="12"></span><button><i role="progressbar"></i></button>';
   expect(tabPending(main)).toBe(false);
 });
+
+it('un menú abierto no suplanta al panel al guardar y un error real sí se muestra', () => {
+  document.body.innerHTML = page;
+  const main = document.querySelector('main'), body = main.querySelector('.content');
+  body.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><i class="MuiSkeleton-root"></i></div></div>' +
+    '<div role="menu"><div class="MuiCardContent-root"><span>Texto</span></div><table><tr><td>Dato</td></tr></table></div>';
+  const { readReload } = globalThis.HhrFichaLoadingDom;
+  expect(readReload(main, false)).toBe('loading');
+  body.insertAdjacentHTML('afterbegin', '<div role="alert">Error al guardar</div>');
+  expect(readReload(main, false)).toBe('alert');
+});
