@@ -31,6 +31,7 @@ const html = `<!doctype html><html lang="es"><meta charset="utf-8"><style>
   /* The width Eloísa leaves the patient in this list. */
   .fixture-patient{width:110px;max-width:110px}
   .MuiStack-root{display:flex;flex-direction:column}.fixture-name{display:flex;align-items:center}.MuiTypography-root{margin:0}
+  .MuiTooltip-tooltip .MuiTypography-root{font-size:16px}
   .MuiChip-root{display:inline-flex;align-items:center;height:24px;border-radius:16px;background:#ed6c02;color:#fff;font-size:13px}.MuiChip-label{padding:0 8px}
   .MuiPaper-root{background:#fff}a{color:inherit;text-decoration:none}
   header{display:flex;align-items:center;color:white;gap:20px;padding-inline:30px;font-size:19px}
@@ -71,7 +72,8 @@ function draw(patients, route) {
     return el;
   };
   const columns = [['location', 'Ubicación'], ['patient', 'Paciente'], ['age', 'Edad'], ['ges', 'GES'], ['diagnosisAdmission', 'Diagnóstico Ingreso'],
-    ['origin', 'Origen'], ['stay', 'Estadía'], ['assignment', 'Asignación'], ['visits', 'Visita'], ['link', '']].map(([id, label]) => ({id, label}));
+    ['origin', 'Origen'], ['stay', 'Estadía'], ['isolated', 'Aislado'],
+    ['assignment', 'Asignación'], ['visits', 'Visita'], ['link', '']].map(([id, label]) => ({id, label}));
   const rows = patients.map(([name, isNew], at) => {
     const href = route + '/' + (9001 + at);
     const patient = jsx('div', {className:'MuiStack-root', children:[
@@ -85,7 +87,12 @@ function draw(patients, route) {
     ]});
     const age = at === 0 ? '0 m y 5 d' : '5' + at + ' a';
     const cells = [['AMQI', jsx('br', {}), 'Sala de prueba', jsx('br', {}), 'R' + (at + 1)], patient, age, 'No GES', 'Diagnóstico de prueba de la simulación',
-      'AMQI', ['0' + at + ' días', jsx('br', {}), '26-11-2026'], jsx('select', {'aria-label':'Asignación', children:jsx('option', {children:'Sin asignación'})}),
+      'AMQI', ['0' + at + ' días', jsx('br', {}), '26-11-2026'],
+      at > 1 ? '' : jsx('span', {className:'MuiBadge-root', children:[
+        jsx('svg', {viewBox:'0 0 24 24', width:24, height:24, children:jsx('circle', {cx:12, cy:12, r:10})}),
+        jsx('span', {className:'MuiBadge-badge', children:at + 1}),
+      ]}),
+      jsx('select', {'aria-label':'Asignación', children:jsx('option', {children:'Sin asignación'})}),
       at > 1 ? '' : jsx('span', {className:'MuiBadge-root', children:[
         jsx('svg', {viewBox:'0 0 24 24', width:24, height:24, fill:'currentColor', children:[
           jsx('circle', {cx:9, cy:7, r:4}), jsx('circle', {cx:17, cy:8, r:3}),
@@ -252,10 +259,15 @@ try {
         assert.match(await tab.evaluate(el => getComputedStyle(el, '::after').content), /\(1\)/);
         if (index === 1) {
           assert.equal(await page.locator('h6').evaluate(el => getComputedStyle(el).fontSize), '13px');
-          const visit = await page.locator('.MuiBadge-badge').evaluate(el => {
+          const visit = await page.locator('[data-hhr-worklist-visit] .MuiBadge-badge').evaluate(el => {
             const icon = el.previousElementSibling.getBoundingClientRect(), box = el.getBoundingClientRect();
             return [getComputedStyle(el).fontSize, box.height, icon.width, box.left >= icon.right];
           });
+          const isolation = await page.locator('[data-hhr-worklist-isolation] .MuiBadge-badge').evaluate(el => {
+            const icon = el.previousElementSibling, box = el.getBoundingClientRect();
+            return [el.textContent, getComputedStyle(icon).maskImage !== 'none', box.left >= icon.getBoundingClientRect().right];
+          });
+          assert.deepEqual(isolation, ['1', true, true], 'El escudo conserva la cantidad al lado, sin superponerla');
           assert.deepEqual(visit, ['11px', 16, 16, true], 'El contador queda al lado del icono de visita');
         } else {
           assert.ok(await page.locator('[data-hhr-worklist-empty]').evaluate(el =>
@@ -298,6 +310,17 @@ try {
         assert.deepEqual(nursing.chips, shown.chips, '«Nuevo» se presenta igual en ambas listas');
         assert.deepEqual(nursing.rows, shown.rows, 'Ambas listas conservan la misma altura con los mismos datos');
         assert.ok(!nursing.overflow && nursing.marked && !nursing.broken.length);
+        await page.addStyleTag({content:await source('ficha/hhr-ficha-chrome.css')});
+        const detail = await page.evaluate(() => {
+          const popper = document.createElement('div');
+          popper.className = 'MuiTooltip-popper';
+          popper.innerHTML = '<div class="MuiTooltip-tooltip"><p class="MuiTypography-root">1° - Aislamiento Gotas</p></div>';
+          document.body.append(popper);
+          const text = popper.querySelector('p');
+          const compact = getComputedStyle(text).fontSize === getComputedStyle(text.parentElement).fontSize;
+          return [document.querySelector('[data-hhr-worklist-isolation] .MuiBadge-badge')?.textContent, compact];
+        });
+        assert.deepEqual(detail, ['1', true], 'Gestión de cuidados mantiene el contador y la tipografía compacta del detalle');
       }
     }
     if (errors.length) throw Error(errors.join('\n'));

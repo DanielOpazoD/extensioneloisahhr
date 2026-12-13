@@ -19,11 +19,13 @@
         const label = cell.textContent.trim();
         if (/^(edad|estad[ií]a)$/i.test(label)) add(cell, 'data-hhr-worklist-duration');
         if (/^imprimir$/i.test(label)) add(cell, 'data-hhr-worklist-print-head');
-        if (!/^visitas?$/i.test(label)) continue;
-        add(cell, 'data-hhr-worklist-visit');
+        const mark = /^visitas?$/i.test(label) ? 'data-hhr-worklist-visit'
+          : /^(aislado|aislamiento)$/i.test(label) ? 'data-hhr-worklist-isolation' : null;
+        if (!mark) continue;
+        add(cell, mark);
         const index = cell.cellIndex;
         for (const row of table.tBodies[0].rows) {
-          if (row.cells[index]?.colSpan === 1) add(row.cells[index], 'data-hhr-worklist-visit');
+          if (row.cells[index]?.colSpan === 1) add(row.cells[index], mark);
         }
       }
       if (table.tFoot?.querySelector('.MuiPagination-root')) add(table.tFoot, 'data-hhr-worklist-paginated');
