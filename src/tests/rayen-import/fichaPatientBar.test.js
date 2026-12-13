@@ -464,3 +464,26 @@ it('mantiene el DNR nativo envuelto en MuiStack oculto y ancla «No reanimación
   expect(document.querySelector('[data-hhr-bar-meta],[data-hhr-bar-native-dnr],[data-hhr-bar-dnr]')).toBeNull();
   history.replaceState(null, '', '/');
 });
+
+it('ignora respuestas de la primera visita en una vuelta A-B-A', async () => {
+  document.body.innerHTML = '<header id="menu-app-bar-element"><div class="MuiToolbar-root"><div class="MuiStack-root">' +
+    '<div class="MuiStack-root"><p class="MuiTypography-root">Prueba</p></div>' +
+    '<div class="MuiStack-root">' + pair('Ubicación', 'AMQI R1') + '</div>' +
+    '<button aria-label="Gestor documental"><svg></svg></button></div></div></header>';
+  const bar = globalThis.HhrFichaPatientBar, headers = [], counts = [];
+  bar.useHeader(() => new Promise(done => headers.push(done)), () => new Promise(done => counts.push(done)));
+  try {
+    for (const id of [901,902,901]) {
+      history.replaceState(null, '', '/dashboard/encounter-list/' + id);
+      bar.refresh(true);
+    }
+    headers[2]({patient:{age:'31 años'}});
+    counts[2]({count:2});
+    await Promise.resolve();
+    headers[0]({patient:{age:'30 años'}});
+    counts[0]({count:1});
+    await Promise.resolve();
+    expect(document.querySelector('[data-hhr-bar-age]')?.dataset.hhrBarAge).toBe('(31 años)');
+    expect(document.querySelector('[data-hhr-bar-count]')?.dataset.hhrBarCount).toBe('2');
+  } finally { bar.clear(); bar.useHeader(null, null); }
+});

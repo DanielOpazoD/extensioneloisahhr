@@ -80,7 +80,7 @@
   // How many documents the Gestor documental holds for the patient (owner, 30-11-2026), a number on its folder: read
   // once per episode, and again when its window closes, where one may have been added. Only the number is read.
   let age = '', bed = '', lastOn = false, readHeader = null, ageFor = null, readCount = null, documents = 0, recount = false;
-  let headerHint = null;
+  let headerHint = null, visit = 0, countRequest = 0;
   // Active Alergias / RAM detected in the Resumen DOM, cached in memory per episode (0 HTTP, 0 storage).
   const EMPTY_ALLERGY_RE = new RegExp(
     '^(?:no (?:se )?(?:presenta(?:n)?|registra(?:n)?|refiere(?:n)?|tiene|posee|hay)|' +
@@ -430,6 +430,8 @@
     const dialog = Boolean(document.querySelector('[role="dialog"]'));
     if (encounter === ageFor && !(recount && !dialog)) return;
     const again = encounter === ageFor;
+    if (!again) visit++;
+    const turn = visit;
     ageFor = encounter; recount = false;
     if (!again) {
       age = ''; bed = ''; documents = 0;
@@ -442,7 +444,8 @@
     }
     const ask = (reader, use) => typeof reader === 'function' && Promise.resolve(reader(encounter))
       .then(result => {
-        if (ageFor === encounter && episodeOf(location) === encounter && result && !result.error && result.ok !== false) use(result);
+        if (!disposed && turn === visit && ageFor === encounter && episodeOf(location) === encounter &&
+            result && !result.error && result.ok !== false) use(result);
       }).catch(() => {});
     const hintMatches = !again && headerHint && headerHint.encId === encounter && Boolean(headerHint.age);
     if (hintMatches) {
@@ -455,7 +458,12 @@
         refresh(lastOn);
       });
     }
-    ask(readCount, result => { const next = Number(result.count) || 0; if (next !== documents) { documents = next; refresh(lastOn); } });
+    const request = ++countRequest;
+    ask(readCount, result => {
+      if (request !== countRequest) return;
+      const next = Number(result.count);
+      if (Number.isSafeInteger(next) && next >= 0 && next !== documents) { documents = next; refresh(lastOn); }
+    });
   }
 
   let styledPatient = null;

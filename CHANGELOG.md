@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.568
+
+- Una lectura tardía de la primera visita ya no puede sustituir la edad ni el contador de documentos de una visita posterior al mismo episodio. Se conserva el resultado del recuento más reciente.
+
 ## 0.48.567
 
 - La cabecera solo acepta datos anticipados del episodio abierto. Al navegar se descartan las referencias anteriores, incluso si después se vuelve a la primera ficha.
