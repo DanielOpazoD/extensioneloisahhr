@@ -241,7 +241,7 @@
         (compact && !tileLabels[index].length && tile.matches('.MuiCard-root') && tile.querySelector(':scope > .MuiCardContent-root')))) return;
     next.set(grid,'vital-grid');
     const ages = [];
-    let measured = 0;
+    let measured = 0, excluded = 0;
     for (const [index,tile] of tiles.entries()) {
       next.set(tile,'vital-tile');
       // Keep an unrecognised native card intact alongside known measurements.
@@ -256,6 +256,11 @@
       if (!(compact ? nativeLabel : labels.includes(title)) || !value || !/^[−+<>≤≥-]?\s*\d/.test(value.textContent.trim()) ||
           shell.querySelector('button,input,select,textarea,a,svg,[contenteditable],[role="button"]') ||
           [...shell.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) continue;
+      if (compact && vitalLabel(nativeLabel,true)?.full === 'Temperatura de oído') {
+        next.set(tile,'vital-ear');
+        excluded++;
+        continue;
+      }
       next.set(title,'vital-label');
       measured++;
       if (compact) {
@@ -317,7 +322,7 @@
     );
     const recent = ages.filter(age => !older.has(age.detail));
     const text = elapsed.get(recent[0]?.detail);
-    if (compact && heading && text && recent.length > 1 && ages.length === measured && measured === tiles.length &&
+    if (compact && heading && text && recent.length > 1 && ages.length === measured && measured === tiles.length - excluded &&
         recent.every(age => elapsed.get(age.detail) === text)) {
       // The heading says it once, «· hace 2 h», in the words of every age of the ficha.
       shared.set(heading, text.replace(/^hace /, ''));

@@ -115,6 +115,7 @@
     'ficha/hhr-ficha-vital-analysis.js',
     'ficha/hhr-ficha-evolution-workspace.js',
     'ficha/hhr-ficha-labs-copy.js',
+    'ficha/hhr-ficha-radiology.js',
     'ficha/hhr-ficha-labs.js',
     'ficha/hhr-ficha-instruments.js',
     'ficha/hhr-ficha-note-reader.js',

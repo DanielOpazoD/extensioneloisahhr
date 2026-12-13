@@ -373,11 +373,13 @@
       const root = paper.parentElement;
       const rail = document.createElement('aside');
       rail.id = 'hhr-evolution-reference';
-      rail.setAttribute('aria-label', 'Laboratorio y signos vitales');
+      rail.setAttribute('aria-label', 'Laboratorio, radiología y signos vitales');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
       active.signs = vitalPanel(options, episode, () => card, current, resume);
-      rail.append(box,active.signs.panel);
+      const scan = options.button('Radiología · TAC',options.radiology,'Radiología · TAC');
+      scan.className = 'hhr-scan-open';
+      rail.append(box,scan,active.signs.panel);
       root.append(rail);
       void active.signs.load();
       root.addEventListener('keydown', escape);

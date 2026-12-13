@@ -13,6 +13,12 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.route('**/*', r => r.fulfill({body:''}));
     await page.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list/1');
     await page.setContent(summaryPage());
+    await page.evaluate(() => {
+      const grid = document.querySelector('.vitals-grid');
+      const ear = grid.children[3].cloneNode(true);
+      ear.querySelector('.MuiTypography-root').firstChild.nodeValue = 'Tº oído';
+      grid.append(ear);
+    });
     await mountFicha(page, assets);
     await page.addStyleTag({content:`
       .fixture-writing { position:fixed; inset:0; z-index:1300; pointer-events:none }
@@ -42,6 +48,13 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         ],
       }));
       window.labs = HhrFichaLabs.create(async m => {
+        if (m.action === 'mmrad-list') return {patient:{name:'Paciente de prueba',run:'TEST'},studies:[
+          {id:'a',date:'15-04-2026 07:45',name:'TAC de tórax',text:true,pdf:true},
+          {id:'b',date:'14-04-2026 10:30',name:'TAC de abdomen',text:true,pdf:false},
+        ]};
+        if (m.action === 'mmrad-text') return {report:{technique:'Técnica de prueba.',findings:'Descripción del estudio de ejemplo.',
+          impression:m.examId === 'a' ? 'Conclusión de prueba.' : ''}};
+        if (m.action === 'mmrad-pdf') return {pdfBase64:btoa('%PDF-1.7\n%%EOF')};
         if (m.vitalControls) {
           const hgt = window.historySigns ? 112 : 104;
           const first = {instant:3,day:'15-04-2026',time:'08:15'};
@@ -69,6 +82,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       window.labs.refresh('1', document.querySelector('main'));
     });
     await settle(page);
+    assert.equal(await page.locator('main .hhr-labs-copy').isVisible(),false);
+    assert.equal(await page.locator('main [data-hhr-reading="vital-ear"]').count(),1);
+    assert.equal(await page.locator('main [data-hhr-reading="vital-ear"]').isVisible(),false);
+    await page.locator('main [data-hhr-reading="vital-ear"]').evaluate(node => node.remove());
     await page.evaluate(() => {
       document.querySelector('main').setAttribute('aria-hidden','true');
       document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root MuiModal-root fixture-writing" role="presentation">
@@ -262,6 +279,42 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await rail.locator('dialog[open]').waitFor({state:'detached'});
     await paper.waitFor();
     const draft = await note.inputValue();
+    const scan = rail.getByRole('button',{name:'Radiología · TAC'});
+    await scan.click();
+    const tac = rail.locator('dialog.hhr-radiology');
+    await tac.getByRole('button',{name:'Copiar informe'}).waitFor();
+    await page.screenshot({path:path.join(directory,'evolucion-tac.png')});
+    // The headless shell ships without Chrome's PDF plugin.
+    await page.evaluate(() => Object.defineProperty(navigator,'pdfViewerEnabled',{value:true,configurable:true}));
+    await tac.getByText('Ver e imprimir PDF').click();
+    await tac.locator('iframe[title="PDF de radiología"]').waitFor();
+    assert.equal(page.context().pages().length,1);
+    await tac.getByRole('button',{name:'Cerrar PDF'}).click();
+    await tac.locator('select').selectOption('b');
+    assert.equal(await tac.getByRole('button',{name:'Copiar conclusiones'}).isDisabled(),true);
+    assert.equal(await tac.getByText('Ver e imprimir PDF').count(),0);
+    await tac.locator('select').selectOption('a');
+    await tac.getByRole('button',{name:'Copiar conclusiones'}).click();
+    assert.equal(await page.evaluate(() => window.copied),'Conclusión de prueba.');
+    await scan.click();
+    await tac.getByRole('button',{name:'Copiar informe'}).click();
+    assert.match(await page.evaluate(() => window.copied),/TAC de tórax.*Técnica.*Hallazgos.*Conclusión de prueba\./s);
+    assert.equal(await note.inputValue(),draft);
+    assert.ok(await page.evaluate(() => !window.saved && document.activeElement === originalNote));
+    for (const part of ['styles','picker']) {
+      await page.addScriptTag({content:await assets.source('plantillas/hhr-nurse-templates-'+part+'.js')});
+    }
+    await page.evaluate(() => {
+      window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
+      window.picker = HhrNurseTemplatesPicker.create();
+      window.picker.syncField(originalNote);
+    });
+    await settle(page);
+    const chip = await paper.locator('.chip').boundingBox();
+    const inputBounds = await paper.locator('.MuiInputBase-root').boundingBox();
+    assert.ok(chip && chip.y+chip.height <= inputBounds.y && Math.abs(chip.x+chip.width-inputBounds.x-inputBounds.width)<1,JSON.stringify({chip,inputBounds}));
+    await page.screenshot({path:path.join(directory,'evolucion-plantillas.png')});
+    await page.evaluate(() => window.picker.dispose());
     await paper.getByRole('button',{name:'minimize-form'}).click();
     await rail.waitFor({state:'detached'});
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();

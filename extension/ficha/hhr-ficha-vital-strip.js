@@ -8,6 +8,7 @@
     ['FC','Frecuencia cardíaca',['FC'],['Fre. Cardíaca','Frec. Cardíaca']],
     ['FR','Frecuencia respiratoria',['FR'],['Fre. respiratoria','Frec. respiratoria']],
     ['SatO₂','Saturación de oxígeno',['Saturación','Saturación O2','SatO2','SpO2'],['Sat O2','Sat. O2']],
+    ['', 'Temperatura de oído', null, ['T° oído','T° de oído','Temperatura oído']],
     ['T°','Temperatura',['T°'],['Temp.','T° corporal','Temperatura corporal']],
     ['T° ax.','Temperatura axilar',null,['T° axilar','T° ax.','Temp. axilar','Temp. ax.']],
     ['HGT','Hemoglucotest',null,['HGT']],

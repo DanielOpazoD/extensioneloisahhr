@@ -290,7 +290,9 @@
       const field = event.target;
       if (state && field !== state.field) close();
       if (!writable(field) || (isText(field) && field.offsetHeight < 30)) { chip.hidden = true; chipField = null; return; }
+      chipObserver?.disconnect();
       chipField = field;
+      if (field.closest('.MuiDialog-paper')) chipObserver?.observe(field);
       mount(field);
       showChip();
     };
@@ -299,12 +301,23 @@
     function showChip() {
       if (!chipField) { chip.hidden = true; return; }
       const empty = !(isText(chipField) ? chipField.value : chipField.innerText || '').trim();
-      chip.hidden = !(empty || hovering);
+      const writing = chipField.hasAttribute('data-hhr-writing-field');
+      chip.hidden = !(writing || empty || hovering);
       if (chip.hidden) return;
+      if (writing) {
+        const box = (chipField.closest('.MuiInputBase-root') || chipField).getBoundingClientRect();
+        const content = chipField.closest('.MuiDialogContent-root')?.getBoundingClientRect();
+        const top = box.top - chip.offsetHeight - 2;
+        if (!box.width || top < (content?.top ?? 0)) { chip.hidden = true; return; }
+        chip.style.left = Math.round(box.right - chip.offsetWidth) + 'px';
+        chip.style.top = Math.round(top) + 'px';
+        return;
+      }
       const box = chipField.getBoundingClientRect();
       chip.style.left = Math.max(4, box.right - 30) + 'px';
       chip.style.top = Math.max(4, box.top + 4) + 'px';
     }
+    const chipObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(showChip) : null;
     const onPointer = event => {
       const next = Boolean(chipField) && (event.target === chipField || event.target === host);
       if (next !== hovering) { hovering = next; showChip(); }
@@ -332,6 +345,7 @@
       documentRef.removeEventListener('pointerover', onPointer, true);
       removeEventListener('scroll', onScroll, true);
       removeEventListener('resize', onScroll);
+      chipObserver?.disconnect();
       host.remove();
     }
     function syncField(field, hadInput = false) {
