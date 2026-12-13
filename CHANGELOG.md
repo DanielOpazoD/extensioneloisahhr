@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.544
+
+- El adaptador de carga reúne la detección de pestañas, barra superior y espera de Rayen. El coordinador conserva los tiempos y las decisiones de presentación.
+
 ## 0.48.543
 
 - Los observadores de la ficha liberan sus tareas pendientes por la misma vía. Al cambiar el día se omiten las suscripciones retiradas por otro módulo durante el aviso.

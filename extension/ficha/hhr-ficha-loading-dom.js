@@ -163,7 +163,76 @@
     );
   }
 
+  const SPLASH_SELECTOR = 'img[src*="logo-simple"], img[alt*="Espere un momento"]';
+  const ACCOUNT_TRIGGER = 'button[aria-controls="menu-appbar"], button[data-hhr-ops-replaced-account]';
+  const REAL_TAB = globalThis.HhrEloisaMap?.select.chartTab;
+  const KNOWN_TAB_LABELS = new Set([
+    'resumen', 'antecedentes', 'plan de tratamiento', 'ejecucion de cuidados', 'historial', 'alta',
+  ]);
+  const normalizeTabLabel = value => String(value || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const isKnownChartTab = tab => Boolean(
+    tab && (tab.matches?.(REAL_TAB) || KNOWN_TAB_LABELS.has(normalizeTabLabel(tab.textContent)))
+  );
+  const findRealTab = doc => doc.querySelector(REAL_TAB) ||
+    [...doc.querySelectorAll('header.MuiAppBar-root [role="tab"], main [role="tablist"] [role="tab"]')].find(isKnownChartTab) ||
+    null;
+  const findSummaryTab = doc => doc.getElementById(globalThis.HhrEloisaMap.tabIds.summary) ||
+    [...doc.querySelectorAll('[role="tab"]')].find(tab => normalizeTabLabel(tab.textContent) === 'resumen') ||
+    null;
+  const isSummaryTabNode = (tab, targetTabId) =>
+    targetTabId === globalThis.HhrEloisaMap.tabIds.summary || normalizeTabLabel(tab?.textContent) === 'resumen';
+  const hasNativeAccountBtn = el => Boolean(
+    el?.querySelector(ACCOUNT_TRIGGER) ||
+    [...(el?.querySelectorAll('button') || [])].some(btn =>
+      !btn.closest('[data-hhr-ops-account-slot], #hhr-clinical-operations-bar') &&
+      Boolean(btn.querySelector('.MuiAvatar-root')) &&
+      (btn.hasAttribute('aria-haspopup') || btn.hasAttribute('aria-controls'))
+    )
+  );
+  const SUMMARY_CONTENT = '.MuiCard-root, section[id], table, [role="alert"], .MuiAlert-root';
+
+  function findTopBar(doc, map) {
+    const barSelector = map?.select?.bar || '#menu-app-bar-element';
+    const named = barSelector === '#menu-app-bar-element'
+      ? doc.getElementById('menu-app-bar-element')
+      : doc.querySelector(barSelector);
+    if (named && !named.hidden) return named;
+    for (const el of doc.querySelectorAll('header.MuiAppBar-root')) {
+      if (!el.hidden && !el.closest('main, dialog, [role="dialog"]')) return el;
+    }
+    return null;
+  }
+
+  function findSplashContainer(img, body) {
+    let node = img?.parentElement || null;
+    let candidate = node;
+    while (node && node !== body && node.matches?.('.MuiBox-root')) {
+      if (node.children.length === 1) candidate = node;
+      else break;
+      node = node.parentElement;
+    }
+    return candidate;
+  }
+
+  function isStageNode(node) {
+    return node?.nodeType === 1 && node.id === STAGE_ID;
+  }
+
+  function isOnlyStageMutation(records) {
+    if (!records?.length) return false;
+    for (const rec of records) {
+      if (rec.type !== 'childList') return false;
+      if (isStageNode(rec.target)) continue;
+      for (const node of rec.addedNodes) if (!isStageNode(node)) return false;
+      for (const node of rec.removedNodes) if (!isStageNode(node)) return false;
+    }
+    return true;
+  }
+
   globalThis.HhrFichaLoadingDom = Object.freeze({
+    SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
+    hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
