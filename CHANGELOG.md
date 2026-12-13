@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.541
+
+- Una estrella permite priorizar las secciones más usadas en esta pestaña, detrás de las novedades. Solo recuerda nombres del catálogo en memoria y muestra los apartados disponibles en la ficha abierta.
+
 ## 0.48.540
 
 - El índice del Resumen permite activar Lectura de ronda en esta pestaña. Aumenta la altura de Evolución clínica en escritorio sin ocultar alertas ni signos, y conserva la ampliación temporal con Intro.
