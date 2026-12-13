@@ -174,11 +174,12 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await error.waitFor();
     await error.evaluate(el => { el.textContent = 'Debe tener al menos 5 caracteres'; });
     await error.waitFor({state:'hidden'});
+    // Hiding the validation message resizes the textarea. Compare both controls in the same frame.
+    await settle(page);
     const box = await measure();
-    const loaded = await paper.boundingBox();
-    const controls = await paper.locator('.fixture-tools').boundingBox();
-    const submit = await paper.locator('button[type=submit]').boundingBox();
-    assert.ok(controls.x + controls.width <= submit.x && Math.abs(controls.y - submit.y) <= 6);
+    const [loaded,controls,submit] = await paper.evaluate(node =>
+      [node,node.querySelector('.fixture-tools'),node.querySelector('button[type=submit]')].map(el => el.getBoundingClientRect().toJSON()));
+    assert.ok(controls.x + controls.width <= submit.x && Math.abs(controls.y - submit.y) <= 6, JSON.stringify({controls,submit}));
     assert.ok(box.text > 425, 'El espacio recuperado debe quedar disponible para escribir');
     assert.ok(Math.abs(initial.x-loaded.x) < 1 && Math.abs(initial.y-loaded.y) < 1 && Math.abs(initial.width-loaded.width) < 1);
     assert.ok(box.clickable && Math.abs(box.dx) <= 1 && Math.abs(box.dw) <= 1 && box.gap > 0 && box.height > box.old && box.text > 310 &&
