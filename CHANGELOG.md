@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.522
+
+- Mejora el seguimiento de las filas con teclado, alinea las cifras y permite distribuir textos largos sin cambiar la indicación ni los estados clínicos.
+
 ## 0.48.521
 
 - Permite desplegar hasta seis mediciones de una variable ya presentes en la tabla de signos. Solo se ofrece para valores numéricos con fecha completa, hora inequívoca y la misma unidad explícita.

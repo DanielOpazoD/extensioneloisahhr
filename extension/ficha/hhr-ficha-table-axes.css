@@ -105,3 +105,15 @@
     vertical-align:top;
   }
 }
+
+/* Only the full summary tables. Keep native warnings, strike-throughs and action colours. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round-bleed="orders"]
+    table:not(:is(dialog,[role=dialog],table) *) > tbody > tr {
+    > td:not(:last-child) { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    > td:not(:last-child) :where(p,.MuiTypography-body2) { text-wrap:pretty; }
+    &:focus-within > td:first-child { box-shadow:inset 2px 0 var(--hhr-ficha-accent); }
+    &:focus-within > td:last-child { box-shadow:inset -2px 0 var(--hhr-ficha-accent); }
+    > td:last-child :is(button,a):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+  }
+}
