@@ -938,6 +938,19 @@ async function verifyDailyMenu(page) {
   const medication = page.locator('#fixture-print');
   const menu = page.getByRole('menu', {name:'Informes del día'});
   assert.ok(await reports.isVisible() && await daily.isHidden() && await medication.isHidden());
+  // MUI can leave a detached body portal hidden when it closes while React remounts the summary.
+  const coveredButton = await reports.elementHandle();
+  await page.evaluate(() => {
+    document.querySelector('main').setAttribute('inert', '');
+    for (const id of ['hhr-daily-reports', 'hhr-daily-reports-menu']) document.getElementById(id).setAttribute('aria-hidden', 'true');
+  });
+  await refresh(page);
+  assert.ok(await reports.isHidden());
+  assert.equal(await coveredButton.getAttribute('aria-hidden'), 'true');
+  await coveredButton.dispose();
+  await page.evaluate(() => document.querySelector('main').removeAttribute('inert'));
+  await refresh(page);
+  assert.ok(await reports.isVisible(), 'Informes vuelve al árbol de accesibilidad al cerrar la capa de Rayen');
   const shift = await reports.evaluate(button => {
     const rail = document.querySelector('[data-hhr-report-tabs]');
     const last = [...rail.querySelectorAll('[role="tab"]')].at(-1);

@@ -352,10 +352,33 @@ async function capturePencil(browser, assets, directory) {
   }
 }
 
+// The fallback note must not move the following row when the history becomes available (DEC-163).
+async function checkLongPreview(browser, assets) {
+  const page = await browser.newPage({viewport:{width:1451, height:833}});
+  await page.setContent(summaryPage());
+  await page.locator('#evolution .MuiTypography-caption').first().evaluate(el => { el.textContent = el.textContent.repeat(16); });
+  await mountFicha(page, assets, {theme:'compact', notes:{14:'unavailable'}});
+  const card = page.locator('#evolution');
+  const initial = await card.evaluate(el => el.offsetHeight);
+  for (const height of [897, 1080]) {
+    await page.setViewportSize({width:1451, height});
+    await page.evaluate(() => window.fichaFixture.refresh());
+    await settle(page);
+    assert.equal(await card.evaluate(el => el.offsetHeight), initial, 'La nota larga conserva la altura de la ronda');
+    assert.ok(await card.locator('[data-hhr-note-text]').evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return getComputedStyle(el).overflowY === 'auto' && el.scrollTop > 0 &&
+        el.scrollHeight - el.scrollTop - el.clientHeight <= 1 && el.getBoundingClientRect().bottom <= el.closest('#evolution').getBoundingClientRect().bottom;
+    }), 'Se puede llegar al final de la nota dentro de la tarjeta');
+  }
+  await page.close();
+}
+
 await mkdir(directory, {recursive:true});
 const assets = await fichaAssets(revision);
 const browser = await chromium.launch();
 try {
+  if (revision === 'WORKTREE') await checkLongPreview(browser, assets);
   await capturePencil(browser, assets, directory);
   const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
   const errors = [];

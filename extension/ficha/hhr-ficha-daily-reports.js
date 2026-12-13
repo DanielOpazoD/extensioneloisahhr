@@ -155,6 +155,11 @@
       if (trigger.style.getPropertyValue('--hhr-report-center') !== center) trigger.style.setProperty('--hhr-report-center', center);
       const covered = primary.closest('[aria-hidden="true"],[inert]') || document.documentElement.hasAttribute('data-hhr-summary-actions-cover');
       const hidden = Boolean(covered) || line.bottom <= 0 || line.top >= innerHeight;
+      // MUI hides body siblings while a portal is open. Reattached controls can miss its cleanup.
+      if (!hidden) {
+        trigger.removeAttribute('aria-hidden');
+        popup.removeAttribute('aria-hidden');
+      }
       if (trigger.hidden !== hidden) trigger.hidden = hidden;
       if (menuOpen()) {
         if (trigger.hidden) popup.hidePopover();

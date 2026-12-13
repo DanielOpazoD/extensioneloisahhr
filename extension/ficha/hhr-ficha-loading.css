@@ -21,7 +21,7 @@
     /* The view may already know the card by its title and give it the insets of its section: a placeholder keeps its own. */
     padding:0 !important; border-radius:var(--hhr-ficha-radius); box-shadow:none;
     min-block-size:var(--hhr-skeleton-height, 0px) !important;
-    > .MuiCardHeader-root { padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 0 !important; min-block-size:0 !important; }
+    > .MuiCardHeader-root { padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 0 !important; min-block-size:0; }
     > .MuiCardHeader-root .MuiCardHeader-title {
       color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
     }
@@ -147,8 +147,7 @@
     main header.MuiAppBar-root .MuiSkeleton-root { visibility:hidden; }
     main .MuiLinearProgress-root:not(:is(dialog, [role="dialog"]) *) { display:none; }
   }
-  /* The portal can already be opening when the presentation pass runs. Retain
-     MUI's inline transform, origin and final opacity, including on dismissal. */
+  /* The portal can already be opening when the presentation pass runs. */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
     :is(.MuiDrawer-paperAnchorLeft,.MuiDrawer-anchorLeft .MuiDrawer-paper)[role="dialog"] {
       box-sizing:border-box; inline-size:min(270px, calc(100vw - 24px));
@@ -166,6 +165,11 @@
         :is(.MuiBox-root,.MuiListItemText-root,.MuiTypography-root,span,p) { color:inherit; font:inherit; }
       }
     }
+    /* MUI Grow compresses menu labels vertically more than horizontally. Keep its fade
+       and positioning, including on close. Popper translations and drawer slides stay native. */
+    .MuiMenu-paper:is([style*="transform: scale("],[style*="transform:scale("]):not(
+      [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+    ) { transform:none !important; }
     :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-paperAnchorLeft,
       .MuiDrawer-anchorLeft .MuiDrawer-paper,.MuiPopper-root > .MuiPaper-root > [role="menu"],
       .MuiDrawer-root .MuiCollapse-root,.MuiMenu-root .MuiCollapse-root)[style*="transition"]:not(

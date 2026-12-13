@@ -74,6 +74,20 @@ export async function captureNavigation(browser, source, directory, current) {
     const motion = () => page.locator('.MuiMenu-paper,.MuiDrawer-paper,[aria-selected=true][role=tab]')
       .evaluateAll(els => els.map(el => [getComputedStyle(el).transitionDuration,getComputedStyle(el).animationName]));
     assert.deepEqual(await motion(), Array(4).fill(['0.12s','none']), 'Sin doble fundido sobre la transición de MUI');
+    // MUI Grow starts and ends with a non-uniform scale. Text must keep its final size throughout.
+    const menuSize = async () => page.locator('.MuiMenu-paper').evaluateAll(async panels => {
+      const boxes = () => panels.map(panel => panel.querySelector('li').getBoundingClientRect());
+      const initial = boxes();
+      for (const transform of ['scale(0.75, 0.5625)', 'scale(1, 1)', 'scale(0.75, 0.5625)', 'none']) {
+        for (const panel of panels) panel.style.transform = transform;
+        for (let i = 0; i < 3; i++) {
+          await new Promise(requestAnimationFrame);
+          if (boxes().some(({width,height}, j) => width !== initial[j].width || height !== initial[j].height)) return false;
+        }
+      }
+      return true;
+    });
+    assert.ok(await menuSize(), 'El texto de menús y selectores conserva su tamaño al abrir y cerrar (DEC-123)');
     const papers = await page.locator('.MuiMenu-paper').evaluateAll(els => els.map(el => {
       const style = getComputedStyle(el);
       return [style.borderTopWidth,style.borderRadius,style.boxShadow,el.scrollWidth <= el.clientWidth];
@@ -94,6 +108,7 @@ export async function captureNavigation(browser, source, directory, current) {
     await page.evaluate(() => { document.documentElement.dataset.hhrWorklistPage = 'layout'; });
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.deepEqual(await motion(), Array(4).fill(['0s','none']));
+    assert.ok(await menuSize());
     await page.setViewportSize({width:280, height:320});
     assert.ok(await page.getByRole('dialog').evaluate(el => el.clientWidth <= innerWidth - 24 &&
       el.scrollWidth <= el.clientWidth && el.scrollHeight > el.clientHeight));
