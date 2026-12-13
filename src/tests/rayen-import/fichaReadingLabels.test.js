@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-reading-labels.js';
 
 it('abrevia la fecha de origen y omite únicamente el cargo reconocido', () => {
@@ -396,6 +397,42 @@ describe('acción breve de los formularios de escritorio', () => {
     field.value = 'Borrador';
     labels.refresh(main, 'a');
     expect(row.hasAttribute(folded)).toBe(false);
+  });
+
+  it('mantiene plegados los campos al recargar las tarjetas, pero revela los avisos del formulario', async () => {
+    for (const card of main.querySelectorAll('section')) {
+      card.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root">' + card.innerHTML + '</div></div>';
+    }
+    labels.refresh(main, 'a');
+    const openers = [...main.querySelectorAll(selector)];
+    expect(openers).toHaveLength(2);
+    const loader = '<div class="MuiBox-root"><div class="MuiBox-root"><span class="MuiLinearProgress-root" role="progressbar"></span></div></div>';
+    for (const card of main.querySelectorAll('.MuiCard-root')) card.insertAdjacentHTML('beforeend', loader);
+    await Promise.resolve();
+    expect([...main.querySelectorAll(selector)].every((button, i) => button === openers[i])).toBe(true);
+    expect(main.querySelectorAll('[data-hhr-entry-folded]')).toHaveLength(2);
+    section.querySelector('form').insertAdjacentHTML('beforeend', '<span role="progressbar" class="MuiLinearProgress-root"></span>');
+    await Promise.resolve();
+    expect(section.querySelector(selector)).toBeNull();
+    expect(main.querySelectorAll('[data-hhr-entry-folded]')).toHaveLength(1);
+  });
+
+  it.each(['auto', 'borrador', 'usuario'])('al volver a Resumen distingue el foco del campo nuevo (%s)', mode => {
+    const markup = section.innerHTML;
+    labels.refresh(main, 'a');
+    outside.id = globalThis.HhrEloisaMap.tabIds.summary;
+    outside.setAttribute('role', 'tab');
+    outside.setAttribute('aria-selected', 'false');
+    outside.dispatchEvent(new Event('pointerdown', {bubbles:true}));
+    outside.click();
+    section.innerHTML = markup;
+    const next = section.querySelector('textarea');
+    if (mode === 'borrador') next.value = 'Prueba';
+    if (mode === 'usuario') next.dispatchEvent(new Event('pointerdown', {bubbles:true}));
+    next.focus();
+    labels.refresh(main, 'a');
+    expect(document.activeElement === next).toBe(mode !== 'auto');
+    expect(!!next.closest('[data-hhr-entry-folded]')).toBe(mode === 'auto');
   });
 
   it('respeta el foco de quien ya escribía al volver de una ventana estrecha y lo suelta al cambiar de paciente', () => {
