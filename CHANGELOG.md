@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.528
+
+- Comparte solo las consultas de novedad en curso. Libera el texto y la referencia a la fila al terminar, permite recuperarse de un fallo al volver a la lista y mantiene el máximo de dos consultas simultáneas.
+
 ## 0.48.527
 
 - Extiende el desplazamiento interno de los menús de Cuenta y Exámenes a las ventanas anchas de poca altura. Permite ver los últimos elementos con el teclado y evita desplazar la ficha al llegar al borde.

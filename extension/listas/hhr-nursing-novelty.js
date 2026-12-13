@@ -92,24 +92,26 @@
   const classify = (...args) => describe(...args)?.kind;
 
   function createReader(readHistory) {
-    const cache = new Map();
+    const inFlight = new Map();
     const lanes = [Promise.resolve(), Promise.resolve()];
     let lane = 0;
     return (episode, publication, publisher, isCurrent) => {
       if (!/^[1-9]\d{0,15}$/.test(episode) || !publicationKey(publication)) return Promise.resolve();
-      const previous = cache.get(episode);
+      const previous = inFlight.get(episode);
       if (previous?.publication === publication && previous.publisher === publisher && previous.isCurrent()) return previous.result;
       const entry = { publication, publisher, isCurrent, result: lanes[lane].then(async () => {
-        if (cache.get(episode) !== entry || !isCurrent()) return undefined;
+        if (inFlight.get(episode) !== entry || !isCurrent()) return undefined;
         try {
           const data = await readHistory(episode);
-          return cache.get(episode) === entry && isCurrent() ? describe(data, publication, publisher) : undefined;
+          return inFlight.get(episode) === entry && isCurrent() ? describe(data, publication, publisher) : undefined;
         } catch (_error) {
           return undefined;
         }
+      }).finally(() => {
+        if (inFlight.get(episode) === entry) inFlight.delete(episode);
       }) };
-      cache.set(episode, entry);
-      lanes[lane] = entry.result;
+      inFlight.set(episode, entry);
+      lanes[lane] = entry.result.then(() => {}, () => {});
       lane = (lane + 1) % lanes.length;
       return entry.result;
     };
