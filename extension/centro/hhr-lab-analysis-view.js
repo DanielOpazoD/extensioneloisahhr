@@ -4,6 +4,7 @@
 (() => {
   'use strict';
 
+  const minuteLabel = label => label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1');
   const hostState = new WeakMap();
   const getState = (host, analysis) => {
     const prev = hostState.get(host);
@@ -96,7 +97,7 @@
       circle.setAttribute('r', point.alert ? '4.5' : '3.5');
       circle.setAttribute('fill', point.alert ? '#c62828' : '#285f59');
       const title = document.createElementNS(namespace, 'title');
-      title.textContent = `${point.label}: ${point.value}${trend.unit ? ' ' + trend.unit : ''}`;
+      title.textContent = `${minuteLabel(point.label)}: ${point.value}${trend.unit ? ' ' + trend.unit : ''}`;
       circle.appendChild(title);
       svg.appendChild(circle);
       const label = document.createElementNS(namespace, 'text');
@@ -254,7 +255,7 @@
       table.className = 'hhr-center-table hhr-lab-comparison';
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
-      ['Variable', ...analysis.columns.map(column => column.label)].forEach(labelText => {
+      ['Variable', ...analysis.columns.map(column => minuteLabel(column.label))].forEach(labelText => {
         const th = document.createElement('th');
         th.textContent = labelText;
         headRow.appendChild(th);
@@ -384,7 +385,7 @@
       details.className = 'hhr-lab-report';
       details.open = reportIndex === 0;
       const reportSummary = document.createElement('summary');
-      reportSummary.textContent = `${report.label} · ${report.findings.length} resultados` +
+      reportSummary.textContent = `${minuteLabel(report.label)} · ${report.findings.length} resultados` +
         (report.examNames.length ? ' · ' + report.examNames.join(', ') : '');
       details.appendChild(reportSummary);
       if (report.error) {

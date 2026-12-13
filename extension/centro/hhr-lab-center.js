@@ -200,7 +200,8 @@
           const copy = document.createElement('span');
           const title = document.createElement('span');
           title.className = 'hhr-lab-exam-title';
-          title.textContent = `${exam.date}${exam.time ? ' · ' + exam.time : ''}${exam.origin ? ' · ' + exam.origin : ''}`;
+          const time = exam.time?.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1');
+          title.textContent = [exam.date, time, exam.origin].filter(Boolean).join(' · ');
           const names = document.createElement('span');
           names.className = 'hhr-lab-exam-names';
           names.textContent = (exam.exams || []).join(' · ') || 'Informe de laboratorio';

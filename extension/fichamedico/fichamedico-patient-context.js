@@ -207,6 +207,7 @@
         return {
           info,
           patientId,
+          admissionDatetime: firstTruthy(header.encStartPeriod),
           patient: buildClinicalPatient({
             header,
             referenceDateTime: referenceDateTime || new Date(now()),

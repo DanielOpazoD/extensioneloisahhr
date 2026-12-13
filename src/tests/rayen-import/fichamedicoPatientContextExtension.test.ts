@@ -89,6 +89,7 @@ const createHarness = (overrides: Record<string, unknown> = {}) => {
   const fetchPatientHeader = vi.fn(
     async (): Promise<Record<string, unknown>> => ({
       patID: 71,
+      encStartPeriod: '2026-07-18T15:00:00Z',
       preferredIdentifierCode: '11111111-1',
       firstGivenName: 'Ana',
       nextGivenNames: 'María',
@@ -202,6 +203,7 @@ describe('Ficha Médico patient-context owner', () => {
     ).resolves.toMatchObject({
       info: session,
       patientId: '71',
+      admissionDatetime: '2026-07-18T15:00:00Z',
       patient: {
         name: 'Ana María Rapa Haoa',
         run: '11111111-1',

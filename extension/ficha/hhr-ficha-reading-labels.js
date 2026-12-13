@@ -484,15 +484,15 @@
               el.querySelector('a,button,input,[tabindex]') || (!el.matches('.MuiCardHeader-subheader') && el.closest('.MuiCard-root'))) continue;
           const read = readStamp(el.textContent);
           if (!read) continue;
-          // The diagnosis says who confirmed it and on which day: the owner asked for it without the hour.
-          const day = dayWord(read.date);
-          label(el, 'data-hhr-update-label', el.closest('#diagnosisEntrySection') ? day + ' · ' + read.author : day + ' · ' + read.time + ' · ' + read.author);
+          const day = dayWord(read.date), vitals = el.closest('#vitalSignsEntry,#vitalSignEntryForm');
+          const stamp = el.closest('#diagnosisEntrySection') ? day : day + ' · ' + read.time;
+          label(el, 'data-hhr-update-label', vitals ? read.author : stamp + ' · ' + read.author);
           if (el.parentElement?.matches('.MuiCardHeader-content')) label(el.parentElement, 'data-hhr-has-update-label', '');
           if (el.parentElement?.matches(GRID_ITEM) && el.parentElement.querySelector('input,.MuiPickersTextField-root') &&
               el.parentElement.querySelector('button')) {
             label(el.parentElement, 'data-hhr-daily-row-item', '');
           }
-          if (day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
+          if (!vitals && day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
         }
         // A state reads as one tag in every table (owner, 29-11-2026): Eloísa writes it as a word in some columns and as
         // a select in others. Warm colours mark attention, and green marks a completed procedure.

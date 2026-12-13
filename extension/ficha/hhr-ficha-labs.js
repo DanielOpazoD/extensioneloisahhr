@@ -3,8 +3,8 @@
   'use strict';
   const presets = [
     ['Hb', /^(hemoglobina|hb)$/], ['RGB', /^(recuento (de )?)?(leucocitos|globulos blancos|rgb)$/],
-    ['Na', /^(sodio|na)$/], ['K', /^(potasio|k)$/], ['Creat', /^(creatinina|crea)$/],
-    ['BUN', /^(nitrogeno ureico|bun)$/], ['PCR', /^(proteina c reactiva|pcr)$/], ['Trop', /^troponina\b/],
+    ['Na', /^(sodio(?: *\( *na *\))?|na)$/], ['K', /^(potasio(?: *\( *k *\))?|k)$/], ['Creat', /^(creatinina|crea)$/],
+    ['BUN', /^(nitrogeno ureico(?: *\( *bun *\))?|bun)$/], ['PCR', /^(proteina c reactiva|pcr)$/], ['Trop', /^troponina\b/],
   ];
   const token = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const number = value => /^[+-]?\d+(?:[.,]\d+)?$/.test(value) && !/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(value)
@@ -12,21 +12,26 @@
 
   function seriesOf({ reports, selected }) {
     const map = new Map();
+    const omit = name => /^(uremia|urea)\b/.test(token(name));
     for (const { at, label, values } of reports) {
       for (const [section, name, unit, result] of values) {
+        if (omit(name)) continue;
         const fields = [section, name, unit];
         const id = JSON.stringify(fields);
         if (!map.has(id)) {
           const preset = presets.find(([_, test]) => test.test(token(name)));
           map.set(id, { id, fields, name, unit, section, short: preset?.[0] || name, points: [] });
         }
-        map.get(id).points.push({ at, label, result, n: number(result) });
+        map.get(id).points.push({ at, label: label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1'), result, n: number(result) });
       }
     }
     const all = [...map.values()];
     for (const series of all) series.points.sort((a,b) => b.at - a.at);
     all.sort((a,b) => b.points[0].at - a.points[0].at);
-    const visible = selected ? selected.map(key => map.get(JSON.stringify(key))).filter(Boolean)
+    // A previous shared selection may still contain Uremia. Only show a
+    // genuine BUN result in its place, never convert or relabel the value.
+    const bun = all.find(s => s.short === 'BUN');
+    const visible = selected ? [...new Set(selected.map(key => omit(key[1]) ? bun : map.get(JSON.stringify(key))).filter(Boolean))]
       : presets.map(([name]) => all.find(s => s.short === name)).filter(Boolean);
     return { all, visible };
   }
@@ -167,31 +172,31 @@
         if (error) box.append(el('div', error, 'hhr-labs-caption'));
         return;
       }
-      if (all.length) head.append(button('Elegir', () => configure(all, visible), 'Elegir exámenes del episodio'));
-      const sync = button(pending ? 'Consultando…' : 'Sincronizar', () => request('sync'), 'Sincronizar los seis últimos informes de Syslab');
-      sync.disabled = Boolean(pending);
-      head.append(sync);
-      box.replaceChildren(head);
-      if (error) box.append(el('div', error, 'hhr-labs-caption'));
-      const stampSet = new Set(visible.map(s => s.points[0].label));
-      const sameTime = stampSet.size === 1;
+      const icon = (name, title, click) => {
+        const btn = button('', click, title);
+        btn.className = 'hhr-labs-' + name;
+        btn.disabled = Boolean(pending);
+        head.append(btn);
+      };
+      if (all.length) icon('configure', 'Configurar exámenes visibles', () => configure(all, visible));
+      icon('sync', pending === 'sync' ? 'Sincronizando…' : 'Sincronizar con Syslab', () => request('sync'));
+      head.setAttribute('aria-busy', String(Boolean(pending)));
       if (data?.syncedAt) {
         const stamp = new Date(data.syncedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Pacific/Easter' });
-        const caption = el('div', sameTime ? 'Syslab · ' + visible[0].points[0].label : 'Syslab · Fechas por examen', 'hhr-labs-caption');
-        caption.title = 'Última sincronización ' + stamp;
-        box.append(caption);
+        head.firstChild.title = 'Última sincronización ' + stamp;
       }
+      box.replaceChildren(head);
+      if (error) box.append(el('div', error, 'hhr-labs-caption'));
       const grid = el('div', '', 'hhr-labs-grid');
       for (const s of visible) {
         const p = s.points[0];
         const title = [s.name, s.section, p.result, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
         const btn = button('', () => history(s), title);
-        btn.append(el('span', s.short), el('strong', p.result + ' ' + change(s)), el('small', s.unit));
-        if (!sameTime) btn.append(el('small', p.label, 'hhr-labs-time'));
+        btn.append(el('span', s.short), el('strong', [p.result, change(s)].filter(Boolean).join(' ')));
         grid.append(btn);
       }
       if (grid.childElementCount) box.append(grid);
-      else if (all.length) box.append(el('div', 'Elige los exámenes que quieres ver.', 'hhr-labs-caption'));
+      else if (!error && !pending) box.append(el('div', all.length ? 'Configura los exámenes visibles.' : 'Sin resultados visibles.', 'hhr-labs-caption'));
     }
     async function request(action, selected) {
       if (pending) return;
