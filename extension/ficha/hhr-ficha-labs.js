@@ -202,36 +202,64 @@
     reset();
     return { chart, range };
   }
-  // Print an index of the current filter. Clinical values stay in the original PDFs.
-  function printList(identity, rows, total) {
-    const popup = window.open('', '_blank', 'popup,width=850,height=780');
-    if (!popup) return false;
-    popup.opener = null;
-    const doc = popup.document;
-    doc.documentElement.lang = 'es';
-    doc.title = 'Listado de exámenes';
-    doc.head.append(el('style', [
-      '@page { margin: 16mm; } body { font: 10pt/1.4 system-ui,sans-serif; }',
-      'table { width:100%; border-collapse:collapse; } tr { break-inside:avoid; }',
-      'th,td { text-align:left; padding:6pt; vertical-align:top; border-bottom:1px solid; overflow-wrap:anywhere; }',
-      'td:first-child { width:105pt; white-space:nowrap; } h1 { font-size:14pt; margin:0; }',
-    ].join(' ')));
-    const table = el('table');
-    const header = table.createTHead();
-    const summary = el('th');
-    summary.colSpan = 2;
-    summary.append(el('h1', doc.title), el('div', identity));
-    summary.append(el('div', 'Syslab · ' + rows.length + ' de ' + total + ' informes'));
-    header.insertRow().append(summary);
-    header.insertRow().append(el('th', 'Fecha y hora'), el('th', 'Exámenes'));
-    const body = table.createTBody();
-    for (const row of rows) body.insertRow().append(el('td', row.date), el('td', row.names));
-    doc.body.append(table);
-    // Let Chromium finish writing the PDF before discarding the print document.
-    popup.addEventListener('afterprint', () => popup.setTimeout(() => popup.close(), 500), { once: true });
-    popup.focus();
-    popup.print();
-    return true;
+  // These aliases describe a report row only. Never use them to identify a numeric series.
+  const reportLabels = new Map([
+    ['proteina c reactiva', 'PCR'], ['uremia bun', 'BUN'], ['electrolitos plasmaticos', 'ELP'],
+    ['gases venosos', 'GSV'], ['gases arteriales', 'GSA'], ['creatinina', 'CREAT'], ['cretinina', 'CREAT'],
+    ['crea', 'CREAT'], ['proteinas totales', 'PROT TOT'], ['perfil hepatico', 'P. HEPÁTICO'],
+    ['troponina i', 'TROP I'], ['troponina t', 'TROP T'], ['albumina', 'ALB'], ['hemograma', 'Hemograma'],
+    ['glicemia', 'GLU'], ['glucosa', 'GLU'], ['ck total', 'CK total'], ['cetonemia', 'Cetonemia'],
+  ]);
+  function reportLabel(raw) {
+    const name = raw.replace(/#\s*(?:nuevo\b|\d+)?/gi, ' ')
+      .trim().replace(/(?:^|\s*\+\s*)VFG\s+MDRD(?:\s*\(?\s*(?:hombre|mujer)\s*\)?)?/gi, ' ')
+      .replace(/^[+.\s]+|[+.\s]+$/g, '').replace(/\s+/g, ' ');
+    return reportLabels.get(token(name).replace(/\s*[-–]\s*/g, ' ')) || name;
+  }
+
+  function previewPdf(list, identity, row, base64, current) {
+    const binary = atob(base64);
+    if (!binary.slice(0, 1024).includes('%PDF-')) throw new Error('PDF inválido');
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const viewer = el('dialog', '', 'hhr-labs-dialog hhr-labs-pdf');
+    viewer.setAttribute('aria-label', 'Informe de laboratorio');
+    const frame = el('iframe');
+    frame.title = 'PDF de laboratorio';
+    const head = el('div', '', 'hhr-labs-head');
+    const status = el('div', 'Preparando el informe…', 'hhr-labs-caption');
+    status.setAttribute('role', 'status');
+    const print = button('Imprimir', () => {
+      if (!viewer.open || !current()) return;
+      if (frame.contentDocument?.contentType !== 'application/pdf') {
+        status.textContent = 'Chrome no pudo cargar el informe en esta pestaña.';
+        return;
+      }
+      try { frame.contentWindow.print(); }
+      catch { status.textContent = 'Usa el icono de impresión del visor PDF.'; }
+    });
+    print.className = 'hhr-labs-print';
+    print.disabled = true;
+    head.append(el('strong', row.date), print, button('', () => viewer.close(), 'Cerrar PDF'));
+    viewer.append(head, el('div', identity, 'hhr-labs-caption'), status);
+    list.append(viewer);
+    const dispose = () => {
+      list.removeEventListener('close', dispose);
+      viewer.remove();
+      URL.revokeObjectURL(url);
+      if (current()) row.pdf.focus({ preventScroll: true });
+    };
+    list.addEventListener('close', dispose, { once: true });
+    viewer.addEventListener('close', dispose, { once: true });
+    frame.addEventListener('load', () => {
+      if (!viewer.open || !current()) return;
+      status.textContent = '';
+      print.disabled = false;
+      print.click();
+    }, { once: true });
+    frame.src = url;
+    viewer.append(frame);
+    viewer.showModal();
   }
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
@@ -375,7 +403,7 @@
         d.append(button('Reintentar', examList));
         return;
       }
-      const identity = [patient.name, patient.run, 'Episodio ' + id].filter(Boolean).join(' · ');
+      const identity = [patient.name, patient.run].filter(Boolean).join(' · ');
       const who = el('div', identity, 'hhr-labs-caption');
       d.insertBefore(who, status);
       if (!exams.length) {
@@ -389,39 +417,51 @@
       let opening = false;
       async function openPdf(row) {
         if (!current() || opening) return;
+        if (navigator.pdfViewerEnabled === false) {
+          status.textContent = 'Activa el visor de PDF de Chrome para imprimir en esta pestaña.';
+          return;
+        }
         opening = true;
         for (const item of rows) item.pdf.disabled = true;
         status.textContent = '';
         count.textContent = 'Verificando…';
         let result;
-        try { result = await send({ type: types?.LAB_PDF_OPEN_REQUEST, batchId, examId: row.id }); }
+        try { result = await send({ type: types?.EPISODE_LABS_REQUEST, action: 'pdf', encId: id, batchId, examId: row.id }); }
         catch { result = null; }
         if (!current()) return;
         opening = false;
         for (const item of rows) item.pdf.disabled = false;
         updateCount();
-        status.textContent = result?.ok ? '' : result?.error || 'No se pudo abrir el PDF. Vuelve a consultar la lista.';
+        if (!result?.pdfBase64) {
+          status.textContent = result?.link ? 'Vuelve a vincular HHR.' : result?.error || 'No se pudo verificar el PDF.';
+          return;
+        }
+        try { previewPdf(d, identity, row, result.pdfBase64, current); }
+        catch { status.textContent = 'No se pudo mostrar el PDF. Vuelve a consultar el informe.'; }
       }
       const rows = exams.map(exam => {
-        const date = [exam.date, minute(exam.time || '')].filter(Boolean).join(' ');
-        const names = (exam.exams || []).map(displayName).filter(Boolean).join(' · ') || 'Informe de laboratorio';
-        const row = { id: exam.id, date, names, key: token(date + ' ' + names), node: el('div', '', 'hhr-labs-report') };
-        row.pdf = button('PDF', () => openPdf(row), 'Abrir PDF para imprimir · ' + date + ' · ' + names);
-        row.node.append(el('time', date), el('span', names), row.pdf);
+        const time = minute(exam.time || '');
+        const date = [exam.date, time].filter(Boolean).join(' ');
+        const titles = exam.exams || [];
+        const labels = [...new Set(titles.map(reportLabel).filter(Boolean))];
+        if (!labels.length) labels.push('Informe de laboratorio');
+        const names = labels.join(' · ');
+        const key = token([date, names, ...titles].join(' '));
+        const row = { id: exam.id, date, key, node: el('div', '', 'hhr-labs-report') };
+        row.pdf = button('PDF', () => openPdf(row), 'Imprimir PDF · ' + date + ' · ' + names);
+        const stamp = el('time', exam.date);
+        if (time) stamp.append(el('span', time));
+        const description = el('span');
+        labels.forEach((label, i) => {
+          if (i) description.append(' ');
+          description.append(el('span', label + (i < labels.length - 1 ? ' ·' : '')));
+        });
+        row.node.append(stamp, description, row.pdf);
         list.append(row.node);
         return row;
       });
-      const print = button('Imprimir lista', () => {
-        if (!current()) return;
-        if (!printList(identity, rows.filter(row => !row.node.hidden), rows.length)) {
-          status.textContent = 'Permite las ventanas emergentes para imprimir la lista.';
-        }
-      });
-      const foot = el('div', '', 'hhr-labs-foot');
-      foot.append(count, print);
       function updateCount() {
         const shown = rows.filter(row => !row.node.hidden).length;
-        print.disabled = !shown;
         if (opening) return;
         count.textContent = shown === rows.length ? shown + (shown === 1 ? ' informe' : ' informes') : shown + ' de ' + rows.length + ' informes';
         status.textContent = shown ? '' : 'Sin coincidencias';
@@ -433,8 +473,10 @@
         updateCount();
       });
       updateCount();
-      d.insertBefore(search, status);
-      d.append(list, foot);
+      const filters = el('div', '', 'hhr-labs-filters');
+      filters.append(search, count);
+      d.insertBefore(filters, status);
+      d.append(list);
       if (document.activeElement === d.querySelector('button')) search.focus();
     }
 

@@ -298,13 +298,13 @@
       return { ok: true, analysis: labViewer.buildAnalysis(normalizedDetails, exams) };
     };
 
-    const openPdf = async ({ batchId, examId, sender }) => {
+    const readPdf = async ({ batchId, examId, sender }, accepts) => {
       const batchResult = await readLabBatch(batchId);
       if (batchResult.error) return batchResult;
       const senderError = await validateLabBatchSender(batchResult.batch, sender);
       if (senderError) return senderError;
       const exams = selectedLabExams(batchResult.batch, [examId]);
-      if (exams.length !== 1) {
+      if (exams.length !== 1 || (accepts && !accepts(batchResult.batch.rutBody, exams[0].date))) {
         return { error: 'El informe no pertenece a la búsqueda vigente de este paciente.' };
       }
       const link = batchResult.batch.linksByExamId && batchResult.batch.linksByExamId[exams[0].id];
@@ -339,14 +339,18 @@
       ) {
         return { error: validation && validation.error || 'El informe no corresponde al RUN solicitado.' };
       }
+      return { pdfBase64: validation.pdfBase64, exams, rutDisplay: batchResult.batch.rutDisplay };
+    };
+
+    // Centro HHR still opens a separate viewer. Ficha receives the verified document directly.
+    const openPdf = async request => {
+      const result = await readPdf(request);
+      if (result.error) return result;
       const jobId = crypto.randomUUID();
       await chromeApi.storage.session.set({
         [`hhr-pdf-print-${jobId}`]: {
-          base64: validation.pdfBase64,
-          filename: syslabPdfBundle.buildFilename({
-            exams,
-            rutDisplay: batchResult.batch.rutDisplay,
-          }),
+          base64: result.pdfBase64,
+          filename: syslabPdfBundle.buildFilename({ exams: result.exams, rutDisplay: result.rutDisplay }),
           createdAt: Date.now(),
         },
       });
@@ -377,7 +381,7 @@
       }
     );
 
-    return Object.freeze({ currentSession, login, search, details, openPdf, downloadPdfBundle });
+    return Object.freeze({ currentSession, login, search, details, readPdf, openPdf, downloadPdfBundle });
   };
 
   root.HhrSyslabRuntime = Object.freeze({ create });

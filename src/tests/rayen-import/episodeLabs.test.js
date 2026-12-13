@@ -3,6 +3,7 @@ import '../../../extension/contratos/clinical-formatters.js';
 import '../../../extension/syslab/lab-result-parser.js';
 import '../../../extension/syslab/lab-viewer.js';
 import '../../../extension/syslab/episode-labs.js';
+import '../../../extension/syslab/syslab-runtime.js';
 
 const { create, professional } = globalThis.HhrEpisodeLabs;
 const info = { identityVerified: true, professionalRun: '11111111', facId: '1', practitionerId: '2' };
@@ -94,4 +95,49 @@ it('reads more than six reports in bounded groups and skips pending orders', asy
   expect(syslab.details.mock.calls.map(([d]) => d.examIds.length)).toEqual([24,24,4]);
   expect(gateway.send.mock.calls.map(([d]) => d.reports.length)).toEqual([24,24]);
   expect(new Set(gateway.send.mock.calls.flatMap(([d]) => d.reports.map(row => row.id))).size).toBe(48);
+});
+
+it('only returns a PDF for the same patient, admission window, tab and professional', async () => {
+  const { handle, syslab, gateway, resolveSession } = fixture();
+  const request = { encId:'42', action:'pdf', batchId:'demo', examId:'7' };
+  syslab.readPdf = vi.fn(async (params, accepts) => {
+    expect(params).toEqual({ batchId:'demo', examId:'7', sender });
+    expect(accepts('22222222','31/12/2025')).toBe(true);
+    expect(accepts('22222222','30/12/2025')).toBe(false);
+    expect(accepts('33333333','01/01/2026')).toBe(false);
+    return { pdfBase64:'demo', rutDisplay:'not returned' };
+  });
+  expect((await handle({ ...request, encId:'43' }, sender)).error).toBeTruthy();
+  expect(syslab.readPdf).not.toHaveBeenCalled();
+  expect(await handle(request, sender)).toEqual({ pdfBase64:'demo' });
+  resolveSession.mockResolvedValueOnce({ info }).mockResolvedValueOnce({ info:{ ...info, practitionerId:'5' } });
+  const stale = await handle(request, sender);
+  expect(stale.error).toBeTruthy();
+  expect(stale.pdfBase64).toBeUndefined();
+  expect(gateway.send).not.toHaveBeenCalled();
+});
+
+it('checks the saved Syslab batch and the actual PDF before returning bytes without a print job', async () => {
+  const { handle, syslab } = fixture();
+  const request = { encId:'42', action:'pdf', batchId:'22222222-2222-4222-8222-222222222222', examId:'7' };
+  const exam = { id:'7', date:'31/12/2025' };
+  const batch = { exams:[exam], rutBody:'22222222', senderTabId:tab.id, createdAt:Date.now(), linksByExamId:{ 7:'demo' } };
+  const session = { get:async key => ({ [key]:batch }), set:vi.fn() };
+  const tabs = { create:vi.fn() };
+  const validate = vi.fn().mockResolvedValueOnce({ rutBody:'33333333', pdfBase64:'wrong' })
+    .mockResolvedValueOnce({ rutBody:batch.rutBody, pdfBase64:'demo' });
+  syslab.readPdf = globalThis.HhrSyslabRuntime.create({
+    chrome:{ storage:{ session }, tabs }, offscreenCoordinator:{ request:vi.fn() }, labViewer:globalThis.HhrLabViewer,
+    syslabSessionTransport:{ create:() => ({ resolve:async () => ({ status:{} }), sendWithVisibleFallback:validate }) },
+    syslabPdfBundle:{ download:vi.fn(), buildFilename:vi.fn(), createHandler:vi.fn() }, withTimeout:vi.fn(),
+  }).readPdf;
+  expect((await handle(request, { ...sender, tab:{ ...tab, id:77 } })).error).toBeTruthy();
+  exam.date = '30/12/2025';
+  expect((await handle(request, sender)).error).toBeTruthy();
+  exam.date = '31/12/2025';
+  expect(validate).not.toHaveBeenCalled();
+  expect((await handle(request, sender)).error).toBeTruthy();
+  expect(await handle(request, sender)).toEqual({ pdfBase64:'demo' });
+  expect(tabs.create).not.toHaveBeenCalled();
+  expect(session.set).not.toHaveBeenCalled();
 });

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.593
+
+- «Exámenes realizados» usa nombres abreviados, reúne las etiquetas repetidas de cada informe y permite buscar por nombre o sigla. Se retiran el número de episodio, los sufijos de Syslab y «Imprimir lista».
+- «PDF» presenta el informe original y abre la impresión de Chrome en la misma pestaña. Al cerrar el visor se conserva el filtro. Se vuelve a comprobar la identidad del paciente, el episodio y la sesión profesional antes de mostrar el documento.
+
 ## 0.48.592
 
 - El portapapeles de Laboratorio abre «Exámenes realizados». Busca por nombre o fecha, abre el PDF original de cada informe o imprime el listado filtrado en una ventana aparte.

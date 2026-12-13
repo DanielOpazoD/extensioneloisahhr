@@ -87,7 +87,10 @@ it('filters unwanted parameters in both the grid and picker without changing the
 const proto = HTMLDialogElement.prototype;
 const { showModal, close } = proto;
 proto.showModal ||= function () { this.open = true; };
-proto.close ||= function () { this.open = false; };
+proto.close ||= function () {
+  this.open = false;
+  this.dispatchEvent(new Event('close'));
+};
 afterAll(() => {
   if (!showModal) delete proto.showModal;
   if (!close) delete proto.close;
@@ -122,18 +125,27 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
   }
 });
 
-it('lists live reports on demand, opens the PDF from the verified batch and prints only filtered rows', async () => {
+it('keeps full-name search, cleans report labels and prints only a verified PDF in place', async () => {
   document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
   const send = vi.fn().mockResolvedValueOnce({ reports:[] }).mockResolvedValueOnce({
     patient:{ name:'Paciente de prueba', run:'22222222-2' }, batchId:'batch',
     exams:[
-      { id:'7', date:'05/01/2026', time:'09:25:03', exams:['HEMOGRAMA #NUEVO'] },
-      { id:'8', date:'03/01/2026', time:'18:09:22', exams:['Orina completa', 'Proteínas'] },
+      { id:'7', date:'05/01/2026', time:'09:25:03', exams:[
+        'HEMOGRAMA #NUEVO', 'CREA + VFG MDRD (mujer).', 'CREATININA.', 'PROTEINA C REACTIVA.',
+        'UREMIA-BUN.', 'ELECTROLITOS PLASMÁTICOS #2.', 'GASES VENOSOS.', 'TROPONINA I.',
+      ] },
+      { id:'8', date:'03/01/2026', time:'18:09:22', exams:[
+        'CRETININA #', '+ VFG MDRD HOMBRE', 'PROTEINAS TOTALES.', 'PERFIL HEPATICO #2', 'Uremia',
+      ] },
     ],
-  }).mockResolvedValueOnce({ error:'Informe sin validar' });
+  }).mockResolvedValueOnce({ error:'Informe sin validar' }).mockResolvedValueOnce({ pdfBase64:btoa('%PDF-1.7') });
   const view = create(send);
-  const popup = { document:document.implementation.createHTMLDocument(), addEventListener:vi.fn(), focus:vi.fn(), print:vi.fn() };
-  const open = vi.spyOn(window, 'open').mockReturnValueOnce(null).mockReturnValueOnce(popup);
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL() { return 'blob:https://example.test/report'; }
+    static revokeObjectURL = revoke;
+  });
   try {
     view.refresh('2', document);
     await vi.waitFor(() => expect(document.querySelector('.hhr-labs-list:enabled')).toBeTruthy());
@@ -142,28 +154,42 @@ it('lists live reports on demand, opens the PDF from the verified batch and prin
     await vi.waitFor(() => expect(document.querySelectorAll('.hhr-labs-report')).toHaveLength(2));
     expect(send).toHaveBeenLastCalledWith({ type:'RAYEN_EPISODE_LABS_REQUEST', encId:'2', action:'search' });
     const dialog = document.querySelector('.hhr-labs-dialog');
-    expect(dialog.textContent).not.toMatch(/NUEVO|09:25:03/);
+    expect(dialog.textContent).not.toMatch(/NUEVO|09:25:03|VFG|#|Episodio|Imprimir lista/i);
+    expect(dialog.textContent).toContain('Hemograma · CREAT · PCR · BUN · ELP · GSV · TROP I');
+    expect(dialog.textContent).toContain('CREAT · PROT TOT · P. HEPÁTICO · Uremia');
     const input = dialog.querySelector('input');
-    const print = dialog.querySelector('.hhr-labs-foot button');
-    input.value = 'sin resultados';
-    input.dispatchEvent(new Event('input'));
-    expect(print.disabled).toBe(true);
-    input.value = 'proteina';
-    input.dispatchEvent(new Event('input'));
-    dialog.querySelector('.hhr-labs-report:not([hidden]) button').click();
-    expect(send).toHaveBeenLastCalledWith({ type:'RAYEN_LAB_PDF_OPEN_REQUEST', batchId:'batch', examId:'8' });
+    const filter = value => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      return [...dialog.querySelectorAll('.hhr-labs-report:not([hidden]) button')];
+    };
+    expect(filter('sin resultados')).toHaveLength(0);
+    expect(filter('proteína c reactiva')).toEqual(filter('PCR'));
+    expect(filter('05/01')).toHaveLength(1);
+    const [pdf] = filter('prot tot');
+    pdf.click();
+    expect(send).toHaveBeenLastCalledWith({ type:'RAYEN_EPISODE_LABS_REQUEST', encId:'2', action:'pdf', batchId:'batch', examId:'8' });
     await vi.waitFor(() => expect(dialog.textContent).toContain('Informe sin validar'));
-    print.click();
-    expect(dialog.textContent).toContain('ventanas emergentes');
-    print.click();
-    expect(popup.print).toHaveBeenCalledTimes(1);
-    expect(popup.document.body.textContent).toContain('Episodio 2');
-    expect(popup.document.body.textContent).toContain('Orina completa');
-    expect(popup.document.body.textContent).not.toContain('Hemograma');
-    expect(popup.document.querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(send).toHaveBeenCalledTimes(3);
+    expect(dialog.querySelector('iframe')).toBeNull();
+    pdf.click();
+    await vi.waitFor(() => expect(dialog.querySelector('iframe')).toBeTruthy());
+    const frame = dialog.querySelector('iframe');
+    const print = vi.fn();
+    Object.defineProperty(frame.contentDocument, 'contentType', { value:'application/pdf', configurable:true });
+    frame.contentWindow.print = print;
+    frame.dispatchEvent(new Event('load'));
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    const preview = dialog.querySelector('dialog');
+    preview.querySelector('[aria-label="Cerrar PDF"]').click();
+    await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith(frame.src));
+    expect(preview.isConnected).toBe(false);
+    expect(dialog.open).toBe(true);
+    expect(input.value).toBe('prot tot');
+    expect(send).toHaveBeenCalledTimes(4);
   } finally {
     open.mockRestore();
+    vi.unstubAllGlobals();
     view.clear();
   }
 });
