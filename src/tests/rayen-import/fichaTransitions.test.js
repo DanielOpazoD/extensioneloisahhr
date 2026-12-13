@@ -241,3 +241,21 @@ it('descarta una captura pendiente al volver a pulsar la pestaña seleccionada',
     expect(document.documentElement.hasAttribute('data-hhr-ficha-switching')).toBe(false);
   } finally { delete document.startViewTransition; }
 });
+
+it('clears fallback state on departure and on a return to the current tab', () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const transitions = create();
+  transitions.refresh(true);
+  const [summary, plan] = document.querySelectorAll('[role=tab]');
+  const settling = () => document.documentElement.hasAttribute('data-hhr-ficha-settling');
+  trusted(plan);
+  expect(settling()).toBe(true);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(settling()).toBe(false);
+  trusted(plan);
+  expect(settling()).toBe(true);
+  trusted(summary);
+  expect(settling()).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
+});

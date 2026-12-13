@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.537
+
+- Retira el velo y los temporizadores cuando la página se suspende o cuando se vuelve a la pestaña activa sin animaciones. Al regresar, la ficha puede iniciar otra transición sin reproducir la anterior.
+
 ## 0.48.536
 
 - El diagnóstico de estructura deja de recorrer el documento al completar su presupuesto, incluso ante miles de filas idénticas, elementos descartados o niveles muy profundos.
