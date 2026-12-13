@@ -13,7 +13,7 @@
     let minimized = false;
     let expanded = false;
     let disposed = false;
-    let dragging = false;
+    let drag = null, frame = 0;
     let width = preferences.get().width;
     const maximumWidth = () => Math.max(400, Math.min(900, innerWidth - 400));
     const clamp = value => Math.max(400, Math.min(maximumWidth(), value));
@@ -141,24 +141,42 @@
       apply();
       actions.querySelector('[data-panel="minimize"]').focus();
     });
+    const resize = () => {
+      frame = 0;
+      if (!drag || disposed || documentRoot.dataset.hhrCenterDocked !== instance) return;
+      const size = clamp(drag.width);
+      root.style.setProperty('--hhr-center-width', size + 'px');
+      documentRoot.style.setProperty('--hhr-center-reserved', size + 'px');
+      handle.setAttribute('aria-valuenow', String(size));
+    };
     handle.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      dragging = true;
+      if (event.button !== 0 || drag || disposed) return;
       handle.setPointerCapture(event.pointerId);
+      drag = { pointer:event.pointerId, width };
       event.preventDefault();
     });
     handle.addEventListener('pointermove', event => {
-      if (!dragging) return;
-      width = clamp(innerWidth - event.clientX);
-      apply();
+      if (!drag || drag.pointer !== event.pointerId) return;
+      const next = clamp(innerWidth - event.clientX);
+      if (next === drag.width) return;
+      drag.width = next;
+      if (!frame) frame = requestAnimationFrame(resize);
     });
-    const finishDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      preferences.save({ width });
+    const finishDrag = event => {
+      if (!drag || drag.pointer !== event.pointerId) return;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      const next = drag.width;
+      drag = null;
+      if (event.type === 'pointerup' && documentRoot.dataset.hhrCenterDocked === instance && next !== width) {
+        width = next;
+        preferences.save({ width });
+      }
+      apply();
     };
     handle.addEventListener('pointerup', finishDrag);
     handle.addEventListener('pointercancel', finishDrag);
+    handle.addEventListener('lostpointercapture', finishDrag);
     handle.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
@@ -170,6 +188,8 @@
     const stopRemoval = globalThis.HhrDomObserverHub.watchBodyChildren(() => { if (!root.isConnected) dispose(); });
     const dispose = () => {
       disposed = true;
+      drag = null;
+      if (frame) cancelAnimationFrame(frame);
       releaseSpace();
       unsubscribe();
       identityObserver.disconnect();

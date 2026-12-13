@@ -21,9 +21,19 @@
     const nav = window.navigation;
     if (!nav || !send) return;
     let pending, frame, expiry, marked, departure;
-    const resize = new ResizeObserver(() => refresh());
+    const resize = new ResizeObserver(() => {
+      // Correct the scroll offset before paint, but leave a new target to the normal render pass.
+      if (!marked?.isConnected || !marked.contains(pending?.target)) { refresh(); return; }
+      cancelAnimationFrame(frame);
+      restore();
+    });
+    // The operations bar can move a whole table without resizing the table or its scrollport.
+    const clipping = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.target === marked && entry.intersectionRatio < 1)) refresh();
+    }, {threshold:1});
     const cancel = () => {
       resize.disconnect();
+      clipping.disconnect();
       pending = undefined;
       cancelAnimationFrame(frame);
       frame = 0;
@@ -128,6 +138,9 @@
         window.scrollTo({ top: snapshot.windowY, behavior: 'instant' });
         if (port) port.scrollTop = snapshot.scrollTop;
         resize.disconnect();
+        clipping.disconnect();
+        clipping.observe(row);
+        resize.observe(document.body);
         resize.observe(table);
         resize.observe(row);
         if (port) resize.observe(port);
@@ -138,7 +151,15 @@
       const rect = row.getBoundingClientRect();
       const desired = Math.max(top, Math.min(snapshot.rowTop, bottom - rect.height));
       const delta = rect.top - desired;
-      if (Math.abs(delta) >= 1) (port || window).scrollBy({ top: delta, behavior: 'instant' });
+      if (Math.abs(delta) >= 1) {
+        (port || window).scrollBy({ top: delta, behavior: 'instant' });
+        if (port) {
+          // A nested scrollport can already be at its end while the window still clips the row.
+          const remaining = row.getBoundingClientRect();
+          const extra = remaining.bottom > innerHeight ? remaining.bottom - innerHeight : Math.min(0, remaining.top);
+          if (Math.abs(extra) >= 1) window.scrollBy({ top: extra, behavior: 'instant' });
+        }
+      }
       if (sameTarget) return;
       pending.target = target;
       target.focus({ preventScroll: true });
