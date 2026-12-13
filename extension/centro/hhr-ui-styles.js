@@ -619,9 +619,10 @@
       .modules,.account-wrap { position:static; }
       .exams-menu { left:0; right:auto; }
       .account-menu,.logout-confirm { right:0; }
-      .exams-menu,.account-menu,.logout-confirm {
-        max-height:calc(100dvh - 100px); overflow-y:auto; overscroll-behavior:contain;
-      }
+    }
+    .exams-menu,.account-menu,.logout-confirm {
+      max-height:calc(100dvh - 100px); overflow-y:auto; overscroll-behavior:contain;
+      scroll-padding-block:6px; scrollbar-width:thin; overflow-wrap:anywhere;
     }
     @media(max-width:560px) {
       :host(:not([data-hhr-ops-slot="appbar"])) {
