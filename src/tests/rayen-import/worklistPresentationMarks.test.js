@@ -284,6 +284,9 @@ it('reconoce la columna Visita por su encabezado y respeta los distintivos de ot
   th.textContent = 'Aislado';
   view.refresh('/dashboard/encounter-list');
   expect(document.querySelector('[data-hhr-worklist-visit]')).toBeNull();
+  expect([...document.querySelectorAll('[data-hhr-worklist-isolation]')]).toEqual([th, cells[1]]);
+  view.dispose();
+  expect(document.querySelector('[data-hhr-worklist-isolation]')).toBeNull();
 });
 
 it('mantiene la búsqueda nativa y devuelve las etiquetas al desmontar o reemplazar el campo', () => {

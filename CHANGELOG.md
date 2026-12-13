@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.589
+
+- En Gestión de cuidados y Lista de trabajo médico, la columna Aislado muestra un escudo ámbar con la cantidad a su lado. El detalle de Rayen conserva todos los tipos de aislamiento con letra compacta y ajuste de línea.
+
 ## 0.48.588
 
 - En Resumen puedes vincular HHR y sincronizar los seis últimos informes de Syslab. Elige hasta ocho exámenes por episodio y pulsa un valor para consultar su serie con fechas y unidades. El panel retira los resultados al cambiar de ficha o salir de la pestaña.

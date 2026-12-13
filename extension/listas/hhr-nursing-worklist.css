@@ -522,8 +522,8 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
       }
       .hhr-location-bed { color:var(--hhr-ficha-action); margin-block-start:2px; }
       :is(.hhr-location-bed,[data-hhr-stay],[data-hhr-copy-run]) { font-variant-numeric:tabular-nums; }
-      :is([data-hhr-worklist-visit],[data-hhr-worklist-print-head]) { text-align:center; }
-      td[data-hhr-worklist-visit] .MuiBadge-root {
+      :is([data-hhr-worklist-visit],[data-hhr-worklist-isolation],[data-hhr-worklist-print-head]) { text-align:center; }
+      td:is([data-hhr-worklist-visit],[data-hhr-worklist-isolation]) .MuiBadge-root {
         display:inline-flex; align-items:center; vertical-align:middle; gap:3px; color:var(--hhr-ficha-action);
         > svg { width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); }
         > .MuiBadge-badge:not(.MuiBadge-dot,.MuiBadge-invisible,[hidden]) {
@@ -533,6 +533,27 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
           font-size:var(--hhr-ficha-text-tag); font-weight:var(--hhr-ficha-weight-strong); line-height:1;
         }
       }
+      /* Style the native trigger itself so its tooltip, count and hit area stay together. */
+      td[data-hhr-worklist-isolation] .MuiBadge-root {
+        border-radius:var(--hhr-ficha-button-radius); padding:3px 6px; gap:2px;
+        background:color-mix(in srgb, var(--hhr-ficha-flag) 15%, var(--hhr-ficha-surface));
+        color:color-mix(in srgb, var(--hhr-ficha-flag) 65%, var(--hhr-ficha-ink));
+        @media (forced-colors:none) {
+          svg {
+            width:var(--hhr-ficha-icon); height:var(--hhr-ficha-icon); color:inherit; background:currentColor;
+            mask:var(--hhr-icon-isolation) center / contain no-repeat;
+            > * { opacity:0; }
+          }
+        }
+        > .MuiBadge-badge:not(.MuiBadge-dot,.MuiBadge-invisible,[hidden]) {
+          background:transparent; color:inherit; min-width:1ch; padding:0;
+        }
+      }
+    }
+    /* MUI mounts the detail outside the table. Its body text can override the tooltip font. */
+    .MuiTooltip-popper .MuiTooltip-tooltip {
+      max-inline-size:min(18rem, calc(100vw - 24px)); overflow-wrap:anywhere;
+      :is(.MuiTypography-root,p) { font:inherit; color:inherit; margin:0; }
     }
   }
 }
