@@ -226,13 +226,6 @@
   const scopedTargets = new WeakMap();
   const activeScopedBuckets = new Set();
 
-  const scopedKey = ({ childList, subtree, attributes, attributeFilter, characterData }) => {
-    const attrs = Array.isArray(attributeFilter) && attributeFilter.length
-      ? [...new Set(attributeFilter)].sort().join(',')
-      : '';
-    return `${childList ? 1 : 0}:${subtree ? 1 : 0}:${attributes ? 1 : 0}:${attrs}:${characterData ? 1 : 0}`;
-  };
-
   const watchElement = (target, callback, {
     childList = false,
     subtree = false,
@@ -246,13 +239,14 @@
     const filter = Array.isArray(attributeFilter) && attributeFilter.length
       ? [...new Set(attributeFilter)].sort()
       : null;
-    const key = scopedKey({
-      childList: Boolean(childList),
-      subtree: Boolean(subtree),
-      attributes: useAttrs,
-      attributeFilter: filter,
-      characterData: Boolean(characterData),
-    });
+    const options = {
+      ...(childList ? { childList: true } : {}),
+      ...(subtree ? { subtree: true } : {}),
+      ...(useAttrs ? { attributes: true } : {}),
+      ...(filter ? { attributeFilter: filter } : {}),
+      ...(characterData ? { characterData: true } : {}),
+    };
+    const key = JSON.stringify(options);
     let byConfig = scopedTargets.get(target);
     if (!byConfig) {
       byConfig = new Map();
@@ -262,13 +256,6 @@
     if (!bucket) {
       const subs = new Set();
       const observer = observe(subs, dispatchBody);
-      const options = {
-        ...(childList ? { childList: true } : {}),
-        ...(subtree ? { subtree: true } : {}),
-        ...(useAttrs ? { attributes: true } : {}),
-        ...(filter ? { attributeFilter: filter } : {}),
-        ...(characterData ? { characterData: true } : {}),
-      };
       observer.observe(target, options);
       bucket = { subs, observer };
       byConfig.set(key, bucket);

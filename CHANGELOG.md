@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.545
+
+- Cada observador local usa la misma configuración para suscribirse y para decidir si puede compartirse. Se evita ordenar dos veces los mismos atributos y confundir filtros distintos.
+
 ## 0.48.544
 
 - El adaptador de carga reúne la detección de pestañas, barra superior y espera de Rayen. El coordinador conserva los tiempos y las decisiones de presentación.
