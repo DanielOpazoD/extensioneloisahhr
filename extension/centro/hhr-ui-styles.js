@@ -381,7 +381,8 @@
     }
     /* The tooltip of the ficha (Eloísa's own, in ficha/hhr-ficha-chrome.css): one dark surface, one light ink. */
     .tip {
-      position:absolute; top:calc(100% + 9px); left:0; z-index:7; max-width:264px; padding:8px 11px 9px; border-radius:9px;
+      position:absolute; top:calc(100% + 9px); left:0; z-index:7; box-sizing:border-box; max-width:min(264px,100vw - 16px); overflow-wrap:anywhere;
+      padding:8px 11px 9px; border-radius:9px;
       background:${r.tip}; color:${r.tipInk}; font-size:${r.textMeta}; line-height:1.45; box-shadow:0 4px 12px rgb(17 38 34 / 18%); opacity:0;
       transform:translateY(-3px); pointer-events:none; transition:opacity .14s ease,transform .14s ease;
     }

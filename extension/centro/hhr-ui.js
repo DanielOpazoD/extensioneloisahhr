@@ -20,6 +20,8 @@
   const enableBarTooltips = (root, host) => {
     const tip = root.querySelector('.tip');
     if (!tip) return;
+    const life = new AbortController();
+    const { signal } = life;
     const title = tip.querySelector('strong');
     const note = tip.querySelector('span');
     let showTimer = 0;
@@ -41,7 +43,7 @@
       const rect = target.getBoundingClientRect();
       const width = tip.offsetWidth;
       const desired = rect.left + rect.width / 2 - width / 2;
-      const clamped = Math.min(Math.max(8, desired), window.innerWidth - width - 8);
+      const clamped = Math.max(8, Math.min(desired, window.innerWidth - width - 8));
       tip.style.left = Math.round(clamped - hostRect.left) + 'px';
       tip.classList.toggle(
         'is-above',
@@ -60,22 +62,24 @@
       const target = event.target && event.target.closest && event.target.closest('[data-tip]');
       if (!target) return;
       if (target !== current) schedule(target, 240);
-    });
+    }, { signal });
     root.addEventListener('pointerout', event => {
       const target = event.target && event.target.closest && event.target.closest('[data-tip]');
       if (target && !target.contains(event.relatedTarget)) hide();
-    });
+    }, { signal });
     root.addEventListener('focusin', event => {
       const target = event.target && event.target.closest && event.target.closest('[data-tip]');
       if (target) schedule(target, 60);
       else hide();
-    });
-    root.addEventListener('focusout', hide);
-    root.addEventListener('click', hide, true);
-    window.addEventListener('scroll', hide, true);
+    }, { signal });
+    root.addEventListener('focusout', hide, { signal });
+    root.addEventListener('click', hide, { capture:true, signal });
+    root.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, { signal });
+    window.addEventListener('scroll', hide, { capture:true, signal });
+    window.addEventListener('resize', hide, { signal });
     return () => {
       hide();
-      window.removeEventListener('scroll', hide, true);
+      life.abort();
     };
   };
 
