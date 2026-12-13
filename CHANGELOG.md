@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.585
+
+- El nombre abre el selector de pacientes. Se retiran las flechas y el contador de la cabecera y se conservan los atajos, el aviso de cambios pendientes y la pestaña activa. En Dispositivos invasivos solo la VVP muestra caducidad. Los demás dispositivos muestran un guion y mantienen la información de instalación y retiro.
+
 ## 0.48.584
 
 - Al archivar desde Resumen se retira la observación de la lista activa cuando Rayen confirma el archivo mediante un aviso específico o un registro archivado coincidente del episodio. Se recalcula el espacio de la tarjeta, sin recargar la ficha ni repetir la escritura. Un error, un aviso genérico o una fila reutilizada dejan el contenido visible.

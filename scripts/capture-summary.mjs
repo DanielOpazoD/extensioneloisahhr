@@ -1523,7 +1523,7 @@ async function verifyShapes(browser, assets, directory) {
     item.querySelector('.MuiCardHeader-title').textContent = 'Dispositivos invasivos';
     const names = ['Dispositivo', 'Nº', 'Fecha instalación', 'Fecha de caducidad', 'Localización', 'Procedencia', 'Observación'];
     item.querySelectorAll('thead th').forEach((heading, at) => { heading.querySelector('p').textContent = names[at] || 'Acciones'; });
-    item.querySelectorAll('tbody tr').forEach(row => { ['Vía venosa de prueba', '20', '12-04-2026 20:00', '16-04-2026', 'Sitio ficticio', 'Interna'].forEach((value, at) => {
+    item.querySelectorAll('tbody tr').forEach(row => { ['Vía venosa periférica', '20', '12-04-2026 20:00', '16-04-2026', 'Sitio ficticio', 'Interna'].forEach((value, at) => {
       row.cells[at].innerHTML = '<span class="MuiTypography-root MuiTypography-caption">' + value + '</span>'; });
       for (const at of [2, 3]) { row.cells[at].style.width = '103px'; row.cells[at].style.maxWidth = '103px'; } });
     document.querySelector('#procedureOrderEntrySection').closest('.MuiGrid-item').after(item);

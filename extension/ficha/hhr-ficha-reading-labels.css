@@ -464,6 +464,11 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
   }
   /* Invasive devices (IAAS): installation days badge with warm prolonged highlight >= 7 d and expiry alert (DEC-078). */
   html[data-hhr-ficha-theme="compact"] #invasiveDeviceEntrySection {
+    td[data-hhr-expiry-dash] {
+      font-size:0; color:transparent;
+      > * { display:none; }
+      &::after { content:'—'; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+    }
     [data-hhr-device-box] { inline-size:auto; max-inline-size:100%; }
     /* A date column narrower than the date and its tag (Eloísa's ~103 px) puts the tag under the date, inside its own
        cell, instead of over the next column's tag (DEC-122). With room, both stay on one line. */

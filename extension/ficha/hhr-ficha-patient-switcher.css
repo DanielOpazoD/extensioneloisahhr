@@ -13,24 +13,6 @@
     > * { margin:0; }
     @media (max-width:600px) { flex-wrap:wrap; row-gap:4px; }
   }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round-nav] {
-    display:inline-flex; align-items:center; gap:3px; flex:0 0 auto;
-    .hhr-round-position {
-      color:var(--hhr-ficha-surface); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.4 var(--hhr-ficha-sans);
-      font-variant-numeric:tabular-nums; white-space:nowrap; text-align:center; min-inline-size:8ch;
-      @media (max-width:1199px) { display:none; }
-    }
-    a[data-hhr-round-step] {
-      box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
-      inline-size:var(--hhr-ficha-control-small, 24px); block-size:var(--hhr-ficha-control-small, 24px);
-      border:1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius:var(--hhr-ficha-button-radius, 6px);
-      color:rgba(255,255,255,.88); text-decoration:none;
-      background:rgba(255,255,255,.08);
-      &:hover:not([aria-disabled="true"]) { background:rgba(255,255,255,.2); color:#fff; }
-      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-      &[aria-disabled="true"] { opacity:.35; cursor:default; }
-    }
-  }
   /* Compact unsigned-changes indicator and 1-step patient-switch guard (DEC-079). */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-pending] {
     display:inline-flex; align-items:center; gap:5px; flex:0 0 auto;

@@ -586,6 +586,7 @@
             if (table.closest('dialog,[role=dialog],td') || table.tHead?.rows.length !== 1) continue;
             const head = [...table.tHead.rows[0].cells].map(label);
             const installCol = head.findIndex(h => /^fecha\s+(?:de\s+)?instalaci[oó]n$/i.test(h));
+            const deviceCol = head.findIndex(h => /^(?:tipo de )?dispositivo(?: invasivo)?$/.test(h));
             const expiryCol = head.findIndex(h => /^fecha(?:\s+de)?\s+(?:caducidad|vencimiento|retiro)$/i.test(h));
             for (const body of table.tBodies) {
               for (const row of body.rows) {
@@ -599,7 +600,14 @@
                   }
                 }
                 if (expiryCol >= 0 && row.cells[expiryCol]) {
-                  const leaf = leafOf(row.cells[expiryCol]);
+                  const cell = row.cells[expiryCol];
+                  const device = row.cells[deviceCol]?.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                  const vvp = /^(?:v\.?\s*v\.?\s*p\.?\b|via\s+(?:venosa\s+)?periferica\b|cateter\s+venoso\s+periferico\b)/i;
+                  if (deviceCol >= 0 && head[expiryCol].indexOf('retiro') < 0 && row.cells.length === head.length && !vvp.test(device)) {
+                    if (!cell.querySelector('button,input,select,textarea,a,[contenteditable]')) setMeta(meta, cell, 'data-hhr-expiry-dash', '');
+                    continue;
+                  }
+                  const leaf = leafOf(cell);
                   const overdue = leaf ? deviceDayDelta(leaf.textContent) : null;
                   if (overdue !== null && overdue >= 0 && overdue < 100) {
                     setMeta(meta, leaf, 'data-hhr-device-expiry', overdue === 0 ? 'due' : 'overdue');

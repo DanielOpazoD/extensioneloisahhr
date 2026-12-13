@@ -253,7 +253,14 @@ it('marca días de instalación, permanencia prolongada y caducidad en Dispositi
     expect(days).toEqual([['2 d', 'active'], ['8 d', 'prolonged'], ['11 d', 'prolonged']]);
     const expiries = [...main.querySelectorAll('#invasiveDeviceEntrySection [data-hhr-device-expiry]')]
       .map(el => el.getAttribute('data-hhr-device-expiry'));
-    expect(expiries).toEqual(['due', 'overdue']);
+    expect(expiries).toEqual([]);
+    const devices = main.querySelector('#invasiveDeviceEntrySection tbody').rows;
+    expect([...devices].map(row => row.cells[2].hasAttribute('data-hhr-expiry-dash'))).toEqual([false, true, true]);
+    devices[1].cells[0].textContent = 'VVP';
+    devices[2].cells[0].textContent = 'Vía Venosa Periférica';
+    reader.refresh(main, true);
+    expect(main.querySelector('[data-hhr-expiry-dash]')).toBeNull();
+    expect([...main.querySelectorAll('[data-hhr-device-expiry]')].map(el => el.dataset.hhrDeviceExpiry)).toEqual(['due','overdue']);
     expect(main.querySelectorAll('#invasiveDeviceEntrySection [data-hhr-device-box]')).toHaveLength(3);
     expect(main.querySelector('#allergyEntrySection > .MuiCard-root').hasAttribute('data-hhr-allergy-card')).toBe(true);
     expect([...main.querySelectorAll('#allergyEntrySection [data-hhr-allergy-flag="active"]')].map(el => el.textContent)).toEqual(['Grave', 'Activa']);
