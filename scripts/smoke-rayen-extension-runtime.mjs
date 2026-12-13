@@ -1104,8 +1104,11 @@ try {
   });
   try {
     const requestReport = () => hhrPage.evaluate(() => new Promise((resolve, reject) => {
-      const reqId = 'synthetic-background-egresos';
-      const timeout = setTimeout(() => reject(new Error('HHR did not receive the GC report')), 10000);
+      const reqId = 'synthetic-background-egresos-' + crypto.randomUUID();
+      const timeout = setTimeout(() => {
+        window.removeEventListener('message', receive);
+        reject(new Error('HHR did not receive the GC report'));
+      }, 10000);
       const receive = event => {
         if (event.origin !== window.location.origin || event.data?.type !== 'HHR_RAYEN_EGRESO_REPORT_RESULT' ||
             event.data.reqId !== reqId) return;

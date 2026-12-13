@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.575
+
+- Las pruebas de empaquetado distinguen un rechazo esperado de un proceso fallido, interrumpido o sin salida. Se conservan los 19 mensajes comprobados y se corrige su clasificación como búsquedas en el código. Cada petición sintética de egresos recibe un identificador propio y libera su escucha al vencer el plazo.
+
 ## 0.48.574
 
 - El ensayo de ronda informa el percentil 99, el máximo y los refrescos de 50 ms o más. Permite exigir un límite de p95 en el mismo equipo y detecta crecimiento sostenido de nodos.
