@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.570
+
+- Si las categorías discrepan en el mismo día y una fuente no trae hora, se indica que el último registro no pudo verificarse. Una fecha inválida tampoco autoriza a presentar un registro anterior como vigente.
+
 ## 0.48.569
 
 - Si el contexto de la ficha es parcial o la sesión pierde la verificación mientras responde Gestión de Camas, CUDYR indica que no pudo verificarse. Se conserva el formulario nativo.

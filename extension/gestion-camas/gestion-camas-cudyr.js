@@ -200,6 +200,7 @@
       return clock(a).localeCompare(clock(b));
     };
     const local = record(row.crdValue, row.crdDateTime, 'ficha_medico');
+    if (validCategory(row.crdValue) && row.crdDateTime && !local) return { status: 'unavailable' };
     const history = official?.history || [];
     const last = history[0];
     const verified = last && record(last.category, last.recordedAt, 'gestion_camas', last.author);
@@ -210,7 +211,11 @@
       return order > 0 || (order === 0 && (other.authorId !== last.authorId || other.category !== last.category));
     })) return { status: 'unavailable' };
     if (verified && local) {
-      const order = local.recordedAt ? compare(row.crdDateTime, last.recordedAt) : 0;
+      const a = cleanText(row.crdDateTime), b = cleanText(last.recordedAt);
+      const precise = format.normalizeClinicalDateTime(a) && format.normalizeClinicalDateTime(b);
+      // A day without a time is not midnight. Only compare days when precision differs.
+      const day = raw => format.toPrescriptionDate(raw) || format.toIsoDate(raw);
+      const order = !a || !b ? 0 : precise ? compare(a, b) : day(a).localeCompare(day(b));
       if (order > 0) return { status: 'found', ...local };
       if (order === 0 && local.category !== verified.category) return { status: 'unavailable' };
     }
