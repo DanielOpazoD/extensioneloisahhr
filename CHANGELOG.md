@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.533
+
+- Si falla una mejora del Resumen, intenta restaurar sus atributos nativos de inmediato y continúa con las demás. Los avisos de las pasadas y los observadores omiten el contenido de la excepción.
+
 ## 0.48.532
 
 - Descarta tablas ocultas o inactivas y evita mostrar un total parcial mientras se está cargando el panel. Conserva el recuento de cada servicio cuando termina la carga.

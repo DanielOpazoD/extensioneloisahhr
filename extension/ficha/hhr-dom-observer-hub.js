@@ -19,8 +19,8 @@
     const start = nowMs();
     try {
       sub.callback(records);
-    } catch (error) {
-      console.error('[HHR] Error en observador DOM:', error);
+    } catch {
+      console.error('[HHR] Error en observador DOM');
     } finally {
       const elapsed = Math.max(0, nowMs() - start);
       perfCallbacks += 1;

@@ -228,7 +228,7 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     await flushMicrotasks();
 
     expect(siblingRan).toBe(true);
-    expect(consoleSpy).toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalledWith('[HHR] Error en observador DOM');
   });
 
   it('multiplexes scoped element observers and Rapa Nui midnight rollover watchers via HhrDomObserverHub', async () => {
