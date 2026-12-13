@@ -281,6 +281,31 @@
     return caption?.closest('.MuiGrid-container');
   }
 
+  function createRecognition() {
+    // A view that has loaded and that this presentation does not recognize says so, once per patient and
+    // view: Eloísa may have changed its page, and the view shows it as Eloísa draws it. Centro HHR draws
+    // the notice; the page keeps an attribute while the view stays unrecognized.
+    let unrecognized = null, unrecognizedTimer = 0;
+    const announced = new Set();
+    return (view, missing, encounter) => {
+      const key = missing ? encounter + ':' + view : null;
+      if (key === unrecognized) return;
+      unrecognized = key;
+      clearTimeout(unrecognizedTimer);
+      document.documentElement.removeAttribute('data-hhr-view-unrecognized');
+      if (!key) return;
+      // Eloísa draws a section at a time: the view waits until the page has been still that long.
+      unrecognizedTimer = setTimeout(() => {
+        if (unrecognized !== key) return;
+        document.documentElement.setAttribute('data-hhr-view-unrecognized', view);
+        if (announced.has(key)) return;
+        if (announced.size >= 64) announced.delete(announced.values().next().value);
+        announced.add(key);
+        document.dispatchEvent(new CustomEvent('hhr-view-unrecognized', {detail:view}));
+      }, 4000);
+    };
+  }
+
   const create = previousOverview => {
     const surfaces = globalThis.HhrFichaReadingSurfaces.create();
     const summaryDensity = globalThis.HhrFichaSummaryDensity.create(SECTIONS.summaryIds ? SECTIONS.summaryIds() : SECTIONS.linkedIds());
@@ -300,26 +325,7 @@
     const noteReader = globalThis.HhrFichaNoteReader.create();
     // A change of tab reads as one page: a transition, or a veil until this presentation has marked the module.
     const transitions = globalThis.HhrFichaTransitions?.create();
-    // A view that has loaded and that this presentation does not recognize says so, once per patient and
-    // view: Eloísa may have changed its page, and the view shows it as Eloísa draws it. Centro HHR draws
-    // the notice; the page keeps an attribute while the view stays unrecognized.
-    let unrecognized = null, unrecognizedTimer = 0;
-    const announced = new Set();
-    const recognition = (view, missing, encounter) => {
-      const key = missing ? encounter + ':' + view : null;
-      if (key === unrecognized) return;
-      unrecognized = key;
-      clearTimeout(unrecognizedTimer);
-      if (!key) { document.documentElement.removeAttribute('data-hhr-view-unrecognized'); return; }
-      // Eloísa draws a section at a time: the view waits until the page has been still that long.
-      unrecognizedTimer = setTimeout(() => {
-        if (disposed || unrecognized !== key) return;
-        document.documentElement.setAttribute('data-hhr-view-unrecognized', view);
-        if (announced.has(key)) return;
-        announced.add(key);
-        document.dispatchEvent(new CustomEvent('hhr-view-unrecognized', {detail:view}));
-      }, 4000);
-    };
+    const recognition = createRecognition();
     const rememberNoteToggle = event => { keepNoteFolded = normalize(event.currentTarget.textContent) === 'leer menos'; };
     const setNoteDisclosure = (next, encounter) => {
       if (next === noteDisclosure && encounter === noteEncounter) return false;
