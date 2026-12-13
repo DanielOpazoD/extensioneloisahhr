@@ -550,10 +550,5 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
         }
       }
     }
-    /* MUI mounts the detail outside the table. Its body text can override the tooltip font. */
-    .MuiTooltip-popper .MuiTooltip-tooltip {
-      max-inline-size:min(18rem, calc(100vw - 24px)); overflow-wrap:anywhere;
-      :is(.MuiTypography-root,p) { font:inherit; color:inherit; margin:0; }
-    }
   }
 }

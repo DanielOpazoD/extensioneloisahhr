@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.596
+
+- Al volver a dibujar el Resumen, Evolución conserva su posición y el espacio de lectura. El panel de instrumentos recupera su lugar en el mismo fotograma.
+- El menú del lápiz conserva su ancho y sus colores cuando se reconstruye abierto.
+- Las ayudas emergentes mantienen la letra compacta al abrir y cerrar, sin estirar el texto. Respetan la preferencia de movimiento reducido.
+
 ## 0.48.595
 
 - El Resumen conserva el formato compacto al reemplazar tarjetas y encabezados, incluso cuando la ficha mantiene su altura. Así se evita que reaparezca por un instante el título de Evolución.

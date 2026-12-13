@@ -425,12 +425,15 @@
         lastEpisode = encounter;
         shared.warm(encounter, DAYS);
       },
-      refresh(encounter, theme, main) {
+      refresh(encounter, theme, main, layoutSummary) {
         if (encounter !== lastEpisode) {
           if (lastEpisode) shared.invalidate();
           lastEpisode = encounter;
         }
         instruments.refresh(theme && theme !== 'off' ? encounter : null, main);
+        // Restore the existing panel before the round classifies empty cards.
+        // The note stack in turn needs the columns established by that layout.
+        layoutSummary?.();
         vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main);
         const compact = theme === 'compact' ? encounter : null;
         authors.refresh(compact);
