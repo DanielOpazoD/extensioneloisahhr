@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.571
+
+- Cuando la recarga de evoluciones falla o responde otro episodio, se restablece la lectura original de Rayen. Un reintento válido vuelve a presentar el historial sin duplicar notas.
+
 ## 0.48.570
 
 - Si las categorías discrepan en el mismo día y una fuente no trae hora, se indica que el último registro no pudo verificarse. Una fecha inválida tampoco autoriza a presentar un registro anterior como vigente.

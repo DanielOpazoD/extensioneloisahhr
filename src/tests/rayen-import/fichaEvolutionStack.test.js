@@ -401,3 +401,28 @@ it('resalta únicamente títulos completos y conserva literalmente el texto de l
   expect(body.textContent).toBe(text);
   expect([...body.children].map(item => item.textContent)).toEqual(['Diagnósticos:', '  EXAMEN FÍSICO', 'Evolución clínica', 'Plan']);
 });
+
+it('devuelve la evolución nativa si la revalidación falla y permite recuperarla', async () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Nota vigente</p></div></div></div></main>';
+  const valid = {ok:true, encId:'7', notes};
+  const readNotes = vi.fn().mockResolvedValueOnce(valid).mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({...valid,encId:'8'}).mockResolvedValueOnce(valid);
+  const view = stack.create({readNotes});
+  const projected = () => document.querySelector('[data-hhr-evo-stack]');
+  try {
+    view.refresh('7');
+    await vi.waitFor(() => expect(projected()).not.toBeNull());
+    view.reload('7');
+    await vi.waitFor(() => expect(projected()).toBeNull());
+    expect(document.querySelector('[data-hhr-evo-duplicate]')).toBeNull();
+    expect(document.querySelector('#evolution').textContent).toContain('Nota vigente');
+    view.reload('7');
+    await Promise.resolve();
+    expect(projected()).toBeNull();
+    view.reload('7');
+    await vi.waitFor(() => expect(projected()).not.toBeNull());
+    expect(readNotes).toHaveBeenCalledTimes(4);
+  } finally { view.clear(); }
+});

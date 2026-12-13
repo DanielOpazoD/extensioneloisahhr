@@ -238,7 +238,9 @@
       try { answer = await readNotes(encounter, DAYS); } catch { answer = null; }
       if (turn === request) stack.removeAttribute('data-hhr-evo-refreshing');
       if (turn !== request || encounter !== episode || String(currentEpisode()) !== String(encounter)) return;
-      if (answer?.ok && String(answer.encId) === String(encounter) && Array.isArray(answer.notes)) {
+      // A failed reload must not keep suppressing the current native record with a previous projection.
+      notes = null;
+      if (answer?.ok && !answer.error && String(answer.encId) === String(encounter) && Array.isArray(answer.notes)) {
         notes = reader.partition(answer.notes).evolutions.filter(note => !note.crossedOut && note.text).map(note => (
           { ...note, comparable: reader.comparable(note.note) }
         ));
