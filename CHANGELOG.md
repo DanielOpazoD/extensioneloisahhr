@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.598
+
+- Al sincronizar Laboratorio en el Resumen, la extensión comprueba la conexión local a Syslab. Si no hay una sesión local con red confirmada, consulta la cola del Mac mini a través del equipo vinculado a HHR.
+- Al recuperar la red se vuelve a usar la conexión local en la próxima sincronización. Los informes conservan su identificador en ambas vías. Una respuesta incompleta del puente no reemplaza los resultados guardados.
+
 ## 0.48.597
 
 - El Resumen de Enfermería conserva sus columnas al reconstruirse, incluso si la ficha viene sin la barra de secciones.
