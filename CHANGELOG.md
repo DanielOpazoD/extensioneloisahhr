@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.525
+
+- Evita que la barra anterior reabra Centro HHR si una preferencia llega después del cambio de vista. Agrupa las comprobaciones de foco y cancela eventos y temporizadores al salir.
+
 ## 0.48.524
 
 - Permite saltar por inicial entre acciones de Cuenta y Exámenes, omitiendo opciones ocultas o deshabilitadas y respetando los atajos del navegador.
