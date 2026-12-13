@@ -90,18 +90,20 @@
     (sub.childList && record.type === 'childList') ||
     (sub.attrSet && record.type === 'attributes' && sub.attrSet.has(record.attributeName));
 
-  const dispatchTree = (records, recipients = [...treeSubs]) => {
+  const dispatchFiltered = (records, recipients, matches) => {
     for (const sub of recipients) {
       if (!sub.active) continue;
       if (sub.coalesce === 'raf') {
         if (sub.frameId !== null) continue;
-        if (records.some(record => matchesTreeSub(sub, record))) deliver(sub);
+        if (records.some(record => matches(sub, record))) deliver(sub);
         continue;
       }
-      const matched = records.filter(record => matchesTreeSub(sub, record));
+      const matched = records.filter(record => matches(sub, record));
       if (matched.length) deliver(sub, matched);
     }
   };
+
+  const dispatchTree = (records, recipients = [...treeSubs]) => dispatchFiltered(records, recipients, matchesTreeSub);
 
   const syncTree = () => {
     if (!treeSubs.size || !document?.documentElement) {
@@ -184,18 +186,8 @@
   let attrTarget = null;
   let attrConfigKey = '';
 
-  const dispatchAttr = (records, recipients = [...attrSubs]) => {
-    for (const sub of recipients) {
-      if (!sub.active) continue;
-      if (sub.coalesce === 'raf') {
-        if (sub.frameId !== null) continue;
-        if (records.some(record => record.attributeName === sub.attributeName)) deliver(sub);
-        continue;
-      }
-      const matched = records.filter(record => record.attributeName === sub.attributeName);
-      if (matched.length) deliver(sub, matched);
-    }
-  };
+  const matchesAttribute = (sub, record) => record.attributeName === sub.attributeName;
+  const dispatchAttr = (records, recipients = [...attrSubs]) => dispatchFiltered(records, recipients, matchesAttribute);
 
   const syncAttr = () => {
     if (!attrSubs.size || !document?.documentElement) {

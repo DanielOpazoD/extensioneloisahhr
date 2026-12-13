@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.549
+
+- Los canales de atributos y de cambios del documento usan el mismo filtro. Los módulos que esperan al siguiente fotograma conservan una sola tarea pendiente.
+
 ## 0.48.548
 
 - Un aviso de estructura desconocida se retira al cambiar de ficha o módulo. Se limita el historial en memoria y se cancela el aviso pendiente si vuelve a reconocerse la vista.
