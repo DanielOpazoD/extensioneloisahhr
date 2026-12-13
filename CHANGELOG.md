@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.523
+
+- Delimita las ayudas en ventanas pequeñas, permite cerrarlas con Escape y retira los eventos y temporizadores al reemplazar la barra.
+
 ## 0.48.522
 
 - Mejora el seguimiento de las filas con teclado, alinea las cifras y permite distribuir textos largos sin cambiar la indicación ni los estados clínicos.
