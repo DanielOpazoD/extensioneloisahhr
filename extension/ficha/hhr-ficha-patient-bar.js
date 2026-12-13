@@ -388,6 +388,7 @@
     if (!data || typeof data !== 'object') return false;
     const encId = String(data.encId || '');
     if (!/^[1-9]\d{0,15}$/.test(encId)) return false;
+    if (episodeOf(location.pathname) !== encId) return false;
     const nextBed = typeof data.bed === 'string' ? data.bed.trim().slice(0, 24) : '';
     const nextBirth = typeof data.birthDate === 'string' ? data.birthDate.trim().slice(0, 32) : '';
     const est = Number(data.estimatedAge);
@@ -430,7 +431,10 @@
     if (encounter === ageFor && !(recount && !dialog)) return;
     const again = encounter === ageFor;
     ageFor = encounter; recount = false;
-    if (!again) { age = ''; bed = ''; documents = 0; }
+    if (!again) {
+      age = ''; bed = ''; documents = 0;
+      if (headerHint?.encId !== encounter) headerHint = null;
+    }
     if (!encounter) return;
     if (!again && (!headerHint || headerHint.encId !== encounter)) {
       const buffered = globalThis.HhrFichaLoadingStage?.live?.latestHeaderHint?.();

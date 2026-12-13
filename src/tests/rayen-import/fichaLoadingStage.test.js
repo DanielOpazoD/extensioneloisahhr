@@ -72,6 +72,20 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     document.documentElement.style.removeProperty('--hhr-loading-bar');
   });
 
+  it('ignora pistas tardías de otro episodio y limpia la pista al navegar', () => {
+    stage = globalThis.HhrFichaLoadingStage.create({ themes:{cached:()=> 'off'} });
+    const hint = encId => window.dispatchEvent(new MessageEvent('message', {
+      source:window, origin:location.origin, data:{type:'HHR_PATIENT_HEADER_HINT', encId, bed:'R1'},
+    }));
+    hint('42');
+    hint('43');
+    expect(stage.latestHeaderHint()?.encId).toBe('42');
+    setPath('/dashboard/encounter-list/43');
+    window.dispatchEvent(new Event('popstate'));
+    hint('42');
+    expect(stage.latestHeaderHint()).toBeNull();
+  });
+
   it('cancela el guardado pendiente al salir y reconoce la ruta al restaurar', () => {
     vi.useFakeTimers();
     const root = document.documentElement;
