@@ -69,3 +69,13 @@ it('bounds history reads and ignores a superseded response for the same episode'
   });
   expect(readHistory.mock.calls).toEqual([['1'], ['2'], ['1']]);
 });
+
+it('does not retain a failed lookup or a clinical excerpt after completion', async () => {
+  const lookup = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce([evolution]).mockResolvedValue([]);
+  const read = createReader(lookup);
+  const again = () => read('4', stamp, author, () => true);
+  expect(await again()).toBeUndefined();
+  expect(await again()).toMatchObject({ kind:'evolution' });
+  expect(await again()).toBeUndefined();
+  expect(lookup).toHaveBeenCalledTimes(3);
+});
