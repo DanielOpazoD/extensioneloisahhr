@@ -153,14 +153,19 @@
       box-sizing:border-box; inline-size:min(270px, calc(100vw - 24px));
       > .MuiBox-root[role="presentation"] { inline-size:100%; }
     }
-    /* On first open the lazy drawer bundle can still be in flight. Match its geometry until takeover. */
-    :is(.MuiDrawer-paperAnchorLeft,.MuiDrawer-anchorLeft .MuiDrawer-paper):not([data-hhr-drawer-enhanced]) {
-      .MuiList-root { margin-block:6px 0; padding-inline:0; }
-      .MuiListItem-root { margin:0; padding:0; }
-      .MuiListItemButton-root {
-        box-sizing:border-box; min-block-size:36px; inline-size:calc(100% - 20px);
+    /* The drawer can outlive its list. Reserve the icon slot (16px + 9px gap)
+       until each new row is decorated, including when only a submenu remounts. */
+    :is(.MuiDrawer-paperAnchorLeft,.MuiDrawer-anchorLeft .MuiDrawer-paper) {
+      :is(.MuiList-root, .MuiBox-root[role="presentation"] > ul):not([data-hhr-menu-list]) {
+        margin-block:6px 0; padding-inline:0; list-style:none;
+      }
+      .MuiListItem-root:not([data-hhr-menu-item]) { margin:0; padding:0; }
+      &:not([data-hhr-drawer-enhanced]) .MuiListItemButton-root,
+      .MuiListItemButton-root:not([data-hhr-menu-icon]) {
+        box-sizing:border-box; display:flex; align-items:center; min-block-size:36px; inline-size:calc(100% - 20px);
         margin:2px 10px; padding:7px 9px; gap:9px; border-radius:var(--hhr-ficha-radius);
         color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-font-option);
+        &:not([data-hhr-menu-icon])::before { content:""; flex:none; inline-size:16px; block-size:16px; }
         .MuiListItemText-root { margin-block:0; }
         :is(.MuiBox-root,.MuiListItemText-root,.MuiTypography-root,span,p) { color:inherit; font:inherit; }
       }
@@ -168,12 +173,14 @@
     /* MUI Grow compresses menu labels vertically more than horizontally. Keep its fade
        and positioning, including on close. Popper translations and drawer slides stay native. */
     :is(.MuiMenu-paper,.MuiPickerPopper-paper,.MuiPopover-paper,.MuiTooltip-popper .MuiTooltip-tooltip,
-      .MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root):is([style*="transform: scale("],[style*="transform:scale("]):not(
+      .MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root,
+      .MuiPopper-root > .MuiPaper-root > :is([role="menu"],[role="listbox"])):is(
+      [style*="transform: scale("],[style*="transform:scale("]):not(
       [style*="translate"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
     ) { transform:none !important; }
     :is(.MuiMenu-paper,.MuiPickerPopper-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-paperAnchorLeft,
       .MuiDrawer-anchorLeft .MuiDrawer-paper,.MuiPopper-root:not(.MuiTooltip-popper) > .MuiPaper-root,
-      .MuiPopper-root > .MuiPaper-root > [role="menu"],.MuiTooltip-popper .MuiTooltip-tooltip,
+      .MuiPopper-root > .MuiPaper-root > :is([role="menu"],[role="listbox"]),.MuiTooltip-popper .MuiTooltip-tooltip,
       .MuiDrawer-root > .MuiBackdrop-root,.MuiDialog-root > :is(.MuiDialog-container,.MuiBackdrop-root),
       .MuiDrawer-root .MuiCollapse-root,.MuiMenu-root .MuiCollapse-root)[style*="transition"]:not(
       #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *

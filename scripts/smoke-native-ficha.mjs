@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { desktopMedicalRound } from './medical-round-visual-fixture.mjs';
 import { verifyNursingSummary } from './smoke-nursing-summary-density.mjs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const event = (id, role, category) => `<div id="${id}" class="MuiCard-root" style="background:white;border-radius:10px;margin-bottom:12px;padding:16px">
@@ -538,6 +538,33 @@ export const verifyNativeFicha = async (page, worker) => {
     assert.ok(await ageWeight(older) < 600 && await ageWeight(recent) < 600);
     // A value out of range reads in the ink of every value: the owner asked for the signs without red.
     assert.equal(await medical.locator('.vitals-grid [style*="color"]').evaluate(el => getComputedStyle(el).color),'rgb(33, 33, 33)');
+    // A nursing round can lack the section rail. The round itself is then the only
+    // reliable marker, including when React replaces the outer stack (DEC-118).
+    const nursing = await readFile(new URL('./fixtures/eloisa/resumen-enfermeria.html', import.meta.url), 'utf8');
+    const layout = await medical.locator('main').evaluate(async (main, html) => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const stack = new DOMParser().parseFromString(html, 'text/html').querySelector('main > .MuiStack-root');
+      const grid = parent => parent.querySelector('#evolution').closest('.MuiGrid-container');
+      const measure = () => {
+        const card = main.querySelector('#evolution');
+        return [grid(main).dataset.hhrRound,card.offsetWidth,card.offsetHeight];
+      };
+      main.style.height = '720px';
+      main.style.overflow = 'auto';
+      main.replaceChildren(stack.cloneNode(true));
+      const samples = [];
+      for (const outer of [false,true]) {
+        for (let i=0; i<6; i++) await frame();
+        samples.push(measure());
+        if (outer) main.replaceChildren(stack.cloneNode(true));
+        else grid(main).replaceWith(grid(stack).cloneNode(true));
+        await frame();
+        samples.push(measure());
+      }
+      return samples;
+    },nursing.match(/<main\b[\s\S]*?<\/main>/)[0]);
+    assert.equal(layout[0][0],'frame');
+    for (const sample of layout) assert.deepEqual(sample,layout[0],'La ronda de Enfermería conserva sus columnas desde el primer cuadro');
   } finally {
     await medical.close();
   }

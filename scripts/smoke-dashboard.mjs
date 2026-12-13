@@ -90,14 +90,24 @@ export async function verifyDashboard(context, origin) {
         paper.style.transform = 'scale(0.75, 0.5625)';
         await new Promise(requestAnimationFrame);
         const next = read();
+        // MUI can animate the list itself instead of the paper around it.
+        const list = portal.querySelector('.MuiPopper-root ul');
+        list.style.cssText = 'transform:scale(0.75,0.5625);transition:opacity 270ms,transform 180ms';
+        const nested = ['menu','listbox'].map(role => {
+          list.setAttribute('role', role);
+          for (const item of list.children) item.setAttribute('role', role === 'menu' ? 'menuitem' : 'option');
+          const style = getComputedStyle(list);
+          return [style.transform,style.transitionDuration,getComputedStyle(list.querySelector('p')).fontSize];
+        });
         portal.remove();
         tip.remove();
-        return [first,next];
+        return [first,next,nested];
       });
       const duration = motion === 'reduce' ? '0s' : '0.12s';
       assert.deepEqual(frames[0], [duration,'13px','13px','8px','13px','matrix(1, 0, 0, 1, 10, 20)',duration,'none','none',
         'matrix(1, 0, 0, 1, 8, 12)','none',duration,'none',true]);
       assert.deepEqual(frames[1],frames[0]);
+      for (const nested of frames[2]) assert.deepEqual(nested,['none',duration,'13px']);
     }
     // A drawer can outlive a route and be reopened before a worklist has any rows.
     const rail = await page.evaluate(async () => {
@@ -118,6 +128,31 @@ export async function verifyDashboard(context, origin) {
       return frames;
     });
     for (const frame of rail) assert.deepEqual(frame,['270px','0s','13px']);
+    // The same drawer remains open while React remounts its rows (DEC-117).
+    const row = '<li class="MuiListItem-root"><div class="MuiListItemButton-root" role="button">' +
+      '<span class="MuiTypography-root MuiTypography-body1">Gestión de cuidados</span></div></li>';
+    const positions = await page.evaluate(async row => {
+      const drawer = document.createElement('div');
+      drawer.className = 'MuiDrawer-root MuiDrawer-anchorLeft';
+      drawer.innerHTML = '<div class="MuiDrawer-paper" role="dialog"><ul class="MuiList-root">' + row + '</ul></div>';
+      const list = drawer.querySelector('ul');
+      const measure = () => {
+        const label = list.querySelector('span');
+        return [getComputedStyle(label).fontSize,label.parentNode.offsetHeight,
+          Math.round(label.getBoundingClientRect().left - list.getBoundingClientRect().left)];
+      };
+      document.body.append(drawer);
+      const samples = [measure()];
+      const frame = () => new Promise(requestAnimationFrame);
+      for (let i=0; i<90 && !list.querySelector('[data-hhr-menu-icon]'); i++) await frame();
+      if (!list.querySelector('[data-hhr-menu-icon]')) throw Error('No se presentó el menú lateral');
+      samples.push(measure());
+      list.innerHTML = row;
+      samples.push(measure());
+      drawer.remove();
+      return samples;
+    },row);
+    for (const sample of positions) assert.deepEqual(sample,['13px',36,44]);
     const sequence = await page.evaluate(() => {
       const size = () => getComputedStyle(document.querySelector('main .MuiInputBase-root')).fontSize;
       history.pushState({},'', '/dashboard/care-plan-execute');

@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.597
+
+- El Resumen de Enfermería conserva sus columnas al reconstruirse, incluso si la ficha viene sin la barra de secciones.
+- En el menú lateral se reserva el espacio de los iconos desde el primer instante. Los nombres mantienen el tamaño y la posición al cambiar de módulo o renovar la lista.
+- Los submenús y las listas de selección flotantes se abren y cierran sin deformar las letras, también con movimiento reducido.
+
 ## 0.48.596
 
 - Al volver a dibujar el Resumen, Evolución conserva su posición y el espacio de lectura. El panel de instrumentos recupera su lugar en el mismo fotograma.

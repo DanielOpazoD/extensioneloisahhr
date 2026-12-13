@@ -645,12 +645,14 @@
     // still wins when it arrives first, and clears stale so the observer does no work.
     const { cardTitle, summaryActionsMenu } = globalThis.HhrEloisaMap.select;
     const cardParts = 'section[id],.MuiCard-root,.MuiCardHeader-root,.MuiCardContent-root,.MuiGrid-root,' + cardTitle;
-    const summaryGrid = '[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]';
+    // Nursing can render the round without the medical section rail or its grid markers.
+    const summaryGrid = '[data-hhr-round="frame"],[data-hhr-summary-grid],[data-hhr-ficha-summary-grid]';
     const redrawsSummary = record => {
       if (record.type !== 'childList') return false;
       // A new grid has no marks yet. Recognise it by the grid React detached.
       for (const node of record.removedNodes) {
-        if (node.nodeType === 1 && node.matches(summaryGrid)) return true;
+        if (node.nodeType !== 1) continue;
+        if (node.matches(summaryGrid) || (record.target === watched && node.querySelector(summaryGrid))) return true;
       }
       for (const node of record.addedNodes) {
         if (node.nodeType !== 1 || !node.isConnected) continue;
