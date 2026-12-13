@@ -1,6 +1,6 @@
 # Mapa de Eloísa y de lo que la extensión transforma
 
-Leído el 28-11-2026, con la extensión en 0.48.242; rutas y pantallas del menú puestas al día con 0.48.246. Las rutas de archivo son relativas a `extension/`. Este mapa sirve para elegir qué mejorar y para saber qué pantalla o proceso falta transformar. La forma de cada vista ya transformada está en [`estructura-eloisa.md`](estructura-eloisa.md), y las reglas de diseño están en [`estilo-ficha.md`](estilo-ficha.md).
+Revisión de los módulos de ficha y carga en la serie 0.48.543–576. Inventario original leído el 28-11-2026, con la extensión en 0.48.242; rutas y pantallas del menú puestas al día con 0.48.246. Las rutas de archivo son relativas a `extension/`. Este mapa sirve para elegir qué mejorar y para saber qué pantalla o proceso falta transformar. La forma de cada vista ya transformada está en [`estructura-eloisa.md`](estructura-eloisa.md), y las reglas de diseño están en [`estilo-ficha.md`](estilo-ficha.md).
 
 **Cómo se obtuvo.** Las pantallas y los tipos de sección salen del código de Eloísa (`fichamedico.rayensalud.cl/_next`). Ese código se leyó desde la lista de Gestión de cuidados, que ya estaba abierta, sin abrir ninguna ficha. Las cuatro pantallas del menú que la extensión no toca se leyeron después en la página real, con el perfil médico: solo sus títulos, pestañas, filtros y botones, sin buscar pacientes ni pulsar acciones. Lo que hace la extensión se tomó del manifiesto, del código de `extension/` y de la documentación. **Límite:** de esas cuatro pantallas se conoce el marco, pero no la tabla de resultados, porque para el perfil médico salen vacías o piden un identificador.
 
@@ -11,11 +11,11 @@ Estados: **transformada** (la vista tiene un lector y su presentación propia), 
 | Pantalla | Ruta | Estado | Dónde |
 | --- | --- | --- | --- |
 | Lista de trabajo médico (no asignados, asignados, con alta, interconsultas) | `/dashboard/encounter-list` | Transformada: tabla compacta, columna «Imprimir», orden por cama | `listas/hhr-continuous-worklist-main.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-worklist-print-column.js`; [capturas](visual/listas-de-trabajo/README.md) |
-| Gestión de cuidados (lista de enfermería) | `/dashboard/encounter-list-nurse` | Transformada: une tres fuentes, muestra la novedad y agrega un lápiz que abre Camas | `listas/hhr-nursing-worklist.js`, `listas/hhr-nursing-novelty.js`, `gestion-camas/worklist-patient-editor.js` |
+| Gestión de cuidados (lista de enfermería) | `/dashboard/encounter-list-nurse` | Transformada: une tres fuentes, muestra la novedad y agrega un lápiz que abre Camas. La columna CRD conserva el formulario nativo y comprueba el antecedente por episodio | `listas/hhr-worklist-cudyr.js`, `listas/hhr-nursing-worklist.js`, `listas/hhr-nursing-novelty.js`, `gestion-camas/worklist-patient-editor.js` |
 | Lista de otros profesionales | `/dashboard/encounter-list-allied` | **Sin tocar**: ningún archivo la nombra. Se leyó: ver 1.1 | — |
-| Ejecución de cuidados | `/dashboard/care-plan-execute` y la pestaña de la ficha de cuidados | **Parcial**: solo CSS (`data-hhr-ficha-view="care-execution"`) | `ficha/hhr-ficha-views.css` |
+| Ejecución de cuidados | `/dashboard/care-plan-execute` y la pestaña de la ficha | Presentación y controles de ejecución | `ficha/hhr-care-execution.*`, `ficha/hhr-ficha-views.css` |
 | Episodios cerrados | `/dashboard/past-encounter` | **Sin tocar**. Se leyó: ver 1.1 | — |
-| Informes | `/dashboard/reports` | Datos: descarga los PDF; la pantalla no cambia. Se leyó: ver 1.1 | `documentos/hospitalization-reports-runtime.js`, `documentos/epicrisis-*.js` |
+| Informes | `/dashboard/reports` | Descarga de PDF y estilos de pestañas en Compacto | `ficha/hhr-ficha-chrome.css`, `documentos/hospitalization-reports-runtime.js`, `documentos/epicrisis-*.js` |
 | Solicitudes de farmacia | `/dashboard/pharmacy-request` | **Sin tocar**. Se leyó: ver 1.1 | — |
 | Menú lateral | todas | Agrega Favoritos, «Un día como hoy» y el clima | `listas/hhr-worklist-drawer.js`, `listas/hhr-favorite-links.js` |
 
@@ -37,8 +37,8 @@ Estados: **transformada** (la vista tiene un lector y su presentación propia), 
 | Historial | Transformada, con navegador de fechas | `ficha/hhr-history-date-navigation.js`, `ficha/hhr-ficha-history.css`; [capturas](visual/historial/README.md) |
 | Alta: asistente de tres pasos | Transformada: asistente, campos, tabla de Receta de Alta y cuadros de diálogo en Compacto | `ficha/hhr-ficha-discharge.*`, `ficha/hhr-ficha-views.css` |
 | Antecedentes | Transformada: tarjetas, tablas y controles en Compacto | `ficha/hhr-native-ficha-presentation.js`, `ficha/hhr-ficha-views.css` |
-| Barra verde | Parcial: el nombre abre la lista de pacientes y oculta el diagnóstico. Aislamiento y gestor documental sin cambio | `ficha/hhr-ficha-patient-switcher.*` |
-| Cambio de pestaña | Transformada (transición) | `ficha/hhr-ficha-transitions.*` |
+| Barra verde | Identificación compacta, acceso al selector de pacientes, recuento de documentos y herramientas nativas | `ficha/hhr-ficha-patient-bar.*`, `ficha/hhr-ficha-patient-switcher.*` |
+| Cambio de pestaña | Coordinación de la presentación, espera de carga y vuelta al navegador | `ficha/hhr-ficha-transitions.*`, `ficha/hhr-ficha-loading-*.js` |
 | Pautas (Braden, Braden Q, caídas adulto y pediátrica) | Datos: el Centro HHR las calcula, guarda su historial y programa la reevaluación; se escriben en Eloísa como texto | `clinico/clinical-score-*.js` |
 | Todo, con el tema «Desactivado» | Nativo, a propósito | `ficha/hhr-ficha-themes.js` |
 
@@ -48,9 +48,9 @@ El código de Eloísa define 35 tipos de sección (`<tipo>Entry` / `<tipo>EntryS
 
 | Qué sabe la vista | Secciones |
 | --- | --- |
-| **Modeladas**: lectura y lugar propios en la ronda | Diagnóstico, Evolución (`observation`), Observaciones de entrega (`shiftChange`), Alertas, Signos vitales, Reposo, Régimen (`nutritionOrder`), Fármacos y diluciones, Indicaciones libres, Solicitud de examen (`diagnosisTest`), Órdenes de procedimiento |
-| **Estilo común**: se reconocen por su id. Vacías, van en una línea bajo «Sin datos»; con registros toman solo la letra y el margen de la vista (Alergias y RAM proyectan además su alerta a la barra verde) | Procedimientos, Solicitud de interconsulta (`referralRequest`), Intervención quirúrgica (`operationTheaterRequest`), Balance hídrico, Dispositivos invasivos, Examen físico, No farmacológico (`noPharma`), Alergias (`allergyEntry`), RAM (`ramEntry`) |
-| **Sin referencia en la extensión**: solo les llega la regla general («lo que no se reconoce no se toca») | Eventos adversos, Antecedentes familiares, Servicio médico, Formulario dinámico, Formulario de atención (`encounterForm`: los puntajes se escriben ahí, pero no se presenta), Examen gíneco-obstétrico, Examen físico segmentario, Informe de interconsulta (`referralReport`), Cuidados de tratamiento (`treatmenCare`), y las variantes de Fármacos de alta (`medicationDischarge`, `medicationDilutionDischarge`, `medicationFreeDischarge`, `medicationFreeIndication`, `medicationDilution`) |
+| **Modeladas**: lectura y lugar propios en la ronda | Diagnóstico, Evolución (`observation`), Observaciones de entrega (`shiftChange`), Alertas, Signos vitales, Reposo, Régimen (`nutritionOrder`), Fármacos y diluciones, Indicaciones libres, Solicitud de examen (`diagnosisTest`), Órdenes de procedimiento, Balance hídrico, Examen físico de enfermería |
+| **Estilo común**: se reconocen por su id. Vacías, se agrupan por disponibilidad cuando la ronda lo permite; con registros toman solo la letra y el margen de la vista (Alergias y RAM proyectan además su alerta a la barra verde) | Procedimientos, Solicitud de interconsulta (`referralRequest`), Intervención quirúrgica (`operationTheaterRequest`), Dispositivos invasivos, Examen físico, No farmacológico (`noPharma`), Alergias (`allergyEntry`), RAM (`ramEntry`) |
+| **Otros apartados del inventario original**: solo les llega la regla general («lo que no se reconoce no se toca») | Eventos adversos, Antecedentes familiares, Servicio médico, Formulario dinámico, Formulario de atención (`encounterForm`: los puntajes se escriben ahí, pero no se presenta), Examen gíneco-obstétrico, Informe de interconsulta (`referralReport`), Cuidados de tratamiento (`treatmenCare`), y las variantes de Fármacos de alta (`medicationDischarge`, `medicationDilutionDischarge`, `medicationFreeDischarge`, `medicationFreeIndication`, `medicationDilution`) |
 
 Algunas de la última fila pueden aparecer solo en Alta o en Antecedentes, y no en el Resumen. Para saberlo hay que leerlas en una ficha que las tenga.
 
@@ -60,11 +60,11 @@ Algunas de la última fila pueden aparecer solo en Alta o en Antecedentes, y no 
 | --- | --- |
 | Planificación estándar o única, y su menú (Plan) | Transformada |
 | Confirmaciones (preguntas Sí/No) | Parcial: un solo estilo, en CSS |
-| Editores de Evolución, Alertas, Entrega y Diagnóstico | Sin cambio visual. Evolución recibe las pautas (Braden, Caídas) como texto insertado |
+| Editores de Evolución, Alertas, Entrega y Diagnóstico | Los diálogos reconocidos se presentan con `ficha/hhr-ficha-dialogs.*`. Las pautas se insertan en Evolución como texto |
 | Asistente de alta y egreso | Parcial (CSS). El menú de la fila agrega «Alta corregida» y la epicrisis de enfermería |
 | «Leer más» de Alertas y Entrega | La vista lo abre una vez y no dibuja la vuelta |
-| Solicitud de examen | Se agrega «Imprimir selección» |
-| Botón de formularios (SpeedDial «summary button form», acciones `#summarybuttonform-action-N` con su nombre en `-label`; en el Resumen de ambas fichas incluye «Evolución») | Sin cambio visual. «Agregar evolución» de las listas pulsa su acción «Evolución» |
+| Solicitud de examen | El Resumen compacto conserva la impresión por fila y oculta «Imprimir selección» |
+| Botón de formularios (SpeedDial «summary button form», acciones `#summarybuttonform-action-N` con su nombre en `-label`; en el Resumen de ambas fichas incluye «Evolución») | El lápiz y sus acciones dependen de `ficha/hhr-ficha-summary-actions.*`. «Agregar evolución» de las listas pulsa su acción «Evolución» |
 
 ## 5. Superficies propias de la extensión
 
@@ -81,7 +81,7 @@ Centro HHR (barra y panel), Recetas e indicaciones, Laboratorio (Syslab y solici
 
 ## 6.1 Lo que Eloísa pide a su servidor
 
-Leído el 28-11-2026 de un HAR que el responsable grabó en su equipo. Recorrió la lista de enfermería, una ficha, su
+Revisión de los módulos de ficha y carga en la serie 0.48.543–576. Inventario original leído el 28-11-2026 de un HAR que el responsable grabó en su equipo. Recorrió la lista de enfermería, una ficha, su
 Resumen, el formulario de alergias, la pestaña Alta y Ejecución de cuidados. De ese archivo se tomaron solo las
 rutas (con los números cambiados por `N`), los nombres de los campos y los tiempos. Ningún valor. El HAR no se
 guarda en el repositorio. La API está en `fichamedicoback.rayensalud.cl`, que la pestaña «Velocidad de Eloísa» de Ajustes
@@ -103,7 +103,7 @@ ese `OPTIONS` llegó a 13 s.
 
 ## 6.2 Lo que se ve en pantalla (páginas guardadas)
 
-Leído el 28-11-2026 de cinco páginas que el responsable guardó desde Chrome: el Resumen con el formulario de
+Revisión de los módulos de ficha y carga en la serie 0.48.543–576. Inventario original leído el 28-11-2026 de cinco páginas que el responsable guardó desde Chrome: el Resumen con el formulario de
 alergias abierto, dos pasos del Alta y Ejecución de cuidados. Se leyó solo la estructura (etiquetas, ids, clases y
 rótulos de la interfaz), con un lector que enmascara todo otro texto. Ninguna página entra al repositorio.
 

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.576
+
+- La documentación identifica el módulo responsable de cada etapa de carga, las reglas para recuperar la vista original y las pruebas reproducibles de transiciones y rendimiento.
+
 ## 0.48.575
 
 - Las pruebas de empaquetado distinguen un rechazo esperado de un proceso fallido, interrumpido o sin salida. Se conservan los 19 mensajes comprobados y se corrige su clasificación como búsquedas en el código. Cada petición sintética de egresos recibe un identificador propio y libera su escucha al vencer el plazo.
