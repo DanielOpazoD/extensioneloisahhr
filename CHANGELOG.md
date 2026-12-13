@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.572
+
+- Las pruebas esperan el fotograma del navegador en lugar de un tiempo fijo. También comprueban que retirar una suscripción en vuelo no silencie a las demás.
+
 ## 0.48.571
 
 - Cuando la recarga de evoluciones falla o responde otro episodio, se restablece la lectura original de Rayen. Un reintento válido vuelve a presentar el historial sin duplicar notas.
