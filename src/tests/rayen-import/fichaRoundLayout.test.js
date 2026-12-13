@@ -740,7 +740,7 @@ it('agrupa lecturas geométricas antes de escrituras en pack() y coalesca watchC
   const origHub = globalThis.HhrDomObserverHub;
   vi.stubGlobal('HhrDomObserverHub', {
     watchElement: (target, cb, opts) => {
-      watchCalls.push({ target, opts });
+      watchCalls.push({ target, opts, cb });
       return () => {};
     },
   });
@@ -773,7 +773,6 @@ it('agrupa lecturas geométricas antes de escrituras en pack() y coalesca watchC
       });
     }
     desktop.refresh(main);
-    rectSpy.mockRestore();
 
     // Todas las lecturas de ancho/alto de tiles ocurren antes de la primera escritura de posición de tile.
     expect(tileEls.map(t => t.getAttribute('data-hhr-round-tile'))).toEqual(['lead', 'item', 'item']);
@@ -785,6 +784,23 @@ it('agrupa lecturas geométricas antes de escrituras en pack() y coalesca watchC
     // watchContent delega al hub con coalesce: 'raf'.
     expect(watchCalls.length).toBeGreaterThan(0);
     expect(watchCalls.every(call => call.opts?.coalesce === 'raf')).toBe(true);
+    const timeline = Object.getOwnPropertyDescriptor(document, 'timeline');
+    try {
+      Object.defineProperty(document, 'timeline', { configurable:true, value:{currentTime:1} });
+      ops.length = 0;
+      watchCalls[0].cb();
+      const once = ops.length;
+      expect(once).toBeGreaterThan(0);
+      for (const {cb} of watchCalls) cb();
+      expect(ops.length).toBe(once);
+      document.timeline.currentTime++;
+      watchCalls[0].cb();
+      expect(ops.length).toBeGreaterThan(once);
+    } finally {
+      rectSpy.mockRestore();
+      if (timeline) Object.defineProperty(document, 'timeline', timeline);
+      else delete document.timeline;
+    }
   } finally {
     desktop.clear();
     if (origHub) vi.stubGlobal('HhrDomObserverHub', origHub);

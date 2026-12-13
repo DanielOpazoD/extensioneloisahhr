@@ -89,10 +89,18 @@
     // A card can insert another control from its own ResizeObserver, after this observer measured it.
     let stopContent = [];
     const clearContentWatches = () => { while (stopContent.length) stopContent.pop()(); };
+    // The hub coalesces per card. Multiple cards can still request the same layout in one frame.
+    let lastContentFrame = null;
+    const packContent = () => {
+      const stamp = document.timeline?.currentTime;
+      if (stamp != null && stamp === lastContentFrame) return;
+      lastContentFrame = stamp;
+      pack();
+    };
     const watchContent = item => {
       const opts = { childList: true, subtree: true, coalesce: 'raf' };
       const hub = globalThis.HhrDomObserverHub?.watchElement;
-      if (hub) { stopContent.push(hub(item, pack, opts)); return; }
+      if (hub) { stopContent.push(hub(item, packContent, opts)); return; }
       const fb = new MutationObserver(schedule); fb.observe(item, { childList: true, subtree: true }); stopContent.push(() => fb.disconnect());
     };
     function schedule() {
@@ -345,6 +353,7 @@
       if (arrival && !arrival.done) settleArrival();
     }
     function stopWatching() {
+      lastContentFrame = null;
       if (pending) cancelAnimationFrame(pending);
       pending = 0;
       resize?.disconnect();

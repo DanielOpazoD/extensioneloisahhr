@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.554
+
+- Signos, alertas y evolución comparten una sola actualización de geometría por fotograma cuando se modifican a la vez. Los cambios iniciales siguen aplicándose antes de pintar.
+
 ## 0.48.553
 
 - El menú diario busca la última pestaña visible desde el extremo derecho. Evita escrituras repetidas de posición y visibilidad al desplazarse.
