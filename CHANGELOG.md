@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.524
+
+- Permite saltar por inicial entre acciones de Cuenta y Exámenes, omitiendo opciones ocultas o deshabilitadas y respetando los atajos del navegador.
+
 ## 0.48.523
 
 - Delimita las ayudas en ventanas pequeñas, permite cerrarlas con Escape y retira los eventos y temporizadores al reemplazar la barra.

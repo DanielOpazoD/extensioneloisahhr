@@ -222,9 +222,20 @@
       button?.setAttribute?.('aria-current', 'page');
     };
     const moveMenuFocus = (container, event) => {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+          event.target?.closest?.('input,textarea,[contenteditable]')) return;
       const items = enabledItemsOf(container);
       if (!items.length) return;
       const index = items.indexOf(root.activeElement);
+      if (/^\p{L}$/u.test(event.key)) {
+        const cycle = items.slice(index + 1).concat(items.slice(0, index + 1));
+        const target = cycle.find(item => {
+          const label = item.getAttribute('aria-label') || item.textContent.trim();
+          return label[0]?.localeCompare(event.key, 'es', { sensitivity:'base' }) === 0;
+        });
+        if (target) { event.preventDefault(); target.focus(); }
+        return;
+      }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
