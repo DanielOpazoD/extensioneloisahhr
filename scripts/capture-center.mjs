@@ -24,7 +24,9 @@ await mkdir(directory, {recursive:true});
 const header = `
   <header class="MuiAppBar-root fx-header" id="menu-app-bar-element">
     <div class="MuiToolbar-root">
-      <span class="fx-title">Ficha clínica</span>
+      <button aria-label="menu" class="MuiIconButton-root fx-bell" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3zm0-5h18v-2H3zm0-7v2h18V6z"/></svg>
+      </button><span class="fx-title">Ficha clínica</span>
       <div class="MuiStack-root fx-right">
         <button type="button" class="fx-bell" aria-label="add an alarm">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2m6-6v-5
@@ -54,7 +56,7 @@ const page = `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
   /* Eloísa's own header (DEC-094): its green, not the extension's. */
   .fx-header { position:sticky; top:0; background:linear-gradient(90deg, #0f7b6e, #12887b); color:#fff; }
   .fx-header .MuiToolbar-root { display:flex; align-items:center; justify-content:space-between; height:64px; padding:0 24px; box-sizing:border-box; }
-  .fx-title { font-size:18px; font-weight:500; }
+  .fx-title { margin-inline:10px auto; font-size:18px; font-weight:500; }
   .fx-right { display:flex; align-items:center; gap:8px; }
   .fx-bell { display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:8px; background:transparent; color:#fff; }
   .fx-account { display:inline-flex; align-items:center; gap:8px; border:0; background:transparent; color:#fff; }
@@ -374,6 +376,24 @@ try {
   // 1440: the bar in Eloísa's header, then each of what it opens.
   const wide = await mount(browser, 1440);
   const measured = await wide.tab.evaluate(() => Boolean(window.HhrUiStyles?.roles));
+  if (revision === 'WORKTREE') {
+    const menu = wide.tab.getByRole('button', {name:'menu', exact:true});
+    const glyph = () => menu.locator('path').evaluate(path => getComputedStyle(path).d);
+    const emblem = await glyph();
+    assert.match(emblem, /M 12 2 /);
+    await wide.tab.evaluate(() => delete document.documentElement.dataset.hhrFichaTheme);
+    assert.match(await glyph(), /M 3 18 /, 'Sin la vista HHR se recuperan las tres líneas');
+    await wide.tab.evaluate(() => { document.documentElement.dataset.hhrWorklistPage = 'layout'; });
+    assert.equal(await glyph(), emblem);
+    await wide.tab.evaluate(() => {
+      delete document.documentElement.dataset.hhrWorklistPage;
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+    });
+    assert.equal(await wide.bar.locator('.brand img').count(), 0);
+    assert.ok(await wide.bar.getByRole('button', {name:'Abrir Centro HHR'}).locator('svg').isVisible());
+    assert.ok(await wide.bar.locator('.update svg').isVisible());
+    await wide.tab.locator('.fx-header').screenshot({path:path.join(directory, '1440-cabecera-hhr.png')});
+  }
   await shot(wide.tab, wide.bar, '1440-barra-encabezado');
   await wide.bar.locator('.brand').hover();
   await wide.bar.locator('.tip.is-visible').waitFor();

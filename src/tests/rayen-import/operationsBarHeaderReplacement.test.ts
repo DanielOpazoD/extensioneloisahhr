@@ -152,6 +152,27 @@ describe('Header user bar replacement and native logout (DEC-076)', () => {
     expect(slot.hasAttribute('data-hhr-ops-account-slot')).toBe(false);
   });
 
+  it('keeps a settled header quiet and still reflects native identity changes (DEC-076)', async () => {
+    const { header, trigger } = mountNativeAppBar();
+    const { runtime } = createRuntime();
+    const bar = runtime.ensureOperationsBar('1');
+    await Promise.resolve();
+    runtime.updateOperationsBarPosition(bar);
+    const observer = new MutationObserver(() => {});
+    const opts = { attributes:true, childList:true, subtree:true, characterData:true };
+    observer.observe(header, opts);
+    observer.observe(bar.shadowRoot!, opts);
+    for (let i = 0; i < 10; i++) runtime.updateOperationsBarPosition(bar);
+    expect(observer.takeRecords().map(r => r.attributeName || r.type)).toEqual([]);
+    observer.disconnect();
+    document.getElementById('menu-appbar')?.remove();
+    trigger.querySelector('.MuiStack-root > .MuiTypography-root')!.textContent = 'Nombre Ejemplo';
+    runtime.updateOperationsBarPosition(bar);
+    expect(bar.shadowRoot!.querySelector('.account-fullname')?.textContent).toBe('Nombre Ejemplo');
+    expect(bar.shadowRoot!.querySelector('.session-name')?.textContent).toContain('Nombre');
+    runtime.dispose();
+  });
+
   it('opens unified account menu for connections, settings, add account and native logout (DEC-076)', () => {
     const { actions } = mountNativeAppBar();
     const { runtime, openCenterModule } = createRuntime();

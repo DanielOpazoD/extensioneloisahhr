@@ -110,6 +110,11 @@
     ` stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
   const icons = {
+    center: strokeIcon(
+      '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>' +
+      '<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
+    ),
+    update: strokeIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
     recipes: strokeIcon(
       '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>' +
       '<path d="M14 3v6h6M8 17v-6h2a2 2 0 0 1 0 4H8m2 0 4 5m0-5-4 5"/>'
@@ -201,16 +206,15 @@
     button:focus-visible {
       outline:none; box-shadow:0 0 0 2px ${r.focus};
     }
-    .brand {
-      position:relative; display:flex; align-items:center; justify-content:center; min-width:32px; height:28px; padding:2px 3px; cursor:pointer;
-      border-radius:7px; transition:background-color .16s ease,color .16s ease;
+    .brand,.update {
+      position:relative; display:inline-grid; place-items:center; flex:none; width:28px; height:28px;
+      padding:0; cursor:pointer; border-radius:7px; color:${r.action};
+      transition:background-color var(--hhr-motion-fast,120ms) ease,color var(--hhr-motion-fast,120ms) ease;
     }
-    .brand:hover {
-      background:${r.actionHover}; color:${r.action};
-    }
-    .brand-logo {
-      width:24px; height:20px; object-fit:contain; flex:0 0 auto;
-    }
+    .brand:hover,.update:hover { background:${r.actionHover}; color:${r.action}; }
+    .brand svg { width:17px; height:17px; }
+    .update { color:${r.inkSoft}; }
+    .update svg { width:16px; height:16px; }
     .brand-status {
       position:absolute; right:4px; bottom:3px; width:7px; height:7px; border:1.5px solid ${r.surface}; border-radius:50%; background:${r.flag};
     }
@@ -339,18 +343,6 @@
     .dot {
       position:absolute; right:-1px; bottom:-1px; width:10px; height:10px; border:2px solid ${r.surface}; border-radius:50%; background:${r.disabled};
     }
-    .update {
-      display:flex; align-items:center; gap:5px; height:24px; padding:0 9px 0 7px; border-radius:999px;
-      border:1px solid color-mix(in srgb, ${r.flag} 55%, transparent);
-      background:${r.attentionBand}; color:${r.attentionInk}; font-size:${r.textTag}; font-weight:${r.strong}; white-space:nowrap; cursor:pointer;
-      transition:background-color .16s ease;
-    }
-    .update::before {
-      content:""; width:6px; height:6px; border-radius:50%; background:${r.flag};
-    }
-    .update:hover {
-      background:color-mix(in srgb, ${r.attentionInk} 6%, ${r.attentionBand});
-    }
     .update[hidden],:host(.is-collapsed) .update {
       display:none;
     }
@@ -429,14 +421,8 @@
     .logout[hidden] {
       display:none;
     }
-    :host([data-hhr-ops-slot="appbar"]) .brand {
-      min-width:30px; height:28px; padding:2px; border-radius:7px;
-    }
     :host([data-hhr-ops-slot="appbar"]:not(.is-collapsed)) .brand-status {
       display:none;
-    }
-    :host([data-hhr-ops-slot="appbar"]) .brand-logo {
-      width:22px; height:18px;
     }
     :host([data-hhr-ops-slot="appbar"]) .modules {
       padding:1px; gap:2px; border-radius:7px;
@@ -636,16 +622,11 @@
     }
     @media(max-width:379px) {
       :host([data-hhr-ops-slot="appbar"]) { gap:2px; }
-      .update { justify-content:center; width:24px; padding:0; }
-      .update span { display:none; }
-      .update::before {
-        content:"↑"; width:auto; height:auto; background:none; font-size:${r.textTitle};
-      }
+      .update { width:24px; }
     }
     @media(max-width:340px) {
       :host { gap:3px; padding:3px; }
       .divider,.collapse { display:none; }
-      .brand { min-width:34px; padding-inline:2px; }
       .modules { gap:1px; padding:2px; }
       .module { width:28px; padding:0 5px; }
       .module svg { width:17px; height:17px; }
@@ -663,7 +644,7 @@
       }
     }
     @media(prefers-reduced-motion:reduce) {
-      :host,.brand,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
+      :host,.brand,.update,.module,.view-toggle,.view-toggle-track,.view-toggle-knob,.collapse,.session,.session-caret,.logout,.account-item,.logout-btn,.tip {
         animation:none; transition:none;
       }
     }

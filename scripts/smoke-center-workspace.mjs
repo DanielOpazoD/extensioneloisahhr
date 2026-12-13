@@ -283,7 +283,9 @@ export const verifyReleaseNotice = async (page, serviceWorker, installed) => {
   await ready(page);
   await update.waitFor();
   assert.deepEqual([await update.textContent(), await update.getAttribute('aria-label'), await bar.getAttribute('data-update')],
-    ['Actualizar', 'Hay una versión nueva de la extensión', '99.0.0']);
+    ['', 'Actualizar extensión en Ajustes', '99.0.0']);
+  assert.ok(await update.locator('svg[aria-hidden="true"]').isVisible());
+  assert.equal(await update.getAttribute('data-tip'), 'Actualizar extensión');
   assert.match(await update.getAttribute('data-tip-note'), new RegExp('^Tienes la ' + installed.replaceAll('.', '\\.') + ' y está publicada la 99\\.0\\.0\\.'));
   // With the notice and the ON/OFF visual toggle (DEC-151) the bar stays compact and never overflows any viewport.
   const viewport = page.viewportSize();

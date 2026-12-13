@@ -217,9 +217,16 @@
       return { fullName, role, facility, avatarText, hasAddAccount };
     };
 
+    // Rayen can refresh the same header repeatedly while sections load. Preserve its text nodes and focus.
+    const setText = (node, value) => {
+      if (node && node.textContent !== value) node.textContent = value;
+    };
+    const setAttribute = (node, key, value) => {
+      if (node.getAttribute(key) !== value) node.setAttribute(key, value);
+    };
     const syncNativeAccountUi = (bar, trigger) => {
       const identity = readNativeAccountIdentity(trigger);
-      if (identity.fullName) bar.dataset.hhrNativeAccountName = identity.fullName;
+      if (identity.fullName) setAttribute(bar, 'data-hhr-native-account-name', identity.fullName);
       else delete bar.dataset.hhrNativeAccountName;
 
       const fullNameNode = barPart(bar, '.account-fullname');
@@ -227,20 +234,20 @@
       const facilityNode = barPart(bar, '.account-facility');
       const addAccountBtn = barPart(bar, '.hhr-account-add');
       const displayFullName = identity.fullName || bar.dataset.hhrHealthAccountName || 'Cuenta Eloísa';
-      if (fullNameNode) fullNameNode.textContent = displayFullName;
-      if (roleNode) roleNode.textContent = identity.role;
-      if (facilityNode) facilityNode.textContent = identity.facility;
-      if (addAccountBtn) addAccountBtn.hidden = !identity.hasAddAccount;
+      setText(fullNameNode, displayFullName);
+      setText(roleNode, identity.role);
+      setText(facilityNode, identity.facility);
+      addAccountBtn?.toggleAttribute('hidden', !identity.hasAddAccount);
 
       const session = barPart(bar, '.hhr-ops-session');
       const avatar = barPart(bar, '.hhr-ops-avatar');
       const sessionName = barPart(bar, '.session-name');
       const sourceName = identity.fullName || bar.dataset.hhrHealthAccountName;
       if (sourceName) {
-        if (avatar) avatar.textContent = initials(sourceName) || identity.avatarText || 'HHR';
-        if (sessionName) sessionName.textContent = shortName(sourceName);
-        if (session && /^(?:Abrir conexiones|Cuenta y conexiones)$/.test(session.getAttribute('aria-label') || '')) {
-          session.setAttribute('aria-label', 'Cuenta y conexiones · ' + sourceName);
+        setText(avatar, initials(sourceName) || identity.avatarText || 'HHR');
+        setText(sessionName, shortName(sourceName));
+        if (session && /^(?:Abrir conexiones|Cuenta y conexiones(?: · .*)?)$/.test(session.getAttribute('aria-label') || '')) {
+          setAttribute(session, 'aria-label', 'Cuenta y conexiones · ' + sourceName);
         }
       } else if (avatar && identity.avatarText && avatar.textContent === 'HHR') {
         avatar.textContent = identity.avatarText;
@@ -404,26 +411,26 @@
         replacedTrigger = nativeTrigger;
         replacedHeader = nativeHeader;
         replacedSlot = nativeSlot;
-        nativeTrigger.setAttribute('data-hhr-ops-replaced-account', '');
-        nativeHeader.setAttribute('data-hhr-ops-header', '');
-        nativeSlot.setAttribute('data-hhr-ops-account-slot', '');
-        bar.dataset.hhrOpsSlot = 'appbar';
+        nativeTrigger.toggleAttribute('data-hhr-ops-replaced-account', true);
+        nativeHeader.toggleAttribute('data-hhr-ops-header', true);
+        nativeSlot.toggleAttribute('data-hhr-ops-account-slot', true);
+        setAttribute(bar, 'data-hhr-ops-slot', 'appbar');
         bar.removeAttribute('data-hhr-ops-awaiting-layout');
         bar.removeAttribute('data-hhr-ops-docked');
         bar.style.removeProperty('--hhr-ops-top');
         bar.style.removeProperty('--hhr-ops-right');
         bar.style.removeProperty('--hhr-ops-height');
-        bar.classList.remove('is-idle');
+        if (bar.classList.contains('is-idle')) bar.classList.remove('is-idle');
         if (bar.parentElement !== nativeSlot) nativeSlot.append(bar);
         const session = barPart(bar, '.hhr-ops-session');
         const accountMenu = barPart(bar, '.account-menu');
         if (session) {
-          session.setAttribute('aria-haspopup', 'menu');
-          session.setAttribute('aria-controls', 'hhr-account-menu');
-          session.setAttribute('aria-expanded', String(Boolean(accountMenu && !accountMenu.hidden)));
+          setAttribute(session, 'aria-haspopup', 'menu');
+          setAttribute(session, 'aria-controls', 'hhr-account-menu');
+          setAttribute(session, 'aria-expanded', String(Boolean(accountMenu && !accountMenu.hidden)));
         }
         const logout = barPart(bar, '.hhr-ops-logout');
-        if (logout) logout.hidden = false;
+        logout?.removeAttribute('hidden');
         syncNativeAccountUi(bar, nativeTrigger);
         return;
       }
@@ -530,10 +537,9 @@
           <style>${ui.barCss}</style>
           <button class="brand" type="button" aria-label="Abrir Centro HHR"
             data-tip="Centro HHR" data-tip-note="Abre el centro completo en el último módulo que usaste.">
-            <img class="brand-logo" alt="" aria-hidden="true">
+            ${ui.icons.center}
             <span class="brand-status" aria-hidden="true"></span>
           </button>
-          <span class="divider" aria-hidden="true"></span>
           <div class="modules" role="group" aria-label="Módulos clínicos">
             ${OPERATIONS_MODULES.map(module => `
               <button class="module hhr-ops-${module.key}" type="button"
@@ -646,15 +652,10 @@
               </div>
             </div>
           </div>
-          <button class="update hhr-ops-update" type="button" hidden aria-label="Hay una versión nueva de la extensión"
-            data-tip="Versión nueva" data-tip-note=""><span>Actualizar</span></button>
+          <button class="update hhr-ops-update" type="button" hidden aria-label="Actualizar extensión en Ajustes"
+            data-tip="Actualizar extensión" data-tip-note="">${ui.icons.update}</button>
           <div class="tip" role="tooltip"><strong></strong><span></span></div>
         `;
-        try {
-          shadow.querySelector('.brand-logo').src = chromeApi.runtime.getURL('icons/hhr-logo.svg');
-        } catch (_error) {
-          shadow.querySelector('.brand-logo').remove();
-        }
         const brandButton = shadow.querySelector('.brand');
         shadow.querySelector('.hhr-ops-recipes').addEventListener('click', () =>
           openCenterModule('recipes', bar.dataset.encounterId, shadow.querySelector('.hhr-ops-recipes'))
@@ -736,11 +737,11 @@
       }
       currentBar = bar;
       ensureShortcutsBound();
-      bar.dataset.encounterId = encId || '';
+      setAttribute(bar, 'data-encounter-id', String(encId || ''));
       const labDisabled = !isLabAvailable();
       [barPart(bar, '.hhr-exams-lab'), barPart(bar, '.hhr-exams-results')].filter(Boolean).forEach(labButton => {
-        labButton.setAttribute('aria-disabled', String(labDisabled));
-        labButton.title = labDisabled ? 'Recarga la extensión para activar laboratorio' : '';
+        setAttribute(labButton, 'aria-disabled', String(labDisabled));
+        setAttribute(labButton, 'title', labDisabled ? 'Recarga la extensión para activar laboratorio' : '');
       });
       refreshReleaseNotice(bar);
       updateOperationsBarPosition(bar);
