@@ -6,15 +6,18 @@
   const episodes = new WeakMap();
 
   function editor(paper, episode) {
-    if (!paper.parentElement?.matches('.MuiDialog-container') || !paper.matches('[data-hhr-form-dialog]') ||
+    if (!paper.parentElement?.matches('.MuiDialog-container') || paper.querySelector('[aria-label="minimize-form"]:disabled') ||
         paper.matches('.MuiDialog-paperFullScreen,[data-hhr-plan-dialog],[data-hhr-discharge]') ||
         paper.closest('[hidden],.MuiModal-hidden,[data-hhr-templates-ui]')) return;
     if (!titles.test(globalThis.HhrChecklistEvolution.dialogTitle(paper))) return;
     const fields = paper.querySelectorAll(select.dialogText + ':not([readonly]):not(:disabled)');
-    if (fields.length !== 1 || !fields[0].getClientRects().length) return;
+    // Eloísa first mounts a fixed frame with a skeleton. Claim its position before the field arrives.
+    const loading = !fields.length && paper.matches('.custom-dialog-paper') &&
+      paper.querySelector('.MuiDialogContent-root .MuiSkeleton-root');
+    if (!loading && (!paper.matches('[data-hhr-form-dialog]') || fields.length !== 1 || !fields[0].getClientRects().length)) return;
     // A delayed unmount during navigation must never show the next patient's results in the previous note.
     if (!episodes.has(paper)) episodes.set(paper, episode);
-    return episodes.get(paper) === episode ? fields[0] : null;
+    if (episodes.get(paper) === episode) return { field:fields[0] };
   }
 
   // MUI may reapply overflow:hidden as it measures a growing textarea. With a fixed writing area
@@ -38,9 +41,10 @@
   function create(card, box, episode, close) {
     const marks = globalThis.HhrFichaMarks.owner('evolution-writing');
     let active;
-    const current = () => episodeOf(location) === episode && card.isConnected;
+    const main = card.closest('main');
+    const current = () => episodeOf(location) === episode && main?.isConnected;
     const resume = () => {
-      if (current() && active?.field.isConnected && !active.root.closest('[aria-hidden="true"],[inert]')) {
+      if (current() && active?.field?.isConnected && !active.root.closest('[aria-hidden="true"],[inert]')) {
         active.field.focus({ preventScroll:true });
       }
     };
@@ -55,7 +59,7 @@
       resume();
     }
     function place() {
-      if (!active || !current() || !active.field.isConnected) return;
+      if (!active || !current() || !active.paper.isConnected) return;
       const { anchor, root, paper, field } = active;
       const rect = anchor.getBoundingClientRect();
       const set = (key, value) => {
@@ -65,6 +69,7 @@
       set('--hhr-write-x', rect.left);
       set('--hhr-write-y', rect.top);
       set('--hhr-write-width', rect.width);
+      if (!field?.isConnected) return;
       // Reserve the actual header, native actions, counter and any extra fields (including a draft offer).
       const content = field.closest('.MuiDialogContent-root') || paper;
       const form = field.closest('form');
@@ -82,7 +87,7 @@
       active = null;
       close();
       observer?.disconnect();
-      restoreScroll();
+      restoreScroll?.();
       window.removeEventListener('resize', place);
       root.removeEventListener('keydown', escape);
       for (const key of ['x','y','width','text']) root.style.removeProperty('--hhr-write-' + key);
@@ -90,31 +95,43 @@
       if (card.isConnected) card.append(box);
       rail.remove();
     }
+    function attach(anchor, paper) {
+      const root = paper.parentElement;
+      const rail = document.createElement('aside');
+      rail.id = 'hhr-evolution-reference';
+      rail.setAttribute('aria-label', 'Laboratorio de la evolución');
+      const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+      active = { anchor, root, paper, rail, observer };
+      rail.append(box);
+      root.append(rail);
+      root.addEventListener('keydown', escape);
+      window.addEventListener('resize', place);
+    }
     function sync(papers) {
       if (!current() || !papers.length || document.documentElement.dataset.hhrFichaTheme !== 'compact') return release();
-      const anchor = card.closest('main')?.querySelector(select.evolutionCard);
+      const anchor = main.querySelector(select.evolutionCard);
       if (!anchor?.getClientRects().length || anchor.closest('[hidden]')) return release();
       for (const paper of papers) {
-        const field = editor(paper, episode);
-        if (!field) continue;
-        if (active?.field === field && active.anchor === anchor && active.rail.isConnected) return;
-        release();
-        const root = paper.parentElement;
-        const rail = document.createElement('aside');
-        rail.id = 'hhr-evolution-reference';
-        rail.setAttribute('aria-label', 'Laboratorio de la evolución');
-        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
-        active = { anchor, root, paper, field, rail, observer, restoreScroll:keepScrollable(field) };
+        const target = editor(paper, episode);
+        if (!target) continue;
+        const { field } = target;
+        if (active?.paper !== paper || active.anchor !== anchor || !active.rail.isConnected) {
+          release();
+          attach(anchor, paper);
+        } else if (active.field === field) return;
+        // The skeleton and the form share the same rail, including any open trend.
+        const { root, rail, observer } = active;
+        observer?.disconnect();
+        active.restoreScroll?.();
+        active.field = field;
+        active.restoreScroll = field && keepScrollable(field);
         marks.begin();
-        marks.set(root, 'data-hhr-writing', '');
-        marks.set(paper, 'aria-owns', [paper.getAttribute('aria-owns'), rail.id].filter(Boolean).join(' '));
-        marks.set(field, 'data-hhr-writing-field', '');
+        marks.set(root, 'data-hhr-writing', field ? 'ready' : 'loading');
+        const previous = marks.original(paper, 'aria-owns');
+        marks.set(paper, 'aria-owns', [previous, rail.id].filter(Boolean).join(' '));
+        if (field) marks.set(field, 'data-hhr-writing-field', '');
         marks.end();
-        rail.append(box);
-        root.append(rail);
-        root.addEventListener('keydown', escape);
-        window.addEventListener('resize', place);
-        for (const node of [anchor, paper, field.closest('.MuiDialogContent-root'), field.closest('form')]) {
+        for (const node of [anchor, paper, field?.closest('.MuiDialogContent-root'), field?.closest('form')]) {
           if (node) observer?.observe(node);
         }
         place();
@@ -125,7 +142,14 @@
     const stop = globalThis.HhrFichaDialogs.observeForms(sync);
     sync(document.querySelectorAll(select.dialogPaper));
     return {
-      card, resume, get rail() { return active?.rail; },
+      resume, get rail() { return active?.rail; },
+      // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
+      retain(nextMain, nextCard) {
+        if (!current() || nextMain !== main) return false;
+        if (nextCard) { card = nextCard; return true; }
+        if (!active) sync(document.querySelectorAll(select.dialogPaper));
+        return !!(active?.paper.isConnected && active.anchor.isConnected && active.rail.isConnected);
+      },
       clear() { stop(); release(); },
     };
   }

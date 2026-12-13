@@ -537,25 +537,33 @@
   }
 }
 
+@keyframes hhr-writing-reveal { from { opacity:.8; } to { opacity:1; } }
+
 /* The two columns live inside the native focus trap. Only the form is in the write path. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] .MuiDialog-container[data-hhr-writing] {
     --write-left:clamp(12px,var(--hhr-write-x),10vw);
-    --write-top:clamp(12px,var(--hhr-write-y),min(30dvh,100dvh - 612px));
+    --write-top:clamp(clamp(12px,100dvh - 612px,84px),var(--hhr-write-y),min(30dvh,100dvh - 612px));
     --write-width:clamp(370px,var(--hhr-write-width),calc(100vw - var(--write-left) - 348px));
     display:grid; grid-template-columns:var(--write-width) minmax(0,460px); grid-template-rows:minmax(0,1fr);
     justify-content:start; align-items:stretch; gap:12px; box-sizing:border-box;
     padding:var(--write-top) 12px 14px var(--write-left); text-align:start;
     &::after { display:none; }
-    > .MuiDialog-paper[data-hhr-form-dialog] {
+    /* The custom Eloísa paper is fixed to the viewport, even when the container is a grid. */
+    > .MuiDialog-paper {
+      position:relative; inset:auto; z-index:var(--hhr-layer-content); transform:none; transition:none;
       grid-area:1 / 1; margin:0; min-inline-size:100%; max-inline-size:100%; min-block-size:100%; max-block-size:100%;
       overflow:auto; overscroll-behavior:contain;
+      .MuiDialogContent-root > form.MuiStack-root { flex:none; block-size:auto; justify-content:flex-start; }
+      .MuiDialogContent-root > .MuiSkeleton-root { max-block-size:100%; background:var(--hhr-ficha-rail); }
       textarea[data-hhr-writing-field] {
         box-sizing:border-box; min-block-size:var(--hhr-write-text,40dvh); max-block-size:var(--hhr-write-text,40dvh);
         resize:none; overflow-y:auto; scrollbar-gutter:stable;
       }
     }
     > #hhr-evolution-reference {
+      /* The native dialog container lets clicks through for its minimized state. */
+      position:relative; pointer-events:auto; overscroll-behavior:contain;
       grid-area:1 / 2; min-inline-size:0; min-block-size:0; align-self:start; max-block-size:100%;
       display:flex; flex-direction:column; background:var(--hhr-ficha-surface);
       border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
@@ -576,6 +584,11 @@
         textarea { height:clamp(4rem,10dvh,7rem); }
         &[data-by-day] textarea { height:clamp(6rem,19dvh,12rem); }
         .hhr-labs-foot { position:sticky; inset-block-end:0; background:var(--hhr-ficha-surface); }
+      }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      > #hhr-evolution-reference > section.hhr-labs-dialog, > .MuiDialog-paper .MuiDialogContent-root > form {
+        animation:hhr-writing-reveal var(--hhr-motion-fast) var(--hhr-motion-ease);
       }
     }
     @media (max-width:819px) {

@@ -15,10 +15,17 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.setContent(summaryPage());
     await mountFicha(page, assets);
     await page.addStyleTag({content:`
-      .fixture-writing { position:fixed; inset:0; z-index:1400 }
+      .fixture-writing { position:fixed; inset:0; z-index:1300; pointer-events:none }
       .fixture-writing .MuiBackdrop-root { position:fixed; inset:0 }
-      .fixture-writing .MuiDialog-container { display:flex; align-items:center; justify-content:center; height:100%; position:relative }
-      .fixture-writing .MuiDialog-paper { margin:32px; max-width:720px; max-height:calc(100% - 64px); position:relative }
+      .fixture-writing .MuiDialog-container { display:flex; align-items:center; justify-content:center; height:100% }
+      .fixture-writing .custom-dialog-paper { position:fixed; right:0; bottom:0; pointer-events:auto; z-index:1301;
+        margin:16px 32px; width:720px; height:80%; max-width:900px }
+      .fixture-writing .MuiDialogContent-root { display:flex; flex-direction:column }
+      .fixture-writing form.MuiStack-root { display:flex; flex-direction:column; flex:1; justify-content:space-between }
+      .fixture-writing .MuiSkeleton-root { display:block; height:80%; background:#eee }
+      .fixture-writing .fixture-tools { display:flex; flex-direction:row; align-items:center; justify-content:flex-end; height:42px; gap:12px }
+      .fixture-writing .fixture-minimized .MuiDialogContent-root { display:none }
+      .fixture-writing .fixture-minimized.custom-dialog-paper { height:60px }
       .fixture-writing .MuiInputBase-root { position:relative; padding:12px; border:1px solid #bad4cf; border-radius:6px; display:flex }
       .fixture-writing .MuiInputBase-root textarea { padding:0; border:none; width:100%; outline:none }
     `});
@@ -46,21 +53,52 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       document.querySelector('main').setAttribute('aria-hidden','true');
       document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root MuiModal-root fixture-writing" role="presentation">
         <div class="MuiBackdrop-root"></div><div class="MuiDialog-container">
-          <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title" style="width:720px">
+          <div class="MuiPaper-root MuiDialog-paper custom-dialog-paper" role="dialog" aria-labelledby="form-dialog-title" style="width:720px">
             <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Evolución</h2>
-              <div class="MuiStack-root"><button class="MuiIconButton-root" aria-label="close-form">×</button></div></div>
+              <div class="MuiStack-root" style="display:flex;flex-direction:row"><button class="MuiIconButton-root" aria-label="minimize-form">−</button>
+                <button class="MuiIconButton-root" aria-label="maximize-form" disabled>□</button>
+                <button class="MuiIconButton-root" aria-label="close-form">×</button></div></div>
             <hr class="MuiDivider-root">
-            <div class="MuiDialogContent-root"><form style="display:grid;gap:12px">
-              <div class="MuiFormControl-root"><div class="MuiInputBase-root MuiInputBase-multiline">
-                <textarea rows="10" style="height:220px;overflow:hidden"></textarea>
-                <textarea aria-hidden="true" readonly style="position:absolute;visibility:hidden"></textarea>
-              </div></div>
-              <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="MuiButton-root">Cancelar</button>
-                <button type="submit" class="MuiButton-root MuiButton-contained">Guardar</button></div>
-            </form></div>
+            <div class="MuiDialogContent-root"><span class="MuiSkeleton-root"></span></div>
           </div>
         </div></div>`);
+      window.oldVitals = document.querySelector('#vitalSignsEntry');
+      window.oldVitals.remove();
+      window.labs.refresh('1', document.querySelector('main'));
+    });
+    const paper = page.locator('.fixture-writing .MuiDialog-paper');
+    const rail = page.locator('#hhr-evolution-reference');
+    await rail.waitFor();
+    const initial = await paper.boundingBox();
+    assert.equal(await page.locator('.hhr-episode-labs').count(),1);
+    assert.ok(initial.x < 100 && initial.width < 1000, JSON.stringify(initial));
+    await rail.getByRole('button',{name:/Sodio/}).click();
+    await page.evaluate(() => {
       const root = document.querySelector('.fixture-writing');
+      const paper = root.querySelector('.MuiDialog-paper');
+      const minimize = root.querySelector('[aria-label=minimize-form]');
+      const restore = root.querySelector('[aria-label=maximize-form]');
+      const toggle = minimized => {
+        minimize.disabled = minimized;
+        restore.disabled = !minimized;
+        paper.classList.toggle('fixture-minimized',minimized);
+      };
+      minimize.onclick = () => toggle(true);
+      restore.onclick = () => toggle(false);
+      root.querySelector('.MuiDialogContent-root').innerHTML = `<form class="MuiStack-root">
+        <div class="MuiStack-root" style="display:flex;flex-direction:column;gap:16px">
+          <div class="MuiFormControl-root"><label>Evolución *</label><div class="MuiInputBase-root MuiInputBase-multiline">
+            <textarea rows="10" style="height:220px;overflow:hidden"></textarea>
+            <textarea aria-hidden="true" readonly style="position:absolute;visibility:hidden"></textarea>
+          </div><p class="MuiFormHelperText-root" style="margin:0">34/8000</p></div>
+          <div class="MuiStack-root fixture-tools"><button class="MuiIconButton-root" type="button" aria-label="more">⋮</button></div>
+        </div>
+        <div class="MuiStack-root" style="display:flex;flex-direction:row;justify-content:flex-end;gap:8px">
+          <button type="submit" class="MuiButton-root MuiButton-contained">Agregar</button>
+        </div>
+      </form>`;
+      document.querySelector('main').append(window.oldVitals.cloneNode(true));
+      window.labs.refresh('1', document.querySelector('main'));
       const field = window.originalNote = root.querySelector('textarea');
       root.querySelector('form').onsubmit = e => { e.preventDefault(); window.saved = true; };
       root.addEventListener('keydown', e => { if (e.key === 'Escape') root.remove(); });
@@ -72,24 +110,37 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       field.setSelectionRange(21,21);
     });
     await settle(page);
-    const rail = page.locator('#hhr-evolution-reference');
     const note = page.locator('[data-hhr-writing-field]');
-    const paper = page.locator('.fixture-writing .MuiDialog-paper');
+    await note.waitFor();
     const measure = () => page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const card = rect('#evolution'), editor = rect('.fixture-writing .MuiDialog-paper'), side = rect('#hhr-evolution-reference');
-      return {dx:editor.left-card.left, dw:editor.width-card.width, height:editor.height, old:card.height, right:side.right,
+      const clickable = [...document.querySelectorAll('#hhr-evolution-reference .hhr-episode-labs button')].every(button => {
+        const r = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      });
+      return {clickable,dx:editor.left-card.left, dw:editor.width-card.width, height:editor.height, old:card.height, right:side.right,
         gap:side.left-editor.right, bottom:editor.bottom, text:rect('[data-hhr-writing-field]').height,
         save:rect('.fixture-writing .MuiButton-contained').bottom};
     });
     await rail.waitFor();
     await settle(page);
     const box = await measure();
-    assert.ok(Math.abs(box.dx) <= 1 && Math.abs(box.dw) <= 1 && box.gap > 0 && box.height > box.old && box.text > 310 &&
+    const loaded = await paper.boundingBox();
+    assert.ok(Math.abs(initial.x-loaded.x) < 1 && Math.abs(initial.y-loaded.y) < 1 && Math.abs(initial.width-loaded.width) < 1);
+    assert.ok(box.clickable && Math.abs(box.dx) <= 1 && Math.abs(box.dw) <= 1 && box.gap > 0 && box.height > box.old && box.text > 310 &&
       box.save <= box.bottom && box.right <= 1488, JSON.stringify(box));
     assert.equal(await page.evaluate(() => HhrChecklistEvolution.editor() === originalNote), true);
+    assert.equal(await rail.locator('.hhr-labs-chart').count(),1,'La tendencia sigue abierta tras cargar la nota');
+    await rail.getByRole('button',{name:/Creatinina/}).click();
+    assert.equal(await rail.locator('section').getAttribute('aria-label'),'Creatinina');
     await rail.getByRole('button',{name:/Sodio/}).click();
-    assert.equal(await rail.locator('.hhr-labs-chart').count(),1);
+    const detailReady = () => rail.locator('section').evaluate(async el => {
+      const opacity = Number(getComputedStyle(el).opacity);
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+      return opacity >= .75 && Number(getComputedStyle(el).opacity) === 1;
+    });
+    assert.ok(await detailReady(),'El detalle no debe empezar en blanco');
     await page.screenshot({path:path.join(directory,'evolucion-laboratorio.png')});
     await note.focus();
     await page.keyboard.press('Escape');
@@ -97,22 +148,34 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await rail.locator('.hhr-labs-copy').click();
     await rail.getByText('Na',{exact:true}).last().click();
     await rail.getByText('Creat',{exact:true}).last().click();
+    assert.ok(await detailReady());
     await page.screenshot({path:path.join(directory,'evolucion-copia.png')});
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
+    await rail.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.deepEqual(await page.evaluate(() => [window.copied,document.activeElement===window.originalNote,originalNote.selectionStart,
       originalNote.value,!!window.saved,window.labCalls]), ['Na 138 > 139 > 140\nCreat 1,1 > 1,2 > 1,0',true,21,'Evolución de prueba.\n\nPlan de hoy.',false,['read']]);
     assert.equal(await page.evaluate(() => HhrChecklistEvolution.editor() === originalNote), true);
-    await page.keyboard.insertText('Na 138 > 139 > 140');
-    assert.ok((await note.inputValue()).includes('Na 138 > 139 > 140'));
+    await page.keyboard.insertText(await page.evaluate(() => window.copied));
+    assert.equal(await note.inputValue(),'Evolución de prueba.\nNa 138 > 139 > 140\nCreat 1,1 > 1,2 > 1,0\nPlan de hoy.');
     await page.evaluate(() => { window.labs.refresh('1',document.querySelector('main')); });
     await rail.getByRole('button',{name:'Por día'}).click();
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
+    await rail.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.match(await page.evaluate(() => window.copied),/^Lab HHR \(03-03-2026, 09:20\):/);
     await rail.locator('.hhr-labs-list').click();
     await rail.getByText('Sin informes desde siete días antes del ingreso.').waitFor();
     await page.keyboard.press('Escape');
     await rail.locator('dialog[open]').waitFor({state:'detached'});
     await paper.waitFor();
+    const draft = await note.inputValue();
+    await paper.getByRole('button',{name:'minimize-form'}).click();
+    await rail.waitFor({state:'detached'});
+    await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();
+    await paper.getByRole('button',{name:'maximize-form'}).click();
+    await rail.waitFor();
+    assert.equal(await note.inputValue(),draft);
+    assert.ok((await measure()).clickable);
+    assert.deepEqual(await page.evaluate(() => window.labCalls),['read','search']);
     for (const width of [1152, 960, 390]) {
       await page.setViewportSize({width,height:720});
       await settle(page);
@@ -123,6 +186,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await rail.locator('.hhr-labs-copy').click();
     await rail.getByText('Na',{exact:true}).last().click();
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
+    await rail.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement === originalNote),true);
     await page.keyboard.press('Escape');
     await note.fill('Nota sintética con muchas líneas.\n'.repeat(70));

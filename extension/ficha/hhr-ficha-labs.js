@@ -336,7 +336,8 @@
       if (d.matches('dialog')) return d.showModal();
       d.tabIndex = -1;
       (d.querySelector('[autofocus]') || d).focus({ preventScroll:true });
-      d.parentElement.scrollTop = 0;
+      const panel = d.parentElement;
+      panel.scrollTop = panel.scrollHeight > panel.clientHeight ? d.offsetTop : 0;
     }
     function history(s, trigger) {
       if (trigger.hasAttribute('aria-expanded')) { close(); workspace?.resume(); return; }
@@ -674,7 +675,12 @@
       if (workspace?.rail) close();
       const ticket = ++generation;
       pending = action;
-      if (action !== 'read') paint();
+      if (action === 'read') {
+        const head = el('div', '', 'hhr-labs-head');
+        head.setAttribute('role', 'status');
+        head.append(el('strong', 'Laboratorio'), el('span', 'Consultando…', 'hhr-labs-caption'));
+        box.replaceChildren(head);
+      } else paint();
       const type = globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST;
       let result;
       try {
@@ -695,11 +701,16 @@
       } else {
         data = null;
         paint(result?.error || 'No se pudo actualizar el resumen.');
+        if (action === 'read') {
+          const retry = button('Reintentar', () => request('read'), 'Reintentar la lectura de laboratorio');
+          box.querySelector('.hhr-labs-caption').append(' ', retry);
+        }
       }
     }
     function refresh(encId, main) {
       const section = encId && main?.querySelector('#vitalSignsEntry, #vitalSignEntryForm');
       const card = section && (section.matches('.MuiCard-root') ? section : section.querySelector(':scope > .MuiCard-root'));
+      if (!card && encId && episode === String(encId) && workspace?.retain(main, null)) return;
       if (!card || section.closest('[hidden],dialog,[role="dialog"]')) { if (box) clear(); return; }
       if (episode !== String(encId)) {
         clear();
@@ -710,7 +721,7 @@
         document.addEventListener('visibilitychange', visibility);
         if (!document.hidden) void request('read');
       }
-      if (workspace?.card !== card) {
+      if (!workspace?.retain(main, card)) {
         workspace?.clear();
         workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close);
       }

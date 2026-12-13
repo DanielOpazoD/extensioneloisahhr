@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.602
+
+- Corregimos el editor de Evolución que cubría Laboratorio e interceptaba los clics. Se alinea con la nota desde la carga inicial y aprovecha el espacio libre para escribir.
+- El gráfico y la copia se mantienen junto al borrador mientras Eloísa reconstruye Signos vitales en el mismo episodio. Al minimizar se recupera el panel original.
+- Laboratorio indica cuándo está consultando. Si falla la lectura, «Reintentar» vuelve a comprobar el episodio sin iniciar una sincronización.
+
 ## 0.48.601
 
 - En el Resumen compacto, el editor de Evolución o Valoración se alinea con la columna de la nota y aprovecha la altura disponible. Laboratorio queda a la derecha o debajo en ventanas estrechas.
