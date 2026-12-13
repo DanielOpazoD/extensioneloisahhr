@@ -336,10 +336,7 @@
   html[data-hhr-worklist-page] [role="tabpanel"] .MuiTableContainer-root > table:not(
     [data-hhr-compact-worklist], .hhr-worklist-loading *, .hhr-care-loading *
   ) {
-    > thead > tr > th {
-      background:#eaf1ee; color:var(--hhr-ficha-ink-soft);
-      font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);
-    }
+    > thead > tr > th { background:#eaf1ee; }
     > tbody > tr > :is(th, td) { color:var(--hhr-ficha-ink); }
   }
 

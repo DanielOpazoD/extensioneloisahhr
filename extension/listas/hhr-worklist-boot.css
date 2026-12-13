@@ -1,21 +1,36 @@
 /* Eager MAIN-world worklist boot styles (DEC-070, DEC-101): compact loading table, sector dividers,
    and Rongorongo chart link. Deferred drawer, weather, and CUDYR dialog rules live in
    listas/hhr-nursing-worklist.css inside the on-demand worklist bundle. */
-html body :is(.hhr-worklist-loading, .hhr-care-loading) table :is(th, td) {
-  padding: 4px clamp(7px, 1vw, 12px);
-  line-height: 1.15;
-}
-
 html body :is(.hhr-worklist-loading, .hhr-care-loading) thead th {
   background: #eaf1ee;
-  color: var(--hhr-ficha-ink-soft, #4a4a4a);
-  font-size: var(--hhr-ficha-text-meta, .75rem);
-  font-weight: var(--hhr-ficha-weight-strong, 600);
+}
+
+/* Keep the native header face. MUI's nested labels otherwise pick up body typography
+   between the loading table, the first render of a tab and the compact rows. */
+@media screen {
+  html body :is(.hhr-worklist-loading table, .hhr-care-loading table, table[data-hhr-compact-worklist]),
+  html[data-hhr-worklist-page] [role="tabpanel"] .MuiTableContainer-root > table {
+    > thead > tr > th {
+      padding: 4px clamp(7px, .68vw, 11px);
+      color: var(--hhr-ficha-ink-soft, #4a4a4a);
+      font-size: var(--hhr-ficha-text-meta, .75rem);
+      font-weight: var(--hhr-ficha-weight-strong, 600);
+      line-height: 1.25;
+      :is(p, span, .MuiTypography-root) {
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        margin-block: 0;
+      }
+    }
+  }
 }
 
 html body :is(.hhr-worklist-loading, .hhr-care-loading) tbody td {
   box-sizing: border-box;
   height: 34px;
+  padding: 4px clamp(7px, .68vw, 11px);
+  line-height: 1.15;
 }
 
 html body .hhr-care-results[hidden],

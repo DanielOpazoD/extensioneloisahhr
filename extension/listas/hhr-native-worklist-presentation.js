@@ -265,7 +265,6 @@
       table[${marked}] > tbody > tr > :is(.hhr-worklist-documents,td[data-hhr-worklist-chart-cell]) {
         width:1%; padding-inline:4px !important; white-space:nowrap; }
     }
-    table[${marked}] > thead > tr > th { line-height:1.15 !important; padding-block:4px !important; }
     table[${marked}] > tbody > tr > :is(th,td) { line-height:1.15 !important; padding-block:2px !important; }
     table[${marked}] > tbody > tr > :is(th,td) .MuiTypography-root { line-height:1.15 !important; }
     table[${marked}] > tbody > tr > :is(th,td) .MuiStack-root { row-gap:0 !important; }
@@ -274,10 +273,6 @@
     }
     @media screen {
       :root {
-        table[${marked}] > thead > tr > th, table[${marked}] > thead > tr > th :is(p,span,.MuiTypography-root) {
-          /* The list keeps Eloísa's family: a wider one on another platform broke a name onto two lines. */
-          color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; font-weight:var(--hhr-ficha-weight-strong) !important; line-height:1.25 !important;
-        }
         table[${marked}] > tbody > tr > td:not([data-hhr-doctor-unassigned], .hhr-worklist-activity),
         table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) :is(p,.MuiTypography-root,.MuiSelect-select):not(
           [data-hhr-doctor-name],[data-hhr-doctor-unassigned]

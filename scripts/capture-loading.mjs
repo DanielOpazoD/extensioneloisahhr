@@ -452,8 +452,14 @@ try {
           el.append(render(node.props?.children));
           return el;
         };
+        // MUI can insert a body-sized label after the boot sheet, including inside sortable headers.
+        const mui = document.createElement('style');
+        mui.textContent = 'th .MuiTypography-root { margin:0; font:400 14px/1.45 serif; letter-spacing:.2px }';
+        document.head.append(mui);
         const Table = ({ columns, children }) => jsx('table', { children: [
-          jsx('thead', { children: jsx('tr', { children: columns.map(c => jsx('th', { children: c.label })) }) }),
+          jsx('thead', { children: jsx('tr', { children: columns.map(c => jsx('th', {
+            children: jsx('span', {className:'MuiTableSortLabel-root', children:jsx('p', {className:'MuiTypography-root', children:c.label})}),
+          })) }) }),
           jsx('tbody', { children }),
           jsx('tfoot', { children: jsx('tr', { children: jsx('td', { children: 'Paginación' }) }) }),
         ] });
@@ -492,6 +498,28 @@ try {
       if (kind === 'medica') {
         await wl.screenshot({path:path.join(directory, '1280-lista-cargando-compartida.png')});
       }
+      const headers = await wl.evaluate(() => {
+        const wrap = document.querySelector('[data-hhr-worklist-loading]');
+        const table = wrap.querySelector('table');
+        const read = () => {
+          const th = table.querySelector('th');
+          const label = getComputedStyle(th.querySelector('p'));
+          return [label.fontFamily, label.fontSize, label.fontWeight, label.lineHeight, label.letterSpacing, th.getBoundingClientRect().height];
+        };
+        const loading = read();
+        const panel = document.createElement('div');
+        panel.setAttribute('role', 'tabpanel');
+        panel.innerHTML = '<div class="MuiTableContainer-root"></div>';
+        wrap.replaceWith(panel);
+        panel.firstChild.append(table);
+        document.documentElement.setAttribute('data-hhr-worklist-page', '');
+        const mounted = read();
+        table.setAttribute('data-hhr-compact-worklist', 'results');
+        return {loading, mounted, ready:read(), family:getComputedStyle(table.querySelector('th')).fontFamily};
+      });
+      assert.deepEqual(headers.mounted, headers.ready, 'La tabla nativa recién montada conserva la cabecera en ' + kind);
+      assert.deepEqual(headers.loading, headers.ready, 'El encabezado conserva tipografía y alto al llegar los pacientes en ' + kind);
+      assert.deepEqual(headers.ready.slice(0, 4), [headers.family, '12px', '600', '15px'], 'Cabecera compacta en ' + kind);
       await wl.close();
     }
     // Paso 6: secuencia F5 real (DEC-094): cabecera cruda antes de pestañas + FAB oculto + revelación sólo al aplicar Compacto.
