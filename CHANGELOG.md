@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.569
+
+- Si el contexto de la ficha es parcial o la sesión pierde la verificación mientras responde Gestión de Camas, CUDYR indica que no pudo verificarse. Se conserva el formulario nativo.
+
 ## 0.48.568
 
 - Una lectura tardía de la primera visita ya no puede sustituir la edad ni el contador de documentos de una visita posterior al mismo episodio. Se conserva el resultado del recuento más reciente.
