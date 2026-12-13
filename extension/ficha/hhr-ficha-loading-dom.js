@@ -100,7 +100,9 @@
   const ARRIVING = '[data-hhr-round-arriving]';
   const BUSY = ':is(main,[role="tabpanel"],[data-hhr-round="frame"])[aria-busy="true"]';
   const SIGNAL = TAB_LOADER + ', ' + ARRIVING + ', ' + BUSY;
-  const EXCLUDE = DIALOG_OR_HIDDEN + ',button,[role="button"],[role="menu"],[role="listbox"],.MuiPopover-root,.MuiSnackbar-root';
+  const LAYERS = DIALOG_OR_HIDDEN + ',[role="menu"],[role="listbox"],.MuiPopover-root,.MuiSnackbar-root';
+  const EXCLUDE = LAYERS + ',button,[role="button"]';
+  const PANEL_CHROME = LAYERS + ',.MuiAppBar-root,[role="tablist"],.MuiSpeedDial-root';
   // A floating confirmation belongs to the preceding action, not the new panel.
   const panelAlert = main => hasVisible(main, '[role="alert"], .MuiAlert-root', EXCLUDE);
   const panelBusy = main => main.matches(BUSY) || hasVisible(main, BUSY, EXCLUDE);
@@ -112,14 +114,17 @@
   function mayReload(records) {
     for (const record of records) {
       if (record.type === 'attributes') {
-        if (record.attributeName === 'hidden' && !record.target.hidden && record.target.matches(SIGNAL)) return true;
+        if (record.attributeName === 'hidden' && !record.target.hidden &&
+            (record.target.matches(SIGNAL) || hasVisible(record.target, SIGNAL, EXCLUDE))) return true;
         if (record.attributeName === 'aria-busy' && record.target.matches(BUSY)) return true;
         if (record.attributeName === 'data-hhr-round-arriving' && record.target.hasAttribute(record.attributeName)) return true;
         continue;
       }
       if (record.type && record.type !== 'childList') continue;
       for (const node of record.removedNodes || []) {
-        if (node.nodeType === 1 && !node.isConnected && node.matches(PANEL)) return true;
+        if (node.nodeType !== 1 || node.isConnected) continue;
+        // React can detach a layout wrapper together with the whole panel.
+        if (node.matches(PANEL) || (node.childElementCount && node.querySelector(PANEL))) return true;
       }
       for (const node of record.addedNodes || []) {
         if (node.nodeType !== 1 || !node.isConnected || node.id === STAGE_ID || node.id?.startsWith('hhr-')) continue;
@@ -131,9 +136,12 @@
   }
 
   // A loading button, floating menu or a background refresh of one card must not veil usable content.
-  const summaryAvailable = main => hasRealWorklistRow(main, EXCLUDE) || hasVisible(main,
-    '.MuiCardContent-root > :not(' + TAB_LOADER + ')', EXCLUDE
-  );
+  const CARD_PLACEHOLDERS = PANEL_CHROME + ',' + TAB_LOADER;
+  const summaryAvailable = main => hasRealWorklistRow(main, EXCLUDE) ||
+    Array.prototype.some.call(main.querySelectorAll('.MuiCardContent-root'), card =>
+      !card.closest(EXCLUDE) && (hasVisibleText(card, CARD_PLACEHOLDERS) ||
+        hasVisible(card, 'input:not([type="hidden"]),textarea,select,[contenteditable="true"],img,canvas', CARD_PLACEHOLDERS))
+    );
   function readReload(main, worklist) {
     if (!main) return 'gap';
     if (panelAlert(main)) return 'alert';
@@ -148,7 +156,7 @@
         // An estimated-discharge form may already exist among a whole page of placeholders.
         if (hasVisible(main, 'header.MuiAppBar-root .MuiSkeleton-root', EXCLUDE)) return 'loading';
         if (!summaryAvailable(main)) {
-          if (hasVisible(main, CARD_SKELETON, EXCLUDE)) return 'loading';
+          if (hasVisible(main, '.MuiCard-root .MuiCardContent-root .MuiSkeleton-root', EXCLUDE)) return 'loading';
           if (!hasVisible(main, 'form,textarea,[contenteditable="true"],section p,[role="tabpanel"] p', EXCLUDE)) return 'loading';
         }
       }
@@ -159,8 +167,8 @@
 
   function hasPanelContent(main) {
     return Boolean(main) && Array.from(main.childNodes).some(el => el.nodeType === 3 ? /\S/.test(el.nodeValue) : el.nodeType === 1 &&
-      !el.matches('header,.MuiAppBar-root,.MuiSpeedDial-root,[role="tablist"],' + EXCLUDE) &&
-      (el.matches('table,form,.MuiCard-root') || hasVisible(el, 'table,form,.MuiCard-root', EXCLUDE) || hasVisibleText(el, DIALOG_OR_HIDDEN))
+      !el.matches('header,' + PANEL_CHROME + ',button,[role="button"]') &&
+      (el.matches('table,form,.MuiCard-root') || hasVisible(el, 'table,form,.MuiCard-root', PANEL_CHROME) || hasVisibleText(el, PANEL_CHROME))
     );
   }
 

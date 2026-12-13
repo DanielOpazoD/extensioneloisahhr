@@ -821,3 +821,51 @@ it('un aviso flotante de guardado no da por listo el siguiente panel (DEC-061)',
   expect(loading.tabPending(main)).toBe(false);
   expect(loading.readReload(main, false)).toBe('alert');
 });
+
+it('detecta el retiro del contenedor del panel, pero no un traslado ni el cierre de un menú (DEC-118)', () => {
+  const host = document.createElement('main');
+  document.body.append(host);
+  try {
+    host.innerHTML = '<div><section role="tabpanel">Listo</section></div><div role="menu"><p>Opciones</p></div>';
+    const [wrapper, menu] = host.children;
+    const removed = node => globalThis.HhrFichaLoadingDom.mayReload([{ type:'childList', removedNodes:[node] }]);
+    menu.remove();
+    expect(removed(menu)).toBe(false);
+    wrapper.remove();
+    expect(removed(wrapper)).toBe(true);
+    host.append(wrapper);
+    expect(removed(wrapper)).toBe(false);
+  } finally { host.remove(); }
+});
+
+it.each([
+  '<div role="menu">Opciones</div>',
+  '<div class="MuiSnackbar-root"><span role="alert">Guardado</span></div>',
+  '<div role="tablist"><button role="tab">Resumen</button></div>',
+  '<div class="MuiPopover-root"><table><tr><td>Filtro</td></tr></table></div>',
+])('una capa anidada no adelanta el primer cuadro del panel %s (DEC-118)', html => {
+  const main = document.createElement('main');
+  main.innerHTML = '<div>' + html + '<section role="tabpanel"></section></div>';
+  const { tabPending, readReload } = globalThis.HhrFichaLoadingDom;
+  expect(tabPending(main)).toBe(true);
+  expect(readReload(main, false)).toBe('gap');
+  main.querySelector('section').textContent = 'Sin registros';
+  expect(tabPending(main)).toBe(false);
+  expect(readReload(main, false)).toBe('ready');
+});
+
+it('distingue un marcador anidado de una tarjeta con datos utilizables (DEC-061)', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<div class="MuiCard-root"><div class="MuiCardContent-root"><div><i class="MuiSkeleton-root"></i></div></div></div>';
+  main.prepend(document.createElement('form'));
+  const { readReload, mayReload } = globalThis.HhrFichaLoadingDom;
+  const target = main.lastElementChild;
+  target.hidden = true;
+  const record = { type:'attributes', attributeName:'hidden', target };
+  expect(mayReload([record])).toBe(false);
+  target.hidden = false;
+  expect(mayReload([record])).toBe(true);
+  expect(readReload(main, false)).toBe('loading');
+  main.querySelector('.MuiCardContent-root').append('Disponible');
+  expect(readReload(main, false)).toBe('ready');
+});
