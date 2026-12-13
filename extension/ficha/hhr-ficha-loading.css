@@ -172,8 +172,9 @@
     ) { transform:none !important; }
     :is(.MuiMenu-paper,.MuiPickerPopper-paper,.MuiPopover-paper,.MuiAutocomplete-paper,.MuiDrawer-paperAnchorLeft,
       .MuiDrawer-anchorLeft .MuiDrawer-paper,.MuiPopper-root > .MuiPaper-root > [role="menu"],
+      .MuiDrawer-root > .MuiBackdrop-root,.MuiDialog-root > :is(.MuiDialog-container,.MuiBackdrop-root),
       .MuiDrawer-root .MuiCollapse-root,.MuiMenu-root .MuiCollapse-root)[style*="transition"]:not(
-      #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+      #hhr-prescription-print-modal *, .hhr-checklist-dialog *, [data-hhr-templates-ui] *
     ) {
       @media (prefers-reduced-motion:no-preference) {
         transition-duration:var(--hhr-motion-fast) !important;

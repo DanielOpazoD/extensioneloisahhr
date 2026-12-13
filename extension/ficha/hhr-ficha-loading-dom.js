@@ -121,6 +121,10 @@
         continue;
       }
       if (record.type && record.type !== 'childList') continue;
+      // React can empty a panel without replacing the panel node.
+      const target = record.target;
+      if (record.removedNodes?.length && target?.isConnected && target.matches?.(PANEL) &&
+          (!target.firstElementChild || target.matches('[role="tabpanel"]')) && !target.closest(EXCLUDE)) return true;
       for (const node of record.removedNodes || []) {
         if (node.nodeType !== 1 || node.isConnected) continue;
         // React can detach a layout wrapper together with the whole panel.
@@ -165,10 +169,12 @@
     return hasPanelContent(main) ? 'ready' : 'gap';
   }
 
+  // A table, card or form shell may precede its contents by several frames. Keep usable non-text controls visible.
+  const PANEL_CONTROL = 'input:not([type="hidden"]),textarea,select,[contenteditable="true"],img,canvas,button[aria-label],[role="combobox"]';
   function hasPanelContent(main) {
     return Boolean(main) && Array.from(main.childNodes).some(el => el.nodeType === 3 ? /\S/.test(el.nodeValue) : el.nodeType === 1 &&
       !el.matches('header,' + PANEL_CHROME + ',button,[role="button"]') &&
-      (el.matches('table,form,.MuiCard-root') || hasVisible(el, 'table,form,.MuiCard-root', PANEL_CHROME) || hasVisibleText(el, PANEL_CHROME))
+      (hasVisibleText(el, PANEL_CHROME) || el.matches(PANEL_CONTROL) || hasVisible(el, PANEL_CONTROL, PANEL_CHROME))
     );
   }
 

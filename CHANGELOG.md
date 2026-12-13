@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.581
+
+- La ficha mantiene la cubierta de carga mientras Rayen vacía o sustituye un panel por tarjetas, tablas o formularios sin contenido. Los errores y los campos utilizables siguen a la vista. El fondo del menú lateral y los diálogos comparten el fundido breve y respetan la preferencia de movimiento reducido.
+
 ## 0.48.580
 
 - El emblema blanco de Hanga Roa abre el menú lateral de Rayen. El Centro HHR conserva el acceso directo con una cuadrícula y las versiones nuevas se anuncian con un icono de descarga. La barra conserva los textos y atributos que no cambian al actualizar la ficha.
