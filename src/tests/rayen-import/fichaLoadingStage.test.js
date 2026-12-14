@@ -391,6 +391,43 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([true, false])('revela Antecedentes al cargar su visor, antes del límite (carga rápida %s)', fast => {
+    vi.useFakeTimers();
+    document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
+    document.body.innerHTML = '<main><header class="MuiAppBar-root"><div role="tablist">' +
+      '<button role="tab" id="encounter-event-tab-antecedents" aria-selected="false">Antecedentes</button>' +
+      '</div></header><div class="MuiStack-root"></div></main>';
+    stage = globalThis.HhrFichaLoadingStage.create({ themes: { cached: () => 'compact' } });
+    const tab = document.querySelector('[role=tab]');
+    tab.click();
+    tab.setAttribute('aria-selected', 'true');
+    const stack = document.querySelector('.MuiStack-root');
+    stack.innerHTML = '<iframe src="https://visor.saludenred.cl/fixture"></iframe>';
+    const viewer = stack.firstElementChild;
+    if (fast) viewer.dispatchEvent(new Event('load'));
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 20);
+    if (!fast) {
+      expect(stage.isActive()).toBe(true);
+      const other = document.createElement('iframe');
+      stack.append(other);
+      other.dispatchEvent(new Event('load'));
+      vi.advanceTimersByTime(40);
+      expect(stage.isActive()).toBe(true);
+      stack.setAttribute('hidden', '');
+      viewer.dispatchEvent(new Event('load'));
+      vi.advanceTimersByTime(40);
+      expect(stage.isActive()).toBe(true);
+      stack.removeAttribute('hidden');
+      stack.replaceChildren(viewer.cloneNode());
+      stage.sync();
+      expect(stage.isActive()).toBe(true);
+      stack.firstElementChild.dispatchEvent(new Event('load'));
+      vi.advanceTimersByTime(40);
+    }
+    expect(stage.isActive()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-hhr-ficha-loading')).toBe(false);
+  });
+
   it('muestra silueta discreta en cambios lentos de pestaña secundaria (>180 ms) sin parpadear en cambios rápidos', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
