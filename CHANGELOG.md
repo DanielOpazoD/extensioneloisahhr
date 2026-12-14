@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.605
+
+- Evolución incorpora Radiología · TAC para consultar MMRAD, copiar el informe o sus conclusiones y ver e imprimir el PDF original en la misma pestaña.
+- El botón de plantillas HHR queda encima del campo de escritura. Se conserva el botón de Eloísa.
+- El Resumen compacto oculta la temperatura de oído y reserva la copia de laboratorio para el editor. El historial se conserva.
+
 ## 0.48.604
 
 - Evolución abre Laboratorio y Signos vitales juntos, con acciones rotuladas y selección de mediciones para copiar.

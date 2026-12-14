@@ -371,3 +371,28 @@ it('requires authorization for a remote list and rejects incomplete, duplicate o
   gateway.send.mockResolvedValueOnce({exams:[]});
   expect((await list()).exams).toEqual([]);
 });
+
+it('resolves MMRAD studies, structured text and original PDF only from the paired episode', async () => {
+  const { handle, gateway, syslab, resolveSession } = fixture();
+  const examId = 'b'.repeat(64);
+  const studies = [{ id:examId, name:'TAC', text:true, pdf:true }];
+  const report = { findings:'Informe de prueba', impression:'Conclusión de prueba' };
+  gateway.send.mockResolvedValueOnce({studies}).mockResolvedValueOnce({examId,report}).mockResolvedValueOnce({examId,pdfBase64:'JVBERi0='});
+  const list = {encId:'42',action:'mmrad-list',patientRun:'fake'};
+  expect(await handle(list,sender)).toMatchObject({studies,patient:{run}});
+  expect(gateway.send).toHaveBeenCalledWith({deviceId:'linked',action:'mmrad-list',episode:expect.stringMatching(/^[\da-f]{64}$/),
+    patientRun:run,admission:'2026-01-07'});
+  expect(await handle({...list,action:'mmrad-text',examId},sender)).toEqual({report});
+  const pdf = {...list,action:'mmrad-pdf',examId};
+  expect(await handle(pdf,sender)).toEqual({pdfBase64:'JVBERi0='});
+  expect((await handle({...pdf,examId:'invalid'},sender)).error).toBeTruthy();
+  gateway.send.mockResolvedValueOnce({examId:'c'.repeat(64),pdfBase64:'wrong'});
+  expect((await handle(pdf,sender)).error).toBeTruthy();
+  resolveSession.mockResolvedValueOnce({info}).mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,practitionerId:'8'}});
+  gateway.send.mockResolvedValueOnce({examId,pdfBase64:'stale'});
+  expect((await handle(pdf,sender)).error).toBeTruthy();
+  gateway.access.mockResolvedValueOnce(null);
+  expect(await handle(list,sender)).toEqual({link:true});
+  expect(syslab.search).not.toHaveBeenCalled();
+  expect(gateway.send).toHaveBeenCalledTimes(5);
+});

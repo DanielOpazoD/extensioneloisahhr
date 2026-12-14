@@ -86,7 +86,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 42 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 43 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
     expect((cssCalls[3].files as string[])).toHaveLength(17);
@@ -186,13 +186,14 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(events).toEqual(['css:start', 'js:start']);
     resolveCss();
     const result = await loadPromise;
-    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 42 });
-    expect(scriptFiles[0]).toHaveLength(42);
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 43 });
+    expect(scriptFiles[0]).toHaveLength(43);
     const labs = scriptFiles[0].indexOf('ficha/hhr-ficha-labs.js');
     expect(labs).toBeGreaterThan(1);
-    expect(scriptFiles[0][labs - 3]).toBe('ficha/hhr-ficha-vital-analysis.js');
-    expect(scriptFiles[0][labs - 2]).toBe('ficha/hhr-ficha-evolution-workspace.js');
-    expect(scriptFiles[0][labs - 1]).toBe('ficha/hhr-ficha-labs-copy.js');
+    expect(scriptFiles[0][labs - 4]).toBe('ficha/hhr-ficha-vital-analysis.js');
+    expect(scriptFiles[0][labs - 3]).toBe('ficha/hhr-ficha-evolution-workspace.js');
+    expect(scriptFiles[0][labs - 2]).toBe('ficha/hhr-ficha-labs-copy.js');
+    expect(scriptFiles[0][labs - 1]).toBe('ficha/hhr-ficha-radiology.js');
     expect(labs).toBeLessThan(scriptFiles[0].indexOf('ficha/hhr-ficha-instruments.js'));
     const parts = scriptFiles[0].indexOf('ficha/hhr-ficha-dialog-parts.js');
     expect(parts).toBeGreaterThan(-1);

@@ -557,6 +557,7 @@
       .MuiDialogContent-root > form.MuiStack-root { flex:none; block-size:auto; justify-content:flex-start; }
       .MuiDialogContent-root {
         padding-block:6px 0;
+        .MuiFormControl-root > label:first-child { display:flex; align-items:center; min-block-size:var(--hhr-ficha-button); }
         [data-hhr-chars]::after, [data-hhr-length-hint] { display:none; }
         .MuiFormHelperText-root { margin-block:2px 0; line-height:1.25; }
         [data-hhr-form-footer] { padding-block:5px; margin-block:0; }

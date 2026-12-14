@@ -268,9 +268,10 @@
     const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const viewer = el('dialog', '', 'hhr-labs-dialog hhr-labs-pdf');
-    viewer.setAttribute('aria-label', 'Informe de laboratorio');
+    const kind = row.radiology ? 'radiología' : 'laboratorio';
+    viewer.setAttribute('aria-label', 'Informe de ' + kind);
     const frame = el('iframe');
-    frame.title = 'PDF de laboratorio';
+    frame.title = 'PDF de ' + kind;
     const head = el('div', '', 'hhr-labs-head');
     const status = el('div', 'Preparando el informe…', 'hhr-labs-caption');
     status.setAttribute('role', 'status');
@@ -392,6 +393,14 @@
     function readVitals(encId, lookbackDays) {
       if (!onEpisode(encId) || document.hidden) return;
       return send({ type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, vitalControls:true });
+    }
+    function radiology() {
+      if (!workspace?.rail || !onEpisode(episode)) return;
+      const id = episode, d = dialog('Radiología · TAC');
+      const current = () => modal === d && d.open && d.isConnected && !document.hidden && id === episode && onEpisode(id);
+      const done = () => { close(); workspace?.resume(); };
+      const consult = (action, examId) => send({ type:globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST, action, examId, encId:id });
+      globalThis.HhrFichaRadiology.open({d,current,done,consult,el,button,previewPdf,link:() => { close(); void request('connect'); }});
     }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
@@ -766,7 +775,7 @@
       }
       if (!workspace?.retain(main, card)) {
         workspace?.clear();
-        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, { readVitals, analysis, el, button });
+        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, { readVitals, analysis, radiology, el, button });
       }
       const host = workspace?.rail || card;
       if (box.parentElement !== host) host.append(box);

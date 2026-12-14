@@ -181,7 +181,8 @@
       const encId = String(message.encId || '');
       const { action } = message;
       const center = action === 'center-search' || action === 'center-pdf';
-      const view = center || action === 'search' || action === 'pdf';
+      const radiology = ['mmrad-list','mmrad-text','mmrad-pdf'].includes(action);
+      const view = radiology || center || action === 'search' || action === 'pdf';
       if (sender?.frameId !== 0 || !sender.tab?.id || !/^\d+$/.test(encId) ||
           (!view && !['read', 'sync', 'select', 'connect'].includes(action)) || !await authorize(sender, encId)) return unverified();
       const current = async () => {
@@ -230,6 +231,20 @@
           if (!grant) return { link: true };
           return gateway.send({ ...grant, ...operation, episode, patientRun: run, admission });
         };
+        if (radiology) {
+          const list = action === 'mmrad-list';
+          const examId = message.examId;
+          if (!list && (typeof examId !== 'string' || !/^[a-f0-9]{64}$/.test(examId))) return unverified();
+          if (!await sameUser()) return unverified();
+          const result = await requestReport(list ? {action} : {action,examId});
+          if (!await sameUser()) return unverified();
+          if (result?.link) return {link:true};
+          if (!result || result.error) return fail('No se pudo verificar el informe. Revisa tu acceso a MMRAD e inténtalo de nuevo.');
+          if (list) return Array.isArray(result.studies) ? {studies:result.studies,patient:{name:patient.name,run}} : unverified();
+          if (result.examId !== examId) return unverified();
+          if (action === 'mmrad-text') return result.report ? {report:result.report} : unverified();
+          return typeof result.pdfBase64 === 'string' ? {pdfBase64:result.pdfBase64} : unverified();
+        }
         return viewReports({ message, sender, syslab, search, sameUser, requestReport, patient, rutBody, since, scope, center });
       }
       const data = { episode, action: 'labs-' + action };

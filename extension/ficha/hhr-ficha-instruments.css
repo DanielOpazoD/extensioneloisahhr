@@ -64,6 +64,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 }
 
 /* Current episode only. Native dialog keeps trend and selection out of the clinical grid. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] main [data-hhr-reading="vital-ear"],
+  main .hhr-episode-labs .hhr-labs-head button.hhr-labs-copy { display:none; }
+}
 .hhr-episode-labs, :is(dialog,section).hhr-labs-dialog {
   box-sizing:border-box;
   color:var(--hhr-ficha-ink);
@@ -304,4 +308,34 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   }
   details { margin:0; }
   details summary { min-height:var(--hhr-ficha-control); padding-block:3px; }
+}
+dialog.hhr-labs-dialog.hhr-radiology {
+  inline-size:min(600px,94vw);
+  .hhr-scan-body {
+    display:grid; gap:10px; grid-template-columns:minmax(0,1fr);
+    &:not(:empty) { margin-block-start:8px; }
+    select, textarea {
+      width:100%; box-sizing:border-box; padding:8px 10px; color:var(--hhr-ficha-ink);
+      background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line);
+      border-radius:var(--hhr-ficha-radius-small); font:inherit;
+      &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+    }
+    select { font-weight:600; }
+    textarea { min-height:min(40dvh,340px); resize:vertical; font-size:var(--hhr-ficha-text-body); line-height:1.5; }
+  }
+  .hhr-scan-actions {
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+    button { padding-inline:10px; }
+    button:first-child { margin-inline-end:auto; border:1px solid var(--hhr-ficha-line); }
+    button:last-child:enabled { background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); }
+    button:last-child:enabled:hover { filter:brightness(.9); }
+  }
+  > [role="status"]:not(:empty) { margin-block:8px; }
+}
+#hhr-evolution-reference > button.hhr-scan-open {
+  display:flex; flex:none; align-items:center; justify-content:space-between; padding:7px var(--hhr-ficha-inset);
+  color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-action); background:transparent;
+  border:0; border-top:1px solid var(--hhr-ficha-line); cursor:pointer;
+  &::after { content:"Informes y PDF  ›"; font-weight:400; }
+  &:hover, &:focus-visible { background:var(--hhr-ficha-action-hover); }
 }

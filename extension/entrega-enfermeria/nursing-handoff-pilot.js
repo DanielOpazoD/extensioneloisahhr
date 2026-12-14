@@ -212,7 +212,7 @@
       try {
         const response = await fetchImpl(endpoint, {
           method: 'POST', credentials: 'omit', redirect: 'error', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ data }), signal: AbortSignal.timeout(24_000),
+          body: JSON.stringify({ data }), signal: AbortSignal.timeout(data.action?.startsWith('mmrad-') ? 50_000 : 24_000),
         });
         const body = await response.json();
         if (response.ok && body.result) return body.result;
