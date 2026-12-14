@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.646
+
+- Con el historial abierto, al recorrer la curva se resalta la fila correspondiente. Pasar el puntero por una fila numérica identifica su punto, incluso si dos informes coinciden en la hora.
+
 ## 0.48.645
 
 - Al recorrer la tendencia con puntero, toque o teclado, la fecha, hora, cifra y unidad se leen en una franja inferior. La curva queda despejada y los días reaparecen al salir.
