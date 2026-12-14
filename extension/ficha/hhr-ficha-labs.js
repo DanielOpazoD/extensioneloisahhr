@@ -320,10 +320,12 @@
     };
     const accessChanged = message => {
       if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
+      generation++;
+      data = pending = null;
       close();
-      workspace?.refreshScans(!message.registrationError);
+      workspace?.refreshScans(!message.registrationError && !document.hidden);
       if (message.registrationError) paint('Comprueba que tu cuenta HHR corresponda al RUN de Eloísa.', true);
-      else void request('read');
+      else if (!document.hidden) void request('read');
     };
     function visibility() {
       workspace?.refreshScans(!document.hidden);

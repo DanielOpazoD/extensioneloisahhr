@@ -289,3 +289,24 @@ it('discards the exam list and any late search response when the episode changes
     view.clear();
   }
 });
+
+it.each([false,true])('invalidates the outstanding read on access change (registration error %s)',async error => {
+  let notify, finish;
+  vi.stubGlobal('chrome',{runtime:{onMessage:{addListener(fn){notify=fn;},removeListener(){notify=null;}}}});
+  const send=vi.fn().mockImplementationOnce(()=>new Promise(r=>{finish=r;})).mockResolvedValue({reports});
+  const view=create(send);
+  try {
+    history.replaceState(null,'','/dashboard/encounter-list/2');
+    document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+    view.refresh('2',document);
+    notify({type:'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED',registrationError:error?'rechazado':undefined});
+    finish(error?{reports}:{link:true});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    expect(send.mock.calls.map(([m])=>m.action)).toEqual(error?['read']:['read','read']);
+    expect(document.body.textContent).toContain(error?'Comprueba':'136');
+    expect(document.body.textContent).not.toContain(error?'136':'Vincular');
+  } finally {
+    view.clear();
+    vi.unstubAllGlobals();
+  }
+});
