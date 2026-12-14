@@ -22,7 +22,7 @@
   const pendingMarks = owner('pending-changes-confirmation');
   const intentMarks = owner('pending-write-intent');
   const formMarks = owner('form-action-rows');
-  const { create, DANGER, PICKER_NODES } = globalThis.HhrFichaDialogParts;
+  const { create, DANGER, PICKER_NODES, count } = globalThis.HhrFichaDialogParts;
   const dialogParts = create(formMarks, 'data-hhr-dialog');
   const AFFIRM = /^(?:s[ií]|aceptar|confirmar|continuar|ok)$/i;
   const SAFE = /^(?:no|cancelar|volver|seguir editando|mantener|cerrar)$/i;
@@ -52,20 +52,7 @@
   let nextId = 0;
 
   const timeFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const intFmt = new Intl.NumberFormat('es-CL');
   const time = date => timeFmt.format(date);
-  const count = field => {
-    const n = field.value.length;
-    return field.maxLength > 0 ? `${intFmt.format(n)} / ${intFmt.format(field.maxLength)}`
-      : `${intFmt.format(n)} ${n === 1 ? 'carácter' : 'caracteres'}`;
-  };
-  const counterHost = field => field.closest('.MuiFormControl-root') || field.parentElement;
-  const NATIVE_COUNTER = /(?:^|\s)\d[\d.,]*\s*\/\s*\d[\d.,]*(?:\s|$)/;
-  const hasNativeCounter = host => Boolean(host && [...host.querySelectorAll('.MuiFormHelperText-root')].some(el => NATIVE_COUNTER.test(words(el))));
-  const syncCharCount = field => {
-    const host = counterHost(field);
-    if (host) formMarks.update(host, 'data-hhr-chars', hasNativeCounter(host) ? null : count(field));
-  };
 
   const ACTIONS = ':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root';
   function mark(paper, styled = styledSurface(), onPlan = Boolean(document.querySelector('[data-hhr-plan="card"]'))) {
@@ -79,7 +66,7 @@
       if (!opened.has(paper)) opened.set(paper, new Date());
       const patient = words(document.querySelector(select.barName));
       formMarks.set(title, 'data-hhr-form-context', [patient, time(opened.get(paper))].filter(Boolean).join(' · '));
-      for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) syncCharCount(field);
+      for (const field of paper.querySelectorAll('textarea:not([aria-hidden="true"])')) dialogParts.syncCharCount(field);
       return actions;
     }
     opened.delete(paper);
@@ -747,7 +734,7 @@
   };
   const onInput = event => {
     const field = event.target;
-    if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) syncCharCount(field);
+    if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) dialogParts.syncCharCount(field);
   };
   function dispose() {
     for (const fn of formObservers) fn([]);

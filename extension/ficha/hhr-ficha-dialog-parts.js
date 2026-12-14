@@ -8,7 +8,22 @@
   const SKIPPED_CHILD =
     'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"],[data-hhr-care-picker-ui]';
   const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+  const intFmt = new Intl.NumberFormat('es-CL');
+  const count = field => {
+    const n = field.value.length;
+    return field.maxLength > 0 ? `${intFmt.format(n)} / ${intFmt.format(field.maxLength)}`
+      : `${intFmt.format(n)} ${n === 1 ? 'carácter' : 'caracteres'}`;
+  };
+  const counterHost = field => field.closest('.MuiFormControl-root') || field.parentElement;
+  const NATIVE_COUNTER = /(?:^|\s)\d[\d.,]*\s*\/\s*\d[\d.,]*(?:\s|$)/;
+  const hasNativeCounter = host => Boolean(host && [...host.querySelectorAll('.MuiFormHelperText-root')].some(el => NATIVE_COUNTER.test(words(el))));
+
   function create(marks, prefix) {
+    const syncCharCount = field => {
+      if (field.matches('[aria-hidden="true"],[hidden]')) return;
+      const host = counterHost(field);
+      if (host) marks.update(host, 'data-hhr-chars', hasNativeCounter(host) ? null : count(field));
+    };
     const part = prefix + '-part';
     // Keep native measurements, chart interactions and accessible text. Only alias exact labels and timestamps.
     function vitalHistory(paper, header) {
@@ -113,8 +128,8 @@
       }
       buttons(paper);
     }
-    return Object.freeze({ surface, buttons });
+    return Object.freeze({ surface, buttons, syncCharCount });
   }
 
-  globalThis.HhrFichaDialogParts = Object.freeze({ create, DANGER, PICKER_NODES, FORM_FIELDS, fieldName });
+  globalThis.HhrFichaDialogParts = Object.freeze({ create, DANGER, PICKER_NODES, FORM_FIELDS, fieldName, count });
 })();

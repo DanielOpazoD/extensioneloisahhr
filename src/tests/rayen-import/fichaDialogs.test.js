@@ -557,3 +557,14 @@ describe('diálogos de Eloísa', () => {
     vi.useRealTimers();
   });
 });
+
+it('no deja que una réplica de tamaño reemplace el contador del texto visible', () => {
+  document.body.insertAdjacentHTML('beforeend',
+    '<div class="MuiDialog-paper"><h2 class="MuiDialogTitle-root">Nota</h2><div class="MuiFormControl-root">' +
+    '<textarea>Texto</textarea><textarea aria-hidden="true"></textarea></div></div>');
+  dialogs().scan();
+  const host = document.querySelector('.MuiFormControl-root');
+  expect(host.dataset.hhrChars).toBe('5 caracteres');
+  host.lastElementChild.dispatchEvent(new Event('input', {bubbles:true}));
+  expect(host.dataset.hhrChars).toBe('5 caracteres');
+});
