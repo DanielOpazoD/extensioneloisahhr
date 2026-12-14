@@ -171,8 +171,10 @@ const {
 // Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.
 // No storage, messages or page state may enable the candidate.
 const clinicalSource = null;
+// Only the separate local pilot package supplies this dependency.
+const readerPilot = null;
 const fichaMedicoClinicalClient = self.HhrFichaMedicoClinicalClient.create({
-  clinicalSource,
+  clinicalSource, readerPilot,
   resolveFetchInfo: getFichaFetchInfo, fetchWithTimeout,
   defaultTimeoutMs: BACKEND_REQUEST_TIMEOUT_MS,
 });
@@ -660,13 +662,13 @@ const authorizeEpisode = async (sender, encId) => {
 };
 // What the per-episode clinical reads share: who may read, the session, the reader and the clinical day.
 const episodeReadOptions = Object.freeze({
-  clinicalSource,
+  clinicalSource: readerPilot?.source ?? clinicalSource,
   authorize: authorizeEpisode, resolveSession: resolveFichaClinicalSession,
   readJson: options => fichaMedicoClinicalClient.readJson(options),
   clinicalDayAt: self.HhrClinicalDayRuntime.clinicalDayAt, classify: self.HhrClinicalReadErrors.classify,
 });
 const handlePatientClinicalBundleRequest = self.HhrPatientClinicalBundleRuntime.create({
-  clinicalSource,
+  clinicalSource: episodeReadOptions.clinicalSource,
   readDevices: clinicalHandlers.handleDeviceReportRequest, readHistory: clinicalHandlers.handleHistoryScalesRequest,
   readForms: clinicalHandlers.handleScalesReportRequest,
   readAlerts: self.HhrFichaMedicoAlertEntryRuntime.create(episodeReadOptions).fetchAlertEntries,

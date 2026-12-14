@@ -40,7 +40,7 @@
 
   const create = dependencies => {
     const deps = dependencies || {};
-    const { clinicalSource } = deps;
+    const { clinicalSource, readerPilot } = deps;
     const resolveFetchInfo = assertFunction(deps.resolveFetchInfo, 'resolveFetchInfo');
     const fetchWithTimeout = assertFunction(deps.fetchWithTimeout, 'fetchWithTimeout');
     const defaultTimeoutMs = Number(deps.defaultTimeoutMs);
@@ -60,11 +60,7 @@
       const missingBase = !session || !session.token || !session.apiOrigin;
       const missingRequired = required.some(field => !String(session && session[field] || '').trim());
       if (missingBase || missingRequired) {
-        return {
-          error:
-            invalidMessage ||
-            'Sin token de Ficha Médico. Recarga la lista de pacientes e inicia sesión.',
-        };
+        return { error: invalidMessage || 'Sin token de Ficha Médico. Recarga la lista de pacientes e inicia sesión.' };
       }
       return { info: session };
     };
@@ -184,7 +180,7 @@
       resolveSession,
       readJson,
       fetchDeviceReportBuffer,
-      clinicalSource,
+      clinicalSource: readerPilot?.source ?? clinicalSource,
       clinicalDayAt: root.HhrClinicalDayRuntime.clinicalDayAt,
     });
 
@@ -216,6 +212,8 @@
         }
         if (!Array.isArray(result.data)) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
         const projection = root.HhrFichaMedicoHistoryReadModel.project(result.data);
+        if (readerPilot?.history(result, encId, projection) === 'conflict')
+          return { error: 'El historial corresponde a otro episodio.', errorCode: 'invalid_response' };
         return withCoverage({ ok: true, ...projection });
       } catch (error) {
         if (clinicalSource) return { error: 'No se pudo verificar el historial.', errorCode: readErrors.classify(error) };
@@ -291,7 +289,20 @@
       }
     };
 
-    const fetchEvaluationForms = async (encId, knownInfo, source = null) => {
+    const mergeForms = (rows, source) => {
+      const byIdentity = new Map();
+      rows.forEach(form => {
+        if (!form) return;
+        // An encounter event can own multiple distinct forms. Only a form identity can supersede one.
+        const key = String(form.guid || form.id || (!source && form.encounterEventId) || JSON.stringify(form));
+        if (source && byIdentity.has(key) && JSON.stringify(byIdentity.get(key)) !== JSON.stringify(form))
+          throw clinicalReadError('invalid-json', 'Formularios incompatibles.');
+        byIdentity.set(key, form);
+      });
+      return [...byIdentity.values()];
+    };
+
+    const fetchEvaluationForms = async (encId, knownInfo, source = null, compare = null) => {
       if (!/^\d+$/.test(String(encId || ''))) {
         return { error: 'El episodio clínico no es válido.', errorCode: 'invalid_request' };
       }
@@ -315,7 +326,7 @@
               });
               if (result.status !== 204 && (source ? !source.forms(result, encId) : !Array.isArray(result.data)))
                 throw clinicalReadError('invalid-json', 'Formularios clínicos no verificables.');
-              return { forms: result.data || [] };
+              return { forms: result.data || [], status: result.status };
             } catch (error) {
               if (error.kind === 'http') return { error: 'HTTP ' + error.status, errorCode: root.HhrClinicalReadErrors.classify(error) };
               throw error;
@@ -332,16 +343,11 @@
             errorCode: failures[0].errorCode,
           };
         }
-        const byIdentity = new Map();
-        results.flatMap(result => result.forms).forEach(form => {
-          if (!form) return;
-          // An encounter event can own multiple distinct forms. Only a form identity can supersede one.
-          const key = String(form.guid || form.id || (!source && form.encounterEventId) || JSON.stringify(form));
-          if (source && byIdentity.has(key) && JSON.stringify(byIdentity.get(key)) !== JSON.stringify(form))
-            throw clinicalReadError('invalid-json', 'Formularios incompatibles.');
-          byIdentity.set(key, form);
-        });
-        return { forms: [...byIdentity.values()] };
+        const rows = results.flatMap(result => result.forms);
+        const forms = mergeForms(rows, source);
+        if (compare?.forms(results, encId, forms, rows, mergeForms) === 'conflict')
+          throw clinicalReadError('invalid-json', 'Formularios de otro episodio.');
+        return { forms };
       } catch (error) {
         if (source) return { error: 'No se pudieron verificar los instrumentos.', errorCode: readErrors.classify(error) };
         return { error: 'No se pudieron leer los instrumentos: ' + errorMessage(error), errorCode: root.HhrClinicalReadErrors.classify(error) };
@@ -350,9 +356,8 @@
 
     const fetchScalesReportWithInfo = async (encId, info) => {
       if (!encId) return { error: 'Falta enc_id para las escalas de evaluación.', errorCode: 'invalid_request' };
-      // Share the exact nursing + medical read used by Centro HHR Scores. Otherwise the center can
-      // see today's Braden while the census remains stale because it consulted only event type 1.
-      const result = await fetchEvaluationForms(encId, info, clinicalSource);
+      // Keep the nursing and medical sources aligned with Centro HHR Scores.
+      const result = await fetchEvaluationForms(encId, info, clinicalSource, readerPilot);
       if (result.error) return result;
       return {
         ok: true,
