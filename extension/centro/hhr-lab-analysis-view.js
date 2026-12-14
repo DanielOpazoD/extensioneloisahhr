@@ -38,6 +38,7 @@
     svg.setAttribute('viewBox', '0 0 420 130');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Tendencia de ' + trend.analysis);
+    const decimal = value => String(value).replace('.', ',');
     const values = trend.points.map(point => Number(point.value));
     const bounds = trend.refBounds || null;
     const domain = [...values];
@@ -86,7 +87,7 @@
     for (const mark of globalThis.HhrClinicalFormatters.trendScale(minValue,maxValue)) {
       const y = yFor(mark);
       const tick = document.createElement('span');
-      tick.textContent = String(mark).replace('.', ',');
+      tick.textContent = decimal(mark);
       tick.style.top = (y / 130 * 100) + '%';
       axis.append(tick);
       const line = document.createElementNS(namespace, 'line');
@@ -103,7 +104,13 @@
     polyline.setAttribute('fill', 'none');
     polyline.setAttribute('stroke', '#285f59');
     polyline.setAttribute('stroke-width', '2');
+    polyline.setAttribute('stroke-linejoin', 'round');
+    polyline.setAttribute('vector-effect', 'non-scaling-stroke');
     svg.appendChild(polyline);
+    const last = values.length - 1;
+    const spacing = 372 / Math.max(1,last);
+    const labelWidth = Math.max(...values.map(n => decimal(n).length)) * 10 + 10;
+    let previousLabel = -Infinity;
     trend.points.forEach((point, index) => {
       const circle = document.createElementNS(namespace, 'circle');
       circle.setAttribute('cx', String(xFor(index)));
@@ -111,16 +118,25 @@
       circle.setAttribute('r', point.alert ? '4.5' : '3.5');
       circle.setAttribute('fill', point.alert ? '#c62828' : '#285f59');
       const title = document.createElementNS(namespace, 'title');
-      title.textContent = `${minuteLabel(point.label)}: ${point.value}${trend.unit ? ' ' + trend.unit : ''}`;
+      title.textContent = `${minuteLabel(point.label)}: ${decimal(point.value)}${trend.unit ? ' ' + trend.unit : ''}`;
       circle.appendChild(title);
       svg.appendChild(circle);
+      // In a crowded series reserve both ends, then mark turning points that fit.
+      const x = xFor(index), y = yFor(point.value);
+      const peak = values[index] >= values[index - 1] && values[index] > values[index + 1];
+      const trough = values[index] <= values[index - 1] && values[index] < values[index + 1];
+      if (index > 0 && index < last && spacing < labelWidth &&
+          (!(peak || trough) || x - previousLabel < labelWidth || xFor(last) - x < labelWidth)) return;
+      previousLabel = x;
+      const below = trough || (!peak && y > 67);
       const label = document.createElementNS(namespace, 'text');
-      label.setAttribute('x', String(xFor(index)));
-      label.setAttribute('y', String(Math.max(12, yFor(point.value) - 8)));
+      const half = decimal(point.value).length * 5 + 2;
+      label.setAttribute('x', String(Math.max(half,Math.min(420 - half,x))));
+      label.setAttribute('y', String(y + (below ? 17 : -16)));
       label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('font-size', '9');
+      label.setAttribute('dominant-baseline', 'central');
       label.setAttribute('fill', point.alert ? '#a43730' : '#4a4a4a');
-      label.textContent = String(point.value);
+      label.textContent = decimal(point.value);
       svg.appendChild(label);
     });
     container.appendChild(figure);

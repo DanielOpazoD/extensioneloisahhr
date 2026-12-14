@@ -126,3 +126,17 @@ it('aligns the center chart to numerical and reference bounds while keeping flat
   expect(root.querySelectorAll('.hhr-lab-trend-limit')).toHaveLength(2);
   expect(root.querySelector('.hhr-lab-trend-ref')).toBeTruthy();
 });
+
+it('keeps every result and alert available when a dense center card needs fewer labels', () => {
+  const points = Array.from({length:32},(_,i) => ({
+    value:i === 15 ? 11.3 : 4.5 + (i % 2), label:'12/12/2026 10:30:25', alert:i === 15,
+  }));
+  const root = document.createElement('div');
+  globalThis.HhrLabAnalysisView.appendLabTrendChart(root,{analysis:'Prueba',points,unit:'mg/L'});
+  const labels = [...root.querySelectorAll('svg text')];
+  expect(labels.length).toBeLessThan(12);
+  expect(labels[0].textContent).toBe('4,5');
+  expect(labels.at(-1).textContent).toBe('5,5');
+  expect(root.querySelectorAll('circle title')).toHaveLength(points.length);
+  expect(root.querySelector('circle[r="4.5"] title').textContent).toBe('12/12/2026 10:30: 11,3 mg/L');
+});
