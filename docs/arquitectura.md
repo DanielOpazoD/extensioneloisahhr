@@ -216,3 +216,12 @@ Para 300 cambios en el mismo equipo, usar `HHR_FICHA_P95_MS=35 node scripts/benc
 El límite local es opcional. El ensayo comprueba los nodos al comienzo, a mitad y al final,
 y registra p50, p95, p99, máximo y cuántas actualizaciones tardaron al menos 50 ms.
 Repetir con la misma cantidad de cambios en ambas versiones y sin otras pruebas simultáneas.
+
+### Cuándo diferir otra parte de la ficha
+
+Medir también el primer detalle. En diciembre de 2026 se comparó en Chromium el paquete de ficha con una variante
+que aplazaba el gráfico, Radiología y el análisis de signos hasta la primera consulta. Se alternaron 10 aperturas
+por variante y tanda tras el calentamiento, en páginas nuevas del mismo navegador con el resumen sintético y los
+archivos ya en memoria. Se midió la inyección y el montaje hasta forzar el cálculo de la distribución, y luego
+el primer gráfico. La mediana de apertura mejoró entre 0 y 1,5 ms en tres tandas. El detalle tardó entre 0,2 y 0,6 ms más.
+El ensayo excluye el intercambio con el worker y la red. La diferencia no justifica otra ruta de carga.

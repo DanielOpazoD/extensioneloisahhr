@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.633
+
+- Los paneles de signos vitales y TAC comparten las reglas de espaciado, letra y botones. Se mantiene la carga actual de los módulos tras comparar apertura y primer detalle en Chromium.
+
 ## 0.48.632
 
 - El ciclo de vida de la interfaz gestiona los observadores del documento, el reemplazo del contenido y los avisos de navegación. Se separa el cálculo de la fecha de diagnóstico del marcado y se comprueba la retirada al desactivar la vista.
