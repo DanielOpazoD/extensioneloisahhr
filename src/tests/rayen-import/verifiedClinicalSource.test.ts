@@ -41,14 +41,49 @@ describe('API HHR-ELOISA · source before projection', () => {
 
 describe('API HHR-ELOISA · device and bundle containment', () => {
   const input = { encId: '1', fecha: '2026-06-12', acceptEntries: true };
-  const readDevices = (readJson: () => Promise<unknown>) => {
+  const readDevices = (readJson: () => Promise<unknown>, clinicalDayAt = () => input.fecha) => {
     const pdf = vi.fn(async () => ({ buffer: new ArrayBuffer(1) }));
     const reader = Reflect.get(globalThis, 'HhrFichaMedicoDeviceEvidenceRuntime').create({
-      clinicalSource: source, clinicalDayAt: () => input.fecha, readJson,
+      clinicalSource: source, clinicalDayAt, readJson,
       resolveSession: async () => ({ info: { role: 'Médico' } }), fetchDeviceReportBuffer: pdf,
     });
     return { pdf, result: reader.fetchDeviceEvidence(input) };
   };
+  const installed = { name: 'Sonda', installationDatetime: '2024-02-29T23:45:00-05:00' };
+  it('keeps the exact installation instant irrespective of administrative expiry', async () => {
+    for (const expirationDatetime of [null, '2020-01-01', '2099-12-31', 'sin fecha']) {
+      const request = readDevices(async () => ({ status: 200, data: [{ ...installed, expirationDatetime }] }));
+      expect(await request.result).toMatchObject({ source: 'json', entries: [{ ...installed, removedDatetime: null }] });
+      expect(request.pdf).not.toHaveBeenCalled();
+    }
+    const removedDatetime = '2024-03-01T04:46:00Z';
+    const request = readDevices(async () => ({ status: 200, data: [{ ...installed, removedDatetime }] }));
+    expect(await request.result).toMatchObject({ entries: [{ ...installed, removedDatetime }] });
+  });
+
+  it('rejects incomplete or contradictory timelines without turning a subset into absence', async () => {
+    for (const invalid of [
+      ...[null, '2024-02-30T01:00:00Z', '2024-01-01T12:00', '2024-01-01T24:00Z',
+        '2099-01-01T12:00Z', '0001-01-01T00:00:00Z'].map(installationDatetime => ({ installationDatetime })),
+      { removedDatetime: '2024-03-01T04:44Z' }, { removedDatetime: '2099-01-01T12:00Z' },
+    ]) {
+      const request = readDevices(async () => ({ status: 200, data: [installed, { ...installed, ...invalid }] }));
+      expect(await request.result).toMatchObject({ errorCode: 'invalid_response' });
+      expect(await request.result).not.toHaveProperty('entries');
+      expect(request.pdf).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not accept a live snapshot across a census rollover', async () => {
+    let day = input.fecha;
+    const request = readDevices(async () => {
+      day = '2026-06-13';
+      return { status: 200, data: [installed] };
+    }, () => day);
+    expect(await request.result).toMatchObject({ errorCode: 'invalid_request' });
+    expect(request.pdf).not.toHaveBeenCalled();
+  });
+
   it('recovers incomplete JSON, but never probes a PDF after denial, cancellation, rate limit or mismatch', async () => {
     const broken = readDevices(async () => ({ status: 206, data: [] }));
     expect(await broken.result).toMatchObject({ source: 'pdf' });

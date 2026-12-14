@@ -1,6 +1,25 @@
 /** Direct device evidence with a date-aware PDF compatibility fallback. */
 (function (root) {
   'use strict';
+  // Require a dated installation with an explicit offset. Date.parse alone
+  // normalizes impossible days and interprets unzoned times on the workstation.
+  const instant = raw => {
+    const match = typeof raw === 'string' &&
+      /^(\d{4}-\d{2}-\d{2})[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00)$/.exec(raw);
+    if (!match || match[1] < '0002-01-01') return NaN;
+    const day = new Date(match[1] + 'T00:00:00Z');
+    return Number.isFinite(day.getTime()) && day.toISOString().startsWith(match[1]) ? Date.parse(raw) : NaN;
+  };
+
+  const validTimeline = (entry, now) => {
+    const installed = instant(entry.installationDatetime);
+    if (!(installed <= now)) return false;
+    // expirationDatetime is administrative, not evidence of removal.
+    if (entry.removedDatetime == null) return true;
+    const removed = instant(entry.removedDatetime);
+    return removed >= installed && removed <= now;
+  };
+
   const create = dependencies => {
     const { resolveSession, readJson, fetchDeviceReportBuffer, clinicalDayAt, clinicalSource } = dependencies || {};
     for (const [name, dependency] of Object.entries({
@@ -38,6 +57,10 @@
               `/api/encounter/entrySummary/invasiveDeviceEntry/${encodeURIComponent(encId)}/` +
               `${eventTypeId}/${encodeURIComponent(session.info.practitionerId)}`,
           });
+          const receivedAt = new Date();
+          if (clinicalSource && clinicalDayAt(receivedAt) !== fecha) {
+            return { error: 'Cambió el día del censo durante la lectura.', errorCode: 'invalid_request' };
+          }
           if (clinicalSource && Array.isArray(result.data) &&
               result.data.some(row => row && clinicalSource.conflicts(row, encId, fecha))) {
             return { error: 'Dispositivos de otro episodio o día.', errorCode: 'invalid_request' };
@@ -45,6 +68,9 @@
           if ((clinicalSource && result.status !== 200) || !Array.isArray(result.data) ||
               !result.data.every(entry => typeof entry?.name === 'string' && entry.name.trim()))
             throw new TypeError('Respuesta JSON inválida.');
+          if (clinicalSource && !result.data.every(entry => validTimeline(entry, receivedAt.getTime()))) {
+            return { error: 'No se pudo verificar la instalación o el retiro.', errorCode: 'invalid_response' };
+          }
           const entries = result.data
             .map(entry => ({
               name: String(entry.name || ''),

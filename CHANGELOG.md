@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.664
+
+- El lector experimental admite actualizaciones de dos días con mediciones identificadas y texto adjunto del mismo control. Conserva Braden y Downton por separado y no usa estas lecturas para borrar datos por ausencia. El texto ambiguo mantiene la advertencia de lectura parcial.
+- Dispositivos distingue el retiro de la caducidad. El lector experimental comprueba la fecha y hora de instalación, conserva el desfase original y rechaza cronologías contradictorias o un cambio de día de censo. Sigue desactivado.
+
 ## 0.48.663
 
 - El historial mantiene los valores cero en signos vitales y formularios. El lector experimental separa las filas de texto sin título y conserva las mediciones identificables como lectura parcial, sin acreditar cobertura completa. Permanece desactivado.

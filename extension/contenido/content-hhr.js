@@ -270,6 +270,7 @@
             nursingActivity: (response && Array.isArray(response.nursingActivity) && response.nursingActivity) || [],
             vitalEvents: (response && Array.isArray(response.vitalEvents) && response.vitalEvents) || [],
             ...(response?.partialVitals === true && { partialVitals: true }),
+            ...(response?.incrementalOnly === true && { incrementalOnly: true }),
             effectiveLookbackDays: response && response.effectiveLookbackDays,
             coverageWindowStartIsoDay: response && response.coverageWindowStartIsoDay,
             coverageWindowEndIsoDay: response && response.coverageWindowEndIsoDay,

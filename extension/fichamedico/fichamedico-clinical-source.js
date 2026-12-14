@@ -41,7 +41,29 @@
     row.PARAMETER == null && row.NAME == null && Number.isInteger(row.ORDER) &&
     Number.isInteger(row.DATA_NRO) && text(row.PUBLISH_DATE) && text(row.VALUE) && /\p{L}/u.test(row.VALUE);
   const instrument = row => text(row.FORM_NAME) &&
-    (!/braden|downton|signos?\s*vitales/i.test(row.FORM_NAME) || measurement(row));
+    (!/braden|downton|signos?\s*vitales/i.test(row.FORM_NAME) || measurement(row)) &&
+    (!/signos?\s*vitales/i.test(row.FORM_NAME) || text(row.LABEL));
+
+  // A single text attachment can accompany several measurements in the same
+  // observation. Never export it, count it as staffing or use it to prove absence.
+  const accompaniesVitals = (notes, measurements) => {
+    const groups = new Map();
+    for (const note of notes) {
+      const stamp = note.PUBLISH_DATE;
+      if (groups.has(stamp) || !text(note.HCP_NAME) || !text(note.HCPR_ROLE) ||
+          !/^\p{L}/u.test(note.VALUE.trim()) || !/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(stamp) ||
+          !Number.isFinite(Date.parse(stamp))) return false;
+      groups.set(stamp, { note, labels: new Set() });
+    }
+    for (const row of measurements) {
+      const group = groups.get(row.PUBLISH_DATE);
+      if (group && row.HCP_NAME === group.note.HCP_NAME && row.HCPR_ROLE === group.note.HCPR_ROLE &&
+          !row.ARCHIVED && !row.IS_CROSSED_OUT) {
+        group.labels.add(root.HhrFichaMedicoHistoryReadModel.vitalLabel(row));
+      }
+    }
+    return [...groups.values()].every(group => group.labels.size >= 2);
+  };
 
   const history = (response, encId, project) => {
     if (!list(response, encId, row => ['vitalSignObsResume', 'evaluationInstrumentsResume', ...activity].some(key => key in row))) {
@@ -49,28 +71,37 @@
     }
     const rows = response.data;
     const valid = (key, accept) => rows.every(row => row[key] == null || records(row[key], accept));
-    let partialVitals = false;
+    let hasText = false;
     const vitals = valid('vitalSignObsResume', row => {
       if (conflicts(row, encId) || !measurement(row)) return false;
       if (root.HhrFichaMedicoHistoryReadModel.vitalLabel(row)) return true;
       if (!untitled(row)) return false;
-      partialVitals = true;
+      hasText = true;
       return true;
     });
-    const scales = valid('evaluationInstrumentsResume', instrument);
+    const scales = valid('evaluationInstrumentsResume', row => !conflicts(row, encId) && instrument(row));
     if (vitals && scales && activity.every(key => valid(key))) {
-      if (!partialVitals) return project(rows);
-      const result = project(rows.map(row => row.vitalSignObsResume?.length
-        ? { ...row, vitalSignObsResume: row.vitalSignObsResume.filter(item => !untitled(item)) }
-        : row));
-      if (result.vitalEvents.length) return { ...result, partialVitals: true };
+      if (!hasText) return project(rows);
+      let partial = false;
+      const result = project(rows.map(row => {
+        const items = row.vitalSignObsResume;
+        if (!items?.length) return row;
+        const notes = items.filter(untitled);
+        if (!notes.length) return row;
+        const measurements = items.filter(item => !untitled(item));
+        if (!accompaniesVitals(notes, measurements)) partial = true;
+        return { ...row, vitalSignObsResume: measurements };
+      }));
+      if (result.vitalEvents.length) return partial
+        ? { ...result, partialVitals: true }
+        : { ...result, incrementalOnly: true };
       return { ...invalid(), intactSeries: 'events', events: result.events, vitalEvents: [] };
     }
 
     // Instruments can also contain vital forms. When that source fails, keep only
     // independent observations for inspection. No staffing, coverage or checkpoint.
     const partial = { ...invalid(), events: [], vitalEvents: [] };
-    if (vitals === scales || (vitals && partialVitals)) return partial;
+    if (vitals === scales || (vitals && hasText)) return partial;
     const broken = vitals ? 'evaluationInstrumentsResume' : 'vitalSignObsResume';
     const intactSeries = vitals ? 'vitalEvents' : 'events';
     const safe = project(rows.map(row => ({ ...row, [broken]: [] })));

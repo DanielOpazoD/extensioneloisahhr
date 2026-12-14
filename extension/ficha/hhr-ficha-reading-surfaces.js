@@ -616,7 +616,7 @@
             const head = [...table.tHead.rows[0].cells].map(label);
             const installCol = head.findIndex(h => /^fecha\s+(?:de\s+)?instalaci[oó]n$/i.test(h));
             const deviceCol = head.findIndex(h => /^(?:tipo de )?dispositivo(?: invasivo)?$/.test(h));
-            const expiryCol = head.findIndex(h => /^fecha(?:\s+de)?\s+(?:caducidad|vencimiento|retiro)$/i.test(h));
+            const expiryCol = head.findIndex(h => /^fecha(?:\s+de)?\s+(?:caducidad|vencimiento)$/i.test(h));
             for (const body of table.tBodies) {
               for (const row of body.rows) {
                 for (const box of row.querySelectorAll('td > .MuiBox-root')) setMeta(meta, box, 'data-hhr-device-box', '');
@@ -632,7 +632,7 @@
                   const cell = row.cells[expiryCol];
                   const device = row.cells[deviceCol]?.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
                   const vvp = /^(?:v\.?\s*v\.?\s*p\.?\b|via\s+(?:venosa\s+)?periferica\b|cateter\s+venoso\s+periferico\b)/i;
-                  if (deviceCol >= 0 && head[expiryCol].indexOf('retiro') < 0 && row.cells.length === head.length && !vvp.test(device)) {
+                  if (deviceCol >= 0 && row.cells.length === head.length && !vvp.test(device)) {
                     if (!cell.querySelector('button,input,select,textarea,a,[contenteditable]')) setMeta(meta, cell, 'data-hhr-expiry-dash', '');
                     continue;
                   }
