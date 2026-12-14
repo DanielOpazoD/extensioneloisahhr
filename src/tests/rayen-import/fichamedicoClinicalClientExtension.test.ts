@@ -625,3 +625,66 @@ describe('API HHR-ELOISA · census forms', () => {
     }
   });
 });
+
+describe('API HHR-ELOISA · vital history integrity', () => {
+  const detail = { LABEL: ' ', VALUE: 'Texto sin asignar', ORDER: 4, DATA_NRO: 7,
+    PUBLISH_DATE: '15-01-2026 11:00', HCP_NAME: 'Profesional', HCPR_ROLE: 'Enfermería' };
+  const vital = { LABEL: 'EVA', VALUE: 0 };
+  const read = (data: unknown[], candidate = true) => factory.create({
+    clinicalSource: candidate ? Reflect.get(globalThis, 'HhrClinicalSource') : null,
+    resolveFetchInfo: async () => ({ info: session }),
+    defaultTimeoutMs: 1000,
+    fetchWithTimeout: async () => response({ json: async () => data }),
+  }).fetchHistoryScales({ encId: '1', lookbackDays: 14 });
+
+  it.each([true, false])('retains zero in both vital sources (candidate %s)', async candidate => {
+    const result = await read([{
+      vitalSignObsResume: [vital, { LABEL: 'EVA', VALUE: '0' }, { ...vital, ARCHIVED: true }],
+      evaluationInstrumentsResume: [{ FORM_NAME: 'Signos vitales', ...vital }],
+    }], candidate);
+    expect(result).toMatchObject({ ok: true, effectiveLookbackDays: 14, vitalEvents: [{
+      vitalSignObsResume: [{ LABEL: 'EVA', VALUE: '0' }, { LABEL: 'EVA', VALUE: '0' }],
+      evaluationInstrumentsResume: [{ LABEL: 'EVA', VALUE: '0' }],
+    }] });
+  });
+
+  it('isolates untitled text without inventing labels, staffing or coverage', async () => {
+    const input = [{ vitalSignObsResume: [detail, vital],
+      evaluationInstrumentsResume: [{ FORM_NAME: 'Braden', VALUE: '17' }] },
+      { vitalSignObsResume: [detail] }];
+    const result = await read(input);
+    expect(result).toMatchObject({ partialVitals: true, nursingActivity: [],
+      vitalEvents: [{ vitalSignObsResume: [{ LABEL: 'EVA', VALUE: '0' }] }] });
+    expect(result.events).toHaveLength(1);
+    expect(result).not.toHaveProperty('error');
+    expect(result).not.toHaveProperty('coverageWindowStartIsoDay');
+    expect(result).not.toHaveProperty('coverageWindowEndIsoDay');
+    expect(JSON.stringify(result)).not.toContain(detail.VALUE);
+    expect(input[0].vitalSignObsResume).toHaveLength(2);
+  });
+
+  it('does not mark partial observations intact when instruments also fail', async () => {
+    const result = await read([{ vitalSignObsResume: [vital, detail], evaluationInstrumentsResume: [null] }]);
+    expect(result).toMatchObject({ errorCode: 'invalid_response', events: [], vitalEvents: [] });
+    expect(result).not.toHaveProperty('intactSeries');
+  });
+
+  it('never certifies an empty series or accepts unidentifiable numbers and damaged rows', async () => {
+    for (const rows of [[detail], [detail, null, vital], [vital, { ...detail, VALUE: 0 }],
+      [vital, { ...detail, VALUE: '12,3' }], [vital, { ...detail, LABEL: undefined }],
+      [vital, { ...detail, DATA_NRO: undefined }], [vital, { ...detail, encId: '2' }]]) {
+      expect(await read([{ vitalSignObsResume: rows }])).toMatchObject({
+        errorCode: 'invalid_response', vitalEvents: [],
+      });
+    }
+  });
+
+  it('uses nonblank aliases and keeps malformed measurements out of the projection', async () => {
+    const rows = [{ ...vital, LABEL: ' ', PARAMETER: 'FC' }, { ...vital, LABEL: '', NAME: 'FR' }];
+    expect((await read([{ vitalSignObsResume: rows }])).vitalEvents).toMatchObject([{
+      vitalSignObsResume: [{ LABEL: 'FC', VALUE: '0' }, { LABEL: 'FR', VALUE: '0' }],
+    }]);
+    const empty = [null, undefined, '', ' ', false, NaN, Infinity].map(VALUE => ({ ...vital, VALUE }));
+    expect((await read([{ vitalSignObsResume: empty }], false)).vitalEvents).toEqual([]);
+  });
+});

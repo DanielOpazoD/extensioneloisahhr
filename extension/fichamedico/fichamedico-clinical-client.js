@@ -207,7 +207,8 @@
         if (result.status === 204) return withCoverage({ ok: true, events: [], nursingActivity: [], vitalEvents: [] });
         if (clinicalSource) {
           const checked = clinicalSource.history(result, encId, root.HhrFichaMedicoHistoryReadModel.project);
-          return checked.error ? checked : withCoverage({ ok: true, ...checked });
+          // A usable subset must not certify a complete historical window.
+          return checked.error || checked.partialVitals ? checked : withCoverage({ ok: true, ...checked });
         }
         if (!Array.isArray(result.data)) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
         const projection = root.HhrFichaMedicoHistoryReadModel.project(result.data);
