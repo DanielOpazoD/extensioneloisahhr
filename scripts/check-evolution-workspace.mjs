@@ -48,11 +48,15 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         ],
       }));
       window.labs = HhrFichaLabs.create(async m => {
+        if (m.action?.startsWith('mmrad-')) (window.scanCalls ||= []).push(m.action);
         if (m.action === 'mmrad-list') return {patient:{name:'Paciente de prueba',run:'TEST'},studies:[
           {id:'a',date:'15-04-2026 07:45',name:'TAC de tórax',text:true,pdf:true},
           {id:'b',date:'14-04-2026 10:30',name:'TAC de abdomen',text:true,pdf:false},
+          ...Array.from({length:8},(_,i) => ({id:'c'+i,date:String(13-i).padStart(2,'0')+'-04-2026 09:15',
+            name:i%2 ? 'TAC de tórax, abdomen y pelvis' : 'TAC de cerebro',text:true,pdf:true})),
         ]};
-        if (m.action === 'mmrad-text') return {report:{technique:'Técnica de prueba.',findings:'Descripción del estudio de ejemplo.',
+        if (m.action === 'mmrad-text') return {report:{technique:'Técnica de prueba.',
+          findings:m.examId === 'b' ? 'Descripción extensa del estudio de prueba. '.repeat(60) : 'Descripción del estudio de ejemplo.',
           impression:m.examId === 'a' ? 'Conclusión de prueba.' : ''}};
         if (m.action === 'mmrad-pdf') return {pdfBase64:btoa('%PDF-1.7\n%%EOF')};
         if (m.vitalControls) {
@@ -280,11 +284,33 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await rail.locator('dialog[open]').waitFor({state:'detached'});
     await paper.waitFor();
     const draft = await note.inputValue();
-    const scan = rail.getByRole('button',{name:'Radiología · TAC'});
+    const scan = rail.locator('.hhr-scan-row').first();
+    const scans = rail.locator('.hhr-scan-list');
+    const bounds = await rail.boundingBox();
+    assert.ok(Math.abs(bounds.height-loaded.height)<1 && Math.abs(bounds.y-loaded.y)<1,JSON.stringify({bounds,loaded}));
+    assert.deepEqual(await page.evaluate(() => window.scanCalls),['mmrad-list']);
+    assert.equal(await scans.getByRole('button').count(),10);
+    assert.ok(await scans.evaluate(list => list.scrollHeight > list.clientHeight && list.clientHeight > 40));
+    await scans.evaluate(list => { list.scrollTop = list.scrollHeight; });
+    assert.ok(await scans.evaluate(list => list.scrollTop > 0));
+    assert.deepEqual(await paper.evaluate(node => node.getBoundingClientRect().toJSON()),loaded);
+    await scans.getByRole('button').last().click();
+    await rail.getByRole('button',{name:'Copiar informe'}).waitFor();
+    assert.equal(await rail.locator('.hhr-radiology select').inputValue(),'c7');
+    await note.focus();
+    await page.keyboard.press('Escape');
+    await scans.waitFor();
+    assert.equal(await note.inputValue(),draft);
+    await scans.evaluate(list => { list.scrollTop = 0; });
     await scan.click();
-    const tac = rail.locator('dialog.hhr-radiology');
+    const tac = rail.locator('section.hhr-radiology');
     await tac.getByRole('button',{name:'Copiar informe'}).waitFor();
+    await settle(page);
+    assert.equal(await tac.locator('.hhr-scan-conclusion p').textContent(),'Conclusión de prueba.');
     await page.screenshot({path:path.join(directory,'evolucion-tac.png')});
+    await note.focus();
+    assert.ok(await tac.isVisible());
+    assert.equal(await paper.locator('textarea').first().inputValue(),draft);
     // The headless shell ships without Chrome's PDF plugin.
     await page.evaluate(() => Object.defineProperty(navigator,'pdfViewerEnabled',{value:true,configurable:true}));
     await tac.getByText('Ver e imprimir PDF').click();
@@ -292,6 +318,12 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(page.context().pages().length,1);
     await tac.getByRole('button',{name:'Cerrar PDF'}).click();
     await tac.locator('select').selectOption('b');
+    const reader = tac.locator('.hhr-scan-reading');
+    assert.ok(await reader.evaluate(node => node.clientHeight > 300 && node.scrollHeight > node.clientHeight));
+    await reader.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    assert.ok(await reader.evaluate(node => node.scrollTop > 0));
+    assert.deepEqual(await paper.evaluate(node => node.getBoundingClientRect().toJSON()),loaded);
+    assert.equal(await tac.locator('.hhr-scan-conclusion').count(),0);
     assert.equal(await tac.getByRole('button',{name:'Copiar conclusiones'}).isDisabled(),true);
     assert.equal(await tac.getByText('Ver e imprimir PDF').count(),0);
     await tac.locator('select').selectOption('a');
@@ -364,6 +396,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       await settle(page);
       const m = await measure();
       assert.ok(m.right <= width && m.save <= m.bottom + 1, JSON.stringify(m));
+      if (width >= 820) assert.ok(Math.abs((await rail.boundingBox()).height-m.height)<1);
+      assert.ok(await rail.evaluate(node => node.scrollWidth <= node.clientWidth));
       await page.screenshot({path:path.join(directory,'evolucion-'+width+'.png')});
     }
     await rail.locator('.hhr-labs-copy').click();

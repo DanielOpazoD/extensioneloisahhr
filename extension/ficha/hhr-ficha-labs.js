@@ -312,6 +312,7 @@
     let episode, box, modal, data, pending, workspace, generation = 0;
     const close = () => {
       box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
+      modal?.querySelector('dialog[open]')?.close();
       modal?.close?.();
       if (modal) workspace?.detail(false);
       modal?.remove();
@@ -320,10 +321,12 @@
     const accessChanged = message => {
       if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
       close();
+      workspace?.refreshScans(!message.registrationError);
       if (message.registrationError) paint('Comprueba que tu cuenta HHR corresponda al RUN de Eloísa.', true);
       else void request('read');
     };
     function visibility() {
+      workspace?.refreshScans(!document.hidden);
       if (document.hidden) {
         close();
         data = null;
@@ -395,12 +398,18 @@
       return send({ type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, vitalControls:true });
     }
     function radiology() {
-      if (!workspace?.rail || !onEpisode(episode)) return;
-      const id = episode, d = dialog('Radiología · TAC');
-      const current = () => modal === d && d.open && d.isConnected && !document.hidden && id === episode && onEpisode(id);
-      const done = () => { close(); workspace?.resume(); };
+      const id = episode;
+      const current = () => !document.hidden && id === episode && onEpisode(id);
       const consult = (action, examId) => send({ type:globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST, action, examId, encId:id });
-      globalThis.HhrFichaRadiology.open({d,current,done,consult,el,button,previewPdf,link:() => { close(); void request('connect'); }});
+      const done = () => { close(); workspace?.resume(); };
+      const open = (result,index) => {
+        if (!workspace?.rail || !current()) return;
+        const d = dialog('Radiología · TAC',true);
+        const valid = () => modal === d && d.isConnected && current();
+        globalThis.HhrFichaRadiology.open({d,current:valid,done,consult,el,button,previewPdf,result,index});
+        showDetail(d);
+      };
+      return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => request('connect')});
     }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
@@ -716,7 +725,9 @@
         const title = [s.name, s.section, p.result, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
         const btn = button('', () => history(s, btn), title);
         const value = s.short === 'PMN' ? p.result + '%' : p.result;
-        btn.append(el('span', s.short), el('strong', [value, change(s)].filter(Boolean).join(' ')));
+        const trend = change(s), number = el('strong',value);
+        if (trend) number.append(el('span',' ' + trend,'hhr-lab-direction'));
+        btn.append(el('span', s.short), number);
         grid.append(btn);
       }
       if (grid.childElementCount) box.append(grid);
