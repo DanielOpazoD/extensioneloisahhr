@@ -67,11 +67,23 @@
           seen.add(signature);
         }
         const point = format(series, result, n);
-        series.points.push({ at, label: minute(label), report, index, ...point });
+        series.points.push({ at, label: minute(label), report, index, source:sectionLabel(section), ...point });
       }
     }
     const all = [...new Set(map.values())];
-    for (const series of all) series.points.sort((a,b) => b.at - a.at);
+    for (const series of all) {
+      const points = series.points.sort((a,b) => b.at - a.at);
+      for (const [i,p] of points.entries()) {
+        if (points[i-1]?.at === p.at || points[i+1]?.at === p.at) p.simultaneous = true;
+      }
+    }
+    const units = new Map();
+    for (const s of all) {
+      const name = s.abbr = abbreviation(s);
+      if (!units.has(name)) units.set(name,new Set());
+      units.get(name).add(s.unit);
+    }
+    for (const s of all) s.mixedUnits = units.get(s.abbr).size > 1;
     all.sort((a,b) => b.points[0].at - a.points[0].at);
     // A previous shared selection may still contain Uremia. Only show a
     // genuine BUN result in its place, never convert or relabel the value.
@@ -88,7 +100,7 @@
     return { all, visible };
   }
   function change({ points: [a, b], unit }) {
-    if (!unit || !b || a.n == null || b.n == null || a.at === b.at) return '';
+    if (!unit || !b || a.n == null || b.n == null || a.at === b.at || b.simultaneous || (a.result === b.result && a.n !== b.n)) return '';
     return a.n > b.n ? '↑' : a.n < b.n ? '↓' : '→';
   }
 
@@ -166,7 +178,7 @@
       // Never present an unconverted ambiguous value as a count per microlitre.
       if (series.scale !== 1 && /\d/.test(result)) return { result:result + ' ' + series.sourceUnit, n:null };
     }
-    if (series.rounded && n != null) return { result:decimal(n, false, true), n };
+    if (series.rounded && n != null) return { result:decimal(n, false, true), original:result, n };
     return { result, n };
   }
 
@@ -188,26 +200,29 @@
   function prepare(all, reports) {
     const variants = new Map();
     const entries = all.map(s => {
-      const name = abbreviation(s);
-      if (!variants.has(name)) variants.set(name, { sections: new Set(), units: new Set() });
-      const { sections, units } = variants.get(name);
-      sections.add(s.section);
-      units.add(s.unit);
+      const name = s.abbr;
+      if (!variants.has(name)) variants.set(name,new Set());
+      variants.get(name).add(s.section);
       const rank = order.indexOf(name);
       return { s, name, rank: rank < 0 ? order.length : rank };
     }).sort((a, b) => a.rank - b.rank);
     const rows = reports.map(() => []);
     const variables = entries.map(({ s, name, rank }) => {
-      const { sections, units } = variants.get(name);
+      const sections = variants.get(name);
       const label = sections.size > 1 && s.section && !s.serum ? name + ' (' + s.section + ')' : name;
-      const unit = ['PCR', 'Trop'].includes(s.short) ? s.unit : '';
-      const relative = units.size > 1 && s.unit === '%' ? ' rel.' : '';
+      const unit = s.short === 'PMN' ? '' : s.mixedUnits ? s.unit || '[sin unidad]'
+        : ['PCR', 'Trop'].includes(s.short) ? s.unit : '';
+      const relative = s.mixedUnits && s.unit === '%' ? ' rel.' : '';
+      const groups = new Map();
       for (const p of s.points) {
         const value = s.short === 'PMN' ? p.result + '%' : p.result;
-        rows[p.report].push({ rank, index:p.index, text:[label + relative, value, unit].filter(Boolean).join(' ') });
+        const origin = p.simultaneous && p.source ? ' (' + p.source + ')' : '';
+        if (!groups.has(p.at)) groups.set(p.at,[]);
+        groups.get(p.at).push(value + origin);
+        rows[p.report].push({ rank, index:p.index, text:[label + relative, value + origin, unit].filter(Boolean).join(' ') });
       }
-      const title = units.size > 1 ? label + ' [' + (s.unit || 'sin unidad') + ']' : label;
-      const values = [...s.points].sort((a, b) => a.at - b.at).map(p => s.short === 'PMN' ? p.result + '%' : p.result);
+      const title = s.mixedUnits ? label + ' [' + (s.unit || 'sin unidad') + ']' : label;
+      const values = [...groups.values()].reverse().map(group => group.length > 1 ? '[' + group.join(' · ') + ']' : group[0]);
       const description = [s.name, s.serum ? '' : s.section, s.unit].filter(Boolean).join(' · ');
       return {
         label, meta: s.unit, description, search: globalThis.HhrSharedUtils.plain([label, s.short, description].join(' ')),

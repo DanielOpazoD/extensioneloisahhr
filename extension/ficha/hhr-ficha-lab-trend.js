@@ -1,6 +1,7 @@
 /* One trend and its history. All listeners belong to the nodes in the dialog. */
 (() => {
   'use strict';
+  const detail = p => p.original ?? p.result;
   function svg(tag, attrs) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -11,7 +12,7 @@
   function labelDots(plot, dots) {
     const placed = [];
     for (const { x, y, point } of [...dots].reverse()) {
-      const half = point.result.length * 4.5 + 3;
+      const half = detail(point).length * 4.5 + 3;
       if (half > 100) continue;
       const cx = Math.max(half, Math.min(400 - half, x));
       const positions = y > 68 ? [y + 15, y - 15] : [y - 15, y + 15];
@@ -20,19 +21,19 @@
         !dots.some(p => Math.abs(p.x - cx) < half + 5 && Math.abs(p.y - pos) < 13));
       if (cy == null) continue;
       const label = svg('text', { x:cx, y:cy, 'text-anchor':'middle', 'dominant-baseline':'central' });
-      label.textContent = point.result;
+      label.textContent = detail(point);
       placed.push({ x:cx, y:cy, half, label });
     }
     plot.append(...placed.reverse().map(p => p.label));
   }
-  function graph({ points, unit, name, platelets, rounded }, el) {
+  function graph({ points, unit, name, platelets }, el) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
     if (valid.length < 2) return null;
     const start = valid[0].at, span = valid.at(-1).at - start;
     if (!span) return null;
     const low = Math.min(...valid.map(p => p.n)), high = Math.max(...valid.map(p => p.n));
-    const decimal = n => globalThis.HhrFichaLabModel.decimal(n, platelets, rounded);
+    const decimal = n => globalThis.HhrFichaLabModel.decimal(n, platelets, false);
     const range = el('span', '[' + decimal(low) + ' – ' + decimal(high) + ']', 'hhr-labs-range');
     range.title = 'Mínimo y máximo de los resultados numéricos';
     const chart = el('div', '', 'hhr-labs-chart');
@@ -54,13 +55,13 @@
       if (p.n == null) { prev = null; continue; }
       const x = 12 + (p.at - start) / span * 376;
       const y = low === high ? 68 : 112 - (p.n - low) / (high - low) * 88;
-      if (prev && x > prev.x) {
+      if (prev && !p.simultaneous && !prev.point.simultaneous && x > prev.x) {
         const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
         plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
           svg('path', { d: path, stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }));
       }
       dots.push({ x, y, point: p });
-      prev = { x, y };
+      prev = { x, y, point:p };
     }
     const guide = svg('line', { y1: 6, y2: 130, class: 'hhr-labs-guide' });
     const halo = svg('circle', { r: 10, class: 'hhr-labs-halo' });
@@ -87,7 +88,7 @@
       tip.style.left = 'clamp(var(--tip-half), ' + (x / 4) + '%, 100% - var(--tip-half))';
       tip.style.top = (y / 136 * 100) + '%';
       tip.classList.toggle('is-below', y < 68);
-      value.textContent = point.result + ' ' + unit;
+      value.textContent = detail(point) + ' ' + unit;
       stamp.textContent = point.label;
       chart.setAttribute('aria-valuenow', String(i + 1));
       chart.setAttribute('aria-valuetext', point.label + ', ' + value.textContent);
@@ -125,7 +126,7 @@
   function render(d, s, el) {
     const plot = graph(s, el), latest = s.points[0];
     const result = el('div', '', 'hhr-labs-stats');
-    result.append(el('strong', latest.result), el('span', s.unit));
+    result.append(el('strong', latest.simultaneous ? 'Resultados simultáneos' : detail(latest)), el('span', s.unit));
     if (plot) result.append(plot.range);
     result.append(el('time', latest.label));
     d.append(result, ...(plot ? [plot.chart] : []));
@@ -135,12 +136,12 @@
       function populate() {
         for (const p of s.points) {
           const row = el('div', '', 'hhr-labs-row');
-          row.append(el('time', p.label), el('strong', p.result + ' ' + s.unit));
+          row.append(el('time', p.label + (p.simultaneous && p.source ? ' · ' + p.source : '')), el('strong', detail(p) + ' ' + s.unit));
           list.append(row);
         }
         details.append(list);
       }
-      if (plot) details.addEventListener('toggle', populate, { once:true });
+      if (plot && !latest.simultaneous) details.addEventListener('toggle', populate, { once:true });
       else { details.open = true; populate(); }
       d.append(details);
     }

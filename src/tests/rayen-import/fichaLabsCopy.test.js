@@ -44,8 +44,8 @@ it('preserves distinct series, repeated reports, date-only labels, qualitative r
   expect(variables.map(v => v.text)).toEqual(expect.arrayContaining([
     'Na [mmol/L] > 141', 'Na [mEq/L] 131', 'pH (Gases venosos) 7,32', 'pH (Gases arteriales) 7,40', 'PCR Negativo',
   ]));
-  expect(days[0].text).toBe('Lab HHR (01-02-2026): PCR Negativo Na > 141 pH (Gases venosos) 7,32\n' +
-    'Lab HHR (01-02-2026): Na 131 pH (Gases arteriales) 7,40');
+  expect(days[0].text).toBe('Lab HHR (01-02-2026): PCR Negativo Na > 141 mmol/L pH (Gases venosos) 7,32\n' +
+    'Lab HHR (01-02-2026): Na 131 mEq/L pH (Gases arteriales) 7,40');
 });
 
 const find = selector => document.querySelector(selector);
@@ -165,4 +165,16 @@ it('keeps separate samples and limits, never multiplies an absolute platelet cou
   expect(variables.filter(x => x.label.startsWith('Creat'))).toHaveLength(2);
   expect(days[0].text).toContain('Plaq 182.000 PCR < 0,5 mg/L');
   expect(days[0].text).toContain('Creat (Orina) 42');
+});
+
+it('keeps source conflicts together and retains the precise value behind compact rounding', () => {
+  const values = [chemistry('Creatinina','1,2'), ['CREA + VFG MDRD','Creatinina','mg/dL','1,7'], chemistry('PCR','6,1','mg/L')];
+  const rows = [{at:1,label:'01/01/2026',values},{at:2,label:'02/01/2026',values:[chemistry('PCR','6,3','mg/L')]}];
+  const {variables,days} = prepare(rows);
+  expect(variables.find(v=>v.label==='Creat').text).toBe('Creat [1,2 (Bioquímica) · 1,7 (Función renal)]');
+  expect(days[1].text).toContain('Creat 1,2 (Bioquímica) Creat 1,7 (Función renal)');
+  const series = seriesOf({reports:rows}).visible;
+  const pcr = series.find(s=>s.short==='PCR');
+  expect(pcr.points[0]).toMatchObject({result:'6',original:'6,3'});
+  expect(series.map(globalThis.HhrFichaLabModel.change)).toEqual(['','']);
 });
