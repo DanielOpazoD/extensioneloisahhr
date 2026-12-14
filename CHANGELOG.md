@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.620
+
+- Historial, Plan y Alta se resuelven junto al cargador de vistas. El identificador de Eloísa tiene prioridad y solo se usan textos conocidos como alternativa.
+
 ## 0.48.619
 
 - La vista de tendencia recibe la serie ya calculada y dibuja el gráfico y el historial. El panel conserva la sesión, las solicitudes y el cierre de la ventana.
