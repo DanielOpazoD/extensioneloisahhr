@@ -373,6 +373,8 @@ fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke
 d='M3 9V4q0-1 1-1h5m6 0h5q1 0 1 1v5m0 6v5q0 1-1 1h-5m-6 0H4q-1 0-1-1v-5\
 m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     display:flex; flex-direction:column; flex:1 0 116px; min-height:0;
+  }
+  .hhr-vitals-copy, .hhr-scan-history {
     padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 6px; border-block-start:1px solid var(--hhr-ficha-line);
     color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
     button {
