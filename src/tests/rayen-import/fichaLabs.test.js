@@ -508,3 +508,23 @@ it('matches rows by sample instead of repeated date labels and skips limits', as
   limit.dispatchEvent(new Event('pointerenter'));
   expect(root.querySelector('[data-highlighted]')).toBeNull();
 });
+
+it.each([47, 48])('makes a bounded episode visible without pasting the notice (%i reports)', async count => {
+  history.replaceState(null, '', '/dashboard/encounter-list/2');
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const samples = Array.from({ length: count }, (_, i) => ({ ...reports[0], values:[[...sodium,'135']], at:i + 1 }));
+  const view = create(async () => ({ reports:samples, warning:'Sincronización sin confirmar.' }));
+  try {
+    view.refresh('2', document);
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-copy')).toBeTruthy());
+    const notice = 'Límite de 48 informes';
+    expect(document.body.textContent).toContain('Sincronización sin confirmar.');
+    expect(document.body.textContent.includes(notice)).toBe(count === 48);
+    document.querySelector('.hhr-labs-copy').click();
+    const panel = document.querySelector('.hhr-labs-copy-dialog');
+    panel.querySelector('input[type=checkbox]').click();
+    expect(panel.textContent.includes(notice)).toBe(count === 48);
+    expect(panel.querySelector('textarea').value).toContain('135');
+    expect(panel.querySelector('textarea').value).not.toContain(notice);
+  } finally { view.clear(); }
+});

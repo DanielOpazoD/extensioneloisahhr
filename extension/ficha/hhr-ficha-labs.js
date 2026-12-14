@@ -5,6 +5,10 @@
   const {token, minute, reportLabel, seriesOf, change, selectionLimit} = presentation;
   const onEpisode = id => !globalThis.HhrEloisaMap || String(globalThis.HhrEloisaMap.episodeOf(location)) === id;
 
+  // Same retention ceiling as HHR and episode-labs.js. Reaching it does not prove a loss.
+  const historyLimit = data => data?.reports?.length >= 48
+    ? 'Límite de 48 informes alcanzado. Puede haber informes anteriores.' : '';
+
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -305,7 +309,8 @@
         search.value = '';
         search.hidden = daily;
         d.toggleAttribute('data-by-day', daily);
-        hint.textContent = daily ? 'Un párrafo por informe, en orden cronológico' : 'Un examen por línea, del más antiguo al más reciente';
+        hint.textContent = historyLimit(data) || (daily
+          ? 'Un párrafo por informe, en orden cronológico' : 'Un examen por línea, del más antiguo al más reciente');
         preview.placeholder = daily ? 'Selecciona uno o más días' : 'Selecciona una o más variables';
         renderOptions();
         update();
@@ -506,6 +511,7 @@
       }
       box.replaceChildren(head);
       if (error) box.append(el('div', error, 'hhr-labs-caption'));
+      if (historyLimit(data)) box.append(el('div', historyLimit(data), 'hhr-labs-caption'));
       const grid = el('div', '', 'hhr-labs-grid');
       for (const s of visible) {
         const p = s.points[0];
