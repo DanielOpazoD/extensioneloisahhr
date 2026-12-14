@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.630
+
+- Se comparte la carga solo dentro del documento correcto. La ficha comprueba las funciones de montaje y los estilos antes de activarse, conservando la inyección paralela y el formulario nativo.
+
 ## 0.48.629
 
 - Las copias distinguen unidades mixtas y agrupan mediciones simultáneas con su procedencia. Los valores redondeados conservan su precisión en el detalle y no muestran una flecha contradictoria.

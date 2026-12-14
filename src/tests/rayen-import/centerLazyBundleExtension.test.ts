@@ -155,7 +155,16 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       HhrNativeFichaPresentation: {},
       HhrFichaInstruments: {},
       HhrFichaDialogs: {},
-    })).toBe(true);
+    })).toBe(false);
+    let ready = '';
+    const scope = {
+      HhrNativeFichaPresentation:{create:vi.fn()}, HhrFichaInstruments:{createPresentation:vi.fn()},
+      HhrFichaDialogs:{observeForms:vi.fn()}, HhrFichaLabs:{create:vi.fn()}, HhrFichaEvolutionWorkspace:{create:vi.fn()},
+      document:{documentElement:{}}, getComputedStyle:()=>({getPropertyValue:()=>ready}),
+    };
+    expect(api.bundles['ficha-view'].isLoaded(scope)).toBe(false);
+    ready = '1';
+    expect(api.bundles['ficha-view'].isLoaded(scope)).toBe(true);
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-history-date-navigation.js');
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-care-plan.js');
     expect(api.bundles['ficha-view'].files).not.toContain('ficha/hhr-ficha-discharge.js');

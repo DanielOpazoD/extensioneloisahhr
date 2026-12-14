@@ -228,9 +228,13 @@
       css: fichaViewCss,
       isLoaded: (scope = root) => Boolean(
         scope &&
-          scope.HhrNativeFichaPresentation &&
-          scope.HhrFichaInstruments &&
-          scope.HhrFichaDialogs
+          typeof scope.HhrNativeFichaPresentation?.create === 'function' &&
+          typeof scope.HhrFichaInstruments?.createPresentation === 'function' &&
+          typeof scope.HhrFichaDialogs?.observeForms === 'function' &&
+          typeof scope.HhrFichaLabs?.create === 'function' &&
+          typeof scope.HhrFichaEvolutionWorkspace?.create === 'function' &&
+          scope.document?.documentElement &&
+          scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-ficha-styles-ready').trim() === '1'
       ),
     }),
     'ficha-history': Object.freeze({

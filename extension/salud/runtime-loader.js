@@ -119,8 +119,10 @@
       var bundle = contract.getBundle(bundleName);
       if (!bundle) return { ok: false, error: 'Paquete diferido no reconocido.' };
       var frameId = Number.isInteger(sender && sender.frameId) ? sender.frameId : 0;
-      var target = Number.isInteger(sender && sender.frameId) ? { tabId: tabId, frameIds: [sender.frameId] } : { tabId: tabId };
-      var key = tabId + ':' + frameId + ':' + bundleName;
+      var documentId = sender && sender.documentId;
+      var target = documentId ? { tabId: tabId, documentIds: [documentId] } :
+        Number.isInteger(sender && sender.frameId) ? { tabId: tabId, frameIds: [sender.frameId] } : { tabId: tabId };
+      var key = JSON.stringify([tabId, frameId, documentId, bundleName]);
       if (pendingBundleLoads.has(key)) return pendingBundleLoads.get(key);
       var task = (async function () {
         try {
@@ -134,7 +136,7 @@
           return { ok: true, bundle: bundleName, count: bundle.files.length };
         } catch (error) {
           var msg = String((error && error.message) || error || '');
-          if (/no tab with id|tab was closed|frame was removed|showing error page|cannot access contents/i.test(msg)) {
+          if (/no tab with id|tab was closed|frame was removed|no document with id|showing error page|cannot access contents/i.test(msg)) {
             return { ok: false, reason: 'tab_uninjectable' };
           }
           if (typeof onDegradation === 'function') onDegradation('lazy_bundle_failed');
