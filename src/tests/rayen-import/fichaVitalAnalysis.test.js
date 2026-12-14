@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import '../../../extension/ficha/ficha-evolution-notes.js';
 import '../../../extension/ficha/hhr-ficha-vital-analysis.js';
+import '../../../extension/ficha/hhr-ficha-vital-series.js';
 
 const { create, projectVitals, projectVitalForms } = globalThis.HhrFichaEvolutionNotes;
 const { analyze } = globalThis.HhrFichaVitalAnalysis;
@@ -87,4 +88,41 @@ it('offers timed controls newest first without notes, archived events, glucose f
   expect(result.controls[1].values).toEqual([{key:'HGT',label:'HGT',value:'105'}]);
   expect(result.controls[2].values[0]).toEqual({key:'PA',label:'PA',value:'118/72',pam:90});
   expect(readJson).toHaveBeenCalledTimes(1);
+});
+
+const series = globalThis.HhrFichaVitalSeries;
+const sample = (day,time,values) => ({day,time,instant:series.instant(day,time),...values});
+
+it('keeps dates on the island, includes exact boundaries and never fills the gaps', () => {
+  const points = [sample('15-04-2026','08:00',{FC:0}),sample('14-04-2026','20:00',{FC:70}),
+    sample('14-04-2026','19:59',{HGT:90})];
+  expect(series.interval(points,12)).toEqual(points.slice(0,2));
+  expect(series.interval(points,0,'2026-04-14T19:59','2026-04-14T19:59')).toEqual([points[2]]);
+  expect(series.interval(points,0,'2026-04-15T12:00','2026-04-14T19:59')).toEqual([]);
+  expect(series.stats(points,'FC')).toEqual({min:0,max:70,count:2,range:'0–70',mean:35});
+  expect(series.stats(points,'FR')).toBeNull();
+  expect(series.instant('15-04-2026','08:00')).toBe(Date.parse('2026-04-15T14:00:00Z'));
+  expect(series.instant('15-12-2026','08:00')).toBe(Date.parse('2026-12-15T13:00:00Z'));
+});
+
+it('groups HGT by configurable wall-clock shifts and uses actual counts for the daily mean', () => {
+  const points = ['00:00','05:59','06:00','12:00','20:00'].map((t,i) => sample('15-04-2026',t,{HGT:100+i*10}));
+  const slots = series.shifts([...points,{day:'other',Glicemia:110}],starts);
+  expect(slots.size).toBe(1);
+  const groups = slots.get('15-04-2026');
+  expect(groups.map(g => g.length)).toEqual([2,1,1,1,5]);
+  expect(series.stats(groups[4],'HGT').mean).toBe(120);
+  expect(series.shifts(points,['07:00','13:00','21:00']).get('15-04-2026').map(g => g.length)).toEqual([3,1,1,0,5]);
+  for (const s of ['HI','<70','99 mmol/L','—','104/84','']) expect(series.parse('HGT',s)).toEqual({});
+  expect(series.parse('HGT','104 mg/dL')).toEqual({HGT:104});
+  expect(series.parse('Glicemia','104')).toEqual({});
+});
+
+it('copies chronological readings or the selected summary, distinguishes estimated PAM and separate pressures', () => {
+  const points = [sample('15-04-2026','08:00',{PAS:130,PAD:70,HGT:110}),
+    sample('14-04-2026','20:00',{...series.parse('PA','118/72'),paired:true,PAM:87.33,estimated:true,HGT:100})];
+  expect(series.note(points,true)).toBe('SV (14-04-2026 20:00): PA 118/72 · PAM est. 87 · HGT 100\nSV (15-04-2026 08:00): PAS 130 · PAD 70 · HGT 110');
+  expect(series.note(points,false)).toMatch(/PAM 87 \(n=1\).*HGT prom. 105 \[100–110\]\nPAM estimada en 1 control/);
+  expect(series.note([],true)).toBe('');
+  expect(series.note([sample('14-04-2026','07:00',{EVA:0})],false)).toContain('EVA 0');
 });

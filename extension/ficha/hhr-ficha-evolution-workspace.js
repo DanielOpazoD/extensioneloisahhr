@@ -120,7 +120,7 @@
     return rows;
   }
 
-  function vitalPanel({ readVitals, analysis, el, button }, episode, getCard, current, resume) {
+  function vitalPanel({ readVitals, analysis, el, button }, episode, getCard, current, resume, getField) {
     const panel = el('div', '', 'hhr-vitals-copy');
     const heading = el('div', '', 'hhr-sv-head');
     const picker = el('select');
@@ -140,7 +140,15 @@
       else for (const row of rows) omitted.add(row.key);
       render();
     });
-    heading.append(el('strong','Signos vitales'), button('Promedios', analysis));
+    let closeReader;
+    const history = button('Historial',() => {
+      const field = getField(), ticket = revision;
+      if (!live() || !field || loading || failure || !controls.length) return;
+      closeReader?.();
+      closeReader = globalThis.HhrFichaVitalHistory.open(panel.parentElement,controls,field,
+        () => live() && ticket === revision && field === getField() && !loading && !failure);
+    },'Historial de signos vitales');
+    heading.append(el('strong','Signos vitales'), history, button('Promedios', analysis));
     const foot = el('div', '', 'hhr-sv-actions');
     const copy = button('Copiar', copySelection, 'Copiar signos vitales');
     copy.className = 'hhr-copy-signs';
@@ -197,6 +205,7 @@
       if (older) add('older','Buscar controles de los últimos ' + older + ' días…');
       picker.hidden = !picker.length;
       picker.disabled = loading;
+      history.disabled = loading || !!failure || !controls.length;
       picker.value = selectedId;
       notice.replaceChildren();
       if (failure) notice.append(el('span','No se pudo verificar el historial. '),button('Reintentar',() => load(failure)));
@@ -297,6 +306,8 @@
       }
     }
     async function load(days = horizon) {
+      closeReader?.();
+      history.disabled = true;
       const ticket = ++revision;
       loading = true;
       failure = null;
@@ -320,6 +331,8 @@
     }
     function revalidate(visible) {
       if (visible) return load();
+      closeReader?.();
+      history.disabled = true;
       revision++;
       loading = true;
       records.clear();
@@ -398,7 +411,7 @@
       rail.setAttribute('aria-label', 'Laboratorio, radiología y signos vitales');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
-      active.signs = vitalPanel(options, episode, () => card, current, resume);
+      active.signs = vitalPanel(options, episode, () => card, current, resume, () => active?.field);
       active.scans = options.radiology();
       rail.append(box,active.signs.panel,active.scans.panel);
       root.append(rail);

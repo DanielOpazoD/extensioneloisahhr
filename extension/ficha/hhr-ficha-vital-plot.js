@@ -1,0 +1,199 @@
+// Shared time axis, separate scales. The cursor reads a control, never an interpolated value.
+(() => {
+  'use strict';
+  const { number, numeric, date, stats, shifts } = globalThis.HhrFichaVitalSeries;
+  const el = (tag,text = '',cls = '') => {
+    const item = document.createElement(tag);
+    if (text) item.textContent = text;
+    if (cls) item.className = cls;
+    return item;
+  };
+  const button = (text,action,label = text) => {
+    const b = el('button',text);
+    b.type = 'button';
+    b.setAttribute('aria-label',label);
+    b.addEventListener('click',action);
+    return b;
+  };
+  const svg = (tag,attrs) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for (const name in attrs) node.setAttribute(name,attrs[name]);
+    return node;
+  };
+  const has = (r,k) => Number.isFinite(r[k]);
+  const readings = (rows,keys) => rows.filter(r => keys.some(k => has(r,k))).sort((a,b) => a.instant - b.instant);
+  const describe = (row,keys) => keys.filter(k => has(row,k)).map(k =>
+    k + (k === 'PAM' && row.estimated ? ' est.' : '') + ' ' + number(k,row[k])).join(' · ') || '—';
+  function plot(rows,keys,mini) {
+    const w = mini ? 56 : 900, h = mini ? 24 : 112, pad = mini ? 3 : 8;
+    const canvas = svg('svg',{viewBox:'0 0 ' + w + ' ' + h, preserveAspectRatio:'none','aria-hidden':'true'});
+    const start = rows[0].instant, end = rows.at(-1).instant;
+    const values = rows.flatMap(r => keys.map(k => r[k])).filter(Number.isFinite);
+    const min = Math.min(...values), max = Math.max(...values);
+    const x = r => end === start ? w/2 : pad + (w-2*pad)*(r.instant-start)/(end-start);
+    const y = v => max === min ? h/2 : h-pad-(h-2*pad)*(v-min)/(max-min);
+    const point = (r,k) => x(r) + ',' + y(r[k]);
+    if (!mini) {
+      for (const at of [pad,h/2,h-pad]) canvas.append(svg('line',{ x1:0,x2:w,y1:at,y2:at,class:'vh-grid' }));
+      const pairs = rows.filter(r => has(r,'PAS') && has(r,'PAD'));
+      if (keys.includes('PAS') && keys.includes('PAD') && pairs.length > 1) {
+        const area = [...pairs.map(r => point(r,'PAS')), ...pairs.reverse().map(r => point(r,'PAD'))];
+        canvas.append(svg('polygon',{points:area.join(' '),class:'vh-band'}));
+      }
+    }
+    for (const [index,k] of keys.entries()) {
+      const samples = rows.filter(r => has(r,k));
+      if (!samples.length) continue;
+      const group = svg('g',{class:'vh-line vh-line-' + index});
+      group.append(svg('polyline',{points:samples.map(r => point(r,k)).join(' '),fill:'none','vector-effect':'non-scaling-stroke'}));
+      for (const r of samples) group.append(svg('circle',{cx:x(r),cy:y(r[k]),r:mini ? 1.65 : 3}));
+      canvas.append(group);
+    }
+    const cursor = svg('line',{x1:0,x2:0,y1:0,y2:h,class:'vh-cursor',visibility:'hidden'});
+    canvas.append(cursor);
+    function show(row) {
+      cursor.setAttribute('visibility',row ? 'visible' : 'hidden');
+      if (!row) return;
+      cursor.setAttribute('x1',x(row));
+      cursor.setAttribute('x2',x(row));
+    }
+    function follow(host,move) {
+      let index = rows.length - 1;
+      const points = rows.map(x);
+      host.addEventListener('pointermove',e => {
+        const box = canvas.getBoundingClientRect();
+        const at = (e.clientX-box.left)*w/box.width;
+        let left = 0, right = points.length - 1;
+        while (left < right) {
+          const mid = (left + right) >> 1;
+          if (points[mid] < at) left = mid + 1;
+          else right = mid;
+        }
+        index = left > 0 && at - points[left-1] < points[left] - at ? left-1 : left;
+        move(rows[index]);
+      });
+      host.addEventListener('focus',() => move(rows[index]));
+      host.addEventListener('keydown',e => {
+        if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+        e.preventDefault();
+        index = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length-1 :
+          Math.max(0,Math.min(rows.length-1,index + (e.key === 'ArrowLeft' ? -1 : 1)));
+        move(rows[index]);
+      });
+    }
+    return { canvas, show, follow };
+  }
+
+  function mini(rows,keys,open,tip) {
+    const data = readings(rows,keys);
+    if (!data.length) return null;
+    const b = button('',open,'Ampliar tendencia de ' + keys.join(' y '));
+    b.className = 'hhr-vh-ui vh-mini';
+    const graph = plot(data,keys,true);
+    b.append(graph.canvas);
+    graph.follow(b,r => {
+      graph.show(r);
+      tip.textContent = date(r) + ' · ' + describe(r,keys);
+      const rect = b.getBoundingClientRect();
+      tip.hidden = false;
+      tip.style.left = Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,rect.x + (rect.width-tip.offsetWidth)/2)) + 'px';
+      tip.style.top = Math.max(4,rect.top-tip.offsetHeight-6) + 'px';
+    });
+    const hide = () => { tip.hidden = true; graph.show(null); };
+    b.addEventListener('pointerleave',hide);
+    b.addEventListener('blur',hide);
+    return b;
+  }
+
+  function charts(parent,rows,groups) {
+    const keys = groups.flat();
+    const data = readings(rows,keys);
+    if (!data.length) return parent.append(el('p','Sin mediciones numéricas en este intervalo.'));
+    const caption = el('strong','','vh-clock');
+    caption.setAttribute('aria-live','polite');
+    const legend = el('div','','vh-tools');
+    legend.append(el('span',date(data[0])),caption,el('span',date(data.at(-1))));
+    parent.append(legend);
+    const tracks = [];
+    const move = row => {
+      caption.textContent = date(row);
+      for (const track of tracks) {
+        track.graph.show(row);
+        track.label.textContent = describe(row,track.group);
+      }
+    };
+    for (const group of groups) {
+      const filled = group.filter(k => data.some(r => has(r,k)));
+      if (!filled.length) continue;
+      const track = el('div','','vh-track');
+      const info = el('div','','vh-legend');
+      for (const [i,k] of group.entries()) {
+        const s = stats(rows,k);
+        if (!s) continue;
+        const range = s.min === s.max ? '' : ' [' + s.range + ']';
+        const metric = el('span',k + '  ' + numeric(s.mean) + range,'vh-line-' + i);
+        info.append(metric);
+      }
+      const label = el('strong');
+      info.append(label);
+      const graph = plot(data,group,false);
+      tracks.push({label,graph,group});
+      track.append(info,graph.canvas);
+      track.tabIndex = 0;
+      track.setAttribute('aria-label',group.join(', ') + '. Usa las flechas para recorrer los controles.');
+      graph.follow(track,move);
+      parent.append(track);
+    }
+    move(data.at(-1));
+    parent.append(el('small','Promedio [mín.–máx.] · Recorre los controles con el puntero o las flechas.'));
+  }
+
+  function glucose(parent,rows,starts) {
+    const samples = rows.filter(r => has(r,'HGT'));
+    const skipped = rows.filter(r => r.excluded.includes('HGT')).length;
+    if (skipped) parent.append(el('p','HGT excluidos por formato o unidad · ' + skipped + '. Revisa la tabla.'));
+    if (!samples.length) return parent.append(el('p','Sin HGT numéricos en este intervalo.'));
+    charts(parent,samples,[['HGT']]);
+    const fields = el('div','','vh-slots');
+    const names = ['Madrugada','Mañana','Tarde','Noche'];
+    const output = el('div'), detail = el('div','','vh-values');
+    detail.setAttribute('aria-live','polite');
+    function update() {
+      detail.replaceChildren();
+      if (!starts.every((v,i) => v && v > (starts[i-1] || '00:00'))) {
+        output.textContent = 'Ordena los horarios de inicio después de las 00:00.';
+        return;
+      }
+      const matrix = el('div','','vh-matrix');
+      matrix.append(...['Fecha',...names,'Día'].map(n => el('strong',n)));
+      const days = shifts(samples,starts);
+      for (const [day,slots] of days) {
+        matrix.append(el('strong',day));
+        for (const [i,slot] of slots.entries()) {
+          const s = stats(slot,'HGT');
+          if (!s) { matrix.append(el('span','—')); continue; }
+          const name = day + ' · ' + (names[i] || 'Día');
+          const b = button(numeric(s.mean),() => {
+            for (const cell of matrix.querySelectorAll('button')) cell.setAttribute('aria-pressed',String(cell === b));
+            detail.replaceChildren(el('strong',name),...slot.map(r => el('span',r.time + '  ·  ' + numeric(r.HGT))));
+          },name + ', promedio ' + s.mean + ', ' + s.count + ' mediciones');
+          matrix.append(b);
+        }
+      }
+      output.replaceChildren(el('p','HGT · Promedio por horario. Selecciona una celda para ver los valores.'),matrix);
+    }
+    fields.append(el('span','Madrugada 00:00'));
+    starts.forEach((v,i) => {
+      const label = el('label',names[i+1]);
+      const input = el('input');
+      input.type = 'time';
+      input.value = v;
+      input.addEventListener('change',() => { starts[i] = input.value; update(); });
+      label.append(input);
+      fields.append(label);
+    });
+    parent.append(fields,output,detail);
+    update();
+  }
+  globalThis.HhrFichaVitalPlot = Object.freeze({ el, button, mini, charts, glucose });
+})();

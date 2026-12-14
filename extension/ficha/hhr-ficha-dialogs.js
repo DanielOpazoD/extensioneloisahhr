@@ -56,7 +56,8 @@
 
   const ACTIONS = ':scope > .MuiDialogActions-root, :scope > form > .MuiDialogActions-root';
   function mark(paper, styled = styledSurface(), onPlan = Boolean(document.querySelector('[data-hhr-plan="card"]'))) {
-    if (!styled || paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
+    if (!styled || paper.hasAttribute('data-hhr-vital-history') ||
+        paper.closest('[data-hhr-templates-ui]') || paper.hasAttribute('data-hhr-plan-dialog')) return;
     const title = paper.querySelector(select.dialogTitle);
     const fields = paper.querySelector('textarea:not([aria-hidden="true"]),input:not([type="hidden"],[type="checkbox"]),select,[role="combobox"]');
     const planForm = onPlan && !paper.querySelector('#form-dialog-title');
@@ -650,6 +651,8 @@
     globalThis.HhrFichaCarePicker?.clearAll(theme === 'compact' ? activeCarePickers : new Set());
     if (styled && theme !== 'off') markPopups();
     formMarks.end(); signatureMarks.end(); researchMarks.end();
+    const histories = theme === 'compact' ? [...papers].filter(p => p.hasAttribute('data-hhr-vital-history')) : [];
+    globalThis.HhrFichaVitalHistory?.sync(histories);
     for (const fn of formObservers) fn(papers);
     if (theme === 'compact') {
       pendingChanges(document.querySelector('main'));
@@ -677,7 +680,10 @@
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const inside = new MutationObserver(records => {
-    if (records.some(r => !r.target.closest?.('#hhr-evolution-reference'))) later();
+    if (records.some(({target}) => {
+      const element = target.closest ? target : target.parentElement;
+      return !element?.closest('#hhr-evolution-reference,.hhr-vh-ui');
+    })) later();
   });
   let stopBodyWatch = null;
   let stopThemeWatch = null;
@@ -737,6 +743,7 @@
     if (field instanceof HTMLTextAreaElement && field.closest('[data-hhr-form-dialog]')) dialogParts.syncCharCount(field);
   };
   function dispose() {
+    globalThis.HhrFichaVitalHistory?.sync([]);
     for (const fn of formObservers) fn([]);
     formObservers.clear();
     clearTimeout(archiveTimer);

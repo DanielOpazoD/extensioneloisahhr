@@ -230,7 +230,7 @@
         td:first-child { background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink-soft); }
         td[data-hhr-control-day] {
           font-size:0;
-          > * { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
+          > :not(.hhr-vh-pick) { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
           &::before, &::after { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums; }
           &::before { content:attr(data-hhr-control-day) / ''; }
           &::after { content:attr(data-hhr-control-time) / ''; margin-inline-start:8px; color:var(--hhr-ficha-action); font-weight:600; }
