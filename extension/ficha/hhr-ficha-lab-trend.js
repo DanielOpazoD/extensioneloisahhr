@@ -26,6 +26,18 @@
     }
     plot.append(...placed.reverse().map(p => p.label));
   }
+  // Use the report's local day, just as the history does. Never reinterpret it in the browser's zone.
+  function endDays(first, last, el) {
+    const read = label => /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/.exec(label);
+    const a = read(first.label), b = read(last.label);
+    const months = 'ene feb mar abr may jun jul ago sept oct nov dic'.split(' ');
+    if (!a || !b || !months[a[2] - 1] || !months[b[2] - 1]) return null;
+    const format = m => Number(m[1]) + ' ' + months[m[2] - 1] + (a[3] === b[3] ? '' : ' ' + m[3]);
+    const days = el('div', '', 'hhr-labs-days');
+    days.append(el('time', format(a)));
+    if (format(a) !== format(b)) days.append(el('time', format(b)));
+    return days;
+  }
   function graph({ points, unit, name, platelets }, el) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
@@ -120,7 +132,7 @@
       show(Math.max(0, Math.min(last, keys[e.key])));
     });
     reset();
-    return { chart, range };
+    return { chart, range, days:endDays(valid[0], valid.at(-1), el) };
   }
 
   function render(d, s, el) {
@@ -130,6 +142,7 @@
     if (plot) result.append(plot.range);
     result.append(el('time', latest.label));
     d.append(result, ...(plot ? [plot.chart] : []));
+    if (plot?.days) d.append(plot.days);
     if (s.points.length > 1) {
       const details = el('details'), list = el('div', '', 'hhr-labs-scroll');
       details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'));

@@ -162,6 +162,7 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
     const dialog = document.querySelector('.hhr-labs-dialog');
     expect(dialog.querySelector('.hhr-labs-range').textContent).toBe('[0,68 – 1,34]');
     expect(dialog.textContent).not.toMatch(/Rango observado|Syslab|Fecha del informe|BIOQUIMICA|12:30:45/i);
+    expect([...dialog.querySelectorAll('.hhr-labs-days time')].map(t => t.textContent)).toEqual(['1 ene','4 ene']);
     const history = dialog.querySelector('details');
     expect(history.open).toBe(false);
     expect(dialog.querySelectorAll('.hhr-labs-row')).toHaveLength(0);
@@ -404,4 +405,19 @@ it.each(['confirmed','partial','disconnected'])('reconciles the original episode
     expect(document.body.textContent.includes('sin confirmar')).toBe(state !== 'confirmed');
     expect(calls).toEqual(['read1','sync1','read2','read1']);
   } finally { first.clear(); second.clear(); }
+});
+
+function trend(samples, options = {}) {
+  const root = document.createElement('div');
+  const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent:text, className:cls });
+  const points = samples.map(([label,n], i) => ({ at:i + 1, label, result:String(n).replace('.',','), n })).reverse();
+  globalThis.HhrFichaLabTrend.render(root, { points, name:'Prueba', unit:'mg/L', ...options }, el);
+  return root;
+}
+
+it('dates only the numerical endpoints, without duplicating a day or losing a year boundary', () => {
+  const days = samples => [...trend(samples).querySelectorAll('.hhr-labs-days time')].map(t => t.textContent);
+  expect(days([['31/12/2025 23:15',1],['01/01/2026 03:30',2]])).toEqual(['31 dic 2025','1 ene 2026']);
+  expect(days([['10/12/2026',null],['11-12-2026 00:01',1],['11-12-2026 22:59',2]])).toEqual(['11 dic']);
+  expect(days([['Muestra',1],['12/12/2026',2]])).toEqual([]);
 });

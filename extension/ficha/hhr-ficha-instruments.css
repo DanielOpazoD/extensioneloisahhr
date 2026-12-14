@@ -212,6 +212,11 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     time { display:block; color:var(--hhr-ficha-muted); margin-block-start:2px; }
   }
   .hhr-labs-range { display:inline-block; padding-inline-start:4px; }
+  .hhr-labs-days {
+    display:flex; justify-content:space-between; margin:-7px 0 8px; padding-inline:3%;
+    font-size:var(--hhr-ficha-text-tag); color:var(--hhr-ficha-muted); font-variant-numeric:tabular-nums;
+    time:only-child { margin-inline:auto; }
+  }
   .hhr-labs-chart {
     --tip-half:min(4.5rem,48%); position:relative; margin:8px 0 10px; color:var(--hhr-ficha-action); touch-action:pan-y; cursor:crosshair;
     &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:2px; }
