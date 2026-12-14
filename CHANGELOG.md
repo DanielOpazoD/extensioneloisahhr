@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.622
+
+- La guía de la hora actual conserva color y contraste. El fondo y los bordes se definen en la paleta común para evitar ocho valores dispersos.
+
 ## 0.48.621
 
 - Los campos ocultos que utiliza Eloísa para medir el texto no cambian el contador del campo visible. Los contadores nativos siguen teniendo prioridad.

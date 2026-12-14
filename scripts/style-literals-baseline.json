@@ -27,10 +27,6 @@
   "colors": 8,
   "sizes": 0
  },
- "ficha/hhr-ficha-care-plan.css": {
-  "colors": 8,
-  "sizes": 0
- },
  "ficha/hhr-ficha-care-plan.js": {
   "colors": 1,
   "sizes": 0
@@ -76,7 +72,7 @@
   "sizes": 0
  },
  "ficha/hhr-ficha-patient-switcher.css": {
-  "colors": 11,
+  "colors": 6,
   "sizes": 0
  },
  "ficha/hhr-ficha-reading-flow.css": {

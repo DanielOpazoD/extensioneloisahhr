@@ -35,6 +35,10 @@ html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-own
   --hhr-ficha-action-fill-hover:#1f4d48;
   --hhr-ficha-focus:#086b63;
   --hhr-ficha-accent:#31877c;
+  --hhr-ficha-now-head:rgb(13 116 104 / 12%);
+  --hhr-ficha-now-head-edge:rgb(13 116 104 / 22%);
+  --hhr-ficha-now-slot:rgb(13 116 104 / 5%);
+  --hhr-ficha-now-slot-edge:rgb(13 116 104 / 20%);
   --hhr-ficha-flag:#b5793f;
   /* The flag of the handoff: a blue of the same weight as the amber of the alerts. */
   --hhr-ficha-handoff-flag:#4f7aa6;
