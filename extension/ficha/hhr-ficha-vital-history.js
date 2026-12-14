@@ -366,25 +366,8 @@
     dialog.append(head,holder);
     rail.append(dialog);
     const source = model(table,entries.map(e => e.control));
-    const before = field.value, caret = field.selectionEnd;
-    const live = () => current() && dialog.open && field.isConnected && !field.closest('[hidden],[inert],[aria-hidden="true"]');
-    function insert(value) {
-      if (!live() || field.disabled || field.readOnly || field.value !== before || field.selectionEnd !== caret) {
-        return 'Revisa el borrador y vuelve a abrir el historial.';
-      }
-      const left = before.slice(0,caret), right = before.slice(caret);
-      const addition = (left && !left.endsWith('\n') ? '\n' : '') + value + (right && !right.startsWith('\n') ? '\n' : '');
-      if (field.maxLength >= 0 && before.length + addition.length > field.maxLength) return 'El texto supera el límite del borrador.';
-      dialog.close();
-      field.focus({preventScroll:true});
-      if (!current() || !field.isConnected || field.value !== before || document.activeElement !== field) return;
-      field.setSelectionRange(caret,caret);
-      if (!document.execCommand('insertText',false,addition) && field.value === before) {
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,left + addition + right);
-        field.setSelectionRange(caret+addition.length,caret+addition.length);
-        field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:addition}));
-      }
-    }
+    const write = globalThis.HhrFichaEvolutionWorkspace.prepareDraft(field,current);
+    const insert = value => dialog.open ? write(value, () => dialog.close()) : 'Vuelve a abrir el historial.';
     dialog.showModal();
     if (source) {
       const dispose = mount(table,source,insert);
