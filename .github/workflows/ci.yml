@@ -105,6 +105,8 @@ jobs:
             npx playwright install --with-deps chromium
           fi
       - run: npm run test:runtime
+      - name: Exercise summary replacement and check listener counts
+        run: node scripts/bench-ficha.mjs WORKTREE 30
       - run: npm run test:dau
   captures:
     needs: [scope]

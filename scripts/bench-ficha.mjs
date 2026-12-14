@@ -18,6 +18,7 @@ try {
   await page.route('**/*', route => route.fulfill({body:''}));
   await page.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list/1');
   await page.setContent(summaryPage());
+  const freshFrame = await page.locator('main .frame').evaluateHandle(frame => frame.cloneNode(true));
   await mountFicha(page, assets, {notes:{14:[]}});
   const session = await page.context().newCDPSession(page);
   async function sample() {
@@ -28,13 +29,15 @@ try {
     const hub = await page.evaluate(() => window.HhrDomObserverHub.stats());
     return {nodes, jsEventListeners, heapKiB:Math.round(usedSize / 1024), hub};
   }
-  const durations = [];
+  const durations = [], frames = [];
   async function cycle(id) {
-    const duration = await page.evaluate(id => {
+    const duration = await page.evaluate(async id => {
       history.replaceState(null, '', '/dashboard/encounter-list/' + id);
       const start = performance.now();
       window.fichaFixture.changeEncounter(String(id));
-      return performance.now() - start;
+      const refresh = performance.now() - start;
+      await new Promise(resolve => requestAnimationFrame(() => resolve()));
+      return {refresh, frame:performance.now() - start};
     }, id);
     await settle(page);
     assert.equal(await page.locator('[data-hhr-round="frame"]:visible').count(), 1);
@@ -60,11 +63,25 @@ try {
     });
     assert.deepEqual(result,[false,'true','false'],'El contador cerrado se conserva y el detalle abierto se cierra al cambiar de ficha');
   }
+  // React can also replace the full container while the detail is open.
+  for (const width of [1280,1488]) {
+    await page.setViewportSize({width, height:833});
+    await page.evaluate(frame => {
+      document.querySelector('.hhr-round-overview').click();
+      document.querySelector('main .frame').replaceWith(frame.cloneNode(true));
+    }, freshFrame);
+    await cycle(width);
+    assert.equal(await page.locator('.hhr-round-overview').count(), 1);
+    assert.equal(await page.locator('.hhr-round-overview').getAttribute('aria-expanded'), 'false');
+  }
+  await freshFrame.dispose();
   const before = await sample();
   await page.evaluate(() => window.HhrDomObserverHub.resetPerf());
   let midpoint;
   for (let step = 1; step <= changes; step++) {
-    durations.push(await cycle(step + 5));
+    const {refresh, frame} = await cycle(step + 5);
+    durations.push(refresh);
+    frames.push(frame);
     if (step === Math.floor(changes / 2)) midpoint = await sample();
   }
   const after = await sample();
@@ -72,9 +89,11 @@ try {
   const mean = values => +(values.reduce((a,b) => a+b,0) / values.length).toFixed(2);
   const blocks = { first10:mean(durations.slice(0,10)), last10:mean(durations.slice(-10)) };
   durations.sort((a,b) => a - b);
-  const ms = p => +durations[Math.ceil(p * durations.length) - 1].toFixed(2);
+  frames.sort((a,b) => a - b);
+  const ms = (p, values = durations) => +values[Math.ceil(p * values.length) - 1].toFixed(2);
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
-  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs, before, midpoint, after, observers}, null, 2));
+  const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
+  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs, nextFrameMs, before, midpoint, after, observers}, null, 2));
   assert.ok(!(before.nodes < midpoint.nodes && midpoint.nodes < after.nodes), 'Crecimiento sostenido de nodos en la ronda');
   if (budget !== undefined) assert.ok(refreshMs.p95 <= +budget, 'El p95 de refresco supera el presupuesto local');
   assert.deepEqual(errors, []);
