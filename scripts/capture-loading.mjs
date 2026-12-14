@@ -377,6 +377,23 @@ try {
     assert.ok((await firstFrame('round')).covered, 'La silueta cubre el intervalo vacío y la ronda que vuelve a montarse (DEC-061)');
     await firstFrame('ready');
     await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
+    // React can return a populated round after the transition has ended, without a spinner.
+    const first = await page.evaluate(async () => {
+      const main = document.querySelector('main');
+      main.setAttribute('data-hhr-ficha-framed', '');
+      main.querySelector('[role="tab"]').setAttribute('aria-selected', 'true');
+      const grid = document.createElement('div');
+      grid.className = 'MuiGrid-root MuiGrid-container';
+      grid.innerHTML = '<div id="evolution">Evolución</div><section id="diagnosisEntrySection"><table><tr><td>Prueba</td></tr></table></section>';
+      main.querySelector('[data-hhr-round="frame"]').replaceWith(grid);
+      await new Promise(requestAnimationFrame);
+      const stage = document.getElementById('hhr-ficha-loading-stage');
+      const covered = stage && getComputedStyle(stage).opacity === '1' && stage.getBoundingClientRect().bottom >= innerHeight;
+      grid.setAttribute('data-hhr-round', 'frame');
+      return covered;
+    });
+    assert.ok(first, 'El segundo montaje sin indicador queda cubierto desde el primer cuadro (DEC-118)');
+    await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
     await page.evaluate(() => window.HhrFichaLoadingStage.live.afterWrite());
     await page.waitForTimeout(220);
     assert.ok((await firstFrame('reload')).covered, 'La segunda recarga puede llegar después de la confirmación (DEC-118)');

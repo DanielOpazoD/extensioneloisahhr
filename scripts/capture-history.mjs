@@ -165,7 +165,30 @@ try {
     // «Hoy» and «Ayer» take their dates from the clock of the hospital.
     await page.clock.install({time:new Date('2026-04-15T14:00:00-06:00')});
     await page.setContent(historyPage());
+    if (revision === 'WORKTREE') {
+      await page.addStyleTag({content:'.filters .MuiButton-root{transition:background-color 250ms}'});
+      await page.evaluate(() => {
+        const timeline = document.querySelector('.timeline');
+        window.pendingDays = Array.from(timeline.children);
+        timeline.replaceChildren();
+        getComputedStyle(document.querySelector('.filters button[type=submit]')).backgroundColor;
+      });
+    }
     await mountFicha(page, assets);
+    if (revision === 'WORKTREE') {
+      const filter = page.getByRole('button', {name:'Filtrar', exact:true});
+      const appearance = () => filter.evaluate(button => {
+        const style = getComputedStyle(button);
+        return [style.textTransform, style.fontSize, style.backgroundColor];
+      });
+      const initial = await appearance();
+      await page.evaluate(() => {
+        document.querySelector('.timeline').append(...window.pendingDays);
+        document.dispatchEvent(new Event('fixture-refresh'));
+      });
+      assert.deepEqual(initial, ['none', '12px', 'rgba(0, 0, 0, 0)'], 'Filtrar ya tiene el aspecto compacto mientras llegan los eventos (DEC-118)');
+      assert.deepEqual(await appearance(), initial, 'Filtrar conserva su aspecto al terminar la carga');
+    }
     await settle(page);
     const measured = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.timeline .MuiCard-root')];

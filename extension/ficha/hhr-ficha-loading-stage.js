@@ -534,7 +534,7 @@
         subtree: true,
         attributes: true,
         attributeFilter: [
-          'data-hhr-ficha-theme', 'data-hhr-round-arriving', 'aria-selected', 'aria-busy', 'hidden',
+          'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'aria-selected', 'aria-busy', 'hidden',
           'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
         ],
       });
