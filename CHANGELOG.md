@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.645
+
+- Al recorrer la tendencia con puntero, toque o teclado, la fecha, hora, cifra y unidad se leen en una franja inferior. La curva queda despejada y los días reaparecen al salir.
+
 ## 0.48.644
 
 - Se reserva espacio para los valores de los extremos y los picos. Las cifras se colocan a un lado de la línea si hace falta. Todas las mediciones siguen disponibles en el cursor y el historial.

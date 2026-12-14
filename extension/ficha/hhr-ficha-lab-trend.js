@@ -132,8 +132,9 @@
     const tip = el('div', '', 'hhr-labs-tip');
     tip.setAttribute('aria-hidden', 'true');
     const value = el('strong'), stamp = el('span');
-    tip.append(value, stamp);
-    chart.append(plot, tip);
+    tip.append(stamp, value);
+    chart.append(plot);
+    figure.append(tip);
     let index;
     function show(i, active = true) {
       chart.toggleAttribute('data-active', active);
@@ -146,9 +147,6 @@
       }
       guide.setAttribute('x1', x);
       guide.setAttribute('x2', x);
-      tip.style.left = 'clamp(var(--tip-half), ' + (x / width * 100) + '%, 100% - var(--tip-half))';
-      tip.style.top = (y / 136 * 100) + '%';
-      tip.classList.toggle('is-below', y < 68);
       value.textContent = detail(point) + ' ' + unit;
       stamp.textContent = point.label;
       chart.setAttribute('aria-valuenow', String(i + 1));
