@@ -142,8 +142,10 @@
     });
     heading.append(el('strong','Signos vitales'), button('Promedios', analysis));
     const foot = el('div', '', 'hhr-sv-actions');
-    const copy = button('Copiar signos', copySelection, 'Copiar signos vitales');
-    foot.append(status,selectAll,copy);
+    const copy = button('Copiar', copySelection, 'Copiar signos vitales');
+    copy.className = 'hhr-copy-signs';
+    heading.append(copy);
+    foot.append(status,selectAll);
     panel.append(heading,picker,notice,list,foot,details);
     const live = () => current() && panel.isConnected && !document.hidden;
     let rows = [], signature, loading = true, summary = [], controls = [], selectedId = '', older, failure;
@@ -184,9 +186,9 @@
       for (const [id,{meta,entries}] of ordered) {
         const n = (occurrences.get(meta) || 0) + 1;
         occurrences.set(meta,n);
-        const caption = entries.length === 1 ? entries[0].name : entries.length + ' signos';
+        const caption = entries.length === 1 ? ' · ' + entries[0].name : '';
         const suffix = id === latest ? ' · Más reciente' : n > 1 ? ' · Control ' + n : '';
-        add(id,meta + ' · ' + caption + suffix);
+        add(id,meta + caption + suffix);
       }
       if (older) add('older','Buscar controles de los últimos ' + older + ' días…');
       picker.hidden = !picker.length;
@@ -377,9 +379,8 @@
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
       active.signs = vitalPanel(options, episode, () => card, current, resume);
-      const scan = options.button('Radiología · TAC',options.radiology,'Radiología · TAC');
-      scan.className = 'hhr-scan-open';
-      rail.append(box,scan,active.signs.panel);
+      active.scans = options.radiology();
+      rail.append(box,active.signs.panel,active.scans.panel);
       root.append(rail);
       void active.signs.load();
       root.addEventListener('keydown', escape);
@@ -403,6 +404,7 @@
         active.restoreScroll?.();
         active.restoreHints?.();
         active.restoreHints = field && quietLengthHints(field);
+        if (field && !active.field) void active.scans.refresh();
         active.field = field;
         active.restoreScroll = field && keepScrollable(field);
         marks.begin();
@@ -431,8 +433,12 @@
     const stop = globalThis.HhrFichaDialogs.observeForms(sync);
     sync(document.querySelectorAll(select.dialogPaper));
     return {
+      refreshScans(load) {
+        if (active?.field) void active.scans.refresh(load);
+      },
       detail(open) {
         active?.rail.toggleAttribute('data-hhr-detail',open);
+        if (!open) active?.rail.removeAttribute('data-hhr-reading-scan');
         if (open) active?.signs.update();
       },
       resume, get rail() { return active?.rail; },

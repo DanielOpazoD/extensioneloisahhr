@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.48.606
+
+- El panel de consulta tiene la misma altura que el editor de Evolución en escritorio. Laboratorio y Signos vitales comparten la posición de «Copiar».
+- Imágenes muestra la lista de TAC más recientes primero, con desplazamiento propio. Al elegir uno se lee al lado del borrador y se destaca la conclusión.
+- Se conserva el visor PDF con impresión en la misma pestaña. Escape vuelve al panel sin cerrar la nota.
+
 ## 0.48.605
 
 - Evolución incorpora Radiología · TAC para consultar MMRAD, copiar el informe o sus conclusiones y ver e imprimir el PDF original en la misma pestaña.

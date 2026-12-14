@@ -591,41 +591,48 @@
     > #hhr-evolution-reference {
       /* The native dialog container lets clicks through for its minimized state. */
       position:relative; pointer-events:auto; overscroll-behavior:contain;
-      grid-area:1 / 2; min-inline-size:0; min-block-size:0; align-self:start; max-block-size:100%;
+      grid-area:1 / 2; min-inline-size:0; min-block-size:0; align-self:stretch; max-block-size:100%;
       display:flex; flex-direction:column; background:var(--hhr-ficha-surface);
       border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
-      overflow:auto;
+      overflow:auto; scrollbar-width:thin;
       .hhr-episode-labs {
-        flex:none; border:0; padding-block:10px;
+        flex:none; border:0; padding-block:9px;
         .hhr-labs-head {
-          flex-wrap:wrap; gap:4px; justify-content:space-between; margin-block-end:6px;
-          > strong { font:var(--hhr-ficha-font-heading); margin-inline-end:auto; }
-          &[aria-busy] > strong { flex:1 0 calc(100% - 154px); }
+          gap:4px; margin-block-end:7px; flex-wrap:wrap;
+          > strong { margin-inline-end:auto; }
           button[data-label] {
             display:flex; align-items:center; justify-content:center; gap:4px; padding:4px;
-            &::after { content:attr(data-label); }
-            &::before { inline-size:14px; block-size:14px; }
+            &::before { inline-size:15px; block-size:15px; }
           }
-          button.hhr-labs-copy { padding-inline:10px; }
+          .hhr-labs-list::after { content:"PDF"; }
+          button.hhr-labs-copy[data-label] { order:1; margin-inline-start:3px; padding-inline:9px; }
+          .hhr-labs-copy::after { content:"Copiar"; }
         }
-        .hhr-labs-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-block-size:min(154px,22dvh); }
+        .hhr-labs-grid {
+          grid-template-columns:repeat(2,minmax(0,1fr)); max-block-size:min(154px,22dvh); gap:1px 16px;
+          button { align-items:center; padding-inline:3px; color:var(--hhr-ficha-ink-soft); font-weight:500; }
+          strong { font-weight:var(--hhr-ficha-weight-strong); }
+          .hhr-lab-direction { display:inline-block; width:16px; margin-inline-start:4px; text-align:center; color:var(--hhr-ficha-action); }
+        }
       }
-      &[data-hhr-detail] .hhr-vitals-copy { display:none; }
+      &[data-hhr-detail] :is(.hhr-vitals-copy,.hhr-scan-history) { display:none; }
+      &[data-hhr-reading-scan] .hhr-episode-labs { display:none; }
       .hhr-vitals-copy {
-        flex:none; padding:10px var(--hhr-ficha-inset); color:var(--hhr-ficha-ink);
+        flex:none; padding:9px var(--hhr-ficha-inset) 6px; color:var(--hhr-ficha-ink);
         border-block-start:1px solid var(--hhr-ficha-line);
         font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
         .hhr-sv-head, .hhr-sv-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-        .hhr-sv-head strong { font:var(--hhr-ficha-font-heading); margin-inline-end:auto; }
+        .hhr-sv-head strong { margin-inline-end:auto; }
         button {
           cursor:pointer; background:transparent; color:var(--hhr-ficha-action);
           border:0; border-radius:var(--hhr-ficha-radius-small); padding:5px 8px; font:inherit; font-weight:600;
           &:enabled:hover { background:var(--hhr-ficha-action-hover); }
           &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
         }
-        .hhr-sv-head button { border:1px solid var(--hhr-ficha-line); }
+        .hhr-sv-head button { padding-inline:4px; }
+        .hhr-copy-signs::before { content:""; width:15px; height:15px; background:currentColor; mask:var(--hhr-icon-copy) center / contain no-repeat; }
         select {
-          display:block; width:100%; min-block-size:var(--hhr-ficha-control-large);
+          display:block; width:100%; min-block-size:var(--hhr-ficha-control);
           margin-block-start:7px; padding-inline:6px; font:inherit; font-weight:600; cursor:pointer;
           background:var(--hhr-ficha-band); border:1px solid var(--hhr-ficha-line);
           color:var(--hhr-ficha-action); border-radius:var(--hhr-ficha-radius-small);
@@ -633,21 +640,25 @@
           &[hidden] { display:none; }
         }
         .hhr-sv-notice { color:var(--hhr-ficha-muted); }
-        .hhr-sv-groups { margin-block:7px; color:var(--hhr-ficha-muted); }
-        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 12px; margin-block:5px; }
+        .hhr-sv-groups { margin-block:5px; color:var(--hhr-ficha-muted); }
+        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 16px; margin-block:4px; }
         .hhr-sv-stamp {
           grid-column:1/-1; padding:4px 7px; font-weight:600; color:var(--hhr-ficha-action);
           background:var(--hhr-ficha-band); border-radius:var(--hhr-ficha-radius-small);
           &.hhr-sv-undated { color:var(--hhr-ficha-ink-soft); background:var(--hhr-ficha-rail); }
         }
         label {
-          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-button); padding:1px 3px; cursor:pointer;
+          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-control-small); padding:0 3px; cursor:pointer;
           color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; border-radius:var(--hhr-ficha-radius-small);
           &:hover, &:focus-within { background:var(--hhr-ficha-rail); }
           input { flex:none; margin:0; accent-color:var(--hhr-ficha-action); cursor:pointer; }
-          strong { margin-inline-start:auto; text-align:end; color:var(--hhr-ficha-ink); }
+          > span { flex-shrink:0; max-width:65%; }
+          strong { margin-inline-start:auto; text-align:end; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-action); text-wrap:balance; }
         }
-        .hhr-sv-actions { border-block-start:1px solid var(--hhr-ficha-line-soft); padding-block-start:7px; }
+        .hhr-sv-actions { float:inline-end; margin-inline-start:8px; max-inline-size:calc(100% - 100px); }
+        .hhr-sv-actions button { padding-inline-end:0; }
+        details { border-block-start:1px solid var(--hhr-ficha-line-soft); }
+        summary { width:max-content; }
         .hhr-sv-actions[hidden] { display:none; }
         [role="status"] { flex:1; color:var(--hhr-ficha-muted); }
         summary { cursor:pointer; font-weight:600; color:var(--hhr-ficha-action); padding:4px 0; }
@@ -657,14 +668,16 @@
           padding:7px; background:var(--hhr-ficha-rail);
         }
       }
-      .hhr-episode-labs .hhr-labs-head button.hhr-labs-copy, .hhr-vitals-copy .hhr-sv-actions button:last-child {
+      :is(.hhr-labs-head,.hhr-sv-head) button:is(.hhr-labs-copy,.hhr-copy-signs) {
+        display:inline-flex; align-items:center; justify-content:center; gap:4px;
+        min-block-size:var(--hhr-ficha-button); padding:4px 9px; font:var(--hhr-ficha-font-caption);
         background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface);
         &:enabled:hover { background:var(--hhr-ficha-ink); }
         &:disabled { background:var(--hhr-ficha-band); color:var(--hhr-ficha-muted); }
       }
       .hhr-labs-grid > button[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
       > section.hhr-labs-dialog {
-        margin:0; min-block-size:0; inline-size:100%; padding:10px var(--hhr-ficha-inset);
+        flex:auto; margin:0; min-block-size:0; inline-size:100%; padding:10px var(--hhr-ficha-inset);
         border:0; border-block-start:1px solid var(--hhr-ficha-line); border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
         box-shadow:none; overflow:auto; outline-offset:-2px;
         .hhr-labs-head > strong { font:var(--hhr-ficha-font-action); }
@@ -673,7 +686,7 @@
         .hhr-labs-search { min-block-size:var(--hhr-ficha-control); margin-block-end:4px; }
         label { min-block-size:var(--hhr-ficha-control); gap:6px; }
         &.hhr-labs-copy-dialog .hhr-labs-scroll { grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr)); }
-        textarea { height:clamp(4rem,10dvh,7rem); }
+        &:not(.hhr-radiology) textarea { height:clamp(4rem,10dvh,7rem); }
         &[data-by-day] textarea { height:clamp(6rem,19dvh,12rem); }
         .hhr-labs-foot { position:sticky; inset-block-end:0; background:var(--hhr-ficha-surface); }
       }

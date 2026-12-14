@@ -4,14 +4,15 @@
 
   function structured(study, report) {
     const conclusion = report.impression?.trim() || '';
-    const text = [
-      [report.title || study.name, study.date].join(' · '),
-      report.antecedentesClinicos && 'Antecedentes clínicos: ' + report.antecedentesClinicos,
-      report.technique && 'Técnica: ' + report.technique,
-      report.findings && 'Hallazgos: ' + report.findings,
-      conclusion && 'Conclusión: ' + conclusion,
-    ].filter(Boolean).join('\n\n');
-    return { text, conclusion };
+    const sections = [
+      ['Antecedentes clínicos',report.antecedentesClinicos],
+      ['Técnica',report.technique],
+      ['Hallazgos',report.findings],
+      ['Conclusión',conclusion],
+    ].filter(([,content]) => content);
+    const title = report.title || study.name;
+    const text = [title + ' · ' + study.date, ...sections.map(([label,content]) => label + ': ' + content)].join('\n\n');
+    return { text, conclusion, sections, title };
   }
 
   // A PDF-only study may contain scanned pages. Never present a partial extraction as the full report.
@@ -37,14 +38,64 @@
     } finally { await job.destroy(); }
   }
 
-  function open({d,current,done,consult,el,button,previewPdf,link}) {
+  // Fetch only the index when writing starts. Resolve a report only on explicit selection.
+  function history({current,consult,el,button,open,link}) {
+    const panel = el('div','','hhr-scan-history');
+    const heading = el('div','','hhr-scan-head');
+    const count = el('span');
+    const reload = button('',() => refresh(),'Actualizar lista de TAC');
+    const list = el('div','','hhr-scan-list');
+    list.setAttribute('role','region');
+    list.setAttribute('aria-label','Informes de TAC');
+    heading.append(el('strong','Imágenes · TAC'), count, reload);
+    panel.append(heading,list);
+    let revision = 0;
+    async function refresh(load = true) {
+      const ticket = ++revision;
+      const valid = () => ticket === revision && current() && panel.isConnected;
+      count.textContent = '';
+      list.replaceChildren();
+      reload.disabled = false;
+      if (!load || !valid()) return;
+      const status = el('div','Buscando estudios…','hhr-scan-notice');
+      status.setAttribute('role','status');
+      list.append(status);
+      reload.disabled = true;
+      let result;
+      try { result = await consult('mmrad-list'); } catch { result = null; }
+      if (!valid()) return;
+      reload.disabled = false;
+      if (result?.link) {
+        status.textContent = 'Vincula el equipo para consultar MMRAD. ';
+        status.append(button('Vincular HHR',link));
+      } else if (!Array.isArray(result?.studies) || !result.patient?.run) {
+        status.textContent = result?.error || 'No se pudo consultar MMRAD.';
+        status.append(button('Reintentar',() => refresh()));
+      } else if (!result.studies.length) {
+        status.textContent = 'Sin informes de TAC desde siete días antes del ingreso.';
+      } else {
+        count.textContent = String(result.studies.length);
+        const items = result.studies.map((study,index) => {
+          const row = button('',() => { if (valid()) open(result,index); },study.name + ' · ' + study.date);
+          row.className = 'hhr-scan-row';
+          row.append(el('span',study.name),el('time',study.date));
+          return row;
+        });
+        list.replaceChildren(...items);
+        list.scrollTop = 0;
+      }
+    }
+    return {panel,refresh};
+  }
+
+  function open({d,current,done,consult,el,button,previewPdf,result,index}) {
     d.classList.add('hhr-radiology');
-    const patient = el('div','','hhr-labs-caption');
+    d.parentElement.setAttribute('data-hhr-reading-scan','');
+    const patient = el('div',[result.patient.name,result.patient.run].filter(Boolean).join(' · '),'hhr-labs-caption');
     const body = el('div','','hhr-scan-body');
     const status = el('div','','hhr-labs-caption');
     status.setAttribute('role','status');
     d.append(patient,body,status);
-    d.showModal();
     const request = async (action,id) => {
       try { return await consult(action,id); } catch { return null; }
     };
@@ -53,17 +104,21 @@
       const picker = el('select');
       picker.setAttribute('aria-label','Seleccionar TAC');
       for (const study of studies) picker.add(new Option(study.date + ' · ' + study.name,study.id));
+      picker.selectedIndex = index;
       const detail = el('div','','hhr-scan-body');
       body.replaceChildren(picker,detail);
       function select() {
         const study = studies[picker.selectedIndex];
         const tools = el('div','','hhr-scan-actions');
         const valid = () => current() && tools.isConnected;
+        const reading = el('div','','hhr-scan-reading');
+        reading.tabIndex = 0;
+        reading.setAttribute('role','region');
+        reading.setAttribute('aria-label','Informe de TAC');
         const preview = el('textarea');
         preview.readOnly = true;
-        preview.hidden = true;
         preview.setAttribute('aria-label','Texto del informe');
-        detail.replaceChildren(preview,tools);
+        detail.replaceChildren(reading,tools);
         let report, pending = false;
         const pdfStatus = el('div','','hhr-labs-caption');
         pdfStatus.setAttribute('role','status');
@@ -79,11 +134,16 @@
           if (!text) return;
           pending = true;
           preview.value = text;
+          // Keep a selectable fallback in the focus boundary, even with clipboard access disabled.
+          preview.className = 'hhr-scan-fallback';
+          reading.append(preview);
           try {
             await globalThis.HhrSharedUtils.copyText(text,{fallbackArea:preview});
             if (valid()) done();
           } catch {
             if (!valid()) return;
+            preview.className = '';
+            reading.replaceChildren(preview);
             preview.focus();
             preview.select();
             status.textContent = 'Copia el texto seleccionado con Ctrl+C o ⌘C.';
@@ -91,8 +151,14 @@
         }
         function display(value) {
           report = value;
-          preview.hidden = false;
-          preview.value = report.text;
+          if (report.sections) {
+            if (report.title !== study.name) reading.append(el('strong',report.title));
+            for (const [label,content] of report.sections) {
+              const block = el('div','',label === 'Conclusión' ? 'hhr-scan-conclusion' : '');
+              block.append(el('strong',label),el('p',content));
+              reading.append(block);
+            }
+          } else reading.textContent = report.text;
           const full = button('Copiar informe',() => copy(false));
           const part = button('Copiar conclusiones',() => copy(true));
           part.disabled = !report.conclusion;
@@ -149,24 +215,7 @@
       picker.addEventListener('change',select);
       select();
     }
-    async function list() {
-      body.replaceChildren();
-      status.textContent = 'Buscando informes en MMRAD…';
-      const result = await request('mmrad-list');
-      if (!current()) return;
-      if (result?.link) {
-        status.textContent = 'Vincula el equipo con HHR para consultar Radiología.';
-        body.append(button('Vincular con HHR',link));
-      } else if (!Array.isArray(result?.studies) || !result.patient?.run) {
-        status.textContent = result?.error || 'No se pudo consultar MMRAD.';
-        body.append(button('Reintentar',list));
-      } else {
-        patient.textContent = [result.patient.name,result.patient.run].filter(Boolean).join(' · ');
-        if (result.studies.length) show(result.studies);
-        else status.textContent = 'Sin informes de TAC desde siete días antes del ingreso.';
-      }
-    }
-    void list();
+    show(result.studies);
   }
-  globalThis.HhrFichaRadiology = Object.freeze({ open });
+  globalThis.HhrFichaRadiology = Object.freeze({ history, open });
 })();
