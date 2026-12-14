@@ -230,14 +230,15 @@
     }
     /* Current Rapa Nui hour column: quiet vertical guide without obscuring native schedule marks (DEC-080). */
     [data-hhr-plan-hour][data-hhr-plan-now="head"] {
-      background:rgb(13 116 104 / 12%);
-      box-shadow:inset 0 2px 0 var(--hhr-ficha-accent), inset 1px 0 rgb(13 116 104 / 22%), inset -1px 0 rgb(13 116 104 / 22%);
+      background:var(--hhr-ficha-now-head);
+      box-shadow:inset 0 2px 0 var(--hhr-ficha-accent),
+        inset 1px 0 var(--hhr-ficha-now-head-edge), inset -1px 0 var(--hhr-ficha-now-head-edge);
       [data-hhr-plan-hour-24] { color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong); }
     }
     [data-hhr-plan-slot][data-hhr-plan-now="slot"] {
-      background:rgb(13 116 104 / 5%);
-      box-shadow:inset 1px 0 rgb(13 116 104 / 20%), inset -1px 0 rgb(13 116 104 / 20%);
-      > [data-hhr-plan-mark] { box-shadow:inset 1px 0 rgb(13 116 104 / 20%), inset -1px 0 rgb(13 116 104 / 20%); }
+      background:var(--hhr-ficha-now-slot);
+      box-shadow:inset 1px 0 var(--hhr-ficha-now-slot-edge), inset -1px 0 var(--hhr-ficha-now-slot-edge);
+      > [data-hhr-plan-mark] { box-shadow:inherit; }
     }
     /* The day reads «Sáb 28/11» in its ::after; Eloísa's words stay, at no size, for a screen reader. */
     [data-hhr-plan-day] [data-hhr-plan-day-label] {
