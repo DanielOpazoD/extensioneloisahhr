@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.612
+
+- El resultado tardío de una vinculación no puede cancelar la nueva solicitud de otro profesional. Se conserva la recuperación al reiniciar el worker.
+
 ## 0.48.611
 
 - Si se interrumpe el envío de informes, se consulta lo confirmado por HHR y se advierte que la sincronización quedó sin confirmar.

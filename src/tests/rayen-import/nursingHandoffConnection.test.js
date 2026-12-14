@@ -108,3 +108,30 @@ it('conserva la llave individual al iniciar de nuevo y solo la usa con el RUN co
   await restarted.forget(owner, grant.proof);
   expect(await restarted.authorized(owner)).toBeNull();
 });
+
+it('preserves a newer staff link when the previous status arrives late after a worker restart',async()=>{
+  const root={HhrNursingHandoffDevice:{origin:host,endpoint:host+'/pruebas'}};
+  Function('globalThis',readExtensionAsset('entrega-enfermeria/nursing-handoff-connection.js'))(root);
+  const api=root.HhrNursingHandoffConnection;
+  const persistent=new Map();
+  let finish;
+  const options={persistent,checkRegistered:vi.fn().mockImplementationOnce(()=>new Promise(r=>{finish=r;}))
+    .mockResolvedValue({authorized:true})};
+  const {runtime,chrome,tabs}=setup(api,options);
+  await runtime.open('11111111-1',2);
+  const notify=vi.fn();
+  const restarted=api.create(chrome,notify,options);
+  const receive=tab=>restarted.receive({
+    id:new URLSearchParams(new URL(tab.url).hash.slice(1)).get('requestId'),registered:true,
+  },{frameId:0,tab,url:tab.url});
+  const old=receive(tabs.get(21));
+  await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));
+  await restarted.open('22222222-2',2);
+  finish({authorized:true});
+  expect(await old).toHaveProperty('error');
+  expect(persistent.size).toBe(0);
+  expect(notify).not.toHaveBeenCalled();
+  expect(await receive(tabs.get(22))).toEqual({ok:true});
+  expect([...persistent.keys()]).toEqual(['22222222-2']);
+  expect(notify).toHaveBeenCalledTimes(1);
+});

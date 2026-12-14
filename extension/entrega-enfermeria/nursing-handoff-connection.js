@@ -92,7 +92,8 @@
       const duplicate = existing && isHhr(existing.url) &&
         await chrome.tabs.duplicate(existing.id).catch(() => null);
       const tab = duplicate || await chrome.tabs.create({ url: 'about:blank', active: false });
-      await store.set({ [pendingKey]: { id, owner, sourceTab, tabId: tab.id, deviceId, proof, until: Date.now() + 5 * 60_000 } });
+      const pending = { id, owner, sourceTab, tabId: tab.id, deviceId, proof, until: Date.now() + 5 * 60_000 };
+      await changeAccess(() => store.set({ [pendingKey]: pending }));
       const parameters = new URLSearchParams({ requestId: id, deviceId, challenge });
       if (registered) parameters.set('registerDevice', '1');
       await chrome.tabs.update(tab.id, { url: portal + '#' + parameters, active: true });
@@ -112,23 +113,26 @@
           pending.tabId !== sender.tab.id || pending.id !== id || pending.until <= Date.now()) {
         return { error: 'Conexión no autorizada.' };
       }
+      const { owner, deviceId, proof } = pending;
+      const result = registered && confirmed === true
+        ? await checkRegistered({ action: 'status', deviceId, proof, professionalRun: owner }) : null;
       let registrationError;
-      if (registered && confirmed === true) {
-        const { owner, deviceId, proof } = pending;
-        const result = await checkRegistered({ action: 'status', deviceId, proof, professionalRun: owner });
-        if (result.authorized === true) {
-          await changeAccess(() => registered.set(owner, { deviceId, proof }));
-        } else {
-          registrationError = result.error || 'HHR no pudo confirmar el registro del equipo.';
+      const accepted = await changeAccess(async () => {
+        // A different link may have opened during the remote check. Session storage survives a worker restart.
+        if ((await get(pendingKey))?.id !== id || pending.until <= Date.now()) return false;
+        if (registered && confirmed === true) {
+          if (result?.authorized === true) await registered.set(owner, { deviceId, proof });
+          else registrationError = result?.error || 'HHR no pudo confirmar el registro del equipo.';
+          onAuthorized?.(pending.sourceTab, registrationError);
+        } else if (!registered && Number.isSafeInteger(expiresAt) && expiresAt > Date.now() &&
+            expiresAt <= Date.now() + 4 * 60 * 60_000) {
+          await store.set({ [accessKey]: { owner, deviceId, proof, expiresAt } });
+          onAuthorized?.(pending.sourceTab);
         }
-        onAuthorized?.(pending.sourceTab, registrationError);
-      } else if (!registered && Number.isSafeInteger(expiresAt) && expiresAt > Date.now() &&
-          expiresAt <= Date.now() + 4 * 60 * 60_000) {
-        const { owner, deviceId, proof } = pending;
-        await changeAccess(() => store.set({ [accessKey]: { owner, deviceId, proof, expiresAt } }));
-        onAuthorized?.(pending.sourceTab);
-      }
-      await store.remove(pendingKey);
+        await store.remove(pendingKey);
+        return true;
+      });
+      if (!accepted) return { error: 'La solicitud de conexión ya no está vigente.' };
       const source = await chrome.tabs.update(pending.sourceTab, { active: true }).catch(() => null);
       if (source) await chrome.windows.update(source.windowId, { focused: true }).catch(() => {});
       await chrome.tabs.remove(pending.tabId).catch(() => {});
