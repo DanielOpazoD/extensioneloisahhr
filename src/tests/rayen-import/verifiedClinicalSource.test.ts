@@ -19,6 +19,25 @@ describe('API HHR-ELOISA · source before projection', () => {
     expect(history([])).toEqual(project([]));
     expect(history([event])).toEqual(project([event]));
   });
+  it('maps the episode-bound history event only in the candidate, without replacing the legacy id', () => {
+    const row = { ...event, encId: 1, enceId: 41 };
+    expect(history([row]).vitalEvents[0].encounterEventId).toBe('41');
+    expect(history([{ ...row, encounterEventId: '41' }]).vitalEvents[0].encounterEventId).toBe('41');
+    expect(history([{ ...event, id: 42 }]).vitalEvents[0].encounterEventId).toBe('42');
+    expect(history([{ ...row, enceId: '41', encId: 2 }])).toMatchObject({ errorCode: 'invalid_response' });
+    expect(history([{ ...row, enceId: '41', id: 9 }]).vitalEvents[0].encounterEventId).toBe('41');
+    expect(project([row]).vitalEvents[0]).not.toHaveProperty('encounterEventId');
+    expect(row).not.toHaveProperty('encounterEventId');
+  });
+  it('rejects contradictory or unsafe event ids before projecting any measurements', () => {
+    for (const row of [{ enceId: 41, encounterEventId: 42 }, { enceId: [] }, { enceId: -2 },
+      { enceId: 1.5 }, { enceId: Number.MAX_SAFE_INTEGER + 1 }, { enceId: 'x' }]) {
+      expect(history([{ ...event, encId: 1, ...row }])).toMatchObject({ errorCode: 'invalid_response' });
+    }
+    for (const enceId of [0, '0', undefined, null]) {
+      expect(history([{ ...event, enceId }]).vitalEvents[0]).not.toHaveProperty('encounterEventId');
+    }
+  });
   it('refuses an unknown shape or an explicitly different episode', () => {
     for (const data of [null, {}, [[]], [{}], [null], [{ ...event, encounterId: 2 }]]) {
       expect(history(data)).toMatchObject({ errorCode: 'invalid_response' });
