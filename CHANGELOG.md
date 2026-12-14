@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.624
+
+- Se eliminan dos alias antiguos del color de las ayudas que ninguna pantalla consume. La paleta conserva el color de las ayudas y sus comprobaciones de contraste.
+
 ## 0.48.623
 
 - El chequeo de forma limita las declaraciones forzadas de los estilos inyectados. Los enlaces de la ficha comparten el foco y el fondo entre el estado activo y el paso del puntero.

@@ -31,9 +31,10 @@ describe('Centro HHR lee los papeles de la ficha (DEC-124)', () => {
   });
 
   it('los nombres de siempre valen un papel: la conexión en orden es el acento, la degradada la bandera y la caída la alarma', () => {
+    expect(tokenRule('#hhr-prescription-print-modal')).not.toMatch(/--hhr-navy-/);
     const roleOf = Object.fromEntries(Object.entries(roles).map(([name, value]) => [value, name]));
     expect(Object.fromEntries(Object.entries(tokens).map(([name, value]) => [name, roleOf[value]]))).toEqual({
-      navy950:'tip', navy900:'tip', teal700:'action', teal600:'accent', teal500:'action', tealInk:'action', teal050:'actionHover',
+      teal700:'action', teal600:'accent', teal500:'action', tealInk:'action', teal050:'actionHover',
       ink900:'ink', ink700:'inkSoft', ink500:'muted', line200:'line', surface:'surface',
       green600:'accent', greenInk:'completeInk', amber600:'flag', amberInk:'attentionInk', red600:'alarm', redInk:'alarm',
     });
