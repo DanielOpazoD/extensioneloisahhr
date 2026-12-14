@@ -45,9 +45,9 @@
     if (bounds && Number.isFinite(bounds.max)) domain.push(bounds.max);
     const minValue = Math.min(...domain);
     const maxValue = Math.max(...domain);
-    const spread = maxValue - minValue || Math.max(Math.abs(maxValue) * 0.1, 1);
+    const spread = maxValue - minValue;
     const xFor = index => 24 + (trend.points.length === 1 ? 0 : index * (372 / (trend.points.length - 1)));
-    const yFor = value => 108 - ((value - minValue) / spread) * 82;
+    const yFor = value => spread ? 108 - ((value - minValue) / spread) * 82 : 67;
     const clampY = y => Math.max(20, Math.min(108, y));
 
     if (bounds && (Number.isFinite(bounds.min) || Number.isFinite(bounds.max))) {
@@ -77,13 +77,27 @@
       });
     }
 
-    const baseline = document.createElementNS(namespace, 'line');
-    baseline.setAttribute('x1', '24');
-    baseline.setAttribute('x2', '396');
-    baseline.setAttribute('y1', '108');
-    baseline.setAttribute('y2', '108');
-    baseline.setAttribute('stroke', '#dce5e2');
-    svg.appendChild(baseline);
+    const figure = document.createElement('div');
+    figure.className = 'hhr-lab-trend-figure';
+    const axis = document.createElement('div');
+    axis.className = 'hhr-lab-trend-axis';
+    axis.setAttribute('aria-hidden', 'true');
+    const firstLimit = svg.querySelector('.hhr-lab-trend-limit');
+    for (const mark of globalThis.HhrClinicalFormatters.trendScale(minValue,maxValue)) {
+      const y = yFor(mark);
+      const tick = document.createElement('span');
+      tick.textContent = String(mark).replace('.', ',');
+      tick.style.top = (y / 130 * 100) + '%';
+      axis.append(tick);
+      const line = document.createElementNS(namespace, 'line');
+      line.setAttribute('class','hhr-lab-trend-guide');
+      line.setAttribute('x1','0');
+      line.setAttribute('x2','396');
+      line.setAttribute('y1',String(y));
+      line.setAttribute('y2',String(y));
+      svg.insertBefore(line, firstLimit);
+    }
+    figure.append(axis,svg);
     const polyline = document.createElementNS(namespace, 'polyline');
     polyline.setAttribute('points', trend.points.map((point, index) => `${xFor(index)},${yFor(point.value)}`).join(' '));
     polyline.setAttribute('fill', 'none');
@@ -109,7 +123,7 @@
       label.textContent = String(point.value);
       svg.appendChild(label);
     });
-    container.appendChild(svg);
+    container.appendChild(figure);
     const dates = globalThis.HhrClinicalFormatters.trendDays(trend.points[0].label, trend.points.at(-1).label);
     if (!dates.length) return;
     const labels = document.createElement('div');
@@ -119,7 +133,7 @@
       label.textContent = date;
       labels.appendChild(label);
     }
-    container.appendChild(labels);
+    figure.appendChild(labels);
   };
 
   const renderLabAnalysis = (host, analysis, activeTab, onTabChange, labHelper) => {

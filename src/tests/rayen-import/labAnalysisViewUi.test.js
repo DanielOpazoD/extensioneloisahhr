@@ -107,3 +107,22 @@ it('uses the same first and last local days as the ficha, even with many reports
     expect(root.querySelector('circle title').textContent).toContain(labels[0] + ' 10:15');
   }
 });
+
+it('aligns the center chart to numerical and reference bounds while keeping flat data centered', () => {
+  const root = document.createElement('div');
+  const render = refBounds => {
+    root.replaceChildren();
+    const points = [1,2].map(day => ({label:day + '/12/2026',value:1.5}));
+    globalThis.HhrLabAnalysisView.appendLabTrendChart(root,{analysis:'X',points,refBounds});
+    const ticks = [...root.querySelectorAll('.hhr-lab-trend-axis span')];
+    const guides = root.querySelectorAll('.hhr-lab-trend-guide');
+    expect(ticks.length).toBe(guides.length);
+    guides.forEach((g,i) => expect(Number(g.getAttribute('y1')) / 130 * 100).toBeCloseTo(parseFloat(ticks[i].style.top)));
+    return ticks.map(t => t.textContent);
+  };
+  expect(render(null)).toEqual(['1,5']);
+  expect(root.querySelector('circle').getAttribute('cy')).toBe('67');
+  expect(render({min:1,max:3})).toEqual(['3','2','1']);
+  expect(root.querySelectorAll('.hhr-lab-trend-limit')).toHaveLength(2);
+  expect(root.querySelector('.hhr-lab-trend-ref')).toBeTruthy();
+});

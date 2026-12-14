@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.648
+
+- En Centro HHR, los valores del eje se alinean con guías finas. El cálculo de la escala considera tanto los resultados como los límites de referencia disponibles y distingue las guías de la banda de referencia.
+
 ## 0.48.647
 
 - Las tarjetas de Tendencias de Centro HHR indican solo el primer y el último día en el mismo formato que la ficha. Cada muestra conserva su fecha y hora completas, hasta el minuto, al pasar el puntero.
