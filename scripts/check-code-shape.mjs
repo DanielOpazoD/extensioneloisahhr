@@ -1,5 +1,5 @@
 // A ratchet for what makes the code hard to read: lines wider than 160 characters, files longer than
-// 800 lines and, in a stylesheet, `!important` and ids written only to outweigh another rule; in a stylesheet or
+// 800 lines and, in CSS or injected styles, `!important` and ids written only to outweigh another rule; in a stylesheet or
 // in the CSS a script writes, `:has()`, which Chrome rechecks as the page changes (a mark the view sets is read for
 // free). Today's counts are kept in scripts/code-shape-baseline.json; a change may lower them, never
 // raise them (a long file may grow only while its wide lines go down), and a new file starts at zero.
@@ -19,12 +19,11 @@ const shape = {};
 for (const name of files) {
   const lines = (await readFile(new URL(name, dir), 'utf8')).split('\n');
   const wide = lines.filter(line => line.length > WIDE).length;
-  // In a stylesheet, what fights the cascade: `!important`, and ids written only to outweigh another rule.
+  // Include styles injected by scripts. Skip comments that discuss these rules.
   const text = lines.join('\n');
-  const important = name.endsWith('.css') ? (text.match(/!important/g) || []).length : 0;
-  const fakeIds = name.endsWith('.css') ? (text.match(/:not\(#hhr-[a-z]\)/g) || []).length : 0;
-  // A comment that names :has() is not one.
   const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(name.endsWith('.js') ? /^\s*\/\/.*$/gm : /$^/, '');
+  const important = (code.match(/!\s*important\b/gi) || []).length;
+  const fakeIds = (code.match(/:not\(#hhr-[a-z]\)/g) || []).length;
   const has = (code.match(/:has\(/g) || []).length;
   if (wide || lines.length > LONG || important || fakeIds || has) {
     shape[name] = {wide, ...(lines.length > LONG ? {lines:lines.length} : {}), ...(important ? {important} : {}), ...(fakeIds ? {fakeIds} : {}),

@@ -37,12 +37,11 @@
       border-radius:var(--hhr-ficha-radius-pill, 999px);
       line-height:20px !important; text-decoration:none !important; color:var(--hhr-ficha-ink-soft) !important; white-space:nowrap;
     }
-    [data-hhr-ficha-link]:hover {
+    [data-hhr-ficha-link]:is(:hover,[aria-current="location"]) {
       color:var(--hhr-ficha-focus) !important; background:var(--hhr-ficha-action-hover, #e8f2ef);
     }
     [data-hhr-ficha-link][aria-current="location"] {
-      color:var(--hhr-ficha-focus) !important; border-color:var(--hhr-ficha-button-line, #c4d8d1);
-      background:var(--hhr-ficha-action-hover, #e8f2ef); font-weight:var(--hhr-ficha-weight-strong, 600);
+      border-color:var(--hhr-ficha-button-line, #c4d8d1); font-weight:var(--hhr-ficha-weight-strong, 600);
     }
     [data-hhr-evolution-block] { width:100% !important; max-width:100% !important; min-width:0; box-sizing:border-box; }
     [data-hhr-evolution-block] > .MuiBox-root { max-width:100%; overflow-wrap:anywhere; }

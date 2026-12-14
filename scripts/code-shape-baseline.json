@@ -12,7 +12,8 @@
   "wide": 1
  },
  "centro/hhr-center-styles.js": {
-  "wide": 1
+  "wide": 1,
+  "important": 1
  },
  "centro/hhr-discharge-actions-runtime.js": {
   "wide": 1
@@ -121,6 +122,14 @@
   "wide": 0,
   "important": 1
  },
+ "ficha/hhr-history-date-navigation.js": {
+  "wide": 0,
+  "important": 10
+ },
+ "ficha/hhr-native-ficha-presentation.js": {
+  "wide": 0,
+  "important": 127
+ },
  "fichamedico/fichamedico-census-runtime.js": {
   "wide": 1
  },
@@ -133,6 +142,10 @@
  "gestion-camas/cudyr-capture-support.js": {
   "wide": 1
  },
+ "gestion-camas/gestion-camas-connection-indicator.js": {
+  "wide": 0,
+  "important": 1
+ },
  "gestion-camas/inject-gestioncamas.js": {
   "wide": 1
  },
@@ -140,7 +153,8 @@
   "wide": 2
  },
  "listas/hhr-native-worklist-presentation.js": {
-  "wide": 3
+  "wide": 3,
+  "important": 29
  },
  "listas/hhr-nursing-novelty.js": {
   "wide": 1
