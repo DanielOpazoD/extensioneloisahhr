@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.616
+
+- El ensayo de Resumen reemplaza las tarjetas de Eloísa, comprueba el cierre del detalle y mide hasta el próximo fotograma. CI controla acumulación sin un umbral de tiempo dependiente del equipo.
+
 ## 0.48.615
 
 - Cambiar de informe o selección dentro del panel de Evolución ya no solicita un refresco de toda la ficha. Los cambios simultáneos de Eloísa conservan su tratamiento.
