@@ -67,13 +67,13 @@ it('omits urea even in old selections and never substitutes its value for BUN', 
   expect(seriesOf({ reports:data.reports }).visible.map(s => s.short)).toEqual(['Na','K','BUN']);
 });
 
-it('keeps a compact grid with accessible controls and units only in the detail', async () => {
+it('keeps a compact grid and identifies the unit only for mixed units', async () => {
   document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
   const view = create(async () => ({ reports, syncedAt:1 }));
   view.refresh('2', document);
   await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
   const panel = document.querySelector('.hhr-episode-labs');
-  expect(panel.textContent).toBe('LaboratorioNa136 ↑Trop< 5');
+  expect(panel.textContent).toBe('LaboratorioNa136 mmol/L ↑Trop< 5');
   expect(panel.querySelector('.hhr-labs-configure').getAttribute('aria-label')).toMatch(/Configurar/);
   expect(panel.querySelector('.hhr-labs-sync').getAttribute('aria-label')).toMatch(/Sincronizar/);
   expect(panel.querySelector('.hhr-labs-grid button').title).toContain('mmol/L');

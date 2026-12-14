@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.629
+
+- Las copias distinguen unidades mixtas y agrupan mediciones simultáneas con su procedencia. Los valores redondeados conservan su precisión en el detalle y no muestran una flecha contradictoria.
+
 ## 0.48.628
 
 - Al volver al episodio se espera la escritura en curso antes de consultar de nuevo a HHR. Si no hubo confirmación se conserva el aviso, sin reenviar la operación ni guardar copias de resultados.

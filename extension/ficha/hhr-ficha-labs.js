@@ -500,9 +500,11 @@
       const grid = el('div', '', 'hhr-labs-grid');
       for (const s of visible) {
         const p = s.points[0];
-        const title = [s.name, s.section, p.result, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
+        const reading = p.simultaneous ? 'Resultados simultáneos' : p.original ?? p.result;
+        const title = [s.name, s.section, reading, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
         const btn = button('', () => history(s, btn), title);
-        const value = s.short === 'PMN' ? p.result + '%' : p.result;
+        const value = p.simultaneous ? 'Ver resultados' : s.short === 'PMN' ? p.result + '%' :
+          p.result + (s.mixedUnits ? ' ' + (s.unit || '[sin unidad]') : '');
         const trend = change(s), number = el('strong',value);
         if (trend) number.append(el('span',' ' + trend,'hhr-lab-direction'));
         btn.append(el('span', s.short), number);
