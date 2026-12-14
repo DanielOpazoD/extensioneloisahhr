@@ -59,14 +59,27 @@
     fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .16 }),
       svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
     plot.append(fade);
-    for (const y of [24, 68, 112]) plot.append(svg('line', { x1: 12, x2: 388, y1: y, y2: y }));
+    const figure = el('div', '', 'hhr-labs-figure');
+    const axis = el('div', '', 'hhr-labs-axis');
+    axis.setAttribute('aria-hidden', 'true');
+    const yFor = n => low === high ? 68 : 112 - (n - low) / (high - low) * 88;
+    for (const n of new Set([high, low])) {
+      const y = yFor(n);
+      const tick = el('span', decimal(n));
+      tick.style.top = (y / 136 * 100) + '%';
+      axis.append(tick);
+      plot.append(svg('line', { x1:0, x2:388, y1:y, y2:y }));
+    }
+    figure.append(axis, chart);
+    const days = endDays(valid[0], valid.at(-1), el);
+    if (days) figure.append(days);
     // Keep real time spacing. Never connect across a limit or qualitative result.
     const dots = [];
     let prev;
     for (const p of [...points].reverse()) {
       if (p.n == null) { prev = null; continue; }
       const x = 12 + (p.at - start) / span * 376;
-      const y = low === high ? 68 : 112 - (p.n - low) / (high - low) * 88;
+      const y = yFor(p.n);
       if (prev && !p.simultaneous && !prev.point.simultaneous && x > prev.x) {
         const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
         plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
@@ -132,7 +145,7 @@
       show(Math.max(0, Math.min(last, keys[e.key])));
     });
     reset();
-    return { chart, range, days:endDays(valid[0], valid.at(-1), el) };
+    return { figure, range };
   }
 
   function render(d, s, el) {
@@ -141,8 +154,8 @@
     result.append(el('strong', latest.simultaneous ? 'Resultados simultáneos' : detail(latest)), el('span', s.unit));
     if (plot) result.append(plot.range);
     result.append(el('time', latest.label));
-    d.append(result, ...(plot ? [plot.chart] : []));
-    if (plot?.days) d.append(plot.days);
+    d.append(result);
+    if (plot) d.append(plot.figure);
     if (s.points.length > 1) {
       const details = el('details'), list = el('div', '', 'hhr-labs-scroll');
       details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'));

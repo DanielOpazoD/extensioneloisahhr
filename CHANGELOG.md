@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.641
+
+- La escala vertical de la ficha muestra el máximo arriba y el mínimo abajo. Una serie constante lleva un único valor central. Los números del eje se mantienen separados de los resultados.
+
 ## 0.48.640
 
 - Las tendencias de laboratorio de la ficha y de Evolución indican el primer y el último día graficado. Si coinciden, el día se muestra una sola vez. Al cruzar de año se indican ambos años.
