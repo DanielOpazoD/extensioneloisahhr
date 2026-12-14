@@ -47,7 +47,12 @@
     const minValue = Math.min(...domain);
     const maxValue = Math.max(...domain);
     const spread = maxValue - minValue;
-    const xFor = index => 24 + (trend.points.length === 1 ? 0 : index * (372 / (trend.points.length - 1)));
+    const times = trend.points.map(p => p.timestamp);
+    const duration = times.at(-1) - times[0];
+    const timed = duration > 0 && trend.points.every((p,i) =>
+      Number.isFinite(p.timestamp) && p.timestamp > 0 && (!i || p.timestamp >= times[i-1]) &&
+      /\s(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(p.label));
+    const xFor = i => 24 + 372 * (timed ? (times[i] - times[0]) / duration : i / Math.max(1,values.length - 1));
     const yFor = value => spread ? 108 - ((value - minValue) / spread) * 82 : 67;
     const clampY = y => Math.max(20, Math.min(108, y));
 
@@ -100,15 +105,28 @@
     }
     figure.append(axis,svg);
     const polyline = document.createElementNS(namespace, 'polyline');
-    polyline.setAttribute('points', trend.points.map((point, index) => `${xFor(index)},${yFor(point.value)}`).join(' '));
     polyline.setAttribute('fill', 'none');
     polyline.setAttribute('stroke', '#285f59');
     polyline.setAttribute('stroke-width', '2');
     polyline.setAttribute('stroke-linejoin', 'round');
     polyline.setAttribute('vector-effect', 'non-scaling-stroke');
-    svg.appendChild(polyline);
+    // A tie does not define a before/after relationship, even at the ends of the series.
+    let run = [];
+    function finishLine() {
+      if (run.length > 1) {
+        const line = polyline.cloneNode();
+        line.setAttribute('points',run.join(' '));
+        svg.appendChild(line);
+      }
+      run = [];
+    }
+    values.forEach((value,i) => {
+      if (times[i] > 0 && (times[i] === times[i-1] || times[i] === times[i+1])) finishLine();
+      else run.push(xFor(i) + ',' + yFor(value));
+    });
+    finishLine();
     const last = values.length - 1;
-    const spacing = 372 / Math.max(1,last);
+    const spacing = Math.min(...values.slice(1).map((_,i) => xFor(i + 1) - xFor(i)));
     const labelWidth = Math.max(...values.map(n => decimal(n).length)) * 10 + 10;
     let previousLabel = -Infinity;
     trend.points.forEach((point, index) => {
@@ -140,6 +158,11 @@
       svg.appendChild(label);
     });
     container.appendChild(figure);
+    if (!timed) {
+      const caption = document.createElement('small');
+      caption.textContent = 'Por orden de informe';
+      container.appendChild(caption);
+    }
     const dates = globalThis.HhrClinicalFormatters.trendDays(trend.points[0].label, trend.points.at(-1).label);
     if (!dates.length) return;
     const labels = document.createElement('div');
