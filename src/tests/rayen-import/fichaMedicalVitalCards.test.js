@@ -338,6 +338,22 @@ it('formatea Peso y otras variables clínicas o antropométricas con la misma es
   expect(grid.querySelectorAll('[data-hhr-vital-cell="label whole"]')).toHaveLength(vars.length);
   expect(grid.querySelectorAll('[data-hhr-vital-short]')).toHaveLength(0);
   expect(main.querySelector('#vitalSignsEntry .MuiCardHeader-content').getAttribute('data-hhr-vital-shared')).toBe('3 h');
+  // Eloísa may reuse the same tile for another sign.
+  const first = grid.firstElementChild;
+  const text = first.querySelector('p').firstChild;
+  text.nodeValue = 'T° oído';
+  readings.refresh(main, true);
+  expect(first.dataset.hhrReading).toBe('vital-ear');
+  text.nodeValue = 'Ins/Cuad';
+  readings.refresh(main, true);
+  expect(first.querySelector('h5').dataset.hhrReading).toBe('vital-value');
+  const ambiguous = first.querySelector('p').cloneNode(true);
+  first.firstElementChild.append(ambiguous);
+  readings.refresh(main, true);
+  expect(grid.dataset.hhrReading).not.toBe('vital-grid');
+  ambiguous.remove();
+  readings.refresh(main, true);
+  expect(grid.dataset.hhrReading).toBe('vital-grid');
   readings.clear();
   expect(main.querySelector('[data-hhr-reading],[data-hhr-vital-elapsed],[data-hhr-vital-shared]')).toBeNull();
 });

@@ -21,7 +21,7 @@ function setup(rows) {
   });
   return { client, stats, fetchWithTimeout, storage };
 }
-const history = client => client.fetchHistoryScales({ encId:'101', censusDate:'2026-01-16', lookbackDays:2 });
+const history = (client, encId = '101') => client.fetchHistoryScales({ encId, censusDate:'2026-01-16', lookbackDays:2 });
 const event = { encId:101, enceId:41, vitalSignObsResume:[{ LABEL:'HGT', VALUE:'123', HCP_NAME:'Synthetic' }] };
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,6 +36,22 @@ describe('API HHR-ELOISA · local reader pilot', () => {
     expect(result.vitalEvents[0]).not.toHaveProperty('encounterEventId');
     expect(fetchWithTimeout).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(stats).toEqual({hhrReaderPilotStats:{history_identity:1}}));
+  });
+  it('isolates two overlapping two-day histories when the previous episode responds last', async () => {
+    const {client, fetchWithTimeout, stats} = setup([]);
+    const first = Promise.withResolvers();
+    const second = { encId:102, enceId:42, vitalSignObsResume:[{ LABEL:'HGT', VALUE:'97' }] };
+    fetchWithTimeout.mockReturnValueOnce(first.promise).mockResolvedValueOnce(Response.json([second]));
+    const previous = history(client);
+    await vi.waitFor(() => expect(fetchWithTimeout).toHaveBeenCalledTimes(1));
+    const current = await history(client,'102');
+    first.resolve(Response.json([event]));
+    const old = await previous;
+    const values = result => result.vitalEvents.flatMap(row => row.vitalSignObsResume.map(v => v.VALUE));
+    expect(values(current)).toEqual(['97']);
+    expect(values(old)).toEqual(['123']);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(stats).toEqual({hhrReaderPilotStats:{history_identity:2}}));
   });
   it('recognizes distinct forms of one event while leaving the current form selection unchanged', async () => {
     const rows = ['INSTRUMENTO','VITAL_SIGNS'].map(formCodigo => ({formCodigo, encounterEventId:41}));

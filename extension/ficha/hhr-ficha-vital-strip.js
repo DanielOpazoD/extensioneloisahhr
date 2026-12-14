@@ -8,7 +8,7 @@
     ['FC','Frecuencia cardíaca',['FC'],['Fre. Cardíaca','Frec. Cardíaca']],
     ['FR','Frecuencia respiratoria',['FR'],['Fre. respiratoria','Frec. respiratoria']],
     ['SatO₂','Saturación de oxígeno',['Saturación','Saturación O2','SatO2','SpO2'],['Sat O2','Sat. O2']],
-    ['', 'Temperatura de oído', null, ['T° oído','T° de oído','Temperatura oído']],
+    ['', 'Temperatura de oído', null, ['T° oído','T° de oído','Temperatura oído'],{hideCompact:true}],
     ['T°','Temperatura',['T°'],['Temp.','T° corporal','Temperatura corporal']],
     ['T° ax.','Temperatura axilar',null,['T° axilar','T° ax.','Temp. axilar','Temp. ax.']],
     ['HGT','Hemoglucotest',null,['HGT']],
@@ -19,7 +19,7 @@
       'Escala FLACC','NIPS','Escala NIPS','CHEOPS','PAINAD','BPS','CPOT','LLANTO','CRIES','PIPP']],
     // Additional clinical and anthropometric tiles formatted with the same compact scale (DEC-133).
     // Empty short label keeps Eloísa's own wording and leaves the table-strip summary unchanged.
-    ['','Insulina/Cuadrante',null,['Insulina / Cuadrante','Ins/Cuad','Ins / Cuad']],
+    ['','Insulina/Cuadrante',null,['Insulina / Cuadrante','Ins/Cuad','Ins / Cuad'],{skipNativeCopy:true}],
     ['','Peso',null,['Peso corporal','Peso actual','Peso estimado','Peso seco','Peso ideal',
       'Peso al nacer','Peso nacimiento','Peso ingreso','Peso [kg]','Peso[kg]','Peso (kg)','Peso [g]','Peso (g)']],
     ['','Talla',null,['Estatura','Longitud','Talla [cm]','Talla[cm]','Talla [cms]','Talla[cms]',
@@ -76,10 +76,10 @@
   ];
   const nameKey = text => key(text).replaceAll('₂','2').replaceAll('º','°').replaceAll('.','');
   const names = new Map();
-  for (const [label,full,usual,compactAliases = []] of signs) {
+  for (const [label,full,usual,compactAliases = [], options] of signs) {
     for (const alias of [full,...(usual || []),...compactAliases]) {
       const name = nameKey(alias);
-      names.set(name,{label,full,compactOnly:!usual || compactAliases.includes(alias),pairedPressure:name === 'presion'});
+      names.set(name,{label,full,...options,compactOnly:!usual || compactAliases.includes(alias),pairedPressure:name === 'presion'});
     }
   }
   const identify = text => names.get(nameKey(text));

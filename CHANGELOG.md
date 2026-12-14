@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.670
+
+- El Resumen identifica cada tarjeta de signos vitales una vez por actualización. El formato compacto y la copia a Evolución se controlan por separado.
+
 ## 0.48.669
 
 - En Signos vitales, Insulina/Cuadrante usa el mismo tamaño de letra, peso y formato de tiempo que las demás mediciones. Se conserva el valor completo de Eloísa.

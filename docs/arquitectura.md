@@ -29,7 +29,7 @@ Después de vincular, volver a leer con el acceso vigente. Si una escritura qued
 | --- | --- | --- |
 | Laboratorio | [Series, etiquetas y copia](../extension/ficha/hhr-ficha-lab-model.js) y [gráfico](../extension/ficha/hhr-ficha-lab-trend.js) | El [worker](../extension/syslab/episode-labs.js) comprueba el acceso al episodio. Probar [vinculación y lotes](../src/tests/rayen-import/episodeLabs.test.js), [panel](../src/tests/rayen-import/fichaLabs.test.js) y [copia](../src/tests/rayen-import/fichaLabsCopy.test.js). |
 | TAC | [Listado, texto y PDF](../extension/ficha/hhr-ficha-radiology.js) | El mismo worker resuelve el estudio en MMRAD. Validar episodio y panel vigente antes de mostrar la respuesta. Probar el caso MMRAD en `episodeLabs.test.js`. |
-| Signos vitales | [Selección](../extension/ficha/hhr-ficha-evolution-workspace.js) y [promedios](../extension/ficha/hhr-ficha-vital-analysis.js) | [Ruta](../extension/salud/worker-routes.js) `EVOLUTION_NOTES_REQUEST` con `vitalControls`. HGT procede de los controles de Eloísa. Probar [promedios](../src/tests/rayen-import/fichaVitalAnalysis.test.js). |
+| Signos vitales | [Nombres y reglas de presentación y copia](../extension/ficha/hhr-ficha-vital-strip.js), [tarjetas](../extension/ficha/hhr-ficha-reading-surfaces.js), [selección](../extension/ficha/hhr-ficha-evolution-workspace.js) y [promedios](../extension/ficha/hhr-ficha-vital-analysis.js) | [Ruta](../extension/salud/worker-routes.js) `EVOLUTION_NOTES_REQUEST` con `vitalControls`. HGT procede de los controles de Eloísa. Probar [promedios](../src/tests/rayen-import/fichaVitalAnalysis.test.js). |
 
 **Al interrumpir la consulta**
 
