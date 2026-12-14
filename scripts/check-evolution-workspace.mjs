@@ -228,6 +228,27 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await picker.inputValue(),'3');
     assert.equal(await signs.locator('input:checked').count(),8);
     assert.doesNotMatch(await preview.inputValue(),/HGT/);
+    await note.focus();
+    await page.mouse.move(120,300);
+    await settle(page);
+    const panelStyle = await rail.evaluate(root => {
+      const style = selector => getComputedStyle(root.querySelector(selector));
+      const result = style('.hhr-labs-grid strong');
+      const study = style('.hhr-scan-row span');
+      const vital = style('.hhr-sv-set label');
+      const copy = style('.hhr-labs-copy');
+      const colors = css => [css.color,css.backgroundColor];
+      return {
+        sizes:[result,study,vital].map(css => parseFloat(css.fontSize)),
+        families:[result,study,vital].map(css => css.fontFamily),
+        lab:colors(copy), signs:colors(style('.hhr-copy-signs')), ink:style('.hhr-labs-list').color
+      };
+    });
+    assert.ok(panelStyle.sizes[0] > panelStyle.sizes[1]);
+    assert.equal(panelStyle.sizes[1],panelStyle.sizes[2]);
+    assert.equal(new Set(panelStyle.families).size,1);
+    assert.deepEqual(panelStyle.lab,panelStyle.signs);
+    assert.equal(panelStyle.lab[0],panelStyle.ink);
     await page.screenshot({path:path.join(directory,'evolucion-signos.png')});
     await picker.selectOption('2');
     assert.equal(await preview.inputValue(),'SV (14-04-2026, 06:03): HGT 104 mg/dL');
@@ -307,6 +328,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await tac.getByRole('button',{name:'Copiar informe'}).waitFor();
     await settle(page);
     assert.equal(await tac.locator('.hhr-scan-conclusion p').textContent(),'Conclusión de prueba.');
+    assert.deepEqual(await tac.locator('.hhr-copy-report').evaluateAll(buttons =>
+      buttons.map(b => getComputedStyle(b).backgroundColor)),[panelStyle.lab[1],panelStyle.lab[1]]);
     await page.screenshot({path:path.join(directory,'evolucion-tac.png')});
     await note.focus();
     assert.ok(await tac.isVisible());

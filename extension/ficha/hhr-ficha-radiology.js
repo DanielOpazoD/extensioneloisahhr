@@ -162,6 +162,7 @@
           const full = button('Copiar informe',() => copy(false));
           const part = button('Copiar conclusiones',() => copy(true));
           part.disabled = !report.conclusion;
+          for (const action of [full,part]) action.classList.add('hhr-copy-report');
           tools.append(full,part);
           status.textContent = part.disabled ? 'Sin conclusiones separadas en el informe.' : '';
         }

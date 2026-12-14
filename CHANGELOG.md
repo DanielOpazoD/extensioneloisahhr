@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.607
+
+- En Evolución, Laboratorio destaca las cifras y las alinea incluso cuando no hay flecha de tendencia.
+- El historial y la lectura de TAC usan letra más pequeña. Las tres secciones comparten márgenes y los botones de copia usan un fondo verde suave.
+
 ## 0.48.606
 
 - El panel de consulta tiene la misma altura que el editor de Evolución en escritorio. Laboratorio y Signos vitales comparten la posición de «Copiar».
