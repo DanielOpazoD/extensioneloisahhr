@@ -216,7 +216,7 @@
     });
     function update() {
       const selected = rows.filter(row => !omitted.has(row.key));
-      preview.value = globalThis.HhrFichaLabCopy.vitalText(selected);
+      preview.value = globalThis.HhrFichaLabModel.vitalText(selected);
       selectAll.textContent = omitted.size ? 'Seleccionar todos' : 'Limpiar';
       selectAll.title = selectAll.textContent;
       selectAll.setAttribute('aria-label', selectAll.title);
@@ -271,7 +271,7 @@
         status.textContent = 'Cambió el resumen. Revisa los valores.';
         return;
       }
-      const text = globalThis.HhrFichaLabCopy.vitalText(rows.filter(row => !omitted.has(row.key)));
+      const text = globalThis.HhrFichaLabModel.vitalText(rows.filter(row => !omitted.has(row.key)));
       if (!text || text !== preview.value) return update();
       copy.disabled = true;
       try {

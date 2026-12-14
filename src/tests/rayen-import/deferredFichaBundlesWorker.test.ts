@@ -192,7 +192,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(labs).toBeGreaterThan(1);
     expect(scriptFiles[0][labs - 4]).toBe('ficha/hhr-ficha-vital-analysis.js');
     expect(scriptFiles[0][labs - 3]).toBe('ficha/hhr-ficha-evolution-workspace.js');
-    expect(scriptFiles[0][labs - 2]).toBe('ficha/hhr-ficha-labs-copy.js');
+    expect(scriptFiles[0][labs - 2]).toBe('ficha/hhr-ficha-lab-model.js');
     expect(scriptFiles[0][labs - 1]).toBe('ficha/hhr-ficha-radiology.js');
     expect(labs).toBeLessThan(scriptFiles[0].indexOf('ficha/hhr-ficha-instruments.js'));
     const parts = scriptFiles[0].indexOf('ficha/hhr-ficha-dialog-parts.js');
