@@ -10,7 +10,7 @@
   const pick = entry => Object.fromEntries(ALERT_FIELDS.filter(key => key in entry).map(key => [key, entry[key]]));
 
   const create = dependencies => {
-    const { authorize, resolveSession, readJson, clinicalDayAt, classify } = dependencies || {};
+    const { authorize, resolveSession, readJson, clinicalDayAt, classify, clinicalSource } = dependencies || {};
     for (const [name, dependency] of Object.entries({ authorize, resolveSession, readJson, clinicalDayAt, classify })) {
       if (typeof dependency !== 'function') throw new Error(`Falta la dependencia ${name}.`);
     }
@@ -41,13 +41,13 @@
           cache: 'no-store',
         });
         if (result.status === 204) return { ok: true, alerts: [] };
-        if (!Array.isArray(result.data)) {
+        if (clinicalSource ? !clinicalSource.alerts(result, encId) : !Array.isArray(result.data)) {
           return { error: 'Eloísa entregó alertas no verificables.', errorCode: 'invalid_response' };
         }
         return { ok: true, alerts: result.data.filter(entry => entry && typeof entry === 'object').map(pick) };
       } catch (error) {
         return {
-          error: error && error.kind === 'http'
+          error: clinicalSource ? 'No se pudieron verificar las alertas.' : error && error.kind === 'http'
             ? 'Eloísa respondió HTTP ' + error.status + ' al leer las alertas.'
             : 'No se pudieron leer las alertas: ' + String((error && error.message) || error),
           errorCode: classify(error),

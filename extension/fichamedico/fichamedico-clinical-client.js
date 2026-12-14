@@ -40,6 +40,7 @@
 
   const create = dependencies => {
     const deps = dependencies || {};
+    const { clinicalSource } = deps;
     const resolveFetchInfo = assertFunction(deps.resolveFetchInfo, 'resolveFetchInfo');
     const fetchWithTimeout = assertFunction(deps.fetchWithTimeout, 'fetchWithTimeout');
     const defaultTimeoutMs = Number(deps.defaultTimeoutMs);
@@ -183,6 +184,7 @@
       resolveSession,
       readJson,
       fetchDeviceReportBuffer,
+      clinicalSource,
       clinicalDayAt: root.HhrClinicalDayRuntime.clinicalDayAt,
     });
 
@@ -203,10 +205,15 @@
             `getPatientEncounterHistoryReportServer/false/0/0/-${boundedLookback}`,
         });
         if (result.status === 204) return withCoverage({ ok: true, events: [], nursingActivity: [], vitalEvents: [] });
+        if (clinicalSource) {
+          const checked = clinicalSource.history(result, encId, root.HhrFichaMedicoHistoryReadModel.project);
+          return checked.error ? checked : withCoverage({ ok: true, ...checked });
+        }
         if (!Array.isArray(result.data)) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
         const projection = root.HhrFichaMedicoHistoryReadModel.project(result.data);
         return withCoverage({ ok: true, ...projection });
       } catch (error) {
+        if (clinicalSource) return { error: 'No se pudo verificar el historial.', errorCode: readErrors.classify(error) };
         if (error.kind === 'http') {
           return { error: 'El servidor de Ficha Médico respondió HTTP ' + error.status + '.' };
         }
@@ -279,7 +286,7 @@
       }
     };
 
-    const fetchEvaluationForms = async (encId, knownInfo) => {
+    const fetchEvaluationForms = async (encId, knownInfo, source = null) => {
       if (!/^\d+$/.test(String(encId || ''))) {
         return { error: 'El episodio clínico no es válido.', errorCode: 'invalid_request' };
       }
@@ -301,7 +308,7 @@
                   `${encodeURIComponent(encId)}/${eventType}/0/${encodeURIComponent(session.info.practitionerId)}`,
                 cache: 'no-store',
               });
-              if (result.status !== 204 && !Array.isArray(result.data))
+              if (result.status !== 204 && (source ? !source.forms(result, encId) : !Array.isArray(result.data)))
                 throw clinicalReadError('invalid-json', 'Formularios clínicos no verificables.');
               return { forms: result.data || [] };
             } catch (error) {
@@ -323,11 +330,15 @@
         const byIdentity = new Map();
         results.flatMap(result => result.forms).forEach(form => {
           if (!form) return;
-          const key = String(form.guid || form.id || form.encounterEventId || JSON.stringify(form));
+          // An encounter event can own multiple distinct forms. Only a form identity can supersede one.
+          const key = String(form.guid || form.id || (!source && form.encounterEventId) || JSON.stringify(form));
+          if (source && byIdentity.has(key) && JSON.stringify(byIdentity.get(key)) !== JSON.stringify(form))
+            throw clinicalReadError('invalid-json', 'Formularios incompatibles.');
           byIdentity.set(key, form);
         });
         return { forms: [...byIdentity.values()] };
       } catch (error) {
+        if (source) return { error: 'No se pudieron verificar los instrumentos.', errorCode: readErrors.classify(error) };
         return { error: 'No se pudieron leer los instrumentos: ' + errorMessage(error), errorCode: root.HhrClinicalReadErrors.classify(error) };
       }
     };
@@ -336,7 +347,7 @@
       if (!encId) return { error: 'Falta enc_id para las escalas de evaluación.', errorCode: 'invalid_request' };
       // Share the exact nursing + medical read used by Centro HHR Scores. Otherwise the center can
       // see today's Braden while the census remains stale because it consulted only event type 1.
-      const result = await fetchEvaluationForms(encId, info);
+      const result = await fetchEvaluationForms(encId, info, clinicalSource);
       if (result.error) return result;
       return {
         ok: true,

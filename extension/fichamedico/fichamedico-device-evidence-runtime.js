@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const create = dependencies => {
-    const { resolveSession, readJson, fetchDeviceReportBuffer, clinicalDayAt } = dependencies || {};
+    const { resolveSession, readJson, fetchDeviceReportBuffer, clinicalDayAt, clinicalSource } = dependencies || {};
     for (const [name, dependency] of Object.entries({
       resolveSession,
       readJson,
@@ -25,6 +25,7 @@
         required: ['practitionerId'],
         invalidMessage: 'La sesión de Ficha Médico no contiene los datos necesarios para consultar dispositivos.',
       });
+      if (clinicalSource && session.error) return { error: 'Revisa la sesión de Ficha Médico.', errorCode: 'session_required' };
       if (!session.error) {
         const role = String(session.info.role || '');
         const eventTypeId = /enfermer/i.test(role) ? '2' : /^m[eé]dic/i.test(role) ? '1' : null;
@@ -37,7 +38,12 @@
               `/api/encounter/entrySummary/invasiveDeviceEntry/${encodeURIComponent(encId)}/` +
               `${eventTypeId}/${encodeURIComponent(session.info.practitionerId)}`,
           });
-          if (!Array.isArray(result.data) || !result.data.every(entry => typeof entry?.name === 'string' && entry.name.trim()))
+          if (clinicalSource && Array.isArray(result.data) &&
+              result.data.some(row => row && clinicalSource.conflicts(row, encId, fecha))) {
+            return { error: 'Dispositivos de otro episodio o día.', errorCode: 'invalid_request' };
+          }
+          if ((clinicalSource && result.status !== 200) || !Array.isArray(result.data) ||
+              !result.data.every(entry => typeof entry?.name === 'string' && entry.name.trim()))
             throw new TypeError('Respuesta JSON inválida.');
           const entries = result.data
             .map(entry => ({
@@ -54,7 +60,10 @@
               deleted: entry.deleted === true,
             }));
           return { entries, source: 'json' };
-        } catch (_jsonError) {
+        } catch (error) {
+          if (clinicalSource && clinicalSource.terminal(error)) {
+            return { error: 'No se pudieron verificar los dispositivos.', errorCode: root.HhrClinicalReadErrors.classify(error) };
+          }
           // Current builds expose JSON, but PDF remains the compatibility fallback during rollout.
         }
       }

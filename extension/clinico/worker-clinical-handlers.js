@@ -29,7 +29,7 @@
 
     const handleDeviceReportRequest = async args => {
       const result = await fetchDeviceEvidence(args);
-      if (result.error) return { error: result.error };
+      if (result.error) return { error: result.error, ...(result.errorCode && { errorCode: result.errorCode }) };
       if (Array.isArray(result.entries)) return { ok: true, entries: result.entries, source: 'json' };
       const bytes = new Uint8Array(result.buffer);
       const firstHex = Array.from(bytes.slice(0, 8))

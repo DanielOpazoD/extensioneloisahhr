@@ -228,6 +228,7 @@
             entries: response && Array.isArray(response.entries) ? response.entries : undefined,
             base64: (response && response.base64) || '',
             source: response && response.source,
+            ...(response?.errorCode && { errorCode: response.errorCode }),
             error: response && response.error,
           });
         })
@@ -271,6 +272,7 @@
             effectiveLookbackDays: response && response.effectiveLookbackDays,
             coverageWindowStartIsoDay: response && response.coverageWindowStartIsoDay,
             coverageWindowEndIsoDay: response && response.coverageWindowEndIsoDay,
+            ...(response?.errorCode && { errorCode: response.errorCode }),
             error: response && response.error,
           });
         })
@@ -299,6 +301,7 @@
             devices: response && response.devices,
             history: response && response.history,
             forms: response && response.forms, alerts: response && response.alerts,
+            ...(response?.errorCode && { errorCode: response.errorCode }),
             error: response && response.error,
           });
         })
