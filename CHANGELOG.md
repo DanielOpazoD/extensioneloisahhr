@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.657
+
+- La prueba de rendimiento compara el inicio y final de cada sesión, comprueba suscripciones también a mitad de camino y detecta acumulación de nodos al terminar. Se midieron 1.000 cambios en Chromium con datos sintéticos.
+
 ## 0.48.656
 
 - La prueba alterna entre fichas médica y de enfermería, vuelve al primer episodio y entrega las respuestas fuera de orden. Vigila en cada cuadro que el panel anterior, el borrador y las consultas vencidas no reaparezcan.
