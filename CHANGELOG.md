@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.650
+
+- Los gráficos de Centro HHR respetan los intervalos de los informes fechados. Los resultados simultáneos se muestran sin unirlos. Cuando falta una hora verificable se indica que el eje sigue el orden de los informes.
+
 ## 0.48.649
 
 - Los gráficos de Centro HHR se ajustan al ancho disponible. Las cifras usan coma decimal, dejan espacio para el trazo y dan prioridad a los extremos. Cada punto conserva el detalle emergente y su indicador de alerta.

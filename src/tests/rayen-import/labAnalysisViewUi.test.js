@@ -140,3 +140,20 @@ it('keeps every result and alert available when a dense center card needs fewer 
   expect(root.querySelectorAll('circle title')).toHaveLength(points.length);
   expect(root.querySelector('circle[r="4.5"] title').textContent).toBe('12/12/2026 10:30: 11,3 mg/L');
 });
+
+it('uses elapsed time, breaks at ties and distinguishes ordinal fallbacks', () => {
+  const plot = times => {
+    const root = document.createElement('div');
+    const points = times.map((timestamp,i) => ({timestamp,label:'01/01/2026 10:15',value:i}));
+    globalThis.HhrLabAnalysisView.appendLabTrendChart(root,{analysis:'X',points});
+    return root;
+  };
+  const root = plot([10,11,20]);
+  expect([...root.querySelectorAll('circle')].map(e=>Number(e.getAttribute('cx')))).toEqual([24,61.2,396]);
+  expect(root.querySelector('small')).toBeNull();
+  const tied = plot([10,12,12,13,20]);
+  expect(tied.querySelectorAll('circle')).toHaveLength(5);
+  expect(tied.querySelector('polyline').getAttribute('points').split(' ')).toHaveLength(2);
+  expect(plot([10,10]).querySelector('polyline')).toBeNull();
+  expect(plot([0,10]).textContent).toContain('Por orden de informe');
+});
