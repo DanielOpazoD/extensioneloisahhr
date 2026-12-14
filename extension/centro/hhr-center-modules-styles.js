@@ -159,9 +159,21 @@
       #hhr-prescription-print-modal .hhr-lab-trend-card strong {
         color: var(--hhr-ink-900); font-size: var(--hhr-ficha-text-meta, .75rem);
       }
-      #hhr-prescription-print-modal .hhr-lab-trend-card svg { display: block; width: 100%; height: 130px; margin-top: 6px; overflow: visible; }
+      #hhr-prescription-print-modal .hhr-lab-trend-figure {
+        display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: 5px; max-width: 560px; margin: 6px auto 0;
+      }
+      #hhr-prescription-print-modal .hhr-lab-trend-axis {
+        display: grid; text-align: end; color: var(--hhr-ink-500); font-size: var(--hhr-ficha-text-tag, .6875rem);
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      #hhr-prescription-print-modal .hhr-lab-trend-axis span {
+        grid-area: 1/1; align-self: start; position: relative; transform: translateY(-50%);
+      }
+      #hhr-prescription-print-modal .hhr-lab-trend-guide { stroke: var(--hhr-line-200); vector-effect: non-scaling-stroke; }
+      #hhr-prescription-print-modal .hhr-lab-trend-card svg { display: block; width: 100%; height: auto; overflow: visible; }
       #hhr-prescription-print-modal .hhr-lab-trend-labels time:only-child { margin-inline: auto; }
       #hhr-prescription-print-modal .hhr-lab-trend-labels {
+        grid-column: 2; padding-inline: 5.714%;
         display: flex; justify-content: space-between; gap: 4px; color: var(--hhr-ink-500);
         font-size: var(--hhr-ficha-text-tag, .6875rem); font-variant-numeric: tabular-nums;
       }

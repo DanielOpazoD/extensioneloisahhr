@@ -113,7 +113,20 @@
     return formatDateLabel(normalized) + ' ' + normalized.slice(11, 16);
   };
 
-  // These labels already contain the report's local day. Never reinterpret them in the browser's zone.
+  // One easy-to-read interior tick. Only the axis is rounded, never the samples.
+  function trendScale(low, high, counts) {
+    if (low === high) return [low];
+    const span = high - low;
+    const power = 10 ** Math.floor(Math.log10(span));
+    for (const step of [power, power / 2, power / 5]) {
+      if (counts && step < 1) break;
+      const mid = Number((Math.round((low + span / 2) / step) * step).toPrecision(12));
+      if (mid - low >= span * .3 && high - mid >= span * .3) return [high, mid, low];
+    }
+    return [high, low];
+  }
+
+  // Report labels are local days, independent of the browser's zone.
   function trendDays(first, last) {
     const months = 'ene feb mar abr may jun jul ago sept oct nov dic'.split(' ');
     const read = label => /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/.exec(label);
@@ -250,6 +263,7 @@
     toIsoDate: toIsoDate,
     toDateTime: toDateTime,
     normalizeClinicalDateTime: normalizeClinicalDateTime,
+    trendScale: trendScale,
     trendDays: trendDays,
     formatDateLabel: formatDateLabel,
     formatDateTimeLabel: formatDateTimeLabel,

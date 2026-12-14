@@ -46,18 +46,6 @@
     for (const date of dates) days.append(el('time', date));
     return days;
   }
-  // One easy-to-read interior tick. Only the axis is rounded, never the samples.
-  function scaleMarks(low, high, counts) {
-    if (low === high) return [low];
-    const span = high - low;
-    const power = 10 ** Math.floor(Math.log10(span));
-    for (const step of [power, power / 2, power / 5]) {
-      if (counts && step < 1) break;
-      const mid = Number((Math.round((low + span / 2) / step) * step).toPrecision(12));
-      if (mid - low >= span * .3 && high - mid >= span * .3) return [high, mid, low];
-    }
-    return [high, low];
-  }
   function graph({ points, unit, name, platelets }, el) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
@@ -83,7 +71,7 @@
     const axis = el('div', '', 'hhr-labs-axis');
     axis.setAttribute('aria-hidden', 'true');
     const yFor = n => low === high ? 68 : 112 - (n - low) / (high - low) * 88;
-    for (const n of scaleMarks(low, high, platelets)) {
+    for (const n of globalThis.HhrClinicalFormatters.trendScale(low, high, platelets)) {
       const y = yFor(n);
       const tick = el('span', decimal(n));
       tick.style.top = (y / 136 * 100) + '%';

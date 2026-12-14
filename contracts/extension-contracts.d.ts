@@ -64,6 +64,7 @@ export interface HhrClinicalFormattersApi {
   normalizeClinicalDateTime(value: unknown): string;
   formatDateLabel(isoDate: unknown): string;
   formatDateTimeLabel(value: unknown): string;
+  trendScale(low: number, high: number, counts?: boolean): number[];
   trendDays(first: string, last: string): string[];
   toPrescriptionDate(value: unknown): string;
   formatAgeLabel(birthDate: unknown, referenceValue?: unknown): string;
