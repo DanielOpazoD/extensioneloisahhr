@@ -49,6 +49,7 @@
     section: '[id$="EntrySection"]',
     cardTitle: '.MuiCardHeader-title',
     cardByline: '.MuiCardHeader-subheader',
+    historyRange: '#mui-component-select-addDays',
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',
     evolutionLeadLabel: ':scope > .MuiCardContent-root > p.MuiTypography-root:first-child',

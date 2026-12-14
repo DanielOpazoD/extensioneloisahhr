@@ -811,6 +811,28 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
   });
 });
 
+it('solo espera una ronda nueva en Resumen, sin ocultar errores ni cambios parciales (DEC-118)', () => {
+  const doc = document.implementation.createHTMLDocument();
+  doc.body.innerHTML = '<main data-hhr-ficha-framed><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>' +
+    '<div class="MuiGrid-container"><section id="diagnosisEntrySection">Datos de prueba</section><div id="evolution">Nota</div></div></main>';
+  const main = doc.querySelector('main');
+  const grid = main.querySelector('div');
+  const { tabPending, readReload, mayReload } = globalThis.HhrFichaLoadingDom;
+  expect(mayReload([{ type:'childList', addedNodes:[grid] }])).toBe(true);
+  expect(tabPending(main)).toBe(true);
+  expect(readReload(main, false)).toBe('loading');
+  grid.setAttribute('data-hhr-round', 'frame');
+  expect(tabPending(main)).toBe(false);
+  expect(readReload(main, false)).toBe('ready');
+  grid.removeAttribute('data-hhr-round');
+  main.querySelector('button').setAttribute('aria-selected', 'false');
+  expect(tabPending(main)).toBe(false);
+  main.querySelector('button').setAttribute('aria-selected', 'true');
+  grid.insertAdjacentHTML('beforeend', '<span role="alert">Falló la consulta</span>');
+  expect(readReload(main, false)).toBe('alert');
+  expect(tabPending(main)).toBe(false);
+});
+
 it('un aviso flotante de guardado no da por listo el siguiente panel (DEC-061)', () => {
   const main = document.createElement('main');
   main.innerHTML = '<div class="MuiSnackbar-root"><p role="alert">Guardado</p></div><div role="tabpanel" aria-busy="true"></div>';

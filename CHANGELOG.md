@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.635
+
+- Al volver de Historial, Resumen conserva la presentación compacta cuando Eloísa reconstruye la ficha sin indicador de carga. Los filtros de Historial toman su tamaño y color sin esperar a que lleguen los eventos.
+
 ## 0.48.634
 
 - La guía identifica cómo se revalidan los controles y las escrituras, enlaza pruebas y documenta el ensayo de reversión en Chromium aislado. El enlace histórico al contrato de HHR queda fijado a la revisión anterior a su retirada.

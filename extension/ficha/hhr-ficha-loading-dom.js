@@ -99,15 +99,22 @@
   // Check only inserted subtrees, not every cell of the live chart on every mutation.
   const ARRIVING = '[data-hhr-round-arriving]';
   const BUSY = ':is(main,[role="tabpanel"],[data-hhr-round="frame"])[aria-busy="true"]';
-  const SIGNAL = TAB_LOADER + ', ' + ARRIVING + ', ' + BUSY;
+  const { evolutionCard, section } = globalThis.HhrEloisaMap.select;
+  const SIGNAL = TAB_LOADER + ', ' + ARRIVING + ', ' + BUSY + ', ' + evolutionCard;
   const LAYERS = DIALOG_OR_HIDDEN + ',[role="menu"],[role="listbox"],.MuiPopover-root,.MuiSnackbar-root';
   const EXCLUDE = LAYERS + ',button,[role="button"]';
   const PANEL_CHROME = LAYERS + ',.MuiAppBar-root,[role="tablist"],.MuiSpeedDial-root';
   // A floating confirmation belongs to the preceding action, not the new panel.
   const panelAlert = main => hasVisible(main, '[role="alert"], .MuiAlert-root', EXCLUDE);
   const panelBusy = main => main.matches(BUSY) || hasVisible(main, BUSY, EXCLUDE);
+  // Returning from Historial can replace the whole summary with populated cards, without a loader.
+  // A single card changing inside an already presented round must never cover the page.
+  const unmarkedRound = main => main.hasAttribute('data-hhr-ficha-framed') &&
+    !main.querySelector('[data-hhr-round="frame"]') && hasVisible(main, evolutionCard, EXCLUDE) &&
+    hasVisible(main, '.MuiGrid-container ' + section, EXCLUDE) &&
+    findSummaryTab(main.ownerDocument)?.getAttribute('aria-selected') === 'true';
   const tabPending = main => !main || (!panelAlert(main) && (
-    panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) ||
+    panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main) ||
     hasVisible(main, TAB_LOADER, EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main)
   ));
   const PANEL = 'main,[data-hhr-round="frame"],[role="tabpanel"]';
@@ -154,7 +161,7 @@
       if (hasRealWorklistRow(main) || hasCompactWorklistLoader(main)) return 'ready';
       if (busy || hasVisibleLoader(main, WORKLIST_SKELETON + ', .MuiLinearProgress-root')) return 'loading';
     } else {
-      if (hasVisible(main, ARRIVING, EXCLUDE)) return 'loading';
+      if (hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main)) return 'loading';
       const pending = busy || hasVisible(main, TAB_LOADER, EXCLUDE);
       if (pending) {
         // An estimated-discharge form may already exist among a whole page of placeholders.

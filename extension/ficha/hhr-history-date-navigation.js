@@ -77,9 +77,9 @@
     // The item of the timeline and the grid around it, which the sheet asks instead of a :has() of every grid.
     let timelineGrid = null;
     const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
-    const markGrid = timeline => {
+    const markGrid = (timeline, pendingGrid = null) => {
       const item = timeline?.parentElement, grid = item?.parentElement;
-      const next = item?.matches(GRID_ITEM) && grid?.matches('.MuiGrid-container') ? grid : null;
+      const next = item?.matches(GRID_ITEM) && grid?.matches('.MuiGrid-container') ? grid : pendingGrid;
       if (timelineGrid && timelineGrid !== next) {
         timelineGrid.removeAttribute('data-hhr-history-grid');
         for (const el of timelineGrid.querySelectorAll('[data-hhr-history-item],[data-hhr-history-filters],[data-hhr-history-field]')) {
@@ -368,7 +368,15 @@
       });
       const timeline = candidates[0]?.element.parentElement;
       const nextGroups = candidates.filter(group => group.element.parentElement === timeline);
-      if (!timeline || !nextGroups.length) { clear(); return; }
+      if (!timeline || !nextGroups.length) {
+        // The filter form can arrive long before the first history entry, or without any entries.
+        if (timelineRoot) clear();
+        const range = document.querySelector(globalThis.HhrEloisaMap.select.historyRange);
+        const filters = range?.closest('form')?.closest(GRID_ITEM);
+        const grid = filters?.parentElement;
+        markGrid(null, grid?.matches('.MuiGrid-container') && grid.firstElementChild === filters ? grid : null);
+        return;
+      }
       if (tab !== nextTab || host?.parentElement !== tabList || timelineRoot !== timeline) clear();
       tab = nextTab;
       const changed = groups.length !== nextGroups.length || nextGroups.some((group, index) =>
