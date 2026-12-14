@@ -178,14 +178,17 @@
       show(selected, chart.hasAttribute('data-active'));
     }) : null;
     observer?.observe(chart);
-    function linkHistory(list) {
-      // Map by sample identity. A shared timestamp alone does not identify a result.
-      rows = list;
-      valid.forEach((point,i) => {
-        const row = rows.get(point);
-        row.addEventListener('pointerenter', () => show(i));
-        row.addEventListener('pointerleave', reset);
-      });
+    function linkHistory(list, samples) {
+      // Capture non-bubbling entry/exit only on rows, ignoring their children and non-numerical results.
+      rows = samples;
+      const indices = new Map(valid.map((point,i) => [rows.get(point),i]));
+      list.addEventListener('pointerenter', event => {
+        const i = indices.get(event.target);
+        if (i !== undefined) show(i);
+      }, true);
+      list.addEventListener('pointerleave', event => {
+        if (indices.has(event.target)) reset();
+      }, true);
     }
     return { figure, range, linkHistory, disconnect:() => observer?.disconnect() };
   }
@@ -209,7 +212,7 @@
           list.append(row);
           rows.set(p,row);
         }
-        plot?.linkHistory(rows);
+        plot?.linkHistory(list,rows);
         details.append(list);
       }
       if (plot && !latest.simultaneous) details.addEventListener('toggle', populate, { once:true });

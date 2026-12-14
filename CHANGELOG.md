@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.658
+
+- Dos manejadores por historial reemplazan a dos por cada punto. Se verifica que cada fecha, incluidos los resultados simultáneos, conserve su asociación al valor correcto.
+
 ## 0.48.657
 
 - La prueba de rendimiento compara el inicio y final de cada sesión, comprueba suscripciones también a mitad de camino y detecta acumulación de nodos al terminar. Se midieron 1.000 cambios en Chromium con datos sintéticos.
