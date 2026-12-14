@@ -502,6 +502,11 @@ it('matches rows by sample instead of repeated date labels and skips limits', as
   first.dispatchEvent(new Event('pointerenter'));
   expect(chart.getAttribute('aria-valuenow')).toBe('1');
   expect(first.hasAttribute('data-highlighted')).toBe(true);
+  first.querySelector('time').dispatchEvent(new Event('pointerleave'));
+  expect(first.hasAttribute('data-highlighted')).toBe(true);
+  first.dispatchEvent(new Event('pointerleave'));
+  expect(root.querySelector('[data-highlighted]')).toBeNull();
+  first.dispatchEvent(new Event('pointerenter'));
   chart.dispatchEvent(new KeyboardEvent('keydown',{ key:'ArrowRight' }));
   expect(root.querySelector('[data-highlighted]')).toBe(latest);
   chart.dispatchEvent(new Event('blur'));
