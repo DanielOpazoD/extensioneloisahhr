@@ -220,7 +220,7 @@
       if (!data || pending || !onEpisode(episode)) return;
       const ticket = generation;
       const { variables, days } = presentation.prepare(all, data.reports);
-      const d = dialog('Copiar resultados', true);
+      const d = dialog(workspace?.rail ? 'Resultados para Evolución' : 'Copiar resultados', true);
       d.classList.add('hhr-labs-copy-dialog');
       const current = () => modal === d && d.isConnected && (!d.matches('dialog') || d.open) &&
         ticket === generation && !document.hidden && onEpisode(episode);
@@ -274,8 +274,14 @@
         const rows = chosen === byDay ? days.filter(day => chosen.has(day)).reverse() : [...chosen];
         return rows.map(row => row.text).join('\n');
       };
+      const action = workspace?.draftAction?.(current, () => {
+        const value = format();
+        return value === preview.value ? value : '';
+      }, status, 'Insertar laboratorio en evolución');
+      if (action) foot.append(action.control);
       function update() {
         preview.value = format();
+        action?.reset();
         copy.disabled = reset.disabled = !preview.value;
         const noun = chosen === byDay ? 'día' : 'variable';
         status.textContent = chosen.size + ' ' + noun + (chosen.size === 1 ? '' : 's');
@@ -500,7 +506,7 @@
         btn.disabled = Boolean(pending);
         head.append(btn);
       };
-      if (all.length) icon('copy', 'Copiar resultados', () => copyResults(all));
+      if (all.length) icon('copy', 'Copiar o insertar resultados', () => copyResults(all));
       icon('list', 'Ver exámenes realizados y abrir PDF', examList);
       if (all.length) icon('configure', 'Configurar exámenes visibles', () => configure(all, visible));
       icon('sync', pending === 'sync' ? 'Sincronizando…' : 'Sincronizar con Syslab', () => request('sync'));

@@ -422,3 +422,15 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     &::after { content:""; width:13px; height:13px; background:currentColor; mask:var(--hhr-icon-chevron-right) center / contain no-repeat; }
   }
 }
+
+#hhr-evolution-reference .hhr-labs-foot {
+  flex-wrap:wrap;
+  gap:6px;
+  > [role="status"] { flex:1 1 7em; }
+  button { padding-inline:10px; }
+}
+#hhr-evolution-reference .hhr-insert-draft {
+  border:1px solid var(--hhr-ficha-line);
+  color:var(--hhr-ficha-action);
+  &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+}
