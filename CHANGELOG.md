@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.663
+
+- El historial mantiene los valores cero en signos vitales y formularios. El lector experimental separa las filas de texto sin título y conserva las mediciones identificables como lectura parcial, sin acreditar cobertura completa. Permanece desactivado.
+
 ## 0.48.662
 
 - API HHR-ELOISA · Validación nativa de alertas, historial, formularios y dispositivos para comparaciones sintéticas. El lector nuevo queda desactivado. Se conservan los permisos, la autenticación y el lector habitual.

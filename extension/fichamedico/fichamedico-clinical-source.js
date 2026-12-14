@@ -35,7 +35,11 @@
   const invalid = () => ({ error: 'El historial llegó incompleto.', errorCode: 'invalid_response' });
   const activity = ['evolutionResume', 'shiftChangeResume', 'pharmaPerformedActivityResume'];
   const measurement = row => text(row.VALUE) || Number.isFinite(row.VALUE);
-  const vital = row => text(row.LABEL || row.PARAMETER || row.NAME) && measurement(row);
+  // Eloísa interleaves explicitly untitled text with measurements. ORDER and
+  // DATA_NRO describe the row, never the variable. Do not guess from its value.
+  const untitled = row => typeof row.LABEL === 'string' && !row.LABEL.trim() &&
+    row.PARAMETER == null && row.NAME == null && Number.isInteger(row.ORDER) &&
+    Number.isInteger(row.DATA_NRO) && text(row.PUBLISH_DATE) && text(row.VALUE) && /\p{L}/u.test(row.VALUE);
   const instrument = row => text(row.FORM_NAME) &&
     (!/braden|downton|signos?\s*vitales/i.test(row.FORM_NAME) || measurement(row));
 
@@ -45,14 +49,28 @@
     }
     const rows = response.data;
     const valid = (key, accept) => rows.every(row => row[key] == null || records(row[key], accept));
-    const vitals = valid('vitalSignObsResume', vital);
+    let partialVitals = false;
+    const vitals = valid('vitalSignObsResume', row => {
+      if (conflicts(row, encId) || !measurement(row)) return false;
+      if (root.HhrFichaMedicoHistoryReadModel.vitalLabel(row)) return true;
+      if (!untitled(row)) return false;
+      partialVitals = true;
+      return true;
+    });
     const scales = valid('evaluationInstrumentsResume', instrument);
-    if (vitals && scales && activity.every(key => valid(key))) return project(rows);
+    if (vitals && scales && activity.every(key => valid(key))) {
+      if (!partialVitals) return project(rows);
+      const result = project(rows.map(row => row.vitalSignObsResume?.length
+        ? { ...row, vitalSignObsResume: row.vitalSignObsResume.filter(item => !untitled(item)) }
+        : row));
+      if (result.vitalEvents.length) return { ...result, partialVitals: true };
+      return { ...invalid(), intactSeries: 'events', events: result.events, vitalEvents: [] };
+    }
 
     // Instruments can also contain vital forms. When that source fails, keep only
     // independent observations for inspection. No staffing, coverage or checkpoint.
     const partial = { ...invalid(), events: [], vitalEvents: [] };
-    if (vitals === scales) return partial;
+    if (vitals === scales || (vitals && partialVitals)) return partial;
     const broken = vitals ? 'evaluationInstrumentsResume' : 'vitalSignObsResume';
     const intactSeries = vitals ? 'vitalEvents' : 'events';
     const safe = project(rows.map(row => ({ ...row, [broken]: [] })));

@@ -4,6 +4,9 @@
   const SCALE_FORM_RE = /braden|downton/i;
   const VITAL_FORM_RE = /signos?\s*vitales/i;
   const text = value => String(value || '').trim();
+  const vitalLabel = row => [row.LABEL, row.PARAMETER, row.NAME]
+    .find(value => typeof value === 'string' && value.trim())?.trim() || '';
+  const measuredText = value => Number.isFinite(value) ? String(value) : typeof value === 'string' ? value.trim() : '';
   const list = value => Array.isArray(value) ? value : [];
   const authorFromParts = item => ['HCP_FGN', 'HCP_NGN', 'HCP_FFN', 'HCP_SFN']
     .map(key => item && item[key]).map(text).filter(Boolean).join(' ');
@@ -60,8 +63,8 @@
     const vitalSignObsResume = list(event && event.vitalSignObsResume)
       .filter(item => item && !flag(item.ARCHIVED) && !flag(item.IS_CROSSED_OUT))
       .map(item => {
-        const label = text(item.LABEL || item.PARAMETER || item.NAME);
-        const value = text(item.VALUE);
+        const label = vitalLabel(item);
+        const value = measuredText(item.VALUE);
         if (!label || !value) return null;
         const publishDate = text(item.PUBLISH_DATE || item.PUBLISH_DATETIME);
         const author = authorFromParts(item) || text(item.HCP_NAME);
@@ -87,7 +90,7 @@
       )
       .map(item => {
         const label = text(item.LABEL);
-        const value = text(item.VALUE);
+        const value = measuredText(item.VALUE);
         if (!label || !value) return null;
         const mcamId = text(item.MCAM_ID);
         const publishDateHcpName = text(item.PUBLISH_DATE_HCP_NAME);
@@ -138,5 +141,5 @@
     }
     return { events, nursingActivity, vitalEvents };
   };
-  root.HhrFichaMedicoHistoryReadModel = { project };
+  root.HhrFichaMedicoHistoryReadModel = { project, vitalLabel };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
