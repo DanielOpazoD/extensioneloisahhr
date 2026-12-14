@@ -179,9 +179,15 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
     chart.dispatchEvent(new MouseEvent('pointermove', { clientX:12, clientY:118 }));
     expect(chart.getAttribute('aria-valuetext')).toBe('01/01/2026 12:30, 0,68 mg/dl');
     chart.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight' }));
-    expect(chart.querySelector('.hhr-labs-tip span').textContent).toBe('03/01/2026 12:30');
+    const readout = dialog.querySelector('.hhr-labs-figure > .hhr-labs-tip');
+    expect(readout.querySelector('span').textContent).toBe('03/01/2026 12:30');
+    expect(readout.querySelector('strong').textContent).toBe('1,34 mg/dl');
+    expect(chart.hasAttribute('data-active')).toBe(true);
+    expect(chart.querySelector('.hhr-labs-tip')).toBeNull();
     chart.dispatchEvent(new KeyboardEvent('keydown', { key:'End' }));
     expect(chart.getAttribute('aria-valuetext')).toBe('04/01/2026 12:30, 0,90 mg/dl');
+    chart.dispatchEvent(new Event('blur'));
+    expect(chart.hasAttribute('data-active')).toBe(false);
   } finally {
     view.clear();
   }
