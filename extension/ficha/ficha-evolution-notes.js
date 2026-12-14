@@ -237,6 +237,7 @@
         const reading = { key, label, value };
         if (key === 'PA') {
           const reported = /^(\d+(?:[.,]\d+)?)\s*(?:mm\s*hg)?$/i.exec(unique.get('PAM')?.value || '');
+          if (!reported && !unique.has('PAM') && Number.isFinite(pam)) reading.estimated = true;
           reading.pam = reported ? Math.round(Number(reported[1].replace(',','.'))) : unique.has('PAM') ? null : pam;
         }
         values.push(reading);

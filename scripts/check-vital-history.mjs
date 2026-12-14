@@ -68,7 +68,10 @@ export async function checkVitalHistory(browser, assets, directory) {
       const rows = Array.from({length:30},(_,i) => {
         const day = i < 8 ? 'Hoy, 15-04-2026' : i < 24 ? 'Ayer, 14-04-2026' : '13-04-2026';
         const time = String(23 - ((i+16)%24)).padStart(2,'0') + ':15:' + (i === 1 ? '23' : '00');
-        const values = ['118/74',i ? '89,42' : '98.67',74,98,'36,6','37,1','36,4',16,15,72,169,105+i,0,4,21,'-'];
+        const n = i / 3, change = [0,2,-4,8,6,2,-3,4,2,-2][n] || 0;
+        const values = [(118+change)+'/'+(74-Math.round(change/2)),i ? i === 3 ? '89,42' : String(89+change/2) : '98.67',
+          74-change,98-Math.abs(change)%3,'36,6','37,1','36,4',16+change%3,15,72,169,
+          i < 3 ? 105+i : 116+Math.round(17*Math.sin(i/3)),0,4,21,'-'];
         return '<tr><td style="min-width:170px"><div class="MuiStack-root"><p class="MuiTypography-root">' + day + '</p><p>' + time + '</p></div></td>' +
           values.map((v,j) => '<td>' + (i%3 && j !== 11 ? '-' : v) + '</td>').join('') + '</tr>';
       }).join('');
@@ -81,8 +84,12 @@ export async function checkVitalHistory(browser, assets, directory) {
       window.HhrFichaDialogs.scan();
     });
     await settle(page);
+    page.setDefaultTimeout(4000);
     const dialog = page.locator('[data-hhr-vital-history]');
     await dialog.waitFor({timeout:2000});
+    const action = name => dialog.getByRole('button',{name,exact:true});
+    assert.equal(await dialog.locator('th[data-vh-empty]').count(),1);
+    await action('Columnas vacías').click();
     const columns = await dialog.locator('thead th').evaluateAll(heads => heads
       .filter(h => h.offsetWidth).map(h => h.querySelector('[data-hhr-control-label]')?.dataset.hhrControlLabel || h.textContent));
     assert.deepEqual(columns,['Fecha Hora','PA','PAM','FC','SatO₂','Tº oído','FR','Glasgow','Peso','Talla','HGT','EVA','INS','FiO₂','Obs.']);
@@ -102,7 +109,58 @@ export async function checkVitalHistory(browser, assets, directory) {
     assert.equal(await dialog.locator('[data-hhr-day-change]').count(),2);
     assert.equal(await dialog.locator('tbody td').first().textContent(),'Hoy, 15-04-202607:15:00');
     assert.ok((await dialog.locator('tbody tr').first().boundingBox()).height < 36);
+    await action('Columnas vacías').click();
     await dialog.screenshot({path:path.join(directory,'historial-signos.png')});
+    await action('Columnas vacías').click();
+    const trend = dialog.locator('th').nth(12).locator('.vh-mini');
+    await action('Promedio y rango').click();
+    assert.equal(await trend.getAttribute('data-summary'),'');
+    await action('Promedio y rango').click();
+    assert.match(await trend.getAttribute('data-summary'),/–/);
+    assert.equal(await dialog.locator('[data-summary*="n="]').count(),0);
+    await trend.hover();
+    await dialog.locator('.vh-tip').waitFor();
+    assert.match(await dialog.locator('.vh-tip').textContent(),/04-2026 .*HGT/);
+    await trend.click();
+    await dialog.locator('.vh-track').focus();
+    await page.keyboard.press('Home');
+    assert.match(await dialog.locator('.vh-clock').textContent(),/13-04-2026/);
+    await page.keyboard.press('End');
+    assert.match(await dialog.locator('.vh-clock').textContent(),/15-04-2026/);
+    await dialog.locator('.vh-panel').getByRole('button',{name:'FC',exact:true}).click();
+    assert.equal(await dialog.locator('.vh-track').count(),2);
+    await action('Hemodinámica').click();
+    assert.equal(await dialog.locator('.vh-track').count(),2);
+    assert.equal(await dialog.locator('.vh-band').count(),1);
+    await dialog.locator('.vh-track').first().hover();
+    const axes = await dialog.locator('.vh-track .vh-cursor').evaluateAll(c => c.map(x => x.getAttribute('x1')));
+    assert.equal(axes[0],axes[1]);
+    await dialog.screenshot({path:path.join(directory,'historial-presion.png')});
+    await action('HGT').click();
+    assert.doesNotMatch(await dialog.locator('.vh-matrix').textContent(),/\(\d+\)/);
+    await dialog.locator('.vh-matrix button').first().click();
+    assert.ok(await dialog.locator('.vh-values span').count() > 0);
+    await dialog.screenshot({path:path.join(directory,'historial-hgt.png')});
+    await dialog.locator('input[type=time]').first().fill('14:00');
+    await dialog.getByText(/Ordena los horarios/).waitFor();
+    await dialog.locator('input[type=time]').first().fill('07:00');
+    await dialog.locator('.vh-matrix').waitFor();
+    await action('Tabla').click();
+    await action('12 h').click();
+    assert.equal(await dialog.locator('tbody tr:visible').count(),13);
+    await action('Intervalo').click();
+    await dialog.locator('input[type=datetime-local]').first().fill('2026-04-15T05:15');
+    assert.equal(await dialog.locator('tbody tr:visible').count(),3);
+    await dialog.locator('tbody tr').first().locator('td').nth(1).click();
+    await dialog.locator('tbody tr').nth(2).locator('td').nth(1).click({modifiers:['Shift']});
+    assert.equal(await dialog.locator('tr[data-vh-picked]').count(),3);
+    await action('Preparar para Evolución').click();
+    assert.match(await dialog.locator('pre').textContent(),/HGT prom. 106/);
+    await action('Por control').click();
+    assert.equal((await dialog.locator('pre').textContent()).split('\n').length,3);
+    await action('7 días').click();
+    assert.equal(await dialog.locator('tr[data-vh-picked]').count(),0);
+    assert.equal(await dialog.locator('tr[data-vh-repeat]').count(),27);
     for (const width of [1440,1167,1024,960]) {
       await page.setViewportSize({width,height:833});
       await settle(page);
@@ -138,6 +196,7 @@ export async function checkVitalHistory(browser, assets, directory) {
       window.HhrFichaDialogs.scan();
     });
     assert.equal(await dialog.count(),0);
+    assert.equal(await page.locator('.hhr-vh-ui,.hhr-vh-pick,[data-vh-table],[data-vh-repeat]').count(),0);
     assert.equal(await page.locator('[data-hhr-control-pam],[data-hhr-control-hidden],[data-hhr-control-table],[data-hhr-control-time],[data-hhr-control-label]').count(),0);
   } finally { await page.close(); }
 }

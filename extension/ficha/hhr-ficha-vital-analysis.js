@@ -11,11 +11,11 @@
     return date.toISOString().slice(0,10) + stamp.slice(10);
   };
 
-  function summary(rows, key) {
+  function summary(rows, key, digits = 0) {
     const values = rows.map(r => r[key]).filter(Number.isFinite);
     if (!values.length) return null;
     const mean = values.reduce((sum, n) => sum + n, 0) / values.length;
-    return { mean:Math.round(mean), min:Math.min(...values), max:Math.max(...values), count:values.length };
+    return { mean:Math.round(mean * 10 ** digits) / 10 ** digits, min:Math.min(...values), max:Math.max(...values), count:values.length };
   }
 
   function analyze(samples, from, to, starts) {
@@ -137,12 +137,12 @@
             for (const value of values) row.insertCell().textContent = value;
           };
         };
-        let row = table(output, ['Control','Promedio','Rango','N']);
+        let row = table(output, ['Control','Promedio','Rango']);
         const lines = ['Promedios SV (' + interval + ')'];
         const put = (name, stats, unit) => {
           const bound = n => name === 'PAM' ? Math.round(n) : String(n).replace('.',',');
           const range = stats ? bound(stats.min) + '–' + bound(stats.max) : '—';
-          row([name,stats?.mean ?? '—', range,stats?.count ?? 0]);
+          row([name,stats?.mean ?? '—', stats && stats.min !== stats.max ? range : '—']);
           if (stats) lines.push(name + ' ' + stats.mean + ' ' + unit + ' [' + range + '] (n=' + stats.count + ')');
         };
         for (const key of metrics) put(key, result.total[key], key === 'HGT' ? 'mg/dL' : 'mmHg');
@@ -153,13 +153,13 @@
         }
         if (result.total.HGT) {
           const heading = 'HGT por horario';
-          row = table(output, [heading,'Promedio','Rango','N']);
+          row = table(output, [heading,'Promedio','Rango']);
           lines.push(heading);
           result.shifts.forEach((s,i) => put(names[i] + ' ' + starts[i] + '–' + starts[(i+1)%3], s, 'mg/dL'));
         }
-        const dayRow = table(daily, ['Fecha', ...metrics.map(key => key + ' (N)')]);
+        const dayRow = table(daily, ['Fecha', ...metrics]);
         for (const [day, values] of result.daily) {
-          dayRow([day.split('-').reverse().join('-'), ...metrics.map(k => values[k] ? values[k].mean + ' (' + values[k].count + ')' : '—')]);
+          dayRow([day.split('-').reverse().join('-'), ...metrics.map(k => values[k]?.mean ?? '—')]);
         }
         daily.hidden = false;
         status.textContent = 'PA en mmHg · HGT en mg/dL';
@@ -170,5 +170,5 @@
     }
     void load();
   }
-  globalThis.HhrFichaVitalAnalysis = Object.freeze({ mount, analyze });
+  globalThis.HhrFichaVitalAnalysis = Object.freeze({ mount, analyze, summary });
 })();

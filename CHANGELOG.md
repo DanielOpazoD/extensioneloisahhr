@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.638
+
+- En el historial de signos vitales y en Evolución se pueden consultar tendencias, intervalos, presión y HGT por horario, seleccionar controles y revisar el resumen antes de copiarlo o insertarlo en el borrador.
+
 ## 0.48.637
 
 - El historial compacto abrevia PA, FC, SatO₂, FR, HGT, INS y FiO₂, muestra la PAM redondeada junto a PA y oculta las columnas de temperatura axilar y rectal. Conserva las mediciones originales y los minigráficos.
