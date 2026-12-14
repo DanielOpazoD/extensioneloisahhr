@@ -306,6 +306,7 @@ it('formatea Peso y otras variables clínicas o antropométricas con la misma es
   document.body.append(main);
   const grid = main.querySelector('.MuiStack-root');
   const vars = [
+    ['Insulina/Cuadrante', '8UIC/bi', '3 horas'], ['Insulina / Cuadrante', '6 UI/bd', '3 horas'],
     ['Peso', '95,5', '3 horas'], ['Talla', '172', '3 horas'], ['IMC', '32,3', '3 horas'],
     ['T° rectal', '37,4', '3 horas'], ['Tº timpánica', '36,9', '3 horas'], ['FiO₂', '27', '3 horas'],
     ['Dolor', '2', '3 horas'], ['FLACC', '1', '3 horas'], ['Perímetro cefálico', '35,2', '3 horas'],
@@ -331,7 +332,8 @@ it('formatea Peso y otras variables clínicas o antropométricas con la misma es
   readings.refresh(main, true);
   expect(grid.dataset.hhrReading).toBe('vital-grid');
   expect(grid.querySelectorAll('[data-hhr-reading="vital-label"]')).toHaveLength(vars.length);
-  expect(grid.querySelectorAll('[data-hhr-reading="vital-value"]')).toHaveLength(vars.length);
+  expect([...grid.querySelectorAll('[data-hhr-reading="vital-value"]')].map(el => el.textContent))
+    .toEqual(vars.map(([,value]) => value));
   expect(grid.querySelectorAll('[data-hhr-vital-elapsed="hace 3 h"]')).toHaveLength(vars.length);
   expect(grid.querySelectorAll('[data-hhr-vital-cell="label whole"]')).toHaveLength(vars.length);
   expect(grid.querySelectorAll('[data-hhr-vital-short]')).toHaveLength(0);

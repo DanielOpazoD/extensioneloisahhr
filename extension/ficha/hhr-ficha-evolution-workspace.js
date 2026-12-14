@@ -112,6 +112,8 @@
       const pam = rawPam && 'PAM ' + (/^\d+(?:[.,]\d+)?$/.test(rawPam) ? Math.round(Number(rawPam.replace(',','.'))) : rawPam);
       const age = part('time');
       const sign = globalThis.HhrFichaVitalStrip.identify(raw);
+      // Styling a combined insulin/quadrant tile must not add it to the automatic copy.
+      if (sign?.full === 'Insulina/Cuadrante' && !tile.closest('[data-hhr-vitals-rescued]')) continue;
       const key = keys.get(name) || keys.get(sign?.label) || sign?.label || name;
       const meta = stamp(age, update, records.get(key), value, unit, single && !!age);
       const reading = [value,unit,pam].filter(Boolean).join(' ');

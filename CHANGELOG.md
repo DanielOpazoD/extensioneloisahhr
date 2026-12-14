@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.669
+
+- En Signos vitales, Insulina/Cuadrante usa el mismo tamaño de letra, peso y formato de tiempo que las demás mediciones. Se conserva el valor completo de Eloísa.
+
 ## 0.48.668
 
 - Si Syslab local deja de responder tras la comprobación inicial, la sincronización, el listado y la apertura de informes pasan al puente del Mac mini. Se descartan las lecturas parciales antes de cambiar de vía. Una identidad dudosa o un informe inválido siguen bloqueando la operación.
