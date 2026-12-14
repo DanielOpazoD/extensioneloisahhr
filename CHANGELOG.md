@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.617
+
+- El gráfico conserva todos los puntos. En una serie de 48 resultados se evita crear 144 elementos ocultos al abrirlo. Las series sin gráfico muestran la lista desde el inicio.
+
 ## 0.48.616
 
 - El ensayo de Resumen reemplaza las tarjetas de Eloísa, comprueba el cierre del detalle y mide hasta el próximo fotograma. CI controla acumulación sin un umbral de tiempo dependiente del equipo.
