@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../../../extension/contratos/clinical-formatters.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/ficha/hhr-ficha-lab-model.js';

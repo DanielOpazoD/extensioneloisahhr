@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../../../extension/contratos/clinical-formatters.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/syslab/lab-result-parser.js';
 import '../../../extension/syslab/lab-viewer.js';
@@ -90,4 +91,19 @@ describe('Lab analysis view clinical summary copy, filtering and trend ref band 
     expect(host.querySelectorAll('.hhr-lab-trend-ref').length).toBeGreaterThanOrEqual(1);
     expect(host.querySelector('.hhr-lab-trend-card polyline')?.getAttribute('stroke')).toBe('#285f59');
   });
+});
+
+it('uses the same first and last local days as the ficha, even with many reports', () => {
+  for (const [labels,expected] of [
+    [['31/12/2025','01/01/2026','02/01/2026'],['31 dic 2025','2 ene 2026']],
+    [['03/05/2026','03/05/2026'],['3 may']],
+    [['03/05/2026','04/05/2026','05/05/2026'],['3 may','5 may']],
+  ]) {
+    const root = document.createElement('div');
+    const points = labels.map((label,i) => ({label:label + ' 10:15:30',value:i}));
+    globalThis.HhrLabAnalysisView.appendLabTrendChart(root,{analysis:'X',points});
+    expect([...root.querySelectorAll('.hhr-lab-trend-labels time')].map(t => t.textContent)).toEqual(expected);
+    expect(root.querySelectorAll('circle title')).toHaveLength(labels.length);
+    expect(root.querySelector('circle title').textContent).toContain(labels[0] + ' 10:15');
+  }
 });

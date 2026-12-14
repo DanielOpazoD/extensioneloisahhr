@@ -39,16 +39,11 @@
     }
     plot.append(...placed.sort((a,b) => a.order - b.order).map(p => p.label));
   }
-  // Use the report's local day, just as the history does. Never reinterpret it in the browser's zone.
   function endDays(first, last, el) {
-    const read = label => /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/.exec(label);
-    const a = read(first.label), b = read(last.label);
-    const months = 'ene feb mar abr may jun jul ago sept oct nov dic'.split(' ');
-    if (!a || !b || !months[a[2] - 1] || !months[b[2] - 1]) return null;
-    const format = m => Number(m[1]) + ' ' + months[m[2] - 1] + (a[3] === b[3] ? '' : ' ' + m[3]);
+    const dates = globalThis.HhrClinicalFormatters.trendDays(first.label, last.label);
+    if (!dates.length) return null;
     const days = el('div', '', 'hhr-labs-days');
-    days.append(el('time', format(a)));
-    if (format(a) !== format(b)) days.append(el('time', format(b)));
+    for (const date of dates) days.append(el('time', date));
     return days;
   }
   // One easy-to-read interior tick. Only the axis is rounded, never the samples.
