@@ -873,6 +873,33 @@ try {
       return problems;
     });
     assert.deepEqual(layers, [], 'Los portales conservan el estilo desde el primer cuadro (DEC-066)');
+    const secondary = await page.evaluate(async () => {
+      const root = document.createElement('div');
+      root.innerHTML = '<style>.fixture-type { font: bold 22px/2 serif; white-space:nowrap; }</style>' +
+        '<div class="MuiModal-root MuiDialog-root"><div class="MuiDialog-container"><div class="MuiDialog-paper" role="dialog">' +
+        '<h2 class="MuiDialogTitle-root">Detalle</h2><div class="MuiDialogContent-root">' +
+        '<p class="MuiDialogContentText-root"><span class="MuiTypography-body2 fixture-type">Texto de prueba</span></p>' +
+        '<div class="MuiInputBase-root"><div class="MuiSelect-select" role="combobox">' +
+        '<p class="MuiTypography-body1 fixture-type">Opción de prueba</p></div></div></div></div></div></div>' +
+        '<div class="MuiPopper-root"><div class="MuiAutocomplete-paper"><ul role="listbox">' +
+        '<li role="option" aria-selected="true"><div class="MuiStack-root"><p class="MuiTypography-body2 fixture-type">' +
+        'Descripción de prueba</p></div></li></ul></div></div>' +
+        '<div class="MuiTooltip-popper"><div class="MuiTooltip-tooltip"><div class="MuiBox-root fixture-type">' +
+        'Ayuda de prueba</div></div></div>';
+      document.body.append(root);
+      await new Promise(requestAnimationFrame);
+      const look = selector => getComputedStyle(root.querySelector(selector));
+      const type = selector => [look(selector).fontFamily,look(selector).fontSize,look(selector).lineHeight];
+      const controls = ['.MuiDialogContentText-root','.MuiSelect-select','[role=option]'];
+      const reference = type('[role=option]');
+      const same = controls.every(s => JSON.stringify(type(s+' .fixture-type')) === JSON.stringify(reference));
+      const help = look('.MuiTooltip-tooltip .fixture-type');
+      const wraps = help.whiteSpace === 'normal' && help.fontSize === look('.MuiTooltip-tooltip').fontSize;
+      const selection = look('[role=option]').boxShadow !== 'none';
+      root.remove();
+      return {same,wraps,selection};
+    });
+    assert.deepEqual(secondary,{same:true,wraps:true,selection:true}, 'Tipografía y selección coherentes (DEC-066)');
     // DEC-078: Standalone /dashboard/care-plan-execute (html[data-hhr-care-owns-view] without ficha theme) keeps
     // compact table/button/focus styles, and confirm dialogs normalize ALL-CAPS buttons to sentence case.
     const standaloneCare = await page.evaluate(async () => {

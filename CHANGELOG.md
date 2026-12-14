@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.661
+
+- La ficha aplica una tipografía común en controles y opciones anidadas, menús y listas de selección. Ajusta títulos secundarios, ayudas y avisos, conserva el foco visible y permite leer textos largos sin desbordamiento.
+
 ## 0.48.660
 
 - La conclusión del TAC incluye Insertar y Deshacer junto al texto revisado, también para PDF con conclusión identificable. Sin conclusión diferenciada se conserva el informe sin ofrecer la inserción.
