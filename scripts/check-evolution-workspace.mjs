@@ -60,6 +60,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
           impression:m.examId === 'a' ? 'Conclusión de prueba.' : ''}};
         if (m.action === 'mmrad-pdf') return {pdfBase64:btoa('%PDF-1.7\n%%EOF')};
         if (m.vitalControls) {
+          window.vitalReads = (window.vitalReads || 0) + 1;
+          if (window.failVitals) return {ok:false};
           const hgt = window.historySigns ? 112 : 104;
           const first = {instant:3,day:'15-04-2026',time:'08:15'};
           const second = {instant:2,day:'14-04-2026',time:window.historySigns ? '23:35' : '06:03'};
@@ -69,6 +71,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
           }));
           const single = [{key:'HGT',label:'HGT',value:hgt + ' mg/dL'}];
           const controls = [{...first,values:window.historySigns ? single : full},{...second,values:window.historySigns ? full : single}];
+          if (window.newControl) controls.unshift({instant:4,day:first.day,time:'09:15',values:[{key:'FC',label:'FC',value:'95'}]});
           if (m.lookbackDays === 60) controls.push({instant:1,day:'15-03-2026',time:'12:00',values:[{key:'FC',label:'FC',value:'70'}]});
           return {ok:true,encId:m.encId,controls,older:m.lookbackDays === 14 ? 60 : null};
         }
@@ -391,7 +394,38 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await signs.waitFor();
     assert.equal(await picker.inputValue(),'3');
     assert.equal(await preview.inputValue(),'SV (15-04-2026, 08:15): HGT 112 mg/dL');
+    const revisit = async (fail = false) => {
+      const reads = await page.evaluate(fail => {
+        const before = window.vitalReads;
+        window.newControl = !fail && !window.failVitals;
+        window.failVitals = fail;
+        window.dispatchEvent(new Event('blur'));
+        for (const value of [true,false]) {
+          Object.defineProperty(document,'hidden',{configurable:true,value});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+        window.dispatchEvent(new Event('focus'));
+        delete document.hidden;
+        return before;
+      },fail);
+      await settle(page);
+      assert.equal(await page.evaluate(() => window.vitalReads),reads + 1);
+    };
+    const caret = await note.evaluate(n => n.selectionStart);
+    await revisit();
+    assert.equal(await picker.inputValue(),'4');
+    assert.equal(await preview.inputValue(),'SV (15-04-2026, 09:15): FC 95');
+    assert.equal(await note.inputValue(),draft);
+    assert.equal(await note.evaluate(n => n.selectionStart),caret);
     await picker.selectOption('2');
+    await revisit();
+    assert.equal(await picker.inputValue(),'2');
+    await revisit(true);
+    assert.doesNotMatch(await picker.textContent(),/Más reciente/);
+    await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor();
+    assert.equal(await preview.inputValue(),'');
+    await revisit();
+    assert.equal(await picker.inputValue(),'2');
     assert.doesNotMatch(await preview.inputValue(),/HGT/);
     await page.screenshot({path:path.join(directory,'evolucion-control.png')});
     await picker.selectOption('summary');

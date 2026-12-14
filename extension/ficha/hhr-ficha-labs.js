@@ -97,18 +97,27 @@
     const accessChanged = message => {
       if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
       invalidate();
-      workspace?.refreshScans(!message.registrationError && !document.hidden);
+      workspace?.refreshReferences(!message.registrationError && !document.hidden);
       if (message.registrationError) paint('Comprueba que tu cuenta HHR corresponda al RUN de Eloísa.', true);
       else if (!document.hidden) void request('read');
     };
+    let blurred = false;
+    function blur() { blurred = !document.hidden; }
+    function focus() {
+      if (blurred && !document.hidden) workspace?.refreshVitals();
+      blurred = false;
+    }
     function visibility() {
-      workspace?.refreshScans(!document.hidden);
+      blurred = false;
+      workspace?.refreshReferences(!document.hidden);
       if (document.hidden) {
         invalidate();
         box?.replaceChildren();
       } else if (box && !pending) void request('read');
     }
     const clear = () => {
+      globalThis.removeEventListener?.('blur', blur);
+      globalThis.removeEventListener?.('focus', focus);
       document.removeEventListener('visibilitychange', visibility);
       globalThis.chrome?.runtime?.onMessage?.removeListener(accessChanged);
       invalidate();
@@ -545,6 +554,8 @@
         box = el('div', '', 'hhr-episode-labs');
         card.append(box);
         globalThis.chrome?.runtime?.onMessage?.addListener(accessChanged);
+        globalThis.addEventListener?.('blur', blur);
+        globalThis.addEventListener?.('focus', focus);
         document.addEventListener('visibilitychange', visibility);
         if (!document.hidden) void request('read');
       }
