@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.632
+
+- El ciclo de vida de la interfaz gestiona los observadores del documento, el reemplazo del contenido y los avisos de navegación. Se separa el cálculo de la fecha de diagnóstico del marcado y se comprueba la retirada al desactivar la vista.
+
 ## 0.48.631
 
 - La prueba de Chromium repite el recorrido desde una lista sintética hasta Evolución, selecciona un control y abre TAC y PDF. Comprueba el borrador, la limpieza y las respuestas tardías, e informa medianas y percentiles por etapa sin imponer tiempos dependientes del equipo.

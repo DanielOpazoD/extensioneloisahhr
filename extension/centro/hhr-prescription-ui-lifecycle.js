@@ -2,6 +2,31 @@
 (function (root) {
   'use strict';
   const MODAL_ID = 'hhr-prescription-print-modal';
+  function watchFicha({ hub, signal, refresh, resize, observe }) {
+    if (signal.aborted) return () => {};
+    const stopTree = hub.watchTree(observe, {
+      attributes:['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime', 'data-hhr-round-arriving'],
+    });
+    let textRoot, stopText;
+    const watchText = () => {
+      if (signal.aborted) return;
+      const main = root.document.querySelector('main');
+      if (main === textRoot) return;
+      stopText?.();
+      textRoot = main;
+      stopText = main && hub.watchElement(main, observe, {characterData:true, subtree:true});
+    };
+    signal.addEventListener('abort',stopTree,{once:true});
+    signal.addEventListener('abort',() => { stopText?.(); textRoot = stopText = null; },{once:true});
+    for (const event of ['popstate','hashchange','hhr:fichamedico-locationchange','focus','pageshow']) {
+      root.addEventListener(event,refresh,{signal});
+    }
+    root.addEventListener('resize',resize,{signal});
+    root.document.addEventListener('visibilitychange',() => { if (!root.document.hidden) refresh(); },{signal});
+    watchText();
+    return watchText;
+  }
+
   const create = chromeApi => {
     const id = `${Date.now()}-${Math.random()}`;
     let version = '';
@@ -136,7 +161,7 @@
       return () => { done = true; stop(); };
     };
     return Object.freeze({
-      version, isLayerUpdate, canReuse, preparePrevious, waitForModalClosure, takeBar, watchSupersession, takeFicha, onFichaTakeover, takeOverview,
+      version, watchFicha, isLayerUpdate, canReuse, preparePrevious, waitForModalClosure, takeBar, watchSupersession, takeFicha, onFichaTakeover, takeOverview,
       claim: () => { root.document.documentElement.dataset.hhrUiActiveInstance = id; },
       owns: () => root.document.documentElement.dataset.hhrUiActiveInstance === id,
       ownsBar: bar => bar?.dataset.hhrUiInstance === id,

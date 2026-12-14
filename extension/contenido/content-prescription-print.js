@@ -692,28 +692,11 @@
           (label.textContent.trim() === 'Nuevo' || label.parentElement.hasAttribute('data-hhr-history-new'));
       })) scheduleEnsureButton();
     };
-    const stopDomObserver = globalThis.HhrDomObserverHub.watchTree(
-      records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
-      { attributes: ['aria-selected', 'hidden', 'aria-busy', 'title', 'datetime', 'data-hhr-round-arriving'] }
-    );
-
-    let stopTextWatch = null;
-    let textRoot = null;
-    const watchText = () => {
-      const main = document.querySelector('main');
-      if (main === textRoot) return;
-      stopTextWatch?.();
-      stopTextWatch = null;
-      textRoot = main;
-      if (main) {
-        stopTextWatch = globalThis.HhrDomObserverHub.watchElement(
-          main,
-          records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
-          { characterData: true, subtree: true }
-        );
-      }
-    };
-    watchText();
+    const watchText = uiLifecycle.watchFicha({
+      hub:globalThis.HhrDomObserverHub, signal, refresh:scheduleEnsureButton,
+      resize:() => { resized = true; scheduleEnsureButton(); },
+      observe:records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
+    });
 
     const onWarmupSignal = event => {
       if (!active || !uiLifecycle.owns() || event.source !== window || event.origin !== window.location.origin) return;
@@ -729,15 +712,6 @@
       bundleFor:tab => active && uiLifecycle.owns() && fichaView && tabBundleFor(tab),
     });
     window.addEventListener('message', onWarmupSignal, { signal });
-    window.addEventListener('popstate', scheduleEnsureButton, { signal });
-    window.addEventListener('hashchange', scheduleEnsureButton, { signal });
-    window.addEventListener('hhr:fichamedico-locationchange', scheduleEnsureButton, { signal });
-    const onResize = () => { resized = true; scheduleEnsureButton(); };
-    window.addEventListener('resize', onResize, { signal });
-    window.addEventListener('focus', scheduleEnsureButton, { signal });
-    window.addEventListener('pageshow', scheduleEnsureButton, { signal });
-    const onVisibilityChange = () => { if (!document.hidden) scheduleEnsureButton(); };
-    document.addEventListener('visibilitychange', onVisibilityChange, { signal });
 
     const dispose = ({ superseded = false } = {}) => {
       const modal = superseded ? null : document.getElementById(MODAL_ID);
@@ -750,11 +724,11 @@
         stopSupersession, speedTiming.stop, () => cancelAnimationFrame(presenting),
         () => { cancelAnimationFrame(barPosFrame); barPosFrame = 0; },
         () => { while (startupTimers.length) window.clearTimeout(startupTimers.pop()); },
-        () => lateFrame?.disconnect(), stopDomObserver,
+        () => lateFrame?.disconnect(),
         () => events.abort(), () => window.clearTimeout(scheduled),
         () => chrome.runtime.onMessage?.removeListener?.(onRuntimeMessage),
         () => connectionCenterRuntime?.dispose(), () => connectionBadgeRuntime.dispose(), () => driftListener?.dispose(),
-        stopTheme, () => { stopTextWatch?.(); stopTextWatch = null; },
+        stopTheme,
         () => fichaView?.evolutions.dispose(superseded),
         () => [globalThis.HhrFichaDrafts, globalThis.HhrFichaPatientBar, globalThis.HhrFichaNews,
           globalThis.HhrFichaFolds, globalThis.HhrFichaReminders, globalThis.HhrFichaDischarge, globalThis.HhrExamRequestPrint]
