@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.609
+
+- Laboratorio ignora las respuestas iniciadas antes del cambio de vinculación y vuelve a consultar tras la confirmación.
+
 ## 0.48.608
 
 - La cabecera de Evolución de enfermería prescinde del título repetido, como en la ficha médica.
