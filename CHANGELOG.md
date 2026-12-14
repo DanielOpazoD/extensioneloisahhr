@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.615
+
+- Cambiar de informe o selección dentro del panel de Evolución ya no solicita un refresco de toda la ficha. Los cambios simultáneos de Eloísa conservan su tratamiento.
+
 ## 0.48.614
 
 - La ficha evita medir el panel de secciones mientras está cerrado y comparte el cálculo de la altura de alertas entre distribuciones.

@@ -11,7 +11,7 @@
     const isLayerUpdate = record => {
       const node = record.target;
       const element = node.nodeType === 1 ? node : node.parentElement;
-      return Boolean(element?.closest('#' + MODAL_ID + ', #hhr-clinical-page-notices'));
+      return Boolean(element?.closest('#' + MODAL_ID + ', #hhr-clinical-page-notices, #hhr-evolution-reference, .hhr-episode-labs'));
     };
     // The new world claims the bar before its deferred ficha bundle arrives. Release the old
     // layout in the same task as the first replacement render. No patient data crosses worlds.
