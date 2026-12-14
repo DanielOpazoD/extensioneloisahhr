@@ -113,9 +113,9 @@
     !main.querySelector('[data-hhr-round="frame"]') && hasVisible(main, evolutionCard, EXCLUDE) &&
     hasVisible(main, '.MuiGrid-container ' + section, EXCLUDE) &&
     findSummaryTab(main.ownerDocument)?.getAttribute('aria-selected') === 'true';
-  const tabPending = main => !main || (!panelAlert(main) && (
+  const tabPending = (main, viewer) => !main || (!panelAlert(main) && (
     panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main) ||
-    hasVisible(main, TAB_LOADER, EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main)
+    hasVisible(main, TAB_LOADER, EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main, viewer)
   ));
   const PANEL = 'main,[data-hhr-round="frame"],[role="tabpanel"]';
   function mayReload(records) {
@@ -153,7 +153,7 @@
       !card.closest(EXCLUDE) && (hasVisibleText(card, CARD_PLACEHOLDERS) ||
         hasVisible(card, 'input:not([type="hidden"]),textarea,select,[contenteditable="true"],img,canvas', CARD_PLACEHOLDERS))
     );
-  function readReload(main, worklist) {
+  function readReload(main, worklist, viewer) {
     if (!main) return 'gap';
     if (panelAlert(main)) return 'alert';
     const busy = panelBusy(main);
@@ -173,12 +173,15 @@
       }
     }
     // Between unmount and the new panel only tabs may remain. No text, values or identifiers are retained.
-    return hasPanelContent(main) ? 'ready' : 'gap';
+    return hasPanelContent(main, viewer) ? 'ready' : 'gap';
   }
 
   // A table, card or form shell may precede its contents by several frames. Keep usable non-text controls visible.
   const PANEL_CONTROL = 'input:not([type="hidden"]),textarea,select,[contenteditable="true"],img,canvas,button[aria-label],[role="combobox"]';
-  function hasPanelContent(main) {
+  function hasPanelContent(main, viewer) {
+    if (viewer && main?.contains(viewer) && !viewer.closest(PANEL_CHROME) &&
+        viewer.matches(globalThis.HhrEloisaMap.select.antecedentsViewer) &&
+        main.querySelector('#' + globalThis.HhrEloisaMap.tabIds.antecedents + '[aria-selected="true"]')) return true;
     return Boolean(main) && Array.from(main.childNodes).some(el => el.nodeType === 3 ? /\S/.test(el.nodeValue) : el.nodeType === 1 &&
       !el.matches('header,' + PANEL_CHROME + ',button,[role="button"]') &&
       (hasVisibleText(el, PANEL_CHROME) || el.matches(PANEL_CONTROL) || hasVisible(el, PANEL_CONTROL, PANEL_CHROME))

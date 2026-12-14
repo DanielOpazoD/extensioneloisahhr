@@ -38,6 +38,7 @@
   });
   const select = Object.freeze({
     chartTab: '[role="tab"][id^="' + tabPrefix + '"]',
+    antecedentsViewer: 'main > .MuiStack-root > iframe[src^="https://visor.saludenred.cl/"]',
     leftDrawer: '.MuiDrawer-anchorLeft, .MuiDrawer-paperAnchorLeft',
     // The green bar; its first stack holds the patient: the name, then pairs «label» «: value».
     bar: '#menu-app-bar-element',

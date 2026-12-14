@@ -39,7 +39,7 @@
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
-    let observer = null, stageNode = null, markedSplashes = new Set();
+    let observer = null, stageNode = null, loadedViewer = null, markedSplashes = new Set();
     const requestedBundles = new Set();
     let cachedTopBar = { el: null, width: 0, bottom: 0 };
     let cachedTabsBar = { el: null, width: 0, bottom: 0 };
@@ -189,6 +189,7 @@
       const wasPainted = Boolean(sawNativeLoader || fromRouteChange || finishedKind === 'tab');
       active = false;
       afterSave = false;
+      loadedViewer = null;
       routeKind = '';
       sawNativeLoader = false;
       sawRoundArriving = false;
@@ -284,7 +285,7 @@
       setRootVar('--hhr-loading-bar', 'barSize', topbarReady ? bar + 'px' : fallbackBar);
     };
 
-    const needsCover = (main, saved) => saved ? ['loading', 'gap'].includes(readReload(main, false)) : tabPending(main);
+    const needsCover = (main, saved) => saved ? ['loading', 'gap'].includes(readReload(main, false, loadedViewer)) : tabPending(main, loadedViewer);
 
     // Same-route replacements are independent of any particular button or server response.
     // Keep the same fixed surface across header replacement, an empty main and the arriving round.
@@ -299,7 +300,7 @@
       const worklist = route.kind === 'worklist';
       const ficha = route.kind === 'ficha';
       const main = doc.querySelector('main');
-      const state = initialState || readReload(main, worklist);
+      const state = initialState || readReload(main, worklist, loadedViewer);
       if (state === 'alert') { finish({ remember: false }); return; }
       const header = findTopBar(doc, map);
       const realTab = ficha && findRealTab(doc);
@@ -331,7 +332,7 @@
       if (!route) return;
       const worklist = route.kind === 'worklist';
       const main = doc.querySelector('main');
-      const state = readReload(main, worklist);
+      const state = readReload(main, worklist, loadedViewer);
       if (state !== 'loading' && state !== 'gap') return;
       clearTimers();
       clearFade();
@@ -593,7 +594,7 @@
 
     const onRouteChange = () => {
       syncDashboard();
-      if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; }
+      if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; loadedViewer = null; }
       root.removeAttribute(TAB_PENDING_ATTR);
       const route = currentRoute();
       if (!route) {
@@ -623,11 +624,13 @@
     const queueBody = (key, isSummary, saved = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
       clearFade();
+      loadedViewer = null;
       root.setAttribute(TAB_PENDING_ATTR, '');
       tabTimer = win.setTimeout(() => {
         tabTimer = 0;
         root.removeAttribute(TAB_PENDING_ATTR);
         startTabBody(key, isSummary, saved);
+        if (!active) loadedViewer = null;
       }, TAB_DEBOUNCE_MS);
     };
 
@@ -670,7 +673,16 @@
     };
     const onPageShow = event => { if (event.persisted) onRouteChange(); };
     const onReady = () => { if (active) sync(); };
+    // The external viewer can finish before the tab debounce. Its load event is only
+    // a presentation signal. Never inspect the embedded document or retain its URL.
+    const onViewerLoad = ({ target }) => {
+      if ((!tabTimer && !active) || target?.localName !== 'iframe') return;
+      if (!target.matches(globalThis.HhrEloisaMap.select.antecedentsViewer)) return;
+      loadedViewer = target;
+      if (active) scheduleSync();
+    };
     const docListeners = [
+      ['load', onViewerLoad, { capture: true }],
       ['DOMContentLoaded', onReady],
       ['pointerdown', onPointerDown, { capture: true, passive: true }],
       ['click', onTabClick, { capture: true, passive: true }],

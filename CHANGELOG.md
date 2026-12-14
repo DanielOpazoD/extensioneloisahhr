@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.636
+
+- En Antecedentes, la cubierta de carga se retira cuando el visor externo termina de cargar y la ficha está lista. Se conserva el límite de espera si el visor no responde.
+
 ## 0.48.635
 
 - Al volver de Historial, Resumen conserva la presentación compacta cuando Eloísa reconstruye la ficha sin indicador de carga. Los filtros de Historial toman su tamaño y color sin esperar a que lleguen los eventos.
