@@ -818,6 +818,61 @@ try {
       picker: [true, '8px', 'rgb(40, 95, 89)'],
       toast: [true, '8px', 'rgb(49, 135, 124)'],
     }, 'Diálogos de detalle, menús, pickers y toasts globales comparten el estilo Compacto (DEC-066): ' + JSON.stringify(globalLook));
+    // DEC-066. MUI portals may mount in separate tasks. Look at every frame, before settling.
+    const layers = await page.evaluate(async () => {
+      const dialog = document.querySelector('#global-detail');
+      const menu = document.querySelector('#global-menu');
+      const picker = document.querySelector('#global-picker');
+      const toast = document.querySelector('#global-toast');
+      const item = '[role="menuitem"]';
+      const compact = getComputedStyle(menu.querySelector(item)).fontSize;
+      const submenu = document.createElement('div');
+      submenu.className = 'MuiModal-root';
+      submenu.innerHTML = '<div class="MuiPaper-root MuiMenu-paper"><ul role="menu">' +
+        '<li role="menuitem">Abrir informe</li></ul></div>';
+      const problems = [];
+      const sample = async phase => {
+        for (let i = 0; i < 5; i++) {
+          await new Promise(requestAnimationFrame);
+          const check = (node, name, matches) => {
+            if (node.isConnected && !matches) problems.push([phase,i,name]);
+          };
+          const panel = dialog.querySelector('.MuiDialog-paper');
+          check(dialog, 'detalle', panel.hasAttribute('data-hhr-detail-dialog') && getComputedStyle(panel).borderRadius === '8px');
+          for (const layer of [menu,submenu]) {
+            const text = layer.querySelector(item);
+            check(layer, layer === menu ? 'menú' : 'submenú', layer.querySelector('[data-hhr-ficha-menu="menu"]') &&
+              getComputedStyle(text).fontSize === compact && text.offsetHeight === 32);
+          }
+          check(picker, 'calendario', picker.querySelector('[data-hhr-ficha-picker]'));
+          check(toast, 'aviso', getComputedStyle(toast.querySelector('[role="alert"]')).borderTopLeftRadius === '8px');
+        }
+      };
+      for (const root of [toast,picker,menu,dialog]) root.remove();
+      await new Promise(requestAnimationFrame);
+      // Fresh nodes must not carry any previous presentation marks.
+      for (const root of [dialog,menu,picker,toast]) {
+        for (const el of root.querySelectorAll('*')) {
+          for (const key of el.getAttributeNames()) if (key.startsWith('data-hhr-')) el.removeAttribute(key);
+        }
+      }
+      document.body.append(dialog);
+      await sample('abrir diálogo');
+      document.body.append(menu,picker);
+      await sample('abrir controles');
+      document.body.append(submenu);
+      await sample('segundo nivel');
+      submenu.remove();
+      document.body.append(toast);
+      await sample('volver');
+      menu.remove();
+      picker.remove();
+      await sample('cerrar controles');
+      dialog.remove();
+      await sample('cerrar diálogo');
+      return problems;
+    });
+    assert.deepEqual(layers, [], 'Los portales conservan el estilo desde el primer cuadro (DEC-066)');
     // DEC-078: Standalone /dashboard/care-plan-execute (html[data-hhr-care-owns-view] without ficha theme) keeps
     // compact table/button/focus styles, and confirm dialogs normalize ALL-CAPS buttons to sentence case.
     const standaloneCare = await page.evaluate(async () => {

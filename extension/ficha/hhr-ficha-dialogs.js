@@ -728,14 +728,11 @@
     if (bar) inside.observe(bar, { childList:true, subtree:true, characterData:true });
   }
   const onBodyPortals = records => {
-    let relevant = false;
-    for (let i = 0; i < records.length; i += 1) {
-      const { addedNodes, removedNodes } = records[i];
-      if (listHasWatchedPortal(addedNodes) || listHasWatchedPortal(removedNodes)) { relevant = true; break; }
-    }
-    if (!relevant) return;
+    const mounting = records.some(record => listHasWatchedPortal(record.addedNodes));
+    if (!mounting && !records.some(record => listHasWatchedPortal(record.removedNodes))) return;
     watchPortals();
-    if (formObservers.size && owned() && document.querySelector('.MuiDialog-paper.custom-dialog-paper')) return scan();
+    // A portal can mount during an animation frame. A later frame would paint its native theme first.
+    if (owned() && (mounting || (formObservers.size && document.querySelector('.MuiDialog-paper.custom-dialog-paper')))) return scan();
     later();
   };
   const onInput = event => {

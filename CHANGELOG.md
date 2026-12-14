@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.655
+
+- Los diálogos y menús reciben el tema al montarse. Chromium comprueba cada cuadro de apertura y cierre de dos niveles de menú, un diálogo, un selector y un aviso.
+
 ## 0.48.654
 
 - La prueba de guardado revisa fotogramas consecutivos durante la espera, la pantalla vacía y el remontaje. Comprueba la cobertura con desplazamiento, el diálogo por delante y que el error de carga quede visible.
