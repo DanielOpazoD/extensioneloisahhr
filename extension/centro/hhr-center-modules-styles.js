@@ -160,6 +160,7 @@
         color: var(--hhr-ink-900); font-size: var(--hhr-ficha-text-meta, .75rem);
       }
       #hhr-prescription-print-modal .hhr-lab-trend-card svg { display: block; width: 100%; height: 130px; margin-top: 6px; overflow: visible; }
+      #hhr-prescription-print-modal .hhr-lab-trend-labels time:only-child { margin-inline: auto; }
       #hhr-prescription-print-modal .hhr-lab-trend-labels {
         display: flex; justify-content: space-between; gap: 4px; color: var(--hhr-ink-500);
         font-size: var(--hhr-ficha-text-tag, .6875rem); font-variant-numeric: tabular-nums;

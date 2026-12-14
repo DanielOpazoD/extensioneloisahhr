@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.647
+
+- Las tarjetas de Tendencias de Centro HHR indican solo el primer y el último día en el mismo formato que la ficha. Cada muestra conserva su fecha y hora completas, hasta el minuto, al pasar el puntero.
+
 ## 0.48.646
 
 - Con el historial abierto, al recorrer la curva se resalta la fila correspondiente. Pasar el puntero por una fila numérica identifica su punto, incluso si dos informes coinciden en la hora.

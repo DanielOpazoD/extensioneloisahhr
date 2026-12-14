@@ -110,13 +110,15 @@
       svg.appendChild(label);
     });
     container.appendChild(svg);
+    const dates = globalThis.HhrClinicalFormatters.trendDays(trend.points[0].label, trend.points.at(-1).label);
+    if (!dates.length) return;
     const labels = document.createElement('div');
     labels.className = 'hhr-lab-trend-labels';
-    trend.points.forEach(point => {
-      const label = document.createElement('span');
-      label.textContent = point.label.replace(/\s+\d{1,2}:\d{2}(?::\d{2})?$/, '');
+    for (const date of dates) {
+      const label = document.createElement('time');
+      label.textContent = date;
       labels.appendChild(label);
-    });
+    }
     container.appendChild(labels);
   };
 

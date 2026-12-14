@@ -113,6 +113,17 @@
     return formatDateLabel(normalized) + ' ' + normalized.slice(11, 16);
   };
 
+  // These labels already contain the report's local day. Never reinterpret them in the browser's zone.
+  function trendDays(first, last) {
+    const months = 'ene feb mar abr may jun jul ago sept oct nov dic'.split(' ');
+    const read = label => /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/.exec(label);
+    const a = read(first), b = read(last);
+    const valid = m => m && months[m[2] - 1] && Number(m[1]) >= 1 && Number(m[1]) <= 31;
+    if (!valid(a) || !valid(b)) return [];
+    const format = m => Number(m[1]) + ' ' + months[m[2] - 1] + (a[3] === b[3] ? '' : ' ' + m[3]);
+    return [...new Set([format(a),format(b)])];
+  }
+
   var toPrescriptionDate = function (value) {
     var normalized = normalizeClinicalDateTime(value);
     if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) return toIsoDate(normalized);
@@ -239,6 +250,7 @@
     toIsoDate: toIsoDate,
     toDateTime: toDateTime,
     normalizeClinicalDateTime: normalizeClinicalDateTime,
+    trendDays: trendDays,
     formatDateLabel: formatDateLabel,
     formatDateTimeLabel: formatDateTimeLabel,
     toPrescriptionDate: toPrescriptionDate,
