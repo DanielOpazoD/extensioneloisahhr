@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
 
-  const create = ({ readDevices, readHistory, readForms, readAlerts, readFluidBalance, clinicalSource }) => {
+  const create = ({ readDevices, readHistory, readForms, readAlerts, clinicalSource }) => {
     if ([readDevices, readHistory, readForms, readAlerts].some(read => typeof read !== 'function')) {
       throw new Error('Falta un lector clínico para el paquete por paciente.');
     }
@@ -25,14 +25,14 @@
       if (clinicalSource && censusDate !== undefined && censusDate !== fecha) {
         return { error: 'El día del censo no corresponde a la solicitud.', errorCode: 'invalid_request' };
       }
-      const [devices, history, forms, alerts, fluidBalance] = await Promise.all([
+      // Keep this list aligned with content-hhr. A discarded read still delays the whole bundle.
+      const [devices, history, forms, alerts] = await Promise.all([
         section(() => readDevices({ encId, fecha, acceptEntries: acceptEntries === true })),
         section(() => readHistory({ encId, censusDate, lookbackDays })),
         section(() => readForms({ encId, sender })),
         section(() => readAlerts({ encId, fecha, sender }), true),
-        readFluidBalance ? section(() => readFluidBalance({ encId, fecha, sender })) : undefined,
       ]);
-      return { ok: true, devices, history, forms, alerts, ...(fluidBalance ? { fluidBalance } : {}) };
+      return { ok: true, devices, history, forms, alerts };
     };
   };
 

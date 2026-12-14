@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.665
+
+- El paquete clínico evita una consulta de balance hídrico por episodio que el puente descartaba. Mantiene las mismas cuatro secciones y deja intacta la pantalla de balance de Eloísa.
+- El lector experimental conserva los signos vitales identificados cuando una escala externa llega incompleta. Esa lectura no acredita cobertura completa ni aporta puntajes parciales. El lector sigue desactivado.
+
 ## 0.48.664
 
 - El lector experimental admite actualizaciones de dos días con mediciones identificadas y texto adjunto del mismo control. Conserva Braden y Downton por separado y no usa estas lecturas para borrar datos por ausencia. El texto ambiguo mantiene la advertencia de lectura parcial.

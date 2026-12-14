@@ -40,9 +40,8 @@
   const untitled = row => typeof row.LABEL === 'string' && !row.LABEL.trim() &&
     row.PARAMETER == null && row.NAME == null && Number.isInteger(row.ORDER) &&
     Number.isInteger(row.DATA_NRO) && text(row.PUBLISH_DATE) && text(row.VALUE) && /\p{L}/u.test(row.VALUE);
-  const instrument = row => text(row.FORM_NAME) &&
-    (!/braden|downton|signos?\s*vitales/i.test(row.FORM_NAME) || measurement(row)) &&
-    (!/signos?\s*vitales/i.test(row.FORM_NAME) || text(row.LABEL));
+  const externalScale = row => /braden|downton/i.test(row.FORM_NAME);
+  const vitalForm = row => /signos?\s*vitales/i.test(row.FORM_NAME);
 
   // A single text attachment can accompany several measurements in the same
   // observation. Never export it, count it as staffing or use it to prove absence.
@@ -79,11 +78,24 @@
       hasText = true;
       return true;
     });
-    const scales = valid('evaluationInstrumentsResume', row => !conflicts(row, encId) && instrument(row));
+    let incompleteScale = false;
+    const scales = valid('evaluationInstrumentsResume', row => {
+      if (conflicts(row, encId) || !text(row.FORM_NAME)) return false;
+      if (vitalForm(row)) return measurement(row) && text(row.LABEL);
+      if (externalScale(row) && !measurement(row)) incompleteScale = true;
+      return true;
+    });
+    // A partial external score cannot certify absence or contribute authorship.
+    // Keep independently identified vitals, including those from the same forms list.
+    if (incompleteScale && (!vitals || !scales)) return invalid();
     if (vitals && scales && activity.every(key => valid(key))) {
-      if (!hasText) return project(rows);
+      if (!hasText && !incompleteScale) return project(rows);
       let partial = false;
-      const result = project(rows.map(row => {
+      const result = project(rows.map(event => {
+        const forms = event.evaluationInstrumentsResume;
+        const row = incompleteScale && forms
+          ? { ...event, evaluationInstrumentsResume: forms.filter(item => !externalScale(item)) }
+          : event;
         const items = row.vitalSignObsResume;
         if (!items?.length) return row;
         const notes = items.filter(untitled);
@@ -95,6 +107,7 @@
       if (result.vitalEvents.length) return partial
         ? { ...result, partialVitals: true }
         : { ...result, incrementalOnly: true };
+      if (incompleteScale) return invalid();
       return { ...invalid(), intactSeries: 'events', events: result.events, vitalEvents: [] };
     }
 

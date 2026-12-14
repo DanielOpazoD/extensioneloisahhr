@@ -1423,6 +1423,15 @@ try {
   assert.ok(Array.isArray(clinicalBundle.devices?.entries));
   assert.ok(Array.isArray(clinicalBundle.history?.events));
   assert.ok(Array.isArray(clinicalBundle.forms?.forms));
+  assert.equal(
+    await reloadedWorker.evaluate(() =>
+      globalThis.__hhrSyntheticClinicalRequests.some((url) =>
+        url.includes("/inputOutputHydricBalanceEntry/"),
+      ),
+    ),
+    false,
+    "The four-section bridge must not issue a discarded fluid balance request",
+  );
   const backendRequests = await reloadedWorker.evaluate(
     () => globalThis.__hhrSyntheticClinicalRequests || [],
   );
