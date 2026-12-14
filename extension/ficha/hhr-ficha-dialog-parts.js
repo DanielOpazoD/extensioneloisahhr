@@ -7,7 +7,8 @@
   const FORM_FIELDS = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
   const SKIPPED_CHILD =
     'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"],[data-hhr-care-picker-ui]';
-  const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+  const normalized = text => text.normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+  const fieldName = el => normalized(el?.textContent || '');
   const intFmt = new Intl.NumberFormat('es-CL');
   const count = field => {
     const n = field.value.length;
@@ -17,6 +18,16 @@
   const counterHost = field => field.closest('.MuiFormControl-root') || field.parentElement;
   const NATIVE_COUNTER = /(?:^|\s)\d[\d.,]*\s*\/\s*\d[\d.,]*(?:\s|$)/;
   const hasNativeCounter = host => Boolean(host && [...host.querySelectorAll('.MuiFormHelperText-root')].some(el => NATIVE_COUNTER.test(words(el))));
+
+  // Keep aliases local to the history. The shared oxygen group also includes flow in litres.
+  function historyLabel(name, sign) {
+    const key = normalized(name).replace(/[.\s]/g, '').replaceAll('₂','2');
+    if (key === 'saturacion02') return 'SatO₂';
+    if (key === 'ins/cuad') return 'INS';
+    if (/^(?:supoxigeno|suspoxigeno|suplementodeoxigeno|fio2)$/.test(key)) return 'FiO₂';
+    if (key === 'pam' || sign?.full === 'Presión arterial media') return 'PAM';
+    return sign?.label;
+  }
 
   function create(marks, prefix) {
     const syncCharCount = field => {
@@ -33,12 +44,21 @@
       if (!heads || !/^fecha[\s/]*hora$/i.test(words(heads[0]))) return;
       marks.set(paper, 'data-hhr-vital-history', '');
       marks.set(table, 'data-hhr-control-table', '');
+      const hidden = new Set();
+      let pam = -1;
       for (const cell of heads) {
         const name = words(cell);
-        const short = globalThis.HhrFichaVitalStrip?.identify(name)?.label;
+        const sign = globalThis.HhrFichaVitalStrip?.identify(name);
+        if (sign?.full === 'Temperatura axilar' || sign?.full === 'Temperatura rectal') {
+          hidden.add(cell.cellIndex);
+          marks.set(cell, 'data-hhr-control-hidden', '');
+          continue;
+        }
+        const short = historyLabel(name, sign);
+        if (short === 'PAM') pam = cell.cellIndex;
         if (!short || short === name) continue;
-        const text = cell.childElementCount ? [...cell.querySelectorAll('span,p,div')].find(el =>
-          !el.childElementCount && words(el) === name) : cell;
+        const text = [cell, ...cell.querySelectorAll('span,p,div')].find(el =>
+          [...el.childNodes].some(node => node.nodeType === 3 && words(node) === name));
         if (!text) continue;
         marks.set(text, 'data-hhr-control-label', short);
         if (marks.original(cell, 'title') === null) marks.set(cell, 'title', name);
@@ -55,8 +75,19 @@
           marks.set(first, 'data-hhr-control-day', day);
           marks.set(first, 'data-hhr-control-time', stamp[2] + (stamp[3] && stamp[3] !== ':00' ? stamp[3] : ''));
         }
+        const aligned = row.cells.length === heads.length;
         for (const cell of row.cells) {
-          if (/^[-–—]$/.test(words(cell))) marks.set(cell, 'data-hhr-control-dash', '');
+          if (aligned && hidden.has(cell.cellIndex)) {
+            marks.set(cell, 'data-hhr-control-hidden', '');
+            continue;
+          }
+          const value = words(cell);
+          if (/^[-–—]$/.test(value)) marks.set(cell, 'data-hhr-control-dash', '');
+          if (aligned && cell.cellIndex === pam && /^\d+[.,]\d+$/.test(value) &&
+              !cell.querySelector('a,button,input,svg,[role],[tabindex]')) {
+            marks.set(cell, 'data-hhr-control-pam', String(Math.round(Number(value.replace(',', '.')))));
+            if (marks.original(cell, 'title') === null) marks.set(cell, 'title', value);
+          }
         }
       }
     }
