@@ -168,7 +168,11 @@ const {
   getFetchInfo: getFichaFetchInfo,
 } = fichaMedicoTransportRuntime;
 
+// Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.
+// No storage, messages or page state may enable the candidate.
+const clinicalSource = null;
 const fichaMedicoClinicalClient = self.HhrFichaMedicoClinicalClient.create({
+  clinicalSource,
   resolveFetchInfo: getFichaFetchInfo, fetchWithTimeout,
   defaultTimeoutMs: BACKEND_REQUEST_TIMEOUT_MS,
 });
@@ -655,9 +659,6 @@ const authorizeEpisode = async (sender, encId) => {
   return patientFlowRuntime.canRequestClinicalEpisode(sender, encId);
 };
 // What the per-episode clinical reads share: who may read, the session, the reader and the clinical day.
-// Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.
-// No storage, messages or page state may enable the candidate.
-const clinicalSource = null;
 const episodeReadOptions = Object.freeze({
   clinicalSource,
   authorize: authorizeEpisode, resolveSession: resolveFichaClinicalSession,

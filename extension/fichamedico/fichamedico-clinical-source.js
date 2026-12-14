@@ -32,5 +32,34 @@
     });
   };
 
-  root.HhrClinicalSource = Object.freeze({ alerts });
+  const invalid = () => ({ error: 'El historial llegó incompleto.', errorCode: 'invalid_response' });
+  const activity = ['evolutionResume', 'shiftChangeResume', 'pharmaPerformedActivityResume'];
+  const measurement = row => text(row.VALUE) || Number.isFinite(row.VALUE);
+  const vital = row => text(row.LABEL || row.PARAMETER || row.NAME) && measurement(row);
+  const instrument = row => text(row.FORM_NAME) &&
+    (!/braden|downton|signos?\s*vitales/i.test(row.FORM_NAME) || measurement(row));
+
+  const history = (response, encId, project) => {
+    if (!list(response, encId, row => ['vitalSignObsResume', 'evaluationInstrumentsResume', ...activity].some(key => key in row))) {
+      return invalid();
+    }
+    const rows = response.data;
+    const valid = (key, accept) => rows.every(row => row[key] == null || records(row[key], accept));
+    const vitals = valid('vitalSignObsResume', vital);
+    const scales = valid('evaluationInstrumentsResume', instrument);
+    if (vitals && scales && activity.every(key => valid(key))) return project(rows);
+
+    // Instruments can also contain vital forms. When that source fails, keep only
+    // independent observations for inspection. No staffing, coverage or checkpoint.
+    const partial = { ...invalid(), events: [], vitalEvents: [] };
+    if (vitals === scales) return partial;
+    const broken = vitals ? 'evaluationInstrumentsResume' : 'vitalSignObsResume';
+    const intactSeries = vitals ? 'vitalEvents' : 'events';
+    const safe = project(rows.map(row => ({ ...row, [broken]: [] })));
+    return { ...partial, intactSeries, [intactSeries]: safe[intactSeries] };
+  };
+
+  const forms = (response, encId) => list(response, encId, row => text(row.formCodigo));
+
+  root.HhrClinicalSource = Object.freeze({ alerts, history, forms });
 })(typeof self !== 'undefined' ? self : globalThis);
