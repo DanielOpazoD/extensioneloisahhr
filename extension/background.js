@@ -13,6 +13,7 @@ importScripts(
   'centro/hhr-request-forms.js', 'salud/health-check.js', 'clinico/clinical-day-runtime.js',
   'clinico/clinical-history-coverage.js', 'censo/census-sync-horizon-runtime.js', 'censo/hospitalized-roster-runtime.js', 'censo/capture-read-recovery.js',
   'censo/rayen-sync-bundle-runtime.js', 'censo/sync-bundle-cancellation-runtime.js', 'salud/connection-relay-recovery.js',
+  'fichamedico/fichamedico-clinical-source.js',
   'fichamedico/fichamedico-transport-runtime.js', 'fichamedico/fichamedico-history-read-model.js', 'fichamedico/fichamedico-device-evidence-runtime.js',
   'fichamedico/fichamedico-clinical-client.js', 'clinico/tab-encounter-authorization.js', 'fichamedico/fichamedico-patient-flow-runtime.js',
   'fichamedico/fichamedico-patient-context.js', 'documentos/patient-document-manager-runtime.js', 'gestion-camas/gestion-camas-session.js',
@@ -654,7 +655,11 @@ const authorizeEpisode = async (sender, encId) => {
   return patientFlowRuntime.canRequestClinicalEpisode(sender, encId);
 };
 // What the per-episode clinical reads share: who may read, the session, the reader and the clinical day.
+// Only the disposable synthetic comparison substitutes self.HhrClinicalSource here.
+// No storage, messages or page state may enable the candidate.
+const clinicalSource = null;
 const episodeReadOptions = Object.freeze({
+  clinicalSource,
   authorize: authorizeEpisode, resolveSession: resolveFichaClinicalSession,
   readJson: options => fichaMedicoClinicalClient.readJson(options),
   clinicalDayAt: self.HhrClinicalDayRuntime.clinicalDayAt, classify: self.HhrClinicalReadErrors.classify,

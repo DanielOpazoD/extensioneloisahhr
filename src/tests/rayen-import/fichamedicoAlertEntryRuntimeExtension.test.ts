@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 import '../../../extension/fichamedico/fichamedico-alert-entry-runtime.js';
 
 const { create } = (
@@ -99,5 +100,23 @@ describe('Ficha Médico alert entries for the census bundle', () => {
       error: 'Eloísa respondió HTTP 500 al leer las alertas.',
       errorCode: 'source_unavailable',
     });
+  });
+});
+
+
+describe('API HHR-ELOISA · local alert reader', () => {
+  const clinicalSource = Reflect.get(globalThis, 'HhrClinicalSource');
+  const read = (status: number, data: unknown) =>
+    runtime({ clinicalSource, readJson: async () => ({ status, data }) }).read({ encId: '42', fecha: TODAY });
+  const note = { guid: 'demo', isSigned: true, observation: 'Sintética' };
+  it('distinguishes verified absence from unreadable, conflicting or foreign rows', async () => {
+    for (const data of [[null], [note, []], [{}], Array(1), [{ ...note, encId: '43' }],
+      [note, { ...note, archived: true }]]) {
+      expect(await read(200, data)).toEqual({ errorCode: 'invalid_response', error: expect.any(String) });
+    }
+    expect(await read(206, [])).toMatchObject({ errorCode: 'invalid_response' });
+    expect(await read(204, null)).toEqual({ ok: true, alerts: [] });
+    expect(await read(200, [])).toEqual({ ok: true, alerts: [] });
+    expect(await read(200, [note])).toEqual({ ok: true, alerts: [note] });
   });
 });
