@@ -79,8 +79,21 @@
     viewer.showModal();
   }
 
+  // A remounted panel may outlive a write. Keep only its completion and status,
+  // never its payload. A fresh read rechecks the current professional and episode.
+  const writes = new Map();
+  const uncertain = new Set();
+  async function track(id, task) {
+    try {
+      const result = await task;
+      if (Array.isArray(result?.reports) && !result.error && !result.warning) uncertain.delete(id);
+      else uncertain.add(id);
+    } catch { uncertain.add(id); }
+    finally { writes.delete(id); }
+  }
+
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
-    let episode, box, modal, data, pending, saving, workspace, generation = 0;
+    let episode, box, modal, data, pending, workspace, generation = 0;
     const close = () => {
       box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
       modal?.querySelector('dialog[open]')?.close();
@@ -124,7 +137,7 @@
       workspace?.clear();
       workspace = null;
       box?.remove();
-      box = episode = saving = null;
+      box = episode = null;
     };
     function dialog(heading, allowInline = false) {
       close();
@@ -512,18 +525,19 @@
       const type = globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST;
       let result;
       try {
+        const saving = writes.get(episode);
         if (saving) {
           await saving;
           if (ticket !== generation || !box) return;
           if (!onEpisode(episode)) return clear();
         }
         const task = send({ type, encId: episode, action, ...(selected ? { selected } : {}) });
-        if (action === 'sync' || action === 'select') saving = Promise.resolve(task).then(() => {}, () => {});
+        if (action === 'sync' || action === 'select') writes.set(episode, track(episode, task));
         result = await task;
       } catch { result = null; }
       if (ticket !== generation || !box) return;
       if (!onEpisode(episode)) return clear();
-      pending = saving = null;
+      pending = null;
       if (document.hidden) return;
       if (action === 'connect') {
         paint(result?.ok ? 'Confirma en HHR y vuelve a la ficha.' : 'No se pudo abrir HHR.', true);
@@ -532,7 +546,7 @@
         paint('', true);
       } else if (Array.isArray(result?.reports)) {
         data = result;
-        paint(result.warning);
+        paint(result.warning || (uncertain.has(episode) ? 'Actualización sin confirmar. Se muestra lo guardado en HHR.' : ''));
       } else {
         data = null;
         paint(result?.error || 'No se pudo actualizar el resumen.');
