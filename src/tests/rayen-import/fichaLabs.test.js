@@ -491,3 +491,19 @@ it('protects both endpoints and the peak when horizontal space runs out', () => 
   expect(numbers.length).toBeLessThan(30);
   expect(root.querySelectorAll('path[stroke]')).toHaveLength(29);
 });
+
+it('matches rows by sample instead of repeated date labels and skips limits', async () => {
+  const root = trend([['08:00',1],['08:00',null],['08:00',2]]);
+  root.querySelector('details').open = true;
+  await vi.waitFor(() => expect(root.querySelectorAll('.hhr-labs-row')).toHaveLength(3));
+  const [latest, limit, first] = root.querySelectorAll('.hhr-labs-row');
+  const chart = root.querySelector('[role=slider]');
+  first.dispatchEvent(new Event('pointerenter'));
+  expect(chart.getAttribute('aria-valuenow')).toBe('1');
+  expect(first.hasAttribute('data-highlighted')).toBe(true);
+  chart.dispatchEvent(new KeyboardEvent('keydown',{ key:'ArrowRight' }));
+  expect(root.querySelector('[data-highlighted]')).toBe(latest);
+  chart.dispatchEvent(new Event('blur'));
+  limit.dispatchEvent(new Event('pointerenter'));
+  expect(root.querySelector('[data-highlighted]')).toBeNull();
+});

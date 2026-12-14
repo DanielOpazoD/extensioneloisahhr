@@ -260,9 +260,14 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   }
   .hhr-labs-scroll { max-height:50dvh; overflow:auto; overscroll-behavior:contain; }
   .hhr-labs-row {
-    display:flex; justify-content:space-between; gap:10px; padding-block:7px; border-block-start:1px solid var(--hhr-ficha-line-soft);
+    display:flex; justify-content:space-between; gap:10px; padding:6px 8px; border-block-start:1px solid var(--hhr-ficha-line-soft);
     time { color:var(--hhr-ficha-ink-soft); }
     strong { text-align:end; }
+    &[data-highlighted] {
+      background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
+      box-shadow:inset 2px 0 currentColor;
+      time { color:inherit; }
+    }
   }
   .hhr-labs-search {
     width:100%; box-sizing:border-box; margin-block:12px; padding:4px 10px; min-height:var(--hhr-ficha-control-large);

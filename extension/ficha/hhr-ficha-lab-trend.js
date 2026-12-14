@@ -135,9 +135,16 @@
     tip.append(stamp, value);
     chart.append(plot);
     figure.append(tip);
-    let index;
+    let rows, index, highlighted;
+    function mark(row) {
+      if (row === highlighted) return;
+      highlighted?.removeAttribute('data-highlighted');
+      row?.setAttribute('data-highlighted', '');
+      highlighted = row;
+    }
     function show(i, active = true) {
       chart.toggleAttribute('data-active', active);
+      mark(active ? rows?.get(valid[i]) : null);
       if (i === index) return;
       index = i;
       const { x, y, point } = dots[i];
@@ -188,7 +195,16 @@
       show(selected, chart.hasAttribute('data-active'));
     }) : null;
     observer?.observe(chart);
-    return { figure, range, disconnect:() => observer?.disconnect() };
+    function linkHistory(list) {
+      // Map by sample identity. A shared timestamp alone does not identify a result.
+      rows = list;
+      valid.forEach((point,i) => {
+        const row = rows.get(point);
+        row.addEventListener('pointerenter', () => show(i));
+        row.addEventListener('pointerleave', reset);
+      });
+    }
+    return { figure, range, linkHistory, disconnect:() => observer?.disconnect() };
   }
 
   function render(d, s, el) {
@@ -203,11 +219,14 @@
       const details = el('details'), list = el('div', '', 'hhr-labs-scroll');
       details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'));
       function populate() {
+        const rows = new Map();
         for (const p of s.points) {
           const row = el('div', '', 'hhr-labs-row');
           row.append(el('time', p.label + (p.simultaneous && p.source ? ' · ' + p.source : '')), el('strong', detail(p) + ' ' + s.unit));
           list.append(row);
+          rows.set(p,row);
         }
+        plot?.linkHistory(rows);
         details.append(list);
       }
       if (plot && !latest.simultaneous) details.addEventListener('toggle', populate, { once:true });
