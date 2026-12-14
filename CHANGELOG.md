@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.637
+
+- El historial compacto abrevia PA, FC, SatO₂, FR, HGT, INS y FiO₂, muestra la PAM redondeada junto a PA y oculta las columnas de temperatura axilar y rectal. Conserva las mediciones originales y los minigráficos.
+
 ## 0.48.636
 
 - En Antecedentes, la cubierta de carga se retira cuando el visor externo termina de cargar y la ficha está lista. Se conserva el límite de espera si el visor no responde.
