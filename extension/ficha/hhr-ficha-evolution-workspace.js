@@ -149,6 +149,7 @@
     panel.append(heading,picker,notice,list,foot,details);
     const live = () => current() && panel.isConnected && !document.hidden;
     let rows = [], signature, loading = true, summary = [], controls = [], selectedId = '', older, failure;
+    let automatic = true, horizon = 14, revision = 0;
     const options = new Map();
     const dateOrder = meta => meta.slice(0,10).split('-').reverse().join('') + meta.slice(12);
     function choose() {
@@ -174,20 +175,23 @@
       const ordered = [...options].sort(([a,left],[b,right]) =>
         /^\d+$/.test(a) && /^\d+$/.test(b) ? Number(b) - Number(a) : dateOrder(right.meta).localeCompare(dateOrder(left.meta)));
       const latest = ordered[0]?.[0];
-      if (!options.has(selectedId) && !(selectedId === 'summary' && summary.length)) selectedId = latest || 'summary';
+      if (automatic) selectedId = latest || 'summary';
       const add = (id,text) => {
         const option = el('option',text);
         option.value = id;
         picker.append(option);
       };
       picker.replaceChildren();
+      if (!automatic && selectedId !== 'summary' && !options.has(selectedId)) {
+        add(selectedId, 'Control sin verificar · selecciona otra fecha');
+      }
       if (summary.length) add('summary','Último valor de cada signo');
       const occurrences = new Map();
       for (const [id,{meta,entries}] of ordered) {
         const n = (occurrences.get(meta) || 0) + 1;
         occurrences.set(meta,n);
         const caption = entries.length === 1 ? ' · ' + entries[0].name : '';
-        const suffix = id === latest ? ' · Más reciente' : n > 1 ? ' · Control ' + n : '';
+        const suffix = id === latest && !failure && !loading ? ' · Más reciente' : n > 1 ? ' · Control ' + n : '';
         add(id,meta + caption + suffix);
       }
       if (older) add('older','Buscar controles de los últimos ' + older + ' días…');
@@ -199,7 +203,7 @@
       showSelection();
     }
     function showSelection() {
-      rows = options.get(selectedId)?.entries || summary;
+      rows = selectedId === 'summary' ? summary : options.get(selectedId)?.entries || [];
       for (const key of omitted) if (!rows.some(row => row.key === key)) omitted.delete(key);
       render();
     }
@@ -210,6 +214,7 @@
         void load(older);
         return;
       }
+      automatic = false;
       selectedId = picker.value;
       omitted.clear();
       showSelection();
@@ -257,6 +262,7 @@
     }
     function refresh() {
       if (!current() || !panel.isConnected) return;
+      if (loading) return false;
       const next = measurements(getCard(), records);
       const id = JSON.stringify([loading,next]);
       if (id === signature) return false;
@@ -290,15 +296,18 @@
         if (live()) copy.disabled = !preview.value;
       }
     }
-    async function load(days = 14) {
+    async function load(days = horizon) {
+      const ticket = ++revision;
       loading = true;
       failure = null;
       signature = null;
-      refresh();
+      picker.disabled = true;
+      update();
       let result;
       try { result = await readVitals(episode,days); } catch { result = null; }
-      if (!current() || !panel.isConnected) return;
+      if (ticket !== revision || !live()) return;
       if (result?.ok && String(result.encId) === episode && Array.isArray(result.controls)) {
+        horizon = days;
         controls = result.controls;
         older = result.older;
         records.clear();
@@ -306,11 +315,22 @@
           for (const { key, value } of values) if (!records.has(key)) records.set(key,{value,day,time});
         }
       } else failure = days;
-      if (days === 14) selectedId = '';
       loading = false;
       refresh();
     }
-    return { panel, load, refresh, update };
+    function revalidate(visible) {
+      if (visible) return load();
+      revision++;
+      loading = true;
+      records.clear();
+      controls = [];
+      options.clear();
+      rows = [];
+      picker.replaceChildren();
+      list.replaceChildren();
+      update();
+    }
+    return { panel, load, revalidate, refresh, update };
   }
 
   function create(card, box, episode, close, options) {
@@ -433,7 +453,9 @@
     const stop = globalThis.HhrFichaDialogs.observeForms(sync);
     sync(document.querySelectorAll(select.dialogPaper));
     return {
-      refreshScans(load) {
+      refreshVitals() { active?.signs.revalidate(true); },
+      refreshReferences(load) {
+        active?.signs.revalidate(load);
         if (active?.field) void active.scans.refresh(load);
       },
       detail(open) {

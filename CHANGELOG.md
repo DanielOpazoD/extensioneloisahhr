@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.627
+
+- Al volver a Evolución se verifica el último control, se respeta la selección manual y se descartan respuestas anteriores. Si falla la consulta se indica que el historial no está verificado.
+
 ## 0.48.626
 
 - Se separan las mediciones, las interacciones de navegación y las comprobaciones de distribución. Se conservan el comando, los escenarios y los archivos de imagen.
