@@ -41,6 +41,25 @@ try {
     return duration;
   }
   for (let i = 1; i <= 5; i++) await cycle(i);
+  if ((process.argv[2] || 'WORKTREE') === 'WORKTREE') {
+    const result = await page.evaluate(() => {
+      const trigger = document.querySelector('.hhr-round-overview');
+      const watch = new MutationObserver(() => {});
+      watch.observe(trigger.parentElement, {childList:true});
+      const visit = id => {
+        history.replaceState(null, '', '/dashboard/encounter-list/' + id);
+        window.fichaFixture.changeEncounter(String(id));
+      };
+      visit(6);
+      const removed = watch.takeRecords().some(record => [...record.removedNodes].includes(trigger));
+      watch.disconnect();
+      trigger.click();
+      const expanded = trigger.getAttribute('aria-expanded');
+      visit(5);
+      return [removed,expanded,document.querySelector('.hhr-round-overview').getAttribute('aria-expanded')];
+    });
+    assert.deepEqual(result,[false,'true','false'],'El contador cerrado se conserva y el detalle abierto se cierra al cambiar de ficha');
+  }
   const before = await sample();
   await page.evaluate(() => window.HhrDomObserverHub.resetPerf());
   let midpoint;
