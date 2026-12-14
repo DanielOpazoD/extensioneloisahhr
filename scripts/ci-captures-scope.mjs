@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 export const CAPTURE_RELEVANT_PATTERNS = [
   /^extension\/manifest\.json$/,
   /^extension\/(?:ficha|listas|centro|clinico|plantillas|entrega-enfermeria|contenido|contratos|salud)\//,
-  /^scripts\/(?:capture-|ficha-capture-harness|.*visual-fixture|fixtures\/|ci-captures-scope\.mjs)/,
+  /^scripts\/(?:capture-|check-evolution-workspace|ficha-capture-harness|.*visual-fixture|fixtures\/|ci-captures-scope\.mjs)/,
   /^\.github\/workflows\/ci\.yml$/,
   /^package(?:-lock)?\.json$/,
 ];

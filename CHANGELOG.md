@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.631
+
+- La prueba de Chromium repite el recorrido desde una lista sintética hasta Evolución, selecciona un control y abre TAC y PDF. Comprueba el borrador, la limpieza y las respuestas tardías, e informa medianas y percentiles por etapa sin imponer tiempos dependientes del equipo.
+
 ## 0.48.630
 
 - Se comparte la carga solo dentro del documento correcto. La ficha comprueba las funciones de montaje y los estilos antes de activarse, conservando la inyección paralela y el formulario nativo.
