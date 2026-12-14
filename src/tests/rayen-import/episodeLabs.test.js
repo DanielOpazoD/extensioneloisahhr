@@ -427,3 +427,80 @@ it('never reconciles a failed write across staff identities',async()=>{
   expect((await handle(sync,sender)).error).toMatch(/episodio/);
   expect(gateway.send).toHaveBeenCalledTimes(1);
 });
+
+it.each(['prepare','submit','transport','login','details'])('recovers a lost local %s through one authorized bridge job', async fault => {
+  const { lan, transport, handle, gateway } = viewer();
+  lan.networkVerified = true;
+  if (fault === 'login') transport.resolve = async () => ({ status:{ loginRequired:true } });
+  if (fault === 'details') transport.sendWithVisibleFallback.mockResolvedValue({ error:'offline', localUnavailable:true });
+  else transport.send = async (_, msg) => {
+    if (fault === 'transport') throw new Error('offline');
+    if (msg.type.includes(fault.toUpperCase())) return { error:'offline' };
+    return {};
+  };
+  gateway.send.mockResolvedValueOnce(remoteBatch).mockResolvedValueOnce(page)
+    .mockImplementationOnce(async data => ({ reports:data.reports }));
+  const result = await handle(sync, sender);
+  expect(gateway.send.mock.calls.map(([d]) => d.action)).toEqual(['labs-remote-start','labs-remote-poll','labs-sync']);
+  expect(result.reports.map(r => r.values[0][3])).toEqual(['< 135','138']);
+});
+
+it('restarts remotely without mixing a partial local batch into the synchronized reports', async () => {
+  const { gateway, handle, syslab } = fixture();
+  syslab.search.mockResolvedValue({ rutBody:'22222222', batchId:'demo',
+    exams:Array.from({length:25},(_,i) => ({id:String(i),date:'01/01/2026'})) });
+  const first = syslab.details.getMockImplementation();
+  syslab.details.mockImplementationOnce(first).mockResolvedValueOnce({ error:'offline',localUnavailable:true });
+  gateway.send.mockResolvedValueOnce(remoteBatch).mockResolvedValueOnce(page);
+  const result = await handle(sync, sender);
+  expect(result.reports.map(r => r.values[0][3])).toEqual(['< 135','138']);
+  expect(gateway.send.mock.calls.map(([d]) => d.action)).toEqual(['labs-remote-start','labs-remote-poll','labs-sync']);
+});
+
+it('rechecks the account before leaving the LAN and never falls back for unverified orders', async () => {
+  const { lan, gateway, transport, handle, resolveSession } = viewer();
+  lan.networkVerified = true;
+  transport.send = async (_, msg) => msg.type.endsWith('READ_RESULTS') ? {error:'unverified orders'} : {};
+  expect((await handle(sync,sender)).error).toBeTruthy();
+  transport.send = async () => {
+    resolveSession.mockResolvedValue({info:{ ...info, practitionerId:'changed' }});
+    throw Error('offline');
+  };
+  expect((await handle(sync,sender)).error).toMatch(/episodio/);
+  expect(gateway.send).not.toHaveBeenCalled();
+});
+
+it('uses the bridge for a lost search and a dropped PDF, but never for a mismatched PDF', async () => {
+  const { list, pdf, lan, gateway, transport } = viewer();
+  lan.networkVerified = true;
+  const local = await list();
+  transport.sendWithVisibleFallback.mockResolvedValueOnce({ rutBody:'33333333',pdfBase64 })
+    .mockResolvedValueOnce({ error:'offline',localUnavailable:true });
+  expect((await pdf(local.batchId)).error).toBeTruthy();
+  expect(gateway.send).not.toHaveBeenCalled();
+  expect(await pdf(local.batchId)).toEqual({pdfBase64});
+  transport.send = async () => {throw Error('offline')};
+  const remote = await list();
+  expect(remote.remote).toBe(true);
+  expect(await pdf(remote.batchId)).toEqual({pdfBase64});
+  expect(gateway.send.mock.calls.map(([d]) => d.action)).toEqual(['labs-remote-pdf','labs-remote-list','labs-remote-pdf']);
+});
+
+it('does not use the tunnel after cancellation, invalid transport replies or denial', async () => {
+  const { handle, gateway, lan, transport } = viewer();
+  lan.networkVerified = true;
+  for (const code of ['OFFSCREEN_ABORTED', 'OFFSCREEN_INVALID_RESPONSE', 'PERMISSION_DENIED']) {
+    transport.send = async () => { throw Object.assign(new Error('stop'), { code }); };
+    expect((await handle(sync,sender)).error).toBeTruthy();
+  }
+  expect(gateway.send).not.toHaveBeenCalled();
+});
+
+it('reports an unavailable tunnel without uploading an empty or stale batch', async () => {
+  const { handle, gateway, lan, transport } = viewer();
+  lan.networkVerified = true;
+  transport.send = async () => { throw Object.assign(new Error('timeout'), { code:'OFFSCREEN_TIMEOUT' }); };
+  gateway.send.mockResolvedValueOnce({error:'unavailable', code:'UNAVAILABLE'});
+  expect((await handle(sync,sender)).error).toMatch(/puente de HHR/);
+  expect(gateway.send.mock.calls.map(([d]) => d.action)).toEqual(['labs-remote-start']);
+});

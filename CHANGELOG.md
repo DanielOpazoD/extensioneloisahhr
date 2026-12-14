@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.668
+
+- Si Syslab local deja de responder tras la comprobación inicial, la sincronización, el listado y la apertura de informes pasan al puente del Mac mini. Se descartan las lecturas parciales antes de cambiar de vía. Una identidad dudosa o un informe inválido siguen bloqueando la operación.
+
 ## 0.48.667
 
 - Se prepara una variante local de prueba del lector API para alertas y dispositivos. La distribución general conserva el lector habitual y no incluye los contadores del piloto.

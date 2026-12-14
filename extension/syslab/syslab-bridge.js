@@ -143,6 +143,12 @@
     return bytes;
   };
 
+  const unavailable = message => Object.assign(new Error(message), { localUnavailable: true });
+  const failedReply = error => ({
+    error: String(error?.message || error),
+    ...(error?.localUnavailable === true ? { localUnavailable: true } : {}),
+  });
+
   const fetchReport = async (url, { allowNestedResource = false } = {}) => {
     if (!(allowNestedResource ? isAllowedSyslabUrl(url) : isAllowedReportUrl(url))) {
       throw new Error('Syslab entregó una ruta de informe no permitida.');
@@ -156,13 +162,15 @@
         redirect: 'follow',
         signal: controller.signal,
       });
+      if (response.status >= 500) throw unavailable('Syslab no está disponible.');
       if (!response.ok) throw new Error('Syslab respondió HTTP ' + response.status + '.');
       const contentType = cleanText(response.headers.get('content-type')).toLowerCase();
       const bytes = await readBytesWithLimit(response);
       if (!bytes.byteLength) throw new Error('Syslab devolvió un informe vacío.');
       return { bytes, contentType, finalUrl: response.url || url };
     } catch (error) {
-      if (controller.signal.aborted) throw new Error('Syslab demoró demasiado en responder.');
+      if (controller.signal.aborted) throw unavailable('Syslab demoró demasiado en responder.');
+      if (error instanceof TypeError) throw unavailable('Se perdió la conexión con Syslab.');
       throw error;
     } finally {
       clearTimeout(timeout);
@@ -225,7 +233,7 @@
     const html = new TextDecoder('utf-8').decode(report.bytes);
     const parsed = new DOMParser().parseFromString(html, 'text/html');
     if (parsed.querySelector('input[type="password"]')) {
-      throw new Error('La sesión de Syslab venció. Inicia sesión y vuelve a consultar.');
+      throw unavailable('La sesión de Syslab venció. Inicia sesión y vuelve a consultar.');
     }
     if (isUnvalidatedOrder(parsed)) {
       return { status: 'no_validated_results', report };
@@ -298,9 +306,10 @@
       }
       return detail;
     } catch (error) {
+      const failure = error?.localUnavailable ? unavailable : message => new Error(message);
       const id = /^\d+$/.test(String(exam.id)) ? String(exam.id) : 'sin número';
       const date = /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(String(exam.date || '')) ? ` · ${exam.date}` : '';
-      throw new Error(`Informe #${id}${date}: ${String(error && error.message || error)} No se completó la selección; revisa este informe en Syslab.`);
+      throw failure(`Informe #${id}${date}: ${String(error?.message || error)} No se completó la selección; revisa este informe en Syslab.`);
     }
   };
 
@@ -385,7 +394,7 @@
     // Do not claim the private shared-document protocol or another extension channel.
     if (!message || !/^RAYEN_SYSLAB_(STATUS|LOGIN|PREPARE_SEARCH|SUBMIT_SEARCH|READ_RESULTS|READ_DETAILS|VALIDATE_REPORT)$/.test(message.type)) return undefined;
     Promise.resolve(handleMessage(message)).then(sendResponse, error => {
-      sendResponse({ error: String((error && error.message) || error) });
+      sendResponse(failedReply(error));
     });
     return true;
   });
@@ -406,7 +415,7 @@
       error => window.parent.postMessage({
         type: FRAME_RESULT,
         reqId: data.reqId,
-        response: { error: String((error && error.message) || error) },
+        response: failedReply(error),
       }, EXTENSION_ORIGIN)
     );
   });
