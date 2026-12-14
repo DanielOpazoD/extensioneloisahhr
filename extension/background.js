@@ -23,7 +23,7 @@ importScripts(
   'gestion-camas/gestion-camas-active-beds.js', 'gestion-camas/gestion-camas-clinical-cribs.js', 'gestion-camas/gestion-camas-statistical-report-fetcher.js',
   'gestion-camas/gestion-camas-discharge-report-runtime.js', 'gestion-camas/gestion-camas-statistical-evidence-runtime.js',
   'gestion-camas/cudyr-capture-support.js', 'gestion-camas/cudyr-placement-support.js', 'gestion-camas/gestion-camas-cudyr.js',
-  'censo/patient-clinical-bundle-runtime.js', 'fichamedico/fichamedico-alert-entry-runtime.js', 'fichamedico/fichamedico-fluid-balance-runtime.js',
+  'censo/patient-clinical-bundle-runtime.js', 'fichamedico/fichamedico-alert-entry-runtime.js',
   'salud/runtime-generation.js', 'salud/connection-repair-runtime.js', 'salud/health-request-runtime.js',
   'salud/health-push-ordering-runtime.js', 'salud/health-worker-runtime.js', 'salud/relay-reinjection-runtime.js',
   'clinico/clinical-panel-fetch.js',
@@ -670,7 +670,6 @@ const handlePatientClinicalBundleRequest = self.HhrPatientClinicalBundleRuntime.
   readDevices: clinicalHandlers.handleDeviceReportRequest, readHistory: clinicalHandlers.handleHistoryScalesRequest,
   readForms: clinicalHandlers.handleScalesReportRequest,
   readAlerts: self.HhrFichaMedicoAlertEntryRuntime.create(episodeReadOptions).fetchAlertEntries,
-  readFluidBalance: self.HhrFichaMedicoFluidBalanceRuntime.create(episodeReadOptions).fetchFluidBalance,
 });
 const worklistPatientEditor = self.HhrWorklistPatientEditor.create({
   chrome, getContext: getClinicalReportContext, getInfo: getFichaFetchInfo, checkAccess: checkWorklistChartAccess,

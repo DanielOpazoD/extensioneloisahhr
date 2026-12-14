@@ -671,6 +671,26 @@ describe('API HHR-ELOISA · vital history integrity', () => {
     }
   });
 
+  it.each(['Braden', 'Downton'])('keeps vitals independent of incomplete %s scores', async FORM_NAME => {
+    const blank = { FORM_NAME, VALUE: ' ', HCP_NAME: 'Demo', HCPR_ROLE: 'Test' };
+    const input = { publishDatetime: '2026-01-15T11:00:00', evaluationInstrumentsResume: [
+      { ...blank, VALUE: '7' }, blank, { FORM_NAME: 'Signos vitales', ...vital },
+    ] };
+    for (const days of [2, 14]) {
+      const result = await read([input], true, days);
+      expect(result).toMatchObject({ ok: true, incrementalOnly: true, events: [], nursingActivity: [],
+        vitalEvents: [{ evaluationInstrumentsResume: [{ LABEL: 'EVA', VALUE: '0' }] }] });
+      expect(result).not.toHaveProperty('coverageWindowStartIsoDay');
+      expect(result).not.toHaveProperty('coverageWindowEndIsoDay');
+      expect(input.evaluationInstrumentsResume).toHaveLength(3);
+    }
+    expect(await read([{ evaluationInstrumentsResume: [blank] }])).toMatchObject({ errorCode: 'invalid_response' });
+    for (const row of [{ ...blank, encId: '2' }, { ...blank, FORM_NAME: 'Signos vitales' }]) {
+      expect(await read([{ vitalSignObsResume: [vital], evaluationInstrumentsResume: [row] }]))
+        .toMatchObject({ errorCode: 'invalid_response' });
+    }
+  });
+
   it('keeps ambiguous text partial and never joins across observations', async () => {
     for (const extra of [{ HCP_NAME: 'Otro' }, { HCPR_ROLE: 'Otro' },
       { PUBLISH_DATE: '2026-01-15T11:01:00' }, { VALUE: '120 mmHg' }]) {
