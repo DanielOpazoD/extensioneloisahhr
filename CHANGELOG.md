@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.611
+
+- Si se interrumpe el envío de informes, se consulta lo confirmado por HHR y se advierte que la sincronización quedó sin confirmar.
+
 ## 0.48.610
 
 - Al volver a la ficha, Laboratorio solicita datos vigentes y espera cualquier guardado pendiente del panel sin volver a enviarlo.

@@ -352,3 +352,12 @@ it('rejects delayed data even on returning to the original episode',async()=>{
   expect(document.body.textContent).not.toContain('136');
   view.clear();
 });
+
+it('distinguishes a verified snapshot from a completed sync',async()=>{
+  document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const view=create(async()=>({reports,warning:'Sincronización sin confirmar.'}));
+  view.refresh('2',document);
+  await vi.waitFor(()=>expect(document.body.textContent).toContain('136'));
+  expect(document.body.textContent).toContain('sin confirmar');
+  view.clear();
+});
