@@ -310,3 +310,45 @@ it.each([false,true])('invalidates the outstanding read on access change (regist
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['read','sync'])('rechecks the visible chart after an interrupted %s without repeating a write', async action => {
+  let finish, hidden=false;
+  const visible=vi.spyOn(document,'hidden','get').mockImplementation(()=>hidden);
+  const send=vi.fn();
+  if(action==='sync') send.mockResolvedValueOnce({reports});
+  send.mockImplementationOnce(()=>new Promise(r=>{finish=r;})).mockResolvedValue({link:true});
+  const view=create(send);
+  try {
+    document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+    history.replaceState(null,'','/dashboard/encounter-list/2');
+    view.refresh('2',document);
+    await Promise.resolve();
+    if(action==='sync') document.querySelector('.hhr-labs-sync').click();
+    hidden=true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(document.querySelector('.hhr-episode-labs').textContent).toBe('');
+    hidden=false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(action==='sync') expect(send).toHaveBeenCalledTimes(2);
+    finish({reports});
+    await vi.waitFor(()=>expect(document.body.textContent).toContain('Vincular'));
+    expect(send.mock.calls.map(([m])=>m.action)).toEqual(action==='sync'?['read','sync','read']:['read','read']);
+    expect(document.body.textContent).not.toContain('136');
+  } finally { view.clear(); visible.mockRestore(); }
+});
+
+it('rejects delayed data even on returning to the original episode',async()=>{
+  let finish;
+  const send=vi.fn().mockImplementationOnce(()=>new Promise(r=>{finish=r;})).mockResolvedValue({link:true});
+  const view=create(send);
+  document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  for(const id of ['2','3','2']) {
+    history.replaceState(null,'','/dashboard/encounter-list/'+id);
+    view.refresh(id,document);
+  }
+  finish({reports});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(document.body.textContent).toContain('Vincular');
+  expect(document.body.textContent).not.toContain('136');
+  view.clear();
+});

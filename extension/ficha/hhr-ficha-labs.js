@@ -11,7 +11,6 @@
   const token = name => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const number = value => /^[+-]?\d+(?:[.,]\d+)?$/.test(value) && !/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(value)
     ? Number(value.replace(',', '.')) : null;
-
   const presentation = globalThis.HhrFichaLabCopy;
   // Display only. The original section/name/unit tuple identifies a series in HHR.
   const isUrea = name => /^(uremia|urea)\b/.test(token(name));
@@ -41,7 +40,6 @@
       .replace(/^nitrogeno ureico$/i, 'Nitrógeno ureico').replace(/^proteina c reactiva$/i, 'Proteína C reactiva')
       .replace(/\(\s*(Na|K)\s*\)/g, '($1)');
   }
-
   const minute = label => label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1');
   const onEpisode = id => !globalThis.HhrEloisaMap || String(globalThis.HhrEloisaMap.episodeOf(location)) === id;
   function seriesOf({ reports, selected }) {
@@ -127,7 +125,6 @@
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
     return node;
   }
-
   // Give the latest measurement first choice. In a cluster, the cursor and history
   // still expose every value even when there is no room for a permanent label.
   function labelDots(plot, dots) {
@@ -147,7 +144,6 @@
     }
     plot.append(...placed.reverse().map(p => p.label));
   }
-
   function graph({ points, unit, name, platelets, rounded }) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
@@ -158,7 +154,6 @@
     const decimal = n => platelets ? presentation.count(n) : String(rounded ? Math.round(n) : n).replace('.', ',');
     const range = el('span', '[' + decimal(low) + ' – ' + decimal(high) + ']', 'hhr-labs-range');
     range.title = 'Mínimo y máximo de los resultados numéricos';
-
     const chart = el('div', '', 'hhr-labs-chart');
     chart.tabIndex = 0;
     chart.setAttribute('role', 'slider');
@@ -171,7 +166,6 @@
       svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
     plot.append(fade);
     for (const y of [24, 68, 112]) plot.append(svg('line', { x1: 12, x2: 388, y1: y, y2: y }));
-
     // Keep real time spacing. Never connect across a limit or qualitative result.
     const dots = [];
     let prev;
@@ -261,7 +255,6 @@
       .replace(/^[+.\s]+|[+.\s]+$/g, '').replace(/\s+/g, ' ');
     return reportLabels.get(token(name).replace(/\s*[-–]\s*/g, ' ')) || name;
   }
-
   function previewPdf(list, identity, row, base64, current) {
     const binary = atob(base64);
     if (!binary.slice(0, 1024).includes('%PDF-')) throw new Error('PDF inválido');
@@ -307,9 +300,8 @@
     viewer.append(frame);
     viewer.showModal();
   }
-
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
-    let episode, box, modal, data, pending, workspace, generation = 0;
+    let episode, box, modal, data, pending, saving, workspace, generation = 0;
     const close = () => {
       box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
       modal?.querySelector('dialog[open]')?.close();
@@ -318,11 +310,14 @@
       modal?.remove();
       modal = null;
     };
-    const accessChanged = message => {
-      if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
+    const invalidate = () => {
       generation++;
       data = pending = null;
       close();
+    };
+    const accessChanged = message => {
+      if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
+      invalidate();
       workspace?.refreshScans(!message.registrationError && !document.hidden);
       if (message.registrationError) paint('Comprueba que tu cuenta HHR corresponda al RUN de Eloísa.', true);
       else if (!document.hidden) void request('read');
@@ -330,20 +325,18 @@
     function visibility() {
       workspace?.refreshScans(!document.hidden);
       if (document.hidden) {
-        close();
-        data = null;
+        invalidate();
         box?.replaceChildren();
       } else if (box && !pending) void request('read');
     }
     const clear = () => {
       document.removeEventListener('visibilitychange', visibility);
       globalThis.chrome?.runtime?.onMessage?.removeListener(accessChanged);
-      generation++;
-      close();
+      invalidate();
       workspace?.clear();
       workspace = null;
       box?.remove();
-      box = data = episode = pending = null;
+      box = episode = saving = null;
     };
     function dialog(heading, allowInline = false) {
       close();
@@ -587,7 +580,6 @@
       d.append(el('div', 'Selección compartida con el equipo en este episodio.', 'hhr-labs-caption'), search, list, foot);
       d.showModal();
     }
-
     // The compact HHR series exclude some specimens and do not store Syslab's PDF links.
     // Resolve a fresh batch for this episode only when the list is requested.
     async function examList() {
@@ -692,7 +684,6 @@
       d.append(list);
       if (document.activeElement === d.querySelector('button')) search.focus();
     }
-
     function paint(error, link = false) {
       const { all, visible } = seriesOf(data || { reports: [] });
       const head = labHeader();
@@ -749,11 +740,18 @@
       const type = globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST;
       let result;
       try {
-        result = await send({ type, encId: episode, action, ...(selected ? { selected } : {}) });
+        if (saving) {
+          await saving;
+          if (ticket !== generation || !box) return;
+          if (!onEpisode(episode)) return clear();
+        }
+        const task = send({ type, encId: episode, action, ...(selected ? { selected } : {}) });
+        if (action === 'sync' || action === 'select') saving = Promise.resolve(task).then(() => {}, () => {});
+        result = await task;
       } catch { result = null; }
       if (ticket !== generation || !box) return;
       if (!onEpisode(episode)) return clear();
-      pending = null;
+      pending = saving = null;
       if (document.hidden) return;
       if (action === 'connect') {
         paint(result?.ok ? 'Confirma en HHR y vuelve a la ficha.' : 'No se pudo abrir HHR.', true);
