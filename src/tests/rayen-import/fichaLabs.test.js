@@ -2,6 +2,7 @@
 import { it, expect, vi, afterAll } from 'vitest';
 import '../../../extension/contratos/message-contract.js';
 import '../../../extension/ficha/hhr-ficha-lab-model.js';
+import '../../../extension/ficha/hhr-ficha-lab-trend.js';
 import '../../../extension/ficha/hhr-ficha-labs.js';
 const { create, seriesOf, change } = globalThis.HhrFichaLabs;
 const sodium = ['Bioquímica', 'Sodio', 'mmol/L'];

@@ -32,126 +32,6 @@
     }, { once: true });
     return search;
   }
-  function svg(tag, attrs) {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-    return node;
-  }
-  // Give the latest measurement first choice. In a cluster, the cursor and history
-  // still expose every value even when there is no room for a permanent label.
-  function labelDots(plot, dots) {
-    const placed = [];
-    for (const { x, y, point } of [...dots].reverse()) {
-      const half = point.result.length * 4.5 + 3;
-      if (half > 100) continue;
-      const cx = Math.max(half, Math.min(400 - half, x));
-      const positions = y > 68 ? [y + 15, y - 15] : [y - 15, y + 15];
-      const cy = positions.find(pos => pos >= 8 && pos <= 128 &&
-        !placed.some(p => Math.abs(p.x - cx) < p.half + half && Math.abs(p.y - pos) < 19) &&
-        !dots.some(p => Math.abs(p.x - cx) < half + 5 && Math.abs(p.y - pos) < 13));
-      if (cy == null) continue;
-      const label = svg('text', { x:cx, y:cy, 'text-anchor':'middle', 'dominant-baseline':'central' });
-      label.textContent = point.result;
-      placed.push({ x:cx, y:cy, half, label });
-    }
-    plot.append(...placed.reverse().map(p => p.label));
-  }
-  function graph({ points, unit, name, platelets, rounded }) {
-    if (!unit || points.length < 2) return null;
-    const valid = points.filter(p => p.n != null).reverse();
-    if (valid.length < 2) return null;
-    const start = valid[0].at, span = valid.at(-1).at - start;
-    if (!span) return null;
-    const low = Math.min(...valid.map(p => p.n)), high = Math.max(...valid.map(p => p.n));
-    const decimal = n => presentation.decimal(n, platelets, rounded);
-    const range = el('span', '[' + decimal(low) + ' – ' + decimal(high) + ']', 'hhr-labs-range');
-    range.title = 'Mínimo y máximo de los resultados numéricos';
-    const chart = el('div', '', 'hhr-labs-chart');
-    chart.tabIndex = 0;
-    chart.setAttribute('role', 'slider');
-    chart.setAttribute('aria-label', 'Tendencia de ' + name);
-    chart.setAttribute('aria-valuemin', '1');
-    chart.setAttribute('aria-valuemax', String(valid.length));
-    const plot = svg('svg', { viewBox: '0 0 400 136', 'aria-hidden': 'true' });
-    const fade = svg('linearGradient', { id: 'hhr-labs-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 12, y2: 136 });
-    fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .16 }),
-      svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
-    plot.append(fade);
-    for (const y of [24, 68, 112]) plot.append(svg('line', { x1: 12, x2: 388, y1: y, y2: y }));
-    // Keep real time spacing. Never connect across a limit or qualitative result.
-    const dots = [];
-    let prev;
-    for (const p of [...points].reverse()) {
-      if (p.n == null) { prev = null; continue; }
-      const x = 12 + (p.at - start) / span * 376;
-      const y = low === high ? 68 : 112 - (p.n - low) / (high - low) * 88;
-      if (prev && x > prev.x) {
-        const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
-        plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
-          svg('path', { d: path, stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }));
-      }
-      dots.push({ x, y, point: p });
-      prev = { x, y };
-    }
-    const guide = svg('line', { y1: 6, y2: 130, class: 'hhr-labs-guide' });
-    const halo = svg('circle', { r: 10, class: 'hhr-labs-halo' });
-    const cursor = svg('circle', { r: 4.5, class: 'hhr-labs-cursor' });
-    plot.append(guide, ...dots.map(({ x, y }) => svg('circle', { cx: x, cy: y, r: 3.5 })), halo, cursor);
-    labelDots(plot, dots);
-    const tip = el('div', '', 'hhr-labs-tip');
-    tip.setAttribute('aria-hidden', 'true');
-    const value = el('strong'), stamp = el('span');
-    tip.append(value, stamp);
-    chart.append(plot, tip);
-    let index;
-    function show(i, active = true) {
-      chart.toggleAttribute('data-active', active);
-      if (i === index) return;
-      index = i;
-      const { x, y, point } = dots[i];
-      for (const node of [halo, cursor]) {
-        node.setAttribute('cx', x);
-        node.setAttribute('cy', y);
-      }
-      guide.setAttribute('x1', x);
-      guide.setAttribute('x2', x);
-      tip.style.left = 'clamp(var(--tip-half), ' + (x / 4) + '%, 100% - var(--tip-half))';
-      tip.style.top = (y / 136 * 100) + '%';
-      tip.classList.toggle('is-below', y < 68);
-      value.textContent = point.result + ' ' + unit;
-      stamp.textContent = point.label;
-      chart.setAttribute('aria-valuenow', String(i + 1));
-      chart.setAttribute('aria-valuetext', point.label + ', ' + value.textContent);
-    }
-    function track(event) {
-      const rect = plot.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * 400 / rect.width;
-      const y = (event.clientY - rect.top) * 136 / rect.height;
-      let nearest = 0;
-      for (let i = 1; i < dots.length; i++) {
-        const a = dots[nearest], b = dots[i];
-        if (Math.abs(b.x - x) < Math.abs(a.x - x) ||
-            (a.x === b.x && Math.abs(b.y - y) < Math.abs(a.y - y))) nearest = i;
-      }
-      show(nearest);
-    }
-    const last = dots.length - 1;
-    const reset = () => show(last, false);
-    if (points[0].n == null) chart.classList.add('hhr-labs-last-limit');
-    chart.addEventListener('pointermove', track);
-    chart.addEventListener('pointerdown', track);
-    chart.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') reset(); });
-    chart.addEventListener('blur', reset);
-    chart.addEventListener('focus', () => show(index));
-    chart.addEventListener('keydown', e => {
-      const keys = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: last };
-      if (!Object.hasOwn(keys, e.key)) return;
-      e.preventDefault();
-      show(Math.max(0, Math.min(last, keys[e.key])));
-    });
-    reset();
-    return { chart, range };
-  }
 
   function previewPdf(list, identity, row, base64, current) {
     const binary = atob(base64);
@@ -198,6 +78,7 @@
     viewer.append(frame);
     viewer.showModal();
   }
+
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
     let episode, box, modal, data, pending, saving, workspace, generation = 0;
     const close = () => {
@@ -260,33 +141,15 @@
       const panel = d.parentElement;
       panel.scrollTop = panel.scrollHeight > panel.clientHeight ? d.offsetTop : 0;
     }
+
     function history(s, trigger) {
       if (trigger.hasAttribute('aria-expanded')) { close(); workspace?.resume(); return; }
       const d = dialog(s.name, true);
       if (workspace?.rail) trigger.setAttribute('aria-expanded', 'true');
-      const plot = graph(s), latest = s.points[0];
-      const result = el('div', '', 'hhr-labs-stats');
-      result.append(el('strong', latest.result), el('span', s.unit));
-      if (plot) result.append(plot.range);
-      result.append(el('time', latest.label));
-      d.append(result, ...(plot ? [plot.chart] : []));
-      if (s.points.length > 1) {
-        const details = el('details'), list = el('div', '', 'hhr-labs-scroll');
-        details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'));
-        function populate() {
-          for (const p of s.points) {
-            const row = el('div', '', 'hhr-labs-row');
-            row.append(el('time', p.label), el('strong', p.result + ' ' + s.unit));
-            list.append(row);
-          }
-          details.append(list);
-        }
-        if (plot) details.addEventListener('toggle', populate, { once:true });
-        else { details.open = true; populate(); }
-        d.append(details);
-      }
+      globalThis.HhrFichaLabTrend.render(d, s, el);
       showDetail(d);
     }
+
     function readVitals(encId, lookbackDays) {
       if (!onEpisode(encId) || document.hidden) return;
       return send({ type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, vitalControls:true });
@@ -583,6 +446,7 @@
       d.append(list);
       if (document.activeElement === d.querySelector('button')) search.focus();
     }
+
     function paint(error, link = false) {
       const { all, visible } = seriesOf(data || { reports: [] });
       const head = labHeader();
@@ -669,6 +533,7 @@
         }
       }
     }
+
     function refresh(encId, main) {
       const section = encId && main?.querySelector('#vitalSignsEntry, #vitalSignEntryForm');
       const card = section && (section.matches('.MuiCard-root') ? section : section.querySelector(':scope > .MuiCard-root'));
