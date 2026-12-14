@@ -658,7 +658,7 @@
           }
           .hhr-labs-list::after { content:"PDF"; }
           button.hhr-labs-copy[data-label] { order:1; margin-inline-start:3px; padding-inline:9px; }
-          .hhr-labs-copy::after { content:"Copiar"; }
+          .hhr-labs-copy::after { content:"Copiar o insertar"; }
         }
         .hhr-labs-grid {
           grid-template-columns:repeat(2,minmax(0,1fr)); max-block-size:min(154px,22dvh); gap:1px 16px;

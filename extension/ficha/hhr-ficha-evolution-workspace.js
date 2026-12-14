@@ -354,7 +354,7 @@
       !field.closest('[hidden],[inert],[aria-hidden="true"]') && field.getClientRects().length &&
       field.value === before && field.selectionStart === start && field.selectionEnd === caret;
     const changed = 'Revisa el borrador y vuelve a abrir la vista previa.';
-    return function insert(text, dismiss) {
+    return function insert(text, dismiss, onWritten) {
       if (!valid() || !text?.trim()) return changed;
       const addition = (left && !left.endsWith('\n') ? '\n' : '') + text + (right && !right.startsWith('\n') ? '\n' : '');
       if (field.maxLength >= 0 && before.length + addition.length > field.maxLength) return 'El texto supera el límite del borrador.';
@@ -368,7 +368,21 @@
         field.setSelectionRange(caret+addition.length,caret+addition.length);
         field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:addition}));
       }
-      if (field.value !== left + addition + right) return 'Comprueba el texto en Evolución.';
+      const after = left + addition + right;
+      if (field.value !== after) return 'Comprueba el texto en Evolución.';
+      // Undo exactly this insertion, never a later keystroke or an unrelated browser edit.
+      onWritten?.(() => {
+        if (!current() || field.value !== after) return changed;
+        field.focus({preventScroll:true});
+        if (!current() || document.activeElement !== field || field.value !== after) return changed;
+        field.setSelectionRange(caret,caret + addition.length);
+        if (!document.execCommand('delete') && field.value === after && current()) {
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,before);
+          field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));
+        }
+        if (field.value !== before) return 'Comprueba el texto en Evolución.';
+        field.setSelectionRange(start,caret);
+      });
     };
   }
 
@@ -417,8 +431,47 @@
         : body.offsetHeight;
       set('--hhr-write-text', Math.max(128, room - used + field.offsetHeight - 2));
     }
+    // The preview lives only for this open panel. Do not keep drafts in storage or in a detached listener.
+    function draftAction(currentPreview, text, status, label) {
+      const field = activeField();
+      if (!field) return;
+      const valid = () => currentPreview() && activeField() === field && !document.hidden &&
+        !active.root.closest('[hidden],[inert],[aria-hidden="true"]');
+      let undo, insert;
+      const control = options.button('Insertar', event => {
+        if (event.detail > 1 || !valid()) return;
+        const reversing = !!undo;
+        const value = text();
+        if (!reversing && !value) return reset();
+        const error = reversing ? undo() : insert(value, null, revert => { undo = revert; });
+        if (error || reversing) reset();
+        else {
+          control.textContent = 'Deshacer';
+          control.setAttribute('aria-label', control.title = 'Deshacer inserción');
+          field.addEventListener('input',edited,{once:true});
+          active.unwatch = () => field.removeEventListener('input',edited);
+        }
+        status.textContent = error || (reversing ? 'Inserción deshecha' : 'Insertado en el borrador');
+      }, label);
+      control.className = 'hhr-insert-draft';
+      function edited() {
+        if (valid()) { reset(); status.textContent = ''; }
+      }
+      function reset() {
+        if (!active) return;
+        active.unwatch?.();
+        active.unwatch = undo = null;
+        insert = prepareDraft(field,valid);
+        control.textContent = 'Insertar';
+        control.setAttribute('aria-label', control.title = label);
+        control.disabled = !text();
+      }
+      reset();
+      return {control,reset};
+    }
     function release() {
       if (!active) return;
+      active.unwatch?.();
       const { rail, root, observer, restoreScroll, restoreHints } = active;
       restoreHints?.();
       active = null;
@@ -462,6 +515,7 @@
         // The skeleton and the form share the same rail, including any open trend.
         const { root, rail, observer } = active;
         observer?.disconnect();
+        if (active.field && active.field !== field) close();
         active.restoreScroll?.();
         active.restoreHints?.();
         active.restoreHints = field && quietLengthHints(field);
@@ -500,11 +554,13 @@
         if (active?.field) void active.scans.refresh(load);
       },
       detail(open) {
+        active?.unwatch?.();
+        if (active) active.unwatch = null;
         active?.rail.toggleAttribute('data-hhr-detail',open);
         if (!open) active?.rail.removeAttribute('data-hhr-reading-scan');
         if (open) active?.signs.update();
       },
-      resume, get rail() { return active?.rail; },
+      draftAction, resume, get rail() { return active?.rail; },
       // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
       retain(nextMain, nextCard) {
         if (!current() || nextMain !== main) return false;

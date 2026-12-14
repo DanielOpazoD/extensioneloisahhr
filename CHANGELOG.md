@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.659
+
+- Laboratorio permite insertar el texto revisado por día o variable en el cursor del borrador y deshacerlo. Verifica episodio, editor, selección, contenido y espacio disponible. No firma ni guarda. Se conserva la copia manual.
+
 ## 0.48.658
 
 - Dos manejadores por historial reemplazan a dos por cada punto. Se verifica que cada fecha, incluidos los resultados simultáneos, conserve su asociación al valor correcto.
