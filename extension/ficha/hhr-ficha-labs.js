@@ -366,24 +366,25 @@
       if (trigger.hasAttribute('aria-expanded')) { close(); workspace?.resume(); return; }
       const d = dialog(s.name, true);
       if (workspace?.rail) trigger.setAttribute('aria-expanded', 'true');
-      const plot = graph(s);
-      const latest = s.points[0];
+      const plot = graph(s), latest = s.points[0];
       const result = el('div', '', 'hhr-labs-stats');
       result.append(el('strong', latest.result), el('span', s.unit));
       if (plot) result.append(plot.range);
       result.append(el('time', latest.label));
-      d.append(result);
-      if (plot) d.append(plot.chart);
+      d.append(result, ...(plot ? [plot.chart] : []));
       if (s.points.length > 1) {
-        const details = el('details');
-        details.open = !plot;
-        const list = el('div', '', 'hhr-labs-scroll');
-        for (const p of s.points) {
-          const row = el('div', '', 'hhr-labs-row');
-          row.append(el('time', p.label), el('strong', p.result + ' ' + s.unit));
-          list.append(row);
+        const details = el('details'), list = el('div', '', 'hhr-labs-scroll');
+        details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'));
+        function populate() {
+          for (const p of s.points) {
+            const row = el('div', '', 'hhr-labs-row');
+            row.append(el('time', p.label), el('strong', p.result + ' ' + s.unit));
+            list.append(row);
+          }
+          details.append(list);
         }
-        details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'), list);
+        if (plot) details.addEventListener('toggle', populate, { once:true });
+        else { details.open = true; populate(); }
         d.append(details);
       }
       showDetail(d);

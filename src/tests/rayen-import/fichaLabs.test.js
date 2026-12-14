@@ -161,7 +161,14 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
     const dialog = document.querySelector('.hhr-labs-dialog');
     expect(dialog.querySelector('.hhr-labs-range').textContent).toBe('[0,68 – 1,34]');
     expect(dialog.textContent).not.toMatch(/Rango observado|Syslab|Fecha del informe|BIOQUIMICA|12:30:45/i);
-    expect(dialog.querySelector('details').open).toBe(false);
+    const history = dialog.querySelector('details');
+    expect(history.open).toBe(false);
+    expect(dialog.querySelectorAll('.hhr-labs-row')).toHaveLength(0);
+    history.open = true;
+    await vi.waitFor(() => expect(dialog.querySelectorAll('.hhr-labs-row')).toHaveLength(4));
+    history.open = false;
+    history.open = true;
+    await new Promise(resolve => history.addEventListener('toggle', resolve, {once:true}));
     expect(dialog.querySelectorAll('.hhr-labs-row')).toHaveLength(4);
     const chart = dialog.querySelector('[role=slider]');
     expect(chart.querySelectorAll('path[stroke]')).toHaveLength(1);
@@ -193,7 +200,8 @@ it('spaces numeric labels without removing dense points, history or keyboard val
     expect(labels.length).toBeGreaterThan(1);
     expect(labels.length).toBeLessThan(48);
     expect(labels.at(-1).textContent).toBe('139,0');
-    expect(document.querySelectorAll('.hhr-labs-row')).toHaveLength(48);
+    document.querySelector('.hhr-labs-dialog details').open = true;
+    await vi.waitFor(() => expect(document.querySelectorAll('.hhr-labs-row')).toHaveLength(48));
     for (let i = 47; i >= 0; i--) {
       expect(chart.getAttribute('aria-valuetext')).toBe('Muestra ' + i + ', 139,0 mmol/L');
       chart.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowLeft' }));
