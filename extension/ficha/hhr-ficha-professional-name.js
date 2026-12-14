@@ -27,5 +27,24 @@
     'trabajador(?:a)? social', 'qu[ií]mic[oa] farmac[eé]utic[oa]', 'odont[oó]log[oa]',
   ].join('|') + ')$', 'i');
   const isProfession = label => profession.test(String(label ?? '').replace(/\([oa]\)/gi, '').trim().replace(/\s+/g, ' '));
-  globalThis.HhrFichaProfessionalName = Object.freeze({ short, isProfession });
+  const roles = ['médic[oa](?:\\s+(?:cirujan[oa]|tratante|especialista))?', 'enfermer[oa]', 'paramédic[oa]', 'kinesiólog[oa]', 'matr[oó]n(?:a)?',
+    'nutricionista', 'terapeuta ocupacional', 'fonoaudiólog[oa]', 'psicólog[oa]', 'técnic[oa] de enfermería', 'tens', 'dra?\\.'];
+  const role = new RegExp('^(?:' + roles.join('|') + ')(?:\\([oa]\\))?\\s+', 'i');
+
+  const evoRoleLabel = (rawRole, nursing) => {
+    const clean = String(rawRole || '').replace(/\([oa]\)/gi, '').trim();
+    if (/^m[eé]dic|^dra?\.$/i.test(clean)) return 'Médico';
+    if (/enfermer/i.test(clean)) return 'Enfermería';
+    if (clean) return clean[0].toLocaleUpperCase('es') + clean.slice(1);
+    return nursing ? 'Enfermería' : 'Médico';
+  };
+  // «Enfermera(o) Ana  Rojas Soto» reads «Enfermera(o) Ana Rojas» (keepRole=true) or «Ana Rojas» (keepRole=false).
+  function shortenPerson(text, keepRole) {
+    const raw = text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''), title = role.exec(raw)?.[0] || '';
+    const name = raw.slice(title.length);
+    if (!name.trim() || /[\d:,;·]/.test(name)) return null;
+    const brief = ((keepRole ? title.trim() + ' ' : '') + short(name)).trim();
+    return brief === raw.trim().replace(/\s+/g, ' ') ? null : brief;
+  }
+  globalThis.HhrFichaProfessionalName = Object.freeze({ short, isProfession, role, evoRoleLabel, shortenPerson });
 })();

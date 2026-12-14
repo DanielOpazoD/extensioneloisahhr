@@ -2,11 +2,7 @@
 (() => {
   'use strict';
   const stampPattern = /^Última actualización:\s*(\d{2}[-/]\d{2}[-/]\d{4})(?:,\s*|\s+)(\d{1,2}:\d{2})(?::\d{2})?\s*(?:,|[-–·])\s*(.+)$/i;
-  const roles = ['médic[oa](?:\\s+(?:cirujan[oa]|tratante|especialista))?', 'enfermer[oa]', 'paramédic[oa]', 'kinesiólog[oa]', 'matr[oó]n(?:a)?',
-    'nutricionista', 'terapeuta ocupacional', 'fonoaudiólog[oa]', 'psicólog[oa]', 'técnic[oa] de enfermería', 'tens', 'dra?\\.'];
-  const role = new RegExp('^(?:' + roles.join('|') + ')(?:\\([oa]\\))?\\s+', 'i');
-
-  const shortName = raw => globalThis.HhrFichaProfessionalName?.short(raw) ?? String(raw).trim().replace(/\s+/g, ' ');
+  const { role, short:shortName, evoRoleLabel, shortenPerson } = globalThis.HhrFichaProfessionalName;
   // The name keeps the spaces Eloísa wrote: they say which of its fields are empty.
   function readStamp(text) {
     const parts = stampPattern.exec(text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''));
@@ -19,13 +15,6 @@
       author: shortName(parts[3].replace(role, '')),
     };
   }
-  const evoRoleLabel = (rawRole, nursing) => {
-    const clean = String(rawRole || '').replace(/\([oa]\)/gi, '').trim();
-    if (/^m[eé]dic|^dra?\.$/i.test(clean)) return 'Médico';
-    if (/enfermer/i.test(clean)) return 'Enfermería';
-    if (clean) return clean[0].toLocaleUpperCase('es') + clean.slice(1);
-    return nursing ? 'Enfermería' : 'Médico';
-  };
   // One way of saying when (owner, 29-11-2026): today and yesterday in a word, an older day in full. The hospital's
   // day is the one of Pacific/Easter. The exact date stays on hover.
   const hospitalDay = new Intl.DateTimeFormat('es-CL', { timeZone:'Pacific/Easter', day:'2-digit', month:'2-digit', year:'numeric' });
@@ -42,6 +31,16 @@
   };
   // DEC-007: date relative to the hospital day, except for dates a hundred days or more away.
   const DATE_FIGURES = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/;
+  function diagnosisDate(text) {
+    return text.replace(DATE_FIGURES, (_,d,m,y) => d.padStart(2,'0') + '-' + m.padStart(2,'0') + '-' + y);
+  }
+  function diagnosisStamp(section, date) {
+    for (const td of section.querySelectorAll('tbody td')) {
+      if (DATE_FIGURES.test(td.textContent.trim())) return '';
+    }
+    return diagnosisDate(date);
+  }
+
   function dateAge(text, now = Date.now()) {
     const parts = DATE_FIGURES.exec(text);
     const todayUtc = parts ? hospitalToday(now).todayUtc : NaN;
@@ -72,16 +71,6 @@
     const read = readStamp(text);
     return read && dayWord(read.date, now) + ' · ' + read.time + ' · ' + read.author;
   }
-  // «Enfermera(o) Ana  Rojas Soto» reads «Enfermera(o) Ana Rojas» (keepRole=true) or «Ana Rojas» (keepRole=false).
-  function shortenPerson(text, keepRole) {
-    const raw = text.replace(/^\s+/, '').replace(/[^\S ]\s*$/, ''), title = role.exec(raw)?.[0] || '';
-    const name = raw.slice(title.length);
-    if (!name.trim() || /[\d:,;·]/.test(name)) return null;
-    const brief = ((keepRole ? title.trim() + ' ' : '') + shortName(name)).trim();
-    return brief === raw.trim().replace(/\s+/g, ' ') ? null : brief;
-  }
-  const shortAuthor = text => shortenPerson(text, true);
-  const personOnly = text => shortenPerson(text, false);
   const resuscitationState = box => {
     if (!box) return 'unchecked';
     if (box.indeterminate || box.getAttribute('aria-checked') === 'mixed' ||
@@ -485,9 +474,8 @@
           if (!read) continue;
           const day = dayWord(read.date), vitals = el.closest('#vitalSignsEntry,#vitalSignEntryForm');
           const diagnosis = el.closest('#diagnosisEntrySection');
-          const stamp = diagnosis ? read.date.replaceAll('/', '-') : day + ' · ' + read.time;
-          const dated = diagnosis && [...diagnosis.querySelectorAll('tbody td')].some(td => DATE_FIGURES.test(td.textContent.trim()));
-          label(el, 'data-hhr-update-label', vitals || dated ? read.author : stamp + ' · ' + read.author);
+          const stamp = diagnosis ? diagnosisStamp(diagnosis, read.date) : day + ' · ' + read.time;
+          label(el, 'data-hhr-update-label', vitals || !stamp ? read.author : stamp + ' · ' + read.author);
           if (el.parentElement?.matches('.MuiCardHeader-content')) label(el.parentElement, 'data-hhr-has-update-label', '');
           if (el.parentElement?.matches(GRID_ITEM) && el.parentElement.querySelector('input,.MuiPickersTextField-root') &&
               el.parentElement.querySelector('button')) {
@@ -518,7 +506,7 @@
             if (!FIGURE_NAME.test(figures)) continue;
             label(leaf, 'data-hhr-figure', '');
             // DEC-007: diagnoses keep their exact date, once per row.
-            const said = diagnosis ? figures.replace(DATE_FIGURES, (_,d,m,y) => d.padStart(2,'0') + '-' + m.padStart(2,'0') + '-' + y) : dateAge(figures);
+            const said = diagnosis ? diagnosisDate(figures) : dateAge(figures);
             if (!said || said === figures) continue;
             label(leaf, 'data-hhr-date-age', said);
             if (!source(leaf, 'title')) label(leaf, 'title', figures);
@@ -617,7 +605,7 @@
         }
         for (const el of authors) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') || el.children.length) continue;
-          const brief = el.closest('[data-hhr-entry-row]') ? personOnly(el.textContent) : shortAuthor(el.textContent);
+          const brief = shortenPerson(el.textContent, !el.closest('[data-hhr-entry-row]'));
           if (brief) label(el, 'data-hhr-author', brief);
         }
         // Round the display only. The original PAM stays in the page.

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-ficha-professional-name.js';
 import '../../../extension/ficha/hhr-ficha-reading-labels.js';
 
 it('abrevia la fecha de origen y omite únicamente el cargo reconocido', () => {

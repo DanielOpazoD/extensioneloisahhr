@@ -28,6 +28,7 @@ describe('DEC-135 — MUI 9 Grid v2, DatePicker v9 e IDs renombrados en ficha', 
     loadInWindow('ficha/hhr-ficha-vital-strip.js');
     loadInWindow('ficha/hhr-ficha-order-details.js');
     loadInWindow('ficha/hhr-ficha-reading-surfaces.js');
+    loadInWindow('ficha/hhr-ficha-professional-name.js');
     loadInWindow('ficha/hhr-ficha-reading-labels.js');
     loadInWindow('ficha/hhr-ficha-daily-reports.js');
     loadInWindow('ficha/hhr-ficha-round-map.js');

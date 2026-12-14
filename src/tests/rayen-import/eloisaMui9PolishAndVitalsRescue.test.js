@@ -336,6 +336,7 @@ describe('DEC-137 — Selectores de fecha @mui/x-date-pickers v9 en Balance híd
     loadInWindow('contratos/shared-text-dom.js');
     loadInWindow('contratos/eloisa-map.js');
     loadInWindow('ficha/hhr-ficha-marks.js');
+    loadInWindow('ficha/hhr-ficha-professional-name.js');
     loadInWindow('ficha/hhr-ficha-reading-labels.js');
 
     document.documentElement.dataset.hhrFichaTheme = 'compact';

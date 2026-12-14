@@ -176,3 +176,25 @@ it('keeps lab and TAC paints local while mounting, moving or removing the refere
     expect(observer.takeRecords().map(owner.isLayerUpdate)).toEqual([true,false,false,true,true,false,false]);
   } finally { observer.disconnect(); }
 });
+
+it('tracks one active main per injection and drops every subscription on abort', () => {
+  const stopTree = vi.fn(), stopText = vi.fn(), refresh = vi.fn();
+  const hub = {watchTree:vi.fn(()=>stopTree),watchElement:vi.fn(()=>stopText)};
+  document.body.innerHTML = '<main></main>';
+  for (let i=1;i<=2;i++) {
+    const controller = new AbortController();
+    const watch = copy().watchFicha({hub,signal:controller.signal,refresh,resize:vi.fn(),observe:vi.fn()});
+    watch();
+    document.body.innerHTML = '<main></main>';
+    watch();
+    window.dispatchEvent(new Event('popstate'));
+    controller.abort();
+    controller.abort();
+    watch();
+    window.dispatchEvent(new Event('popstate'));
+    expect(refresh).toHaveBeenCalledTimes(i);
+    expect(hub.watchElement).toHaveBeenCalledTimes(2*i);
+    expect(stopText).toHaveBeenCalledTimes(2*i);
+    expect(stopTree).toHaveBeenCalledTimes(i);
+  }
+});
