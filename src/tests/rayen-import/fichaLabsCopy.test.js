@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
-import '../../../extension/ficha/hhr-ficha-labs-copy.js';
-import '../../../extension/ficha/hhr-ficha-labs.js';
+import '../../../extension/ficha/hhr-ficha-lab-model.js';
 
-const { create, seriesOf } = globalThis.HhrFichaLabs;
+import '../../../extension/ficha/hhr-ficha-labs.js';
+const { create } = globalThis.HhrFichaLabs;
+const { seriesOf } = globalThis.HhrFichaLabModel;
 const chemistry = (name, result, unit = 'mg/dL') => ['Bioquímica', name, unit, result];
 const sodium = value => chemistry('Sodio (Na)', value, 'mmol/L');
 const reports = [
@@ -15,7 +16,7 @@ const reports = [
 ];
 function prepare(rows) {
   const { all } = seriesOf({ reports: rows });
-  return globalThis.HhrFichaLabCopy.prepare(all, rows);
+  return globalThis.HhrFichaLabModel.prepare(all, rows);
 }
 
 it('orders and abbreviates the paragraph, preserving results and only reported PCR and troponin units', () => {

@@ -1,98 +1,10 @@
 /* Read-only clinical values. Preferences are shared within the episode. */
 (() => {
   'use strict';
-  const presets = [
-    ['Hb', /^(hemoglobina|hb)$/], ['RGB', /^(recuento (de )?)?(leucocitos|globulos blancos|rgb)$/],
-    ['Na', /^(sodio(?: *\( *na *\))?|na)$/], ['K', /^(potasio(?: *\( *k *\))?|k)$/], ['Creat', /^(creatinina|crea|creat)$/],
-    ['BUN', /^(nitrogeno ureico(?: *\( *bun *\))?|bun)$/], ['PCR', /^(proteina c reactiva|pcr)$/], ['Trop', /^troponina\b/],
-    ['HCO₃', /^(?:hco3\s*[-−]?(?:\s+actual)?|bicarbonato(?:\s+actual)?(?:\s*\(\s*hco3\s*[-−]?\s*\))?)$/],
-    ['Cl', /^(?:cl[-−]?|(?:cloro|cloruros?)(?:\s*\(\s*cl\s*[-−]?\s*\))?)$/],
-  ];
-  const token = name => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const number = value => /^[+-]?\d+(?:[.,]\d+)?$/.test(value) && !/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(value)
-    ? Number(value.replace(',', '.')) : null;
-  const presentation = globalThis.HhrFichaLabCopy;
-  // Display only. The original section/name/unit tuple identifies a series in HHR.
-  const isUrea = name => /^(uremia|urea)\b/.test(token(name));
-  const hiddenTests = new Set([
-    'baciliformes', 'basofilos', 'blastos', 'juveniles', 'mielocitos', 'monocitos', 'promielocitos', 'rdw',
-    'recuentohematies', 'recuentodehematies', 'chcm', 'conchbcorpmediachcm', 'hcm', 'hbcorpmediahcm',
-    'vcm', 'volcorpmediovcm', 'co2total', 'so2c',
-  ]);
-  const cleanTitle = text => text.replace(/#\s*nuevo\b/gi, '').replace(/^\s*\+\s*/, '')
-    .replace(/\s+/g, ' ').trim().replace(/\bVFG MDRD (HOMBRE|MUJER)\b/gi, (_, sex) => 'VFG MDRD (' + sex.toLowerCase() + ')');
-  const sectionNames = new Map([
-    ['hemograma', 'Hemograma'], ['bioquimica', 'Bioquímica'], ['gases venosos', 'Gases venosos'],
-    ['gases arteriales', 'Gases arteriales'], ['coagulacion', 'Coagulación'], ['general', 'General'],
-  ]);
-  function sectionLabel(section) {
-    const title = cleanTitle(section);
-    if (/^(?:crea(?:tinina)?\s*\+\s*)?vfg\s+mdrd\b/i.test(title)) return 'Función renal';
-    return sectionNames.get(token(title)) || title;
-  }
-  const unitLabel = unit => unit.trim().replace(/^o\/o$/i, '%')
-    .replace(/^1[0o]\s*\^\s*([36])\s*\/\s*[uµμ]l$/i, (_, power) => power === '3' ? '10³/µL' : '10⁶/µL');
-  function displayName(name) {
-    const title = cleanTitle(name);
-    return sectionNames.get(token(title)) || title
-      .replace(/^creatinina\s*\+\s*VFG MDRD\b/i, 'Creatinina · VFG MDRD')
-      .replace(/^recuento (?:de )?leucocitos$/i, 'Recuento de leucocitos')
-      .replace(/^nitrogeno ureico$/i, 'Nitrógeno ureico').replace(/^proteina c reactiva$/i, 'Proteína C reactiva')
-      .replace(/\(\s*(Na|K)\s*\)/g, '($1)');
-  }
-  const minute = label => label.replace(/(\d{1,2}:\d{2}):\d{2}\b/, '$1');
+  const presentation = globalThis.HhrFichaLabModel;
+  const {token, minute, reportLabel, seriesOf, change, selectionLimit} = presentation;
   const onEpisode = id => !globalThis.HhrEloisaMap || String(globalThis.HhrEloisaMap.episodeOf(location)) === id;
-  function seriesOf({ reports, selected }) {
-    const map = new Map(), serum = new Map();
-    for (const [report, { at, label, values }] of reports.entries()) {
-      const seen = new Set();
-      for (const [index, [section, name, unit, result]] of values.entries()) {
-        const fields = [section, name, unit];
-        const id = JSON.stringify(fields);
-        if (!map.has(id)) {
-          const title = displayName(name);
-          const key = token(title);
-          if (isUrea(title) || hiddenTests.has(key.replace(/[^a-z0-9]/g, ''))) continue;
-          const preset = presets.find(([_, test]) => test.test(key));
-          const view = presentation.describe(key, token(section), unitLabel(unit), preset?.[0]);
-          if (!view) continue;
-          const series = { id, fields, name: view.name || title, section: view.serum ? 'Bioquímica' : sectionLabel(section),
-            short: view.name || preset?.[0] || title, points: [], ...view };
-          if (view.serum && !serum.has(view.key)) serum.set(view.key, series);
-          map.set(id, view.serum ? serum.get(view.key) : series);
-        }
-        const series = map.get(id);
-        const n = number(result);
-        if (series.serum) {
-          const signature = JSON.stringify([series.unit, n ?? result]);
-          if (seen.has(signature)) continue;
-          seen.add(signature);
-        }
-        const point = presentation.format(series, result, n);
-        series.points.push({ at, label: minute(label), report, index, ...point });
-      }
-    }
-    const all = [...new Set(map.values())];
-    for (const series of all) series.points.sort((a,b) => b.at - a.at);
-    all.sort((a,b) => b.points[0].at - a.points[0].at);
-    // A previous shared selection may still contain Uremia. Only show a
-    // genuine BUN result in its place, never convert or relabel the value.
-    const bun = all.find(s => s.short === 'BUN');
-    function resolve(key) {
-      if (isUrea(key[1])) return bun;
-      const exact = map.get(JSON.stringify(key));
-      if (exact || !serum.size) return exact;
-      const view = presentation.describe(token(key[1]), token(key[0]), unitLabel(key[2]));
-      return view?.serum && serum.get(view.key);
-    }
-    const visible = selected ? [...new Set(selected.map(resolve).filter(Boolean))]
-      : presets.map(([name]) => all.find(s => s.short === name)).filter(Boolean);
-    return { all, visible };
-  }
-  function change({ points: [a, b], unit }) {
-    if (!unit || !b || a.n == null || b.n == null || a.at === b.at) return '';
-    return a.n > b.n ? '↑' : a.n < b.n ? '↓' : '→';
-  }
+
   function el(tag, text, className) {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -151,7 +63,7 @@
     const start = valid[0].at, span = valid.at(-1).at - start;
     if (!span) return null;
     const low = Math.min(...valid.map(p => p.n)), high = Math.max(...valid.map(p => p.n));
-    const decimal = n => platelets ? presentation.count(n) : String(rounded ? Math.round(n) : n).replace('.', ',');
+    const decimal = n => presentation.decimal(n, platelets, rounded);
     const range = el('span', '[' + decimal(low) + ' – ' + decimal(high) + ']', 'hhr-labs-range');
     range.title = 'Mínimo y máximo de los resultados numéricos';
     const chart = el('div', '', 'hhr-labs-chart');
@@ -240,21 +152,7 @@
     reset();
     return { chart, range };
   }
-  // These aliases describe a report row only. Never use them to identify a numeric series.
-  const reportLabels = new Map([
-    ['proteina c reactiva', 'PCR'], ['uremia bun', 'BUN'], ['electrolitos plasmaticos', 'ELP'],
-    ['gases venosos', 'GSV'], ['gases arteriales', 'GSA'], ['creatinina', 'CREAT'], ['cretinina', 'CREAT'],
-    ['crea', 'CREAT'], ['proteinas totales', 'PROT TOT'], ['perfil hepatico', 'P. HEPÁTICO'],
-    ['troponina i', 'TROP I'], ['troponina t', 'TROP T'], ['albumina', 'ALB'], ['hemograma', 'Hemograma'],
-    ['glicemia', 'GLU'], ['glucosa', 'GLU'], ['ck total', 'CK'], ['trigliceridos', 'TG'], ['cetonemia', 'Cetonemia'],
-  ]);
-  function reportLabel(raw) {
-    if (presentation.excluded(token(raw))) return '';
-    const name = raw.replace(/triglic#ridos/gi, 'TG').replace(/#\s*(?:nuevo\b|\d+)?/gi, ' ')
-      .trim().replace(/(?:^|\s*\+\s*)VFG\s+MDRD(?:\s*\(?\s*(?:hombre|mujer)\s*\)?)?/gi, ' ')
-      .replace(/^[+.\s]+|[+.\s]+$/g, '').replace(/\s+/g, ' ');
-    return reportLabels.get(token(name).replace(/\s*[-–]\s*/g, ' ')) || name;
-  }
+
   function previewPdf(list, identity, row, base64, current) {
     const binary = atob(base64);
     if (!binary.slice(0, 1024).includes('%PDF-')) throw new Error('PDF inválido');
@@ -537,8 +435,8 @@
       });
       const update = () => {
         save.disabled = !chosen.size;
-        count.textContent = chosen.size + ' de ' + presets.length + ' seleccionados';
-        for (const input of list.querySelectorAll('input')) input.disabled = !input.checked && chosen.size >= presets.length;
+        count.textContent = chosen.size + ' de ' + selectionLimit + ' seleccionados';
+        for (const input of list.querySelectorAll('input')) input.disabled = !input.checked && chosen.size >= selectionLimit;
       };
       const groups = new Map();
       const sorted = [...all].sort((a,b) => a.section.localeCompare(b.section, 'es') || a.name.localeCompare(b.name, 'es'));

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.618
+
+- La selección, las etiquetas y el redondeo se calculan en un módulo puro compartido entre gráfico, panel y copia. Se preservan las unidades de origen, los límites y los alias propios de cada salida.
+
 ## 0.48.617
 
 - El gráfico conserva todos los puntos. En una serie de 48 resultados se evita crear 144 elementos ocultos al abrirlo. Las series sin gráfico muestran la lista desde el inicio.
