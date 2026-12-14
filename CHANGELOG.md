@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.610
+
+- Al volver a la ficha, Laboratorio solicita datos vigentes y espera cualquier guardado pendiente del panel sin volver a enviarlo.
+
 ## 0.48.609
 
 - Laboratorio ignora las respuestas iniciadas antes del cambio de vinculación y vuelve a consultar tras la confirmación.
