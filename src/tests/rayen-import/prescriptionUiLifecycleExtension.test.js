@@ -158,3 +158,21 @@ it('separa renders internos de Centro y avisos sin perder cambios simultáneos d
     observer.disconnect();
   }
 });
+
+it('keeps lab and TAC paints local while mounting, moving or removing the reference panel remains observable',()=>{
+  const owner=copy();
+  document.body.innerHTML='<main><section class="hhr-episode-labs"></section><article></article></main>';
+  const observer=new MutationObserver(()=>{});
+  observer.observe(document.body,{childList:true,subtree:true});
+  try {
+    const box=document.querySelector('section'), rail=document.createElement('aside');
+    rail.id='hhr-evolution-reference';
+    box.textContent='Laboratorio';
+    document.body.append(rail);
+    rail.append(box);
+    rail.append(document.createElement('div'));
+    document.querySelector('article').textContent='Cambio nativo';
+    rail.remove();
+    expect(observer.takeRecords().map(owner.isLayerUpdate)).toEqual([true,false,false,true,true,false,false]);
+  } finally { observer.disconnect(); }
+});
