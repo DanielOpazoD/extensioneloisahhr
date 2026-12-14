@@ -18,6 +18,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       const ear = grid.children[3].cloneNode(true);
       ear.querySelector('.MuiTypography-root').firstChild.nodeValue = 'Tº oído';
       grid.append(ear);
+      const insulin = grid.children[8].cloneNode(true);
+      insulin.querySelector('.MuiTypography-root').firstChild.nodeValue = 'Insulina / Cuadrante';
+      insulin.querySelector('h5').textContent = '8UIC/bi';
+      grid.append(insulin);
     });
     await mountFicha(page, assets);
     await page.addStyleTag({content:`
@@ -265,7 +269,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const picker = signs.getByRole('combobox',{name:'Fecha y hora del control de signos vitales'});
     assert.equal(await picker.inputValue(),'3');
     assert.equal(await signs.locator('input:checked').count(),8);
-    assert.doesNotMatch(await preview.inputValue(),/HGT/);
+    assert.equal(await page.locator('[data-hhr-reading="vital-value"]').filter({hasText:'8UIC/bi'}).count(),1);
+    assert.doesNotMatch(await preview.inputValue(),/HGT|UIC|Cuadrante/);
     await note.focus();
     await page.mouse.move(120,300);
     await settle(page);

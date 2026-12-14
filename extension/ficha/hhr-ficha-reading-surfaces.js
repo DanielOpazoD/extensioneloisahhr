@@ -229,34 +229,47 @@
     return Number.isFinite(instant.getTime()) ? [hospitalClock.format(instant), author].filter(Boolean).join(' · ') : author;
   }
   function markTiles(card, next, compact, elapsed, older, sources, labelsToShorten, shared, flagged, meta) {
-    const labels = [...card.querySelectorAll('span,p,dt,h4,h5,h6,div')].filter(el =>
-      !el.closest('table,dialog,[role=dialog],.hhr-ficha-vitals') && vitalLabel(el, compact));
-    if (labels.length < 2) return;
+    // Rebuild on each refresh. Eloísa reuses nodes when switching patients.
+    const signs = new Map();
+    for (const el of card.querySelectorAll('span,p,dt,h4,h5,h6,div')) {
+      if (el.closest('table,dialog,[role=dialog],.hhr-ficha-vitals')) continue;
+      const sign = vitalLabel(el,compact);
+      if (sign) signs.set(el,sign);
+    }
+    if (signs.size < 2) return;
+    const labels = [...signs.keys()];
     let grid = labels[0].parentElement;
     while (grid !== card && !labels.every(el => grid.contains(el))) grid = grid.parentElement;
-    // Leave observations, the history button and any unknown siblings in their native position.
     const tiles = [...grid.children];
-    const tileLabels = tiles.map(tile => labels.filter(el => tile.contains(el)));
-    if (!tiles.every((tile,index) => tileLabels[index].length === 1 ||
-        (compact && !tileLabels[index].length && tile.matches('.MuiCard-root') && tile.querySelector(':scope > .MuiCardContent-root')))) return;
+    const tileLabels = new Map();
+    for (const label of labels) {
+      if (label === grid) return;
+      let tile = label;
+      while (tile.parentElement !== grid) tile = tile.parentElement;
+      if (tileLabels.has(tile)) return; // Ambiguous grouping. Leave the native grid intact.
+      tileLabels.set(tile,label);
+    }
+    if (!tiles.every(tile => tileLabels.has(tile) ||
+        (compact && tile.matches('.MuiCard-root') && tile.querySelector(':scope > .MuiCardContent-root')))) return;
     next.set(grid,'vital-grid');
     const ages = [];
     let measured = 0, excluded = 0;
-    for (const [index,tile] of tiles.entries()) {
+    for (const tile of tiles) {
       next.set(tile,'vital-tile');
       // Keep an unrecognised native card intact alongside known measurements.
-      if (!tileLabels[index].length) continue;
+      const nativeLabel = tileLabels.get(tile);
+      if (!nativeLabel) continue;
+      const sign = signs.get(nativeLabel);
       let shell = tile;
-      while (shell.childElementCount === 1 && !labels.includes(shell.firstElementChild)) {
+      while (shell.childElementCount === 1 && shell.firstElementChild !== nativeLabel) {
         shell = shell.firstElementChild;
         next.set(shell,'vital-inner');
       }
       const [title, value, ...details] = shell.children;
-      const nativeLabel = labels.find(label => title?.contains(label));
-      if (!(compact ? nativeLabel : labels.includes(title)) || !value || !/^[−+<>≤≥-]?\s*\d/.test(value.textContent.trim()) ||
+      if (!(compact ? title?.contains(nativeLabel) : nativeLabel === title) || !value || !/^[−+<>≤≥-]?\s*\d/.test(value.textContent.trim()) ||
           shell.querySelector('button,input,select,textarea,a,svg,[contenteditable],[role="button"]') ||
           [...shell.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())) continue;
-      if (compact && vitalLabel(nativeLabel,true)?.full === 'Temperatura de oído') {
+      if (compact && sign.hideCompact) {
         next.set(tile,'vital-ear');
         excluded++;
         continue;
@@ -264,7 +277,6 @@
       next.set(title,'vital-label');
       measured++;
       if (compact) {
-        const sign = vitalLabel(nativeLabel,true);
         const isArterialPair = globalThis.HhrFichaVitalStrip.isArterialPair;
         const caption = nativeLabel.querySelector(':scope > .MuiBox-root')?.textContent.trim();
         if (sign.label && (!sign.pairedPressure || isArterialPair(value.textContent,caption) ||
