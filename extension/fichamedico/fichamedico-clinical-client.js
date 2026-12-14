@@ -371,7 +371,7 @@
             `/api/encounter/${encodeURIComponent(encId)}/` +
             `getPatientEncounterHistoryReportServer/false/0/0/-${boundedLookback}`,
         });
-        if (result.status !== 204 && (source ? !source.forms(result, encId) : !Array.isArray(result.data))) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
+        if (result.status !== 204 && !Array.isArray(result.data)) throw clinicalReadError('invalid-json', 'Historial clínico no verificable.');
         const events = (result.data || []).flatMap(event => {
           const rows = (Array.isArray(event && event.evaluationInstrumentsResume)
             ? event.evaluationInstrumentsResume

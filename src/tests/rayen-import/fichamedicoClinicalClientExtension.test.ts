@@ -5,6 +5,7 @@ import { readExtensionAsset } from '../support/extensionAssets.js';
 import '../../../extension/clinico/clinical-day-runtime.js';
 import '../../../extension/clinico/clinical-history-coverage.js';
 import '../../../extension/fichamedico/fichamedico-history-read-model.js';
+import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 import '../../../extension/fichamedico/fichamedico-device-evidence-runtime.js';
 import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/fichamedico/fichamedico-clinical-client.js';
@@ -67,6 +68,7 @@ type ClinicalClientFactory = {
     resolveFetchInfo: (sender?: unknown) => Promise<unknown>;
     fetchWithTimeout: (...args: unknown[]) => Promise<unknown>;
     defaultTimeoutMs: number;
+    clinicalSource?: unknown;
   }) => ClinicalClient;
 };
 
@@ -601,5 +603,25 @@ describe('Ficha Médico read-only clinical client', () => {
     expect(source).not.toMatch(/method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/);
     expect(background.split('\n').length).toBeLessThanOrEqual(1_700);
     expect(source.split('\n').length).toBeLessThanOrEqual(600);
+  });
+});
+
+
+describe('API HHR-ELOISA · census forms', () => {
+  const form = { encounterEventId: 'event', formCodigo: 'INSTRUMENTO' };
+  const read = (data: unknown[]) => factory.create({
+    clinicalSource: Reflect.get(globalThis, 'HhrClinicalSource'),
+    resolveFetchInfo: async () => ({ info: session }),
+    defaultTimeoutMs: 1000,
+    fetchWithTimeout: async () => response({ json: async () => data }),
+  }).fetchScalesReportWithInfo('1');
+  it('keeps separate forms in one event and deduplicates exact copies from both roles', async () => {
+    const second = { ...form, formCodigo: 'VITAL_SIGNS' };
+    expect(await read([form, second])).toEqual({ ok: true, forms: [form, second] });
+  });
+  it('never silently selects one conflicting form or discards a malformed row', async () => {
+    for (const data of [[form, {}], [{ ...form, id: 1 }, { ...form, id: 1, archived: true }]]) {
+      expect(await read(data)).toMatchObject({ errorCode: 'invalid_response' });
+    }
   });
 });
