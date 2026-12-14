@@ -319,13 +319,7 @@
         view: globalThis.HhrRequestForms?.buildPatientView(patient, patient.formattedRun) || null,
       };
     };
-    const TAB_BUNDLES = Object.freeze({
-      [tabIds.history]: 'ficha-history',
-      [tabIds.plan]: 'ficha-care-plan',
-      [tabIds.discharge]: 'ficha-discharge',
-    });
-    const TAB_TEXT_BUNDLES = Object.freeze({ historial: 'ficha-history', 'plan de tratamiento': 'ficha-care-plan', alta: 'ficha-discharge' });
-    const tabBundleFor = tab => tab && (TAB_BUNDLES[tab.id] || TAB_TEXT_BUNDLES[normalizedText(tab.textContent)] || null);
+    const tabBundleFor = globalThis.HhrPrescriptionContentRuntime.createTabResolver(tabIds, normalizedText);
     const ensureHistoryNavigation = () => {
       if (!fichaView || fichaView.historyNavigation || !globalThis.HhrHistoryDateNavigation) return fichaView?.historyNavigation || null;
       return (fichaView.historyNavigation = globalThis.HhrHistoryDateNavigation?.create({

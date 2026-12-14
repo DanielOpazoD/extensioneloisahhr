@@ -233,3 +233,13 @@ it('precarga al detenerse, pulsar o enfocar una pestaña y cancela al salir o de
   vi.runAllTimers();
   expect(load).toHaveBeenCalledTimes(3);
 });
+
+it('elige la vista por identificador de Eloísa y solo acepta etiquetas conocidas en su ausencia', () => {
+  const ids = globalThis.HhrEloisaMap.tabIds;
+  const resolve = globalThis.HhrPrescriptionContentRuntime.createTabResolver(ids, globalThis.HhrSharedUtils.plain);
+  expect(resolve({id:ids.plan, textContent:'Alta'})).toBe('ficha-care-plan');
+  expect(resolve({id:'', textContent:'  HISTORIAL  '})).toBe('ficha-history');
+  expect(resolve({id:'', textContent:'Alta'})).toBe('ficha-discharge');
+  expect(resolve({id:'constructor', textContent:'Resumen'})).toBeNull();
+  expect(resolve(null)).toBeNull();
+});

@@ -61,6 +61,20 @@
   };
   // Deduplicate only in-flight UI loads. A previous isolated world cannot mount a view
   // or schedule a paint after another instance has taken ownership of the document.
+  function createTabResolver(ids, plain) {
+    const routes = [
+      [ids.history, 'historial', 'ficha-history'],
+      [ids.plan, 'plan de tratamiento', 'ficha-care-plan'],
+      [ids.discharge, 'alta', 'ficha-discharge'],
+    ];
+    const byId = new Map(), byTitle = new Map();
+    for (const [id, title, bundle] of routes) {
+      if (id) byId.set(id, bundle);
+      byTitle.set(title, bundle);
+    }
+    return tab => tab && (byId.get(tab.id) || byTitle.get(plain(tab.textContent)) || null);
+  }
+
   const createRouteLoader = ({ sendMessage, type, owns, refresh }) => {
     const pending = new Map();
     return (bundle, mount) => {
@@ -113,5 +127,5 @@
       document.addEventListener(type, onTab, { capture:true, passive:true, signal });
     }
   };
-  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage, createRouteLoader, bindTabPreload });
+  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage, createTabResolver, createRouteLoader, bindTabPreload });
 })(typeof self !== 'undefined' ? self : globalThis);
