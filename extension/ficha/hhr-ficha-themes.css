@@ -657,8 +657,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     > [data-hhr-round="handoff"] { order:-7; }
     > [data-hhr-round="alerts"] { order:-6; }
     [data-hhr-round="vitals"] { order:-5; }
-    &[data-hhr-round-holds~="nurse-exam"] [data-hhr-round="bridge"] { display:contents; }
-    [data-hhr-round="nurse-exam"] {
+    &[data-hhr-round-holds~="exam"] [data-hhr-round="bridge"] { display:contents; }
+    [data-hhr-round$="-exam"] {
+      &[data-hhr-round="physical-exam"] { order:-3; }
       order:-4; flex:0 0 100%; min-width:0; max-width:100%;
       @media (width < 600px) { padding-inline-end:8px; > section { margin-inline-start:8px; } }
     }

@@ -730,7 +730,7 @@ it('una fecha de una tabla dice hace cuánto, con la fecha al pasar el mouse; le
   }
 });
 
-it('deja solo «Evolución» en el título y unifica fecha, hora y autoría de la primera evolución en médica y enfermería (DEC-073)', () => {
+it('oculta el título de enfermería y unifica fecha, hora y autoría de la primera evolución en médica y enfermería (DEC-073)', () => {
   vi.useFakeTimers({ now: Date.parse('2026-12-03T14:00:00Z'), toFake: ['Date'] });
   const main = document.createElement('main');
   const buildCard = (title, stampText) => '<section id="observationEntrySection"><div id="evolution" class="MuiCard-root">' +
@@ -751,10 +751,10 @@ it('deja solo «Evolución» en el título y unifica fecha, hora y autoría de l
       head.querySelector('header > span').textContent,
     ]).toEqual(['Ayer · 02-12-2026', 'Médico', '17:19 · Tomás Ejemplo']);
 
-    // En Gestión de cuidados («Valoración» → «Evolución») usa el mismo formato unificado con rol Enfermería.
+    // En Gestión de cuidados («Valoración») usa el mismo formato unificado con rol Enfermería.
     main.innerHTML = buildCard('Valoración', 'Última actualización: 03-12-2026, 08:40:00, Enfermera(o) Elena Ejemplo');
     labels.refresh(main);
-    expect(main.querySelector('#evolution .MuiCardHeader-title').getAttribute('data-hhr-title-words')).toBe('Evolución');
+    expect(main.querySelector('#evolution [data-hhr-evo-clinical-title]').textContent).toBe('Valoración');
     expect(main.querySelector('#evolution .MuiCardHeader-subheader').hasAttribute('data-hhr-evo-header-stamp')).toBe(true);
     const nurseHead = main.querySelector('#evolution > [data-hhr-evo-native-head]');
     expect([
@@ -764,7 +764,7 @@ it('deja solo «Evolución» en el título y unifica fecha, hora y autoría de l
     ]).toEqual(['Hoy · 03-12-2026', 'Enfermería', '08:40 · Elena Ejemplo']);
 
     labels.clear();
-    expect(main.querySelector('[data-hhr-evo-native-head],[data-hhr-evo-header-stamp]')).toBeNull();
+    expect(main.querySelector('[data-hhr-evo-native-head],[data-hhr-evo-header-stamp],[data-hhr-evo-clinical-title]')).toBeNull();
   } finally {
     labels.clear();
     main.remove();

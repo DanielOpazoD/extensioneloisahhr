@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.608
+
+- La cabecera de Evolución de enfermería prescinde del título repetido, como en la ficha médica.
+- Historial de signos vitales en Compacto muestra fecha y hora en una línea, separa los días y mantiene visibles los encabezados y la fecha al desplazarse.
+- Diagnóstico muestra el autor y una fecha por fila en formato DD-MM-AAAA. La fecha y hora de actualización se consultan sobre el autor.
+- Los exámenes físicos con registros siguen a la fila clínica. Sus contadores y los de Solicitud de examen son más pequeños.
+
 ## 0.48.607
 
 - En Evolución, Laboratorio destaca las cifras y las alinea incluso cuando no hay flecha de tendencia.

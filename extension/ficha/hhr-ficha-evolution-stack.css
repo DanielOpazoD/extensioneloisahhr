@@ -80,9 +80,9 @@
         }
         #alertEntrySection [data-hhr-round-alert-toggle] { flex-wrap:wrap; }
         /* Keep the exam full-width immediately after the vitals, before care and empty sections. */
-        &[data-hhr-round-holds~="nurse-exam"] {
-          --hhr-round-signs:calc(var(--hhr-round-top) + 2);
-          [data-hhr-round="nurse-exam"] { grid-row:calc(var(--hhr-round-top) + 1); }
+        &[data-hhr-round-holds~="exam"] {
+          --hhr-first-exam:calc(var(--hhr-round-top) + 1);
+          --hhr-round-signs:calc(var(--hhr-first-exam) + 1 + var(--hhr-extra-exam,0));
         }
         &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
           grid-column:1 / 7; grid-row:var(--hhr-round-signs);

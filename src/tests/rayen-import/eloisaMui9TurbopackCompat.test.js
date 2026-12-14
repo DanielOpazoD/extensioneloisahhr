@@ -226,13 +226,14 @@ describe('DEC-135 — MUI 9 Grid v2, DatePicker v9 e IDs renombrados en ficha', 
     round.refresh(main);
     expect(exam.dataset.hhrRound).toBe('nurse-exam');
     expect(exam.hasAttribute('data-hhr-round-empty')).toBe(false);
-    expect(document.getElementById('exam-col').dataset.hhrRound).toBe('peer');
+    expect(document.getElementById('exam-col').dataset.hhrRound).toBe('physical-exam');
     expect(content.querySelector('button')).toBe(button);
     content.innerHTML = empty;
     surfaces.refresh(main, true);
     round.refresh(main);
     expect(exam.hasAttribute('data-hhr-round-empty')).toBe(true);
     expect(main.querySelector('[data-hhr-nurse-exam],[data-hhr-round="nurse-exam"]')).toBeNull();
+    expect(document.getElementById('exam-col').dataset.hhrRound).toBe('physical-exam');
 
     // Catalog alias resolution + nurse template vital reading on renamed #vitalSignEntryForm
     expect(globalThis.HhrEloisaSections.resolveTarget('signos vitales', document)).toBe('vitalSignEntryForm');

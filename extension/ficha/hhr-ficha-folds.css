@@ -29,6 +29,9 @@
         mask:var(--hhr-icon-chevron-right) right center / var(--hhr-ficha-icon-word) no-repeat,
           linear-gradient(currentColor 0 0) left / calc(100% - var(--hhr-ficha-icon-word)) 100% no-repeat;
       }
+      :is([data-hhr-exam-heading],[data-hhr-fold-title="diagnosisTestEntrySection"])[data-hhr-fold-count]::after {
+        font:var(--hhr-ficha-font-caption); font-size:var(--hhr-ficha-text-tag); vertical-align:middle;
+      }
       &:is(.MuiCard-root) > :is(.MuiCardContent-root, .MuiCardActions-root),
       .MuiCard-root > :is(.MuiCardContent-root, .MuiCardActions-root), table { display:none; }
     }

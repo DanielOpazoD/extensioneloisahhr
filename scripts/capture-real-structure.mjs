@@ -73,7 +73,7 @@ try {
       quietSelect: [...document.querySelectorAll('#procedureOrderEntrySection td [role="combobox"] ~ .MuiOutlinedInput-notchedOutline')]
         .map(line => getComputedStyle(line).borderTopColor),
       overflow: document.documentElement.scrollWidth - innerWidth,
-      noteTitle: document.querySelector('#evolution .MuiCardHeader-title')?.getAttribute('data-hhr-title-words') ?? null,
+      noteTitle: document.querySelector('#evolution .MuiCardHeader-title')?.getBoundingClientRect().width,
       // An observation of the handoff reads as an alert: one grid row, the age in the words of the ficha, the author
       // on the edge of the message and the archive action on the edge of the card.
       handoff: [...document.querySelectorAll('#shiftChangeEntrySection .MuiCardContent-root > .MuiBox-root > .MuiStack-root')].map(row => {
@@ -102,7 +102,7 @@ try {
   assert.ok(seen.quietSelect.length > 0 && seen.quietSelect.every(color => color === 'rgba(0, 0, 0, 0)'),
     'El estado de una orden es una etiqueta, sin la caja del selector en reposo (DEC-008): ' + JSON.stringify(seen.quietSelect));
   assert.ok(seen.overflow <= 0, 'Nada sale por el costado: ' + seen.overflow);
-  if (nurse) assert.equal(seen.noteTitle, 'Evolución', 'En enfermería, la tarjeta «Valoración» se titula «Evolución» (DEC-009)');
+  if (nurse) assert.equal(seen.noteTitle, 1, 'El título de enfermería queda disponible para lectores de pantalla (DEC-009)');
   if (nurse) assert.deepEqual(seen.handoff.map(row => row.slice(0, 5)), [['grid', 'hace 10 d', 'Xqzk Wvjy', 0, 0], ['grid', 'hace 3 h', 'Jyqx Kzwv', 0, 0]],
     'Una observación de entrega de turno se lee como una alerta (DEC-007): ' + JSON.stringify(seen.handoff));
   if (nurse) assert.ok(seen.handoff.every(row => row[5] <= 52 && row[6] >= 0 && row[6] <= 10),

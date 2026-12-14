@@ -98,7 +98,7 @@
          grid itself stays on the page edges, and so do the round, the cards under it and the section
          links above, with the same margin left and right. */
       inline-size:100%; margin-inline:0;
-      :is([data-hhr-round="before"],[data-hhr-round="peer"],[data-hhr-round="nurse-exam"]) { padding-block-start:0 !important; padding-inline-start:0; }
+      :is([data-hhr-round="before"],[data-hhr-round="peer"],[data-hhr-round$="-exam"]) { padding-block-start:0 !important; padding-inline-start:0; }
       /* One card style under the round: Eloísa's white surface without shadow, the corners of the view
          (8 px, denser than Eloísa's 12) and the same gap. */
       [data-hhr-round="peer"] > :is(section, .MuiCard-root),
@@ -190,10 +190,14 @@
         :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:8 / -1; }
       }
       [data-hhr-round="vitals"] { grid-row:var(--hhr-round-signs); grid-column:1 / -1; }
-      &[data-hhr-round-holds~="nurse-exam"] {
-        --hhr-round-care:calc(var(--hhr-round-signs) + 2);
-        [data-hhr-round="nurse-exam"] {
-          grid-row:calc(var(--hhr-round-signs) + 1); grid-column:1 / -1;
+      &[data-hhr-round-holds~="exam"] {
+        --hhr-first-exam:calc(var(--hhr-round-signs) + 1);
+        &:not([data-hhr-round-holds~="vitals"]) { --hhr-first-exam:var(--hhr-round-signs); }
+        &[data-hhr-round-holds~="nurse-exam"][data-hhr-round-holds~="physical-exam"] { --hhr-extra-exam:1; }
+        --hhr-round-care:calc(var(--hhr-first-exam) + 1 + var(--hhr-extra-exam,0));
+        [data-hhr-round$="-exam"] {
+          grid-row:var(--hhr-first-exam); grid-column:1 / -1;
+          &[data-hhr-round="physical-exam"] { grid-row:calc(var(--hhr-first-exam) + var(--hhr-extra-exam,0)); }
           width:100%; min-width:0; max-width:100%; align-self:start;
           > section { padding:0; margin:0; }
         }
@@ -267,7 +271,7 @@
         :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
           grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; border-radius:var(--hhr-ficha-radius);
         }
-        &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="nurse-exam"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="exam"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
           grid-column:1 / 7; margin-block-start:calc(var(--hhr-round-under,0px) + var(--hhr-round-offset,0px)) !important;
         }
         &::before {
