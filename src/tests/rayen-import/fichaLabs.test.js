@@ -425,9 +425,23 @@ it('dates only the numerical endpoints, without duplicating a day or losing a ye
 it('aligns the numerical extent with the plotted domain and centers a flat series', () => {
   const axis = ns => [...trend(ns.map(n => ['',n])).querySelectorAll('.hhr-labs-axis span')];
   const extent = axis([-1.2, null, 2.8]);
-  expect(extent.map(t => t.textContent)).toEqual(['2,8','-1,2']);
+  expect(extent.map(t => t.textContent)).toEqual(['2,8','1','-1,2']);
   expect(parseFloat(extent[0].style.top)).toBeCloseTo(24 / 136 * 100);
-  expect(parseFloat(extent[1].style.top)).toBeCloseTo(112 / 136 * 100);
+  expect(parseFloat(extent.at(-1).style.top)).toBeCloseTo(112 / 136 * 100);
   expect(axis([0,0]).map(t => [t.textContent,t.style.top])).toEqual([['0','50%']]);
   expect(axis([1])).toEqual([]);
+});
+
+it('keeps light guides on scale ticks even with decimals, zero or indivisible counts', () => {
+  for (const [low,high,counts,labels] of [
+    [.76,1.34,false,['1,34','1,1','0,76']], [-2,2,false,['2','0','-2']],
+    [135000,135001,true,['135.001','135.000']], [2,2,false,['2']],
+  ]) {
+    const root = trend([['',low],['',high]], { platelets:counts });
+    const ticks = [...root.querySelectorAll('.hhr-labs-axis span')];
+    const guides = root.querySelectorAll('.hhr-labs-gridline');
+    expect(ticks.map(t => t.textContent)).toEqual(labels);
+    expect(guides.length).toBe(labels.length);
+    guides.forEach((g,i) => expect(Number(g.getAttribute('y1')) / 136 * 100).toBeCloseTo(parseFloat(ticks[i].style.top)));
+  }
 });
