@@ -176,7 +176,7 @@
           const b = button(numeric(s.mean),() => {
             for (const cell of matrix.querySelectorAll('button')) cell.setAttribute('aria-pressed',String(cell === b));
             detail.replaceChildren(el('strong',name),...slot.map(r => el('span',r.time + '  ·  ' + numeric(r.HGT))));
-          },name + ', promedio ' + s.mean + ', ' + s.count + ' mediciones');
+          },name + ', promedio ' + s.mean);
           matrix.append(b);
         }
       }

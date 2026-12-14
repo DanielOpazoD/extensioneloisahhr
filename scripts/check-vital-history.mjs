@@ -117,7 +117,7 @@ export async function checkVitalHistory(browser, assets, directory) {
     assert.equal(await trend.getAttribute('data-summary'),'');
     await action('Promedio y rango').click();
     assert.match(await trend.getAttribute('data-summary'),/–/);
-    assert.equal(await dialog.locator('[data-summary*="n="]').count(),0);
+    assert.equal(await dialog.locator('[data-summary*="n="],[aria-label*=" mediciones"]').count(),0);
     await trend.hover();
     await dialog.locator('.vh-tip').waitFor();
     assert.match(await dialog.locator('.vh-tip').textContent(),/04-2026 .*HGT/);
@@ -138,6 +138,7 @@ export async function checkVitalHistory(browser, assets, directory) {
     await dialog.screenshot({path:path.join(directory,'historial-presion.png')});
     await action('HGT').click();
     assert.doesNotMatch(await dialog.locator('.vh-matrix').textContent(),/\(\d+\)/);
+    assert.equal(await dialog.locator('.vh-matrix [aria-label*=" mediciones"]').count(),0);
     await dialog.locator('.vh-matrix button').first().click();
     assert.ok(await dialog.locator('.vh-values span').count() > 0);
     await dialog.screenshot({path:path.join(directory,'historial-hgt.png')});
@@ -153,13 +154,12 @@ export async function checkVitalHistory(browser, assets, directory) {
     assert.equal(await dialog.locator('tbody tr:visible').count(),3);
     await dialog.locator('tbody tr').first().locator('td').nth(1).click();
     await dialog.locator('tbody tr').nth(2).locator('td').nth(1).click({modifiers:['Shift']});
-    assert.equal(await dialog.locator('tr[data-vh-picked]').count(),3);
-    await action('Preparar para Evolución').click();
-    assert.match(await dialog.locator('pre').textContent(),/HGT prom. 106/);
-    await action('Por control').click();
-    assert.equal((await dialog.locator('pre').textContent()).split('\n').length,3);
+    // DEC-169. The native history is a reader, even after changing dates and clicking rows.
+    assert.equal(await dialog.locator('tr[data-vh-picked],.vh-foot,.hhr-vh-pick,.vh-preview').count(),0);
+    assert.equal(await dialog.getByRole('button',{name:/Copiar|Preparar para Evolución|Insertar en evolución/,includeHidden:true}).count(),0);
+    assert.match(await trend.getAttribute('data-summary'),/^106/);
     await action('7 días').click();
-    assert.equal(await dialog.locator('tr[data-vh-picked]').count(),0);
+    assert.equal(await dialog.locator('tr[data-vh-picked],.vh-foot,.hhr-vh-pick').count(),0);
     assert.equal(await dialog.locator('tr[data-vh-repeat]').count(),27);
     for (const width of [1440,1167,1024,960]) {
       await page.setViewportSize({width,height:833});

@@ -122,7 +122,9 @@ it('copies chronological readings or the selected summary, distinguishes estimat
   const points = [sample('15-04-2026','08:00',{PAS:130,PAD:70,HGT:110}),
     sample('14-04-2026','20:00',{...series.parse('PA','118/72'),paired:true,PAM:87.33,estimated:true,HGT:100})];
   expect(series.note(points,true)).toBe('SV (14-04-2026 20:00): PA 118/72 · PAM est. 87 · HGT 100\nSV (15-04-2026 08:00): PAS 130 · PAD 70 · HGT 110');
-  expect(series.note(points,false)).toMatch(/PAM 87 \(n=1\).*HGT prom. 105 \[100–110\]\nPAM estimada en 1 control/);
+  // DEC-169. Preserve the estimate warning and the range, without sample sizes.
+  expect(series.note(points,false)).toBe('SV (14-04-2026 20:00 – 15-04-2026 08:00): PAS prom. 124 [118–130] · ' +
+    'PAD prom. 71 [70–72] · PAM 87 · HGT prom. 105 [100–110]\nLa PAM incluye valores estimados.');
   expect(series.note([],true)).toBe('');
   expect(series.note([sample('14-04-2026','07:00',{EVA:0})],false)).toContain('EVA 0');
 });

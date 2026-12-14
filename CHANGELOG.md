@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.639
+
+- La copia de signos vitales queda en el panel de Evolución. El historial de la ficha conserva filtros y gráficos sin casillas ni barra de copia. Desde el editor se puede seguir insertando una selección en el borrador. Se omiten los tamaños de muestra en pantallas, copias e inserciones de signos vitales.
+
 ## 0.48.638
 
 - En el historial de signos vitales y en Evolución se pueden consultar tendencias, intervalos, presión y HGT por horario, seleccionar controles y revisar el resumen antes de copiarlo o insertarlo en el borrador.
