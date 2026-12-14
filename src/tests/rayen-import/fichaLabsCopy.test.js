@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/ficha/hhr-ficha-lab-model.js';
 
+import '../../../extension/ficha/hhr-ficha-lab-trend.js';
 import '../../../extension/ficha/hhr-ficha-labs.js';
 const { create } = globalThis.HhrFichaLabs;
 const { seriesOf } = globalThis.HhrFichaLabModel;

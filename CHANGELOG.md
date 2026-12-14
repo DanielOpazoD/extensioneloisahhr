@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.619
+
+- La vista de tendencia recibe la serie ya calculada y dibuja el gráfico y el historial. El panel conserva la sesión, las solicitudes y el cierre de la ventana.
+
 ## 0.48.618
 
 - La selección, las etiquetas y el redondeo se calculan en un módulo puro compartido entre gráfico, panel y copia. Se preservan las unidades de origen, los límites y los alias propios de cada salida.
