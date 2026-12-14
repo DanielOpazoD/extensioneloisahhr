@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.614
+
+- La ficha evita medir el panel de secciones mientras está cerrado y comparte el cálculo de la altura de alertas entre distribuciones.
+
 ## 0.48.613
 
 - El contador cerrado de secciones se actualiza en su sitio. Al cambiar de ficha se cierra cualquier detalle abierto y se recalculan los totales.

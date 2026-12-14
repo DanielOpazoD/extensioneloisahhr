@@ -281,20 +281,7 @@
       };
       for (const tile of placed) if (!tileSet.has(tile)) release(tile);
       placed = tiles;
-      if (!side) {
-        frame.removeAttribute('data-hhr-round-side');
-        frame.style.removeProperty('--hhr-round-under');
-        if (needChanged && lead) {
-          fillMinBlockSize = fill ? parseFloat(getComputedStyle(fill).minBlockSize) || 0 : 0;
-          floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
-        }
-        if (fill) {
-          const finalLeadH = floorChanged ? lead.getBoundingClientRect().height : leadHeight;
-          set(fill, '--hhr-round-fill', Math.max(0, finalLeadH - offsets.get(fill)) + 'px');
-        }
-        return;
-      }
-      if (frame.getAttribute('data-hhr-round-side') !== side) frame.setAttribute('data-hhr-round-side', side);
+      attr(frame, 'data-hhr-round-side', side || null);
       const tileRoles = [];
       ordered.forEach((tile, at) => {
         const isDenied = deniedSet.has(tile);
@@ -306,46 +293,50 @@
 
       // Phase 2 (pure reads): read frame gaps, signs box and all tile widths once after tile roles are set.
       if (needChanged && fill) fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
-      const frameStyle = getComputedStyle(frame);
-      const gap = parseFloat(frameStyle.rowGap) || 0;
-      const colGap = parseFloat(frameStyle.columnGap) || 0;
-      const inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
-      const frameBox = frame.getBoundingClientRect();
-      const signsRect = hasSigns ? signs.getBoundingClientRect() : null;
-      const trigger = compact && !folded ? overview.getBoundingClientRect() : null;
-      const beforeHeight = compact ? 10 : parseFloat(getComputedStyle(frame, '::before').height) || 20;
-      const tileBoxes = folded ? [] : ordered.map((tile, at) => {
-        const box = tile.getBoundingClientRect();
-        let labelOffset = 0;
-        if (tileRoles[at] === 'lead') {
-          const label = tile.querySelector(':is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])');
-          if (label) labelOffset = label.getBoundingClientRect().right - box.left + 10;
-        }
-        return { width:box.width, height:box.height, lead:tileRoles[at] === 'lead', labelOffset };
-      });
       let finalLeadHeight = !needChanged && fill
         ? (floorChanged ? lead.getBoundingClientRect().height : leadHeight)
         : leadHeight;
 
-      // Phase 2 (batched writes): place all tiles, frame under-offset and note/alert height sync.
-      const start = hasSigns
-        ? signsRect.right + colGap
-        : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
-      if (tileBoxes.length) {
-        const { placements, panel } = planTiles(tileBoxes, frameBox.right - start, inset, beforeHeight, trigger, innerHeight);
-        placements.forEach(({ top, x, wrap }, at) => {
-          const tile = ordered[at];
-          attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
-          set(tile, '--hhr-round-tile', top + 'px');
-          set(tile, '--hhr-round-tile-x', x + 'px');
+      // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
+      if (!side) frame.style.removeProperty('--hhr-round-under');
+      else if (folded) set(frame, '--hhr-round-under', '0px');
+      else {
+        const frameStyle = getComputedStyle(frame);
+        const gap = parseFloat(frameStyle.rowGap) || 0;
+        const colGap = parseFloat(frameStyle.columnGap) || 0;
+        const inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
+        const frameBox = frame.getBoundingClientRect();
+        const signsRect = hasSigns ? signs.getBoundingClientRect() : null;
+        const trigger = compact ? overview.getBoundingClientRect() : null;
+        const beforeHeight = compact ? 10 : parseFloat(getComputedStyle(frame, '::before').height) || 20;
+        const tileBoxes = ordered.map((tile, at) => {
+          const box = tile.getBoundingClientRect();
+          let labelOffset = 0;
+          if (tileRoles[at] === 'lead') {
+            const label = tile.querySelector(':is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])');
+            if (label) labelOffset = label.getBoundingClientRect().right - box.left + 10;
+          }
+          return { width:box.width, height:box.height, lead:tileRoles[at] === 'lead', labelOffset };
         });
-        if (panel) {
-          set(frame, '--hhr-detail-top', panel.offset + 'px');
-          set(frame, '--hhr-detail-height', panel.height + 'px');
-          set(frame, '--hhr-detail-width', panel.width + 'px');
+        const start = hasSigns
+          ? signsRect.right + colGap
+          : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
+        if (tileBoxes.length) {
+          const { placements, panel } = planTiles(tileBoxes, frameBox.right - start, inset, beforeHeight, trigger, innerHeight);
+          placements.forEach(({ top, x, wrap }, at) => {
+            const tile = ordered[at];
+            attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
+            set(tile, '--hhr-round-tile', top + 'px');
+            set(tile, '--hhr-round-tile-x', x + 'px');
+          });
+          if (panel) {
+            set(frame, '--hhr-detail-top', panel.offset + 'px');
+            set(frame, '--hhr-detail-height', panel.height + 'px');
+            set(frame, '--hhr-detail-width', panel.width + 'px');
+          }
         }
+        set(frame, '--hhr-round-under', hasSigns ? signsRect.height + gap + 'px' : '0px');
       }
-      set(frame, '--hhr-round-under', hasSigns ? signsRect.height + gap + 'px' : '0px');
       if (needChanged && lead) {
         floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
         if (fill && floorChanged) finalLeadHeight = lead.getBoundingClientRect().height;
