@@ -55,8 +55,6 @@
   // Green for a connection in order is the accent, amber for one that is degraded the flag and red the alarm: each
   // reads at 3:1 or more as a dot on white (WCAG 1.4.11), which the earlier green and amber did not.
   const tokens = Object.freeze({
-    navy950: r.tip,
-    navy900: r.tip,
     teal700: r.action,
     teal600: r.accent,
     teal500: r.action,
@@ -76,8 +74,6 @@
   });
 
   const tokenVars = `
-      --hhr-navy-950: ${tokens.navy950};
-      --hhr-navy-900: ${tokens.navy900};
       --hhr-teal-700: ${tokens.teal700};
       --hhr-teal-600: ${tokens.teal600};
       --hhr-teal-500: ${tokens.teal500};
