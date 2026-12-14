@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.656
+
+- La prueba alterna entre fichas médica y de enfermería, vuelve al primer episodio y entrega las respuestas fuera de orden. Vigila en cada cuadro que el panel anterior, el borrador y las consultas vencidas no reaparezcan.
+
 ## 0.48.655
 
 - Los diálogos y menús reciben el tema al montarse. Chromium comprueba cada cuadro de apertura y cierre de dos niveles de menú, un diálogo, un selector y un aviso.

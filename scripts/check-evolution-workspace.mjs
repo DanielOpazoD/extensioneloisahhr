@@ -563,6 +563,46 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.evaluate(() => document.querySelector('.fixture-writing').remove());
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();
     assert.equal(await page.locator('.hhr-episode-labs').count(),1);
+    // Re-enter the very same episode: id checks alone cannot reject its first, now stale request.
+    const switches = await page.evaluate(async () => {
+      window.labs.clear();
+      const pending = [];
+      const labs = HhrFichaLabs.create(message => new Promise(resolve => {
+        pending.push({id:message.encId,reply:n => resolve({reports:[{
+          at:1,label:'01/04/2026 09:00',values:[['Bioquímica','Sodio','mmol/L',String(n)]],
+        }]})});
+      }));
+      const failures = [];
+      const sample = async (phase, expected = '') => {
+        for (let i = 0; i < 4; i++) {
+          await new Promise(requestAnimationFrame);
+          const panels = document.querySelectorAll('.hhr-episode-labs');
+          const value = panels[0]?.querySelector('.hhr-labs-grid strong')?.textContent ?? '';
+          if (panels.length !== 1 || value !== expected || document.querySelector('#hhr-evolution-reference,.hhr-labs-dialog,[data-hhr-writing-field]')) {
+            failures.push([phase,i,panels.length,value]);
+          }
+        }
+      };
+      const visit = id => {
+        const base = id === '1' ? 'encounter-list' : 'encounter-list-nurse';
+        history.replaceState({}, '', '/dashboard/' + base + '/' + id);
+        labs.refresh(id,document.querySelector('main'));
+      };
+      try {
+        visit('1');
+        await sample('primera lectura');
+        visit('2');
+        visit('1');
+        pending[1].reply(135);
+        await sample('segunda lectura tardía');
+        pending[2].reply(141);
+        await sample('retorno al inicio','141');
+        pending[0].reply(129);
+        await sample('primera lectura tardía','141');
+        return {calls:pending.map(p => p.id),failures};
+      } finally { labs.clear(); }
+    });
+    assert.deepEqual(switches,{calls:['1','2','1'],failures:[]});
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
