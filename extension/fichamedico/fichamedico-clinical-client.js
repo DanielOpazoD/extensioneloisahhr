@@ -184,6 +184,7 @@
       resolveSession,
       readJson,
       fetchDeviceReportBuffer,
+      clinicalSource,
       clinicalDayAt: root.HhrClinicalDayRuntime.clinicalDayAt,
     });
 

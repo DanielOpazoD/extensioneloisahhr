@@ -11,11 +11,11 @@
   };
 
   // Never infer an episode from the bed. Older sources do not echo an episode at all.
+  const conflicts = (row, encId, fecha) =>
+    ['encId', 'encounterId'].some(key => row[key] !== undefined && String(row[key]) !== String(encId)) ||
+    (fecha !== undefined && ['fecha', 'censusDate'].some(key => row[key] !== undefined && row[key] !== fecha));
   const list = ({ status, data }, encId, accept) =>
-    status === 200 && records(data, row =>
-      (row.encId === undefined || String(row.encId) === String(encId)) &&
-      (row.encounterId === undefined || String(row.encounterId) === String(encId)) &&
-      (!accept || accept(row)));
+    status === 200 && records(data, row => !conflicts(row, encId) && (!accept || accept(row)));
 
   // Signed content and timestamps are validated by the HHR domain parser. Never drop a
   // malformed or contradictory duplicate before it can invalidate the whole alert set.
@@ -61,5 +61,23 @@
 
   const forms = (response, encId) => list(response, encId, row => text(row.formCodigo));
 
-  root.HhrClinicalSource = Object.freeze({ alerts, history, forms });
+  // Keep a denial, cancellation or mismatch terminal. A broken JSON document can
+  // still be recovered via the existing daily PDF, never by repeating the JSON.
+  const terminal = error => [401, 403, 429].includes(error.status) || error.kind === 'session' ||
+    root.HhrClinicalReadErrors.isAbortLike(error.cause || error);
+
+  const section = (value, encId, fecha, allowSkip) => {
+    if (!record(value)) return { error: 'Fuente incompleta.', errorCode: 'invalid_response' };
+    if (conflicts(value, encId, fecha)) {
+      return { error: 'La lectura no corresponde al episodio o día solicitado.', errorCode: 'invalid_request' };
+    }
+    if (value.error || value.errorCode) return value;
+    if ((value.ok !== undefined && value.ok !== true) ||
+        (value.skipped !== undefined && value.skipped !== false && !(allowSkip && value.skipped === true))) {
+      return { error: 'No se pudo verificar la fuente.', errorCode: 'invalid_response' };
+    }
+    return value;
+  };
+
+  root.HhrClinicalSource = Object.freeze({ alerts, history, forms, conflicts, terminal, section });
 })(typeof self !== 'undefined' ? self : globalThis);

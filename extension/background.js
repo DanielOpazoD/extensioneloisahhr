@@ -666,6 +666,7 @@ const episodeReadOptions = Object.freeze({
   clinicalDayAt: self.HhrClinicalDayRuntime.clinicalDayAt, classify: self.HhrClinicalReadErrors.classify,
 });
 const handlePatientClinicalBundleRequest = self.HhrPatientClinicalBundleRuntime.create({
+  clinicalSource,
   readDevices: clinicalHandlers.handleDeviceReportRequest, readHistory: clinicalHandlers.handleHistoryScalesRequest,
   readForms: clinicalHandlers.handleScalesReportRequest,
   readAlerts: self.HhrFichaMedicoAlertEntryRuntime.create(episodeReadOptions).fetchAlertEntries,
