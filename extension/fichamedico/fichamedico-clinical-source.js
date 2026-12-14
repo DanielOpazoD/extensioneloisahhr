@@ -68,7 +68,21 @@
     if (!list(response, encId, row => ['vitalSignObsResume', 'evaluationInstrumentsResume', ...activity].some(key => key in row))) {
       return invalid();
     }
-    const rows = response.data;
+    // Eloísa calls the form's encounterEventId enceId in the general history.
+    // Keep the alias local to the verified reader. Publication time is not measurement time.
+    const rows = [];
+    for (const event of response.data) {
+      const id = event.enceId;
+      if (!(event.vitalSignObsResume?.length || event.evaluationInstrumentsResume?.length) ||
+          id == null || id === 0 || id === '0') {
+        rows.push(event);
+        continue;
+      }
+      if (!(typeof id === 'number' && Number.isSafeInteger(id) && id > 0) &&
+          !(typeof id === 'string' && /^[1-9]\d*$/.test(id))) return invalid();
+      if (event.encounterEventId != null && String(event.encounterEventId) !== String(id)) return invalid();
+      rows.push({ ...event, encounterEventId: id });
+    }
     const valid = (key, accept) => rows.every(row => row[key] == null || records(row[key], accept));
     let hasText = false;
     const vitals = valid('vitalSignObsResume', row => {

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.666
+
+- El lector experimental reconoce el identificador del control de signos vitales en el historial de Eloísa. Rechaza identificadores contradictorios y permite a HHR asociar mediciones publicadas más tarde. Sigue desactivado.
+
 ## 0.48.665
 
 - El paquete clínico evita una consulta de balance hídrico por episodio que el puente descartaba. Mantiene las mismas cuatro secciones y deja intacta la pantalla de balance de Eloísa.
