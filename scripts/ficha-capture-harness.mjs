@@ -117,10 +117,12 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
     const refreshInstruments = () => instruments?.refresh(view === 'off' ? null : instrumentEpisode, document.querySelector('main'));
     const refresh = () => {
       refreshInstruments();
-      summary.refresh(encounter, view);
+      const compact = view === 'compact' ? encounter : null;
+      let prepared;
+      summary.refresh(encounter, view, () => { prepared = stack?.prepareColumns(compact); });
       dates.refresh(encounter);
       authors?.refresh(encounter);
-      stack?.refresh(view === 'compact' ? encounter : null);
+      stack?.refresh(compact, prepared);
     };
     window.fichaFixture = {
       refresh, authors, stack, instruments,

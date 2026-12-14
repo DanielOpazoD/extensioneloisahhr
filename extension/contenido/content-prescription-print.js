@@ -506,8 +506,8 @@
           [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].find(tabBundleFor);
         const tabBundle = tabBundleFor(activeTab);
         if (tabBundle) void ensureTabBundle(tabBundle);
-        fichaView.evolutions.refresh(encId, fichaTheme, page, () => {
-          if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme);
+        fichaView.evolutions.refresh(encId, fichaTheme, page, prepareColumns => {
+          if (fichaTheme !== null) fichaView.nativePresentation.refresh(encId, fichaTheme, prepareColumns);
         });
         (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));

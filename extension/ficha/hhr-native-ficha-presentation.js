@@ -554,7 +554,7 @@
         }
       }
     };
-    const refresh = (encounterId, theme = 'compact') => {
+    const refresh = (encounterId, theme = 'compact', prepareColumns) => {
       if (disposed) return;
       const page = encounterId ? document.querySelector('main') : null;
       actions?.refresh(page, theme === 'compact');
@@ -623,7 +623,7 @@
       const disclosureHost = disclosureBlock && disclosureBlock.parentElement?.childElementCount === 1 &&
         disclosureBlock.querySelector(':scope > [data-hhr-note-text]') ? disclosureBlock.parentElement : null;
       setInlineDisclosureHost(disclosureHost);
-      round.refresh(compact);
+      round.refresh(compact, prepareColumns);
       const planMain = theme === 'compact' && tab.id === tabIds.plan ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
       carePlan?.refresh(planMain);

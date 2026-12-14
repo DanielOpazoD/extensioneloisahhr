@@ -253,8 +253,7 @@
       void read(encounter);
     }
 
-    function refresh(encounter) {
-      if (encounter !== episode) resetEpisode(encounter);
+    function prepareColumns(encounter) {
       const summary = encounter && desktop?.matches !== false && typeof readNotes === 'function' ? document.querySelector(select.evolutionCard) : null;
       const content = summary?.querySelector(':scope > .MuiCardContent-root');
       // Reserve the desktop columns before the history resolves, including when the native note stands alone.
@@ -264,6 +263,12 @@
       const title = round && summary.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
       if (/^Evolución(?: clínica)?$/i.test(title?.textContent.trim())) layout.set(title, 'data-hhr-evo-clinical-title', '');
       layout.end();
+      return { summary, content, round };
+    }
+
+    function refresh(encounter, prepared) {
+      if (encounter !== episode) resetEpisode(encounter);
+      const { summary, content, round } = prepared || prepareColumns(encounter);
       if (!round) { detach(); return; }
       const caption = summary.querySelector(select.evolutionCaption);
       const preview = caption || summary.querySelector(select.evolutionStandaloneText);
@@ -340,7 +345,7 @@
       marks.end();
     }
 
-    return { refresh, reload, clear };
+    return { refresh, prepareColumns, reload, clear };
   }
 
   globalThis.HhrFichaEvolutionStack = Object.freeze({ create, choose });
