@@ -1,3 +1,5 @@
+/* Last sheet of ficha-view. Scripts can finish before insertCSS. */
+:root { --hhr-ficha-styles-ready: 1; }
 /* The change of module in the compact ficha (hhr-ficha-transitions.js). The green bar, the line of tabs and
    Centro HHR never move: only what is under the tabs changes. */
 @media screen {

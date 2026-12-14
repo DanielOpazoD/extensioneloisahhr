@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fichaSender, loadWorker } from '../support/workerHarness.js';
 
 describe('deferred Ficha Médico bundles in service worker', () => {
-  const createTrackedWorker = () => {
+  const createTrackedWorker = (failFirstStyle = false) => {
     const cssCalls: Array<Record<string, unknown>> = [];
     const scriptCalls: Array<Record<string, unknown>> = [];
     const worker = loadWorker();
@@ -16,6 +16,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
           return {
             insertCSS: vi.fn(async (spec: Record<string, unknown>) => {
               cssCalls.push(spec);
+              if (failFirstStyle && cssCalls.length === 1) throw Error('synthetic css failure');
             }),
             executeScript: vi.fn(async (spec: Record<string, unknown>) => {
               scriptCalls.push(spec);
@@ -28,6 +29,27 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     });
     return { worker, cssCalls, scriptCalls };
   };
+
+  it('does not mark the document ready after a stylesheet failure and allows a fresh attempt', async () => {
+    const {worker,cssCalls} = createTrackedWorker(true);
+    const load = () => worker.send({type:worker.types.LOAD_CENTER_BUNDLE,bundle:'ficha-view'},fichaSender());
+    expect(await load()).toMatchObject({ok:false});
+    expect(await load()).toMatchObject({ok:true});
+    expect(cssCalls).toHaveLength(2);
+  });
+
+  it('isolates two documents in the same frame and shares a concurrent request in each', async () => {
+    const { worker, cssCalls, scriptCalls } = createTrackedWorker();
+    const load = (documentId:string) => worker.send(
+      {type:worker.types.LOAD_CENTER_BUNDLE,bundle:'ficha-view'},
+      {...fichaSender('141336',42),documentId}
+    );
+    const results = await Promise.all(['a','a','b','b'].map(load));
+    expect(results.every(result=>result.ok)).toBe(true);
+    for (const calls of [cssCalls,scriptCalls]) {
+      expect(calls.map(call=>call.target)).toEqual([{tabId:42,documentIds:['a']},{tabId:42,documentIds:['b']}]);
+    }
+  });
 
   it('loads default center bundle and named templates, checklists, and nursing-handoff bundles with CSS before JS', async () => {
     const { worker, cssCalls, scriptCalls } = createTrackedWorker();
