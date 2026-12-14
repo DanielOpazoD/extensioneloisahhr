@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.621
+
+- Los campos ocultos que utiliza Eloísa para medir el texto no cambian el contador del campo visible. Los contadores nativos siguen teniendo prioridad.
+
 ## 0.48.620
 
 - Historial, Plan y Alta se resuelven junto al cargador de vistas. El identificador de Eloísa tiene prioridad y solo se usan textos conocidos como alternativa.
