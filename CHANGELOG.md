@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.652
+
+- El lector de evoluciones indica cuándo hay notas completas en Instrumentos de evaluación, incluso si son las únicas del período. Cada escala identifica la acción que abre su nota original.
+
 ## 0.48.651
 
 - Laboratorio y la vista previa de copia indican cuándo se alcanzan los 48 informes del episodio. El aviso queda fuera del texto clínico y conserva los errores de sincronización.

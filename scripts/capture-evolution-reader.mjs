@@ -709,6 +709,7 @@ try {
   assert.ok(compact.height < 500 && compact.gap < 24, 'La altura de Scores sigue a las filas (DEC-029): ' + JSON.stringify(compact));
   assert.deepEqual(await page.evaluate(() => window.fichaNoteRequests), [['1', 14]], 'Scores se abre desde Instrumentos');
   const noteLink = table.getByRole('button', {name:'Braden adulto, nota del 14-04-2026', exact:true});
+  assert.equal(await noteLink.getAttribute('title'), 'Ver nota completa de la valoración');
   await noteLink.press('Enter');
   await detail.getByText('Observaciones de piel e intervenciones: Piel íntegra en la simulación.', {exact:false}).waitFor();
   await returnToScores.press('Enter');
@@ -753,6 +754,15 @@ try {
   await reader.waitFor({state:'detached'});
   assert.ok(await open.evaluate(button => button === document.activeElement), 'Al cerrar, el foco vuelve a «Ver evoluciones»');
   assert.equal(await page.locator('.hhr-evo-reader, .hhr-evo-reader-note').count(), 0);
+
+  // DEC-030. A period with a narrative attached to a score is not an empty period.
+  await page.evaluate(note => { window.fichaNotes = {14:[note]}; }, noteWithScore);
+  await open.click();
+  await reader.getByText('Solo hay notas con escalas en este período.', {exact:true}).waitFor();
+  assert.ok(await reader.getByText(/Notas con escalas en Instrumentos de evaluación/).isVisible());
+  assert.equal(await shown.count(), 0);
+  await page.keyboard.press('Escape');
+  await reader.waitFor({state:'detached'});
 
   // A failed read says so, with «Reintentar»: it is not «no evolutions».
   await page.evaluate(() => { window.fichaNotes = {14:'El servidor de Ficha Médico respondió HTTP 500.'}; });

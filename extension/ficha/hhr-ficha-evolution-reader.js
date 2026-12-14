@@ -128,6 +128,7 @@
     if (openNote) {
       const show = button(score.scale, 'hhr-score-note-link');
       show.dataset.scoreIndex = index;
+      show.title = 'Ver nota completa de la valoración';
       show.setAttribute('aria-label', score.scale + ', nota del ' + date.textContent);
       show.setAttribute('aria-haspopup', 'dialog');
       show.addEventListener('click', () => openNote(score, index, show));
@@ -320,13 +321,16 @@
     function draw() {
       if (!dialog) return;
       scope.textContent = (WINDOW_LABELS.get(days) || '') + ' · hora de Rapa Nui';
+      // DEC-030. Keep the complete clinical text in Instrumentos, including narrative beside a score.
+      if (!showingScores && scores.length) scope.textContent += ' · Notas con escalas en Instrumentos de evaluación';
       filters.hidden = showingScores;
       scoreFeed.hidden = !showingScores || !scores.length;
       const hasResults = showingScores ? scores.length : notes.length;
       const subject = showingScores ? 'valoraciones' : 'evoluciones';
       const period = (WINDOW_LABELS.get(days) || '').toLowerCase();
       const message = state === 'loading' ? 'Cargando ' + subject + '…' : state === 'failed' ? failure :
-        hasResults ? '' : 'Sin ' + subject + ' en ' + (days === 365 ? 'el ' : 'los ') + period + '.';
+        hasResults ? '' : !showingScores && scores.length ? 'Solo hay notas con escalas en este período.' :
+        'Sin ' + subject + ' en ' + (days === 365 ? 'el ' : 'los ') + period + '.';
       if (status.textContent !== message) status.textContent = message;
       status.hidden = !message;
       // A failure reads as every notice of the extension (owner, 29-11-2026): its words, then «Reintentar».
