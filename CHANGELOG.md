@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.640
+
+- Las tendencias de laboratorio de la ficha y de Evolución indican el primer y el último día graficado. Si coinciden, el día se muestra una sola vez. Al cruzar de año se indican ambos años.
+
 ## 0.48.639
 
 - La copia de signos vitales queda en el panel de Evolución. El historial de la ficha conserva filtros y gráficos sin casillas ni barra de copia. Desde el editor se puede seguir insertando una selección en el borrador. Se omiten los tamaños de muestra en pantallas, copias e inserciones de signos vitales.
