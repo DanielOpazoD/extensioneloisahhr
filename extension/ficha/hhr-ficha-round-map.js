@@ -31,7 +31,8 @@
   ];
   // Marks the round reads anywhere inside it: every one of them is a mark of the layout, inside the frame.
   const FRAME_ROLES = [
-    ['vitals', ['vitals']], ['nurse-exam', ['nurse-exam']], ['alerts', ['alerts']],
+    ['vitals', ['vitals']], ['alerts', ['alerts']], ['exam', ['physical-exam','nurse-exam']],
+    ['nurse-exam', ['nurse-exam']], ['physical-exam', ['physical-exam']],
     ['care', ['care', 'care-card']], ['empty-request', ['empty-request']],
   ];
   // The item right before the round that holds nothing but a grid: Eloísa's line of section links.
@@ -247,12 +248,19 @@
     // Signs without a measurement are an empty section: they read under «Sin datos», not as the band of signs.
     const signsEmpty = vitals?.matches('[data-hhr-reading="status-card"]') || vitals?.querySelector(':scope > [data-hhr-reading="status-card"]');
     const signs = !signsEmpty && placement(vitals, frame, hidden), notices = placement(alerts, frame, hidden);
-    if (signs) {
-      markSlot(signs, 'vitals');
-      const exam = placement(surface(frame, '[data-hhr-nurse-exam]'), frame, hidden);
-      if (exam && !marks.has(exam.item)) markSlot(exam, 'nurse-exam');
-    }
+    if (signs) markSlot(signs, 'vitals');
     if (notices) markSlot(notices, 'alerts');
+    if (signs || notices) {
+      for (const [role, selector] of [
+        ['nurse-exam', '[data-hhr-nurse-exam]'],
+        ['physical-exam', '[data-hhr-reading="physical-exam"]:not([data-hhr-nurse-exam])'],
+      ]) {
+        const card = surface(frame, selector);
+        if (!card?.querySelector('tbody tr')) continue;
+        const exam = placement(card, frame, hidden);
+        if (exam && !marks.has(exam.item)) markSlot(exam, role);
+      }
+    }
     // Reposo without an order says so in a sentence (marked a status card). It keeps its place in the block
     // it shares with Régimen, out of sight, and is read under «Sin datos» with the other empty sections.
     const restEmpty = Boolean(rest && (rest.matches('[data-hhr-reading="status-card"]') || rest.querySelector('[data-hhr-reading="status-card"]')));

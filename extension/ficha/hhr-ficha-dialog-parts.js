@@ -10,12 +10,49 @@
   const fieldName = el => (el?.textContent || '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   function create(marks, prefix) {
     const part = prefix + '-part';
+    // Keep native measurements, chart interactions and accessible text. Only alias exact labels and timestamps.
+    function vitalHistory(paper, header) {
+      if (!/^historial de signos vitales\b/.test(fieldName(header))) return;
+      const table = paper.querySelector('table');
+      const heads = table?.tHead?.rows[0]?.cells;
+      if (!heads || !/^fecha[\s/]*hora$/i.test(words(heads[0]))) return;
+      marks.set(paper, 'data-hhr-vital-history', '');
+      marks.set(table, 'data-hhr-control-table', '');
+      for (const cell of heads) {
+        const name = words(cell);
+        const short = globalThis.HhrFichaVitalStrip?.identify(name)?.label;
+        if (!short || short === name) continue;
+        const text = cell.childElementCount ? [...cell.querySelectorAll('span,p,div')].find(el =>
+          !el.childElementCount && words(el) === name) : cell;
+        if (!text) continue;
+        marks.set(text, 'data-hhr-control-label', short);
+        if (marks.original(cell, 'title') === null) marks.set(cell, 'title', name);
+      }
+      let previousDay;
+      for (const body of table.tBodies) for (const row of body.rows) {
+        const first = row.cells[0];
+        if (!first || first.colSpan !== 1) continue;
+        const stamp = /^(?:hoy,?\s*|ayer,?\s*)?(\d{2}[-/]\d{2}[-/]\d{4})[,\s]*(\d{2}:\d{2})(:\d{2})?$/i.exec(words(first));
+        if (stamp && !first.querySelector('a,button,input,svg,[role],[tabindex]')) {
+          const day = stamp[1].replaceAll('/', '-');
+          if (previousDay && day !== previousDay) marks.set(row, 'data-hhr-day-change', '');
+          previousDay = day;
+          marks.set(first, 'data-hhr-control-day', day);
+          marks.set(first, 'data-hhr-control-time', stamp[2] + (stamp[3] && stamp[3] !== ':00' ? stamp[3] : ''));
+        }
+        for (const cell of row.cells) {
+          if (/^[-–—]$/.test(words(cell))) marks.set(cell, 'data-hhr-control-dash', '');
+        }
+      }
+    }
+
     function markDialogHeader(paper) {
       const first = [...paper.children].find(el => !el.matches(SKIPPED_CHILD));
       const header = paper.querySelector(':scope > .MuiDialogTitle-root, :scope > form > .MuiDialogTitle-root') ||
         (first && !first.matches('button,form,.MuiDialogContent-root,.MuiDialogActions-root') && !first.querySelector(FORM_FIELDS) ? first : null);
       if (!header) return;
       marks.set(header, part, 'header');
+      if (prefix === 'data-hhr-dialog') vitalHistory(paper, header);
       const floatingClose = paper.querySelector(':scope > button.MuiIconButton-root');
       if (floatingClose) {
         marks.set(header, prefix + '-floating', '');

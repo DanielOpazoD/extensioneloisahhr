@@ -40,8 +40,7 @@
     if (dayCache.minute !== minute) { const t = dayParts(ms); dayCache = { minute, today: t.text, todayUtc: t.utc, yesterday: '' }; }
     return dayCache;
   };
-  // A date of a table read from the hospital's today (owner, 29-11-2026; DEC-007): «hoy», «ayer», «hace 16 d»; ahead,
-  // «mañana», «en 3 d». A date a hundred days or more away keeps its figures: «hace 400 d» says less than the date.
+  // DEC-007: date relative to the hospital day, except for dates a hundred days or more away.
   const DATE_FIGURES = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/;
   function dateAge(text, now = Date.now()) {
     const parts = DATE_FIGURES.exec(text);
@@ -485,25 +484,26 @@
           const read = readStamp(el.textContent);
           if (!read) continue;
           const day = dayWord(read.date), vitals = el.closest('#vitalSignsEntry,#vitalSignEntryForm');
-          const stamp = el.closest('#diagnosisEntrySection') ? day : day + ' · ' + read.time;
-          label(el, 'data-hhr-update-label', vitals ? read.author : stamp + ' · ' + read.author);
+          const diagnosis = el.closest('#diagnosisEntrySection');
+          const stamp = diagnosis ? read.date.replaceAll('/', '-') : day + ' · ' + read.time;
+          const dated = diagnosis && [...diagnosis.querySelectorAll('tbody td')].some(td => DATE_FIGURES.test(td.textContent.trim()));
+          label(el, 'data-hhr-update-label', vitals || dated ? read.author : stamp + ' · ' + read.author);
           if (el.parentElement?.matches('.MuiCardHeader-content')) label(el.parentElement, 'data-hhr-has-update-label', '');
           if (el.parentElement?.matches(GRID_ITEM) && el.parentElement.querySelector('input,.MuiPickersTextField-root') &&
               el.parentElement.querySelector('button')) {
             label(el.parentElement, 'data-hhr-daily-row-item', '');
           }
-          if (!vitals && day !== read.date && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
+          if (!vitals && (diagnosis || day !== read.date) && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
         }
         // A state reads as one tag in every table (owner, 29-11-2026): Eloísa writes it as a word in some columns and as
         // a select in others. Warm colours mark attention, and green marks a completed procedure.
         // The select keeps its menu; the word, its node.
         for (const table of main.querySelectorAll('[id$="EntrySection"] table')) {
           if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
-          const procedures = table.closest('#procedureEntrySection');
+          const procedures = table.closest('#procedureEntrySection'), diagnosis = table.closest('#diagnosisEntrySection');
           const heads = [...(table.tHead?.rows[0]?.cells || [])];
           const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
-          // Solicitud de examen says the state twice, «Estado Orden» and «Estado» (read on the page 29-11-2026): the
-          // owner keeps only the first (29-11-2026). The second column stays in the page, not drawn.
+          // Solicitud de examen keeps «Estado Orden» instead of the duplicate «Estado».
           const headed = pattern => heads.findIndex(cell => pattern.test(cell.textContent.trim()));
           const repeated = headed(/^estado orden$/i) >= 0 ? headed(/^estado$/i) : -1;
           if (repeated >= 0 && table.closest('#diagnosisTestEntrySection')) {
@@ -517,9 +517,9 @@
             const figures = leaf.children.length ? '' : leaf.textContent.trim();
             if (!FIGURE_NAME.test(figures)) continue;
             label(leaf, 'data-hhr-figure', '');
-            // A date says how long ago, with the date itself on hover (DEC-007).
-            const said = dateAge(figures);
-            if (!said) continue;
+            // DEC-007: diagnoses keep their exact date, once per row.
+            const said = diagnosis ? figures.replace(DATE_FIGURES, (_,d,m,y) => d.padStart(2,'0') + '-' + m.padStart(2,'0') + '-' + y) : dateAge(figures);
+            if (!said || said === figures) continue;
             label(leaf, 'data-hhr-date-age', said);
             if (!source(leaf, 'title')) label(leaf, 'title', figures);
           }
@@ -657,7 +657,7 @@
         const noteBody = noteCard && (noteCard.querySelector(select.evolutionCaption) || noteCard.querySelector(select.evolutionStandaloneText));
         const noteEditing = Boolean(noteContent?.querySelector('form,input,textarea,[contenteditable],[role="textbox"]'));
         const noteStamp = note && !note.querySelector('a,button,input,[tabindex]') ? readStamp(note.textContent) : null;
-        // Title reads «Evolución» alone; date, hour and author move above the first note in the stack format (DEC-073).
+        // Date, hour and author move above the first note in the stack format (DEC-073).
         if (noteContent && noteBody && noteStamp && !noteEditing && /^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText)) {
           label(note, 'data-hhr-evo-header-stamp', '');
           if (!nativeEvoHead) {
@@ -700,8 +700,8 @@
         for (const title of main?.querySelectorAll('.MuiCardHeader-title') || []) {
           if (SENTENCE_TITLES.has(title.textContent.trim())) label(title, 'data-hhr-title-case', '');
         }
-        // Rename only the card. Keep the original nursing heading available to assistive technology.
-        if (/^valoraci[oó]n$/i.test(titleText)) label(noteTitle, 'data-hhr-title-words', 'Evolución');
+        // DEC-009: the nursing card keeps its native heading for screen readers, as on the medical round.
+        if (/^valoraci[oó]n$/i.test(titleText)) label(noteTitle, 'data-hhr-evo-clinical-title', '');
         const duplicateTitle = noteCard?.querySelector(select.evolutionLeadLabel);
         if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText) && duplicateTitle && !duplicateTitle.children.length &&
             /^(?:evoluci[oó]n|valoraci[oó]n)\s*:?$/i.test(duplicateTitle.textContent.trim()) && noteCard.querySelector(select.evolutionCaption)) {

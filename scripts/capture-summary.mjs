@@ -1,4 +1,5 @@
 // Render the fictional Resumen that follows the real structure with the presentation of a revision.
+import { checkVitalHistory } from './check-vital-history.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -324,8 +325,8 @@ async function verifySummary(page, width, native, off, sans) {
       native:document.querySelector('#diagnosisEntry .MuiCardHeader-subheader').textContent, alert:[alert?.textContent, shown(alert), getComputedStyle(alert).fontSize],
       asked:[asked?.textContent.trim(), shown(asked)], heading:[heading?.textContent.trim(), shown(heading), getComputedStyle(heading).fontSize]};
   });
-  assert.deepEqual([naming.diagnosis, naming.note, naming.diet], ['15-04-2026 · Tomás Ejemplo', '15-04-2026 · 09:12 · Tomás Ejemplo', '15-04-2026 · 10:45 · Tomás Ejemplo'],
-    'Cada firma dice un nombre y un apellido, y la del diagnóstico no lleva hora');
+  assert.deepEqual([naming.diagnosis, naming.note, naming.diet], ['Tomás Ejemplo', '15-04-2026 · 09:12 · Tomás Ejemplo', '15-04-2026 · 10:45 · Tomás Ejemplo'],
+    'Cada firma dice un nombre y un apellido, y la de diagnóstico deja la fecha en la tabla');
   assert.match(naming.native, /09:05:10, Médico Tomás {2}Ejemplo Prueba$/, 'La firma de Eloísa sigue entera en la página');
   assert.deepEqual([naming.alert, naming.asked], [['Enfermera(o) Elena  Ejemplo Prueba', '"Elena Ejemplo" / ""', '0px'], ['Tomás Ejemplo Prueba', '"Tomás Ejemplo" / ""']],
     'Quien escribió una alerta y quien pidió un fármaco se leen con un nombre y un apellido, sin el cargo (pedido el 27-11-2026)');
@@ -1542,11 +1543,11 @@ async function verifyShapes(browser, assets, directory) {
   assert.ok(careNote.toolbar && careNote.lines === 14 && careNote.entry && careNote.captions.length === 1 && medicalNote.captions.length === 2, 'con sus catorce líneas, «Ver evoluciones» y la herramienta que Eloísa le da: ' + JSON.stringify(careNote));
   const naming = await page.evaluate(() => { const label = document.querySelector('#evolution .MuiCardContent-root > p'), box = label.getBoundingClientRect();
     const title = document.querySelector('#evolution .MuiCardHeader-title');
-    return [Math.round(box.width), Math.round(box.height), label.textContent, title.textContent, title.getAttribute('data-hhr-title-words'),
-      getComputedStyle(title).webkitTextFillColor, getComputedStyle(title, '::after').webkitTextFillColor !== getComputedStyle(title).webkitTextFillColor]; });
-  // The card reads «Evolución», as the physician's (owner, 29-11-2026); Eloísa's «Valoración» stays for a screen reader.
-  assert.deepEqual(naming, [1, 1, 'Evolución:', 'Valoración', 'Evolución', 'rgba(0, 0, 0, 0)', true],
-    'El párrafo que repite el nombre de la nota queda solo para el lector de pantalla y la tarjeta se titula «Evolución» (DEC-009)');
+    const heading = title.getBoundingClientRect();
+    return [Math.round(box.width), Math.round(box.height), label.textContent, title.textContent, heading.width, heading.height,
+      getComputedStyle(title).clipPath, getComputedStyle(title, '::after').content]; });
+  assert.deepEqual(naming, [1, 1, 'Evolución:', 'Valoración', 1, 1, 'inset(50%)', 'none'],
+    'La nota de enfermería conserva los rótulos originales para lectores de pantalla sin repetir el título (DEC-009)');
   const menuEdge = await page.evaluate(() => { const card = document.querySelector('#evolution'), more = card.querySelector('[data-hhr-evo-more-box]');
     return more && Math.round(card.getBoundingClientRect().right - more.getBoundingClientRect().right); });
   assert.ok(menuEdge !== null && menuEdge <= 12, 'El ⋮ de la nota queda en el borde derecho de la tarjeta: ' + menuEdge);
@@ -1825,7 +1826,10 @@ try {
     if (errors.length) throw Error(errors.join('\n'));
     await page.close();
   }
-  if (revision === 'WORKTREE') await verifyShapes(browser, assets, directory);
+  if (revision === 'WORKTREE') {
+    await verifyShapes(browser, assets, directory);
+    await checkVitalHistory(browser, assets, directory);
+  }
   // A narrow window, as a small notebook or a tablet at the bedside: the summary keeps Eloísa's order, with no
   // sideways scroll, and reads and is pressed as on the desk.
   if (revision === 'WORKTREE') {
