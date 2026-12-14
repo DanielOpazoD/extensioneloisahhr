@@ -13,6 +13,17 @@
     background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
     color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
     &:not(.MuiDialog-paperFullScreen) { max-block-size:calc(100dvh - 32px); }
+    > .MuiDialogTitle-root { font:var(--hhr-ficha-font-heading); }
+    .MuiDialogContentText-root {
+      font:var(--hhr-ficha-font-option); overflow-wrap:anywhere;
+      > :is(.MuiTypography-body1,.MuiTypography-body2) { font:inherit; }
+    }
+    .MuiSelect-select {
+      font:var(--hhr-ficha-font-option);
+      :is(.MuiTypography-body1,.MuiTypography-body2):not(.MuiListItemText-secondary) {
+        margin:0; font:inherit; letter-spacing:inherit; white-space:inherit; text-overflow:inherit; overflow:inherit;
+      }
+    }
     /* The heading: clean white surface, 15 px title, optional patient+time context, quiet 28 px tools. */
     > .MuiStack-root:first-child, > .MuiDialogTitle-root, [data-hhr-dialog-part="header"] {
       flex:none; margin:0; padding:10px var(--hhr-ficha-inset); overflow-wrap:anywhere;
