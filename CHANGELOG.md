@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.626
+
+- Se separan las mediciones, las interacciones de navegación y las comprobaciones de distribución. Se conservan el comando, los escenarios y los archivos de imagen.
+
 ## 0.48.625
 
 - El mapa de la ficha identifica el origen, el responsable y las pruebas de Laboratorio, TAC y signos vitales. El chequeo de contratos detecta enlaces locales rotos. Las cantidades de módulos y rutas se obtienen de los chequeos.
