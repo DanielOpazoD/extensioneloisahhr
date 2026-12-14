@@ -370,3 +370,38 @@ it('distinguishes a verified snapshot from a completed sync',async()=>{
   expect(document.body.textContent).toContain('sin confirmar');
   view.clear();
 });
+
+it.each(['confirmed','partial','disconnected'])('reconciles the original episode after A → B → A (%s)', async state => {
+  const first = create(send), second = create(send);
+  let finish, latest = '135';
+  const calls = [];
+  function send({action,encId}) {
+    calls.push(action + encId);
+    if (action === 'sync') return new Promise((resolve,reject) => {
+      finish = () => state === 'disconnected' ? reject(new Error('worker stopped'))
+        : resolve({reports,warning:state === 'partial' ? 'Sin confirmar' : undefined});
+    });
+    return Promise.resolve({reports:[{at:1,label:'01/01/2026',values:[[...sodium,encId === '1' ? latest : '145']]}]});
+  }
+  const visit = (view,id) => {
+    history.replaceState(null,'','/dashboard/encounter-list/' + id);
+    view.refresh(id,document);
+  };
+  document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  try {
+    visit(first,'1');
+    await vi.waitFor(()=>expect(document.body.textContent).toContain('135'));
+    document.querySelector('.hhr-labs-sync').click();
+    first.clear();
+    visit(second,'2');
+    await vi.waitFor(()=>expect(document.body.textContent).toContain('145'));
+    visit(second,'1');
+    expect(calls).toEqual(['read1','sync1','read2']);
+    latest = '137';
+    finish();
+    await vi.waitFor(()=>expect(document.body.textContent).toContain('137'));
+    expect(document.body.textContent).not.toMatch(/135|136|145/);
+    expect(document.body.textContent.includes('sin confirmar')).toBe(state !== 'confirmed');
+    expect(calls).toEqual(['read1','sync1','read2','read1']);
+  } finally { first.clear(); second.clear(); }
+});

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.628
+
+- Al volver al episodio se espera la escritura en curso antes de consultar de nuevo a HHR. Si no hubo confirmación se conserva el aviso, sin reenviar la operación ni guardar copias de resultados.
+
 ## 0.48.627
 
 - Al volver a Evolución se verifica el último control, se respeta la selección manual y se descartan respuestas anteriores. Si falla la consulta se indica que el historial no está verificado.
