@@ -11,6 +11,19 @@
 - No modificar vendors sin conservar procedencia, licencia y hashes. No ampliar permisos sin motivo y revisión.
 - Commits en inglés con Conventional Commits; PR, notas e informes al responsable en español.
 
+## Códigos temáticos de las PR
+
+- Empezar cada título con un único código estable entre corchetes, seguido de un verbo y el cambio concreto. Por ejemplo, `[LAB] Mostrar el primer y el último día del gráfico`.
+- En una serie con total conocido, mantener el código y añadir la posición después. Por ejemplo, `[LAB] 03/10 · Alinear las guías del gráfico`. Si se indica la versión, va al final.
+- Elegir el tema principal que verá el usuario. Una mejora visual de Laboratorio conserva `[LAB]`. Reservar los códigos transversales para cambios de varios módulos. Reutilizar los códigos existentes antes de crear uno nuevo.
+- Conservar el código como ámbito de Conventional Commits al integrar en `main`, también al hacer squash. Por ejemplo, `feat(LAB): label the first and last chart days`.
+
+| Área | Códigos |
+| --- | --- |
+| Ficha | `[RES]` Resumen · `[EVO]` Evolución · `[SV]` Signos vitales · `[LAB]` Laboratorio · `[IMG]` Imágenes |
+| Hospitalización | `[LISTAS]` Listas de trabajo · `[CUDYR]` Categorización · `[TURNO]` Entrega de turno · `[CAMAS]` Gestión de camas |
+| Transversales | `[UI]` Diseño · `[TRANS]` Transiciones · `[PERF]` Rendimiento · `[SYNC]` Sincronización · `[AUTH]` Acceso · `[REPO]` Repositorio y flujo de trabajo |
+
 ## Herramientas del día a día
 
 - Antes de un PR: `npm run verify` corre las pruebas y todos los chequeos, y luego las capturas de lo que la rama toca (`--all` para todas, `--runtime` para sumar la prueba de runtime).
