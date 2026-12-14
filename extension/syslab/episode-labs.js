@@ -284,10 +284,23 @@
       do {
         if (action !== 'read' && !await sameUser()) return unverified();
         if (action === 'sync') data.reports = reports.splice(0, batchSize);
-        result = await gateway.send({ ...data, ...access });
+        try {
+          result = await gateway.send({ ...data, ...access });
+        } catch { result = null; }
         if (!await sameUser()) return unverified();
         if (needsLink(result)) return { link: true };
-        if (!Array.isArray(result.reports)) return fail('Sin conexión con HHR. Intenta de nuevo.');
+        if (action === 'sync' && (!Array.isArray(result?.reports) || result.error)) {
+          // One transaction per batch. Reconcile once by reading, never by repeating a write.
+          const warning = 'Sincronización sin confirmar.';
+          let snapshot;
+          try { snapshot = await gateway.send({ ...access, episode, action: 'labs-read' }); }
+          catch { snapshot = null; }
+          if (!await sameUser()) return unverified();
+          if (needsLink(snapshot)) return { link:true };
+          if (!Array.isArray(snapshot?.reports) || snapshot.error) return fail(warning + ' No se pudo consultar HHR.');
+          return { ...snapshot, reports:snapshot.reports.filter(inWindow), warning:warning + ' Se muestra lo guardado en HHR.' };
+        }
+        if (!Array.isArray(result?.reports) || result.error) return fail('Sin conexión con HHR. Intenta de nuevo.');
       } while (reports.length);
       return { ...result, reports: result.reports.filter(inWindow) };
     };

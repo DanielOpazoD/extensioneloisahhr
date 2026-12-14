@@ -396,3 +396,34 @@ it('resolves MMRAD studies, structured text and original PDF only from the paire
   expect(syslab.search).not.toHaveBeenCalled();
   expect(gateway.send).toHaveBeenCalledTimes(5);
 });
+
+it.each([25,48])('reconciles an interrupted last batch of %i reports without replaying it',async count=>{
+  const { handle, syslab, gateway }=fixture();
+  const exams=Array.from({length:count},(_,id)=>({id:String(id),date:'03/01/2026'}));
+  syslab.search.mockResolvedValue({rutBody:'22222222',batchId:'demo',exams});
+  syslab.details.mockImplementation(async ({examIds})=>({analysis:{reports:examIds.map(id=>({
+    examId:id,label:'03/01/2026',timestamp:1767500000000-Number(id),
+    findings:[{section:'Sangre',analysis:'Sodio',unit:'mmol/L',result:'138'}],
+  }))}}));
+  let first;
+  gateway.send.mockImplementationOnce(async data=>{first=data;return {reports:data.reports};})
+    .mockRejectedValueOnce(new Error('simulated interruption'))
+    .mockImplementationOnce(async data=>({reports:first.reports}));
+  const result=await handle(sync,sender);
+  expect(gateway.send.mock.calls.map(([m])=>m.action)).toEqual(['labs-sync','labs-sync','labs-read']);
+  const last=gateway.send.mock.calls[2][0];
+  expect(last.episode).toBe(first.episode);
+  expect(last).not.toHaveProperty('reports');
+  expect(result.warning).toMatch(/sin confirmar/);
+  expect(result.reports).toHaveLength(24);
+});
+
+it('never reconciles a failed write across staff identities',async()=>{
+  const {handle,resolveSession,gateway}=fixture();
+  gateway.send.mockImplementationOnce(async()=>{
+    resolveSession.mockResolvedValue({info:{...info,practitionerId:'9'}});
+    return {error:'interrupted'};
+  });
+  expect((await handle(sync,sender)).error).toMatch(/episodio/);
+  expect(gateway.send).toHaveBeenCalledTimes(1);
+});

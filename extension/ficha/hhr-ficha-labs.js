@@ -760,7 +760,7 @@
         paint('', true);
       } else if (Array.isArray(result?.reports)) {
         data = result;
-        paint();
+        paint(result.warning);
       } else {
         data = null;
         paint(result?.error || 'No se pudo actualizar el resumen.');
