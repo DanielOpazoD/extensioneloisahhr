@@ -379,20 +379,20 @@ describe('diálogos de Eloísa', () => {
       expect(rafCalls).not.toHaveBeenCalled();
       expect(refreshDialogs).not.toHaveBeenCalled();
 
-      // Abrir y cerrar un modal real sí programa scan y notifica refreshDialogs al aparecer y cerrar.
+      // La apertura se procesa antes de pintar. Solo el cierre solicita un cuadro de limpieza.
       const modal = document.createElement('div');
       modal.className = 'MuiDialog-root MuiModal-root';
       modal.innerHTML = `<div class="MuiDialog-paper"><h2 id="form-dialog-title" class="MuiDialogTitle-root">Evolución</h2>
         <div class="MuiDialogContent-root"><div class="MuiFormControl-root"><textarea maxlength="500"></textarea></div></div></div>`;
       document.body.append(modal);
       await Promise.resolve();
-      expect(rafCalls).toHaveBeenCalledTimes(1);
+      expect(rafCalls).not.toHaveBeenCalled();
       expect(refreshDialogs).toHaveBeenCalledTimes(1);
       expect(modal.querySelector('.MuiDialog-paper').hasAttribute('data-hhr-form-dialog')).toBe(true);
 
       modal.remove();
       await Promise.resolve();
-      expect(rafCalls).toHaveBeenCalledTimes(2);
+      expect(rafCalls).toHaveBeenCalledTimes(1);
       expect(refreshDialogs).toHaveBeenCalledTimes(2);
     } finally {
       globalThis.requestAnimationFrame = prevRaf;
