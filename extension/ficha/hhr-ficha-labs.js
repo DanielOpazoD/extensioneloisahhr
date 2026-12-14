@@ -94,7 +94,13 @@
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
     let episode, box, modal, data, pending, workspace, generation = 0;
+    let disconnectTrend;
+    const releaseTrend = () => {
+      disconnectTrend?.();
+      disconnectTrend = null;
+    };
     const close = () => {
+      releaseTrend();
       box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
       modal?.querySelector('dialog[open]')?.close();
       modal?.close?.();
@@ -152,7 +158,10 @@
         if (inline) workspace?.resume();
       }, 'Cerrar'));
       d.append(head);
-      d.addEventListener('close', () => { d.remove(); if (modal === d) modal = null; });
+      d.addEventListener('close', () => {
+        d.remove();
+        if (modal === d) { releaseTrend(); modal = null; }
+      });
       (rail || document.body).append(d);
       return d;
     }
@@ -168,7 +177,7 @@
       if (trigger.hasAttribute('aria-expanded')) { close(); workspace?.resume(); return; }
       const d = dialog(s.name, true);
       if (workspace?.rail) trigger.setAttribute('aria-expanded', 'true');
-      globalThis.HhrFichaLabTrend.render(d, s, el);
+      disconnectTrend = globalThis.HhrFichaLabTrend.render(d, s, el);
       showDetail(d);
     }
 

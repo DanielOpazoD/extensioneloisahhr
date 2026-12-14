@@ -9,12 +9,12 @@
   }
   // Give the latest measurement first choice. In a cluster, the cursor and history
   // still expose every value even when there is no room for a permanent label.
-  function labelDots(plot, dots) {
+  function labelDots(plot, dots, width) {
     const placed = [];
     for (const { x, y, point } of [...dots].reverse()) {
       const half = detail(point).length * 4.5 + 3;
-      if (half > 100) continue;
-      const cx = Math.max(half, Math.min(400 - half, x));
+      if (half > width / 2) continue;
+      const cx = Math.max(half, Math.min(width - half, x));
       const positions = y > 68 ? [y + 15, y - 15] : [y - 15, y + 15];
       const cy = positions.find(pos => pos >= 8 && pos <= 128 &&
         !placed.some(p => Math.abs(p.x - cx) < p.half + half && Math.abs(p.y - pos) < 19) &&
@@ -66,11 +66,11 @@
     chart.setAttribute('aria-label', 'Tendencia de ' + name);
     chart.setAttribute('aria-valuemin', '1');
     chart.setAttribute('aria-valuemax', String(valid.length));
-    const plot = svg('svg', { viewBox: '0 0 400 136', 'aria-hidden': 'true' });
+    const plot = svg('svg', { 'aria-hidden': 'true' });
     const fade = svg('linearGradient', { id: 'hhr-labs-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 12, y2: 136 });
     fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .09 }),
       svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
-    plot.append(fade);
+    const lines = [];
     const figure = el('div', '', 'hhr-labs-figure');
     const axis = el('div', '', 'hhr-labs-axis');
     axis.setAttribute('aria-hidden', 'true');
@@ -80,31 +80,40 @@
       const tick = el('span', decimal(n));
       tick.style.top = (y / 136 * 100) + '%';
       axis.append(tick);
-      plot.append(svg('line', { x1:0, x2:388, y1:y, y2:y, class:'hhr-labs-gridline' }));
+      lines.push(svg('line', { x1:0, y1:y, y2:y, class:'hhr-labs-gridline' }));
     }
     figure.append(axis, chart);
     const days = endDays(valid[0], valid.at(-1), el);
     if (days) figure.append(days);
-    // Keep real time spacing. Never connect across a limit or qualitative result.
-    const dots = [];
-    let prev;
-    for (const p of [...points].reverse()) {
-      if (p.n == null) { prev = null; continue; }
-      const x = 12 + (p.at - start) / span * 376;
-      const y = yFor(p.n);
-      if (prev && !p.simultaneous && !prev.point.simultaneous && x > prev.x) {
-        const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
-        plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
-          svg('path', { d: path, stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }));
-      }
-      dots.push({ x, y, point: p });
-      prev = { x, y, point:p };
-    }
+    let width, dots;
     const guide = svg('line', { y1: 6, y2: 130, class: 'hhr-labs-guide' });
     const halo = svg('circle', { r: 10, class: 'hhr-labs-halo' });
     const cursor = svg('circle', { r: 4.5, class: 'hhr-labs-cursor' });
-    plot.append(guide, ...dots.map(({ x, y }) => svg('circle', { cx: x, cy: y, r: 3.5 })), halo, cursor);
-    labelDots(plot, dots);
+    function draw(nextWidth) {
+      if (!nextWidth || width === nextWidth) return;
+      width = nextWidth;
+      dots = [];
+      plot.setAttribute('viewBox', '0 0 ' + width + ' 136');
+      for (const line of lines) line.setAttribute('x2', width - 12);
+      plot.replaceChildren(fade, ...lines);
+      // Keep real time spacing. Never connect across a limit or qualitative result.
+      let prev;
+      for (const p of [...points].reverse()) {
+        if (p.n == null) { prev = null; continue; }
+        const x = 12 + (p.at - start) / span * (width - 24);
+        const y = yFor(p.n);
+        if (prev && !p.simultaneous && !prev.point.simultaneous && x > prev.x) {
+          const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
+          plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
+            svg('path', { d: path, stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }));
+        }
+        dots.push({ x, y, point: p });
+        prev = { x, y, point:p };
+      }
+      plot.append(guide, ...dots.map(({ x, y }) => svg('circle', { cx:x, cy:y, r:3.5 })), halo, cursor);
+      labelDots(plot, dots, width);
+    }
+    draw(400);
     const tip = el('div', '', 'hhr-labs-tip');
     tip.setAttribute('aria-hidden', 'true');
     const value = el('strong'), stamp = el('span');
@@ -122,7 +131,7 @@
       }
       guide.setAttribute('x1', x);
       guide.setAttribute('x2', x);
-      tip.style.left = 'clamp(var(--tip-half), ' + (x / 4) + '%, 100% - var(--tip-half))';
+      tip.style.left = 'clamp(var(--tip-half), ' + (x / width * 100) + '%, 100% - var(--tip-half))';
       tip.style.top = (y / 136 * 100) + '%';
       tip.classList.toggle('is-below', y < 68);
       value.textContent = detail(point) + ' ' + unit;
@@ -132,7 +141,7 @@
     }
     function track(event) {
       const rect = plot.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * 400 / rect.width;
+      const x = (event.clientX - rect.left) * width / rect.width;
       const y = (event.clientY - rect.top) * 136 / rect.height;
       let nearest = 0;
       for (let i = 1; i < dots.length; i++) {
@@ -157,7 +166,16 @@
       show(Math.max(0, Math.min(last, keys[e.key])));
     });
     reset();
-    return { figure, range };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+      const next = Math.round(entry.contentRect.width);
+      if (!next || next === width) return;
+      draw(next);
+      const selected = index;
+      index = undefined;
+      show(selected, chart.hasAttribute('data-active'));
+    }) : null;
+    observer?.observe(chart);
+    return { figure, range, disconnect:() => observer?.disconnect() };
   }
 
   function render(d, s, el) {
@@ -183,6 +201,7 @@
       else { details.open = true; populate(); }
       d.append(details);
     }
+    return plot?.disconnect;
   }
 
   globalThis.HhrFichaLabTrend = Object.freeze({render});
