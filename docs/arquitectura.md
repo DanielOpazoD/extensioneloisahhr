@@ -11,12 +11,29 @@ datos que cada sistema registra.
 | --- | --- | --- | --- |
 | Listas de Rayen | [Adaptador MAIN](../extension/listas/hhr-continuous-worklist-main.js), [episodio de la fila](../extension/listas/hhr-worklist-print-column.js) y [composición de enfermería](../extension/listas/hhr-nursing-worklist.js) | La fila y las acciones nativas pertenecen a Rayen. Las acciones de extensión comparten el episodio del enlace inequívoco. | [React con módulos sintéticos](../src/tests/rayen-import/unifiedNursingWorklist.test.js) |
 | Presentación de listas, menú e Historial | [Listas y menú](../extension/listas/hhr-native-worklist-presentation.js), [contenido del menú](../extension/listas/hhr-worklist-drawer.js) e [Historial](../extension/ficha/hhr-history-date-navigation.js) | Los cambios de tablas y menú activan su propio refresco. El historial navega entre las publicaciones que Eloísa ya cargó. | [Listas en Chromium](../scripts/smoke-native-worklists.mjs), [diálogos y menú](../scripts/smoke-worklist-overlays.mjs) |
-| Recetas y solicitudes | [Montaje de Centro HHR](../extension/contenido/content-prescription-print.js), [contrato de carga diferida](../extension/contratos/center-bundle-contract.js), [barra flotante](../extension/centro/hhr-operations-bar-runtime.js), [panel](../extension/centro/hhr-center-shell-runtime.js) y [borradores](../extension/centro/hhr-request-drafts.js) | Los 21 módulos del modal (~310 KB) y sus 64 KB de CSS cargan bajo demanda al primer clic (`RAYEN_LOAD_CENTER_BUNDLE`, validado por origen estricto `fichamedico.rayensalud.cl`). El contexto del episodio se confirma antes de restaurar datos. | [Carga diferida](../src/tests/rayen-import/centerLazyBundleExtension.test.ts), [panel en Chromium](../scripts/smoke-center-workspace.mjs) |
+| Recetas y solicitudes | [Montaje de Centro HHR](../extension/contenido/content-prescription-print.js), [contrato de carga diferida](../extension/contratos/center-bundle-contract.js), [barra flotante](../extension/centro/hhr-operations-bar-runtime.js), [panel](../extension/centro/hhr-center-shell-runtime.js) y [borradores](../extension/centro/hhr-request-drafts.js) | Los módulos y estilos del modal se cargan bajo demanda al primer clic (`RAYEN_LOAD_CENTER_BUNDLE`, validado por origen estricto `fichamedico.rayensalud.cl`). El contexto del episodio se confirma antes de restaurar datos. | [Carga diferida](../src/tests/rayen-import/centerLazyBundleExtension.test.ts), [panel en Chromium](../scripts/smoke-center-workspace.mjs) |
 | Cambio de turno registrado en Eloísa | [Escritura clínica nativa](../extension/clinico/clinical-handoff-runtime.js) | Rayen conserva la observación. El worker comprueba permisos, vuelve a leer el registro y usa la [protección contra duplicados](../extension/clinico/clinical-write-runtime.js) ante un resultado incierto. | [Registro del cambio de turno](../src/tests/rayen-import/clinicalHandoffRuntimeExtension.test.ts) |
 | Entrega de enfermería del censo HHR | [Montaje de fila](../extension/entrega-enfermeria/nursing-handoff-dialog.js), [editor aislado](../extension/entrega-enfermeria/nursing-handoff-editor.js) y [operaciones del worker](../extension/entrega-enfermeria/nursing-handoff-pilot.js) | HHR fija fecha censal, turno y versión. El worker vincula el acceso y el borrador de la vista al profesional y al episodio. La confirmación de HHR habilita el ✓. | [Autoridad y alcance](../src/tests/rayen-import/nursingHandoffPilot.test.js), [editor](../src/tests/rayen-import/nursingHandoffEditor.test.js) |
 | Conexión y captura clínica | [Transporte de Ficha](../extension/fichamedico/fichamedico-transport-runtime.js), [censo directo desde worker](../extension/fichamedico/fichamedico-worker-census-runtime.js), [cliente clínico con cuota y deduplicación](../extension/fichamedico/fichamedico-clinical-client.js) y [captura coordinada](../extension/censo/rayen-sync-bundle-runtime.js) | El worker lee el censo como vía primaria usando sus `host_permissions` (0 prefight CORS desde la pestaña) y conserva la sesión verificada y pistas visibles de la pestaña. | [Resiliencia de conexión](../src/tests/rayen-import/connectionResilienceExtension.test.ts), [paquete y reinyección](../scripts/smoke-rayen-extension-runtime.mjs) |
 | Documentos pesados (Excel y PDF) | [Cliente offscreen del worker](../extension/documentos/offscreen-document-client.js), [worker de documentos en `syslab-offscreen.html`](../extension/documentos/offscreen-document-worker.js) y [coordinador offscreen](../extension/syslab/offscreen-coordinator.js) | `xlsx`, `jspdf`, `pdf-lib` y sus constructores cargan bajo demanda fuera del arranque en frío del service worker (-65 % de peso al despertar MV3). | [Pipeline offscreen de documentos](../src/tests/rayen-import/offscreenDocumentPipelineExtension.test.ts) |
 | Observación DOM, contratos y diagnóstico | [Concentrador DOM](../extension/ficha/hhr-dom-observer-hub.js), [utilidades de texto/DOM](../extension/contratos/shared-text-dom.js), [formateadores clínicos](../extension/contratos/clinical-formatters.js), [diagnóstico 0-PHI](../extension/estado/extension-diagnostic-snapshot.js) y [contratos tipados](../contracts/extension-contracts.d.ts) | Todos los observadores globales de Ficha Médico (presentación, ciclo de vida UI, transiciones, pautas y entrega de enfermería) comparten 3 observadores con aislamiento de errores, preservación de mutaciones en vuelo (`takeRecords()`) y presupuesto de latencia (`perf()`/`resetPerf()`); `check:contracts` vigila 9 interfaces (71 miembros) y 79 rutas; el popup copia diagnóstico técnico 0-PHI en 1 clic restringido a páginas propias de la extensión. | [Hub DOM](../src/tests/rayen-import/domObserverHubAndSharedUtilsExtension.test.ts), [contratos](../src/tests/rayen-import/boundaryContractsExtension.test.ts), [diagnóstico 0-PHI](../src/tests/rayen-import/extensionDiagnosticExtension.test.ts) |
+
+## Consulta durante Evolución
+
+El [panel](../extension/ficha/hhr-ficha-labs.js) controla el episodio, la solicitud vigente y el cierre.
+El [espacio de consulta](../extension/ficha/hhr-ficha-evolution-workspace.js) organiza las vistas junto al editor.
+Al ocultar la pestaña o cambiar de episodio, descartar lecturas tardías y retirar el contenido que ya no corresponde.
+Después de vincular, volver a leer con el acceso vigente. Si una escritura quedó incierta, consultar lo confirmado antes de reintentar.
+
+| Flujo | Dónde cambiarlo | Origen y prueba |
+| --- | --- | --- |
+| Laboratorio | [Series, etiquetas y copia](../extension/ficha/hhr-ficha-lab-model.js) y [gráfico](../extension/ficha/hhr-ficha-lab-trend.js) | El [worker](../extension/syslab/episode-labs.js) comprueba el acceso al episodio. Probar [vinculación y lotes](../src/tests/rayen-import/episodeLabs.test.js), [panel](../src/tests/rayen-import/fichaLabs.test.js) y [copia](../src/tests/rayen-import/fichaLabsCopy.test.js). |
+| TAC | [Listado, texto y PDF](../extension/ficha/hhr-ficha-radiology.js) | El mismo worker resuelve el estudio en MMRAD. Validar episodio y panel vigente antes de mostrar la respuesta. Probar el caso MMRAD en `episodeLabs.test.js`. |
+| Signos vitales | [Selección](../extension/ficha/hhr-ficha-evolution-workspace.js) y [promedios](../extension/ficha/hhr-ficha-vital-analysis.js) | [Ruta](../extension/salud/worker-routes.js) `EVOLUTION_NOTES_REQUEST` con `vitalControls`. HGT procede de los controles de Eloísa. Probar [promedios](../src/tests/rayen-import/fichaVitalAnalysis.test.js). |
+
+Para revisar estos recorridos con datos sintéticos, ejecutar
+`npx vitest run fichaLabs fichaVitalAnalysis episodeLabs nursingHandoffConnection`.
+Al añadir un archivo, revisar el [orden de carga](../extension/contratos/center-bundle-contract.js) antes de probar la vista.
 
 ## Contrato del editor de entrega al censo HHR
 
@@ -102,18 +119,12 @@ de acotada.
 
 ## Comprobaciones de estructura
 
-La extensión no tiene un sistema de módulos: cada archivo publica un objeto (`globalThis.HhrX`) y el
-manifiesto, o `importScripts` del worker, decide dónde y en qué orden se carga. Dos comprobaciones sin
-dependencias corren primero en CI:
+Los archivos publican objetos en `globalThis`. El manifiesto, los paquetes diferidos y el worker determinan dónde están disponibles.
 
-- `npm run check:load-order` ([script](../scripts/check-load-order.mjs)) lee los 30 mundos de ejecución (service worker,
-  content scripts del manifiesto, páginas HTML incluyendo `syslab-offscreen.html`, paquetes de reinyección en
-  `salud/relay-reinjection-runtime.js`, los 6 paquetes diferidos `ISOLATED` — `center`, `templates`, `checklists`, `nursing-handoff`, `worklist` y `ficha-view` — y el paquete diferido `MAIN` `fichamedico-census-fallback` declarados en `contratos/center-bundle-contract.js`) y falla si un archivo usa un miembro de un objeto que ningún archivo de su mundo
-  define. Una lectura que tolera la ausencia (`HhrX?.`, `HhrX ?? …`) no cuenta.
-- `npm run check:contracts` ([script](../scripts/check-contracts.mjs)) comprueba en cada PR que
-  [`contracts/extension-contracts.d.ts`](../contracts/extension-contracts.d.ts) mantiene paridad exacta (miembro por
-  miembro, 9 interfaces / 71 miembros) con los contratos publicados en runtime, que todas las 79 rutas en `salud/worker-routes.js` existen en
-  `contratos/message-contract.js` y que `contracts/bridge-protocol.json` coincide con `background.js`.
+- `npm run check:load-order` ([script](../scripts/check-load-order.mjs)) enumera los contextos y comprueba referencias entre módulos.
+- `npm run check:contracts` ([script](../scripts/check-contracts.mjs)) informa la cantidad de interfaces, miembros y rutas.
+  Comprueba la paridad con [las declaraciones](../contracts/extension-contracts.d.ts), el protocolo del puente,
+  las rutas del worker y los enlaces relativos de esta guía.
 
 ### Alcance de `https://*.netlify.app/*` en el manifiesto
 
@@ -121,10 +132,10 @@ Chrome MV3 solo admite comodines de subdominio completo (`*.netlify.app`) y no p
 `*--testinghhr.netlify.app`, por lo que las vistas previas de despliegue de Netlify (`deploy-preview-*--testinghhr.netlify.app` y
 `deploy-preview-*--hhr-entorno-prueba.netlify.app`) requieren `https://*.netlify.app/*` en `manifest.json`. La defensa en profundidad
 vive en [`contratos/hhr-origin-policy.js`](../extension/contratos/hhr-origin-policy.js), que filtra con regex estricto antes de
-instalar cualquier listener o sondear pestañas (verificado por las 498 pruebas de `hhrPublishedOriginExtension.test.ts` y el smoke
+instalar cualquier listener o sondear pestañas (verificado por las pruebas de `hhrPublishedOriginExtension.test.ts` y el smoke
 en Chromium).
 - `npm run check:shape` ([script](../scripts/check-code-shape.mjs)) es un trinquete: las líneas de más de 160
-  caracteres, los archivos de más de 800 líneas, los `!important` de las hojas y los `:has()` de las hojas y del CSS
+  caracteres, los archivos de más de 800 líneas, los `!important` y `:has()` de las hojas y del CSS
   que escriben los scripts pueden bajar, nunca subir, respecto de
   [la línea base](../scripts/code-shape-baseline.json). Al mejorar, `node scripts/check-code-shape.mjs --update`.
   Un `:has()` que Chrome tendría que comprobar en mucho de la página se reemplaza con una marca `data-hhr-*` que
@@ -195,8 +206,8 @@ caracteres, 495 `!important` en el CSS, 275 comprobaciones que buscan texto en e
 
 Con Chromium de Playwright instalado, ejecutar `node scripts/bench-ficha.mjs` y repetir con
 `node scripts/bench-ficha.mjs v0.48.542` en el mismo equipo y sin otras pruebas en paralelo.
-Se conserva el DOM sintético y se cambia la ruta y la identidad del episodio cinco veces para
-calentar la vista y treinta para medir. Se comparan los percentiles del refresco síncrono,
+Tras cinco cambios de calentamiento se reemplazan las tarjetas a dos anchos con el detalle abierto.
+Se miden treinta cambios conservando el contenedor. Se comparan el refresco síncrono, el tiempo hasta el siguiente fotograma,
 los callbacks del observador, los nodos, los manejadores y la memoria JS tras recolección.
 El ensayo falla si se acumulan suscripciones o desaparece la ronda. La memoria y los tiempos
 se informan como tendencias. Una muestra aislada no acredita una fuga ni mide la red de Rayen.

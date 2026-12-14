@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.625
+
+- El mapa de la ficha identifica el origen, el responsable y las pruebas de Laboratorio, TAC y signos vitales. El chequeo de contratos detecta enlaces locales rotos. Las cantidades de módulos y rutas se obtienen de los chequeos.
+
 ## 0.48.624
 
 - Se eliminan dos alias antiguos del color de las ayudas que ninguna pantalla consume. La paleta conserva el color de las ayudas y sus comprobaciones de contraste.

@@ -3,7 +3,7 @@
 // 2. Every route constant M.<KEY> used in extension/salud/worker-routes.js exists in contratos/message-contract.js.
 // 3. contracts/bridge-protocol.json matches background.js EXTENSION_PROTOCOL_VERSION.
 // node scripts/check-contracts.mjs
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const readText = rel => readFile(new URL('../' + rel, import.meta.url), 'utf8');
@@ -157,6 +157,14 @@ const backgroundSource = await readText('extension/background.js');
 const bgProtocol = Number(backgroundSource.match(/\bEXTENSION_PROTOCOL_VERSION\s*=\s*(\d+)/)?.[1]);
 if (bridge.protocolVersion !== bgProtocol) {
   errors.push(`bridge-protocol.json (${bridge.protocolVersion}) difiere de background.js (${bgProtocol}).`);
+}
+
+// Keep the navigation map useful when moving an owner or its tests.
+const guide = 'docs/arquitectura.md';
+const links = new Set(Array.from((await readText(guide)).matchAll(/\]\((\.\.?\/[^)#\s]+)/g), match => match[1]));
+for (const target of links) {
+  try { await access(new URL(target, new URL('../' + guide, import.meta.url))); }
+  catch { errors.push(guide + ' enlaza a una ruta inexistente ' + target); }
 }
 
 if (errors.length) {
