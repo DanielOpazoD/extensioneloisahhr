@@ -630,12 +630,12 @@ describe('API HHR-ELOISA · vital history integrity', () => {
   const detail = { LABEL: ' ', VALUE: 'Texto sin asignar', ORDER: 4, DATA_NRO: 7,
     PUBLISH_DATE: '15-01-2026 11:00', HCP_NAME: 'Profesional', HCPR_ROLE: 'Enfermería' };
   const vital = { LABEL: 'EVA', VALUE: 0 };
-  const read = (data: unknown[], candidate = true) => factory.create({
+  const read = (data: unknown[], candidate = true, lookbackDays = 14) => factory.create({
     clinicalSource: candidate ? Reflect.get(globalThis, 'HhrClinicalSource') : null,
     resolveFetchInfo: async () => ({ info: session }),
     defaultTimeoutMs: 1000,
     fetchWithTimeout: async () => response({ json: async () => data }),
-  }).fetchHistoryScales({ encId: '1', lookbackDays: 14 });
+  }).fetchHistoryScales({ encId: '1', lookbackDays });
 
   it.each([true, false])('retains zero in both vital sources (candidate %s)', async candidate => {
     const result = await read([{
@@ -646,6 +646,45 @@ describe('API HHR-ELOISA · vital history integrity', () => {
       vitalSignObsResume: [{ LABEL: 'EVA', VALUE: '0' }, { LABEL: 'EVA', VALUE: '0' }],
       evaluationInstrumentsResume: [{ LABEL: 'EVA', VALUE: '0' }],
     }] });
+  });
+
+  const control = { HCP_NAME: 'Profesional', HCPR_ROLE: 'Enfermería', PUBLISH_DATE: '2026-01-15T11:00:00' };
+  const note = { ...detail, ...control };
+  const pair = [{ ...control, ...vital }, { ...control, LABEL: 'FC', VALUE: '72' }];
+
+  it.each(['Braden', 'Downton'])('accepts a two-day update with %s and one attached text', async FORM_NAME => {
+    const input = [{ encId: '1', vitalSignObsResume: [pair[0], note, pair[1]],
+      evaluationInstrumentsResume: [{ FORM_NAME, VALUE: 0 }] }];
+    const result = await read(input, true, 2);
+    expect(result).toMatchObject({ ok: true, incrementalOnly: true, effectiveLookbackDays: 2,
+      events: [{ evaluationInstrumentsResume: [{ FORM_NAME, VALUE: 0 }] }] });
+    expect(result.vitalEvents).toEqual((await read(input, false, 2)).vitalEvents);
+    expect(result.nursingActivity).toHaveLength(2);
+    expect(result).not.toHaveProperty('partialVitals');
+    expect(JSON.stringify(result)).not.toContain(note.VALUE);
+    const long = await read(input);
+    expect(long).toMatchObject({ ok: true, incrementalOnly: true });
+    expect(long).not.toHaveProperty('effectiveLookbackDays');
+    for (const output of [result, long]) {
+      expect(output).not.toHaveProperty('coverageWindowStartIsoDay');
+      expect(output).not.toHaveProperty('coverageWindowEndIsoDay');
+    }
+  });
+
+  it('keeps ambiguous text partial and never joins across observations', async () => {
+    for (const extra of [{ HCP_NAME: 'Otro' }, { HCPR_ROLE: 'Otro' },
+      { PUBLISH_DATE: '2026-01-15T11:01:00' }, { VALUE: '120 mmHg' }]) {
+      expect(await read([{ vitalSignObsResume: [...pair, { ...note, ...extra }] }]))
+        .toMatchObject({ partialVitals: true });
+    }
+    for (const rows of [[note, note, ...pair], [note, pair[0], pair[0]],
+      [note, pair[0], { ...pair[1], ARCHIVED: true }], [note]]) {
+      expect(await read([{ vitalSignObsResume: rows }, { vitalSignObsResume: pair }]))
+        .toMatchObject({ partialVitals: true });
+    }
+    expect(await read([{ vitalSignObsResume: pair,
+      evaluationInstrumentsResume: [{ FORM_NAME: 'Braden', VALUE: '12', encId: '2' }] }]))
+      .toMatchObject({ errorCode: 'invalid_response', events: [] });
   });
 
   it('isolates untitled text without inventing labels, staffing or coverage', async () => {

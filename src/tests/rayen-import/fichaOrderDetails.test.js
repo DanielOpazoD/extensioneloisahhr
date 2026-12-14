@@ -261,6 +261,10 @@ it('marca días de instalación, permanencia prolongada y caducidad en Dispositi
     reader.refresh(main, true);
     expect(main.querySelector('[data-hhr-expiry-dash]')).toBeNull();
     expect([...main.querySelectorAll('[data-hhr-device-expiry]')].map(el => el.dataset.hhrDeviceExpiry)).toEqual(['due','overdue']);
+    main.querySelector('#invasiveDeviceEntrySection thead tr').cells[2].textContent = 'Fecha de retiro';
+    reader.refresh(main, true);
+    expect(main.querySelector('[data-hhr-device-expiry],[data-hhr-expiry-dash]')).toBeNull();
+    expect(main.querySelectorAll('[data-hhr-device-days]')).toHaveLength(3);
     expect(main.querySelectorAll('#invasiveDeviceEntrySection [data-hhr-device-box]')).toHaveLength(3);
     expect(main.querySelector('#allergyEntrySection > .MuiCard-root').hasAttribute('data-hhr-allergy-card')).toBe(true);
     expect([...main.querySelectorAll('#allergyEntrySection [data-hhr-allergy-flag="active"]')].map(el => el.textContent)).toEqual(['Grave', 'Activa']);
