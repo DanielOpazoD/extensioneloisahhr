@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.649
+
+- Los gráficos de Centro HHR se ajustan al ancho disponible. Las cifras usan coma decimal, dejan espacio para el trazo y dan prioridad a los extremos. Cada punto conserva el detalle emergente y su indicador de alerta.
+
 ## 0.48.648
 
 - En Centro HHR, los valores del eje se alinean con guías finas. El cálculo de la escala considera tanto los resultados como los límites de referencia disponibles y distingue las guías de la banda de referencia.
