@@ -198,7 +198,8 @@
         if (!workspace?.rail || !current()) return;
         const d = dialog('Radiología · TAC',true);
         const valid = () => modal === d && d.isConnected && current();
-        globalThis.HhrFichaRadiology.open({d,current:valid,done,consult,el,button,previewPdf,result,index});
+        const draftAction = workspace.draftAction;
+        globalThis.HhrFichaRadiology.open({d,current:valid,done,consult,el,button,previewPdf,result,index,draftAction});
         showDetail(d);
       };
       return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => request('connect')});

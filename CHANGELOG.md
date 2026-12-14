@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.660
+
+- La conclusión del TAC incluye Insertar y Deshacer junto al texto revisado, también para PDF con conclusión identificable. Sin conclusión diferenciada se conserva el informe sin ofrecer la inserción.
+
 ## 0.48.659
 
 - Laboratorio permite insertar el texto revisado por día o variable en el cursor del borrador y deshacerlo. Verifica episodio, editor, selección, contenido y espacio disponible. No firma ni guarda. Se conserva la copia manual.

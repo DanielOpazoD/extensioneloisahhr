@@ -431,6 +431,16 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await note.focus();
     assert.ok(await tac.isVisible());
     assert.equal(await paper.locator('textarea').first().inputValue(),draft);
+    const insertScan = tac.getByRole('button',{name:'Insertar conclusión del TAC en evolución'});
+    const scanCaret = await note.evaluate(n => n.selectionEnd);
+    const before = draft.slice(0,scanCaret), after = draft.slice(scanCaret);
+    await insertScan.click();
+    const inserted = before && !before.endsWith('\n') ? '\n' : '';
+    const separator = after && !after.startsWith('\n') ? '\n' : '';
+    assert.equal(await note.inputValue(),before + inserted + 'Conclusión de prueba.' + separator + after);
+    await undoDraft.click();
+    assert.equal(await note.inputValue(),draft);
+    const obsolete = await insertScan.elementHandle();
     // The headless shell ships without Chrome's PDF plugin.
     await page.evaluate(() => Object.defineProperty(navigator,'pdfViewerEnabled',{value:true,configurable:true}));
     await tac.getByText('Ver e imprimir PDF').click();
@@ -444,6 +454,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.ok(await reader.evaluate(node => node.scrollTop > 0));
     assert.deepEqual(await paper.evaluate(node => node.getBoundingClientRect().toJSON()),loaded);
     assert.equal(await tac.locator('.hhr-scan-conclusion').count(),0);
+    assert.equal(await insertScan.count(),0);
+    await obsolete.evaluate(button => button.click());
+    await obsolete.dispose();
+    assert.equal(await note.inputValue(),draft);
     assert.equal(await tac.getByRole('button',{name:'Copiar conclusiones'}).isDisabled(),true);
     assert.equal(await tac.getByText('Ver e imprimir PDF').count(),0);
     await tac.locator('select').selectOption('a');

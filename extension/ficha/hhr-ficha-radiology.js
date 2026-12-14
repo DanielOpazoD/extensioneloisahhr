@@ -88,7 +88,7 @@
     return {panel,refresh};
   }
 
-  function open({d,current,done,consult,el,button,previewPdf,result,index}) {
+  function open({d,current,done,consult,el,button,previewPdf,result,index,draftAction}) {
     d.classList.add('hhr-radiology');
     d.parentElement.setAttribute('data-hhr-reading-scan','');
     const patient = el('div',[result.patient.name,result.patient.run].filter(Boolean).join(' · '),'hhr-labs-caption');
@@ -159,6 +159,20 @@
               reading.append(block);
             }
           } else reading.textContent = report.text;
+          if (report.conclusion && draftAction) {
+            // An extracted PDF has no structured block. Show the exact excerpt before offering insertion.
+            let block = reading.querySelector('.hhr-scan-conclusion');
+            if (!block) {
+              block = el('div','','hhr-scan-conclusion');
+              block.append(el('strong','Conclusión del PDF'),el('p',report.conclusion));
+              reading.append(block);
+            }
+            const excerpt = block.querySelector('p');
+            const insert = draftAction(() => valid() && !pending && block.isConnected &&
+              picker.value === String(study.id) && excerpt.textContent === report.conclusion,
+              () => report.conclusion, status, 'Insertar conclusión del TAC en evolución');
+            if (insert) block.append(insert.control);
+          }
           const full = button('Copiar informe',() => copy(false));
           const part = button('Copiar conclusiones',() => copy(true));
           part.disabled = !report.conclusion;
