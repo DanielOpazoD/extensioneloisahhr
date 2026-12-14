@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.662
+
+- API HHR-ELOISA · Validación nativa de alertas, historial, formularios y dispositivos para comparaciones sintéticas. El lector nuevo queda desactivado. Se conservan los permisos, la autenticación y el lector habitual.
+
 ## 0.48.661
 
 - La ficha aplica una tipografía común en controles y opciones anidadas, menús y listas de selección. Ajusta títulos secundarios, ayudas y avisos, conserva el foco visible y permite leer textos largos sin desbordamiento.
