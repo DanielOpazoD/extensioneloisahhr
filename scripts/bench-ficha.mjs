@@ -88,17 +88,29 @@ try {
   const observers = await page.evaluate(() => window.HhrDomObserverHub.perf());
   const mean = values => +(values.reduce((a,b) => a+b,0) / values.length).toFixed(2);
   const blocks = { first10:mean(durations.slice(0,10)), last10:mean(durations.slice(-10)) };
+  // Compare the same workload after warm-up. Leave machine-specific timing budgets opt-in.
+  function segment(values) {
+    const sorted = [...values].sort((a,b) => a - b);
+    return {p95:+sorted[Math.ceil(.95 * sorted.length) - 1].toFixed(2),over50:values.filter(t => t >= 50).length};
+  }
+  const half = Math.floor(changes / 2);
+  const byHalf = [0,changes-half].map(i => ({
+    refresh:segment(durations.slice(i,i+half)),frame:segment(frames.slice(i,i+half)),
+  }));
   durations.sort((a,b) => a - b);
   frames.sort((a,b) => a - b);
   const ms = (p, values = durations) => +values[Math.ceil(p * values.length) - 1].toFixed(2);
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
-  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs, nextFrameMs, before, midpoint, after, observers}, null, 2));
-  assert.ok(!(before.nodes < midpoint.nodes && midpoint.nodes < after.nodes), 'Crecimiento sostenido de nodos en la ronda');
+  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs, nextFrameMs, byHalf, before, midpoint, after, observers}, null, 2));
+  for (const check of [midpoint,after]) {
+    assert.ok(check.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
+    assert.deepEqual(check.hub, before.hub, 'Suscripciones acumuladas tras cambiar de episodio');
+  }
+  assert.ok(after.nodes <= before.nodes, 'Nodos retenidos al terminar la misma vista');
+
   if (budget !== undefined) assert.ok(refreshMs.p95 <= +budget, 'El p95 de refresco supera el presupuesto local');
   assert.deepEqual(errors, []);
-  assert.ok(after.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
-  assert.deepEqual(after.hub, before.hub, 'Suscripciones acumuladas tras cambiar de episodio');
 } finally {
   await browser.close();
 }
