@@ -21,7 +21,7 @@ const ficha = ['capture-summary', 'capture-history', 'capture-nursing-summary', 
   'capture-loading', 'capture-transitions', 'capture-evolution-reader', 'capture-real-structure'].map(name => [name, [name]])
   .concat(['escritorio', 'lectura', 'ingreso'].map(mode => ['capture-medical-round ' + mode, ['capture-medical-round', mode]]));
 const areas = [
-  [/^extension\/(?:ficha|clinico|centro)\/|^scripts\/(?:summary-visual-fixture|ficha-capture-harness|capture-(?:summary|history|nursing-summary|care-plan|other-views|loading|transitions|evolution-reader|medical-round|desktop-round|real-structure)|fixtures\/)/, ficha],
+  [/^extension\/(?:ficha|clinico|centro)\/|^scripts\/(?:check-evolution-workspace|summary-visual-fixture|ficha-capture-harness|capture-(?:summary|history|nursing-summary|care-plan|other-views|loading|transitions|evolution-reader|medical-round|desktop-round|real-structure)|fixtures\/)/, ficha],
   [/^extension\/listas\/|^scripts\/capture-medical-worklist/, [['capture-medical-worklist', ['capture-medical-worklist']]]],
   [/^extension\/plantillas\/|^scripts\/capture-nurse-templates/, [['capture-nurse-templates', ['capture-nurse-templates']]]],
   [/^extension\/(?:centro\/|ficha\/hhr-ficha-(?:tokens|chrome)\.css)|^scripts\/capture-center/, [['capture-center', ['capture-center']]]],

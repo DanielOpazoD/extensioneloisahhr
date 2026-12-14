@@ -47,7 +47,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
           ['Bioquímica','HCO3','mmol/L','24'], ['Bioquímica','Cloro','mmol/L','101'],
         ],
       }));
-      window.labs = HhrFichaLabs.create(async m => {
+      window.makeLabs = () => HhrFichaLabs.create(async m => {
         if (m.action?.startsWith('mmrad-')) (window.scanCalls ||= []).push(m.action);
         if (m.action === 'mmrad-list') return {patient:{name:'Paciente de prueba',run:'TEST'},studies:[
           {id:'a',date:'15-04-2026 07:45',name:'TAC de tórax',text:true,pdf:true},
@@ -61,6 +61,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         if (m.action === 'mmrad-pdf') return {pdfBase64:btoa('%PDF-1.7\n%%EOF')};
         if (m.vitalControls) {
           window.vitalReads = (window.vitalReads || 0) + 1;
+          if (window.delayNext) {
+            window.delayNext = false;
+            await new Promise(resolve => { window.resolveOldControl = resolve; });
+          }
           if (window.failVitals) return {ok:false};
           const hgt = window.historySigns ? 112 : 104;
           const first = {instant:3,day:'15-04-2026',time:'08:15'};
@@ -86,6 +90,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         if (m.action === 'search') return {patient:{name:'Prueba',run:'TEST'},exams:[],batchId:'test'};
         return {reports};
       });
+      window.labs = window.makeLabs();
       window.labs.refresh('1', document.querySelector('main'));
     });
     await settle(page);
@@ -472,6 +477,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await page.evaluate(() => originalNote.style.overflowY), 'hidden');
     await paper.evaluate(el => el.classList.remove('MuiDialog-paperFullScreen'));
     await rail.waitFor();
+    await checkRoundTrips(page);
+    await page.evaluate(() => { window.delayNext = true; });
+    await picker.selectOption('older');
+    await page.waitForFunction(() => !!window.resolveOldControl);
     await paper.locator('h2').evaluate(el => { el.textContent = 'Entrega de turno'; });
     await rail.waitFor({state:'detached'});
     await paper.locator('h2').evaluate(el => { el.textContent = 'Valoración'; });
@@ -481,10 +490,86 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       window.labs.refresh('2',document.querySelector('main'));
       HhrFichaDialogs.scan();
     });
+    await page.evaluate(() => window.resolveOldControl());
+    await settle(page);
     assert.equal(await rail.count(),0,'El formulario anterior no puede mostrar los datos de otro episodio');
     await page.evaluate(() => document.querySelector('.fixture-writing').remove());
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();
     assert.equal(await page.locator('.hhr-episode-labs').count(),1);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+}
+
+// Reuse the synthetic portal. Time the first usable frame, excluding Playwright's
+// actionability waits. The real extension reload is covered in test:runtime.
+async function checkRoundTrips(page) {
+  const stats = await page.evaluate(async () => {
+    const main = document.querySelector('main');
+    const editor = document.querySelector('.fixture-writing');
+    const draft = originalNote.value;
+    const list = document.createElement('button');
+    list.textContent = 'Abrir ficha de prueba';
+    const route = location.pathname;
+    const samples = {};
+    const frame = () => new Promise(done => requestAnimationFrame(done));
+    const rail = () => document.querySelector('#hhr-evolution-reference');
+    const theme = detail => document.dispatchEvent(new CustomEvent('fixture-theme',{detail}));
+    const step = async (label,start,ready) => {
+      const t = performance.now();
+      start();
+      do {
+        await frame();
+        if (performance.now()-t > 3000) throw Error('No se completó ' + label);
+      } while (!ready());
+      (samples[label] ||= []).push(performance.now()-t);
+    };
+    const leave = () => {
+      labs.clear();
+      editor.remove();
+      theme('off');
+      main.hidden = true;
+      history.replaceState({},'','/dashboard/encounter-list');
+      document.body.append(list);
+    };
+    list.onclick = () => {
+      list.remove();
+      history.replaceState({},'',route);
+      main.hidden = false;
+      theme('compact');
+      window.labs = window.makeLabs();
+      labs.refresh('1',main);
+    };
+    let observers;
+    for (let i=0;i<6;i++) {
+      await step('lista',leave,()=>list.offsetWidth && !rail());
+      const active = HhrDomObserverHub.stats().activeObservers;
+      observers ??= active;
+      if (active > observers) throw Error('Observadores acumulados al cerrar Evolución');
+      if (document.querySelector('.hhr-episode-labs, .fixture-writing, dialog[open]')) throw Error('Quedó una consulta al volver');
+      await step('ficha',()=>list.click(),()=>main.querySelector('.hhr-labs-grid')?.offsetWidth);
+      await step('editor',()=>{
+        document.body.append(editor);
+        HhrFichaDialogs.scan();
+      },()=>rail()?.querySelector('.hhr-vitals-copy select')?.value === '3');
+      if (document.querySelectorAll('#hhr-evolution-reference').length !== 1 || originalNote.value !== draft) throw Error('Editor duplicado o borrador perdido');
+      const picker = rail().querySelector('.hhr-vitals-copy select');
+      await step('control',()=>{
+        picker.value = '2';
+        picker.dispatchEvent(new Event('change'));
+      },()=>rail().querySelector('.hhr-vitals-copy textarea').value.includes('23:35'));
+      await step('tac',()=>rail().querySelector('.hhr-scan-list button').click(),()=>rail().querySelector('.hhr-scan-conclusion')?.offsetWidth);
+      const print = [...rail().querySelectorAll('button')].find(node=>node.textContent==='Ver e imprimir PDF');
+      await step('pdf',()=>print.click(),()=>rail().querySelector('iframe[title="PDF de radiología"]')?.offsetWidth);
+      [...rail().querySelectorAll('button')].find(node=>node.getAttribute('aria-label')==='Cerrar PDF').click();
+      originalNote.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+      await frame();
+      if (originalNote.value !== draft || rail().querySelector('iframe')) throw Error('No se recuperó el editor');
+    }
+    return Object.fromEntries(Object.entries(samples).map(([name,all])=>{
+      const values = all.slice(1).sort((a,b)=>a-b);
+      const ms = p => Math.round(values[Math.ceil(p*values.length)-1]*10)/10;
+      return [name,{p50:ms(.5),p95:ms(.95)}];
+    }));
+  });
+  console.log('Recorrido sintético en ms (5 rondas tras calentamiento)',stats);
 }
