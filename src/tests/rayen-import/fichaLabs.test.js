@@ -474,3 +474,14 @@ it('redraws only the plot at narrow widths and releases the observer on leaving'
   } finally { view.clear(); vi.unstubAllGlobals(); }
   expect(disconnect).toHaveBeenCalledOnce();
 });
+
+it('protects both endpoints and the peak when horizontal space runs out', () => {
+  const samples = Array.from({length:30}, (_,i) => ['',i === 10 ? 490 : 100 + i]);
+  const root = trend(samples);
+  const numbers = [...root.querySelectorAll('svg text')].map(t => t.textContent);
+  expect(numbers[0]).toBe('100');
+  expect(numbers.at(-1)).toBe('129');
+  expect(numbers).toContain('490');
+  expect(numbers.length).toBeLessThan(30);
+  expect(root.querySelectorAll('path[stroke]')).toHaveLength(29);
+});

@@ -7,24 +7,37 @@
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
     return node;
   }
-  // Give the latest measurement first choice. In a cluster, the cursor and history
-  // still expose every value even when there is no room for a permanent label.
+  // Reject a label when a plotted segment passes through its text box.
+  function crosses(dot, x, y, half) {
+    const a = dot.from;
+    if (!a || a.x > x + half || dot.x < x - half) return false;
+    const yAt = px => a.y + (dot.y - a.y) * (px - a.x) / (dot.x - a.x);
+    const left = yAt(Math.max(a.x, x - half)), right = yAt(Math.min(dot.x, x + half));
+    return Math.min(left, right) < y + 9 && Math.max(left, right) > y - 9;
+  }
   function labelDots(plot, dots, width) {
     const placed = [];
-    for (const { x, y, point } of [...dots].reverse()) {
+    const top = dots.reduce((a,b) => a.y < b.y ? a : b);
+    const bottom = dots.reduce((a,b) => a.y > b.y ? a : b);
+    const priority = new Set([dots.at(-1),dots[0],top,bottom,...dots.slice().reverse()]);
+    for (const dot of priority) {
+      const { x, y, point } = dot;
       const half = detail(point).length * 4.5 + 3;
       if (half > width / 2) continue;
       const cx = Math.max(half, Math.min(width - half, x));
-      const positions = y > 68 ? [y + 15, y - 15] : [y - 15, y + 15];
-      const cy = positions.find(pos => pos >= 8 && pos <= 128 &&
-        !placed.some(p => Math.abs(p.x - cx) < p.half + half && Math.abs(p.y - pos) < 19) &&
-        !dots.some(p => Math.abs(p.x - cx) < half + 5 && Math.abs(p.y - pos) < 13));
-      if (cy == null) continue;
-      const label = svg('text', { x:cx, y:cy, 'text-anchor':'middle', 'dominant-baseline':'central' });
+      const dy = y > 68 ? 15 : -15;
+      const options = [[cx,y + dy],[cx,y - dy]];
+      if (dots.length * 36 <= width) options.push([x - half / 2,y - 17],[x + half / 2,y + 17]);
+      const free = options.find(([px,py]) => py >= 8 && py <= 128 && px >= half && px <= width - half &&
+        !placed.some(p => Math.abs(p.x - px) < p.half + half && Math.abs(p.y - py) < 19) &&
+        !dots.some(p => (Math.abs(p.x - px) < half + 5 && Math.abs(p.y - py) < 13) || crosses(p,px,py,half)));
+      if (!free) continue;
+      const [px,py] = free;
+      const label = svg('text', { x:px, y:py, 'text-anchor':'middle', 'dominant-baseline':'central' });
       label.textContent = detail(point);
-      placed.push({ x:cx, y:cy, half, label });
+      placed.push({ x:px, y:py, half, label, order:dot.order });
     }
-    plot.append(...placed.reverse().map(p => p.label));
+    plot.append(...placed.sort((a,b) => a.order - b.order).map(p => p.label));
   }
   // Use the report's local day, just as the history does. Never reinterpret it in the browser's zone.
   function endDays(first, last, el) {
@@ -102,13 +115,15 @@
         if (p.n == null) { prev = null; continue; }
         const x = 12 + (p.at - start) / span * (width - 24);
         const y = yFor(p.n);
+        const dot = { x, y, point:p, order:dots.length };
         if (prev && !p.simultaneous && !prev.point.simultaneous && x > prev.x) {
+          dot.from = prev;
           const path = 'M' + prev.x + ' ' + prev.y + 'L' + x + ' ' + y;
           plot.append(svg('path', { d: path + 'V132H' + prev.x + 'Z', fill: 'url(#hhr-labs-fade)' }),
             svg('path', { d: path, stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }));
         }
-        dots.push({ x, y, point: p });
-        prev = { x, y, point:p };
+        dots.push(dot);
+        prev = dot;
       }
       plot.append(guide, ...dots.map(({ x, y }) => svg('circle', { cx:x, cy:y, r:3.5 })), halo, cursor);
       labelDots(plot, dots, width);
