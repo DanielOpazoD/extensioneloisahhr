@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.667
+
+- Se prepara una variante local de prueba del lector API para alertas y dispositivos. La distribución general conserva el lector habitual y no incluye los contadores del piloto.
+
 ## 0.48.666
 
 - El lector experimental reconoce el identificador del control de signos vitales en el historial de Eloísa. Rechaza identificadores contradictorios y permite a HHR asociar mediciones publicadas más tarde. Sigue desactivado.
