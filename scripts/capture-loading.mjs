@@ -342,7 +342,7 @@ try {
       document.querySelector('main').style.minHeight = '2500px';
       window.scrollTo(0, 660);
     });
-    const firstFrame = action => page.evaluate(async step => {
+    const framesDuring = action => page.evaluate(async step => {
       const main = document.querySelector('main');
       const slot = main.querySelector('[data-hhr-round]');
       const header = document.getElementById('menu-app-bar-element');
@@ -361,21 +361,32 @@ try {
       } else if (step === 'error') {
         main.insertAdjacentHTML('beforeend', '<div role="alert">No se pudo cargar</div>');
       }
-      await new Promise(requestAnimationFrame);
-      const layer = document.querySelector('#hhr-ficha-loading-stage');
-      const rect = layer?.getBoundingClientRect();
-      return {
-        covered: !!layer && getComputedStyle(layer).opacity === '1' && rect.y <= 104 && rect.bottom >= innerHeight,
-        dialog: document.elementFromPoint(50, 50)?.getAttribute('role') === 'dialog',
-        scrolled: scrollY > 500,
-      };
+      const frames = [];
+      const count = step === 'gap' ? 14 : 4;
+      for (let i = 0; i < count; i++) {
+        await new Promise(requestAnimationFrame);
+        const layer = document.querySelector('#hhr-ficha-loading-stage');
+        const rect = layer?.getBoundingClientRect();
+        const style = layer && getComputedStyle(layer);
+        frames.push({
+          covered: !!style && style.opacity === '1' && style.visibility === 'visible' && rect.y <= 104 &&
+            rect.left <= 0 && rect.right >= document.documentElement.clientWidth && rect.bottom >= innerHeight,
+          dialog: document.elementFromPoint(50, 50)?.getAttribute('role') === 'dialog',
+          scrolled: scrollY > 500,
+        });
+      }
+      return frames;
     }, action);
-    assert.deepEqual(await firstFrame('reload'), {covered:true, dialog:true, scrolled:true},
-      'El diálogo se mantiene delante desde el primer cuadro de la recarga sin esperar la firma (DEC-118)');
-    assert.ok((await firstFrame('gap')).covered);
-    await page.waitForTimeout(210);
-    assert.ok((await firstFrame('round')).covered, 'La silueta cubre el intervalo vacío y la ronda que vuelve a montarse (DEC-061)');
-    await firstFrame('ready');
+    const verifySave = async (stage, dialog = false) => {
+      const frames = await framesDuring(stage);
+      for (const [index, frame] of frames.entries()) {
+        assert.deepEqual(frame, {covered:true,dialog,scrolled:true}, 'Guardado ' + stage + ', cuadro ' + index + ' (DEC-061, DEC-118)');
+      }
+    };
+    await verifySave('reload', true);
+    await verifySave('gap');
+    await verifySave('round');
+    await framesDuring('ready');
     await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
     // React can return a populated round after the transition has ended, without a spinner.
     const first = await page.evaluate(async () => {
@@ -396,8 +407,10 @@ try {
     await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
     await page.evaluate(() => window.HhrFichaLoadingStage.live.afterWrite());
     await page.waitForTimeout(220);
-    assert.ok((await firstFrame('reload')).covered, 'La segunda recarga puede llegar después de la confirmación (DEC-118)');
-    await firstFrame('error');
+    await verifySave('reload');
+    const failed = await framesDuring('error');
+    assert.equal(failed.at(-1).covered, false, 'El error libera la pantalla (DEC-118)');
+    assert.ok(await page.getByText('No se pudo cargar',{exact:true}).isVisible());
     await settle(page);
     assert.ok(!(await readStage()).stageVisible, 'Los errores de carga siguen visibles (DEC-118)');
     await page.evaluate(() => window.stopReloadTest());

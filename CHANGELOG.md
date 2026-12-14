@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.654
+
+- La prueba de guardado revisa fotogramas consecutivos durante la espera, la pantalla vacía y el remontaje. Comprueba la cobertura con desplazamiento, el diálogo por delante y que el error de carga quede visible.
+
 ## 0.48.653
 
 - La inserción desde el historial comprueba el editor, el texto, ambos extremos de la selección y el límite del campo. Conserva el texto seleccionado y rechaza los cambios de contexto antes de escribir.
