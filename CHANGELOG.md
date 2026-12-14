@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.651
+
+- Laboratorio y la vista previa de copia indican cuándo se alcanzan los 48 informes del episodio. El aviso queda fuera del texto clínico y conserva los errores de sincronización.
+
 ## 0.48.650
 
 - Los gráficos de Centro HHR respetan los intervalos de los informes fechados. Los resultados simultáneos se muestran sin unirlos. Cuando falta una hora verificable se indica que el eje sigue el orden de los informes.
