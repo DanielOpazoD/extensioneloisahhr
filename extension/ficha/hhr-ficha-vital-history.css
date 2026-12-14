@@ -40,6 +40,7 @@
       max-block-size:max(170px,calc(100dvh - 250px)); min-block-size:0;
     }
     [data-vh-scroll][data-vh-review] { max-block-size:max(150px,calc(84dvh - 332px)); }
+    &[data-hhr-vital-history] [data-vh-scroll] { max-block-size:max(170px,calc(100dvh - 208px)); }
     .vh-panel { padding:6px 8px 12px; border-block-start:var(--vh-edge); }
     .vh-top,.vh-foot { flex:none; }
     .vh-foot { padding-block-start:7px; border-block-start:var(--vh-edge); }
@@ -95,7 +96,6 @@
         }
       }
       tr[data-vh-picked] td { background:var(--hhr-ficha-action-hover); }
-      tbody tr { cursor:pointer; }
       td[data-hhr-control-day] {
         .hhr-vh-pick { margin-inline:7px 0; vertical-align:-2px; }
         &::before { display:inline-block; min-inline-size:10ch; }
@@ -131,6 +131,7 @@
       thead tr th { background:var(--hhr-ficha-band); color:var(--vh-accent); }
       td:first-child::before { content:attr(data-hhr-control-day); }
       td:first-child::after { content:attr(data-hhr-control-time); color:var(--vh-accent); margin-inline-start:8px; font-weight:600; }
+      tbody tr { cursor:pointer; }
       tbody tr:hover td { background:var(--hhr-ficha-action-hover); }
     }
   }

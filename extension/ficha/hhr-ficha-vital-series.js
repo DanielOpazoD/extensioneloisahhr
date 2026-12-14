@@ -85,12 +85,10 @@
         const s = stats(rows,key);
         if (!s) continue;
         const value = s.min === s.max ? number(key,s.min) : 'prom. ' + numeric(s.mean) + ' [' + s.range + ']';
-        const count = s.count === rows.length ? '' : ' (n=' + s.count + ')';
-        parts.push(key + ' ' + value + (key === 'SatO₂' ? '%' : '') + count);
+        parts.push(key + ' ' + value + (key === 'SatO₂' ? '%' : ''));
       }
-      if (parts.length) lines.push('SV (' + date(ordered[0]) + ' – ' + date(ordered.at(-1)) + ', n=' + rows.length + '): ' + parts.join(' · '));
-      const count = rows.filter(r => r.estimated && Number.isFinite(r.PAM)).length;
-      if (count) lines.push('PAM estimada en ' + count + (count === 1 ? ' control.' : ' controles.'));
+      if (parts.length) lines.push('SV (' + date(ordered[0]) + ' – ' + date(ordered.at(-1)) + '): ' + parts.join(' · '));
+      if (rows.some(r => r.estimated && Number.isFinite(r.PAM))) lines.push('La PAM incluye valores estimados.');
     }
     return lines.join('\n');
   }

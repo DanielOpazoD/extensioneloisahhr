@@ -6,6 +6,7 @@
   const active = new Map(), origins = new WeakMap();
   const pressed = (b,value) => b.setAttribute('aria-pressed',String(value));
   const words = node => node.textContent.trim();
+  const ui = cls => el('div','','hhr-vh-ui ' + cls);
   const checkbox = name => {
     const input = el('input','','hhr-vh-pick');
     input.type = 'checkbox';
@@ -37,11 +38,8 @@
         if (/^[-–—]?$/.test(raw)) continue;
         const values = S.parse(c.label,raw);
         if (c.label === 'PA' && Number.isFinite(values.PAS)) row.paired = true;
-        if (['INS','FiO₂','Sup. O₂'].includes(c.label)) {
-          // A visual alias is never a unit conversion. Keep the source name when copying oxygen.
-          const label = c.label === 'FiO₂' ? words(c.head) : c.label;
-          row.extras.push(label + ' ' + raw);
-        } else if (c.keys.length && !Object.keys(values).length) row.excluded.push(c.label);
+        if (source && c.label === 'Sup. O₂') row.extras.push(c.label + ' ' + raw);
+        else if (c.keys.length && !Object.keys(values).length) row.excluded.push(c.label);
         Object.assign(row,values);
       }
       rows.push(row);
@@ -49,87 +47,37 @@
     return rows.length ? { columns,rows } : null;
   }
 
-  function mount(table,source,valid,insert) {
-    const { columns,rows } = source;
+  // Only the editor can insert controls. The native history has no row handlers or draft actions.
+  function draftSelection(table,rows,set,insert) {
     const scroller = table.parentElement;
-    const marks = globalThis.HhrFichaMarks.owner('vital-history');
-    const set = (node,key,value) => marks.update(node,'data-vh-' + key,value);
-    const ui = cls => el('div','','hhr-vh-ui ' + cls);
-    const top = ui('vh-top'), toolbar = ui('vh-tools'), switches = ui('vh-choices');
-    const times = ui('vh-choices'), dates = ui('vh-slots'), chart = ui('vh-panel');
-    const tip = ui('vh-tip'), foot = ui('vh-foot'), actions = ui('vh-tools');
+    const foot = ui('vh-foot'), actions = ui('vh-tools');
     const preview = el('div','','vh-preview'), text = el('pre'), status = el('span');
     status.setAttribute('role','status');
-    tip.setAttribute('role','tooltip');
-    tip.hidden = preview.hidden = true;
-    let hours = 168, view = 'Tabla', stats = true, reveal = false, detail = false;
-    let visible = [], compare = [], last = null;
-    const starts = ['06:00','12:00','20:00'], selected = new Set();
-    const ordered = [...rows].sort((a,b) => b.instant - a.instant);
-    const tabs = ['Tabla','Tendencias','Hemodinámica','HGT'];
-    for (const tab of tabs) switches.append(button(tab,() => show(tab)));
-    const ranges = [12,24,48,72,168,0];
-    for (const n of ranges) times.append(button(n === 168 ? '7 días' : n ? n + ' h' : 'Intervalo',() => {
-      hours = n;
-      filter();
-    }));
-    function field(label,row) {
-      const holder = el('label',label), input = el('input');
-      input.type = 'datetime-local';
-      input.value = S.local(row);
-      input.addEventListener('change',filter);
-      holder.append(input);
-      dates.append(holder);
-      return input;
-    }
-    const from = field('Desde',ordered.at(-1)), to = field('Hasta',ordered[0]);
-    const info = ui('vh-tools'), period = el('span'), extras = ui('vh-choices');
-    const summary = button('Promedio y rango',() => { stats = !stats; headings(); });
-    const empty = button('Columnas vacías',() => { reveal = !reveal; collapse(); });
-    extras.append(summary,empty);
-    info.append(period,extras);
-    toolbar.append(switches,times);
-    top.append(toolbar,dates,info);
-    const count = el('span'), all = checkbox('Seleccionar todo el intervalo');
+    preview.hidden = true;
+    const selected = new Set();
+    let visible = [], last = null, detail = false;
+    const caption = el('span'), all = checkbox('Seleccionar todo el intervalo');
     const pick = el('label','','vh-select');
-    pick.append(all,count);
+    pick.append(all,caption);
     const review = button('Preparar para Evolución',() => {
       preview.hidden = !preview.hidden;
       refresh();
     });
     const mode = button('Por control',() => { detail = !detail; refresh(); });
-    const copy = button('Copiar',async () => {
-      if (!safe()) return;
-      const value = text.textContent;
-      try {
-        await globalThis.HhrSharedUtils.copyText(value);
-        if (valid() && value === text.textContent) status.textContent = 'Copiado';
-      } catch { status.textContent = 'No se pudo copiar. Selecciona el texto.'; }
-    });
-    copy.className = 'vh-primary';
     const add = button('Insertar en evolución',() => {
-      if (insert && safe()) status.textContent = insert(text.textContent) || '';
+      const value = text.textContent;
+      if (preview.hidden || !value || value !== S.note(chosen(),detail)) return;
+      status.textContent = insert(value) || '';
     });
     add.className = 'vh-primary';
-    add.hidden = !insert;
     const commands = ui('vh-choices');
-    commands.append(mode,copy,add);
+    commands.append(mode,add);
     const bottom = ui('vh-tools');
     bottom.append(status,commands);
     preview.append(text,bottom);
     actions.append(pick,review);
     foot.append(actions,preview);
-    scroller.before(top);
-    scroller.after(chart,foot,tip);
-    set(scroller,'scroll','');
-    set(table,'table','');
-    function safe() {
-      if (!valid() || !text.textContent || preview.hidden || text.textContent !== S.note(chosen(),detail)) {
-        status.textContent = 'Cambió el contexto. Vuelve a abrir el historial.';
-        return false;
-      }
-      return true;
-    }
+    scroller.after(foot);
     const chosen = () => visible.filter(r => selected.has(r));
     function refresh() {
       const picked = chosen();
@@ -140,7 +88,7 @@
       all.checked = !!visible.length && picked.length === visible.length;
       all.indeterminate = !!picked.length && !all.checked;
       all.disabled = !visible.length;
-      count.textContent = picked.length ? picked.length + ' de ' + visible.length + ' controles' : 'Seleccionar intervalo';
+      caption.textContent = all.checked ? 'Desmarcar intervalo' : 'Seleccionar intervalo';
       review.disabled = !picked.length;
       if (!picked.length) preview.hidden = true;
       review.setAttribute('aria-expanded',String(!preview.hidden));
@@ -148,13 +96,13 @@
       pressed(mode,detail);
       mode.hidden = picked.length < 2;
       text.textContent = preview.hidden ? '' : S.note(picked,detail);
-      copy.disabled = add.disabled = !text.textContent;
+      add.disabled = !text.textContent;
       set(scroller,'review',preview.hidden ? null : '');
       const missing = !preview.hidden && picked.filter(r => !S.note([r],true)).length;
       const excluded = [...new Set(picked.flatMap(r => r.excluded))];
       status.textContent = missing ? missing + ' sin valores compatibles' : detail || picked.length === 1 ? 'Por control' : 'Resumen de la selección';
       if (excluded.length) status.textContent += ' · Se omitieron valores no numéricos o de otra unidad en ' + excluded.join(', ');
-      if (picked.length > 1 && !detail && picked.some(r => r.extras.length)) status.textContent += ' · Oxígeno e INS solo por control';
+      if (picked.length > 1 && !detail && picked.some(r => r.extras.length)) status.textContent += ' · Oxígeno solo por control';
     }
     all.addEventListener('change',() => {
       selected.clear();
@@ -184,6 +132,65 @@
       toggle(r,e.shiftKey);
     }
     table.addEventListener('click',click);
+    return {
+      foot,
+      reset(filtered) {
+        visible = filtered;
+        selected.clear();
+        last = null;
+        refresh();
+      },
+      dispose() {
+        table.removeEventListener('click',click);
+        for (const r of rows) r.box.remove();
+        foot.remove();
+      },
+    };
+  }
+
+  function mount(table,source,insert) {
+    const { columns,rows } = source;
+    const scroller = table.parentElement;
+    const marks = globalThis.HhrFichaMarks.owner('vital-history');
+    const set = (node,key,value) => marks.update(node,'data-vh-' + key,value);
+    const top = ui('vh-top'), toolbar = ui('vh-tools'), switches = ui('vh-choices');
+    const times = ui('vh-choices'), dates = ui('vh-slots'), chart = ui('vh-panel');
+    const tip = ui('vh-tip');
+    tip.setAttribute('role','tooltip');
+    tip.hidden = true;
+    let hours = 168, view = 'Tabla', stats = true, reveal = false;
+    let visible = [], compare = [];
+    const starts = ['06:00','12:00','20:00'];
+    const ordered = [...rows].sort((a,b) => b.instant - a.instant);
+    const tabs = ['Tabla','Tendencias','Hemodinámica','HGT'];
+    for (const tab of tabs) switches.append(button(tab,() => show(tab)));
+    const ranges = [12,24,48,72,168,0];
+    for (const n of ranges) times.append(button(n === 168 ? '7 días' : n ? n + ' h' : 'Intervalo',() => {
+      hours = n;
+      filter();
+    }));
+    function field(label,row) {
+      const holder = el('label',label), input = el('input');
+      input.type = 'datetime-local';
+      input.value = S.local(row);
+      input.addEventListener('change',filter);
+      holder.append(input);
+      dates.append(holder);
+      return input;
+    }
+    const from = field('Desde',ordered.at(-1)), to = field('Hasta',ordered[0]);
+    const info = ui('vh-tools'), period = el('span'), extras = ui('vh-choices');
+    const summary = button('Promedio y rango',() => { stats = !stats; headings(); });
+    const empty = button('Columnas vacías',() => { reveal = !reveal; collapse(); });
+    extras.append(summary,empty);
+    info.append(period,extras);
+    toolbar.append(switches,times);
+    top.append(toolbar,dates,info);
+    scroller.before(top);
+    scroller.after(chart,tip);
+    set(scroller,'scroll','');
+    set(table,'table','');
+    const selection = insert ? draftSelection(table,rows,set,insert) : null;
     function collapse() {
       let total = 0;
       for (const c of columns) {
@@ -209,7 +216,7 @@
         if (!c.spark) continue;
         const average = s ? (c.label === 'PA' ? 'PAS ' : '') + S.numeric(s.mean) : '';
         c.spark.dataset.summary = s && s.min !== s.max ? average + '\n' + s.range : average;
-        const label = k + (s ? ' · promedio ' + S.numeric(s.mean) + ' · rango ' + s.range + ' · ' + s.count + ' mediciones' : '');
+        const label = k + (s ? ' · promedio ' + S.numeric(s.mean) + ' · rango ' + s.range : '');
         c.spark.setAttribute('aria-label','Ampliar ' + label);
         c.spark.title = '';
       }
@@ -230,8 +237,6 @@
     }
     scroller.addEventListener('scroll',scroll,{passive:true});
     function filter() {
-      selected.clear();
-      last = null;
       visible = S.interval(rows,hours,from.value,to.value);
       const included = new Set(visible);
       let day;
@@ -244,7 +249,8 @@
       dates.hidden = !!hours;
       [...times.children].forEach((b,i) => pressed(b,hours === ranges[i]));
       period.textContent = !hours && (!from.value || !to.value || from.value > to.value) ? 'Revisa el intervalo.' :
-        visible.length + ' controles · ' + (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
+        !visible.length ? 'Sin controles en este intervalo.' :
+          (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
       for (const c of columns) {
         c.spark?.remove();
         if (!c.keys.length) continue;
@@ -255,7 +261,7 @@
       collapse();
       headings();
       scroller.scrollTop = 0;
-      refresh();
+      selection?.reset(visible);
       show(view);
     }
     function show(next) {
@@ -266,7 +272,7 @@
       set(scroller,'closed',list ? null : '');
       chart.hidden = list;
       extras.hidden = !list;
-      foot.hidden = !list;
+      if (selection) selection.foot.hidden = !list;
       chart.replaceChildren();
       if (list) return scroll();
       chart.scrollTop = 0;
@@ -292,10 +298,9 @@
     filter();
     return () => {
       scroller.removeEventListener('scroll',scroll);
-      table.removeEventListener('click',click);
-      for (const r of rows) r.box.remove();
+      selection?.dispose();
       for (const c of columns) c.spark?.remove();
-      for (const node of [top,chart,foot,tip]) node.remove();
+      for (const node of [top,chart,tip]) node.remove();
       marks.clear();
     };
   }
@@ -320,9 +325,9 @@
         if (!paper.isConnected || path !== location.pathname || !paper.contains(table)) return false;
         const next = table.querySelectorAll('th,td');
         return next.length === cells.length && cells.every((cell,i) => next[i] === cell && words(cell) === signature[i]) &&
-          source.rows.every(r => r.box?.isConnected) && source.columns.every(c => !c.spark || c.spark.isConnected);
+          source.columns.every(c => !c.spark || c.spark.isConnected);
       };
-      active.set(paper,{valid,dispose:mount(table,source,() => valid() && !document.hidden)});
+      active.set(paper,{valid,dispose:mount(table,source)});
     }
   }
 
@@ -382,7 +387,7 @@
     }
     dialog.showModal();
     if (source) {
-      const dispose = mount(table,source,live,insert);
+      const dispose = mount(table,source,insert);
       dialog.addEventListener('close',dispose,{once:true});
     } else holder.textContent = 'No hay controles con fecha verificable.';
     dialog.addEventListener('close',() => dialog.remove(),{once:true});

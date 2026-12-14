@@ -244,14 +244,24 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await note.evaluate(n => n.setSelectionRange(0,0));
     await signs.getByRole('button',{name:'Historial de signos vitales'}).click();
     await history.waitFor();
-    await history.getByLabel('Seleccionar todo el intervalo').check();
+    // DEC-169. Copying belongs to the main signs panel. The editor history only inserts into this draft.
+    assert.equal(await signs.getByRole('button',{name:'Copiar signos vitales',includeHidden:true}).count(),1);
+    assert.equal(await history.getByRole('button',{name:/Copiar/,includeHidden:true}).count(),0);
+    await history.locator('tbody tr').first().locator('td').nth(1).click();
+    await history.locator('tbody tr').nth(1).locator('td').nth(1).click({modifiers:['Shift']});
+    assert.equal(await history.locator('tr[data-vh-picked]').count(),2);
     await history.getByRole('button',{name:'Preparar para Evolución'}).click();
     const prepared = await history.locator('pre').textContent();
     assert.match(prepared,/PAS 118.*PAM 87.*HGT 104/);
+    assert.doesNotMatch(prepared,/\bn\s*=|\(\d+\)/i);
     assert.equal(await note.inputValue(),original);
     await history.screenshot({path:path.join(directory,'historial-evolucion.png')});
-    await history.getByRole('button',{name:'Copiar',exact:true}).click();
-    assert.equal(await page.evaluate(() => window.copied),prepared);
+    const mode = history.getByRole('button',{name:'Por control'});
+    await mode.click();
+    assert.equal((await history.locator('pre').textContent()).split('\n').length,2);
+    await mode.click();
+    assert.equal(await history.locator('pre').textContent(),prepared);
+    assert.equal(await history.getByRole('button',{name:/Copiar/,includeHidden:true}).count(),0);
     await history.getByRole('button',{name:'Insertar en evolución'}).click();
     await history.waitFor({state:'detached'});
     assert.equal(await note.inputValue(),prepared+'\n'+original);
@@ -337,7 +347,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await analysis.locator('input').first().fill('2026-03-12T00:00');
     await analysis.getByRole('button',{name:'Copiar promedios'}).click();
     await analysis.getByText('Copiado al portapapeles',{exact:true}).waitFor();
-    assert.match(await page.evaluate(() => window.copied),/HGT 96 mg\/dL/);
+    const averages = await page.evaluate(() => window.copied);
+    assert.match(averages,/HGT 96 mg\/dL/);
+    assert.doesNotMatch(averages,/\bn\s*=|\(\d+\)/i);
     assert.equal(await note.inputValue(),savedNote);
     await rail.getByText('Mediciones',{exact:true}).click();
     await signs.waitFor();

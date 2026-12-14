@@ -68,7 +68,7 @@
         const first = row.cells[0];
         if (!first || first.colSpan !== 1) continue;
         const stamp = /^(?:hoy,?\s*|ayer,?\s*)?(\d{2}[-/]\d{2}[-/]\d{4})[,\s]*(\d{2}:\d{2})(:\d{2})?$/i.exec(words(first));
-        if (stamp && !first.querySelector('a,button,input:not(.hhr-vh-pick),svg,[role],[tabindex]')) {
+        if (stamp && !first.querySelector('a,button,input,svg,[role],[tabindex]')) {
           const day = stamp[1].replaceAll('/', '-');
           if (previousDay && day !== previousDay) marks.set(row, 'data-hhr-day-change', '');
           previousDay = day;

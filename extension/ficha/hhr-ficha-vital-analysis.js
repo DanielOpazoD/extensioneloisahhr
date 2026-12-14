@@ -143,11 +143,11 @@
           const bound = n => name === 'PAM' ? Math.round(n) : String(n).replace('.',',');
           const range = stats ? bound(stats.min) + '–' + bound(stats.max) : '—';
           row([name,stats?.mean ?? '—', stats && stats.min !== stats.max ? range : '—']);
-          if (stats) lines.push(name + ' ' + stats.mean + ' ' + unit + ' [' + range + '] (n=' + stats.count + ')');
+          if (stats) lines.push(name + ' ' + stats.mean + ' ' + unit + (stats.min === stats.max ? '' : ' [' + range + ']'));
         };
         for (const key of metrics) put(key, result.total[key], key === 'HGT' ? 'mg/dL' : 'mmHg');
         if (result.estimated) {
-          const note = 'PAM estimada en ' + result.estimated + ' de ' + result.total.PAM.count + ' controles.';
+          const note = 'La PAM incluye valores estimados.';
           lines.push(note);
           output.append(el('div',note,'hhr-labs-caption'));
         }
