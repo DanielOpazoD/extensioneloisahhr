@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.642
+
+- Las guías horizontales siguen la escala del examen. Una marca intermedia redondeada facilita la lectura y evita fracciones en los recuentos de plaquetas.
+
 ## 0.48.641
 
 - La escala vertical de la ficha muestra el máximo arriba y el mínimo abajo. Una serie constante lleva un único valor central. Los números del eje se mantienen separados de los resultados.

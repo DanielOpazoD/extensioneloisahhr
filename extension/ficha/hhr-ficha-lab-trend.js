@@ -38,6 +38,18 @@
     if (format(a) !== format(b)) days.append(el('time', format(b)));
     return days;
   }
+  // One easy-to-read interior tick. Only the axis is rounded, never the samples.
+  function scaleMarks(low, high, counts) {
+    if (low === high) return [low];
+    const span = high - low;
+    const power = 10 ** Math.floor(Math.log10(span));
+    for (const step of [power, power / 2, power / 5]) {
+      if (counts && step < 1) break;
+      const mid = Number((Math.round((low + span / 2) / step) * step).toPrecision(12));
+      if (mid - low >= span * .3 && high - mid >= span * .3) return [high, mid, low];
+    }
+    return [high, low];
+  }
   function graph({ points, unit, name, platelets }, el) {
     if (!unit || points.length < 2) return null;
     const valid = points.filter(p => p.n != null).reverse();
@@ -56,19 +68,19 @@
     chart.setAttribute('aria-valuemax', String(valid.length));
     const plot = svg('svg', { viewBox: '0 0 400 136', 'aria-hidden': 'true' });
     const fade = svg('linearGradient', { id: 'hhr-labs-fade', gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 12, y2: 136 });
-    fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .16 }),
+    fade.append(svg('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .09 }),
       svg('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 }));
     plot.append(fade);
     const figure = el('div', '', 'hhr-labs-figure');
     const axis = el('div', '', 'hhr-labs-axis');
     axis.setAttribute('aria-hidden', 'true');
     const yFor = n => low === high ? 68 : 112 - (n - low) / (high - low) * 88;
-    for (const n of new Set([high, low])) {
+    for (const n of scaleMarks(low, high, platelets)) {
       const y = yFor(n);
       const tick = el('span', decimal(n));
       tick.style.top = (y / 136 * 100) + '%';
       axis.append(tick);
-      plot.append(svg('line', { x1:0, x2:388, y1:y, y2:y }));
+      plot.append(svg('line', { x1:0, x2:388, y1:y, y2:y, class:'hhr-labs-gridline' }));
     }
     figure.append(axis, chart);
     const days = endDays(valid[0], valid.at(-1), el);
