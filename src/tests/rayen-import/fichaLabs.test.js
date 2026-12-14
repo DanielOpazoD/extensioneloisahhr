@@ -421,3 +421,13 @@ it('dates only the numerical endpoints, without duplicating a day or losing a ye
   expect(days([['10/12/2026',null],['11-12-2026 00:01',1],['11-12-2026 22:59',2]])).toEqual(['11 dic']);
   expect(days([['Muestra',1],['12/12/2026',2]])).toEqual([]);
 });
+
+it('aligns the numerical extent with the plotted domain and centers a flat series', () => {
+  const axis = ns => [...trend(ns.map(n => ['',n])).querySelectorAll('.hhr-labs-axis span')];
+  const extent = axis([-1.2, null, 2.8]);
+  expect(extent.map(t => t.textContent)).toEqual(['2,8','-1,2']);
+  expect(parseFloat(extent[0].style.top)).toBeCloseTo(24 / 136 * 100);
+  expect(parseFloat(extent[1].style.top)).toBeCloseTo(112 / 136 * 100);
+  expect(axis([0,0]).map(t => [t.textContent,t.style.top])).toEqual([['0','50%']]);
+  expect(axis([1])).toEqual([]);
+});
