@@ -46,6 +46,14 @@
       pdfBundleSupported: true,
     });
 
+    // A cancelled, rejected or invalid response is not a network outage.
+    const retryable = new Set([
+      'OFFSCREEN_TIMEOUT', 'OFFSCREEN_TRANSPORT_FAILED', 'OFFSCREEN_HANDSHAKE_TIMEOUT',
+      'SYSLAB_VISIBLE_TAB_UNAVAILABLE', 'SYSLAB_VISIBLE_RECEIVER_UNAVAILABLE',
+      'SYSLAB_FRAME_UNAVAILABLE', 'SYSLAB_REQUEST_TIMEOUT',
+    ]);
+    const unavailable = (error, cause) => cause?.name === 'AbortError' || (cause?.code && !retryable.has(cause.code))
+      ? { error } : { error, localUnavailable: true };
     const requireBridgeResponse = (response, fallback) => {
       if (!response || response.error) throw new Error(response && response.error || fallback);
       return response;
@@ -116,27 +124,10 @@
           LAB_BRIDGE_TIMEOUT_MS
         );
       }
-      const result = requireBridgeResponse(
-        await sessionTransport.send(session, { type: 'RAYEN_SYSLAB_READ_RESULTS', rutBody }, LAB_BRIDGE_TIMEOUT_MS),
-        'Syslab no entregó resultados interpretables.'
-      );
-      return { payload: result };
-    };
-
-    const searchSyslabDirectly = async rutBody => {
-      let session;
-      try {
-        session = await sessionTransport.resolve({ offscreenTimeoutMs: LAB_BRIDGE_TIMEOUT_MS });
-        return await sessionTransport.withVisibleFallback(
-          session,
-          current => runSyslabSearch(current, rutBody),
-          { timeoutMs: LAB_BRIDGE_TIMEOUT_MS }
-        );
-      } catch (error) {
-        throw new Error(
-          'No se pudo acceder a Syslab en la red local: ' + String((error && error.message) || error)
-        );
-      }
+      if (session.status.loginRequired) throw new Error('Syslab requiere iniciar sesión.');
+      // A reply from READ_RESULTS can reject mismatched orders. Keep it distinct
+      // from a broken transport or an inaccessible local search form.
+      return sessionTransport.send(session, { type: 'RAYEN_SYSLAB_READ_RESULTS', rutBody }, LAB_BRIDGE_TIMEOUT_MS);
     };
 
     const sweepExpiredLabBatches = async () => {
@@ -178,13 +169,17 @@
         return { error: 'HHR no informó un RUT completo coherente para nombrar los informes.' };
       }
 
-      let directSearch;
+      let payload;
       try {
-        directSearch = await searchSyslabDirectly(rutBody);
+        const session = await sessionTransport.resolve({ offscreenTimeoutMs: LAB_BRIDGE_TIMEOUT_MS });
+        payload = await sessionTransport.withVisibleFallback(
+          session, current => runSyslabSearch(current, rutBody), { timeoutMs: LAB_BRIDGE_TIMEOUT_MS }
+        );
       } catch (error) {
-        return { error: String((error && error.message) || error) };
+        return unavailable('No se pudo acceder a Syslab en la red local: ' + String(error?.message || error), error);
       }
-      const payload = directSearch.payload;
+      if (!payload) return unavailable('Syslab no respondió a la búsqueda.');
+      if (payload.error) return { error: payload.error };
       if (
         labViewer.normalizeRutBody(payload.rutBody) !== rutBody ||
         !labViewer.examRowsMatchRut(payload.exams, rutBody)
@@ -275,10 +270,10 @@
       let session;
       try {
         session = await sessionTransport.resolve({ offscreenTimeoutMs: LAB_BRIDGE_TIMEOUT_MS });
-      } catch (_error) {
-        return { error: 'La sesión de Syslab venció. Inicia sesión desde la extensión.' };
+      } catch (error) {
+        return unavailable('La sesión de Syslab venció. Inicia sesión desde la extensión.', error);
       }
-      if (session.status.loginRequired) return { error: 'Syslab requiere iniciar sesión.' };
+      if (session.status.loginRequired) return unavailable('Syslab requiere iniciar sesión.');
       const reportRequests = exams.map(exam => ({
         id: exam.id,
         date: exam.date,
@@ -299,8 +294,9 @@
           LAB_DETAILS_TIMEOUT_MS
         );
       } catch (error) {
-        return { error: 'No se pudieron interpretar los informes en Syslab: ' + String((error && error.message) || error) };
+        return unavailable('No se pudieron interpretar los informes en Syslab: ' + String(error?.message || error), error);
       }
+      if (payload?.error && payload.localUnavailable === true) return unavailable(payload.error);
       const normalizedDetails = payload && !payload.error &&
         labViewer.normalizeRutBody(payload.rutBody) === batchResult.batch.rutBody
         ? labViewer.validateDetailBatch(
@@ -332,10 +328,10 @@
       let session;
       try {
         session = await sessionTransport.resolve({ offscreenTimeoutMs: LAB_BRIDGE_TIMEOUT_MS });
-      } catch (_error) {
-        return { error: 'La sesión de Syslab venció. Inicia sesión desde la extensión.' };
+      } catch (error) {
+        return unavailable('La sesión de Syslab venció. Inicia sesión desde la extensión.', error);
       }
-      if (session.status.loginRequired) return { error: 'Syslab requiere iniciar sesión.' };
+      if (session.status.loginRequired) return unavailable('Syslab requiere iniciar sesión.');
       let validation;
       try {
         validation = await sessionTransport.sendWithVisibleFallback(
@@ -350,8 +346,9 @@
           LAB_REPORT_TIMEOUT_MS
         );
       } catch (error) {
-        return { error: 'No se pudo validar el informe en Syslab: ' + String((error && error.message) || error) };
+        return unavailable('No se pudo validar el informe en Syslab: ' + String(error?.message || error), error);
       }
+      if (validation?.error && validation.localUnavailable === true) return unavailable(validation.error);
       if (
         !validation || validation.error ||
         labViewer.normalizeRutBody(validation.rutBody) !== batchResult.batch.rutBody ||

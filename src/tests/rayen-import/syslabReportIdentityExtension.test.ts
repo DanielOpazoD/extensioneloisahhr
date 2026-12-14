@@ -52,6 +52,7 @@ describe('Syslab report identity diagnostics through the real bridge', () => {
     const result = await readReport('<p>Informe pendiente</p>');
     expect(result.error).toContain('Informe #123 · 22/10/2026');
     expect(result.error).toContain('No se pudo verificar el RUN');
+    expect(result).not.toHaveProperty('localUnavailable');
     expect(result.error).not.toContain('es distinto');
     expect(result.details).toBeUndefined();
   });
@@ -100,12 +101,14 @@ describe('Syslab report identity diagnostics through the real bridge', () => {
   it('does not accept the first matching header of a mixed-patient document', async () => {
     const result = await readReport('<p>Rut/Fic: 11.111.111-1</p><p>Rut/Fic: 22.222.222-2</p>');
     expect(result.error).toContain('No se pudo verificar el RUN');
+    expect(result).not.toHaveProperty('localUnavailable');
     expect(result.details).toBeUndefined();
   });
   it('distinguishes an expired session from patient identity errors', async () => {
     const result = await readReport('<form><input type="password"></form>');
     expect(result.error).toContain('Informe #123');
     expect(result.error).toContain('La sesión de Syslab venció');
+    expect(result).toMatchObject({ localUnavailable: true });
     expect(result.details).toBeUndefined();
   });
 });

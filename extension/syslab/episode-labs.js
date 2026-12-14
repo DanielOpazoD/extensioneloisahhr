@@ -140,7 +140,7 @@
     }
     const local = await localReady(syslab);
     if (!await sameUser()) return unverified();
-    if (!local) {
+    const viaBridge = async () => {
       const operation = listing ? { action: 'labs-remote-list' } :
         { action: 'labs-remote-pdf', examId: exam.id, date: exam.date, time: exam.time };
       const result = await requestReport(operation);
@@ -157,13 +157,14 @@
       if (!matchesOrder(result, exam) || typeof result.pdfBase64 !== 'string' || !result.pdfBase64.startsWith('JVBERi0')) return viewError();
       const pdf = { pdfBase64: result.pdfBase64 };
       return center ? syslab.showPdf({ ...pdf, exams: [{ ...exam, patientName: patient.name }], rutDisplay: rutBody }) : pdf;
-    }
+    };
+    if (!local) return viaBridge();
     // When the LAN returns, only a fresh local match can supply a local link.
     let localBatch = batchId;
     if (listing || remote) {
       const list = await search(scope);
       if (!await sameUser()) return unverified();
-      if (list.error) return list;
+      if (list.error) return list.localUnavailable === true ? viaBridge() : list;
       if (listing) return { ...list, patient };
       const rows = list.exams.filter(row => row.id === exam.id);
       if (rows.length !== 1 || !matchesOrder(rows[0], exam)) return viewError();
@@ -172,8 +173,26 @@
     const result = await syslab.readPdf({ batchId: localBatch, examId: exam.id, sender },
       (batchRun, date) => batchRun === rutBody && date === exam.date && reportDay(date) >= since);
     if (!await sameUser()) return unverified();
-    if (result.error) return fail(result.error);
+    if (result.error) return result.localUnavailable === true ? viaBridge() : fail(result.error);
     return center ? syslab.showPdf(result) : { pdfBase64: result.pdfBase64 };
+  }
+
+  const batchSize = 24, capacity = 48;
+  async function localReports({ search, sameUser, syslab, sender, inWindow }) {
+    if (!await sameUser()) return unverified();
+    const batch = await search();
+    if (batch.error) return batch.localUnavailable === true ? batch : fail('No se pudo verificar la búsqueda de este paciente en Syslab.');
+    if (!batch.exams.length) return noOrders();
+    const reports = [];
+    for (let i = 0; i < batch.exams.length && reports.length < capacity; i += batchSize) {
+      if (!await sameUser()) return unverified();
+      const examIds = batch.exams.slice(i, i + batchSize).map(exam => exam.id);
+      const response = await syslab.details({ batchId: batch.batchId, examIds, sender });
+      if (response.error) return response.localUnavailable === true ? response : fail('No se pudieron validar los informes en Syslab.');
+      const rows = await compact(response.analysis?.reports);
+      reports.push(...rows.filter(inWindow).sort((a, b) => b.at - a.at));
+    }
+    return { reports };
   }
 
   function create({ chrome, authorize, encounterOf, resolveSession, getContext, syslab, gateway }) {
@@ -249,34 +268,18 @@
       }
       const data = { episode, action: 'labs-' + action };
       if (action === 'select') data.selected = message.selected;
-      // Syslab and HHR accept 24 reports per call. HHR retains the 48 newest
-      // validated reports, so pending orders must not consume a slot.
-      const batchSize = 24, capacity = 48;
       let reports = [];
       if (action === 'sync') {
-        // Pin the transport before the search. An empty local search, an identity
-        // mismatch or a failed PDF must never trigger a second source.
-        if (await localReady(syslab)) {
-          if (!await sameUser()) return unverified();
-          const batch = await search();
-          if (batch.error) return fail('Verifica tu conexión a Syslab en el Centro HHR.');
-          if (!batch.exams.length) return noOrders();
-          for (let i = 0; i < batch.exams.length && reports.length < capacity; i += batchSize) {
-            if (!await sameUser()) return unverified();
-            const examIds = batch.exams.slice(i, i + batchSize).map(exam => exam.id);
-            const response = await syslab.details({ batchId: batch.batchId, examIds, sender });
-            if (response.error) return fail('No se pudieron validar los informes en Syslab.');
-            const rows = await compact(response.analysis?.reports);
-            reports.push(...rows.filter(inWindow).sort((a, b) => b.at - a.at));
-          }
-        } else {
-          const batch = await remoteReports({
-            episode, run, admission,
-            since, sameUser, gateway, access,
-          });
-          if (batch.link || batch.error) return batch;
-          reports = batch.reports.sort((a, b) => b.at - a.at);
+        // A successful probe does not guarantee that the next read can finish.
+        // Restart once before any write. Never combine sources or retry a validation failure.
+        let batch = await localReady(syslab)
+          ? await localReports({ search, sameUser, syslab, sender, inWindow })
+          : { localUnavailable: true };
+        if (batch.localUnavailable === true) {
+          batch = await remoteReports({ episode, run, admission, since, sameUser, gateway, access });
         }
+        if (batch.link || batch.error) return batch;
+        reports = batch.reports.sort((a, b) => b.at - a.at);
         if (!reports.length) return fail('Sin resultados validados para este resumen.');
         reports = reports.slice(0, capacity);
       }
