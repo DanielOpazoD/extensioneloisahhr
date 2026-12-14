@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.644
+
+- Se reserva espacio para los valores de los extremos y los picos. Las cifras se colocan a un lado de la línea si hace falta. Todas las mediciones siguen disponibles en el cursor y el historial.
+
 ## 0.48.643
 
 - Los números y puntos conservan su tamaño al abrir el gráfico en una columna estrecha o cambiar el ancho de la ventana. La selección se mantiene al redimensionar.
