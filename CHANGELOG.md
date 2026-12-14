@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.653
+
+- La inserción desde el historial comprueba el editor, el texto, ambos extremos de la selección y el límite del campo. Conserva el texto seleccionado y rechaza los cambios de contexto antes de escribir.
+
 ## 0.48.652
 
 - El lector de evoluciones indica cuándo hay notas completas en Instrumentos de evaluación, incluso si son las únicas del período. Cada escala identifica la acción que abre su nota original.

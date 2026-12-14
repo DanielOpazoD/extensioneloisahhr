@@ -266,10 +266,23 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await history.waitFor({state:'detached'});
     assert.equal(await note.inputValue(),prepared+'\n'+original);
     await note.fill(original);
+    await note.evaluate(n => n.setSelectionRange(2,2));
     await signs.getByRole('button',{name:'Historial de signos vitales'}).click();
     await history.getByLabel('Seleccionar todo el intervalo').check();
     await history.getByRole('button',{name:'Preparar para Evolución'}).click();
-    await note.evaluate(n => { n.setAttribute('maxlength',String(n.value.length)); });
+    const position = await note.evaluate(n => {
+      const caret = n.selectionEnd;
+      n.setSelectionRange(0,caret);
+      return caret;
+    });
+    assert.ok(position > 0);
+    await history.getByRole('button',{name:'Insertar en evolución'}).click();
+    await history.getByText(/Revisa el borrador/).waitFor();
+    assert.equal(await note.inputValue(),original);
+    await note.evaluate((n,end) => {
+      n.setSelectionRange(end,end);
+      n.setAttribute('maxlength',String(n.value.length));
+    },position);
     await history.getByRole('button',{name:'Insertar en evolución'}).click();
     await history.getByText(/supera el límite/).waitFor();
     assert.equal(await note.inputValue(),original);

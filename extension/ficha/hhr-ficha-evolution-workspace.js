@@ -346,11 +346,39 @@
     return { panel, load, revalidate, refresh, update };
   }
 
+  // Bind the preview to the exact draft. Never replace a selection or submit the form.
+  function prepareDraft(field, current) {
+    const before = field.value, start = field.selectionStart, caret = field.selectionEnd;
+    const left = before.slice(0, caret), right = before.slice(caret);
+    const valid = () => current() && !document.hidden && field.isConnected && !field.disabled && !field.readOnly &&
+      !field.closest('[hidden],[inert],[aria-hidden="true"]') && field.getClientRects().length &&
+      field.value === before && field.selectionStart === start && field.selectionEnd === caret;
+    const changed = 'Revisa el borrador y vuelve a abrir la vista previa.';
+    return function insert(text, dismiss) {
+      if (!valid() || !text?.trim()) return changed;
+      const addition = (left && !left.endsWith('\n') ? '\n' : '') + text + (right && !right.startsWith('\n') ? '\n' : '');
+      if (field.maxLength >= 0 && before.length + addition.length > field.maxLength) return 'El texto supera el límite del borrador.';
+      dismiss?.();
+      field.focus({preventScroll:true});
+      if (!valid() || document.activeElement !== field) return changed;
+      field.setSelectionRange(caret,caret);
+      if (!document.execCommand('insertText',false,addition) && field.value === before) {
+        if (!current() || document.activeElement !== field || !field.isConnected || field.disabled || field.readOnly) return changed;
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,left + addition + right);
+        field.setSelectionRange(caret+addition.length,caret+addition.length);
+        field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:addition}));
+      }
+      if (field.value !== left + addition + right) return 'Comprueba el texto en Evolución.';
+    };
+  }
+
   function create(card, box, episode, close, options) {
     const marks = globalThis.HhrFichaMarks.owner('evolution-writing');
     let active;
     const main = card.closest('main');
     const current = () => episodeOf(location) === episode && main?.isConnected;
+    const activeField = () => current() && active?.rail.isConnected && active?.field &&
+      editor(active.paper,episode)?.field === active.field ? active.field : null;
     const resume = () => {
       if (current() && active?.field?.isConnected && !active.root.closest('[aria-hidden="true"],[inert]')) {
         active.field.focus({ preventScroll:true });
@@ -411,7 +439,7 @@
       rail.setAttribute('aria-label', 'Laboratorio, radiología y signos vitales');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
-      active.signs = vitalPanel(options, episode, () => card, current, resume, () => active?.field);
+      active.signs = vitalPanel(options, episode, () => card, current, resume, activeField);
       active.scans = options.radiology();
       rail.append(box,active.signs.panel,active.scans.panel);
       root.append(rail);
@@ -492,5 +520,5 @@
       clear() { stop(); release(); },
     };
   }
-  globalThis.HhrFichaEvolutionWorkspace = Object.freeze({ create });
+  globalThis.HhrFichaEvolutionWorkspace = Object.freeze({ create, prepareDraft });
 })();
