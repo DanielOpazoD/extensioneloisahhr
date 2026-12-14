@@ -31,6 +31,18 @@ Después de vincular, volver a leer con el acceso vigente. Si una escritura qued
 | TAC | [Listado, texto y PDF](../extension/ficha/hhr-ficha-radiology.js) | El mismo worker resuelve el estudio en MMRAD. Validar episodio y panel vigente antes de mostrar la respuesta. Probar el caso MMRAD en `episodeLabs.test.js`. |
 | Signos vitales | [Selección](../extension/ficha/hhr-ficha-evolution-workspace.js) y [promedios](../extension/ficha/hhr-ficha-vital-analysis.js) | [Ruta](../extension/salud/worker-routes.js) `EVOLUTION_NOTES_REQUEST` con `vitalControls`. HGT procede de los controles de Eloísa. Probar [promedios](../src/tests/rayen-import/fichaVitalAnalysis.test.js). |
 
+**Al interrumpir la consulta**
+
+- El [cargador](../extension/salud/runtime-loader.js) comparte solicitudes por documento. Los estilos y scripts se inyectan en paralelo.
+  Una recarga del mismo marco recibe otra carga. Ver [aislamiento y reintento](../src/tests/rayen-import/deferredFichaBundlesWorker.test.ts).
+- [La vista de laboratorio](../extension/ficha/hhr-ficha-labs.js) espera la escritura pendiente del episodio y solicita una lectura nueva.
+  La espera y el aviso pertenecen al documento. No sobreviven a su cierre. Si se pierde la conexión, comprobar en HHR si se guardó el cambio antes de reenviarlo.
+- Al recuperar la ficha, la selección automática sigue el último control. La selección manual conserva el instante elegido.
+  Si falta ese control, la copia espera una selección verificable. El [recorrido de Chromium](../scripts/check-evolution-workspace.mjs)
+  comprueba el borrador, la selección, el TAC y su visor PDF. Se ejecuta con `node scripts/capture-evolution-reader.mjs WORKTREE /tmp/hhr-lector`.
+- El [ciclo de vida](../extension/centro/hhr-prescription-ui-lifecycle.js) retira los observadores y eventos de navegación al abortar.
+  Ver [reinyección y limpieza](../src/tests/rayen-import/prescriptionUiLifecycleExtension.test.js).
+
 Para revisar estos recorridos con datos sintéticos, ejecutar
 `npx vitest run fichaLabs fichaVitalAnalysis episodeLabs nursingHandoffConnection`.
 Al añadir un archivo, revisar el [orden de carga](../extension/contratos/center-bundle-contract.js) antes de probar la vista.
@@ -225,3 +237,17 @@ por variante y tanda tras el calentamiento, en páginas nuevas del mismo navegad
 archivos ya en memoria. Se midió la inyección y el montaje hasta forzar el cálculo de la distribución, y luego
 el primer gráfico. La mediana de apertura mejoró entre 0 y 1,5 ms en tres tandas. El detalle tardó entre 0,2 y 0,6 ms más.
 El ensayo excluye el intercambio con el worker y la red. La diferencia no justifica otra ruta de carga.
+
+### Ensayo de reversión local
+
+1. Usar una carpeta temporal y un perfil desechable de Chromium, sin sincronización ni acceso a servicios reales.
+   Conservar intacta la carpeta habitual de Chrome. Elegir dos versiones ya publicadas.
+2. Para cada versión verificar el commit de origen de `release.json`, el SHA-256 del ZIP y las huellas de ambos archivos
+   en GitHub. Rechazar diferencias y paquetes incompletos. Usar los archivos publicados sin recompilarlos.
+3. Cargar la versión nueva en la carpeta temporal. Abrir el [resumen sintético](../scripts/summary-visual-fixture.mjs)
+   interceptando la navegación y bloqueando la red. Comprobar la versión en el worker y un único panel de ronda visible.
+4. Cerrar Chromium y repetir con la versión anterior y después con la nueva en la misma ruta y perfil.
+   Comprobar la misma identidad de extensión y la ausencia de errores de página. Descartar el perfil al terminar.
+
+Ensayo de referencia en diciembre de 2026 con 0.48.630 → 0.48.626 → 0.48.630. Este ensayo cubre el arranque local
+y la presentación sintética. Las sesiones externas y la compatibilidad de escrituras requieren comprobaciones independientes.

@@ -22,7 +22,9 @@
 
 ## Contrato clínico que acompaña al código
 
-Antes de modificar lecturas o escrituras clínicas, consultar el [contrato operativo de HHR](https://github.com/DanielOpazoD/HHR-entornodeprueba/blob/main/docs/DOMAIN_RULES.md). La separación del repositorio conserva estas reglas:
+Antes de modificar lecturas o escrituras clínicas, consultar el [contrato operativo de HHR](https://github.com/DanielOpazoD/HHR-entornodeprueba/blob/69473e7a31f469e70a2e3efe7ba1d1a4b0b33581/docs/DOMAIN_RULES.md).
+La referencia conserva la última revisión antes de su retirada de HHR. Contrastar los cambios con la implementación vigente del sistema responsable.
+La extensión mantiene las siguientes reglas.
 
 - La identidad es la persona más su episodio; la cama es una ubicación. Madre y recién nacido son personas distintas. Un pasaporte nunca se convierte en RUT ni se compara como RUT.
 - Los días, horas y turnos clínicos se interpretan en `Pacific/Easter`. No cortar un instante ISO para inferir su día ni descartar su desfase.

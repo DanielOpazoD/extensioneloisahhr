@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.634
+
+- La guía identifica cómo se revalidan los controles y las escrituras, enlaza pruebas y documenta el ensayo de reversión en Chromium aislado. El enlace histórico al contrato de HHR queda fijado a la revisión anterior a su retirada.
+
 ## 0.48.633
 
 - Los paneles de signos vitales y TAC comparten las reglas de espaciado, letra y botones. Se mantiene la carga actual de los módulos tras comparar apertura y primer detalle en Chromium.
