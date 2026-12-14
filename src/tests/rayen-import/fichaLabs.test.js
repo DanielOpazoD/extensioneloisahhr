@@ -445,3 +445,32 @@ it('keeps light guides on scale ticks even with decimals, zero or indivisible co
     guides.forEach((g,i) => expect(Number(g.getAttribute('y1')) / 136 * 100).toBeCloseTo(parseFloat(ticks[i].style.top)));
   }
 });
+
+it('redraws only the plot at narrow widths and releases the observer on leaving', async () => {
+  let resize;
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb) { resize = width => cb([{ contentRect:{ width } }]); }
+    observe() {}
+    disconnect() { disconnect(); }
+  });
+  history.replaceState(null,"","/dashboard/encounter-list/2");
+  const view = create(async () => ({ reports }));
+  try {
+    document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+    view.refresh('2', document);
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
+    document.querySelector('.hhr-labs-grid button').click();
+    const chart = document.querySelector('.hhr-labs-chart');
+    chart.dispatchEvent(new KeyboardEvent('keydown', { key:'Home' }));
+    resize(205);
+    resize(0);
+    expect(chart.querySelector('svg').getAttribute('viewBox')).toBe('0 0 205 136');
+    expect(chart.querySelectorAll('path[stroke]')).toHaveLength(1);
+    expect(chart.getAttribute('aria-valuenow')).toBe('1');
+    expect(chart.hasAttribute('data-active')).toBe(true);
+    resize(352);
+    expect(chart.querySelector('.hhr-labs-gridline').getAttribute('x2')).toBe('340');
+  } finally { view.clear(); vi.unstubAllGlobals(); }
+  expect(disconnect).toHaveBeenCalledOnce();
+});

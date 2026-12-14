@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.643
+
+- Los números y puntos conservan su tamaño al abrir el gráfico en una columna estrecha o cambiar el ancho de la ventana. La selección se mantiene al redimensionar.
+
 ## 0.48.642
 
 - Las guías horizontales siguen la escala del examen. Una marca intermedia redondeada facilita la lectura y evita fracciones en los recuentos de plaquetas.
