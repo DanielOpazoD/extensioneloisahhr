@@ -19,6 +19,7 @@
       'Escala FLACC','NIPS','Escala NIPS','CHEOPS','PAINAD','BPS','CPOT','LLANTO','CRIES','PIPP']],
     // Additional clinical and anthropometric tiles formatted with the same compact scale (DEC-133).
     // Empty short label keeps Eloísa's own wording and leaves the table-strip summary unchanged.
+    ['','Insulina/Cuadrante',null,['Insulina / Cuadrante','Ins/Cuad','Ins / Cuad']],
     ['','Peso',null,['Peso corporal','Peso actual','Peso estimado','Peso seco','Peso ideal',
       'Peso al nacer','Peso nacimiento','Peso ingreso','Peso [kg]','Peso[kg]','Peso (kg)','Peso [g]','Peso (g)']],
     ['','Talla',null,['Estatura','Longitud','Talla [cm]','Talla[cm]','Talla [cms]','Talla[cms]',
