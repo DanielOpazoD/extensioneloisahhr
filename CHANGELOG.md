@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.613
+
+- El contador cerrado de secciones se actualiza en su sitio. Al cambiar de ficha se cierra cualquier detalle abierto y se recalculan los totales.
+
 ## 0.48.612
 
 - El resultado tardío de una vinculación no puede cancelar la nueva solicitud de otro profesional. Se conserva la recuperación al reiniciar el worker.

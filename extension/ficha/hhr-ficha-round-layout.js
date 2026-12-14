@@ -74,7 +74,8 @@
         if (arrival) {
           clearTimeout(arrival.timer);
           arrival.round.removeAttribute(ARRIVING);
-          clearOverview();
+          // The closed control owns no clinical data. pack() always updates the counts, or removes it.
+          if (!round || arrival.round !== round || dismiss) clearOverview();
         }
         // Only a ficha that opens loading waits: one already drawn (a return, another tab) is shown as it is.
         arrival = round ? { round, page:location.pathname, since:Date.now(), shape:'', still:0, done:!round.querySelector(LOADING), timer:0 } : null;
