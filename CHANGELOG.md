@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.755
+
+- Si el historial demora más de diez segundos, el Resumen se une a la lectura en curso. Se mantiene la invalidación por firma y cambio de episodio.
+
 ## 0.48.754
 
 - Una falla del rescate deja disponible Reintentar sin disparar nuevas consultas por cada cambio visual. Si ya había mediciones del episodio, se identifican como previas hasta recuperar la lectura.
