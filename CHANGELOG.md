@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.766
+
+- La navegación por teclado localiza la nota anterior o siguiente entre los artículos ya dibujados, evita medir toda la lista y reutiliza la posición del destino.
+
 ## 0.48.765
 
 - Las reglas compartidas de listas desplegables, menús y calendario parten de su clase o rol específico para reducir comprobaciones en cada sustitución de la ficha.
