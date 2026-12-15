@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.735
+
+- Si Laboratorio, los autores o el lector de evoluciones no se pueden iniciar, los demás lectores y la ficha nativa siguen disponibles. El fallo se registra sin datos de pacientes y no se repite en cada repintado.
+
 ## 0.48.734
 
 - Historial, plan de tratamiento y alta reconocen el nombre accesible exacto de una pestaña sin texto. El identificador y la etiqueta visible conservan prioridad para evitar cargar otra sección.

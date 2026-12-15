@@ -401,9 +401,9 @@
         window.dispatchEvent(new CustomEvent('hhr-extension-degradation', {detail:{code:'view_unrecognized'}}));
       }
     };
-    const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
-    const labs = globalThis.HhrFichaLabs?.create();
-    const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
+    const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
+    const labs = isolate(null, () => globalThis.HhrFichaLabs?.create());
+    const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
     const instruments = create({ readNotes: shared });
     const vitalsRescue = createVitalsRescue({ readNotes: shared });
     const FOCUS_COOLDOWN_MS = 8_000;
@@ -412,7 +412,7 @@
     const reloadReaders = includeNotes => {
       isolate(instruments, () => instruments.reload());
       isolate(vitalsRescue, () => vitalsRescue.reload());
-      if (includeNotes) isolate(stack, () => stack.reload?.(lastEpisode));
+      if (includeNotes) isolate(stack, () => stack?.reload?.(lastEpisode));
     };
     const onVisible = () => {
       if (document.hidden || navigator.onLine === false) return;
@@ -466,10 +466,10 @@
         // the columns. Keep the actual note read after authors and vitals.
         const compact = theme === 'compact' ? encounter : null;
         let prepared;
-        isolate(stack, () => layoutSummary?.(() => { prepared = stack.prepareColumns(compact); }));
+        isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(compact); }));
         isolate(vitalsRescue, () => vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main));
-        isolate(authors, () => authors.refresh(compact));
-        isolate(stack, () => stack.refresh(compact, prepared));
+        isolate(authors, () => authors?.refresh(compact));
+        isolate(stack, () => stack?.refresh(compact, prepared));
         isolate(labs, () => labs?.refresh(compact, main));
       },
       dispose(superseded) {
@@ -482,7 +482,7 @@
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
         for (const view of [instruments, vitalsRescue, labs, stack]) isolate(null, () => view?.clear());
-        isolate(null, () => authors.dispose(superseded));
+        isolate(null, () => authors?.dispose(superseded));
       },
     };
   }
