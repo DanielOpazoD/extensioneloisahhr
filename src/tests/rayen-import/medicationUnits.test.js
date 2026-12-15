@@ -36,3 +36,21 @@ it('agrupa unidades en Fármacos y Posología conservando los caracteres y el te
   expect(cells[3].querySelector('[data-hhr-dose-token]')).toBeNull();
   expect(cells[3].textContent).toBe(dose);
 });
+
+it('tolerates an extra column and reordered dose, but skips ambiguous rows (DEC-100)', () => {
+  const {jsx} = jsxRuntime;
+  const cell = children => jsx('td',{children});
+  const name = cell(jsx('div',{children:[jsx('span',{variant:'caption',children:'Ejemplo 50 mg'},'x')]}));
+  const dose = cell(jsx('div',{text:'5 ml',requiresValidation:false}));
+  const rows = renderer(39741);
+  const render = children => rows.jsxs('tr',{hover:true,children}).props.children;
+  const cells = [dose,cell(''),cell(''),name,cell(''),cell(''),cell('')];
+  const result = render(cells);
+  expect(result[0]).not.toBe(dose);
+  expect(result[3]).not.toBe(name);
+  expect(result[1]).toBe(cells[1]);
+  for (const extra of [name,dose]) {
+    const ambiguous = [...cells,extra];
+    expect(render(ambiguous)).toEqual(ambiguous);
+  }
+});

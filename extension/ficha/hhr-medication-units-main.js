@@ -58,12 +58,24 @@
       try {
         const cells = props?.children;
         if (!Array.isArray(cells)) return native.jsxs(type, props, ...rest);
-        if (role === 'row' && props.hover && cells.length === 6) {
-          const stack = cells[1]?.props?.children;
-          const name = stack?.props?.children?.[0];
-          const dose = cells[2]?.props?.children;
-          if (name?.props?.variant === 'caption' && typeof name.props.children === 'string' &&
-              typeof dose?.props?.text === 'string' && Object.hasOwn(dose.props, 'requiresValidation')) {
+        if (role === 'row' && props.hover) {
+          let nameIndex = -1, doseIndex = -1;
+          for (let i = 0; i < cells.length; i++) {
+            const child = cells[i]?.props?.children?.props;
+            const first = child?.children?.[0]?.props;
+            if (first?.variant === 'caption' && typeof first.children === 'string') {
+              if (nameIndex !== -1) return native.jsxs(type, props, ...rest);
+              nameIndex = i;
+            }
+            if (typeof child?.text === 'string' && Object.hasOwn(child, 'requiresValidation')) {
+              if (doseIndex !== -1) return native.jsxs(type, props, ...rest);
+              doseIndex = i;
+            }
+          }
+          if (nameIndex !== -1 && doseIndex !== -1 && nameIndex !== doseIndex) {
+            const stack = cells[nameIndex].props.children;
+            const name = stack.props.children[0];
+            const dose = cells[doseIndex].props.children;
             const React = resolveReact(require);
             if (!React) {
               reportDegradation('webpack_drift');
@@ -74,10 +86,10 @@
             const formatted = parts(native.jsx, name.props.children);
             if (formatted !== name.props.children) {
               const names = [clone(name, { children:formatted }), ...stack.props.children.slice(1)];
-              children[1] = clone(cells[1], { children:clone(stack, { children:names }) });
+              children[nameIndex] = clone(cells[nameIndex], { children:clone(stack, { children:names }) });
             }
             context ||= React.createContext(false);
-            children[2] = clone(cells[2], { children:native.jsx(context.Provider, { value:true, children:dose }) });
+            children[doseIndex] = clone(cells[doseIndex], { children:native.jsx(context.Provider, { value:true, children:dose }) });
             props = { ...props, children };
           }
         } else if (role === 'text' && context && props.variant === 'caption' && typeof cells[0] === 'string') {
