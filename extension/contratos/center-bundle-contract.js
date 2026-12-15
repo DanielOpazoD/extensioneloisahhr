@@ -140,6 +140,12 @@
     'contenido/content-exam-request-print.js',
   ]);
 
+  // Tools inside a dialog have no role in the initial geometry of the summary.
+  const fichaReferenceCss = Object.freeze([
+    'ficha/hhr-ficha-evolution-workspace.css',
+    'ficha/hhr-ficha-vital-history.css',
+  ]);
+
   const fichaViewCss = Object.freeze([
     'ficha/hhr-ficha-themes.css',
     'ficha/hhr-ficha-controls.css',
@@ -149,7 +155,7 @@
     'ficha/hhr-ficha-table-axes.css',
     'ficha/hhr-ficha-reading-labels.css',
     'ficha/hhr-ficha-dialogs.css',
-    'ficha/hhr-ficha-vital-history.css',
+    ...fichaReferenceCss,
     'ficha/hhr-ficha-summary-actions.css',
     'ficha/hhr-ficha-daily-reports.css',
     'ficha/hhr-ficha-round-layout.css',

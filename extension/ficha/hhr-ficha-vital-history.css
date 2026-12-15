@@ -6,7 +6,7 @@
     --vh-edge:1px solid var(--hhr-ficha-line);
     .hhr-vh-ui {
       box-sizing:border-box; font:var(--vh-small); color:var(--hhr-ficha-ink-soft); font-variant-numeric:tabular-nums;
-      :is(button,input) { font:var(--hhr-ficha-font-caption); color:var(--vh-accent); }
+      button, input { font:var(--hhr-ficha-font-caption); color:var(--vh-accent); }
       button {
         display:inline-flex; align-items:center; justify-content:center; cursor:pointer; background:transparent;
         border:1px solid transparent; border-radius:var(--hhr-ficha-radius-small); padding:4px 9px; min-block-size:var(--hhr-ficha-control);
@@ -125,7 +125,7 @@
     table {
       width:100%; border-collapse:separate; border-spacing:0; font:var(--vh-small); font-variant-numeric:tabular-nums;
       color:var(--hhr-ficha-ink);
-      :is(td,th) { vertical-align:bottom; padding:6px; border-block-end:1px solid var(--hhr-ficha-line-soft); white-space:nowrap; text-align:center; }
+      td, th { vertical-align:bottom; padding:6px; border-block-end:1px solid var(--hhr-ficha-line-soft); white-space:nowrap; text-align:center; }
       :is(td,th):first-child { position:sticky; left:0; text-align:start; background:var(--hhr-ficha-surface); }
       thead { position:sticky; top:0; z-index:var(--hhr-layer-sticky); }
       thead tr th { background:var(--hhr-ficha-band); color:var(--vh-accent); }

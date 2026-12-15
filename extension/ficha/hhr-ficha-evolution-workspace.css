@@ -1,0 +1,182 @@
+@keyframes hhr-writing-reveal { from { opacity:.8; } to { opacity:1; } }
+
+/* The two columns live inside the native focus trap. Only the form is in the write path. */
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-container[data-hhr-writing] {
+    --write-left:clamp(12px,var(--hhr-write-x),10vw);
+    --write-top:clamp(clamp(12px,100dvh - 612px,84px),var(--hhr-write-y),min(20dvh,100dvh - 660px));
+    --write-width:clamp(370px,var(--hhr-write-width),calc(100vw - var(--write-left) - 348px));
+    display:grid; grid-template-columns:var(--write-width) minmax(0,460px); grid-template-rows:minmax(0,1fr);
+    justify-content:start; align-items:stretch; gap:12px; box-sizing:border-box;
+    padding:var(--write-top) 12px 14px var(--write-left); text-align:start;
+    &::after { display:none; }
+    /* The custom Eloísa paper is fixed to the viewport, even when the container is a grid. */
+    > .MuiDialog-paper {
+      position:relative; inset:auto; z-index:var(--hhr-layer-content); transform:none; transition:none;
+      grid-area:1 / 1; margin:0; min-inline-size:100%; max-inline-size:100%; min-block-size:100%; max-block-size:100%;
+      overflow:auto; overscroll-behavior:contain;
+      .MuiDialogContent-root > form.MuiStack-root { flex:none; block-size:auto; justify-content:flex-start; }
+      .MuiDialogContent-root {
+        padding-block:6px 0;
+        .MuiFormControl-root > label:first-child { display:flex; align-items:center; min-block-size:var(--hhr-ficha-button); }
+        [data-hhr-chars]::after, [data-hhr-length-hint] { display:none; }
+        .MuiFormHelperText-root { margin-block:2px 0; line-height:1.25; }
+        [data-hhr-form-footer] { padding-block:5px; margin-block:0; }
+        form[data-hhr-writing-tools] {
+          display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px;
+          > :first-child {
+            display:contents;
+            > * { grid-column:1 / -1; min-inline-size:0; margin-block:0; }
+            > :last-child {
+              grid-column:1; display:flex; align-items:center; justify-content:flex-end; gap:3px;
+              block-size:auto; min-block-size:var(--hhr-ficha-control); padding:0;
+              .MuiIconButton-root {
+                display:inline-grid; place-items:center; padding:0; margin:0;
+                inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control);
+                color:var(--hhr-ficha-action); border-radius:var(--hhr-ficha-button-radius);
+                &:hover:enabled { background:var(--hhr-ficha-action-hover); }
+                &:is(:disabled,.Mui-disabled) { color:var(--hhr-ficha-disabled); }
+                svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
+              }
+            }
+          }
+          > [data-hhr-form-footer] { border:0; position:static; }
+        }
+      }
+      .MuiDialogContent-root > .MuiSkeleton-root { max-block-size:100%; background:var(--hhr-ficha-rail); }
+      textarea[data-hhr-writing-field] {
+        box-sizing:border-box; min-block-size:var(--hhr-write-text,40dvh); max-block-size:var(--hhr-write-text,40dvh);
+        resize:none; overflow-y:auto; scrollbar-gutter:stable;
+      }
+    }
+    > #hhr-evolution-reference {
+      /* The native dialog container lets clicks through for its minimized state. */
+      position:relative; pointer-events:auto; overscroll-behavior:contain;
+      grid-area:1 / 2; min-inline-size:0; min-block-size:0; align-self:stretch; max-block-size:100%;
+      display:flex; flex-direction:column; background:var(--hhr-ficha-surface);
+      border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
+      overflow:auto; scrollbar-width:thin;
+      .hhr-episode-labs {
+        flex:none; border:0; padding-block:var(--hhr-ficha-card-pad);
+        .hhr-labs-head {
+          gap:4px; margin-block-end:6px; flex-wrap:wrap;
+          > strong { margin-inline-end:auto; }
+          button[data-label] {
+            display:flex; align-items:center; justify-content:center; gap:4px; padding:4px;
+            &::before { inline-size:15px; block-size:15px; }
+          }
+          .hhr-labs-list::after { content:"PDF"; }
+          button.hhr-labs-copy[data-label] { order:1; margin-inline-start:3px; padding-inline:9px; }
+          .hhr-labs-copy::after { content:"Copiar o insertar"; }
+        }
+        .hhr-labs-grid {
+          grid-template-columns:repeat(2,minmax(0,1fr)); max-block-size:min(154px,22dvh); gap:1px 16px;
+          button {
+            align-items:center; padding-inline:3px; min-block-size:var(--hhr-ficha-button);
+            color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-caption);
+          }
+          strong {
+            position:relative; padding-inline-end:20px; font:var(--hhr-ficha-font-heading);
+            font-variant-numeric:tabular-nums; text-align:end;
+          }
+          .hhr-lab-direction {
+            position:absolute; inset-inline-end:0; inset-block:0; display:grid; place-items:center;
+            inline-size:16px; font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action);
+          }
+        }
+      }
+      &[data-hhr-detail] :is(.hhr-vitals-copy,.hhr-scan-history) { display:none; }
+      &[data-hhr-reading-scan] .hhr-episode-labs { display:none; }
+      .hhr-vitals-copy {
+        flex:none; font-variant-numeric:tabular-nums;
+        .hhr-sv-head, .hhr-sv-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+        .hhr-sv-head strong { margin-inline-end:auto; }
+        button {
+          padding:5px 8px; font-weight:600;
+          &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
+        }
+        .hhr-sv-head button { padding-inline:4px; }
+        .hhr-copy-signs::before { content:""; width:15px; height:15px; background:currentColor; mask:var(--hhr-icon-copy) center / contain no-repeat; }
+        select {
+          display:block; width:100%; min-block-size:var(--hhr-ficha-control);
+          margin-block-start:6px; padding-inline:6px; font:inherit; font-weight:600; cursor:pointer;
+          background:var(--hhr-ficha-band); border:1px solid var(--hhr-ficha-line);
+          color:var(--hhr-ficha-action); border-radius:var(--hhr-ficha-radius-small);
+          &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+          &[hidden] { display:none; }
+        }
+        .hhr-sv-notice { color:var(--hhr-ficha-muted); }
+        .hhr-sv-groups { margin-block:5px; color:var(--hhr-ficha-muted); }
+        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 16px; margin-block:4px; }
+        .hhr-sv-stamp {
+          grid-column:1/-1; padding:4px 7px; font-weight:600; color:var(--hhr-ficha-action);
+          background:var(--hhr-ficha-band); border-radius:var(--hhr-ficha-radius-small);
+          &.hhr-sv-undated { color:var(--hhr-ficha-ink-soft); background:var(--hhr-ficha-rail); }
+        }
+        label {
+          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-control-small); padding:0 3px; cursor:pointer;
+          color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; border-radius:var(--hhr-ficha-radius-small);
+          &:hover, &:focus-within { background:var(--hhr-ficha-rail); }
+          input { flex:none; margin:0; accent-color:var(--hhr-ficha-action); cursor:pointer; }
+          > span { flex-shrink:0; max-width:65%; }
+          strong { margin-inline-start:auto; text-align:end; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-action); text-wrap:balance; }
+        }
+        .hhr-sv-actions { float:inline-end; margin-inline-start:8px; max-inline-size:calc(100% - 100px); }
+        .hhr-sv-actions button { padding-inline-end:0; }
+        details { border-block-start:1px solid var(--hhr-ficha-line-soft); }
+        .hhr-sv-actions[hidden] { display:none; }
+        [role="status"] { flex:1; color:var(--hhr-ficha-muted); }
+        summary { width:max-content; cursor:pointer; font-weight:600; color:var(--hhr-ficha-action); padding:4px 0; }
+        textarea {
+          box-sizing:border-box; width:100%; height:7em; font:inherit; color:inherit; resize:vertical;
+          border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small);
+          padding:7px; background:var(--hhr-ficha-rail);
+        }
+      }
+      :is(.hhr-labs-head,.hhr-sv-head) button:is(.hhr-labs-copy,.hhr-copy-signs) {
+        display:inline-flex; align-items:center; justify-content:center; gap:4px;
+        min-block-size:var(--hhr-ficha-button); padding:4px 9px; font:var(--hhr-ficha-font-caption);
+      }
+      :is(.hhr-labs-head .hhr-labs-copy,.hhr-sv-head .hhr-copy-signs,.hhr-labs-copy-dialog .hhr-labs-foot button,.hhr-scan-actions .hhr-copy-report) {
+        background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
+        &:enabled:hover { background:var(--hhr-ficha-action-pressed); }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
+        &:disabled { background:var(--hhr-ficha-band); color:var(--hhr-ficha-muted); }
+      }
+      .hhr-labs-grid > button[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
+      > section.hhr-labs-dialog {
+        flex:auto; margin:0; min-block-size:0; inline-size:100%; padding:10px var(--hhr-ficha-inset);
+        border:0; border-block-start:1px solid var(--hhr-ficha-line); border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
+        box-shadow:none; overflow:auto; outline-offset:-2px;
+        .hhr-labs-head > strong { font:var(--hhr-ficha-font-action); }
+        .hhr-labs-scroll { max-block-size:18dvh; }
+        .hhr-labs-modes { margin-block:3px 6px; }
+        .hhr-labs-search { min-block-size:var(--hhr-ficha-control); margin-block-end:4px; }
+        label { min-block-size:var(--hhr-ficha-control); gap:6px; }
+        &.hhr-labs-copy-dialog .hhr-labs-scroll { grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr)); }
+        &:not(.hhr-radiology) textarea { height:clamp(4rem,10dvh,7rem); }
+        &[data-by-day] textarea { height:clamp(6rem,19dvh,12rem); }
+        .hhr-labs-foot { position:sticky; inset-block-end:0; background:var(--hhr-ficha-surface); }
+      }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      > #hhr-evolution-reference > section.hhr-labs-dialog, > .MuiDialog-paper .MuiDialogContent-root > form {
+        animation:hhr-writing-reveal var(--hhr-motion-fast) var(--hhr-motion-ease);
+      }
+    }
+    @media (max-width:819px) {
+      padding:8px; gap:6px; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto;
+      > #hhr-evolution-reference {
+        grid-area:2 / 1; max-block-size:44dvh; overflow:auto;
+        .hhr-episode-labs { padding-block:4px; }
+        .hhr-labs-grid { max-block-size:13dvh; }
+        > section.hhr-labs-dialog { flex:none; }
+      }
+    }
+    @media (max-height:560px) {
+      padding-block:6px;
+      > #hhr-evolution-reference { overflow:auto; }
+      > #hhr-evolution-reference > section.hhr-labs-dialog { flex:none; }
+    }
+  }
+}
