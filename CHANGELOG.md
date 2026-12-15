@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.792
+
+- El Resumen comprueba de una sola vez qué controles de validación y firmas están visibles. Después aplica la alineación y las marcas de repetición. Se conserva la comparación de autor, fecha y hora del registro nativo.
+
 ## 0.48.791
 
 - En el Resumen compacto se evita posicionar la barra de secciones oculta por CSS y medir cada destino al desplazarse. La cabecera, los botones flotantes y las tablas mantienen su posicionamiento. Las barras visibles conservan la navegación.
