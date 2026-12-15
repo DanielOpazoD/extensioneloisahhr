@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.714
+
+- Se reutiliza un solo formateador de Pacific/Easter. La detección del día y el cálculo de la próxima comprobación comparten la misma lectura de reloj.
+
 ## 0.48.713
 
 - El cierre del modal y el relevo de la barra de recetas usan la misma función de suscripción y desconexión. Se conserva el observador nativo si el coordinador compartido no está disponible.

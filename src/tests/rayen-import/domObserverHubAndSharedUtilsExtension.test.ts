@@ -315,6 +315,22 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(new Set(allFiles).size).toBe(allFiles.length);
   });
 
+  it('advances once across island midnight even if the tab also regains focus', async () => {
+    const hub = (globalThis as unknown as { HhrDomObserverHub: {
+      watchDayChange: (cb: (key: string) => void) => () => void
+    }}).HhrDomObserverHub;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T04:59:59Z'));
+    const changed = vi.fn();
+    const stop = hub.watchDayChange(changed);
+    try {
+      expect(changed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2200);
+      window.dispatchEvent(new Event('focus'));
+      expect(changed).toHaveBeenCalledExactlyOnceWith('2026-12-15');
+    } finally { stop(); vi.useRealTimers(); }
+  });
+
   it('keeps queued changes with the original view when a second view mounts in the same tick', async () => {
     type Listen = (fn: (records: MutationRecord[]) => void, opts?: object) => () => void;
     const hub = (globalThis as unknown as {HhrDomObserverHub: {
