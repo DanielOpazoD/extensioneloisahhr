@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.726
+
+- Evoluciones y las valoraciones crean sus lectores de detalle al primer clic. Cada lector se reutiliza y conserva el cierre al cambiar de ficha.
+
 ## 0.48.725
 
 - La ficha organiza primero la información clínica. El inventario de secciones desconocidas para el panel técnico se agrupa y espera un momento libre del navegador. Se descarta si la ficha ya se retiró.

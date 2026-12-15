@@ -412,10 +412,12 @@
       if (historyTab?.getAttribute('aria-selected') !== 'true') historyTab?.click();
       refresh(episode);
     };
-    const notesReader = typeof readNotes === 'function' ?
-      globalThis.HhrFichaEvolutionReader?.create({ readNotes, openHistory: openInHistory }) : null;
+    let notesReader;
     entry.addEventListener('click', () => {
-      if (notesReader && historyTab?.getAttribute('aria-selected') !== 'true' && notesReader.open(episode, entry)) return;
+      if (typeof readNotes === 'function' && historyTab?.getAttribute('aria-selected') !== 'true') {
+        notesReader ??= globalThis.HhrFichaEvolutionReader?.create({ readNotes, openHistory: openInHistory });
+        if (notesReader?.open(episode, entry)) return;
+      }
       openInHistory();
     });
     back.addEventListener('click', () => {
