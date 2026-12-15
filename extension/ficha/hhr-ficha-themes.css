@@ -59,9 +59,13 @@
   }
   html[data-hhr-ficha-theme="reading"] {
     --hhr-ficha-gap:12px; --hhr-ficha-cell-y:6px; --hhr-ficha-tile-y:6px; --hhr-ficha-value:1.125rem;
-    :is([data-hhr-reading="diagnosis"],[data-hhr-reading="orders"]) :is(td,th) { font-size:max(1em,.9375rem); line-height:1.5 !important; }
+    :is([data-hhr-reading="diagnosis"],[data-hhr-reading="orders"]) {
+      td, th { font-size:max(1em,.9375rem); line-height:1.5 !important; }
+    }
     [data-hhr-reading="vital-grid"] [data-hhr-reading="vital-label"] { font-size:.875rem !important; }
-    [data-hhr-reading="vital-grid"] :is([data-hhr-reading="vital-time"],[data-hhr-reading="vital-pam"]) { font-size:.8125rem !important; }
+    [data-hhr-reading="vital-grid"] {
+      [data-hhr-reading="vital-time"], [data-hhr-reading="vital-pam"] { font-size:.8125rem !important; }
+    }
     [data-hhr-evolution-text], [data-hhr-evolution-block] { line-height:1.55; }
   }
 
@@ -120,7 +124,9 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       font-size:0 !important;
       &::before { content:attr(data-hhr-vital-short) / ""; font-size:.75rem; line-height:1.15; }
       > .MuiBox-root { font-size:.75rem; }
-      > :is(sub,sup,span,strong,b,em):not(.MuiBox-root) { font-size:0 !important; }
+      > sub, > sup, > span, > strong, > b, > em {
+        &:not(.MuiBox-root) { font-size:0 !important; }
+      }
     }
     [data-hhr-reading="vital-label"] > .MuiBox-root[data-hhr-empty-vital-box] { display:none; }
     [data-hhr-reading="vital-value"] :is(h5,span,.MuiTypography-root) { font-weight:inherit; color:inherit; }
@@ -227,7 +233,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     }
     :is(#diagnosisEntrySection,#procedureOrderEntrySection)[data-hhr-round-section="empty"] {
       padding:0 !important; margin-block:0 !important;
-      > [data-hhr-reading="status-card"] > :is(.MuiCardHeader-root,.MuiCardContent-root) {
+      > [data-hhr-reading="status-card"] > .MuiCardHeader-root,
+      > [data-hhr-reading="status-card"] > .MuiCardContent-root {
         min-height:0 !important; margin:0 !important; padding:0 !important;
       }
     }
@@ -441,7 +448,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       margin:0; padding:0; zoom:1;
     }
     .MuiSwitch-root > :not(.MuiSwitch-switchBase,.PrivateSwitchBase-root) { opacity:0; }
-    .MuiSwitch-root > :is(.MuiSwitch-switchBase,.PrivateSwitchBase-root) {
+    .MuiSwitch-root > .MuiSwitch-switchBase, .MuiSwitch-root > .PrivateSwitchBase-root {
       position:absolute; inset:0; inline-size:auto; block-size:auto; padding:0; background:none; color:var(--hhr-ficha-ink-soft); transform:none;
       > :not(input) { opacity:0; }
       > input {
@@ -454,7 +461,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     &:focus-within { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     &:hover {
       background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
-      .MuiSwitch-root > :is(.MuiSwitch-switchBase,.PrivateSwitchBase-root) { color:var(--hhr-ficha-action); }
+      .MuiSwitch-root > .MuiSwitch-switchBase, .MuiSwitch-root > .PrivateSwitchBase-root { color:var(--hhr-ficha-action); }
     }
     @media (forced-colors:active) { input { forced-color-adjust:none; color:ButtonText; } }
     [data-hhr-reading="status-card"] & {
@@ -537,7 +544,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       order:5; flex:none; margin:0 0 0 auto; align-self:center;
     }
   }
-  html[data-hhr-ficha-theme="compact"] main :is([data-hhr-daily-report="closed"],[data-hhr-orders-report]) { display:none; }
+  html[data-hhr-ficha-theme="compact"] main [data-hhr-daily-report="closed"],
+  html[data-hhr-ficha-theme="compact"] main [data-hhr-orders-report] { display:none; }
   [data-hhr-daily-report="open"] { scroll-margin-block-start:8rem; }
 
   html[data-hhr-ficha-theme="compact"] [data-hhr-vitals-empty] { display:none; }
