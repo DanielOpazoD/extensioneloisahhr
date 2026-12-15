@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.709
+
+- Solicitud de examen conserva ambos estados si difieren, contienen acciones o su correspondencia es ambigua. Cuando coinciden, se muestra una sola columna.
+
 ## 0.48.708
 
 - CUDYR y el detector de novedades usan un índice inequívoco. Si Eloísa duplica un encabezado o lo agrupa, se descarta la coincidencia por posición.

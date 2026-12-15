@@ -492,11 +492,23 @@
           const heads = [...(table.tHead?.rows[0]?.cells || [])];
           const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
           // Solicitud de examen keeps «Estado Orden» instead of the duplicate «Estado».
-          const headed = pattern => heads.findIndex(cell => pattern.test(cell.textContent.trim()));
-          const repeated = headed(/^estado orden$/i) >= 0 ? headed(/^estado$/i) : -1;
-          if (repeated >= 0 && table.closest('#diagnosisTestEntrySection')) {
-            label(heads[repeated], 'data-hhr-column-repeat', '');
-            for (const row of table.tBodies[0]?.rows || []) if (row.cells.length === heads.length) label(row.cells[repeated], 'data-hhr-column-repeat', '');
+          if (columns.length === 2 && table.closest('#diagnosisTestEntrySection')) {
+            const map = globalThis.HhrEloisaMap;
+            const repeated = map.columnIndex(table, /^estado$/i);
+            const order = map.columnIndex(table, /^estado orden$/i);
+            if (order >= 0 && repeated >= 0) {
+              const rows = [...table.tBodies].flatMap(body => [...body.rows]);
+              const sameStatus = row => {
+                if (row.cells.length !== heads.length || [...row.cells].some(c => c.colSpan !== 1 || c.rowSpan !== 1)) return false;
+                const cell = row.cells[repeated];
+                return !cell.querySelector('button,input,select,a,[role="combobox"],[role="button"],[tabindex],svg') &&
+                  map.words(cell) === map.words(row.cells[order].querySelector('[role="combobox"]') || row.cells[order]);
+              };
+              if (rows.length && rows.every(sameStatus)) {
+                label(heads[repeated], 'data-hhr-column-repeat', '');
+                for (const row of rows) label(row.cells[repeated], 'data-hhr-column-repeat', '');
+              }
+            }
           }
           // A date or an order number is a name, not a quantity: it reads with its own widths (hhr-ficha-themes.css).
           for (const row of table.tBodies[0]?.rows || []) for (const cell of row.cells) {

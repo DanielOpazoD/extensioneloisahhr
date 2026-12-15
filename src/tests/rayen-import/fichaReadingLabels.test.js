@@ -903,3 +903,23 @@ it('expone data-hhr-resuscitation-state sin :has() en refresco, cambio en vivo y
   }
 });
 
+
+it('restores a status if a second group differs or a control would be hidden', () => {
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="diagnosisTestEntrySection"><table><thead><tr><th>Estado Orden</th><th>Estado</th></tr></thead>' +
+    '<tbody><tr><td><span role="combobox">Lista</span><legend>&#8203;</legend></td><td>Lista</td></tr></tbody>' +
+    '<tbody><tr><td>En espera</td><td>En espera</td></tr></tbody></table></section>';
+  document.body.append(main);
+  const view = globalThis.HhrFichaReadingLabels.create();
+  const count = () => { view.refresh(main); return main.querySelectorAll('[data-hhr-column-repeat]').length; };
+  try {
+    expect(count()).toBe(3);
+    const cell = main.querySelector('tbody:last-child td:last-child');
+    cell.textContent = 'Cancelada';
+    expect(count()).toBe(0);
+    cell.innerHTML = '<button>En espera</button>';
+    expect(count()).toBe(0);
+    cell.textContent = 'En espera';
+    expect(count()).toBe(3);
+  } finally { view.clear(); main.remove(); }
+});
