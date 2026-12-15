@@ -60,7 +60,17 @@ try {
   assert(totals.size && [...totals.values()].every(s => Number.isFinite(s.attempts + s.matches + s.microseconds)),
     'Chromium no entregó estadísticas de selectores válidas');
   const result = [...totals.values()].sort((a,b) => b.microseconds - a.microseconds);
-  if (option('json')) console.log(JSON.stringify(result));
+  if (option('check')) {
+    assert(!option('section'), 'El presupuesto se mide con el Resumen completo');
+    // Use counts, not the timings of an instrumented browser on shared CI runners.
+    const attempts = result.reduce((sum, row) => sum + row.attempts, 0);
+    for (const name of ['themes', 'round-layout', 'reading-labels']) {
+      assert(totals.get('ficha/hhr-ficha-' + name + '.css')?.matches > 0, 'Falta la hoja de ' + name);
+    }
+    const budget = 270000;
+    console.log('Resumen organizado, comprobaciones de selectores', attempts, '/', budget);
+    assert(attempts <= budget, 'El Resumen supera el presupuesto CSS. Revisar scripts/inspect/summary-css.mjs');
+  } else if (option('json')) console.log(JSON.stringify(result));
   else {
     console.table(result);
     const file = option('file');
