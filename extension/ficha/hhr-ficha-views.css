@@ -15,8 +15,8 @@
     .MuiInputLabel-root { font-size:var(--hhr-ficha-text-meta); }
     .MuiInputLabel-root.MuiInputLabel-outlined { transform:translate(14px, 8px) scale(1); }
     .MuiInputLabel-root.MuiInputLabel-outlined.MuiInputLabel-shrink { transform:translate(14px, -7px) scale(1); }
-    :is(.MuiInputBase-root,.MuiPickersInputBase-root) { font-size:var(--hhr-ficha-text-body); }
-    :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer):not(textarea) {
+    .MuiInputBase-root, .MuiPickersInputBase-root { font-size:var(--hhr-ficha-text-body); }
+    .MuiInputBase-input:not(textarea), .MuiSelect-select:not(textarea), .MuiPickersInputBase-sectionsContainer:not(textarea) {
       box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:7px;
     }
     :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) legend { font-size:var(--hhr-ficha-text-meta); }
@@ -120,10 +120,10 @@
         > .MuiStack-root { flex-wrap:wrap; align-items:center; gap:12px; }
       }
       .MuiFormControl-root { min-inline-size:0; max-inline-size:100%; margin-block:0; }
-      :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) {
+      .MuiOutlinedInput-root, .MuiPickersOutlinedInput-root {
         box-sizing:border-box; block-size:auto; min-block-size:var(--hhr-ficha-form-control); border-radius:var(--hhr-ficha-button-radius);
       }
-      :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root):not(.Mui-error,.Mui-focused,.Mui-disabled) {
+      .MuiOutlinedInput-root:not(.Mui-error,.Mui-focused,.Mui-disabled), .MuiPickersOutlinedInput-root:not(.Mui-error,.Mui-focused,.Mui-disabled) {
         fieldset { border-color:var(--hhr-ficha-button-line); }
         &:hover fieldset { border-color:var(--hhr-ficha-button-line-hover); }
       }

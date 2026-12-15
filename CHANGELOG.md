@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.723
+
+- Los campos de las vistas secundarias usan selectores directos para que Chrome descarte antes los elementos que no corresponden. Se conservan los estilos del primer fotograma.
+
 ## 0.48.722
 
 - Durante la carga del Resumen se mide la cuadrícula una vez por actualización, después de organizar las columnas. Se descartan mediciones pendientes cuando cambia la ficha o cuando la pantalla ya se ha actualizado.
