@@ -315,6 +315,29 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(new Set(allFiles).size).toBe(allFiles.length);
   });
 
+  it('pauses the clock while hidden and catches up once when visible', () => {
+    const hub = (globalThis as unknown as { HhrDomObserverHub: {
+      watchDayChange: (cb: (key: string) => void) => () => void
+    }}).HhrDomObserverHub;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T04:59:59Z'));
+    const hidden = vi.spyOn(document,'hidden','get').mockReturnValue(false);
+    const changed = vi.fn();
+    const stop = hub.watchDayChange(changed);
+    try {
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(5000);
+      expect(changed).not.toHaveBeenCalled();
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      expect(changed).toHaveBeenCalledExactlyOnceWith('2026-12-15');
+      expect(vi.getTimerCount()).toBe(1);
+    } finally { stop(); hidden.mockRestore(); vi.useRealTimers(); }
+  });
+
   it('advances once across island midnight even if the tab also regains focus', async () => {
     const hub = (globalThis as unknown as { HhrDomObserverHub: {
       watchDayChange: (cb: (key: string) => void) => () => void

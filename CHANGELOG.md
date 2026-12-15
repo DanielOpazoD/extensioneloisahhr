@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.750
+
+- El reloj de cambios de día detiene el temporizador al ocultar la pestaña y comprueba la fecha de Rapa Nui al volver. Si pasó la medianoche, actualiza las vistas una sola vez aunque también llegue una señal de foco.
+
 ## 0.48.749
 
 - La tendencia de laboratorio mide el gráfico una vez por fotograma y muestra la última posición del puntero. Un clic, el teclado, el historial y el cierre cancelan el movimiento pendiente.

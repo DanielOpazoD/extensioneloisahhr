@@ -298,19 +298,19 @@
   const scheduleDayTick = () => {
     clearTimeout(dayTimer);
     dayTimer = 0;
-    if (!daySubs.size) return;
+    if (!daySubs.size || (document?.hidden && lastDayKey)) return;
     const now = new Date();
     const { key, hour, minute, second } = calendarParts(now);
     const elapsedSec = hour * 3600 + minute * 60 + second;
     const remainingMs = (86400 - elapsedSec) * 1000 - now.getMilliseconds() + 1000;
-    dayTimer = setTimeout(scheduleDayTick, Math.min(remainingMs, MAX_DAY_WAIT_MS));
+    if (!document?.hidden) dayTimer = setTimeout(scheduleDayTick, Math.min(remainingMs, MAX_DAY_WAIT_MS));
     const changed = lastDayKey && lastDayKey !== key;
     lastDayKey = key;
     if (changed) for (const sub of [...daySubs]) if (sub.active) invoke(sub, key);
   };
 
   const onDayWake = () => {
-    if (!document?.hidden) scheduleDayTick();
+    scheduleDayTick();
   };
 
   const syncDayWatchers = () => {
