@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.703
+
+- El historial y los instrumentos aplican sus reglas de celda directamente a encabezados y datos. Se mantienen el ancho, los bordes y la primera columna fija.
+
 ## 0.48.702
 
 - Laboratorio y el rescate de Signos vitales comparten el mismo criterio para localizar la tarjeta de Medicina y Enfermería. En una transición ambigua esperan una única tarjeta válida.
