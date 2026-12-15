@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.690
+
+- El Piloto API comprueba por separado el formato de dispositivos, historial, formularios y alertas. Una respuesta incompatible conserva su error sin invalidar las otras secciones.
+
 ## 0.48.689
 
 - El historial de signos vitales conserva la fecha al mover columnas. Si se repite una fecha de cabecera o una variable, se conserva la tabla de origen sin combinar valores.

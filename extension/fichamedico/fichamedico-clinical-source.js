@@ -142,14 +142,27 @@
   const terminal = error => [401, 403, 429].includes(error.status) || error.kind === 'session' ||
     root.HhrClinicalReadErrors.isAbortLike(error.cause || error);
 
-  const section = (value, encId, fecha, allowSkip) => {
+  const complete = (name, value, encId) => {
+    const rows = key => records(value[key], row => !conflicts(row, encId));
+    switch (name) {
+      case 'devices':
+        if (value.source === 'pdf') return text(value.base64) && Number.isSafeInteger(value.length) && value.length > 0;
+        return (!value.source || value.source === 'json') && rows('entries');
+      case 'history': return rows('events') && rows('vitalEvents') && rows('nursingActivity');
+      case 'forms': return rows('forms');
+      case 'alerts': return rows('alerts') && (!value.skipped || !value.alerts.length);
+      default: return false;
+    }
+  };
+
+  const section = (value, encId, fecha, name) => {
     if (!record(value)) return { error: 'Fuente incompleta.', errorCode: 'invalid_response' };
     if (conflicts(value, encId, fecha)) {
       return { error: 'La lectura no corresponde al episodio o día solicitado.', errorCode: 'invalid_request' };
     }
     if (value.error || value.errorCode) return value;
-    if ((value.ok !== undefined && value.ok !== true) ||
-        (value.skipped !== undefined && value.skipped !== false && !(allowSkip && value.skipped === true))) {
+    if (!complete(name, value, encId) || (value.ok !== undefined && value.ok !== true) ||
+        (value.skipped !== undefined && value.skipped !== false && !(name === 'alerts' && value.skipped === true))) {
       return { error: 'No se pudo verificar la fuente.', errorCode: 'invalid_response' };
     }
     return value;
