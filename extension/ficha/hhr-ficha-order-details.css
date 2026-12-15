@@ -69,7 +69,8 @@
       > :is(:nth-child(5), :nth-child(6)) { inline-size:33%; }
       > :not(:last-child) { text-align:start; }
     }
-    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { white-space:nowrap; }
+    th:is(:nth-child(2), :nth-child(3), :nth-child(4)),
+    td:is(:nth-child(2), :nth-child(3), :nth-child(4)) { white-space:nowrap; }
   }
 }
 
@@ -77,7 +78,8 @@
    Eloísa's columns, read on the page: Profesional, Estado, Fecha, Asignado, Motivo, Indicaciones, Acciones. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is(#procedureOrderEntrySection,[data-hhr-reading="care-orders"]) table:not(:is(dialog,[role=dialog],table) *) {
-    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { text-align:center; }
+    th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)),
+    td:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(7)) { text-align:center; }
     td:nth-child(2) [data-hhr-state-control] {
       display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
     }
@@ -93,8 +95,10 @@
      Interconsulta: Especialidad · Destino · Estado · Fecha solicitud · Interconsultor · Motivo · Acciones.
      Quirúrgica: Tipo de solicitud · Estado · Diagnóstico · Intervención · Fecha solicitud · Fecha estimada · Acciones. */
   html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog,[role=dialog],table) *) {
-    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { text-align:center; }
-    :is(th,td):is(:nth-child(3), :nth-child(5)) { white-space:nowrap; }
+    th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)),
+    td:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5)) { text-align:center; }
+    th:is(:nth-child(3), :nth-child(5)),
+    td:is(:nth-child(3), :nth-child(5)) { white-space:nowrap; }
     /* Snug box (3 px start, 19 px end for the 16 px arrow) offset by 16 px so the tag stays centered with plain tags (DEC-077). */
     td:nth-child(2) [data-hhr-state-control] {
       display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
@@ -106,8 +110,10 @@
     td:nth-child(2) .MuiSelect-select { text-align:center; }
   }
   html[data-hhr-ficha-theme="compact"] #referralRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
-    :is(th,td):is(:nth-child(2), :nth-child(3), :nth-child(4)) { text-align:center; }
-    :is(th,td):nth-child(4) { white-space:nowrap; }
+    th:is(:nth-child(2), :nth-child(3), :nth-child(4)),
+    td:is(:nth-child(2), :nth-child(3), :nth-child(4)) { text-align:center; }
+    th:nth-child(4),
+    td:nth-child(4) { white-space:nowrap; }
     td:nth-child(3) [data-hhr-state-control] {
       display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
     }
@@ -118,7 +124,8 @@
     td:nth-child(3) .MuiSelect-select { text-align:center; }
   }
   html[data-hhr-ficha-theme="compact"] #operationTheaterRequestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
-    :is(th,td):is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)) { text-align:center; white-space:nowrap; }
+    th:is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)),
+    td:is(:nth-child(1), :nth-child(2), :nth-child(5), :nth-child(6)) { text-align:center; white-space:nowrap; }
     td:nth-child(2) [data-hhr-state-control] {
       display:inline-flex; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; align-items:center;
     }

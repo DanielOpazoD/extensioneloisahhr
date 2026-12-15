@@ -65,7 +65,8 @@ try {
     // Use counts, not the timings of an instrumented browser on shared CI runners.
     const attempts = result.reduce((sum, row) => sum + row.attempts, 0);
     // Allow for browser variation while catching a regression hidden by gains elsewhere.
-    const limits = { themes:42000, 'round-layout':35000, 'reading-labels':17500, chrome:24000, dialogs:15000 };
+    const limits = { themes:42000, 'round-layout':35000, 'reading-labels':17500, chrome:24000, dialogs:15000,
+      'order-details':7100, discharge:16500, views:5900, instruments:6700, 'care-plan':19000 };
     for (const [name, limit] of Object.entries(limits)) {
       const sheet = totals.get('ficha/hhr-ficha-' + name + '.css');
       assert(sheet?.attempts > 0, 'Falta la hoja de ' + name);
