@@ -123,6 +123,11 @@ export async function checkVitalHistory(browser, assets, directory) {
     assert.match(await dialog.locator('.vh-tip').textContent(),/04-2026 .*HGT/);
     await trend.click();
     await dialog.locator('.vh-track').focus();
+    const plot = await dialog.locator('.vh-track').elementHandle();
+    await action('Tendencias').click();
+    await action('7 días').click();
+    assert.equal(await plot.evaluate(node => node.isConnected),true);
+    await plot.focus();
     await page.keyboard.press('Home');
     assert.match(await dialog.locator('.vh-clock').textContent(),/13-04-2026/);
     await page.keyboard.press('End');
