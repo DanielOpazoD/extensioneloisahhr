@@ -236,7 +236,6 @@
         ? Math.ceil((heights.get(fill) ?? fill.getBoundingClientRect().height) - list.getBoundingClientRect().height + listed) + 'px'
         : null;
       const beside = stacks[1].filter(item => item !== fill).reduce((sum, item) => sum + (heights.get(item) ?? 0), 0);
-      let fillMinBlockSize = fill ? parseFloat(getComputedStyle(fill).minBlockSize) || 0 : 0;
       const leadHeight = lead ? (heights.get(lead) ?? lead.getBoundingClientRect().height) : 0;
       const card = lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length);
       const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
@@ -270,17 +269,14 @@
       // propagating a redundant inherited property through the entire summary.
       set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1));
       for (const [el, top] of offsets) set(el, '--hhr-round-offset', top ? top + 'px' : '');
-      let needChanged = false;
-      if (fill) {
-        if (nextNeed !== null) needChanged = set(fill, '--hhr-round-need', nextNeed);
-        else if (fill.style.getPropertyValue('--hhr-round-need')) {
-          fill.style.removeProperty('--hhr-round-need');
-          needChanged = true;
-        }
-      }
-      if (!needChanged && lead) {
-        const floor = beside + fillMinBlockSize;
-        set(lead, '--hhr-round-floor', Math.max(0, floor - around) + 'px');
+      // Share the measured list demand only between its two consumers.
+      if (fill) set(fill, '--hhr-round-need', nextNeed || '');
+      if (lead) {
+        set(lead, '--hhr-round-need', nextNeed || '');
+        const extra = beside - around;
+        set(lead, '--hhr-round-floor', fill
+          ? 'max(0px, var(--hhr-alert-min) + ' + extra + 'px)'
+          : Math.max(0, extra) + 'px');
       }
       const compact = hasCare && !hasSigns && tiles.length > 0 && frame.hasAttribute('data-hhr-round-clinical');
       if (!compact) clearOverview();
@@ -305,13 +301,6 @@
       // Only the care items below signs consume this offset. Never invalidate the entire frame.
       const belowSigns = hasSigns && tiles.length && !frame.matches('[data-hhr-round-holds~="exam"]');
       if (!belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', '');
-
-      // Alert minimum size depends on the need written above. Resolve it before
-      // reading any boxes that depend on the final column height.
-      if (needChanged && lead) {
-        fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
-        set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
-      }
 
       // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
       if (ordered.length && !folded) {
@@ -376,6 +365,7 @@
       placed = [];
       for (const item of stacks.flat()) item.style.removeProperty('--hhr-round-offset');
       lead?.style.removeProperty('--hhr-round-floor');
+      lead?.style.removeProperty('--hhr-round-need');
       fill?.removeAttribute('data-hhr-alert-fill');
       fill?.style.removeProperty('--hhr-round-need');
       for (const item of halves) item.removeAttribute('data-hhr-round-half');
