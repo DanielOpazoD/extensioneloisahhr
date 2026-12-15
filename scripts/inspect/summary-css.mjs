@@ -1,19 +1,54 @@
 // Rank the actual sheets in the synthetic fixture. A trace changes timings, so compare
 // attempts here and measure end-to-end latency separately with the extension installed.
 import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { summaryPage } from '../summary-visual-fixture.mjs';
 import { openSummary, option } from './page.mjs';
 import { fichaAssets, settle } from '../ficha-capture-harness.mjs';
 
 const revision = option('revision', 'WORKTREE');
-const assets = await fichaAssets(revision);
+const installed = option('installed');
 const sources = new Map();
-for (const path of assets.styles) sources.set((await assets.source(path)).trim(), path);
-const { browser, page } = await openSummary({ revision, width:1488, height:833 });
+const viewport = {width:1488, height:833};
+async function openFixture() {
+  if (!installed) {
+    const assets = await fichaAssets(revision);
+    for (const path of assets.styles) sources.set((await assets.source(path)).trim(), path);
+    return openSummary({revision, ...viewport});
+  }
+  assert(typeof installed === 'string' && !option('revision') && !option('check'), 'Indica solo --installed=carpeta');
+  const dir = resolve(installed);
+  for (const file of await readdir(dir,{recursive:true})) {
+    if (file.endsWith('.css')) sources.set((await readFile(resolve(dir,file),'utf8')).trim(), file);
+  }
+  const browser = await chromium.launchPersistentContext('', {
+    channel:'chromium', headless:true, viewport, locale:'es-CL', timezoneId:'Pacific/Easter',
+    args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND',
+      '--disable-extensions-except=' + dir, '--load-extension=' + dir],
+  });
+  try {
+    const url = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/1';
+    const page = browser.pages()[0];
+    await browser.route('**/*', route => route.request().url() === url ?
+      route.fulfill({contentType:'text/html',body:summaryPage()}) : route.abort());
+    await page.goto(url);
+    await page.locator('[data-hhr-reading="vital-grid"]').waitFor({timeout:8000});
+    await settle(page);
+    return {browser,page};
+  } catch (error) { await browser.close(); throw error; }
+}
+const { browser, page } = await openFixture();
 const timeout = setTimeout(() => browser.close(), 30000);
 try {
   const cdp = await page.context().newCDPSession(page);
   const ids = new Set();
-  cdp.on('CSS.styleSheetAdded', ({ header }) => ids.add(header.styleSheetId));
+  const injected = new Set();
+  cdp.on('CSS.styleSheetAdded', ({ header }) => {
+    ids.add(header.styleSheetId);
+    if (header.origin === 'injected') injected.add(header.styleSheetId);
+  });
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
   const sheets = new Map();
@@ -22,11 +57,11 @@ try {
     const path = sources.get(text.trim());
     if (path) sheets.set(styleSheetId, path);
   }
-  assert.equal(sheets.size, sources.size, 'No se identificaron todas las hojas de la ficha');
+  if (!installed) assert.equal(sheets.size, sources.size, 'No se identificaron todas las hojas de la ficha');
   const rows = [];
   cdp.on('Tracing.dataCollected', ({value}) => {
     for (const event of value) {
-      if (event.name === 'SelectorStats') rows.push(...event.args.selector_stats.selector_timings);
+      if (event.name === 'SelectorStats') rows.push(...(event.args.selector_stats?.selector_timings || []));
     }
   });
   const complete = new Promise(resolve => {
@@ -47,6 +82,37 @@ try {
   await cdp.send('Tracing.end');
   await complete;
   assert.equal(await page.locator('[data-hhr-reading="vital-grid"]').count(), 1);
+  if (installed) {
+    // Chrome hides the source of injected CSS. Estimate the name from distinct selectors.
+    const unique = await page.evaluate(files => {
+      const owner = new Map();
+      function visit(rules, name) {
+        for (const rule of rules) {
+          const key = rule.selectorText;
+          if (key) owner.set(key, !owner.has(key) || owner.get(key) === name ? name : null);
+          if (rule.cssRules) visit(rule.cssRules, name);
+        }
+      }
+      const sheet = new CSSStyleSheet();
+      for (const [text,name] of files) {
+        sheet.replaceSync(text);
+        visit(sheet.cssRules,name);
+      }
+      return Object.fromEntries(owner);
+    }, [...sources]);
+    for (const [id, group] of Object.entries(Object.groupBy(rows, row => row.style_sheet_id))) {
+      if (!injected.has(id) || sheets.has(id)) continue;
+      const evidence = new Map();
+      for (const key of new Set(group.map(row => row.selector))) {
+        const name = unique[key];
+        if (name) evidence.set(name, (evidence.get(name) || 0) + 1);
+      }
+      const [first, second] = [...evidence].sort((a,b) => b[1] - a[1]);
+      const clear = first && (!second || first[1] >= 4 * second[1]);
+      sheets.set(id, clear ? first[0] : 'inyectada sin identificar ' + id);
+    }
+    assert([...sheets.values()].includes('ficha/hhr-ficha-round-layout.css'), 'No se detectó el Resumen instalado');
+  }
   const totals = new Map();
   for (const row of rows) {
     const name = sheets.get(row.style_sheet_id);
