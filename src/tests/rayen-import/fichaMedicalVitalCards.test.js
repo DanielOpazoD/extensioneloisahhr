@@ -397,3 +397,30 @@ it('accepts an accessible title without component classes only inside an active 
   readings.clear();
   expect(main.querySelector('[data-hhr-exam-heading]')).toBeNull();
 });
+
+it.each(['h3','div role="heading"','span class="MuiCardHeader-title"'])('follows a remounted %s without adopting navigation or dialogs', title => {
+  const section = '<section><div><' + title + '>Exámenes Físicos</' + title.split(' ')[0] + '></div>' +
+    '<table><thead><tr><th>Detalle</th></tr></thead><tbody><tr><td><button>Acciones</button></td></tr></tbody></table></section>';
+  document.body.innerHTML = '<main><nav>' + section + '</nav><dialog open>' + section + '</dialog>' + section + '</main>';
+  const main = document.querySelector('main');
+  const first = main.lastElementChild;
+  const next = first.cloneNode(true);
+  const action = next.querySelector('button');
+  let count = 0;
+  action.addEventListener('click', () => count++);
+  const view = globalThis.HhrFichaReadingSurfaces.create();
+  try {
+    view.refresh(main,true);
+    expect([...main.querySelectorAll('[data-hhr-exam-heading]')]).toEqual([first.firstChild.firstChild]);
+    first.setAttribute('aria-hidden','true');
+    main.append(next);
+    view.refresh(main,true);
+    expect([...main.querySelectorAll('[data-hhr-exam-heading]')]).toEqual([next.firstChild.firstChild]);
+    first.remove();
+    view.refresh(main,false);
+    expect(main.querySelector('[data-hhr-exam-heading]')).toBeNull();
+    expect(next.querySelector('button')).toBe(action);
+    action.click();
+    expect(count).toBe(1);
+  } finally { view.clear(); }
+});

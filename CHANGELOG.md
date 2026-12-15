@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.736
+
+- Las pruebas reproducen títulos accesibles, contenedores intermedios y tarjetas reemplazadas en la misma pantalla. Verifican que las marcas siguen al contenido activo, que se limpian las anteriores y que no se alteran los controles de Eloísa.
+
 ## 0.48.735
 
 - Si Laboratorio, los autores o el lector de evoluciones no se pueden iniciar, los demás lectores y la ficha nativa siguen disponibles. El fallo se registra sin datos de pacientes y no se repite en cada repintado.
