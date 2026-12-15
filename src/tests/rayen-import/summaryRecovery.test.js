@@ -132,3 +132,29 @@ it('does not repeat a delayed read after switching charts during Retry-After', a
   expect((await pending).status).toBe(503);
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it('aborts on episode departure and allows an immediate return without sharing the cancelled read',async () => {
+  const nav = new EventTarget();
+  vi.stubGlobal('navigation',nav);
+  const off = vi.spyOn(nav,'removeEventListener');
+  const {fetch,opt,loc} = setup();
+  let active;
+  fetch.mockImplementationOnce((_,{signal})=>new Promise((resolve,reject)=>{
+    active = signal;
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  }));
+  const previous = opt.fetch(url,init);
+  nav.dispatchEvent(new Event('currententrychange'));
+  expect(active.aborted).toBe(false);
+  const path = loc.pathname;
+  loc.pathname='/dashboard/encounter-list/8';
+  nav.dispatchEvent(new Event('currententrychange'));
+  expect(active.aborted).toBe(true);
+  loc.pathname=path;
+  const next=opt.fetch(url,init);
+  await expect(previous).rejects.toMatchObject({name:'AbortError'});
+  expect((await next).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(off).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});

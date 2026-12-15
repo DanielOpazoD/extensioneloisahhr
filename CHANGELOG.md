@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.753
+
+- Al cambiar de episodio se interrumpen los GET compartidos del Resumen anterior y su espera de reconexión. La navegación dentro del mismo episodio conserva las lecturas activas.
+
 ## 0.48.752
 
 - El rescate de signos vitales permite reintentar una respuesta incompleta y conserva el mensaje nativo cuando el historial realmente está vacío.
