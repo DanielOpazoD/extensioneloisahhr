@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.758
+
+- La cubierta se ajusta en el cuadro siguiente al redimensionar, incluso sin mutaciones de la ficha. Se descartan posiciones transitorias de pestañas que caerían sobre el encabezado.
+
 ## 0.48.757
 
 - Cuando la cubierta compacta ya está montada al seleccionarse la pestaña, se devuelve el control sin esperar al temporizador. Una cubierta en retirada no adelanta la transición.

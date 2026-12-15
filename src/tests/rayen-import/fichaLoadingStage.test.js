@@ -638,10 +638,17 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       expect(cloneSpy).not.toHaveBeenCalled();
 
       // Al redimensionar la ventana se invalida la caché de alturas y se vuelve a medir una vez.
-      window.dispatchEvent(new Event('resize'));
-      stage.sync();
+      const cover = () => document.getElementById('hhr-ficha-loading-stage'); headerRect.mockReturnValue({ bottom:72 });
+      tabsRect.mockReturnValue({ bottom:56 });
+      for (let i=0; i<10; i++) window.dispatchEvent(new Event('resize'));
+      expect(rafQueue).toHaveLength(1);
+      rafQueue.shift()(32);
       expect(headerRect).toHaveBeenCalledTimes(2);
       expect(tabsRect).toHaveBeenCalledTimes(2);
+      expect(cover().style.getPropertyValue('--hhr-loading-bar')).toBe('112px');
+      tabsRect.mockReturnValue({ bottom:108 });
+      stage.sync();
+      expect(cover().style.getPropertyValue('--hhr-loading-bar')).toBe('108px');
 
       // Si el usuario sale a Eloísa original, responde en el mismo microtask sin esperar un cuadro.
       document.documentElement.removeAttribute('data-hhr-ficha-theme');
