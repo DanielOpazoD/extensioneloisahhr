@@ -337,8 +337,7 @@
   const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
 
   function labelActions(main, label, source) {
-    // «Imprimir selección (n órdenes)», over the table of exam requests: the owner asked for the summary
-    // without it. Each order keeps its own print action in its row.
+    // Keep per-order printing in the summary.
     for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
       const printsSelection = /^imprimir selecci[oó]n\b/i.test(button.textContent.trim());
       if (!button.closest('table,dialog,[role=dialog]') && printsSelection) {
@@ -347,9 +346,7 @@
         if (wrap?.matches('.MuiBox-root') && wrap.childElementCount === 1) label(wrap, 'data-hhr-print-selection-wrap', '');
       }
     }
-    // Each print says what it prints, in one look: an icon and its words (read on the page 27-11-2026).
-    // Eloísa names the icon of the daily row only «Imprimir»: it prints the report of the evolution.
-    // The one at the end of Fármacos prints the recetón. Their own names stay theirs.
+    // The daily print action targets Evolución and the medication action prints the recetón.
     const dailyPrint = [...main.querySelectorAll(`:is(${GRID_ITEM}) > .MuiStack-root > .MuiDivider-vertical + button:last-child`)]
       .find(button => button.parentElement?.querySelector(':scope > form :is(input,.MuiPickersTextField-root)')) || null;
     if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
@@ -483,9 +480,7 @@
           }
           if (!vitals && (diagnosis || day !== read.date) && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
         }
-        // A state reads as one tag in every table (owner, 29-11-2026): Eloísa writes it as a word in some columns and as
-        // a select in others. Warm colours mark attention, and green marks a completed procedure.
-        // The select keeps its menu; the word, its node.
+        // Give native labels and selects the same state colours.
         for (const table of main.querySelectorAll('[id$="EntrySection"] table')) {
           if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const procedures = table.closest('#procedureEntrySection'), diagnosis = table.closest('#diagnosisEntrySection');
@@ -541,6 +536,7 @@
             }
           }
         }
+        const validators = [];
         // Fármacos without a validation says «Tratamiento sin validar» (hhr-ficha-themes.css): a state that asks for attention.
         for (const line of main.querySelectorAll('[data-hhr-reading="order-validator"]')) {
           const value = line.lastElementChild;
@@ -548,7 +544,7 @@
           if (line.children.length <= 1 || !value || value.textContent.trim()) continue;
           label(line, 'data-hhr-state', 'attention');
           const validate = line.closest('[data-hhr-reading="orders"]')?.querySelector('[data-hhr-reading="order-validate"]');
-          if (validate?.getClientRects().length) label(line, 'data-hhr-validator-adjacent', '');
+          if (validate) validators.push({line, validate});
         }
         for (const [sel, attr, pick] of [
           ['td .MuiInputBase-root .MuiSelect-select', 'data-hhr-select-input', el => el.closest('.MuiInputBase-root')],
@@ -679,16 +675,21 @@
         } else {
           clearNativeEvoHead();
         }
-        const noteMovedVisible = Boolean(note && shown(noteCard) &&
+        // Read all boxes together. Marking even one adjacent label can invalidate layout.
+        const adjacent = validators.filter(({validate}) => validate.getClientRects().length);
+        const noteMovedVisible = Boolean(daily && note && shown(noteCard) &&
           (marks.value(note, 'data-hhr-evo-header-stamp') !== undefined || note.hasAttribute('data-hhr-evo-duplicate')));
-        if (daily && (shown(note) || noteMovedVisible) && labelOf(daily) && labelOf(daily) === labelOf(note)) {
-          label(daily, 'data-hhr-update-repeat', 'note');
-        }
-        let above = null;
+        const repeatNote = daily && (shown(note) || noteMovedVisible) && labelOf(daily) && labelOf(daily) === labelOf(note);
+        const visibleBylines = [];
         for (const section of main.querySelectorAll('#medicationEntrySection,#freeIndicationEntrySection,#procedureOrderEntrySection')) {
           if (!shown(section)) continue;
           const bylines = section.querySelectorAll('.MuiCardHeader-subheader');
-          const byline = bylines.length === 1 && labelOf(bylines[0]) && shown(bylines[0]) ? bylines[0] : null;
+          visibleBylines.push(bylines.length === 1 && labelOf(bylines[0]) && shown(bylines[0]) ? bylines[0] : null);
+        }
+        for (const {line} of adjacent) label(line, 'data-hhr-validator-adjacent', '');
+        if (repeatNote) label(daily, 'data-hhr-update-repeat', 'note');
+        let above = null;
+        for (const byline of visibleBylines) {
           // Compare the native text, including seconds and role, as for Reposo and Régimen.
           const text = byline?.textContent.trim().replace(/\s+/g, ' ');
           if (byline && text === above) {
@@ -716,10 +717,7 @@
           if (button.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const text = button.textContent.trim().toLowerCase();
           if (text === 'leer más' || text === 'leer menos') {
-            // An alert and a handoff are read whole (the owner asked, 27-11-2026): Eloísa's own «Leer más»
-            // opens each once, for the text it cuts, and its way back is not drawn.
-            // So is a diagnosis (owner, 28-11-2026): the whole of it, without its arrow. And an indication of Indicaciones
-            // libres or of Fármacos (owner, 29-11-2026: «muestra todo el texto completo», no «Ver más»).
+            // Expand native previews once per distinct text.
             const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
               '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection');
             const cut = button.parentElement?.parentElement?.textContent.trim();
