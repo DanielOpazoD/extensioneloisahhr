@@ -49,9 +49,14 @@ try {
     return {nodes, jsEventListeners, rendering, heapKiB:Math.round(usedSize / 1024), hub};
   }
   const durations = [], frames = [], phases = [];
+  const trackWrites = process.argv.includes('--writes');
+  const writes = {update:{}, replace:{}};
+
   async function cycle(id) {
-    const duration = await page.evaluate(async id => {
+    const duration = await page.evaluate(async ({id, trackWrites}) => {
       history.replaceState(null, '', '/dashboard/encounter-list/' + id);
+      const observer = trackWrites && new MutationObserver(() => {});
+      if (observer) observer.observe(document.querySelector('main'), {subtree:true, childList:true, attributes:true});
       const start = performance.now();
       let previous = start;
       const sections = {};
@@ -61,9 +66,18 @@ try {
         previous = now;
       });
       const refresh = performance.now() - start;
+      const counts = {};
+      if (observer) {
+        const records = observer.takeRecords();
+        observer.disconnect();
+        for (const record of records) {
+          const key = record.attributeName || record.type;
+          counts[key] = (counts[key] || 0) + 1;
+        }
+      }
       await new Promise(resolve => requestAnimationFrame(() => resolve()));
-      return {refresh, frame:performance.now() - start, sections};
-    }, id);
+      return {refresh, frame:performance.now() - start, sections, counts};
+    }, {id, trackWrites});
     await settle(page);
     assert.equal(await page.locator('[data-hhr-round="frame"]:visible').count(), 1);
     return duration;
@@ -107,7 +121,11 @@ try {
     if (replace && step % 5 === 0) {
       await page.evaluate(frame => document.querySelector('main .frame').replaceWith(frame.cloneNode(true)), freshFrame);
     }
-    const {refresh, frame, sections} = await cycle(step + 5);
+    const {refresh, frame, sections, counts} = await cycle(step + 5);
+    if (trackWrites) {
+      const group = replace && step % 5 === 0 ? writes.replace : writes.update;
+      for (const [key, n] of Object.entries(counts)) group[key] = (group[key] || 0) + n;
+    }
     phases.push(sections);
     durations.push(refresh);
     frames.push(frame);
@@ -175,7 +193,7 @@ try {
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
   console.log(JSON.stringify({version:assets.version, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
-    refreshMs, nextFrameMs, scenarios, byHalf, rendering, before, midpoint, after, observers}, null, 2));
+    refreshMs, nextFrameMs, scenarios, byHalf, rendering, writes:trackWrites ? writes : undefined, before, midpoint, after, observers}, null, 2));
   for (const check of [midpoint, ...checkpoints, after]) {
     if (replace) assert.ok(check.nodes <= before.nodes, 'Nodos acumulados al reemplazar el Resumen');
     assert.ok(check.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
