@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.754
+
+- Una falla del rescate deja disponible Reintentar sin disparar nuevas consultas por cada cambio visual. Si ya había mediciones del episodio, se identifican como previas hasta recuperar la lectura.
+
 ## 0.48.753
 
 - Al cambiar de episodio se interrumpen los GET compartidos del Resumen anterior y su espera de reconexión. La navegación dentro del mismo episodio conserva las lecturas activas.

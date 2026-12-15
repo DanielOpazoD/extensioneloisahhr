@@ -252,7 +252,11 @@
     retryBtn.setAttribute('data-hhr-vitals-rescue-retry', '');
     retryBtn.textContent = 'Reintentar';
     retryBtn.hidden = true;
-    retryBtn.addEventListener('click', () => { if (episode) void load(episode); });
+    retryBtn.addEventListener('click', () => {
+      if (retryBtn.disabled || !card?.isConnected || !loadFailed || String(currentEpisode()) !== String(episode)) return;
+      readNotes.invalidate?.(episode);
+      void load(episode);
+    });
     panel.append(grid, meta, retryBtn);
     const marks = globalThis.HhrFichaMarks.owner('vitals-rescue');
     let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
@@ -280,15 +284,15 @@
         panel.remove();
         return;
       }
-      if (!vitals.length && loadFailed) {
-        paintedSig = '';
-        grid.replaceChildren();
-        meta.textContent = 'No se pudieron rescatar los signos vitales desde Eloísa.';
-        retryBtn.hidden = false;
+      if (loadFailed) {
+        const warning = vitals.length ? 'Mediciones previas sin actualizar.' : 'No se pudieron rescatar los signos vitales desde Eloísa.';
+        if (!vitals.length && grid.childElementCount) grid.replaceChildren();
+        if (meta.textContent !== warning) meta.textContent = warning;
+        if (retryBtn.hidden) retryBtn.hidden = false;
         if (panel.previousElementSibling !== content) content.after(panel);
         return;
       }
-      retryBtn.hidden = true;
+      if (!retryBtn.hidden) retryBtn.hidden = true;
       const newest = vitals.reduce((max, item) => (item.instant ?? -Infinity) > max ? item.instant : max, -Infinity);
       const now = Date.now();
       const minute = Math.floor(now / 60_000);
@@ -344,7 +348,7 @@
 
     async function load(target) {
       loadedEpisode = target;
-      loadFailed = false;
+      retryBtn.disabled = true;
       const req = ++turn;
       let answer;
       try { answer = await readNotes(target, DAYS); } catch { answer = null; }
@@ -352,12 +356,14 @@
       if (!answer?.ok || answer.error || String(answer.encId) !== String(target) ||
           !Array.isArray(answer.vitals) || answer.vitals.some(item =>
             !item?.label?.trim?.() || !String(item.value ?? '').trim())) {
-        loadedEpisode = null;
+        retryBtn.disabled = false;
+        paintedSig = '';
         loadFailed = true;
-        vitals = [];
         paint();
         return;
       }
+      retryBtn.disabled = false;
+      loadFailed = false;
       vitals = answer.vitals;
       paint();
     }
