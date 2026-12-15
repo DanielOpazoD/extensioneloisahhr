@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.697
+
+- La distribución del Resumen identifica los tamaños de pantalla en una pasada y evita retirar estilos del cuadro de estados cuando ya está desmontado.
+
 ## 0.48.696
 
 - Ronda reacciona al cambio del formulario o la tabla y libera la escucha al terminar. Solo mantiene el reintento acotado de apertura del selector, sin repetir guardados.
