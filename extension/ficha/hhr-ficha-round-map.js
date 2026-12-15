@@ -307,6 +307,8 @@
       // These are the actual CSS grid items after display:contents. Preserve
       // unrelated MUI columns, including controls next to a promoted section.
       const pendingInstruments = stand(frame, 'instrumentos de evaluacion');
+      // Native records, late scores and a retry share one slot below the clinical block.
+      const instruments = frame.querySelector(globalThis.HhrEloisaMap.select.evaluationInstruments);
       let leading = true;
       function markPeers(parent) {
         for (const child of parent.children) {
@@ -320,10 +322,7 @@
             const wrapper = wrappedEmpty(child);
             if (wrapper) marks.set(wrapper, 'bridge');
             const placeholder = pendingInstruments && child.childElementCount === 1 && child.firstElementChild === pendingInstruments;
-            // Scores or a retry can arrive after the first paint. Keep the formerly
-            // empty section below the note, as a full peer with its controls available.
-            const above = leading && !placeholder && !wrapper && !child.querySelector(EMPTY_CARD) &&
-              !child.querySelector('[data-hhr-reading="status-card"] + [data-hhr-instrument-scores]');
+            const above = leading && !placeholder && !wrapper && !child.contains(instruments) && !child.querySelector(EMPTY_CARD);
             marks.set(child, above ? 'before' : 'peer');
           }
         }

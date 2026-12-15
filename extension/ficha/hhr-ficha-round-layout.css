@@ -157,6 +157,8 @@
         box-sizing:border-box; min-width:0; width:100%; max-width:100%;
       }
       [data-hhr-round="before"] { order:-3; }
+      /* Keep medications directly under care when Instrumentos gains its own row. */
+      [data-hhr-round-medication]:not([data-hhr-round-tile]) { order:-1; }
       --hhr-round-edge:var(--hhr-ficha-line);
       /* The lines of the round, from the top: the diagnosis, where the Tab key can follow what is seen;
          the note with the handoff and the alerts beside it; the signs across the page; and the care

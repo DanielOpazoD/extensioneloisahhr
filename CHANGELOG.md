@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.686
+
+- Instrumentos de evaluación mantiene su lugar debajo del bloque principal incluso si ya tiene registros, para que las valoraciones tardías no desplacen Evolución ni Signos vitales.
+
 ## 0.48.685
 
 - El Resumen reutiliza sus estilos al cambiar de paciente. La llegada de valoraciones o del botón Reintentar a Instrumentos vacío ya no desplaza Evolución ni Signos vitales. Cuando la ficha anterior ya salió y la nueva está organizada sin espera nativa, se retira la cubierta de inmediato.
