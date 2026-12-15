@@ -369,7 +369,8 @@
     function resetColumns(nextFrame) {
       if (nextFrame !== frame) clearOverview();
       stopWatching();
-      if (frame) {
+      // A surviving desktop frame is repacked synchronously. Keep inherited styles until then.
+      if (frame && (nextFrame !== frame || !desktop.matches)) {
         frame.removeAttribute('data-hhr-round-columns');
         frame.removeAttribute('data-hhr-round-side');
         frame.style.removeProperty('--hhr-round-line');
@@ -680,9 +681,10 @@
       const alerts = items('alerts');
       stacks = [[note], [handoff, ...alerts], items('care', 'care-card')];
       lead = note; fill = alerts.at(-1) || null;
-      frame.setAttribute('data-hhr-round-columns','');
+      const initial = !frame.hasAttribute('data-hhr-round-columns');
+      if (initial) frame.setAttribute('data-hhr-round-columns','');
       // Seed the common desktop case before measuring. pack() still checks actual visibility.
-      if (desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]'))) {
+      if (initial && desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]'))) {
         set(frame, '--hhr-round-line', '1');
       }
       desktop.addEventListener('change', schedule);
