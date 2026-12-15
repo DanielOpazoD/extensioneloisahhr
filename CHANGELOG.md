@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.733
+
+- La lectura del Resumen acepta títulos identificados por su función accesible incluso si cambia la biblioteca visual. Se excluyen los encabezados de tablas, menús, diálogos y fragmentos ocultos durante la navegación.
+
 ## 0.48.732
 
 - Al cerrar el Resumen se descartan el episodio activo y las señales pendientes antes de soltar los lectores. Una prueba repite 100 cambios entre ficha médica y de enfermería y comprueba que solo responde la vista actual.

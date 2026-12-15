@@ -426,8 +426,8 @@
           const el = document.getElementById(id);
           if (el && main.contains(el) && (compact || kind !== 'care-orders')) cards.set(el,kind);
         }
-        for (const title of main.querySelectorAll('h2,h3,h4,h5,h6,.MuiCardHeader-title,.MuiTypography-h6,p.MuiTypography-root')) {
-          if (title.closest('dialog,[role=dialog],table,nav')) continue;
+        for (const title of main.querySelectorAll('h2,h3,h4,h5,h6,[role=heading],.MuiCardHeader-title,.MuiTypography-h6,p.MuiTypography-root')) {
+          if (title.closest('dialog,[role=dialog],table,nav,[role=menu],[role=tablist],main [hidden],main [inert],main [aria-hidden=true]')) continue;
           const name = label(title);
           if (compact) markStatus(title,name,next,requests,meta);
           const kind = compact && name === 'órdenes de atención' ? 'care-orders'

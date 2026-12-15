@@ -382,3 +382,18 @@ it('actualiza solo el reloj de una grilla completa y rechaza cambios mixtos o il
   readings.clear();
   expect(readings.refreshTimes([tick])).toBe(false);
 });
+
+it('accepts an accessible title without component classes only inside an active summary section', () => {
+  document.body.innerHTML = '<main><section><div role="heading" aria-level="3">Exámenes Físicos</div>' +
+    '<table><thead><tr><th>Detalle</th></tr></thead></table></section></main>';
+  const main = document.querySelector('main');
+  const card = main.firstElementChild;
+  for (const attr of ['hidden','inert','aria-hidden="true"','role="menu"','role="dialog"']) {
+    main.insertAdjacentHTML('beforeend','<div ' + attr + '>' + card.outerHTML + '</div>');
+  }
+  const readings = globalThis.HhrFichaReadingSurfaces.create();
+  readings.refresh(main,true);
+  expect([...main.querySelectorAll('[data-hhr-exam-heading]')]).toEqual([card.firstElementChild]);
+  readings.clear();
+  expect(main.querySelector('[data-hhr-exam-heading]')).toBeNull();
+});
