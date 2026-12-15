@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.764
+
+- Los selectores de campos, fechas y botones se resuelven por las marcas de los controles del diálogo. Así se descartan antes los elementos ajenos al modal y se conserva su estilo desde el primer cuadro.
+
 ## 0.48.763
 
 - Las filas de cuidados y los estados de las tarjetas se resuelven en su contenedor y con marcas directas. Se mantiene la distribución en las vistas médica y de enfermería.
