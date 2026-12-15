@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.698
+
+- Las pruebas de compatibilidad simulan cambios de contenedor, solapamiento de fichas y editores en Medicina y Enfermería. Se comprueba que nunca se intervenga sobre el editor.
+
 ## 0.48.697
 
 - La distribución del Resumen identifica los tamaños de pantalla en una pasada y evita retirar estilos del cuadro de estados cuando ya está desmontado.

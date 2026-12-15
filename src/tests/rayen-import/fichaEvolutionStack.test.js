@@ -502,3 +502,33 @@ it('isolates a broken note and retries presentation on the next normal refresh',
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['encounter-list','encounter-list-nurse'])('distinguishes portals and remounts on %s (DEC-031)', route => {
+  history.replaceState(null, '', '/dashboard/' + route + '/7');
+  const map = globalThis.HhrEloisaMap;
+  document.body.innerHTML = '<main><section><div id="evolution"><div class="MuiCardContent-root">' +
+    '<div><div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root">' +
+    '<p class="MuiTypography-caption">Nota sintética</p></div></div></div></div></div></div></section></main>';
+  const main = document.querySelector('main');
+  const card = map.evolutionCardOf(main);
+  const layer = card.querySelector('.MuiCardContent-root > div');
+  const copy = card.cloneNode(true);
+  const portal = document.createElement('div');
+  portal.append(copy);
+  main.prepend(portal);
+  expect(map.evolutionCardOf(main)).toBeNull();
+  for (const [attr, value] of [['role','dialog'],['aria-hidden','true'],['hidden',''],['inert','']]) {
+    portal.setAttribute(attr,value);
+    expect(map.evolutionCardOf(main)).toBe(card);
+    portal.removeAttribute(attr);
+  }
+  portal.remove();
+  for (const [attr,value] of [['role','textbox'],['contenteditable','true'],['id','anotherSection']]) {
+    layer.setAttribute(attr,value);
+    expect(card.querySelector(map.select.evolutionCaption)).toBeNull();
+    layer.removeAttribute(attr);
+    expect(card.querySelector(map.select.evolutionCaption)?.textContent).toBe('Nota sintética');
+  }
+  card.replaceWith(copy);
+  expect(map.evolutionCardOf(main)).toBe(copy);
+});
