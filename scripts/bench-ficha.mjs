@@ -48,15 +48,21 @@ try {
     }
     return {nodes, jsEventListeners, rendering, heapKiB:Math.round(usedSize / 1024), hub};
   }
-  const durations = [], frames = [];
+  const durations = [], frames = [], phases = [];
   async function cycle(id) {
     const duration = await page.evaluate(async id => {
       history.replaceState(null, '', '/dashboard/encounter-list/' + id);
       const start = performance.now();
-      window.fichaFixture.changeEncounter(String(id));
+      let previous = start;
+      const sections = {};
+      window.fichaFixture.changeEncounter(String(id), key => {
+        const now = performance.now();
+        sections[key] = now - previous;
+        previous = now;
+      });
       const refresh = performance.now() - start;
       await new Promise(resolve => requestAnimationFrame(() => resolve()));
-      return {refresh, frame:performance.now() - start};
+      return {refresh, frame:performance.now() - start, sections};
     }, id);
     await settle(page);
     assert.equal(await page.locator('[data-hhr-round="frame"]:visible').count(), 1);
@@ -101,7 +107,8 @@ try {
     if (replace && step % 5 === 0) {
       await page.evaluate(frame => document.querySelector('main .frame').replaceWith(frame.cloneNode(true)), freshFrame);
     }
-    const {refresh, frame} = await cycle(step + 5);
+    const {refresh, frame, sections} = await cycle(step + 5);
+    phases.push(sections);
     durations.push(refresh);
     frames.push(frame);
     if (step === Math.floor(changes / 2)) midpoint = await sample();
@@ -133,7 +140,9 @@ try {
   for (const replaced of (replace ? [false,true] : [false])) {
     const include = (_,i) => (replace && (i+1)%5 === 0) === replaced;
     const times = durations.filter(include);
-    scenarios.push({action:replaced ? 'Reemplazo' : 'Actualización', samples:times.length,
+    const rows = phases.filter(include);
+    const sections = Object.fromEntries(Object.keys(rows[0]).map(key => [key, segment(rows.map(row => row[key]))]));
+    scenarios.push({action:replaced ? 'Reemplazo' : 'Actualización', samples:times.length, sections,
       refresh:segment(times), frame:segment(frames.filter(include))});
   }
   if (process.env.GITHUB_STEP_SUMMARY) {

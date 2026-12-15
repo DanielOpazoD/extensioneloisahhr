@@ -115,21 +115,26 @@ export async function mountFicha(page, assets, {encounter = '1', theme = 'compac
       },
     });
     const refreshInstruments = () => instruments?.refresh(view === 'off' ? null : instrumentEpisode, document.querySelector('main'));
-    const refresh = () => {
+    const refresh = (mark = null) => {
       refreshInstruments();
+      mark?.('instruments');
       const compact = view === 'compact' ? encounter : null;
       let prepared;
       summary.refresh(encounter, view, () => { prepared = stack?.prepareColumns(compact); });
+      mark?.('summary');
       dates.refresh(encounter);
+      mark?.('dates');
       authors?.refresh(encounter);
+      mark?.('authors');
       stack?.refresh(compact, prepared);
+      mark?.('evolution');
     };
     window.fichaFixture = {
       refresh, authors, stack, instruments,
-      changeEncounter(id) { encounter = instrumentEpisode = id; refresh(); },
+      changeEncounter(id, mark) { encounter = instrumentEpisode = id; refresh(mark); },
       openInstruments(next) { instrumentEpisode = next; refreshInstruments(); },
     };
-    document.addEventListener('fixture-refresh', refresh);
+    document.addEventListener('fixture-refresh', () => refresh());
     document.addEventListener('fixture-theme', event => { view = event.detail; refresh(); });
     refresh();
   }, {encounter, theme, notes});
