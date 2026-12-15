@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.762
+
+- Los interruptores, las celdas y las etiquetas de signos vitales usan selectores directos. Se conserva el peso de los estilos y se reduce el trabajo al reconstruir el Resumen.
+
 ## 0.48.761
 
 - La inspección CSS distingue las hojas activas del paquete cargado en Chromium de la maqueta con todas las vistas. Usa un perfil temporal y una ficha sintética sin conexión clínica.
