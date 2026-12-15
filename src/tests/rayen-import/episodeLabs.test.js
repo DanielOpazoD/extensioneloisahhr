@@ -512,3 +512,16 @@ it.each(['UNAVAILABLE','DEADLINE_EXCEEDED','PERMISSION_DENIED','INVALID_ARGUMENT
   expect(Boolean(result.transient)).toBe(['UNAVAILABLE','DEADLINE_EXCEEDED'].includes(code));
   expect(gateway.send).toHaveBeenCalledTimes(1);
 });
+
+it('withholds reports if the tab changes while confirming the returning session', async () => {
+  const {handle,chrome,resolveSession,gateway} = fixture();
+  gateway.send.mockResolvedValueOnce({reports:[]});
+  resolveSession.mockResolvedValueOnce({info}).mockImplementationOnce(async () => {
+    chrome.tabs.get = async () => ({...tab,url:tab.url.replace('/42','/43')});
+    return {info};
+  });
+  const result = await handle({encId:'42',action:'read'},sender);
+  expect(result.error).toBeTruthy();
+  expect(result).not.toHaveProperty('reports');
+  expect(gateway.send).toHaveBeenCalledOnce();
+});
