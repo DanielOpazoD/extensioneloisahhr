@@ -39,3 +39,14 @@ Los percentiles distinguen el refresco de la presentación del tiempo hasta el s
 Para contrastar la maqueta completa con las hojas activas, usar `node scripts/inspect/summary-css.mjs --installed=/ruta/al/paquete --json` con una copia descomprimida de confianza. Chromium abre un perfil temporal y sirve un Resumen sintético. Se cuentan comprobaciones de las hojas identificadas durante el reemplazo del contenido. Esta medición incluye la reacción del paquete instalado y se compara solo con otra ejecución del mismo modo. El presupuesto de CI mantiene la maqueta completa.
 
 Chromium oculta el código fuente de las hojas inyectadas. Para atribuirlas se cuentan selectores distintos exclusivos por archivo. Si hay más de un candidato se exige que el primero tenga al menos cuatro veces la evidencia del segundo. Los casos ambiguos se incluyen en el total como hojas sin identificar. Los nombres son estimaciones.
+
+En los PR, el trabajo de Chromium ejecuta el mismo ensayo sobre la base y la revisión propuesta. Para reproducir la comparación desde la raíz del repositorio con Bash se puede ejecutar lo siguiente.
+
+```bash
+dir=$(mktemp -d)
+GITHUB_STEP_SUMMARY='' node scripts/bench-ficha.mjs origin/main 50 --replace > "$dir/base.json"
+GITHUB_STEP_SUMMARY="$dir/informe.md" HHR_FICHA_BASELINE="$dir/base.json" node scripts/bench-ficha.mjs WORKTREE 50 --replace
+cat "$dir/informe.md"
+```
+
+El tiempo depende de la carga del equipo. Repetir invirtiendo el orden antes de interpretar diferencias pequeñas.

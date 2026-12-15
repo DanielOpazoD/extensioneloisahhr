@@ -1,6 +1,6 @@
 // Chromium, datos sintéticos. El tiempo de refresh excluye la espera entre fotogramas.
 import assert from 'node:assert/strict';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
@@ -122,10 +122,21 @@ try {
       refresh:segment(times), frame:segment(frames.filter(include))});
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const lines = ['### Resumen sintético · milisegundos', '',
+    const lines = ['### Resumen sintético ' + assets.version + ' · milisegundos', '',
       '| Escenario | Cambios | Refresco p50 | p95 | Siguiente cuadro p50 | p95 |', '|---|---:|---:|---:|---:|---:|'];
     for (const {action,samples,refresh,frame} of scenarios) {
       lines.push(`| ${action} | ${samples} | ${refresh.p50} | ${refresh.p95} | ${frame.p50} | ${frame.p95} |`);
+    }
+    if (process.env.HHR_FICHA_BASELINE) {
+      const base = JSON.parse(readFileSync(process.env.HHR_FICHA_BASELINE,'utf8'));
+      const delta = (now, then) => (now-then).toFixed(2);
+      lines.push('', 'Comparación con ' + base.version + ' en el mismo corredor. Una diferencia negativa indica menos tiempo.',
+        '', '| Escenario | Refresco p95 base | Diferencia | Cuadro p95 base | Diferencia |', '|---|---:|---:|---:|---:|');
+      for (const {action,samples,refresh,frame} of scenarios) {
+        const ref = base.scenarios.find(row => row.action === action);
+        assert.equal(ref?.samples, samples, 'La base debe medir la misma cantidad de cambios en ' + action);
+        lines.push(`| ${action} | ${ref.refresh.p95} | ${delta(refresh.p95, ref.refresh.p95)} | ${ref.frame.p95} | ${delta(frame.p95, ref.frame.p95)} |`);
+      }
     }
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, [...lines,'',''].join('\n'));
   }

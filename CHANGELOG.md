@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.775
+
+- Cada PR compara su Resumen con el de la base en el mismo entorno de Chromium. El informe separa las diferencias de actualización y de reemplazo, sin imponer umbrales de tiempo dependientes de la máquina.
+
 ## 0.48.774
 
 - Las pruebas simulan una respuesta tardía al regresar al mismo episodio y una pérdida de conexión seguida de cambio de ficha. Verifican que la consulta vigente sigue disponible y que no quedan reintentos pendientes.
