@@ -84,15 +84,19 @@
       if (bundle === 'ficha-view' && root.HhrSharedUtils && root.HhrClinicalFormatters && root.HhrDomObserverHub) {
         payload.skipPrereqs = true;
       }
-      const promise = sendMessage(payload)
-        .then(result => {
+      // A worker that never replies must not lock a view for the life of the tab.
+      let timer;
+      const promise = Promise.race([
+        sendMessage(payload),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), 15_000); }),
+      ]).then(result => {
           if (!result?.ok || !owns()) return null;
           const ready = mount();
           if (ready && owns()) refresh();
           return ready;
         })
         .catch(() => null)
-        .finally(() => pending.delete(bundle));
+        .finally(() => { clearTimeout(timer); pending.delete(bundle); });
       pending.set(bundle, promise);
       return promise;
     };
