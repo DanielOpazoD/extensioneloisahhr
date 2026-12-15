@@ -24,6 +24,6 @@ La captura monta también los estilos de las pestañas secundarias y excluye las
 
 ### Presupuesto del Resumen
 
-Ejecutar `node scripts/inspect/summary-css.mjs --check` para repetir el control de CI. Mide las comprobaciones de selectores de las hojas de la extensión al reemplazar un Resumen ficticio ya organizado a 1488 × 833. Incluye todas las herramientas de la maqueta. La base anterior rondaba 275.000 y la optimizada ronda 247.000. El límite de 270.000 deja margen para cambios pequeños. Al actualizar Chromium o cambiar la maqueta, medir ambas revisiones con el mismo navegador antes de decidir si se modifica el límite.
+Ejecutar `node scripts/inspect/summary-css.mjs --check` para repetir el control de CI. Mide las comprobaciones de selectores de las hojas de la extensión al reemplazar un Resumen ficticio ya organizado a 1488 × 833. Incluye todas las herramientas de la maqueta. El Resumen optimizado ronda 224.000 comprobaciones y su límite es de 250.000. La hoja de vistas secundarias ronda 2.650 y tiene un límite propio de 3.600 para detectar regresiones aunque mejoren otras hojas. Al actualizar Chromium o cambiar la maqueta, medir ambas revisiones con el mismo navegador antes de decidir si se modifica el límite.
 
 Si falla, ejecutar sin opciones y después usar `--file=ficha/hhr-ficha-round-layout.css` con la hoja afectada. La traza añade trabajo al navegador. Para comparar tiempos de apertura o cambio de paciente, medir por separado con la extensión instalada y sin instrumentar selectores.
