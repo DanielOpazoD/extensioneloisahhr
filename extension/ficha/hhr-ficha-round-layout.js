@@ -293,7 +293,9 @@
         attr(tile, 'data-hhr-round-state', isDenied ? 'denied' : 'none');
       });
 
-      if (!side || folded || !hasSigns) set(frame, '--hhr-round-under', '');
+      // Only the care items below signs consume this offset. Never invalidate the entire frame.
+      const belowSigns = hasSigns && tiles.length && !frame.matches('[data-hhr-round-holds~="exam"]');
+      if (!belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', '');
 
       // Phase 2 (pure reads): read frame gaps, signs box and all tile widths once after tile roles are set.
       if (needChanged && fill) fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
@@ -337,7 +339,7 @@
             set(frame, '--hhr-detail-width', panel.width + 'px');
           }
         }
-        if (hasSigns) set(frame, '--hhr-round-under', signsRect.height + gap + 'px');
+        if (belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', signsRect.height + gap + 'px');
       }
       if (needChanged && lead) {
         floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
@@ -361,7 +363,7 @@
         frame.removeAttribute('data-hhr-round-columns');
         frame.removeAttribute('data-hhr-round-side');
         frame.style.removeProperty('--hhr-round-line');
-        frame.style.removeProperty('--hhr-round-under');
+        for (const item of stacks[2] || []) item.style.removeProperty('--hhr-round-under');
       }
       for (const tile of placed) {
         for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.681
+
+- Reposo y Régimen ajustan su posición debajo de los signos vitales sin propagar el cambio de altura al resto del Resumen.
+
 ## 0.48.680
 
 - El Resumen identifica directamente los bloques de la ronda y los estados de lectura al aplicar su diseño.

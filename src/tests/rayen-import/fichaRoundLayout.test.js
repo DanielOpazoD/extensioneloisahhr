@@ -657,6 +657,15 @@ it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales e
     const frame = main.querySelector('[data-hhr-round="frame"]');
     expect(frame.getAttribute('data-hhr-round-side')).toBe('care tiles');
     expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('');
+    const careOffsetBox = frame.querySelector('[data-hhr-round="care"]');
+    expect(careOffsetBox.style.getPropertyValue('--hhr-round-under')).toBe('');
+    document.getElementById('vitals').removeAttribute('data-hhr-reading');
+    localLayout.refresh(main);
+    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('');
+    expect(careOffsetBox.style.getPropertyValue('--hhr-round-under')).toBe('40px');
+    document.getElementById('vitals').setAttribute('data-hhr-reading', 'status-card');
+    localLayout.refresh(main);
+    expect(careOffsetBox.style.getPropertyValue('--hhr-round-under')).toBe('');
     expect(document.getElementById('vitals').closest('[data-hhr-round-tile]')?.getAttribute('data-hhr-round-tile')).toBe('lead');
     expect(document.getElementById('encounterFormEntrySection').closest('[data-hhr-round-tile]')?.getAttribute('data-hhr-round-tile')).toBe('item');
 
