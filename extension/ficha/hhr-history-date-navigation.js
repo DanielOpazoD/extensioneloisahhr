@@ -340,8 +340,10 @@
           onNoveltyUnavailable();
         }, 15_000);
       }
-      const nextTab = Array.from(document.querySelectorAll('[role="tab"]'))
-        .find(element => element.textContent.trim() === 'Historial' && element.getClientRects().length);
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
+        .filter(element => element.textContent.trim() === 'Historial');
+      if (!novelty && !tabs.some(tab => tab.getAttribute('aria-selected') === 'true')) { clear(); return; }
+      const nextTab = tabs.find(tab => tab.getClientRects().length);
       const tabList = nextTab?.parentElement;
       if (!nextEncounterId || !tabList?.matches('[role="tablist"]')) { clear(); return; }
       if (nextTab.getAttribute('aria-selected') !== 'true') {

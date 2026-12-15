@@ -36,6 +36,18 @@ afterEach(() => {
 });
 
 describe('Compact native history dates', () => {
+  it('does not force a layout for inactive history tabs', () => {
+    document.body.innerHTML = historyTab.replace('true', 'false');
+    const tab = document.querySelector('button');
+    tab.getClientRects = vi.fn(() => [{}]);
+    history = globalThis.HhrHistoryDateNavigation.create();
+    history.refresh('22');
+    expect(tab.getClientRects).not.toHaveBeenCalled();
+    tab.setAttribute('aria-selected', 'true');
+    history.refresh('22');
+    expect(tab.getClientRects).toHaveBeenCalled();
+  });
+
   it('finds an event revealed after mount without another application refresh', () => {
     vi.useFakeTimers();
     window.history.replaceState(null, '', '/dashboard/encounter-list-nurse/22#hhr-ultima-publicacion');
