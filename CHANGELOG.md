@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.696
+
+- Ronda reacciona al cambio del formulario o la tabla y libera la escucha al terminar. Solo mantiene el reintento acotado de apertura del selector, sin repetir guardados.
+
 ## 0.48.695
 
 - El Resumen identifica una sola vez la tarjeta vacía de signos vitales por pasada y reutiliza las mediciones mientras no cambien. Una medición nativa sigue teniendo prioridad.

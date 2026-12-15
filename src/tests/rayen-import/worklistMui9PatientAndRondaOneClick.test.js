@@ -597,6 +597,26 @@ describe('DEC-139 — Botón 1 clic «Ronda enfermería» en Programación de cu
     expect(body.querySelector(':checked')).toBeNull();
   });
 
+  it('libera la espera al salir del episodio con el paginador pendiente (DEC-146)', async () => {
+    const {careCard} = mountCarePlanWorkspace({ hasOtroAlready:true, paginatedOtro:true });
+    const next = document.getElementById('pager-next');
+    next.replaceWith(next.cloneNode(true));
+    const watch = globalThis.HhrDomObserverHub.watchElement;
+    const stopped = vi.fn();
+    vi.stubGlobal('HhrDomObserverHub', {...globalThis.HhrDomObserverHub, watchElement(...args) {
+      const stop = watch(...args);
+      return () => { stopped(); stop(); };
+    }});
+    try {
+      const trigger = careCard.querySelector('[data-hhr-ronda-ui="card"]');
+      trigger.click();
+      careCard.remove();
+      careCard.querySelector('tbody').replaceChildren();
+      await vi.waitFor(() => expect(stopped).toHaveBeenCalledTimes(1));
+      expect(document.querySelector('.MuiDialog-paper')).toBeNull();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('monta «Ronda enfermería» en el encabezado de Programación de cuidados y ejecuta todo el flujo en 1 clic sin pulsar Listo', async () => {
     const ws = mountCarePlanWorkspace({ hasOtroAlready: false, paginatedOtro: true });
 
