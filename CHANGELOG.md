@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.786
+
+- El ensayo sintético informa el tiempo síncrono de instrumentos, presentación, fechas, autores y evoluciones para cada tipo de actualización. La instrumentación queda en las pruebas y no se distribuye con la extensión.
+
 ## 0.48.785
 
 - La señal de que terminó la carga de una grilla pertenece solo a esa grilla. Si Eloísa la sustituye y retira una tarjeta intermedia, la cubierta se mantiene durante el reemplazo y respeta el indicador de carga del nuevo marco, con los mismos límites de espera.
