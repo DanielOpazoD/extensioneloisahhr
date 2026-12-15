@@ -202,8 +202,9 @@
     }
     function radiology() {
       const id = episode;
-      const current = () => !document.hidden && id === episode && onEpisode(id);
-      const consult = (action, examId) => send({ type:globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST, action, examId, encId:id });
+      const owner = box;
+      const current = () => owner === box && !document.hidden && id === episode && onEpisode(id);
+      const consult = (action, examId) => current() && send({ type:globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST, action, examId, encId:id });
       const done = () => { close(); workspace?.resume(); };
       const open = (result,index) => {
         if (!workspace?.rail || !current()) return;
@@ -213,7 +214,7 @@
         globalThis.HhrFichaRadiology.open({d,current:valid,done,consult,el,button,previewPdf,result,index,draftAction});
         showDetail(d);
       };
-      return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => request('connect')});
+      return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => current() && request('connect')});
     }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
@@ -504,14 +505,18 @@
     function paint(error, link = false) {
       const { all, visible } = seriesOf(data || { reports: [] });
       const head = labHeader();
+      const id = episode;
+      const live = run => () => {
+        if (head.isConnected && box?.contains(head) && onEpisode(id) && !document.hidden) run();
+      };
       if (link) {
-        head.append(button('Vincular HHR', () => request('connect'), 'Vincular mi cuenta de HHR en este equipo'));
+        head.append(button('Vincular HHR', live(() => request('connect')), 'Vincular mi cuenta de HHR en este equipo'));
         box.replaceChildren(head);
         if (error) box.append(el('div', error, 'hhr-labs-caption'));
         return;
       }
       const icon = (name, title, click) => {
-        const btn = button('', click, title);
+        const btn = button('', live(click), title);
         btn.className = 'hhr-labs-' + name;
         btn.dataset.label = { copy:'Copiar resultados', list:'Informes PDF', configure:'Configurar',
           sync:pending === 'sync' ? 'Sincronizando…' : 'Sincronizar' }[name];
@@ -535,7 +540,7 @@
         const p = s.points[0];
         const reading = p.simultaneous ? 'Resultados simultáneos' : p.original ?? p.result;
         const title = [s.name, s.section, reading, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
-        const btn = button('', () => history(s, btn), title);
+        const btn = button('', live(() => history(s, btn)), title);
         const value = p.simultaneous ? 'Ver resultados' : s.short === 'PMN' ? p.result + '%' :
           p.result + (s.mixedUnits ? ' ' + (s.unit || '[sin unidad]') : '');
         const trend = change(s), number = el('strong',value);
@@ -602,7 +607,9 @@
         if (action === 'read') {
           interrupted = result?.transient === true || navigator.onLine === false && !result;
           if (interrupted && !background && navigator.onLine !== false) retryTimer = setTimeout(recover, 1500);
-          const retry = button('Reintentar', () => request('read'), 'Reintentar la lectura de laboratorio');
+          const retry = button('Reintentar', () => {
+            if (ticket === generation && retry.isConnected && onEpisode(episode)) void request('read');
+          }, 'Reintentar la lectura de laboratorio');
           box.querySelector('.hhr-labs-caption').append(' ', retry);
         }
       }
