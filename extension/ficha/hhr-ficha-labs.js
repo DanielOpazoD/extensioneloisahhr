@@ -66,6 +66,7 @@
     list.append(viewer);
     const dispose = () => {
       list.removeEventListener('close', dispose);
+      viewer.removeEventListener('close', dispose);
       viewer.remove();
       URL.revokeObjectURL(url);
       if (current()) row.pdf.focus({ preventScroll: true });
@@ -78,9 +79,14 @@
       print.disabled = false;
       print.click();
     }, { once: true });
-    frame.src = url;
-    viewer.append(frame);
-    viewer.showModal();
+    try {
+      frame.src = url;
+      viewer.append(frame);
+      viewer.showModal();
+    } catch (error) {
+      dispose();
+      throw error;
+    }
   }
 
   // A remounted panel may outlive a write. Keep only its completion and status,

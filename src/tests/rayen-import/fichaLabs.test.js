@@ -280,6 +280,16 @@ it('keeps full-name search, cleans report labels and prints only a verified PDF 
     expect(dialog.open).toBe(true);
     expect(input.value).toBe('prot tot');
     expect(send).toHaveBeenCalledTimes(4);
+    send.mockResolvedValueOnce({pdfBase64:btoa('%PDF-1.7')});
+    const reject = vi.spyOn(proto,'showModal').mockImplementationOnce(() => { throw new Error('closed'); });
+    try {
+      pdf.click();
+      await vi.waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
+      expect(dialog.querySelector('iframe,dialog')).toBeNull();
+      expect(pdf.disabled).toBe(false);
+      expect(input.value).toBe('prot tot');
+      expect(dialog.textContent).toContain('No se pudo mostrar el PDF');
+    } finally { reject.mockRestore(); }
   } finally {
     open.mockRestore();
     vi.unstubAllGlobals();

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.718
+
+- Si Chrome rechaza la apertura de un PDF en la ficha, se retiran el visor y su URL temporal. La lista y el filtro siguen disponibles para reintentar.
+
 ## 0.48.717
 
 - Al pasar de un episodio a otro en segundo plano, el evento de foco pendiente deja de provocar una consulta adicional de signos vitales sobre la ficha nueva. Se comprueban los ciclos de entrada y salida.
