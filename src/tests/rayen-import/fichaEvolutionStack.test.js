@@ -681,3 +681,14 @@ it('reuses only unchanged notes in a partial update and drops withdrawn rows', a
     expect(older.isConnected).toBe(false);
   } finally { view.clear(); }
 });
+
+it('matches the native preview without decoding literal markup or entities a second time', () => {
+  const reader = globalThis.HhrFichaEvolutionReader;
+  const original = '<p>Prueba &amp;lt; &lt;b&gt; A &lt; B</p>';
+  const sources = new Map();
+  const {evolutions} = reader.partition([{note:original}],sources);
+  const key = reader.comparePlain(evolutions[0].text);
+  expect(key).toBe('Prueba &lt; <b> A < B');
+  expect(reader.comparable(original)).toBe(key);
+  expect(sources.get(key)).toBe(false);
+});

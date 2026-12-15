@@ -177,9 +177,8 @@
       if (request !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
       failure = !answer?.ok || String(answer.encId) !== String(target) || !Array.isArray(answer.notes);
       if (!failure) {
-        ({ scores: rows } = reader.partition(answer.notes));
-        const scored = new Set(rows.map(row => row.note));
-        sources = new Map(answer.notes.map(note => [reader.comparable(note.note), scored.has(note)]));
+        sources = new Map();
+        ({ scores: rows } = reader.partition(answer.notes, sources));
       }
       paint();
     }

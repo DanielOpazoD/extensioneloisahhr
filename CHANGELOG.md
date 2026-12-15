@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.751
+
+- La comparación entre las notas leídas y el texto de Eloísa usa el contenido ya interpretado. Se evita volver a procesar etiquetas y entidades, y se identifican las valoraciones durante la misma pasada sin añadir cachés.
+
 ## 0.48.750
 
 - El reloj de cambios de día detiene el temporizador al ocultar la pestaña y comprueba la fecha de Rapa Nui al volver. Si pasó la medianoche, actualiza las vistas una sola vez aunque también llegue una señal de foco.
