@@ -21,10 +21,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 
   > table {
     inline-size:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
-    :is(th,td) { text-align:start; vertical-align:baseline; padding:6px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
+    th, td { text-align:start; vertical-align:baseline; padding:6px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
     thead { background:var(--hhr-ficha-band); }
     time { white-space:nowrap; }
-    :is(th,td):last-child { text-align:end; }
+    th:last-child, td:last-child { text-align:end; }
     .hhr-score-note-link {
       padding:0; border:0; background:transparent; color:var(--hhr-ficha-action);
       font:inherit; font-weight:600; text-align:start; text-decoration:underline; cursor:pointer;
@@ -54,7 +54,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
       gap:2px 8px; padding-block:6px; border-block-end:1px solid var(--hhr-ficha-line-soft);
     }
-    tbody :is(th,td) { padding:0; border:0; overflow-wrap:anywhere; }
+    tbody th, tbody td { padding:0; border:0; overflow-wrap:anywhere; }
     tbody td:last-child { grid-column:1 / -1; }
     tbody td:last-child::before { content:none; }
     tbody td::before {
@@ -319,7 +319,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     width:100%; border-collapse:collapse; margin:6px 0; font:inherit; color:inherit;
     th, td { text-align:end; padding:4px 6px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
     th { background:var(--hhr-ficha-band); color:var(--hhr-ficha-action); }
-    :is(th,td):first-child { text-align:start; }
+    th:first-child, td:first-child { text-align:start; }
     td:nth-child(2) { font-weight:var(--hhr-ficha-weight-strong); }
   }
   details { margin:0; }
