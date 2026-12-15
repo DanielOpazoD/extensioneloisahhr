@@ -111,7 +111,7 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
     ]);
     expect(Object.keys(api.bundles).sort()).toEqual([
       'center', 'checklists', 'ficha-care-plan', 'ficha-discharge', 'ficha-history',
-      'ficha-view', 'nursing-handoff', 'templates', 'worklist',
+      'ficha-reference', 'ficha-view', 'nursing-handoff', 'templates', 'worklist',
     ]);
     expect(api.getBundle()).toBe(api.bundles.center);
     expect(api.getBundle('templates')).toBe(api.bundles.templates);

@@ -338,6 +338,7 @@
         }),
         historyNavigation: null,
       };
+      globalThis.HhrFichaDialogs?.setReferenceLoader?.(prepareReference);
       ensureHistoryNavigation();
       globalThis.HhrFichaPatientBar?.useHeader(fetchPatientHeaderView, sendMessage);
       const currentEnc = currentRouteEncounterId();
@@ -359,6 +360,21 @@
         if (name === 'ficha-history') ensureHistoryNavigation();
         return bundle.isLoaded(globalThis);
       });
+    };
+    // Warm the tools on intent and rescan the current dialogs only after both JS and CSS arrived.
+    let referenceReady = false, referencePending = false;
+    const prepareReference = () => {
+      if (referenceReady) return true;
+      if (!referencePending && active && fichaView && fichaTheme === 'compact') {
+        referencePending = true;
+        ensureTabBundle('ficha-reference').then(ready => {
+          referencePending = false;
+          if (!ready || !active || !uiLifecycle.owns()) return;
+          referenceReady = true;
+          globalThis.HhrFichaDialogs?.scan();
+        });
+      }
+      return false;
     };
     const ensureWorklistBundle = () => {
       if (fichaTheme === 'off') return Promise.resolve(null);
@@ -700,6 +716,11 @@
       observe:records => globalThis.HhrExtensionCost.page.measure(() => onMutations(records)),
     });
 
+    globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
+      document, signal, selector:'[data-hhr-reading="vital-history"], #hhr-summary-new-evolution, .hhr-evo-entry',
+      bundleFor:() => active && !referenceReady && fichaTheme === 'compact' && fichaView ? 'ficha-reference' : null,
+      load:prepareReference,
+    });
     const onWarmupSignal = event => {
       if (!active || !uiLifecycle.owns() || event.source !== window || event.origin !== window.location.origin) return;
       if (event.data?.type !== 'HHR_ENCOUNTER_SYNC_OK' || fichaTheme === 'off') return;

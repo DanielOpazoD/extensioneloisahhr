@@ -99,7 +99,7 @@
   };
   // Moving across the tab strip is cheap. Only dwell prefetches a view, while focus
   // and pointerdown keep the existing instant path, including touch and keyboard.
-  const bindTabPreload = ({ document, signal, bundleFor, load }) => {
+  const bindTabPreload = ({ document, signal, bundleFor, load, selector = '[role="tab"]' }) => {
     let pending, timer;
     const cancel = () => {
       clearTimeout(timer);
@@ -107,7 +107,7 @@
       pending = null;
     };
     const onTab = event => {
-      const tab = event.target?.closest?.('[role="tab"]');
+      const tab = event.target?.closest?.(selector);
       if (!tab) return;
       const hover = event.type === 'pointerover';
       if (hover && (event.pointerType === 'touch' || tab.contains(event.relatedTarget))) return;

@@ -112,9 +112,6 @@
     'ficha/hhr-ficha-evolution-reader.js',
     'ficha/hhr-ficha-evolution-stack.js',
     'ficha/hhr-ficha-evolution-authors.js',
-    'ficha/hhr-ficha-vital-series.js',
-    'ficha/hhr-ficha-vital-plot.js',
-    'ficha/hhr-ficha-vital-history.js',
     'ficha/hhr-ficha-vital-analysis.js',
     'ficha/hhr-ficha-evolution-workspace.js',
     'ficha/hhr-ficha-lab-model.js',
@@ -155,7 +152,6 @@
     'ficha/hhr-ficha-table-axes.css',
     'ficha/hhr-ficha-reading-labels.css',
     'ficha/hhr-ficha-dialogs.css',
-    ...fichaReferenceCss,
     'ficha/hhr-ficha-summary-actions.css',
     'ficha/hhr-ficha-daily-reports.css',
     'ficha/hhr-ficha-round-layout.css',
@@ -246,6 +242,16 @@
           scope.document?.documentElement &&
           scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-ficha-styles-ready').trim() === '1'
       ),
+    }),
+    'ficha-reference': Object.freeze({
+      files: Object.freeze([
+        'ficha/hhr-ficha-vital-series.js',
+        'ficha/hhr-ficha-vital-plot.js',
+        'ficha/hhr-ficha-vital-history.js',
+      ]),
+      css: fichaReferenceCss,
+      isLoaded: (scope = root) => Boolean(scope?.HhrFichaVitalHistory?.open && scope.document?.documentElement &&
+        scope.getComputedStyle(scope.document.documentElement).getPropertyValue('--hhr-reference-ready').trim() === '1'),
     }),
     'ficha-history': Object.freeze({
       files: fichaHistoryFiles,

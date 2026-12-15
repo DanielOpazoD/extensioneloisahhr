@@ -147,7 +147,7 @@
       const field = getField(), ticket = revision;
       if (!live() || !field || loading || failure || !controls.length) return;
       closeReader?.();
-      closeReader = globalThis.HhrFichaVitalHistory.open(panel.parentElement,controls,field,
+      closeReader = globalThis.HhrFichaVitalHistory?.open(panel.parentElement,controls,field,
         () => live() && ticket === revision && field === getField() && !loading && !failure);
     },'Historial de signos vitales');
     heading.append(el('strong','Signos vitales'), history, button('Promedios', analysis));
@@ -509,6 +509,7 @@
       for (const paper of papers) {
         const target = editor(paper, episode);
         if (!target) continue;
+        if (globalThis.HhrFichaDialogs.referenceReady?.() === false) return release();
         const { field } = target;
         if (active?.paper !== paper || active.anchor !== anchor || !active.rail.isConnected) {
           release();
