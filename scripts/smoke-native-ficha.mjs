@@ -171,6 +171,9 @@ export const verifyNativeFicha = async (page, worker) => {
       await optional.evaluate(el => el.lastChild.textContent = 'Procedimiento de prueba');
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     }
+    // The optional count arrives via IntersectionObserver, after layout. Do not race it
+    // on a busy runner. The frame-by-frame checks above still run without this wait.
+    await page.locator('#medicationEntrySection h2[data-hhr-visible-medications]').waitFor({ state:'attached', timeout:2000 });
     const summaryLayout = await page.evaluate(() => {
       const grid = document.querySelector('[data-hhr-ficha-summary-grid]');
       const section = document.getElementById('observationEntrySection');
