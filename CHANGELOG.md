@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.742
+
+- El navegador localiza las marcas de valoraciones y acciones de evolución por su atributo directo. Se conservan la prioridad de estilos, el tema activo y la visibilidad de los controles.
+
 ## 0.48.741
 
 - El diagnóstico de estilos agrupa los intentos por hoja y selector en toda la ficha de prueba. Permite ordenar por comprobaciones o tiempo y exportar los veinte primeros sin instrumentar sesiones reales.

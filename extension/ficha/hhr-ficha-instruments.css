@@ -1,5 +1,7 @@
 /* The scored table shares the native instruments slot. Nutrition has its own native workflow. */
-html[data-hhr-ficha-theme] main :is([data-hhr-instrument-empty],[data-hhr-instrument-note],[data-hhr-instrument-nutrition]) {
+html[data-hhr-ficha-theme] main [data-hhr-instrument-empty],
+html[data-hhr-ficha-theme] main [data-hhr-instrument-note],
+html[data-hhr-ficha-theme] main [data-hhr-instrument-nutrition] {
   display:none;
 }
 html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
