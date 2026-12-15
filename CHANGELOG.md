@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.787
+
+- La opción de diagnóstico --writes cuenta por atributo las escrituras síncronas de cada tipo de cambio en una ficha ficticia. No copia contenido y permanece desactivada en la medición habitual.
+
 ## 0.48.786
 
 - El ensayo sintético informa el tiempo síncrono de instrumentos, presentación, fechas, autores y evoluciones para cada tipo de actualización. La instrumentación queda en las pruebas y no se distribuye con la extensión.
