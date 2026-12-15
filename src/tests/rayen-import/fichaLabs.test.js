@@ -176,10 +176,16 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
     const chart = dialog.querySelector('[role=slider]');
     expect(chart.querySelectorAll('path[stroke]')).toHaveLength(1);
     expect([...chart.querySelectorAll('svg text')].map(t => t.textContent)).toEqual(['0,68', '1,34', '0,90']);
-    chart.querySelector('svg').getBoundingClientRect = () => ({ left:0, top:0, width:400, height:136 });
-    chart.dispatchEvent(new MouseEvent('pointermove', { clientX:12, clientY:118 }));
+    const measure = vi.fn(() => ({ left:0, top:0, width:400, height:136 }));
+    chart.querySelector('svg').getBoundingClientRect = measure;
+    for (const x of [390,300,175,12]) chart.dispatchEvent(new MouseEvent('pointermove', { clientX:x, clientY:118 }));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(measure).toHaveBeenCalledOnce();
+    chart.dispatchEvent(new MouseEvent('pointermove', {clientX:390,clientY:118}));
     expect(chart.getAttribute('aria-valuetext')).toBe('01/01/2026 12:30, 0,68 mg/dl');
     chart.dispatchEvent(new KeyboardEvent('keydown', { key:'ArrowRight' }));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(measure).toHaveBeenCalledOnce();
     const readout = dialog.querySelector('.hhr-labs-figure > .hhr-labs-tip');
     expect(readout.querySelector('span').textContent).toBe('03/01/2026 12:30');
     expect(readout.querySelector('strong').textContent).toBe('1,34 mg/dl');
