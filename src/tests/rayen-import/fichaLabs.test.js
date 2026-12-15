@@ -673,3 +673,31 @@ it('waits until a single vital card is active across both aliases (DEC-135)', as
     expect(main.querySelector('.hhr-episode-labs')).toBeNull();
   } finally {view.clear();}
 });
+
+it('does not transfer a pending focus refresh to the next workspace', async () => {
+  const refreshVitals = vi.fn();
+  vi.stubGlobal('HhrFichaEvolutionWorkspace', { create: () => ({refreshVitals,clear() {}}) });
+  const view = create(async () => ({reports}));
+  const show = id => {
+    history.replaceState(null,'','/dashboard/encounter-list/'+id);
+    document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+    view.refresh(id,document);
+  };
+  try {
+    for (let i = 0; i < 20; i++) {
+      show('2');
+      window.dispatchEvent(new Event('blur'));
+      show('3');
+      window.dispatchEvent(new Event('focus'));
+      await Promise.resolve();
+    }
+    expect(refreshVitals).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    expect(refreshVitals).toHaveBeenCalledTimes(1);
+  } finally {
+    view.clear();
+    vi.unstubAllGlobals();
+    history.replaceState(null,'','/dashboard/encounter-list/2');
+  }
+});

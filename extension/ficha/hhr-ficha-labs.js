@@ -149,6 +149,7 @@
       } else if (box && !pending) void request('read');
     }
     const clear = () => {
+      blurred = false;
       globalThis.removeEventListener?.('online', recover);
       globalThis.removeEventListener?.('blur', blur);
       globalThis.removeEventListener?.('focus', focus);
