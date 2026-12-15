@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.710
+
+- Las dos listas reconocen Visita y Aislamiento también en cuerpos de tabla separados. Ante columnas duplicadas o filas desalineadas se conservan los indicadores originales.
+
 ## 0.48.709
 
 - Solicitud de examen conserva ambos estados si difieren, contienen acciones o su correspondencia es ambigua. Cuando coinciden, se muestra una sola columna.
