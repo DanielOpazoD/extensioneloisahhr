@@ -20,7 +20,8 @@
     .replace(/<br(?:\s[^<>]*)?\/?>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n').replace(MARKUP, '')
     .replace(/&(?:nbsp|#160|amp|lt|gt|quot|#39|#x27|apos);/gi, entity => ENTITIES[entity.toLowerCase()] ?? entity)
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  const comparable = text => readable(text).normalize('NFC').replace(/\s+/g, ' ').trim();
+  const comparePlain = text => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const comparable = text => comparePlain(readable(text));
   // Match whole heading lines only. Keep all text, punctuation and whitespace selectable.
   function noteBody(text) {
     const body = el('p');
@@ -82,12 +83,13 @@
     }).filter(Boolean);
   }
 
-  function partition(notes) {
+  function partition(notes, sources) {
     const evolutions = [], scores = [];
     const dateOnly = new Set();
     for (const note of notes) {
       const text = readable(note.note);
       const blocks = assessments(text, note);
+      sources?.set(comparePlain(text), blocks.length > 0);
       if (!blocks.length) evolutions.push({ ...note, text });
       for (const block of blocks) {
         scores.push({ ...block, note, text });
@@ -447,6 +449,6 @@
     };
   }
   globalThis.HhrFichaEvolutionReader = Object.freeze({
-    create, readable, noteBody, comparable, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
+    create, readable, noteBody, comparable, comparePlain, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
   });
 })();

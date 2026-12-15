@@ -259,7 +259,7 @@
       notes = null;
       if (answer?.ok && !answer.error && String(answer.encId) === String(encounter) && Array.isArray(answer.notes)) {
         notes = reader.partition(answer.notes).evolutions.filter(note => !note.crossedOut && note.text).map(note => (
-          { ...note, comparable: reader.comparable(note.note) }
+          { ...note, comparable: reader.comparePlain(note.text) }
         ));
       }
       refresh(encounter);
