@@ -151,8 +151,13 @@ export async function checkVitalHistory(browser, assets, directory) {
     await dialog.getByText(/Ordena los horarios/).waitFor();
     await dialog.locator('input[type=time]').first().fill('07:00');
     await dialog.locator('.vh-matrix').waitFor();
-    await action('Tabla').click();
+    const originalMini = await trend.elementHandle();
+    await action('24 h').click();
     await action('12 h').click();
+    assert.equal(await originalMini.evaluate(node => node.isConnected),true);
+    await action('Tabla').click();
+    assert.equal(await originalMini.evaluate(node => node.isConnected),false);
+    assert.ok(await trend.isVisible());
     assert.equal(await dialog.locator('tbody tr:visible').count(),13);
     await action('Intervalo').click();
     await dialog.locator('input[type=datetime-local]').first().fill('2026-04-15T05:15');

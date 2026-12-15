@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.746
+
+- Al consultar HGT, tendencias o hemodinámica, cambiar de intervalo actualiza el gráfico visible. Las filas, columnas y minigráficos de la tabla se ponen al día al regresar a ella con el último intervalo elegido.
+
 ## 0.48.745
 
 - Volver a pulsar la vista o el período ya seleccionado conserva los gráficos, la posición y la selección. Los cambios efectivos de rango o fecha siguen actualizando el historial.
