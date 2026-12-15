@@ -518,13 +518,12 @@
       scroller.scrollBy({ top: target.getBoundingClientRect().top - row.getBoundingClientRect().bottom - 12, behavior: 'instant' });
       schedule();
     };
-    const enhanceEvolution = () => {
+    const enhanceEvolution = summary => {
       const next = new Set();
       const add = (element, attribute, value = '') => { mark(element, attribute, value); next.add(element); };
-      const summary = document.getElementById('evolution');
       // The ficha opened from Gestión de cuidados titles the same card «Valoración» (read 26-11-2026).
-      if (summary?.getClientRects().length && /^(?:Evolución|Valoración)$/.test(summary.querySelector('.MuiCardHeader-title')?.textContent.trim() || '')) {
-        summary.querySelectorAll('.MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root').forEach(block => {
+      if (summary && /^(?:Evolución|Valoración)$/.test(summary.querySelector(globalThis.HhrEloisaMap.select.cardTitle)?.textContent.trim() || '')) {
+        summary.querySelectorAll(globalThis.HhrEloisaMap.select.evolutionBlocks).forEach(block => {
           if (block.querySelector(':scope > .MuiTypography-caption') && block.querySelector(':scope > .MuiBox-root') &&
               !block.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
             add(block, 'data-hhr-evolution-block');
@@ -585,6 +584,9 @@
         reset({ keepBar: true });
         return;
       }
+      // Read visibility alongside the selected tab, before changing the page styles.
+      const noteCard = page && globalThis.HhrEloisaMap.evolutionCardOf(page);
+      const visibleNote = noteCard?.getClientRects().length ? noteCard : null;
       const nextPrimary = tab.closest('.MuiTabs-root');
       // The stylesheet is independent of the episode. Drop only the old DOM bindings.
       if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
@@ -613,15 +615,15 @@
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
       actions?.setIndex?.(compact, encounterId);
-      enhanceEvolution();
-      const noteWithShortcut = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
+      enhanceEvolution(visibleNote);
+      const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       labels.refresh(compact, encounterId);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
       if (operations) resizeTargets.add(operations);
-      const disclosure = compact?.querySelector('#evolution [data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
+      const disclosure = compact && visibleNote?.querySelector('[data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
       const readableDisclosure = disclosure?.getClientRects().length &&
         !disclosure.closest('form,dialog,[role=dialog],main [inert],[hidden],main [aria-hidden=true]') &&
         !disclosure.matches(':disabled,[aria-disabled=true]') ? disclosure : null;

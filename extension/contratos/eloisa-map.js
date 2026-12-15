@@ -36,6 +36,13 @@
     summary: tabPrefix + 'summary', history: tabPrefix + 'history', plan: tabPrefix + 'care-plan',
     execution: tabPrefix + 'care-plan-execute', discharge: tabPrefix + 'discharge', antecedents: tabPrefix + 'antecedents',
   });
+  // The medical and nursing notes can have a single presentation wrapper above
+  // the stack. Keep the path anchored to the card, never descend into another card.
+  const noteStack = '.MuiStack-root > .MuiStack-root > .MuiBox-root';
+  const noteBlocks = [
+    ':scope > .MuiCardContent-root > ' + noteStack,
+    ':scope > .MuiCardContent-root > div:only-child:not([id],[role],[hidden],[inert],[aria-hidden="true"],[contenteditable],.MuiCard-root) > ' + noteStack,
+  ];
   const select = Object.freeze({
     chartTab: '[role="tab"][id^="' + tabPrefix + '"]',
     antecedentsViewer: 'main > .MuiStack-root > iframe[src^="https://visor.saludenred.cl/"]',
@@ -54,7 +61,8 @@
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',
     evolutionLeadLabel: ':scope > .MuiCardContent-root > p.MuiTypography-root:first-child',
-    evolutionCaption: ':scope > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiBox-root > .MuiTypography-caption',
+    evolutionBlocks: noteBlocks.join(','),
+    evolutionCaption: noteBlocks.map(path => path + ' > .MuiTypography-caption').join(','),
     evolutionStandaloneText: ':scope > .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child',
     // Eloísa's windows: the paper, its title (a form names it form-dialog-title) and its text field.
     dialogPaper: '.MuiDialog-paper',
@@ -85,6 +93,17 @@
 
   root.HhrEloisaMap = Object.freeze({
     ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, tabIds, tabPrefix, formActionRows,
+    // During a route change two copies may coexist. Wait for a single native
+    // target. An open dialog may hide the entire app from assistive technology.
+    evolutionCardOf(scope) {
+      let active = null;
+      for (const card of scope.querySelectorAll(select.evolutionCard)) {
+        if (card.closest('dialog,[role="dialog"],[hidden],main [inert],main [aria-hidden="true"]')) continue;
+        if (active) return null;
+        active = card;
+      }
+      return active;
+    },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',
     /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
     pendingWrite(input, method) {

@@ -326,6 +326,31 @@ describe('Native ficha presentation', () => {
     expect(sheet.isConnected).toBe(false);
   });
 
+  it.each(['Evolución','Valoración'])('reconoce %s con una envoltura neutra y no toca formularios ni diálogos', title => {
+    document.body.innerHTML = `<main><div class="MuiTabs-root"><button id="encounter-event-tab-summary"
+      role="tab" aria-selected="true">Resumen</button></div>
+      <section id="evolution"><span class="MuiCardHeader-title">${title}</span>
+      <div class="MuiCardContent-root"><div class="MuiBox-root">
+      <div class="MuiStack-root"><div class="MuiStack-root"><div class="MuiBox-root" id="block">
+      <span class="MuiTypography-caption">Nota de prueba</span><div class="MuiBox-root"></div>
+      </div></div></div></div></div></section></main>`;
+    const block = document.getElementById('block');
+    const card = document.getElementById('evolution');
+    const parent = card.querySelector('.MuiCardContent-root').firstElementChild;
+    const dialog = document.createElement('dialog');
+    dialog.append(card.cloneNode(true));
+    document.body.prepend(dialog);
+    presentation = globalThis.HhrNativeFichaPresentation.create();
+    presentation.refresh('1');
+    expect(block.hasAttribute('data-hhr-evolution-block')).toBe(true);
+    expect(card.querySelector(globalThis.HhrEloisaMap.select.evolutionCaption)).toBe(block.firstElementChild);
+    expect(dialog.querySelector('[data-hhr-evolution-block]')).toBeNull();
+    parent.setAttribute('role','textbox');
+    presentation.refresh('1');
+    expect(block.hasAttribute('data-hhr-evolution-block')).toBe(false);
+    expect(card.querySelector(globalThis.HhrEloisaMap.select.evolutionCaption)).toBeNull();
+  });
+
   it('widens read-only evolutions, preserves editable fields and restores native navigation attributes', () => {
     document.body.innerHTML = `<main><header class="MuiAppBar-root"><div class="MuiTabs-root"><div role="tablist">
       <button id="encounter-event-tab-summary" role="tab" aria-selected="true">Resumen</button></div></div></header>

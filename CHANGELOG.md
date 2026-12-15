@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.687
+
+- Evolución y Valoración admiten un contenedor adicional de Eloísa. Si dos tarjetas coinciden durante el cambio de ficha, la extensión espera una única tarjeta antes de colocar las notas y sus accesos.
+
 ## 0.48.686
 
 - Instrumentos de evaluación mantiene su lugar debajo del bloque principal incluso si ya tiene registros, para que las valoraciones tardías no desplacen Evolución ni Signos vitales.

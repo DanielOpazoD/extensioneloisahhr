@@ -260,7 +260,7 @@
     }
 
     function prepareColumns(encounter) {
-      const summary = encounter && desktop?.matches !== false && typeof readNotes === 'function' ? document.querySelector(select.evolutionCard) : null;
+      const summary = encounter && desktop?.matches !== false && typeof readNotes === 'function' ? globalThis.HhrEloisaMap.evolutionCardOf(document) : null;
       const content = summary?.querySelector(':scope > .MuiCardContent-root');
       // Reserve the desktop columns before the history resolves, including when the native note stands alone.
       const round = content && summary.closest('[data-hhr-round="note"]');

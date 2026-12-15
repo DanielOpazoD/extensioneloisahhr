@@ -452,3 +452,29 @@ it('keeps the same note nodes after reconnecting and releases a stuck read on ti
     expect(document.querySelector('[data-hhr-evo-stack] article')).toBe(article);
   } finally { view.dispose(); }
 });
+
+it('espera una tarjeta inequívoca y retira la pila si se superponen dos fichas (DEC-031)', async () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution">' +
+    '<div class="MuiCardHeader-root"></div><div class="MuiCardContent-root">' +
+    '<p class="MuiTypography-root">Texto original</p></div></div></div></main>';
+  const current = document.getElementById('evolution');
+  const previous = current.cloneNode(true);
+  const readNotes = vi.fn(async () => ({ok:true, encId:'7', notes}));
+  const view = stack.create({readNotes});
+  current.before(previous);
+  view.refresh('7');
+  expect(readNotes).not.toHaveBeenCalled();
+  previous.hidden = true;
+  view.refresh('7');
+  await vi.waitFor(() => expect(current.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+  expect(previous.querySelector('[data-hhr-evo-stack]')).toBeNull();
+  previous.hidden = false;
+  view.refresh('7');
+  expect(document.querySelector('[data-hhr-evo-stack]')).toBeNull();
+  expect(current.textContent).toBe('Texto original');
+  previous.remove();
+  view.refresh('7');
+  await vi.waitFor(() => expect(current.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+  view.clear();
+});
