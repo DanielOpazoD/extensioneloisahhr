@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.701
+
+- El diagnóstico local reconoce también las secciones nuevas terminadas en EntryForm. Descarta paneles ocultos, formularios aún cargando y diálogos. Mantiene solo el identificador estructural y los días de detección.
+
 ## 0.48.700
 
 - La verificación de Chromium comprueba el coste CSS por componente del Resumen, además del límite global. Identifica la hoja que crece sin depender de la velocidad del equipo.

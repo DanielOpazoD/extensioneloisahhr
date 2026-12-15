@@ -99,3 +99,23 @@ describe('ventana de estado', () => {
     expect((await show(undefined)).hidden).toBe(true);
   });
 });
+
+it('notes a new EntryForm only after loading, outside hidden panels and editors (DEC-135)',async () => {
+  const storage = fakeStorage();
+  const reporter = report.create({storage, now: at('2026-11-28T12:00:00Z')});
+  const main = resumen(['vitalSignEntryForm','futureEntryForm','otherEntryForm','invalid42EntryForm']);
+  const future = main.querySelector('#futureEntryForm');
+  const other = main.querySelector('#otherEntryForm');
+  other.setAttribute('role','dialog');
+  future.innerHTML = '<span class="MuiSkeleton-root"></span>';
+  await reporter.note(main);
+  future.setAttribute('aria-busy','true');
+  future.textContent = 'Contenido privado';
+  await reporter.note(main);
+  expect(storage.writes()).toBe(0);
+  future.removeAttribute('aria-busy');
+  await reporter.note(main);
+  await reporter.note(main);
+  expect(storage.writes()).toBe(1);
+  expect(storage.data[KEY]).toEqual({futureEntryForm:{first:'2026-11-28',last:'2026-11-28'}});
+});
