@@ -155,10 +155,23 @@
       show(nearest);
     }
     const last = dots.length - 1;
-    const reset = () => show(last, false);
+    let frame = null, pointer;
+    const cancel = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = pointer = null;
+    };
+    const reset = () => { cancel(); show(last, false); };
     if (points[0].n == null) chart.classList.add('hhr-labs-last-limit');
-    chart.addEventListener('pointermove', track);
-    chart.addEventListener('pointerdown', track);
+    chart.addEventListener('pointermove', event => {
+      pointer = event;
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (chart.isConnected) track(pointer);
+        pointer = null;
+      });
+    });
+    chart.addEventListener('pointerdown', event => { cancel(); track(event); });
     chart.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') reset(); });
     chart.addEventListener('blur', reset);
     chart.addEventListener('focus', () => show(index));
@@ -166,6 +179,7 @@
       const keys = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: last };
       if (!Object.hasOwn(keys, e.key)) return;
       e.preventDefault();
+      cancel();
       show(Math.max(0, Math.min(last, keys[e.key])));
     });
     reset();
@@ -184,13 +198,13 @@
       const indices = new Map(valid.map((point,i) => [rows.get(point),i]));
       list.addEventListener('pointerenter', event => {
         const i = indices.get(event.target);
-        if (i !== undefined) show(i);
+        if (i !== undefined) { cancel(); show(i); }
       }, true);
       list.addEventListener('pointerleave', event => {
         if (indices.has(event.target)) reset();
       }, true);
     }
-    return { figure, range, linkHistory, disconnect:() => observer?.disconnect() };
+    return { figure, range, linkHistory, disconnect:() => { cancel(); observer?.disconnect(); } };
   }
 
   function render(d, s, el) {
