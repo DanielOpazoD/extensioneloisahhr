@@ -64,8 +64,13 @@ try {
     assert(!option('section'), 'El presupuesto se mide con el Resumen completo');
     // Use counts, not the timings of an instrumented browser on shared CI runners.
     const attempts = result.reduce((sum, row) => sum + row.attempts, 0);
-    for (const name of ['themes', 'round-layout', 'reading-labels']) {
-      assert(totals.get('ficha/hhr-ficha-' + name + '.css')?.matches > 0, 'Falta la hoja de ' + name);
+    // Allow for browser variation while catching a regression hidden by gains elsewhere.
+    const limits = { themes:42000, 'round-layout':35000, 'reading-labels':17500, chrome:24000, dialogs:15000 };
+    for (const [name, limit] of Object.entries(limits)) {
+      const sheet = totals.get('ficha/hhr-ficha-' + name + '.css');
+      assert(sheet?.attempts > 0, 'Falta la hoja de ' + name);
+      if (['themes','round-layout','reading-labels'].includes(name)) assert(sheet.matches > 0, 'Sin coincidencias en ' + name);
+      assert(sheet.attempts <= limit, name + ' supera su presupuesto CSS (' + sheet.attempts + ' / ' + limit + ')');
     }
     const budget = 270000;
     console.log('Resumen organizado, comprobaciones de selectores', attempts, '/', budget);

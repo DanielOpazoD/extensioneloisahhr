@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.700
+
+- La verificación de Chromium comprueba el coste CSS por componente del Resumen, además del límite global. Identifica la hoja que crece sin depender de la velocidad del equipo.
+
 ## 0.48.699
 
 - Las pruebas comprueban que varios avisos de reconexión no dupliquen lecturas ni reactiven el panel anterior mientras se edita una evolución.
