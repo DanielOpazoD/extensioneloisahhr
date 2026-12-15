@@ -182,20 +182,30 @@
       if (!['ArrowUp','ArrowDown'].includes(event.key)) return;
       const edge = card.querySelector(':scope > .MuiCardHeader-root')?.getBoundingClientRect().bottom ??
         card.getBoundingClientRect().top;
-      const rows = [...stack.querySelectorAll(':scope > article')];
       const forward = event.key === 'ArrowDown';
-      const target = (forward ? rows : rows.reverse()).find(row => {
-        const top = row.getBoundingClientRect().top;
-        return forward ? top > edge + 2 : top < edge - 2;
-      });
+      const target = adjacentNote(edge, forward);
       event.preventDefault();
-      if (target) card.scrollTop += target.getBoundingClientRect().top - edge;
+      if (target) card.scrollTop += target.top - edge;
       else card.scrollTop = forward ? card.scrollHeight : 0;
     });
     const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
     let filter = '', drawnFilter = '';
     const scroll = new Map();
     const articles = new Map();
+    // The reader inserts articles in chronological display order, even for unsorted input.
+    function adjacentNote(edge, forward) {
+      const ordered = [...articles.keys()];
+      let low = 0, high = ordered.length, target = null;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        const top = articles.get(ordered[mid]).getBoundingClientRect().top;
+        const past = forward ? top > edge + 2 : top >= edge - 2;
+        if (past === forward) target = {top};
+        if (past) high = mid;
+        else low = mid + 1;
+      }
+      return target;
+    }
     function readingAnchor(card, header) {
       if (stack.parentElement !== card || drawnFilter !== filter || !card.scrollTop || !articles.size) return null;
       const edge = (header || card).getBoundingClientRect()[header ? 'bottom' : 'top'];

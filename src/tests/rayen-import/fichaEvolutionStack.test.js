@@ -734,3 +734,31 @@ it('deja visibles los dos bloques nativos si el montaje de evolución es ambiguo
   expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull();
   view.clear();
 });
+
+it('localiza ambas notas adyacentes con pocas mediciones en una lista larga', async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"></div><div class="MuiCardContent-root"></div></div></div></main>';
+  const card = document.querySelector('#evolution');
+  const list = Array.from({length:64},(_,i) => ({...notes[2],id:String(i)}));
+  const view = stack.create({readNotes:async () => ({ok:true,encId:'7',notes:list})});
+  try {
+    view.refresh('7');
+    await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(64));
+    let reads = 0;
+    card.querySelectorAll('article').forEach((row,i) => {
+      row.getBoundingClientRect = () => {
+        reads++;
+        const top = i*80 - card.scrollTop;
+        return {top,bottom:top+80};
+      };
+    });
+    const step = key => card.querySelector('[data-hhr-evo-stack]').dispatchEvent(new KeyboardEvent('keydown',{key}));
+    card.scrollTop = 41*80;
+    step('ArrowDown');
+    expect(card.scrollTop).toBe(42*80);
+    step('ArrowUp');
+    expect(card.scrollTop).toBe(41*80);
+    expect(reads).toBeLessThanOrEqual(14);
+  } finally { view.clear(); }
+});
