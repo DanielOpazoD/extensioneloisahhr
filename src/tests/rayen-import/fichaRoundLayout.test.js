@@ -320,6 +320,15 @@ it('does not reserve a line of the round for a daily report hidden behind the re
     desktop.refresh(main);
     expect(daily.dataset.hhrRound).toBe('before');
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('');
+    vi.stubGlobal('innerWidth', 1100);
+    daily.className = 'MuiGrid-item MuiGrid-grid-xl-2 MuiGrid-grid-md-5 MuiGrid-grid-xs-12';
+    desktop.repack();
+    expect(daily.style.getPropertyValue('--hhr-round-span')).toBe('5');
+    vi.stubGlobal('innerWidth', 530);
+    desktop.repack();
+    expect(daily.style.getPropertyValue('--hhr-round-span')).toBe('');
+    vi.stubGlobal('innerWidth', 1100);
+    daily.className = 'MuiGrid-item MuiGrid-grid-xs-12';
     // The menu hides the original row and reveals it again to choose a date.
     const rects = vi.spyOn(daily, 'getClientRects').mockReturnValue([]);
     desktop.repack();

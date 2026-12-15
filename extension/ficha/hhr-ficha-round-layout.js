@@ -2,6 +2,19 @@
 (() => {
   'use strict';
   const attribute = 'data-hhr-round';
+  const breakpoints = { xs:0, sm:600, md:900, lg:1200, xl:1536 };
+  function gridSpan(peer) {
+    const fraction = getComputedStyle(peer).flexBasis;
+    if (/^\d+(?:\.\d+)?%$/.test(fraction)) return Math.max(1, Math.min(12, Math.round(parseFloat(fraction) * 12 / 100)));
+    let min = -1, span = 12;
+    for (const name of peer.classList) {
+      const match = /^MuiGrid-grid-(xs|sm|md|lg|xl)-([1-9]|1[0-2])$/.exec(name);
+      if (!match) continue;
+      const width = breakpoints[match[1]];
+      if (width > min && width <= innerWidth) { min = width; span = Number(match[2]); }
+    }
+    return span;
+  }
   const {
     EMPTY_CARD,
     HOLDS,
@@ -160,6 +173,7 @@
       pack();
     }
     function clearOverview() {
+      if (!dismiss && !overview.parentNode && !frame?.hasAttribute('data-hhr-round-overview')) return;
       if (dismiss) closeOverview();
       frame?.removeAttribute('data-hhr-round-overview');
       frame?.style.removeProperty('--hhr-detail-top');
@@ -191,15 +205,7 @@
       const peerPlans = [];
       let leadingRows = 0, used = 0;
       for (const [peer, role] of peers) {
-        let span = 12;
-        const fraction = getComputedStyle(peer).flexBasis;
-        if (/^\d+(?:\.\d+)?%$/.test(fraction)) span = Math.max(1, Math.min(12, Math.round(parseFloat(fraction) * 12 / 100)));
-        else {
-          for (const [size, min] of [['xs', 0], ['sm', 600], ['md', 900], ['lg', 1200], ['xl', 1536]]) {
-            const width = [...peer.classList].find(name => name.startsWith('MuiGrid-grid-' + size + '-'))?.split('-').at(-1);
-            if (+width >= 1 && +width <= 12 && innerWidth >= min) span = +width;
-          }
-        }
+        const span = gridSpan(peer);
         peerPlans.push([peer, span]);
         // A leading row docked on the section links takes no line of the round.
         if (role === 'before' && peer.getClientRects().length) {
