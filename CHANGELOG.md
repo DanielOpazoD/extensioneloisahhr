@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.694
+
+- Fármacos agrupa las unidades por la estructura del nombre y la posología aunque aparezcan columnas nuevas. Una coincidencia dudosa deja la fila original intacta.
+
 ## 0.48.693
 
 - Gestión de cuidados valida los componentes encontrados al cambiar los identificadores internos. Ante un identificador reasignado en Turbopack, prioriza la firma del componente.
