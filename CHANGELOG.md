@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.702
+
+- Laboratorio y el rescate de Signos vitales comparten el mismo criterio para localizar la tarjeta de Medicina y Enfermería. En una transición ambigua esperan una única tarjeta válida.
+
 ## 0.48.701
 
 - El diagnóstico local reconoce también las secciones nuevas terminadas en EntryForm. Descarta paneles ocultos, formularios aún cargando y diálogos. Mantiene solo el identificador estructural y los días de detección.

@@ -616,10 +616,9 @@
     }
 
     function refresh(encId, main) {
-      const section = encId && main?.querySelector('#vitalSignsEntry, #vitalSignEntryForm');
-      const card = section && (section.matches('.MuiCard-root') ? section : section.querySelector(':scope > .MuiCard-root'));
+      const card = encId && main && globalThis.HhrEloisaMap.vitalCardOf(main);
       if (!card && encId && episode === String(encId) && workspace?.retain(main, null)) return;
-      if (!card || section.closest('[hidden],dialog,[role="dialog"]')) { if (box) clear(); return; }
+      if (!card) { if (box) clear(); return; }
       if (episode !== String(encId)) {
         clear();
         episode = String(encId);

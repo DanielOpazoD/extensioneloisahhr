@@ -60,6 +60,7 @@
     historyRange: '#mui-component-select-addDays',
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',
+    vitalCard: ':is(#vitalSignsEntry,#vitalSignEntryForm).MuiCard-root, :is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root',
     evolutionLeadLabel: ':scope > .MuiCardContent-root > p.MuiTypography-root:first-child',
     evolutionBlocks: noteBlocks.join(','),
     evolutionCaption: noteBlocks.map(path => path + ' > .MuiTypography-caption').join(','),
@@ -91,19 +92,23 @@
     return [...rows].filter(row => !row.matches(fields) && row.querySelector('button.MuiButton-root') && !row.querySelector(fields));
   }
 
+  // During navigation two trees can coexist. Never attach to a hidden or ambiguous card.
+  function uniqueCard(scope, selector) {
+    let active = null;
+    for (const card of scope.querySelectorAll(selector)) {
+      if (card.closest('dialog,[role="dialog"],[hidden],main [inert],main [aria-hidden="true"]')) continue;
+      if (active) return null;
+      active = card;
+    }
+    return active;
+  }
+
   root.HhrEloisaMap = Object.freeze({
     ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, tabIds, tabPrefix, formActionRows,
     // During a route change two copies may coexist. Wait for a single native
     // target. An open dialog may hide the entire app from assistive technology.
-    evolutionCardOf(scope) {
-      let active = null;
-      for (const card of scope.querySelectorAll(select.evolutionCard)) {
-        if (card.closest('dialog,[role="dialog"],[hidden],main [inert],main [aria-hidden="true"]')) continue;
-        if (active) return null;
-        active = card;
-      }
-      return active;
-    },
+    evolutionCardOf(scope) { return uniqueCard(scope, select.evolutionCard); },
+    vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',
     /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
     pendingWrite(input, method) {
