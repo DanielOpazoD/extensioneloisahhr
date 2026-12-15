@@ -653,3 +653,23 @@ it.each([true,false])('coalesces focus and reconnect before a scheduled retry, l
     expect([editor.value,editor.selectionStart,editor.selectionEnd]).toEqual(['Borrador',1,3]);
   } finally { view.clear(); vi.useRealTimers(); }
 });
+
+it('waits until a single vital card is active across both aliases (DEC-135)', async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML = '<main><section id="vitalSignsEntry" class="MuiCard-root"></section>' +
+    '<section id="vitalSignEntryForm"><div class="MuiCard-root"></div></section></main>';
+  const main = document.querySelector('main');
+  const send = vi.fn().mockResolvedValue({reports});
+  const view = create(send);
+  try {
+    view.refresh('2',main);
+    expect(send).not.toHaveBeenCalled();
+    main.firstElementChild.hidden = true;
+    view.refresh('2',main);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(main.lastElementChild.querySelector('.hhr-episode-labs')).not.toBeNull();
+    main.firstElementChild.hidden = false;
+    view.refresh('2',main);
+    expect(main.querySelector('.hhr-episode-labs')).toBeNull();
+  } finally {view.clear();}
+});

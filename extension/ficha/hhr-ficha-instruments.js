@@ -366,10 +366,7 @@
         paintedSig = '';
         loadFailed = false;
       }
-      const section = encounter && page?.querySelector('section#vitalSignEntryForm, #vitalSignsEntry, #vitalSignEntryForm');
-      const nextCard = section && !section.closest(unavailable)
-        ? (section.matches('.MuiCard-root') ? section : section.querySelector(':scope > .MuiCard-root'))
-        : null;
+      const nextCard = encounter && page && globalThis.HhrEloisaMap.vitalCardOf(page);
       const content = emptyContent(nextCard);
       if (!content) {
         if (card) detach();
