@@ -161,13 +161,22 @@
       return Boolean(bar);
     };
 
+    let restoringFocus = false;
+    const restoreFocus = () => {
+      const target = opener;
+      opener = null;
+      if (!target?.isConnected) return;
+      restoringFocus = true;
+      try { target.focus({ preventScroll: true }); }
+      finally { restoringFocus = false; }
+    };
     const closeGuard = (restore = true) => {
       if (!guard) return;
       guard.remove();
       guard = null;
       document.removeEventListener('pointerdown', outsideGuard, true);
       window.removeEventListener('resize', placeGuard);
-      if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+      if (restore) restoreFocus();
     };
     const outsideGuard = event => {
       if (guard && !guard.contains(event.target) && !name?.contains(event.target)) {
@@ -301,7 +310,7 @@
       document.removeEventListener('pointerdown', outside, true);
       window.removeEventListener('resize', place);
       name?.setAttribute('aria-expanded', 'false');
-      if (restore && opener?.isConnected) opener.focus({ preventScroll: true });
+      if (restore) restoreFocus();
     };
     const outside = event => { if (popover && !popover.contains(event.target) && !name?.contains(event.target)) close(false); };
     const place = () => {
@@ -496,7 +505,7 @@
 
     const onClick = event => { event.preventDefault(); event.stopPropagation(); open(); };
     // Pointing at the name already reads the list, so it is there when the name is pressed.
-    const warm = () => { load().catch(() => {}); };
+    const warm = () => { if (!restoringFocus) load().catch(() => {}); };
     const onKey = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } };
     const release = () => {
       step++;

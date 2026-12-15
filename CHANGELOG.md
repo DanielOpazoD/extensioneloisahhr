@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.783
+
+- Cerrar el selector o su aviso devuelve el foco sin pedir la nómina otra vez tras un error o una espera larga. Pasar el puntero, navegar con teclado y reintentar deliberadamente siguen disponibles.
+
 ## 0.48.782
 
 - El indicador opcional de filas visibles deja de recorrer y medir la tabla de fármacos plegada. Al desplegar vuelve a comprobar las filas actuales, conservando el contador del título plegado y los controles nativos.

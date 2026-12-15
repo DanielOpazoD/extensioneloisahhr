@@ -436,3 +436,22 @@ it('shares the pending and body observers once, releasing both on exit', () => {
     expect(stopBody).toHaveBeenCalledOnce();
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('cerrar un error con Escape no reintenta la lectura al restaurar el foco', async () => {
+  window.history.replaceState(null, '', '/dashboard/encounter-list/101');
+  document.body.innerHTML = bar;
+  const readRoster = vi.fn(async () => ({error:'Sin sesión de Eloísa.'}));
+  const picker = globalThis.HhrFichaPatientSwitcher.create({readRoster});
+  try {
+    picker.refresh('101');
+    const name = document.querySelector('[data-hhr-patient-switch]');
+    name.click();
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-switch-retry]')).not.toBeNull());
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+    expect(document.activeElement).toBe(name);
+    expect(readRoster).toHaveBeenCalledTimes(1);
+    name.blur();
+    name.focus();
+    expect(readRoster).toHaveBeenCalledTimes(2);
+  } finally { picker.clear(); }
+});
