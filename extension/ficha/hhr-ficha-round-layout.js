@@ -307,14 +307,16 @@
       const belowSigns = hasSigns && tiles.length && !frame.matches('[data-hhr-round-holds~="exam"]');
       if (!belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', '');
 
-      // Phase 2 (pure reads): read frame gaps, signs box and all tile widths once after tile roles are set.
-      if (needChanged && fill) fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
-      let finalLeadHeight = !needChanged && fill
-        ? (floorChanged ? lead.getBoundingClientRect().height : leadHeight)
-        : leadHeight;
+      // Alert minimum size depends on the need written above. Resolve it before
+      // reading any boxes that depend on the final column height.
+      if (needChanged && lead) {
+        fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
+        floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
+      }
+      const finalLeadHeight = fill && floorChanged ? lead.getBoundingClientRect().height : leadHeight;
 
       // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
-      if (side && !folded) {
+      if (ordered.length && !folded) {
         const frameStyle = getComputedStyle(frame);
         const gap = parseFloat(frameStyle.rowGap) || 0;
         const colGap = parseFloat(frameStyle.columnGap) || 0;
@@ -335,25 +337,19 @@
         const start = hasSigns
           ? signsRect.right + colGap
           : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
-        if (tileBoxes.length) {
-          const { placements, panel } = planTiles(tileBoxes, frameBox.right - start, inset, beforeHeight, trigger, innerHeight);
-          placements.forEach(({ top, x, wrap }, at) => {
-            const tile = ordered[at];
-            attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
-            set(tile, '--hhr-round-tile', top + 'px');
-            set(tile, '--hhr-round-tile-x', x + 'px');
-          });
-          if (panel) {
-            set(frame, '--hhr-detail-top', panel.offset + 'px');
-            set(frame, '--hhr-detail-height', panel.height + 'px');
-            set(frame, '--hhr-detail-width', panel.width + 'px');
-          }
+        const { placements, panel } = planTiles(tileBoxes, frameBox.right - start, inset, beforeHeight, trigger, innerHeight);
+        placements.forEach(({ top, x, wrap }, at) => {
+          const tile = ordered[at];
+          attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
+          set(tile, '--hhr-round-tile', top + 'px');
+          set(tile, '--hhr-round-tile-x', x + 'px');
+        });
+        if (panel) {
+          set(frame, '--hhr-detail-top', panel.offset + 'px');
+          set(frame, '--hhr-detail-height', panel.height + 'px');
+          set(frame, '--hhr-detail-width', panel.width + 'px');
         }
         if (belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', signsRect.height + gap + 'px');
-      }
-      if (needChanged && lead) {
-        floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
-        if (fill && floorChanged) finalLeadHeight = lead.getBoundingClientRect().height;
       }
       if (fill) set(fill, '--hhr-round-fill', Math.max(0, finalLeadHeight - offsets.get(fill)) + 'px');
       settleArrival();

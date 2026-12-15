@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.778
+
+- La grilla resuelve el alto de las alertas y la evolución antes de distribuir los detalles. Cuando no hay elementos de «Sin registros» o «Sin permiso» evita volver a medir el marco, los signos y el pseudo-elemento de fondo.
+
 ## 0.48.777
 
 - Si Eloísa sustituye una tarjeta dentro de la misma grilla, se conservan las marcas de distribución del contenedor de escritorio durante el recálculo. Al cambiar de grilla o apagar la vista se siguen retirando.
