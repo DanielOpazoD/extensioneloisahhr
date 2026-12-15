@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.774
+
+- Las pruebas simulan una respuesta tardía al regresar al mismo episodio y una pérdida de conexión seguida de cambio de ficha. Verifican que la consulta vigente sigue disponible y que no quedan reintentos pendientes.
+
 ## 0.48.773
 
 - Laboratorio e imágenes comprueban otra vez la pestaña al terminar la verificación del profesional. Si el usuario cambió de ficha durante esa espera se descarta la respuesta.
