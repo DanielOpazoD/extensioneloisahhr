@@ -1,3 +1,11 @@
+/* Item geometry belongs to the grid item, never to its table descendants.
+   Universal syntax preserves the existing var() fallbacks when unset. */
+@property --hhr-round-span { syntax:"*"; inherits:false; }
+@property --hhr-round-offset { syntax:"*"; inherits:false; }
+@property --hhr-round-under { syntax:"*"; inherits:false; }
+@property --hhr-round-tile { syntax:"*"; inherits:false; }
+@property --hhr-round-tile-x { syntax:"*"; inherits:false; }
+
 /* What the frame holds is a mark of its own, data-hhr-round-holds (ficha/hhr-ficha-round-layout.js): a :has() of the
    frame looked through the whole round on every change of its style. A name written twice or three times keeps
    the weight of the :has() it stands for. */
