@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.692
+
+- Si una sección del Resumen falla durante la presentación, se retiran sus ayudas y las demás siguen disponibles. El siguiente refresco normal permite recuperarla sin repetir escrituras.
+
 ## 0.48.691
 
 - Los controles de Laboratorio y Radiología verifican la instancia de ficha que los creó. Al volver de A a B y de nuevo a A se descartan los controles y lecturas anteriores.

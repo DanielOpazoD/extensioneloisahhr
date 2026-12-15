@@ -396,6 +396,14 @@
   function createPresentation(readNotes) {
     const { SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
     const shared = shareReads(readNotes);
+    // Only isolate presentation work. Never replay an action or a clinical write.
+    const isolate = (view, run) => {
+      try { return run(); }
+      catch {
+        try { view?.clear(); } catch { /* A missing native node can also prevent cleanup. */ }
+        window.dispatchEvent(new CustomEvent('hhr-extension-degradation', {detail:{code:'view_unrecognized'}}));
+      }
+    };
     const authors = globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared });
     const labs = globalThis.HhrFichaLabs?.create();
     const stack = globalThis.HhrFichaEvolutionStack.create({ readNotes: shared });
@@ -447,16 +455,16 @@
           if (lastEpisode) shared.invalidate();
           lastEpisode = encounter;
         }
-        instruments.refresh(theme && theme !== 'off' ? encounter : null, main);
+        isolate(instruments, () => instruments.refresh(theme && theme !== 'off' ? encounter : null, main));
         // Mark the desktop layout once the note is identified, before measuring
         // the columns. Keep the actual note read after authors and vitals.
         const compact = theme === 'compact' ? encounter : null;
         let prepared;
-        layoutSummary?.(() => { prepared = stack.prepareColumns(compact); });
-        vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main);
-        authors.refresh(compact);
-        stack.refresh(compact, prepared);
-        labs?.refresh(compact, main);
+        isolate(stack, () => layoutSummary?.(() => { prepared = stack.prepareColumns(compact); }));
+        isolate(vitalsRescue, () => vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main));
+        isolate(authors, () => authors.refresh(compact));
+        isolate(stack, () => stack.refresh(compact, prepared));
+        isolate(labs, () => labs?.refresh(compact, main));
       },
       dispose(superseded) {
         window.removeEventListener('online', onOnline);
@@ -465,11 +473,8 @@
         window.removeEventListener('message', onSignature);
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
-        instruments.clear();
-        vitalsRescue.clear();
-        labs?.clear();
-        stack.clear();
-        authors.dispose(superseded);
+        for (const view of [instruments, vitalsRescue, labs, stack]) isolate(null, () => view?.clear());
+        isolate(null, () => authors.dispose(superseded));
       },
     };
   }

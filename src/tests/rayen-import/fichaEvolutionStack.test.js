@@ -478,3 +478,27 @@ it('espera una tarjeta inequívoca y retira la pila si se superponen dos fichas 
   await vi.waitFor(() => expect(current.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
   view.clear();
 });
+
+it('isolates a broken note and retries presentation on the next normal refresh', () => {
+  const refresh = vi.fn().mockImplementationOnce(() => { throw new Error('sentinel'); });
+  const clear = vi.fn(), labs = vi.fn(), report = vi.fn();
+  vi.stubGlobal('HhrFichaEvolutionStack', {create: () => ({refresh,clear})});
+  vi.stubGlobal('HhrFichaLabs', {create: () => ({refresh:labs,clear:vi.fn()})});
+  window.addEventListener('hhr-extension-degradation', report);
+  const view = globalThis.HhrFichaInstruments.createPresentation(vi.fn());
+  try {
+    const main = document.createElement('main');
+    view.refresh('7','compact',main);
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(labs).toHaveBeenCalledWith('7', main);
+    expect(report.mock.calls[0][0].detail).toEqual({code:'view_unrecognized'});
+    view.refresh('7','compact',main);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(labs).toHaveBeenCalledTimes(2);
+    expect(clear).toHaveBeenCalledTimes(1);
+  } finally {
+    view.dispose();
+    window.removeEventListener('hhr-extension-degradation', report);
+    vi.unstubAllGlobals();
+  }
+});
