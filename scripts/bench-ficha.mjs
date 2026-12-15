@@ -1,5 +1,6 @@
 // Chromium, datos sintéticos. El tiempo de refresh excluye la espera entre fotogramas.
 import assert from 'node:assert/strict';
+import { appendFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
@@ -10,6 +11,8 @@ assert.ok(Number.isInteger(changes) && changes >= 10 && changes <= 1000, 'Usa en
 const budget = process.env.HHR_FICHA_P95_MS;
 if (budget !== undefined) assert.ok(Number.isFinite(+budget) && +budget > 0, 'Presupuesto p95 inválido');
 const replace = process.argv.includes('--replace');
+const frameBudget = process.env.HHR_FICHA_FRAME_P95_MS;
+if (frameBudget !== undefined) assert.ok(Number.isFinite(+frameBudget) && +frameBudget > 0, 'Presupuesto de cuadro inválido');
 const assets = await fichaAssets(process.argv[2] || 'WORKTREE');
 const browser = await chromium.launch();
 try {
@@ -104,19 +107,35 @@ try {
   // Compare the same workload after warm-up. Leave machine-specific timing budgets opt-in.
   function segment(values) {
     const sorted = [...values].sort((a,b) => a - b);
-    return {p95:+sorted[Math.ceil(.95 * sorted.length) - 1].toFixed(2),over50:values.filter(t => t >= 50).length};
+    const at = fraction => +sorted[Math.ceil(fraction * sorted.length) - 1].toFixed(2);
+    return {p50:at(.5), p95:at(.95), over50:values.filter(t => t >= 50).length};
   }
   const half = Math.floor(changes / 2);
   const byHalf = [0,changes-half].map(i => ({
     refresh:segment(durations.slice(i,i+half)),frame:segment(frames.slice(i,i+half)),
   }));
+  const scenarios = [];
+  for (const replaced of (replace ? [false,true] : [false])) {
+    const include = (_,i) => (replace && (i+1)%5 === 0) === replaced;
+    const times = durations.filter(include);
+    scenarios.push({action:replaced ? 'Reemplazo' : 'Actualización', samples:times.length,
+      refresh:segment(times), frame:segment(frames.filter(include))});
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const lines = ['### Resumen sintético · milisegundos', '',
+      '| Escenario | Cambios | Refresco p50 | p95 | Siguiente cuadro p50 | p95 |', '|---|---:|---:|---:|---:|---:|'];
+    for (const {action,samples,refresh,frame} of scenarios) {
+      lines.push(`| ${action} | ${samples} | ${refresh.p50} | ${refresh.p95} | ${frame.p50} | ${frame.p95} |`);
+    }
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, [...lines,'',''].join('\n'));
+  }
   durations.sort((a,b) => a - b);
   frames.sort((a,b) => a - b);
   const ms = (p, values = durations) => +values[Math.ceil(p * values.length) - 1].toFixed(2);
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
   console.log(JSON.stringify({version:assets.version, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
-    refreshMs, nextFrameMs, byHalf, before, midpoint, after, observers}, null, 2));
+    refreshMs, nextFrameMs, scenarios, byHalf, before, midpoint, after, observers}, null, 2));
   for (const check of [midpoint, ...checkpoints, after]) {
     if (replace) assert.ok(check.nodes <= before.nodes, 'Nodos acumulados al reemplazar el Resumen');
     assert.ok(check.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
@@ -125,6 +144,7 @@ try {
   assert.ok(after.nodes <= before.nodes, 'Nodos retenidos al terminar la misma vista');
 
   if (budget !== undefined) assert.ok(refreshMs.p95 <= +budget, 'El p95 de refresco supera el presupuesto local');
+  if (frameBudget !== undefined) assert.ok(nextFrameMs.p95 <= +frameBudget, 'El p95 del siguiente cuadro supera el presupuesto local');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
