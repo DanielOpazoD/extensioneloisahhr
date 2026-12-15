@@ -101,3 +101,34 @@ it('rejects a late summary response after leaving the episode', async () => {
   loc.pathname='/dashboard/encounter-list/8';
   await expect(pending).rejects.toMatchObject({name:'AbortError'});
 });
+
+it.each([1,2])('honours a short Retry-After of %i seconds once for shared summary reads', async seconds => {
+  const {fetch,opt} = setup();
+  const busy = () => new Response(null,{status:503,headers:{'Retry-After':String(seconds)}});
+  fetch.mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy());
+  const first = opt.fetch(url,init), second = opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(seconds*1000 - 1);
+  expect(fetch).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1);
+  expect((await first).status).toBe(503);
+  expect((await second).status).toBe(503);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each(['3','0','unknown','Wed, 21 Oct 2037 07:28:00 GMT'])('leaves other server backoffs untouched (%s)', async hint => {
+  const {fetch,opt} = setup();
+  fetch.mockResolvedValueOnce(new Response(null,{status:503,headers:{'Retry-After':hint}}));
+  expect((await opt.fetch(url,init)).status).toBe(503);
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it('does not repeat a delayed read after switching charts during Retry-After', async () => {
+  const {fetch,opt,loc} = setup();
+  fetch.mockResolvedValueOnce(new Response(null,{status:503,headers:{'Retry-After':'2'}}));
+  const pending = opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(1200);
+  loc.pathname = '/dashboard/encounter-list/8';
+  await vi.advanceTimersByTimeAsync(1000);
+  expect((await pending).status).toBe(503);
+  expect(fetch).toHaveBeenCalledOnce();
+});

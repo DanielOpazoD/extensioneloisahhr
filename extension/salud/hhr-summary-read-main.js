@@ -44,17 +44,23 @@
       } finally { clearTimeout(timer); }
     };
     return (async () => {
-      let response, failure;
+      let response, failure, backoff = 0;
       try {
         response = await attempt();
         if (!sameSession() || episodeOf(getLocation()) !== episode) throw new DOMException('Cambió la ficha', 'AbortError');
-        if (!errors.isTransientHttpStatus(response.status) || response.status === 429 || response.headers?.has('Retry-After')) return response;
+        if (!errors.isTransientHttpStatus(response.status) || response.status === 429) return response;
+        const hint = response.headers?.get('Retry-After');
+        if (hint != null) {
+          if (!/^[12]$/.test(hint)) return response;
+          backoff = Number(hint) * 1000;
+        }
       } catch (error) {
         if (error?.name !== 'TimeoutError' && !errors.isTransientNetworkError(error)) throw error;
         failure = error;
       }
       if (!entry.warmOnly && valid()) {
-        await waitForNetwork(signal);
+        if (backoff) await errors.waitAbortable(backoff, signal);
+        else await waitForNetwork(signal);
         if (valid() && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false) {
           metrics.retries++;
           const result = await attempt();

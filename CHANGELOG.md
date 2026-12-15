@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.729
+
+- Las consultas GET autorizadas del Resumen admiten un único reintento ante errores transitorios si el servidor pide esperar uno o dos segundos. Se conservan las restricciones por sesión, ficha, visibilidad y desconexión. Se respetan las esperas más largas y los errores de acceso sin repetir la consulta.
+
 ## 0.48.728
 
 - Una carga de herramientas sin respuesta se libera a los 15 segundos para permitir otra solicitud. Una respuesta tardía no vuelve a montar la vista ni desplaza lo abierto.
