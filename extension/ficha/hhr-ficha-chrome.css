@@ -161,8 +161,9 @@
     .MuiDayCalendar-weekDayLabel {
       color:var(--hhr-ficha-muted); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
     }
-    :is(.MuiPickerDay-root,.MuiPickersDay-root,.MuiPickersYear-yearButton,
-      .MuiPickersMonth-monthButton,.MuiMultiSectionDigitalClockSection-item):not(.Mui-disabled,:disabled) {
+    .MuiPickerDay-root:not(.Mui-disabled,:disabled), .MuiPickersDay-root:not(.Mui-disabled,:disabled),
+    .MuiPickersYear-yearButton:not(.Mui-disabled,:disabled), .MuiPickersMonth-monthButton:not(.Mui-disabled,:disabled),
+    .MuiMultiSectionDigitalClockSection-item:not(.Mui-disabled,:disabled) {
       &:is(.MuiPickerDay-today,.MuiPickersDay-today) { border-color:var(--hhr-ficha-action); }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
       border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
@@ -256,9 +257,9 @@
       [role="menu"], [role="listbox"], .MuiAutocomplete-listbox {
         padding-block:4px; scroll-padding-block:4px; overscroll-behavior-block:contain;
       }
-      :is(.MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox), &:is([role="menu"],[role="listbox"]) {
+      .MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox, &[role="menu"], &[role="listbox"] {
         padding-inline:4px;
-        &:is([role="menu"],[role="listbox"]) { padding-block:4px; }
+        &[role="menu"], &[role="listbox"] { padding-block:4px; }
         > [role="menuitem"], > [role="option"] {
           box-sizing:border-box; border-radius:var(--hhr-ficha-button-radius); padding:5px 9px;
           &:is([aria-selected="true"],.Mui-selected) { box-shadow:inset 3px 0 var(--hhr-ficha-accent); }
@@ -355,7 +356,8 @@
     [data-hhr-worklist-filterbar] :is(#long-button,.MuiOutlinedInput-notchedOutline),
     [data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut,.hhr-favorite-links a),
     &[data-hhr-dashboard-view="reports"] main .MuiTabs-root [role="tab"],
-    :is(.MuiMenu-list,[role="menu"]) > :is([role="menuitem"],[role="option"]),
+    :is(.MuiMenu-list,[role="menu"]) > [role="menuitem"],
+    :is(.MuiMenu-list,[role="menu"]) > [role="option"],
     .MuiAutocomplete-listbox > .MuiAutocomplete-option,
     #hhr-daily-reports, #hhr-daily-reports-menu button {
       @media (prefers-reduced-motion:no-preference) {
@@ -373,7 +375,7 @@
         [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
       ) > :is(.MuiMenu-list, .MuiAutocomplete-listbox, [role="menu"], [role="listbox"]),
       #hhr-daily-reports-menu:popover-open > [role="menu"],
-      .MuiSnackbar-root > :is(.MuiAlert-root, .MuiSnackbarContent-root),
+      .MuiSnackbar-root > .MuiAlert-root, .MuiSnackbar-root > .MuiSnackbarContent-root,
       .MuiTooltip-popper .MuiTooltip-tooltip:not([style*="transition"]) {
         animation:hhr-chrome-fade var(--hhr-motion-fast) var(--hhr-motion-ease);
       }

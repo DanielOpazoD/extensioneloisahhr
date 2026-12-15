@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.765
+
+- Las reglas compartidas de listas desplegables, menús y calendario parten de su clase o rol específico para reducir comprobaciones en cada sustitución de la ficha.
+
 ## 0.48.764
 
 - Los selectores de campos, fechas y botones se resuelven por las marcas de los controles del diálogo. Así se descartan antes los elementos ajenos al modal y se conserva su estilo desde el primer cuadro.
