@@ -220,12 +220,20 @@ it('pairs two empty requests on the last line, stacks the alerts under the hando
     expect(main.firstElementChild.hasAttribute('data-hhr-round-columns')).toBe(true);
     expect([exam,surgery].map(el => el.parentElement.dataset.hhrRoundHalf)).toEqual(['start','end']);
     // The signs and the requests take a line of the grid each: only what shares a line and a column stacks.
-    expect(['observationEntrySection','vitalSignsEntry'].map(offset)).toEqual(['0px','']);
+    expect(['observationEntrySection','vitalSignsEntry'].map(offset)).toEqual(['','']);
     expect(['shiftChangeEntrySection','alertEntrySection','diagnosisTestEntrySection','operationTheaterRequestEntrySection'].map(offset))
-      .toEqual(['0px','30px','','']);
+      .toEqual(['','30px','','']);
     // The alerts end where the note ends: they take the height the handoff leaves beside it.
     const fill = id => item(id).style.getPropertyValue('--hhr-round-fill');
     expect(['observationEntrySection','shiftChangeEntrySection','alertEntrySection'].map(fill)).toEqual(['','','170px']);
+    // A collapsed handoff must clear the old alert offset, including on re-open.
+    heights.shiftChangeEntrySection = 0;
+    desktop.repack();
+    expect(offset('alertEntrySection')).toBe('');
+    expect(fill('alertEntrySection')).toBe('200px');
+    heights.shiftChangeEntrySection = 30;
+    desktop.repack();
+    expect(offset('alertEntrySection')).toBe('30px');
     // A taller note gives them its height on the next packing. Their own height is never read back.
     heights.observationEntrySection = 260;
     heights.alertEntrySection = 400;
@@ -283,7 +291,7 @@ it('packs the prepared grid once and retains column observers as an empty peer f
     disconnect.mockClear();
     content.removeAttribute('data-hhr-reading');
     desktop.refresh(main);
-    expect(line()).toBe('2');
+    expect(line()).toBe(''); // One leading row uses the CSS default.
     content.dataset.hhrReading = 'status-card';
     desktop.refresh(main);
     expect(line()).toBe('1');
@@ -310,14 +318,14 @@ it('does not reserve a line of the round for a daily report hidden behind the re
     const main = document.querySelector('main'), frame = main.firstElementChild, daily = frame.firstElementChild;
     desktop.refresh(main);
     expect(daily.dataset.hhrRound).toBe('before');
-    expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('2');
+    expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('');
     // The menu hides the original row and reveals it again to choose a date.
     const rects = vi.spyOn(daily, 'getClientRects').mockReturnValue([]);
     desktop.repack();
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('1');
     rects.mockReturnValue([{width:10,height:10}]);
     desktop.repack();
-    expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('2');
+    expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('');
     rects.mockReturnValue([]);
     desktop.clear();
     desktop.refresh(main);
@@ -648,7 +656,7 @@ it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales e
     localLayout.refresh(main);
     const frame = main.querySelector('[data-hhr-round="frame"]');
     expect(frame.getAttribute('data-hhr-round-side')).toBe('care tiles');
-    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('0px');
+    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('');
     expect(document.getElementById('vitals').closest('[data-hhr-round-tile]')?.getAttribute('data-hhr-round-tile')).toBe('lead');
     expect(document.getElementById('encounterFormEntrySection').closest('[data-hhr-round-tile]')?.getAttribute('data-hhr-round-tile')).toBe('item');
 
@@ -656,7 +664,7 @@ it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales e
     main.querySelector('[data-hhr-round="care"]').remove();
     localLayout.refresh(main);
     expect(frame.getAttribute('data-hhr-round-side')).toBe('tiles full');
-    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('0px');
+    expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('');
   } finally {
     localLayout?.clear();
     HTMLElement.prototype.getBoundingClientRect = realRect;
