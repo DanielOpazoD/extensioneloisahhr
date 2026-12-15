@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.760
+
+- Chromium distingue el coste de actualizar un episodio del de reemplazar la ficha. La integración continua muestra p50 y p95 por escenario, con límites opcionales para el refresco y el siguiente cuadro.
+
 ## 0.48.759
 
 - La prueba larga de Chromium alterna actualizaciones y sustituciones completas del Resumen. Mide memoria tras recolección y comprueba nodos, eventos y suscripciones a lo largo de la ronda.

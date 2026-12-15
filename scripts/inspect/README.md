@@ -33,3 +33,5 @@ Para comparar los 20 selectores con más comprobaciones entre todas las hojas, e
 ### Memoria durante una ronda larga
 
 Ejecutar `node scripts/bench-ficha.mjs WORKTREE 500 --replace` en Chromium. Reemplaza el contenedor cada cinco cambios y revisa eventos, nodos y suscripciones cada 50 tras recolección de basura. La memoria JS se informa como serie, ya que el motor también conserva código compilado. Conservar el mismo navegador y modo al comparar versiones. Es una prueba de presentación sintética sin red clínica.
+
+Los percentiles distinguen el refresco de la presentación del tiempo hasta el siguiente cuadro. CI resume ambos en milisegundos y separa los reemplazos de las actualizaciones. Para exigir límites de p95 globales en una máquina de referencia, fijar `HHR_FICHA_P95_MS` y `HHR_FICHA_FRAME_P95_MS` en el entorno. Estos tiempos excluyen el servidor, la creación del DOM nativo y la espera hasta que la ficha completa sea visible.
