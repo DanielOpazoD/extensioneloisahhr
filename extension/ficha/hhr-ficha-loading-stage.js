@@ -275,7 +275,7 @@
     const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
       // Read geometry before mutating root attributes/CSS vars to prevent forced reflows (DEC-082).
       const top = topbarReady ? readBarMetric(header, cachedTopBar, 44, 88, 64) : 0;
-      const bar = topbarReady ? (isFicha ? readBarMetric(tabsBar, cachedTabsBar, 48, 140, top + 40) : top) : 0;
+      const bar = topbarReady ? (isFicha ? readBarMetric(tabsBar, cachedTabsBar, Math.max(48, top + 1), 140, top + 40) : top) : 0;
       if (appliedChrome.mode !== mode) {
         if (root.getAttribute(ROOT_ATTR) !== mode) root.setAttribute(ROOT_ATTR, mode);
         appliedChrome.mode = mode;
@@ -710,7 +710,7 @@
       ['pagehide', onPageHide], ['pageshow', onPageShow],
       ['message', onWindowMessage], ['hhr:fichamedico-locationchange', onRouteChange],
       ['popstate', onRouteChange], ['hashchange', onRouteChange],
-      ['resize', invalidateBarMetrics, { passive: true }],
+      ['resize', () => { invalidateBarMetrics(); scheduleSync(); }, { passive: true }],
     ];
     for (const [ev, fn, opts] of docListeners) doc.addEventListener(ev, fn, opts);
     for (const [ev, fn, opts] of winListeners) win.addEventListener(ev, fn, opts);
