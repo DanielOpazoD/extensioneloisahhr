@@ -604,6 +604,17 @@ it('aplaza solo el contador de Fármacos y descarta avisos de otro episodio', ()
     expect(measure).not.toHaveBeenCalled();
     observers[1]([{isIntersecting:true}]);
     expect(title.dataset.hhrVisibleMedications).toBe('2');
+    const section = title.closest('section');
+    section.setAttribute('data-hhr-folded', '');
+    measure.mockClear();
+    density.refresh('2',true);
+    observers[1]([{isIntersecting:true}]);
+    expect(measure).not.toHaveBeenCalled();
+    expect(title.dataset.hhrVisibleMedications).toBeUndefined();
+    second.remove();
+    section.removeAttribute('data-hhr-folded');
+    density.refresh('2',true);
+    expect(title.dataset.hhrVisibleMedications).toBe('1');
     density.clear();
     observers[1]([{isIntersecting:true}]);
     expect(title.dataset.hhrVisibleMedications).toBeUndefined();

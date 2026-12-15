@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.782
+
+- El indicador opcional de filas visibles deja de recorrer y medir la tabla de fármacos plegada. Al desplegar vuelve a comprobar las filas actuales, conservando el contador del título plegado y los controles nativos.
+
 ## 0.48.781
 
 - Evolución, Diagnóstico y Signos vitales reciben sus marcas antes que las secciones secundarias. Para reconocer la estructura exterior de cada tarjeta se inspeccionan solo sus hijos directos, sin recorrer tablas internas ni cambiar el orden clínico.

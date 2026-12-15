@@ -26,6 +26,7 @@
 
   // The badge describes visible records in a single native table, never a clinical total.
   function medicationTotal(section) {
+    if (section.hasAttribute('data-hhr-folded')) return null;
     const title = section.querySelector('.MuiCardHeader-title,h2,h3,h4');
     if (!title || !/^fármacos$/i.test(normalize(title.textContent))) return null;
     const tables = section.querySelectorAll('table');
