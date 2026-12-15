@@ -424,3 +424,25 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     expect(nativeFetch).toHaveBeenCalledTimes(2);
   });
 });
+
+it.each([true, false])('preserva el 401 de exámenes sin reintento ni resultado vacío (ON=%s)', async enabled => {
+  const storage = createMemoryStorage();
+  if (!enabled) storage.setItem('hhr-eloisa-original', '1');
+  const nativeFetch = vi.fn()
+    .mockResolvedValueOnce(jsonResponse({error:'unauthorized'}, {status:401}))
+    .mockResolvedValueOnce(jsonResponse({items:['synthetic']}));
+  const opt = optimizerApi.createOptimizer({
+    nativeFetch, localStorageRef:storage, sessionStorageRef:createMemoryStorage(),
+    getLocation:() => ({origin:FRONT, pathname:'/dashboard/encounter-list/101'}),
+  });
+  const read = () => opt.fetch(BACK + '/api/synthetic/exams/101', {headers:{Authorization:'HSP synthetic'}});
+  expect(opt.stats().enabled).toBe(enabled);
+  const denied = await read();
+  expect(denied.status).toBe(401);
+  expect(await denied.json()).toEqual({error:'unauthorized'});
+  expect(opt.stats().inFlight).toBe(0);
+  expect(nativeFetch).toHaveBeenCalledTimes(1);
+  const requested = await read();
+  expect(nativeFetch).toHaveBeenCalledTimes(2);
+  expect(await requested.json()).toEqual({items:['synthetic']});
+});
