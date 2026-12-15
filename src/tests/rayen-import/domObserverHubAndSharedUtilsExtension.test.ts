@@ -331,6 +331,29 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     } finally { stop(); vi.useRealTimers(); }
   });
 
+  it('releases every scoped observer and frame across 200 remounts', async () => {
+    const hub = (globalThis as unknown as { HhrDomObserverHub: {
+      watchElement: (target: Node, cb: () => void, options: object) => () => void;
+      stats: () => { activeObservers: number };
+    }}).HhrDomObserverHub;
+    const before = hub.stats();
+    const stale = vi.fn();
+    for (let i = 0; i < 200; i++) {
+      const node = document.createElement('section');
+      const stop = hub.watchElement(node, stale, { childList:true, coalesce:'raf' });
+      node.append(document.createElement('p'));
+      const later = hub.watchElement(node, stale, { childList:true });
+      expect(hub.stats().activeObservers).toBe(before.activeObservers + 1);
+      if (i % 2) await flushMicrotasks();
+      later();
+      stop();
+      stop();
+    }
+    await new Promise(resolve => setTimeout(resolve, 40));
+    expect(stale).not.toHaveBeenCalled();
+    expect(hub.stats()).toEqual(before);
+  });
+
   it('keeps queued changes with the original view when a second view mounts in the same tick', async () => {
     type Listen = (fn: (records: MutationRecord[]) => void, opts?: object) => () => void;
     const hub = (globalThis as unknown as {HhrDomObserverHub: {

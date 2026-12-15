@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.715
+
+- Se simulan 200 montajes y desmontajes de ficha con cambios de DOM pendientes. Se comprueba que los observadores compartidos, las entregas por fotograma y los contadores vuelvan a su nivel inicial.
+
 ## 0.48.714
 
 - Se reutiliza un solo formateador de Pacific/Easter. La detección del día y el cálculo de la próxima comprobación comparten la misma lectura de reloj.
