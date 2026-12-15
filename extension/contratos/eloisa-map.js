@@ -159,8 +159,18 @@
     isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },
     /** The index of the first column whose heading matches `name` (a RegExp or exact words), or -1. */
     columnIndex(table, name) {
-      const heads = [...(table?.tHead?.rows[0]?.cells || [])].map(words);
-      return heads.findIndex(head => name instanceof RegExp ? name.test(head) : head === name);
+      const rows = table?.tHead?.rows;
+      if (rows?.length !== 1) return -1;
+      let index = -1;
+      for (const cell of rows[0].cells) {
+        if (cell.colSpan !== 1 || cell.rowSpan !== 1) return -1;
+        const label = words(cell);
+        if (name instanceof RegExp ? name.test(label) : label === name) {
+          if (index >= 0) return -1;
+          index = cell.cellIndex;
+        }
+      }
+      return index;
     },
     /** The rows of a table's body. */
     rowsOf: table => [...(table?.tBodies?.[0]?.rows || [])],
