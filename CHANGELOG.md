@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.777
+
+- Si Eloísa sustituye una tarjeta dentro de la misma grilla, se conservan las marcas de distribución del contenedor de escritorio durante el recálculo. Al cambiar de grilla o apagar la vista se siguen retirando.
+
 ## 0.48.776
 
 - La cubierta de una ficha nueva se retira en 32 ms cuando las columnas, la evolución y los signos ya están listos. Se conservan las comprobaciones de carga, la salida inmediata en cambios directos y el comportamiento con movimiento reducido.

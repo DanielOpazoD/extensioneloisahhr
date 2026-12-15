@@ -320,6 +320,13 @@ it('does not reserve a line of the round for a daily report hidden behind the re
     desktop.refresh(main);
     expect(daily.dataset.hhrRound).toBe('before');
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('');
+    const mutations = new MutationObserver(() => {});
+    mutations.observe(frame, {attributeFilter:['style','data-hhr-round-columns','data-hhr-round-side']});
+    frame.lastElementChild.replaceWith(frame.lastElementChild.cloneNode(true));
+    desktop.refresh(main);
+    expect(mutations.takeRecords()).toHaveLength(0);
+    mutations.disconnect();
+    expect(frame.hasAttribute('data-hhr-round-columns')).toBe(true);
     vi.stubGlobal('innerWidth', 1100);
     daily.className = 'MuiGrid-item MuiGrid-grid-xl-2 MuiGrid-grid-md-5 MuiGrid-grid-xs-12';
     desktop.repack();
