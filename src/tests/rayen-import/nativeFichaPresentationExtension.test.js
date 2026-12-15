@@ -307,6 +307,25 @@ describe('Native ficha presentation', () => {
     expect(otherClicks).not.toHaveBeenCalled();
   });
 
+  it('reutiliza la hoja de estilos entre fichas, limpia los nodos anteriores y la retira en OFF', () => {
+    const mount = () => {
+      document.body.innerHTML = '<main><div class="MuiTabs-root"><button role="tab" aria-selected="true">Resumen</button></div></main>';
+      return document.querySelector('.MuiTabs-root');
+    };
+    const first = mount();
+    presentation = globalThis.HhrNativeFichaPresentation.create();
+    presentation.refresh('1');
+    const sheet = [...document.head.querySelectorAll('style')].find(el => el.textContent.includes('[data-hhr-ficha-primary]'));
+    expect(sheet?.isConnected).toBe(true);
+    const second = mount();
+    presentation.refresh('2');
+    expect(first.hasAttribute('data-hhr-ficha-primary')).toBe(false);
+    expect(second.hasAttribute('data-hhr-ficha-primary')).toBe(true);
+    expect(sheet.isConnected).toBe(true);
+    presentation.refresh('2', 'off');
+    expect(sheet.isConnected).toBe(false);
+  });
+
   it('widens read-only evolutions, preserves editable fields and restores native navigation attributes', () => {
     document.body.innerHTML = `<main><header class="MuiAppBar-root"><div class="MuiTabs-root"><div role="tablist">
       <button id="encounter-event-tab-summary" role="tab" aria-selected="true">Resumen</button></div></div></header>
