@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.763
+
+- Las filas de cuidados y los estados de las tarjetas se resuelven en su contenedor y con marcas directas. Se mantiene la distribución en las vistas médica y de enfermería.
+
 ## 0.48.762
 
 - Los interruptores, las celdas y las etiquetas de signos vitales usan selectores directos. Se conserva el peso de los estilos y se reduce el trabajo al reconstruir el Resumen.

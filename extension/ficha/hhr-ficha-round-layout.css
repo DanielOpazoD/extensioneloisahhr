@@ -74,11 +74,11 @@
     --hhr-round-row-gap:var(--hhr-ficha-block-gap);
     align-items:start; column-gap:12px !important; row-gap:var(--hhr-round-row-gap);
     reading-flow:grid-rows;
-    > :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
+    > :where(.MuiGrid-item), > :where(.MuiGrid-root:not(.MuiGrid-container)) {
       grid-column:1 / -1; width:100%; max-width:100%; min-width:0;
     }
     > [data-hhr-round="note"] { grid-column:1; grid-row:span 2; }
-    > [data-hhr-round="handoff"], > :is([data-hhr-round="care"],[data-hhr-round="care-card"]) { grid-column:2; order:-1; }
+    > [data-hhr-round="handoff"], > [data-hhr-round="care"], > [data-hhr-round="care-card"] { grid-column:2; order:-1; }
     /* When the note spans two rows, give surplus height to the last row.
        Otherwise a long note pushes read-only instructions below the fold. */
     &:not([data-hhr-round-columns])[data-hhr-round-holds~="lead-first"][data-hhr-round-holds~="lead-first"] {
@@ -226,7 +226,7 @@
          Two instructions of different heights read on one middle line. */
       :is([data-hhr-round="care"],[data-hhr-round="care-card"]) .MuiGrid-container[data-hhr-round-care-grid~="rows"] {
         border-radius:0;
-        > :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
+        > :where(.MuiGrid-item), > :where(.MuiGrid-root:not(.MuiGrid-container)) {
           display:flex; align-items:stretch; align-self:stretch;
           > * { flex:1 1 auto; min-inline-size:0; }
           > #restEntrySection, > #nutritionOrderEntrySection { display:grid; grid-template-columns:minmax(0,1fr); }
@@ -326,7 +326,8 @@
             [data-hhr-reading="status-card"], [data-hhr-reading="status-card"] > :is(.MuiCardHeader-root,.MuiCardContent-root)
           ),
           &[data-hhr-round-tile="item"][data-hhr-reading="status-card"] { column-gap:0 !important; gap:0; }
-          &[data-hhr-round-tile="item"] :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) {
+          &[data-hhr-round-tile="item"] [data-hhr-reading="status-message"],
+          &[data-hhr-round-tile="item"] [data-hhr-reading="status-denied"] {
             inline-size:0; overflow:hidden; margin:0 !important;
           }
           &[data-hhr-round="empty-request"] [data-hhr-reading="empty-section-title"]::after {
@@ -337,15 +338,16 @@
             color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
           }
           /* The first section of a group reads its state first, in a column the names of the group start after. */
-          &[data-hhr-round-tile="lead"] :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) {
+          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-message"],
+          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-denied"] {
             &::after { content:'Sin registros' / ''; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
           }
           /* What holds the state goes first: the state itself, or the content of the card that holds it. */
-          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-card"]
-            > :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"],[data-hhr-round-status-slot]),
-          &[data-hhr-round-tile="lead"][data-hhr-reading="status-card"]
-            > :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"],[data-hhr-round-status-slot]) {
-            order:-1; inline-size:6rem; flex:none;
+          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-card"],
+          &[data-hhr-round-tile="lead"][data-hhr-reading="status-card"] {
+            > [data-hhr-reading="status-message"], > [data-hhr-reading="status-denied"], > [data-hhr-round-status-slot] {
+              order:-1; inline-size:6rem; flex:none;
+            }
           }
           &[data-hhr-round-tile="lead"][data-hhr-round-state="denied"] [data-hhr-reading="status-denied"]::after { content:'Sin permiso' / ''; }
         }
@@ -454,7 +456,7 @@
           td [role="combobox"]:not([data-hhr-state]) { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
           thead th:nth-child(2) > * { font-size:0; }
-          td:first-child :is([data-testid="StarRoundedIcon"],[data-testid="StarIcon"]) {
+          td:first-child [data-testid="StarRoundedIcon"], td:first-child [data-testid="StarIcon"] {
             color:var(--hhr-ficha-action);
           }
           td:nth-child(2) { overflow-wrap:anywhere; }
@@ -540,11 +542,12 @@
         /* Two short instructions share a line. Either one takes its own line as soon as
            its value, observation and byline need the whole width. */
         .MuiGrid-container { display:block !important; }
-        .MuiGrid-container > :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) { width:100% !important; }
+        .MuiGrid-container > :where(.MuiGrid-item),
+        .MuiGrid-container > :where(.MuiGrid-root:not(.MuiGrid-container)) { width:100% !important; }
         .MuiGrid-container[data-hhr-round-care-grid~="rows"] {
           display:flex !important; flex-flow:row wrap; gap:0 !important; overflow:hidden;
           background:#fff; border-radius:0 0 var(--hhr-ficha-radius) var(--hhr-ficha-radius);
-          > :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
+          > :where(.MuiGrid-item), > :where(.MuiGrid-root:not(.MuiGrid-container)) {
             flex:1 1 auto !important; width:auto !important; min-width:0;
             margin-inline-start:-1px; border-inline-start:1px solid var(--hhr-ficha-line);
             &[data-hhr-round-care-item="empty"] { flex-grow:0 !important; }
