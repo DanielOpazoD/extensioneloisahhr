@@ -609,3 +609,39 @@ it('aplaza solo el contador de Fármacos y descarta avisos de otro episodio', ()
     expect(title.dataset.hhrVisibleMedications).toBeUndefined();
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('detecta cambios persistentes en Evolución con una ronda válida y tolera el reemplazo breve', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({matches:true,addEventListener(){},removeEventListener(){}}));
+  window.history.replaceState(null,'','/dashboard/encounter-list/7');
+  document.body.innerHTML = `<main><div class="MuiTabs-root">
+    <button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button>
+    <button role="tab" id="encounter-event-tab-care-plan">Plan de tratamiento</button></div>
+    <div class="MuiGrid-container">
+      <div class="MuiGrid-item"><section id="observationEntrySection"><div id="evolution" class="MuiCard-root">
+        <div class="MuiCardContent-root">Nota</div></div></section></div>
+      <div class="MuiGrid-item"><section id="shiftChangeEntrySection"><div id="shiftChangeObservation" class="MuiCard-root">Entrega</div></section></div>
+      <div class="MuiGrid-item"><section id="vitalSignsEntry"><div class="MuiCard-root">Signos</div></section></div>
+    </div></main>`;
+  const root = document.documentElement;
+  const card = document.getElementById('evolution');
+  const extra = card.firstElementChild.cloneNode(true);
+  presentation = globalThis.HhrNativeFichaPresentation.create();
+  const refresh = () => presentation.refresh('7','compact');
+  refresh();
+  expect(document.querySelector('[data-hhr-round="frame"]')).not.toBeNull();
+  card.append(extra);
+  refresh();
+  vi.advanceTimersByTime(1000);
+  extra.remove();
+  refresh();
+  vi.advanceTimersByTime(5000);
+  expect(root.dataset.hhrViewUnrecognized).toBeUndefined();
+  card.append(extra);
+  refresh();
+  vi.advanceTimersByTime(4100);
+  expect(root.dataset.hhrViewUnrecognized).toBe('Resumen');
+  extra.remove();
+  refresh();
+  expect(root.dataset.hhrViewUnrecognized).toBeUndefined();
+});
