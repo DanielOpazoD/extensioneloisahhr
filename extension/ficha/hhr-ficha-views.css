@@ -70,7 +70,7 @@
       }
     }
     .MuiCard-root > .MuiCardContent-root { padding:0; }
-    table :is(th,td) {
+    table th, table td {
       padding:3px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
       color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); vertical-align:middle;
       .MuiTypography-root { color:inherit; font:inherit; }
@@ -79,7 +79,7 @@
       border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
       color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
     }
-    table :is(th,td):first-child { padding-inline-start:calc(var(--hhr-ficha-inset) - 5px); }
+    table th:first-child, table td:first-child { padding-inline-start:calc(var(--hhr-ficha-inset) - 5px); }
     table tbody tr:last-child > td { border-block-end:0; }
     table .MuiCheckbox-root { padding:3px; svg { inline-size:18px; block-size:18px; } }
   }
@@ -131,7 +131,7 @@
         box-sizing:border-box; block-size:auto; min-block-size:var(--hhr-ficha-form-control);
       }
       .MuiInputBase-input::placeholder { color:var(--hhr-ficha-muted); opacity:1; }
-      :is(th,td) {
+      th, td {
         padding:6px 10px; font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
         border-block-end:1px solid var(--hhr-ficha-line-soft);
       }
@@ -172,7 +172,7 @@
     }
     table {
       inline-size:100%; border-collapse:collapse;
-      :is(th,td) {
+      th, td {
         padding:5px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
         color:var(--hhr-ficha-ink); vertical-align:middle;
         font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
