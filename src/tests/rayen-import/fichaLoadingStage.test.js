@@ -150,9 +150,10 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     stage.sync();
     expect(stage.isActive()).toBe(false);
     const veil = document.getElementById('hhr-ficha-loading-stage');
-    const duration = globalThis.HhrFichaLoadingStage.FADE_MS / 2;
-    expect(veil.style.animationDuration).toBe(duration + 'ms');
-    vi.advanceTimersByTime(duration);
+    expect(veil.style.animationDuration).toBe('32ms');
+    vi.advanceTimersByTime(31);
+    expect(veil.isConnected).toBe(true);
+    vi.advanceTimersByTime(1);
     expect(veil.isConnected).toBe(false);
   });
 

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.776
+
+- La cubierta de una ficha nueva se retira en 32 ms cuando las columnas, la evolución y los signos ya están listos. Se conservan las comprobaciones de carga, la salida inmediata en cambios directos y el comportamiento con movimiento reducido.
+
 ## 0.48.775
 
 - Cada PR compara su Resumen con el de la base en el mismo entorno de Chromium. El informe separa las diferencias de actualización y de reemplazo, sin imponer umbrales de tiempo dependientes de la máquina.

@@ -209,7 +209,7 @@
         stageEl.toggleAttribute(TOPBAR_ATTR, prevTopbar);
         // A replacement already has its own stable grid. Keep the same easing and
         // shorten only the exit, never the checks that release the patient cover.
-        const duration = freshRound ? FADE_MS / 2 : FADE_MS;
+        const duration = freshRound ? 32 : FADE_MS;
         if (freshRound) stageEl.style.animationDuration = duration + 'ms';
         stageEl.setAttribute(FADE_ATTR, '');
         fadeTimer = win.setTimeout(() => { fadeTimer = 0; if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove(); }, duration);
