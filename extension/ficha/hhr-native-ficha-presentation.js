@@ -456,7 +456,10 @@
     const update = () => {
       frame = 0;
       if (!primary?.isConnected) return;
-      const rail = Boolean(row?.isConnected && slot?.isConnected);
+      // In the compact round CSS hides the rail and collapses its slot.
+      const hiddenRail = document.documentElement.dataset.hhrFichaTheme === 'compact' &&
+        slot?.getAttribute('data-hhr-ficha-section-slot') === 'round' && row?.parentElement === slot;
+      const rail = !hiddenRail && row?.isConnected && slot?.isConnected;
       const tabsBottom = rail ? positionRow() : (primary.closest('.MuiAppBar-root') || primary).getBoundingClientRect().bottom;
       actions?.placeNewEvolution(tabsBottom);
       round.placeTableHeads(tabsBottom);

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.791
+
+- En el Resumen compacto se evita posicionar la barra de secciones oculta por CSS y medir cada destino al desplazarse. La cabecera, los botones flotantes y las tablas mantienen su posicionamiento. Las barras visibles conservan la navegación.
+
 ## 0.48.790
 
 - CSS Grid completa el espacio que queda debajo de la entrega de turno. Se elimina la segunda medición de altura de Evolución y la escritura de un alto en píxeles para Alertas, conservando su mínimo y el desplazamiento interno.
