@@ -578,6 +578,21 @@ it.each(['Fecha Hora','Fecha/Hora','Fecha y hora'])('identifica %s tras reordena
   dialogs().scan();
   expect(table.querySelector('[data-hhr-control-date]')?.cellIndex).toBe(1);
   expect(table.querySelector('[data-hhr-control-day]')?.dataset.hhrControlTime).toBe('06:00');
+  const cell = table.tBodies[0].rows[0].cells[0];
+  for (const span of ['colSpan','rowSpan']) {
+    cell[span] = 2;
+    dialogs().scan();
+    expect(table.hasAttribute('data-hhr-control-table')).toBe(false);
+    cell[span] = 1;
+  }
+  const duplicate = table.cloneNode(true);
+  table.after(duplicate);
+  dialogs().scan();
+  expect(table.hasAttribute('data-hhr-control-table')).toBe(false);
+  duplicate.hidden = true;
+  dialogs().scan();
+  expect(table.hasAttribute('data-hhr-control-table')).toBe(true);
+  duplicate.remove();
   for (const name of ['Fecha Hora','FC']) {
     table.tHead.rows[0].cells[2].textContent = name;
     dialogs().scan();

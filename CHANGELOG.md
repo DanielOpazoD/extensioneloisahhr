@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.711
+
+- El historial compacto espera si hay dos tablas visibles o celdas combinadas. Evita atribuir una hora o una PAM a otra columna y se recupera cuando la tabla se estabiliza.
+
 ## 0.48.710
 
 - Las dos listas reconocen Visita y Aislamiento también en cuerpos de tabla separados. Ante columnas duplicadas o filas desalineadas se conservan los indicadores originales.

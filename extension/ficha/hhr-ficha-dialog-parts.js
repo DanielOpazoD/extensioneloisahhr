@@ -39,11 +39,18 @@
     // Keep native measurements, chart interactions and accessible text. Only alias exact labels and timestamps.
     function vitalHistory(paper, header) {
       if (!/^historial de signos vitales\b/.test(fieldName(header))) return;
-      const table = paper.querySelector('table');
+      const tables = [...paper.querySelectorAll('table')].filter(t =>
+        !t.closest('[hidden],[aria-hidden="true"],[inert]') && !t.parentElement.closest('table'));
+      if (tables.length !== 1) return;
+      const [table] = tables;
       const heads = table?.tHead?.rows[0]?.cells;
       if (!heads || table.tHead.rows.length !== 1) return;
       const dates = [...heads].filter(head => /^fecha[\s/]*(?:y\s+)?hora$/i.test(words(head)));
-      if (dates.length !== 1 || [...heads].some(h => h.colSpan !== 1)) return;
+      if (dates.length !== 1 || [...heads].some(h => h.colSpan !== 1 || h.rowSpan !== 1)) return;
+      // Offsets in row.cells do not describe the visual grid across merged rows.
+      for (const body of table.tBodies) for (const row of body.rows) {
+        if ([...row.cells].some(cell => cell.colSpan !== 1 || cell.rowSpan !== 1)) return;
+      }
       const [dateHead] = dates;
       const labels = [...heads].map(h => historyLabel(words(h), globalThis.HhrFichaVitalStrip?.identify(words(h))) || words(h))
         .map(normalized).filter(Boolean);
