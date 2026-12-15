@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.684
+
+- La ficha adapta la cubierta al encabezado existente. Cuando el nuevo Resumen ya está organizado, la transición de salida dura la mitad.
+
 ## 0.48.683
 
 - Los campos de fecha y texto, las tablas de los diálogos y los botones de ronda comparten reglas de presentación más simples.
