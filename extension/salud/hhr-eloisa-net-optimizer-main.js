@@ -452,6 +452,7 @@
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
 
       let entry = inFlight.get(flightKey);
+      if (entry?.controller?.signal.aborted) entry = null;
       if (!entry) {
         const sharedController = typeof AbortControllerCtor === 'function' ? new AbortControllerCtor() : null;
         const fetchArgs = buildSharedFetchArgs(input, init, sharedController?.signal || null, RequestCtor);

@@ -43,11 +43,16 @@
         return await fetcher(request, {signal:AbortSignal.any([signal, deadline.signal])});
       } finally { clearTimeout(timer); }
     };
+    const nav = globalThis.navigation;
+    const onEntry = () => {
+      if (episodeOf(getLocation()) !== episode) entry.controller.abort();
+    };
+    nav?.addEventListener?.('currententrychange', onEntry);
     return (async () => {
       let response, failure, backoff = 0;
       try {
         response = await attempt();
-        if (!sameSession() || episodeOf(getLocation()) !== episode) throw new DOMException('Cambió la ficha', 'AbortError');
+        if (signal.aborted || !sameSession() || episodeOf(getLocation()) !== episode) throw new DOMException('Cambió la ficha', 'AbortError');
         if (!errors.isTransientHttpStatus(response.status) || response.status === 429) return response;
         const hint = response.headers?.get('Retry-After');
         if (hint != null) {
@@ -69,9 +74,10 @@
           return result;
         }
       }
+      if (signal.aborted) throw signal.reason;
       if (failure) throw failure;
       return response;
-    })();
+    })().finally(() => nav?.removeEventListener?.('currententrychange', onEntry));
   }
   globalThis.HhrSummaryRead = Object.freeze({ start });
 })();
