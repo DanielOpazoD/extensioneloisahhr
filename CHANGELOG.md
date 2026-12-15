@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.790
+
+- CSS Grid completa el espacio que queda debajo de la entrega de turno. Se elimina la segunda medición de altura de Evolución y la escritura de un alto en píxeles para Alertas, conservando su mínimo y el desplazamiento interno.
+
 ## 0.48.789
 
 - Las propiedades de columna, desplazamiento y posición de cada elemento se resuelven localmente en CSS. Las tablas y los controles internos dejan de heredar coordenadas que solo consume su contenedor. Se conservan los valores de reserva.

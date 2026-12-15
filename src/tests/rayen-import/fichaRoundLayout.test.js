@@ -225,13 +225,14 @@ it('pairs two empty requests on the last line, stacks the alerts under the hando
     expect(['shiftChangeEntrySection','alertEntrySection','diagnosisTestEntrySection','operationTheaterRequestEntrySection'].map(offset))
       .toEqual(['','30px','','']);
     // The alerts end where the note ends: they take the height the handoff leaves beside it.
-    const fill = id => item(id).style.getPropertyValue('--hhr-round-fill');
-    expect(['observationEntrySection','shiftChangeEntrySection','alertEntrySection'].map(fill)).toEqual(['','','170px']);
+    const fill = id => item(id).hasAttribute('data-hhr-alert-fill');
+    expect(['observationEntrySection','shiftChangeEntrySection','alertEntrySection'].map(fill)).toEqual([false,false,true]);
     // A collapsed handoff must clear the old alert offset, including on re-open.
     heights.shiftChangeEntrySection = 0;
     desktop.repack();
     expect(offset('alertEntrySection')).toBe('');
-    expect(fill('alertEntrySection')).toBe('200px');
+    expect(fill('alertEntrySection')).toBe(true);
+    expect(item('alertEntrySection').style.getPropertyValue('--hhr-round-fill')).toBe('');
     heights.shiftChangeEntrySection = 30;
     desktop.repack();
     expect(offset('alertEntrySection')).toBe('30px');
@@ -239,10 +240,12 @@ it('pairs two empty requests on the last line, stacks the alerts under the hando
     heights.observationEntrySection = 260;
     heights.alertEntrySection = 400;
     desktop.repack();
-    expect(fill('alertEntrySection')).toBe('230px');
+    expect(fill('alertEntrySection')).toBe(true);
+    expect(item('alertEntrySection').style.getPropertyValue('--hhr-round-fill')).toBe('');
     heights.observationEntrySection = 200;
     desktop.repack();
-    expect(fill('alertEntrySection')).toBe('170px');
+    expect(fill('alertEntrySection')).toBe(true);
+    expect(item('alertEntrySection').style.getPropertyValue('--hhr-round-fill')).toBe('');
 
     // A request with a record leaves the pair. The remaining notice takes the whole line.
     delete exam.dataset.hhrEmptyRequest;
@@ -251,7 +254,8 @@ it('pairs two empty requests on the last line, stacks the alerts under the hando
     expect(main.querySelector('[data-hhr-round-half]')).toBeNull();
     expect(offset('operationTheaterRequestEntrySection')).toBe('');
     expect(offset('diagnosisTestEntrySection')).toBe('');
-    expect(fill('alertEntrySection')).toBe('170px');
+    expect(fill('alertEntrySection')).toBe(true);
+    expect(item('alertEntrySection').style.getPropertyValue('--hhr-round-fill')).toBe('');
 
     exam.dataset.hhrEmptyRequest = 'exam';
     desktop.refresh(main);
