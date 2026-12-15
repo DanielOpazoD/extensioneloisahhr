@@ -128,7 +128,7 @@
         &.Mui-error { color:var(--hhr-ficha-alarm); }
       }
       > .MuiInputLabel-root + :is(.MuiInputBase-root,.MuiPickersInputBase-root)
-        .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline {
+        :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
         inset-block-start:0; border-color:var(--hhr-ficha-button-line);
         legend { display:none; }
       }
@@ -150,7 +150,7 @@
       background:var(--hhr-ficha-surface);
     }
     :is(.MuiInputBase-root,.MuiPickersInputBase-root):hover:not(.Mui-disabled,.Mui-error)
-      .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline { border-color:var(--hhr-ficha-action); }
+      :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) { border-color:var(--hhr-ficha-action); }
     :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root):not(.Mui-error):focus-within {
       .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
       > :is(.MuiOutlinedInput-input,.MuiPickersInputBase-sectionsContainer):focus-visible { outline:none; }

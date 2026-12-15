@@ -505,7 +505,7 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
     }
     > .MuiCardContent-root { padding:2px 0 4px; }
     table {
-      :is(th,td) {
+      th, td {
         padding:4px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
         color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-option); vertical-align:middle;
         .MuiTypography-root { color:inherit; font:inherit; }
