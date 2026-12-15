@@ -349,14 +349,16 @@
       let answer;
       try { answer = await readNotes(target, DAYS); } catch { answer = null; }
       if (req !== turn || String(currentEpisode()) !== String(target) || !card?.isConnected) return;
-      if (!answer?.ok || String(answer.encId) !== String(target)) {
+      if (!answer?.ok || answer.error || String(answer.encId) !== String(target) ||
+          !Array.isArray(answer.vitals) || answer.vitals.some(item =>
+            !item?.label?.trim?.() || !String(item.value ?? '').trim())) {
         loadedEpisode = null;
         loadFailed = true;
         vitals = [];
         paint();
         return;
       }
-      vitals = Array.isArray(answer.vitals) ? answer.vitals : [];
+      vitals = answer.vitals;
       paint();
     }
 

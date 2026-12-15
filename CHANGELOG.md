@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.752
+
+- El rescate de signos vitales permite reintentar una respuesta incompleta y conserva el mensaje nativo cuando el historial realmente está vacío.
+
 ## 0.48.751
 
 - La comparación entre las notas leídas y el texto de Eloísa usa el contenido ya interpretado. Se evita volver a procesar etiquetas y entidades, y se identifican las valoraciones durante la misma pasada sin añadir cachés.
