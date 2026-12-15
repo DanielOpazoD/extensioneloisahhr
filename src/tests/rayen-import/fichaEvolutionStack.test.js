@@ -549,3 +549,28 @@ it('a broken reload cleans only that reader and leaves reconnection available', 
     expect(reload).toHaveBeenCalledTimes(2);
   } finally { view.dispose(); vi.unstubAllGlobals(); }
 });
+
+it('checks the current route again when a hidden reconnect becomes visible', () => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  const reload = vi.fn();
+  vi.stubGlobal('HhrFichaEvolutionStack', {create:() => ({refresh:vi.fn(),reload,clear:vi.fn()})});
+  const hidden = vi.spyOn(document,'hidden','get').mockReturnValue(true);
+  const view = globalThis.HhrFichaInstruments.createPresentation(vi.fn());
+  try {
+    view.refresh('7','compact',document.createElement('main'));
+    window.dispatchEvent(new Event('online'));
+    expect(reload).not.toHaveBeenCalled();
+    history.replaceState(null,'','/dashboard/encounter-list/8');
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).not.toHaveBeenCalled();
+    view.refresh('8','compact',document.createElement('main'));
+    window.dispatchEvent(new Event('focus'));
+    expect(reload).not.toHaveBeenCalled();
+    hidden.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).toHaveBeenCalledExactlyOnceWith('8');
+  } finally { view.dispose(); hidden.mockRestore(); vi.unstubAllGlobals(); }
+});

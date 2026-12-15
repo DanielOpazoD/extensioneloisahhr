@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.731
+
+- Si vuelve la red con la pestaña oculta, el Resumen espera a estar visible y comprueba de nuevo el episodio antes de leer. Las señales de reconexión pendientes se descartan al cambiar de paciente.
+
 ## 0.48.730
 
 - La recuperación de instrumentos, signos y evoluciones se ejecuta por separado. Si un panel falla, el resto puede actualizarse. La firma aceptada sigue provocando solo lecturas.

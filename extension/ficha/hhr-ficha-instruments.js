@@ -415,7 +415,11 @@
       if (includeNotes) isolate(stack, () => stack.reload?.(lastEpisode));
     };
     const onVisible = () => {
-      if (document.hidden) return;
+      if (document.hidden || navigator.onLine === false) return;
+      if (!lastEpisode || episodeOf(location) !== String(lastEpisode)) {
+        reconnect = false;
+        return;
+      }
       const now = Date.now();
       if (!reconnect && now - lastVisibleReloadAt < FOCUS_COOLDOWN_MS) return;
       lastVisibleReloadAt = now;
@@ -444,12 +448,16 @@
     return {
       warm(encounter) {
         if (!encounter) return;
-        if (lastEpisode && lastEpisode !== encounter) shared.invalidate();
+        if (lastEpisode && lastEpisode !== encounter) {
+          reconnect = false;
+          shared.invalidate();
+        }
         lastEpisode = encounter;
         shared.warm(encounter, DAYS);
       },
       refresh(encounter, theme, main, layoutSummary) {
         if (encounter !== lastEpisode) {
+          reconnect = false;
           if (lastEpisode) shared.invalidate();
           lastEpisode = encounter;
         }
