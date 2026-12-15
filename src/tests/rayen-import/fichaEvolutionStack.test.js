@@ -802,3 +802,26 @@ it('omite precargas sustituidas en la misma tarea y respeta un regreso inmediato
   await Promise.resolve();
   expect(read).toHaveBeenCalledOnce();
 });
+
+it.each(['evolution-instruments','vitals-rescue'])('contiene un fallo de inicialización de %s', name => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  const marks = globalThis.HhrFichaMarks;
+  const degraded = vi.fn(), refresh = vi.fn();
+  vi.stubGlobal('HhrFichaMarks',{...marks,owner:key => {
+    if (key === name) throw new Error('fallo');
+    return marks.owner(key);
+  }});
+  vi.stubGlobal('HhrFichaLabs',{create:() => ({refresh,clear:vi.fn()})});
+  window.addEventListener('hhr-extension-degradation',degraded);
+  try {
+    const view = globalThis.HhrFichaInstruments.createPresentation(vi.fn());
+    view.refresh('7','compact',document.createElement('main'));
+    window.dispatchEvent(new Event('online'));
+    view.dispose();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(degraded).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener('hhr-extension-degradation',degraded);
+    vi.unstubAllGlobals();
+  }
+});

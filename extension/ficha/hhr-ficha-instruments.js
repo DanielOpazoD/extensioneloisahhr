@@ -426,14 +426,14 @@
     const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
     const labs = isolate(null, () => globalThis.HhrFichaLabs?.create());
     const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
-    const instruments = create({ readNotes: shared });
-    const vitalsRescue = createVitalsRescue({ readNotes: shared });
+    const instruments = isolate(null, () => create({ readNotes: shared }));
+    const vitalsRescue = isolate(null, () => createVitalsRescue({ readNotes: shared }));
     const FOCUS_COOLDOWN_MS = 8_000;
     let lastEpisode = null, reconnect = false;
     let lastVisibleReloadAt = 0;
     const reloadReaders = includeNotes => {
-      isolate(instruments, () => instruments.reload());
-      isolate(vitalsRescue, () => vitalsRescue.reload());
+      isolate(instruments, () => instruments?.reload());
+      isolate(vitalsRescue, () => vitalsRescue?.reload());
       if (includeNotes) isolate(stack, () => stack?.reload?.(lastEpisode));
     };
     const onVisible = () => {
@@ -483,13 +483,13 @@
           if (lastEpisode) shared.invalidate();
           lastEpisode = encounter;
         }
-        isolate(instruments, () => instruments.refresh(theme && theme !== 'off' ? encounter : null, main));
+        isolate(instruments, () => instruments?.refresh(theme && theme !== 'off' ? encounter : null, main));
         // Mark the desktop layout once the note is identified, before measuring
         // the columns. Keep the actual note read after authors and vitals.
         const compact = theme === 'compact' ? encounter : null;
         let prepared;
         isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(compact); }));
-        isolate(vitalsRescue, () => vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main));
+        isolate(vitalsRescue, () => vitalsRescue?.refresh(theme && theme !== 'off' ? encounter : null, main));
         isolate(authors, () => authors?.refresh(compact));
         isolate(stack, () => stack?.refresh(compact, prepared));
         isolate(labs, () => labs?.refresh(compact, main));
