@@ -103,7 +103,7 @@
     let name = null, nameRow = null, pendingPill = null;
     let popover = null, guard = null, roster = null, readAt = 0, reading = null, current = '', opener = null;
     let step = 0;
-    let lastWarmedEnc = '', lastWarmedAt = 0, pendingObserver = null, pendingStopHub = null;
+    let lastWarmedEnc = '', lastWarmedAt = 0, stopPending = null;
     let bypassUnload = false, bypassTimer = 0, tabRestoreTimer = 0, tabManualStop = null;
     const cancelTabRestore = () => {
       if (tabRestoreTimer) { clearTimeout(tabRestoreTimer); tabRestoreTimer = 0; }
@@ -267,18 +267,22 @@
       }
     };
     const watchPending = () => {
-      if (pendingObserver) return;
-      pendingObserver = new MutationObserver(syncPending);
-      pendingObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hhr-pending-room'] });
-      if (globalThis.HhrDomObserverHub?.watchBodyChildren) {
-        pendingStopHub = globalThis.HhrDomObserverHub.watchBodyChildren(syncPending);
-      } else if (document.body) {
-        pendingObserver.observe(document.body, { childList: true, subtree: true });
+      if (stopPending) return;
+      const hub = globalThis.HhrDomObserverHub;
+      if (hub?.watchRootAttribute && hub.watchBodyChildren) {
+        const stopRoot = hub.watchRootAttribute('data-hhr-pending-room', syncPending);
+        const stopBody = hub.watchBodyChildren(syncPending);
+        stopPending = () => { stopRoot(); stopBody(); };
+        return;
       }
+      const observer = new MutationObserver(syncPending);
+      observer.observe(document.documentElement, { attributes:true, attributeFilter:['data-hhr-pending-room'] });
+      if (document.body) observer.observe(document.body, {childList:true, subtree:true});
+      stopPending = () => observer.disconnect();
     };
     const unwatchPending = () => {
-      if (pendingObserver) { pendingObserver.disconnect(); pendingObserver = null; }
-      if (pendingStopHub) { pendingStopHub(); pendingStopHub = null; }
+      stopPending?.();
+      stopPending = null;
     };
 
     const warmEncounter = encId => {
