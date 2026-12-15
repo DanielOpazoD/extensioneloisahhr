@@ -304,6 +304,15 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     expect(card.querySelector('[data-hhr-reading="vital-tile"]')).toBe(tile);
     lookup.mockRestore();
 
+    const later = vi.spyOn(Date,'now').mockReturnValue(Date.now() + 120_000);
+    try {
+      const stamp = tile.querySelector('[data-hhr-reading="vital-time"]');
+      rescue.refresh('777',main);
+      expect(card.querySelector('[data-hhr-reading="vital-tile"]')).toBe(tile);
+      expect(stamp.textContent).toBe('hace 12 min');
+      expect(tile.contains(stamp)).toBe(true);
+    } finally { later.mockRestore(); }
+
     // Round layout promotes rescued #vitalSignEntryForm to role "vitals" (not empty peer!).
     if (!globalThis.CSS) globalThis.CSS = { supports: () => false };
     else if (!globalThis.CSS.supports) globalThis.CSS.supports = () => false;

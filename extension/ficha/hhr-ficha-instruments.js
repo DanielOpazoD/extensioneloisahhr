@@ -257,7 +257,7 @@
     panel.append(grid, meta, retryBtn);
     const marks = globalThis.HhrFichaMarks.owner('vitals-rescue');
     let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
-    let vitals = [], paintedSig = '', loadFailed = false;
+    let vitals = [], paintedSig = '', paintedMinute, loadFailed = false;
 
     function emptyContent(target) {
       const content = target?.isConnected && target.querySelector(':scope > .MuiCardContent-root');
@@ -292,7 +292,16 @@
       retryBtn.hidden = true;
       const newest = vitals.reduce((max, item) => (item.instant ?? -Infinity) > max ? item.instant : max, -Infinity);
       const now = Date.now();
-      const sig = JSON.stringify([vitals, Math.floor(now / 60_000)]);
+      const minute = Math.floor(now / 60_000);
+      const sig = JSON.stringify(vitals);
+      if (sig === paintedSig && minute !== paintedMinute) {
+        vitals.forEach((item,index) => {
+          const time = grid.children[index]?.querySelector('[data-hhr-reading="vital-time"]');
+          const age = relativeAge(item.instant, now);
+          if (time && time.textContent !== age) time.textContent = age;
+        });
+      }
+      paintedMinute = minute;
       if (sig !== paintedSig) {
         paintedSig = sig;
         grid.replaceChildren(...vitals.map(item => {
