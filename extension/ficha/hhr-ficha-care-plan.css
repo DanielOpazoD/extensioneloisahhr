@@ -111,7 +111,7 @@
       }
     }
     > .MuiCardContent-root { grid-column:1 / -1; min-inline-size:0; padding:0; }
-    table :is(th,td) {
+    table th, table td {
       padding:3px var(--hhr-ficha-inset); border-block-end:1px solid var(--hhr-ficha-line-soft);
       color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       :is(p,span.MuiTypography-root) { margin:0; color:inherit; font:inherit; }
@@ -139,12 +139,12 @@
     }
     /* In the ficha of Gestión de cuidados a column of checkboxes selects the rows: as narrow as its box,
        with the reading edge of the card before it. The indication is the column after it. */
-    table[data-hhr-plan-select] :is(th,td):first-child {
+    table[data-hhr-plan-select] th:first-child, table[data-hhr-plan-select] td:first-child {
       inline-size:2.25rem; padding-inline:calc(var(--hhr-ficha-inset) - 5px) 0;
       .MuiCheckbox-root, > span[data-hhr-plan-check] { padding:3px; }
       svg { inline-size:18px; block-size:18px; font-size:1.125rem; }
     }
-    table[data-hhr-plan-select] :is(th,td):nth-child(2) { padding-inline-start:6px; }
+    table[data-hhr-plan-select] th:nth-child(2), table[data-hhr-plan-select] td:nth-child(2) { padding-inline-start:6px; }
     /* Keep the indication column compact so the scheduling fields carry primary visual weight
        (owner, 02-12-2026), while keeping page controls readable and unwrapped. */
     table:not([data-hhr-plan-select]) th:first-child,
@@ -167,7 +167,7 @@
       }
     }
     /* An indication is what is read; its posology explains it. */
-    :is(table:not([data-hhr-plan-select]) td:first-child, table[data-hhr-plan-select] td:nth-child(2)) {
+    table:not([data-hhr-plan-select]) td:first-child, table[data-hhr-plan-select] td:nth-child(2) {
       > .MuiStack-root { gap:0; }
       > .MuiStack-root > .MuiStack-root { flex-wrap:wrap; align-items:center; gap:2px 6px; }
       > .MuiStack-root > .MuiStack-root > p { font-weight:var(--hhr-ficha-weight-strong); }
@@ -205,7 +205,7 @@
       [data-hhr-plan-indication] { border-inline-end:1px solid var(--hhr-ficha-line-soft); }
       [data-hhr-plan-indication="head"] { inline-size:var(--hhr-plan-indication); }
       /* Eloísa writes 1000 px on the cell of hours: auto fills the remaining width inside fixed table layout. */
-      table :is(th,td):last-child { inline-size:auto; padding-inline:0; }
+      table th:last-child, table td:last-child { inline-size:auto; padding-inline:0; }
       [data-hhr-plan-days] { display:flex; inline-size:100%; justify-content:flex-start; }
       [data-hhr-plan-day] {
         flex:var(--hhr-plan-day-hours, 1) 1 0%; inline-size:auto; min-inline-size:0;
@@ -247,7 +247,7 @@
     }
     /* A free indication is drawn in boxes, not in the stack of a medication: its name reads with the same
        weight and its second line, when it is not the name again, as what explains it. */
-    :is(table:not([data-hhr-plan-select]) td:first-child, table[data-hhr-plan-select] td:nth-child(2)) {
+    table:not([data-hhr-plan-select]) td:first-child, table[data-hhr-plan-select] td:nth-child(2) {
       > .MuiBox-root:first-child > p { margin:0; font-weight:var(--hhr-ficha-weight-strong); }
       > .MuiBox-root + .MuiBox-root > p { margin:0; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
     }
