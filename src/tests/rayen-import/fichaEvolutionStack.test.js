@@ -760,5 +760,19 @@ it('localiza ambas notas adyacentes con pocas mediciones en una lista larga', as
     step('ArrowUp');
     expect(card.scrollTop).toBe(41*80);
     expect(reads).toBeLessThanOrEqual(14);
+    reads = 0;
+    card.scrollTop += 5;
+    list.unshift({...notes[2],id:'100',text:'Recién llegada'});
+    card.querySelectorAll('article').forEach((row,i) => {
+      row.getBoundingClientRect = () => {
+        reads++;
+        const top = i*80 + (card.querySelectorAll('article').length === 65 ? 115 : 0) - card.scrollTop;
+        return {top,bottom:top+80};
+      };
+    });
+    view.reload();
+    await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(65));
+    expect(card.scrollTop).toBe(41*80 + 5 + 115);
+    expect(reads).toBeLessThanOrEqual(8);
   } finally { view.clear(); }
 });
