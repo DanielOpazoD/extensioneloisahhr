@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.747
+
+- Al cambiar de minuto se actualizan únicamente los tiempos relativos que hayan variado. Se conservan los valores y las celdas del historial recuperado mientras los datos sean idénticos y se reemplazan al cambiar de episodio.
+
 ## 0.48.746
 
 - Al consultar HGT, tendencias o hemodinámica, cambiar de intervalo actualiza el gráfico visible. Las filas, columnas y minigráficos de la tabla se ponen al día al regresar a ella con el último intervalo elegido.
