@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.793
+
+- La vista aplica los bordes de las tarjetas apiladas mediante selectores CSS. Se elimina el recorrido de hermanos en cada refresco, respetando tarjetas aisladas y elementos intercalados.
+
 ## 0.48.792
 
 - El Resumen comprueba de una sola vez qué controles de validación y firmas están visibles. Después aplica la alineación y las marcas de repetición. Se conserva la comparación de autor, fecha y hora del registro nativo.

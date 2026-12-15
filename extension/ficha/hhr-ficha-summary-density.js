@@ -158,11 +158,6 @@
             setMeta(meta, card, 'data-hhr-summary-print-card', '');
           }
         }
-        for (const stackCard of el.querySelectorAll('.MuiCardContent-root > .MuiStack-root > .MuiCard-root')) {
-          for (let sib = stackCard.nextElementSibling; sib; sib = sib.nextElementSibling) {
-            if (sib.matches('.MuiCard-root')) { setMeta(meta, stackCard, 'data-hhr-summary-stack-multi', ''); break; }
-          }
-        }
       }
       if (alert !== nextAlert) alert?.removeAttribute('data-hhr-brief-alert');
       alert = nextAlert;
