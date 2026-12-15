@@ -634,7 +634,45 @@
       const disclosureHost = disclosureBlock && disclosureBlock.parentElement?.childElementCount === 1 &&
         disclosureBlock.querySelector(':scope > [data-hhr-note-text]') ? disclosureBlock.parentElement : null;
       setInlineDisclosureHost(disclosureHost);
-      round.refresh(compact, prepareColumns);
+      // Apply the rail and density marks before pack() reads column geometry.
+      round.refresh(compact, () => {
+        prepareColumns?.();
+        const nextRow = sectionRail(main, row);
+        if (row && row !== nextRow) {
+          links.forEach((item, element) => removeLink(element, item));
+          unmark(row); unmark(slot);
+          ['top', 'left', 'width'].forEach(key => row.style.removeProperty('--hhr-section-' + key));
+          slot?.style.removeProperty('--hhr-section-height'); lastTarget = null;
+        }
+        row = nextRow || null; slot = row?.parentElement || null;
+        if (!row || !slot) {
+          syncResizeTargets(resizeTargets);
+          setSummaryGrid(null);
+          summaryDensity.refresh(encounterId, null, isSummary);
+          return;
+        }
+        resizeTargets.add(slot);
+        syncResizeTargets(resizeTargets);
+        mark(row, 'data-hhr-ficha-sections');
+        mark(slot, 'data-hhr-ficha-section-slot', slot.nextElementSibling?.matches('[data-hhr-round="frame"]') ? 'round' : '');
+        const nextGrid = slot.nextElementSibling?.matches('.MuiGrid-container') &&
+          slot.nextElementSibling.querySelector(':scope > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) #observationEntrySection')
+          ? slot.nextElementSibling : null;
+        setSummaryGrid(nextGrid);
+        [...links.entries()].filter(([element]) => !row.contains(element)).forEach(([element, item]) => removeLink(element, item));
+        row.querySelectorAll('.MuiTypography-caption').forEach(element => {
+          const id = (SECTIONS.resolveTarget || SECTIONS.linkTarget)(normalize(element.textContent), document);
+          const previous = links.get(element);
+          if (previous && (previous.id !== id || !document.getElementById(id))) removeLink(element, previous);
+          if (!id || links.has(element) || !document.getElementById(id)) return;
+          const item = { id, attributes: Object.fromEntries(['role', 'tabindex', 'aria-current'].map(name => [name, element.getAttribute(name)])) };
+          item.click = event => { event.preventDefault(); event.stopPropagation(); jump(item.id); };
+          item.keydown = event => { if (event.key === 'Enter' || event.key === ' ') item.click(event); };
+          mark(element, 'data-hhr-ficha-link', id); element.setAttribute('role', 'link'); element.tabIndex = 0;
+          element.addEventListener('click', item.click); element.addEventListener('keydown', item.keydown); links.set(element, item);
+        });
+        summaryDensity.refresh(encounterId, row);
+      });
       const planMain = theme === 'compact' && tab.id === tabIds.plan ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
       carePlan?.refresh(planMain);
@@ -650,43 +688,6 @@
         (tab.id !== tabIds.discharge || Boolean(globalThis.HhrFichaDischarge)) &&
         (tab.id !== tabIds.history || Boolean(globalThis.HhrHistoryDateNavigation));
       if (tabReady) transitions?.presented(tab.id);
-      const nextRow = sectionRail(main, row);
-      if (row && row !== nextRow) {
-        links.forEach((item, element) => removeLink(element, item));
-        unmark(row); unmark(slot);
-        ['top', 'left', 'width'].forEach(key => row.style.removeProperty('--hhr-section-' + key));
-        slot?.style.removeProperty('--hhr-section-height'); lastTarget = null;
-      }
-      row = nextRow || null; slot = row?.parentElement || null;
-      if (!row || !slot) {
-        syncResizeTargets(resizeTargets);
-        setSummaryGrid(null);
-        summaryDensity.refresh(encounterId, null, isSummary);
-        cancelAnimationFrame(frame);
-        update();
-        return;
-      }
-      resizeTargets.add(slot);
-      syncResizeTargets(resizeTargets);
-      mark(row, 'data-hhr-ficha-sections');
-      mark(slot, 'data-hhr-ficha-section-slot', slot.nextElementSibling?.matches('[data-hhr-round="frame"]') ? 'round' : '');
-      const nextGrid = slot.nextElementSibling?.matches('.MuiGrid-container') &&
-        slot.nextElementSibling.querySelector(':scope > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) #observationEntrySection')
-        ? slot.nextElementSibling : null;
-      setSummaryGrid(nextGrid);
-      [...links.entries()].filter(([element]) => !row.contains(element)).forEach(([element, item]) => removeLink(element, item));
-      row.querySelectorAll('.MuiTypography-caption').forEach(element => {
-        const id = (SECTIONS.resolveTarget || SECTIONS.linkTarget)(normalize(element.textContent), document);
-        const previous = links.get(element);
-        if (previous && (previous.id !== id || !document.getElementById(id))) removeLink(element, previous);
-        if (!id || links.has(element) || !document.getElementById(id)) return;
-        const item = { id, attributes: Object.fromEntries(['role', 'tabindex', 'aria-current'].map(name => [name, element.getAttribute(name)])) };
-        item.click = event => { event.preventDefault(); event.stopPropagation(); jump(item.id); };
-        item.keydown = event => { if (event.key === 'Enter' || event.key === ' ') item.click(event); };
-        mark(element, 'data-hhr-ficha-link', id); element.setAttribute('role', 'link'); element.tabIndex = 0;
-        element.addEventListener('click', item.click); element.addEventListener('keydown', item.keydown); links.set(element, item);
-      });
-      summaryDensity.refresh(encounterId, row);
       // Placed now, in the frame that draws what Eloísa has just rendered: a frame later the date
       // would be seen on its own line first.
       cancelAnimationFrame(frame);
