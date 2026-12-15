@@ -860,3 +860,37 @@ it('DEC-168 separa la distribución de la pantalla y conserva las sangrías al a
   expect(up.panel.offset + up.panel.height).toBe(-down.panel.offset);
   expect(plan(800, null).panel).toBeNull();
 });
+
+it('scopes sticky offsets to the current treatment sections and releases detached ones', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches:true, addEventListener() {}, removeEventListener() {} }));
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection','Nota') + slot('shiftChangeEntrySection','<textarea></textarea>') +
+      slot('vitalSignsEntry','Signos') + slot('medicationEntrySection','A') +
+      slot('procedureEntrySection','B') + '</div></main>';
+    const main = document.querySelector('main');
+    const offset = el => el.style.getPropertyValue('--hhr-table-top');
+    const meds = main.querySelector('#medicationEntrySection');
+    const procedures = main.querySelector('#procedureEntrySection');
+    desktop.refresh(main);
+    desktop.placeTableHeads(87);
+    expect(offset(main.querySelector('[data-hhr-round="frame"]'))).toBe('');
+    expect(offset(meds)).toBe('87px');
+    expect(offset(procedures)).toBe('87px');
+    const replacement = meds.cloneNode(false);
+    replacement.removeAttribute('style');
+    meds.replaceWith(replacement);
+    desktop.refresh(main);
+    desktop.placeTableHeads(64);
+    expect(offset(meds)).toBe('');
+    expect(offset(replacement)).toBe('64px');
+    desktop.clear();
+    expect(offset(replacement)).toBe('');
+    expect(offset(procedures)).toBe('');
+  } finally {
+    desktop.clear();
+    vi.unstubAllGlobals();
+  }
+});

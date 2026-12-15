@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.672
+
+- El Resumen agrupa ajustes de diseño al abrir la ficha y limita el recálculo de los encabezados fijos a Fármacos y Procedimientos.
+
 ## 0.48.671
 
 - En escritorio, el Resumen reserva las columnas de Evolución y Signos vitales desde el primer cálculo. Si solo cambia la posición de una sección auxiliar, conserva las columnas y actualiza sus medidas.
