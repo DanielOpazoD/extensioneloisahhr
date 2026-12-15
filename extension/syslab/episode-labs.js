@@ -239,7 +239,7 @@
         if (!await current()) return false;
         const latest = await resolveSession({ sender });
         return !latest.error && latest.info?.identityVerified && latest.info.practitionerId === info.practitionerId &&
-          latest.info.facId === info.facId && professional(latest.info.professionalRun) === owner;
+          latest.info.facId === info.facId && professional(latest.info.professionalRun) === owner && current();
       };
       const episode = await digest(JSON.stringify(['eloisa-v1', info.facId, encId, context.patientId, rutBody]));
       const admission = new Date(admitted * 86400000).toISOString().split('T')[0];

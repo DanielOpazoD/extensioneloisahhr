@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.773
+
+- Laboratorio e imágenes comprueban otra vez la pestaña al terminar la verificación del profesional. Si el usuario cambió de ficha durante esa espera se descarta la respuesta.
+
 ## 0.48.772
 
 - Si falla el inicio de valoraciones o del rescate de signos vitales, los demás módulos siguen disponibles. El aviso usa el canal de diagnóstico existente y conserva la vista nativa.
