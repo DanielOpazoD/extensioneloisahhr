@@ -319,10 +319,16 @@
       if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => !sameRow(note, drawn[index]))) {
         if (header && drawnFilter && drawnFilter !== filter) tabs.update(filter);
         anchor = readingAnchor(summary, header);
+        const prior = new Map();
+        if (drawnFilter === filter) {
+          for (const [note, row] of articles) if (note.id) prior.set(note.id, {note, row});
+        }
         drawnFilter = filter;
         articles.clear();
         if (chosen.length) stack.replaceChildren(...reader.datedRows(chosen, note => {
-          const row = noteRow(note);
+          const previous = prior.get(note.id);
+          const row = previous && sameRow(note, previous.note) ? previous.row : noteRow(note);
+          prior.delete(note.id);
           articles.set(note, row);
           return row;
         }, today));
