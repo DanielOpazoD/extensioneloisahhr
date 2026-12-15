@@ -568,3 +568,20 @@ it('no deja que una réplica de tamaño reemplace el contador del texto visible'
   host.lastElementChild.dispatchEvent(new Event('input', {bubbles:true}));
   expect(host.dataset.hhrChars).toBe('5 caracteres');
 });
+
+it.each(['Fecha Hora','Fecha/Hora','Fecha y hora'])('identifica %s tras reordenar el historial y rechaza duplicados', label => {
+  document.body.insertAdjacentHTML('beforeend', `<div class="MuiDialog-root"><div class="MuiDialog-paper" role="dialog">
+    <h2 class="MuiDialogTitle-root">Historial de signos vitales</h2><button class="MuiIconButton-root">×</button>
+    <div class="MuiDialogContent-root"><table><thead><tr><th>FC</th><th>${label}</th><th>PA</th></tr></thead>
+    <tbody><tr><td>72</td><td>14-12-2026 06:00</td><td>123/78</td></tr></tbody></table></div></div></div>`);
+  const table = document.querySelector('table');
+  dialogs().scan();
+  expect(table.querySelector('[data-hhr-control-date]')?.cellIndex).toBe(1);
+  expect(table.querySelector('[data-hhr-control-day]')?.dataset.hhrControlTime).toBe('06:00');
+  for (const name of ['Fecha Hora','FC']) {
+    table.tHead.rows[0].cells[2].textContent = name;
+    dialogs().scan();
+    expect(table.hasAttribute('data-hhr-control-table')).toBe(false);
+    expect(table.tBodies[0].textContent).toContain('123/78');
+  }
+});

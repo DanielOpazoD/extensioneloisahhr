@@ -213,7 +213,7 @@
           padding:5px 4px; text-align:center; vertical-align:middle; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
           font-variant-numeric:tabular-nums;
           :is(p,span,.MuiTypography-root) { margin:0; font:inherit; font-variant-numeric:tabular-nums; }
-          &:first-child {
+          &:is([data-hhr-control-date],[data-hhr-control-day]) {
             position:sticky; inset-inline-start:0; z-index:var(--hhr-layer-content); text-align:start; padding-inline:10px;
             border-inline-end:1px solid var(--hhr-ficha-line-soft);
           }
@@ -241,7 +241,7 @@
           &::after { content:attr(data-hhr-control-label) / ''; font:var(--hhr-ficha-font-caption); }
         }
         td { white-space:nowrap; }
-        td:first-child { background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink-soft); }
+        td[data-hhr-control-day] { background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink-soft); }
         td[data-hhr-control-day] {
           font-size:0;
           > * { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }

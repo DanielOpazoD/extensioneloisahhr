@@ -41,7 +41,14 @@
       if (!/^historial de signos vitales\b/.test(fieldName(header))) return;
       const table = paper.querySelector('table');
       const heads = table?.tHead?.rows[0]?.cells;
-      if (!heads || !/^fecha[\s/]*hora$/i.test(words(heads[0]))) return;
+      if (!heads || table.tHead.rows.length !== 1) return;
+      const dates = [...heads].filter(head => /^fecha[\s/]*(?:y\s+)?hora$/i.test(words(head)));
+      if (dates.length !== 1 || [...heads].some(h => h.colSpan !== 1)) return;
+      const [dateHead] = dates;
+      const labels = [...heads].map(h => historyLabel(words(h), globalThis.HhrFichaVitalStrip?.identify(words(h))) || words(h))
+        .map(normalized).filter(Boolean);
+      if (new Set(labels).size !== labels.length) return;
+      marks.set(dateHead, 'data-hhr-control-date', '');
       marks.set(paper, 'data-hhr-vital-history', '');
       marks.set(table, 'data-hhr-control-table', '');
       const hidden = new Set();
@@ -65,7 +72,7 @@
       }
       let previousDay;
       for (const body of table.tBodies) for (const row of body.rows) {
-        const first = row.cells[0];
+        const first = row.cells[dateHead.cellIndex];
         if (!first || first.colSpan !== 1) continue;
         const stamp = /^(?:hoy,?\s*|ayer,?\s*)?(\d{2}[-/]\d{2}[-/]\d{4})[,\s]*(\d{2}:\d{2})(:\d{2})?$/i.exec(words(first));
         if (stamp && !first.querySelector('a,button,input,svg,[role],[tabindex]')) {

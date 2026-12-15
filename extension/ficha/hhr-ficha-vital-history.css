@@ -85,7 +85,7 @@
     }
     .vh-values { gap:14px; margin-block-start:10px; }
     table[data-vh-table] {
-      th:first-child::after { display:block; min-height:1.4em; content:attr(data-vh-day); font:var(--vh-small); color:var(--hhr-ficha-muted); }
+      th[data-vh-day]::after { display:block; min-height:1.4em; content:attr(data-vh-day); font:var(--vh-small); color:var(--hhr-ficha-muted); }
       th[data-vh-graph] :is(.MuiChartsSurface-root,svg:not(.MuiSvgIcon-root)) { display:none; }
       th[data-vh-graph] .vh-mini {
         display:flex; flex-direction:column; padding:0; margin:0 auto 2px; background:none; color:var(--vh-accent);
@@ -102,7 +102,7 @@
         &::before { display:inline-block; min-inline-size:10ch; }
       }
       tr[data-vh-repeat] td[data-hhr-control-day]::before { visibility:hidden; }
-      tr:not([data-vh-repeat]) td:first-child { background:var(--hhr-ficha-band); }
+      tr:not([data-vh-repeat]) td[data-hhr-control-day] { background:var(--hhr-ficha-band); }
       td[data-vh-estimated]::after { content:" est."; color:var(--hhr-ficha-muted); }
       [data-vh-empty],[data-vh-outside] { display:none; }
       @media (max-width:1100px) {
