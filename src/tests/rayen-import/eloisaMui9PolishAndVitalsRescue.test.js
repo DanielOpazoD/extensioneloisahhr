@@ -297,6 +297,13 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     expect(card.querySelector('[data-hhr-vitals-empty]')).not.toBeNull();
     expect(card.querySelectorAll('[data-hhr-vitals-rescued] [data-hhr-reading="vital-tile"]')).toHaveLength(2);
 
+    const lookup = vi.spyOn(card, 'querySelector');
+    const tile = card.querySelector('[data-hhr-reading="vital-tile"]');
+    rescue.refresh('777',main);
+    expect(lookup.mock.calls.filter(([selector]) => selector === ':scope > .MuiCardContent-root')).toHaveLength(1);
+    expect(card.querySelector('[data-hhr-reading="vital-tile"]')).toBe(tile);
+    lookup.mockRestore();
+
     // Round layout promotes rescued #vitalSignEntryForm to role "vitals" (not empty peer!).
     if (!globalThis.CSS) globalThis.CSS = { supports: () => false };
     else if (!globalThis.CSS.supports) globalThis.CSS.supports = () => false;

@@ -257,26 +257,25 @@
     let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
     let vitals = [], paintedSig = '', loadFailed = false;
 
-    const isEmptyVitalCard = targetCard => {
-      const content = targetCard?.querySelector(':scope > .MuiCardContent-root');
-      if (!content || content.querySelector('table,form,input,.MuiSkeleton-root,.MuiCardContent-root')) return false;
+    function emptyContent(target) {
+      const content = target?.isConnected && target.querySelector(':scope > .MuiCardContent-root');
+      if (!content || content.querySelector('table,form,input,.MuiSkeleton-root,.MuiCardContent-root')) return null;
       const p = content.querySelector(':scope > p:only-child');
-      return Boolean(p && !p.childElementCount && emptyVitalsMessage.test(p.textContent.trim()));
-    };
+      return p && !p.childElementCount && emptyVitalsMessage.test(p.textContent.trim()) ? content : null;
+    }
 
-    function markVitals() {
+    function markVitals(content = emptyContent(card)) {
       marks.begin();
-      const content = card?.isConnected ? card.querySelector(':scope > .MuiCardContent-root') : null;
-      if (card?.isConnected && vitals.length && isEmptyVitalCard(card)) {
+      if (content && vitals.length) {
         marks.set(content, 'data-hhr-vitals-empty', '');
         marks.set(card, 'data-hhr-vitals-has-rescue', '');
       }
       marks.end();
     }
 
-    function paint() {
-      markVitals();
-      if (!card?.isConnected || !isEmptyVitalCard(card) || (!vitals.length && !loadFailed)) {
+    function paint(content = emptyContent(card)) {
+      markVitals(content);
+      if (!content || (!vitals.length && !loadFailed)) {
         panel.remove();
         return;
       }
@@ -285,8 +284,7 @@
         grid.replaceChildren();
         meta.textContent = 'No se pudieron rescatar los signos vitales desde Eloísa.';
         retryBtn.hidden = false;
-        const content = card.querySelector(':scope > .MuiCardContent-root');
-        if (content && panel.previousElementSibling !== content) content.after(panel);
+        if (panel.previousElementSibling !== content) content.after(panel);
         return;
       }
       retryBtn.hidden = true;
@@ -331,8 +329,7 @@
         const stamp = [latestItem?.day, latestItem?.time].filter(Boolean).join(' ');
         meta.textContent = stamp ? `Rescatados desde Eloísa · último registro ${stamp}` : 'Rescatados desde Eloísa';
       }
-      const content = card.querySelector(':scope > .MuiCardContent-root');
-      if (content && panel.previousElementSibling !== content) content.after(panel);
+      if (panel.previousElementSibling !== content) content.after(panel);
     }
 
     async function load(target) {
@@ -373,7 +370,8 @@
       const nextCard = section && !section.closest(unavailable)
         ? (section.matches('.MuiCard-root') ? section : section.querySelector(':scope > .MuiCard-root'))
         : null;
-      if (!nextCard || !isEmptyVitalCard(nextCard)) {
+      const content = emptyContent(nextCard);
+      if (!content) {
         if (card) detach();
         return;
       }
@@ -384,7 +382,7 @@
         vitalsDecorators.set(main, markVitals);
       }
       if (loadedEpisode !== encounter) void load(encounter);
-      paint();
+      paint(content);
     }
 
     const reload = () => {

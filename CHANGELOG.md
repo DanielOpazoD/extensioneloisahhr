@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.695
+
+- El Resumen identifica una sola vez la tarjeta vacía de signos vitales por pasada y reutiliza las mediciones mientras no cambien. Una medición nativa sigue teniendo prioridad.
+
 ## 0.48.694
 
 - Fármacos agrupa las unidades por la estructura del nombre y la posología aunque aparezcan columnas nuevas. Una coincidencia dudosa deja la fila original intacta.
