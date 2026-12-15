@@ -195,6 +195,16 @@
     const layout = globalThis.HhrFichaMarks.owner('evolution-layout');
     let filter = '', drawnFilter = '';
     const scroll = new Map();
+    const articles = new Map();
+    function readingAnchor(card, header) {
+      if (stack.parentElement !== card || drawnFilter !== filter || !card.scrollTop || !articles.size) return null;
+      const edge = (header || card).getBoundingClientRect()[header ? 'bottom' : 'top'];
+      for (const [note, article] of articles) {
+        const {top, bottom} = article.getBoundingClientRect();
+        if (bottom > edge) return { note, top };
+      }
+      return null;
+    }
     const tabs = professionTabs(stack, next => {
       if (filter === next || !episode || !stack.isConnected || String(currentEpisode()) !== String(episode)) return;
       const card = stack.parentElement;
@@ -220,6 +230,7 @@
       tabs.bar.remove();
       stack.remove();
       scroll.clear();
+      articles.clear();
       filter = '';
       drawnFilter = '';
       marks.clear();
@@ -304,10 +315,17 @@
       const chosen = !filter ? choose(notes, { nursing: isNursingFicha(location), primary })
         : notes.filter(note => profession(note) === filter);
       const today = reader.hospitalDay();
+      let anchor;
       if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => !sameRow(note, drawn[index]))) {
         if (header && drawnFilter && drawnFilter !== filter) tabs.update(filter);
+        anchor = readingAnchor(summary, header);
         drawnFilter = filter;
-        if (chosen.length) stack.replaceChildren(...reader.datedRows(chosen, noteRow, today));
+        articles.clear();
+        if (chosen.length) stack.replaceChildren(...reader.datedRows(chosen, note => {
+          const row = noteRow(note);
+          articles.set(note, row);
+          return row;
+        }, today));
         else {
           const empty = document.createElement('p');
           empty.className = 'hhr-evo-empty';
@@ -349,6 +367,10 @@
         marks.set(stack.firstElementChild, 'data-hhr-evo-duplicate', '');
       }
       marks.end();
+      if (anchor) {
+        const matches = chosen.filter(note => sameRow(note, anchor.note));
+        if (matches.length === 1) summary.scrollTop += articles.get(matches[0]).getBoundingClientRect().top - anchor.top;
+      }
     }
 
     return { refresh, prepareColumns, reload, clear };

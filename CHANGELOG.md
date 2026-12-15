@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.738
+
+- Cuando llega una evolución por encima del texto que se está leyendo, el Resumen conserva la posición de la primera nota visible si sigue intacta. Se respeta el inicio de la lista, el cambio de pestaña y el de paciente.
+
 ## 0.48.737
 
 - Los menús y selectores que llegan en dos pasos reciben el estilo al insertarse sus opciones, sin esperar otro fotograma. Se mantienen las exclusiones del menú de cuenta, las ayudas y los paneles propios.
