@@ -40,7 +40,10 @@
         return warmed.promise;
       }
       if (!pending.has(key)) {
-        const request = Promise.resolve().then(() => callRead(encounter, days)).finally(() => {
+        const request = Promise.resolve().then(() => {
+          if (pending.get(key) !== request) return {error:'Consulta sustituida.'};
+          return callRead(encounter, days);
+        }).finally(() => {
           if (pending.get(key) === request) pending.delete(key);
         });
         pending.set(key, request);
