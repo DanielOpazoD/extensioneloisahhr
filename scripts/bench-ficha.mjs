@@ -4,11 +4,12 @@ import { chromium } from 'playwright';
 import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 
-// node scripts/bench-ficha.mjs WORKTREE 300
+// node scripts/bench-ficha.mjs WORKTREE 500 --replace
 const changes = Number(process.argv[3] ?? 30);
 assert.ok(Number.isInteger(changes) && changes >= 10 && changes <= 1000, 'Usa entre 10 y 1000 cambios');
 const budget = process.env.HHR_FICHA_P95_MS;
 if (budget !== undefined) assert.ok(Number.isFinite(+budget) && +budget > 0, 'Presupuesto p95 inválido');
+const replace = process.argv.includes('--replace');
 const assets = await fichaAssets(process.argv[2] || 'WORKTREE');
 const browser = await chromium.launch();
 try {
@@ -23,6 +24,13 @@ try {
   const session = await page.context().newCDPSession(page);
   async function sample() {
     await settle(page);
+    // Fixture-only logs would otherwise retain every simulated episode.
+    await page.evaluate(() => {
+      for (const list of [window.fichaNoteRequests, window.fichaNoteResponses, window.fichaStackRequests,
+        window.fichaInstrumentRequests, window.fichaInstrumentResponses]) {
+        if (Array.isArray(list)) list.length = 0;
+      }
+    });
     await session.send('HeapProfiler.collectGarbage');
     const {nodes, jsEventListeners} = await session.send('Memory.getDOMCounters');
     const {usedSize} = await session.send('Runtime.getHeapUsage');
@@ -74,17 +82,22 @@ try {
     assert.equal(await page.locator('.hhr-round-overview').count(), 1);
     assert.equal(await page.locator('.hhr-round-overview').getAttribute('aria-expanded'), 'false');
   }
-  await freshFrame.dispose();
   const before = await sample();
   await page.evaluate(() => window.HhrDomObserverHub.resetPerf());
   let midpoint;
+  const checkpoints = [];
   for (let step = 1; step <= changes; step++) {
+    if (replace && step % 5 === 0) {
+      await page.evaluate(frame => document.querySelector('main .frame').replaceWith(frame.cloneNode(true)), freshFrame);
+    }
     const {refresh, frame} = await cycle(step + 5);
     durations.push(refresh);
     frames.push(frame);
     if (step === Math.floor(changes / 2)) midpoint = await sample();
+    else if (replace && step % 50 === 0 && step !== changes) checkpoints.push({step,...await sample()});
   }
   const after = await sample();
+  await freshFrame.dispose();
   const observers = await page.evaluate(() => window.HhrDomObserverHub.perf());
   const mean = values => +(values.reduce((a,b) => a+b,0) / values.length).toFixed(2);
   const blocks = { first10:mean(durations.slice(0,10)), last10:mean(durations.slice(-10)) };
@@ -102,8 +115,10 @@ try {
   const ms = (p, values = durations) => +values[Math.ceil(p * values.length) - 1].toFixed(2);
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
-  console.log(JSON.stringify({version:assets.version, changes:durations.length, refreshMs, nextFrameMs, byHalf, before, midpoint, after, observers}, null, 2));
-  for (const check of [midpoint,after]) {
+  console.log(JSON.stringify({version:assets.version, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
+    refreshMs, nextFrameMs, byHalf, before, midpoint, after, observers}, null, 2));
+  for (const check of [midpoint, ...checkpoints, after]) {
+    if (replace) assert.ok(check.nodes <= before.nodes, 'Nodos acumulados al reemplazar el Resumen');
     assert.ok(check.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');
     assert.deepEqual(check.hub, before.hub, 'Suscripciones acumuladas tras cambiar de episodio');
   }

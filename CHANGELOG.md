@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.759
+
+- La prueba larga de Chromium alterna actualizaciones y sustituciones completas del Resumen. Mide memoria tras recolección y comprueba nodos, eventos y suscripciones a lo largo de la ronda.
+
 ## 0.48.758
 
 - La cubierta se ajusta en el cuadro siguiente al redimensionar, incluso sin mutaciones de la ficha. Se descartan posiciones transitorias de pestañas que caerían sobre el encabezado.
