@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.757
+
+- Cuando la cubierta compacta ya está montada al seleccionarse la pestaña, se devuelve el control sin esperar al temporizador. Una cubierta en retirada no adelanta la transición.
+
 ## 0.48.756
 
 - Si Eloísa añade texto clínico al aviso vacío o duplica el contenido de una tarjeta al reconstruirla, la extensión retira la presentación afectada y deja visible la ficha nativa.

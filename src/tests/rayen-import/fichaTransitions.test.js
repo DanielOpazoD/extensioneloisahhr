@@ -353,3 +353,30 @@ it('devuelve la navegación cuando la pestaña elegida ya tiene cubierta compact
     delete document.startViewTransition;
   }
 });
+
+it.each([false,true])('revisa la cubierta al confirmar selección aunque se montara antes, en retirada %s',async fading => {
+  vi.useFakeTimers();
+  document.body.innerHTML = page;
+  const tab = document.getElementById('encounter-event-tab-care-plan');
+  const root = document.documentElement;
+  const finished = vi.fn();
+  const transitions = create();
+  document.startViewTransition = callback => ({finished:callback().then(finished)});
+  try {
+    transitions.refresh(true);
+    trusted(tab);
+    const stage = globalThis.HhrFichaLoadingDom.createStageElement(document,'tab');
+    if (fading) stage.setAttribute('data-hhr-loading-fading','');
+    document.body.append(stage);
+    root.dataset.hhrFichaLoading = 'tab-body';
+    await vi.advanceTimersByTimeAsync(10);
+    expect(finished).not.toHaveBeenCalled();
+    tab.ariaSelected = 'true';
+    await vi.advanceTimersByTimeAsync(1);
+    expect(finished).toHaveBeenCalledTimes(fading ? 0 : 1);
+  } finally {
+    transitions.refresh(false);
+    delete root.dataset.hhrFichaLoading;
+    delete document.startViewTransition;
+  }
+});

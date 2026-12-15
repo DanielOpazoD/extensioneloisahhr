@@ -70,15 +70,19 @@
         // Chrome intercepts pointer events while the old snapshot is held. Once the selected tab
         // has its own opaque HHR cover, let that cover handle the remaining network wait.
         const hub = doc === globalThis.document && globalThis.HhrDomObserverHub;
+        const covered = () => {
+          const id = globalThis.HhrFichaLoadingDom?.STAGE_ID;
+          const stage = id && root.dataset.hhrFichaLoading === 'tab-body' && doc.getElementById(id);
+          return stage && !stage.hasAttribute('data-hhr-loading-fading');
+        };
         if (hub?.watchRootAttribute && globalThis.HhrFichaLoadingDom) {
           waiting.stopCover = hub.watchRootAttribute('data-hhr-ficha-loading', () => {
-            if (waiting?.target !== target || root.dataset.hhrFichaLoading !== 'tab-body' || !selected()) return;
-            const stage = doc.getElementById(globalThis.HhrFichaLoadingDom.STAGE_ID);
-            if (stage && !stage.hasAttribute('data-hhr-loading-fading')) release();
+            if (waiting?.target === target && selected() && covered()) release();
           });
         }
         const settle = () => {
           if (waiting?.target !== target || waiting.settleTimer) return;
+          if (covered()) { release(); return; }
           waiting.settleTimer = win.setTimeout(() => {
             if (waiting?.target === target && selected() && readyToShow()) release();
           }, presentGrace);
