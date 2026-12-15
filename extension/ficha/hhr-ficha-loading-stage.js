@@ -37,6 +37,7 @@
     const root = doc.documentElement;
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
+    let priorFrame = null;
     let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
     let observer = null, stageNode = null, loadedViewer = null, markedSplashes = new Set();
@@ -192,6 +193,7 @@
       sawNativeLoader = false;
       sawRoundArriving = false;
       fromRouteChange = false;
+      priorFrame = null;
       roundSeenAt = 0;
       headerSeenAt = 0;
       tabsSeenAt = 0;
@@ -483,7 +485,12 @@
       }
 
       // Settled round or already-rendered page (e.g. smoke fixture): lift immediately.
-      if ((!sawNativeLoader && !fromRouteChange) || (sawRoundArriving && !roundArriving && !cardSkeletons)) {
+      // A replacement, fully arranged round needs no grace period. Reused nodes still wait.
+      const newRound = fromRouteChange && chromeReady && summarySelected && frame && frame !== priorFrame &&
+        frame.hasAttribute('data-hhr-round-columns') && !main.querySelector('[aria-busy="true"]') &&
+        frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
+        frame.querySelector('[data-hhr-reading="vital-grid"]');
+      if (newRound || (!sawNativeLoader && !fromRouteChange) || (sawRoundArriving && !roundArriving && !cardSkeletons)) {
         finish({ remember: true, fade: true });
         return;
       }
@@ -533,7 +540,7 @@
         subtree: true,
         attributes: true,
         attributeFilter: [
-          'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'aria-selected', 'aria-busy', 'hidden',
+          'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'data-hhr-round-columns', 'aria-selected', 'aria-busy', 'hidden',
           'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
         ],
       });
@@ -557,6 +564,7 @@
       episodeKey = route.key;
       startedAt = now();
       fromRouteChange = Boolean(routeChange);
+      if (routeChange && route.kind === 'ficha') priorFrame = doc.querySelector('main [data-hhr-round="frame"]');
       active = true;
       const initialMode = route.kind === 'worklist' ? 'worklist' : 'full';
       root.setAttribute(ROOT_ATTR, initialMode);

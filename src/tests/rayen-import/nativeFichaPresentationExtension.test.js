@@ -527,3 +527,31 @@ it('instancia HhrFichaCarePlan de forma diferida sin falsas alertas mientras el 
     globalThis.HhrFichaCarePlan = prevCarePlan;
   }
 });
+
+it('aplaza solo el contador de Fármacos y descarta avisos de otro episodio', () => {
+  const observers = [];
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback) { observers.push(callback); }
+    observe() {}
+    disconnect() {}
+  });
+  try {
+    document.body.innerHTML = '<main><section id="medicationEntrySection"><h2>Fármacos</h2>' +
+      '<table><tbody><tr><td>A</td><td>B</td></tr></tbody></table></section></main>';
+    const density = globalThis.HhrFichaSummaryDensity.create(['medicationEntrySection']);
+    const title = document.querySelector('h2');
+    const measure = vi.spyOn(document.querySelector('tr'), 'getClientRects').mockReturnValue([{}]);
+    density.refresh('1',true);
+    density.refresh('1',true);
+    expect(observers).toHaveLength(1);
+    observers[0]([{isIntersecting:false}]);
+    density.refresh('2',true);
+    observers[0]([{isIntersecting:true}]);
+    expect(measure).not.toHaveBeenCalled();
+    expect(title.dataset.hhrVisibleMedications).toBeUndefined();
+    observers[1]([{isIntersecting:true}]);
+    expect(title.dataset.hhrVisibleMedications).toBe('1');
+    density.clear();
+    expect(title.dataset.hhrVisibleMedications).toBeUndefined();
+  } finally { vi.unstubAllGlobals(); }
+});

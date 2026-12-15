@@ -664,6 +664,8 @@
       const relevant = records.filter(record => !isNoiseRecord(record) && !(sameRoute && uiLifecycle.isLayerUpdate(record)));
       if (!relevant.length) return;
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
+      if (sameRoute && !stale && fichaTheme === 'compact' && watched?.isConnected && !document.hidden &&
+          fichaView?.nativePresentation?.refreshTimes?.(relevant)) return;
       if (sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
           relevant.some(redrawsSummary)) {
         lateFrame.unobserve(watched);

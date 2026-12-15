@@ -91,8 +91,27 @@
     };
 
     const vitals = globalThis.HhrFichaVitalStrip.create();
-    function updateCount(section) {
-      const total = section && medicationTotal(section);
+    let observedMeds = null, countObserver = null;
+    // Defer only the optional badge. Native rows, actions and alerts stay available.
+    function countWhenNear(section) {
+      if (observedMeds !== section) {
+        countObserver?.disconnect();
+        countObserver = null;
+        observedMeds = section;
+        if (section && typeof IntersectionObserver === 'function') {
+          const observer = new IntersectionObserver(entries => {
+            if (observer !== countObserver || !entries.some(entry => entry.isIntersecting)) return;
+            observer.disconnect();
+            countObserver = null;
+            if (section.isConnected) updateCount(medicationTotal(section));
+          }, { rootMargin:'200px 0px' });
+          countObserver = observer;
+          observer.observe(section);
+        }
+      }
+      return section && !countObserver ? medicationTotal(section) : null;
+    }
+    function updateCount(total) {
       if (countTitle && countTitle !== total?.title) countTitle.removeAttribute('data-hhr-visible-medications');
       countTitle = total?.title;
       if (countTitle && countTitle.dataset.hhrVisibleMedications !== String(total.count)) {
@@ -104,6 +123,8 @@
       const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
       const meta = new Map();
       const sections = new Set(sectionIds.map(id => document.getElementById(id)).filter(el => el?.closest('main')));
+      const meds = document.getElementById('medicationEntrySection');
+      const total = countWhenNear(sections.has(meds) ? meds : null);
       for (const el of activeSections) if (!sections.has(el)) el.removeAttribute('data-hhr-ficha-summary-card');
       for (const el of sections) {
         const size = el.id === 'observationEntrySection' || el.querySelector('table') ? 'wide' :
@@ -142,8 +163,7 @@
         if (!alert.querySelector(':scope > .MuiCard-root')) setMeta(meta, alert, 'data-hhr-alert-bare', '');
       }
       vitals.refresh([...sections].find(el => el.id === 'vitalSignsEntry' || el.id === 'vitalSignEntryForm'));
-      const meds = document.getElementById('medicationEntrySection');
-      updateCount(sections.has(meds) ? meds : null);
+      updateCount(total);
       activeSections = sections;
       const nextPair = readingPair();
       if (pair !== nextPair) {
@@ -178,7 +198,7 @@
       alert?.removeAttribute('data-hhr-brief-alert'); alert = null;
       pair?.removeAttribute('data-hhr-ficha-reading-pair');
       pair = null;
-      updateCount(null);
+      updateCount(countWhenNear(null));
       for (const grid of grids) grid.removeAttribute('data-hhr-ficha-summary-grid');
       grids.clear();
       for (const el of activeSections) el.removeAttribute('data-hhr-ficha-summary-card');
@@ -190,7 +210,7 @@
       // Keep only layout bookkeeping. Never carry measurements or counts across encounters.
       if (episode !== encounter) {
         vitals.clear();
-        updateCount(null);
+        updateCount(countWhenNear(null));
       }
       episode = encounter;
       updateGrids();

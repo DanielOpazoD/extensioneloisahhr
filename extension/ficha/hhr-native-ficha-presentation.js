@@ -275,8 +275,8 @@
     const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
       // The line this view already holds counts while the round keeps it out of sight, and so does the
       // one right before the round, which is not drawn from the start.
-      ['evolucion','valoracion'].includes(normalize(element.textContent)) && (element.getClientRects().length || row?.contains(element) ||
-        element.closest('.MuiGrid-container')?.parentElement?.nextElementSibling?.matches('[data-hhr-round="frame"]')));
+      ['evolucion','valoracion'].includes(normalize(element.textContent)) && (row?.contains(element) ||
+        element.closest('.MuiGrid-container')?.parentElement?.nextElementSibling?.matches('[data-hhr-round="frame"]') || element.getClientRects().length));
     return caption?.closest('.MuiGrid-container');
   }
 
@@ -435,14 +435,21 @@
       slot?.style.removeProperty('--hhr-section-height');
       primary = null; row = null; slot = null; lastTarget = null;
     };
+    const setPixels = (el, name, pixels) => {
+      const value = pixels + 'px';
+      if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+    };
     const positionRow = () => {
       const bounds = slot.getBoundingClientRect();
       const header = primary.closest('.MuiAppBar-root') || primary;
       const top = Math.max(0, header.getBoundingClientRect().bottom);
-      row.style.setProperty('--hhr-section-top', top + 'px');
-      row.style.setProperty('--hhr-section-left', Math.max(0, bounds.left) + 'px');
-      row.style.setProperty('--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - Math.max(0, bounds.left))) + 'px');
-      slot.style.setProperty('--hhr-section-height', row.getBoundingClientRect().height + 4 + 'px');
+      const left = Math.max(0, bounds.left);
+      // Only a new width can wrap the rail. Measure before writing the offsets.
+      setPixels(row, '--hhr-section-width', Math.max(0, Math.min(bounds.width, innerWidth - left)));
+      const height = row.getBoundingClientRect().height;
+      setPixels(row, '--hhr-section-top', top);
+      setPixels(row, '--hhr-section-left', left);
+      setPixels(slot, '--hhr-section-height', height + 4);
       return top;
     };
     const update = () => {
@@ -462,9 +469,9 @@
       let pinned, crossing, upcoming;
       for (const [element, item] of links) {
         const target = document.getElementById(item.id);
-        if (!target?.getClientRects().length) continue;
+        if (!target) continue;
         const rect = target.getBoundingClientRect();
-        if (rect.bottom <= boundary) continue;
+        if ((!rect.height && !rect.width) || rect.bottom <= boundary) continue;
         if (target === lastTarget?.target && (rect.top <= boundary + 2 || (atEnd && rect.top < visibleBottom))) {
           pinned = element;
           break;
@@ -687,7 +694,7 @@
     window.addEventListener('focusin', revealFocus, { signal });
     window.addEventListener('scroll', schedule, { capture:true, passive:true, signal });
     window.addEventListener('resize', schedule, { signal });
-    return Object.freeze({ refresh, dispose: onTakeover => {
+    return Object.freeze({ refresh, refreshTimes: surfaces.refreshTimes, dispose: onTakeover => {
       disposed = true; cancelAnimationFrame(frame); transitions?.dispose();
       events.abort();
       setNoteDisclosure(null, null);
