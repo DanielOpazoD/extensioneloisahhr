@@ -144,6 +144,9 @@ jobs:
           else
             npx playwright install --with-deps chromium
           fi
+      - name: Check style matching work on the settled summary
+        if: matrix.shard == 'summary'
+        run: node scripts/inspect/summary-css.mjs --check
       - name: Verify the compact summary on the shapes Eloísa draws
         if: matrix.shard == 'summary'
         run: node scripts/capture-summary.mjs WORKTREE "$RUNNER_TEMP/ficha-resumen"

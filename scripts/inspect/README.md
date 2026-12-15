@@ -20,3 +20,10 @@ las cifras 9. Las páginas guardadas quedan fuera del repositorio y no se copian
 `node scripts/inspect/summary-css.mjs` vuelve a montar una copia del Resumen sintético ya presentado en Chromium y agrupa los intentos, coincidencias y microsegundos de evaluación por archivo CSS identificado. Con `--section="#vitalSignsEntry"` se reemplaza solo esa sección. Con `--file=ficha/hhr-ficha-themes.css` se detallan los selectores más costosos de esa hoja. Para comparar revisiones se pueden usar `--revision=origin/main` y `--json`.
 
 La captura monta también los estilos de las pestañas secundarias y excluye las etiquetas de estilo anónimas del recuento. La traza altera la duración. Repetir en iguales condiciones y comprobar la latencia aparte con la extensión completa. Una regla sin coincidencias puede ser necesaria en otros estados.
+
+
+### Presupuesto del Resumen
+
+Ejecutar `node scripts/inspect/summary-css.mjs --check` para repetir el control de CI. Mide las comprobaciones de selectores de las hojas de la extensión al reemplazar un Resumen ficticio ya organizado a 1488 × 833. Incluye todas las herramientas de la maqueta. La base anterior rondaba 275.000 y la optimizada ronda 247.000. El límite de 270.000 deja margen para cambios pequeños. Al actualizar Chromium o cambiar la maqueta, medir ambas revisiones con el mismo navegador antes de decidir si se modifica el límite.
+
+Si falla, ejecutar sin opciones y después usar `--file=ficha/hhr-ficha-round-layout.css` con la hoja afectada. La traza añade trabajo al navegador. Para comparar tiempos de apertura o cambio de paciente, medir por separado con la extensión instalada y sin instrumentar selectores.
