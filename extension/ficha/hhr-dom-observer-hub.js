@@ -271,22 +271,14 @@
   let lastDayKey = '';
   let dayListening = false;
 
-  const dayFormatterCache = new Map();
-  const getDayFormatter = timeZone => {
-    let fmt = dayFormatterCache.get(timeZone);
-    if (!fmt) {
-      fmt = new Intl.DateTimeFormat('en-CA', {
-        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  let dayFormatter;
+  const calendarParts = date => {
+    try {
+      dayFormatter ??= new Intl.DateTimeFormat('en-CA', {
+        timeZone: DAY_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
       });
-      dayFormatterCache.set(timeZone, fmt);
-    }
-    return fmt;
-  };
-
-  const calendarParts = (date, timeZone = DAY_TZ) => {
-    try {
-      const parts = getDayFormatter(timeZone).formatToParts(date);
+      const parts = dayFormatter.formatToParts(date);
       const get = type => Number(parts.find(part => part.type === type)?.value || 0);
       const y = parts.find(part => part.type === 'year')?.value || '0000';
       const m = parts.find(part => part.type === 'month')?.value || '00';
@@ -303,36 +295,22 @@
     }
   };
 
-  const msUntilMidnight = (now = new Date()) => {
-    const { hour, minute, second } = calendarParts(now);
-    const elapsedSec = hour * 3600 + minute * 60 + second;
-    const remainingMs = Math.max(1000, (86400 - elapsedSec) * 1000 - now.getMilliseconds() + 1000);
-    return Math.min(remainingMs, MAX_DAY_WAIT_MS);
-  };
-
-  const notifyDayChange = (force = false) => {
-    if (!daySubs.size) return;
-    const current = calendarParts(new Date()).key;
-    if (!force && current === lastDayKey) return;
-    lastDayKey = current;
-    for (const sub of [...daySubs]) if (sub.active) invoke(sub, current);
-  };
-
   const scheduleDayTick = () => {
     clearTimeout(dayTimer);
     dayTimer = 0;
     if (!daySubs.size) return;
-    dayTimer = setTimeout(() => {
-      dayTimer = 0;
-      notifyDayChange(false);
-      scheduleDayTick();
-    }, msUntilMidnight());
+    const now = new Date();
+    const { key, hour, minute, second } = calendarParts(now);
+    const elapsedSec = hour * 3600 + minute * 60 + second;
+    const remainingMs = (86400 - elapsedSec) * 1000 - now.getMilliseconds() + 1000;
+    dayTimer = setTimeout(scheduleDayTick, Math.min(remainingMs, MAX_DAY_WAIT_MS));
+    const changed = lastDayKey && lastDayKey !== key;
+    lastDayKey = key;
+    if (changed) for (const sub of [...daySubs]) if (sub.active) invoke(sub, key);
   };
 
   const onDayWake = () => {
-    if (document?.hidden) return;
-    notifyDayChange(false);
-    scheduleDayTick();
+    if (!document?.hidden) scheduleDayTick();
   };
 
   const syncDayWatchers = () => {
@@ -347,7 +325,6 @@
       }
       return;
     }
-    if (!lastDayKey) lastDayKey = calendarParts(new Date()).key;
     if (!dayListening) {
       document?.addEventListener('visibilitychange', onDayWake);
       root.addEventListener?.('focus', onDayWake);
