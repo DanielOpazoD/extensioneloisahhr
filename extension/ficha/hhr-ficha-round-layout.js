@@ -68,6 +68,8 @@
       if (!arrival || arrival.done) return;
       if (arrival.timer) { clearTimeout(arrival.timer); arrival.timer = 0; }
       const held = arrival.round;
+      if (!held.isConnected || arrival.page !== location.pathname) return;
+      // Measure only after the current column layout, including the narrow fallback.
       const loading = Boolean(held.querySelector(LOADING));
       const shape = loading + ' ' + held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
       const now = Date.now();
@@ -95,7 +97,6 @@
         if (!arrival || arrival.done) return;
         round.setAttribute(ARRIVING, '');
       }
-      if (!arrival.done) settleArrival();
     }
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     // Updating margins does not resize the observed border boxes. Repack before paint.
@@ -118,7 +119,7 @@
       const fb = new MutationObserver(schedule); fb.observe(item, { childList: true, subtree: true }); stopContent.push(() => fb.disconnect());
     };
     function schedule() {
-      if (frame && !pending) pending = requestAnimationFrame(() => { pending = 0; pack(); });
+      if (frame?.isConnected && !pending) pending = requestAnimationFrame(() => { pending = 0; pack(); });
     }
     function set(el, name, value) {
       if (el.style.getPropertyValue(name) !== value) {
@@ -199,7 +200,10 @@
       return !open;
     }
     function pack() {
-      if (!frame?.isConnected || !desktop?.matches) { clearOverview(); return; }
+      // A synchronous refresh or resize supersedes a queued fallback measurement.
+      if (pending) { cancelAnimationFrame(pending); pending = 0; }
+      if (arrival && arrival.page !== location.pathname) return;
+      if (!frame?.isConnected || !desktop?.matches) { clearOverview(); settleArrival(); return; }
       // Phase 1 (pure reads): collect peer spans, stack heights, note/alert metrics and visible tiles
       // before touching any attribute or custom property (DEC-087).
       const peerPlans = [];
@@ -352,7 +356,7 @@
         if (fill && floorChanged) finalLeadHeight = lead.getBoundingClientRect().height;
       }
       if (fill) set(fill, '--hhr-round-fill', Math.max(0, finalLeadHeight - offsets.get(fill)) + 'px');
-      if (arrival && !arrival.done) settleArrival();
+      settleArrival();
     }
     function stopWatching() {
       lastContentFrame = null;
@@ -661,7 +665,7 @@
       const roles = new Map([...next].map(([el, role]) => [role, el]));
       const nextFrame = (roles.has('vitals') || roles.has('alerts')) && resize && desktop ? roles.get('frame') : null;
       resetColumns(nextFrame);
-      if (!nextFrame) return;
+      if (!nextFrame) { settleArrival(); return; }
       frame = nextFrame;
       const note = roles.get('note'), handoff = roles.get('handoff');
       const items = (...roles) => [...next].filter(([,value]) => roles.includes(value)).map(([el]) => el);
