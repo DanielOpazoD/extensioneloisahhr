@@ -248,10 +248,9 @@
       transition:opacity var(--hhr-motion-fade) var(--hhr-motion-ease);
     }
   }
-  html[data-hhr-ficha-loading],
-  #hhr-ficha-loading-stage[data-hhr-loading-fading] {
-    --hhr-loading-topbar:64px;
-    @media (max-width:599.95px) { --hhr-loading-topbar:56px; }
+  @media (max-width:599.95px) {
+    html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar]),
+    #hhr-ficha-loading-stage { --hhr-loading-topbar:56px; }
   }
   html:is([data-hhr-ficha-loading="full"], [data-hhr-ficha-loading="worklist"]):not([data-hhr-loading-topbar]) {
     background-color:var(--hhr-ficha-page, #f2f5f3);

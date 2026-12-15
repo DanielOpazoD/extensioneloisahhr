@@ -183,9 +183,7 @@
       resetChromeCache();
       const finishedKind = routeKind;
       const prevMode = root.getAttribute(ROOT_ATTR);
-      const prevBar = root.style.getPropertyValue('--hhr-loading-bar');
       const prevTopbar = root.hasAttribute(TOPBAR_ATTR);
-      const prevTopbarSize = root.style.getPropertyValue('--hhr-loading-topbar');
       const wasPainted = Boolean(sawNativeLoader || fromRouteChange || finishedKind === 'tab');
       active = false;
       afterSave = false;
@@ -200,17 +198,12 @@
       if (remember && episodeKey && finishedKind !== 'tab') completedEpisode = episodeKey;
       root.removeAttribute(ROOT_ATTR);
       root.removeAttribute(TOPBAR_ATTR);
-      root.style.removeProperty('--hhr-loading-bar');
-      root.style.removeProperty('--hhr-loading-topbar');
       const stageEl = doc.getElementById(STAGE_ID);
       stageNode = null;
       const reducedMotion = Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
       if (fade && !disposed && wasPainted && stageEl && prevMode && !reducedMotion) {
         if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
         stageEl.dataset.hhrStageMode = prevMode;
-        const setProp = (prop, val) => val ? stageEl.style.setProperty(prop, val) : stageEl.style.removeProperty(prop);
-        setProp('--hhr-loading-bar', prevBar);
-        setProp('--hhr-loading-topbar', prevTopbarSize);
         stageEl.toggleAttribute(TOPBAR_ATTR, prevTopbar);
         stageEl.setAttribute(FADE_ATTR, '');
         fadeTimer = win.setTimeout(() => { fadeTimer = 0; if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove(); }, FADE_MS);
@@ -224,10 +217,15 @@
       if (!doc.body) return;
       clearFade();
       const existing = stageNode?.isConnected ? stageNode : doc.getElementById(STAGE_ID);
-      if (existing && existing.dataset.hhrStageKind === kind) { stageNode = existing; return; }
-      existing?.remove();
-      stageNode = createStageElement(doc, kind);
-      doc.body.append(stageNode);
+      if (existing?.dataset.hhrStageKind === kind) stageNode = existing;
+      else {
+        existing?.remove();
+        stageNode = createStageElement(doc, kind);
+        doc.body.append(stageNode);
+      }
+      // Only the cover needs these measurements. Keep them through replacement and fade.
+      setStageSize('--hhr-loading-topbar', appliedChrome.topbarSize);
+      setStageSize('--hhr-loading-bar', appliedChrome.barSize);
     };
 
     const syncSplashes = () => {
@@ -261,11 +259,11 @@
       return fallback;
     };
 
-    const setRootVar = (name, key, value) => {
-      if (appliedChrome[key] === value) return;
-      if (value) root.style.setProperty(name, value);
-      else root.style.removeProperty(name);
-      appliedChrome[key] = value;
+    const setStageSize = (name, value) => {
+      const style = stageNode.style;
+      if (style.getPropertyValue(name) === value) return;
+      if (value) style.setProperty(name, value);
+      else style.removeProperty(name);
     };
 
     const applyChrome = ({ mode, header, tabsBar = null, topbarReady, isFicha, fallbackBar = '' }) => {
@@ -281,8 +279,8 @@
         else root.removeAttribute(TOPBAR_ATTR);
         appliedChrome.topbar = topbarReady;
       }
-      setRootVar('--hhr-loading-topbar', 'topbarSize', topbarReady ? top + 'px' : '');
-      setRootVar('--hhr-loading-bar', 'barSize', topbarReady ? bar + 'px' : fallbackBar);
+      appliedChrome.topbarSize = topbarReady ? top + 'px' : '';
+      appliedChrome.barSize = topbarReady ? bar + 'px' : fallbackBar;
     };
 
     const needsCover = (main, saved) => saved ? ['loading', 'gap'].includes(readReload(main, false, loadedViewer)) : tabPending(main, loadedViewer);
