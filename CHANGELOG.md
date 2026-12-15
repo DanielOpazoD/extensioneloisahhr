@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.713
+
+- El cierre del modal y el relevo de la barra de recetas usan la misma función de suscripción y desconexión. Se conserva el observador nativo si el coordinador compartido no está disponible.
+
 ## 0.48.712
 
 - Un solo bloque controla el ancho y el espacio para la flecha de estado en cuatro tablas. Interconsulta conserva su tercera columna y el resto la segunda.
