@@ -630,3 +630,31 @@ it.each(['HhrFichaLabs','HhrFichaEvolutionStack','HhrFichaEvolutionAuthors'])('i
     vi.unstubAllGlobals();
   }
 });
+
+it('anchors the scrolled note when an earlier row is inserted, leaving scroll zero alone', async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"></div><div class="MuiCardContent-root"></div></div></div></main>';
+  const card = document.querySelector('#evolution');
+  const list = [notes[2],notes[5]];
+  const view = stack.create({readNotes:async () => ({ok:true,encId:'7',notes:list})});
+  const rect = vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockImplementation(function () {
+    if (!this.matches('article')) return {top:0,bottom:20};
+    const top = 20 + [...card.querySelectorAll('article')].indexOf(this) * 90 - card.scrollTop;
+    return {top,bottom:top + 90};
+  });
+  try {
+    view.refresh('7');
+    await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(2));
+    card.scrollTop = 95;
+    list.unshift(note('8','30-11-2026','09:00','Médico','Ejemplo','Nota nueva'));
+    view.reload();
+    await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(3));
+    expect(card.scrollTop).toBe(185);
+    card.scrollTop = 0;
+    list.unshift(note('9','30-11-2026','09:15','Médico','Ejemplo','Siguiente nota'));
+    view.reload();
+    await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(4));
+    expect(card.scrollTop).toBe(0);
+  } finally { rect.mockRestore(); view.clear(); }
+});
