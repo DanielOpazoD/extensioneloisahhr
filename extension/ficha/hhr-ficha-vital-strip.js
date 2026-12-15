@@ -272,5 +272,37 @@
     }
     return {refresh, clear() { clearStrip(); markNativeTimes([]); }};
   }
-  globalThis.HhrFichaVitalStrip = Object.freeze({ create, identify, isArterialPair });
+  const elapsedUnits = { minuto:'min',min:'min',hora:'h',h:'h',día:'d',dia:'d' };
+  const minutesPerUnit = {min:1, h:60, d:1440};
+  function readAge(detail, elapsed, compact) {
+    const time = /^(?:hace\s+)?(\d+)\s*(minuto|min|hora|h|d[ií]a)s?\.?$/i.exec(detail.textContent.trim());
+    if (!time) return null;
+    const unit = elapsedUnits[time[2].toLowerCase()];
+    if (compact && !detail.childElementCount) elapsed.set(detail, 'hace ' + Number(time[1]) + ' ' + unit);
+    const precision = minutesPerUnit[unit];
+    return { detail, minutes:Number(time[1]) * precision, precision };
+  }
+
+  function groupTimes(card, ages, complete, elapsed, older, shared) {
+    // Relative labels have limited precision: 1 h and 65 min can describe the same reading.
+    const newestEnd = Math.min(...ages.map(age => age.minutes + age.precision));
+    for (const age of ages) {
+      if (age.minutes >= newestEnd) older.add(age.detail);
+    }
+    // When every measurement states its age and the newest ones agree, the heading says it once.
+    const heading = card.querySelector(
+      ':scope > .MuiCardHeader-root > .MuiCardHeader-content, ' +
+      ':scope > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content',
+    );
+    const recent = ages.filter(age => !older.has(age.detail));
+    const text = elapsed.get(recent[0]?.detail);
+    if (complete && heading && text && recent.length > 1 &&
+        recent.every(age => elapsed.get(age.detail) === text)) {
+      // The heading says it once, «· hace 2 h», in the words of every age of the ficha.
+      shared.set(heading, text.replace(/^hace /, ''));
+      for (const age of recent) shared.set(age.detail, '');
+    }
+  }
+
+  globalThis.HhrFichaVitalStrip = Object.freeze({ create, identify, isArterialPair, readAge, groupTimes });
 })();

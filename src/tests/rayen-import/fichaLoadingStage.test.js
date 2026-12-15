@@ -120,6 +120,31 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(root.hasAttribute('data-hhr-dashboard-view')).toBe(false);
   });
 
+  it('libera solo un Resumen de reemplazo ya distribuido y sin carga pendiente (DEC-061)', () => {
+    vi.useFakeTimers();
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML = '<header id="menu-app-bar-element"></header><main>' +
+      '<header class="MuiAppBar-root"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></header>' +
+      '<div data-hhr-round="frame" data-hhr-round-columns><div data-hhr-round="note">' +
+      '<section data-hhr-ficha-summary-card="wide" class="MuiCard-root">Evolución</section></div>' +
+      '<div data-hhr-reading="vital-grid"></div></div></main>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    const old = document.querySelector('[data-hhr-round="frame"]');
+    expect(stage.start({routeChange:true})).toBe(true);
+    const next = old.cloneNode(true);
+    next.removeAttribute('data-hhr-round-columns');
+    old.replaceWith(next);
+    stage.sync();
+    expect(stage.isActive()).toBe(true);
+    next.setAttribute('aria-busy','true');
+    next.setAttribute('data-hhr-round-columns','');
+    stage.sync();
+    expect(stage.isActive()).toBe(true);
+    next.removeAttribute('aria-busy');
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+  });
+
   it('mantiene un único estado continuo desde el logo de Eloísa hasta el Resumen quieto sin saltos (DEC-061)', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');

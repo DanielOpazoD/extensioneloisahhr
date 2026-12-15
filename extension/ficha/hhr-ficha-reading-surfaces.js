@@ -212,8 +212,6 @@
     if (children.every(child => child.matches('sub,sup,b,strong,em,span')) &&
         !children.some(child => identify(child.textContent))) return identify(el.textContent);
   }
-  const elapsedUnits = { minuto:'min',min:'min',hora:'h',h:'h',día:'d',dia:'d' };
-  const minutesPerUnit = {min:1, h:60, d:1440};
   const hospitalClock = new Intl.DateTimeFormat('es-CL', {
     timeZone:'Pacific/Easter', dateStyle:'short', timeStyle:'short',
   });
@@ -229,6 +227,7 @@
     return Number.isFinite(instant.getTime()) ? [hospitalClock.format(instant), author].filter(Boolean).join(' · ') : author;
   }
   function markTiles(card, next, compact, elapsed, older, sources, labelsToShorten, shared, flagged, meta) {
+    const { readAge, groupTimes } = globalThis.HhrFichaVitalStrip;
     // Rebuild on each refresh. Eloísa reuses nodes when switching patients.
     const signs = new Map();
     for (const el of card.querySelectorAll('span,p,dt,h4,h5,h6,div')) {
@@ -303,16 +302,10 @@
       for (const detail of details) {
         if (/^pam\s*:/i.test(detail.textContent.trim())) next.set(detail,'vital-pam');
         else {
-          const time = /^(?:hace\s+)?(\d+)\s*(minuto|min|hora|h|d[ií]a)s?\.?$/i.exec(detail.textContent.trim());
-          if (!time) continue;
+          const age = readAge(detail, elapsed, compact);
+          if (!age) continue;
           next.set(detail,'vital-time');
-          if (!compact) continue;
-          const unit = elapsedUnits[time[2].toLowerCase()];
-          // One way of saying an age in the whole ficha (owner, 29-11-2026): «hace 4 h», «hace 50 min», «hace 2 d».
-          if (!detail.childElementCount) elapsed.set(detail, 'hace ' + Number(time[1]) + ' ' + unit);
-          const precision = minutesPerUnit[unit];
-          const minutes = Number(time[1]) * precision;
-          if (Number.isSafeInteger(minutes + precision)) tileAges.push({ detail, minutes, precision });
+          if (compact && Number.isSafeInteger(age.minutes + age.precision)) tileAges.push(age);
         }
       }
       if (tileAges.length === 1) {
@@ -322,24 +315,9 @@
       }
     }
     if (sources.size) setMeta(meta, grid, 'data-hhr-vital-has-source', '');
-    // Relative labels have limited precision: 1 h and 65 min can describe the same reading.
-    const newestEnd = Math.min(...ages.map(age => age.minutes + age.precision));
-    for (const age of ages) {
-      if (age.minutes >= newestEnd) older.add(age.detail);
-    }
-    // When every measurement states its age and the newest ones agree, the heading says it once.
-    const heading = card.querySelector(
-      ':scope > .MuiCardHeader-root > .MuiCardHeader-content, ' +
-      ':scope > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content',
-    );
-    const recent = ages.filter(age => !older.has(age.detail));
-    const text = elapsed.get(recent[0]?.detail);
-    if (compact && heading && text && recent.length > 1 && ages.length === measured && measured === tiles.length - excluded &&
-        recent.every(age => elapsed.get(age.detail) === text)) {
-      // The heading says it once, «· hace 2 h», in the words of every age of the ficha.
-      shared.set(heading, text.replace(/^hace /, ''));
-      for (const age of recent) shared.set(age.detail, '');
-    }
+    const complete = compact && ages.length === measured && measured === tiles.length - excluded;
+    groupTimes(card, ages, complete, elapsed, older, shared);
+    if (complete && ages.length) return { card, details:ages.map(age => age.detail) };
   }
 
   function cardForTitle(title, kind, main, compact) {
@@ -412,7 +390,34 @@
       }
       return new Map([...cells].filter(([, names]) => names.length).map(([el, names]) => [el, names.join(' ')]));
     }
+    let clock = null;
+    function syncShared(shared) {
+      for (const [el,text] of previousShared) if (shared.get(el) !== text) el.removeAttribute('data-hhr-vital-shared');
+      for (const [el,text] of shared) if (previousShared.get(el) !== text) el.setAttribute('data-hhr-vital-shared', text);
+      previousShared = shared;
+    }
+    // Only native text ticks in a single, fully recognized grid may bypass presentation.
+    // Retain node identities, never measurements. Any structural change takes the ordinary path.
+    function refreshTimes(records) {
+      if (!clock?.card.isConnected || !records.length || !records.every(record =>
+        record.type === 'characterData' && clock.details.includes(record.target.parentElement))) return false;
+      const { card, details } = clock;
+      const { readAge, groupTimes } = globalThis.HhrFichaVitalStrip;
+      const elapsed = new Map(), older = new Set(), shared = new Map();
+      const ages = details.map(detail => readAge(detail, elapsed, true));
+      if (elapsed.size !== details.length || ages.some(age => !age || !card.contains(age.detail) ||
+          !Number.isSafeInteger(age.minutes + age.precision))) return false;
+      groupTimes(card, ages, true, elapsed, older, shared);
+      for (const [detail,text] of elapsed) {
+        if (detail.dataset.hhrVitalElapsed !== text) detail.dataset.hhrVitalElapsed = text;
+        detail.toggleAttribute('data-hhr-vital-older', older.has(detail));
+      }
+      syncShared(shared);
+      return true;
+    }
     function refresh(main, compact) {
+      clock = null;
+      let grids = 0;
       const next = new Map(), cards = new Map(), elapsed = new Map(), meta = new Map();
       const older = new Set(), sources = new Map(), requests = new Map(), labelsToShorten = new Map(), flagged = new Set();
       const orderCells = new Map(), shared = new Map(), actions = new Set(), nursingExams = new Set();
@@ -481,7 +486,11 @@
             }
           }
           if (kind === 'vitals') {
-            markTiles(card,next,compact,elapsed,older,sources,labelsToShorten,shared,flagged,meta);
+            // Eloísa may repeat the anchor on a section and its sole card.
+            if (!clock || card.parentElement !== clock.card || clock.card.childElementCount !== 1) {
+              const group = markTiles(card,next,compact,elapsed,older,sources,labelsToShorten,shared,flagged,meta);
+              clock = ++grids === 1 ? group : null;
+            }
             for (const [el, mark] of next) {
               if (mark === 'vital-pam' && el.nextElementSibling && next.get(el.nextElementSibling) === 'vital-time') {
                 setMeta(meta, el, 'data-hhr-vital-pam-next', '');
@@ -745,8 +754,7 @@
         el.title = sign.full;
         previousLabels.set(el,sign);
       }
-      for (const [el,text] of previousShared) if (shared.get(el) !== text) el.removeAttribute('data-hhr-vital-shared');
-      for (const [el,text] of shared) if (previousShared.get(el) !== text) el.setAttribute('data-hhr-vital-shared', text);
+      syncShared(shared);
       const cells = vitalCells(next);
       for (const el of previousCells.keys()) if (!cells.has(el)) el.removeAttribute('data-hhr-vital-cell');
       for (const [el, names] of cells) if (el.getAttribute('data-hhr-vital-cell') !== names) el.setAttribute('data-hhr-vital-cell', names);
@@ -763,11 +771,11 @@
       for (const th of actions) if (!previousActions.has(th)) th.setAttribute('data-hhr-actions-heading', '');
       syncMeta(previousMeta, meta);
       previousMeta = meta;
-      previousShared = shared; previousActions = actions;
+      previousActions = actions;
       previousRequests = requests;
       previous = next;
     }
-    return { refresh, clear:() => refresh(null) };
+    return { refresh, refreshTimes, clear:() => refresh(null) };
   }
   globalThis.HhrFichaReadingSurfaces = Object.freeze({create, deviceDayDelta});
 })();

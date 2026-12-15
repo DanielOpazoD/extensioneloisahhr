@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.676
+
+- Al cambiar de paciente, la cubierta puede retirarse antes si el nuevo Resumen ya está organizado y sin indicadores de carga.
+- El paso de los minutos en Signos vitales actualiza solo sus tiempos. Se evitan ajustes repetidos de la barra y el contador de Fármacos se calcula al acercarse a la sección.
+
 ## 0.48.675
 
 - El Resumen usa las posiciones predeterminadas de la hoja de estilos y solo ajusta las que cambian al mostrar u ocultar secciones. Así evita recalcular estilos heredados al cambiar de ficha.

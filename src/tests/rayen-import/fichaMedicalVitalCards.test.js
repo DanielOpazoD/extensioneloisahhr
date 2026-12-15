@@ -357,3 +357,28 @@ it('formatea Peso y otras variables clínicas o antropométricas con la misma es
   readings.clear();
   expect(main.querySelector('[data-hhr-reading],[data-hhr-vital-elapsed],[data-hhr-vital-shared]')).toBeNull();
 });
+
+it('actualiza solo el reloj de una grilla completa y rechaza cambios mixtos o ilegibles', () => {
+  const main = new DOMParser().parseFromString(medicalRound, 'text/html').querySelector('main');
+  document.body.append(main);
+  const readings = globalThis.HhrFichaReadingSurfaces.create();
+  readings.refresh(main,true);
+  const times = [...main.querySelectorAll('[data-hhr-reading="vital-time"]')];
+  const tick = { type:'characterData', target:times[7].firstChild };
+  const heading = main.querySelector('#vitalSignsEntry .MuiCardHeader-content');
+  tick.target.data = '2 horas';
+  expect(readings.refreshTimes([tick])).toBe(true);
+  expect(times[7].dataset.hhrVitalElapsed).toBe('hace 2 h');
+  expect(times[7].hasAttribute('data-hhr-vital-older')).toBe(false);
+  expect(times[7].hasAttribute('data-hhr-vital-shared')).toBe(true);
+  tick.target.data = '1 minuto';
+  expect(readings.refreshTimes([tick,{ type:'attributes',target:times[7] }])).toBe(false);
+  expect(readings.refreshTimes([tick])).toBe(true);
+  expect(heading.hasAttribute('data-hhr-vital-shared')).toBe(false);
+  expect(times[0].hasAttribute('data-hhr-vital-older')).toBe(true);
+  tick.target.data = 'Sin hora';
+  expect(readings.refreshTimes([tick])).toBe(false);
+  tick.target.data = '3 minutos';
+  readings.clear();
+  expect(readings.refreshTimes([tick])).toBe(false);
+});
