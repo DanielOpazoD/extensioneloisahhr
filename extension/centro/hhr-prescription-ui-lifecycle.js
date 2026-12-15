@@ -105,6 +105,12 @@
       return true;
     };
     const canUseHub = () => Boolean(root.HhrDomObserverHub && root.document === globalThis.document);
+    const listen = (check, shared, options) => {
+      if (canUseHub()) return shared();
+      const observer = new MutationObserver(check);
+      observer.observe(root.document.documentElement, options);
+      return () => observer.disconnect();
+    };
     const waitForModalClosure = initialize => {
       root.__hhrPrescriptionPrintWaiter?.disconnect();
       if (!modal()) return;
@@ -115,13 +121,8 @@
         root.__hhrPrescriptionPrintWaiter = null;
         initialize();
       };
-      if (canUseHub()) {
-        stop = root.HhrDomObserverHub.watchTree(check, { childList: true });
-      } else {
-        const observer = new MutationObserver(check);
-        observer.observe(root.document.documentElement, { childList: true, subtree: true });
-        stop = () => observer.disconnect();
-      }
+      stop = listen(check, () => root.HhrDomObserverHub.watchTree(check, { childList:true }),
+        { childList:true, subtree:true });
       root.__hhrPrescriptionPrintWaiter = { disconnect: stop };
     };
     // Every bar of another instance goes, not only the first one by id: an older copy that never
@@ -151,13 +152,8 @@
         stop();
         onSuperseded();
       };
-      if (canUseHub()) {
-        stop = root.HhrDomObserverHub.watchRootAttribute(ACTIVE, check);
-      } else {
-        const observer = new MutationObserver(check);
-        observer.observe(page, { attributes: true, attributeFilter: [ACTIVE] });
-        stop = () => observer.disconnect();
-      }
+      stop = listen(check, () => root.HhrDomObserverHub.watchRootAttribute(ACTIVE, check),
+        { attributes:true, attributeFilter:[ACTIVE] });
       return () => { done = true; stop(); };
     };
     return Object.freeze({
