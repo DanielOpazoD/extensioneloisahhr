@@ -52,7 +52,7 @@
       const key = encounter + ':' + days;
       if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) return;
       if (pending.has(key)) return;
-      const promise = Promise.resolve().then(() => callRead(encounter, days))
+      const promise = read(encounter, days)
         .then(result => {
           if (!result || result.error || result.ok === false) {
             if (warmed?.promise === promise) warmed = null;

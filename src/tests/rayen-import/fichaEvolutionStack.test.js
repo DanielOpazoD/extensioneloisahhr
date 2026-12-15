@@ -692,3 +692,25 @@ it('matches the native preview without decoding literal markup or entities a sec
   expect(reader.comparable(original)).toBe(key);
   expect(sources.get(key)).toBe(false);
 });
+
+it('al vencer los diez segundos comparte la lectura pendiente, sin ampliar la vigencia después de resolver', async () => {
+  vi.useFakeTimers({now:0,toFake:['Date']});
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  let resolve;
+  const read = vi.fn(() => new Promise(done => { resolve=done; }));
+  const presentation = globalThis.HhrFichaInstruments.createPresentation(read);
+  try {
+    presentation.warm('7');
+    await Promise.resolve();
+    vi.setSystemTime(11_000);
+    presentation.warm('7');
+    await Promise.resolve();
+    expect(read).toHaveBeenCalledOnce();
+    resolve({ok:true,encId:'7',notes});
+    await new Promise(done => setTimeout(done,0));
+    presentation.warm('7');
+    await Promise.resolve();
+    expect(read).toHaveBeenCalledTimes(2);
+    resolve({ok:true,encId:'7',notes});
+  } finally { presentation.dispose(false); }
+});
