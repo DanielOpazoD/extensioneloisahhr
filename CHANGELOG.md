@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.717
+
+- Al pasar de un episodio a otro en segundo plano, el evento de foco pendiente deja de provocar una consulta adicional de signos vitales sobre la ficha nueva. Se comprueban los ciclos de entrada y salida.
+
 ## 0.48.716
 
 - Una ficha restaurada desde la caché de navegación comprueba el día de Rapa Nui. Si el navegador recupera tres días después una pestaña suspendida, se actualiza una vez y se libera la escucha al cerrar.
