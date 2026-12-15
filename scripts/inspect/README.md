@@ -14,3 +14,9 @@ trabajo; necesitan Playwright, como las capturas.
 `saved.mjs` nunca muestra lo que una página dice de un paciente: solo estructura y las palabras del vocabulario de
 Eloísa (títulos de sección, nombres de columna, estados). Cualquier otro texto se enmascara: las letras se leen W y
 las cifras 9. Las páginas guardadas quedan fuera del repositorio y no se copian a él.
+
+## Coste de estilos del Resumen
+
+`node scripts/inspect/summary-css.mjs` vuelve a montar una copia del Resumen sintético ya presentado en Chromium y agrupa los intentos, coincidencias y microsegundos de evaluación por archivo CSS identificado. Con `--section="#vitalSignsEntry"` se reemplaza solo esa sección. Con `--file=ficha/hhr-ficha-themes.css` se detallan los selectores más costosos de esa hoja. Para comparar revisiones se pueden usar `--revision=origin/main` y `--json`.
+
+La captura monta también los estilos de las pestañas secundarias y excluye las etiquetas de estilo anónimas del recuento. La traza altera la duración. Repetir en iguales condiciones y comprobar la latencia aparte con la extensión completa. Una regla sin coincidencias puede ser necesaria en otros estados.
