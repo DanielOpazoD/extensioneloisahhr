@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.693
+
+- Gestión de cuidados valida los componentes encontrados al cambiar los identificadores internos. Ante un identificador reasignado en Turbopack, prioriza la firma del componente.
+
 ## 0.48.692
 
 - Si una sección del Resumen falla durante la presentación, se retiran sus ayudas y las demás siguen disponibles. El siguiente refresco normal permite recuperarla sin repetir escrituras.

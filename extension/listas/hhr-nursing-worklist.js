@@ -80,7 +80,10 @@
   const resolveDep = (require, knownId, fastCheck, predicate, factoryCheck) => {
     try {
       const direct = loadMod(require, knownId);
-      if (fastCheck(direct)) return { id: knownId, mod: direct };
+      // Webpack's historical shortcuts are not stable IDs in Turbopack.
+      // A function under a reused number need not be our table, store or request.
+      const rotated = typeof require?.M?.entries === 'function';
+      if ((rotated ? predicate : fastCheck)(direct)) return { id: knownId, mod: direct };
     } catch { /* Fallback to cached/registered module scan below. */ }
     const cache = require?.c;
     if (cache && typeof cache === 'object') {

@@ -412,6 +412,11 @@ describe('DEC-135 — Soporte Next.js 16 Turbopack en mundo MAIN', () => {
       804500: () => { const _sig = 'API_BASE_URL Authorization fetch'; void _sig; return makeNs(apiRequest); },
     };
     for (const [id, fn] of Object.entries(factories)) modules.set(Number(id), fn);
+    // Valid function exports under the former Webpack numbers are unrelated.
+    for (const id of [65672,40767]) {
+      const unrelated = makeNs(() => null);
+      cache[id] = { exports: unrelated, namespaceObject: unrelated };
+    }
     cache[843476] = { exports: jsxRuntime, namespaceObject: jsxRuntime };
     cache[271645] = { exports: React, namespaceObject: React };
 
