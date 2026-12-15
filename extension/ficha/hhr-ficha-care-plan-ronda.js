@@ -53,14 +53,37 @@
   const waitFrame = () => new Promise(resolve => (
     typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(resolve, 0)) : setTimeout(resolve, 0)
   ));
-  const waitUntil = async (fn, timeoutMs = 4000, signal = null) => {
-    const started = Date.now();
-    while (!signal?.aborted && Date.now() - started < timeoutMs) {
-      const value = fn();
-      if (value) return value;
-      await new Promise(resolve => setTimeout(resolve, 40));
-    }
-    return null;
+  // Dialogs and listboxes can be mounted in a portal outside the care card.
+  const waitUntil = async (fn, timeoutMs, signal, root = document.body, reopen = false) => {
+    if (signal.aborted) return null;
+    const ready = fn();
+    if (ready) return ready;
+    return new Promise((resolve, reject) => {
+      let retry;
+      const finish = (value, error) => {
+        stop();
+        clearTimeout(timeout);
+        clearTimeout(retry);
+        signal.cancelWait = null;
+        if (error) reject(error);
+        else resolve(value);
+      };
+      const check = () => {
+        try {
+          if (signal.aborted) return finish(null);
+          const value = fn();
+          if (value) return finish(value);
+          if (reopen && !retry) retry = setTimeout(() => { retry = null; check(); }, 710);
+        } catch (error) { finish(null, error); }
+      };
+      const stop = globalThis.HhrDomObserverHub.watchElement(root, check, {
+        childList:true, subtree:true, characterData:true,
+        attributeFilter:['disabled','aria-disabled','aria-hidden','hidden','data-hhr-plan-selection','class'],
+      });
+      const timeout = setTimeout(() => finish(null), timeoutMs);
+      signal.cancelWait = () => finish(null);
+      if (reopen) retry = setTimeout(() => { retry = null; check(); }, 710);
+    });
   };
   const unique = items => {
     if (items.length > 1) throw new Error('Hay varias opciones. Revisa la ronda en Eloísa.');
@@ -112,7 +135,7 @@
       const advanced = await waitUntil(() => {
         const nowSig = [...card.querySelectorAll('tbody tr')].map(tr => tr.textContent.trim()).join('|');
         return (nowSig && nowSig !== beforeSig) || Boolean(findTargetCareRow(card));
-      }, 2500, signal);
+      }, 2500, signal, card);
       if (!advanced) throw new Error('No se confirmó el cambio de página.');
       const found = findTargetCareRow(card);
       if (found) return found;
@@ -203,7 +226,7 @@
             if (opt) return opt;
             if (!hasVisibleListbox() && Date.now() - lastReopen >= 700) { lastReopen = Date.now(); void openComboListbox(combo); }
             return null;
-          }, 7000, signal);
+          }, 7000, signal, document.body, true);
           if (allOpt) {
             allOpt.click();
             await waitUntil(() => Boolean(findOtroCheckbox(dialog) || dialog.querySelector('input[type="checkbox"]')), 4000, signal);
@@ -225,16 +248,16 @@
         const btn = form.querySelector('button[type="submit"]') ||
           [...form.querySelectorAll('button')].find(b => /^(?:guardar|agregar|listo)$/.test(plain(b.textContent)));
         return btn && !btn.disabled ? btn : null;
-      }, 2500, signal);
+      }, 2500, signal, dialog);
       if (!submitBtn) throw new Error('El botón para guardar «Otro» no se habilitó.');
       if (signal.aborted || !isVisibleNode(dialog) || dialog !== findAddCareDialog()) return;
       setOptimisticOtherCare(RONDA_TEXT);
       submitBtn.click();
       if (!await waitUntil(() => !isVisibleNode(dialog), 6000, signal)) return;
       await waitFrame();
-      const row = await waitUntil(() => findTargetCareRow(card), 2500, signal) ||
+      const row = await waitUntil(() => findTargetCareRow(card), 2500, signal, card) ||
         await findCareRowAcrossPages(card, signal) ||
-        await waitUntil(() => findTargetCareRow(card), 2000, signal);
+        await waitUntil(() => findTargetCareRow(card), 2000, signal, card);
       if (!row) throw new Error('No apareció la fila «Otro» en Programación de cuidados.');
       return row;
     } finally {
@@ -278,7 +301,7 @@
         let cancelled = false;
         const signal = {
           get aborted() { return cancelled || !card.isConnected || episode !== currentEpisodeId(); },
-          set aborted(value) { cancelled = value; },
+          set aborted(value) { cancelled = value; if (value) this.cancelWait?.(); },
         };
         rondaRun = signal;
         btn.disabled = true;
@@ -295,7 +318,7 @@
               if (cancelBtn && (!box?.checked || checkedCount > 1)) { cancelBtn.click(); await waitFrame(); }
               if (signal.aborted || !box || !box.isConnected || findTargetCareRow(card) !== row) return;
               if (!box.checked) box.click();
-              if (!await waitUntil(() => card.querySelector('[data-hhr-plan-selection]'), 2500, signal)) return;
+              if (!await waitUntil(() => card.querySelector('[data-hhr-plan-selection]'), 2500, signal, card)) return;
             }
           }
           if (!signal.aborted) {
