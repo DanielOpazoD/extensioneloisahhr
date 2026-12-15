@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.704
+
+- La grilla de Alta usa las clases finales de cada campo para acotar el cálculo de estilos, incluso en las variantes de Material UI que comparten el contenedor. Las tablas de Alta y Ejecución conservan el formato de las celdas.
+
 ## 0.48.703
 
 - El historial y los instrumentos aplican sus reglas de celda directamente a encabezados y datos. Se mantienen el ancho, los bordes y la primera columna fija.
