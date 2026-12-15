@@ -33,3 +33,17 @@ it('distingue la página de una ficha y la de una lista de pacientes', () => {
   expect(map.isFicha({ pathname: '/dashboard/encounter-list/7' })).toBe(true);
   expect(map.select.barLabels).toContain('#menu-app-bar-element');
 });
+
+it('no action column is inferred from duplicate aliases, grouped or stacked headings', () => {
+  document.body.innerHTML = '<table><thead><tr><th>Paciente</th><th>CRD</th><th> CUDYR </th></tr></thead></table>';
+  const table = document.querySelector('table');
+  const find = () => map.columnIndex(table,/^(?:crd|cdr|cudyr)$/i);
+  expect(find()).toBe(-1);
+  table.tHead.rows[0].deleteCell(1);
+  expect(find()).toBe(1);
+  table.querySelector('th').colSpan = 2;
+  expect(find()).toBe(-1);
+  table.querySelector('th').colSpan = 1;
+  table.tHead.insertRow();
+  expect(find()).toBe(-1);
+});
