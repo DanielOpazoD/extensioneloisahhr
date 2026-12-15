@@ -115,9 +115,11 @@
       pending?.removeEventListener('pointerleave', cancel);
       pending = null;
     };
+    const available = tab => tab?.isConnected && !document.hidden &&
+      !tab.closest('[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]');
     const onTab = event => {
       const tab = event.target?.closest?.(selector);
-      if (!tab) return;
+      if (!available(tab)) return;
       const hover = event.type === 'pointerover';
       if (hover && (event.pointerType === 'touch' || tab.contains(event.relatedTarget))) return;
       const name = bundleFor(tab);
@@ -128,7 +130,7 @@
       tab.addEventListener('pointerleave', cancel, { once:true });
       timer = setTimeout(() => {
         cancel();
-        if (tab.isConnected && bundleFor(tab) === name) void load(name);
+        if (available(tab) && bundleFor(tab) === name) void load(name);
       }, 80);
     };
     signal.addEventListener('abort', cancel, { once:true });
