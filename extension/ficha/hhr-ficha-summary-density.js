@@ -64,6 +64,9 @@
   }
 
   function create(sectionIds) {
+    const primary = new Set(['observationEntrySection', 'diagnosisEntrySection', 'vitalSignsEntry', 'vitalSignEntryForm']);
+    const ids = [...sectionIds];
+    const orderedIds = [...ids.filter(id => primary.has(id)), ...ids.filter(id => !primary.has(id))];
     let episode;
     let grids = new Set();
     let activeSections = new Set();
@@ -122,7 +125,7 @@
       const meta = new Map();
       const sections = new Set();
       let meds = null, nextAlert = null, evolution = null;
-      for (const id of sectionIds) {
+      for (const id of orderedIds) {
         const el = document.getElementById(id);
         if (!el?.closest('main')) continue;
         sections.add(el);
@@ -139,14 +142,14 @@
         if (el.parentElement?.matches(GRID_ITEM) && (size === 'wide' || size === 'brief')) {
           setMeta(meta, el.parentElement, 'data-hhr-summary-item', size);
         }
-        const cards = el.querySelectorAll(':scope > .MuiCard-root');
+        const cards = Array.from(el.children).filter(child => child.classList.contains('MuiCard-root'));
         if (!cards.length) setMeta(meta, el, 'data-hhr-summary-card-shape', 'bare');
         else if (el.childElementCount === 1 && el.firstElementChild === cards[0]) {
           setMeta(meta, el, 'data-hhr-summary-card-shape', 'only-card');
         }
         for (const card of cards) {
           const soleAction = card.querySelector(':scope > .MuiCardActions-root > button:only-child');
-          if (card.querySelector(':scope > .MuiCardHeader-root') && soleAction && (
+          if (soleAction && card.querySelector(':scope > .MuiCardHeader-root') && (
             soleAction.matches(':is([aria-label*="imprimir" i],[title*="imprimir" i])') ||
             Boolean(soleAction.querySelector('[data-testid^="Print"]')) ||
             globalThis.HhrSharedUtils?.materialIconKind?.(soleAction.querySelector('svg')) === 'print'

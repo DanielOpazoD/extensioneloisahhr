@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.781
+
+- Evolución, Diagnóstico y Signos vitales reciben sus marcas antes que las secciones secundarias. Para reconocer la estructura exterior de cada tarjeta se inspeccionan solo sus hijos directos, sin recorrer tablas internas ni cambiar el orden clínico.
+
 ## 0.48.780
 
 - En las pruebas sintéticas de Chromium se comparan los recálculos de estilo y de distribución por cambio entre el primer y el segundo tramo. La medición queda fuera de la extensión y permite separar el trabajo visual del tiempo de refresco.
