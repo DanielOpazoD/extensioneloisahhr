@@ -600,3 +600,29 @@ it('indicates the previous read while refreshing on focus, without opening a wri
     expect(send.mock.calls.map(([m])=>m.action)).toEqual(['read','read']);
   } finally {view.clear();vi.useRealTimers();}
 });
+
+it('ignores retained controls and late reads after A → B → A', async () => {
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  let finish;
+  const send = vi.fn().mockResolvedValueOnce({reports})
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValue({ reports: [] });
+  const view = create(send);
+  const visit = id => {
+    history.replaceState(null, '', '/dashboard/encounter-list/' + id);
+    view.refresh(id, document);
+  };
+  try {
+    visit('1');
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-sync')).toBeTruthy());
+    const obsolete = document.querySelector('.hhr-labs-sync');
+    visit('2');
+    visit('1');
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-sync')).toBeTruthy());
+    obsolete.click();
+    finish({reports});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(send.mock.calls.map(([m]) => [m.action,m.encId])).toEqual([['read','1'],['read','2'],['read','1']]);
+    expect(document.body.textContent).not.toContain('136');
+  } finally { view.clear(); }
+});

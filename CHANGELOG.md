@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.691
+
+- Los controles de Laboratorio y Radiología verifican la instancia de ficha que los creó. Al volver de A a B y de nuevo a A se descartan los controles y lecturas anteriores.
+
 ## 0.48.690
 
 - El Piloto API comprueba por separado el formato de dispositivos, historial, formularios y alertas. Una respuesta incompatible conserva su error sin invalidar las otras secciones.
