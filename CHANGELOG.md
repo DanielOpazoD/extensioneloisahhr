@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.722
+
+- Durante la carga del Resumen se mide la cuadrícula una vez por actualización, después de organizar las columnas. Se descartan mediciones pendientes cuando cambia la ficha o cuando la pantalla ya se ha actualizado.
+
 ## 0.48.721
 
 - El Resumen prepara los enlaces y el espaciado antes de medir las columnas. Anticipa el espacio del informe diario cerrado y vuelve a comprobar su visibilidad al distribuir la ficha.

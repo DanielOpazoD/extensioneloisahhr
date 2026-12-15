@@ -727,6 +727,67 @@ it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales e
   }
 });
 
+it('cancels the pending breakpoint measurement when an immediate refresh already packed the columns', () => {
+  const callbacks = new Map();
+  let change;
+  vi.stubGlobal('requestAnimationFrame', fn => { callbacks.set(42, fn); return 42; });
+  vi.stubGlobal('cancelAnimationFrame', id => callbacks.delete(id));
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener(_, fn) { change = fn; }, removeEventListener() {}}));
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection','Nota') + slot('shiftChangeEntrySection','<textarea></textarea>') +
+      slot('vitalSignsEntry','Signos') + '</div></main>';
+    const main = document.querySelector('main');
+    desktop.refresh(main);
+    change();
+    expect(callbacks.size).toBe(1);
+    desktop.refresh(main);
+    expect(callbacks.size).toBe(0);
+    change();
+    expect(callbacks.size).toBe(1);
+    desktop.clear();
+    expect(callbacks.size).toBe(0);
+  } finally {
+    desktop.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('measures arrival once per desktop refresh and stops polling when the round is detached', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection','Nota') + slot('shiftChangeEntrySection','<textarea></textarea>') +
+      slot('vitalSignsEntry','Signos') + slot('waiting','<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>') + '</div></main>';
+    const main = document.querySelector('main'), grid = main.firstElementChild;
+    const measure = vi.spyOn(grid, 'getBoundingClientRect');
+    desktop.refresh(main);
+    expect(grid.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    expect(measure).toHaveBeenCalledOnce();
+    measure.mockClear();
+    desktop.refresh(main);
+    expect(measure).toHaveBeenCalledOnce();
+    main.remove();
+    vi.advanceTimersByTime(600);
+    expect(measure).toHaveBeenCalledOnce();
+    document.body.append(main);
+    document.querySelector('#waiting').textContent = 'Listo';
+    desktop.refresh(main);
+    vi.advanceTimersByTime(200);
+    expect(grid.hasAttribute('data-hhr-round-arriving')).toBe(false);
+  } finally {
+    desktop.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
 it('a ficha that opens loading is drawn once it is still, never piece by piece (owner, 29-11-2026; DEC-022)', () => {
   vi.useFakeTimers();
   try {
