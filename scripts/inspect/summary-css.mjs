@@ -10,6 +10,9 @@ import { fichaAssets, settle } from '../ficha-capture-harness.mjs';
 
 const revision = option('revision', 'WORKTREE');
 const installed = option('installed');
+const rebuild = option('rebuild');
+assert(!rebuild || !(option('section') || option('check') || installed),
+  'El reemplazo sin marcas requiere la maqueta completa y se mide fuera del presupuesto habitual');
 const sources = new Map();
 const viewport = {width:1488, height:833};
 async function openFixture() {
@@ -68,11 +71,20 @@ try {
     cdp.once('Tracing.tracingComplete', resolve);
     page.once('close', resolve);
   });
+  const fresh = rebuild && await page.evaluateHandle(html => {
+    const fixture = new DOMParser().parseFromString(html, 'text/html');
+    return fixture.querySelector('main .frame');
+  }, summaryPage());
   await cdp.send('Tracing.start', {
     categories:'devtools.timeline,disabled-by-default-blink.debug', transferMode:'ReportEvents',
   });
-  // Keep the finished marks, without profiling the JS readers or intermediate layouts.
-  await page.evaluate(section => {
+  if (fresh) {
+    await page.evaluate(frame => {
+      document.querySelector('main .frame').replaceWith(document.importNode(frame, true));
+      window.fichaFixture.changeEncounter('2');
+    }, fresh);
+    await fresh.dispose();
+  } else await page.evaluate(section => {
     const main = document.querySelector('main');
     const target = section ? main.querySelector(section) : main;
     if (!target) throw new Error('La sección solicitada no existe');
