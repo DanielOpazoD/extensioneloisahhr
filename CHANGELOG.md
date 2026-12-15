@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.674
+
+- Al abrir el Resumen o cambiar de ficha, solo la pantalla de carga recibe las medidas de las barras. Conserva su posición al reemplazarla y al desvanecerse sin propagar estos ajustes al contenido clínico.
+
 ## 0.48.673
 
 - El Resumen vuelve a pedir una vez las lecturas compatibles ante un corte breve. Las consultas después de guardar ya no comparten una petición clínica iniciada antes del guardado.

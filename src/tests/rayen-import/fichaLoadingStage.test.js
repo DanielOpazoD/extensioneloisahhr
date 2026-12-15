@@ -151,7 +151,15 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       '<div role="tablist"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></div>';
     stage.sync();
     expect(document.documentElement.getAttribute('data-hhr-ficha-loading')).toBe('body');
-    expect(document.documentElement.style.getPropertyValue('--hhr-loading-bar')).toBe('104px');
+    const cover = () => document.getElementById('hhr-ficha-loading-stage');
+    expect(document.documentElement.style.getPropertyValue('--hhr-loading-bar')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--hhr-loading-topbar')).toBe('');
+    expect(cover().style.getPropertyValue('--hhr-loading-bar')).toBe('104px');
+    expect(cover().style.getPropertyValue('--hhr-loading-topbar')).toBe('64px');
+    cover().remove();
+    stage.sync();
+    expect(cover().style.getPropertyValue('--hhr-loading-bar')).toBe('104px');
+    expect(cover().style.getPropertyValue('--hhr-loading-topbar')).toBe('64px');
 
     document.querySelector('.MuiLinearProgress-root').remove();
     stage.sync();
