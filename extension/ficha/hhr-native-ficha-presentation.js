@@ -679,7 +679,10 @@
       carePlan?.refresh(planMain);
       const settled = view => view && !view.querySelector('.MuiSkeleton-root,[role="progressbar"]');
       if (settled(compact) && desktop?.matches && compact.querySelectorAll('.MuiCard-root').length >= 3) {
-        recognition('Resumen', !compact.querySelector('[data-hhr-round="frame"]'), encounterId);
+        const incompatibleNote = visibleNote && compact.contains(visibleNote) &&
+          !visibleNote.matches('[aria-busy="true"]') &&
+          visibleNote.querySelectorAll(':scope > .MuiCardContent-root').length !== 1;
+        recognition('Resumen', incompatibleNote || !compact.querySelector('[data-hhr-round="frame"]'), encounterId);
       } else if (carePlan && settled(planMain) && planMain.querySelector('.MuiCard-root table')) {
         recognition('Plan de tratamiento', !planMain.querySelector('[data-hhr-plan="card"]'), encounterId);
       } else recognition(null, false, encounterId);

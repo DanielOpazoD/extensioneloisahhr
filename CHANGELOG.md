@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.771
+
+- Si Eloísa conserva el Resumen pero cambia o duplica el contenedor de Evolución, se usa el aviso de compatibilidad existente tras cuatro segundos. Se ignoran sustituciones breves y tarjetas en carga.
+
 ## 0.48.770
 
 - Durante cambios rápidos de paciente, las lecturas sustituidas antes de iniciarse se descartan sin contactar con Eloísa. La consulta vigente sigue compartida por los lectores del Resumen.
