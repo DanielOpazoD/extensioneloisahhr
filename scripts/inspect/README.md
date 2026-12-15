@@ -29,3 +29,7 @@ Ejecutar `node scripts/inspect/summary-css.mjs --check` para repetir el control 
 Si falla, ejecutar sin opciones y después usar `--file=ficha/hhr-ficha-round-layout.css` con la hoja afectada. La traza añade trabajo al navegador. Para comparar tiempos de apertura o cambio de paciente, medir por separado con la extensión instalada y sin instrumentar selectores.
 
 Para comparar los 20 selectores con más comprobaciones entre todas las hojas, ejecutar `node scripts/inspect/summary-css.mjs --top --json`. Usar `--top=time` para explorar el tiempo acumulado. Repetir en el mismo navegador y con la misma maqueta antes de interpretar el tiempo, que puede variar entre trazas.
+
+### Memoria durante una ronda larga
+
+Ejecutar `node scripts/bench-ficha.mjs WORKTREE 500 --replace` en Chromium. Reemplaza el contenedor cada cinco cambios y revisa eventos, nodos y suscripciones cada 50 tras recolección de basura. La memoria JS se informa como serie, ya que el motor también conserva código compilado. Conservar el mismo navegador y modo al comparar versiones. Es una prueba de presentación sintética sin red clínica.
