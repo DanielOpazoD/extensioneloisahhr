@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.748
+
+- El selector de pacientes usa el observador común de la página para seguir la señal de cambios sin firmar. Al salir de la ficha libera ambas suscripciones y mantiene un respaldo si el observador común no está disponible.
+
 ## 0.48.747
 
 - Al cambiar de minuto se actualizan únicamente los tiempos relativos que hayan variado. Se conservan los valores y las celdas del historial recuperado mientras los datos sean idénticos y se reemplazan al cambiar de episodio.

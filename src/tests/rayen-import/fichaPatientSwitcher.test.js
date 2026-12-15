@@ -417,3 +417,22 @@ it('does not rewrite identical switcher offsets on resize', async () => {
     expect(write).toHaveBeenCalledTimes(2);
   } finally { view.refresh(null,false); }
 });
+
+it('shares the pending and body observers once, releasing both on exit', () => {
+  history.replaceState(null,'','/dashboard/encounter-list/101');
+  document.body.innerHTML = bar;
+  const stopRoot = vi.fn(), stopBody = vi.fn();
+  const hub = {watchRootAttribute:vi.fn(()=>stopRoot),watchBodyChildren:vi.fn(()=>stopBody)};
+  vi.stubGlobal('HhrDomObserverHub',hub);
+  try {
+    const view = globalThis.HhrFichaPatientSwitcher.create({readRoster:vi.fn()});
+    view.refresh('101',true);
+    view.refresh('101',true);
+    expect(hub.watchRootAttribute).toHaveBeenCalledExactlyOnceWith('data-hhr-pending-room',expect.any(Function));
+    expect(hub.watchBodyChildren).toHaveBeenCalledOnce();
+    view.refresh(null,false);
+    view.refresh(null,false);
+    expect(stopRoot).toHaveBeenCalledOnce();
+    expect(stopBody).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); }
+});
