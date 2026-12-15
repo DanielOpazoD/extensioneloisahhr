@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.716
+
+- Una ficha restaurada desde la caché de navegación comprueba el día de Rapa Nui. Si el navegador recupera tres días después una pestaña suspendida, se actualiza una vez y se libera la escucha al cerrar.
+
 ## 0.48.715
 
 - Se simulan 200 montajes y desmontajes de ficha con cambios de DOM pendientes. Se comprueba que los observadores compartidos, las entregas por fotograma y los contadores vuelvan a su nivel inicial.

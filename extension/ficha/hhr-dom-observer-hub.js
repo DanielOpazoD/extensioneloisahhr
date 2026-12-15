@@ -321,6 +321,7 @@
       if (dayListening) {
         document?.removeEventListener('visibilitychange', onDayWake);
         root.removeEventListener?.('focus', onDayWake);
+        root.removeEventListener?.('pageshow', onDayWake);
         dayListening = false;
       }
       return;
@@ -328,6 +329,7 @@
     if (!dayListening) {
       document?.addEventListener('visibilitychange', onDayWake);
       root.addEventListener?.('focus', onDayWake);
+      root.addEventListener?.('pageshow', onDayWake);
       dayListening = true;
     }
     if (!dayTimer) scheduleDayTick();
