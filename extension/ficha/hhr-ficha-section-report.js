@@ -10,13 +10,21 @@
   'use strict';
   const KEY = 'hhr-eloisa-unknown-sections-v1';
   const LIMIT = 40;
-  const SECTIONS = 'section[id$="Entry"],[id$="EntrySection"]';
-  const ID = /^[a-z][A-Za-z]{1,60}Entry(?:Section)?$/;
+  const SECTIONS = 'section[id$="Entry"],[id$="EntrySection"],section[id$="EntryForm"]';
+  const ID = /^[a-z][A-Za-z]{1,60}Entry(?:Section|Form)?$/;
 
   /** The ids of the sections in `main` that `catalog` does not name, without repeats. */
   function unknownIds(main, catalog) {
     const known = new Set(catalog.all.map(section => section.id));
-    return [...new Set([...main.querySelectorAll(SECTIONS)].map(section => section.id))].filter(id => ID.test(id) && !known.has(id));
+    const fresh = new Set();
+    for (const section of main.querySelectorAll(SECTIONS)) {
+      const {id} = section;
+      if (known.has(id) || !ID.test(id) || fresh.has(id)) continue;
+      if (section.closest('dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[aria-busy="true"]')) continue;
+      if (!section.childNodes.length || section.querySelector('.MuiSkeleton-root,[role="progressbar"]')) continue;
+      fresh.add(id);
+    }
+    return [...fresh];
   }
 
   // The day in Rapa Nui, as YYYY-MM-DD.
