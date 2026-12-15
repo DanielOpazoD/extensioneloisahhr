@@ -113,14 +113,16 @@
     feedback.setAttribute('role', 'status');
     feedback.hidden = true;
     panel.append(table, feedback, status, retry);
-    const modal = reader.create({ readNotes, showingScores: true });
+    let modal;
     const marks = globalThis.HhrFichaMarks.owner('evolution-instruments');
     let main = null, card = null, episode = null, key = null, turn = 0;
     let rows = [], sources = new Map(), failure = false, painted = null, paintedDay = '';
 
     const isCurrent = () => panel.isConnected && String(currentEpisode()) === String(episode);
     const openScore = (score, _index, from) => {
-      if (isCurrent()) modal.open(episode, from, score);
+      if (!isCurrent()) return;
+      modal ??= reader.create({ readNotes, showingScores: true });
+      modal.open(episode, from, score);
     };
     const applyInstrument = templateId => {
       if (!isCurrent()) return;
@@ -190,7 +192,7 @@
       feedback.textContent = '';
       feedback.hidden = true;
       marks.clear();
-      modal.close();
+      modal?.close();
     }
 
     function refresh(encounter, page) {

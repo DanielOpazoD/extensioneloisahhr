@@ -297,3 +297,22 @@ it('suspende el acceso a las evoluciones durante el solapamiento y lo repone sol
   expect(next.querySelector('.hhr-evo-entry')).toBe(entry);
   expect(document.querySelectorAll('.hhr-evo-entry')).toHaveLength(1);
 });
+
+it('crea un único lector de detalle al solicitarlo y lo cierra al salir', () => {
+  reader.dispose();
+  const modal = { open:vi.fn(() => true), close:vi.fn(), refresh:vi.fn() };
+  const create = vi.fn(() => modal);
+  vi.stubGlobal('HhrFichaEvolutionReader', {create});
+  try {
+    reader = globalThis.HhrFichaEvolutionAuthors.create({ readNotes:vi.fn() });
+    reader.refresh('1');
+    expect(create).not.toHaveBeenCalled();
+    const entry = document.querySelector('#evolution .hhr-evo-entry');
+    entry.click();
+    entry.click();
+    expect(create).toHaveBeenCalledOnce();
+    expect(modal.open).toHaveBeenCalledTimes(2);
+    reader.refresh(null);
+    expect(modal.close).toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
