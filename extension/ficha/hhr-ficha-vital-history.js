@@ -16,20 +16,24 @@
 
   function model(table,controls) {
     const heads = [...table.tHead.rows[0].cells];
+    const dateHead = controls ? heads[0] : heads.find(h => h.hasAttribute('data-hhr-control-date'));
+    if (!dateHead) return;
     const columns = heads.map((head,i) => {
       const alias = head.matches('[data-hhr-control-label]') ? head : head.querySelector('[data-hhr-control-label]');
       const label = (alias?.dataset.hhrControlLabel || words(head)).replace(/^T° oído$/,'Tº oído');
       return {head,i,label,keys:S.keys(label)};
-    }).filter(c => c.i && !c.head.hasAttribute('data-hhr-control-hidden'));
+    }).filter(c => c.head !== dateHead && !c.head.hasAttribute('data-hhr-control-hidden'));
+    const keys = columns.flatMap(c => c.keys);
+    if (new Set(keys).size !== keys.length) return;
     const rows = [];
     for (const body of table.tBodies) for (const tr of body.rows) {
-      const first = tr.cells[0];
+      const first = tr.cells[dateHead.cellIndex];
       const day = first?.dataset.hhrControlDay, time = first?.dataset.hhrControlTime;
       if (!day || !time || tr.cells.length !== heads.length) return;
       const source = controls?.[rows.length];
       const instant = source?.instant ?? S.instant(day,time);
       if (!Number.isFinite(instant)) return;
-      const row = { tr,day,time,instant,estimated:source?.values.some(v => v.key === 'PA' && v.estimated) };
+      const row = { tr,first,day,time,instant,estimated:source?.values.some(v => v.key === 'PA' && v.estimated) };
       row.paired = false;
       row.extras = [];
       row.excluded = [];
@@ -44,7 +48,7 @@
       }
       rows.push(row);
     }
-    return rows.length ? { columns,rows } : null;
+    return rows.length ? { columns,rows,dateHead } : null;
   }
 
   // Only the editor can insert controls. The native history has no row handlers or draft actions.
@@ -124,7 +128,7 @@
     }
     for (const row of rows) {
       row.box = checkbox('Control ' + S.date(row));
-      row.tr.cells[0].prepend(row.box);
+      row.first.prepend(row.box);
     }
     function click(e) {
       const r = rows.find(r => r.tr === e.target.closest('tr'));
@@ -232,7 +236,7 @@
         else hi = mid;
       }
       const first = visible[lo];
-      set(table.tHead.rows[0].cells[0],'day',first && first.tr.getBoundingClientRect().top < at ? first.day :
+      set(source.dateHead,'day',first && first.tr.getBoundingClientRect().top < at ? first.day :
         first?.tr.hasAttribute('data-vh-repeat') ? first.day : null);
     }
     scroller.addEventListener('scroll',scroll,{passive:true});
@@ -322,7 +326,7 @@
       const cells = [...table.querySelectorAll('th,td')];
       const signature = cells.map(words);
       const valid = () => {
-        if (!paper.isConnected || path !== location.pathname || !paper.contains(table)) return false;
+        if (!table.hasAttribute('data-hhr-control-table') || !paper.isConnected || path !== location.pathname || !paper.contains(table)) return false;
         const next = table.querySelectorAll('th,td');
         return next.length === cells.length && cells.every((cell,i) => next[i] === cell && words(cell) === signature[i]) &&
           source.columns.every(c => !c.spark || c.spark.isConnected);

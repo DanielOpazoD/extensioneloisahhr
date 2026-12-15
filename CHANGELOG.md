@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.689
+
+- El historial de signos vitales conserva la fecha al mover columnas. Si se repite una fecha de cabecera o una variable, se conserva la tabla de origen sin combinar valores.
+
 ## 0.48.688
 
 - Ronda identifica la indicación y el paginador por su función. Ante opciones ambiguas o un cambio de episodio se detiene para revisión.
