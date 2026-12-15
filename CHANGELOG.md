@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.761
+
+- La inspección CSS distingue las hojas activas del paquete cargado en Chromium de la maqueta con todas las vistas. Usa un perfil temporal y una ficha sintética sin conexión clínica.
+
 ## 0.48.760
 
 - Chromium distingue el coste de actualizar un episodio del de reemplazar la ficha. La integración continua muestra p50 y p95 por escenario, con límites opcionales para el refresco y el siguiente cuadro.
