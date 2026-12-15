@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.784
+
+- Una consulta sintética de exámenes verifica que el 401 llega intacto al consumidor en ambos modos, sin reintento automático ni reutilización como resultado vacío. Una lectura posterior explícita debe volver a la red.
+
 ## 0.48.783
 
 - Cerrar el selector o su aviso devuelve el foco sin pedir la nómina otra vez tras un error o una espera larga. Pasar el puntero, navegar con teclado y reintentar deliberadamente siguen disponibles.
