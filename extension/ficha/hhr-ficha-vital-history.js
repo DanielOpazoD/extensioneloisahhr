@@ -243,6 +243,18 @@
     scroller.addEventListener('scroll',scroll,{passive:true});
     function filter() {
       visible = S.interval(rows,hours,from.value,to.value);
+      dates.hidden = !!hours;
+      [...times.children].forEach((b,i) => pressed(b,hours === ranges[i]));
+      period.textContent = !hours && (!from.value || !to.value || from.value > to.value) ? 'Revisa el intervalo.' :
+        !visible.length ? 'Sin controles en este intervalo.' :
+          (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
+      tablePending = true;
+      selection?.reset(visible);
+      show(view);
+    }
+    let tablePending = false;
+    function renderTable() {
+      tablePending = false;
       const included = new Set(visible);
       let day;
       for (const r of rows) {
@@ -251,11 +263,6 @@
         set(r.tr,'repeat',shown && r.day === day ? '' : null);
         if (shown) day = r.day;
       }
-      dates.hidden = !!hours;
-      [...times.children].forEach((b,i) => pressed(b,hours === ranges[i]));
-      period.textContent = !hours && (!from.value || !to.value || from.value > to.value) ? 'Revisa el intervalo.' :
-        !visible.length ? 'Sin controles en este intervalo.' :
-          (hours ? 'Hasta el último control · ' + S.date(ordered[0]) + ' · ' : '') + 'Rapa Nui';
       for (const c of columns) {
         c.spark?.remove();
         if (!c.keys.length) continue;
@@ -266,8 +273,6 @@
       collapse();
       headings();
       scroller.scrollTop = 0;
-      selection?.reset(visible);
-      show(view);
     }
     function show(next) {
       view = next;
@@ -279,7 +284,10 @@
       extras.hidden = !list;
       if (selection) selection.foot.hidden = !list;
       chart.replaceChildren();
-      if (list) return scroll();
+      if (list) {
+        if (tablePending) renderTable();
+        return scroll();
+      }
       chart.scrollTop = 0;
       if (view === 'HGT') return glucose(chart,visible,starts);
       if (view === 'Hemodinámica') return charts(chart,visible,[['PAS','PAD','PAM'],['FC']]);
