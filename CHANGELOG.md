@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.671
+
+- En escritorio, el Resumen reserva las columnas de Evolución y Signos vitales desde el primer cálculo. Si solo cambia la posición de una sección auxiliar, conserva las columnas y actualiza sus medidas.
+
 ## 0.48.670
 
 - El Resumen identifica cada tarjeta de signos vitales una vez por actualización. El formato compacto y la copia a Evolución se controlan por separado.

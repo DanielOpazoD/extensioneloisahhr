@@ -614,7 +614,7 @@
         ...FRAME_ROLES.filter(([, values]) => values.some(value => roles.has(value)))].map(([name]) => name).join(' ');
       if (round.getAttribute(HOLDS) !== names) round.setAttribute(HOLDS, names);
     }
-    function refresh(main) {
+    function refresh(main, prepareColumns) {
       const next = layout(main);
       const empty = [...next].find(([, role]) => role === 'care-hidden')?.[0];
       const holder = empty && [...next].find(([el, role]) => (role === 'care' || role === 'care-card') && el.contains(empty))?.[0];
@@ -626,10 +626,21 @@
       for (const [el, value] of next) if (previous.get(el) !== value) el.setAttribute(attribute, value);
       hold(next);
       arrive([...next].find(([, role]) => role === 'frame')?.[0] || null);
-      const changed = previous.size !== next.size || [...next].some(([el, role]) => previous.get(el) !== role);
+      prepareColumns?.();
+      // A peer can move above the note as its content arrives. It does not own any
+      // column observers, so keep their measurements and only recompute positions.
+      const isPeer = role => role === 'before' || role === 'peer';
+      const changed = previous.size !== next.size || [...next].some(([el, role]) => {
+        const old = previous.get(el);
+        return old !== role && !(isPeer(old) && isPeer(role));
+      });
       previous = next;
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
-      if (!changed && frame) { pack(); return; }
+      if (!changed && frame) {
+        for (const peer of peers) peer[1] = next.get(peer[0]);
+        pack();
+        return;
+      }
       const roles = new Map([...next].map(([el, role]) => [role, el]));
       const nextFrame = (roles.has('vitals') || roles.has('alerts')) && resize && desktop ? roles.get('frame') : null;
       resetColumns(nextFrame);
@@ -637,7 +648,7 @@
       frame = nextFrame;
       const note = roles.get('note'), handoff = roles.get('handoff');
       const items = (...roles) => [...next].filter(([,value]) => roles.includes(value)).map(([el]) => el);
-      peers = [...next].filter(([,role]) => role === 'peer' || role === 'before');
+      peers = [...next].filter(([,role]) => isPeer(role));
       // Two requests without records share their end of the last line of the round.
       requests = items('empty-request');
       signs = roles.get('vitals') || null;

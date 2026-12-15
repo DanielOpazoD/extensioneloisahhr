@@ -431,13 +431,14 @@
           lastEpisode = encounter;
         }
         instruments.refresh(theme && theme !== 'off' ? encounter : null, main);
-        // Restore the existing panel before the round classifies empty cards.
-        // The note stack in turn needs the columns established by that layout.
-        layoutSummary?.();
-        vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main);
+        // Mark the desktop layout once the note is identified, before measuring
+        // the columns. Keep the actual note read after authors and vitals.
         const compact = theme === 'compact' ? encounter : null;
+        let prepared;
+        layoutSummary?.(() => { prepared = stack.prepareColumns(compact); });
+        vitalsRescue.refresh(theme && theme !== 'off' ? encounter : null, main);
         authors.refresh(compact);
-        stack.refresh(compact);
+        stack.refresh(compact, prepared);
         labs?.refresh(compact, main);
       },
       dispose(superseded) {

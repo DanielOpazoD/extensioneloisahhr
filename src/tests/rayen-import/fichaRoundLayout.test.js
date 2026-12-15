@@ -259,6 +259,45 @@ it('pairs two empty requests on the last line, stacks the alerts under the hando
   }
 });
 
+it('packs the prepared grid once and retains column observers as an empty peer fills', () => {
+  const disconnect = vi.fn();
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() { disconnect(); } });
+  vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
+  vi.spyOn(Element.prototype,'getClientRects').mockReturnValue([{width:10,height:10}]);
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('extra','<div data-hhr-reading="status-card"></div>') +
+      slot('observationEntrySection','Nota') + slot('shiftChangeEntrySection','<textarea></textarea>') +
+      slot('vitalSignsEntry','Signos') + '</div></main>';
+    const main = document.querySelector('main'), frame = main.firstElementChild;
+    const content = document.querySelector('#extra > div');
+    const line = () => frame.style.getPropertyValue('--hhr-round-line');
+    const prepare = vi.fn(() => {
+      expect(frame.dataset.hhrRound).toBe('frame');
+      expect(line()).toBe('');
+    });
+    desktop.refresh(main, prepare);
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(line()).toBe('1');
+    disconnect.mockClear();
+    content.removeAttribute('data-hhr-reading');
+    desktop.refresh(main);
+    expect(line()).toBe('2');
+    content.dataset.hhrReading = 'status-card';
+    desktop.refresh(main);
+    expect(line()).toBe('1');
+    expect(disconnect).not.toHaveBeenCalled();
+    document.querySelector('#vitalSignsEntry').parentElement.remove();
+    desktop.refresh(main);
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    desktop.clear();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});
+
 it('does not reserve a line of the round for a daily report hidden behind the reports menu', () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
