@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.679
+
+- El Resumen deja para el primer uso las gráficas de signos y el estilo del editor. Las herramientas se preparan al acercarse al control o enfocarlo.
+
 ## 0.48.678
 
 - El editor de Evolución y el historial de Signos vitales tienen sus propias hojas de consulta. Se reducen las comprobaciones de estilos de diálogos durante el cambio de ficha.

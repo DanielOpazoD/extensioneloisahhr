@@ -1,3 +1,4 @@
+:root { --hhr-reference-ready:1; }
 /* Shared between the existing history and a transient reader inside the active editor. */
 @media screen {
   html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper[data-hhr-vital-history],#hhr-evolution-reference dialog.hhr-vh-reader) {

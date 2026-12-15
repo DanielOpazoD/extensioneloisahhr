@@ -610,6 +610,12 @@
       formMarks.set(toast, 'data-hhr-ficha-toast', duplicateSuccess ? 'superseded' : '');
     }
   }
+  let loadReference;
+  const referenceReady = () => !loadReference || loadReference();
+  const setReferenceLoader = load => {
+    loadReference = load;
+    if (document.querySelector(select.dialogPaper)) later();
+  };
   const formObservers = new Set();
   const observeForms = fn => { formObservers.add(fn); return () => formObservers.delete(fn); };
   let hadDialogPapers = false;
@@ -652,7 +658,7 @@
     if (styled && theme !== 'off') markPopups();
     formMarks.end(); signatureMarks.end(); researchMarks.end();
     const histories = theme === 'compact' ? [...papers].filter(p => p.hasAttribute('data-hhr-vital-history')) : [];
-    globalThis.HhrFichaVitalHistory?.sync(histories);
+    if (!histories.length || referenceReady()) globalThis.HhrFichaVitalHistory?.sync(histories);
     for (const fn of formObservers) fn(papers);
     if (theme === 'compact') {
       pendingChanges(document.querySelector('main'));
@@ -743,6 +749,7 @@
     globalThis.HhrFichaVitalHistory?.sync([]);
     for (const fn of formObservers) fn([]);
     formObservers.clear();
+    loadReference = null;
     clearTimeout(archiveTimer);
     stopBodyWatch?.();
     stopBodyWatch = null;
@@ -786,5 +793,6 @@
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
 
   globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose, stageDraft, pendingChanges, archivedHandoff, observeForms,
+    referenceReady, setReferenceLoader,
     clearPending: pendingMarks.clear });
 })();
