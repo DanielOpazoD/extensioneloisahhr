@@ -91,25 +91,25 @@
     };
 
     const vitals = globalThis.HhrFichaVitalStrip.create();
-    let observedMeds = null, countObserver = null;
+    let observedMeds = null, countObserver = null, nearby = false;
     // Defer only the optional badge. Native rows, actions and alerts stay available.
     function countWhenNear(section) {
       if (observedMeds !== section) {
         countObserver?.disconnect();
         countObserver = null;
         observedMeds = section;
+        nearby = false;
         if (section && typeof IntersectionObserver === 'function') {
           const observer = new IntersectionObserver(entries => {
-            if (observer !== countObserver || !entries.some(entry => entry.isIntersecting)) return;
-            observer.disconnect();
-            countObserver = null;
-            if (section.isConnected) updateCount(medicationTotal(section));
+            if (observer !== countObserver || !entries.length) return;
+            nearby = section.isConnected && entries.at(-1).isIntersecting;
+            updateCount(nearby ? medicationTotal(section) : null);
           }, { rootMargin:'200px 0px' });
           countObserver = observer;
           observer.observe(section);
         }
       }
-      return section && !countObserver ? medicationTotal(section) : null;
+      return section && (!countObserver || nearby) ? medicationTotal(section) : null;
     }
     function updateCount(total) {
       if (countTitle && countTitle !== total?.title) countTitle.removeAttribute('data-hhr-visible-medications');

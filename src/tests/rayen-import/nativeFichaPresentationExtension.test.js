@@ -595,7 +595,17 @@ it('aplaza solo el contador de Fármacos y descarta avisos de otro episodio', ()
     expect(title.dataset.hhrVisibleMedications).toBeUndefined();
     observers[1]([{isIntersecting:true}]);
     expect(title.dataset.hhrVisibleMedications).toBe('1');
+    measure.mockClear();
+    observers[1]([{isIntersecting:true}, {isIntersecting:false}]);
+    const second = document.querySelector('tr').cloneNode(true);
+    vi.spyOn(second, 'getClientRects').mockReturnValue([{}]);
+    document.querySelector('tbody').append(second);
+    density.refresh('2',true);
+    expect(measure).not.toHaveBeenCalled();
+    observers[1]([{isIntersecting:true}]);
+    expect(title.dataset.hhrVisibleMedications).toBe('2');
     density.clear();
+    observers[1]([{isIntersecting:true}]);
     expect(title.dataset.hhrVisibleMedications).toBeUndefined();
   } finally { vi.unstubAllGlobals(); }
 });
