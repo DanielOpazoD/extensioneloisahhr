@@ -278,10 +278,9 @@
           needChanged = true;
         }
       }
-      let floorChanged = false;
       if (!needChanged && lead) {
         const floor = beside + fillMinBlockSize;
-        floorChanged = set(lead, '--hhr-round-floor', Math.max(0, floor - around) + 'px');
+        set(lead, '--hhr-round-floor', Math.max(0, floor - around) + 'px');
       }
       const compact = hasCare && !hasSigns && tiles.length > 0 && frame.hasAttribute('data-hhr-round-clinical');
       if (!compact) clearOverview();
@@ -311,9 +310,8 @@
       // reading any boxes that depend on the final column height.
       if (needChanged && lead) {
         fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
-        floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
+        set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
       }
-      const finalLeadHeight = fill && floorChanged ? lead.getBoundingClientRect().height : leadHeight;
 
       // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
       if (ordered.length && !folded) {
@@ -351,7 +349,6 @@
         }
         if (belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', signsRect.height + gap + 'px');
       }
-      if (fill) set(fill, '--hhr-round-fill', Math.max(0, finalLeadHeight - offsets.get(fill)) + 'px');
       settleArrival();
     }
     function stopWatching() {
@@ -379,7 +376,7 @@
       placed = [];
       for (const item of stacks.flat()) item.style.removeProperty('--hhr-round-offset');
       lead?.style.removeProperty('--hhr-round-floor');
-      fill?.style.removeProperty('--hhr-round-fill');
+      fill?.removeAttribute('data-hhr-alert-fill');
       fill?.style.removeProperty('--hhr-round-need');
       for (const item of halves) item.removeAttribute('data-hhr-round-half');
       for (const [peer] of peers) peer.style.removeProperty('--hhr-round-span');
@@ -677,6 +674,7 @@
       const alerts = items('alerts');
       stacks = [[note], [handoff, ...alerts], items('care', 'care-card')];
       lead = note; fill = alerts.at(-1) || null;
+      if (lead && fill) fill.setAttribute('data-hhr-alert-fill', '');
       const initial = !frame.hasAttribute('data-hhr-round-columns');
       if (initial) frame.setAttribute('data-hhr-round-columns','');
       // Seed the common desktop case before measuring. pack() still checks actual visibility.

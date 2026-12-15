@@ -416,7 +416,9 @@
          needs, up to some six alerts: a brief note does not cut the list in the middle of an alert. Beyond
          that the list scrolls inside, and their switches stay in view at the end. */
       [data-hhr-round="alerts"] {
-        block-size:var(--hhr-round-fill,auto); min-block-size:clamp(9rem, var(--hhr-round-need,9rem), 21rem);
+        min-block-size:clamp(9rem, var(--hhr-round-need,9rem), 21rem);
+        /* The last panel fills the row after the handoff margin. The list scrolls inside it. */
+        &[data-hhr-alert-fill] { align-self:stretch; contain:size; block-size:auto; }
         #alertEntrySection { block-size:100%; }
         /* Should Eloísa draw the list in another shape, the card scrolls as a whole: nothing spills over the signs. */
         #alertEntrySection > .MuiCard-root { box-sizing:border-box; block-size:100% !important; display:flex; flex-direction:column; overflow-y:auto; }
