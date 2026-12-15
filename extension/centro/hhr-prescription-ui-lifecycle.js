@@ -35,6 +35,8 @@
     // Opening and removing a layer still change the host. Its internal renders belong to that layer.
     const isLayerUpdate = record => {
       const node = record.target;
+      // The connected parent reports the replacement. Ignore queued edits in the discarded subtree.
+      if (node.isConnected === false) return true;
       const element = node.nodeType === 1 ? node : node.parentElement;
       return Boolean(element?.closest('#' + MODAL_ID + ', #hhr-clinical-page-notices, #hhr-evolution-reference, .hhr-episode-labs'));
     };

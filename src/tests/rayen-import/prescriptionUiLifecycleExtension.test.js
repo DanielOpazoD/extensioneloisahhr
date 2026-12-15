@@ -198,3 +198,21 @@ it('tracks one active main per injection and drops every subscription on abort',
     expect(stopTree).toHaveBeenCalledTimes(i);
   }
 });
+
+it('keeps the replacement and live edits when the old summary queues a final update', () => {
+  const owner = copy();
+  document.body.innerHTML = '<main><article>Old</article></main>';
+  const observer = new MutationObserver(() => {});
+  const main = document.querySelector('main');
+  observer.observe(main, {subtree:true, childList:true, characterData:true});
+  try {
+    const previous = main.firstChild;
+    previous.firstChild.data = 'Late';
+    main.innerHTML = '<article>New</article>';
+    main.firstChild.firstChild.data = 'Ready';
+    expect(observer.takeRecords().map(owner.isLayerUpdate)).toEqual([true, false, false]);
+    main.append(previous);
+    previous.firstChild.data = 'Reused';
+    expect(observer.takeRecords().map(owner.isLayerUpdate)).toEqual([false, false]);
+  } finally { observer.disconnect(); }
+});

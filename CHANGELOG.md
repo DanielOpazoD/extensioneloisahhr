@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.779
+
+- En la misma ruta se descartan los cambios internos de nodos ya retirados. El aviso del contenedor conectado sigue llegando al presentar la nueva ficha, incluso si Eloísa reutiliza una tarjeta.
+
 ## 0.48.778
 
 - La grilla resuelve el alto de las alertas y la evolución antes de distribuir los detalles. Cuando no hay elementos de «Sin registros» o «Sin permiso» evita volver a medir el marco, los signos y el pseudo-elemento de fondo.
