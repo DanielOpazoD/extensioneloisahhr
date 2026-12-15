@@ -414,6 +414,7 @@
       globalThis.HhrFichaPatientBar?.refresh(on);
     };
     const reset = ({ keepBar = false, keepStyle = false } = {}) => {
+      sectionReport.schedule(null);
       setView(null);
       setInlineDisclosureHost(null);
       setSummaryGrid(null);
@@ -612,7 +613,7 @@
       const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? page : null;
       surfaces.refresh(main, theme === 'compact');
-      sectionReport.note(main);
+      sectionReport.schedule(main);
       const compact = theme === 'compact' ? main : null;
       actions?.setIndex?.(compact, encounterId);
       enhanceEvolution(visibleNote);
@@ -702,6 +703,7 @@
     return Object.freeze({ refresh, refreshTimes: surfaces.refreshTimes, dispose: onTakeover => {
       disposed = true; cancelAnimationFrame(frame); transitions?.dispose();
       events.abort();
+      sectionReport.schedule(null);
       setNoteDisclosure(null, null);
       const release = () => {
         reset();

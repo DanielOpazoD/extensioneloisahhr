@@ -1,7 +1,7 @@
 // What the ficha notes about Resumen sections the catalogue does not know, and what the status window says.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/ficha/hhr-eloisa-sections.js';
 import '../../../extension/ficha/hhr-ficha-section-report.js';
 
@@ -118,4 +118,32 @@ it('notes a new EntryForm only after loading, outside hidden panels and editors 
   await reporter.note(main);
   expect(storage.writes()).toBe(1);
   expect(storage.data[KEY]).toEqual({futureEntryForm:{first:'2026-11-28',last:'2026-11-28'}});
+});
+
+it('agrupa el inventario fuera del primer dibujo y omite fichas retiradas', async () => {
+  const queue = new Map();
+  vi.stubGlobal('requestIdleCallback', callback => { queue.set(queue.size,callback); return queue.size - 1; });
+  vi.stubGlobal('cancelIdleCallback', id => queue.delete(id));
+  const storage = fakeStorage(), reporter = report.create({storage});
+  const first = resumen(['oldEntrySection']), last = resumen(['newEntrySection']);
+  document.body.append(first,last);
+  try {
+    reporter.schedule(first);
+    reporter.schedule(last);
+    expect(queue.size).toBe(1);
+    expect(storage.writes()).toBe(0);
+    queue.get(0)();
+    await reporter.note(null);
+    expect(Object.keys(storage.data[KEY])).toEqual(['newEntrySection']);
+    first.remove();
+    reporter.schedule(first);
+    queue.get(1)();
+    await reporter.note(null);
+    expect(storage.writes()).toBe(1);
+    reporter.schedule(last);
+    reporter.schedule(null);
+    expect(queue.has(2)).toBe(false);
+  } finally {
+    first.remove(); last.remove(); vi.unstubAllGlobals();
+  }
 });
