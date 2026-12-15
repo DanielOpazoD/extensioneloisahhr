@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.795
+
+- Cuando se sustituye una tabla, se reutiliza únicamente el último desplazamiento visual conocido dentro de la vista de escritorio. Se vuelve a medir la cabecera antes de pintar, se corrige si cambió y se descarta al salir de la ronda.
+
 ## 0.48.794
 
 - Las dos columnas usan el mismo mínimo adaptable de CSS. Al cambiar la lista de alertas, se evita pedir al navegador la geometría recién escrita. El texto largo conserva desplazamiento interno y las alertas mantienen sus controles.

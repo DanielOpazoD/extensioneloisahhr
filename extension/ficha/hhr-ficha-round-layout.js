@@ -591,7 +591,7 @@
       }
       previousSurfaceAttrs = attrs;
     }
-    let tableSections = [];
+    let tableSections = [], tableTop = '';
     function hold(next) {
       const round = [...next].find(([, role]) => role === 'frame')?.[0] || null;
       if (held && held !== round) held.removeAttribute(HOLDS);
@@ -599,6 +599,11 @@
       const sections = round ? [...round.querySelectorAll('#medicationEntrySection,#procedureEntrySection')] : [];
       for (const section of tableSections) {
         if (!sections.includes(section)) section.style.removeProperty('--hhr-table-top');
+      }
+      // Seed only a pixel offset. placeTableHeads checks the actual scrollport before paint.
+      if (!round || !desktop?.matches) tableTop = '';
+      if (tableTop) for (const section of sections) {
+        if (!tableSections.includes(section)) set(section, '--hhr-table-top', tableTop);
       }
       tableSections = sections;
       held = round;
@@ -689,7 +694,8 @@
       if (!tableSections.length || !held?.isConnected || !desktop?.matches) return;
       const scrollPort = tableScrollPort();
       const top = scrollPort ? edge - scrollPort.getBoundingClientRect().top - scrollPort.clientTop : edge;
-      for (const section of tableSections) set(section, '--hhr-table-top', Math.max(0, top) + 'px');
+      tableTop = Math.max(0, top) + 'px';
+      for (const section of tableSections) set(section, '--hhr-table-top', tableTop);
     }
     function revealTableControl(control) {
       if (!held?.contains(control) || !desktop?.matches) return;
