@@ -291,6 +291,9 @@
         attr(tile, 'data-hhr-round-state', isDenied ? 'denied' : 'none');
       });
 
+      if (!side) frame.style.removeProperty('--hhr-round-under');
+      else if (folded || !hasSigns) set(frame, '--hhr-round-under', '0px');
+
       // Phase 2 (pure reads): read frame gaps, signs box and all tile widths once after tile roles are set.
       if (needChanged && fill) fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;
       let finalLeadHeight = !needChanged && fill
@@ -298,9 +301,7 @@
         : leadHeight;
 
       // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
-      if (!side) frame.style.removeProperty('--hhr-round-under');
-      else if (folded) set(frame, '--hhr-round-under', '0px');
-      else {
+      if (side && !folded) {
         const frameStyle = getComputedStyle(frame);
         const gap = parseFloat(frameStyle.rowGap) || 0;
         const colGap = parseFloat(frameStyle.columnGap) || 0;
@@ -335,7 +336,7 @@
             set(frame, '--hhr-detail-width', panel.width + 'px');
           }
         }
-        set(frame, '--hhr-round-under', hasSigns ? signsRect.height + gap + 'px' : '0px');
+        if (hasSigns) set(frame, '--hhr-round-under', signsRect.height + gap + 'px');
       }
       if (needChanged && lead) {
         floorChanged = set(lead, '--hhr-round-floor', Math.max(0, beside + fillMinBlockSize - around) + 'px');
@@ -590,12 +591,16 @@
       }
       previousSurfaceAttrs = attrs;
     }
+    let tableSections = [];
     function hold(next) {
       const round = [...next].find(([, role]) => role === 'frame')?.[0] || null;
-      if (held && held !== round) {
-        held.removeAttribute(HOLDS);
-        held.style.removeProperty('--hhr-table-top');
+      if (held && held !== round) held.removeAttribute(HOLDS);
+      // Scope the inherited sticky offset to its consumers and keep scroll free of selectors.
+      const sections = round ? [...round.querySelectorAll('#medicationEntrySection,#procedureEntrySection')] : [];
+      for (const section of tableSections) {
+        if (!sections.includes(section)) section.style.removeProperty('--hhr-table-top');
       }
+      tableSections = sections;
       held = round;
       const stack = round?.parentElement;
       const page = stack?.matches('.MuiStack-root:first-child') && stack.parentElement?.matches('main') ? stack.parentElement : null;
@@ -675,10 +680,10 @@
       return null;
     }
     function placeTableHeads(edge) {
-      if (!held?.isConnected || !desktop?.matches) return;
+      if (!tableSections.length || !held?.isConnected || !desktop?.matches) return;
       const scrollPort = tableScrollPort();
       const top = scrollPort ? edge - scrollPort.getBoundingClientRect().top - scrollPort.clientTop : edge;
-      set(held, '--hhr-table-top', Math.max(0, top) + 'px');
+      for (const section of tableSections) set(section, '--hhr-table-top', Math.max(0, top) + 'px');
     }
     function revealTableControl(control) {
       if (!held?.contains(control) || !desktop?.matches) return;
