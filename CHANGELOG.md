@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.772
+
+- Si falla el inicio de valoraciones o del rescate de signos vitales, los demás módulos siguen disponibles. El aviso usa el canal de diagnóstico existente y conserva la vista nativa.
+
 ## 0.48.771
 
 - Si Eloísa conserva el Resumen pero cambia o duplica el contenedor de Evolución, se usa el aviso de compatibilidad existente tras cuatro segundos. Se ignoran sustituciones breves y tarjetas en carga.
