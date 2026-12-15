@@ -320,7 +320,11 @@
             const wrapper = wrappedEmpty(child);
             if (wrapper) marks.set(wrapper, 'bridge');
             const placeholder = pendingInstruments && child.childElementCount === 1 && child.firstElementChild === pendingInstruments;
-            marks.set(child, leading && !placeholder && !wrapper && !child.querySelector(EMPTY_CARD) ? 'before' : 'peer');
+            // Scores or a retry can arrive after the first paint. Keep the formerly
+            // empty section below the note, as a full peer with its controls available.
+            const above = leading && !placeholder && !wrapper && !child.querySelector(EMPTY_CARD) &&
+              !child.querySelector('[data-hhr-reading="status-card"] + [data-hhr-instrument-scores]');
+            marks.set(child, above ? 'before' : 'peer');
           }
         }
       }

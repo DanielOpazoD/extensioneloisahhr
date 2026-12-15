@@ -413,14 +413,14 @@
       // The rest of the bar reads the name first and the patient's data under it (ficha/hhr-ficha-patient-bar.js).
       globalThis.HhrFichaPatientBar?.refresh(on);
     };
-    const reset = ({ keepBar = false } = {}) => {
+    const reset = ({ keepBar = false, keepStyle = false } = {}) => {
       setView(null);
       setInlineDisclosureHost(null);
       setSummaryGrid(null);
       if (!keepBar) setBarDiagnosis(false);
       recognition(null, false, null);
       noteReader.refresh(null, null);
-      style?.remove(); style = null;
+      if (!keepStyle) { style?.remove(); style = null; }
       surfaces.clear();
       labels.clear();
       round.clear();
@@ -546,8 +546,9 @@
         }
       }
       document.querySelectorAll('.MuiCard-root > .MuiCardContent-root').forEach(body => {
-        if (!body.parentElement.getClientRects().length || body.closest('#hhr-prescription-print-modal') ||
-            !Array.from(body.children).some(child => child.matches('p.MuiTypography-root') && normalize(child.textContent) === 'evolucion')) return;
+        if (body.closest('#hhr-prescription-print-modal') ||
+            !Array.from(body.children).some(child => child.matches('p.MuiTypography-root') && normalize(child.textContent) === 'evolucion') ||
+            !body.parentElement.getClientRects().length) return;
         body.querySelectorAll(':scope > .MuiStack-root > .MuiStack-root').forEach(stack => {
           const text = stack.firstElementChild;
           if (text?.matches('p.MuiTypography-root') && !stack.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
@@ -585,11 +586,12 @@
         return;
       }
       const nextPrimary = tab.closest('.MuiTabs-root');
-      if (primary && primary !== nextPrimary) reset({ keepBar: true });
+      // The stylesheet is independent of the episode. Drop only the old DOM bindings.
+      if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
       primary = nextPrimary;
       const resizeTargets = new Set();
       if (primary) resizeTargets.add(primary);
-      if (!style) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
+      if (!style?.isConnected) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
       if (primary) {
         mark(primary, 'data-hhr-ficha-primary');
         if (primary.parentElement?.matches('.MuiAppBar-root') && primary.parentElement.childElementCount === 1) {
@@ -604,7 +606,6 @@
           }
         }
       }
-      enhanceEvolution();
       setView(theme === 'compact' ? page : null, views[tab.id]);
       const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? page : null;
@@ -612,6 +613,7 @@
       sectionReport.note(main);
       const compact = theme === 'compact' ? main : null;
       actions?.setIndex?.(compact, encounterId);
+      enhanceEvolution();
       const noteWithShortcut = actions?.setNewEvolution(compact?.querySelector(globalThis.HhrEloisaMap.select.evolutionCard), encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       labels.refresh(compact, encounterId);

@@ -120,7 +120,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(root.hasAttribute('data-hhr-dashboard-view')).toBe(false);
   });
 
-  it('libera solo un Resumen de reemplazo ya distribuido y sin carga pendiente (DEC-061)', () => {
+  it.each([true, false])('libera un Resumen organizado sin animación solo en un cambio directo, directo=%s (DEC-061)', direct => {
     vi.useFakeTimers();
     document.documentElement.dataset.hhrFichaTheme = 'compact';
     document.body.innerHTML = '<header id="menu-app-bar-element"></header><main>' +
@@ -132,8 +132,14 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     const old = document.querySelector('[data-hhr-round="frame"]');
     expect(stage.start({routeChange:true})).toBe(true);
     const next = old.cloneNode(true);
-    next.removeAttribute('data-hhr-round-columns');
     old.replaceWith(next);
+    if (direct) {
+      stage.sync();
+      expect(stage.isActive()).toBe(false);
+      expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+      return;
+    }
+    next.removeAttribute('data-hhr-round-columns');
     stage.sync();
     expect(stage.isActive()).toBe(true);
     next.setAttribute('aria-busy','true');

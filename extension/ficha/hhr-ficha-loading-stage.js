@@ -490,12 +490,17 @@
 
       // Settled round or already-rendered page (e.g. smoke fixture): lift immediately.
       // A replacement, fully arranged round needs no grace period. Reused nodes still wait.
+      const busy = fromRouteChange && main?.querySelector('[aria-busy="true"]');
+      if (busy) sawNativeLoader = true;
       const newRound = fromRouteChange && chromeReady && summarySelected && frame && frame !== priorFrame &&
-        frame.hasAttribute('data-hhr-round-columns') && !main.querySelector('[aria-busy="true"]') &&
+        frame.hasAttribute('data-hhr-round-columns') && !busy &&
         frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
         frame.querySelector('[data-hhr-reading="vital-grid"]');
       if (newRound || (!sawNativeLoader && !fromRouteChange) || (sawRoundArriving && !roundArriving && !cardSkeletons)) {
-        finish({ remember: true, fade: true, freshRound: Boolean(newRound) });
+        // A direct swap can reveal the arranged replacement in this frame.
+        // Keep the exit animation for native loading and overlapping rounds.
+        const directSwap = newRound && priorFrame && !priorFrame.isConnected && !sawNativeLoader;
+        finish({ remember: true, fade: !directSwap, freshRound: Boolean(newRound) });
         return;
       }
 

@@ -612,6 +612,23 @@ it('arma la ronda de una ficha de cuidados sin Valoración, cuyo #evolution vien
   expect(main.querySelector('[data-hhr-round="handoff"] #shiftChangeEntrySection')).not.toBeNull();
 });
 
+it('mantiene Instrumentos vacío debajo de la nota al llegar su panel, sin plegar Reintentar (DEC-030)', () => {
+  const main = realSummary();
+  const card = main.querySelector('#encounterForm');
+  const item = card.closest('.MuiGrid-item');
+  item.parentElement.prepend(item);
+  card.setAttribute('data-hhr-reading', 'status-card');
+  layout.refresh(main);
+  expect(item.dataset.hhrRound).toBe('peer');
+  card.insertAdjacentHTML('afterend', '<div data-hhr-instrument-scores><button>Reintentar</button></div>');
+  layout.refresh(main);
+  expect(item.dataset.hhrRound).toBe('peer');
+  expect(item.hasAttribute('data-hhr-round-tile')).toBe(false);
+  card.removeAttribute('data-hhr-reading');
+  layout.refresh(main);
+  expect(item.dataset.hhrRound).toBe('before');
+});
+
 // Asked by the owner (28-11-2026): signs without a measurement and Instrumentos de evaluación without records read
 // under «Sin datos», like any other empty section, even when Eloísa wraps the empty card once more.
 it('reads empty signs and a wrapped empty Instrumentos under «Sin datos»', () => {

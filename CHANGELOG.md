@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.685
+
+- El Resumen reutiliza sus estilos al cambiar de paciente. La llegada de valoraciones o del botón Reintentar a Instrumentos vacío ya no desplaza Evolución ni Signos vitales. Cuando la ficha anterior ya salió y la nueva está organizada sin espera nativa, se retira la cubierta de inmediato.
+
 ## 0.48.684
 
 - La ficha adapta la cubierta al encabezado existente. Cuando el nuevo Resumen ya está organizado, la transición de salida dura la mitad.
