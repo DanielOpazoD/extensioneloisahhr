@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.712
+
+- Un solo bloque controla el ancho y el espacio para la flecha de estado en cuatro tablas. Interconsulta conserva su tercera columna y el resto la segunda.
+
 ## 0.48.711
 
 - El historial compacto espera si hay dos tablas visibles o celdas combinadas. Evita atribuir una hora o una PAM a otra columna y se recupera cuando la tabla se estabiliza.
