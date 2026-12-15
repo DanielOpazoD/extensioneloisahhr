@@ -224,6 +224,33 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     expect(calls.some(p => p.includes('/2/VITAL_SIGNS/77'))).toBe(true);
   });
 
+  function emptyRescue(readNotes) {
+    loadInWindow('contratos/shared-text-dom.js');
+    loadInWindow('contratos/eloisa-map.js');
+    loadInWindow('ficha/hhr-ficha-marks.js');
+    loadInWindow('ficha/hhr-ficha-evolution-reader.js');
+    loadInWindow('ficha/hhr-ficha-instruments.js');
+    document.body.innerHTML = `<main><section id="vitalSignEntryForm"><div class="MuiCard-root" id="vitalSignEntryForm">
+      <div class="MuiCardContent-root"><p>No presenta signos vitales registrados</p></div></div></section></main>`;
+    const main = document.querySelector('main');
+    const rescue = globalThis.HhrFichaInstruments.createVitalsRescue({ currentEpisode: () => '777', readNotes });
+    rescue.refresh('777', main);
+    return { main, rescue };
+  }
+
+  it.each([undefined, [null], [{label:'PA'}], [{value:'0'}]])('permite reintentar signos incompletos %j', async vitals => {
+    const read = vi.fn().mockResolvedValueOnce({ ok:true, encId:'777', vitals }).mockResolvedValue({ ok:true, encId:'777', vitals:[] });
+    const { main, rescue } = emptyRescue(read);
+    await Promise.resolve();
+    const retry = main.querySelector('[data-hhr-vitals-rescue-retry]');
+    expect(retry?.hidden).toBe(false);
+    expect(main.querySelector('[data-hhr-vitals-empty]')).toBeNull();
+    retry.click();
+    await Promise.resolve();
+    expect(main.querySelector('[data-hhr-vitals-rescued]')).toBeNull();
+    rescue.clear();
+  });
+
   it('monta signos rescatados en #vitalSignEntryForm vacío, promueve la tarjeta fuera de Sin datos, cede ante nativos y alimenta plantillas', async () => {
     loadInWindow('contratos/shared-text-dom.js');
     loadInWindow('contratos/eloisa-map.js');
