@@ -111,7 +111,8 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 47 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
-    expect((cssCalls[3].files as string[])).toHaveLength(18);
+    expect((cssCalls[3].files as string[])).toHaveLength(19);
+    expect(cssCalls[3].files).toContain('ficha/hhr-ficha-evolution-workspace.css');
     expect(cssCalls[3].files).toContain('ficha/hhr-ficha-vital-history.css');
     expect((cssCalls[3].files as string[]).slice(0, 2)).toEqual([
       'ficha/hhr-ficha-themes.css',

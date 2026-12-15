@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.678
+
+- El editor de Evolución y el historial de Signos vitales tienen sus propias hojas de consulta. Se reducen las comprobaciones de estilos de diálogos durante el cambio de ficha.
+
 ## 0.48.677
 
 - El Resumen, los menús y los controles usan selectores más precisos para reducir el trabajo de estilos durante la navegación.
