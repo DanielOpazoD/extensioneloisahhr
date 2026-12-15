@@ -785,3 +785,20 @@ it('localiza ambas notas adyacentes con pocas mediciones en una lista larga', as
     expect(reads).toBeLessThanOrEqual(8);
   } finally { view.clear(); }
 });
+
+it('omite precargas sustituidas en la misma tarea y respeta un regreso inmediato al episodio', async () => {
+  const read = vi.fn(async encId => ({ok:true,encId,notes:[]}));
+  const view = globalThis.HhrFichaInstruments.createPresentation(read);
+  try {
+    for (const id of ['7','8','9','7']) {
+      history.replaceState(null,'','/dashboard/encounter-list/' + id);
+      view.warm(id);
+    }
+    await Promise.resolve();
+    expect(read).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledWith('7',14,{includeVitals:true});
+    view.warm('8');
+  } finally { view.dispose(false); }
+  await Promise.resolve();
+  expect(read).toHaveBeenCalledOnce();
+});

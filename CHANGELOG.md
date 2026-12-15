@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.770
+
+- Durante cambios rápidos de paciente, las lecturas sustituidas antes de iniciarse se descartan sin contactar con Eloísa. La consulta vigente sigue compartida por los lectores del Resumen.
+
 ## 0.48.769
 
 - Las evoluciones sin cambios permanecen en el documento al incorporar una nota nueva. El lector retira las que ya no corresponden y reemplaza las corregidas sin reconstruir la lista completa.
