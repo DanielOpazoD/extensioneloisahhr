@@ -600,3 +600,29 @@ it.each(['Fecha Hora','Fecha/Hora','Fecha y hora'])('identifica %s tras reordena
     expect(table.tBodies[0].textContent).toContain('123/78');
   }
 });
+
+it('themes options arriving in an existing portal without waiting for a second frame', async () => {
+  const previous = globalThis.requestAnimationFrame;
+  const portal = document.createElement('div');
+  portal.className = 'MuiModal-root';
+  document.body.append(portal);
+  await Promise.resolve();
+  const frames = [];
+  globalThis.requestAnimationFrame = cb => frames.push(cb);
+  try {
+    portal.innerHTML = '<div class="MuiMenu-paper"><ul role="menu"></ul></div>';
+    await Promise.resolve();
+    const paper = portal.firstChild;
+    expect(paper.hasAttribute('data-hhr-ficha-menu')).toBe(false);
+    paper.firstChild.innerHTML = '<li role="menuitem">Ver detalle</li>';
+    await Promise.resolve();
+    expect(paper.dataset.hhrFichaMenu).toBe('menu');
+    portal.innerHTML = '<div><div class="MuiAutocomplete-paper"><ul role="listbox"></ul></div></div>';
+    await Promise.resolve();
+    expect(portal.querySelector('.MuiAutocomplete-paper').dataset.hhrFichaMenu).toBe('list');
+  } finally {
+    globalThis.requestAnimationFrame = previous;
+    for (const frame of frames) frame();
+    dialogs().dispose();
+  }
+});

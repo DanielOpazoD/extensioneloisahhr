@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.737
+
+- Los menús y selectores que llegan en dos pasos reciben el estilo al insertarse sus opciones, sin esperar otro fotograma. Se mantienen las exclusiones del menú de cuenta, las ayudas y los paneles propios.
+
 ## 0.48.736
 
 - Las pruebas reproducen títulos accesibles, contenedores intermedios y tarjetas reemplazadas en la misma pantalla. Verifican que las marcas siguen al contenido activo, que se limpian las anteriores y que no se alteran los controles de Eloísa.

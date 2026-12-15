@@ -686,10 +686,11 @@
   // Dialogs are portals added to the end of the body: only the body's children are watched, and each open dialog's
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const inside = new MutationObserver(records => {
-    if (records.some(({target}) => {
-      const element = target.closest ? target : target.parentElement;
-      return !element?.closest('#hhr-evolution-reference,.hhr-vh-ui');
-    })) later();
+    const external = records.filter(({target}) =>
+      !(target.closest ? target : target.parentElement)?.closest('#hhr-evolution-reference,.hhr-vh-ui'));
+    const popup = '.MuiMenu-paper,.MuiAutocomplete-paper,.MuiPopover-paper,[role=menuitem],[role=listbox],[role=option]';
+    if (owned() && external.some(r => [...r.addedNodes].some(n => n.matches?.(popup) || n.querySelector?.(popup)))) return scan();
+    if (external.length) later();
   });
   let stopBodyWatch = null;
   let stopThemeWatch = null;
