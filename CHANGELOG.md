@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.720
+
+- El retorno de la pestaña, el foco y los avisos de acceso comprueban el episodio antes de reactivar referencias. Si cambió la ruta se retira el panel viejo sin solicitar datos del paciente anterior.
+
 ## 0.48.719
 
 - Un aviso de reconexión movido a otro formulario ya no puede reactivar una lectura del anterior. Se comprueba la pertenencia al panel antes de iniciar y al recibir la respuesta.
