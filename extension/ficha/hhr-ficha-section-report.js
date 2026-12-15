@@ -33,7 +33,23 @@
   function create({storage = globalThis.chrome?.storage?.local, catalog = globalThis.HhrEloisaSections, now = () => Date.now()} = {}) {
     const noted = new Set();
     let writing = Promise.resolve();
+    let pending = null, target = null;
     return {
+      schedule(main) {
+        if (!main || !storage) {
+          if (pending !== null) cancelIdleCallback(pending);
+          pending = target = null;
+          return;
+        }
+        if (typeof requestIdleCallback !== 'function') return this.note(main);
+        target = main;
+        if (pending !== null) return;
+        pending = requestIdleCallback(() => {
+          const current = target;
+          target = pending = null;
+          if (current?.isConnected) this.note(current);
+        }, {timeout:1000});
+      },
       /** Called on each refresh of the Resumen; writes only when this page meets an id for the first time. */
       note(main) {
         if (!main || !storage) return writing;

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.725
+
+- La ficha organiza primero la información clínica. El inventario de secciones desconocidas para el panel técnico se agrupa y espera un momento libre del navegador. Se descarta si la ficha ya se retiró.
+
 ## 0.48.724
 
 - El contador opcional de Fármacos deja de medir filas cuando la sección se aleja de la pantalla y se actualiza al volver. Las indicaciones y sus controles permanecen disponibles.
