@@ -645,3 +645,20 @@ it('detecta cambios persistentes en Evolución con una ronda válida y tolera el
   refresh();
   expect(root.dataset.hhrViewUnrecognized).toBeUndefined();
 });
+
+it('prepara primero las tarjetas principales sin confundir una tarjeta anidada con la exterior', () => {
+  const ids = ['medicationEntrySection', 'vitalSignEntryForm', 'diagnosisEntrySection', 'observationEntrySection'];
+  document.body.innerHTML = '<main>' + ids.map(id => '<section id="'+id+'"><div><div class="MuiCard-root"></div></div></section>').join('') + '</main>';
+  const density = globalThis.HhrFichaSummaryDensity.create(ids);
+  const observer = new MutationObserver(() => {});
+  observer.observe(document.body, {subtree:true, attributeFilter:['data-hhr-ficha-summary-card']});
+  try {
+    density.refresh('1', true);
+    expect(observer.takeRecords().map(record => record.target.id)).toEqual([...ids.slice(1), ids[0]]);
+    expect(document.querySelector('section').dataset.hhrSummaryCardShape).toBe('bare');
+    expect([...document.querySelectorAll('section')].map(el => el.id)).toEqual(ids);
+  } finally {
+    observer.disconnect();
+    density.clear();
+  }
+});
