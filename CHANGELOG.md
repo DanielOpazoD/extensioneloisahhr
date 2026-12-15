@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.789
+
+- Las propiedades de columna, desplazamiento y posición de cada elemento se resuelven localmente en CSS. Las tablas y los controles internos dejan de heredar coordenadas que solo consume su contenedor. Se conservan los valores de reserva.
+
 ## 0.48.788
 
 - El diagnóstico CSS permite comparar una grilla nativa sin marcas con una que ya estaba organizada. Se reutiliza la misma maqueta y el control de CI conserva el escenario anterior.
