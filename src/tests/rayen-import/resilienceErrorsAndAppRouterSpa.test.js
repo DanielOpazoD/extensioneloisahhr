@@ -243,3 +243,23 @@ it('elige la vista por identificador de Eloísa y solo acepta etiquetas conocida
   expect(resolve({id:'constructor', textContent:'Resumen'})).toBeNull();
   expect(resolve(null)).toBeNull();
 });
+
+it('libera la carga de una vista sin respuesta y descarta su montaje tardío', async () => {
+  vi.useFakeTimers();
+  try {
+    let reply;
+    const sendMessage = vi.fn().mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }))
+      .mockResolvedValue({ok:true});
+    const mount = vi.fn(() => true), refresh = vi.fn();
+    const load = globalThis.HhrPrescriptionContentRuntime.createRouteLoader({sendMessage,type:'load',owns:() => true,refresh});
+    const first = load('ficha-view', mount);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await first).toBeNull();
+    expect(await load('ficha-view', mount)).toBe(true);
+    reply({ok:true});
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mount).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});

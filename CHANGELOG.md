@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.728
+
+- Una carga de herramientas sin respuesta se libera a los 15 segundos para permitir otra solicitud. Una respuesta tardía no vuelve a montar la vista ni desplaza lo abierto.
+
 ## 0.48.727
 
 - El Resumen resuelve cada sección una sola vez durante el ajuste de densidad. Al cambiar la ficha vuelve a localizar los elementos de la pantalla actual.
