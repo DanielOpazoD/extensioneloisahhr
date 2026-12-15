@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.705
+
+- Plan de tratamiento y Ronda limitan la evaluación de estilos a sus celdas. Se respetan las indicaciones libres y las variantes con y sin columna de selección.
+
 ## 0.48.704
 
 - La grilla de Alta usa las clases finales de cada campo para acotar el cálculo de estilos, incluso en las variantes de Material UI que comparten el contenedor. Las tablas de Alta y Ejecución conservan el formato de las celdas.
