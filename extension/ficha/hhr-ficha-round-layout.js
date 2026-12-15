@@ -254,10 +254,12 @@
         else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
       };
       for (const [peer, span] of peerPlans) {
-        if (span !== 12 || peer.style.getPropertyValue('--hhr-round-span')) set(peer, '--hhr-round-span', String(span));
+        set(peer, '--hhr-round-span', span === 12 ? '' : String(span));
       }
-      set(frame, '--hhr-round-line', String(leadingRows + 1));
-      for (const [el, top] of offsets) set(el, '--hhr-round-offset', top + 'px');
+      // Leave CSS defaults alone. Empty values clear a previous override without
+      // propagating a redundant inherited property through the entire summary.
+      set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1));
+      for (const [el, top] of offsets) set(el, '--hhr-round-offset', top ? top + 'px' : '');
       let needChanged = false;
       if (fill) {
         if (nextNeed !== null) needChanged = set(fill, '--hhr-round-need', nextNeed);
@@ -291,8 +293,7 @@
         attr(tile, 'data-hhr-round-state', isDenied ? 'denied' : 'none');
       });
 
-      if (!side) frame.style.removeProperty('--hhr-round-under');
-      else if (folded || !hasSigns) set(frame, '--hhr-round-under', '0px');
+      if (!side || folded || !hasSigns) set(frame, '--hhr-round-under', '');
 
       // Phase 2 (pure reads): read frame gaps, signs box and all tile widths once after tile roles are set.
       if (needChanged && fill) fillMinBlockSize = parseFloat(getComputedStyle(fill).minBlockSize) || 0;

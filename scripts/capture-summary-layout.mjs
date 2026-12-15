@@ -267,7 +267,7 @@ export async function verifySummary(page, width, native, off, sans) {
     const result = {
       side: frame?.getAttribute('data-hhr-round-side'),
       hasSigns: Boolean(document.querySelector('[data-hhr-round="vitals"]')),
-      under: frame?.style.getPropertyValue('--hhr-round-under'),
+      under: getComputedStyle(care).marginBlockStart,
       vitalsTiled: Boolean(vitals?.closest('[data-hhr-round-tile]')),
       requestsTiled: [...document.querySelectorAll('[data-hhr-round="empty-request"]')].every(el => el.hasAttribute('data-hhr-round-tile')),
       count: tiles.length,

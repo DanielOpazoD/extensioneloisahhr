@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.675
+
+- El Resumen usa las posiciones predeterminadas de la hoja de estilos y solo ajusta las que cambian al mostrar u ocultar secciones. Así evita recalcular estilos heredados al cambiar de ficha.
+
 ## 0.48.674
 
 - Al abrir el Resumen o cambiar de ficha, solo la pantalla de carga recibe las medidas de las barras. Conserva su posición al reemplazarla y al desvanecerse sin propagar estos ajustes al contenido clínico.
