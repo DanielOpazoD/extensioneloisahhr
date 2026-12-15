@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.727
+
+- El Resumen resuelve cada sección una sola vez durante el ajuste de densidad. Al cambiar la ficha vuelve a localizar los elementos de la pantalla actual.
+
 ## 0.48.726
 
 - Evoluciones y las valoraciones crean sus lectores de detalle al primer clic. Cada lector se reutiliza y conserva el cierre al cambiar de ficha.
