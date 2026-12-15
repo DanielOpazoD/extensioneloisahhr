@@ -158,3 +158,45 @@ it('aborts on episode departure and allows an immediate return without sharing t
   expect(off).toHaveBeenCalledTimes(2);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('ignores a slow transport that resolves after a newer read of the same episode', async () => {
+  const {fetch,opt,loc} = setup();
+  const navigation = new EventTarget();
+  vi.stubGlobal('navigation',navigation);
+  let finish;
+  fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const slow = opt.fetch(url,init);
+  const original = loc.pathname;
+  loc.pathname = '/dashboard/encounter-list/8';
+  navigation.dispatchEvent(new Event('currententrychange'));
+  loc.pathname = original;
+  navigation.dispatchEvent(new Event('currententrychange'));
+  const fresh = await opt.fetch(url,init);
+  finish(Response.json({obsolete:true}));
+  await expect(slow).rejects.toMatchObject({name:'AbortError'});
+  expect(await fresh.json()).toEqual({ok:true});
+  expect(opt.stats()).toMatchObject({inFlight:0,retries:0});
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('drops a shared offline recovery when the user moves to a different summary', async () => {
+  const {fetch,opt,loc} = setup();
+  const nav = new EventTarget(), network = new EventTarget();
+  vi.stubGlobal('navigation',nav);
+  vi.stubGlobal('navigator',{onLine:false});
+  vi.stubGlobal('addEventListener',network.addEventListener.bind(network));
+  vi.stubGlobal('removeEventListener',network.removeEventListener.bind(network));
+  fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  const old = Promise.allSettled([opt.fetch(url,init),opt.fetch(url,init)]);
+  await vi.advanceTimersByTimeAsync(800);
+  loc.pathname = '/dashboard/encounter-list/8';
+  nav.dispatchEvent(new Event('currententrychange'));
+  navigator.onLine = true;
+  network.dispatchEvent(new Event('online'));
+  network.dispatchEvent(new Event('online'));
+  for (const result of await old) expect(result.status).toBe('rejected');
+  expect((await opt.fetch(url.replace('/7/','/8/'),init)).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(opt.stats()).toMatchObject({inFlight:0,retries:0});
+  expect(vi.getTimerCount()).toBe(0);
+});
