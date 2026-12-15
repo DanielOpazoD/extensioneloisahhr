@@ -473,6 +473,8 @@
         isolate(labs, () => labs?.refresh(compact, main));
       },
       dispose(superseded) {
+        lastEpisode = null;
+        reconnect = false;
         window.removeEventListener('online', onOnline);
         window.removeEventListener('focus', onVisible);
         window.removeEventListener('pageshow', onVisible);

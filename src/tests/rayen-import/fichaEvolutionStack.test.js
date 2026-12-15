@@ -574,3 +574,35 @@ it('checks the current route again when a hidden reconnect becomes visible', () 
     expect(reload).toHaveBeenCalledExactlyOnceWith('8');
   } finally { view.dispose(); hidden.mockRestore(); vi.unstubAllGlobals(); }
 });
+
+it('keeps only the current reader after 100 alternating chart mounts', () => {
+  const reload = vi.fn(), clear = vi.fn();
+  vi.stubGlobal('HhrFichaEvolutionStack', {create:() => ({refresh:vi.fn(),reload,clear})});
+  const listener = vi.spyOn(window,'addEventListener');
+  const unsubscribe = vi.spyOn(window,'removeEventListener');
+  let view;
+  try {
+    for (let id = 1; id <= 100; id++) {
+      view?.dispose();
+      const route = id % 2 ? 'encounter-list' : 'encounter-list-nurse';
+      history.replaceState(null,'','/dashboard/' + route + '/' + id);
+      view = globalThis.HhrFichaInstruments.createPresentation(vi.fn());
+      view.refresh(String(id),'compact',document.createElement('main'));
+    }
+    window.dispatchEvent(new Event('online'));
+    expect(reload).toHaveBeenCalledExactlyOnceWith('100');
+    expect(clear).toHaveBeenCalledTimes(99);
+    view.dispose();
+    view = null;
+    const online = calls => calls.filter(([name]) => name === 'online').map(([,fn]) => fn);
+    const callbacks = online(listener.mock.calls);
+    expect(online(unsubscribe.mock.calls)).toEqual(callbacks);
+    callbacks.at(-1)();
+    expect(reload).toHaveBeenCalledOnce();
+  } finally {
+    view?.dispose();
+    listener.mockRestore();
+    unsubscribe.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

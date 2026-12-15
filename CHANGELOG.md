@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.732
+
+- Al cerrar el Resumen se descartan el episodio activo y las señales pendientes antes de soltar los lectores. Una prueba repite 100 cambios entre ficha médica y de enfermería y comprueba que solo responde la vista actual.
+
 ## 0.48.731
 
 - Si vuelve la red con la pestaña oculta, el Resumen espera a estar visible y comprueba de nuevo el episodio antes de leer. Las señales de reconexión pendientes se descartan al cambiar de paciente.
