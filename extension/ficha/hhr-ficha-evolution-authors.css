@@ -1,5 +1,6 @@
 @media screen {
-  html[data-hhr-ficha-theme="compact"] :is([data-hhr-evolution-filtered="card"],[data-hhr-evolution-filtered="role"]) { display:none !important; }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-evolution-filtered="card"],
+  html[data-hhr-ficha-theme="compact"] [data-hhr-evolution-filtered="role"] { display:none !important; }
   /* Keep the date chip measurable for native timeline discovery, even when all days are empty. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-evolution-filtered="date"] {
     visibility:hidden !important; position:absolute !important; clip-path:inset(50%);
@@ -43,7 +44,8 @@
     @media (forced-colors:active) { &::before { forced-color-adjust:none; background:ButtonText; } }
   }
   /* Its native icon leaves the daily row, with the rule before it: the row prints the daily summary. */
-  html[data-hhr-ficha-theme="compact"] :is([data-hhr-print-caption="Evolución"], [data-hhr-print-caption-sep="Evolución"]) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-print-caption="Evolución"],
+  html[data-hhr-ficha-theme="compact"] [data-hhr-print-caption-sep="Evolución"] {
     display:none !important;
   }
   html[data-hhr-ficha-theme="compact"] #evolution[data-hhr-evo-menu] [data-hhr-evo-tucked-row] { display:none; }
