@@ -12,6 +12,11 @@ export async function verifySummary(page, width, native, off, sans) {
   // Eloísa focuses the empty alert field while the page loads, and the page follows it far down its own layout.
   assert.equal(shown.scroll, 0, 'El resumen se abre arriba aunque Eloísa dé el foco al campo de alertas');
   assert.ok(shown.columns, 'La ronda ocupa sus dos columnas');
+  const hiddenRail = page.locator('[data-hhr-ficha-section-slot="round"] > [data-hhr-ficha-sections]');
+  if (await hiddenRail.count()) {
+    assert.equal(await hiddenRail.isVisible(), false);
+    assert.equal(await hiddenRail.evaluate(row => row.style.getPropertyValue('--hhr-section-width')), '');
+  }
   assert.deepEqual(shown.roles, {estimatedDischargeSection:'note', shiftChangeEntrySection:'handoff', vitalSignsEntry:'vitals', rest:'care', alertEntrySection:'alerts',
     diagnosisEntrySection:'diagnosis', medicationEntrySection:'peer', 'fixture-print':'print'});
 
