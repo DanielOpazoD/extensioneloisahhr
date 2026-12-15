@@ -107,6 +107,13 @@ jobs:
       - run: npm run test:runtime
       - name: Exercise summary replacement and check listener counts
         run: node scripts/bench-ficha.mjs WORKTREE 30
+      - name: Measure the base revision on the same runner
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+        run: |
+          GITHUB_STEP_SUMMARY='' node scripts/bench-ficha.mjs "$BASE_REVISION" 50 --replace > "$RUNNER_TEMP/summary-base.json"
+          echo "HHR_FICHA_BASELINE=$RUNNER_TEMP/summary-base.json" >> "$GITHUB_ENV"
       - name: Compare refresh and full replacement percentiles
         run: node scripts/bench-ficha.mjs WORKTREE 50 --replace
       - run: npm run test:dau
