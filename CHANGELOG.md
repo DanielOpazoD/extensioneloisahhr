@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.706
+
+- Se reduce el trabajo de los estilos de los extremos de tabla en Resumen y Diagnóstico. Se mantienen las excepciones de tablas anidadas, indicaciones y diálogos.
+
 ## 0.48.705
 
 - Plan de tratamiento y Ronda limitan la evaluación de estilos a sus celdas. Se respetan las indicaciones libres y las variantes con y sin columna de selección.

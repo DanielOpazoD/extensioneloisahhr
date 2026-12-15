@@ -514,8 +514,8 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
         border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
         color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta); font-weight:var(--hhr-ficha-weight-strong);
       }
-      :is(th,td):first-child { padding-inline-start:var(--hhr-ficha-inset); }
-      :is(th,td):last-child { padding-inline-end:var(--hhr-ficha-inset); }
+      th:first-child, td:first-child { padding-inline-start:var(--hhr-ficha-inset); }
+      th:last-child, td:last-child { padding-inline-end:var(--hhr-ficha-inset); }
       tbody tr:last-child > td { border-block-end:0; }
       tbody tr:hover > td { background:var(--hhr-ficha-rail); }
       td [data-hhr-allergy-flag="active"] {
