@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.683
+
+- Los campos de fecha y texto, las tablas de los diálogos y los botones de ronda comparten reglas de presentación más simples.
+
 ## 0.48.682
 
 - En escritorio las evoluciones extensas se actualizan en su propio espacio, con las herramientas visibles al desplazarse al final.
