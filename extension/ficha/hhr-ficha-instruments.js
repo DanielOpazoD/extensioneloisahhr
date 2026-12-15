@@ -409,15 +409,18 @@
     const FOCUS_COOLDOWN_MS = 8_000;
     let lastEpisode = null, reconnect = false;
     let lastVisibleReloadAt = 0;
+    const reloadReaders = includeNotes => {
+      isolate(instruments, () => instruments.reload());
+      isolate(vitalsRescue, () => vitalsRescue.reload());
+      if (includeNotes) isolate(stack, () => stack.reload?.(lastEpisode));
+    };
     const onVisible = () => {
       if (document.hidden) return;
       const now = Date.now();
       if (!reconnect && now - lastVisibleReloadAt < FOCUS_COOLDOWN_MS) return;
       lastVisibleReloadAt = now;
       shared.invalidate(null, !reconnect);
-      instruments.reload();
-      vitalsRescue.reload();
-      if (reconnect) stack.reload?.(lastEpisode);
+      reloadReaders(reconnect);
       reconnect = false;
     };
     const onOnline = () => {
@@ -431,9 +434,7 @@
       if (data?.type !== SIGNATURE_RESULT || data.operation !== 'sign' || data.accepted !== true) return;
       if (!lastEpisode || String(data.episode) !== String(lastEpisode)) return;
       shared.invalidate(lastEpisode);
-      instruments.reload();
-      vitalsRescue.reload();
-      stack.reload?.(lastEpisode);
+      reloadReaders(true);
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('focus', onVisible);

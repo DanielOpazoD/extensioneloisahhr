@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.730
+
+- La recuperación de instrumentos, signos y evoluciones se ejecuta por separado. Si un panel falla, el resto puede actualizarse. La firma aceptada sigue provocando solo lecturas.
+
 ## 0.48.729
 
 - Las consultas GET autorizadas del Resumen admiten un único reintento ante errores transitorios si el servidor pide esperar uno o dos segundos. Se conservan las restricciones por sesión, ficha, visibilidad y desconexión. Se respetan las esperas más largas y los errores de acceso sin repetir la consulta.

@@ -532,3 +532,20 @@ it.each(['encounter-list','encounter-list-nurse'])('distinguishes portals and re
   card.replaceWith(copy);
   expect(map.evolutionCardOf(main)).toBe(copy);
 });
+
+it('a broken reload cleans only that reader and leaves reconnection available', () => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  const reload = vi.fn().mockImplementationOnce(() => { throw Error('synthetic'); });
+  const clear = vi.fn(), labsClear = vi.fn();
+  vi.stubGlobal('HhrFichaEvolutionStack', {create:() => ({refresh:vi.fn(),reload,clear})});
+  vi.stubGlobal('HhrFichaLabs', {create:() => ({refresh:vi.fn(),clear:labsClear})});
+  const view = globalThis.HhrFichaInstruments.createPresentation(vi.fn());
+  try {
+    view.refresh('7','compact',document.createElement('main'));
+    window.dispatchEvent(new Event('online'));
+    expect(clear).toHaveBeenCalledOnce();
+    expect(labsClear).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('online'));
+    expect(reload).toHaveBeenCalledTimes(2);
+  } finally { view.dispose(); vi.unstubAllGlobals(); }
+});
