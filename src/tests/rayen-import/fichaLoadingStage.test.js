@@ -157,6 +157,49 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(veil.isConnected).toBe(false);
   });
 
+  it('mantiene cubierta una tarjeta intermedia que desaparece durante el cambio de ficha', () => {
+    vi.useFakeTimers();
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    document.body.innerHTML = '<header id="menu-app-bar-element"></header><main>' +
+      '<header class="MuiAppBar-root"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></header>' +
+      '<div data-hhr-round="frame" data-hhr-round-columns><div data-hhr-round="note">' +
+      '<section data-hhr-ficha-summary-card="wide" class="MuiCard-root">Evolución</section></div>' +
+      '<div data-hhr-reading="vital-grid"></div></div></main>';
+    stage = globalThis.HhrFichaLoadingStage.create();
+    const old = document.querySelector('[data-hhr-round="frame"]');
+    old.setAttribute('data-hhr-round-arriving', '');
+    expect(stage.start({routeChange:true})).toBe(true);
+    const veil = document.getElementById('hhr-ficha-loading-stage');
+    const check = elapsed => {
+      vi.advanceTimersByTime(elapsed);
+      expect(stage.isActive()).toBe(true);
+      expect(veil.isConnected).toBe(true);
+    };
+    check(388);
+    const incoming = old.cloneNode(true);
+    incoming.removeAttribute('data-hhr-round-arriving');
+    incoming.removeAttribute('data-hhr-round-columns');
+    old.replaceWith(incoming);
+    stage.sync();
+    check(59);
+    incoming.remove();
+    stage.sync();
+    check(556);
+    const final = incoming.cloneNode(true);
+    final.setAttribute('aria-busy', 'true');
+    document.querySelector('main').append(final);
+    stage.sync();
+    check(134);
+    final.setAttribute('data-hhr-round-columns', '');
+    stage.sync();
+    check(65);
+    final.removeAttribute('aria-busy');
+    stage.sync();
+    expect(stage.isActive()).toBe(false);
+    vi.advanceTimersByTime(32);
+    expect(veil.isConnected).toBe(false);
+  });
+
   it('mantiene un único estado continuo desde el logo de Eloísa hasta el Resumen quieto sin saltos (DEC-061)', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
