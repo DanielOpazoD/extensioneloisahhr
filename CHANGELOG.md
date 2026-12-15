@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.680
+
+- El Resumen identifica directamente los bloques de la ronda y los estados de lectura al aplicar su diseño.
+
 ## 0.48.679
 
 - El Resumen deja para el primer uso las gráficas de signos y el estilo del editor. Las herramientas se preparan al acercarse al control o enfocarlo.

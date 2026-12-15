@@ -10,7 +10,7 @@
     reading-flow:flex-visual;
     > [data-hhr-round-lead-before] { order:-3; }
     [data-hhr-round="spacer"] { display:contents; }
-    > :is([data-hhr-round="note"],[data-hhr-round="handoff"]) {
+    > [data-hhr-round="note"], > [data-hhr-round="handoff"] {
       box-sizing:border-box; align-self:start; min-width:0;
       width:auto; max-width:none; min-height:0; padding-block-start:4px !important;
     }
@@ -43,7 +43,7 @@
     #shiftChangeObservation {
       --hhr-round-title-size:var(--hhr-ficha-text-body);
       --hhr-entry-message-size:var(--hhr-ficha-text-meta);
-      > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { padding:6px var(--hhr-ficha-inset); margin:0; }
+      > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root { padding:6px var(--hhr-ficha-inset); margin:0; }
       :is(.MuiTextField-root,.MuiInputBase-root,input,textarea) { min-width:0; max-width:100%; }
     }
     :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root),
@@ -53,7 +53,7 @@
     }
     #evolution.MuiCard-root {
       border-inline-start:3px solid #31877c;
-      > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) {
+      > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root {
         padding:var(--hhr-evo-padding,6px var(--hhr-ficha-inset)) !important;
       }
       [data-hhr-evolution-block] > .MuiTypography-caption { font-size:.8125rem; line-height:1.45; overflow-wrap:anywhere; }
@@ -98,7 +98,7 @@
          grid itself stays on the page edges, and so do the round, the cards under it and the section
          links above, with the same margin left and right. */
       inline-size:100%; margin-inline:0;
-      :is([data-hhr-round="before"],[data-hhr-round="peer"],[data-hhr-round$="-exam"]) { padding-block-start:0 !important; padding-inline-start:0; }
+      [data-hhr-round="before"], [data-hhr-round="peer"], [data-hhr-round$="-exam"] { padding-block-start:0 !important; padding-inline-start:0; }
       /* One card style under the round: Eloísa's white surface without shadow, the corners of the view
          (8 px, denser than Eloísa's 12) and the same gap. */
       [data-hhr-round="peer"] > :is(section, .MuiCard-root),
@@ -116,7 +116,7 @@
       [data-hhr-round="peer"] > :is(#restEntrySection,#nutritionOrderEntrySection) > .MuiCard-root,
       [data-hhr-round="peer"] > :is(#rest,#nutritionOrder).MuiCard-root {
         margin:0 !important;
-        > :is(.MuiCardHeader-root,.MuiCardContent-root,.MuiCardActions-root) { min-block-size:0 !important; padding:6px var(--hhr-ficha-inset) !important; }
+        > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root { min-block-size:0 !important; padding:6px var(--hhr-ficha-inset) !important; }
         > .MuiCardHeader-root > .MuiCardHeader-content { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 8px; min-inline-size:0; }
         > .MuiCardContent-root {
           padding-block-start:0 !important;
@@ -144,15 +144,15 @@
         [data-hhr-reading="status-card"] {
           margin-block:0 !important; padding-block:1px !important; background:transparent !important; box-shadow:none !important;
         }
-        :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) {
+        [data-hhr-reading="status-message"], [data-hhr-reading="status-denied"] {
           margin:0 !important; font-size:0; line-height:1;
           &::after { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
         }
         [data-hhr-reading="status-message"]::after { content:'Sin registros' / ''; }
         [data-hhr-reading="status-denied"]::after { content:'Sin permiso' / ''; }
       }
-      :is([data-hhr-round="bridge"],[data-hhr-round="inner"]) { display:contents !important; }
-      :is([data-hhr-round="before"],[data-hhr-round="peer"]) {
+      [data-hhr-round="bridge"], [data-hhr-round="inner"] { display:contents !important; }
+      [data-hhr-round="before"], [data-hhr-round="peer"] {
         grid-column:span var(--hhr-round-span,12);
         box-sizing:border-box; min-width:0; width:100%; max-width:100%;
       }
@@ -184,10 +184,10 @@
          the owner asked for more room for them) and the note keeps seven. Narrower, the note needs its
          eight for its title, its byline and its actions on one line. */
       [data-hhr-round="note"] { grid-column:1 / 9; }
-      :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:9 / -1; }
+      [data-hhr-round="handoff"], [data-hhr-round="alerts"] { grid-column:9 / -1; }
       @media (min-width:1360px) {
         [data-hhr-round="note"] { grid-column:1 / 8; }
-        :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:8 / -1; }
+        [data-hhr-round="handoff"], [data-hhr-round="alerts"] { grid-column:8 / -1; }
       }
       [data-hhr-round="vitals"] { grid-row:var(--hhr-round-signs); grid-column:1 / -1; }
       &[data-hhr-round-holds~="exam"] {
@@ -208,13 +208,13 @@
       /* The last line: the care instructions at the start and the requests without records at the end.
          They end on the same line, also when only one of them wraps, and each takes the whole line
          when the other is missing. */
-      :is([data-hhr-round="care"],[data-hhr-round="care-card"],[data-hhr-round="empty-request"]) {
+      [data-hhr-round="care"], [data-hhr-round="care-card"], [data-hhr-round="empty-request"] {
         grid-row:var(--hhr-round-care); align-self:stretch; overflow:clip; background:var(--hhr-ficha-surface);
       }
       /* A shorter neighbour keeps its text at the middle of the line. Eloísa gives a section the height
          of its item: here it takes its own, so that it can be centred, also through a wrapper that
          only lends its children to the line. */
-      :is([data-hhr-round="care"],[data-hhr-round="empty-request"]) { display:flex; align-items:center; }
+      [data-hhr-round="care"], [data-hhr-round="empty-request"] { display:flex; align-items:center; }
       [data-hhr-round="care"] > *,
       [data-hhr-round="empty-request"] [data-hhr-empty-request],
       [data-hhr-round="empty-request"][data-hhr-empty-request] > .MuiCard-root {
@@ -227,7 +227,7 @@
         > :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
           display:flex; align-items:stretch; align-self:stretch;
           > * { flex:1 1 auto; min-inline-size:0; }
-          > :is(#restEntrySection,#nutritionOrderEntrySection) { display:grid; grid-template-columns:minmax(0,1fr); }
+          > #restEntrySection, > #nutritionOrderEntrySection { display:grid; grid-template-columns:minmax(0,1fr); }
           [data-hhr-round="care-row"] { align-content:center; }
         }
       }
@@ -237,7 +237,7 @@
         border-block-start-color:transparent; border-radius:0;
       }
       &:not([data-hhr-round-side]) {
-        :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        [data-hhr-round="care"], [data-hhr-round="care-card"] {
           grid-column:1 / 9; border-radius:var(--hhr-ficha-radius) 0 0 var(--hhr-ficha-radius);
         }
         [data-hhr-round="empty-request"] { grid-column:9 / -1; }
@@ -268,7 +268,7 @@
          column, the care instructions take it. */
       &[data-hhr-round-side] {
         [data-hhr-round="vitals"] { grid-column:1 / 7; grid-row:var(--hhr-round-signs); align-self:start; }
-        :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        [data-hhr-round="care"], [data-hhr-round="care-card"] {
           grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; border-radius:var(--hhr-ficha-radius);
         }
         &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="exam"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
@@ -317,7 +317,7 @@
               > .MuiStack-root { display:inline-flex; align-items:center; }
             }
             /* A section after the first one of its line is set apart by a dot. */
-            :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])::after { content:none; }
+            [data-hhr-reading="status-message"]::after, [data-hhr-reading="status-denied"]::after { content:none; }
           }
           /* A section after the first of its group is its name alone: its state, still in the page, takes no room. */
           &[data-hhr-round-tile="item"] :is(
@@ -414,7 +414,9 @@
         }
       }
       [data-hhr-round="vitals"] section:is(#vitalSignsEntry,#vitalSignEntryForm) { container:hhr-round-signs / inline-size; }
-      [data-hhr-round="vitals"] :is([data-hhr-reading="vital-value"],[data-hhr-reading="vital-pam"]) { white-space:nowrap; }
+      [data-hhr-round="vitals"] {
+        [data-hhr-reading="vital-value"], [data-hhr-reading="vital-pam"] { white-space:nowrap; }
+      }
       /* Fit the standard nine measurements without splitting the pressure pair.
          Use the native wrapping band for other arrangements and narrower columns. */
       @container hhr-round-signs (min-width:48rem) {
@@ -457,9 +459,9 @@
           td [data-hhr-state] { text-overflow:clip; font-variant-numeric:tabular-nums; }
           td > .MuiStack-root[data-hhr-round-diag-stack] {
             min-inline-size:0; overflow-wrap:anywhere;
-            > :is(.MuiBox-root,.MuiTypography-root) { min-inline-size:0; white-space:normal; }
+            > .MuiBox-root, > .MuiTypography-root { min-inline-size:0; white-space:normal; }
             display:flex; flex-flow:row wrap; align-items:baseline; gap:0 6px;
-            > :is(.MuiBox-root,.MuiTypography-root) { inline-size:auto; max-inline-size:100%; flex:0 1 auto; line-height:1.25; }
+            > .MuiBox-root, > .MuiTypography-root { inline-size:auto; max-inline-size:100%; flex:0 1 auto; line-height:1.25; }
             > .MuiBox-root { display:inline-flex; align-items:baseline; }
             &[data-hhr-round-diag-stack="pair"] > :first-child::after {
               content:'·' / ''; margin-inline-start:6px; color:var(--hhr-ficha-muted);
@@ -515,7 +517,7 @@
     ) {
       margin-block-start:calc(-1 * var(--hhr-round-row-gap));
     }
-    :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+    [data-hhr-round="care"], [data-hhr-round="care-card"] {
       padding-block-start:0 !important;
       .MuiGrid-container { margin:0 !important; width:100%; gap:3px; }
       :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
@@ -546,7 +548,7 @@
             &[data-hhr-round-care-item="empty"] { flex-grow:0 !important; }
           }
         }
-        :is(#restEntrySection,#nutritionOrderEntrySection) { padding:0 !important; }
+        #restEntrySection, #nutritionOrderEntrySection { padding:0 !important; }
         &[data-hhr-round="care-card"], [data-hhr-round="care-row"] {
           display:grid; grid-template-columns:4.1rem minmax(0,1fr); align-items:baseline;
           column-gap:8px; padding:6px var(--hhr-ficha-inset); border-radius:0;
@@ -579,7 +581,7 @@
           }
           > .MuiCardContent-root { grid-area:1 / 2; min-width:0; padding:0 !important; overflow-wrap:anywhere; }
           .MuiCardContent-root :is(.MuiStack-root,.MuiBox-root)[data-hhr-round-care-wrap="value"] { display:block; }
-          :is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) {
+          [data-hhr-round="care-value"], [data-hhr-round="care-observation"] {
             display:inline; font-size:.8125rem; line-height:1.35;
           }
           [data-hhr-round="care-value"] { font-weight:600; }
@@ -599,10 +601,10 @@
             display:inline;
             > .MuiTypography-root { display:inline !important; margin:0; padding:0; font:inherit; }
           }
-          :is([data-hhr-round="care-label"],[data-hhr-round="care-placeholder"]) { display:none; }
+          [data-hhr-round="care-label"], [data-hhr-round="care-placeholder"] { display:none; }
           [data-hhr-round="care-observation"]::before { content:' · ' / ''; color:var(--hhr-ficha-muted); }
         }
-        :is([data-hhr-round="care-row"],[data-hhr-round="care-card"]) { border-block-start:1px solid var(--hhr-ficha-line); }
+        [data-hhr-round="care-row"], [data-hhr-round="care-card"] { border-block-start:1px solid var(--hhr-ficha-line); }
       }
     }
   }
