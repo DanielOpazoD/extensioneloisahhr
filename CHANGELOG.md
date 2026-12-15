@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.688
+
+- Ronda identifica la indicación y el paginador por su función. Ante opciones ambiguas o un cambio de episodio se detiene para revisión.
+
 ## 0.48.687
 
 - Evolución y Valoración admiten un contenedor adicional de Eloísa. Si dos tarjetas coinciden durante el cambio de ficha, la extensión espera una única tarjeta antes de colocar las notas y sus accesos.

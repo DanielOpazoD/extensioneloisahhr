@@ -62,30 +62,44 @@
     }
     return null;
   };
+  const unique = items => {
+    if (items.length > 1) throw new Error('Hay varias opciones. Revisa la ronda en Eloísa.');
+    return items[0];
+  };
+  const indication = card => {
+    const head = unique([...card.querySelectorAll('thead th')].filter(th =>
+      /^indicacion\b/.test(plain(th.querySelector('p')?.textContent || th.textContent))));
+    if (!head) throw new Error('No se reconoce la columna Indicación.');
+    return head;
+  };
+  const rowBox = row => unique([...row.querySelectorAll('input[type="checkbox"]')]);
   const findTargetCareRow = card => {
-    const rows = [...(card?.querySelectorAll('tbody tr') || [])];
-    const matchText = (row, re) => {
-      const check = row.querySelector('td:first-child input[type="checkbox"]');
-      const cell = row.cells[1];
-      if (!check || check.disabled || !cell) return false;
-      return !isStruckCell(cell) && re.test(plain(cell.textContent));
-    };
-    return rows.find(row => matchText(row, /ronda\s+(?:de\s+)?enfermeria/)) || rows.find(row => matchText(row, /^otro(?:\b|$)/)) || null;
+    const head = indication(card);
+    const matches = [], others = [];
+    for (const row of head.closest('table').querySelectorAll('tbody tr')) {
+      const cell = row.cells[head.cellIndex];
+      const check = rowBox(row);
+      if (!check || check.disabled) continue;
+      if (!cell || cell.contains(check)) throw new Error('Revisa las columnas de cuidados.');
+      if (isStruckCell(cell)) continue;
+      const text = plain(cell.textContent);
+      if (/ronda\s+(?:de\s+)?enfermeria/.test(text)) matches.push(row);
+      else if (/^otro(?:\b|$)/.test(text)) others.push(row);
+    }
+    return unique(matches) || unique(others);
   };
   const nextPageButton = card => {
-    const head = card?.querySelector('[data-hhr-plan-indication="head"]') ||
-      card?.querySelector('thead th:nth-child(2)') || card?.querySelector('thead th:first-child');
-    if (!head) return null;
-    const byId = [...head.querySelectorAll('button')].find(
-      b => globalThis.HhrSharedUtils?.materialIconKind?.(b.querySelector('svg')) === 'chevron-right',
-    );
-    if (byId && !byId.disabled) return byId;
-    const pageLabel = [...head.querySelectorAll('p,span')].find(el => /^\d+\s*\/\s*\d+$/.test(el.textContent.trim()));
-    if (!pageLabel) return null;
-    const [, cur, total] = /^(\d+)\s*\/\s*(\d+)$/.exec(pageLabel.textContent.trim()) || [];
-    if (Number(cur) >= Number(total)) return null;
-    const last = [...(pageLabel.parentElement?.querySelectorAll('button') || [])].at(-1);
-    return last && !last.disabled ? last : null;
+    const head = indication(card);
+    const page = [...head.querySelectorAll('p,span')].map(el =>
+      /^(\d+)\s*\/\s*(\d+)$/.exec(el.textContent.trim())).find(Boolean);
+    if (page && Number(page[1]) >= Number(page[2])) return null;
+    const next = unique([...head.querySelectorAll('button')].filter(b =>
+      !b.disabled && b.getAttribute('aria-disabled') !== 'true' &&
+      (/^(?:pagina siguiente|siguiente|next page)$/.test(plain(b.getAttribute('aria-label') || b.title)) ||
+       globalThis.HhrSharedUtils?.materialIconKind?.(b.querySelector('svg')) === 'chevron-right' ||
+       b.querySelector('[data-testid="ChevronRightRoundedIcon"]'))));
+    if (!next && page) throw new Error('No se reconoce la página siguiente.');
+    return next;
   };
   const findCareRowAcrossPages = async (card, signal) => {
     const direct = findTargetCareRow(card);
@@ -93,12 +107,13 @@
     for (let step = 0; step < 5 && !signal?.aborted; step += 1) {
       const nextBtn = nextPageButton(card);
       if (!nextBtn) break;
-      const beforeSig = [...card.querySelectorAll('tbody tr td:nth-child(2)')].map(td => td.textContent.trim()).join('|');
+      const beforeSig = [...card.querySelectorAll('tbody tr')].map(tr => tr.textContent.trim()).join('|');
       nextBtn.click();
-      await waitUntil(() => {
-        const nowSig = [...card.querySelectorAll('tbody tr td:nth-child(2)')].map(td => td.textContent.trim()).join('|');
+      const advanced = await waitUntil(() => {
+        const nowSig = [...card.querySelectorAll('tbody tr')].map(tr => tr.textContent.trim()).join('|');
         return (nowSig && nowSig !== beforeSig) || Boolean(findTargetCareRow(card));
       }, 2500, signal);
+      if (!advanced) throw new Error('No se confirmó el cambio de página.');
       const found = findTargetCareRow(card);
       if (found) return found;
     }
@@ -212,9 +227,10 @@
         return btn && !btn.disabled ? btn : null;
       }, 2500, signal);
       if (!submitBtn) throw new Error('El botón para guardar «Otro» no se habilitó.');
+      if (signal.aborted || !isVisibleNode(dialog) || dialog !== findAddCareDialog()) return;
       setOptimisticOtherCare(RONDA_TEXT);
       submitBtn.click();
-      await waitUntil(() => !isVisibleNode(dialog), 6000, signal);
+      if (!await waitUntil(() => !isVisibleNode(dialog), 6000, signal)) return;
       await waitFrame();
       const row = await waitUntil(() => findTargetCareRow(card), 2500, signal) ||
         await findCareRowAcrossPages(card, signal) ||
@@ -258,7 +274,12 @@
       btn.addEventListener('click', async event => {
         event.stopPropagation();
         if (rondaRun) return;
-        const signal = { aborted: false };
+        const episode = currentEpisodeId();
+        let cancelled = false;
+        const signal = {
+          get aborted() { return cancelled || !card.isConnected || episode !== currentEpisodeId(); },
+          set aborted(value) { cancelled = value; },
+        };
         rondaRun = signal;
         btn.disabled = true;
         const setStatus = text => { label.textContent = text; };
@@ -266,14 +287,15 @@
           const alreadySelected = Boolean(card.querySelector('[data-hhr-plan-selection]'));
           if (!alreadySelected) {
             let row = await findCareRowAcrossPages(card, signal);
-            if (!row) row = await ensureOtherCareAdded(card, setStatus, signal);
+            if (!signal.aborted && !row) row = await ensureOtherCareAdded(card, setStatus, signal);
             if (!signal.aborted && row) {
               const cancelBtn = card.querySelector('[data-hhr-plan-cancel]');
-              const box = row.querySelector('td:first-child input[type="checkbox"]');
-              const checkedCount = card.querySelectorAll('tbody tr td:first-child input[type="checkbox"]:checked').length;
+              const box = rowBox(row);
+              const checkedCount = card.querySelectorAll('tbody tr input[type="checkbox"]:checked').length;
               if (cancelBtn && (!box?.checked || checkedCount > 1)) { cancelBtn.click(); await waitFrame(); }
-              if (box && !box.checked) box.click();
-              await waitUntil(() => Boolean(card.querySelector('[data-hhr-plan-selection]')), 2500, signal);
+              if (signal.aborted || !box || !box.isConnected || findTargetCareRow(card) !== row) return;
+              if (!box.checked) box.click();
+              if (!await waitUntil(() => card.querySelector('[data-hhr-plan-selection]'), 2500, signal)) return;
             }
           }
           if (!signal.aborted) {
