@@ -397,3 +397,23 @@ it('un error tardío no abre el selector después de salir de la ficha', async (
   await new Promise(done => setTimeout(done, 0));
   expect(document.querySelector('[data-hhr-patient-switcher]')).toBeNull();
 });
+
+it('does not rewrite identical switcher offsets on resize', async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/101');
+  document.body.innerHTML = bar;
+  const view = globalThis.HhrFichaPatientSwitcher.create({readRoster:async()=>({ok:true,patients:roster})});
+  view.refresh('101',true);
+  const name = document.querySelector('[data-hhr-patient-switch]');
+  name.click();
+  try {
+    await vi.waitFor(()=>expect(document.querySelector('[data-hhr-patient-switcher] a')).toBeTruthy());
+    const style = document.querySelector('[data-hhr-patient-switcher]').style;
+    const write = vi.spyOn(style,'setProperty');
+    window.dispatchEvent(new Event('resize'));
+    expect(write).not.toHaveBeenCalled();
+    name.getBoundingClientRect = () => ({bottom:40,left:80});
+    window.dispatchEvent(new Event('resize'));
+    expect(style.getPropertyValue('--hhr-switch-top')).toBe('46px');
+    expect(write).toHaveBeenCalledTimes(2);
+  } finally { view.refresh(null,false); }
+});

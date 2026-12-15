@@ -174,18 +174,19 @@
       if (!shortcut || document.documentElement.hasAttribute('data-hhr-summary-actions-cover')) return;
       const rect = card?.isConnected && (!round?.hasAttribute('data-hhr-round-arriving') ||
         getComputedStyle(card).visibility === 'visible') && card.getBoundingClientRect();
-      const bottom = rect && unobstructedBottom(rect.left + card.clientLeft + card.clientWidth - 6, rect.bottom - 6);
+      const edge = rect && card.clientLeft + card.clientWidth - 6;
+      const bottom = rect && unobstructedBottom(rect.left + edge, rect.bottom - 6);
       // scrollIntoView can leave a fractional pixel past the viewport. The button sits 6px inside the card.
       const visible = rect?.width && Math.round(rect.bottom) <= innerHeight && bottom - 48 >= Math.max(top, rect.top) &&
         rect.right >= 50 && Math.round(rect.right) <= innerWidth && !card.closest('[aria-hidden="true"],[hidden],[inert]');
       if (visible) {
         const lift = rect.bottom - 6 - bottom + 'px';
+        const inset = anchored && card.offsetWidth - edge + 'px';
         if (shortcut.style.getPropertyValue('--hhr-note-lift') !== lift) shortcut.style.setProperty('--hhr-note-lift', lift);
         if (anchored) {
-          const inset = card.offsetWidth - card.clientLeft - card.clientWidth + 6 + 'px';
           if (shortcut.style.getPropertyValue('--hhr-note-end') !== inset) shortcut.style.setProperty('--hhr-note-end', inset);
         } else {
-          shortcut.style.left = rect.left + card.clientLeft + card.clientWidth - 6 + 'px';
+          shortcut.style.left = rect.left + edge + 'px';
           shortcut.style.top = rect.bottom - 6 + 'px';
         }
       }
