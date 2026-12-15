@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.682
+
+- En escritorio las evoluciones extensas se actualizan en su propio espacio, con las herramientas visibles al desplazarse al final.
+
 ## 0.48.681
 
 - Reposo y Régimen ajustan su posición debajo de los signos vitales sin propagar el cambio de altura al resto del Resumen.

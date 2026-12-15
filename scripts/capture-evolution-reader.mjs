@@ -447,10 +447,14 @@ try {
     card.scrollTop = card.scrollHeight;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const finalShadow = opacity();
+    const head = card.querySelector(':scope > .MuiCardHeader-root');
+    const pinned = Math.abs(head.getBoundingClientRect().top - card.getBoundingClientRect().top) <= 2;
+    const reachesEnd = card.scrollTop > 0 && Math.abs(card.scrollTop + card.clientHeight - card.scrollHeight) <= 1;
     stack.replaceChildren(...items);
     card.scrollTop = 0;
-    return { before, after, scrolls, shadows:[initialShadow, finalShadow], clip };
+    return { before, after, scrolls, pinned, reachesEnd, shadows:[initialShadow, finalShadow], clip };
   });
+  assert.ok(crowded.pinned && crowded.reachesEnd, 'Al llegar al final de Evolución, sus acciones siguen visibles');
   assert.ok(Math.abs(crowded.after - crowded.before) <= 1 && crowded.scrolls,
     'Con muchas evoluciones, la tarjeta conserva su altura y se recorre por dentro, con su encabezado fijo (DEC-023): ' + JSON.stringify(crowded));
   assert.deepEqual(crowded.shadows, ['1','0'], 'La pista de Evolución desaparece al leer la última nota (DEC-049)');
