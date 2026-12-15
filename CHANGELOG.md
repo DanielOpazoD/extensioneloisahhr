@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.744
+
+- Al colocar el selector de pacientes y el botón de evolución se leen primero las medidas de sus anclas. Se reutilizan los anchos y se evitan escrituras de posición repetidas durante un cambio de tamaño.
+
 ## 0.48.743
 
 - Historial, Plan, Alta y herramientas de consulta mantienen la carga anticipada por intención. Si la pestaña desaparece, se deshabilita, se oculta o pierde el contexto antes de activarse, se evita inyectar sus recursos.

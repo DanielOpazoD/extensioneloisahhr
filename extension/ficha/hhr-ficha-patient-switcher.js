@@ -303,8 +303,11 @@
     const place = () => {
       if (!popover || !name?.isConnected) return;
       const box = name.getBoundingClientRect();
-      popover.style.setProperty('--hhr-switch-top', Math.round(box.bottom + 6) + 'px');
-      popover.style.setProperty('--hhr-switch-left', Math.round(Math.max(8, Math.min(box.left - 8, innerWidth - popover.offsetWidth - 8))) + 'px');
+      const top = Math.round(box.bottom + 6) + 'px';
+      const left = Math.round(Math.max(8, Math.min(box.left - 8, innerWidth - popover.offsetWidth - 8))) + 'px';
+      const style = popover.style;
+      if (style.getPropertyValue('--hhr-switch-top') !== top) style.setProperty('--hhr-switch-top', top);
+      if (style.getPropertyValue('--hhr-switch-left') !== left) style.setProperty('--hhr-switch-left', left);
     };
 
     async function load() {
