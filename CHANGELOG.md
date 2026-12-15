@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.769
+
+- Las evoluciones sin cambios permanecen en el documento al incorporar una nota nueva. El lector retira las que ya no corresponden y reemplaza las corregidas sin reconstruir la lista completa.
+
 ## 0.48.768
 
 - El inventario de secciones de Eloísa espera al primer cuadro y se ejecuta en tiempo libre. Se cancela al salir del Resumen, incluso cuando el navegador no ofrece tiempo inactivo.

@@ -207,6 +207,16 @@
       }
       return target;
     }
+    function renderRows(rows) {
+      if (!stack.childElementCount) { stack.replaceChildren(...rows); return; }
+      const retained = new Set(rows);
+      for (const child of [...stack.children]) if (!retained.has(child)) child.remove();
+      let next = stack.firstElementChild;
+      for (const row of rows) {
+        if (row === next) next = next.nextElementSibling;
+        else stack.insertBefore(row, next);
+      }
+    }
     function readingAnchor(card, header) {
       if (stack.parentElement !== card || drawnFilter !== filter || !card.scrollTop || !articles.size) return null;
       const edge = (header || card).getBoundingClientRect()[header ? 'bottom' : 'top'];
@@ -333,7 +343,7 @@
         }
         drawnFilter = filter;
         articles.clear();
-        if (chosen.length) stack.replaceChildren(...reader.datedRows(chosen, note => {
+        if (chosen.length) renderRows(reader.datedRows(chosen, note => {
           const previous = prior.get(note.id);
           const row = previous && sameRow(note, previous.note) ? previous.row : noteRow(note);
           prior.delete(note.id);

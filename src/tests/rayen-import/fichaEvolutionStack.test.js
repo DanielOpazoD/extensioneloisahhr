@@ -646,10 +646,19 @@ it('anchors the scrolled note when an earlier row is inserted, leaving scroll ze
   try {
     view.refresh('7');
     await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(2));
+    const existing = [...card.querySelectorAll('article')];
+    const removed = [];
+    const observer = new MutationObserver(records => {
+      for (const record of records) removed.push(...record.removedNodes);
+    });
+    observer.observe(card.querySelector('[data-hhr-evo-stack]'),{childList:true});
     card.scrollTop = 95;
     list.unshift(note('8','30-11-2026','09:00','Médico','Ejemplo','Nota nueva'));
     view.reload();
     await vi.waitFor(() => expect(card.querySelectorAll('article')).toHaveLength(3));
+    observer.disconnect();
+    expect(removed.some(node => existing.includes(node))).toBe(false);
+    expect(existing.every(node => node.isConnected)).toBe(true);
     expect(card.scrollTop).toBe(185);
     card.scrollTop = 0;
     list.unshift(note('9','30-11-2026','09:15','Médico','Ejemplo','Siguiente nota'));
