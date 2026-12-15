@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.794
+
+- Las dos columnas usan el mismo mínimo adaptable de CSS. Al cambiar la lista de alertas, se evita pedir al navegador la geometría recién escrita. El texto largo conserva desplazamiento interno y las alertas mantienen sus controles.
+
 ## 0.48.793
 
 - La vista aplica los bordes de las tarjetas apiladas mediante selectores CSS. Se elimina el recorrido de hermanos en cada refresco, respetando tarjetas aisladas y elementos intercalados.
