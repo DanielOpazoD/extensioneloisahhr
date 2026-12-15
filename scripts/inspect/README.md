@@ -52,3 +52,5 @@ cat "$dir/informe.md"
 El tiempo depende de la carga del equipo. Repetir invirtiendo el orden antes de interpretar diferencias pequeñas.
 
 Con `node scripts/bench-ficha.mjs WORKTREE 30 --replace --writes` se obtienen los totales de mutaciones síncronas por atributo en cada escenario de la maqueta. El observador se desconecta antes del siguiente fotograma. Para medir tiempos, repetir sin `--writes`.
+
+Para incluir la organización inicial de la grilla, ejecutar `node scripts/inspect/summary-css.mjs --rebuild --json`. Este modo sustituye solo el marco por uno sin marcas y ejecuta los lectores de la maqueta. Comparar con el mismo modo y la misma versión de Chromium. El modo normal conserva las marcas al clonar y sigue siendo la referencia del control de CI.

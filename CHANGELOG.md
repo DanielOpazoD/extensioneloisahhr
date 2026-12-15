@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.788
+
+- El diagnóstico CSS permite comparar una grilla nativa sin marcas con una que ya estaba organizada. Se reutiliza la misma maqueta y el control de CI conserva el escenario anterior.
+
 ## 0.48.787
 
 - La opción de diagnóstico --writes cuenta por atributo las escrituras síncronas de cada tipo de cambio en una ficha ficticia. No copia contenido y permanece desactivada en la medición habitual.
