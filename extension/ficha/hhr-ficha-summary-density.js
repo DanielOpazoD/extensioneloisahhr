@@ -39,9 +39,7 @@
   }
 
   // A split native row can wrap each section in one or more layout elements.
-  function readingPair() {
-    const alert = document.getElementById('alertEntrySection');
-    const evolution = document.getElementById('observationEntrySection');
+  function readingPair(alert, evolution) {
     if (!alert || !evolution || !alert.closest('main')?.contains(evolution)) return null;
     let left = alert;
     while (left.parentElement && !left.parentElement.contains(evolution)) left = left.parentElement;
@@ -122,9 +120,17 @@
     function updateGrids() {
       const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
       const meta = new Map();
-      const sections = new Set(sectionIds.map(id => document.getElementById(id)).filter(el => el?.closest('main')));
-      const meds = document.getElementById('medicationEntrySection');
-      const total = countWhenNear(sections.has(meds) ? meds : null);
+      const sections = new Set();
+      let meds = null, nextAlert = null, evolution = null;
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el?.closest('main')) continue;
+        sections.add(el);
+        if (id === 'medicationEntrySection') meds = el;
+        if (id === 'alertEntrySection') nextAlert = el;
+        if (id === 'observationEntrySection') evolution = el;
+      }
+      const total = countWhenNear(meds);
       for (const el of activeSections) if (!sections.has(el)) el.removeAttribute('data-hhr-ficha-summary-card');
       for (const el of sections) {
         const size = el.id === 'observationEntrySection' || el.querySelector('table') ? 'wide' :
@@ -154,9 +160,8 @@
           }
         }
       }
-      const nextAlert = document.getElementById('alertEntrySection');
       if (alert !== nextAlert) alert?.removeAttribute('data-hhr-brief-alert');
-      alert = sections.has(nextAlert) ? nextAlert : null;
+      alert = nextAlert;
       alert?.toggleAttribute('data-hhr-brief-alert', singleBriefAlert(alert));
       if (alert) {
         if (alert.nextElementSibling?.id === 'observationEntrySection') setMeta(meta, alert, 'data-hhr-alert-before-obs', '');
@@ -165,7 +170,7 @@
       vitals.refresh([...sections].find(el => el.id === 'vitalSignsEntry' || el.id === 'vitalSignEntryForm'));
       updateCount(total);
       activeSections = sections;
-      const nextPair = readingPair();
+      const nextPair = readingPair(nextAlert, evolution);
       if (pair !== nextPair) {
         pair?.removeAttribute('data-hhr-ficha-reading-pair');
         nextPair?.setAttribute('data-hhr-ficha-reading-pair', '');
