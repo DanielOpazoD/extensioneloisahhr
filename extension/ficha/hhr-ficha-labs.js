@@ -133,8 +133,15 @@
       data = pending = null;
       close();
     };
+    // A route change can precede the next DOM refresh by a frame.
+    const canResume = () => {
+      if (!box) return false;
+      if (onEpisode(episode)) return true;
+      clear();
+      return false;
+    };
     const accessChanged = message => {
-      if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !box) return;
+      if (message?.type !== 'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED' || !canResume()) return;
       invalidate();
       workspace?.refreshReferences(!message.registrationError && !document.hidden);
       if (message.registrationError) paint('Comprueba que tu cuenta HHR corresponda al RUN de Eloísa.', true);
@@ -143,10 +150,11 @@
     let blurred = false;
     function blur() { blurred = !document.hidden; }
     function focus() {
-      if (blurred && !document.hidden) { workspace?.refreshVitals(); recover(); }
+      if (blurred && !document.hidden && canResume()) { workspace?.refreshVitals(); recover(); }
       blurred = false;
     }
     function visibility() {
+      if (!canResume()) return;
       blurred = false;
       workspace?.refreshReferences(!document.hidden);
       if (document.hidden) {

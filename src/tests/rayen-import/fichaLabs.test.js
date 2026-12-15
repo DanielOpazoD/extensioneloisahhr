@@ -711,3 +711,29 @@ it('does not transfer a pending focus refresh to the next workspace', async () =
     history.replaceState(null,'','/dashboard/encounter-list/2');
   }
 });
+
+it.each(['focus','visibility','access'])('drops the previous panel on %s before the route has repainted', async source => {
+  let listener;
+  vi.stubGlobal('chrome', {runtime:{onMessage:{addListener(fn) {listener = fn;}, removeListener:vi.fn()}}});
+  const update = vi.fn();
+  vi.stubGlobal('HhrFichaEvolutionWorkspace', {create:() => ({refreshVitals:update,refreshReferences:update,clear() {}})});
+  const send = vi.fn().mockResolvedValue({reports});
+  const view = create(send);
+  const route = id => history.replaceState(null,'','/dashboard/encounter-list/'+id);
+  try {
+    route('2');
+    document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+    view.refresh('2',document);
+    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-sync')).toBeTruthy());
+    window.dispatchEvent(new Event('blur'));
+    route('3');
+    if (source === 'focus') window.dispatchEvent(new Event('focus'));
+    if (source === 'visibility') document.dispatchEvent(new Event('visibilitychange'));
+    if (source === 'access') listener({type:'RAYEN_NURSING_HANDOFF_ACCESS_CHANGED'});
+    expect(update).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.hhr-episode-labs')).toBeNull();
+    view.refresh('3',document);
+    expect(send.mock.calls.map(([msg]) => msg.encId)).toEqual(['2','3']);
+  } finally { view.clear(); vi.unstubAllGlobals(); route('2'); }
+});
