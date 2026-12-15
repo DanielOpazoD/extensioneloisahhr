@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-round-map.js';
 import '../../../extension/ficha/hhr-ficha-round-layout.js';
 
@@ -612,21 +613,29 @@ it('arma la ronda de una ficha de cuidados sin Valoración, cuyo #evolution vien
   expect(main.querySelector('[data-hhr-round="handoff"] #shiftChangeEntrySection')).not.toBeNull();
 });
 
-it('mantiene Instrumentos vacío debajo de la nota al llegar su panel, sin plegar Reintentar (DEC-030)', () => {
+it.each([true, false])('mantiene Instrumentos debajo de la nota antes y después de recibir el panel, vacío=%s (DEC-030)', empty => {
   const main = realSummary();
   const card = main.querySelector('#encounterForm');
+  card.id = 'encounterFormEntry';
   const item = card.closest('.MuiGrid-item');
   item.parentElement.prepend(item);
-  card.setAttribute('data-hhr-reading', 'status-card');
+  if (empty) card.setAttribute('data-hhr-reading', 'status-card');
+  else card.querySelector('.MuiCardContent-root').textContent = 'Valoración de prueba';
   layout.refresh(main);
   expect(item.dataset.hhrRound).toBe('peer');
   card.insertAdjacentHTML('afterend', '<div data-hhr-instrument-scores><button>Reintentar</button></div>');
   layout.refresh(main);
   expect(item.dataset.hhrRound).toBe('peer');
+  expect(item.hasAttribute('data-hhr-round-lead-before')).toBe(false);
   expect(item.hasAttribute('data-hhr-round-tile')).toBe(false);
-  card.removeAttribute('data-hhr-reading');
+  card.nextElementSibling.remove();
   layout.refresh(main);
-  expect(item.dataset.hhrRound).toBe('before');
+  expect(item.dataset.hhrRound).toBe('peer');
+  if (!empty) {
+    card.id = 'anotherCard';
+    layout.refresh(main);
+    expect(item.dataset.hhrRound).toBe('before');
+  }
 });
 
 // Asked by the owner (28-11-2026): signs without a measurement and Instrumentos de evaluación without records read

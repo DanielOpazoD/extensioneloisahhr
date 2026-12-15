@@ -438,12 +438,12 @@
         const leadStop = noteIdx >= 0 && handoffIdx >= 0 ? Math.min(noteIdx, handoffIdx) : -1;
         for (let i = 0; i < directChildren.length; i += 1) {
           const child = directChildren[i];
-          if (i < leadStop) setSurfaceAttr(attrs, child, 'data-hhr-round-lead-before', '');
+          const role = child.getAttribute(attribute);
+          if (i < leadStop && role !== 'peer') setSurfaceAttr(attrs, child, 'data-hhr-round-lead-before', '');
           if (child.matches(GRID_ITEM) && child.childElementCount === 1 &&
               ROUND_SECTION_IDS.has(child.firstElementChild.id)) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-item', 'section');
           }
-          const role = child.getAttribute(attribute);
           if (role === 'before' && child.matches(GRID_ITEM) &&
               child.querySelector(':scope > [data-hhr-update-label]') && child.querySelector('form :is(input,.MuiPickersTextField-root)')) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
@@ -542,6 +542,9 @@
           if (stack.querySelector('[data-hhr-reading-toggle="alert"]')) setSurfaceAttr(attrs, stack, 'data-hhr-round-alert-toggle', '');
         }
         const med = round.querySelector('#medicationEntrySection');
+        if (med?.parentElement.matches('[data-hhr-round="peer"]')) {
+          setSurfaceAttr(attrs, med.parentElement, 'data-hhr-round-medication', '');
+        }
         if (med && med.childElementCount === 1 && med.firstElementChild.id === 'dilutionEntrySection' &&
             med.firstElementChild.childElementCount === 1 &&
             med.firstElementChild.firstElementChild.matches('.MuiCard-root')) {
