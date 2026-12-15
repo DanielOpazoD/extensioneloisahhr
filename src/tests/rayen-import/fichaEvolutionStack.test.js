@@ -606,3 +606,27 @@ it('keeps only the current reader after 100 alternating chart mounts', () => {
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['HhrFichaLabs','HhrFichaEvolutionStack','HhrFichaEvolutionAuthors'])('isolates a failed %s constructor', name => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  const create = vi.fn(() => { throw Error('test'); }), degraded = vi.fn(), refresh = vi.fn();
+  window.addEventListener('hhr-extension-degradation',degraded);
+  vi.stubGlobal(name, {create});
+  vi.stubGlobal(name === 'HhrFichaLabs' ? 'HhrFichaEvolutionStack' : 'HhrFichaLabs', {create:() => ({refresh,clear:vi.fn()})});
+  const main = document.createElement('main');
+  main.innerHTML = '<section>Texto original</section>';
+  try {
+    const view = globalThis.HhrFichaInstruments.createPresentation(vi.fn());
+    view.refresh('7','compact',main);
+    view.refresh('7','compact',main);
+    window.dispatchEvent(new Event('online'));
+    view.dispose();
+    expect(create).toHaveBeenCalledOnce();
+    expect(degraded).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(main.innerHTML).toBe('<section>Texto original</section>');
+  } finally {
+    window.removeEventListener('hhr-extension-degradation',degraded);
+    vi.unstubAllGlobals();
+  }
+});
