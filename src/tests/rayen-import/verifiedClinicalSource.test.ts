@@ -130,3 +130,21 @@ describe('API HHR-ELOISA · device and bundle containment', () => {
     expect(JSON.stringify(result)).not.toContain('sentinel');
   });
 });
+
+it('accepts explicit empty sections but isolates drift, denied reads and conflicting rows', async () => {
+  const history = { events: [], vitalEvents: [], nursingActivity: [] };
+  const bundle = Reflect.get(globalThis, 'HhrPatientClinicalBundleRuntime').create({
+    clinicalSource: source, readDevices: async () => ({ source: 'pdf', length: 3, base64: 'YWJj' }),
+    readHistory: async () => history, readForms: async () => ({ ok: true, data: [] }),
+    readAlerts: async () => ({ error: 'Sin acceso', errorCode: 'forbidden' }),
+  });
+  expect(await bundle({ encId: '1' })).toMatchObject({
+    devices: { source: 'pdf' }, history, forms: { errorCode: 'invalid_response' },
+    alerts: { errorCode: 'forbidden' },
+  });
+  for (const [name, value] of Object.entries({
+    history: { events: [] }, forms: { forms: [null] }, devices: { entries: [{ encId: '2' }] },
+    alerts: { skipped: true, alerts: [{}] },
+  })) expect(source.section(value, '1', undefined, name).errorCode).toBe('invalid_response');
+  expect(source.section({ forms: [] }, '1', undefined, 'forms')).toEqual({ forms: [] });
+});

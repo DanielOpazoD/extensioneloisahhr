@@ -12,10 +12,10 @@
       throw new Error('Falta un lector clínico para el paquete por paciente.');
     }
     return async ({ encId, fecha, censusDate, lookbackDays, acceptEntries, sender }) => {
-      const section = async (read, allowSkip = false) => {
+      const section = async (name, read) => {
         try {
           const result = await read();
-          if (clinicalSource) return clinicalSource.section(result, encId, fecha, allowSkip);
+          if (clinicalSource) return clinicalSource.section(result, encId, fecha, name);
           return result || { error: 'La extensión no entregó datos para esta fuente.' };
         } catch (error) {
           if (clinicalSource) return { error: 'No se pudo leer la fuente.', errorCode: 'unexpected' };
@@ -27,10 +27,10 @@
       }
       // Keep this list aligned with content-hhr. A discarded read still delays the whole bundle.
       const [devices, history, forms, alerts] = await Promise.all([
-        section(() => readDevices({ encId, fecha, acceptEntries: acceptEntries === true })),
-        section(() => readHistory({ encId, censusDate, lookbackDays })),
-        section(() => readForms({ encId, sender })),
-        section(() => readAlerts({ encId, fecha, sender }), true),
+        section('devices', () => readDevices({ encId, fecha, acceptEntries: acceptEntries === true })),
+        section('history', () => readHistory({ encId, censusDate, lookbackDays })),
+        section('forms', () => readForms({ encId, sender })),
+        section('alerts', () => readAlerts({ encId, fecha, sender })),
       ]);
       return { ok: true, devices, history, forms, alerts };
     };
