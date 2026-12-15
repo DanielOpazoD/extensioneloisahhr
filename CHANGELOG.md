@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.707
+
+- Los estilos de órdenes y solicitudes se aplican por tipo de celda con las mismas posiciones. La prueba de Chromium controla también el coste por hoja de las tablas optimizadas.
+
 ## 0.48.706
 
 - Se reduce el trabajo de los estilos de los extremos de tabla en Resumen y Diagnóstico. Se mantienen las excepciones de tablas anidadas, indicaciones y diálogos.
