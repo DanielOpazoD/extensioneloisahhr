@@ -121,7 +121,9 @@ it('notes a new EntryForm only after loading, outside hidden panels and editors 
 });
 
 it('agrupa el inventario fuera del primer dibujo y omite fichas retiradas', async () => {
-  const queue = new Map();
+  const queue = new Map(), frames = new Map();
+  vi.stubGlobal('requestAnimationFrame', callback => { frames.set(frames.size,callback); return frames.size - 1; });
+  vi.stubGlobal('cancelAnimationFrame', id => frames.delete(id));
   vi.stubGlobal('requestIdleCallback', callback => { queue.set(queue.size,callback); return queue.size - 1; });
   vi.stubGlobal('cancelIdleCallback', id => queue.delete(id));
   const storage = fakeStorage(), reporter = report.create({storage});
@@ -130,6 +132,9 @@ it('agrupa el inventario fuera del primer dibujo y omite fichas retiradas', asyn
   try {
     reporter.schedule(first);
     reporter.schedule(last);
+    expect(queue.size).toBe(0);
+    expect(frames.size).toBe(1);
+    frames.get(0)();
     expect(queue.size).toBe(1);
     expect(storage.writes()).toBe(0);
     queue.get(0)();
@@ -137,11 +142,16 @@ it('agrupa el inventario fuera del primer dibujo y omite fichas retiradas', asyn
     expect(Object.keys(storage.data[KEY])).toEqual(['newEntrySection']);
     first.remove();
     reporter.schedule(first);
+    frames.get(1)();
     queue.get(1)();
     await reporter.note(null);
     expect(storage.writes()).toBe(1);
     reporter.schedule(last);
+    frames.get(2)();
     reporter.schedule(null);
+    reporter.schedule(last);
+    reporter.schedule(null);
+    expect(frames.has(3)).toBe(false);
     expect(queue.has(2)).toBe(false);
   } finally {
     first.remove(); last.remove(); vi.unstubAllGlobals();

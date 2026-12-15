@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.768
+
+- El inventario de secciones de Eloísa espera al primer cuadro y se ejecuta en tiempo libre. Se cancela al salir del Resumen, incluso cuando el navegador no ofrece tiempo inactivo.
+
 ## 0.48.767
 
 - Al insertar evoluciones nuevas, el Resumen localiza la primera nota visible sin medir todas las anteriores y conserva su posición aunque las notas tengan alturas distintas.
