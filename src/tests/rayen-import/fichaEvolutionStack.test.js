@@ -658,3 +658,26 @@ it('anchors the scrolled note when an earlier row is inserted, leaving scroll ze
     expect(card.scrollTop).toBe(0);
   } finally { rect.mockRestore(); view.clear(); }
 });
+
+it('reuses only unchanged notes in a partial update and drops withdrawn rows', async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"></div><div class="MuiCardContent-root"></div></div></div></main>';
+  const rows = () => [...document.querySelectorAll('[data-hhr-evo-stack] article')];
+  const list = [notes[2],notes[5]];
+  const view = stack.create({readNotes:async () => ({ok:true,encId:'7',notes:list})});
+  try {
+    view.refresh('7');
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    const [original, older] = rows();
+    list[0] = {...list[0],note:'Revisión sintética'};
+    view.reload();
+    await vi.waitFor(() => expect(rows()[0].textContent).toContain('Revisión sintética'));
+    expect(original.isConnected).toBe(false);
+    expect(rows()[1]).toBe(older);
+    list[1] = {...list[1],crossedOut:true};
+    view.reload();
+    await vi.waitFor(() => expect(rows()).toHaveLength(1));
+    expect(older.isConnected).toBe(false);
+  } finally { view.clear(); }
+});

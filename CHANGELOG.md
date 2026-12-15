@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.739
+
+- En el mismo episodio y pestaña, las notas que mantienen identidad, fecha, autor, rol y texto conservan sus elementos al llegar otras. Las notas editadas se vuelven a renderizar y las retiradas no se reutilizan.
+
 ## 0.48.738
 
 - Cuando llega una evolución por encima del texto que se está leyendo, el Resumen conserva la posición de la primera nota visible si sigue intacta. Se respeta el inicio de la lista, el cambio de pestaña y el de paciente.
