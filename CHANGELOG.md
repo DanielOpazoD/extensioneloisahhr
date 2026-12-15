@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.724
+
+- El contador opcional de Fármacos deja de medir filas cuando la sección se aleja de la pantalla y se actualiza al volver. Las indicaciones y sus controles permanecen disponibles.
+
 ## 0.48.723
 
 - Los campos de las vistas secundarias usan selectores directos para que Chrome descarte antes los elementos que no corresponden. Se conservan los estilos del primer fotograma.
