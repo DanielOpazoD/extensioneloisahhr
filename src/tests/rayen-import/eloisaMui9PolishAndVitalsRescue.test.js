@@ -251,6 +251,30 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     rescue.clear();
   });
 
+  it('conserva la última lectura y permite recuperar solo la sección sin bucle de consultas', async () => {
+    const ok = {ok:true, encId:'777', vitals:[{label:'EVA', value:0}]};
+    const read = vi.fn().mockResolvedValueOnce(ok).mockRejectedValueOnce(new Error('red')).mockResolvedValue(ok);
+    const {main,rescue} = emptyRescue(read);
+    await Promise.resolve();
+    rescue.reload();
+    await Promise.resolve();
+    const panel = main.querySelector('[data-hhr-vitals-rescued]');
+    expect(panel.textContent).toContain('EVA0');
+    expect(panel.textContent).toContain('sin actualizar');
+    const mutations = new MutationObserver(() => {});
+    mutations.observe(panel,{subtree:true, attributes:true, childList:true});
+    for (let i=0;i<30;i++) rescue.refresh('777',main);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(mutations.takeRecords()).toHaveLength(0);
+    mutations.disconnect();
+    panel.querySelector('button').click();
+    panel.querySelector('button').click();
+    await Promise.resolve();
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(panel.textContent).not.toContain('sin actualizar');
+    rescue.clear();
+  });
+
   it('monta signos rescatados en #vitalSignEntryForm vacío, promueve la tarjeta fuera de Sin datos, cede ante nativos y alimenta plantillas', async () => {
     loadInWindow('contratos/shared-text-dom.js');
     loadInWindow('contratos/eloisa-map.js');
