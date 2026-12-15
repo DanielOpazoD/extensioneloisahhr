@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.785
+
+- La señal de que terminó la carga de una grilla pertenece solo a esa grilla. Si Eloísa la sustituye y retira una tarjeta intermedia, la cubierta se mantiene durante el reemplazo y respeta el indicador de carga del nuevo marco, con los mismos límites de espera.
+
 ## 0.48.784
 
 - Una consulta sintética de exámenes verifica que el 401 llega intacto al consumidor en ambos modos, sin reintento automático ni reutilización como resultado vacío. Una lectura posterior explícita debe volver a la red.

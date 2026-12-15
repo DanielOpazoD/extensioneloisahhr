@@ -38,7 +38,7 @@
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let priorFrame = null;
-    let sawNativeLoader = false, sawRoundArriving = false, fromRouteChange = false;
+    let sawNativeLoader = false, arrivingFrame = null, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
     let observer = null, stageNode = null, loadedViewer = null, markedSplashes = new Set();
     const requestedBundles = new Set();
@@ -191,7 +191,7 @@
       loadedViewer = null;
       routeKind = '';
       sawNativeLoader = false;
-      sawRoundArriving = false;
+      arrivingFrame = null;
       fromRouteChange = false;
       priorFrame = null;
       roundSeenAt = 0;
@@ -470,7 +470,8 @@
           cardSkeletons || roundArriving) {
         sawNativeLoader = true;
       }
-      if (roundArriving) sawRoundArriving = true;
+      if (roundArriving) arrivingFrame = frame;
+      else if (frame !== arrivingFrame) arrivingFrame = null;
 
       const topbarReady = isTopBarReady(header, hasSplash, true);
       const tabsReady = Boolean(realTab && !tabSkeletons && areTabsStyled(realTab));
@@ -478,7 +479,10 @@
       const awaitingChromeStyle = Boolean(
         header && !hasSplash && (!topbarReady || (realTab && !tabSkeletons && !tabsReady))
       );
-      const loadingNow = emptyDoc || hasSplash || awaitingFichaShell || awaitingChromeStyle ||
+      const pendingFrame = fromRouteChange && summarySelected && frame !== priorFrame &&
+        frame?.getAttribute('aria-busy') === 'true' && !hasVisibleAlert(main);
+      if (pendingFrame) sawNativeLoader = true;
+      const loadingNow = pendingFrame || emptyDoc || hasSplash || awaitingFichaShell || awaitingChromeStyle ||
         tabSkeletons || linearProgress || emptySummaryBody || cardSkeletons || roundArriving;
 
       if (loadingNow) {
@@ -496,7 +500,7 @@
         frame.hasAttribute('data-hhr-round-columns') && !busy &&
         frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
         frame.querySelector('[data-hhr-reading="vital-grid"]');
-      if (newRound || (!sawNativeLoader && !fromRouteChange) || (sawRoundArriving && !roundArriving && !cardSkeletons)) {
+      if (newRound || (!sawNativeLoader && !fromRouteChange) || (arrivingFrame && !busy)) {
         // A direct swap can reveal the arranged replacement in this frame.
         // Keep the exit animation for native loading and overlapping rounds.
         const directSwap = newRound && priorFrame && !priorFrame.isConnected && !sawNativeLoader;
