@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.734
+
+- Historial, plan de tratamiento y alta reconocen el nombre accesible exacto de una pestaña sin texto. El identificador y la etiqueta visible conservan prioridad para evitar cargar otra sección.
+
 ## 0.48.733
 
 - La lectura del Resumen acepta títulos identificados por su función accesible incluso si cambia la biblioteca visual. Se excluyen los encabezados de tablas, menús, diálogos y fragmentos ocultos durante la navegación.

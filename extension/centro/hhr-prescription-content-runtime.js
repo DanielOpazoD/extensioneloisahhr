@@ -67,12 +67,17 @@
       [ids.plan, 'plan de tratamiento', 'ficha-care-plan'],
       [ids.discharge, 'alta', 'ficha-discharge'],
     ];
-    const byId = new Map(), byTitle = new Map();
+    const byId = new Map(Object.values(ids).filter(Boolean).map(id => [id, null])), byTitle = new Map();
     for (const [id, title, bundle] of routes) {
       if (id) byId.set(id, bundle);
       byTitle.set(title, bundle);
     }
-    return tab => tab && (byId.get(tab.id) || byTitle.get(plain(tab.textContent)) || null);
+    return tab => {
+      if (!tab) return null;
+      if (byId.has(tab.id)) return byId.get(tab.id);
+      const title = plain(tab.textContent || '') || plain(tab.getAttribute?.('aria-label') || '');
+      return byTitle.get(title) || null;
+    };
   }
 
   const createRouteLoader = ({ sendMessage, type, owns, refresh }) => {
