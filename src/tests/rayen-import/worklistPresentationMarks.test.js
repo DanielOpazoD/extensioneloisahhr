@@ -423,3 +423,18 @@ it('focuses search without clearing it and leaves typing and dialogs alone', () 
   view.dispose();
   expect(slash(document.body)).toBe(true);
 });
+
+it('keeps visit and isolation badges on aligned groups only', () => {
+  list('<tr><td>Uno</td><td></td></tr>');
+  const table = document.querySelector('table');
+  table.querySelector('th:last-child').textContent = 'Aislado';
+  const group = table.createTBody();
+  group.innerHTML = '<tr><td colspan="2">Grupo</td></tr><tr><td>Dos</td><td></td></tr><tr><td></td><td></td><td></td></tr>';
+  view = globalThis.HhrNativeWorklistPresentation.create();
+  const scan = () => view.refresh('/dashboard/encounter-list');
+  scan();
+  expect([...group.querySelectorAll('[data-hhr-worklist-isolation]')]).toEqual([group.rows[1].cells[1]]);
+  table.querySelector('th').textContent = 'Aislamiento';
+  scan();
+  expect(table.querySelector('[data-hhr-worklist-isolation]')).toBeNull();
+});

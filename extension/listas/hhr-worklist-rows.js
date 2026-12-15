@@ -15,17 +15,25 @@
         if (paper && paper.contains(table) && !paper.contains(search)) add(paper, 'data-hhr-worklist-surface');
       }
       const header = table.tHead?.rows[0];
+      const indicators = new Map();
       if (header) for (const cell of header.cells) {
         const label = cell.textContent.trim();
         if (/^(edad|estad[ií]a)$/i.test(label)) add(cell, 'data-hhr-worklist-duration');
         if (/^imprimir$/i.test(label)) add(cell, 'data-hhr-worklist-print-head');
         const mark = /^visitas?$/i.test(label) ? 'data-hhr-worklist-visit'
           : /^(aislado|aislamiento)$/i.test(label) ? 'data-hhr-worklist-isolation' : null;
-        if (!mark) continue;
-        add(cell, mark);
-        const index = cell.cellIndex;
-        for (const row of table.tBodies[0].rows) {
-          if (row.cells[index]?.colSpan === 1) add(row.cells[index], mark);
+        if (mark) indicators.set(mark, indicators.has(mark) ? null : cell);
+      }
+      if (indicators.size && table.tHead.rows.length === 1 &&
+          [...header.cells].every(c => c.colSpan === 1 && c.rowSpan === 1)) {
+        const unique = [...indicators].filter(([,cell]) => cell);
+        for (const [mark,cell] of unique) add(cell,mark);
+        for (const body of table.tBodies) for (const row of body.rows) {
+          if (row.cells.length !== header.cells.length) continue;
+          for (const [mark,cell] of unique) {
+            const target = row.cells[cell.cellIndex];
+            if (target.colSpan === 1 && target.rowSpan === 1) add(target,mark);
+          }
         }
       }
       if (table.tFoot?.querySelector('.MuiPagination-root')) add(table.tFoot, 'data-hhr-worklist-paginated');
