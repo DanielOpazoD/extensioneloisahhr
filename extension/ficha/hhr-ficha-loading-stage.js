@@ -177,7 +177,7 @@
       if (existing?.hasAttribute(FADE_ATTR)) existing.remove();
     };
 
-    const finish = ({ remember = true, fade = false } = {}) => {
+    const finish = ({ remember = true, fade = false, freshRound = false } = {}) => {
       clearTimers();
       stopObserver();
       clearSplashes();
@@ -207,8 +207,12 @@
         if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
         stageEl.dataset.hhrStageMode = prevMode;
         stageEl.toggleAttribute(TOPBAR_ATTR, prevTopbar);
+        // A replacement already has its own stable grid. Keep the same easing and
+        // shorten only the exit, never the checks that release the patient cover.
+        const duration = freshRound ? FADE_MS / 2 : FADE_MS;
+        if (freshRound) stageEl.style.animationDuration = duration + 'ms';
         stageEl.setAttribute(FADE_ATTR, '');
-        fadeTimer = win.setTimeout(() => { fadeTimer = 0; if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove(); }, FADE_MS);
+        fadeTimer = win.setTimeout(() => { fadeTimer = 0; if (stageEl.hasAttribute(FADE_ATTR)) stageEl.remove(); }, duration);
         return;
       }
       if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
@@ -491,7 +495,7 @@
         frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
         frame.querySelector('[data-hhr-reading="vital-grid"]');
       if (newRound || (!sawNativeLoader && !fromRouteChange) || (sawRoundArriving && !roundArriving && !cardSkeletons)) {
-        finish({ remember: true, fade: true });
+        finish({ remember: true, fade: true, freshRound: Boolean(newRound) });
         return;
       }
 
@@ -567,9 +571,13 @@
       if (routeChange && route.kind === 'ficha') priorFrame = doc.querySelector('main [data-hhr-round="frame"]');
       active = true;
       const initialMode = route.kind === 'worklist' ? 'worklist' : 'full';
-      root.setAttribute(ROOT_ATTR, initialMode);
-      appliedChrome.mode = initialMode;
-      ensureStageMounted(route.kind);
+      // On a ficha switch sync() measures the mounted bars and covers in the same
+      // task. Painting a provisional full shell first would force two style passes.
+      if (!routeChange || route.kind !== 'ficha') {
+        root.setAttribute(ROOT_ATTR, initialMode);
+        appliedChrome.mode = initialMode;
+        ensureStageMounted(route.kind);
+      }
       attachObserver();
       capTimer = win.setTimeout(() => {
         if (!disposed && active) finish({ remember: true, fade: true });

@@ -143,6 +143,11 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     next.removeAttribute('aria-busy');
     stage.sync();
     expect(stage.isActive()).toBe(false);
+    const veil = document.getElementById('hhr-ficha-loading-stage');
+    const duration = globalThis.HhrFichaLoadingStage.FADE_MS / 2;
+    expect(veil.style.animationDuration).toBe(duration + 'ms');
+    vi.advanceTimersByTime(duration);
+    expect(veil.isConnected).toBe(false);
   });
 
   it('mantiene un único estado continuo desde el logo de Eloísa hasta el Resumen quieto sin saltos (DEC-061)', () => {
