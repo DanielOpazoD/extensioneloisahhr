@@ -1024,3 +1024,24 @@ it('scopes sticky offsets to the current treatment sections and releases detache
     vi.unstubAllGlobals();
   }
 });
+
+it('no vuelve a medir el marco para ubicar detalles cuando solo hay cuidados y signos', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
+  vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue({height:40});
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    const main = realSummary();
+    desktop.refresh(main);
+    const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(frame.dataset.hhrRoundSide).toBe('care');
+    const measure = vi.fn(() => ({height:40}));
+    frame.getBoundingClientRect = measure;
+    desktop.repack();
+    expect(measure).not.toHaveBeenCalled();
+  } finally {
+    desktop.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
