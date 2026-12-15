@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.721
+
+- El Resumen prepara los enlaces y el espaciado antes de medir las columnas. Anticipa el espacio del informe diario cerrado y vuelve a comprobar su visibilidad al distribuir la ficha.
+
 ## 0.48.720
 
 - El retorno de la pestaña, el foco y los avisos de acceso comprueban el episodio antes de reactivar referencias. Si cambió la ruta se retira el panel viejo sin solicitar datos del paciente anterior.

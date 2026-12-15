@@ -336,10 +336,20 @@ it('does not reserve a line of the round for a daily report hidden behind the re
     rects.mockReturnValue([{width:10,height:10}]);
     desktop.repack();
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('');
-    rects.mockReturnValue([]);
     desktop.clear();
+    daily.dataset.hhrDailyReport = 'closed';
+    const initialLines = [];
+    rects.mockImplementation(() => {
+      if (frame.hasAttribute('data-hhr-round-columns')) initialLines.push(frame.style.getPropertyValue('--hhr-round-line'));
+      return [];
+    });
     desktop.refresh(main);
+    expect(initialLines[0]).toBe('1');
     expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('1');
+    // A host override may make the row visible despite the mark.
+    rects.mockReturnValue([{width:10,height:10}]);
+    desktop.repack();
+    expect(frame.style.getPropertyValue('--hhr-round-line')).toBe('');
   } finally {
     desktop.clear();
     vi.unstubAllGlobals();

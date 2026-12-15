@@ -677,6 +677,10 @@
       stacks = [[note], [handoff, ...alerts], items('care', 'care-card')];
       lead = note; fill = alerts.at(-1) || null;
       frame.setAttribute('data-hhr-round-columns','');
+      // Seed the common desktop case before measuring. pack() still checks actual visibility.
+      if (desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]'))) {
+        set(frame, '--hhr-round-line', '1');
+      }
       desktop.addEventListener('change', schedule);
       // The signs head a column of their own: what is under them follows their height.
       for (const item of [...stacks.flat(), ...(signs ? [signs] : [])]) {
