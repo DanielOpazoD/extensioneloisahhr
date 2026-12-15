@@ -131,6 +131,12 @@
     return { bar, update };
   }
 
+  // Keep text selection and scroll anchors on identical background refreshes.
+  function sameRow(a, b) {
+    return a === b || (a.id === b.id && a.instant === b.instant && a.day === b.day && a.time === b.time &&
+      a.role === b.role && a.author === b.author && a.text === b.text);
+  }
+
   function noteRow(note) {
     const item = document.createElement('article');
     item.setAttribute('data-hhr-evo-stack-note', profession(note));
@@ -298,7 +304,7 @@
       const chosen = !filter ? choose(notes, { nursing: isNursingFicha(location), primary })
         : notes.filter(note => profession(note) === filter);
       const today = reader.hospitalDay();
-      if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => note !== drawn[index])) {
+      if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => !sameRow(note, drawn[index]))) {
         if (header && drawnFilter && drawnFilter !== filter) tabs.update(filter);
         drawnFilter = filter;
         if (chosen.length) stack.replaceChildren(...reader.datedRows(chosen, noteRow, today));

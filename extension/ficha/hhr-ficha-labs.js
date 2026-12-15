@@ -98,7 +98,15 @@
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
     let episode, box, modal, data, pending, workspace, generation = 0;
-    let disconnectTrend;
+    let disconnectTrend, retryTimer, lastRead = 0, interrupted = false;
+    function cancelRecovery() {
+      clearTimeout(retryTimer);
+      interrupted = false;
+    }
+    function recover() {
+      if (!box?.isConnected || !onEpisode(episode) || document.hidden || modal || pending || navigator.onLine === false) return;
+      if (interrupted || (data && lastRead && Date.now() - lastRead >= 180_000)) void request('read', undefined, true);
+    }
     const releaseTrend = () => {
       disconnectTrend?.();
       disconnectTrend = null;
@@ -114,6 +122,8 @@
     };
     const invalidate = () => {
       generation++;
+      cancelRecovery();
+      lastRead = 0;
       data = pending = null;
       close();
     };
@@ -127,7 +137,7 @@
     let blurred = false;
     function blur() { blurred = !document.hidden; }
     function focus() {
-      if (blurred && !document.hidden) workspace?.refreshVitals();
+      if (blurred && !document.hidden) { workspace?.refreshVitals(); recover(); }
       blurred = false;
     }
     function visibility() {
@@ -139,6 +149,7 @@
       } else if (box && !pending) void request('read');
     }
     const clear = () => {
+      globalThis.removeEventListener?.('online', recover);
       globalThis.removeEventListener?.('blur', blur);
       globalThis.removeEventListener?.('focus', focus);
       document.removeEventListener('visibilitychange', visibility);
@@ -535,16 +546,22 @@
       if (grid.childElementCount) box.append(grid);
       else if (!error && !pending) box.append(el('div', all.length ? 'Configura los exámenes visibles.' : 'Sin resultados visibles.', 'hhr-labs-caption'));
     }
-    async function request(action, selected) {
+    async function request(action, selected, background = false) {
       if (pending) return;
-      if (workspace?.rail) close();
+      cancelRecovery();
+      if (!background && workspace?.rail) close();
       const ticket = ++generation;
       pending = action;
       if (action === 'read') {
         const head = labHeader();
         head.setAttribute('role', 'status');
         head.append(el('span', 'Consultando…', 'hhr-labs-caption'));
-        box.replaceChildren(head);
+        if (background && data) {
+          const stamp = new Date(lastRead).toLocaleTimeString('es-CL', {hour:'2-digit', minute:'2-digit', timeZone:'Pacific/Easter'});
+          head.lastChild.textContent = 'Actualizando · consulta anterior ' + stamp;
+          box.firstChild.replaceWith(head);
+          for (const item of box.querySelectorAll('button')) item.disabled = true;
+        } else box.replaceChildren(head);
       } else paint();
       const type = globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST;
       let result;
@@ -557,7 +574,14 @@
         }
         const task = send({ type, encId: episode, action, ...(selected ? { selected } : {}) });
         if (action === 'sync' || action === 'select') writes.set(episode, track(episode, task));
-        result = await task;
+        if (action === 'read') {
+          let timer;
+          try {
+            result = await Promise.race([task, new Promise(resolve => {
+              timer = setTimeout(() => resolve({ transient:true, error:'HHR tardó en responder.' }), 20_000);
+            })]);
+          } finally { clearTimeout(timer); }
+        } else result = await task;
       } catch { result = null; }
       if (ticket !== generation || !box) return;
       if (!onEpisode(episode)) return clear();
@@ -569,12 +593,15 @@
         data = null;
         paint('', true);
       } else if (Array.isArray(result?.reports)) {
+        lastRead = Date.now();
         data = result;
         paint(result.warning || (uncertain.has(episode) ? 'Actualización sin confirmar. Se muestra lo guardado en HHR.' : ''));
       } else {
         data = null;
         paint(result?.error || 'No se pudo actualizar el resumen.');
         if (action === 'read') {
+          interrupted = result?.transient === true || navigator.onLine === false && !result;
+          if (interrupted && !background && navigator.onLine !== false) retryTimer = setTimeout(recover, 1500);
           const retry = button('Reintentar', () => request('read'), 'Reintentar la lectura de laboratorio');
           box.querySelector('.hhr-labs-caption').append(' ', retry);
         }
@@ -592,6 +619,7 @@
         box = el('div', '', 'hhr-episode-labs');
         card.append(box);
         globalThis.chrome?.runtime?.onMessage?.addListener(accessChanged);
+        globalThis.addEventListener?.('online', recover);
         globalThis.addEventListener?.('blur', blur);
         globalThis.addEventListener?.('focus', focus);
         document.addEventListener('visibilitychange', visibility);

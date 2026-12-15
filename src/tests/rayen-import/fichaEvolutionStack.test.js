@@ -430,3 +430,25 @@ it('devuelve la evolución nativa si la revalidación falla y permite recuperarl
     expect(readNotes).toHaveBeenCalledTimes(4);
   } finally { view.clear(); }
 });
+
+it('keeps the same note nodes after reconnecting and releases a stuck read on timeout', async () => {
+  vi.useFakeTimers();
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  document.body.innerHTML='<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">'+
+    '<div class="MuiCardHeader-root"></div><div class="MuiCardContent-root"><p>Nota</p></div></div></section></div></main>';
+  const read=vi.fn().mockImplementationOnce(()=>new Promise(()=>{})).mockImplementation(async()=>({ok:true,encId:'7',notes}));
+  const view=globalThis.HhrFichaInstruments.createPresentation(read);
+  try {
+    view.refresh('7','compact',document.querySelector('main'));
+    await vi.advanceTimersByTimeAsync(31000);
+    expect(read).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1);
+    const article=document.querySelector('[data-hhr-evo-stack] article');
+    expect(article).not.toBeNull();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(document.querySelector('[data-hhr-evo-stack] article')).toBe(article);
+  } finally { view.dispose(); }
+});

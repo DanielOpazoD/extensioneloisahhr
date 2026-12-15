@@ -1,0 +1,103 @@
+import { it, expect, vi, afterEach } from 'vitest';
+import '../../../extension/contratos/eloisa-map-main.js';
+import '../../../extension/contratos/clinical-read-error-contract.js';
+import '../../../extension/salud/hhr-summary-read-main.js';
+import '../../../extension/salud/hhr-eloisa-net-optimizer-main.js';
+
+const base = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/';
+const url = base + 'alertEntry/7/2/20';
+const init = {headers:{Authorization:'HSP demo'}};
+const ok = () => Response.json({ok:true});
+const fail = () => new Response(null,{status:503});
+function setup() {
+  vi.useFakeTimers();
+  const loc = {origin:'https://fichamedico.rayensalud.cl', pathname:'/dashboard/encounter-list/7'};
+  const fetch = vi.fn(async () => ok());
+  const opt = globalThis.HhrEloisaNetOptimizer.createOptimizer({nativeFetch:fetch,getLocation:()=>loc});
+  return {fetch,opt,loc};
+}
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('shares one retry, isolates cancelled readers and keeps both response streams readable',async () => {
+  const {fetch,opt} = setup();
+  fetch.mockResolvedValueOnce(fail());
+  const cancel = new AbortController();
+  const a = opt.fetch(url,init), b = opt.fetch(url,init);
+  const c = opt.fetch(url,{...init, signal:cancel.signal});
+  cancel.abort();
+  await expect(c).rejects.toMatchObject({name:'AbortError'});
+  await vi.advanceTimersByTimeAsync(700);
+  expect(await (await a).json()).toEqual(await (await b).json());
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(opt.stats()).toMatchObject({retries:1,recovered:1,inFlight:0});
+});
+
+it.each(['route','session','write','off'])('stops recovery across a change of %s',async change => {
+  const {fetch,opt,loc} = setup();
+  fetch.mockResolvedValueOnce(fail());
+  const pending = opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(100);
+  if (change==='route') loc.pathname='/dashboard/encounter-list/8';
+  if (change==='session') await opt.fetch(url,{headers:{Authorization:'HSP other'}});
+  if (change==='write') await opt.fetch(url,{...init,method:'POST'});
+  if (change==='off') opt.clear();
+  await vi.advanceTimersByTimeAsync(700);
+  expect((await pending).status).toBe(503);
+  expect(opt.stats().retries).toBe(0);
+});
+
+it('does not reuse a read started before a write, and never retries that write',async () => {
+  const {fetch,opt} = setup();
+  let done;
+  fetch.mockImplementationOnce(()=>new Promise(resolve=>{ done=resolve; })).mockResolvedValueOnce(fail());
+  const a = opt.fetch(url,init);
+  expect((await opt.fetch(url,{...init,method:'POST'})).status).toBe(503);
+  const b = opt.fetch(url,init);
+  done(Response.json({old:true}));
+  expect(await (await a).json()).toEqual({old:true});
+  expect(await (await b).json()).toEqual({ok:true});
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it.each([401,403,404,429,500,503])('respects permanent errors and server backoff %s', async status => {
+  const {fetch,opt} = setup();
+  fetch.mockResolvedValueOnce(new Response(null,{status, headers:status===503?{'Retry-After':'60'}:{}}));
+  const pending=opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect((await pending).status).toBe(status);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('aborts a hung GET before its one recovery attempt',async () => {
+  const {fetch,opt} = setup();
+  fetch.mockImplementationOnce((_,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason))));
+  const pending=opt.fetch(base+'encounterFormEntry/7/2/VITAL_SIGNS/20',init);
+  await vi.advanceTimersByTimeAsync(13000);
+  expect((await pending).ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('waits for reconnection and retries once even if the network fails again',async () => {
+  const {fetch,opt} = setup();
+  const events = new EventTarget();
+  vi.stubGlobal('navigator',{onLine:false});
+  vi.stubGlobal('addEventListener',events.addEventListener.bind(events));
+  vi.stubGlobal('removeEventListener',events.removeEventListener.bind(events));
+  fetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  const pending=opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  navigator.onLine=true;
+  events.dispatchEvent(new Event('online'));
+  await expect(pending).rejects.toThrow('Failed to fetch');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('rejects a late summary response after leaving the episode', async () => {
+  const {opt,loc}=setup();
+  const pending=opt.fetch(url,init);
+  loc.pathname='/dashboard/encounter-list/8';
+  await expect(pending).rejects.toMatchObject({name:'AbortError'});
+});

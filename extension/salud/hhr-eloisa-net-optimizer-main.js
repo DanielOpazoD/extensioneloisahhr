@@ -220,7 +220,7 @@
     let cacheEpoch = 0, quotaEpoch = 0, warmEpoch = 0;
     const metrics = {
       coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
-      warmedHits: 0, bypassed: 0, writesInvalidated: 0,
+      warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
     };
 
     const emitRequestEvent = event => {
@@ -441,6 +441,13 @@
       }
     };
 
+    const runFetch = (key, args, entry) => {
+      if (!globalThis.HhrSummaryRead) return nativeFetch(...args);
+      const auth = currentAuthScope;
+      const current = () => inFlight.get(key) === entry && !checkDisabled();
+      return globalThis.HhrSummaryRead.start(nativeFetch, args, entry, current, getLocation, metrics, () => auth === currentAuthScope);
+    };
+
     const coalesce = (flightKey, input, init, callerSignal, onFreshResponse) => {
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
 
@@ -452,7 +459,7 @@
         inFlight.set(flightKey, entry);
 
         let underlying;
-        try { underlying = nativeFetch(...fetchArgs); } catch (syncError) {
+        try { underlying = runFetch(flightKey, fetchArgs, entry); } catch (syncError) {
           inFlight.delete(flightKey);
           return Promise.reject(syncError);
         }
@@ -530,7 +537,7 @@
       metrics.warmedLaunched += 1;
 
       let underlying;
-      try { underlying = nativeFetch(classified.key, init); } catch {
+      try { underlying = runFetch(flightKey, [classified.key, init], entry); } catch {
         inFlight.delete(flightKey);
         return false;
       }
@@ -623,6 +630,10 @@
 
       if (classified.kind === 'mutation') {
         metrics.writesInvalidated += 1;
+        // A post-write refresh must never join a pre-write clinical read.
+        for (const [key, entry] of inFlight) {
+          if (!entry.warmOnly && (key.startsWith('get|') || key.startsWith('quota|'))) inFlight.delete(key);
+        }
         quotaEpoch += 1;
         memoryQuota.clear();
         clearWarm();
@@ -771,7 +782,7 @@
 
   const EMPTY_STATS = Object.freeze({
     enabled: false, coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
-    warmedHits: 0, bypassed: 0, writesInvalidated: 0, staticEntries: 0, warmEntries: 0, inFlight: 0,
+    warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0, staticEntries: 0, warmEntries: 0, inFlight: 0,
   });
   globalThis.HhrEloisaNetOptimizer = Object.freeze({
     SESSION_TTL_MS, STATIC_TTL_MS, QUOTA_TTL_MS, WARM_TTL_MS,
