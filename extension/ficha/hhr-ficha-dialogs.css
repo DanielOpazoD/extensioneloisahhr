@@ -20,7 +20,7 @@
     }
     .MuiSelect-select {
       font:var(--hhr-ficha-font-option);
-      :is(.MuiTypography-body1,.MuiTypography-body2):not(.MuiListItemText-secondary) {
+      .MuiTypography-body1:not(.MuiListItemText-secondary), .MuiTypography-body2:not(.MuiListItemText-secondary) {
         margin:0; font:inherit; letter-spacing:inherit; white-space:inherit; text-overflow:inherit; overflow:inherit;
       }
     }
@@ -144,7 +144,9 @@
       }
       &:not(.MuiInputBase-multiline) {
         min-block-size:var(--hhr-ficha-form-control); font-size:var(--hhr-ficha-text-body);
-        > :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer):not(textarea,[aria-hidden="true"]) {
+        > .MuiInputBase-input:not(textarea,[aria-hidden="true"]),
+        > .MuiSelect-select:not(textarea,[aria-hidden="true"]),
+        > .MuiPickersInputBase-sectionsContainer:not(textarea,[aria-hidden="true"]) {
           box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:6px;
         }
       }
@@ -152,9 +154,9 @@
     [data-hhr-dialog-part="anthropometry"] .MuiFormControl-root > .MuiInputBase-root.Mui-disabled {
       background:var(--hhr-ficha-surface);
     }
-    :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root):not(.Mui-error):focus-within {
+    .MuiOutlinedInput-root:not(.Mui-error):focus-within, .MuiPickersOutlinedInput-root:not(.Mui-error):focus-within {
       .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline { border:2px solid var(--hhr-ficha-focus); }
-      > :is(.MuiOutlinedInput-input,.MuiPickersInputBase-sectionsContainer):focus-visible { outline:none; }
+      > .MuiOutlinedInput-input:focus-visible, > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
     }
     .MuiInputLabel-root { color:var(--hhr-ficha-ink-soft); font-family:var(--hhr-ficha-sans); &.Mui-focused { color:var(--hhr-ficha-action); } }
     .MuiFormLabel-root:not(.MuiInputLabel-root) {
@@ -213,7 +215,7 @@
           padding:5px 4px; text-align:center; vertical-align:middle; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
           font-variant-numeric:tabular-nums;
           :is(p,span,.MuiTypography-root) { margin:0; font:inherit; font-variant-numeric:tabular-nums; }
-          &:is([data-hhr-control-date],[data-hhr-control-day]) {
+          &[data-hhr-control-date], &[data-hhr-control-day] {
             position:sticky; inset-inline-start:0; z-index:var(--hhr-layer-content); text-align:start; padding-inline:10px;
             border-inline-end:1px solid var(--hhr-ficha-line-soft);
           }
@@ -277,7 +279,7 @@
       &:hover:not(:disabled,.Mui-disabled) {
         background-color:var(--hhr-ficha-action-fill-hover); border-color:var(--hhr-ficha-action-fill-hover); box-shadow:none;
       }
-      &:is(:disabled,.Mui-disabled) {
+      &:disabled, &.Mui-disabled {
         border-color:var(--hhr-ficha-line-soft); background-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled);
       }
     }
