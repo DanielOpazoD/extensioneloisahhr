@@ -1017,12 +1017,15 @@ it('scopes sticky offsets to the current treatment sections and releases detache
     replacement.removeAttribute('style');
     meds.replaceWith(replacement);
     desktop.refresh(main);
+    expect(offset(replacement)).toBe('87px');
     desktop.placeTableHeads(64);
     expect(offset(meds)).toBe('');
     expect(offset(replacement)).toBe('64px');
     desktop.clear();
     expect(offset(replacement)).toBe('');
     expect(offset(procedures)).toBe('');
+    desktop.refresh(main);
+    expect(offset(replacement)).toBe('');
   } finally {
     desktop.clear();
     vi.unstubAllGlobals();
