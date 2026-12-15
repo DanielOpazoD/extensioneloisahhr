@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.673
+
+- El Resumen vuelve a pedir una vez las lecturas compatibles ante un corte breve. Las consultas después de guardar ya no comparten una petición clínica iniciada antes del guardado.
+- Al recuperar la conexión, la ficha vuelve a consultar Evolución y los signos de respaldo. Laboratorio recupera lecturas interrumpidas y revisa los resultados guardados al volver a la ventana tras tres minutos. No se repiten escrituras ni se recarga la página.
+
 ## 0.48.672
 
 - El Resumen agrupa ajustes de diseño al abrir la ficha y limita el recálculo de los encabezados fijos a Fármacos y Procedimientos.

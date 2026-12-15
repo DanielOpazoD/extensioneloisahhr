@@ -340,7 +340,10 @@ it.each(['read','sync'])('rechecks the visible chart after an interrupted %s wit
     history.replaceState(null,'','/dashboard/encounter-list/2');
     view.refresh('2',document);
     await Promise.resolve();
-    if(action==='sync') document.querySelector('.hhr-labs-sync').click();
+    if(action==='sync') {
+      await vi.waitFor(() => expect(document.querySelector('.hhr-labs-sync')).toBeTruthy());
+      document.querySelector('.hhr-labs-sync').click();
+    }
     hidden=true;
     document.dispatchEvent(new Event('visibilitychange'));
     expect(document.querySelector('.hhr-episode-labs').textContent).toBe('');
@@ -532,4 +535,68 @@ it.each([47, 48])('makes a bounded episode visible without pasting the notice (%
     expect(panel.querySelector('textarea').value).toContain('135');
     expect(panel.querySelector('textarea').value).not.toContain(notice);
   } finally { view.clear(); }
+});
+
+it('recovers once after a stalled read and ignores its late reply without changing editor focus',async () => {
+  vi.useFakeTimers();
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML = '<textarea>Texto</textarea><section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const editor=document.querySelector('textarea');
+  editor.focus();
+  editor.setSelectionRange(2,3);
+  let finish;
+  const send=vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;})).mockResolvedValue({reports});
+  const view=create(send);
+  try {
+    view.refresh('2', document);
+    await vi.advanceTimersByTimeAsync(22000);
+    finish({link:true});
+    await vi.advanceTimersByTimeAsync(1);
+    expect(document.body.textContent).toContain('136');
+    expect(document.activeElement).toBe(editor);
+    expect([editor.value,editor.selectionStart,editor.selectionEnd]).toEqual(['Texto',2,3]);
+    expect(send.mock.calls.map(([m])=>m.action)).toEqual(['read','read']);
+  } finally { view.clear(); vi.useRealTimers(); }
+});
+
+it('cancels lab recovery on teardown and stops after a repeated fault', async () => {
+  vi.useFakeTimers();
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const send=vi.fn().mockResolvedValue({transient:true,error:'Sin conexión'});
+  const view=create(send);
+  try {
+    view.refresh('2', document);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(send).toHaveBeenCalledTimes(2);
+    document.querySelector('.hhr-labs-caption button').click();
+    await vi.advanceTimersByTimeAsync(1);
+    view.clear();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(send).toHaveBeenCalledTimes(3);
+  } finally {view.clear();vi.useRealTimers();}
+});
+
+it('indicates the previous read while refreshing on focus, without opening a write or polling',async () => {
+  vi.useFakeTimers();
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  let finish;
+  const send=vi.fn().mockResolvedValueOnce({reports}).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  const view=create(send);
+  try {
+    view.refresh('2',document);
+    await vi.advanceTimersByTimeAsync(181000);
+    expect(send).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    expect(document.body.textContent).toContain('consulta anterior');
+    expect(document.body.textContent).toContain('136');
+    expect(document.querySelector('.hhr-labs-grid button').disabled).toBe(true);
+    finish({link:true});
+    await vi.advanceTimersByTimeAsync(1);
+    expect(document.body.textContent).not.toContain('136');
+    expect(send.mock.calls.map(([m])=>m.action)).toEqual(['read','read']);
+  } finally {view.clear();vi.useRealTimers();}
 });

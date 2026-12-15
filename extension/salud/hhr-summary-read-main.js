@@ -1,0 +1,71 @@
+// One recovery per shared, authenticated summary GET. Never replay commands or speculative work.
+(() => {
+  'use strict';
+  const forms = /^encounterFormEntry\/(\d+)\/\d+\/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY)\/\d+$/;
+  const sections =
+    /^(?:alertEntry|observationEntry|shiftChangeObservationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry)\/(\d+)\/\d+\/\d+$/;
+  const diagnosis = /^diagnosisEntry\/(\d+)\/\d+\/\d+\/\d+$/;
+  const orders = /^(?:nutritionOrderEntry|restEntry)\/(\d+)\/\d+$/;
+  const prefix = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/';
+  const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
+  const errors = globalThis.HhrClinicalReadErrors;
+
+  function waitForNetwork(signal) {
+    if (globalThis.navigator?.onLine !== false) return errors.waitAbortable(350 + Math.random() * 250, signal);
+    return new Promise(resolve => {
+      function finish() {
+        clearTimeout(timer);
+        globalThis.removeEventListener('online', finish);
+        signal.removeEventListener('abort', finish);
+        resolve();
+      }
+      const timer = setTimeout(finish, 12_000);
+      globalThis.addEventListener('online', finish);
+      signal.addEventListener('abort', finish, {once:true});
+    });
+  }
+
+  function start(fetcher, args, entry, current, getLocation, metrics, sameSession) {
+    const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href;
+    if (!url?.startsWith(prefix) || !errors || !entry.controller) return fetcher(...args);
+    const path = url.slice(prefix.length);
+    const episode = (forms.exec(path) || sections.exec(path) || diagnosis.exec(path) || orders.exec(path))?.[1];
+    if (!episode || episodeOf(getLocation()) !== episode) return fetcher(...args);
+    let request;
+    try { request = new Request(...args); } catch { return fetcher(...args); }
+    if (request.method !== 'GET' || !request.headers.has('Authorization')) return fetcher(...args);
+    const signal = entry.controller.signal;
+    const valid = () => !signal.aborted && current() && sameSession() && episodeOf(getLocation()) === episode;
+    const attempt = async () => {
+      const deadline = new AbortController();
+      const timer = setTimeout(() => deadline.abort(new DOMException('Tiempo de espera agotado', 'TimeoutError')), 12_000);
+      try {
+        return await fetcher(request, {signal:AbortSignal.any([signal, deadline.signal])});
+      } finally { clearTimeout(timer); }
+    };
+    return (async () => {
+      let response, failure;
+      try {
+        response = await attempt();
+        if (!sameSession() || episodeOf(getLocation()) !== episode) throw new DOMException('Cambió la ficha', 'AbortError');
+        if (!errors.isTransientHttpStatus(response.status) || response.status === 429 || response.headers?.has('Retry-After')) return response;
+      } catch (error) {
+        if (error?.name !== 'TimeoutError' && !errors.isTransientNetworkError(error)) throw error;
+        failure = error;
+      }
+      if (!entry.warmOnly && valid()) {
+        await waitForNetwork(signal);
+        if (valid() && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false) {
+          metrics.retries++;
+          const result = await attempt();
+          if (!valid()) throw new DOMException('Lectura sustituida', 'AbortError');
+          if (result.ok) metrics.recovered++;
+          return result;
+        }
+      }
+      if (failure) throw failure;
+      return response;
+    })();
+  }
+  globalThis.HhrSummaryRead = Object.freeze({ start });
+})();

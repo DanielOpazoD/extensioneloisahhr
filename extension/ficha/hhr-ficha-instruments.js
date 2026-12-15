@@ -25,7 +25,15 @@
   function shareReads(readNotes) {
     const pending = new Map();
     let warmed = null;
-    const callRead = (encounter, days) => (days === DAYS ? readNotes(encounter, days, { includeVitals: true }) : readNotes(encounter, days));
+    const callRead = async (encounter, days) => {
+      let timer;
+      try {
+        const answer = days === DAYS ? readNotes(encounter, days, { includeVitals:true }) : readNotes(encounter, days);
+        return await Promise.race([answer, new Promise(resolve => {
+          timer = setTimeout(() => resolve({error:'Eloísa tardó en responder. Vuelve a consultar el historial.'}), 30_000);
+        })]);
+      } finally { clearTimeout(timer); }
+    };
     const read = (encounter, days) => {
       const key = encounter + ':' + days;
       if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) {
@@ -58,9 +66,10 @@
       warmed = { key, at: Date.now(), promise };
       void promise.catch(() => {});
     };
-    read.invalidate = signedEpisode => {
+    read.invalidate = (signedEpisode, keepPending = false) => {
       warmed = null;
       if (signedEpisode) pending.delete(signedEpisode + ':' + DAYS);
+      else if (!keepPending) pending.clear();
     };
     return read;
   }
@@ -393,16 +402,23 @@
     const instruments = create({ readNotes: shared });
     const vitalsRescue = createVitalsRescue({ readNotes: shared });
     const FOCUS_COOLDOWN_MS = 8_000;
-    let lastEpisode = null;
+    let lastEpisode = null, reconnect = false;
     let lastVisibleReloadAt = 0;
     const onVisible = () => {
       if (document.hidden) return;
       const now = Date.now();
-      if (now - lastVisibleReloadAt < FOCUS_COOLDOWN_MS) return;
+      if (!reconnect && now - lastVisibleReloadAt < FOCUS_COOLDOWN_MS) return;
       lastVisibleReloadAt = now;
-      shared.invalidate();
+      shared.invalidate(null, !reconnect);
       instruments.reload();
       vitalsRescue.reload();
+      if (reconnect) stack.reload?.(lastEpisode);
+      reconnect = false;
+    };
+    const onOnline = () => {
+      if (!lastEpisode || episodeOf(location) !== String(lastEpisode)) return;
+      reconnect = true;
+      onVisible();
     };
     const onSignature = event => {
       if (event.source !== window || event.origin !== location.origin) return;
@@ -414,6 +430,7 @@
       vitalsRescue.reload();
       stack.reload?.(lastEpisode);
     };
+    window.addEventListener('online', onOnline);
     window.addEventListener('focus', onVisible);
     window.addEventListener('pageshow', onVisible);
     window.addEventListener('message', onSignature);
@@ -442,6 +459,7 @@
         labs?.refresh(compact, main);
       },
       dispose(superseded) {
+        window.removeEventListener('online', onOnline);
         window.removeEventListener('focus', onVisible);
         window.removeEventListener('pageshow', onVisible);
         window.removeEventListener('message', onSignature);

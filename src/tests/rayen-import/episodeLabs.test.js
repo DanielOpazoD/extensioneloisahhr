@@ -504,3 +504,11 @@ it('reports an unavailable tunnel without uploading an empty or stale batch', as
   expect((await handle(sync,sender)).error).toMatch(/puente de HHR/);
   expect(gateway.send.mock.calls.map(([d]) => d.action)).toEqual(['labs-remote-start']);
 });
+
+it.each(['UNAVAILABLE','DEADLINE_EXCEEDED','PERMISSION_DENIED','INVALID_ARGUMENT'])('flags only recoverable gateway failures on read (%s)',async code => {
+  const {handle,gateway} = fixture();
+  gateway.send.mockResolvedValue({error:'Test',code});
+  const result = await handle({...sync,action:'read'},sender);
+  expect(Boolean(result.transient)).toBe(['UNAVAILABLE','DEADLINE_EXCEEDED'].includes(code));
+  expect(gateway.send).toHaveBeenCalledTimes(1);
+});

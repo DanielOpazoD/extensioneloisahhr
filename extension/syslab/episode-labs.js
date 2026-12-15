@@ -303,7 +303,11 @@
           if (!Array.isArray(snapshot?.reports) || snapshot.error) return fail(warning + ' No se pudo consultar HHR.');
           return { ...snapshot, reports:snapshot.reports.filter(inWindow), warning:warning + ' Se muestra lo guardado en HHR.' };
         }
-        if (!Array.isArray(result?.reports) || result.error) return fail('Sin conexión con HHR. Intenta de nuevo.');
+        if (!Array.isArray(result?.reports) || result.error) {
+          const failure = fail('Sin conexión con HHR. Intenta de nuevo.');
+          if (action === 'read' && (!result || ['UNAVAILABLE','DEADLINE_EXCEEDED'].includes(result.code))) failure.transient = true;
+          return failure;
+        }
       } while (reports.length);
       return { ...result, reports: result.reports.filter(inWindow) };
     };
