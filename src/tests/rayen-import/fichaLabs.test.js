@@ -626,3 +626,30 @@ it('ignores retained controls and late reads after A → B → A', async () => {
     expect(document.body.textContent).not.toContain('136');
   } finally { view.clear(); }
 });
+
+it.each([true,false])('coalesces focus and reconnect before a scheduled retry, leaving=%s',async leaving => {
+  vi.useFakeTimers();
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML = '<textarea>Borrador</textarea><section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const editor = document.querySelector('textarea');
+  editor.focus();
+  editor.setSelectionRange(1,3);
+  let finish;
+  const send = vi.fn().mockResolvedValueOnce({transient:true,error:'Interrupción'})
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const view = create(send);
+  try {
+    view.refresh('2',document);
+    await vi.advanceTimersByTimeAsync(5);
+    for (const name of ['online','online','blur','focus']) window.dispatchEvent(new Event(name));
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(send.mock.calls.map(([message]) => message.action)).toEqual(['read','read']);
+    if (leaving) view.clear();
+    finish({reports});
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(document.body.textContent.includes('136')).toBe(!leaving);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(editor);
+    expect([editor.value,editor.selectionStart,editor.selectionEnd]).toEqual(['Borrador',1,3]);
+  } finally { view.clear(); vi.useRealTimers(); }
+});

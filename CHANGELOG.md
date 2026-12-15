@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.699
+
+- Las pruebas comprueban que varios avisos de reconexión no dupliquen lecturas ni reactiven el panel anterior mientras se edita una evolución.
+
 ## 0.48.698
 
 - Las pruebas de compatibilidad simulan cambios de contenedor, solapamiento de fichas y editores en Medicina y Enfermería. Se comprueba que nunca se intervenga sobre el editor.
