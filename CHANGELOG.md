@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.677
+
+- El Resumen, los menús y los controles usan selectores más precisos para reducir el trabajo de estilos durante la navegación.
+
 ## 0.48.676
 
 - Al cambiar de paciente, la cubierta puede retirarse antes si el nuevo Resumen ya está organizado y sin indicadores de carga.

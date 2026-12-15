@@ -9,7 +9,7 @@
     > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
     &:not(.Mui-error):focus-within {
       border-color:var(--hhr-ficha-focus);
-      > :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
+      > .MuiOutlinedInput-notchedOutline, > .MuiPickersOutlinedInput-notchedOutline {
         border-color:var(--hhr-ficha-focus); border-width:1.5px;
       }
     }
@@ -49,7 +49,7 @@
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
       background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); overflow:hidden;
-      > :is(.MuiMenu-list, [role="menu"]) { margin:0; padding:0; }
+      > .MuiMenu-list, > [role="menu"] { margin:0; padding:0; }
       > :is(.MuiMenu-list, [role="menu"]) > .MuiBox-root:first-child {
         display:flex; flex-direction:column; gap:2px; margin:0;
         padding:12px var(--hhr-ficha-inset) 10px; background:var(--hhr-ficha-rail);
@@ -253,18 +253,18 @@
       background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
       overscroll-behavior-block:contain; scroll-padding-block:4px;
-      :is([role="menu"], [role="listbox"], .MuiAutocomplete-listbox) {
+      [role="menu"], [role="listbox"], .MuiAutocomplete-listbox {
         padding-block:4px; scroll-padding-block:4px; overscroll-behavior-block:contain;
       }
       :is(.MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox), &:is([role="menu"],[role="listbox"]) {
         padding-inline:4px;
         &:is([role="menu"],[role="listbox"]) { padding-block:4px; }
-        > :is([role="menuitem"],[role="option"]) {
+        > [role="menuitem"], > [role="option"] {
           box-sizing:border-box; border-radius:var(--hhr-ficha-button-radius); padding:5px 9px;
           &:is([aria-selected="true"],.Mui-selected) { box-shadow:inset 3px 0 var(--hhr-ficha-accent); }
         }
       }
-      :is([role="menuitem"], [role="option"], .MuiAutocomplete-option) {
+      [role="menuitem"], [role="option"], .MuiAutocomplete-option {
         min-block-size:var(--hhr-ficha-form-control); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
         font:var(--hhr-ficha-font-option);
         &:is(:hover,.Mui-focused):not(.Mui-disabled,[aria-disabled="true"]) { background:var(--hhr-ficha-action-hover); }
@@ -280,7 +280,7 @@
           white-space:normal; overflow-wrap:anywhere;
         }
         .MuiListItemText-primary { color:inherit; }
-        :is(.MuiListItemText-secondary,.MuiTypography-caption) {
+        .MuiListItemText-secondary, .MuiTypography-caption {
           font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
         }
         @media (forced-colors:active) {
@@ -298,9 +298,9 @@
       border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       box-shadow:var(--hhr-ficha-floating-shadow); font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       overflow-wrap:anywhere;
-      :is(.MuiAlert-message,.MuiSnackbarContent-message) {
+      .MuiAlert-message, .MuiSnackbarContent-message {
         min-inline-size:0;
-        > :is(.MuiTypography-body1,.MuiTypography-body2) { margin:0; font:inherit; overflow-wrap:anywhere; }
+        > .MuiTypography-body1, > .MuiTypography-body2 { margin:0; font:inherit; overflow-wrap:anywhere; }
       }
       .MuiAlert-icon { color:var(--hhr-ficha-accent); }
       .MuiAlert-action .MuiIconButton-root {
@@ -337,7 +337,7 @@
     .MuiTouchRipple-child { background-color:var(--hhr-ficha-action); }
     header.MuiAppBar-root .MuiTouchRipple-child { background-color:#fff; }
     .MuiButton-root .MuiCircularProgress-root { color:currentColor; }
-    :is(.MuiTableContainer-root, .MuiDialogContent-root, .MuiMenu-list, .MuiAutocomplete-listbox) {
+    .MuiTableContainer-root, .MuiDialogContent-root, .MuiMenu-list, .MuiAutocomplete-listbox {
       scrollbar-width:thin; scrollbar-color:#9cb3ac transparent;
     }
   }

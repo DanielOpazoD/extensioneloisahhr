@@ -7,12 +7,12 @@
     [data-hhr-ficha-primary], .MuiAppBar-root[data-hhr-ficha-appbar="primary-only"] { min-height:var(--hhr-ficha-control-large) !important; }
     [data-hhr-ficha-primary] [role="tab"] { min-height:var(--hhr-ficha-control) !important; }
     [data-hhr-ficha-sections] { padding-block:1px !important; }
-    :is([data-hhr-ficha-summary-card],[data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
+    [data-hhr-ficha-summary-card], [data-hhr-reading="diagnosis"], [data-hhr-reading="orders"], [data-hhr-reading="vitals"] {
       margin-block:0 4px !important; border-radius:var(--hhr-ficha-radius);
     }
-    :is([data-hhr-reading="diagnosis"],[data-hhr-reading="orders"],[data-hhr-reading="vitals"]) {
+    [data-hhr-reading="diagnosis"], [data-hhr-reading="orders"], [data-hhr-reading="vitals"] {
       padding:6px var(--hhr-ficha-inset) !important;
-      > :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root) { padding-inline:0 !important; }
+      > .MuiCardContent-root, > .MuiCardHeader-root, > .MuiCardActions-root { padding-inline:0 !important; }
       :is(.MuiCardContent-root,.MuiCardHeader-root,.MuiCardActions-root):not(:is(dialog,[role=dialog]) *) { padding-block:1px !important; }
     }
     [data-hhr-reading="vital-tile"] { border-radius:2px; }
@@ -20,11 +20,11 @@
     [data-hhr-reading="status-card"] {
       padding:4px var(--hhr-ficha-inset) !important; min-height:0 !important; height:auto !important; margin-block:0 4px !important;
       :is(h2,h3,h4,h5,h6,p,.MuiCardHeader-title) { margin-block:1px !important; }
-      :is(.MuiCardHeader-root,.MuiCardContent-root) { padding-block:1px !important; }
+      .MuiCardHeader-root, .MuiCardContent-root { padding-block:1px !important; }
     }
     [data-hhr-reading="status-card"][data-hhr-status-layout~="inline"] {
       display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px;
-      > :is(.MuiCardHeader-root,.MuiCardContent-root) { padding:0 !important; }
+      > .MuiCardHeader-root, > .MuiCardContent-root { padding:0 !important; }
       > .MuiCardHeader-root[data-hhr-status-header="input"] { gap:8px; flex-wrap:wrap; }
       /* MUI pulls the action area 8 px into the title. Empty, it only takes that space from the message. */
       > .MuiCardHeader-root > .MuiCardHeader-action[data-hhr-status-action="empty"] { display:none; }
@@ -32,7 +32,7 @@
         color:var(--hhr-ficha-ink);
         font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       }
-      :is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]) {
+      [data-hhr-reading="status-message"], [data-hhr-reading="status-denied"] {
         color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       }
       /* One short word for an empty card («Sin registros» / «Sin permiso»); Eloísa's sentence stays for SR. */
@@ -179,7 +179,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       padding:0 !important; margin-block:0 !important;
       > .MuiCard-root {
         margin-block:0 !important; padding-inline:0 !important; border-radius:var(--hhr-ficha-radius);
-        > :is(.MuiCardHeader-root,.MuiCardContent-root) { padding-inline:var(--hhr-round-inset) !important; }
+        > .MuiCardHeader-root, > .MuiCardContent-root { padding-inline:var(--hhr-round-inset) !important; }
         > .MuiCardHeader-root .MuiCardHeader-title {
           color:var(--hhr-ficha-ink); font-size:var(--hhr-round-heading); line-height:1.35; font-weight:600;
         }
@@ -255,7 +255,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
   ) table:not(:is(dialog,[role=dialog],table) *) {
     width:100%; table-layout:auto;
-    :is(th,td) {
+    th, td {
       padding:var(--hhr-ficha-cell-y,3px) 7px; height:auto;
       font-size:.8125rem; line-height:1.35; vertical-align:middle;
     }
@@ -287,7 +287,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     > .MuiCardContent-root > :not(table,.MuiTableContainer-root,.MuiPaper-root) {
       padding:6px var(--hhr-ficha-inset);
     }
-    :is(.MuiPaper-root,.MuiTableContainer-root) {
+    .MuiPaper-root, .MuiTableContainer-root {
       margin:0; border-radius:0; box-shadow:none; background:transparent;
     }
     table:not(:is(dialog,[role=dialog],table) *) {
@@ -310,7 +310,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       td[data-hhr-exam-detail] {
         font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans); overflow-wrap:anywhere;
         [data-hhr-exam-line] { display:block; }
-        :is([data-hhr-exam-name],[data-hhr-exam-body]) { display:inline; margin:0; font:inherit; letter-spacing:normal; }
+        [data-hhr-exam-name], [data-hhr-exam-body] { display:inline; margin:0; font:inherit; letter-spacing:normal; }
         [data-hhr-exam-name] {
           font-weight:var(--hhr-ficha-weight-strong); margin-inline-end:.3em;
           &[data-hhr-exam-name=""]::after { content:':'; }
@@ -423,7 +423,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     inline-size:var(--hhr-ficha-button); block-size:var(--hhr-ficha-button); margin:0; padding:0;
     border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
     font-size:0 !important; line-height:0 !important; cursor:pointer;
-    :is(.MuiFormControlLabel-label,.MuiTypography-root) {
+    .MuiFormControlLabel-label, .MuiTypography-root {
       inline-size:0; overflow:hidden; font-size:0 !important; line-height:0 !important;
     }
     .MuiSwitch-root {
@@ -605,8 +605,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     [data-hhr-reading="status-card"], &[data-hhr-reading="status-card"] {
       display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:1px 8px;
       border-radius:0; margin:0 !important; padding:4px var(--hhr-ficha-inset) !important;
-      :is(.MuiCardHeader-root,.MuiCardContent-root) { padding:0 !important; margin:0; }
-      :is([data-hhr-reading="empty-section-title"],[data-hhr-reading="status-message"]) {
+      .MuiCardHeader-root, .MuiCardContent-root { padding:0 !important; margin:0; }
+      [data-hhr-reading="empty-section-title"], [data-hhr-reading="status-message"] {
         font-size:0 !important; line-height:1; margin:0;
       }
       [data-hhr-reading="empty-section-title"]::after {
@@ -673,13 +673,13 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     > :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container))):is([data-hhr-round]) {
       flex:0 0 100%; max-inline-size:100%; inline-size:100%; margin-block:0; padding-block:0;
     }
-    > :is([data-hhr-round="care"],[data-hhr-round="care-card"]) { order:-3; }
+    > [data-hhr-round="care"], > [data-hhr-round="care-card"] { order:-3; }
     > :is([data-hhr-round="peer"],[data-hhr-round="empty-request"])[data-hhr-round-empty] {
       order:-2;
       margin-block-start:calc(2px - var(--hhr-ficha-block-gap));
       [data-hhr-reading="status-card"] { background:transparent; border-radius:0; }
     }
-    > :is([data-hhr-round="peer"],[data-hhr-round="print"]) { order:-1; }
+    > [data-hhr-round="peer"], > [data-hhr-round="print"] { order:-1; }
     > [data-hhr-round="note"] :is(.MuiGrid-item,.MuiGrid-root:where(:not(.MuiGrid-container)))[data-hhr-round-note-cell] {
       flex:0 0 100%; max-inline-size:100%;
     }
@@ -691,7 +691,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     #diagnosisEntrySection :is(th,td):first-child { text-align:center; vertical-align:middle; }
     #diagnosisEntrySection td:first-child > svg { display:block; margin-inline:auto; }
     #diagnosisEntrySection td:first-child .MuiIconButton-root { display:inline-flex; margin-inline:auto; }
-    > :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+    > [data-hhr-round="care"], > [data-hhr-round="care-card"] {
       .MuiCard-root { box-shadow:none; border-radius:var(--hhr-ficha-radius); }
       .MuiCardHeader-root { padding:6px var(--hhr-ficha-inset) 0 !important; }
       .MuiCardHeader-title {

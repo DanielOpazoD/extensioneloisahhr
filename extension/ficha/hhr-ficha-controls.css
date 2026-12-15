@@ -21,10 +21,10 @@
     :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) legend { max-inline-size:0; }
     :is(form,.MuiStack-root) { align-items:center; gap:6px; }
     form { margin:0; }
-    :is(.MuiInputBase-root,.MuiPickersInputBase-root) {
+    .MuiInputBase-root, .MuiPickersInputBase-root {
       flex:none; block-size:var(--hhr-ficha-control); min-height:0; font-size:var(--hhr-ficha-text-body);
     }
-    :is(.MuiInputBase-input,.MuiPickersInputBase-sectionsContainer) {
+    .MuiInputBase-input, .MuiPickersInputBase-sectionsContainer {
       box-sizing:border-box; flex:none; inline-size:6.75rem; min-inline-size:6.75rem;
       block-size:var(--hhr-ficha-control); padding-block:2px; font-size:inherit;
     }
@@ -73,10 +73,10 @@
         }
         .MuiInputLabel-outlined.MuiInputLabel-shrink { transform:translate(9px,-7px) scale(.8); }
         .MuiOutlinedInput-notchedOutline { padding-inline:4px; legend { font-size:.8em; } }
-        :is(.MuiOutlinedInput-notchedOutline,.MuiPickersOutlinedInput-notchedOutline) {
+        .MuiOutlinedInput-notchedOutline, .MuiPickersOutlinedInput-notchedOutline {
           border-radius:var(--hhr-ficha-button-radius);
         }
-        :is(.MuiInputBase-root,.MuiPickersInputBase-root) {
+        .MuiInputBase-root, .MuiPickersInputBase-root {
           box-sizing:border-box; block-size:var(--hhr-balance-control); min-height:0;
           border-radius:var(--hhr-ficha-button-radius); font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-ink);
           &:not(.Mui-error,.Mui-focused,:focus-within) {
@@ -94,7 +94,7 @@
           }
         }
         input.MuiOutlinedInput-input { min-inline-size:0; padding-inline:6px 0; font-variant-numeric:tabular-nums; }
-        :is(.MuiInputBase-input,.MuiSelect-select,.MuiPickersInputBase-sectionsContainer) {
+        .MuiInputBase-input, .MuiSelect-select, .MuiPickersInputBase-sectionsContainer {
           box-sizing:border-box; block-size:var(--hhr-balance-control); min-height:0; padding-block:0; font-size:inherit;
           line-height:var(--hhr-balance-control);
         }
@@ -181,7 +181,7 @@
         content:'Tratamiento sin validar' / 'Tratamiento sin validar';
       }
     }
-    :is(#diagnosisEntrySection,#procedureEntrySection,#diagnosisTestEntrySection,#procedureOrderEntrySection) {
+    #diagnosisEntrySection, #procedureEntrySection, #diagnosisTestEntrySection, #procedureOrderEntrySection {
       td .MuiInputBase-root[data-hhr-combo-input] {
         block-size:auto; min-block-size:var(--hhr-ficha-button); font-size:var(--hhr-ficha-text-body);
         [role="combobox"] { min-block-size:0; padding-block:3px; }
