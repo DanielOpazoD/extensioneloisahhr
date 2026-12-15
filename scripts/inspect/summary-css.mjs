@@ -76,6 +76,22 @@ try {
     const budget = 250000;
     console.log('Resumen organizado, comprobaciones de selectores', attempts, '/', budget);
     assert(attempts <= budget, 'El Resumen supera el presupuesto CSS. Revisar scripts/inspect/summary-css.mjs');
+  } else if (option('top')) {
+    const metric = option('top') === 'time' ? 'microseconds' : 'attempts';
+    const selectors = new Map();
+    for (const row of rows) {
+      const name = sheets.get(row.style_sheet_id);
+      if (!name) continue;
+      const selector = row.selector, key = name + '\n' + selector;
+      const entry = selectors.get(key) || {name, selector, attempts:0, matches:0, microseconds:0};
+      entry.attempts += row.match_attempts;
+      entry.matches += row.match_count;
+      entry.microseconds += row['elapsed (us)'];
+      selectors.set(key, entry);
+    }
+    const top = [...selectors.values()].sort((a,b) => b[metric] - a[metric] || b.attempts - a.attempts).slice(0,20);
+    if (option('json')) console.log(JSON.stringify(top));
+    else console.table(top);
   } else if (option('json')) console.log(JSON.stringify(result));
   else {
     console.table(result);

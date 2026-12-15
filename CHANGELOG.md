@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.741
+
+- El diagnóstico de estilos agrupa los intentos por hoja y selector en toda la ficha de prueba. Permite ordenar por comprobaciones o tiempo y exportar los veinte primeros sin instrumentar sesiones reales.
+
 ## 0.48.740
 
 - En la misma maqueta de Chromium se comprueban por separado los estilos de las vistas secundarias y el Resumen completo. Los límites usan recuentos de selectores para que el rendimiento de la máquina de CI no determine el resultado.
