@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.756
+
+- Si Eloísa añade texto clínico al aviso vacío o duplica el contenido de una tarjeta al reconstruirla, la extensión retira la presentación afectada y deja visible la ficha nativa.
+
 ## 0.48.755
 
 - Si el historial demora más de diez segundos, el Resumen se une a la lectura en curso. Se mantiene la invalidación por firma y cambio de episodio.

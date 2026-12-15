@@ -263,8 +263,11 @@
     let vitals = [], paintedSig = '', paintedMinute, loadFailed = false;
 
     function emptyContent(target) {
-      const content = target?.isConnected && target.querySelector(':scope > .MuiCardContent-root');
-      if (!content || content.querySelector('table,form,input,.MuiSkeleton-root,.MuiCardContent-root')) return null;
+      if (!target?.isConnected) return null;
+      const blocks = target.querySelectorAll(':scope > .MuiCardContent-root');
+      const content = blocks[0];
+      if (blocks.length !== 1 || hasDirectText(content) ||
+          content.querySelector('table,form,input,.MuiSkeleton-root,.MuiCardContent-root')) return null;
       const p = content.querySelector(':scope > p:only-child');
       return p && !p.childElementCount && emptyVitalsMessage.test(p.textContent.trim()) ? content : null;
     }
