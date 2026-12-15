@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.745
+
+- Volver a pulsar la vista o el período ya seleccionado conserva los gráficos, la posición y la selección. Los cambios efectivos de rango o fecha siguen actualizando el historial.
+
 ## 0.48.744
 
 - Al colocar el selector de pacientes y el botón de evolución se leen primero las medidas de sus anclas. Se reutilizan los anchos y se evitan escrituras de posición repetidas durante un cambio de tamaño.

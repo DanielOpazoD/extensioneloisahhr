@@ -167,9 +167,10 @@
     const starts = ['06:00','12:00','20:00'];
     const ordered = [...rows].sort((a,b) => b.instant - a.instant);
     const tabs = ['Tabla','Tendencias','Hemodinámica','HGT'];
-    for (const tab of tabs) switches.append(button(tab,() => show(tab)));
+    for (const tab of tabs) switches.append(button(tab,() => { if (view !== tab) show(tab); }));
     const ranges = [12,24,48,72,168,0];
     for (const n of ranges) times.append(button(n === 168 ? '7 días' : n ? n + ' h' : 'Intervalo',() => {
+      if (hours === n) return;
       hours = n;
       filter();
     }));
@@ -294,6 +295,7 @@
       for (const k of available) controls.append(button(k,() => {
         if (!compare.includes(k)) compare.push(k);
         else if (compare.length > 1) compare.splice(compare.indexOf(k),1);
+        else return;
         draw();
       }));
       chart.append(controls,plots);
