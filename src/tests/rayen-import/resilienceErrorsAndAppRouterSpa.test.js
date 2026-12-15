@@ -263,3 +263,22 @@ it('libera la carga de una vista sin respuesta y descarta su montaje tardío', a
     expect(vi.getTimerCount()).toBe(0);
   } finally { vi.useRealTimers(); }
 });
+
+it('uses the exact accessible name only for an unlabeled tab without a known id', () => {
+  const ids = globalThis.HhrEloisaMap.tabIds;
+  const resolve = globalThis.HhrPrescriptionContentRuntime.createTabResolver(ids,globalThis.HhrSharedUtils.plain);
+  const tab = document.createElement('button');
+  tab.innerHTML = '<svg></svg>  ';
+  tab.setAttribute('aria-label',' Historial ');
+  expect(resolve(tab)).toBe('ficha-history');
+  tab.setAttribute('aria-label','Historial anterior');
+  expect(resolve(tab)).toBeNull();
+  tab.setAttribute('aria-label','Alta');
+  tab.textContent = 'Resumen';
+  expect(resolve(tab)).toBeNull();
+  tab.textContent = '';
+  tab.id = ids.summary;
+  expect(resolve(tab)).toBeNull();
+  tab.id = ids.plan;
+  expect(resolve(tab)).toBe('ficha-care-plan');
+});
