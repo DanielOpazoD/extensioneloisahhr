@@ -282,3 +282,26 @@ it('uses the exact accessible name only for an unlabeled tab without a known id'
   tab.id = ids.plan;
   expect(resolve(tab)).toBe('ficha-care-plan');
 });
+
+it('skips resources for stale or inaccessible controls while preserving active preload (DEC-097)', () => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const load = vi.fn();
+  try {
+    globalThis.HhrPrescriptionContentRuntime.bindTabPreload({
+      document, signal:controller.signal, bundleFor:()=>'ficha-history', load,
+    });
+    document.body.innerHTML = '<section><button role="tab">Historial</button></section>';
+    const tab = document.querySelector('button');
+    for (const attr of ['hidden','inert','aria-hidden','aria-disabled','disabled']) {
+      tab.dispatchEvent(new MouseEvent('pointerover',{bubbles:true}));
+      tab.parentNode.setAttribute(attr,'true');
+      vi.advanceTimersByTime(120);
+      tab.dispatchEvent(new Event('focusin',{bubbles:true}));
+      tab.parentNode.removeAttribute(attr);
+    }
+    expect(load).not.toHaveBeenCalled();
+    tab.dispatchEvent(new Event('focusin',{bubbles:true}));
+    expect(load).toHaveBeenCalledExactlyOnceWith('ficha-history');
+  } finally { controller.abort(); vi.useRealTimers(); }
+});

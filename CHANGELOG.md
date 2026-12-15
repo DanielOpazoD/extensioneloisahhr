@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.743
+
+- Historial, Plan, Alta y herramientas de consulta mantienen la carga anticipada por intención. Si la pestaña desaparece, se deshabilita, se oculta o pierde el contexto antes de activarse, se evita inyectar sus recursos.
+
 ## 0.48.742
 
 - El navegador localiza las marcas de valoraciones y acciones de evolución por su atributo directo. Se conservan la prioridad de estilos, el tema activo y la visibilidad de los controles.
