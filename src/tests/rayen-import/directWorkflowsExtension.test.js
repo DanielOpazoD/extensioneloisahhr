@@ -304,6 +304,23 @@ describe('Reconnect and continue reads', () => {
     view.host.querySelector('button').click(); await vi.waitFor(() => expect(view.retry).toHaveBeenCalledTimes(1));
     expect(send.mock.calls.slice(1)).toEqual([[{ type: 'health' }], [{ type: 'health' }]]);
   });
+  it.each(['host','button'])('drops a pending retry when the %s moves into a different panel', async change => {
+    let finish;
+    const pending = new Promise(resolve => { finish = resolve; });
+    const view = mount(() => pending);
+    const control = view.host.querySelector('button');
+    control.click();
+    const other = document.createElement('section');
+    document.body.append(other);
+    try {
+      other.append(change === 'host' ? view.host : control);
+      finish({report: connected});
+      await pending;
+      await Promise.resolve();
+      expect(view.retry).not.toHaveBeenCalled();
+      expect(control.isConnected).toBe(false);
+    } finally { other.remove(); }
+  });
   it.each(['view', 'route', 'context'])('ignores a delayed repair after changing %s', async change => {
     let finish; const pending = new Promise(resolve => { finish = resolve; }); const send = vi.fn(() => pending);
     const view = mount(send); const button = view.host.querySelector('button'); button.click(); button.click();

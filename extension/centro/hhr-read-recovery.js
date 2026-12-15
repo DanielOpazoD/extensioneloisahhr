@@ -21,7 +21,8 @@
     host.append(lineBreak, button, feedback);
     let disposed = false, checking = false, pending = false;
     const sourceUrl = window.location.href;
-    const current = () => !disposed && button.isConnected && root.isConnected && window.location.href === sourceUrl && isCurrent();
+    const current = () => !disposed && root.isConnected && root.contains(host) && button.parentNode === host &&
+      window.location.href === sourceUrl && isCurrent();
     const dispose = () => {
       disposed = true; observer.disconnect(); lineBreak.remove(); button.remove(); feedback.remove();
       if (host.__hhrReadRecovery?.dispose === dispose) delete host.__hhrReadRecovery;

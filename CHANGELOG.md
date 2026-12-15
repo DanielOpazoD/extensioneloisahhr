@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.719
+
+- Un aviso de reconexión movido a otro formulario ya no puede reactivar una lectura del anterior. Se comprueba la pertenencia al panel antes de iniciar y al recibir la respuesta.
+
 ## 0.48.718
 
 - Si Chrome rechaza la apertura de un PDF en la ficha, se retiran el visor y su URL temporal. La lista y el filtro siguen disponibles para reintentar.
