@@ -193,10 +193,14 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       > .MuiCard-root > .MuiCardContent-root[data-hhr-round-bleed="orders"] {
       padding-inline:0 !important;
       > [data-hhr-reading="order-validator"] { padding-inline:var(--hhr-validator-inset,var(--hhr-round-inset)); }
-      :is(th,td):first-child:not(:is(dialog,[role=dialog],td,#freeIndicationEntrySection) *) {
+      th:first-child:not(:is(dialog,[role=dialog],td,#freeIndicationEntrySection) *),
+      td:first-child:not(:is(dialog,[role=dialog],td,#freeIndicationEntrySection) *) {
         padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px !important;
       }
-      :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset) !important; }
+      th:last-child:not(:is(dialog,[role=dialog],td) *),
+      td:last-child:not(:is(dialog,[role=dialog],td) *) {
+        padding-inline:1px var(--hhr-round-inset) !important;
+      }
     }
     /* Full-bleed secondary record tables (balance, procedures, referrals, exams, surgery, devices). */
     :is(
@@ -205,8 +209,14 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     )[data-hhr-round-section="card"] > .MuiCard-root > .MuiCardContent-root[data-hhr-round-bleed="table"] {
       padding-inline:0 !important;
       > [data-hhr-round-inset] { box-sizing:border-box; padding-inline:var(--hhr-round-inset); }
-      :is(th,td):first-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px; }
-      :is(th,td):last-child:not(:is(dialog,[role=dialog],td) *) { padding-inline:1px var(--hhr-round-inset); }
+      th:first-child:not(:is(dialog,[role=dialog],td) *),
+      td:first-child:not(:is(dialog,[role=dialog],td) *) {
+        padding-inline:var(--hhr-summary-cell-start,var(--hhr-round-inset)) 1px;
+      }
+      th:last-child:not(:is(dialog,[role=dialog],td) *),
+      td:last-child:not(:is(dialog,[role=dialog],td) *) {
+        padding-inline:1px var(--hhr-round-inset);
+      }
     }
     /* Care orders keep the vertical rhythm of prescription tables above them. */
     :is(
@@ -319,8 +329,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       }
       td :is(p + p,.MuiTypography-root + .MuiTypography-root,div + p,p + div) { margin-block-start:4px; }
       td :is(strong,b) { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
-      :is(th,td):first-child { padding-inline:var(--hhr-summary-cell-start,var(--hhr-ficha-inset)) 8px; }
-      :is(th,td):last-child { padding-inline:8px var(--hhr-ficha-inset); text-align:end; white-space:nowrap; }
+      th:first-child, td:first-child { padding-inline:var(--hhr-summary-cell-start,var(--hhr-ficha-inset)) 8px; }
+      th:last-child, td:last-child { padding-inline:8px var(--hhr-ficha-inset); text-align:end; white-space:nowrap; }
       td[data-hhr-exam-date] {
         color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); padding-inline:12px;
       }
@@ -380,8 +390,8 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
     #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection
   ) {
     table:not(:is(dialog,[role=dialog],table,[data-hhr-round-bleed]) *) {
-      :is(th,td):first-child { padding-inline-start:0; }
-      :is(th,td):last-child { padding-inline-end:0; }
+      th:first-child, td:first-child { padding-inline-start:0; }
+      th:last-child, td:last-child { padding-inline-end:0; }
       td { color:var(--hhr-ficha-ink); }
     }
   }
@@ -688,7 +698,7 @@ stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'
       clip-path:inset(50%); white-space:nowrap;
     }
     #diagnosisEntrySection td:not(:nth-child(2)) { inline-size:1%; white-space:nowrap; }
-    #diagnosisEntrySection :is(th,td):first-child { text-align:center; vertical-align:middle; }
+    #diagnosisEntrySection th:first-child, #diagnosisEntrySection td:first-child { text-align:center; vertical-align:middle; }
     #diagnosisEntrySection td:first-child > svg { display:block; margin-inline:auto; }
     #diagnosisEntrySection td:first-child .MuiIconButton-root { display:inline-flex; margin-inline:auto; }
     > [data-hhr-round="care"], > [data-hhr-round="care-card"] {
