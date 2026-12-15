@@ -275,6 +275,18 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     rescue.clear();
   });
 
+  it('cede si Eloísa agrega información junto al mensaje vacío', async () => {
+    const {main,rescue} = emptyRescue(async () => ({ok:true, encId:'777', vitals:[{label:'FC',value:81}]}));
+    await Promise.resolve();
+    const content = main.querySelector('[data-hhr-vitals-empty]');
+    content.append('Lectura nativa');
+    rescue.refresh('777',main);
+    expect(main.querySelector('[data-hhr-vitals-rescued]')).toBeNull();
+    expect(content.hasAttribute('data-hhr-vitals-empty')).toBe(false);
+    expect(main.textContent).toContain('Lectura nativa');
+    rescue.clear();
+  });
+
   it('monta signos rescatados en #vitalSignEntryForm vacío, promueve la tarjeta fuera de Sin datos, cede ante nativos y alimenta plantillas', async () => {
     loadInWindow('contratos/shared-text-dom.js');
     loadInWindow('contratos/eloisa-map.js');
@@ -348,7 +360,7 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     expect(card.querySelector('[data-hhr-vitals-empty]')).not.toBeNull();
     expect(card.querySelectorAll('[data-hhr-vitals-rescued] [data-hhr-reading="vital-tile"]')).toHaveLength(2);
 
-    const lookup = vi.spyOn(card, 'querySelector');
+    const lookup = vi.spyOn(card, 'querySelectorAll');
     const tile = card.querySelector('[data-hhr-reading="vital-tile"]');
     rescue.refresh('777',main);
     expect(lookup.mock.calls.filter(([selector]) => selector === ':scope > .MuiCardContent-root')).toHaveLength(1);

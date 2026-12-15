@@ -714,3 +714,23 @@ it('al vencer los diez segundos comparte la lectura pendiente, sin ampliar la vi
     resolve({ok:true,encId:'7',notes});
   } finally { presentation.dispose(false); }
 });
+
+it('deja visibles los dos bloques nativos si el montaje de evolución es ambiguo',async () => {
+  history.replaceState(null,'','/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><section><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"></div><div class="MuiCardContent-root"><p>Original</p></div></div></section></div></main>';
+  const view = stack.create({readNotes: async () => ({ok:true,encId:'7',notes})});
+  view.refresh('7');
+  await vi.waitFor(() => expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull());
+  const second = document.createElement('div');
+  second.className = 'MuiCardContent-root';
+  second.textContent = 'Segundo';
+  document.getElementById('evolution').append(second);
+  view.refresh('7');
+  expect(document.querySelector('[data-hhr-evo-stack]')).toBeNull();
+  expect(document.body.textContent).toContain('OriginalSegundo');
+  second.remove();
+  view.refresh('7');
+  expect(document.querySelector('[data-hhr-evo-stack]')).not.toBeNull();
+  view.clear();
+});

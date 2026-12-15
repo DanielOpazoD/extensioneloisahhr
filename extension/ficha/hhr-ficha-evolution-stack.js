@@ -272,7 +272,8 @@
 
     function prepareColumns(encounter) {
       const summary = encounter && desktop?.matches !== false && typeof readNotes === 'function' ? globalThis.HhrEloisaMap.evolutionCardOf(document) : null;
-      const content = summary?.querySelector(':scope > .MuiCardContent-root');
+      const blocks = summary?.querySelectorAll(':scope > .MuiCardContent-root');
+      const content = blocks?.length === 1 ? blocks[0] : null;
       // Reserve the desktop columns before the history resolves, including when the native note stands alone.
       const round = content && summary.closest('[data-hhr-round="note"]');
       layout.begin();
