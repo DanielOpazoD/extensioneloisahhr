@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.740
+
+- En la misma maqueta de Chromium se comprueban por separado los estilos de las vistas secundarias y el Resumen completo. Los límites usan recuentos de selectores para que el rendimiento de la máquina de CI no determine el resultado.
+
 ## 0.48.739
 
 - En el mismo episodio y pestaña, las notas que mantienen identidad, fecha, autor, rol y texto conservan sus elementos al llegar otras. Las notas editadas se vuelven a renderizar y las retiradas no se reutilizan.

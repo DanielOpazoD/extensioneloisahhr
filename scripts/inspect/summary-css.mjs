@@ -66,14 +66,14 @@ try {
     const attempts = result.reduce((sum, row) => sum + row.attempts, 0);
     // Allow for browser variation while catching a regression hidden by gains elsewhere.
     const limits = { themes:42000, 'round-layout':35000, 'reading-labels':17500, chrome:24000, dialogs:15000,
-      'order-details':7100, discharge:16500, views:5900, instruments:6700, 'care-plan':19000 };
+      'order-details':7100, discharge:16500, views:3600, instruments:6700, 'care-plan':19000 };
     for (const [name, limit] of Object.entries(limits)) {
       const sheet = totals.get('ficha/hhr-ficha-' + name + '.css');
       assert(sheet?.attempts > 0, 'Falta la hoja de ' + name);
       if (['themes','round-layout','reading-labels'].includes(name)) assert(sheet.matches > 0, 'Sin coincidencias en ' + name);
       assert(sheet.attempts <= limit, name + ' supera su presupuesto CSS (' + sheet.attempts + ' / ' + limit + ')');
     }
-    const budget = 270000;
+    const budget = 250000;
     console.log('Resumen organizado, comprobaciones de selectores', attempts, '/', budget);
     assert(attempts <= budget, 'El Resumen supera el presupuesto CSS. Revisar scripts/inspect/summary-css.mjs');
   } else if (option('json')) console.log(JSON.stringify(result));
