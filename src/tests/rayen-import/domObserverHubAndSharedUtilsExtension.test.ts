@@ -354,6 +354,27 @@ describe('Ola 3: HhrSharedUtils, HhrDomObserverHub y salud consolidada', () => {
     expect(hub.stats()).toEqual(before);
   });
 
+  it('resumes after several days away without replaying missed dates', () => {
+    const hub = (globalThis as unknown as { HhrDomObserverHub: {
+      watchDayChange: (fn: (key: string) => void) => () => void
+    }}).HhrDomObserverHub;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+    const changed = vi.fn();
+    const stop = hub.watchDayChange(changed);
+    try {
+      vi.setSystemTime(new Date('2026-12-18T12:00:00Z'));
+      window.dispatchEvent(new Event('pageshow'));
+      window.dispatchEvent(new Event('pageshow'));
+      expect(changed).toHaveBeenCalledExactlyOnceWith('2026-12-18');
+      stop();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.setSystemTime(new Date('2026-12-19T12:00:00Z'));
+      window.dispatchEvent(new Event('pageshow'));
+      expect(changed).toHaveBeenCalledTimes(1);
+    } finally { stop(); vi.useRealTimers(); }
+  });
+
   it('keeps queued changes with the original view when a second view mounts in the same tick', async () => {
     type Listen = (fn: (records: MutationRecord[]) => void, opts?: object) => () => void;
     const hub = (globalThis as unknown as {HhrDomObserverHub: {
