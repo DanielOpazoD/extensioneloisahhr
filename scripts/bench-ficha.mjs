@@ -25,6 +25,7 @@ try {
   const freshFrame = await page.locator('main .frame').evaluateHandle(frame => frame.cloneNode(true));
   await mountFicha(page, assets, {notes:{14:[]}});
   const session = await page.context().newCDPSession(page);
+  await session.send('Performance.enable');
   async function sample() {
     await settle(page);
     // Fixture-only logs would otherwise retain every simulated episode.
@@ -38,7 +39,14 @@ try {
     const {nodes, jsEventListeners} = await session.send('Memory.getDOMCounters');
     const {usedSize} = await session.send('Runtime.getHeapUsage');
     const hub = await page.evaluate(() => window.HhrDomObserverHub.stats());
-    return {nodes, jsEventListeners, heapKiB:Math.round(usedSize / 1024), hub};
+    const {metrics} = await session.send('Performance.getMetrics');
+    const rendering = {};
+    for (const key of ['RecalcStyleCount', 'LayoutCount', 'RecalcStyleDuration', 'LayoutDuration']) {
+      const value = metrics.find(metric => metric.name === key)?.value;
+      assert.ok(Number.isFinite(value), 'Missing Chromium metric ' + key);
+      rendering[key] = value;
+    }
+    return {nodes, jsEventListeners, rendering, heapKiB:Math.round(usedSize / 1024), hub};
   }
   const durations = [], frames = [];
   async function cycle(id) {
@@ -114,6 +122,13 @@ try {
   const byHalf = [0,changes-half].map(i => ({
     refresh:segment(durations.slice(i,i+half)),frame:segment(frames.slice(i,i+half)),
   }));
+  // Cumulative Chromium counters include asynchronous work between frames.
+  function renderingPerChange(start, end, size) {
+    const rate = (key, scale = 1) => +((end.rendering[key] - start.rendering[key]) * scale / size).toFixed(3);
+    return {size, styles:rate('RecalcStyleCount'), layouts:rate('LayoutCount'),
+      styleMs:rate('RecalcStyleDuration',1000), layoutMs:rate('LayoutDuration',1000)};
+  }
+  const rendering = [renderingPerChange(before, midpoint, half), renderingPerChange(midpoint, after, changes-half)];
   const scenarios = [];
   for (const replaced of (replace ? [false,true] : [false])) {
     const include = (_,i) => (replace && (i+1)%5 === 0) === replaced;
@@ -127,6 +142,11 @@ try {
     for (const {action,samples,refresh,frame} of scenarios) {
       lines.push(`| ${action} | ${samples} | ${refresh.p50} | ${refresh.p95} | ${frame.p50} | ${frame.p95} |`);
     }
+    lines.push('', '| Tramo | Cambios | Estilos/cambio | Layouts/cambio | Estilos ms/cambio | Layout ms/cambio |',
+      '|---|---:|---:|---:|---:|---:|');
+    rendering.forEach(({size,styles,layouts,styleMs,layoutMs},i) => {
+      lines.push(['', i+1, size, styles, layouts, styleMs, layoutMs, ''].join('|'));
+    });
     if (process.env.HHR_FICHA_BASELINE) {
       const base = JSON.parse(readFileSync(process.env.HHR_FICHA_BASELINE,'utf8'));
       const delta = (now, then) => (now-then).toFixed(2);
@@ -146,7 +166,7 @@ try {
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
   console.log(JSON.stringify({version:assets.version, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
-    refreshMs, nextFrameMs, scenarios, byHalf, before, midpoint, after, observers}, null, 2));
+    refreshMs, nextFrameMs, scenarios, byHalf, rendering, before, midpoint, after, observers}, null, 2));
   for (const check of [midpoint, ...checkpoints, after]) {
     if (replace) assert.ok(check.nodes <= before.nodes, 'Nodos acumulados al reemplazar el Resumen');
     assert.ok(check.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');

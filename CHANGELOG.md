@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.780
+
+- En las pruebas sintéticas de Chromium se comparan los recálculos de estilo y de distribución por cambio entre el primer y el segundo tramo. La medición queda fuera de la extensión y permite separar el trabajo visual del tiempo de refresco.
+
 ## 0.48.779
 
 - En la misma ruta se descartan los cambios internos de nodos ya retirados. El aviso del contenedor conectado sigue llegando al presentar la nueva ficha, incluso si Eloísa reutiliza una tarjeta.
