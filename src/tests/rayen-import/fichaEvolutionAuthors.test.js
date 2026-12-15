@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-evolution-authors.js';
 
 function event(id, title, sub, kind) {
@@ -280,4 +281,19 @@ it('lleva enmendar, ver enmendados e imprimir al menú ⋮ de Eloísa, y cada op
   reader.refresh('1');
   expect(card.hasAttribute('data-hhr-evo-menu')).toBe(false);
   expect(card.querySelector('[data-hhr-evo-more-box]')).toBeNull();
+});
+
+it('suspende el acceso a las evoluciones durante el solapamiento y lo repone solo en la nueva ficha', () => {
+  const old = document.querySelector('#evolution');
+  const entry = old.querySelector('.hhr-evo-entry');
+  expect(entry).not.toBeNull();
+  old.insertAdjacentHTML('afterend','<section id="evolution"><div class="MuiCardHeader-action"></div></section>');
+  const next = old.nextElementSibling;
+  reader.refresh('1');
+  expect(document.querySelector('.hhr-evo-entry')).toBeNull();
+  expect(old.querySelector('#amend')).not.toBeNull();
+  old.hidden = true;
+  reader.refresh('2');
+  expect(next.querySelector('.hhr-evo-entry')).toBe(entry);
+  expect(document.querySelectorAll('.hhr-evo-entry')).toHaveLength(1);
 });

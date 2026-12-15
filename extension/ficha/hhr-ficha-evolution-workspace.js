@@ -504,7 +504,7 @@
     }
     function sync(papers) {
       if (!current() || !papers.length || document.documentElement.dataset.hhrFichaTheme !== 'compact') return release();
-      const anchor = main.querySelector(select.evolutionCard);
+      const anchor = globalThis.HhrEloisaMap.evolutionCardOf(main);
       if (!anchor?.getClientRects().length || anchor.closest('[hidden]')) return release();
       for (const paper of papers) {
         const target = editor(paper, episode);

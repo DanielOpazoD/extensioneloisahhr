@@ -279,14 +279,14 @@
     &:active { background:var(--hhr-ficha-action-pressed); }
     &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   }
-  html[data-hhr-ficha-theme="compact"] main :is(
-    svg[data-testid="LocalPrintshopRoundedIcon"], svg[data-testid="PrintRoundedIcon"], svg[data-testid="ArchiveRoundedIcon"],
-    svg[data-testid="CancelIcon"], svg[data-testid="SpeakerNotesIcon"], svg[data-testid="NoteAddIcon"],
-    svg[data-hhr-icon-kind="print"], svg[data-hhr-icon-kind="archive"], svg[data-hhr-icon-kind="cancel"],
-    svg[data-hhr-icon-kind="notes"], svg[data-hhr-icon-kind="note-add"],
-    svg[aria-label="Imprimir" i], svg[aria-label="Imprimir indicaciones" i], svg[aria-label="Imprimir recetón" i],
-    svg[aria-label="Imprimir ingresos y egresos" i], svg[aria-label="Archivar" i], svg[aria-label="Suspender" i],
-    svg[aria-label="Ver notas" i], svg[aria-label="Agregar notas" i]
+  html[data-hhr-ficha-theme="compact"] main svg:is(
+    [data-testid="LocalPrintshopRoundedIcon"], [data-testid="PrintRoundedIcon"], [data-testid="ArchiveRoundedIcon"],
+    [data-testid="CancelIcon"], [data-testid="SpeakerNotesIcon"], [data-testid="NoteAddIcon"],
+    [data-hhr-icon-kind="print"], [data-hhr-icon-kind="archive"], [data-hhr-icon-kind="cancel"],
+    [data-hhr-icon-kind="notes"], [data-hhr-icon-kind="note-add"],
+    [aria-label="Imprimir" i], [aria-label="Imprimir indicaciones" i], [aria-label="Imprimir recetón" i],
+    [aria-label="Imprimir ingresos y egresos" i], [aria-label="Archivar" i], [aria-label="Suspender" i],
+    [aria-label="Ver notas" i], [aria-label="Agregar notas" i]
   ):not(:is(dialog,[role=dialog]) *) {
     background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
     > * { visibility:hidden; }

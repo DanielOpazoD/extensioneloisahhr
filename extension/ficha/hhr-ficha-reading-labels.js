@@ -635,10 +635,10 @@
           (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true}) : el.getClientRects().length > 0);
         const daily = [...candidates].find(el => !el.matches('.MuiCardHeader-subheader') && marks.value(el, 'data-hhr-update-label') !== undefined &&
           el.parentElement.querySelector('form input'));
-        const note = main.querySelector('#evolution > .MuiCardHeader-root .MuiCardHeader-subheader');
         const labelOf = el => marks.value(el, 'data-hhr-update-label');
         const { select } = globalThis.HhrEloisaMap;
-        const noteCard = main.querySelector(select.evolutionCard);
+        const noteCard = globalThis.HhrEloisaMap.evolutionCardOf(main);
+        const note = noteCard?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader');
         const noteTitle = noteCard?.querySelector(select.cardTitle);
         const titleText = noteTitle?.textContent.trim() || '';
         const noteContent = noteCard?.querySelector(':scope > .MuiCardContent-root');

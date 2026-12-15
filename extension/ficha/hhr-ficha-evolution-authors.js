@@ -306,7 +306,7 @@
       historyTab = [...document.querySelectorAll('[role="tablist"] [role="tab"]')].find(el =>
         text(el) === 'Historial' && el.getClientRects().length);
       const inHistory = historyTab?.getAttribute('aria-selected') === 'true';
-      const summary = inHistory ? null : document.getElementById('evolution');
+      const summary = inHistory ? null : globalThis.HhrEloisaMap.evolutionCardOf(document);
       markToolbar(summary);
       if (wasHistory && !inHistory) {
         viewing = false;

@@ -138,7 +138,7 @@
         const message = content?.querySelector(':scope > p:only-child');
         if (message && !message.childElementCount && emptyMessage.test(message.textContent.trim())) marks.set(content, empty, '');
 
-        const evolution = main.querySelector(select.evolutionCard);
+        const evolution = globalThis.HhrEloisaMap.evolutionCardOf(main);
         const preview = notePreview(evolution);
         if (preview && classifiedPreview(preview, sources)) {
           const body = preview.closest('.MuiCardContent-root');
@@ -208,7 +208,7 @@
         main = page; card = next;
         decorators.set(main, markSummary);
       }
-      const evolution = main.querySelector(select.evolutionCard);
+      const evolution = globalThis.HhrEloisaMap.evolutionCardOf(main);
       const signature = JSON.stringify([
         evolution?.querySelector(select.cardByline)?.textContent,
         notePreview(evolution)?.innerHTML,
