@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.767
+
+- Al insertar evoluciones nuevas, el Resumen localiza la primera nota visible sin medir todas las anteriores y conserva su posición aunque las notas tengan alturas distintas.
+
 ## 0.48.766
 
 - La navegación por teclado localiza la nota anterior o siguiente entre los artículos ya dibujados, evita medir toda la lista y reutiliza la posición del destino.

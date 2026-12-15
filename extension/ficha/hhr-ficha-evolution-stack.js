@@ -183,7 +183,7 @@
       const edge = card.querySelector(':scope > .MuiCardHeader-root')?.getBoundingClientRect().bottom ??
         card.getBoundingClientRect().top;
       const forward = event.key === 'ArrowDown';
-      const target = adjacentNote(edge, forward);
+      const target = boundaryNote(rect => forward ? rect.top > edge + 2 : rect.top >= edge - 2, forward);
       event.preventDefault();
       if (target) card.scrollTop += target.top - edge;
       else card.scrollTop = forward ? card.scrollHeight : 0;
@@ -193,14 +193,15 @@
     const scroll = new Map();
     const articles = new Map();
     // The reader inserts articles in chronological display order, even for unsorted input.
-    function adjacentNote(edge, forward) {
+    function boundaryNote(isPast, forward = true) {
       const ordered = [...articles.keys()];
       let low = 0, high = ordered.length, target = null;
       while (low < high) {
         const mid = (low + high) >>> 1;
-        const top = articles.get(ordered[mid]).getBoundingClientRect().top;
-        const past = forward ? top > edge + 2 : top >= edge - 2;
-        if (past === forward) target = {top};
+        const note = ordered[mid];
+        const rect = articles.get(note).getBoundingClientRect();
+        const past = isPast(rect);
+        if (past === forward) target = {note, top:rect.top};
         if (past) high = mid;
         else low = mid + 1;
       }
@@ -209,11 +210,7 @@
     function readingAnchor(card, header) {
       if (stack.parentElement !== card || drawnFilter !== filter || !card.scrollTop || !articles.size) return null;
       const edge = (header || card).getBoundingClientRect()[header ? 'bottom' : 'top'];
-      for (const [note, article] of articles) {
-        const {top, bottom} = article.getBoundingClientRect();
-        if (bottom > edge) return { note, top };
-      }
-      return null;
+      return boundaryNote(rect => rect.bottom > edge);
     }
     const tabs = professionTabs(stack, next => {
       if (filter === next || !episode || !stack.isConnected || String(currentEpisode()) !== String(episode)) return;
