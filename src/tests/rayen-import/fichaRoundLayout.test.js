@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/ficha/hhr-ficha-round-map.js';
+import '../../../extension/ficha/hhr-ficha-loading-dom.js';
 import '../../../extension/ficha/hhr-ficha-round-layout.js';
 
 const slot = (id, content) => '<div class="MuiGrid-item MuiGrid-grid-xs-12"><section id="'+id+'">'+content+'</section></div>';
@@ -780,7 +781,7 @@ it('cancels the pending breakpoint measurement when an immediate refresh already
   }
 });
 
-it('measures arrival once per desktop refresh and stops polling when the round is detached', () => {
+it('skips full-frame geometry while waiting for unknown sections and stops on detach', () => {
   vi.useFakeTimers();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
@@ -793,18 +794,53 @@ it('measures arrival once per desktop refresh and stops polling when the round i
     const measure = vi.spyOn(grid, 'getBoundingClientRect');
     desktop.refresh(main);
     expect(grid.hasAttribute('data-hhr-round-arriving')).toBe(true);
-    expect(measure).toHaveBeenCalledOnce();
-    measure.mockClear();
+    expect(measure).not.toHaveBeenCalled();
     desktop.refresh(main);
-    expect(measure).toHaveBeenCalledOnce();
+    expect(measure).not.toHaveBeenCalled();
     main.remove();
     vi.advanceTimersByTime(600);
-    expect(measure).toHaveBeenCalledOnce();
+    expect(measure).not.toHaveBeenCalled();
     document.body.append(main);
     document.querySelector('#waiting').textContent = 'Listo';
     desktop.refresh(main);
+    expect(measure).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(200);
     expect(grid.hasAttribute('data-hhr-round-arriving')).toBe(false);
+  } finally {
+    desktop.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it('espera si los signos se desplazan y libera la fila sin medir la altura del resto (DEC-022)', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
+  const desktop = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection','<div data-hhr-ficha-summary-card="wide">Nota</div>') +
+      slot('shiftChangeEntrySection','<textarea></textarea>') +
+      slot('vitalSignsEntry','<div data-hhr-reading="vital-grid">FC</div>') +
+      slot('diagnosisEntrySection','<div data-hhr-diagnosis-empty>Sin registro</div>') +
+      slot('waiting','<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>') +
+      '</div></main>';
+    const main = document.querySelector('main'), frame = main.firstElementChild;
+    frame.setAttribute('data-hhr-round-clinical','');
+    const rect = {left:20, top:120, width:250, height:200};
+    vi.spyOn(main.querySelector('[data-hhr-ficha-summary-card]'), 'getBoundingClientRect').mockReturnValue(rect);
+    const vital = vi.spyOn(main.querySelector('[data-hhr-reading]'), 'getBoundingClientRect').mockReturnValue(rect);
+    const height = vi.spyOn(frame, 'getBoundingClientRect');
+    desktop.refresh(main);
+    expect(vital).toHaveBeenCalled();
+    vital.mockReturnValue({...rect, top:150});
+    vi.advanceTimersByTime(32);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(true);
+    vi.advanceTimersByTime(32);
+    expect(frame.hasAttribute('data-hhr-round-arriving')).toBe(false);
+    expect(height).not.toHaveBeenCalled();
   } finally {
     desktop.clear();
     vi.restoreAllMocks();

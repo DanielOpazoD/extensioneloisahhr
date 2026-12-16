@@ -157,6 +157,54 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(veil.isConnected).toBe(false);
   });
 
+  it.each([false, true])('solo adelanta la fila estable de un Resumen nuevo con secciones inferiores pendientes, cambio=%s (DEC-061)', change => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', query => ({ matches:query.includes('min-width') }));
+    try {
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+      document.body.innerHTML = `<header id="menu-app-bar-element"></header><main>
+        <header class="MuiAppBar-root"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></header>
+        <div data-hhr-round="frame" data-hhr-round-columns data-hhr-round-clinical>
+          <div data-hhr-round="diagnosis">Diagnóstico</div>
+          <div data-hhr-round="note"><section data-hhr-ficha-summary-card="wide" class="MuiCard-root">Nota</section></div>
+          <div data-hhr-round="vitals"><div data-hhr-reading="vital-grid">FC</div></div>
+          <div data-hhr-round="peer"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div>
+        </div></main>`;
+      const old = document.querySelector('[data-hhr-round="frame"]');
+      old.setAttribute('data-hhr-round-arriving', '');
+      stage = globalThis.HhrFichaLoadingStage.create();
+      stage.start({routeChange:change, force:true});
+      expect(stage.isActive()).toBe(true);
+      const next = old.cloneNode(true);
+      if (change) {
+        old.removeAttribute('data-hhr-round-arriving');
+        stage.sync();
+        expect(stage.isActive()).toBe(true);
+      }
+      old.replaceWith(next);
+      const pending = next.lastElementChild;
+      next.removeAttribute('data-hhr-round-arriving');
+      for (const role of ['diagnosis','before','note','vitals','handoff','alerts','unknown']) {
+        pending.dataset.hhrRound = role;
+        stage.sync();
+        expect(stage.isActive()).toBe(true);
+      }
+      pending.dataset.hhrRound = 'peer';
+      next.setAttribute('aria-busy','true');
+      stage.sync();
+      expect(stage.isActive()).toBe(true);
+      next.removeAttribute('aria-busy');
+      stage.sync();
+      expect(stage.isActive()).toBe(false);
+      expect(document.getElementById('hhr-ficha-loading-stage').style.animationDuration).toBe('32ms');
+      vi.advanceTimersByTime(32);
+      expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+      expect(pending.isConnected).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('mantiene cubierta una tarjeta intermedia que desaparece durante el cambio de ficha', () => {
     vi.useFakeTimers();
     document.documentElement.dataset.hhrFichaTheme = 'compact';

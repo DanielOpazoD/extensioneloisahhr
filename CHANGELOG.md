@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.830
+
+- En escritorio, la fila de Evolución y Signos vitales puede mostrarse cuando su posición está estable, sin esperar a que terminen las secciones inferiores. Se conservan la espera de Diagnóstico, los controles de cambio de ficha y la presentación habitual si falta una señal de carga.
+
 ## 0.48.829
 
 - El Resumen comprueba una sola vez la visibilidad de Evolución para preparar su atajo. Al cambiar de ficha se cierra el menú de informes y se liberan las referencias anteriores. Se conservan únicamente los controles vacíos para evitar recalcular la página al retirarlos y volver a insertarlos.

@@ -15,7 +15,7 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
-    hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
@@ -487,8 +487,13 @@
       const pendingFrame = fromRouteChange && summarySelected && frame !== priorFrame &&
         frame?.getAttribute('aria-busy') === 'true' && !hasVisibleAlert(main);
       if (pendingFrame) sawNativeLoader = true;
+      // A first load can also have a fully packed row. Never use this shortcut for a
+      // retained SPA frame, a second frame still on screen, or a pending patient change.
+      const packed = (!fromRouteChange || cardSkeletons) && !roundArriving && chromeReady && summarySelected &&
+        (!fromRouteChange || (frame !== priorFrame && !priorFrame?.isConnected)) &&
+        win.matchMedia?.('(min-width:1100px)').matches && readingRow(frame, main);
       const loadingNow = pendingFrame || emptyDoc || hasSplash || awaitingFichaShell || awaitingChromeStyle ||
-        tabSkeletons || linearProgress || emptySummaryBody || cardSkeletons || roundArriving;
+        tabSkeletons || linearProgress || emptySummaryBody || (cardSkeletons && !packed) || roundArriving;
 
       if (loadingNow) {
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
@@ -505,11 +510,11 @@
         frame.hasAttribute('data-hhr-round-columns') && !busy &&
         frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
         frame.querySelector('[data-hhr-reading="vital-grid"]');
-      if (newRound || (!sawNativeLoader && !fromRouteChange) || (arrivingFrame && !busy)) {
+      if (packed || newRound || (!sawNativeLoader && !fromRouteChange) || (arrivingFrame && !busy)) {
         // A direct swap can reveal the arranged replacement in this frame.
         // Keep the exit animation for native loading and overlapping rounds.
         const directSwap = newRound && priorFrame && !priorFrame.isConnected && !sawNativeLoader;
-        finish({ remember: true, fade: !directSwap, freshRound: Boolean(newRound) });
+        finish({ remember: true, fade: !directSwap, freshRound: Boolean(packed || newRound) });
         return;
       }
 
