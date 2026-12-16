@@ -168,6 +168,34 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       </div></main>`;
   }
 
+  it.each(['guardar', 'volver', 'otra fila', 'estrecha'])('acorta la salida solo para la fila asentada al %s (DEC-118)', scenario => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', query => ({matches:scenario !== 'estrecha' && query.includes('min-width')}));
+    try {
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+      mountReadingRow();
+      const frame = document.querySelector('[data-hhr-round="frame"]');
+      frame.lastElementChild.remove();
+      stage = globalThis.HhrFichaLoadingStage.create({themes:{cached:() => 'compact'}});
+      const tab = document.querySelector('[role=tab]');
+      if (scenario === 'volver') {
+        tab.setAttribute('aria-selected','false');
+        tab.click();
+        tab.setAttribute('aria-selected','true');
+      } else stage.afterWrite();
+      frame.setAttribute('data-hhr-round-arriving','');
+      vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 1);
+      const cover = document.getElementById('hhr-ficha-loading-stage');
+      expect(stage.isActive()).toBe(true);
+      frame.removeAttribute('data-hhr-round-arriving');
+      if (scenario === 'otra fila') frame.replaceWith(frame.cloneNode(true));
+      stage.sync();
+      expect(stage.isActive()).toBe(false);
+      vi.advanceTimersByTime(32);
+      expect(cover.isConnected).toBe(['otra fila','estrecha'].includes(scenario));
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it.each(['completa', 'intermedia', 'anterior', 'doble', 'pendiente', 'estrecha'])(
     'tras una barra sin ficha solo presenta el reemplazo directo y completo, caso %s (DEC-061)', scenario => {
       vi.useFakeTimers();

@@ -304,6 +304,13 @@
       if (route) return isThemeAllowed(route.kind) ? route : null;
       return root.hasAttribute(DASHBOARD) ? { kind: 'dashboard', key: win.location.pathname } : null;
     };
+    const settledSummary = main => arrivingFrame && main &&
+      findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
+      win.matchMedia?.('(min-width:1100px)').matches && main.contains(arrivingFrame) &&
+      arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
+      !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
+      main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
+      !hasVisibleProgress(main) && readingRow(arrivingFrame, main);
     const syncReload = (settled = false, initialState) => {
       const route = reloadRoute();
       if (route?.key !== episodeKey) { finish({ remember: false }); return; }
@@ -324,13 +331,7 @@
       if (ficha && state !== 'ready') {
         arrivingFrame = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
       }
-      if (arrivingFrame && state === 'ready' && !splash && topbarReady && tabsReady &&
-          findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
-          win.matchMedia?.('(min-width:1100px)').matches && main.contains(arrivingFrame) &&
-          arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
-          !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
-          main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
-          !hasVisibleProgress(main) && readingRow(arrivingFrame, main)) {
+      if (state === 'ready' && !splash && topbarReady && tabsReady && settledSummary(main)) {
         // The same desktop row has already settled behind the cover.
         finish({ remember: false });
         return;
@@ -390,13 +391,14 @@
       const realTab = findRealTab(doc);
       const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
       if (pending || needsCover(main, afterSave)) {
+        if (tabStageKind === 'ficha') arrivingFrame = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });
         ensureStageMounted(tabStageKind);
         return;
       }
-      finish({ remember: false, fade: true });
+      finish({ remember: false, fade: true, freshRound: Boolean(settledSummary(main)) });
     };
 
     const syncWorklist = route => {
