@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.839
+
+- Si la conexión cae durante la pausa de un reintento, la ficha espera su retorno dentro de un plazo total de 12 segundos. Al reconectar, distribuye las consultas pendientes y descarta esperas obsoletas al guardar o cambiar de sesión. Se conserva un solo reintento para las lecturas permitidas, sin repetir envíos.
+
 ## 0.48.838
 
 - El aviso de recarga aparece cuando una misma tarjeta lleva 12 segundos esperando. Las secciones nuevas no heredan la demora de otras. Al volver al Resumen o tras un guardado se comprueba la fila clínica antes del siguiente fotograma. Se mantienen las protecciones de borradores y firmas, sin recargar automáticamente ni repetir envíos.

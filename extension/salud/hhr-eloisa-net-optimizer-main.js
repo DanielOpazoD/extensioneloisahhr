@@ -258,7 +258,9 @@
     const clearStaticCaches = () => { cacheEpoch += 1; memoryStatic.clear(); clearStorageStatic(); };
     const invalidateReads = () => {
       for (const [key, entry] of inFlight) {
-        if (!entry.warmOnly && (key.startsWith('get|') || key.startsWith('quota|'))) inFlight.delete(key);
+        if (entry.warmOnly || !(key.startsWith('get|') || key.startsWith('quota|'))) continue;
+        entry.recovery?.abort();
+        inFlight.delete(key);
       }
       quotaEpoch += 1;
       memoryQuota.clear();
@@ -268,6 +270,7 @@
       cacheEpoch += 1;
       quotaEpoch += 1;
       clearWarm();
+      for (const entry of inFlight.values()) entry.recovery?.abort();
       inFlight.clear();
       sessionCache = null;
       lastBackRequest = null;
@@ -437,14 +440,12 @@
         waiter.reject(error);
       }
     };
-
     const runFetch = (key, args, entry) => {
       if (!globalThis.HhrSummaryRead) return nativeFetch(...args);
       const auth = currentAuthScope;
       const current = () => inFlight.get(key) === entry && !checkDisabled();
       return globalThis.HhrSummaryRead.start(nativeFetch, args, entry, current, getLocation, metrics, () => auth === currentAuthScope);
     };
-
     const coalesce = (flightKey, input, init, callerSignal, onFreshResponse) => {
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
 

@@ -19,8 +19,7 @@
   const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
   const errors = globalThis.HhrClinicalReadErrors;
 
-  function waitForNetwork(signal) {
-    if (globalThis.navigator?.onLine !== false) return errors.waitAbortable(350 + Math.random() * 250, signal);
+  function untilOnline(signal, remaining) {
     return new Promise(resolve => {
       function finish() {
         clearTimeout(timer);
@@ -28,10 +27,28 @@
         signal.removeEventListener('abort', finish);
         resolve();
       }
-      const timer = setTimeout(finish, 12_000);
+      const timer = setTimeout(finish, remaining);
       globalThis.addEventListener('online', finish);
       signal.addEventListener('abort', finish, {once:true});
     });
+  }
+
+  // Only failed reads pay for this wait. A disconnect can also happen during Retry-After.
+  async function waitForRecovery(entry, backoff, valid) {
+    const wait = entry.recovery = new AbortController();
+    const signal = AbortSignal.any([entry.controller.signal, wait.signal]);
+    const end = performance.now() + 12_000;
+    const offline = () => globalThis.navigator?.onLine === false;
+    try {
+      if (backoff || !offline()) await errors.waitAbortable(backoff || 350 + Math.random() * 250, signal);
+      while (offline() && valid() && !signal.aborted) {
+        const left = end - performance.now();
+        if (left <= 0) return false;
+        await untilOnline(signal, Math.ceil(left));
+        if (!offline() && valid()) await errors.waitAbortable(Math.min(end - performance.now(), Math.random() * 250), signal);
+      }
+      return !signal.aborted && performance.now() < end;
+    } finally { delete entry.recovery; }
   }
 
   function start(fetcher, args, entry, current, getLocation, metrics, sameSession) {
@@ -78,9 +95,8 @@
         failure = error;
       }
       if (!entry.warmOnly && valid()) {
-        if (backoff) await errors.waitAbortable(backoff, signal);
-        else await waitForNetwork(signal);
-        if (valid() && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false) {
+        const ready = await waitForRecovery(entry, backoff, valid);
+        if (ready && valid() && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false) {
           metrics.retries++;
           const result = await attempt();
           if (!valid()) throw new DOMException('Lectura sustituida', 'AbortError');

@@ -90,7 +90,9 @@ it('waits for reconnection and retries once even if the network fails again',asy
   expect(fetch).toHaveBeenCalledTimes(1);
   navigator.onLine=true;
   events.dispatchEvent(new Event('online'));
-  await expect(pending).rejects.toThrow('Failed to fetch');
+  const failed = expect(pending).rejects.toThrow('Failed to fetch');
+  await vi.advanceTimersByTimeAsync(300);
+  await failed;
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(vi.getTimerCount()).toBe(0);
 });
@@ -272,4 +274,91 @@ it('starts a shared recovery before the 12s reload prompt and gives the retry it
   for (const res of await pending) expect(res.reason.name).toBe('TimeoutError');
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+function networkEvents(online) {
+  const events = new EventTarget();
+  vi.stubGlobal('navigator',{onLine:online});
+  vi.stubGlobal('addEventListener',events.addEventListener.bind(events));
+  vi.stubGlobal('removeEventListener',events.removeEventListener.bind(events));
+  return () => { navigator.onLine=true; events.dispatchEvent(new Event('online')); };
+}
+
+it.each([null,'2'])('survives disconnect during retry delay (%s) with one shared retry',async hint => {
+  const {fetch,opt}=setup(), reconnect=networkEvents(true);
+  fetch.mockResolvedValueOnce(new Response(null,{status:503,headers:hint?{'Retry-After':hint}:{}}));
+  const first=opt.fetch(url,init), second=opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(100);
+  navigator.onLine=false;
+  await vi.advanceTimersByTimeAsync(2100);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(opt.stats().inFlight).toBe(1);
+  reconnect();
+  reconnect();
+  await vi.advanceTimersByTimeAsync(300);
+  for (const result of await Promise.all([first,second])) expect(result.ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('spreads independent retries on reconnect', async () => {
+  const {fetch,opt}=setup(), reconnect=networkEvents(false);
+  const random=vi.spyOn(Math,'random').mockReturnValueOnce(0.1).mockReturnValueOnce(0.9);
+  try {
+    fetch.mockResolvedValueOnce(fail()).mockResolvedValueOnce(fail());
+    const both=Promise.all([opt.fetch(url,init),opt.fetch(base+'ramEntry/7/2/20',init)]);
+    await vi.advanceTimersByTimeAsync(500);
+    reconnect();
+    await vi.advanceTimersByTimeAsync(130);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await both).every(r=>r.ok)).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { random.mockRestore(); }
+});
+
+it.each(['write','clear','session'])('detaches a pending offline wait immediately on %s',async action=>{
+  const {fetch,opt}=setup(), reconnect=networkEvents(false);
+  fetch.mockResolvedValueOnce(fail());
+  const old=opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(20);
+  if (action==='write') await opt.fetch(url,{...init,method:'POST'});
+  if (action==='clear') opt.clear();
+  if (action==='session') await opt.fetch(url,{headers:{Authorization:'HSP another'}});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(vi.getTimerCount()).toBe(0);
+  reconnect();
+  expect((await old).status).toBe(503);
+  expect(opt.stats().retries).toBe(0);
+});
+
+it('bounds offline time after a lost connection during Retry-After',async()=>{
+  const {fetch,opt}=setup();
+  networkEvents(true);
+  fetch.mockResolvedValueOnce(new Response(null,{status:503,headers:{'Retry-After':'2'}}));
+  const old=opt.fetch(url,init);
+  await vi.advanceTimersByTimeAsync(1000);
+  navigator.onLine=false;
+  await vi.advanceTimersByTimeAsync(10999);
+  expect(opt.stats().inFlight).toBe(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect((await old).status).toBe(503);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('does not extend the offline budget on a last-second reconnection',async()=>{
+  const {fetch,opt}=setup(), reconnect=networkEvents(false);
+  const random=vi.spyOn(Math,'random').mockReturnValue(0.8);
+  try {
+    fetch.mockResolvedValueOnce(fail());
+    const old=opt.fetch(url,init);
+    await vi.advanceTimersByTimeAsync(11980);
+    reconnect();
+    await vi.advanceTimersByTimeAsync(20);
+    expect((await old).status).toBe(503);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { random.mockRestore(); }
 });
