@@ -168,7 +168,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       </div></main>`;
   }
 
-  it.each(['guardar', 'volver', 'otra fila', 'estrecha'])('acorta la salida solo para la fila asentada al %s (DEC-118)', scenario => {
+  it.each(['guardar', 'volver', 'otra fila', 'estrecha'])('acorta la salida solo para la fila asentada al %s (DEC-118)', async scenario => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', query => ({matches:scenario !== 'estrecha' && query.includes('min-width')}));
     try {
@@ -189,7 +189,9 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       expect(stage.isActive()).toBe(true);
       frame.removeAttribute('data-hhr-round-arriving');
       if (scenario === 'otra fila') frame.replaceWith(frame.cloneNode(true));
-      stage.sync();
+      // The arrival mark was removed by the layout after measuring the same row across frames.
+      await Promise.resolve();
+      if (scenario === 'otra fila') stage.sync();
       expect(stage.isActive()).toBe(false);
       vi.advanceTimersByTime(32);
       expect(cover.isConnected).toBe(['otra fila','estrecha'].includes(scenario));

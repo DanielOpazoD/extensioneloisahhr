@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.838
+
+- El aviso de recarga aparece cuando una misma tarjeta lleva 12 segundos esperando. Las secciones nuevas no heredan la demora de otras. Al volver al Resumen o tras un guardado se comprueba la fila clínica antes del siguiente fotograma. Se mantienen las protecciones de borradores y firmas, sin recargar automáticamente ni repetir envíos.
+
 ## 0.48.837
 
 - El refresco posterior a un guardado deja de compartir consultas iniciadas mientras Eloísa procesaba el envío. En primer plano, las lecturas reconocidas que siguen sin respuesta a los 9 segundos pueden reintentarse una vez antes del aviso de recarga. Al volver al Resumen se acorta la transición si la misma fila clínica ya está estable. No se reenvían guardados.

@@ -570,17 +570,17 @@
       if (typeof win.MutationObserver !== 'function') return;
       observer = new win.MutationObserver(records => {
         if (disposed || !active) return;
+        const bodyOnly = routeKind === 'tab' || routeKind === 'reload';
         if (doc.body && !stageNode?.isConnected) {
-          const bodyOnly = routeKind === 'tab' || routeKind === 'reload';
           ensureStageMounted(bodyOnly ? tabStageKind : routeKind);
           if (routeKind === 'reload') stageNode?.toggleAttribute('data-hhr-reload', true);
         }
         for (const rec of records) {
           if (rec.type !== 'attributes') continue;
           // The layout has measured this row across frames. Recheck the complete
-          // reload now so the cover can leave in the same paint as the row.
+          // summary now so the cover can leave in the same paint as the row.
           if (rec.attributeName === 'data-hhr-ficha-theme' ||
-              (routeKind === 'reload' && rec.target === arrivingFrame && rec.target.isConnected &&
+              (bodyOnly && rec.target === arrivingFrame && rec.target.isConnected &&
                rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
             sync();
             return;
