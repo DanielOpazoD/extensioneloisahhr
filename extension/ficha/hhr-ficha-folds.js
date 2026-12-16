@@ -60,7 +60,11 @@
     if (main) {
       listen();
       load();
+      const interactive = 'button,a[href],input,select,textarea,summary,[role=button],[role=link],[contenteditable=true]';
       for (const { id, section, title, rows } of cards(main)) {
+        // Never turn a native control or its label into our fold button.
+        if (title.matches('button,a[href],summary') || title.parentElement?.closest(interactive) ||
+            title.querySelector(interactive + ',[tabindex]') || ['button','link'].includes(marks.original(title, 'role'))) continue;
         const folded = examSections.has(id) ? !openExams.has(id) : Boolean(folds?.has(id));
         set(title, 'role', 'button');
         set(title, 'tabindex', '0');

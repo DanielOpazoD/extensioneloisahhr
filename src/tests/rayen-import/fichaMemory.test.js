@@ -250,6 +250,15 @@ it('recuerda las tarjetas plegadas de cada persona y pliega desde el título, ta
   titles[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   expect(main.querySelector('#medicationEntrySection').hasAttribute('data-hhr-folded')).toBe(true);
   expect(sent.at(-1)).toMatchObject({ action: 'fold', id: 'medicationEntrySection', text: 'folded' });
+  const native = document.createElement('button');
+  titles[0].append(native);
+  folds.apply(main);
+  expect(titles[0].hasAttribute('data-hhr-fold-title')).toBe(false);
+  expect(main.querySelector('#medicationEntrySection').hasAttribute('data-hhr-folded')).toBe(false);
+  expect(titles[1].getAttribute('aria-expanded')).toBe('false');
+  native.remove();
+  folds.apply(main);
+  expect(titles[0].getAttribute('aria-expanded')).toBe('false');
   titles[1].click();
   expect([main.querySelector('#freeIndicationEntrySection').hasAttribute('data-hhr-folded'), sent.at(-1).text]).toEqual([false, 'open']);
   folds.clear();

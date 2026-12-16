@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.824
+
+- Si Eloísa añade un control al título de una tarjeta, la extensión retira el plegado de esa tarjeta y conserva el resto de la vista. Al volver el título simple se recupera la preferencia.
+
 ## 0.48.823
 
 - Después de un segundo fallo transitorio de lectura, volver a la ventana no genera consultas indefinidas. Siguen disponibles Reintentar y la recuperación al volver la conexión. Ninguna escritura se repite.
