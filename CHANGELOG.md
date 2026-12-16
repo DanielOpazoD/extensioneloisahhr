@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.827
+
+- Al abrir Resumen, Reposo y Régimen reservan su posición junto a las secciones sin registros antes de medir la grilla. El espaciado del detalle se aplica solo a sus elementos. La medición final sigue comprobando qué secciones están visibles.
+
 ## 0.48.826
 
 - Al cambiar de ficha se reutiliza únicamente la distancia de los encabezados de tablas a la barra superior y se vuelve a medir antes de pintar. Se documenta la estructura observada del Resumen.
