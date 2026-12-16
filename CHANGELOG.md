@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.803
+
+- Chromium comprueba que la columna de Alertas sigue alineada con Evolución al crecer y encogerse la entrega de turno sin un refresco manual. También se verifica que se conserven las tarjetas originales.
+
 ## 0.48.802
 
 - El cálculo de columnas usa las alturas recogidas al principio de cada pasada y la posición ya calculada para Alertas. Se elimina una ruta de medición repetida y se unifica la limpieza de las secciones plegables al cambiar de ficha o desactivar la vista.
