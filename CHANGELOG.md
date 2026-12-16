@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.821
+
+- El cambio de ficha o de sesión cancela de inmediato el temporizador y la espera local de laboratorio. Las respuestas tardías siguen descartándose y las escrituras en curso conservan su seguimiento.
+
 ## 0.48.820
 
 - Los exámenes físicos y las solicitudes comparten una comprobación de filas completas. Ante columnas combinadas o desalineadas se conserva la tabla de Eloísa.
