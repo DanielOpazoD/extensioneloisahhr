@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.835
+
+- El Resumen compacto mantiene las secciones pendientes en una línea y ofrece recargar la ficha si la espera se prolonga. El reintento único de lectura cubre también la ruta corta de entrega de turno, dispositivos, formularios generales y balance con rango de fechas. No se reenvían guardados ni se recarga la página automáticamente.
+
 ## 0.48.834
 
 - Al volver de una acción o guardar una evolución, el Resumen compacto reconoce también la sustitución completa del panel sin indicador de carga. La recarga de escritorio comprueba la fila al terminar su montaje, sin esperar otro fotograma para iniciar la comprobación.

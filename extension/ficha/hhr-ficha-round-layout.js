@@ -58,7 +58,63 @@
     const gap = trigger.height / 2 + 5;
     return { placements, panel:{ width, height, offset:above ? -gap - height : gap } };
   }
+  // The clinical row can be ready while other sections are still loading.
+  // Reuse the round refresh cycle. No polling, no automatic page reload or replay of a command.
+  function pendingSections() {
+    let timer, notice, watched, path;
+    const reset = () => {
+      clearTimeout(timer);
+      notice?.remove();
+      watched = notice = timer = path = null;
+    };
+    const pending = round => round && Array.prototype.some.call(round.querySelectorAll(LOADING), bar =>
+      !bar.closest('dialog,[role="dialog"],[hidden]') && !bar.parentElement.querySelector(':scope > :not(.MuiSkeleton-root)'));
+    const tab = () => globalThis.HhrFichaLoadingDom?.findSummaryTab(document) ||
+      document.getElementById(globalThis.HhrEloisaMap.tabIds.summary);
+    const current = () => watched?.isConnected && path === location.pathname && pending(watched) &&
+      document.documentElement.dataset.hhrFichaTheme === 'compact' &&
+      tab()?.getAttribute('aria-selected') === 'true';
+    function show() {
+      if (!current()) { reset(); return; }
+      notice = document.createElement('div');
+      notice.className = 'hhr-round-wait';
+      const status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      status.textContent = 'Hay secciones que siguen cargando.';
+      const reload = document.createElement('button');
+      reload.type = 'button';
+      reload.textContent = 'Recargar ficha';
+      reload.onclick = event => {
+        if (!current()) { reset(); return; }
+        const busy = document.documentElement.matches(
+          '[data-hhr-pending-room],[data-hhr-pending-sign],[data-hhr-pending-stage],[data-hhr-pending-discard],[data-hhr-pending-handoff]');
+        if (busy || document.querySelector(globalThis.HhrEloisaMap.select.pendingChanges +
+            ',[data-hhr-pending-changes="bar"],[role="dialog"],dialog[open],main textarea,main [contenteditable="true"]')) {
+          status.textContent = 'Revisa los cambios pendientes antes de recargar.';
+          return;
+        }
+        if (navigator.onLine === false) { status.textContent = 'Sin conexión. Espera a que vuelva la red.'; return; }
+        if (event.isTrusted) location.reload();
+      };
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'Cerrar aviso');
+      close.onclick = () => notice?.remove();
+      notice.append(status, reload, close);
+      document.body.append(notice);
+    }
+    return round => {
+      if (watched && (watched !== round || path !== location.pathname)) reset();
+      if (!pending(round)) { if (watched) reset(); return; }
+      if (watched || !globalThis.HhrEloisaMap.episodeOf(location)) return;
+      watched = round;
+      path = location.pathname;
+      timer = setTimeout(show, 12_000);
+    };
+  }
+
   function create(previousOverview) {
+    const checkPending = pendingSections();
     let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
     let arrival = null;
     function settleArrival() {
@@ -91,6 +147,7 @@
       arrival.timer = setTimeout(settleArrival, nextWait);
     }
     function arrive(round) {
+      checkPending(round);
       if (!round || arrival?.round !== round || arrival.page !== location.pathname) {
         if (arrival) {
           clearTimeout(arrival.timer);

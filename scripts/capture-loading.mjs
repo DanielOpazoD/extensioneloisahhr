@@ -132,6 +132,14 @@ try {
     const partial = await read(page);
     await settle(page);
     const partialSettled = await read(page);
+    if (revision === 'WORKTREE') {
+      const waiting = await page.locator('[data-hhr-round="peer"] .fixture-placeholder').evaluateAll(cards => cards.map(card => {
+        const title = card.querySelector('.MuiCardHeader-title').getBoundingClientRect();
+        const bar = card.querySelector('.MuiCardContent-root .MuiSkeleton-root').getBoundingClientRect();
+        return bar.width > 0 && bar.left >= title.right && bar.top < title.bottom && bar.bottom > title.top;
+      }));
+      assert.ok(waiting.length && waiting.every(Boolean), 'Los apartados pendientes ocupan una sola fila junto al título');
+    }
     await page.screenshot({path:path.join(directory, width + '-cargando-parcial.png')});
     await page.evaluate(arrive, null);
     const whole = await read(page);

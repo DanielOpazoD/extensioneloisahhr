@@ -1,11 +1,15 @@
 // One recovery per shared, authenticated summary GET. Never replay commands or speculative work.
 (() => {
   'use strict';
-  const forms = /^encounterFormEntry\/(\d+)\/\d+\/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY)\/\d+$/;
+  const forms = /^encounterFormEntry\/(\d+)\/\d+\/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY|0)\/\d+$/;
   const sections =
-    /^(?:alertEntry|observationEntry|shiftChangeObservationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry)\/(\d+)\/\d+\/\d+$/;
+    /^(?:alertEntry|observationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry|invasiveDeviceEntry)\/(\d+)\/\d+\/\d+$/;
   const diagnosis = /^diagnosisEntry\/(\d+)\/\d+\/\d+\/\d+$/;
   const orders = /^(?:nutritionOrderEntry|restEntry)\/(\d+)\/\d+$/;
+  const handoff = /^shiftChangeObservationEntry\/(\d+)\/(?:\d+\/)?\d+$/;
+  // Balance reads have a date window. Never extend retry to unrelated query parameters.
+  const dateTime = String.raw`\d{4}-\d{2}-\d{2}T\d{2}(?::|%3A)\d{2}(?::|%3A)\d{2}`;
+  const balance = new RegExp(String.raw`^inputOutputHydricBalanceEntry/(\d+)/\d+/\d+\?dateTimeFrom=${dateTime}&dateTimeTo=${dateTime}&type=&itemId=$`);
   const prefix = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/';
   const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
   const errors = globalThis.HhrClinicalReadErrors;
@@ -29,7 +33,7 @@
     const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href;
     if (!url?.startsWith(prefix) || !errors || !entry.controller) return fetcher(...args);
     const path = url.slice(prefix.length);
-    const episode = (forms.exec(path) || sections.exec(path) || diagnosis.exec(path) || orders.exec(path))?.[1];
+    const episode = (forms.exec(path) || sections.exec(path) || diagnosis.exec(path) || orders.exec(path) || handoff.exec(path) || balance.exec(path))?.[1];
     if (!episode || episodeOf(getLocation()) !== episode) return fetcher(...args);
     let request;
     try { request = new Request(...args); } catch { return fetcher(...args); }

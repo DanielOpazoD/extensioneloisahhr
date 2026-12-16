@@ -1113,3 +1113,51 @@ it('no vuelve a medir el marco para ubicar detalles cuando solo hay cuidados y s
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['complete','navigate','leave','dismiss','off','mixed'])('only offers a guarded refresh for a delayed summary (%s)',scenario => {
+  vi.useFakeTimers();
+  const path = location.pathname;
+  const html = document.documentElement;
+  try {
+    history.replaceState(null,'','/dashboard/encounter-list-nurse/7');
+    html.dataset.hhrFichaTheme = 'compact';
+    const main = realSummary();
+    main.insertAdjacentHTML('afterbegin','<button role="tab" aria-selected="true" id="encounter-event-tab-summary">Resumen</button>');
+    const frame = main.querySelector('.MuiGrid-container');
+    const placeholder = '<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>';
+    frame.insertAdjacentHTML('beforeend',realItem(placeholder));
+    const marker = frame.querySelector('.MuiSkeleton-root');
+    if (scenario === 'mixed') marker.insertAdjacentHTML('afterend','<p>Disponible</p>');
+    layout.refresh(main);
+    const notice = () => document.querySelector('.hhr-round-wait');
+    vi.advanceTimersByTime(11999);
+    expect(notice()).toBeNull();
+    layout.refresh(main);
+    if (scenario === 'navigate') history.replaceState(null,'','/dashboard/encounter-list-nurse/8');
+    if (scenario === 'leave') main.querySelector('[role=tab]').setAttribute('aria-selected','false');
+    if (scenario === 'off') html.dataset.hhrFichaTheme = 'off';
+    vi.advanceTimersByTime(1);
+    if (scenario === 'complete' || scenario === 'dismiss') {
+      expect(notice().querySelector('[role=status]').textContent).toContain('siguen cargando');
+      const button = notice().querySelector('button');
+      html.dataset.hhrPendingSign = 'demo';
+      button.click();
+      expect(notice().textContent).toContain('pendientes');
+      delete html.dataset.hhrPendingSign;
+      main.insertAdjacentHTML('beforeend','<textarea>Borrador</textarea>');
+      button.click();
+      expect(main.querySelector('textarea').value).toBe('Borrador');
+      if (scenario === 'complete') marker.remove();
+      else notice().lastElementChild.click();
+      layout.refresh(main);
+      vi.advanceTimersByTime(15000);
+    }
+    expect(notice()).toBeNull();
+  } finally {
+    layout.clear();
+    delete html.dataset.hhrFichaTheme;
+    delete html.dataset.hhrPendingSign;
+    history.replaceState(null,'',path);
+    vi.useRealTimers();
+  }
+});
