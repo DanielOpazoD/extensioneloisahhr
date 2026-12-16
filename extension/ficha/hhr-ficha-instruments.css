@@ -408,14 +408,6 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     }
   }
   .hhr-scan-list { flex:auto; min-height:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
-  .hhr-scan-notice { font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-muted); padding-block:6px; }
-  button.hhr-scan-row {
-    display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto 13px; gap:8px; align-items:center;
-    text-align:start; padding:5px 3px; border-block-start:1px solid var(--hhr-ficha-line-soft);
-    span { color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; }
-    time { color:var(--hhr-ficha-muted); font-variant-numeric:tabular-nums; }
-    &::after { content:""; width:13px; height:13px; background:currentColor; mask:var(--hhr-icon-chevron-right) center / contain no-repeat; }
-  }
 }
 
 #hhr-evolution-reference .hhr-labs-foot {
