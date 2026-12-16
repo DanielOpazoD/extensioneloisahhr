@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.812
+
+- El resumen busca los encabezados de Evolución directamente sin enumerar los hijos de cada tarjeta. Conserva los filtros de impresión, visibilidad y edición.
+
 ## 0.48.811
 
 - El banco de pruebas distingue el trabajo de los módulos de Resumen al abrir, actualizar y sustituir la ficha. Las mediciones son opcionales y no se ejecutan en la extensión.
