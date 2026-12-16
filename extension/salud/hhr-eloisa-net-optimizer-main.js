@@ -1,19 +1,8 @@
 /**
  * Eloísa network optimizer (MAIN world, document_start).
  *
- * Cuts provably wasted Rayen API traffic without ever serving stale clinical data:
- *  1. In-flight GET coalescing (TTL = 0 ms) across identical concurrent API calls
- *     (4/4 duplicated Plan de tratamiento queries, 3x core/setting, 3x claim/getAllInApp,
- *     7x boot auth/session bursts) with per-caller AbortSignal isolation and synchronous
- *     Response.clone() fan-out.
- *  2. Session-scoped cache (memory + tab sessionStorage, 10 min TTL) strictly for
- *     verified non-PHI static facility/role catalogs (never patient/encounter data).
- *  3. Memory-only 2 min cache for facility blob quota (`evolutionaryfileblob/getTotalUsed`,
- *     1.6-2.7 s per chart), invalidated immediately on any backend write.
- *  4. Memory-only 4 s micro-cache for GET /api/auth/session, strictly bypassing
- *     `cache: 'no-store' | 'reload'` so authoritative checks hit the live server.
- *
- * Fully reversible via the «Eloísa original» switch (`hhr-eloisa-original` = '1').
+ * Share identical GETs in flight with per-caller cancellation. No clinical response cache.
+ * Static catalogs, quota and auth session use separate scoped caches. OFF bypasses all of them.
  */
 (() => {
   'use strict';
@@ -267,6 +256,14 @@
     };
 
     const clearStaticCaches = () => { cacheEpoch += 1; memoryStatic.clear(); clearStorageStatic(); };
+    const invalidateReads = () => {
+      for (const [key, entry] of inFlight) {
+        if (!entry.warmOnly && (key.startsWith('get|') || key.startsWith('quota|'))) inFlight.delete(key);
+      }
+      quotaEpoch += 1;
+      memoryQuota.clear();
+      clearWarm();
+    };
     const clearAll = () => {
       cacheEpoch += 1;
       quotaEpoch += 1;
@@ -631,19 +628,20 @@
 
       if (classified.kind === 'mutation') {
         metrics.writesInvalidated += 1;
-        // A post-write refresh must never join a pre-write clinical read.
-        for (const [key, entry] of inFlight) {
-          if (!entry.warmOnly && (key.startsWith('get|') || key.startsWith('quota|'))) inFlight.delete(key);
-        }
-        quotaEpoch += 1;
-        memoryQuota.clear();
-        clearWarm();
+        invalidateReads();
+        const scope = currentAuthScope, path = loc?.pathname;
         if (/^\/api\/auth\//i.test(classified.url.pathname)) clearAll();
         else if (/^\/api\/(?:core|login)\//i.test(classified.url.pathname)) clearStaticCaches();
         for (const listener of writeListeners) {
           try { listener(classified.url, classified.method); } catch { /* ignore */ }
         }
-        return watchAuthError(nativeFetch.apply(this, arguments));
+        const pending = watchAuthError(nativeFetch.apply(this, arguments));
+        // A GET started while saving may still reflect the previous state, even after a lost acknowledgement.
+        const settle = () => {
+          if (scope === currentAuthScope && path === getLocation()?.pathname) invalidateReads();
+        };
+        Promise.resolve(pending).then(settle, settle);
+        return pending;
       }
 
       if (classified.kind === 'bypass') {

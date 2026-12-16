@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.837
+
+- El refresco posterior a un guardado deja de compartir consultas iniciadas mientras Eloísa procesaba el envío. En primer plano, las lecturas reconocidas que siguen sin respuesta a los 9 segundos pueden reintentarse una vez antes del aviso de recarga. Al volver al Resumen se acorta la transición si la misma fila clínica ya está estable. No se reenvían guardados.
+
 ## 0.48.836
 
 - El Resumen puede reintentar una vez la lectura de signos vitales, indicaciones y otras secciones si se interrumpe la conexión o la consulta se bloquea. Los selectores de fecha ocultos e inactivos dejan de impedir la recarga manual. Se mantienen las protecciones para borradores y cambios pendientes. Ningún guardado se reenvía.

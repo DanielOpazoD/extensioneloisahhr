@@ -49,9 +49,9 @@
     if (request.method !== 'GET' || !request.headers.has('Authorization')) return fetcher(...args);
     const signal = entry.controller.signal;
     const valid = () => !signal.aborted && current() && sameSession() && episodeOf(getLocation()) === episode;
-    const attempt = async () => {
+    const attempt = async (timeout = 12_000) => {
       const deadline = new AbortController();
-      const timer = setTimeout(() => deadline.abort(new DOMException('Tiempo de espera agotado', 'TimeoutError')), 12_000);
+      const timer = setTimeout(() => deadline.abort(new DOMException('Tiempo de espera agotado', 'TimeoutError')), timeout);
       try {
         return await fetcher(request, {signal:AbortSignal.any([signal, deadline.signal])});
       } finally { clearTimeout(timer); }
@@ -64,7 +64,8 @@
     return (async () => {
       let response, failure, backoff = 0;
       try {
-        response = await attempt();
+        // Leave time for one foreground recovery before the manual reload notice at 12 s.
+        response = await attempt(entry.warmOnly || globalThis.document?.hidden ? 12_000 : 9_000);
         if (signal.aborted || !sameSession() || episodeOf(getLocation()) !== episode) throw new DOMException('Cambió la ficha', 'AbortError');
         if (!errors.isTransientHttpStatus(response.status) || response.status === 429) return response;
         const hint = response.headers?.get('Retry-After');

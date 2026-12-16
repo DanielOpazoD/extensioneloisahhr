@@ -235,3 +235,41 @@ it.each(['invasiveDeviceEntry/8/2/20','encounterFormEntry/7/2/OTHER/20',
   expect((await pending).status).toBe(503);
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it.each(['ok','rejected','offline'])('isolates the refresh from reads started during a write (%s)', async result => {
+  const {fetch,opt} = setup();
+  const write = Promise.withResolvers(), read = Promise.withResolvers();
+  fetch.mockReturnValueOnce(write.promise).mockReturnValueOnce(read.promise);
+  const saving = opt.fetch(url,{...init,method:'POST'});
+  const prior = opt.fetch(url,init);
+  if (result === 'offline') {
+    write.reject(new TypeError('Failed to fetch'));
+    await expect(saving).rejects.toThrow('Failed to fetch');
+  } else {
+    write.resolve(result === 'ok' ? ok() : fail());
+    expect((await saving).ok).toBe(result === 'ok');
+  }
+  const fresh = opt.fetch(url,init), shared = opt.fetch(url,init);
+  read.resolve(Response.json({old:true}));
+  expect(await (await prior).json()).toEqual({old:true});
+  for (const response of [fresh,shared]) expect(await (await response).json()).toEqual({ok:true});
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(opt.stats()).toMatchObject({inFlight:0,writesInvalidated:1,retries:0});
+});
+
+it('starts a shared recovery before the 12s reload prompt and gives the retry its full deadline', async () => {
+  const {fetch,opt} = setup();
+  const hang = (_, {signal}) => new Promise((_,reject) => signal.addEventListener('abort',()=>reject(signal.reason)));
+  fetch.mockImplementationOnce(hang).mockImplementationOnce(hang);
+  const pending = Promise.allSettled([opt.fetch(url,init), opt.fetch(url,init)]);
+  await vi.advanceTimersByTimeAsync(8999);
+  expect(fetch).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(601);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(11000);
+  expect(opt.stats()).toMatchObject({inFlight:1,retries:1});
+  await vi.advanceTimersByTimeAsync(1000);
+  for (const res of await pending) expect(res.reason.name).toBe('TimeoutError');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
