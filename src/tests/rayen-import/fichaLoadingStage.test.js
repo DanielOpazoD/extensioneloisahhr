@@ -168,6 +168,44 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       </div></main>`;
   }
 
+  it.each(['completa', 'intermedia', 'anterior', 'doble', 'pendiente', 'estrecha'])(
+    'tras una barra sin ficha solo presenta el reemplazo directo y completo, caso %s (DEC-061)', scenario => {
+      vi.useFakeTimers();
+      vi.stubGlobal('matchMedia', query => ({ matches:scenario !== 'estrecha' && query.includes('min-width') }));
+      try {
+        document.documentElement.dataset.hhrFichaTheme = 'compact';
+        mountReadingRow();
+        const old = document.querySelector('[data-hhr-round="frame"]');
+        old.lastElementChild.remove();
+        stage = globalThis.HhrFichaLoadingStage.create();
+        stage.start({routeChange:true});
+        const bar = document.createElement('div');
+        bar.className = 'MuiLinearProgress-root';
+        old.replaceWith(bar);
+        stage.sync();
+        const veil = document.getElementById('hhr-ficha-loading-stage');
+        vi.advanceTimersByTime(750);
+        expect(veil.isConnected).toBe(true);
+        const next = scenario === 'anterior' ? old : old.cloneNode(true);
+        bar.replaceWith(next);
+        if (scenario === 'doble') next.after(next.cloneNode(true));
+        if (scenario === 'pendiente') next.setAttribute('aria-busy', 'true');
+        if (scenario === 'intermedia') {
+          next.setAttribute('data-hhr-round-arriving', '');
+          stage.sync();
+          expect(stage.isActive()).toBe(true);
+          next.removeAttribute('data-hhr-round-arriving');
+        }
+        stage.sync();
+        expect(veil.isConnected).toBe(scenario !== 'completa');
+        if (scenario === 'pendiente') expect(stage.isActive()).toBe(true);
+        if (scenario === 'intermedia') expect(veil.style.animationDuration).toBe('32ms');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
   it.each(['estable', 'reemplazo', 'ocupada', 'doble', 'progreso', 'otra pestaña', 'estrecha', 'sin diagnóstico', 'oculta'])(
     'solo acorta la recarga del mismo Resumen al terminar su llegada, caso %s (DEC-061)', scenario => {
       vi.useFakeTimers();
