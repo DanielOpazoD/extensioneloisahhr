@@ -206,7 +206,7 @@
     const inFlight = new Map(), memoryStatic = new Map(), memoryQuota = new Map(), warmBuffer = new Map();
     const writeListeners = new Set(), requestListeners = new Set();
     let sessionCache = null, currentAuthScope = '', lastBackRequest = null;
-    let cacheEpoch = 0, quotaEpoch = 0, warmEpoch = 0;
+    let sessionEpoch = 0, cacheEpoch = 0, quotaEpoch = 0;
     const metrics = {
       coalesced: 0, staticHits: 0, sessionHits: 0, warmedLaunched: 0,
       warmedHits: 0, retries: 0, recovered: 0, bypassed: 0, writesInvalidated: 0,
@@ -239,16 +239,13 @@
       for (const key of storageKeys()) { try { sessionStorageRef.removeItem(key); } catch { /* ignore */ } }
     };
     const clearWarm = (keepTag = '') => {
-      if (!keepTag) {
-        warmEpoch += 1;
-        warmBuffer.clear();
-      } else {
-        for (const [key, item] of warmBuffer.entries()) {
-          if (item.tag !== keepTag) warmBuffer.delete(key);
-        }
+      for (const [key, item] of warmBuffer) {
+        if (keepTag && item.tag === keepTag) continue;
+        warmBuffer.delete(key);
+        item.controller?.abort();
       }
       for (const [key, entry] of inFlight.entries()) {
-        if (!entry.warmOnly || entry.waiters.length > 0) continue;
+        if (!entry.warmOnly && !entry.pendingWarm) continue;
         if (keepTag && entry.tag === keepTag) continue;
         inFlight.delete(key);
         try { entry.controller?.abort(); } catch { /* ignore */ }
@@ -258,7 +255,7 @@
     const clearStaticCaches = () => { cacheEpoch += 1; memoryStatic.clear(); clearStorageStatic(); };
     const invalidateReads = () => {
       for (const [key, entry] of inFlight) {
-        if (entry.warmOnly || !(key.startsWith('get|') || key.startsWith('quota|'))) continue;
+        if (entry.warmOnly || entry.pendingWarm || !(key.startsWith('get|') || key.startsWith('quota|'))) continue;
         entry.recovery?.abort();
         inFlight.delete(key);
       }
@@ -267,6 +264,7 @@
       clearWarm();
     };
     const clearAll = () => {
+      sessionEpoch++;
       cacheEpoch += 1;
       quotaEpoch += 1;
       clearWarm();
@@ -371,16 +369,12 @@
         const ses = parsed.session && typeof parsed.session === 'object' ? parsed.session : null;
         const expMs = (ses?.expirationDate || parsed.expires) ? Date.parse(String(ses?.expirationDate || parsed.expires)) : NaN;
         if (Number.isFinite(expMs) && expMs <= now()) { sessionCache = null; return; }
-        if (!sessionCache || entry.savedAt >= sessionCache.savedAt) sessionCache = entry;
+        if (sessionCache && entry.savedAt < sessionCache.savedAt) return;
         const token = typeof ses?.token === 'string' ? ses.token.trim() : '';
-        if (AUTH_TOKEN_RE.test(token)) {
-          const nextScope = hashScope(token);
-          if (currentAuthScope && currentAuthScope !== nextScope) {
-            clearStaticCaches();
-            memoryQuota.clear();
-            clearWarm();
-            lastBackRequest = null;
-          }
+        const nextScope = AUTH_TOKEN_RE.test(token) ? hashScope(token) : '';
+        if (nextScope && currentAuthScope && currentAuthScope !== nextScope) clearAll();
+        sessionCache = entry;
+        if (nextScope) {
           currentAuthScope = nextScope;
           if (!lastBackRequest || lastBackRequest.scope !== nextScope) {
             lastBackRequest = {
@@ -440,13 +434,26 @@
         waiter.reject(error);
       }
     };
-    const runFetch = (key, args, entry) => {
-      if (!globalThis.HhrSummaryRead) return nativeFetch(...args);
-      const auth = currentAuthScope;
+    const runFetch = (key, args, entry, slot) => {
+      const reader = globalThis.HhrSummaryRead;
+      if (!reader) return nativeFetch(...args);
+      const auth = currentAuthScope, epoch = sessionEpoch;
       const current = () => inFlight.get(key) === entry && !checkDisabled();
-      return globalThis.HhrSummaryRead.start(nativeFetch, args, entry, current, getLocation, metrics, () => auth === currentAuthScope);
+      const sameSession = () => epoch === sessionEpoch && auth === currentAuthScope;
+      const start = () => reader.start(nativeFetch, args, entry, current, getLocation, metrics, sameSession);
+      if (!slot) return start();
+      const path = getLocation()?.pathname, expires = slot.savedAt + WARM_TTL_MS;
+      return reader.waitForBody(slot, entry, expires - now()).then(text => {
+        if (!current() || !sameSession() || path !== getLocation()?.pathname) throw new DOMException('Lectura sustituida', 'AbortError');
+        entry.pendingWarm = false;
+        if (!text || text.length > MAX_WARM_BYTES || now() >= expires) return start();
+        entry.fromWarm = true;
+        metrics.warmedHits++;
+        return buildCachedResponse({ ...slot, body: text }, ResponseCtor);
+      });
     };
-    const coalesce = (flightKey, input, init, callerSignal, onFreshResponse) => {
+    const denied = res => res?.status === 401 || res?.status === 403;
+    const coalesce = (flightKey, input, init, callerSignal, onFreshResponse, slot) => {
       if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
 
       let entry = inFlight.get(flightKey);
@@ -457,8 +464,9 @@
         entry = { waiters: [], controller: sharedController };
         inFlight.set(flightKey, entry);
 
+        const epoch = sessionEpoch;
         let underlying;
-        try { underlying = runFetch(flightKey, fetchArgs, entry); } catch (syncError) {
+        try { underlying = runFetch(flightKey, fetchArgs, entry, slot); } catch (syncError) {
           inFlight.delete(flightKey);
           return Promise.reject(syncError);
         }
@@ -466,9 +474,9 @@
         Promise.resolve(underlying).then(
           response => {
             if (inFlight.get(flightKey) === entry) inFlight.delete(flightKey);
-            if (response && (response.status === 401 || response.status === 403)) clearAll();
-            else if (typeof onFreshResponse === 'function') {
-              try { onFreshResponse(response); } catch { /* never break caller response */ }
+            if (epoch === sessionEpoch && denied(response)) clearAll();
+            else if (epoch === sessionEpoch && onFreshResponse) {
+              try { onFreshResponse(response, entry.fromWarm); } catch { /* never break caller response */ }
             }
             settleWaiters(entry, response);
           },
@@ -504,8 +512,11 @@
     };
 
     const setWarmBufferEntry = (flightKey, entry) => {
-      if (warmBuffer.has(flightKey)) warmBuffer.delete(flightKey);
-      else if (warmBuffer.size >= MAX_WARM_ENTRIES) warmBuffer.delete(warmBuffer.keys().next().value);
+      if (warmBuffer.size >= MAX_WARM_ENTRIES) {
+        const oldest = warmBuffer.keys().next().value;
+        warmBuffer.get(oldest).controller?.abort();
+        warmBuffer.delete(oldest);
+      }
       warmBuffer.set(flightKey, entry);
     };
 
@@ -522,14 +533,14 @@
       if (inFlight.has(flightKey)) return false;
       const existingWarm = warmBuffer.get(flightKey);
       if (existingWarm && now() - existingWarm.savedAt < WARM_TTL_MS) return false;
-      if (existingWarm) warmBuffer.delete(flightKey);
+      if (existingWarm) { warmBuffer.delete(flightKey); existingWarm.controller?.abort(); }
 
       const sharedController = typeof AbortControllerCtor === 'function' ? new AbortControllerCtor() : null;
       const init = { method: 'GET', headers: { ...template.headers } };
       if (template.rawCreds) init.credentials = template.rawCreds;
       if (sharedController) init.signal = sharedController.signal;
 
-      const wEpoch = warmEpoch;
+      const epoch = sessionEpoch;
       const entry = { waiters: [], controller: sharedController, warmOnly: true, tag };
       inFlight.set(flightKey, entry);
       metrics.warmedLaunched += 1;
@@ -542,10 +553,11 @@
 
       Promise.resolve(underlying).then(
         response => {
-          if (inFlight.get(flightKey) === entry) inFlight.delete(flightKey);
-          if (response && (response.status === 401 || response.status === 403)) clearAll();
+          const active = inFlight.get(flightKey) === entry;
+          if (active) inFlight.delete(flightKey);
+          if (epoch === sessionEpoch && denied(response)) clearAll();
           if (settleWaiters(entry, response) > 0) {
-            if (response?.ok) {
+            if (epoch === sessionEpoch && response?.ok) {
               metrics.warmedHits += 1;
               emitRequestEvent({
                 phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true,
@@ -554,7 +566,7 @@
             }
             return;
           }
-          if (wEpoch !== warmEpoch || !response || !response.ok || response.status !== 200 ||
+          if (!active || !response || !response.ok || response.status !== 200 ||
               !isJsonContentType(response.headers)) return;
           const savedAt = now();
           const ct = readHeader(response.headers, 'content-type');
@@ -567,12 +579,12 @@
           };
           const bodyPromise = typeof response.text === 'function' ? response.text() : null;
           if (!bodyPromise) return;
-          const slot = { ...meta, pending: bodyPromise };
+          const slot = { ...meta, pending: bodyPromise, controller: sharedController };
           setWarmBufferEntry(flightKey, slot);
           bodyPromise.then(
             text => {
               if (warmBuffer.get(flightKey) !== slot) return;
-              if (wEpoch !== warmEpoch || !text || text.length > MAX_WARM_BYTES) {
+              if (!text || text.length > MAX_WARM_BYTES) {
                 warmBuffer.delete(flightKey);
                 return;
               }
@@ -592,8 +604,9 @@
     try { if (AUTH_ROUTE_RE.test(String(getLocation()?.pathname || ''))) clearAll(); } catch { /* ignore */ }
 
     const watchAuthError = pending => {
+      const epoch = sessionEpoch;
       Promise.resolve(pending).then(res => {
-        if (res && (res.status === 401 || res.status === 403)) clearAll();
+        if (epoch === sessionEpoch && denied(res)) clearAll();
       }, () => {});
       return pending;
     };
@@ -633,13 +646,14 @@
         const scope = currentAuthScope, path = loc?.pathname;
         if (/^\/api\/auth\//i.test(classified.url.pathname)) clearAll();
         else if (/^\/api\/(?:core|login)\//i.test(classified.url.pathname)) clearStaticCaches();
+        const epoch = sessionEpoch;
         for (const listener of writeListeners) {
           try { listener(classified.url, classified.method); } catch { /* ignore */ }
         }
         const pending = watchAuthError(nativeFetch.apply(this, arguments));
         // A GET started while saving may still reflect the previous state, even after a lost acknowledgement.
         const settle = () => {
-          if (scope === currentAuthScope && path === getLocation()?.pathname) invalidateReads();
+          if (epoch === sessionEpoch && scope === currentAuthScope && path === getLocation()?.pathname) invalidateReads();
         };
         Promise.resolve(pending).then(settle, settle);
         return pending;
@@ -647,10 +661,11 @@
 
       if (classified.kind === 'bypass') {
         metrics.bypassed += 1;
+        const epoch = sessionEpoch;
         emitRequestEvent({ phase: 'start', kind: 'bypass', url: classified.url });
         const pending = watchAuthError(nativeFetch.apply(this, arguments));
         Promise.resolve(pending).then(res => {
-          if (res?.ok) emitRequestEvent({ phase: 'ok', kind: 'bypass', url: classified.url });
+          if (epoch === sessionEpoch && res?.ok) emitRequestEvent({ phase: 'ok', kind: 'bypass', url: classified.url });
         }, () => {});
         return pending;
       }
@@ -705,44 +720,27 @@
       // classified.kind === 'coalesce': one-shot warm-up buffer hit, then in-flight deduplication (TTL = 0 ms).
       const flightKey = `get|${scope}|${classified.key}|${acceptKey}|${credsKey}`;
       emitRequestEvent({ phase: 'start', kind: 'coalesce', url: classified.url });
-      const warmHit = warmBuffer.get(flightKey);
-      if (warmHit) {
+      if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
+      let slot = warmBuffer.get(flightKey);
+      if (slot) {
         warmBuffer.delete(flightKey);
-        if (now() - warmHit.savedAt < WARM_TTL_MS) {
-          if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
-          if (typeof warmHit.body === 'string') {
-            metrics.warmedHits += 1;
-            emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true, bodyText: warmHit.body });
-            return Promise.resolve(buildCachedResponse(warmHit, ResponseCtor));
-          }
-          if (warmHit.pending) {
-            const origArgs = arguments;
-            const origThis = this;
-            return warmHit.pending.then(
-              text => {
-                if (callerSignal?.aborted) throw abortError(callerSignal);
-                if (!text || text.length > MAX_WARM_BYTES) return nativeFetch.apply(origThis, origArgs);
-                metrics.warmedHits += 1;
-                emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true, bodyText: text });
-                return buildCachedResponse({ ...warmHit, body: text }, ResponseCtor);
-              },
-              () => {
-                if (callerSignal?.aborted) throw abortError(callerSignal);
-                return nativeFetch.apply(origThis, origArgs);
-              }
-            );
-          }
+        if (now() - slot.savedAt >= WARM_TTL_MS) {
+          slot.controller?.abort();
+          slot = null;
+        } else if (typeof slot.body === 'string') {
+          metrics.warmedHits += 1;
+          emitRequestEvent({ phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true, bodyText: slot.body });
+          return Promise.resolve(buildCachedResponse(slot, ResponseCtor));
         }
       }
-      const onFreshCoalesce = res => {
-        if (res?.ok) {
-          emitRequestEvent({
-            phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: false,
-            readText: () => { const c = safeClone(res); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
-          });
-        }
+      const onFreshCoalesce = (res, fromWarm = false) => {
+        if (!res?.ok) return;
+        emitRequestEvent({
+          phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm,
+          readText: () => { const c = safeClone(res); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },
+        });
       };
-      return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce);
+      return coalesce(flightKey, input, init, callerSignal, onFreshCoalesce, slot);
     };
 
     const onWrite = listener => (typeof listener !== 'function'

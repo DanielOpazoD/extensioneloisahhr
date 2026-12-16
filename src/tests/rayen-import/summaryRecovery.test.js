@@ -362,3 +362,122 @@ it('does not extend the offline budget on a last-second reconnection',async()=>{
     expect(vi.getTimerCount()).toBe(0);
   } finally { random.mockRestore(); }
 });
+
+it('detaches a promoted warm request on write', async()=>{
+  const {opt,fetch}=setup();
+  await opt.fetch(url,init);
+  const d=Promise.withResolvers();
+  fetch.mockReturnValueOnce(d.promise);
+  expect(opt.warm(url,{tag:'7'})).toBe(true);
+  const r1=opt.fetch(url,init);
+  await opt.fetch(url,{...init,method:'POST'});
+  const r2=opt.fetch(url,init);
+  d.resolve(Response.json('first'));
+  expect(await (await r1).json()).toBe('first');
+  expect(await (await r2).json()).toEqual({ok:true});
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+it.each(['write','clear'])('aborts a running retry after %s', async(reason)=>{
+  const {opt,fetch}=setup();
+  const d=Promise.withResolvers();
+  let active;
+  fetch.mockResolvedValueOnce(fail()).mockImplementationOnce((request,{signal})=>{
+    active=signal;
+    signal.addEventListener('abort',()=>d.reject(signal.reason),{once:true});
+    return d.promise;
+  });
+  const outcome=opt.fetch(url,init).then(()=> 'ok',e=>e.name);
+  await vi.advanceTimersByTimeAsync(700);
+  expect(active.aborted).toBe(false);
+  if(reason==='write')await opt.fetch(url,{...init,method:'POST'});else opt.clear();
+  const stopped=active.aborted;
+  d.resolve(ok());
+  expect(await outcome).toBe('AbortError');
+  expect(stopped).toBe(true);
+});
+
+const other = {headers:{Authorization:'HSP other'}};
+async function pendingBody() {
+  const ctx = setup();
+  const {opt,fetch} = ctx;
+  await opt.fetch(url,init);
+  const body = Promise.withResolvers();
+  fetch.mockResolvedValueOnce(Object.assign(ok(),{text:()=>body.promise}));
+  expect(opt.warm(url,{tag:'7'})).toBe(true);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(opt.stats().warmEntries).toBe(1);
+  return {...ctx,body};
+}
+
+it('shares a pending body and cancels individual callers without consuming a hit twice',async()=>{
+  const {opt,body,fetch} = await pendingBody();
+  const ac = new AbortController();
+  const first = opt.fetch(url,{...init,signal:ac.signal});
+  const second = opt.fetch(url,init);
+  ac.abort();
+  await expect(first).rejects.toMatchObject({name:'AbortError'});
+  body.resolve('"warm"');
+  expect(await (await second).json()).toBe('warm');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(opt.stats()).toMatchObject({warmedHits:1,inFlight:0,warmEntries:0});
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(['session','return','route','write','clear'])('discards a claimed body on %s before it can replay',async change=>{
+  const {opt,body,fetch,loc} = await pendingBody();
+  const outcome = opt.fetch(url,init).catch(e=>e.name);
+  if(change==='session') await opt.fetch(url,other);
+  if(change==='return') {opt.clearWarm('8');opt.clearWarm('7');}
+  if(change==='route') loc.pathname='/dashboard/encounter-list/8';
+  if(change==='write') await opt.fetch(url,{...init,method:'POST'});
+  if(change==='clear') opt.clear();
+  const count = fetch.mock.calls.length;
+  if(change==='session') body.reject(new TypeError('Failed to fetch'));
+  else body.resolve('"old"');
+  expect(await outcome).toBe('AbortError');
+  expect(fetch).toHaveBeenCalledTimes(count);
+  expect(opt.stats()).toMatchObject({warmedHits:0,inFlight:0});
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(['timeout','failure'])('replaces a pending warm body once on %s with a normal GET event',async reason=>{
+  const {opt,body,fetch} = await pendingBody();
+  const events = [];
+  opt.onRequestEvent(event=>{if(event.phase==='ok')events.push(event);});
+  await vi.advanceTimersByTimeAsync(11000);
+  const a = opt.fetch(url,init), b = opt.fetch(url,init);
+  if(reason==='failure') body.reject(new TypeError('Failed to fetch'));
+  await vi.advanceTimersByTimeAsync(reason==='timeout' ? 1000 : 0);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(await (await a).json()).toEqual({ok:true});
+  expect(await (await b).json()).toEqual({ok:true});
+  expect(events).toHaveLength(1);
+  expect(events[0].fromWarm).toBe(false);
+  body.resolve('"late"');
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(['clear','return'])('rejects the initial summary response from a previous session after %s',async change=>{
+  const {opt,fetch} = setup();
+  const d = Promise.withResolvers();
+  fetch.mockReturnValueOnce(d.promise);
+  const prior = opt.fetch(url,init);
+  if(change==='clear') opt.clear();
+  else {await opt.fetch(url,other);await opt.fetch(url,init);}
+  d.resolve(ok());
+  await expect(prior).rejects.toMatchObject({name:'AbortError'});
+});
+
+it.each([401,403])('a late %s cannot detach the next session’s readers',async status=>{
+  const {opt,fetch} = setup();
+  const write = Promise.withResolvers(), fresh = Promise.withResolvers();
+  fetch.mockReturnValueOnce(write.promise).mockReturnValueOnce(fresh.promise);
+  const prior = opt.fetch(url,{...init,method:'POST'});
+  const a = opt.fetch(url,other);
+  write.resolve(new Response(null,{status}));
+  expect((await prior).status).toBe(status);
+  const b = opt.fetch(url,other);
+  fresh.resolve(ok());
+  await Promise.all([a,b]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
