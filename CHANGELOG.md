@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.817
+
+- El mapa de Eloísa valida por separado las filas de alertas y entrega de turno. Si encuentra un editor, un diálogo o una fila desconocida deja visibles los controles originales.
+
 ## 0.48.816
 
 - La tarjeta de diagnóstico conserva su presentación nativa si Eloísa repite o combina encabezados. La vista compacta usa el mapa común y exige la columna compatible con sus estilos.
