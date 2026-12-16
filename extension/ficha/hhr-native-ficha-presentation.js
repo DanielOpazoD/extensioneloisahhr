@@ -599,6 +599,12 @@
       primary = nextPrimary;
       const resizeTargets = new Set();
       if (primary) resizeTargets.add(primary);
+      const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
+      const main = isSummary ? page : null;
+      const compact = theme === 'compact' ? main : null;
+      // Resolve native button visibility before decorating the page invalidates its layout.
+      const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
+      if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       if (!style?.isConnected) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
       if (primary) {
         mark(primary, 'data-hhr-ficha-primary');
@@ -615,15 +621,10 @@
         }
       }
       setView(theme === 'compact' ? page : null, views[tab.id]);
-      const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
-      const main = isSummary ? page : null;
       surfaces.refresh(main, theme === 'compact');
       sectionReport.schedule(main);
-      const compact = theme === 'compact' ? main : null;
       actions?.setIndex?.(compact, encounterId);
       enhanceEvolution(visibleNote);
-      const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
-      if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
       labels.refresh(compact, encounterId, compact ? noteCard : null);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.814
+
+- La ficha comprueba el acceso nativo a Nueva evolución antes de aplicar estilos a las tarjetas. Al pulsar el acceso se vuelven a validar la ficha y la acción.
+
 ## 0.48.813
 
 - El etiquetado aprovecha la tarjeta que el resumen acaba de identificar. Las actualizaciones independientes y los cambios tras desplegar una nota vuelven a consultar la página.
