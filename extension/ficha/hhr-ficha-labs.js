@@ -191,14 +191,15 @@
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
     let episode, grid, box, modal, data, pending, workspace, generation = 0;
-    let cancelRead, disconnectTrend, retryTimer, lastRead = 0, interrupted = false;
+    let cancelRead, disconnectTrend, retryTimer, lastRead = 0, recovery = '';
     function cancelRecovery() {
       clearTimeout(retryTimer);
-      interrupted = false;
+      recovery = '';
     }
-    function recover() {
+    function recover(event) {
       if (!box?.isConnected || !onEpisode(episode) || document.hidden || modal || pending || navigator.onLine === false) return;
-      if (interrupted || (data && lastRead && Date.now() - lastRead >= 180_000)) void request('read', undefined, true);
+      if (recovery === 'online' && event?.type !== 'online') return;
+      if (recovery || (data && lastRead && Date.now() - lastRead >= 180_000)) void request('read', undefined, true);
     }
     const releaseTrend = () => {
       disconnectTrend?.();
@@ -730,8 +731,10 @@
         data = null;
         paint(result?.error || 'No se pudo actualizar el resumen.');
         if (action === 'read') {
-          interrupted = result?.transient === true || navigator.onLine === false && !result;
-          if (interrupted && !background && navigator.onLine !== false) retryTimer = setTimeout(recover, 1500);
+          if (result?.transient === true || (navigator.onLine === false && !result)) {
+            recovery = background ? 'online' : 'retry';
+            if (!background && navigator.onLine !== false) retryTimer = setTimeout(recover, 1500);
+          }
           const retry = button('Reintentar', () => {
             if (ticket === generation && retry.isConnected && onEpisode(episode)) void request('read');
           }, 'Reintentar la lectura de laboratorio');

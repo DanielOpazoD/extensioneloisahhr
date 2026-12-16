@@ -629,6 +629,8 @@ it('cancels lab recovery on teardown and stops after a repeated fault', async ()
   try {
     view.refresh('2', document);
     await vi.advanceTimersByTimeAsync(60000);
+    for (const name of ['blur','focus','blur','focus']) window.dispatchEvent(new Event(name));
+    await vi.advanceTimersByTimeAsync(5);
     expect(send).toHaveBeenCalledTimes(2);
     document.querySelector('.hhr-labs-caption button').click();
     await vi.advanceTimersByTimeAsync(1);

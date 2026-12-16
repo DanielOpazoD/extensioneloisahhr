@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.823
+
+- Después de un segundo fallo transitorio de lectura, volver a la ventana no genera consultas indefinidas. Siguen disponibles Reintentar y la recuperación al volver la conexión. Ninguna escritura se repite.
+
 ## 0.48.822
 
 - Los cambios de texto simultáneos de Alertas y Entrega de turno activan una sola actualización de etiquetas antes del dibujo. El estado del formulario se actualiza de inmediato.
