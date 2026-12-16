@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.826
+
+- Al cambiar de ficha se reutiliza únicamente la distancia de los encabezados de tablas a la barra superior y se vuelve a medir antes de pintar. Se documenta la estructura observada del Resumen.
+
 ## 0.48.825
 
 - El control automático de rendimiento limita cambios de estructura y atributos en actualizaciones con la misma grilla. Las pruebas adicionales quedan fuera del cronómetro y del paquete instalado.
