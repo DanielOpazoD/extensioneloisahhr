@@ -29,12 +29,9 @@
   // Sibling cards belong to React. Keep them in place on the lines of a shared CSS grid: the
   // note with the handoff and the alerts beside it, the signs, the care instructions with the
   // empty requests. Cards that share a line and a column stack by their intrinsic heights.
-  // A ficha arrives without jumps (owner, 29-11-2026). Eloísa fills the Resumen section by section over two or three
-  // seconds, and each arrival moved what was already drawn (measured on the page 29-11-2026: alerts 235 px down, the
-  // signs 192, the empty sections 800 up). The first time a ficha opens loading, its round is laid out as always but
-  // not drawn: a still shape of the Resumen holds its place until no placeholder of Eloísa is left and the round has
-  // not changed for STILL ms, or ARRIVAL_MOST ms have passed (2.5 s: the owner found 3 s long). Then all of it is drawn
-  // at once, where it stays.
+  // On desktop the packed note anchors the reading row. When its structure is unknown,
+  // wait for the whole frame as before (DEC-022). Neither path extends the arrival deadline.
+  const ROW_STILL = 32;
   const ARRIVING = 'data-hhr-round-arriving', STILL = 200, ARRIVAL_MOST = 2500;
   const LOADING = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   // Pure geometry. The native sections stay in DOM order, even when the panel opens upwards.
@@ -70,12 +67,21 @@
       const held = arrival.round;
       if (!held.isConnected || arrival.page !== location.pathname) return;
       // Measure only after the current column layout, including the narrow fallback.
-      const loading = Boolean(held.querySelector(LOADING));
-      const shape = loading + ' ' + held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
+      const row = desktop?.matches && globalThis.HhrFichaLoadingDom?.readingRow(held);
+      // Pending placeholders cannot settle. Avoid forcing layout after each new section.
+      let loading = !row && Boolean(held.querySelector(LOADING));
+      let shape = '';
+      if (row) {
+        const boxes = [row.note.getBoundingClientRect(), row.vitals.getBoundingClientRect()];
+        loading = boxes.some(box => !box.width || !box.height);
+        if (!loading) shape = boxes.flatMap(b => [b.left, b.top, b.width, b.height]).map(Math.round).join(' ');
+      } else if (!loading) {
+        shape = held.childElementCount + ' ' + Math.round(held.getBoundingClientRect().height);
+      }
       const now = Date.now();
       if (shape !== arrival.shape) { arrival.shape = shape; arrival.still = now; }
       const capLeft = ARRIVAL_MOST - (now - arrival.since);
-      const stillLeft = STILL - (now - arrival.still);
+      const stillLeft = (row ? ROW_STILL : STILL) - (now - arrival.still);
       if ((!loading && stillLeft <= 0) || capLeft <= 0) {
         arrival.done = true;
         held.removeAttribute(ARRIVING);

@@ -19,6 +19,23 @@
   const hasCompactWorklistLoader = scope => hasVisible(scope, COMPACT_WORKLIST_LOADING);
   const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
 
+  // Only the packed desktop layout fixes the reading row independently of the rows below.
+  function readingRow(frame, scope = frame) {
+    if (!frame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') ||
+        !frame.querySelector('[data-hhr-round="diagnosis"]') ||
+        scope.matches('[aria-busy="true"]') || scope.querySelector('[aria-busy="true"]')) return null;
+    const note = frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]');
+    const vitals = frame.querySelector('[data-hhr-round="vitals"] [data-hhr-reading="vital-grid"]');
+    if (!note || !vitals) return null;
+    // Every pending card must already have a known slot below the clinical row.
+    // Keep waiting for unclassified content, headers, diagnosis, handoff and alerts.
+    for (const marker of scope.querySelectorAll(CARD_SKELETON)) {
+      const slot = marker.closest('[data-hhr-round="peer"],[data-hhr-round="care"]');
+      if (slot?.parentElement !== frame) return null;
+    }
+    return { note, vitals };
+  }
+
   function hasRealWorklistRow(scope, excluded = DIALOG_OR_HIDDEN) {
     if (!scope) return false;
     return [...scope.querySelectorAll('table tbody tr')].some(
@@ -263,7 +280,7 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
-    hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   });
 })();
