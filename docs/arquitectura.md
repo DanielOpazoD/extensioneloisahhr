@@ -245,6 +245,9 @@ Repetir con la misma cantidad de cambios en ambas versiones y sin otras pruebas 
 
 ### Distinguir actualización y reconstrucción
 
+- El banco de `WORKTREE` comprueba tres actualizaciones adicionales sin sustituir la grilla, fuera de los tiempos medidos.
+  Cada una admite hasta seis mutaciones de hijos y 24 de atributos en `main`. La referencia sintética ronda cuatro y 16.
+  Si se excede, inspeccionar `--writes` y comprobar si se recrean controles antes de ajustar el límite.
 - `node scripts/bench-ficha.mjs WORKTREE 100 --replace --modules` desglosa el trabajo síncrono
   en la página sintética. `opening` corresponde al montaje inicial y `scenarios[].sections` separa los refrescos.
   Los tiempos incluyen funciones anidadas y cálculo de estilos forzado. Evitar sumarlos o compararlos

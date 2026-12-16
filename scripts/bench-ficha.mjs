@@ -80,7 +80,7 @@ try {
   const trackWrites = process.argv.includes('--writes');
   const writes = {update:{}, replace:{}};
 
-  async function cycle(id) {
+  async function cycle(id, countWrites = trackWrites) {
     const duration = await page.evaluate(async ({id, trackWrites}) => {
       history.replaceState(null, '', '/dashboard/encounter-list/' + id);
       const observer = trackWrites && new MutationObserver(() => {});
@@ -107,7 +107,7 @@ try {
       }
       await new Promise(resolve => requestAnimationFrame(() => resolve()));
       return {refresh, frame:performance.now() - start, sections, counts};
-    }, {id, trackWrites});
+    }, {id, trackWrites:countWrites});
     await settle(page);
     assert.equal(await page.locator('[data-hhr-round="frame"]:visible').count(), 1);
     return duration;
@@ -236,6 +236,16 @@ try {
 
   if (budget !== undefined) assert.ok(refreshMs.p95 <= +budget, 'El p95 de refresco supera el presupuesto local');
   if (frameBudget !== undefined) assert.ok(nextFrameMs.p95 <= +frameBudget, 'El p95 del siguiente cuadro supera el presupuesto local');
+  // Sample after the timing and listener measurements. Ignore historical baselines.
+  if ((process.argv[2] || 'WORKTREE') === 'WORKTREE') {
+    for (let i = 1; i <= 3; i++) {
+      const {counts} = await cycle(changes + 5 + i, true);
+      const {childList = 0, ...attributes} = counts;
+      const total = Object.values(attributes).reduce((sum, n) => sum + n, 0);
+      assert.ok(childList <= 6, 'Demasiados cambios de nodos en la misma grilla: ' + childList);
+      assert.ok(total <= 24, 'Demasiados cambios de atributos en la misma grilla: ' + total);
+    }
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
