@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.843
+
+- Al volver al Resumen o tras guardar, la vista de escritorio mantiene la transición si Eloísa retira temporalmente una tabla de signos vitales que ya había mostrado. La espera conserva su límite y deja pasar los errores.
+
 ## 0.48.842
 
 - Al volver al Resumen o guardar, la vista conserva la fila ya preparada si la cabecera tarda. Espera las secciones principales sin bloquear la ficha por un botón ocupado. Cerrar el aviso de espera permite que otra tarjeta avise si supera sus propios 12 segundos.

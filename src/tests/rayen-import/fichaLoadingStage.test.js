@@ -232,6 +232,55 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     }
   );
 
+  it.each(['guardar', 'volver', 'recarga', 'error', 'límite', 'sin mediciones', 'otra fila', 'oculta', 'ocupada'])(
+    'protege la fila durante el recambio sin marcadores de carga, caso %s (DEC-118)', async scenario => {
+      vi.useFakeTimers();
+      vi.stubGlobal('matchMedia', query => ({ matches:query.includes('min-width') }));
+      try {
+        document.documentElement.dataset.hhrFichaTheme = 'compact';
+        mountReadingRow();
+        const frame = document.querySelector('[data-hhr-round="frame"]');
+        frame.lastElementChild.remove();
+        const grid = frame.querySelector('[data-hhr-reading="vital-grid"]');
+        const card = grid.parentElement;
+        if (scenario === 'sin mediciones') grid.remove();
+        stage = globalThis.HhrFichaLoadingStage.create({themes:{cached:() => 'compact'}});
+        frame.setAttribute('data-hhr-round-arriving', '');
+        if (scenario === 'recarga') stage.onMutations([{type:'childList', addedNodes:[frame]}]);
+        else if (scenario === 'volver') {
+          const tab = document.querySelector('[role=tab]');
+          tab.setAttribute('aria-selected','false');
+          tab.click();
+          tab.setAttribute('aria-selected','true');
+        } else stage.afterWrite();
+        vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 1);
+        const cover = document.getElementById('hhr-ficha-loading-stage');
+        expect(stage.isActive()).toBe(true);
+        if (scenario === 'oculta') card.setAttribute('aria-hidden', 'true');
+        else if (scenario === 'ocupada') card.setAttribute('aria-busy', 'true');
+        else grid.remove();
+        if (scenario === 'otra fila') {
+          const next = frame.cloneNode(true);
+          frame.replaceWith(next);
+          stage.sync();
+          next.removeAttribute('data-hhr-round-arriving');
+        } else frame.removeAttribute('data-hhr-round-arriving');
+        await Promise.resolve();
+        vi.advanceTimersByTime(400);
+        if (scenario === 'sin mediciones' || scenario === 'otra fila') return expect(cover.isConnected).toBe(false);
+        expect(cover.isConnected).toBe(true);
+        if (scenario === 'límite') vi.advanceTimersByTime(2600);
+        else if (scenario === 'error') frame.insertAdjacentHTML('beforeend', '<div role="alert">Error</div>');
+        else if (scenario === 'oculta') card.removeAttribute('aria-hidden');
+        else if (scenario === 'ocupada') card.removeAttribute('aria-busy');
+        else card.append(grid);
+        await Promise.resolve();
+        vi.advanceTimersByTime(scenario === 'error' ? 220 : 32);
+        expect(cover.isConnected).toBe(false);
+      } finally { vi.unstubAllGlobals(); }
+    }
+  );
+
   it.each(['guardar', 'volver', 'otra fila', 'estrecha'])('acorta la salida solo para la fila asentada al %s (DEC-118)', async scenario => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', query => ({matches:scenario !== 'estrecha' && query.includes('min-width')}));

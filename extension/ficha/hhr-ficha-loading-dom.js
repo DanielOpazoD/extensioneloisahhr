@@ -19,6 +19,15 @@
   const hasCompactWorklistLoader = scope => hasVisible(scope, COMPACT_WORKLIST_LOADING);
   const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
 
+  const GRID = '[data-hhr-round="vitals"] [data-hhr-reading="vital-grid"]';
+  const hasVitalsGrid = frame => !!frame?.querySelector(GRID);
+  // A native card can lose its content between renders without showing a loader.
+  function replacingVitals(frame, sawGrid) {
+    if (!sawGrid || frame.hasAttribute('data-hhr-round-arriving')) return false;
+    const grid = frame.querySelector(GRID);
+    return !grid || !!grid.closest('[hidden],[aria-hidden="true"],[aria-busy="true"]');
+  }
+
   // Only the packed desktop layout fixes the reading row independently of the rows below.
   function readingRow(frame, scope = frame, checkPanel = false) {
     if (!frame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') ||
@@ -26,7 +35,7 @@
     const diagnosis = frame.querySelector('[data-hhr-round="diagnosis"]');
     if (!diagnosis || diagnosis.closest('[hidden],[aria-hidden="true"]')) return null;
     const note = frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]');
-    const vitals = frame.querySelector('[data-hhr-round="vitals"] [data-hhr-reading="vital-grid"]');
+    const vitals = frame.querySelector(GRID);
     if (!note || !vitals || note.closest('[hidden],[aria-hidden="true"]') ||
         vitals.closest('[hidden],[aria-hidden="true"]')) return null;
     // Every pending card must already have a known slot below the clinical row.
@@ -136,9 +145,9 @@
     hasVisible(main, main.hasAttribute('data-hhr-ficha-framed') ? evolutionCard : '.MuiGrid-container ' + evolutionCard, EXCLUDE) &&
     hasVisible(main, '.MuiGrid-container ' + section, EXCLUDE) &&
     findSummaryTab(main.ownerDocument)?.getAttribute('aria-selected') === 'true';
-  const tabPending = (main, viewer, includeHeader = false) => !main || (!panelAlert(main) && (
-    panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main) ||
-    hasVisible(main, TAB_LOADER, includeHeader ? EXCLUDE : EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main, viewer)
+  const tabPending = (main, viewer, frame = null, sawGrid = false) => !main || (!panelAlert(main) && (
+    (frame && replacingVitals(frame, sawGrid)) || panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main) ||
+    hasVisible(main, TAB_LOADER, frame ? EXCLUDE : EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main, viewer)
   ));
   const PANEL = 'main,[data-hhr-round="frame"],[role="tabpanel"]';
   function mayReload(records) {
@@ -285,7 +294,7 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
-    readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    hasVitalsGrid, replacingVitals, readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   });
 })();
