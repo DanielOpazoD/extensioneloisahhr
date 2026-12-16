@@ -157,3 +157,28 @@ it('agrupa el inventario fuera del primer dibujo y omite fichas retiradas', asyn
     first.remove(); last.remove(); vi.unstubAllGlobals();
   }
 });
+
+it('al reemplazar la ficha durante la espera ociosa deja dibujar primero el nuevo resumen', async () => {
+  const frames = [], tasks = new Map();
+  vi.stubGlobal('requestAnimationFrame', callback => frames.push(callback));
+  vi.stubGlobal('requestIdleCallback', callback => { tasks.set(0, callback); return 0; });
+  vi.stubGlobal('cancelIdleCallback', id => tasks.delete(id));
+  const storage = fakeStorage(), reporter = report.create({storage});
+  const a = resumen(['firstEntry']), b = resumen(['secondEntry']);
+  document.body.append(a, b);
+  try {
+    reporter.schedule(a);
+    frames.shift()();
+    reporter.schedule(a);
+    expect(tasks.size).toBe(1);
+    reporter.schedule(b);
+    expect(tasks.size).toBe(0);
+    expect(frames).toHaveLength(1);
+    frames.shift()();
+    tasks.get(0)();
+    await reporter.note(null);
+    expect(Object.keys(storage.data[KEY])).toEqual(['secondEntry']);
+  } finally {
+    a.remove(); b.remove(); vi.unstubAllGlobals();
+  }
+});
