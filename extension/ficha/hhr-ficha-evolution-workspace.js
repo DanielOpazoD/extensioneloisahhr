@@ -122,13 +122,108 @@
     return rows;
   }
 
+  // Only HHR's measurements live in this shadow tree. The native editor, picker and
+  // clipboard preview stay in the dialog's focus boundary. No page registry or observer.
+  function vitalGrid(el, omitted, onChange) {
+    const host = el('div', '', 'hhr-sv-groups');
+    let root;
+    try { root = host.attachShadow({mode:'open'}); }
+    catch { root = host; }
+    const body = el('div','','hhr-sv-body');
+    root.append(el('style', `
+      .hhr-sv-body {
+        .hhr-sv-set { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 16px; margin-block:4px; }
+        .hhr-sv-stamp {
+          grid-column:1/-1; padding:4px 7px; font-weight:600; color:var(--hhr-ficha-action);
+          background:var(--hhr-ficha-band); border-radius:var(--hhr-ficha-radius-small);
+          &.hhr-sv-undated { color:var(--hhr-ficha-ink-soft); background:var(--hhr-ficha-rail); }
+        }
+        label {
+          display:flex; gap:6px; align-items:center; min-block-size:var(--hhr-ficha-control-small); padding:0 3px; cursor:pointer;
+          color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; border-radius:var(--hhr-ficha-radius-small);
+          &:hover, &:focus-within { background:var(--hhr-ficha-rail); }
+          input { flex:none; margin:0; accent-color:var(--hhr-ficha-action); cursor:pointer; }
+          > span { flex-shrink:0; max-width:65%; }
+          strong { margin-inline-start:auto; text-align:end; color:var(--hhr-ficha-ink); font:var(--hhr-ficha-font-action); text-wrap:balance; }
+        }
+      }
+    `), body);
+    const cells = [];
+    function clear() {
+      cells.length = 0;
+      body.replaceChildren();
+    }
+    function render(rows, dated, empty) {
+      if (!rows.length) {
+        clear();
+        body.append(el('span', empty));
+        return;
+      }
+      // A new date can have the same keys. Reuse controls, never their clinical values.
+      const rebuild = rows.length !== cells.length || rows.some(({key,meta}, i) =>
+        key !== cells[i].key || (dated ? meta : null) !== cells[i].stamp);
+      if (rebuild) {
+        clear();
+        const groups = new Map();
+        for (const {key,meta} of rows) {
+          const stamp = dated ? meta : null;
+          if (!groups.has(stamp)) {
+            const group = el('div','','hhr-sv-set');
+            if (stamp) {
+              const title = el('div',stamp,'hhr-sv-stamp');
+              if (stamp.includes('sin confirmar')) title.classList.add('hhr-sv-undated');
+              group.append(title);
+            }
+            body.append(group);
+            groups.set(stamp,group);
+          }
+          const label = el('label'), input = el('input'), name = el('span'), value = el('strong');
+          input.type = 'checkbox';
+          input.addEventListener('change', () => onChange(key,input.checked));
+          label.append(input,name,value);
+          groups.get(stamp).append(label);
+          cells.push({key,stamp,input,name,value});
+        }
+      }
+      rows.forEach(({key,name,reading},i) => {
+        const cell = cells[i];
+        const checked = !omitted.has(key);
+        if (cell.input.checked !== checked) cell.input.checked = checked;
+        if (cell.name.textContent !== name) cell.name.textContent = name;
+        if (cell.value.textContent !== reading) cell.value.textContent = reading;
+      });
+    }
+    return {host,render,clear};
+  }
+
+  // Accept the worker's ordered, unambiguous controls as a unit. A broken response
+  // must not leave a previous date or a partially updated selection available to copy.
+  function verifiedControls(result, episode) {
+    if (result?.ok !== true || result.error || result.errorCode || String(result.encId) !== episode ||
+        !Array.isArray(result.controls)) return false;
+    let previous = Infinity;
+    const text = value => typeof value === 'string' && value.trim();
+    for (const row of result.controls) {
+      if (!Number.isSafeInteger(row?.instant) || row.instant >= previous ||
+          !/^\d{2}-\d{2}-\d{4}$/.test(row.day) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.time) ||
+          !Array.isArray(row.values) || !row.values.length) return false;
+      previous = row.instant;
+      const seen = new Set();
+      for (const item of row.values) {
+        if (!text(item?.key) || seen.has(item.key) || !text(item.label) || !text(item.value) ||
+            (item.pam != null && !Number.isFinite(item.pam))) return false;
+        seen.add(item.key);
+      }
+    }
+    return true;
+  }
+
   function vitalPanel({ readVitals, analysis, el, button }, episode, getCard, current, resume, getField) {
     const panel = el('div', '', 'hhr-vitals-copy');
     const heading = el('div', '', 'hhr-sv-head');
     const picker = el('select');
     picker.setAttribute('aria-label','Fecha y hora del control de signos vitales');
     const notice = el('div','','hhr-sv-notice');
-    const list = el('div', '', 'hhr-sv-groups');
     const details = el('details');
     const preview = el('textarea');
     preview.readOnly = true;
@@ -137,6 +232,11 @@
     const status = el('span');
     status.setAttribute('role','status');
     const records = new Map(), omitted = new Set();
+    const grid = vitalGrid(el, omitted, (key,checked) => {
+      if (checked) omitted.delete(key);
+      else omitted.add(key);
+      update();
+    });
     const selectAll = button('Limpiar', () => {
       if (omitted.size) omitted.clear();
       else for (const row of rows) omitted.add(row.key);
@@ -156,7 +256,7 @@
     copy.className = 'hhr-copy-signs';
     heading.append(copy);
     foot.append(status,selectAll);
-    panel.append(heading,picker,notice,list,foot,details);
+    panel.append(heading,picker,notice,grid.host,foot,details);
     const live = () => current() && panel.isConnected && !document.hidden;
     let rows = [], signature, loading = true, summary = [], controls = [], selectedId = '', older, failure;
     let automatic = true, horizon = 14, revision = 0;
@@ -240,34 +340,12 @@
       status.textContent = loading ? 'Verificando fechas…' : selected.length + ' de ' + rows.length;
     }
     function render() {
-      list.replaceChildren();
       foot.hidden = details.hidden = !rows.length;
+      grid.render(rows, selectedId === 'summary', loading ? 'Consultando mediciones…' : 'Sin mediciones disponibles.');
       if (!rows.length) {
         preview.value = '';
         copy.disabled = true;
-        list.append(el('span', loading ? 'Consultando mediciones…' : 'Sin mediciones disponibles.'));
         return;
-      }
-      const groups = new Map();
-      for (const { key, meta, name, reading } of rows) {
-        if (!groups.has(meta)) {
-          const group = el('div','','hhr-sv-set');
-          const title = el('div',meta,'hhr-sv-stamp');
-          if (meta.includes('sin confirmar')) title.classList.add('hhr-sv-undated');
-          if (selectedId === 'summary') group.append(title);
-          list.append(group);
-          groups.set(meta,group);
-        }
-        const label = el('label'), input = el('input');
-        input.type = 'checkbox';
-        input.checked = !omitted.has(key);
-        input.addEventListener('change', () => {
-          if (input.checked) omitted.delete(key);
-          else omitted.add(key);
-          update();
-        });
-        label.append(input, el('span',name), el('strong',reading));
-        groups.get(meta).append(label);
       }
       update();
     }
@@ -319,11 +397,13 @@
       let result;
       try { result = await readVitals(episode,days); } catch { result = null; }
       if (ticket !== revision || !live()) return;
-      if (result?.ok && String(result.encId) === episode && Array.isArray(result.controls)) {
+      records.clear();
+      controls = [];
+      older = null;
+      if (verifiedControls(result, episode)) {
         horizon = days;
         controls = result.controls;
         older = result.older;
-        records.clear();
         for (const { day, time, values } of controls) {
           for (const { key, value } of values) if (!records.has(key)) records.set(key,{value,day,time});
         }
@@ -342,7 +422,7 @@
       options.clear();
       rows = [];
       picker.replaceChildren();
-      list.replaceChildren();
+      grid.clear();
       update();
     }
     return { panel, load, revalidate, refresh, update };

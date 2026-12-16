@@ -70,6 +70,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
             await new Promise(resolve => { window.resolveOldControl = resolve; });
           }
           if (window.failVitals) return {ok:false};
+          if (window.brokenControl) return {ok:true,encId:m.encId,controls:[{instant:2,values:[null]}]};
           const hgt = window.historySigns ? 112 : 104;
           const first = {instant:3,day:'15-04-2026',time:'08:15'};
           const second = {instant:2,day:'14-04-2026',time:window.historySigns ? '23:35' : '06:03'};
@@ -269,6 +270,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const picker = signs.getByRole('combobox',{name:'Fecha y hora del control de signos vitales'});
     assert.equal(await picker.inputValue(),'3');
     assert.equal(await signs.locator('input:checked').count(),8);
+    // A new MUI rule must not resize or hide the component's controls.
+    const drift = await page.addStyleTag({content:'.hhr-vitals-copy label { display:none !important; }'});
+    assert.equal(await signs.getByRole('checkbox').count(),8);
+    await drift.evaluate(node => node.remove());
     assert.equal(await page.locator('[data-hhr-reading="vital-value"]').filter({hasText:'8UIC/bi'}).count(),1);
     assert.doesNotMatch(await preview.inputValue(),/HGT|UIC|Cuadrante/);
     await note.focus();
@@ -333,7 +338,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       const style = selector => getComputedStyle(root.querySelector(selector));
       const result = style('.hhr-labs-grid strong');
       const study = style('.hhr-scan-row span');
-      const vital = style('.hhr-sv-set label');
+      const controls = root.querySelector('.hhr-sv-groups').shadowRoot;
+      const vital = getComputedStyle(controls.querySelector('.hhr-sv-set label'));
       const copy = style('.hhr-labs-copy');
       const colors = css => [css.color,css.backgroundColor];
       return {
@@ -360,7 +366,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await page.evaluate(() => window.copied),'SV (15-03-2026, 12:00): FC 70');
     await picker.selectOption('summary');
     assert.equal(await signs.locator('input:checked').count(),9);
+    const firstControl = await signs.getByRole('checkbox').first().elementHandle();
     await signs.getByRole('button',{name:'Limpiar'}).click();
+    assert.equal(await firstControl.evaluate(n => n.isConnected && !n.checked),true);
     assert.equal(await signs.locator('input:checked').count(),0);
     assert.ok(await signs.getByRole('button',{name:'Copiar signos vitales'}).isDisabled());
     await signs.getByRole('button',{name:'Seleccionar todos'}).click();
@@ -532,6 +540,15 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await note.evaluate(n => n.selectionStart),caret);
     await picker.selectOption('2');
     await revisit();
+    assert.equal(await picker.inputValue(),'2');
+    await page.evaluate(() => { window.brokenControl = true; });
+    await revisit();
+    await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor();
+    assert.equal(await preview.inputValue(),'');
+    assert.ok(await signs.getByRole('button',{name:'Copiar signos vitales'}).isDisabled());
+    await page.evaluate(() => { window.brokenControl = false; });
+    await signs.getByRole('button',{name:'Reintentar'}).click();
+    await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor({state:'detached'});
     assert.equal(await picker.inputValue(),'2');
     await revisit(true);
     assert.doesNotMatch(await picker.textContent(),/Más reciente/);

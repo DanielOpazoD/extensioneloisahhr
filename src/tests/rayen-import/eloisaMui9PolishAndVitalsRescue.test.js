@@ -178,6 +178,7 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
 
   it('el handler del worker respeta contrato includeVitals y usa respaldo VITAL_SIGNS solo si historial viene vacío', async () => {
     loadInWindow('contratos/message-contract.js');
+    loadInWindow('fichamedico/fichamedico-clinical-source.js');
     loadInWindow('ficha/ficha-evolution-notes.js');
 
     const validation = globalThis.HhrRayenMessageContract.validateRuntimeMessage({
@@ -272,6 +273,26 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     await Promise.resolve();
     expect(read).toHaveBeenCalledTimes(3);
     expect(panel.textContent).not.toContain('sin actualizar');
+    rescue.clear();
+  });
+
+  it('actualiza solo el signo cambiado y descarta datos ante una respuesta de otro episodio', async () => {
+    const result = (encId,value) => ({ok:true,encId,vitals:[{label:'FC',value},{label:'EVA',value:'0'}]});
+    const read = vi.fn().mockResolvedValueOnce(result('777','71')).mockResolvedValueOnce(result('777','72'))
+      .mockResolvedValueOnce(result('778','73'));
+    const {main,rescue} = emptyRescue(read);
+    await Promise.resolve();
+    const values = () => main.querySelectorAll('[data-hhr-reading="vital-value"]');
+    const initial = values();
+    expect(initial).toHaveLength(2);
+    rescue.reload();
+    await Promise.resolve();
+    expect(values()[0].textContent).toBe('72');
+    expect(values()[1]).toBe(initial[1]);
+    rescue.reload();
+    await Promise.resolve();
+    expect(values()).toHaveLength(0);
+    expect(main.querySelector('[data-hhr-vitals-empty]')).toBeNull();
     rescue.clear();
   });
 

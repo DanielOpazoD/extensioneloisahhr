@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.807
+
+- Signos vitales en Evolución aísla sus casillas de los estilos de Eloísa y conserva los controles al cambiar la selección. El Resumen actualiza solo los signos recuperados que cambian. El lector descarta discrepancias de episodio y evita combinar presiones de registros distintos.
+
 ## 0.48.806
 
 - El detalle de Sin registros y Sin permiso aplica sus estilos solo al título y a sus elementos. Al cambiar de paciente se evita propagar esas propiedades a las tablas de la ficha antes del primer fotograma estable.
