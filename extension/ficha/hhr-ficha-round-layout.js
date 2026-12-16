@@ -122,11 +122,7 @@
       if (frame?.isConnected && !pending) pending = requestAnimationFrame(() => { pending = 0; pack(); });
     }
     function set(el, name, value) {
-      if (el.style.getPropertyValue(name) !== value) {
-        el.style.setProperty(name, value);
-        return true;
-      }
-      return false;
+      if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
     }
     // In the narrow row beside care orders, only the counts contribute to layout, even with the detail open.
     // Keep the original sections in place, including their switches for suspended orders.
@@ -199,6 +195,10 @@
       }
       return !open;
     }
+    const release = tile => {
+      for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
+      for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
+    };
     function pack() {
       // A synchronous refresh or resize supersedes a queued fallback measurement.
       if (pending) { cancelAnimationFrame(pending); pending = 0; }
@@ -233,10 +233,11 @@
         ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top
         : 0;
       const nextNeed = list
-        ? Math.ceil((heights.get(fill) ?? fill.getBoundingClientRect().height) - list.getBoundingClientRect().height + listed) + 'px'
+        ? Math.ceil(heights.get(fill) - list.getBoundingClientRect().height + listed) + 'px'
         : null;
-      const beside = stacks[1].filter(item => item !== fill).reduce((sum, item) => sum + (heights.get(item) ?? 0), 0);
-      const leadHeight = lead ? (heights.get(lead) ?? lead.getBoundingClientRect().height) : 0;
+      // Alerts are last in the handoff stack. Their offset already includes every preceding item.
+      const beside = fill ? offsets.get(fill) : heights.get(stacks[1][0]);
+      const leadHeight = heights.get(lead);
       const card = lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length);
       const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
       // Only the traditional second row reserves space below the vital signs for the care orders.
@@ -282,10 +283,6 @@
       if (!compact) clearOverview();
       const folded = compact && showOverview(tiles.length - deniedSet.size, deniedSet.size);
       const tileSet = new Set(tiles);
-      const release = tile => {
-        for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
-        for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
-      };
       for (const tile of placed) if (!tileSet.has(tile)) release(tile);
       placed = tiles;
       attr(frame, 'data-hhr-round-side', side || null);
@@ -358,10 +355,7 @@
         frame.style.removeProperty('--hhr-round-line');
         for (const item of stacks[2] || []) item.style.removeProperty('--hhr-round-under');
       }
-      for (const tile of placed) {
-        for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
-        for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
-      }
+      for (const tile of placed) release(tile);
       placed = [];
       for (const item of stacks.flat()) item.style.removeProperty('--hhr-round-offset');
       lead?.style.removeProperty('--hhr-round-floor');
