@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.831
+
+- En escritorio, la recarga de Resumen reutiliza la comprobación de estabilidad de Evolución y Signos vitales para evitar una segunda espera. Si la ficha cambia, hay tareas pendientes en la fila o falta una señal, se conserva la transición habitual.
+
 ## 0.48.830
 
 - En escritorio, la fila de Evolución y Signos vitales puede mostrarse cuando su posición está estable, sin esperar a que terminen las secciones inferiores. Se conservan la espera de Diagnóstico, los controles de cambio de ficha y la presentación habitual si falta una señal de carga.

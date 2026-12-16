@@ -157,19 +157,56 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(veil.isConnected).toBe(false);
   });
 
+  function mountReadingRow() {
+    document.body.innerHTML = `<header id="menu-app-bar-element"></header><main>
+      <header class="MuiAppBar-root"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></header>
+      <div data-hhr-round="frame" data-hhr-round-columns data-hhr-round-clinical>
+        <div data-hhr-round="diagnosis">Diagnóstico</div>
+        <div data-hhr-round="note"><section data-hhr-ficha-summary-card="wide" class="MuiCard-root"><div class="MuiCardContent-root">Nota</div></section></div>
+        <div data-hhr-round="vitals"><div data-hhr-reading="vital-grid">FC</div></div>
+        <div data-hhr-round="peer"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div>
+      </div></main>`;
+  }
+
+  it.each(['estable', 'reemplazo', 'ocupada', 'doble', 'progreso', 'otra pestaña', 'estrecha', 'sin diagnóstico', 'oculta'])(
+    'solo acorta la recarga del mismo Resumen al terminar su llegada, caso %s (DEC-061)', scenario => {
+      vi.useFakeTimers();
+      vi.stubGlobal('matchMedia', query => ({ matches:scenario !== 'estrecha' && query.includes('min-width') }));
+      try {
+        document.documentElement.dataset.hhrFichaTheme = 'compact';
+        mountReadingRow();
+        const frame = document.querySelector('[data-hhr-round="frame"]');
+        frame.setAttribute('data-hhr-round-arriving', '');
+        stage = globalThis.HhrFichaLoadingStage.create();
+        stage.onMutations([{type:'childList', addedNodes:[frame]}]);
+        const cover = document.getElementById('hhr-ficha-loading-stage');
+        expect(cover.hasAttribute('data-hhr-reload')).toBe(true);
+        vi.advanceTimersByTime(200);
+        expect(stage.isActive()).toBe(true);
+        frame.removeAttribute('data-hhr-round-arriving');
+        if (scenario === 'reemplazo') frame.replaceWith(frame.cloneNode(true));
+        if (scenario === 'doble') frame.after(frame.cloneNode(true));
+        if (scenario === 'oculta') frame.setAttribute('aria-hidden', 'true');
+        if (scenario === 'ocupada') frame.setAttribute('aria-busy', 'true');
+        if (scenario === 'progreso') frame.insertAdjacentHTML('beforeend', '<div class="MuiLinearProgress-root"></div>');
+        if (scenario === 'otra pestaña') document.querySelector('[role=tab]').setAttribute('aria-selected','false');
+        if (scenario === 'sin diagnóstico') frame.firstElementChild.remove();
+        stage.sync();
+        expect(stage.isActive()).toBe(scenario !== 'estable');
+        vi.advanceTimersByTime(32);
+        expect(cover.isConnected).toBe(scenario !== 'estable');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
   it.each([false, true])('solo adelanta la fila estable de un Resumen nuevo con secciones inferiores pendientes, cambio=%s (DEC-061)', change => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', query => ({ matches:query.includes('min-width') }));
     try {
       document.documentElement.dataset.hhrFichaTheme = 'compact';
-      document.body.innerHTML = `<header id="menu-app-bar-element"></header><main>
-        <header class="MuiAppBar-root"><button role="tab" id="encounter-event-tab-summary" aria-selected="true">Resumen</button></header>
-        <div data-hhr-round="frame" data-hhr-round-columns data-hhr-round-clinical>
-          <div data-hhr-round="diagnosis">Diagnóstico</div>
-          <div data-hhr-round="note"><section data-hhr-ficha-summary-card="wide" class="MuiCard-root">Nota</section></div>
-          <div data-hhr-round="vitals"><div data-hhr-reading="vital-grid">FC</div></div>
-          <div data-hhr-round="peer"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div>
-        </div></main>`;
+      mountReadingRow();
       const old = document.querySelector('[data-hhr-round="frame"]');
       old.setAttribute('data-hhr-round-arriving', '');
       stage = globalThis.HhrFichaLoadingStage.create();
