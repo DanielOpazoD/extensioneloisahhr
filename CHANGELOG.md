@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.818
+
+- Medicina y Enfermería reconocen el título de la nota con el mismo criterio. La extensión respeta encabezados desconocidos y mantiene la edición en manos de Eloísa.
+
 ## 0.48.817
 
 - El mapa de Eloísa valida por separado las filas de alertas y entrega de turno. Si encuentra un editor, un diálogo o una fila desconocida deja visibles los controles originales.

@@ -58,3 +58,13 @@ it('separa el texto de turno de los formularios y filas sin acción identificabl
   list.querySelector('p').append(document.createElement('textarea'));
   expect(map.entryRowOf(caption, list)).toBeNull();
 });
+
+it('reconoce los títulos de notas de ambas fichas sin tomar otras valoraciones', () => {
+  const card = document.createElement('div');
+  card.innerHTML = '<span class="MuiCardHeader-title"> Evolución </span>';
+  expect(map.evolutionHeadingOf(card)?.nursing).toBe(false);
+  card.firstChild.textContent = 'VALORACION';
+  expect(map.evolutionHeadingOf(card)?.nursing).toBe(true);
+  card.firstChild.textContent = 'Valoración de riesgo';
+  expect(map.evolutionHeadingOf(card)).toBeNull();
+});
