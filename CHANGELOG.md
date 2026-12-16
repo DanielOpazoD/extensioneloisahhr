@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.833
+
+- En escritorio, la recarga muestra el Resumen en cuanto se confirma que la misma fila está estable, sin otra animación de salida. Se mantienen las comprobaciones de identidad de la fila, carga y estructura. La extensión solo cuenta las precargas en curso como aciertos al recibir una respuesta exitosa. Se comprueba que un HTTP 400 de cabecera no queda en caché ni se reintenta automáticamente.
+
 ## 0.48.832
 
 - Si al cambiar de paciente en escritorio la barra de carga da paso directo a un Resumen completo y la ficha anterior ya salió, se muestra la nueva fila en ese mismo fotograma. Las cargas por etapas mantienen su transición.

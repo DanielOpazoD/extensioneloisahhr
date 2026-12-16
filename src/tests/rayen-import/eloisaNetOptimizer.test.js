@@ -55,6 +55,30 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     expect(optimizerApi.classifyRequest('https://api.open-meteo.com/v1/forecast').kind).toBe('passthrough');
   });
 
+  it.each([true, false])('no guarda ni reintenta un 400 de cabecera, con lector en espera=%s', async waiting => {
+    const gate = deferred();
+    const nativeFetch = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({}))
+      .mockReturnValueOnce(gate.promise)
+      .mockResolvedValueOnce(jsonResponse({ fresh: true }));
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+    const url = `${BACK}/api/encounter/patientHeaderData/555/false`;
+    const headers = { Authorization: 'HSP tok-a' };
+    await opt.fetch(`${BACK}/api/encounter/dischargeStatus/555`, { headers });
+    expect(opt.warm(url, { tag: '555' })).toBe(true);
+    const reader = waiting && opt.fetch(url, { headers });
+    gate.resolve(jsonResponse({}, { status: 400, statusText: 'Bad Request' }));
+    await gate.promise;
+    if (reader) expect((await reader).status).toBe(400);
+    expect(nativeFetch).toHaveBeenCalledTimes(2);
+    expect(await (await opt.fetch(url, { headers })).json()).toEqual({ fresh: true });
+    expect(nativeFetch).toHaveBeenCalledTimes(3);
+    expect(opt.stats()).toMatchObject({ warmedHits: 0, retries: 0, inFlight: 0, warmEntries: 0 });
+  });
+
   it('fusiona GET clínicos simultáneos en vuelo (TTL = 0 ms) y entrega copias independientes sin retener datos vencidos', async () => {
     const gate = deferred();
     let calls = 0;

@@ -331,7 +331,8 @@
           !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
           main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
           !hasVisibleProgress(main) && readingRow(arrivingFrame, main)) {
-        finish({ remember: false, fade: true, freshRound: true });
+        // The same desktop row has already settled behind the cover.
+        finish({ remember: false });
         return;
       }
       const full = ficha ? 'full' : 'worklist';

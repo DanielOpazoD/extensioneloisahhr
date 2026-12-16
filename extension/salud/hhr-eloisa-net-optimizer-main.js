@@ -481,7 +481,6 @@
         );
       } else if (entry.warmOnly) {
         entry.warmOnly = false;
-        metrics.warmedHits += 1;
       } else {
         metrics.coalesced += 1;
       }
@@ -549,6 +548,7 @@
           if (response && (response.status === 401 || response.status === 403)) clearAll();
           if (settleWaiters(entry, response) > 0) {
             if (response?.ok) {
+              metrics.warmedHits += 1;
               emitRequestEvent({
                 phase: 'ok', kind: 'coalesce', url: classified.url, fromWarm: true,
                 readText: () => { const c = safeClone(response); return typeof c?.text === 'function' ? c.text() : Promise.resolve(''); },

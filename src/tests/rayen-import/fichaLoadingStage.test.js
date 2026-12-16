@@ -231,7 +231,6 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         if (scenario === 'sin diagnóstico') frame.firstElementChild.remove();
         stage.sync();
         expect(stage.isActive()).toBe(scenario !== 'estable');
-        vi.advanceTimersByTime(32);
         expect(cover.isConnected).toBe(scenario !== 'estable');
       } finally {
         vi.unstubAllGlobals();
