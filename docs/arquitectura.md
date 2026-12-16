@@ -245,6 +245,10 @@ Repetir con la misma cantidad de cambios en ambas versiones y sin otras pruebas 
 
 ### Distinguir actualización y reconstrucción
 
+- `node scripts/bench-ficha.mjs WORKTREE 100 --replace --modules` desglosa el trabajo síncrono
+  en la página sintética. `opening` corresponde al montaje inicial y `scenarios[].sections` separa los refrescos.
+  Los tiempos incluyen funciones anidadas y cálculo de estilos forzado. Evitar sumarlos o compararlos
+  directamente con la latencia de red o el primer fotograma visible.
 - `node scripts/bench-ficha.mjs WORKTREE 100 --replace` sustituye la grilla cada cinco cambios.
   Comparar por separado los percentiles de cada escenario. Cada fase registra el trabajo
   síncrono que realiza el módulo, incluido el cálculo de estilos que haya provocado.
