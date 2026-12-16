@@ -518,6 +518,27 @@ async function verifyShapes(browser, assets, directory) {
       beside:[document.querySelector('#shiftChangeObservation'), document.querySelector('#alertEntries')].map(el => Math.round(box(el).left - box(card).right)), ends:Math.round(box(document.querySelector('#alertEntries')).bottom - box(card).bottom)}; });
   page = await open();
   const medicalNote = await noteLook();
+  // Simulate a late change in handoff height without asking the extension to refresh.
+  const resize = await page.evaluate(async () => {
+    const handoff = document.querySelector('#shiftChangeObservation');
+    const alerts = document.querySelector('#alertEntries');
+    const note = document.querySelector('#evolution');
+    const measure = async () => {
+      for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+      const box = alerts.getBoundingClientRect();
+      return {top:box.top, end:box.bottom - note.getBoundingClientRect().bottom};
+    };
+    const before = await measure();
+    const extra = document.createElement('div');
+    extra.style.cssText = 'height:40px;flex:none';
+    handoff.append(extra);
+    const during = await measure();
+    extra.remove();
+    const after = await measure();
+    return {before, during, after, connected:alerts.isConnected && note.isConnected && handoff.isConnected};
+  });
+  assert.ok(resize.connected && resize.during.top > resize.before.top && Math.abs(resize.after.top - resize.before.top) <= 1 &&
+    [resize.before, resize.during, resize.after].every(box => Math.abs(box.end) <= 1), JSON.stringify(resize));
   await page.close();
   page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
   await page.setContent(summaryPage());
