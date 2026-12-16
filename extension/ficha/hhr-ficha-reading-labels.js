@@ -403,7 +403,7 @@
       if (Array.isArray(records) && records.length && records.every(isOwnEntryRecord)) return;
       if (watchedMain?.isConnected) refresh(watchedMain, episode);
     };
-    const refresh = (main, encounter) => {
+    const refresh = (main, encounter, currentCard) => {
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
       if (!desktop && sectionWatches.size) clearSectionWatches();
       const nextEditors = new Map();
@@ -645,7 +645,8 @@
           el.parentElement.querySelector('form input'));
         const labelOf = el => marks.value(el, 'data-hhr-update-label');
         const { select } = globalThis.HhrEloisaMap;
-        const noteCard = globalThis.HhrEloisaMap.evolutionCardOf(main);
+        // A missing argument means this call came from a section observer. Null is a checked, ambiguous or absent card.
+        const noteCard = currentCard === undefined ? globalThis.HhrEloisaMap.evolutionCardOf(main) : currentCard;
         const note = noteCard?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader');
         const noteTitle = noteCard?.querySelector(select.cardTitle);
         const titleText = noteTitle?.textContent.trim() || '';
