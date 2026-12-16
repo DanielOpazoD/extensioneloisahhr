@@ -1176,7 +1176,7 @@ it.each(['complete','navigate','leave','dismiss','off','mixed'])('only offers a 
   }
 });
 
-it.each(['overlap','swap','same card','hidden','late click','dismiss'])(
+it.each(['overlap','swap','same card','hidden','late click','dismiss','dismiss overlapping'])(
   'times the wait per pending card, never per page (%s)', scenario => {
     vi.useFakeTimers();
     const path = location.pathname, html = document.documentElement;
@@ -1215,6 +1215,20 @@ it.each(['overlap','swap','same card','hidden','late click','dismiss'])(
         first.remove();
         add();
         reload.click();
+        expect(notice()).toBeNull();
+        return;
+      }
+      if (scenario === 'dismiss overlapping') {
+        notice().lastElementChild.click();
+        layout.refresh(main);
+        vi.advanceTimersByTime(6999);
+        expect(notice()).toBeNull();
+        vi.advanceTimersByTime(1);
+        expect(notice()).not.toBeNull();
+        frame.lastElementChild.remove();
+        layout.refresh(main);
+        expect(notice()).toBeNull();
+        vi.advanceTimersByTime(13000);
         expect(notice()).toBeNull();
         return;
       }

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.842
+
+- Al volver al Resumen o guardar, la vista conserva la fila ya preparada si la cabecera tarda. Espera las secciones principales sin bloquear la ficha por un botón ocupado. Cerrar el aviso de espera permite que otra tarjeta avise si supera sus propios 12 segundos.
+
 ## 0.48.841
 
 - El Resumen comparte las precargas que aún están recibiendo datos y descarta las que pierden vigencia. Al cambiar de sesión, una respuesta tardía ya no corta las lecturas nuevas. Un guardado detiene los reintentos obsoletos sin repetir el envío.

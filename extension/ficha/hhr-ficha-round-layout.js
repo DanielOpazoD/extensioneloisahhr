@@ -95,19 +95,20 @@
       const close = document.createElement('button');
       close.type = 'button';
       close.setAttribute('aria-label', 'Cerrar aviso');
-      close.onclick = () => notice?.remove();
+      close.onclick = () => check(watched, true);
       notice.append(status, reload, close);
       document.body.append(notice);
     }
     // Keep one timer for the oldest pending card. A new section cannot inherit another card's wait.
-    function check(round) {
+    function check(round, dismiss = false) {
       if (watched && (watched !== round || path !== location.pathname)) reset();
-      if (!round?.getElementsByClassName('MuiSkeleton-root').length) { if (watched) reset(); return false; }
+      if (!round?.getElementsByClassName('MuiSkeleton-root')[0]) { if (watched) reset(); return false; }
       const next = new Map(), now = performance.now();
       for (const bar of round.querySelectorAll(LOADING)) {
         const card = bar.parentElement;
         if (card.closest('dialog,[role="dialog"],[hidden],[aria-hidden="true"]') || card.querySelector(':scope > :not(.MuiSkeleton-root)')) continue;
-        next.set(card, deadlines.get(card) ?? now + 12_000);
+        const deadline = deadlines.get(card) ?? now + 12_000;
+        next.set(card, dismiss && deadline <= now ? Infinity : deadline);
       }
       if (!next.size || !globalThis.HhrEloisaMap.episodeOf(location)) { reset(); return false; }
       deadlines = next;
@@ -120,7 +121,7 @@
         notice?.remove();
         notice = null;
         due = first;
-        timer = setTimeout(show, Math.ceil(first - now));
+        if (Number.isFinite(first)) timer = setTimeout(show, Math.ceil(first - now));
       }
       return false;
     }

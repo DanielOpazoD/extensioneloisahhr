@@ -168,8 +168,10 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       </div></main>`;
   }
 
-  it.each(['volver', 'guardar', 'doble', 'otra ficha', 'ocupada', 'progreso', 'cabecera', 'sin zona', 'alertas', 'vitales ocultos', 'estrecha'])(
-    'presenta la fila estable sin esperar tarjetas secundarias, caso %s (DEC-118)', async scenario => {
+  const states = ['lista', 'doble', 'otra ficha', 'ocupada', 'progreso', 'cabecera', 'sin zona', 'alertas',
+    'vitales ocultos', 'diagnóstico oculto', 'estrecha', 'botón', 'error', 'cabecera tardía', 'solo cabecera'];
+  it.each(states.flatMap(state => [['volver', state], ['guardar', state]]))(
+    'al %s respeta el estado de la fila frente a tarjetas secundarias pendientes, caso %s (DEC-118)', async (action, scenario) => {
       vi.useFakeTimers();
       vi.stubGlobal('matchMedia', query => ({matches:scenario !== 'estrecha' && query.includes('min-width')}));
       try {
@@ -178,7 +180,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         const frame = document.querySelector('[data-hhr-round="frame"]');
         const tab = document.querySelector('[role=tab]');
         stage = globalThis.HhrFichaLoadingStage.create({themes:{cached:() => 'compact'}});
-        if (scenario === 'guardar') stage.afterWrite();
+        if (action === 'guardar') stage.afterWrite();
         else {
           tab.setAttribute('aria-selected','false');
           tab.click();
@@ -199,12 +201,33 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         if (scenario === 'sin zona') peer.removeAttribute('data-hhr-round');
         if (scenario === 'alertas') peer.dataset.hhrRound='alerts';
         if (scenario === 'vitales ocultos') frame.querySelector('[data-hhr-round="vitals"]').hidden=true;
+        if (scenario === 'diagnóstico oculto') frame.querySelector('[data-hhr-round="diagnosis"]').setAttribute('aria-hidden','true');
+        if (scenario === 'botón') frame.insertAdjacentHTML('beforeend','<button aria-busy="true"><i class="MuiCircularProgress-root"></i></button>');
+        if (scenario === 'error') frame.insertAdjacentHTML('beforeend','<div role="alert">Error de prueba</div>');
+        const bar = Object.assign(document.createElement('span'), {className:'MuiSkeleton-root'});
+        const delayed = scenario === 'cabecera tardía' || scenario === 'solo cabecera';
+        if (scenario === 'solo cabecera') peer.remove();
+        if (delayed) tab.after(bar);
         frame.removeAttribute('data-hhr-round-arriving');
         await Promise.resolve();
-        const present = ['volver','guardar'].includes(scenario);
-        expect(stage.isActive()).toBe(!present);
-        expect(cover.isConnected).toBe(!present);
+        if (delayed) {
+          stage.sync();
+          expect(stage.isActive()).toBe(true);
+          bar.remove();
+          await Promise.resolve();
+          stage.sync();
+        }
+        const instant = delayed || ['lista', 'botón'].includes(scenario);
+        const wait = !instant && scenario !== 'error' && !(action === 'guardar' && scenario === 'estrecha');
+        expect(stage.isActive()).toBe(wait);
+        if (instant) expect(cover.isConnected).toBe(false);
+        vi.advanceTimersByTime(240);
+        expect(cover.isConnected).toBe(wait);
         expect(peer.querySelector('.MuiSkeleton-root')).not.toBeNull();
+        if (wait) {
+          vi.advanceTimersByTime(2700);
+          expect(cover.isConnected).toBe(false);
+        }
       } finally { vi.unstubAllGlobals(); }
     }
   );
