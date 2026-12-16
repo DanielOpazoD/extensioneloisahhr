@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.802
+
+- El cálculo de columnas usa las alturas recogidas al principio de cada pasada y la posición ya calculada para Alertas. Se elimina una ruta de medición repetida y se unifica la limpieza de las secciones plegables al cambiar de ficha o desactivar la vista.
+
 ## 0.48.801
 
 - Al cambiar de episodio se descartan el lector abierto, la selección y los filtros. Si Eloísa conserva la cabecera, los botones de acceso se actualizan en su sitio y dejan de quitarse y reinsertarse. Al salir o desactivar la extensión se retiran como antes.
