@@ -43,46 +43,121 @@
     const panel = el('div','','hhr-scan-history');
     const heading = el('div','','hhr-scan-head');
     const count = el('span');
-    const reload = button('',() => refresh(),'Actualizar lista de TAC');
+    const reload = button('',() => refresh(true,true),'Actualizar lista de TAC');
     const list = el('div','','hhr-scan-list');
     list.setAttribute('role','region');
     list.setAttribute('aria-label','Informes de TAC');
     heading.append(el('strong','Imágenes · TAC'), count, reload);
     panel.append(heading,list);
-    let revision = 0;
-    async function refresh(load = true) {
+
+    // Isolate HHR's index only. Report controls and clipboard fallback stay inside the editor.
+    let root;
+    try { root = list.attachShadow({mode:'open'}); }
+    catch { root = list; }
+    const body = el('div','','hhr-scan-items');
+    const status = el('div','','hhr-scan-notice');
+    status.setAttribute('role','status');
+    root.append(el('style', `
+      .hhr-scan-notice:not(:empty) { font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-muted); padding-block:6px; }
+      :is(.hhr-scan-items,.hhr-scan-notice) button {
+        background:transparent; border:none; color:var(--hhr-ficha-action); font:inherit; cursor:pointer;
+        border-radius:var(--hhr-ficha-radius-small);
+        &:hover:enabled { background:var(--hhr-ficha-action-hover); }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
+      }
+      .hhr-scan-items button.hhr-scan-row {
+        display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto 13px; gap:8px; align-items:center;
+        text-align:start; padding:5px 3px; border-block-start:1px solid var(--hhr-ficha-line-soft);
+        span { color:var(--hhr-ficha-ink-soft); overflow-wrap:anywhere; }
+        time { color:var(--hhr-ficha-muted); font-variant-numeric:tabular-nums; }
+        &::after { content:""; width:13px; height:13px; background:currentColor; mask:var(--hhr-icon-chevron-right) center / contain no-repeat; }
+      }
+    `),status,body);
+    let revision = 0, active;
+    const rows = new Map();
+    function reset() {
+      active = null;
+      rows.clear();
+      body.replaceChildren();
+      count.textContent = '';
+      list.scrollTop = 0;
+    }
+    function render(result) {
+      // Match by study, never by date, label or the old index. A refreshed PDF can have new capabilities.
+      const next = new Set();
+      const keys = result.studies.map(({id}) => {
+        // A missing or repeated identifier cannot safely recycle a different row.
+        const key = id && !next.has(id) ? id : Symbol();
+        next.add(key);
+        return key;
+      });
+      for (const [id,item] of rows) {
+        if (next.has(id)) continue;
+        item.row.remove();
+        rows.delete(id);
+      }
+      result.studies.forEach(({name,date},index) => {
+        const id = keys[index];
+        let item = rows.get(id);
+        if (!item) {
+          const row = button('',() => {
+            if (active && current() && row.isConnected && body.contains(row)) open(active,item.index);
+          });
+          row.className = 'hhr-scan-row';
+          item = {row, label:el('span'), stamp:el('time')};
+          row.append(item.label,item.stamp);
+          rows.set(id,item);
+        }
+        item.index = index;
+        const {row,label,stamp} = item;
+        if (label.textContent !== name || stamp.textContent !== date) {
+          label.textContent = name;
+          stamp.textContent = date;
+          row.title = name + ' · ' + date;
+          row.setAttribute('aria-label',row.title);
+        }
+        if (body.children[index] !== row) body.insertBefore(row,body.children[index] || null);
+      });
+      active = result;
+      count.textContent = String(result.studies.length);
+    }
+
+    async function refresh(load = true, manual = false) {
       const ticket = ++revision;
       const valid = () => ticket === revision && current() && panel.isConnected;
-      count.textContent = '';
-      list.replaceChildren();
+      const previousRun = active?.patient.run;
+      const offset = list.scrollTop;
+      active = null;
+      if (!manual || !load || !valid()) reset();
+      else count.textContent = '';
+      body.hidden = true;
+      status.textContent = '';
       reload.disabled = false;
       if (!load || !valid()) return;
-      const status = el('div','Buscando estudios…','hhr-scan-notice');
-      status.setAttribute('role','status');
-      list.append(status);
+      status.textContent = 'Buscando estudios…';
       reload.disabled = true;
       let result;
       try { result = await consult('mmrad-list'); } catch { result = null; }
       if (!valid()) return;
       reload.disabled = false;
+      if (!result?.link && result?.patient?.run && Array.isArray(result.studies) && result.studies.length) {
+        const same = manual && previousRun === result.patient.run;
+        if (manual && !same) reset();
+        status.textContent = '';
+        render(result);
+        body.hidden = false;
+        if (same) list.scrollTop = offset;
+        return;
+      }
+      reset();
       if (result?.link) {
         status.textContent = 'Vincula el equipo para consultar MMRAD. ';
-        status.append(button('Vincular HHR',link));
+        status.append(button('Vincular HHR',() => { if (valid()) link(); }));
       } else if (!Array.isArray(result?.studies) || !result.patient?.run) {
         status.textContent = result?.error || 'No se pudo consultar MMRAD.';
-        status.append(button('Reintentar',() => refresh()));
-      } else if (!result.studies.length) {
-        status.textContent = 'Sin informes de TAC desde siete días antes del ingreso.';
+        status.append(button('Reintentar',() => { if (valid()) void refresh(); }));
       } else {
-        count.textContent = String(result.studies.length);
-        const items = result.studies.map((study,index) => {
-          const row = button('',() => { if (valid()) open(result,index); },study.name + ' · ' + study.date);
-          row.className = 'hhr-scan-row';
-          row.append(el('span',study.name),el('time',study.date));
-          return row;
-        });
-        list.replaceChildren(...items);
-        list.scrollTop = 0;
+        status.textContent = 'Sin informes de TAC desde siete días antes del ingreso.';
       }
     }
     return {panel,refresh};

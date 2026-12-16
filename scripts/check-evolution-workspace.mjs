@@ -341,7 +341,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const panelStyle = await rail.evaluate(root => {
       const style = selector => getComputedStyle(root.querySelector(selector));
       const result = getComputedStyle(root.querySelector('.hhr-labs-grid').shadowRoot.querySelector('strong'));
-      const study = style('.hhr-scan-row span');
+      const study = getComputedStyle(root.querySelector('.hhr-scan-list').shadowRoot.querySelector('.hhr-scan-row span'));
       const controls = root.querySelector('.hhr-sv-groups').shadowRoot;
       const vital = getComputedStyle(controls.querySelector('.hhr-sv-set label'));
       const copy = style('.hhr-labs-copy');
@@ -427,7 +427,16 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await scans.getByRole('button').count(),10);
     assert.ok(await scans.evaluate(list => list.scrollHeight > list.clientHeight && list.clientHeight > 40));
     await scans.evaluate(list => { list.scrollTop = list.scrollHeight; });
-    assert.ok(await scans.evaluate(list => list.scrollTop > 0));
+    const scrolled = await scans.evaluate(list => list.scrollTop);
+    assert.ok(scrolled > 0);
+    const originalRow = await scan.elementHandle();
+    const scanConflict = await page.addStyleTag({content:'.hhr-scan-list button { display:none !important }'});
+    await rail.getByRole('button',{name:'Actualizar lista de TAC'}).click();
+    await scan.waitFor();
+    assert.ok(await originalRow.evaluate(row => row.isConnected));
+    assert.equal(await scans.evaluate(list => list.scrollTop),scrolled);
+    await originalRow.dispose();
+    await scanConflict.evaluate(node => node.remove());
     assert.deepEqual(await paper.evaluate(node => node.getBoundingClientRect().toJSON()),loaded);
     await scans.getByRole('button').last().click();
     await rail.getByRole('button',{name:'Copiar informe'}).waitFor();
@@ -734,7 +743,7 @@ async function checkRoundTrips(page) {
         picker.value = '2';
         picker.dispatchEvent(new Event('change'));
       },()=>rail().querySelector('.hhr-vitals-copy textarea').value.includes('23:35'));
-      await step('tac',()=>rail().querySelector('.hhr-scan-list button').click(),()=>rail().querySelector('.hhr-scan-conclusion')?.offsetWidth);
+      await step('tac',()=>rail().querySelector('.hhr-scan-list').shadowRoot.querySelector('button').click(),()=>rail().querySelector('.hhr-scan-conclusion')?.offsetWidth);
       const print = [...rail().querySelectorAll('button')].find(node=>node.textContent==='Ver e imprimir PDF');
       await step('pdf',()=>print.click(),()=>rail().querySelector('iframe[title="PDF de radiología"]')?.offsetWidth);
       [...rail().querySelectorAll('button')].find(node=>node.getAttribute('aria-label')==='Cerrar PDF').click();

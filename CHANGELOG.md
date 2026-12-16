@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.809
+
+- La lista de TAC en Evolución queda aislada de estilos externos. Al actualizar conserva la posición y los controles de cada estudio. Al cambiar de acceso descarta la lista anterior.
+
 ## 0.48.808
 
 - Laboratorio aísla los estilos de sus resultados en Resumen y Evolución. Al sincronizar conserva los botones de cada examen, actualiza el historial aunque el último valor sea igual y descarta el panel al cambiar de episodio o de acceso.
