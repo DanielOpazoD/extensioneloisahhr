@@ -923,3 +923,28 @@ it('restores a status if a second group differs or a control would be hidden', (
     expect(count()).toBe(3);
   } finally { view.clear(); main.remove(); }
 });
+
+it('agrupa cambios de turno y alertas y descarta el trabajo al salir', async () => {
+  const listeners = [];
+  vi.stubGlobal('matchMedia', () => ({matches:true}));
+  vi.stubGlobal('HhrDomObserverHub', {watchElement: (_, cb) => { listeners.push(cb); return () => {}; }});
+  const main = document.createElement('main');
+  main.innerHTML = '<section id="alertEntrySection"></section><section id="shiftChangeEntrySection"></section>';
+  document.body.append(main);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    labels.refresh(main, '2');
+    const query = vi.spyOn(main, 'querySelectorAll');
+    const signal = () => listeners.forEach(cb => cb([{type:'characterData'}]));
+    const passes = () => query.mock.calls.filter(([sel]) => sel === 'label input[type="checkbox"]').length;
+    expect(listeners).toHaveLength(2);
+    signal();
+    signal();
+    await Promise.resolve();
+    expect(passes()).toBe(1);
+    signal();
+    labels.clear();
+    await Promise.resolve();
+    expect(passes()).toBe(1);
+  } finally { labels.clear(); main.remove(); vi.unstubAllGlobals(); }
+});
