@@ -112,12 +112,15 @@ async function checkCompactRound(page) {
     const box = selector => document.querySelector(selector).getBoundingClientRect();
     const care = box('[data-hhr-round="care"]'), action = box('.hhr-round-overview');
     const tiles = [...document.querySelectorAll('[data-hhr-round-tile]')];
-    return {careHeight:care.height, triggerTop:action.top + scrollY, medicationTop:box('#medicationEntrySection').top + scrollY,
+    const styles = getComputedStyle(document.querySelector('#medicationEntrySection'));
+    const inherited = ['--hhr-empty-heading','--hhr-tile-position'].some(name => styles.getPropertyValue(name));
+    return {inherited, careHeight:care.height, triggerTop:action.top + scrollY, medicationTop:box('#medicationEntrySection').top + scrollY,
       inside:action.left >= care.right && action.top >= care.top && action.bottom <= care.bottom,
       gap:Math.round(box('#medicationEntrySection').top - care.bottom),
       visible:tiles.filter(el => getComputedStyle(el).visibility === 'visible').length};
   });
   const closed = await measure();
+  assert.equal(closed.inherited, false, 'Los estilos del detalle de secciones no se propagan a Fármacos');
   assert.deepEqual([closed.inside, closed.gap, closed.visible], [true, 12, 0], 'El resumen de secciones cabe junto a Régimen (DEC-168)');
   assert.match(await overview.textContent(), /Sin registros \(9\).*Sin permiso \(2\)/);
   await overview.press('Enter');
