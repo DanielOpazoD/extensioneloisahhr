@@ -326,6 +326,32 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
   });
 
+  it('reutiliza el contenedor vacío entre fichas y lo retira al desmontar (DEC-061)', () => {
+    vi.useFakeTimers();
+    document.documentElement.dataset.hhrFichaTheme = 'compact';
+    const { STAGE_ID, HOST_ID, isOnlyStageMutation } = globalThis.HhrFichaLoadingDom;
+    stage = globalThis.HhrFichaLoadingStage.create();
+    stage.start();
+    const host = document.getElementById(HOST_ID);
+    const first = document.getElementById(STAGE_ID);
+    expect(first.parentElement).toBe(host);
+    const changes = new MutationObserver(() => {});
+    changes.observe(document.body, { childList:true, subtree:true });
+    vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.MAX_TOTAL_MS + globalThis.HhrFichaLoadingStage.FADE_MS + 50);
+    expect(host.isConnected).toBe(true);
+    expect(host.childNodes).toHaveLength(0);
+    setPath('/dashboard/encounter-list/43');
+    stage.start({force:true});
+    expect(document.getElementById(STAGE_ID).parentElement).toBe(host);
+    expect(first.isConnected).toBe(false);
+    const records = changes.takeRecords();
+    changes.disconnect();
+    expect(isOnlyStageMutation(records)).toBe(true);
+    expect(records.some(record => record.target === document.body)).toBe(false);
+    stage.dispose();
+    expect(host.isConnected).toBe(false);
+  });
+
   it('siempre libera la pantalla al cumplirse el tope máximo aunque Eloísa siga cargando', () => {
     vi.useFakeTimers();
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');

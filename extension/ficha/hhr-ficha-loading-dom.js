@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const STAGE_ID = 'hhr-ficha-loading-stage';
+  const HOST_ID = 'hhr-ficha-loading-host';
   const CARD_SKELETON = '.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child';
   const COMPACT_WORKLIST_LOADING = '[data-hhr-worklist-loading], .hhr-worklist-loading, .hhr-care-loading';
   const WORKLIST_SKELETON = 'table .MuiSkeleton-root, .MuiTableContainer-root .MuiSkeleton-root, .MuiCircularProgress-root';
@@ -51,7 +52,7 @@
   function hasNonScriptBodyContent(doc) {
     if (!doc.body) return false;
     for (const el of doc.body.children) {
-      if (el.id === STAGE_ID || el.hidden || el.matches?.('script,style,template,link')) continue;
+      if (isStageNode(el) || el.hidden || el.matches?.('script,style,template,link')) continue;
       if (el.matches?.('main,header') ||
           el.querySelector?.('main,header,h1,h2,h3,table,button,input,form,[role="tab"]')) {
         return true;
@@ -244,7 +245,7 @@
   }
 
   function isStageNode(node) {
-    return node?.nodeType === 1 && node.id === STAGE_ID;
+    return node?.nodeType === 1 && (node.id === STAGE_ID || node.id === HOST_ID);
   }
 
   function isOnlyStageMutation(records) {
@@ -261,7 +262,7 @@
   globalThis.HhrFichaLoadingDom = Object.freeze({
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
-    STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
+    STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   });
