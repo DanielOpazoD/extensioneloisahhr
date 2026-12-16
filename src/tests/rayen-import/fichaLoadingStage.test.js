@@ -168,6 +168,47 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       </div></main>`;
   }
 
+  it.each(['volver', 'guardar', 'doble', 'otra ficha', 'ocupada', 'progreso', 'cabecera', 'sin zona', 'alertas', 'vitales ocultos', 'estrecha'])(
+    'presenta la fila estable sin esperar tarjetas secundarias, caso %s (DEC-118)', async scenario => {
+      vi.useFakeTimers();
+      vi.stubGlobal('matchMedia', query => ({matches:scenario !== 'estrecha' && query.includes('min-width')}));
+      try {
+        document.documentElement.dataset.hhrFichaTheme = 'compact';
+        mountReadingRow();
+        const frame = document.querySelector('[data-hhr-round="frame"]');
+        const tab = document.querySelector('[role=tab]');
+        stage = globalThis.HhrFichaLoadingStage.create({themes:{cached:() => 'compact'}});
+        if (scenario === 'guardar') stage.afterWrite();
+        else {
+          tab.setAttribute('aria-selected','false');
+          tab.click();
+          tab.setAttribute('aria-selected','true');
+        }
+        frame.setAttribute('data-hhr-round-arriving','');
+        vi.advanceTimersByTime(globalThis.HhrFichaLoadingStage.TAB_DEBOUNCE_MS + 1);
+        const cover = document.getElementById('hhr-ficha-loading-stage');
+        expect(stage.isActive()).toBe(true);
+        const peer = frame.lastElementChild;
+        // A pending card has a skeleton in its subtitle as well as in its content.
+        peer.firstElementChild.insertAdjacentHTML('afterbegin','<div class="MuiCardHeader-root"><span class="MuiCardHeader-subheader"><span class="MuiSkeleton-root"></span></span></div>');
+        if (scenario === 'doble') frame.after(frame.cloneNode(true));
+        if (scenario === 'otra ficha') frame.replaceWith(frame.cloneNode(true));
+        if (scenario === 'ocupada') frame.setAttribute('aria-busy','true');
+        if (scenario === 'progreso') frame.insertAdjacentHTML('beforeend','<div class="MuiCircularProgress-root"></div>');
+        if (scenario === 'cabecera') tab.after(Object.assign(document.createElement('span'), {className:'MuiSkeleton-root'}));
+        if (scenario === 'sin zona') peer.removeAttribute('data-hhr-round');
+        if (scenario === 'alertas') peer.dataset.hhrRound='alerts';
+        if (scenario === 'vitales ocultos') frame.querySelector('[data-hhr-round="vitals"]').hidden=true;
+        frame.removeAttribute('data-hhr-round-arriving');
+        await Promise.resolve();
+        const present = ['volver','guardar'].includes(scenario);
+        expect(stage.isActive()).toBe(!present);
+        expect(cover.isConnected).toBe(!present);
+        expect(peer.querySelector('.MuiSkeleton-root')).not.toBeNull();
+      } finally { vi.unstubAllGlobals(); }
+    }
+  );
+
   it.each(['guardar', 'volver', 'otra fila', 'estrecha'])('acorta la salida solo para la fila asentada al %s (DEC-118)', async scenario => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', query => ({matches:scenario !== 'estrecha' && query.includes('min-width')}));

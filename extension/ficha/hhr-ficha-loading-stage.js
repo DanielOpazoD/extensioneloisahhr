@@ -304,13 +304,13 @@
       if (route) return isThemeAllowed(route.kind) ? route : null;
       return root.hasAttribute(DASHBOARD) ? { kind: 'dashboard', key: win.location.pathname } : null;
     };
-    const settledSummary = main => arrivingFrame && main &&
+    const settledSummary = (main, checkPanel = false) => arrivingFrame && main &&
+      arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
       findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
       win.matchMedia?.('(min-width:1100px)').matches && main.contains(arrivingFrame) &&
-      arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
       !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
       main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
-      !hasVisibleProgress(main) && readingRow(arrivingFrame, main);
+      (checkPanel || !hasVisibleProgress(main)) && readingRow(arrivingFrame, main, checkPanel);
     const syncReload = (settled = false, initialState) => {
       const route = reloadRoute();
       if (route?.key !== episodeKey) { finish({ remember: false }); return; }
@@ -352,9 +352,10 @@
 
     // Called by the shared DOM observer in the mutation microtask, before the first native paint.
     const onMutations = records => {
-      if (disposed || active || !mayReload(records)) return;
+      if (disposed || active) return;
       // During an explicit tab transition Chrome already holds the old frame. Preserve the fast path.
       if (tabTimer && (root.hasAttribute('data-hhr-ficha-switching') || root.hasAttribute('data-hhr-ficha-settling'))) return;
+      if (!mayReload(records)) return;
       const route = reloadRoute();
       if (!route) return;
       const worklist = route.kind === 'worklist';
@@ -389,8 +390,14 @@
       const main = doc.querySelector('main');
       const header = findTopBar(doc, map);
       const realTab = findRealTab(doc);
-      const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
+      // Same measured row as a same-route reload. A secondary card keeps its own placeholder.
+      if (!pending && tabStageKind === 'ficha' && header && !header.querySelector('.MuiSkeleton-root') &&
+          realTab && areTabsStyled(realTab) && settledSummary(main, true)) {
+        finish({ remember: false });
+        return;
+      }
       if (pending || needsCover(main, afterSave)) {
+        const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
         if (tabStageKind === 'ficha') arrivingFrame = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
@@ -398,7 +405,7 @@
         ensureStageMounted(tabStageKind);
         return;
       }
-      finish({ remember: false, fade: true, freshRound: Boolean(settledSummary(main)) });
+      finish({ remember: false, fade: true });
     };
 
     const syncWorklist = route => {

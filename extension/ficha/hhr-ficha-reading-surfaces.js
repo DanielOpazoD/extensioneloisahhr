@@ -335,8 +335,9 @@
       // the ink of every value (the owner asked for the signs without red, 27-11-2026). Its own red says it
       // is flagged; once flagged, the ink this view gave it no longer shows that red, so the mark stays.
       if (compact) for (const reading of value.childElementCount === 2 && next.get(value) === 'vital-pressure-group' ? [value.firstElementChild] : [value]) {
+        if (reading.hasAttribute('data-hhr-vital-flag')) { flagged.add(reading); continue; }
         const [r, g, b] = (getComputedStyle(reading).color.match(/\d+/g) || []).map(Number);
-        if ((r >= 180 && g <= 90 && b <= 90) || reading.hasAttribute('data-hhr-vital-flag')) flagged.add(reading);
+        if (r >= 180 && g <= 90 && b <= 90) flagged.add(reading);
       }
       const tileAges = [];
       for (const detail of details) {

@@ -20,16 +20,18 @@
   const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
 
   // Only the packed desktop layout fixes the reading row independently of the rows below.
-  function readingRow(frame, scope = frame) {
+  function readingRow(frame, scope = frame, checkPanel = false) {
     if (!frame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') ||
         !frame.querySelector('[data-hhr-round="diagnosis"]') ||
         scope.matches('[aria-busy="true"]') || scope.querySelector('[aria-busy="true"]')) return null;
     const note = frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]');
     const vitals = frame.querySelector('[data-hhr-round="vitals"] [data-hhr-reading="vital-grid"]');
-    if (!note || !vitals) return null;
+    if (!note || !vitals || note.closest('[hidden],[aria-hidden="true"]') ||
+        vitals.closest('[hidden],[aria-hidden="true"]')) return null;
     // Every pending card must already have a known slot below the clinical row.
     // Keep waiting for unclassified content, headers, diagnosis, handoff and alerts.
-    for (const marker of scope.querySelectorAll(CARD_SKELETON)) {
+    for (const marker of scope.querySelectorAll(checkPanel ? TAB_LOADER : CARD_SKELETON)) {
+      if (checkPanel && !marker.matches('.MuiCard-root > :is(.MuiCardHeader-root,.MuiCardContent-root) .MuiSkeleton-root')) return null;
       const slot = marker.closest('[data-hhr-round="peer"],[data-hhr-round="care"]');
       if (slot?.parentElement !== frame) return null;
     }

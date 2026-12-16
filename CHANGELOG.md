@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.840
+
+- Al volver al Resumen o tras un guardado, la vista de escritorio muestra la fila clínica apenas se estabiliza aunque sigan cargando tarjetas inferiores conocidas. Evita revisar dos veces el panel y conserva la espera si hay otra fila, una sección sin identificar o un indicador de progreso en la zona principal.
+
 ## 0.48.839
 
 - Si la conexión cae durante la pausa de un reintento, la ficha espera su retorno dentro de un plazo total de 12 segundos. Al reconectar, distribuye las consultas pendientes y descarta esperas obsoletas al guardar o cambiar de sesión. Se conserva un solo reintento para las lecturas permitidas, sin repetir envíos.
