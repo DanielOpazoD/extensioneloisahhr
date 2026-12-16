@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.825
+
+- El control automático de rendimiento limita cambios de estructura y atributos en actualizaciones con la misma grilla. Las pruebas adicionales quedan fuera del cronómetro y del paquete instalado.
+
 ## 0.48.824
 
 - Si Eloísa añade un control al título de una tarjeta, la extensión retira el plegado de esa tarjeta y conserva el resto de la vista. Al volver el título simple se recupera la preferencia.
