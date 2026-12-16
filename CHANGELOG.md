@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.798
+
+- La ronda identifica sus secciones con un selector compartido en lugar de hacer catorce consultas por actualización. Conserva el alcance de la grilla y reconoce secciones repetidas durante la transición entre vistas.
+
 ## 0.48.797
 
 - El lector general respeta los controles Leer más que ya gestiona el lector de indicaciones. Se evita el segundo clic automático mientras Eloísa aún presenta el texto abreviado. El botón nativo sigue disponible si la expansión no termina.

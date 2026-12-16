@@ -387,6 +387,7 @@
       'inputOutputHydricBalanceEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
       'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
     ]);
+    const sectionSelector = [...ROUND_SECTION_IDS, 'dilutionEntrySection'].map(id => '#' + id).join(',');
     const ORDER_BLEED_IDS = new Set([
       'medicationEntrySection', 'dilutionEntrySection',
       'freeIndicationEntrySection', 'procedureOrderEntrySection',
@@ -544,36 +545,35 @@
             med.firstElementChild.firstElementChild.matches('.MuiCard-root')) {
           setSurfaceAttr(attrs, med, 'data-hhr-round-section', 'wrap');
         }
-        for (const id of [...ROUND_SECTION_IDS, 'dilutionEntrySection']) {
-          for (const sec of round.querySelectorAll('#' + id)) {
-            if (sec.childElementCount !== 1) continue;
-            const only = sec.firstElementChild;
-            if (only.matches('.MuiCard-root:not([data-hhr-reading="status-card"])')) {
-              setSurfaceAttr(attrs, sec, 'data-hhr-round-section', 'card');
-              const heading = only.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-content');
-              if (heading?.querySelector(':scope > [data-hhr-update-label]')) {
-                setSurfaceAttr(attrs, heading, 'data-hhr-round-heading', 'updated');
-              }
-              if (TABLE_BLEED_IDS.has(id)) {
-                const body = only.querySelector(':scope > .MuiCardContent-root');
-                if (body?.querySelector('table')) {
-                  setSurfaceAttr(attrs, body, 'data-hhr-round-bleed', 'table');
-                  for (const part of body.children) {
-                    if (!part.matches('table,.MuiTableContainer-root') && !part.querySelector('table')) {
-                      setSurfaceAttr(attrs, part, 'data-hhr-round-inset', '');
-                    }
+        for (const sec of round.querySelectorAll(sectionSelector)) {
+          const id = sec.id;
+          if (sec.childElementCount !== 1) continue;
+          const only = sec.firstElementChild;
+          if (only.matches('.MuiCard-root:not([data-hhr-reading="status-card"])')) {
+            setSurfaceAttr(attrs, sec, 'data-hhr-round-section', 'card');
+            const heading = only.querySelector(':scope > .MuiCardHeader-root > .MuiCardHeader-content');
+            if (heading?.querySelector(':scope > [data-hhr-update-label]')) {
+              setSurfaceAttr(attrs, heading, 'data-hhr-round-heading', 'updated');
+            }
+            if (TABLE_BLEED_IDS.has(id)) {
+              const body = only.querySelector(':scope > .MuiCardContent-root');
+              if (body?.querySelector('table')) {
+                setSurfaceAttr(attrs, body, 'data-hhr-round-bleed', 'table');
+                for (const part of body.children) {
+                  if (!part.matches('table,.MuiTableContainer-root') && !part.querySelector('table')) {
+                    setSurfaceAttr(attrs, part, 'data-hhr-round-inset', '');
                   }
                 }
               }
             }
-            if (ORDER_BLEED_IDS.has(id) && only.matches('.MuiCard-root')) {
-              const body = only.querySelector(':scope > .MuiCardContent-root');
-              if (isOrderBleedBody(body)) setSurfaceAttr(attrs, body, 'data-hhr-round-bleed', 'orders');
-            }
-            if ((id === 'diagnosisEntrySection' || id === 'procedureOrderEntrySection') &&
-                only.matches('[data-hhr-reading="status-card"]')) {
-              setSurfaceAttr(attrs, sec, 'data-hhr-round-section', 'empty');
-            }
+          }
+          if (ORDER_BLEED_IDS.has(id) && only.matches('.MuiCard-root')) {
+            const body = only.querySelector(':scope > .MuiCardContent-root');
+            if (isOrderBleedBody(body)) setSurfaceAttr(attrs, body, 'data-hhr-round-bleed', 'orders');
+          }
+          if ((id === 'diagnosisEntrySection' || id === 'procedureOrderEntrySection') &&
+              only.matches('[data-hhr-reading="status-card"]')) {
+            setSurfaceAttr(attrs, sec, 'data-hhr-round-section', 'empty');
           }
         }
       }
