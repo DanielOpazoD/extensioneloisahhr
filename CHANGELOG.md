@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.800
+
+- Al cambiar la tarjeta de alta estimada u otros elementos internos se actualizan las marcas y posiciones sin desmontar todos los observadores de columna. Si cambia una columna real, la ronda sigue reconstruyendo sus suscripciones.
+
 ## 0.48.799
 
 - Al llegar varias tarjetas de Resumen en ráfaga, la extensión prepara una sola vez la comprobación previa al pintado. Se libera al recibir la notificación o cambiar de vista y se conserva el refresco ordinario.
