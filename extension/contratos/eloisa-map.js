@@ -109,6 +109,14 @@
     // During a route change two copies may coexist. Wait for a single native
     // target. An open dialog may hide the entire app from assistive technology.
     evolutionCardOf(scope) { return uniqueCard(scope, select.evolutionCard); },
+    // Only this shape has room for the two-part diagnosis in the second column.
+    diagnosisTableOf(section) {
+      const card = section?.querySelector(':scope > .MuiCard-root:only-child');
+      if (card?.children.length !== 2 || !card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) return null;
+      const tables = card.querySelectorAll(':scope > .MuiCardContent-root table');
+      const table = tables.length === 1 ? tables[0] : null;
+      return table?.tHead?.rows[0]?.cells.length > 2 && this.columnIndex(table, /^diagn[oó]stico$/i) === 1 ? table : null;
+    },
     deviceSectionOf(scope) { return uniqueCard(scope, select.deviceSection); },
     vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',

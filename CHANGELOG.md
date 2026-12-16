@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.816
+
+- La tarjeta de diagnóstico conserva su presentación nativa si Eloísa repite o combina encabezados. La vista compacta usa el mapa común y exige la columna compatible con sus estilos.
+
 ## 0.48.815
 
 - Si cambia la ficha mientras espera el inventario de secciones, la nueva ficha dispone de su primer fotograma antes del análisis. Las ráfagas sobre el mismo resumen siguen agrupadas.

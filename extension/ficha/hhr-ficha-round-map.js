@@ -192,14 +192,6 @@
     return hasTitle && !hasSubheader ? items[at] : null;
   }
 
-  function diagnosisTable(section) {
-    const card = section.querySelector(':scope > .MuiCard-root');
-    const tables = card?.querySelectorAll(':scope > .MuiCardContent-root table') || [];
-    const headings = tables.length === 1 && tables[0].tHead?.rows.length === 1 ? [...tables[0].tHead.rows[0].cells] : [];
-    return Boolean(card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) && card.children.length === 2 &&
-      headings.length > 2 && headings[1].textContent.trim() === 'Diagnóstico';
-  }
-
   function layout(main) {
     const marks = new Map();
     if (!main) return marks;
@@ -298,7 +290,7 @@
     if (signs || notices) {
       // An explicit empty message keeps the diagnosis slot. Never infer it from a missing table.
       const diagnosis = surface(main, '#diagnosisEntrySection');
-      const reason = diagnosis && diagnosisTable(diagnosis) ? diagnosis :
+      const reason = diagnosis && globalThis.HhrEloisaMap.diagnosisTableOf(diagnosis) ? diagnosis :
         surface(main, '[data-hhr-diagnosis-empty]') || (!diagnosis && stand(main, 'diagnostico'));
       const slot = placement(reason, frame, hidden);
       if (slot && !slot.bridges.length) markSlot(slot, 'diagnosis');
