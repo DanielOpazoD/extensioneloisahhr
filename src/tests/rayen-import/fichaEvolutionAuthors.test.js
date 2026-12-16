@@ -316,3 +316,16 @@ it('crea un único lector de detalle al solicitarlo y lo cierra al salir', () =>
     expect(modal.close).toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('conserva los accesos de una cabecera estable y los retira al dejar la ficha', () => {
+  const host = document.querySelector('#evolution .MuiCardHeader-action');
+  expect(host.querySelector('.hhr-evo-entry')).not.toBeNull();
+  const changes = new MutationObserver(() => {});
+  changes.observe(host, { childList:true });
+  reader.refresh('2');
+  expect(changes.takeRecords()).toHaveLength(0);
+  changes.disconnect();
+  reader.refresh(null);
+  expect(host.querySelector('.hhr-evo-entry')).toBeNull();
+  expect(host.hasAttribute('data-hhr-evo-entry-host')).toBe(false);
+});

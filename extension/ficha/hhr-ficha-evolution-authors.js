@@ -286,11 +286,14 @@
     };
     document.addEventListener('click', onMore, true);
     function clear() {
-      notesReader?.close();
+      resetEpisode();
       markToolbar(null);
       entry.parentElement?.removeAttribute('data-hhr-evo-entry-host');
       entry.remove();
       print.remove();
+    }
+    function resetEpisode() {
+      notesReader?.close();
       unfilter();
       historyTab = null;
       episode = null;
@@ -300,8 +303,9 @@
     }
     function refresh(encounter) {
       notesReader?.refresh(encounter);
-      if (encounter !== episode || !encounter) clear();
-      if (!encounter) return;
+      if (!encounter) { clear(); return; }
+      // Only the neutral controls may survive. Reconcile their hosts below.
+      if (encounter !== episode) resetEpisode();
       episode = encounter;
       historyTab = [...document.querySelectorAll('[role="tablist"] [role="tab"]')].find(el =>
         text(el) === 'Historial' && el.getClientRects().length);
