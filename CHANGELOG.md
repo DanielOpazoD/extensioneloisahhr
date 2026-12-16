@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.799
+
+- Al llegar varias tarjetas de Resumen en ráfaga, la extensión prepara una sola vez la comprobación previa al pintado. Se libera al recibir la notificación o cambiar de vista y se conserva el refresco ordinario.
+
 ## 0.48.798
 
 - La ronda identifica sus secciones con un selector compartido en lugar de hacer catorce consultas por actualización. Conserva el alcance de la grilla y reconoce secciones repetidas durante la transición entre vistas.

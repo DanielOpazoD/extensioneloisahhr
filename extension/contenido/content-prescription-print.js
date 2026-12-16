@@ -491,8 +491,10 @@
     let stale = true;
     let presenting = 0;
     let watched = null;
+    let rearmed = false;
     let presentedRoute;
     const lateFrame = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      rearmed = false;
       if (!active || !stale || !document.body || !uiLifecycle.owns()) return;
       lateFrame.disconnect();
       watched = null;
@@ -503,6 +505,7 @@
       watchText();
       presentedRoute = window.location.href;
       stale = false;
+      rearmed = false;
       const page = document.querySelector('main');
       if (lateFrame && page !== watched) {
         lateFrame.disconnect();
@@ -682,10 +685,11 @@
       globalThis.HhrFichaLoadingStage?.live?.onMutations(relevant);
       if (sameRoute && !stale && fichaTheme === 'compact' && watched?.isConnected && !document.hidden &&
           fichaView?.nativePresentation?.refreshTimes?.(relevant)) return;
-      if (sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
+      if (!rearmed && sameRoute && fichaView && fichaTheme === 'compact' && lateFrame && watched?.isConnected && !document.hidden &&
           relevant.some(redrawsSummary)) {
         lateFrame.unobserve(watched);
         lateFrame.observe(watched);
+        rearmed = true;
       }
       if (relevant.every(record => record.attributeName === 'aria-busy')) {
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
