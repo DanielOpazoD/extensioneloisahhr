@@ -23,6 +23,93 @@
     btn.addEventListener('click', click);
     return btn;
   }
+  // Only HHR result buttons are isolated. The header, dialogs and editor keep their native focus boundary.
+  function resultGrid(open) {
+    const host = el('div', '', 'hhr-labs-grid');
+    let root;
+    try { root = host.attachShadow({mode:'open'}); }
+    catch { root = host; }
+    const body = el('div', '', 'hhr-labs-cells');
+    root.append(el('style', `
+      .hhr-labs-cells {
+        display:contents;
+        > button {
+          display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+          gap:0 4px; text-align:start; min-width:0; overflow-wrap:anywhere; cursor:pointer;
+          color:var(--hhr-ficha-action); background:transparent; border:0;
+          border-block-start:1px solid var(--hhr-ficha-line-soft);
+          padding:2px; min-block-size:var(--hhr-ficha-control-small);
+          font:600 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+          &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
+          &:enabled:hover, &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
+          &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
+          strong {
+            color:var(--hhr-ficha-ink); font:700 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
+            font-variant-numeric:tabular-nums;
+          }
+          @container style(--hhr-lab-context: editor) {
+            align-items:center; padding-inline:3px; min-block-size:var(--hhr-ficha-button);
+            font:var(--hhr-ficha-font-caption);
+            strong {
+              position:relative; padding-inline-end:20px; font:var(--hhr-ficha-font-heading);
+              font-variant-numeric:tabular-nums; text-align:end;
+            }
+            .hhr-lab-direction {
+              position:absolute; inset-inline-end:0; inset-block:0; display:grid; place-items:center;
+              inline-size:16px; font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action);
+            }
+          }
+        }
+      }
+    `), body);
+    const cells = new Map();
+    function render(series) {
+      const keep = new Set(series.map(s => s.id));
+      for (const [id,cell] of cells) {
+        if (keep.has(id)) continue;
+        cell.btn.remove();
+        cells.delete(id);
+      }
+      series.forEach((s,i) => {
+        const p = s.points[0];
+        const reading = p.simultaneous ? 'Resultados simultáneos' : p.original ?? p.result;
+        const title = [s.name, s.section, reading, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
+        const value = p.simultaneous ? 'Ver resultados' : s.short === 'PMN' ? p.result + '%' :
+          p.result + (s.mixedUnits ? ' ' + (s.unit || '[sin unidad]') : '');
+        const trend = change(s);
+        let cell = cells.get(s.id);
+        if (!cell) {
+          const btn = button('', () => {
+            if (body.contains(btn) && !btn.disabled) open(cell.series, btn);
+          }, title);
+          cell = { btn, name:el('span'), number:el('strong') };
+          btn.append(cell.name, cell.number);
+          cells.set(s.id, cell);
+        }
+        // The earlier points can change even when the current number and arrow are identical.
+        cell.series = s;
+        const { btn, name, number } = cell;
+        if (btn.title !== title) {
+          btn.title = title;
+          btn.setAttribute('aria-label', title);
+        }
+        if (name.textContent !== s.short) name.textContent = s.short;
+        if (cell.value !== value || cell.trend !== trend) {
+          number.textContent = cell.value = value;
+          cell.trend = trend;
+          if (trend) number.append(el('span',' ' + trend,'hhr-lab-direction'));
+        }
+        if (btn.disabled) btn.disabled = false;
+        if (body.children[i] !== btn) body.insertBefore(btn, body.children[i] || null);
+      });
+    }
+    return {
+      host, render,
+      disable() { for (const {btn} of cells.values()) btn.disabled = true; },
+      collapse() { body.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded'); }
+    };
+  }
+
   function searchField(label, list) {
     const search = el('input', '', 'hhr-labs-search');
     search.type = 'search';
@@ -103,7 +190,7 @@
   }
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
-    let episode, box, modal, data, pending, workspace, generation = 0;
+    let episode, grid, box, modal, data, pending, workspace, generation = 0;
     let disconnectTrend, retryTimer, lastRead = 0, interrupted = false;
     function cancelRecovery() {
       clearTimeout(retryTimer);
@@ -119,7 +206,7 @@
     };
     const close = () => {
       releaseTrend();
-      box?.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded');
+      grid?.collapse();
       modal?.querySelector('dialog[open]')?.close();
       modal?.close?.();
       if (modal) workspace?.detail(false);
@@ -132,6 +219,7 @@
       lastRead = 0;
       data = pending = null;
       close();
+      grid = null;
     };
     // A route change can precede the next DOM refresh by a frame.
     const canResume = () => {
@@ -522,10 +610,11 @@
       const head = labHeader();
       const id = episode;
       const live = run => () => {
-        if (head.isConnected && box?.contains(head) && onEpisode(id) && !document.hidden) run();
+        if (!pending && head.isConnected && box?.contains(head) && onEpisode(id) && !document.hidden) run();
       };
       if (link) {
         head.append(button('Vincular HHR', live(() => request('connect')), 'Vincular mi cuenta de HHR en este equipo'));
+        grid = null;
         box.replaceChildren(head);
         if (error) box.append(el('div', error, 'hhr-labs-caption'));
         return;
@@ -534,37 +623,38 @@
         const btn = button('', live(click), title);
         btn.className = 'hhr-labs-' + name;
         btn.dataset.label = { copy:'Copiar resultados', list:'Informes PDF', configure:'Configurar',
-          sync:pending === 'sync' ? 'Sincronizando…' : 'Sincronizar' }[name];
-        btn.disabled = Boolean(pending);
+          sync:'Sincronizar' }[name];
         head.append(btn);
       };
       if (all.length) icon('copy', 'Copiar o insertar resultados', () => copyResults(all));
       icon('list', 'Ver exámenes realizados y abrir PDF', examList);
       if (all.length) icon('configure', 'Configurar exámenes visibles', () => configure(all, visible));
-      icon('sync', pending === 'sync' ? 'Sincronizando…' : 'Sincronizar con Syslab', () => request('sync'));
-      head.setAttribute('aria-busy', String(Boolean(pending)));
+      icon('sync', 'Sincronizar con Syslab', () => request('sync'));
+      head.setAttribute('aria-busy', 'false');
       if (data?.syncedAt) {
         const stamp = new Date(data.syncedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Pacific/Easter' });
         head.firstChild.title = 'Última sincronización ' + stamp;
       }
-      box.replaceChildren(head);
-      if (error) box.append(el('div', error, 'hhr-labs-caption'));
-      if (historyLimit(data)) box.append(el('div', historyLimit(data), 'hhr-labs-caption'));
-      const grid = el('div', '', 'hhr-labs-grid');
-      for (const s of visible) {
-        const p = s.points[0];
-        const reading = p.simultaneous ? 'Resultados simultáneos' : p.original ?? p.result;
-        const title = [s.name, s.section, reading, s.unit, p.label, 'Ver tendencia'].filter(Boolean).join(' · ');
-        const btn = button('', live(() => history(s, btn)), title);
-        const value = p.simultaneous ? 'Ver resultados' : s.short === 'PMN' ? p.result + '%' :
-          p.result + (s.mixedUnits ? ' ' + (s.unit || '[sin unidad]') : '');
-        const trend = change(s), number = el('strong',value);
-        if (trend) number.append(el('span',' ' + trend,'hhr-lab-direction'));
-        btn.append(el('span', s.short), number);
-        grid.append(btn);
+      const header = [head];
+      if (error) header.push(el('div', error, 'hhr-labs-caption'));
+      if (historyLimit(data)) header.push(el('div', historyLimit(data), 'hhr-labs-caption'));
+      if (!visible.length) {
+        grid = null;
+        if (!error && !pending) header.push(el('div', all.length ? 'Configura los exámenes visibles.' : 'Sin resultados visibles.', 'hhr-labs-caption'));
+        box.replaceChildren(...header);
+        return;
       }
-      if (grid.childElementCount) box.append(grid);
-      else if (!error && !pending) box.append(el('div', all.length ? 'Configura los exámenes visibles.' : 'Sin resultados visibles.', 'hhr-labs-caption'));
+      if (grid?.host.parentNode !== box) {
+        const current = resultGrid((series, btn) => {
+          if (pending || document.hidden || grid !== current || !current.host.isConnected) return;
+          if (box?.contains(current.host) && onEpisode(id)) history(series, btn);
+        });
+        grid = current;
+        box.replaceChildren(grid.host);
+      }
+      while (grid.host.previousSibling) grid.host.previousSibling.remove();
+      box.prepend(...header);
+      grid.render(visible);
     }
     async function request(action, selected, background = false) {
       if (pending) return;
@@ -580,9 +670,22 @@
           const stamp = new Date(lastRead).toLocaleTimeString('es-CL', {hour:'2-digit', minute:'2-digit', timeZone:'Pacific/Easter'});
           head.lastChild.textContent = 'Actualizando · consulta anterior ' + stamp;
           box.firstChild.replaceWith(head);
-          for (const item of box.querySelectorAll('button')) item.disabled = true;
-        } else box.replaceChildren(head);
-      } else paint();
+          grid?.disable();
+        } else {
+          grid = null;
+          box.replaceChildren(head);
+        }
+      } else {
+        grid?.disable();
+        const head = box.querySelector('.hhr-labs-head');
+        head.setAttribute('aria-busy', 'true');
+        for (const item of head.querySelectorAll('button')) item.disabled = true;
+        if (action === 'sync') {
+          const sync = head.querySelector('.hhr-labs-sync');
+          sync.dataset.label = sync.title = 'Sincronizando…';
+          sync.setAttribute('aria-label', sync.title);
+        }
+      }
       const type = globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST;
       let result;
       try {

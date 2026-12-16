@@ -175,9 +175,11 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const measure = () => page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const card = rect('#evolution'), editor = rect('.fixture-writing .MuiDialog-paper'), side = rect('#hhr-evolution-reference');
-      const clickable = [...document.querySelectorAll('#hhr-evolution-reference .hhr-episode-labs button')].every(button => {
+      const labs = document.querySelector('#hhr-evolution-reference .hhr-episode-labs');
+      const results = labs.querySelector('.hhr-labs-grid').shadowRoot;
+      const clickable = [...labs.querySelectorAll('button'), ...results.querySelectorAll('button')].every(button => {
         const r = button.getBoundingClientRect();
-        return button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+        return button.contains(button.getRootNode().elementFromPoint(r.x + r.width/2, r.y + r.height/2));
       });
       return {clickable,dx:editor.left-card.left, dw:editor.width-card.width, height:editor.height, old:card.height, right:side.right,
         gap:side.left-editor.right, bottom:editor.bottom, text:rect('[data-hhr-writing-field]').height,
@@ -193,7 +195,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await error.waitFor({state:'hidden'});
     // Hiding the validation message resizes the textarea. Compare both controls in the same frame.
     await settle(page);
+    const conflict = await page.addStyleTag({content:'.hhr-labs-grid button { display:none !important }'});
     const box = await measure();
+    await conflict.evaluate(node => node.remove());
     const [loaded,controls,submit] = await paper.evaluate(node =>
       [node,node.querySelector('.fixture-tools'),node.querySelector('button[type=submit]')].map(el => el.getBoundingClientRect().toJSON()));
     assert.ok(controls.x + controls.width <= submit.x && Math.abs(controls.y - submit.y) <= 6, JSON.stringify({controls,submit}));
@@ -218,8 +222,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await rail.locator('.hhr-labs-chart').count(),0);
     await signs.waitFor();
     await rail.locator('.hhr-labs-copy').click();
-    await rail.getByText('Na',{exact:true}).last().click();
-    await rail.getByText('Creat',{exact:true}).last().click();
+    await rail.locator('.hhr-labs-copy-dialog').getByText('Na',{exact:true}).click();
+    await rail.locator('.hhr-labs-copy-dialog').getByText('Creat',{exact:true}).click();
     assert.ok(await detailReady());
     await page.screenshot({path:path.join(directory,'evolucion-copia.png')});
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
@@ -336,7 +340,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await note.inputValue(),original);
     const panelStyle = await rail.evaluate(root => {
       const style = selector => getComputedStyle(root.querySelector(selector));
-      const result = style('.hhr-labs-grid strong');
+      const result = getComputedStyle(root.querySelector('.hhr-labs-grid').shadowRoot.querySelector('strong'));
       const study = style('.hhr-scan-row span');
       const controls = root.querySelector('.hhr-sv-groups').shadowRoot;
       const vital = getComputedStyle(controls.querySelector('.hhr-sv-set label'));
@@ -588,7 +592,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       await page.screenshot({path:path.join(directory,'evolucion-'+width+'.png')});
     }
     await rail.locator('.hhr-labs-copy').click();
-    await rail.getByText('Na',{exact:true}).last().click();
+    await rail.locator('.hhr-labs-copy-dialog').getByText('Na',{exact:true}).click();
     await rail.getByRole('button',{name:'Copiar',exact:true}).click();
     await rail.getByText('Copiado al portapapeles',{exact:true}).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement === originalNote),true);
@@ -643,7 +647,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         for (let i = 0; i < 4; i++) {
           await new Promise(requestAnimationFrame);
           const panels = document.querySelectorAll('.hhr-episode-labs');
-          const value = panels[0]?.querySelector('.hhr-labs-grid strong')?.textContent ?? '';
+          const value = panels[0]?.querySelector('.hhr-labs-grid')?.shadowRoot.querySelector('strong')?.textContent ?? '';
           if (panels.length !== 1 || value !== expected || document.querySelector('#hhr-evolution-reference,.hhr-labs-dialog,[data-hhr-writing-field]')) {
             failures.push([phase,i,panels.length,value]);
           }

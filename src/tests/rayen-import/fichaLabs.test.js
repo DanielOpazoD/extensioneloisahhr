@@ -6,6 +6,11 @@ import '../../../extension/ficha/hhr-ficha-lab-model.js';
 import '../../../extension/ficha/hhr-ficha-lab-trend.js';
 import '../../../extension/ficha/hhr-ficha-labs.js';
 const { create, seriesOf, change } = globalThis.HhrFichaLabs;
+const grid = () => {
+  const host = document.querySelector('.hhr-labs-grid');
+  return (host?.shadowRoot || host)?.querySelector('.hhr-labs-cells');
+};
+const readings = () => grid()?.textContent || '';
 const sodium = ['Bioquímica', 'Sodio', 'mmol/L'];
 const reports = [
   { at: 1, label: '01/01/2026', values: [[...sodium,'135'], ['Bioquímica','Sodio','mEq/L','137']] },
@@ -35,7 +40,7 @@ it('discards a late response, clears on leaving and does not read again on DOM u
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(send).toHaveBeenCalledTimes(2);
   expect(document.body.textContent).toContain('Vincular HHR');
-  expect(document.body.textContent).not.toContain('136');
+  expect(readings()).not.toContain('136');
   view.clear();
   expect(document.querySelector('.hhr-episode-labs')).toBeNull();
 });
@@ -72,13 +77,52 @@ it('keeps a compact grid and identifies the unit only for mixed units', async ()
   document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
   const view = create(async () => ({ reports, syncedAt:1 }));
   view.refresh('2', document);
-  await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
+  await vi.waitFor(() => expect(grid()?.querySelector('button')).toBeTruthy());
   const panel = document.querySelector('.hhr-episode-labs');
-  expect(panel.textContent).toBe('LaboratorioNa136 mmol/L ↑Trop< 5');
+  expect(panel.textContent + readings()).toBe('LaboratorioNa136 mmol/L ↑Trop< 5');
   expect(panel.querySelector('.hhr-labs-configure').getAttribute('aria-label')).toMatch(/Configurar/);
   expect(panel.querySelector('.hhr-labs-sync').getAttribute('aria-label')).toMatch(/Sincronizar/);
-  expect(panel.querySelector('.hhr-labs-grid button').title).toContain('mmol/L');
+  expect(grid().querySelector('button').title).toContain('mmol/L');
   view.clear();
+});
+
+it.each([true,false])('keeps only current lab controls and refreshes unchanged readings with new history (shadow=%s)',async shadow => {
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const attach = !shadow && vi.spyOn(Element.prototype,'attachShadow').mockImplementation(() => { throw Error('unavailable'); });
+  const sample = (prior,last) => ({reports:[prior,last].map((value,i) => ({
+    at:i+1, label:'0'+(i+1)+'/01/2026', values:[[...sodium,value]]
+  }))});
+  const send = vi.fn().mockResolvedValueOnce(sample('130','138')).mockResolvedValueOnce(sample('134','138'))
+    .mockResolvedValueOnce(sample('140','135')).mockResolvedValue({reports:[]});
+  const view = create(send);
+  try {
+    view.refresh('2',document);
+    await vi.waitFor(() => expect(readings()).toBe('Na138 ↑'));
+    expect(Boolean(document.querySelector('.hhr-labs-grid').shadowRoot)).toBe(shadow);
+    const btn = grid().querySelector('button');
+    const number = btn.querySelector('strong').firstChild;
+    document.querySelector('.hhr-labs-sync').click();
+    expect(btn.disabled).toBe(true);
+    btn.click();
+    expect(document.querySelector('.hhr-labs-dialog')).toBeNull();
+    await vi.waitFor(() => expect(btn.disabled).toBe(false));
+    expect(btn.querySelector('strong').firstChild).toBe(number);
+    btn.click();
+    const dialog = document.querySelector('.hhr-labs-dialog');
+    expect(dialog.textContent).toContain('134');
+    expect(dialog.textContent).not.toContain('130');
+    dialog.querySelector('button').click();
+    document.querySelector('.hhr-labs-sync').click();
+    await vi.waitFor(() => expect(readings()).toBe('Na135 ↓'));
+    expect(grid().querySelector('button')).toBe(btn);
+    expect(btn.getAttribute('aria-label')).toContain('135');
+    document.querySelector('.hhr-labs-sync').click();
+    await vi.waitFor(() => expect(grid()).toBeUndefined());
+    btn.disabled = false;
+    btn.click();
+    expect(document.querySelector('.hhr-labs-dialog')).toBeNull();
+  } finally { view.clear(); if (attach) attach.mockRestore(); }
 });
 
 it('filters unwanted parameters in both the grid and picker without changing the underlying results', () => {
@@ -130,7 +174,7 @@ it('offers ten defaults, keeps exact results and respects an episode selection',
   const view = create(send);
   try {
     view.refresh('2', document);
-    await vi.waitFor(() => expect(document.querySelectorAll('.hhr-labs-grid button')).toHaveLength(10));
+    await vi.waitFor(() => expect(grid()?.querySelectorAll('button')).toHaveLength(10));
     document.querySelector('.hhr-labs-configure').click();
     const dialog = document.querySelector('.hhr-labs-dialog');
     expect(dialog.textContent).toContain('10 de 10 seleccionados');
@@ -158,8 +202,8 @@ it('shows only bracketed extremes, tracks dates by pointer and keyboard and skip
   const view = create(async () => ({ reports:samples }));
   try {
     view.refresh('2', document);
-    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
-    document.querySelector('.hhr-labs-grid button').click();
+    await vi.waitFor(() => expect(grid()?.querySelector('button')).toBeTruthy());
+    grid()?.querySelector('button').click();
     const dialog = document.querySelector('.hhr-labs-dialog');
     expect(dialog.querySelector('.hhr-labs-range').textContent).toBe('[0,68 – 1,34]');
     expect(dialog.textContent).not.toMatch(/Rango observado|Syslab|Fecha del informe|BIOQUIMICA|12:30:45/i);
@@ -208,8 +252,8 @@ it('spaces numeric labels without removing dense points, history or keyboard val
   const view = create(async () => ({ reports:samples }));
   try {
     view.refresh('2', document);
-    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
-    document.querySelector('.hhr-labs-grid button').click();
+    await vi.waitFor(() => expect(grid()?.querySelector('button')).toBeTruthy());
+    grid()?.querySelector('button').click();
     const chart = document.querySelector('.hhr-labs-chart');
     const labels = [...chart.querySelectorAll('svg text')];
     expect(labels.length).toBeGreaterThan(1);
@@ -336,8 +380,9 @@ it.each([false,true])('invalidates the outstanding read on access change (regist
     finish(error?{reports}:{link:true});
     await new Promise(resolve=>setTimeout(resolve,0));
     expect(send.mock.calls.map(([m])=>m.action)).toEqual(error?['read']:['read','read']);
-    expect(document.body.textContent).toContain(error?'Comprueba':'136');
-    expect(document.body.textContent).not.toContain(error?'136':'Vincular');
+    expect(readings().includes('136')).toBe(!error);
+    expect(document.body.textContent.includes('Comprueba')).toBe(error);
+    expect(document.body.textContent.includes('Vincular')).toBe(error);
   } finally {
     view.clear();
     vi.unstubAllGlobals();
@@ -369,7 +414,7 @@ it.each(['read','sync'])('rechecks the visible chart after an interrupted %s wit
     finish({reports});
     await vi.waitFor(()=>expect(document.body.textContent).toContain('Vincular'));
     expect(send.mock.calls.map(([m])=>m.action)).toEqual(action==='sync'?['read','sync','read']:['read','read']);
-    expect(document.body.textContent).not.toContain('136');
+    expect(readings()).not.toContain('136');
   } finally { view.clear(); visible.mockRestore(); }
 });
 
@@ -385,7 +430,7 @@ it('rejects delayed data even on returning to the original episode',async()=>{
   finish({reports});
   await new Promise(resolve=>setTimeout(resolve,0));
   expect(document.body.textContent).toContain('Vincular');
-  expect(document.body.textContent).not.toContain('136');
+  expect(readings()).not.toContain('136');
   view.clear();
 });
 
@@ -393,7 +438,7 @@ it('distinguishes a verified snapshot from a completed sync',async()=>{
   document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
   const view=create(async()=>({reports,warning:'Sincronización sin confirmar.'}));
   view.refresh('2',document);
-  await vi.waitFor(()=>expect(document.body.textContent).toContain('136'));
+  await vi.waitFor(()=>expect(readings()).toContain('136'));
   expect(document.body.textContent).toContain('sin confirmar');
   view.clear();
 });
@@ -417,17 +462,17 @@ it.each(['confirmed','partial','disconnected'])('reconciles the original episode
   document.body.innerHTML='<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
   try {
     visit(first,'1');
-    await vi.waitFor(()=>expect(document.body.textContent).toContain('135'));
+    await vi.waitFor(()=>expect(readings()).toContain('135'));
     document.querySelector('.hhr-labs-sync').click();
     first.clear();
     visit(second,'2');
-    await vi.waitFor(()=>expect(document.body.textContent).toContain('145'));
+    await vi.waitFor(()=>expect(readings()).toContain('145'));
     visit(second,'1');
     expect(calls).toEqual(['read1','sync1','read2']);
     latest = '137';
     finish();
-    await vi.waitFor(()=>expect(document.body.textContent).toContain('137'));
-    expect(document.body.textContent).not.toMatch(/135|136|145/);
+    await vi.waitFor(()=>expect(readings()).toContain('137'));
+    expect(readings()).not.toMatch(/135|136|145/);
     expect(document.body.textContent.includes('sin confirmar')).toBe(state !== 'confirmed');
     expect(calls).toEqual(['read1','sync1','read2','read1']);
   } finally { first.clear(); second.clear(); }
@@ -485,8 +530,8 @@ it('redraws only the plot at narrow widths and releases the observer on leaving'
   try {
     document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
     view.refresh('2', document);
-    await vi.waitFor(() => expect(document.querySelector('.hhr-labs-grid button')).toBeTruthy());
-    document.querySelector('.hhr-labs-grid button').click();
+    await vi.waitFor(() => expect(grid()?.querySelector('button')).toBeTruthy());
+    grid()?.querySelector('button').click();
     const chart = document.querySelector('.hhr-labs-chart');
     chart.dispatchEvent(new KeyboardEvent('keydown', { key:'Home' }));
     resize(205);
@@ -568,7 +613,7 @@ it('recovers once after a stalled read and ignores its late reply without changi
     await vi.advanceTimersByTimeAsync(22000);
     finish({link:true});
     await vi.advanceTimersByTimeAsync(1);
-    expect(document.body.textContent).toContain('136');
+    expect(readings()).toContain('136');
     expect(document.activeElement).toBe(editor);
     expect([editor.value,editor.selectionStart,editor.selectionEnd]).toEqual(['Texto',2,3]);
     expect(send.mock.calls.map(([m])=>m.action)).toEqual(['read','read']);
@@ -608,11 +653,11 @@ it('indicates the previous read while refreshing on focus, without opening a wri
     window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new Event('focus'));
     expect(document.body.textContent).toContain('consulta anterior');
-    expect(document.body.textContent).toContain('136');
-    expect(document.querySelector('.hhr-labs-grid button').disabled).toBe(true);
+    expect(readings()).toContain('136');
+    expect(grid()?.querySelector('button').disabled).toBe(true);
     finish({link:true});
     await vi.advanceTimersByTimeAsync(1);
-    expect(document.body.textContent).not.toContain('136');
+    expect(readings()).not.toContain('136');
     expect(send.mock.calls.map(([m])=>m.action)).toEqual(['read','read']);
   } finally {view.clear();vi.useRealTimers();}
 });
@@ -632,14 +677,17 @@ it('ignores retained controls and late reads after A → B → A', async () => {
     visit('1');
     await vi.waitFor(() => expect(document.querySelector('.hhr-labs-sync')).toBeTruthy());
     const obsolete = document.querySelector('.hhr-labs-sync');
+    const oldReading = grid().querySelector('button');
     visit('2');
     visit('1');
     await vi.waitFor(() => expect(document.querySelector('.hhr-labs-sync')).toBeTruthy());
     obsolete.click();
+    oldReading.click();
+    expect(document.querySelector('.hhr-labs-dialog')).toBeNull();
     finish({reports});
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(send.mock.calls.map(([m]) => [m.action,m.encId])).toEqual([['read','1'],['read','2'],['read','1']]);
-    expect(document.body.textContent).not.toContain('136');
+    expect(readings()).not.toContain('136');
   } finally { view.clear(); }
 });
 
@@ -663,7 +711,7 @@ it.each([true,false])('coalesces focus and reconnect before a scheduled retry, l
     if (leaving) view.clear();
     finish({reports});
     await vi.advanceTimersByTimeAsync(30000);
-    expect(document.body.textContent.includes('136')).toBe(!leaving);
+    expect(readings().includes('136')).toBe(!leaving);
     expect(send).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(editor);
     expect([editor.value,editor.selectionStart,editor.selectionEnd]).toEqual(['Borrador',1,3]);

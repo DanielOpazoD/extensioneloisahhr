@@ -107,7 +107,7 @@ it('copies in selection order, keeps all values chronological and isolates copy 
   click('Por variable');
   expect(preview().value).toBe(expected);
   expect(send).toHaveBeenCalledTimes(1);
-  expect(document.querySelectorAll('.hhr-labs-grid button')).toHaveLength(1);
+  expect(document.querySelector('.hhr-labs-grid').shadowRoot.querySelectorAll('button')).toHaveLength(1);
 });
 
 it('selects the preview for manual copy on denial without claiming success (DEC-113)', async () => {
