@@ -399,11 +399,24 @@
     const isOwnEntryRecord = r => (r.type === 'attributes' ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(r.attributeName || '')
       : r.type === 'childList' && (r.addedNodes.length + r.removedNodes.length) > 0 &&
         [...r.addedNodes, ...r.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
+    let queued = null;
     const onSectionMutation = records => {
-      if (Array.isArray(records) && records.length && records.every(isOwnEntryRecord)) return;
-      if (watchedMain?.isConnected) refresh(watchedMain, episode);
+      if (!watchedMain?.isConnected) return;
+      if (!Array.isArray(records)) return refresh(watchedMain, episode);
+      if (records.length && records.every(isOwnEntryRecord)) return;
+      // Validation, pending states and structural changes must remain synchronous.
+      if (records.some(record => record.type !== 'characterData')) return refresh(watchedMain, episode);
+      if (queued) return;
+      const flush = () => {
+        if (queued !== flush) return;
+        queued = null;
+        if (watchedMain?.isConnected) refresh(watchedMain, episode);
+      };
+      queued = flush;
+      queueMicrotask(flush);
     };
     const refresh = (main, encounter, currentCard) => {
+      queued = null;
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
       if (!desktop && sectionWatches.size) clearSectionWatches();
       const nextEditors = new Map();

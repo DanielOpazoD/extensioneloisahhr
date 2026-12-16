@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.822
+
+- Los cambios de texto simultáneos de Alertas y Entrega de turno activan una sola actualización de etiquetas antes del dibujo. El estado del formulario se actualiza de inmediato.
+
 ## 0.48.821
 
 - El cambio de ficha o de sesión cancela de inmediato el temporizador y la espera local de laboratorio. Las respuestas tardías siguen descartándose y las escrituras en curso conservan su seguimiento.
