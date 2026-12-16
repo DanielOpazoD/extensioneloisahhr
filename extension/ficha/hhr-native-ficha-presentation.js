@@ -548,10 +548,12 @@
           if (obsCardSet.has(card.nextElementSibling)) add(card, 'data-hhr-obs-card-prev');
         }
       }
-      document.querySelectorAll('.MuiCard-root > .MuiCardContent-root').forEach(body => {
-        if (body.closest('#hhr-prescription-print-modal') ||
-            !Array.from(body.children).some(child => child.matches('p.MuiTypography-root') && normalize(child.textContent) === 'evolucion') ||
-            !body.parentElement.getClientRects().length) return;
+      const bodies = new Set();
+      for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
+        if (normalize(title.textContent) === 'evolucion') bodies.add(title.parentElement);
+      }
+      bodies.forEach(body => {
+        if (body.closest('#hhr-prescription-print-modal') || !body.parentElement.getClientRects().length) return;
         body.querySelectorAll(':scope > .MuiStack-root > .MuiStack-root').forEach(stack => {
           const text = stack.firstElementChild;
           if (text?.matches('p.MuiTypography-root') && !stack.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
