@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.836
+
+- El Resumen puede reintentar una vez la lectura de signos vitales, indicaciones y otras secciones si se interrumpe la conexión o la consulta se bloquea. Los selectores de fecha ocultos e inactivos dejan de impedir la recarga manual. Se mantienen las protecciones para borradores y cambios pendientes. Ningún guardado se reenvía.
+
 ## 0.48.835
 
 - El Resumen compacto mantiene las secciones pendientes en una línea y ofrece recargar la ficha si la espera se prolonga. El reintento único de lectura cubre también la ruta corta de entrega de turno, dispositivos, formularios generales y balance con rango de fechas. No se reenvían guardados ni se recarga la página automáticamente.

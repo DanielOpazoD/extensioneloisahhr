@@ -1140,12 +1140,26 @@ it.each(['complete','navigate','leave','dismiss','off','mixed'])('only offers a 
     if (scenario === 'complete' || scenario === 'dismiss') {
       expect(notice().querySelector('[role=status]').textContent).toContain('siguen cargando');
       const button = notice().querySelector('button');
+      const picker = '<span class="MuiPickersSectionList-sectionContent MuiPickersInputBase-sectionContent" contenteditable="true" tabindex="0"></span>';
+      main.insertAdjacentHTML('beforeend','<form hidden>'+picker.repeat(16)+'</form>');
+      button.click(); // An untrusted event must never navigate.
+      expect(notice().textContent).toContain('siguen cargando');
+      const field = main.querySelector('.MuiPickersSectionList-sectionContent');
+      field.parentElement.hidden = false;
+      if (scenario === 'complete') field.focus();
+      else field.getClientRects = () => [{}];
+      button.click();
+      expect(notice().textContent).toContain('pendientes');
+      field.parentElement.remove();
+      notice().querySelector('[role=status]').textContent = '';
       html.dataset.hhrPendingSign = 'demo';
       button.click();
       expect(notice().textContent).toContain('pendientes');
       delete html.dataset.hhrPendingSign;
-      main.insertAdjacentHTML('beforeend','<textarea>Borrador</textarea>');
+      notice().querySelector('[role=status]').textContent = '';
+      main.insertAdjacentHTML('beforeend','<textarea hidden>Borrador</textarea>');
       button.click();
+      expect(notice().textContent).toContain('pendientes');
       expect(main.querySelector('textarea').value).toBe('Borrador');
       if (scenario === 'complete') marker.remove();
       else notice().lastElementChild.click();

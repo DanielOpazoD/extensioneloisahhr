@@ -75,6 +75,7 @@
     signatureContent: ':scope > .MuiDialogContent-root',
     signatureGroup: ':scope > .MuiGrid-container',
     signatureActions: ':scope > .MuiStack-root:last-child',
+    datePickerSegment: 'span.MuiPickersSectionList-sectionContent.MuiPickersInputBase-sectionContent',
     pendingChanges: '.MuiSnackbar-root > .MuiSnackbarContent-root[role="alert"]',
     pendingChangesMessage: ':scope > .MuiSnackbarContent-message',
     pendingChangesActions: ':scope > .MuiSnackbarContent-action',

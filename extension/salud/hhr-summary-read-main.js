@@ -4,12 +4,17 @@
   const forms = /^encounterFormEntry\/(\d+)\/\d+\/(?:VITAL_SIGNS|DOC_GENERAL|DOC_SEGMENTARY|0)\/\d+$/;
   const sections =
     /^(?:alertEntry|observationEntry|diagnosisTestEntry|medicationRequestEntry|procedureOrderEntry|invasiveDeviceEntry)\/(\d+)\/\d+\/\d+$/;
-  const diagnosis = /^diagnosisEntry\/(\d+)\/\d+\/\d+\/\d+$/;
-  const orders = /^(?:nutritionOrderEntry|restEntry)\/(\d+)\/\d+$/;
+  const otherSections =
+    /^(?:medicationDilutionRequestEntry|procedureEntry|referralRequestEntry|ramEntry|allergyEntry|adverseEventEntry)\/(\d+)\/\d+\/\d+$/;
+  const exams = /^(?:diagnosisEntry|physicalExamEntry)\/(\d+)\/\d+\/\d+\/\d+$/;
+  const orders = /^(?:nutritionOrderEntry|restEntry|operationTheaterRequestEntry)\/(\d+)\/\d+$/;
+  const vitals = /^vitalSignEntry\/(\d+)\/\d+\/VITAL_SIGN_ENTRY\/\d+$/;
+  const alternative = /^alternativeMedicationRequestEntry\/(\d+)\/(?:true|false)\/\d+\/\d+$/;
   const handoff = /^shiftChangeObservationEntry\/(\d+)\/(?:\d+\/)?\d+$/;
   // Balance reads have a date window. Never extend retry to unrelated query parameters.
   const dateTime = String.raw`\d{4}-\d{2}-\d{2}T\d{2}(?::|%3A)\d{2}(?::|%3A)\d{2}`;
   const balance = new RegExp(String.raw`^inputOutputHydricBalanceEntry/(\d+)/\d+/\d+\?dateTimeFrom=${dateTime}&dateTimeTo=${dateTime}&type=&itemId=$`);
+  const reads = [forms, sections, otherSections, exams, orders, vitals, alternative, handoff, balance];
   const prefix = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/';
   const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
   const errors = globalThis.HhrClinicalReadErrors;
@@ -33,7 +38,11 @@
     const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || args[0]?.href;
     if (!url?.startsWith(prefix) || !errors || !entry.controller) return fetcher(...args);
     const path = url.slice(prefix.length);
-    const episode = (forms.exec(path) || sections.exec(path) || diagnosis.exec(path) || orders.exec(path) || handoff.exec(path) || balance.exec(path))?.[1];
+    let episode;
+    for (const pattern of reads) {
+      episode = pattern.exec(path)?.[1];
+      if (episode) break;
+    }
     if (!episode || episodeOf(getLocation()) !== episode) return fetcher(...args);
     let request;
     try { request = new Request(...args); } catch { return fetcher(...args); }

@@ -202,6 +202,10 @@ it('drops a shared offline recovery when the user moves to a different summary',
 });
 
 it.each([
+  'vitalSignEntry/7/2/VITAL_SIGN_ENTRY/20', 'physicalExamEntry/7/2/0/20', 'operationTheaterRequestEntry/7/20',
+  'medicationDilutionRequestEntry/7/2/20', 'alternativeMedicationRequestEntry/7/true/2/20',
+  'alternativeMedicationRequestEntry/7/false/2/20', 'procedureEntry/7/2/20', 'referralRequestEntry/7/2/20',
+  'ramEntry/7/2/20', 'allergyEntry/7/2/20', 'adverseEventEntry/7/2/20',
   'shiftChangeObservationEntry/7/20', 'invasiveDeviceEntry/7/2/20', 'encounterFormEntry/7/1/0/20',
   'inputOutputHydricBalanceEntry/7/2/20?dateTimeFrom=2026-01-01T00%3A00%3A00&dateTimeTo=2026-01-02T23%3A59%3A59&type=&itemId=',
 ])('recovers a stalled summary GET after a write without resending the write (%s)',async path => {
@@ -220,6 +224,8 @@ it.each([
 });
 
 it.each(['invasiveDeviceEntry/8/2/20','encounterFormEntry/7/2/OTHER/20',
+  'vitalSignEntry/8/2/VITAL_SIGN_ENTRY/20', 'vitalSignEntry/7/2/OTHER/20', 'physicalExamEntry/7/2/0/20/save',
+  'alternativeMedicationRequestEntry/7/unknown/2/20', 'medicationDilutionRequestEntry/7/2/20?other=1',
   'inputOutputHydricBalanceEntry/7/2/20?type=other','shiftChangeObservationEntry/7/20?other=1',
 ])('leaves unrelated requests alone (%s)',async path => {
   const {fetch,opt} = setup();

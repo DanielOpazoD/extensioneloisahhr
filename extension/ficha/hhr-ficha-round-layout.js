@@ -88,8 +88,11 @@
         if (!current()) { reset(); return; }
         const busy = document.documentElement.matches(
           '[data-hhr-pending-room],[data-hhr-pending-sign],[data-hhr-pending-stage],[data-hhr-pending-discard],[data-hhr-pending-handoff]');
-        if (busy || document.querySelector(globalThis.HhrEloisaMap.select.pendingChanges +
-            ',[data-hhr-pending-changes="bar"],[role="dialog"],dialog[open],main textarea,main [contenteditable="true"]')) {
+        const { pendingChanges, datePickerSegment } = globalThis.HhrEloisaMap.select;
+        // Only check geometry on a reload click. Hidden date segments are not draft editors.
+        const blocked = pendingChanges + ',[data-hhr-pending-changes="bar"],[role="dialog"],dialog[open],main textarea';
+        if (busy || document.querySelector(blocked) || Array.from(document.querySelectorAll('main [contenteditable="true"]')).some(
+          el => !el.matches(datePickerSegment) || el.contains(document.activeElement) || el.getClientRects().length)) {
           status.textContent = 'Revisa los cambios pendientes antes de recargar.';
           return;
         }
