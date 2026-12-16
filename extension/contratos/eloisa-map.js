@@ -143,6 +143,11 @@
       if (/^valoraci[oó]n$/i.test(name)) return { title, nursing:true };
       return null;
     },
+    isEmptyCare(value, name) {
+      const message = words(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const match = /^no (?:se )?presenta (?:un )?(reposo|regimen) registrado(?: para este paciente)?\.?$/i.exec(message);
+      return Boolean(match && (match[1].toLowerCase() === 'reposo' ? name === 'Reposo' : name === 'Régimen'));
+    },
     deviceSectionOf(scope) { return uniqueCard(scope, select.deviceSection); },
     vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',

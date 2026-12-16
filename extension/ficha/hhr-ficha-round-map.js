@@ -153,7 +153,7 @@
     if (!label) {
       // A solitary read-only status needs the same compact row as an instruction.
       if (observation || value.querySelector(controls + ',img,svg,[role],[aria-live],[aria-busy=true],table') ||
-          !/^no (?:se )?presenta(?:n)? .+registrad[oa]s?(?: para este paciente)?\.?$/i.test(value.textContent.trim())) return null;
+          !globalThis.HhrEloisaMap.isEmptyCare(value, name)) return null;
       return [[card, 'care-row'], [value, 'care-empty']];
     }
     const marks = [[card, 'care-row'], [value, 'care-value'], [label, 'care-label']];

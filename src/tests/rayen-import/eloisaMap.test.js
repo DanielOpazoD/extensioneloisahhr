@@ -68,3 +68,14 @@ it('reconoce los títulos de notas de ambas fichas sin tomar otras valoraciones'
   card.firstChild.textContent = 'Valoración de riesgo';
   expect(map.evolutionHeadingOf(card)).toBeNull();
 });
+
+it('distingue los estados vacíos de reposo y régimen sin confundir textos ajenos', () => {
+  const value = document.createElement('p');
+  value.textContent = 'No se presenta un Reposo registrado para este paciente';
+  expect(map.isEmptyCare(value, 'Reposo')).toBe(true);
+  expect(map.isEmptyCare(value, 'Régimen')).toBe(false);
+  value.textContent = 'No presenta régimen registrado.';
+  expect(map.isEmptyCare(value, 'Régimen')).toBe(true);
+  value.textContent = 'No presenta diagnóstico registrado.';
+  expect(map.isEmptyCare(value, 'Reposo')).toBe(false);
+});

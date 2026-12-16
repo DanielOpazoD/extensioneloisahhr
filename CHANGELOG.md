@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.819
+
+- Reposo y Régimen solo adoptan el formato de indicación vacía cuando el mensaje corresponde a esa indicación. Un mensaje de otro apartado conserva su texto y formato originales.
+
 ## 0.48.818
 
 - Medicina y Enfermería reconocen el título de la nota con el mismo criterio. La extensión respeta encabezados desconocidos y mantiene la edición en manos de Eloísa.
