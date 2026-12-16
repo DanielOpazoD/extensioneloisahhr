@@ -18,10 +18,24 @@
     :has(> .MuiCardContent-root > :not(.MuiSkeleton-root)),
     :is(dialog,[role=dialog]) *
   ) {
+    /* Keep pending secondary sections on one line while the reading row is usable. */
+    [data-hhr-round="peer"] & {
+      display:flex; align-items:center; gap:var(--hhr-ficha-card-pad);
+      border:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-surface);
+      > .MuiCardHeader-root {
+        --hhr-placeholder-end:var(--hhr-ficha-card-pad); flex:0 1 auto;
+        .MuiCardHeader-title { font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-ink-soft); }
+      }
+      > .MuiCardContent-root {
+        flex:1; min-inline-size:2rem;
+        > .MuiSkeleton-root { display:block; background-color:var(--hhr-ficha-line-soft); max-inline-size:8rem; block-size:5px; animation:none; }
+      }
+    }
     /* The view may already know the card by its title and give it the insets of its section: a placeholder keeps its own. */
     padding:0 !important; border-radius:var(--hhr-ficha-radius); box-shadow:none;
     min-block-size:var(--hhr-skeleton-height, 0px) !important;
-    > .MuiCardHeader-root { padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) 0 !important; min-block-size:0; }
+    > .MuiCardHeader-root { padding:var(--hhr-ficha-card-pad) var(--hhr-ficha-inset) var(--hhr-placeholder-end,0) !important;
+      min-block-size:0; }
     > .MuiCardHeader-root .MuiCardHeader-title {
       color:var(--hhr-ficha-ink); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
     }
@@ -497,6 +511,27 @@
       .hhr-loading-side { grid-area:2 / 10 / 3 / -1; grid-template-rows:54px 1fr; }
       .hhr-loading-care { grid-area:3 / 1 / 4 / 7; }
       .hhr-loading-quiet { grid-row:3; }
+    }
+  }
+}
+
+@media screen {
+  html[data-hhr-ficha-theme="compact"] .hhr-round-wait {
+    position:fixed; inset-block-end:1rem; inset-inline-start:50%; translate:-50% 0;
+    z-index:var(--hhr-layer-menu); display:flex; align-items:center; gap:.5rem; box-sizing:border-box;
+    padding:.375rem .5rem .375rem .875rem; width:max-content; max-width:calc(100% - 2rem);
+    background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+    color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-font-option);
+    button {
+      padding:.375rem .5rem; border:0; background:var(--hhr-ficha-action-hover); cursor:pointer;
+      border-radius:var(--hhr-ficha-radius-small); color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-action);
+      &:last-child { background:transparent; }
+      &:last-child::before {
+        content:""; display:block; width:1rem; height:1rem;
+        background:currentColor; mask:var(--hhr-icon-close) center / contain no-repeat;
+      }
+      &:hover { background:var(--hhr-ficha-action-pressed); }
     }
   }
 }

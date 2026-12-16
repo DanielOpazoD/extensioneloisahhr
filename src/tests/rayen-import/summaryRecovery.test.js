@@ -59,7 +59,7 @@ it('does not reuse a read started before a write, and never retries that write',
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
-it.each([401,403,404,429,500,503])('respects permanent errors and server backoff %s', async status => {
+it.each([400,401,403,404,429,500,503])('respects permanent errors and server backoff %s', async status => {
   const {fetch,opt} = setup();
   fetch.mockResolvedValueOnce(new Response(null,{status, headers:status===503?{'Retry-After':'60'}:{}}));
   const pending=opt.fetch(url,init);
@@ -199,4 +199,33 @@ it('drops a shared offline recovery when the user moves to a different summary',
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(opt.stats()).toMatchObject({inFlight:0,retries:0});
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([
+  'shiftChangeObservationEntry/7/20', 'invasiveDeviceEntry/7/2/20', 'encounterFormEntry/7/1/0/20',
+  'inputOutputHydricBalanceEntry/7/2/20?dateTimeFrom=2026-01-01T00%3A00%3A00&dateTimeTo=2026-01-02T23%3A59%3A59&type=&itemId=',
+])('recovers a stalled summary GET after a write without resending the write (%s)',async path => {
+  const {fetch,opt} = setup();
+  await opt.fetch(url,{...init,method:'POST'});
+  fetch.mockImplementationOnce((_,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason))));
+  const a = opt.fetch(base+path,init), b = opt.fetch(base+path,init);
+  await vi.advanceTimersByTimeAsync(13000);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch.mock.calls.slice(1).map(([request])=>[request.method,request.url])).toEqual([
+    ['GET',base+path],['GET',base+path],
+  ]);
+  expect(await (await a).json()).toEqual(await (await b).json());
+  expect(opt.stats()).toMatchObject({retries:1,recovered:1,inFlight:0});
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(['invasiveDeviceEntry/8/2/20','encounterFormEntry/7/2/OTHER/20',
+  'inputOutputHydricBalanceEntry/7/2/20?type=other','shiftChangeObservationEntry/7/20?other=1',
+])('leaves unrelated requests alone (%s)',async path => {
+  const {fetch,opt} = setup();
+  fetch.mockResolvedValueOnce(fail());
+  const pending=opt.fetch(base+path,init);
+  await vi.advanceTimersByTimeAsync(13000);
+  expect((await pending).status).toBe(503);
+  expect(fetch).toHaveBeenCalledOnce();
 });
