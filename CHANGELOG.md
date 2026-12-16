@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.828
+
+- La capa de carga se monta y se retira dentro de un contenedor estable para reducir el recálculo de estilos al cambiar de ficha. Se conservan las comprobaciones de carga y la transición de salida.
+
 ## 0.48.827
 
 - Al abrir Resumen, Reposo y Régimen reservan su posición junto a las secciones sin registros antes de medir la grilla. El espaciado del detalle se aplica solo a sus elementos. La medición final sigue comprobando qué secciones están visibles.

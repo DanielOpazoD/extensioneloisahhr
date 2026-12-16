@@ -14,7 +14,7 @@
   const {
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
-    STAGE_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
+    STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
     hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   } = globalThis.HhrFichaLoadingDom;
@@ -35,6 +35,10 @@
     now = () => Date.now(),
   } = {}) {
     const root = doc.documentElement;
+    // Keep the cover's insertions and removals local instead of invalidating siblings of the app.
+    const host = doc.getElementById(HOST_ID) || doc.createElement('div');
+    host.id = HOST_ID;
+    host.style.display = 'contents';
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let priorFrame = null;
@@ -227,7 +231,8 @@
       else {
         existing?.remove();
         stageNode = createStageElement(doc, kind);
-        doc.body.append(stageNode);
+        host.replaceChildren(stageNode);
+        if (!host.isConnected) doc.body.append(host);
       }
       // Only the cover needs these measurements. Keep them through replacement and fade.
       setStageSize('--hhr-loading-topbar', appliedChrome.topbarSize);
@@ -626,6 +631,7 @@
         completedEpisode = '';
         latestHint = null;
         if (active) finish({ remember: false });
+        host.remove();
         return;
       }
       if (route.kind !== 'ficha' || latestHint?.encId !== map.episodeOf(route.key)) latestHint = null;
@@ -724,6 +730,7 @@
       root.removeAttribute(DASHBOARD);
       latestHint = null;
       finish({ remember: false });
+      host.remove();
       for (const [ev, fn, opts] of docListeners) doc.removeEventListener(ev, fn, Boolean(opts?.capture));
       for (const [ev, fn] of winListeners) win.removeEventListener(ev, fn);
     };
