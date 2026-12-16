@@ -645,6 +645,17 @@ async function verifyShapes(browser, assets, directory) {
     'En Dispositivos invasivos cada etiqueta queda en su columna, los días bajo su fecha si no caben a su lado, y ninguna tapa a otra (DEC-122): '
     + JSON.stringify({deviceColumns, deviceTags}));
   await page.screenshot({path:path.join(directory, '1440-ficha-de-cuidados.png')});
+  // DEC-122: a direct text date must not turn the native table cell into a flex item.
+  const directDate = await page.evaluate(async () => {
+    const row = document.querySelector('#invasiveDeviceEntrySection tbody tr');
+    const cell = row.cells[2];
+    cell.textContent = cell.querySelector('span').textContent;
+    row.cells[0].textContent = 'Sonda';
+    document.dispatchEvent(new Event('fixture-refresh'));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return [getComputedStyle(cell).display,cell.dataset.hhrDeviceDays,row.cells[3].hasAttribute('data-hhr-expiry-dash')];
+  });
+  assert.deepEqual(directDate,['table-cell','9 d',true]);
   await page.close();
   // The older shape of Fármacos, its card straight in its section, without the line of its validator.
   page = await open({nested:false});

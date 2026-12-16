@@ -317,3 +317,79 @@ it('only expands a pending Leer más once across both summary readers', () => {
     expect(clicks).toHaveBeenCalledTimes(2);
   } finally { labels.clear(); clear(); }
 });
+
+it('follows installation across column changes and discards ambiguous or interactive device marks (DEC-078)', () => {
+  vi.useFakeTimers({ now:Date.parse('2026-12-03T15:00:00Z'), toFake:['Date'] });
+  const reader = globalThis.HhrFichaReadingSurfaces.create();
+  try {
+    document.body.innerHTML = `<main><section id="invasiveDeviceEntrySection"><table>
+      <thead><tr><th>Fecha vencimiento</th><th>Tipo de dispositivo invasivo</th><th>Fecha de   instalación</th></tr></thead>
+      <tbody><tr><td>02-12-2026</td><td>V.V.P.</td><td><div><span>01/12/2026 14:15</span></div></td></tr>
+      <tr><td><button>Acciones</button></td><td>Sonda</td><td><a>02-12-2026</a></td></tr>
+      <tr><td>01-12-2026</td><td>Sonda</td><td>30-11-2026</td></tr></tbody>
+    </table></section></main>`;
+    const main = document.querySelector('main');
+    const table = main.querySelector('table'), [head,first,interactive,third] = table.rows;
+    const refresh = () => reader.refresh(main,true);
+    const marked = '[data-hhr-device-days],[data-hhr-device-expiry],[data-hhr-expiry-dash]';
+    const date = first.querySelector('span');
+    refresh();
+    expect(date.dataset.hhrDeviceDays).toBe('2 d');
+    expect(first.cells[0].dataset.hhrDeviceExpiry).toBe('overdue');
+    expect(interactive.querySelector(marked)).toBeNull();
+    expect(third.cells[0].dataset.hhrExpiryDash).toBe('');
+    expect(third.cells[2].dataset.hhrDeviceDays).toBe('3 d');
+    const observer = new MutationObserver(() => {});
+    observer.observe(table,{attributes:true,childList:true,subtree:true});
+    refresh();
+    expect(observer.takeRecords()).toEqual([]);
+    observer.disconnect();
+    for (const row of table.rows) row.prepend(row.lastElementChild);
+    first.cells[2].textContent = 'Sonda';
+    date.textContent = '03-12-2026';
+    refresh();
+    expect(date.dataset.hhrDeviceDays).toBe('hoy');
+    expect(first.querySelector('[data-hhr-device-expiry]')).toBeNull();
+    expect(first.cells[1].dataset.hhrExpiryDash).toBe('');
+    head.cells[1].textContent = 'Fecha instalación';
+    refresh();
+    expect(main.querySelector(marked)).toBeNull();
+    head.cells[1].textContent = 'Fecha de caducidad';
+    first.cells[0].colSpan = 2;
+    refresh();
+    expect(first.querySelector(marked)).toBeNull();
+    first.cells[0].colSpan = 1;
+    head.cells[0].colSpan = 2;
+    refresh();
+    expect(main.querySelector(marked)).toBeNull();
+    head.cells[0].colSpan = 1;
+    first.cells[0].rowSpan = 2;
+    refresh();
+    expect(main.querySelector(marked)).toBeNull();
+    first.cells[0].rowSpan = 1;
+    refresh();
+    expect(date.dataset.hhrDeviceDays).toBe('hoy');
+    const other = main.firstElementChild.cloneNode(true);
+    for (const node of other.querySelectorAll('*')) {
+      for (const name of node.getAttributeNames()) if (name.startsWith('data-hhr-')) node.removeAttribute(name);
+    }
+    main.append(other);
+    refresh();
+    expect(table.querySelector(marked)).toBeNull();
+    main.firstElementChild.remove();
+    refresh();
+    expect(other.querySelector('[data-hhr-device-days]').textContent).toBe('03-12-2026');
+    reader.clear();
+    expect(main.querySelector(marked)).toBeNull();
+  } finally { reader.clear(); vi.useRealTimers(); }
+});
+
+it('counts local days across midnight and rejects malformed installation timestamps', () => {
+  const {deviceDayDelta} = globalThis.HhrFichaReadingSurfaces;
+  const midnight = Date.parse('2026-12-03T05:00:00Z');
+  expect(deviceDayDelta('02-12-2026 23:59',midnight-1)).toBe(0);
+  expect(deviceDayDelta('02-12-2026 23:59',midnight)).toBe(1);
+  for (const stamp of ['31-11-2026','02-12-2026 24:00','02-12-2026 11:75','02-12-2026 11:00:60']) {
+    expect(deviceDayDelta(stamp,midnight)).toBeNull();
+  }
+});
