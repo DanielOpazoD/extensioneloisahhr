@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.829
+
+- El Resumen comprueba una sola vez la visibilidad de Evolución para preparar su atajo. Al cambiar de ficha se cierra el menú de informes y se liberan las referencias anteriores. Se conservan únicamente los controles vacíos para evitar recalcular la página al retirarlos y volver a insertarlos.
+
 ## 0.48.828
 
 - La capa de carga se monta y se retira dentro de un contenedor estable para reducir el recálculo de estilos al cambiar de ficha. Se conservan las comprobaciones de carga y la transición de salida.
