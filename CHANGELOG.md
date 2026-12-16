@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.811
+
+- El banco de pruebas distingue el trabajo de los módulos de Resumen al abrir, actualizar y sustituir la ficha. Las mediciones son opcionales y no se ejecutan en la extensión.
+
 ## 0.48.810
 
 - Dispositivos reconoce las fechas por sus encabezados aunque cambie el orden. Conserva los controles nativos, reserva las alertas de caducidad para VVP y retira las marcas si la tabla es ambigua.

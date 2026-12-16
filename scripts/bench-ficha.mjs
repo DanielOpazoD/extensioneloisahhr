@@ -23,7 +23,35 @@ try {
   await page.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list/1');
   await page.setContent(summaryPage());
   const freshFrame = await page.locator('main .frame').evaluateHandle(frame => frame.cloneNode(true));
-  await mountFicha(page, assets, {notes:{14:[]}});
+  // Instrument the synthetic page only. Inclusive times can overlap (round layout calls density).
+  function profileModules() {
+    window.moduleTimes = {};
+    for (const key of ['ReadingSurfaces','ReadingLabels','SummaryActions','NoteReader','RoundLayout','SummaryDensity','DailyReports','Transitions']) {
+      const name = 'HhrFicha' + key;
+      const api = window[name];
+      if (!api?.create) continue;
+      window[name] = {...api, create(...args) {
+        const instance = api.create(...args);
+        const wrapped = {...instance};
+        for (const method of ['refresh','setIndex','setNewEvolution','presented']) {
+          if (typeof instance[method] !== 'function') continue;
+          wrapped[method] = (...params) => {
+            const start = performance.now();
+            try { return instance[method](...params); }
+            finally {
+              const id = key + '.' + method;
+              const times = window.moduleTimes;
+              times[id] = (times[id] || 0) + performance.now() - start;
+            }
+          };
+        }
+        return wrapped;
+      }};
+    }
+  }
+  const profile = process.argv.includes('--modules');
+  await mountFicha(page, assets, {notes:{14:[]}, beforeMount:profile ? profileModules : null});
+  const opening = profile ? await page.evaluate(() => window.moduleTimes) : undefined;
   const session = await page.context().newCDPSession(page);
   await session.send('Performance.enable');
   async function sample() {
@@ -57,6 +85,7 @@ try {
       history.replaceState(null, '', '/dashboard/encounter-list/' + id);
       const observer = trackWrites && new MutationObserver(() => {});
       if (observer) observer.observe(document.querySelector('main'), {subtree:true, childList:true, attributes:true});
+      if (window.moduleTimes) window.moduleTimes = {};
       const start = performance.now();
       let previous = start;
       const sections = {};
@@ -66,6 +95,7 @@ try {
         previous = now;
       });
       const refresh = performance.now() - start;
+      if (window.moduleTimes) Object.assign(sections,window.moduleTimes);
       const counts = {};
       if (observer) {
         const records = observer.takeRecords();
@@ -162,7 +192,7 @@ try {
     const include = (_,i) => (replace && (i+1)%5 === 0) === replaced;
     const times = durations.filter(include);
     const rows = phases.filter(include);
-    const sections = Object.fromEntries(Object.keys(rows[0]).map(key => [key, segment(rows.map(row => row[key]))]));
+    const sections = Object.fromEntries([...new Set(rows.flatMap(Object.keys))].map(key => [key, segment(rows.map(row => row[key] ?? 0))]));
     scenarios.push({action:replaced ? 'Reemplazo' : 'Actualización', samples:times.length, sections,
       refresh:segment(times), frame:segment(frames.filter(include))});
   }
@@ -196,7 +226,7 @@ try {
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
   console.log(JSON.stringify({version:assets.version, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
-    refreshMs, nextFrameMs, scenarios, byHalf, rendering, writes:trackWrites ? writes : undefined, before, midpoint, after, observers}, null, 2));
+    refreshMs, nextFrameMs, opening, scenarios, byHalf, rendering, writes:trackWrites ? writes : undefined, before, midpoint, after, observers}, null, 2));
   for (const check of [midpoint, ...checkpoints, after]) {
     if (replace) assert.ok(check.nodes <= before.nodes, 'Nodos acumulados al reemplazar el Resumen');
     assert.ok(check.jsEventListeners <= before.jsEventListeners, 'Eventos acumulados tras la ronda');

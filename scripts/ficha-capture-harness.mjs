@@ -74,10 +74,11 @@ export async function fichaAssets(revision) {
  * `notes` gives the reader of evolutions what the worker would answer, by window of days.
  * A promise in `window.fichaNotes` holds a reply until the test releases it.
  */
-export async function mountFicha(page, assets, {encounter = '1', theme = 'compact', sans = '', notes = null} = {}) {
+export async function mountFicha(page, assets, {encounter = '1', theme = 'compact', sans = '', notes = null, beforeMount} = {}) {
   for (const name of assets.styles) await page.addStyleTag({content:await assets.source(name)});
   if (sans) await page.addStyleTag({content:`html[data-hhr-ficha-theme]{--hhr-ficha-sans:${sans}}`});
   for (const name of assets.scripts) await page.addScriptTag({content:await assets.source(name)});
+  if (beforeMount) await page.evaluate(beforeMount);
   await page.evaluate(({encounter, theme, notes}) => {
     const summary = window.HhrNativeFichaPresentation.create();
     const dates = window.HhrHistoryDateNavigation.create();
