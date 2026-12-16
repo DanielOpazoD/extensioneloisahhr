@@ -191,7 +191,7 @@
 
   function create(send = payload => chrome.runtime.sendMessage(payload)) {
     let episode, grid, box, modal, data, pending, workspace, generation = 0;
-    let disconnectTrend, retryTimer, lastRead = 0, interrupted = false;
+    let cancelRead, disconnectTrend, retryTimer, lastRead = 0, interrupted = false;
     function cancelRecovery() {
       clearTimeout(retryTimer);
       interrupted = false;
@@ -215,6 +215,8 @@
     };
     const invalidate = () => {
       generation++;
+      cancelRead?.();
+      cancelRead = null;
       cancelRecovery();
       lastRead = 0;
       data = pending = null;
@@ -699,11 +701,16 @@
         if (action === 'sync' || action === 'select') writes.set(episode, track(episode, task));
         if (action === 'read') {
           let timer;
+          const deadline = new Promise(resolve => {
+            timer = setTimeout(() => resolve({ transient:true, error:'HHR tardó en responder.' }), 20_000);
+            cancelRead = () => { clearTimeout(timer); resolve(null); };
+          });
           try {
-            result = await Promise.race([task, new Promise(resolve => {
-              timer = setTimeout(() => resolve({ transient:true, error:'HHR tardó en responder.' }), 20_000);
-            })]);
-          } finally { clearTimeout(timer); }
+            result = await Promise.race([task, deadline]);
+          } finally {
+            clearTimeout(timer);
+            if (ticket === generation) cancelRead = null;
+          }
         } else result = await task;
       } catch { result = null; }
       if (ticket !== generation || !box) return;

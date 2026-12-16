@@ -791,3 +791,24 @@ it.each(['focus','visibility','access'])('drops the previous panel on %s before 
     expect(send.mock.calls.map(([msg]) => msg.encId)).toEqual(['2','3']);
   } finally { view.clear(); vi.unstubAllGlobals(); route('2'); }
 });
+
+it('libera inmediatamente la espera de lectura al desmontar y no cancela el plazo del episodio nuevo', async () => {
+  vi.useFakeTimers();
+  history.replaceState(null,'','/dashboard/encounter-list/2');
+  document.body.innerHTML = '<section id="vitalSignsEntry"><div class="MuiCard-root"></div></section>';
+  const send = vi.fn(() => new Promise(() => {}));
+  const view = create(send);
+  try {
+    const baseline = vi.getTimerCount();
+    view.refresh('2',document);
+    expect(vi.getTimerCount()).toBeGreaterThan(baseline);
+    view.clear();
+    expect(vi.getTimerCount()).toBe(baseline);
+    history.replaceState(null,'','/dashboard/encounter-list/3');
+    view.refresh('3',document);
+    await vi.advanceTimersByTimeAsync(22000);
+    expect(send.mock.calls.map(([m]) => m.encId)).toEqual(['2','3','3']);
+    view.clear();
+    expect(vi.getTimerCount()).toBe(baseline);
+  } finally { view.clear(); vi.useRealTimers(); }
+});
