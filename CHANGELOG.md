@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.820
+
+- Los exámenes físicos y las solicitudes comparten una comprobación de filas completas. Ante columnas combinadas o desalineadas se conserva la tabla de Eloísa.
+
 ## 0.48.819
 
 - Reposo y Régimen solo adoptan el formato de indicación vacía cuando el mensaje corresponde a esa indicación. Un mensaje de otro apartado conserva su texto y formato originales.

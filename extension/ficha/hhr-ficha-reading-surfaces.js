@@ -491,9 +491,10 @@
           next.set(card,kind);
           if (kind === 'physical-exam') {
             for (const table of card.querySelectorAll('table')) {
-              if (table.closest('dialog,[role=dialog],td') || table.tHead?.rows.length !== 1) continue;
+              if (table.closest('dialog,[role=dialog],td')) continue;
+              const bodyRows = globalThis.HhrEloisaMap.alignedExamRows(table);
+              if (!bodyRows) continue;
               const head = [...table.tHead.rows[0].cells];
-              const bodyRows = [...table.tBodies].flatMap(body => [...body.rows]);
               head.forEach((th, index) => {
                 const heading = label(th);
                 if (heading === 'detalle') {
