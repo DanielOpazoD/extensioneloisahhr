@@ -136,6 +136,13 @@
       if (!wrapped && !(observation && message.matches('.MuiTypography-body2'))) return null;
       return { row, said, observation };
     },
+    evolutionHeadingOf(card) {
+      const title = card?.querySelector(select.cardTitle);
+      const name = words(title);
+      if (/^evoluci[oó]n$/i.test(name)) return { title, nursing:false };
+      if (/^valoraci[oó]n$/i.test(name)) return { title, nursing:true };
+      return null;
+    },
     deviceSectionOf(scope) { return uniqueCard(scope, select.deviceSection); },
     vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',

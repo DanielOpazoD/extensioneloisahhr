@@ -636,14 +636,13 @@
         // A missing argument means this call came from a section observer. Null is a checked, ambiguous or absent card.
         const noteCard = currentCard === undefined ? globalThis.HhrEloisaMap.evolutionCardOf(main) : currentCard;
         const note = noteCard?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader');
-        const noteTitle = noteCard?.querySelector(select.cardTitle);
-        const titleText = noteTitle?.textContent.trim() || '';
+        const heading = globalThis.HhrEloisaMap.evolutionHeadingOf(noteCard);
         const noteContent = noteCard?.querySelector(':scope > .MuiCardContent-root');
         const noteBody = noteCard && (noteCard.querySelector(select.evolutionCaption) || noteCard.querySelector(select.evolutionStandaloneText));
         const noteEditing = Boolean(noteContent?.querySelector('form,input,textarea,[contenteditable],[role="textbox"]'));
         const noteStamp = note && !note.querySelector('a,button,input,[tabindex]') ? readStamp(note.textContent) : null;
         // Date, hour and author move above the first note in the stack format (DEC-073).
-        if (noteContent && noteBody && noteStamp && !noteEditing && /^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText)) {
+        if (noteContent && noteBody && noteStamp && !noteEditing && heading) {
           label(note, 'data-hhr-evo-header-stamp', '');
           if (!nativeEvoHead) {
             nativeEvoHead = document.createElement('div');
@@ -652,7 +651,7 @@
           }
           const exactDate = noteStamp.date.replace(/\//g, '-'), relDay = dayWord(exactDate);
           const dayHeading = relDay === 'hoy' ? 'Hoy · ' + exactDate : relDay === 'ayer' ? 'Ayer · ' + exactDate : exactDate;
-          const nursing = /^valoraci[oó]n$/i.test(titleText) || Boolean(globalThis.HhrEloisaMap?.isNursingFicha?.(location));
+          const nursing = heading.nursing || Boolean(globalThis.HhrEloisaMap?.isNursingFicha?.(location));
           const [dayEl, headEl] = nativeEvoHead.children, [roleEl, whenEl] = headEl.children;
           const setText = (el, val) => { if (el.textContent !== val) el.textContent = val; };
           setText(dayEl, dayHeading);
@@ -691,9 +690,9 @@
           if (SENTENCE_TITLES.has(title.textContent.trim())) label(title, 'data-hhr-title-case', '');
         }
         // DEC-009: the nursing card keeps its native heading for screen readers, as on the medical round.
-        if (/^valoraci[oó]n$/i.test(titleText)) label(noteTitle, 'data-hhr-evo-clinical-title', '');
+        if (heading?.nursing) label(heading.title, 'data-hhr-evo-clinical-title', '');
         const duplicateTitle = noteCard?.querySelector(select.evolutionLeadLabel);
-        if (/^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(titleText) && duplicateTitle && !duplicateTitle.children.length &&
+        if (heading && duplicateTitle && !duplicateTitle.children.length &&
             /^(?:evoluci[oó]n|valoraci[oó]n)\s*:?$/i.test(duplicateTitle.textContent.trim()) && noteCard.querySelector(select.evolutionCaption)) {
           label(duplicateTitle, 'data-hhr-evo-lead-label', '');
         }

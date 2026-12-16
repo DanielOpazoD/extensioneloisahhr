@@ -526,7 +526,7 @@
       const next = new Set();
       const add = (element, attribute, value = '') => { mark(element, attribute, value); next.add(element); };
       // The ficha opened from Gestión de cuidados titles the same card «Valoración» (read 26-11-2026).
-      if (summary && /^(?:Evolución|Valoración)$/.test(summary.querySelector(globalThis.HhrEloisaMap.select.cardTitle)?.textContent.trim() || '')) {
+      if (summary && globalThis.HhrEloisaMap.evolutionHeadingOf(summary)) {
         summary.querySelectorAll(globalThis.HhrEloisaMap.select.evolutionBlocks).forEach(block => {
           if (block.querySelector(':scope > .MuiTypography-caption') && block.querySelector(':scope > .MuiBox-root') &&
               !block.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
