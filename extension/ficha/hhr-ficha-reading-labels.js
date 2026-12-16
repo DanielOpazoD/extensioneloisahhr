@@ -572,21 +572,9 @@
         // Find the two columns by their contents. Rayen can wrap the new rows together or change the icon size.
         const captions = ':is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root .MuiTypography-caption';
         for (const caption of main.querySelectorAll(captions)) {
-          const when = caption.parentElement, row = when.parentElement;
-          const said = row.firstElementChild, action = when.lastElementChild;
-          if (row.children.length !== 2 || row.lastElementChild !== when || when.children.length !== 2 ||
-              when.firstElementChild !== caption || said.children.length !== 2 || !said.firstElementChild.matches('p.MuiTypography-body2') ||
-              row.closest('dialog,[role=dialog],form')) continue;
-          const message = said.lastElementChild;
-          const observation = list?.contains(row);
-          const button = action.matches('button') ? action : action.querySelector(':scope > button:only-child,:scope > :only-child > button:only-child');
-          if (!button || !said.matches('div') || !when.matches('div')) continue;
-          if (observation) {
-            if (!button.matches('.MuiIconButton-root,.MuiIconButton-sizeSmall')) continue;
-          } else if (!row.matches('.MuiBox-root > .MuiStack-root') || !said.matches('.MuiStack-root') || !when.matches('.MuiStack-root') ||
-            !action.matches('.MuiStack-root') || button.parentElement !== action || !button.matches('.MuiIconButton-sizeSmall')) continue;
-          const wrapped = message.matches('div') && message.querySelector(':scope > .MuiTypography-body2');
-          if (!wrapped && !(observation && message.matches('.MuiTypography-body2'))) continue;
+          const entry = globalThis.HhrEloisaMap.entryRowOf(caption, list);
+          if (!entry) continue;
+          const { row, said, observation } = entry;
           if (observation && globalThis.HhrFichaDialogs?.archivedHandoff?.(row)) {
             label(row, 'data-hhr-handoff-archived', '');
             archivedRows.add(row);

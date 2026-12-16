@@ -117,6 +117,25 @@
       const table = tables.length === 1 ? tables[0] : null;
       return table?.tHead?.rows[0]?.cells.length > 2 && this.columnIndex(table, /^diagn[oó]stico$/i) === 1 ? table : null;
     },
+    entryRowOf(caption, list) {
+      if (!caption?.parentElement?.parentElement) return null;
+      const when = caption.parentElement, row = when.parentElement;
+      const said = row.firstElementChild, action = when.lastElementChild;
+      if (row.children.length !== 2 || row.lastElementChild !== when || when.children.length !== 2 ||
+          when.firstElementChild !== caption || said.children.length !== 2 || !said.firstElementChild.matches('p.MuiTypography-body2') ||
+          row.closest('dialog,[role=dialog],form') || row.querySelector('textarea,input,select,[contenteditable=true]')) return null;
+      const message = said.lastElementChild;
+      const observation = list?.contains(row);
+      const button = action.matches('button') ? action : action.querySelector(':scope > button:only-child,:scope > :only-child > button:only-child');
+      if (!button || !said.matches('div') || !when.matches('div')) return null;
+      if (observation) {
+        if (!button.matches('.MuiIconButton-root,.MuiIconButton-sizeSmall')) return null;
+      } else if (!row.matches('.MuiBox-root > .MuiStack-root') || !said.matches('.MuiStack-root') || !when.matches('.MuiStack-root') ||
+        !action.matches('.MuiStack-root') || button.parentElement !== action || !button.matches('.MuiIconButton-sizeSmall')) return null;
+      const wrapped = message.matches('div') && message.querySelector(':scope > .MuiTypography-body2');
+      if (!wrapped && !(observation && message.matches('.MuiTypography-body2'))) return null;
+      return { row, said, observation };
+    },
     deviceSectionOf(scope) { return uniqueCard(scope, select.deviceSection); },
     vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',

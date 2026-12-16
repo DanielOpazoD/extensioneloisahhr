@@ -47,3 +47,14 @@ it('no action column is inferred from duplicate aliases, grouped or stacked head
   table.tHead.insertRow();
   expect(find()).toBe(-1);
 });
+
+it('separa el texto de turno de los formularios y filas sin acción identificable', () => {
+  const list = document.createElement('div');
+  list.innerHTML = '<div><div><p class="MuiTypography-body2">Autor</p><p class="MuiTypography-body2">Texto</p></div>' +
+    '<div><span>Hora</span><button class="MuiIconButton-root"></button></div></div>';
+  const caption = list.querySelector('span');
+  expect(map.entryRowOf(caption, list)?.row).toBe(list.firstElementChild);
+  expect(map.entryRowOf(caption, null)).toBeNull();
+  list.querySelector('p').append(document.createElement('textarea'));
+  expect(map.entryRowOf(caption, list)).toBeNull();
+});
