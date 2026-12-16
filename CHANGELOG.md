@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.797
+
+- El lector general respeta los controles Leer más que ya gestiona el lector de indicaciones. Se evita el segundo clic automático mientras Eloísa aún presenta el texto abreviado. El botón nativo sigue disponible si la expansión no termina.
+
 ## 0.48.796
 
 - Historial omite la consulta de geometría cuando está inactivo y mantiene la selección visible y los saltos a novedades.

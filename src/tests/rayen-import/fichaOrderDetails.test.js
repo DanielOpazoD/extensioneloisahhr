@@ -1,4 +1,7 @@
 import {afterEach, expect, it, vi} from 'vitest';
+import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-ficha-professional-name.js';
+import '../../../extension/ficha/hhr-ficha-reading-labels.js';
 import '../../../extension/ficha/hhr-ficha-order-details.js';
 import '../../../extension/ficha/hhr-ficha-reading-surfaces.js';
 
@@ -292,4 +295,25 @@ it('cachea la fecha actual de Pacific/Easter en deviceDayDelta dentro del mismo 
     fmtSpy.mockRestore();
     vi.useRealTimers();
   }
+});
+
+it('only expands a pending Leer más once across both summary readers', () => {
+  const {main, refresh, clear} = summary();
+  const section = main.querySelector('#medicationEntrySection');
+  section.className = 'MuiCardContent-root';
+  const button = section.querySelector('button');
+  button.textContent = 'Leer más';
+  const clicks = vi.fn();
+  button.addEventListener('click', clicks);
+  const labels = globalThis.HhrFichaReadingLabels.create();
+  try {
+    refresh();
+    labels.refresh(main);
+    refresh();
+    labels.refresh(main);
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(clicks).toHaveBeenCalledTimes(2);
+  } finally { labels.clear(); clear(); }
 });

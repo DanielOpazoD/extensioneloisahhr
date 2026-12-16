@@ -721,7 +721,8 @@
             const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
               '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection');
             const cut = button.parentElement?.parentElement?.textContent.trim();
-            if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut) {
+            if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut &&
+                button.dataset.hhrReading !== 'order-preview') {
               opened.set(button, cut);
               button.click();
             }
