@@ -276,3 +276,14 @@ El ensayo excluye el intercambio con el worker y la red. La diferencia no justif
 
 Ensayo de referencia en diciembre de 2026 con 0.48.630 → 0.48.626 → 0.48.630. Este ensayo cubre el arranque local
 y la presentación sintética. Las sesiones externas y la compatibilidad de escrituras requieren comprobaciones independientes.
+
+
+### Primer componente aislado de Signos vitales
+
+El [lector](../extension/ficha/ficha-evolution-notes.js) verifica el episodio de la pestaña y las claves de episodio que devuelve la fuente antes de proyectar el historial o los formularios. Solo combina PAS y PAD si comparten evento o formulario y hora verificable. Las referencias al registro original se quedan en el trabajador.
+
+En [Evolución](../extension/ficha/hhr-ficha-evolution-workspace.js), el selector y la vista previa conservan su función. La cuadrícula recibe filas de lectura y las casillas omitidas. Usa Shadow DOM con los tokens del tema, sin registrar clases en la página. Si no puede aislarse, monta el mismo contenido en su contenedor normal. Una respuesta incompleta libera el historial anterior y permite reintentar o elegir los valores nativos disponibles. Una respuesta tardía debe pasar la revisión de episodio, montaje y solicitud vigente.
+
+El [Resumen](../extension/ficha/hhr-ficha-instruments.js) mantiene la tarjeta de Eloísa como primera opción. Si está vacía, reutiliza la lectura compartida y actualiza solo las mediciones recuperadas que cambien. Mantiene esos nodos accesibles para plantillas y copia. La llegada de signos nativos retira el respaldo.
+
+Las pruebas de [Evolución](../scripts/check-evolution-workspace.mjs) comprueban aislamiento, selección, copia y recuperación. Comparar el tiempo de interacción del panel y el cambio de ficha por separado antes de migrar otros módulos.

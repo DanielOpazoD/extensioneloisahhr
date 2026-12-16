@@ -263,7 +263,8 @@
     panel.append(grid, meta, retryBtn);
     const marks = globalThis.HhrFichaMarks.owner('vitals-rescue');
     let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
-    let vitals = [], paintedSig = '', paintedMinute, loadFailed = false;
+    let vitals = [], painted, paintedMinute, loadFailed = false;
+    const tileKeys = new WeakMap();
 
     function emptyContent(target) {
       if (!target?.isConnected) return null;
@@ -299,29 +300,29 @@
         return;
       }
       if (!retryBtn.hidden) retryBtn.hidden = true;
-      const newest = vitals.reduce((max, item) => (item.instant ?? -Infinity) > max ? item.instant : max, -Infinity);
       const now = Date.now();
       const minute = Math.floor(now / 60_000);
-      const sig = JSON.stringify(vitals);
-      if (sig === paintedSig && minute !== paintedMinute) {
+      // A fresh API array or a new minute are the only reasons to touch these tiles.
+      if (vitals !== painted || minute !== paintedMinute) {
+        const newest = vitals.reduce((max, item) => (item.instant ?? -Infinity) > max ? item.instant : max, -Infinity);
         vitals.forEach((item,index) => {
-          const time = grid.children[index]?.querySelector('[data-hhr-reading="vital-time"]');
+          const current = grid.children[index];
           const age = relativeAge(item.instant, now);
-          if (time && time.textContent !== age) time.textContent = age;
-        });
-      }
-      paintedMinute = minute;
-      if (sig !== paintedSig) {
-        paintedSig = sig;
-        grid.replaceChildren(...vitals.map(item => {
+          const older = Number.isFinite(item.instant) && newest - item.instant > 3_600_000;
+          const key = JSON.stringify([item,older]);
+          if (current && tileKeys.get(current) === key) {
+            const time = current.querySelector('[data-hhr-reading="vital-time"]');
+            if (time && time.textContent !== age) time.textContent = age;
+            return;
+          }
           const tile = document.createElement('div');
           tile.setAttribute('data-hhr-reading', 'vital-tile');
-          tile.setAttribute('data-hhr-vital-cell', item.pam ? 'label whole pam' : 'label whole');
+          tile.setAttribute('data-hhr-vital-cell', Number.isFinite(item.pam) ? 'label whole pam' : 'label whole');
           const lbl = document.createElement('span');
           lbl.setAttribute('data-hhr-reading', 'vital-label');
           lbl.textContent = item.label;
-          lbl.title = item.full;
-          lbl.setAttribute('aria-label', item.full);
+          lbl.title = item.full || item.label;
+          lbl.setAttribute('aria-label', lbl.title);
           const val = document.createElement('strong');
           val.setAttribute('data-hhr-reading', 'vital-value');
           val.textContent = item.value;
@@ -332,22 +333,27 @@
             pamEl.textContent = 'PAM ' + item.pam;
             tile.append(pamEl);
           }
-          const age = relativeAge(item.instant, now);
           if (age) {
             const timeEl = document.createElement('span');
             timeEl.setAttribute('data-hhr-reading', 'vital-time');
             timeEl.textContent = age;
             timeEl.title = [item.day, item.time, item.author].filter(Boolean).join(' · ');
-            if (Number.isFinite(newest) && Number.isFinite(item.instant) && newest - item.instant > 3_600_000) {
+            if (older) {
               timeEl.setAttribute('data-hhr-vital-older', '');
             }
             tile.append(timeEl);
           }
-          return tile;
-        }));
-        const latestItem = vitals.find(item => item.instant === newest) || vitals[0];
-        const stamp = [latestItem?.day, latestItem?.time].filter(Boolean).join(' ');
-        meta.textContent = stamp ? `Rescatados desde Eloísa · último registro ${stamp}` : 'Rescatados desde Eloísa';
+          tileKeys.set(tile,key);
+          if (current) current.replaceWith(tile);
+          else grid.append(tile);
+        });
+        while (grid.childElementCount > vitals.length) grid.lastElementChild.remove();
+        const latest = vitals.find(item => item.instant === newest) || vitals[0];
+        const stamp = [latest.day, latest.time].filter(Boolean).join(' ');
+        const caption = stamp ? `Rescatados desde Eloísa · último registro ${stamp}` : 'Rescatados desde Eloísa';
+        if (meta.textContent !== caption) meta.textContent = caption;
+        painted = vitals;
+        paintedMinute = minute;
       }
       if (panel.previousElementSibling !== content) content.after(panel);
     }
@@ -363,7 +369,8 @@
           !Array.isArray(answer.vitals) || answer.vitals.some(item =>
             !item?.label?.trim?.() || !String(item.value ?? '').trim())) {
         retryBtn.disabled = false;
-        paintedSig = '';
+        if (answer?.errorCode === 'invalid_response' || answer?.ok || (answer?.encId != null && String(answer.encId) !== String(target))) vitals = [];
+        painted = null;
         loadFailed = true;
         paint();
         return;
@@ -386,8 +393,9 @@
       if (episode !== encounter) {
         detach();
         episode = encounter;
+        grid.replaceChildren();
         vitals = [];
-        paintedSig = '';
+        painted = null;
         loadFailed = false;
       }
       const nextCard = encounter && page && globalThis.HhrEloisaMap.vitalCardOf(page);

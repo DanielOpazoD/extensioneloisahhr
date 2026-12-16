@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 import '../../../extension/ficha/ficha-evolution-notes.js';
 import '../../../extension/ficha/hhr-ficha-vital-analysis.js';
 import '../../../extension/ficha/hhr-ficha-vital-series.js';
@@ -127,4 +128,34 @@ it('copies chronological readings or the selected summary, distinguishes estimat
     'PAD prom. 71 [70–72] · PAM 87 · HGT prom. 105 [100–110]\nLa PAM incluye valores estimados.');
   expect(series.note([],true)).toBe('');
   expect(series.note([sample('14-04-2026','07:00',{EVA:0})],false)).toContain('EVA 0');
+});
+
+it('keeps separate pressure readings separate across events, forms and instants, even in summary rescue', () => {
+  const systolic = event('07:30',[['PAS','123']]);
+  const diastolic = event('07:30',[['PAD','70']]);
+  const differentTimes = event('07:30',[['PAS','123'],['PAD','70',{PUBLISH_DATE:date+'07:45'}]]);
+  const form = (label,value) => ({startDateTime:date+'07:30',metaCampList:[{label,value}]});
+  for (const values of [projectVitals([systolic,diastolic]),projectVitals([differentTimes]),
+    projectVitalForms([form('PAS','123'),form('PAD','70')])]) {
+    expect(values.map(v=>v.key).sort()).toEqual(['PAD','PAS']);
+    expect(values.every(v => !('group' in v))).toBe(true);
+  }
+});
+
+it('rejects episode mismatches before projecting or asking for another source', async () => {
+  const sender = {frameId:0,tab:{url:'example'}};
+  for (const data of [[{encId:43}], [event('10:00',[['HGT','99',{encounterId:43}]])],
+    [{evaluationInstrumentsResume:[{encId:'43'}]}], [{vitalSignObsResume:{}}]]) {
+    const readJson = vi.fn(async () => ({status:200,data}));
+    const worker = create({authorize:async()=>true,resolveSession:async()=>({info:{}}),encounterOf:()=> '42',readJson});
+    for (const mode of ['vitalControls','vitalAnalysis','includeVitals']) {
+      expect(await worker.handle({encId:'42',[mode]:true},sender)).toMatchObject({errorCode:'invalid_response'});
+    }
+    expect(readJson).toHaveBeenCalledTimes(3);
+  }
+  const readJson = vi.fn().mockResolvedValueOnce({status:204}).mockResolvedValueOnce({
+    status:200, data:[{encId:'42',metaCampList:[{label:'HGT',value:'99',encounterId:43}]}]
+  });
+  const worker = create({authorize:async()=>true,resolveSession:async()=>({info:{}}),encounterOf:()=> '42',readJson});
+  expect(await worker.handle({encId:'42',vitalControls:true},sender)).toHaveProperty('error');
 });
