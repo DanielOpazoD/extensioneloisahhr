@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.813
+
+- El etiquetado aprovecha la tarjeta que el resumen acaba de identificar. Las actualizaciones independientes y los cambios tras desplegar una nota vuelven a consultar la página.
+
 ## 0.48.812
 
 - El resumen busca los encabezados de Evolución directamente sin enumerar los hijos de cada tarjeta. Conserva los filtros de impresión, visibilidad y edición.

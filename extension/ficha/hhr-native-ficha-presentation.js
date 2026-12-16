@@ -624,7 +624,7 @@
       enhanceEvolution(visibleNote);
       const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
-      labels.refresh(compact, encounterId);
+      labels.refresh(compact, encounterId, compact ? noteCard : null);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
