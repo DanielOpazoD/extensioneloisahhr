@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.832
+
+- Si al cambiar de paciente en escritorio la barra de carga da paso directo a un Resumen completo y la ficha anterior ya salió, se muestra la nueva fila en ese mismo fotograma. Las cargas por etapas mantienen su transición.
+
 ## 0.48.831
 
 - En escritorio, la recarga de Resumen reutiliza la comprobación de estabilidad de Evolución y Signos vitales para evitar una segunda espera. Si la ficha cambia, hay tareas pendientes en la fila o falta una señal, se conserva la transición habitual.

@@ -41,7 +41,7 @@
     host.style.display = 'contents';
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
-    let priorFrame = null;
+    let priorFrame = null, progressGap = false;
     let sawNativeLoader = false, arrivingFrame = null, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
     let observer = null, stageNode = null, loadedViewer = null, markedSplashes = new Set();
@@ -198,6 +198,7 @@
       arrivingFrame = null;
       fromRouteChange = false;
       priorFrame = null;
+      progressGap = false;
       roundSeenAt = 0;
       headerSeenAt = 0;
       tabsSeenAt = 0;
@@ -472,6 +473,8 @@
       const tabSkeletons = Boolean(main?.querySelector('header.MuiAppBar-root .MuiSkeleton-root'));
       const linearProgress = hasVisibleProgress(main);
       const frame = main?.querySelector('[data-hhr-round="frame"]') || null;
+      const replacesProgress = progressGap && frame;
+      progressGap = fromRouteChange && !frame && linearProgress;
       const roundArriving = Boolean(frame?.hasAttribute('data-hhr-round-arriving'));
       const cardSkeletons = Boolean(main?.querySelector(CARD_SKELETON));
       const summaryTab = findSummaryTab(doc);
@@ -526,9 +529,13 @@
         frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]') &&
         frame.querySelector('[data-hhr-reading="vital-grid"]');
       if (packed || newRound || (!sawNativeLoader && !fromRouteChange) || (arrivingFrame && !busy)) {
-        // A direct swap can reveal the arranged replacement in this frame.
-        // Keep the exit animation for native loading and overlapping rounds.
-        const directSwap = newRound && priorFrame && !priorFrame.isConnected && !sawNativeLoader;
+        // A progress-only gap can end in one complete swap. If even one partial
+        // frame intervened, keep the regular exit animation.
+        const directSwap = newRound && priorFrame && !priorFrame.isConnected &&
+          (!sawNativeLoader || (replacesProgress && !cardSkeletons &&
+            win.matchMedia?.('(min-width:1100px)').matches &&
+            main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
+            !frame.closest('[hidden],[aria-hidden="true"]') && readingRow(frame, main)));
         finish({ remember: true, fade: !directSwap, freshRound: Boolean(packed || newRound) });
         return;
       }
