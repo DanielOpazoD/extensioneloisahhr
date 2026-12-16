@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.815
+
+- Si cambia la ficha mientras espera el inventario de secciones, la nueva ficha dispone de su primer fotograma antes del análisis. Las ráfagas sobre el mismo resumen siguen agrupadas.
+
 ## 0.48.814
 
 - La ficha comprueba el acceso nativo a Nueva evolución antes de aplicar estilos a las tarjetas. Al pulsar el acceso se vuelven a validar la ficha y la acción.

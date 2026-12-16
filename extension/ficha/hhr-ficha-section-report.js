@@ -37,14 +37,14 @@
     const idle = typeof requestIdleCallback === 'function';
     return {
       schedule(main) {
-        if (!main || !storage) {
+        if (!main || !storage || (pending !== null && target !== main)) {
           if (frame !== null) cancelAnimationFrame(frame);
           if (pending !== null) {
             if (idle) cancelIdleCallback(pending);
             else clearTimeout(pending);
           }
           frame = pending = target = null;
-          return;
+          if (!main || !storage) return;
         }
         target = main;
         if (pending !== null || frame !== null) return;
