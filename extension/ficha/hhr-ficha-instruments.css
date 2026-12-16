@@ -112,13 +112,6 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   .hhr-labs-grid {
     display:grid; gap:0 12px; max-height:168px; overflow:auto; margin-block-start:2px;
     grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr));
-    > button {
-      display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
-      gap:0 4px; text-align:start; min-width:0; overflow-wrap:anywhere;
-      border-block-start:1px solid var(--hhr-ficha-line-soft);
-      border-radius:0; padding:2px; min-block-size:var(--hhr-ficha-control-small);
-      strong { color:var(--hhr-ficha-ink); font-size:var(--hhr-ficha-text-body); }
-    }
   }
 }
 @keyframes hhr-lab-refresh { to { transform:rotate(1turn); } }

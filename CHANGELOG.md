@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.808
+
+- Laboratorio aísla los estilos de sus resultados en Resumen y Evolución. Al sincronizar conserva los botones de cada examen, actualiza el historial aunque el último valor sea igual y descarta el panel al cambiar de episodio o de acceso.
+
 ## 0.48.807
 
 - Signos vitales en Evolución aísla sus casillas de los estilos de Eloísa y conserva los controles al cambiar la selección. El Resumen actualiza solo los signos recuperados que cambian. El lector descarta discrepancias de episodio y evita combinar presiones de registros distintos.
