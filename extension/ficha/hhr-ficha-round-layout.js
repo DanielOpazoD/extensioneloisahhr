@@ -672,6 +672,11 @@
       if (initial && desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]'))) {
         set(frame, '--hhr-round-line', '1');
       }
+      // Seed the compact care row before the first grid read. pack() confirms which tiles are visible.
+      if (initial && desktop.matches && stacks[2].length && frame.hasAttribute('data-hhr-round-clinical') &&
+          frame.matches('[data-hhr-round-holds~="empty-peer"],[data-hhr-round-holds~="empty-request"]')) {
+        frame.setAttribute('data-hhr-round-side', 'care tiles');
+      }
       desktop.addEventListener('change', schedule);
       // The signs head a column of their own: what is under them follows their height.
       for (const item of [...stacks.flat(), ...(signs ? [signs] : [])]) {

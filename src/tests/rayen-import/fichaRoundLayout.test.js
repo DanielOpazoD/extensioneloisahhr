@@ -708,7 +708,9 @@ it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales e
     window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     globalThis.ResizeObserver = class { observe() {} disconnect() {} };
     localLayout = globalThis.HhrFichaRoundLayout.create();
+    let firstSide;
     HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.dataset?.hhrRound === 'care') firstSide ??= this.parentElement.getAttribute('data-hhr-round-side') || '';
       if (this.dataset?.hhrRound === 'frame') return { top: 0, left: 40, right: 1400, bottom: 800, width: 1360, height: 800 };
       if (this.dataset?.hhrRound === 'care') return { top: 400, left: 40, right: 719, bottom: 440, width: 679, height: 40 };
       if (this.dataset?.hhrRoundTile || this.querySelector?.('[data-hhr-reading="status-card"]')) {
@@ -717,10 +719,12 @@ it('agrupa «Sin datos» junto a Reposo/Régimen incluso cuando Signos vitales e
       return { top: 0, left: 0, right: 200, bottom: 40, width: 200, height: 40 };
     };
     const main = realSummary();
+    main.firstElementChild.setAttribute('data-hhr-round-clinical', '');
     document.getElementById('vitals').setAttribute('data-hhr-reading', 'status-card');
     document.getElementById('encounterFormEntrySection').querySelector('.MuiCard-root').setAttribute('data-hhr-reading', 'status-card');
     localLayout.refresh(main);
     const frame = main.querySelector('[data-hhr-round="frame"]');
+    expect(firstSide).toBe('care tiles');
     expect(frame.getAttribute('data-hhr-round-side')).toBe('care tiles');
     expect(frame.style.getPropertyValue('--hhr-round-under')).toBe('');
     const careOffsetBox = frame.querySelector('[data-hhr-round="care"]');

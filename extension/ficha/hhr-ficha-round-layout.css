@@ -292,7 +292,9 @@
         /* Beside the signs, «Sin datos» reads on the line of their heading and its first group on the line of their
            first measurements: the group starts past the card's edge and its inner space, as their heading does (DEC-120). */
         &[data-hhr-round-holds~="vitals"]:not([data-hhr-round-side~="full"],[data-hhr-round-overview]) {
-          --hhr-round-empty-lead:calc(1px + var(--hhr-ficha-card-pad));
+          &::before, [data-hhr-round="empty-request"], > [data-hhr-round="peer"][data-hhr-round-empty] {
+            --hhr-round-empty-lead:calc(1px + var(--hhr-ficha-card-pad));
+          }
           &::before { line-height:1.25rem; }
         }
         /* Each section is its name, placed by the script one after the other on the lines of its group:
