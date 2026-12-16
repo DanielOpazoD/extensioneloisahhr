@@ -166,14 +166,17 @@
         else placeMenu();
       }
     }
-    function clear() {
-      if (trigger.isConnected) {
-        if (menuOpen()) popup.hidePopover();
+    function clear({ keepControls = false } = {}) {
+      if (popup.isConnected && menuOpen()) popup.hidePopover();
+      // Keep only the static controls during a synchronous tab replacement.
+      if (keepControls && trigger.isConnected && popup.isConnected) {
+        trigger.hidden = true;
+      } else {
         trigger.remove();
+        popup.remove();
+        document.removeEventListener('keydown', pageKey);
+        document.removeEventListener('pointerdown', outside, true);
       }
-      popup.remove();
-      document.removeEventListener('keydown', pageKey);
-      document.removeEventListener('pointerdown', outside, true);
       primary?.style.removeProperty('--hhr-reports-space');
       opened = false; primary = daily = orders = route = null; marks.clear();
     }

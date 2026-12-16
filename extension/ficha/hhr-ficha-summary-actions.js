@@ -284,7 +284,8 @@
 
     function setNewEvolution(nextCard, encounterId) {
       const id = episodeOf(location);
-      const available = id && id === String(encounterId) && nextCard?.getClientRects().length &&
+      // Presentation has already checked the card's visibility in this refresh.
+      const available = id && id === String(encounterId) && nextCard?.isConnected &&
         globalThis.HhrChecklistEvolution?.summaryNewNoteAction(nextCard, menu);
       card = available ? nextCard : null;
       episode = card ? id : '';

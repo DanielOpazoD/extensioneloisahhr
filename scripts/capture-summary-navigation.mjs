@@ -152,4 +152,27 @@ export async function verifyDailyMenu(page) {
   await reports.click();
   await page.keyboard.press('Escape');
   assert.ok(await menu.isHidden() && await reports.evaluate(el => el === document.activeElement));
+
+  // A tab replacement must close the previous menu without detaching the static controls.
+  await reports.click();
+  await menu.waitFor();
+  await page.evaluate(() => {
+    const tabs = document.querySelector('[data-hhr-report-tabs]');
+    const button = document.querySelector('#fixture-print');
+    const replacement = button.cloneNode(true);
+    replacement.addEventListener('click', () => window.fixtureReports.push('actual'));
+    const observer = new MutationObserver(records => {
+      for (const record of records) for (const node of record.removedNodes) {
+        if (node.id?.startsWith('hhr-daily-reports')) window.fixtureReports.push('desmontado');
+      }
+    });
+    observer.observe(document.body, {childList:true});
+    tabs.replaceWith(tabs.cloneNode(true));
+    button.replaceWith(replacement);
+  });
+  await refresh(page);
+  assert.ok(await menu.isHidden() && await reports.isVisible());
+  await reports.click();
+  await menu.getByRole('menuitem', {name:'Imprimir indicaciones del día'}).click();
+  assert.deepEqual(await page.evaluate(() => window.fixtureReports), ['indicaciones','14/04/2026','actual']);
 }

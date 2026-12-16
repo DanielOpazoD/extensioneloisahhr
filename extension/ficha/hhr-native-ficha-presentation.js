@@ -431,7 +431,7 @@
       observedResize.clear();
       links.forEach((item, element) => removeLink(element, item));
       [...marked.keys()].forEach(unmark);
-      reports?.clear();
+      reports?.clear({ keepControls: keepStyle });
       if (row) ['top', 'left', 'width'].forEach(key => row.style.removeProperty('--hhr-section-' + key));
       slot?.style.removeProperty('--hhr-section-height');
       primary = null; row = null; slot = null; lastTarget = null;
