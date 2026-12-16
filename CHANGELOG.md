@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.805
+
+- La guía de arquitectura identifica quién programa el refresco, quién reconoce los controles y qué resuelve CSS. Incluye ensayos reproducibles para distinguir cambios de ficha, reconstrucciones, escrituras y coste de estilos.
+
 ## 0.48.804
 
 - El ensayo en Chromium vigila la identidad del acceso a Evolución y del contador de secciones. Al sustituir la grilla completa comprueba que haya una sola instancia de cada acceso y que el detalle se cierre. Las comprobaciones quedan fuera del intervalo cronometrado.

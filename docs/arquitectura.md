@@ -214,6 +214,20 @@ caracteres, 495 `!important` en el CSS, 275 comprobaciones que buscan texto en e
 4. Reproducir con datos ficticios. Ejecutar `node scripts/capture-transitions.mjs WORKTREE /tmp/hhr-transiciones`
    para comprobar los fotogramas intermedios y `npm run verify` para comprobar el alcance de la rama.
 
+## Cómo se actualiza el Resumen
+
+1. `contenido/content-prescription-print.js` agrupa los cambios estructurales antes de pintar.
+   Los cambios de hora que puede resolver el lector de signos siguen su ruta corta.
+2. `ficha/hhr-native-ficha-presentation.js` coordina los lectores de la vista visible.
+   Las acciones de abrir indicaciones pertenecen a `hhr-ficha-order-details.js`.
+   El lector general respeta esa apertura aunque Eloísa tarde en reemplazar el texto.
+3. `hhr-ficha-round-map.js` reconoce el papel de cada elemento. `hhr-ficha-round-layout.js`
+   observa las columnas y mide el contenido. CSS Grid distribuye el espacio restante de Alertas.
+   Las coordenadas de cada elemento son locales. Las acciones clínicas siguen en su nodo original.
+4. En un cambio de episodio se limpian los filtros y se cierra el lector de evoluciones.
+   Los botones sin datos propios pueden permanecer si sigue la misma cabecera y se valida de nuevo.
+   Al salir de la ficha hay que liberar los controles y observadores de la vista anterior.
+
 ## Medir una navegación repetida
 
 Con Chromium de Playwright instalado, ejecutar `node scripts/bench-ficha.mjs` y repetir con
@@ -228,6 +242,17 @@ Para 300 cambios en el mismo equipo, usar `HHR_FICHA_P95_MS=35 node scripts/benc
 El límite local es opcional. El ensayo comprueba los nodos al comienzo, a mitad y al final,
 y registra p50, p95, p99, máximo y cuántas actualizaciones tardaron al menos 50 ms.
 Repetir con la misma cantidad de cambios en ambas versiones y sin otras pruebas simultáneas.
+
+### Distinguir actualización y reconstrucción
+
+- `node scripts/bench-ficha.mjs WORKTREE 100 --replace` sustituye la grilla cada cinco cambios.
+  Comparar por separado los percentiles de cada escenario. Cada fase registra el trabajo
+  síncrono que realiza el módulo, incluido el cálculo de estilos que haya provocado.
+- Añadir `--writes` en una ejecución aparte para contar cambios de atributos y de hijos.
+  No usar esa ejecución para comparar latencias. El observador añade trabajo.
+- `node scripts/inspect/summary-css.mjs --rebuild --json` permite localizar los selectores
+  más activos en la primera organización de una grilla. El número de intentos de coincidencia
+  por sí solo no predice el tiempo que percibe el usuario.
 
 ### Cuándo diferir otra parte de la ficha
 
