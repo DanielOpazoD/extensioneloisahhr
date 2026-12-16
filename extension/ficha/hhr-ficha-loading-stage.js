@@ -318,6 +318,21 @@
       const headerLoading = header?.querySelector('.MuiSkeleton-root');
       const topbarReady = !headerLoading && isTopBarReady(header, splash, ficha);
       const tabsReady = realTab && areTabsStyled(realTab);
+      // The layout already checks both reading cards across frames. Only trust the
+      // exact round observed arriving during this reload, never a replacement.
+      if (ficha && state !== 'ready') {
+        arrivingFrame = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
+      }
+      if (arrivingFrame && state === 'ready' && !splash && topbarReady && tabsReady &&
+          findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
+          win.matchMedia?.('(min-width:1100px)').matches && main.contains(arrivingFrame) &&
+          arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
+          !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
+          main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
+          !hasVisibleProgress(main) && readingRow(arrivingFrame, main)) {
+        finish({ remember: false, fade: true, freshRound: true });
+        return;
+      }
       const full = ficha ? 'full' : 'worklist';
       const body = ficha ? 'body' : 'worklist-body';
       applyChrome({ mode: topbarReady && (!ficha || tabsReady) ? body : full, header, tabsBar, topbarReady, isFicha: ficha });
