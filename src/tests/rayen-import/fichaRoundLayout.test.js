@@ -1031,11 +1031,22 @@ it('scopes sticky offsets to the current treatment sections and releases detache
     desktop.placeTableHeads(64);
     expect(offset(meds)).toBe('');
     expect(offset(replacement)).toBe('64px');
-    desktop.clear();
+    desktop.clear({keepTableTop:true});
     expect(offset(replacement)).toBe('');
     expect(offset(procedures)).toBe('');
-    desktop.refresh(main);
+    const nextMain = main.cloneNode(true);
+    main.replaceWith(nextMain);
+    const nextMeds = nextMain.querySelector('#medicationEntrySection');
+    desktop.refresh(nextMain);
+    expect(offset(nextMeds)).toBe('64px');
+    desktop.placeTableHeads(76);
+    expect(offset(nextMeds)).toBe('76px');
+    desktop.clear();
+    expect(offset(nextMeds)).toBe('');
     expect(offset(replacement)).toBe('');
+    expect(offset(procedures)).toBe('');
+    desktop.refresh(nextMain);
+    expect(offset(nextMeds)).toBe('');
   } finally {
     desktop.clear();
     vi.unstubAllGlobals();

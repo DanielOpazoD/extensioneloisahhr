@@ -701,8 +701,15 @@
       const room = control.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
       if (room < 0) (tableScrollPort() || window).scrollBy({top:room - 4, behavior:'instant'});
     }
+    function clear({keepTableTop = false} = {}) {
+      // A replacement tab bar can reuse the offset on the first layout pass.
+      // Release every old node. placeTableHeads still measures the new scrollport before paint.
+      const seed = keepTableTop ? tableTop : '';
+      refresh(null);
+      tableTop = seed;
+    }
     // For a caller that changes the position of the tabs or which leading rows take a line.
-    return {refresh, stopWatching, clear:() => refresh(null), repack:pack, placeTableHeads, revealTableControl};
+    return {refresh, stopWatching, clear, repack:pack, placeTableHeads, revealTableControl};
   }
   globalThis.HhrFichaRoundLayout = Object.freeze({create, planTiles});
 })();

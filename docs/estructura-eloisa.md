@@ -2,6 +2,21 @@
 
 Lo que sigue se observó el 25-11-2026 en la ficha médica real (`/dashboard/encounter-list/{id}`), con el exportador de [`scripts/export-ficha-structure.snippet.js`](../scripts/export-ficha-structure.snippet.js): solo estructura, sin textos clínicos, nombres ni cifras. Los rótulos citados son palabras de la interfaz. Las fichas ficticias de `scripts/*-visual-fixture.mjs` deben seguir estas formas.
 
+## Contraste de Resumen con ON y OFF · 15-12-2026
+
+En la navegación médica observada, ambos modos conservan el mismo árbol nativo. La extensión identifica el marco dentro de `main` por la rejilla compartida de Evolución y Entrega de turno. Con ON la marca como `[data-hhr-round="frame"]`. El orden visual puede cambiar sin que cambie el orden del DOM. El selector del encabezado `header p[aria-haspopup="dialog"]` es propio de ON, por lo que comparar aperturas completas exige usar la misma ruta en ambos modos.
+
+| Bloque | Identificadores nativos observados en orden de DOM |
+| --- | --- |
+| Alta estimada, evolución y entrega | `estimatedDischargeSection`, `observationEntrySection` con `#evolution`, `shiftChangeEntrySection` |
+| Examen físico, signos y enfermería | `physicalExamEntryForm`, `vitalSignEntryForm`, `physicalExamEntryNurseForm` |
+| Cuidados y alertas | `restEntrySection`, `nutritionOrderEntrySection`, `alertEntrySection` |
+| Tratamiento y procedimientos | `medicationEntrySection` con `dilutionEntrySection`, `noPharmaEntrySection`, `freeIndicationEntrySection`, `procedureEntrySection` |
+| Diagnóstico y solicitudes | `diagnosisEntrySection`, `referralRequestEntrySection`, `diagnosisTestEntrySection` |
+| Otras secciones | `ramEntrySection`, `allergyEntrySection`, `operationTheaterRequestEntrySection`, `inputOutputHydricBalanceEntrySection`, `adverseEventEntrySection`, `obstetricGynecologicalExaminationEntrySection` |
+
+Las secciones son opcionales. En los tres formularios de examen y signos, la tarjeta interior puede repetir el identificador de su `section`. No equivale a dos tarjetas hermanas. Diluciones puede compartir tabla con Fármacos. Las pruebas de reemplazo deben contemplar que se renueven tanto la barra de pestañas como la rejilla. No inferir presencia por índice de columna o de sección.
+
 ## Marco común
 
 - `main` deja 32 px a cada lado. El fondo de la página es `#f1f1f1`; las tarjetas son blancas, sin sombra, con esquinas de 12 px. Toda la página usa Inter («Inter, "Inter Fallback"»). Medido el 26-11-2026 en una ventana de 1990 px.

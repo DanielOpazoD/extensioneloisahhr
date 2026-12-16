@@ -424,7 +424,7 @@
       if (!keepStyle) { style?.remove(); style = null; }
       surfaces.clear();
       labels.clear();
-      round.clear();
+      round.clear({keepTableTop:keepStyle});
       carePlan?.clear();
       summaryDensity.clear();
       resizeObserver?.disconnect();
