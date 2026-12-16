@@ -111,6 +111,8 @@
         for (const button of buttons) {
           const current = disclosure(button, cell);
           if (!current) continue;
+          // A second auto-click before React commits can undo the expansion.
+          if (!current.expanded && /^leer /i.test(normalize(button.textContent))) marks.set(button, 'order-preview');
           const scope = buttons.length === 1 ? cell : current.group;
           let attempt = pending.get(scope);
           const prefix = trimDots(current.text);
