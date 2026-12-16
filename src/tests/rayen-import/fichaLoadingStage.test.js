@@ -206,6 +206,32 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     }
   );
 
+  it('comprueba la llegada antes del siguiente fotograma sin adelantar una fila ocupada (DEC-061)', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', query => ({ matches:query.includes('min-width') }));
+    try {
+      document.documentElement.dataset.hhrFichaTheme = 'compact';
+      mountReadingRow();
+      const frame = document.querySelector('[data-hhr-round="frame"]');
+      frame.setAttribute('data-hhr-round-arriving', '');
+      stage = globalThis.HhrFichaLoadingStage.create();
+      stage.onMutations([{type:'childList', addedNodes:[frame]}]);
+      frame.setAttribute('aria-busy', 'true');
+      frame.removeAttribute('data-hhr-round-arriving');
+      await Promise.resolve();
+      expect(stage.isActive()).toBe(true);
+      frame.setAttribute('data-hhr-round-arriving', '');
+      frame.removeAttribute('aria-busy');
+      stage.sync();
+      frame.removeAttribute('data-hhr-round-arriving');
+      await Promise.resolve();
+      expect(stage.isActive()).toBe(false);
+      expect(document.getElementById('hhr-ficha-loading-stage')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each(['estable', 'reemplazo', 'ocupada', 'doble', 'progreso', 'otra pestaña', 'estrecha', 'sin diagnóstico', 'oculta'])(
     'solo acorta la recarga del mismo Resumen al terminar su llegada, caso %s (DEC-061)', scenario => {
       vi.useFakeTimers();

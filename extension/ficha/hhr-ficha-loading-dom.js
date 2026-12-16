@@ -127,8 +127,9 @@
   const panelBusy = main => main.matches(BUSY) || hasVisible(main, BUSY, EXCLUDE);
   // Returning from Historial can replace the whole summary with populated cards, without a loader.
   // A single card changing inside an already presented round must never cover the page.
-  const unmarkedRound = main => main.hasAttribute('data-hhr-ficha-framed') &&
-    !main.querySelector('[data-hhr-round="frame"]') && hasVisible(main, evolutionCard, EXCLUDE) &&
+  // A replacement main has no presentation marks yet. Require the native grid in that case.
+  const unmarkedRound = main => !main.querySelector('[data-hhr-round="frame"]') &&
+    hasVisible(main, main.hasAttribute('data-hhr-ficha-framed') ? evolutionCard : '.MuiGrid-container ' + evolutionCard, EXCLUDE) &&
     hasVisible(main, '.MuiGrid-container ' + section, EXCLUDE) &&
     findSummaryTab(main.ownerDocument)?.getAttribute('aria-selected') === 'true';
   const tabPending = (main, viewer) => !main || (!panelAlert(main) && (
