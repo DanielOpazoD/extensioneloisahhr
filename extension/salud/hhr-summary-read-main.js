@@ -98,7 +98,9 @@
         const ready = await waitForRecovery(entry, backoff, valid);
         if (ready && valid() && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false) {
           metrics.retries++;
-          const result = await attempt();
+          entry.recovery = entry.controller;
+          let result;
+          try { result = await attempt(); } finally { delete entry.recovery; }
           if (!valid()) throw new DOMException('Lectura sustituida', 'AbortError');
           if (result.ok) metrics.recovered++;
           return result;
@@ -109,5 +111,25 @@
       return response;
     })().finally(() => nav?.removeEventListener?.('currententrychange', onEntry));
   }
-  globalThis.HhrSummaryRead = Object.freeze({ start });
+
+  // Share the remaining lifetime of the speculative response, including time since headers.
+  // Abort only the old stream at timeout, leaving the shared GET controller usable.
+  function waitForBody(slot, entry, remaining) {
+    entry.pendingWarm = true;
+    entry.tag = slot.tag;
+    const signal = entry.controller?.signal;
+    return new Promise(resolve => {
+      const cancel = () => { finish(null); slot.controller?.abort(); };
+      const timer = setTimeout(cancel, remaining);
+      function finish(text) {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', cancel);
+        resolve(text);
+      }
+      signal?.addEventListener('abort', cancel, {once:true});
+      slot.pending.then(finish, () => finish(null));
+    });
+  }
+
+  globalThis.HhrSummaryRead = Object.freeze({ start, waitForBody });
 })();

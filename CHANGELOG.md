@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.841
+
+- El Resumen comparte las precargas que aún están recibiendo datos y descarta las que pierden vigencia. Al cambiar de sesión, una respuesta tardía ya no corta las lecturas nuevas. Un guardado detiene los reintentos obsoletos sin repetir el envío.
+
 ## 0.48.840
 
 - Al volver al Resumen o tras un guardado, la vista de escritorio muestra la fila clínica apenas se estabiliza aunque sigan cargando tarjetas inferiores conocidas. Evita revisar dos veces el panel y conserva la espera si hay otra fila, una sección sin identificar o un indicador de progreso en la zona principal.
