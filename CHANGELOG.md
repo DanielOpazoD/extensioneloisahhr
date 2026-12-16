@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.796
+
+- Historial omite la consulta de geometría cuando está inactivo y mantiene la selección visible y los saltos a novedades.
+
 ## 0.48.795
 
 - Cuando se sustituye una tabla, se reutiliza únicamente el último desplazamiento visual conocido dentro de la vista de escritorio. Se vuelve a medir la cabecera antes de pintar, se corrige si cambió y se descarta al salir de la ronda.
