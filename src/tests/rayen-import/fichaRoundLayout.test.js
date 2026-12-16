@@ -540,6 +540,10 @@ it('asks for the whole shape before it moves the diagnosis or docks the print ic
   expect(diagnosisRole()).toBe('peer');
   withShape(() => table().tHead.append(table().tHead.rows[0].cloneNode(true)));
   expect(diagnosisRole()).toBe('peer');
+  withShape(() => { table().tHead.rows[0].cells[2].textContent = 'Diagnóstico'; });
+  expect(diagnosisRole()).toBe('peer');
+  withShape(() => { table().tHead.rows[0].cells[1].colSpan = 2; });
+  expect(diagnosisRole()).toBe('peer');
   withShape(() => table().tHead.rows[0].cells[2].remove());
   expect(diagnosisRole()).toBe('peer');
   withShape(() => card().append(document.createElement('footer')));
