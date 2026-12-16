@@ -575,7 +575,14 @@
         }
         for (const rec of records) {
           if (rec.type !== 'attributes') continue;
-          if (rec.attributeName === 'data-hhr-ficha-theme') { sync(); return; }
+          // The layout has measured this row across frames. Recheck the complete
+          // reload now so the cover can leave in the same paint as the row.
+          if (rec.attributeName === 'data-hhr-ficha-theme' ||
+              (routeKind === 'reload' && rec.target === arrivingFrame && rec.target.isConnected &&
+               rec.attributeName === 'data-hhr-round-arriving' && !rec.target.hasAttribute(rec.attributeName))) {
+            sync();
+            return;
+          }
           if (rec.attributeName === 'data-hhr-ficha-primary') cachedTabsBar = { el: null, width: 0, bottom: 0 };
         }
         if (syncRaf || syncTimer || isOnlyStageMutation(records)) return;

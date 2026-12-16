@@ -1,6 +1,6 @@
 // Eloísa's dialogs in the view's language: a form says the patient, the time and its characters; a question that
 // deletes marks that action and leaves the focus on the way back.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import '../../../extension/clinico/clinical-checklist-evolution.js';
 
 beforeEach(async () => {
@@ -497,8 +497,11 @@ describe('diálogos de Eloísa', () => {
     }
   });
 
-  it('resalta brevemente la tarjeta firmada y suprime el toast verde redundante de Eloísa tras confirmar firma (DEC-118)', async () => {
+  it.each([true, false])('resalta la evolución y prepara la transición solo con firma aceptada=%s (DEC-118)', async accepted => {
     vi.useFakeTimers();
+    const afterWrite = vi.fn();
+    vi.stubGlobal('HhrFichaLoadingStage', { live: { afterWrite } });
+    onTestFinished(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
     history.replaceState(null, '', '/dashboard/encounter-list/141121');
     document.documentElement.dataset.hhrFichaTheme = 'compact';
     document.body.innerHTML =
@@ -534,14 +537,19 @@ describe('diálogos de Eloísa', () => {
         operation: 'sign',
         episode: '141121',
         attempt,
-        accepted: true,
-        http: 200,
+        accepted,
+        http: accepted ? 200 : 400,
       },
     }));
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(document.getElementById('evolution')?.hasAttribute('data-hhr-just-saved')).toBe(true);
+    expect(afterWrite).toHaveBeenCalledTimes(accepted ? 1 : 0);
+    expect(document.getElementById('evolution')?.hasAttribute('data-hhr-just-saved')).toBe(accepted);
+    if (!accepted) {
+      expect(document.querySelector('.hhr-signature-result')?.textContent).toContain('No se pudo confirmar la firma.');
+      return;
+    }
     expect(document.querySelector('.hhr-signature-result')?.textContent).toBe('Evolución firmada.');
 
     // Un toast verde genérico de Eloísa queda marcado como superseded; un toast de error se mantiene visible.
@@ -554,7 +562,6 @@ describe('diálogos de Eloísa', () => {
 
     vi.advanceTimersByTime(1000);
     expect(document.getElementById('evolution')?.hasAttribute('data-hhr-just-saved')).toBe(false);
-    vi.useRealTimers();
   });
 });
 

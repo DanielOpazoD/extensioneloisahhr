@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.834
+
+- Al volver de una acción o guardar una evolución, el Resumen compacto reconoce también la sustitución completa del panel sin indicador de carga. La recarga de escritorio comprueba la fila al terminar su montaje, sin esperar otro fotograma para iniciar la comprobación.
+
 ## 0.48.833
 
 - En escritorio, la recarga muestra el Resumen en cuanto se confirma que la misma fila está estable, sin otra animación de salida. Se mantienen las comprobaciones de identidad de la fila, carga y estructura. La extensión solo cuenta las precargas en curso como aciertos al recibir una respuesta exitosa. Se comprueba que un HTTP 400 de cabecera no queda en caché ni se reintenta automáticamente.

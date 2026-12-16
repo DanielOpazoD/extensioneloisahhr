@@ -407,6 +407,22 @@ try {
     await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
     await page.evaluate(() => window.HhrFichaLoadingStage.live.afterWrite());
     await page.waitForTimeout(220);
+    // A confirmed action can replace main itself, losing the marks on the previous panel.
+    const saved = await page.evaluate(async () => {
+      const previous = document.querySelector('main');
+      const main = previous.cloneNode(true);
+      main.removeAttribute('data-hhr-ficha-framed');
+      const grid = main.querySelector('[data-hhr-round="frame"]');
+      grid.removeAttribute('data-hhr-round');
+      previous.replaceWith(main);
+      await new Promise(requestAnimationFrame);
+      const layer = document.getElementById('hhr-ficha-loading-stage');
+      const covered = layer && getComputedStyle(layer).opacity === '1' && layer.getBoundingClientRect().bottom >= innerHeight;
+      grid.setAttribute('data-hhr-round', 'frame');
+      return covered;
+    });
+    assert.ok(saved, 'Una acción que reemplaza main sin indicador no expone el Resumen nativo (DEC-118)');
+    await page.waitForFunction(() => !document.getElementById('hhr-ficha-loading-stage'), null, {timeout:1500});
     await verifySave('reload');
     const failed = await framesDuring('error');
     assert.equal(failed.at(-1).covered, false, 'El error libera la pantalla (DEC-118)');
