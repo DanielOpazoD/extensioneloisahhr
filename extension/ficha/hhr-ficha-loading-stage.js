@@ -304,6 +304,11 @@
       if (route) return isThemeAllowed(route.kind) ? route : null;
       return root.hasAttribute(DASHBOARD) ? { kind: 'dashboard', key: win.location.pathname } : null;
     };
+    // A slow header may finish after the layout has removed its arrival marker.
+    const trackArrival = main => {
+      const next = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
+      if (next || !main?.contains(arrivingFrame)) arrivingFrame = next;
+    };
     const settledSummary = (main, checkPanel = false) => arrivingFrame && main &&
       arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
       findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
@@ -326,11 +331,7 @@
       const headerLoading = header?.querySelector('.MuiSkeleton-root');
       const topbarReady = !headerLoading && isTopBarReady(header, splash, ficha);
       const tabsReady = realTab && areTabsStyled(realTab);
-      // The layout already checks both reading cards across frames. Only trust the
-      // exact round observed arriving during this reload, never a replacement.
-      if (ficha && state !== 'ready') {
-        arrivingFrame = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
-      }
+      if (ficha && state !== 'ready') trackArrival(main);
       if (state === 'ready' && !splash && topbarReady && tabsReady && settledSummary(main)) {
         // The same desktop row has already settled behind the cover.
         finish({ remember: false });
@@ -396,9 +397,11 @@
         finish({ remember: false });
         return;
       }
-      if (pending || needsCover(main, afterSave)) {
+      const verifyRow = arrivingFrame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') &&
+        main?.contains(arrivingFrame) && win.matchMedia?.('(min-width:1100px)').matches;
+      if (pending || (verifyRow ? tabPending(main, loadedViewer, true) : needsCover(main, afterSave))) {
         const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
-        if (tabStageKind === 'ficha') arrivingFrame = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
+        if (tabStageKind === 'ficha') trackArrival(main);
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
         const fallbackBar = header ? '' : readBarMetric(tabsBar, cachedTabsBar, 48, 140, 104) + 'px';
         applyChrome({ mode: 'tab-body', header, tabsBar, topbarReady: Boolean(header), isFicha: true, fallbackBar });

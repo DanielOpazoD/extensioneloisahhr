@@ -22,8 +22,9 @@
   // Only the packed desktop layout fixes the reading row independently of the rows below.
   function readingRow(frame, scope = frame, checkPanel = false) {
     if (!frame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') ||
-        !frame.querySelector('[data-hhr-round="diagnosis"]') ||
-        scope.matches('[aria-busy="true"]') || scope.querySelector('[aria-busy="true"]')) return null;
+        scope.matches('[aria-busy="true"]') || hasVisible(scope, '[aria-busy="true"]', EXCLUDE)) return null;
+    const diagnosis = frame.querySelector('[data-hhr-round="diagnosis"]');
+    if (!diagnosis || diagnosis.closest('[hidden],[aria-hidden="true"]')) return null;
     const note = frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]');
     const vitals = frame.querySelector('[data-hhr-round="vitals"] [data-hhr-reading="vital-grid"]');
     if (!note || !vitals || note.closest('[hidden],[aria-hidden="true"]') ||
@@ -31,6 +32,7 @@
     // Every pending card must already have a known slot below the clinical row.
     // Keep waiting for unclassified content, headers, diagnosis, handoff and alerts.
     for (const marker of scope.querySelectorAll(checkPanel ? TAB_LOADER : CARD_SKELETON)) {
+      if (checkPanel && marker.closest(EXCLUDE)) continue;
       if (checkPanel && !marker.matches('.MuiCard-root > :is(.MuiCardHeader-root,.MuiCardContent-root) .MuiSkeleton-root')) return null;
       const slot = marker.closest('[data-hhr-round="peer"],[data-hhr-round="care"]');
       if (slot?.parentElement !== frame) return null;
@@ -134,9 +136,9 @@
     hasVisible(main, main.hasAttribute('data-hhr-ficha-framed') ? evolutionCard : '.MuiGrid-container ' + evolutionCard, EXCLUDE) &&
     hasVisible(main, '.MuiGrid-container ' + section, EXCLUDE) &&
     findSummaryTab(main.ownerDocument)?.getAttribute('aria-selected') === 'true';
-  const tabPending = (main, viewer) => !main || (!panelAlert(main) && (
+  const tabPending = (main, viewer, includeHeader = false) => !main || (!panelAlert(main) && (
     panelBusy(main) || hasVisible(main, ARRIVING, EXCLUDE) || unmarkedRound(main) ||
-    hasVisible(main, TAB_LOADER, EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main, viewer)
+    hasVisible(main, TAB_LOADER, includeHeader ? EXCLUDE : EXCLUDE + ',header.MuiAppBar-root') || !hasPanelContent(main, viewer)
   ));
   const PANEL = 'main,[data-hhr-round="frame"],[role="tabpanel"]';
   function mayReload(records) {
