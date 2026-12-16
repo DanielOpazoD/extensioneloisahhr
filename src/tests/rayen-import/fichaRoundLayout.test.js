@@ -1175,3 +1175,67 @@ it.each(['complete','navigate','leave','dismiss','off','mixed'])('only offers a 
     vi.useRealTimers();
   }
 });
+
+it.each(['overlap','swap','same card','hidden','late click','dismiss'])(
+  'times the wait per pending card, never per page (%s)', scenario => {
+    vi.useFakeTimers();
+    const path = location.pathname, html = document.documentElement;
+    try {
+      history.replaceState(null,'','/dashboard/encounter-list/7');
+      html.dataset.hhrFichaTheme = 'compact';
+      const main = realSummary();
+      main.insertAdjacentHTML('afterbegin','<button role="tab" aria-selected="true" id="encounter-event-tab-summary">Resumen</button>');
+      const frame = main.querySelector('.MuiGrid-container');
+      const add = () => {
+        frame.insertAdjacentHTML('beforeend',realItem('<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>'));
+        return frame.lastElementChild;
+      };
+      const notice = () => document.querySelector('.hhr-round-wait');
+      const first = add();
+      layout.refresh(main);
+      vi.advanceTimersByTime(7000);
+      if (scenario === 'same card') {
+        const bar = first.querySelector('.MuiSkeleton-root');
+        bar.replaceWith(bar.cloneNode(true));
+      } else if (scenario !== 'late click') add();
+      if (scenario === 'hidden') first.setAttribute('aria-hidden','true');
+      layout.refresh(main);
+      vi.advanceTimersByTime(4000);
+      if (scenario === 'swap') {
+        first.remove();
+        layout.refresh(main);
+      }
+      vi.advanceTimersByTime(1000);
+      if (scenario === 'same card') {
+        expect(notice()).not.toBeNull();
+        return;
+      }
+      if (scenario === 'late click') {
+        const reload = notice().querySelector('button');
+        first.remove();
+        add();
+        reload.click();
+        expect(notice()).toBeNull();
+        return;
+      }
+      if (scenario === 'overlap' || scenario === 'dismiss') {
+        expect(notice()).not.toBeNull();
+        if (scenario === 'dismiss') notice().lastElementChild.click();
+        first.remove();
+        layout.refresh(main);
+      }
+      expect(notice()).toBeNull();
+      vi.advanceTimersByTime(6999);
+      expect(notice()).toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(document.querySelectorAll('.hhr-round-wait')).toHaveLength(1);
+      layout.clear();
+      expect(notice()).toBeNull();
+    } finally {
+      layout.clear();
+      delete html.dataset.hhrFichaTheme;
+      history.replaceState(null,'',path);
+      vi.useRealTimers();
+    }
+  }
+);

@@ -15,16 +15,7 @@
     }
     return span;
   }
-  const {
-    EMPTY_CARD,
-    HOLDS,
-    CARE,
-    FRAME_HOLDS,
-    FRAME_ROLES,
-    RAIL,
-    PAGE,
-    layout,
-  } = globalThis.HhrFichaRoundMap;
+  const { EMPTY_CARD, HOLDS, CARE, FRAME_HOLDS, FRAME_ROLES, RAIL, PAGE, layout } = globalThis.HhrFichaRoundMap;
 
   // Sibling cards belong to React. Keep them in place on the lines of a shared CSS grid: the
   // note with the handoff and the alerts beside it, the signs, the care instructions with the
@@ -61,21 +52,22 @@
   // The clinical row can be ready while other sections are still loading.
   // Reuse the round refresh cycle. No polling, no automatic page reload or replay of a command.
   function pendingSections() {
-    let timer, notice, watched, path;
+    let timer, notice, watched, path, due, deadlines = new Map();
     const reset = () => {
       clearTimeout(timer);
       notice?.remove();
-      watched = notice = timer = path = null;
+      deadlines.clear();
+      watched = notice = timer = path = due = null;
     };
-    const pending = round => round && Array.prototype.some.call(round.querySelectorAll(LOADING), bar =>
-      !bar.closest('dialog,[role="dialog"],[hidden]') && !bar.parentElement.querySelector(':scope > :not(.MuiSkeleton-root)'));
     const tab = () => globalThis.HhrFichaLoadingDom?.findSummaryTab(document) ||
       document.getElementById(globalThis.HhrEloisaMap.tabIds.summary);
-    const current = () => watched?.isConnected && path === location.pathname && pending(watched) &&
+    const current = () => watched?.isConnected && path === location.pathname &&
       document.documentElement.dataset.hhrFichaTheme === 'compact' &&
       tab()?.getAttribute('aria-selected') === 'true';
     function show() {
+      due = null;
       if (!current()) { reset(); return; }
+      if (!check(watched) || notice) return;
       notice = document.createElement('div');
       notice.className = 'hhr-round-wait';
       const status = document.createElement('span');
@@ -86,6 +78,7 @@
       reload.textContent = 'Recargar ficha';
       reload.onclick = event => {
         if (!current()) { reset(); return; }
+        if (!check(watched) || !notice?.contains(reload)) return;
         const busy = document.documentElement.matches(
           '[data-hhr-pending-room],[data-hhr-pending-sign],[data-hhr-pending-stage],[data-hhr-pending-discard],[data-hhr-pending-handoff]');
         const { pendingChanges, datePickerSegment } = globalThis.HhrEloisaMap.select;
@@ -106,14 +99,32 @@
       notice.append(status, reload, close);
       document.body.append(notice);
     }
-    return round => {
+    // Keep one timer for the oldest pending card. A new section cannot inherit another card's wait.
+    function check(round) {
       if (watched && (watched !== round || path !== location.pathname)) reset();
-      if (!pending(round)) { if (watched) reset(); return; }
-      if (watched || !globalThis.HhrEloisaMap.episodeOf(location)) return;
+      if (!round?.getElementsByClassName('MuiSkeleton-root').length) { if (watched) reset(); return false; }
+      const next = new Map(), now = performance.now();
+      for (const bar of round.querySelectorAll(LOADING)) {
+        const card = bar.parentElement;
+        if (card.closest('dialog,[role="dialog"],[hidden],[aria-hidden="true"]') || card.querySelector(':scope > :not(.MuiSkeleton-root)')) continue;
+        next.set(card, deadlines.get(card) ?? now + 12_000);
+      }
+      if (!next.size || !globalThis.HhrEloisaMap.episodeOf(location)) { reset(); return false; }
+      deadlines = next;
       watched = round;
       path = location.pathname;
-      timer = setTimeout(show, 12_000);
-    };
+      const first = Math.min(...next.values());
+      if (first <= now) return true;
+      if (due !== first) {
+        clearTimeout(timer);
+        notice?.remove();
+        notice = null;
+        due = first;
+        timer = setTimeout(show, Math.ceil(first - now));
+      }
+      return false;
+    }
+    return check;
   }
 
   function create(previousOverview) {
