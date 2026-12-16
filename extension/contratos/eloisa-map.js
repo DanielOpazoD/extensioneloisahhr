@@ -60,6 +60,7 @@
     historyRange: '#mui-component-select-addDays',
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',
+    deviceSection: '#invasiveDeviceEntrySection',
     vitalCard: ':is(#vitalSignsEntry,#vitalSignEntryForm).MuiCard-root, :is(#vitalSignsEntry,#vitalSignEntryForm) > .MuiCard-root',
     evolutionLeadLabel: ':scope > .MuiCardContent-root > p.MuiTypography-root:first-child',
     evolutionBlocks: noteBlocks.join(','),
@@ -108,6 +109,7 @@
     // During a route change two copies may coexist. Wait for a single native
     // target. An open dialog may hide the entire app from assistive technology.
     evolutionCardOf(scope) { return uniqueCard(scope, select.evolutionCard); },
+    deviceSectionOf(scope) { return uniqueCard(scope, select.deviceSection); },
     vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',
     /** The native requests that edit an unsigned evolution, confirm or discard the pending event. */
@@ -157,6 +159,24 @@
     },
     /** Whether an address is a page of Eloísa's Ficha Médico. */
     isFichaMedico: url => { try { return new URL(String(url)).origin === ORIGIN; } catch (_error) { return false; } },
+    // Read the current headings once. Never infer one date from the position of the other.
+    deviceColumns(table) {
+      const head = table.tHead;
+      if (head?.rows.length !== 1 || table.closest('dialog,[role=dialog],td,th')) return null;
+      const cells = head.rows[0].cells;
+      const columns = {width:cells.length};
+      for (const cell of cells) {
+        if (cell.colSpan !== 1 || cell.rowSpan !== 1) return null;
+        const title = words(cell).toLowerCase();
+        let name;
+        if (/^(?:tipo de )?dispositivo(?: invasivo)?$/.test(title)) name = 'device';
+        else if (/^fecha (?:de )?instalaci[oó]n$/.test(title)) name = 'install';
+        else if (/^fecha (?:de )?(?:caducidad|vencimiento)$/.test(title)) name = 'expiry';
+        else continue;
+        columns[name] = name in columns ? -1 : cell.cellIndex;
+      }
+      return columns;
+    },
     /** The index of the first column whose heading matches `name` (a RegExp or exact words), or -1. */
     columnIndex(table, name) {
       const rows = table?.tHead?.rows;

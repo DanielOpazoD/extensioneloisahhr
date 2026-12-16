@@ -460,8 +460,12 @@ stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4
     [data-hhr-device-box] { inline-size:auto; max-inline-size:100%; }
     /* A date column narrower than the date and its tag (Eloísa's ~103 px) puts the tag under the date, inside its own
        cell, instead of over the next column's tag (DEC-122). With room, both stay on one line. */
-    :is([data-hhr-device-days], [data-hhr-device-expiry]:not([data-hhr-date-age])) {
+    :is([data-hhr-device-days], [data-hhr-device-expiry]:not([data-hhr-date-age])):not(td,th) {
       display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px;
+    }
+    :is(td,th):is([data-hhr-device-days],[data-hhr-device-expiry]) {
+      white-space:normal;
+      &::after { margin-inline-start:4px; white-space:nowrap; }
     }
     [data-hhr-device-days] {
       white-space:nowrap;

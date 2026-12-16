@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.810
+
+- Dispositivos reconoce las fechas por sus encabezados aunque cambie el orden. Conserva los controles nativos, reserva las alertas de caducidad para VVP y retira las marcas si la tabla es ambigua.
+
 ## 0.48.809
 
 - La lista de TAC en Evolución queda aislada de estilos externos. Al actualizar conserva la posición y los controles de cada estudio. Al cambiar de acceso descarta la lista anterior.

@@ -40,7 +40,7 @@
   ]);
   const plain = globalThis.HhrSharedUtils.stripAccents;
   const hospitalDayFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric' });
-  const DEVICE_DATE_RE = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[,\s]+\d{1,2}:\d{2}(?::\d{2})?)?$/;
+  const DEVICE_DATE_RE = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[,\s]+(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/;
   let deviceDayCache = { minute: NaN, todayUtc: NaN };
   function hospitalTodayUtc(now) {
     const ms = Number(now), minute = Math.floor(ms / 6e4);
@@ -69,6 +69,46 @@
     while (leaf && leaf.children.length === 1) leaf = leaf.firstElementChild;
     return leaf && !leaf.children.length ? leaf : null;
   };
+  // DEC-078. Eloísa owns the table and actions. HHR only supplies reversible display marks.
+  const VVP = /^(?:v\.?\s*v\.?\s*p\.?\b|via\s+(?:venosa\s+)?periferica\b|cateter\s+venoso\s+periferico\b)/i;
+  const deviceControl = 'button,input,select,textarea,a,[contenteditable],[role=button],[role=combobox],[tabindex],table';
+  function markDeviceDate(cell,meta,now,installation) {
+    const leaf = leafOf(cell);
+    if (!leaf || cell.matches(deviceControl) || cell.querySelector(deviceControl)) return;
+    const days = deviceDayDelta(leaf.textContent,now);
+    if (days === null || days < 0 || days >= 100) return;
+    if (installation) {
+      setMeta(meta,leaf,'data-hhr-device-days',days === 0 ? 'hoy' : days + ' d');
+      setMeta(meta,leaf,'data-hhr-device-age',days >= 7 ? 'prolonged' : days === 0 ? 'fresh' : 'active');
+    } else setMeta(meta,leaf,'data-hhr-device-expiry',days === 0 ? 'due' : 'overdue');
+  }
+  function markDevices(main,meta) {
+    const map = globalThis.HhrEloisaMap;
+    const section = map.deviceSectionOf(main);
+    if (!section) return;
+    const now = Date.now();
+    for (const table of section.querySelectorAll('table')) {
+      const columns = map.deviceColumns(table);
+      if (!columns) continue;
+      const {width,device = -1,install = -1,expiry = -1} = columns;
+      for (const box of table.querySelectorAll(':scope > tbody > tr > td > .MuiBox-root')) {
+        setMeta(meta,box,'data-hhr-device-box','');
+      }
+      for (const body of table.tBodies) {
+        if (body.querySelector('td[rowspan]:not([rowspan="1"]),th[rowspan]:not([rowspan="1"])')) continue;
+        const spans = body.querySelector('[colspan]:not([colspan="1"])');
+        for (const row of body.rows) {
+          const cells = row.cells;
+          if (cells.length !== width || (spans && row.querySelector(':scope > [colspan]:not([colspan="1"])'))) continue;
+          if (install >= 0) markDeviceDate(cells[install],meta,now,true);
+          if (expiry < 0 || device < 0) continue;
+          const cell = cells[expiry];
+          if (VVP.test(plain(cells[device].textContent.trim()))) markDeviceDate(cell,meta,now,false);
+          else if (!cell.matches(deviceControl) && !cell.querySelector(deviceControl)) setMeta(meta,cell,'data-hhr-expiry-dash','');
+        }
+      }
+    }
+  }
   const ALLERGY_ACTIVE_RE = /^(?:activ[ao]|s[ií]|grave|sever[ao]|alta|anafilaxia)\b/i;
   const statusGuard = [
     'button,input,label,select,textarea,a,svg,img,canvas,table,iframe,details,[role],[tabindex],[contenteditable]',
@@ -629,44 +669,7 @@
             });
           }
         }
-        // Invasive devices (IAAS): installation days badge (>= 7 d warm highlight) and expiry indicator (DEC-078).
-        const deviceSection = compact ? document.getElementById('invasiveDeviceEntrySection') : null;
-        if (deviceSection && main.contains(deviceSection)) {
-          for (const table of deviceSection.querySelectorAll('table')) {
-            if (table.closest('dialog,[role=dialog],td') || table.tHead?.rows.length !== 1) continue;
-            const head = [...table.tHead.rows[0].cells].map(label);
-            const installCol = head.findIndex(h => /^fecha\s+(?:de\s+)?instalaci[oó]n$/i.test(h));
-            const deviceCol = head.findIndex(h => /^(?:tipo de )?dispositivo(?: invasivo)?$/.test(h));
-            const expiryCol = head.findIndex(h => /^fecha(?:\s+de)?\s+(?:caducidad|vencimiento)$/i.test(h));
-            for (const body of table.tBodies) {
-              for (const row of body.rows) {
-                for (const box of row.querySelectorAll('td > .MuiBox-root')) setMeta(meta, box, 'data-hhr-device-box', '');
-                if (installCol >= 0 && row.cells[installCol]) {
-                  const leaf = leafOf(row.cells[installCol]);
-                  const days = leaf ? deviceDayDelta(leaf.textContent) : null;
-                  if (days !== null && days >= 0 && days < 100) {
-                    setMeta(meta, leaf, 'data-hhr-device-days', days === 0 ? 'hoy' : days + ' d');
-                    setMeta(meta, leaf, 'data-hhr-device-age', days >= 7 ? 'prolonged' : days === 0 ? 'fresh' : 'active');
-                  }
-                }
-                if (expiryCol >= 0 && row.cells[expiryCol]) {
-                  const cell = row.cells[expiryCol];
-                  const device = row.cells[deviceCol]?.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-                  const vvp = /^(?:v\.?\s*v\.?\s*p\.?\b|via\s+(?:venosa\s+)?periferica\b|cateter\s+venoso\s+periferico\b)/i;
-                  if (deviceCol >= 0 && row.cells.length === head.length && !vvp.test(device)) {
-                    if (!cell.querySelector('button,input,select,textarea,a,[contenteditable]')) setMeta(meta, cell, 'data-hhr-expiry-dash', '');
-                    continue;
-                  }
-                  const leaf = leafOf(cell);
-                  const overdue = leaf ? deviceDayDelta(leaf.textContent) : null;
-                  if (overdue !== null && overdue >= 0 && overdue < 100) {
-                    setMeta(meta, leaf, 'data-hhr-device-expiry', overdue === 0 ? 'due' : 'overdue');
-                  }
-                }
-              }
-            }
-          }
-        }
+        if (compact) markDevices(main,meta);
         // Populated Allergies / RAM cards: quiet clinical red marker and active/severe tag highlight (DEC-078).
         if (compact) {
           for (const id of ['allergyEntrySection', 'ramEntrySection']) {
