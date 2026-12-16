@@ -656,7 +656,12 @@
 .hhr-round-overview { display:none; }
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-overview] {
-    position:relative; --hhr-tile-position:absolute; --hhr-empty-heading:'';
+    position:relative;
+    /* Opening the detail must not change inherited properties on every summary cell. */
+    &::before { --hhr-empty-heading:''; }
+    [data-hhr-round="empty-request"], > [data-hhr-round="peer"][data-hhr-round-empty] {
+      --hhr-tile-position:absolute;
+    }
     > .hhr-round-overview {
       grid-column:7 / -1; grid-row:var(--hhr-round-signs); align-self:center; justify-self:start;
       display:inline-flex; align-items:center; gap:8px; margin-inline-start:8px; padding:4px 8px;

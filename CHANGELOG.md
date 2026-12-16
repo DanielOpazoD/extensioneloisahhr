@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.806
+
+- El detalle de Sin registros y Sin permiso aplica sus estilos solo al título y a sus elementos. Al cambiar de paciente se evita propagar esas propiedades a las tablas de la ficha antes del primer fotograma estable.
+
 ## 0.48.805
 
 - La guía de arquitectura identifica quién programa el refresco, quién reconoce los controles y qué resuelve CSS. Incluye ensayos reproducibles para distinguir cambios de ficha, reconstrucciones, escrituras y coste de estilos.
