@@ -294,6 +294,12 @@ it('packs the prepared grid once and retains column observers as an empty peer f
     expect(prepare).toHaveBeenCalledOnce();
     expect(line()).toBe('1');
     disconnect.mockClear();
+    frame.insertAdjacentHTML('afterbegin', slot('estimatedDischargeSection', '<input type="date">'));
+    desktop.refresh(main);
+    expect(frame.firstElementChild.dataset.hhrRound).toBe('date');
+    frame.firstElementChild.remove();
+    desktop.refresh(main);
+    expect(disconnect).not.toHaveBeenCalled();
     content.removeAttribute('data-hhr-reading');
     desktop.refresh(main);
     expect(line()).toBe(''); // One leading row uses the CSS default.

@@ -624,6 +624,7 @@
         ...FRAME_ROLES.filter(([, values]) => values.some(value => roles.has(value)))].map(([name]) => name).join(' ');
       if (round.getAttribute(HOLDS) !== names) round.setAttribute(HOLDS, names);
     }
+    const packedRoles = new Set(['frame','note','handoff','alerts','vitals','care','care-card','empty-request','peer','before']);
     function refresh(main, prepareColumns) {
       const next = layout(main);
       const empty = [...next].find(([, role]) => role === 'care-hidden')?.[0];
@@ -640,10 +641,11 @@
       // A peer can move above the note as its content arrives. It does not own any
       // column observers, so keep their measurements and only recompute positions.
       const isPeer = role => role === 'before' || role === 'peer';
-      const changed = previous.size !== next.size || [...next].some(([el, role]) => {
+      // Auxiliary wrappers and stamps have no column subscriptions of their own.
+      const changed = [...next].some(([el, role]) => {
         const old = previous.get(el);
-        return old !== role && !(isPeer(old) && isPeer(role));
-      });
+        return packedRoles.has(role) && old !== role && !(isPeer(old) && isPeer(role));
+      }) || [...previous].some(([el, role]) => packedRoles.has(role) && !packedRoles.has(next.get(el)));
       previous = next;
       // Packed now: the caller runs before the paint, and a frame later a card would be seen out of place.
       if (!changed && frame) {
