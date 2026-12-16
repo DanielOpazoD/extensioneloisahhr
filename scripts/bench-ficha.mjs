@@ -86,21 +86,23 @@ try {
   if ((process.argv[2] || 'WORKTREE') === 'WORKTREE') {
     const result = await page.evaluate(() => {
       const trigger = document.querySelector('.hhr-round-overview');
+      const entry = document.querySelector('#evolution .hhr-evo-entry');
       const watch = new MutationObserver(() => {});
       watch.observe(trigger.parentElement, {childList:true});
+      watch.observe(entry.parentElement, {childList:true});
       const visit = id => {
         history.replaceState(null, '', '/dashboard/encounter-list/' + id);
         window.fichaFixture.changeEncounter(String(id));
       };
       visit(6);
-      const removed = watch.takeRecords().some(record => [...record.removedNodes].includes(trigger));
+      const removed = watch.takeRecords().some(record => [...record.removedNodes].some(node => node === trigger || node === entry));
       watch.disconnect();
       trigger.click();
       const expanded = trigger.getAttribute('aria-expanded');
       visit(5);
       return [removed,expanded,document.querySelector('.hhr-round-overview').getAttribute('aria-expanded')];
     });
-    assert.deepEqual(result,[false,'true','false'],'El contador cerrado se conserva y el detalle abierto se cierra al cambiar de ficha');
+    assert.deepEqual(result,[false,'true','false'],'Los accesos se conservan y el detalle abierto se cierra al cambiar de ficha');
   }
   // React can also replace the full container while the detail is open.
   for (const width of [1280,1488]) {
@@ -111,6 +113,7 @@ try {
     }, freshFrame);
     await cycle(width);
     assert.equal(await page.locator('.hhr-round-overview').count(), 1);
+    assert.equal(await page.locator('#evolution .hhr-evo-entry').count(), 1);
     assert.equal(await page.locator('.hhr-round-overview').getAttribute('aria-expanded'), 'false');
   }
   const before = await sample();

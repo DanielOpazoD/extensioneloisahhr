@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.804
+
+- El ensayo en Chromium vigila la identidad del acceso a Evolución y del contador de secciones. Al sustituir la grilla completa comprueba que haya una sola instancia de cada acceso y que el detalle se cierre. Las comprobaciones quedan fuera del intervalo cronometrado.
+
 ## 0.48.803
 
 - Chromium comprueba que la columna de Alertas sigue alineada con Evolución al crecer y encogerse la entrega de turno sin un refresco manual. También se verifica que se conserven las tarjetas originales.
