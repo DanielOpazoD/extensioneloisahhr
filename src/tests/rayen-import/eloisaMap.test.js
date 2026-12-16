@@ -79,3 +79,15 @@ it('distingue los estados vacíos de reposo y régimen sin confundir textos ajen
   value.textContent = 'No presenta diagnóstico registrado.';
   expect(map.isEmptyCare(value, 'Reposo')).toBe(false);
 });
+
+it('solo asocia las columnas de exámenes a filas completas en todos los cuerpos', () => {
+  const table = document.createElement('table');
+  table.innerHTML = '<thead><tr><th>Detalle</th><th>Fecha</th></tr></thead>' +
+    '<tbody><tr><td>A</td><td>B</td></tr></tbody><tbody><tr><td>C</td><td>D</td></tr></tbody>';
+  expect(map.alignedExamRows(table)).toHaveLength(2);
+  table.rows[2].cells[0].rowSpan = 2;
+  expect(map.alignedExamRows(table)).toBeNull();
+  table.rows[2].cells[0].rowSpan = 1;
+  table.rows[2].cells[1].remove();
+  expect(map.alignedExamRows(table)).toBeNull();
+});

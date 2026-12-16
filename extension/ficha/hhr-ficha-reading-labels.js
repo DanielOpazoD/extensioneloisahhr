@@ -492,14 +492,13 @@
             const repeated = map.columnIndex(table, /^estado$/i);
             const order = map.columnIndex(table, /^estado orden$/i);
             if (order >= 0 && repeated >= 0) {
-              const rows = [...table.tBodies].flatMap(body => [...body.rows]);
+              const rows = map.alignedExamRows(table);
               const sameStatus = row => {
-                if (row.cells.length !== heads.length || [...row.cells].some(c => c.colSpan !== 1 || c.rowSpan !== 1)) return false;
                 const cell = row.cells[repeated];
                 return !cell.querySelector('button,input,select,a,[role="combobox"],[role="button"],[tabindex],svg') &&
                   map.words(cell) === map.words(row.cells[order].querySelector('[role="combobox"]') || row.cells[order]);
               };
-              if (rows.length && rows.every(sameStatus)) {
+              if (rows?.length && rows.every(sameStatus)) {
                 label(heads[repeated], 'data-hhr-column-repeat', '');
                 for (const row of rows) label(row.cells[repeated], 'data-hhr-column-repeat', '');
               }

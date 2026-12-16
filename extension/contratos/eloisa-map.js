@@ -148,6 +148,15 @@
       const match = /^no (?:se )?presenta (?:un )?(reposo|regimen) registrado(?: para este paciente)?\.?$/i.exec(message);
       return Boolean(match && (match[1].toLowerCase() === 'reposo' ? name === 'Reposo' : name === 'Régimen'));
     },
+    alignedExamRows(table) {
+      const heads = table?.tHead?.rows;
+      if (heads?.length !== 1 || !heads[0].cells.length) return null;
+      const width = heads[0].cells.length;
+      const aligned = row => row.cells.length === width && [...row.cells].every(cell => cell.colSpan === 1 && cell.rowSpan === 1);
+      if (!aligned(heads[0])) return null;
+      const rows = [...table.tBodies].flatMap(body => [...body.rows]);
+      return rows.every(aligned) ? rows : null;
+    },
     deviceSectionOf(scope) { return uniqueCard(scope, select.deviceSection); },
     vitalCardOf(scope) { return uniqueCard(scope, select.vitalCard); },
     bedListUrl: 'https://hospitalizado.rayensalud.cl/#/bed',
