@@ -155,6 +155,39 @@ async function checkCompactRound(page) {
   assert.deepEqual(await measure(), closed);
 }
 
+async function checkNursingScales(browser, assets, directory) {
+  const page = await browser.newPage({viewport:{width:1280,height:800}});
+  await page.route('**/*', route => route.fulfill({body:''}));
+  await page.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/1#hhr-escalas');
+  await page.setContent(summaryPage());
+  await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
+  await mountFicha(page, assets, {notes:{14:[]}});
+  const tools = page.locator('.hhr-nursing-scales');
+  await tools.locator('button:focus').waitFor({timeout:3000});
+  for (const name of ['Braden','Caídas']) {
+    await tools.getByRole('button', { name:'Aplicar escala de ' + name }).click({timeout:3000});
+  }
+  assert.deepEqual(await page.evaluate(()=>window.fichaAppliedInstruments), [['braden','1'],['falls','1']]);
+  await page.evaluate(notes=>{
+    window.fichaInstrumentNotes = {14:notes};
+    window.fichaFixture.instruments.reload();
+  }, [
+    {note:assessment(0,18,'2026-12-16'),crossedOut:true},
+    {note:assessment(0,14,'2026-12-15'),author:'Enfermería A'},
+    {note:assessment(0,10,'2026-12-14'),author:'Enfermería B'},
+    {note:assessment(1,12,'2026-12-13'),archived:true},
+  ]);
+  await tools.locator('summary').click({timeout:3000});
+  assert.deepEqual(await tools.locator('.hhr-scale-plot button').allTextContents(), ['1014-12','1415-12']);
+  for (const width of [1280,390]) {
+    await page.setViewportSize({width,height:800});
+    await settle(page);
+    assert.ok(await tools.evaluate(node=>node.scrollWidth <= node.clientWidth+1));
+    await tools.screenshot({path:path.join(directory, width+'-escalas.png')});
+  }
+  await page.close();
+}
+
 async function capturePencil(browser, assets, directory) {
   for (const [width, height] of [[1440,900], [390,380]]) {
     const page = await browser.newPage({viewport:{width,height}, deviceScaleFactor:1});
@@ -388,6 +421,7 @@ try {
     await checkLongPreview(browser, assets);
     await checkEvolutionWorkspace(browser, assets, directory);
   }
+  if (revision === 'WORKTREE') await checkNursingScales(browser, assets, directory);
   await capturePencil(browser, assets, directory);
   const page = await browser.newPage({viewport:{width:1440, height:900}, deviceScaleFactor:1, locale:'es-CL', timezoneId:'Pacific/Easter'});
   const errors = [];

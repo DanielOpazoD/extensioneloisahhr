@@ -101,10 +101,64 @@
     if (hidden.size && !hasDirectText(content) && [...content.children].every(child => hidden.has(child))) marks.set(content, empty, '');
   }
 
+  function nursingScales(rows, today, apply, open, failure) {
+    const tools = document.createElement('div');
+    tools.className = 'hhr-nursing-scales';
+    const title = document.createElement('strong');
+    title.textContent = 'Escalas';
+    tools.append(title);
+    for (const [id, name] of [['braden', 'Braden'], ['falls', 'Caídas']]) {
+      const action = button(name);
+      action.setAttribute('aria-label', 'Aplicar escala de ' + name);
+      action.setAttribute('aria-haspopup', 'dialog');
+      action.addEventListener('click', () => apply(id));
+      tools.append(action);
+    }
+    const devices = button('Dispositivos');
+    devices.addEventListener('click', () => {
+      if (!devices.isConnected) return;
+      const target = globalThis.HhrEloisaMap.deviceSectionOf(document);
+      target?.scrollIntoView({ block:'center' });
+    });
+    if (globalThis.HhrEloisaMap.deviceSectionOf(document)) tools.append(devices);
+    if (failure) return tools;
+    const groups = new Set(rows.map(row => row.templateId));
+    for (const id of groups) {
+      const series = globalThis.HhrScaleHistory.current(rows, id, today);
+      const last = series[0];
+      if (!last) continue;
+      const trend = document.createElement('details');
+      const summary = document.createElement('summary');
+      const date = last.nextDate.split('-').reverse().slice(0, 2).join('/');
+      const due = last.nextDate === today ? 'Reevaluar hoy' : (last.nextDate < today ? 'Reevaluar · ' : 'Próxima · ') + date;
+      summary.textContent = last.scale + ' · ' + last.points + '/' + last.maximum + ' · ' + due;
+      summary.title = 'Próxima evaluación · ' + last.nextDate.split('-').reverse().join('-');
+      trend.append(summary);
+      const plot = document.createElement('div');
+      plot.className = 'hhr-scale-plot';
+      for (const score of series.reverse()) {
+        const day = score.valuation.date.split('-').reverse().join('-');
+        const point = button(String(score.points));
+        const caption = document.createElement('span');
+        caption.textContent = day.slice(0, 5);
+        point.append(caption);
+        point.style.setProperty('--level', (100 * score.points / score.maximum) + '%');
+        point.title = score.scale + ' · ' + day + ' · ' + score.points + '/' + score.maximum + ' · ' + score.risk;
+        point.setAttribute('aria-label', 'Ver evolución · ' + point.title);
+        point.addEventListener('click', () => open(score, rows.indexOf(score), point));
+        plot.append(point);
+      }
+      trend.append(plot);
+      tools.append(trend);
+    }
+    return tools;
+  }
+
   function create({ readNotes, currentEpisode = () => episodeOf(location),
     openInstrument = (id, encounter) => globalThis.HhrChecklistDialog?.openInstrument(id, encounter) ?? 'La pauta no está disponible.',
   }) {
     const panel = document.createElement('section');
+    let actions, jumped = false;
     panel.setAttribute('data-hhr-instrument-scores', '');
     panel.setAttribute('aria-label', 'Valoraciones de las evoluciones');
     const status = document.createElement('p');
@@ -132,13 +186,25 @@
       const message = openInstrument(templateId, episode);
       feedback.textContent = message;
       feedback.toggleAttribute('hidden', !message);
+      if (message && globalThis.HhrChecklistDialog?.enabled === false) {
+        const enable = button('Activar pautas clínicas');
+        enable.addEventListener('click', async event => {
+          if (!event.isTrusted || !isCurrent() || !enable.isConnected) return;
+          enable.disabled = true;
+          try {
+            await chrome.storage.local.set({ 'hhr-clinical-checklists-enabled':true });
+            if (enable.isConnected) feedback.textContent = 'Pautas activadas. Selecciona la escala.';
+          } catch { enable.disabled = false; }
+        });
+        feedback.append(' ', enable);
+      }
     };
 
     function markSummary() {
       marks.begin();
       const content = card?.isConnected ? card.querySelector(':scope > .MuiCardContent-root') : null;
       markNutrition(content, marks);
-      if (card?.isConnected && (rows.length || failure)) marks.set(card, 'data-hhr-instrument-card', '');
+      if (card?.isConnected && (rows.length || failure || globalThis.HhrEloisaMap.isNursingFicha(location))) marks.set(card, 'data-hhr-instrument-card', '');
       if (card?.isConnected && rows.length) {
         const message = content?.querySelector(':scope > p:only-child');
         if (message && !message.childElementCount && emptyMessage.test(message.textContent.trim())) marks.set(content, empty, '');
@@ -158,11 +224,15 @@
       marks.end();
     }
 
-    function paint() {
+    function paint(loaded = false) {
       markSummary();
-      if (!(rows.length || failure)) { panel.remove(); return; }
+      const nursing = globalThis.HhrEloisaMap.isNursingFicha(location);
+      if (!(rows.length || failure || nursing)) { panel.remove(); return; }
       const today = reader.hospitalDay();
-      if (rows !== painted || today !== paintedDay) {
+      if (rows !== painted || today !== paintedDay || Boolean(actions) !== nursing || status.hidden === failure) {
+        actions?.remove();
+        actions = nursing ? nursingScales(rows, today, applyInstrument, openScore, failure) : null;
+        if (actions) panel.prepend(actions);
         painted = rows; paintedDay = today;
         table.tBodies[0].replaceChildren(...rows.map((score, index) => reader.scoreRow(score, index, openScore, today, applyInstrument)));
         table.toggleAttribute('hidden', !rows.length);
@@ -170,6 +240,11 @@
       status.toggleAttribute('hidden', !failure);
       retry.toggleAttribute('hidden', !failure);
       if (panel.previousElementSibling !== card) card.after(panel);
+      if (loaded && actions && !jumped && location.hash === '#hhr-escalas' && isCurrent()) {
+        jumped = true;
+        actions.scrollIntoView({ block:'center' });
+        actions.querySelector('button').focus({ preventScroll:true });
+      }
     }
 
     async function load(signature) {
@@ -183,7 +258,7 @@
         sources = new Map();
         ({ scores: rows } = reader.partition(answer.notes, sources));
       }
-      paint();
+      paint(true);
     }
 
     function detach() {
@@ -202,6 +277,7 @@
         detach();
         episode = encounter;
         rows = []; sources = new Map(); failure = false;
+        jumped = false;
         painted = null;
         table.tBodies[0].replaceChildren();
       }

@@ -129,6 +129,48 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   expect(rows()).toEqual(['20','23','22','21']);
   expect([...document.querySelectorAll('[data-hhr-rongorongo-link]')].map(link=>link.getAttribute('href')))
     .toEqual(rows().map(episode=>path+'/'+episode));
+  // The same native rows expose a single, opt-in check. It neither loads a chart nor writes a note.
+  Function(readExtensionAsset('listas/hhr-worklist-scales.js'))();
+  const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}]);
+  const read = vi.fn(async id => id === '22' ? {status:'unavailable'} : {
+    status:'verified', date:'2026-12-16', time:'10:20',
+    braden:{status:'current',date:'2026-12-16',next:'2026-12-17'}, falls:{status:'empty'},
+  });
+  const scales = globalThis.HhrWorklistScales.create(read);
+  try {
+    scales.refresh();
+    scales.refresh();
+    expect(read).not.toHaveBeenCalled();
+    const tools = document.querySelector('.hhr-scale-tools');
+    tools.querySelector('button').click();
+    expect(read).not.toHaveBeenCalled();
+    await tools.querySelector('button').onclick({isTrusted:true});
+    await vi.waitFor(()=>expect(tools.textContent).toContain('3 registradas hoy'));
+    expect(read.mock.calls.map(call=>call[0])).toEqual(rows());
+    expect(tools.textContent).toContain('2 sin verificar');
+    expect(document.querySelector('.hhr-scale-pair a').getAttribute('href')).toBe(path+'/20#hhr-escalas');
+    let release;
+    read.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+    tools.querySelectorAll('button')[1].onclick({isTrusted:true});
+    tools.querySelector('button').onclick({isTrusted:true});
+    release({status:'unavailable'});
+    await Promise.resolve();
+    expect(read).toHaveBeenCalledTimes(5);
+    expect(document.querySelector('.hhr-scale-pair')).toBeNull();
+    const cell = document.querySelector('td.hhr-worklist-documents');
+    const episode = cell.dataset.hhrWorklistEpisode;
+    cell.dataset.hhrWorklistEpisode = '999';
+    tools.querySelector('button').onclick({isTrusted:true});
+    scales.refresh();
+    await vi.waitFor(()=>expect(document.querySelectorAll('.hhr-scale-pair a')).toHaveLength(6));
+    expect(cell.closest('tr').textContent).toContain('Sin acceso verificable');
+    cell.dataset.hhrWorklistEpisode = episode;
+    scales.refresh();
+    expect(document.querySelector('.hhr-scale-pair')).toBeNull();
+  } finally {
+    rects.mockRestore();
+    scales.dispose();
+  }
   expect(document.querySelector('[data-hhr-rongorongo-link] .hhr-rongorongo-icon')).not.toBeNull();
   // No «Agregar evolución» beside the ficha (the owner took it away, 29-11-2026).
   expect(document.querySelector('[data-hhr-add-evolution], a[href*="#hhr-agregar-evolucion"]')).toBeNull();

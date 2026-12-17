@@ -10,6 +10,7 @@ import '../../../extension/ficha/hhr-ficha-free-plan.js';
 import '../../../extension/ficha/hhr-ficha-discharge.js';
 import '../../../extension/salud/health-push-ordering-runtime.js';
 import '../../../extension/salud/health-worker-runtime.js';
+import '../../../extension/clinico/clinical-scale-history.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 import '../../../extension/ficha/hhr-ficha-instruments.js';
 

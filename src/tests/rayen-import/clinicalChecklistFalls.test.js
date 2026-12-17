@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/clinico/clinical-checklist-note-format.js';
 import '../../../extension/clinico/clinical-checklist-falls.js';
+import '../../../extension/clinico/clinical-scale-history.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 
 const { templates: [adult, pediatric], eligibility, evaluate, buildEvolutionText, parse } = globalThis.HhrChecklistFalls;

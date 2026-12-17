@@ -23,6 +23,7 @@ describe('DEC-136 — Evolución ⋮ sin data-testid en MUI 9', () => {
     loadInWindow('contratos/shared-text-dom.js');
     loadInWindow('contratos/eloisa-map.js');
     loadInWindow('ficha/hhr-ficha-marks.js');
+    loadInWindow('clinico/clinical-scale-history.js');
     loadInWindow('ficha/hhr-ficha-evolution-reader.js');
     loadInWindow('ficha/hhr-ficha-evolution-authors.js');
 
@@ -229,6 +230,7 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     loadInWindow('contratos/shared-text-dom.js');
     loadInWindow('contratos/eloisa-map.js');
     loadInWindow('ficha/hhr-ficha-marks.js');
+    loadInWindow('clinico/clinical-scale-history.js');
     loadInWindow('ficha/hhr-ficha-evolution-reader.js');
     loadInWindow('ficha/hhr-ficha-instruments.js');
     document.body.innerHTML = `<main><section id="vitalSignEntryForm"><div class="MuiCard-root" id="vitalSignEntryForm">
@@ -317,6 +319,7 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     loadInWindow('ficha/hhr-ficha-reading-surfaces.js');
     loadInWindow('ficha/hhr-ficha-round-map.js');
     loadInWindow('ficha/hhr-ficha-round-layout.js');
+    loadInWindow('clinico/clinical-scale-history.js');
     loadInWindow('ficha/hhr-ficha-evolution-reader.js');
     loadInWindow('ficha/hhr-ficha-instruments.js');
     loadInWindow('plantillas/nurse-templates-model.js');

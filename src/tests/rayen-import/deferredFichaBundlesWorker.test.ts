@@ -89,7 +89,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(scriptCalls[3].files).toEqual(['entrega-enfermeria/nursing-handoff-dialog.js']);
 
     const worklist = await worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'worklist' }, sender);
-    expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 6 });
+    expect(worklist).toEqual({ ok: true, bundle: 'worklist', count: 7 });
     expect(cssCalls[2]).toEqual({
       target: { tabId: 42, frameIds: [0] },
       files: ['listas/hhr-nursing-worklist.css', 'listas/hhr-worklist-cudyr.css'],
@@ -98,6 +98,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       'listas/hhr-worklist-drawer.js',
       'listas/worklist-return-navigation.js',
       'ficha/hhr-ficha-marks.js',
+      'listas/hhr-worklist-scales.js',
       'listas/hhr-worklist-cudyr.js',
       'listas/hhr-worklist-rows.js',
       'listas/hhr-native-worklist-presentation.js',
@@ -108,7 +109,7 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 44 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 45 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
     expect((cssCalls[3].files as string[])).toHaveLength(17);
@@ -222,8 +223,8 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(events).toEqual(['css:start', 'js:start']);
     resolveCss();
     const result = await loadPromise;
-    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 44 });
-    expect(scriptFiles[0]).toHaveLength(44);
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 45 });
+    expect(scriptFiles[0]).toHaveLength(45);
     const labs = scriptFiles[0].indexOf('ficha/hhr-ficha-labs.js');
     expect(labs).toBeGreaterThan(1);
     expect(scriptFiles[0]).not.toContain('ficha/hhr-ficha-vital-history.js');

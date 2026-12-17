@@ -346,6 +346,17 @@
       row[field] == null || (Array.isArray(row[field]) && row[field].every(valid))));
   }
 
+  // Called only after the worker verifies the active nursing episode. Never return note text here.
+  async function readScaleSummary(encId, info, patient, readJson) {
+    const { status, data } = await readJson({
+      info, path: '/api/encounter/' + encodeURIComponent(encId) + '/getPatientEncounterHistoryReportServer/false/0/0/-14',
+      timeoutMs: 15000, timeoutMessage: 'No se pudo verificar el historial.',
+    });
+    if (status === 204) return root.HhrScaleHistory.summary([], patient);
+    if (status !== 200 || !belongsToEpisode(data, encId, ['evolutionResume'])) return null;
+    return root.HhrScaleHistory.summary(project(data), patient);
+  }
+
   const create = ({ authorize, resolveSession, readJson, encounterOf, timeoutMs = 15_000 } = {}) => {
     if (![authorize, resolveSession, readJson, encounterOf].every(dependency => typeof dependency === 'function')) {
       throw new Error('No se pudo inicializar la lectura de evoluciones.');
@@ -422,7 +433,7 @@
     return Object.freeze({ handle });
   };
 
-  const api = Object.freeze({ create, project, projectVitals, projectVitalForms, windows: WINDOWS });
+  const api = Object.freeze({ create, readScaleSummary, project, projectVitals, projectVitalForms, windows: WINDOWS });
   root.HhrFichaEvolutionNotes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

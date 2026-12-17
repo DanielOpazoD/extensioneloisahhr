@@ -167,7 +167,10 @@
     };
   }
 
+  const eligibleTemplate = (identity, date = hospitalDateTimeNow().date) =>
+    templates.find(item => !eligibility(item, identity, date).reason);
+
   const parse = (text, note = {}) => readAssessment(text, note, false);
   const readBlock = (text, note = {}) => readAssessment(text, note, true);
-  globalThis.HhrChecklistFalls = Object.freeze({ templates, templateFor, eligibility, evaluate, buildEvolutionText, parse, readBlock });
+  globalThis.HhrChecklistFalls = Object.freeze({ templates, templateFor, eligibility, eligibleTemplate, evaluate, buildEvolutionText, parse, readBlock });
 })();

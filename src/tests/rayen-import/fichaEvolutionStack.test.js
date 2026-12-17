@@ -8,6 +8,7 @@ import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/ficha/hhr-ficha-professional-name.js';
 import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/ficha/ficha-evolution-notes.js';
+import '../../../extension/clinico/clinical-scale-history.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 import '../../../extension/ficha/hhr-ficha-evolution-authors.js';
 import '../../../extension/ficha/hhr-ficha-evolution-stack.js';
