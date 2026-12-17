@@ -138,6 +138,18 @@
       document.addEventListener(type, onTab, { capture:true, passive:true, signal });
     }
   };
+  // DEC-059. Capture before React can launch the native recetón in another tab.
+  function bindChartPrinter({ signal, uiLifecycle, openCenterModule }) {
+    document.addEventListener('click', event => {
+      const button = event.target.closest?.('#medicationEntrySection button[data-hhr-rx-episode]');
+      if (!button || !uiLifecycle.owns() || document.documentElement.dataset.hhrFichaTheme !== 'compact') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.isTrusted || button.matches(':disabled,[aria-disabled="true"]') || root.HhrEloisaMap.isNursingFicha(location)) return;
+      const episode = root.HhrEloisaMap.chartEpisodeOf(location);
+      if (episode && episode === button.dataset.hhrRxEpisode) openCenterModule('recipes', episode, button);
+    }, { capture:true, signal });
+  }
   function printMenu(event, signal) {
     const trigger = event.target.closest('button[data-hhr-print-menu]');
     if (!trigger || trigger.disabled) return;
@@ -213,5 +225,7 @@
       return true;
     } catch { return false; }
   };
-  root.HhrPrescriptionContentRuntime = Object.freeze({ printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload });
+  root.HhrPrescriptionContentRuntime = Object.freeze({
+    bindChartPrinter, printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload,
+  });
 })(typeof self !== 'undefined' ? self : globalThis);

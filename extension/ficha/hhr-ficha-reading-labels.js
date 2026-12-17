@@ -326,8 +326,6 @@
 
   const SENTENCE_TITLES = new Set(['Indicaciones Libres', 'Balance Hídrico', 'Eventos Adversos', 'Producto no Farmacológico',
     'Examen Gíneco Obstétrico', 'Examen Físico Enfermera']);
-  const iconName = button => (button.getAttribute('aria-label') ||
-    button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
   const svgPath = svg => svg?.querySelector('path')?.getAttribute('d') || '';
   const isPrintSvg = svg => Boolean(svg && (svg.dataset.testid === 'LocalPrintshopRoundedIcon' ||
     /^M18 7V4c0-\.55/.test(svgPath(svg)) || /^imprimir(?:\s+recet[oó]n)?$/i.test((svg.getAttribute('aria-label') || '').trim())));
@@ -336,8 +334,9 @@
     isPrintSvg(button.querySelector(':scope > svg'));
   const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
 
-  function labelActions(main, label, source) {
-    // Keep per-order printing in the summary.
+  function labelActions(main, label, source, encounter) {
+    const iconName = button => (source(button, 'aria-label') ||
+      button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
     for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
       const printsSelection = /^imprimir selecci[oó]n\b/i.test(button.textContent.trim());
       if (!button.closest('table,dialog,[role=dialog]') && printsSelection) {
@@ -346,19 +345,21 @@
         if (wrap?.matches('.MuiBox-root') && wrap.childElementCount === 1) label(wrap, 'data-hhr-print-selection-wrap', '');
       }
     }
-    // The daily print action targets Evolución and the medication action prints the recetón.
     const dailyPrint = [...main.querySelectorAll(`:is(${GRID_ITEM}) > .MuiStack-root > .MuiDivider-vertical + button:last-child`)]
       .find(button => button.parentElement?.querySelector(':scope > form :is(input,.MuiPickersTextField-root)')) || null;
     if (printed(dailyPrint) && /^imprimir$/i.test(iconName(dailyPrint))) {
       label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
-      if (dailyPrint.previousElementSibling?.matches('.MuiDivider-vertical')) {
-        label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
-      }
+      label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
     }
     for (const button of main.querySelectorAll('#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button')) {
-      if (printed(button) && /^imprimir recet[oó]n$/i.test(iconName(button))) label(button, 'data-hhr-print-caption', 'Imprimir recetón');
+      if (!printed(button) || !/^imprimir recet[oó]n$/i.test(iconName(button))) continue;
+      const direct = encounter && !globalThis.HhrEloisaMap.isNursingFicha(location);
+      label(button, 'data-hhr-print-caption', direct ? 'Impresora' : 'Imprimir recetón');
+      if (!direct) continue;
+      label(button, 'aria-label', 'Impresora');
+      label(button, 'aria-haspopup', 'dialog');
+      label(button, 'data-hhr-rx-episode', String(encounter));
     }
-    // Keep original accessible names and avoid repeating printed captions.
     for (const button of main.querySelectorAll('button.MuiIconButton-root:not([data-hhr-print-caption])')) {
       const apart = 'dialog,[role=dialog],#hhr-prescription-print-modal,[data-hhr-evo-toolbar],[data-hhr-round="print"]';
       if (button.closest(apart) || button.textContent.trim() ||
@@ -475,7 +476,7 @@
           const card = row.closest('#shiftChangeEntrySection > .MuiCard-root, #alertEntrySection > .MuiCard-root');
           if (card?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title')) label(card, 'data-hhr-entry-card', '');
         }
-        labelActions(main, label, source);
+        labelActions(main, label, source, encounter);
         const candidates = main.querySelectorAll(`.MuiCardHeader-subheader, :is(${GRID_ITEM}) > p.MuiTypography-body2`);
         for (const el of candidates) {
           if (el.closest('dialog,[role=dialog],#hhr-prescription-print-modal') ||

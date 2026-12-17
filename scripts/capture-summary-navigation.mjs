@@ -112,7 +112,7 @@ export async function verifyDailyMenu(page) {
     window.fixtureReports = [];
     const push = name => () => window.fixtureReports.push(name);
     document.querySelector('#fixture-print').addEventListener('click',push('indicaciones'));
-    document.querySelector('[data-hhr-print-caption="Imprimir recetón"]').addEventListener('click',push('recetón'));
+    document.querySelector('[data-hhr-print-caption="Impresora"]').addEventListener('click',push('recetón'));
     document.querySelector('.daily form').addEventListener('submit', event => {
       event.preventDefault();
       window.fixtureReports.push(event.target.querySelector('input').value);

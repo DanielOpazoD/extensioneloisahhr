@@ -473,8 +473,10 @@ async function verifyShapes(browser, assets, directory) {
   });
   assert.deepEqual(evolutionPrint, {proxy:true, name:'Imprimir evolución', drawn:0, native:0, rule:0, pressed:1, menu:1},
     'La impresión de la evolución va en el menú ⋮ de su tarjeta y pulsa el icono de Eloísa, que deja la fila diaria: ' + JSON.stringify(evolutionPrint));
-  const receton = page.locator('#medicationEntrySection [data-hhr-print-caption="Imprimir recetón"]');
-  assert.ok(await receton.isVisible(), 'El recetón conserva su acceso en Fármacos');
+  const receton = page.locator('#medicationEntrySection [data-hhr-print-caption="Impresora"]');
+  assert.ok(await receton.isVisible(), 'Impresora abre Recetas desde Fármacos (DEC-059)');
+  assert.equal(await receton.getAttribute('aria-label'), 'Impresora');
+  assert.equal(await receton.getAttribute('aria-haspopup'), 'dialog');
   assert.ok(await page.locator('#fixture-print').isHidden(), 'La impresión de indicaciones del día se abre desde el menú');
   // «Filtrar» of Balance Hídrico is measured with its filter open.
   if (await page.getAttribute('[data-hhr-balance-filter]', 'aria-expanded') === 'false') await page.click('[data-hhr-balance-filter]');

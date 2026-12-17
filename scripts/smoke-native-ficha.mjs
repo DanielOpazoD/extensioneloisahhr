@@ -74,6 +74,40 @@ const screenshot = async (page, name) => {
   await page.screenshot({ path:path.join(process.env.HHR_VISUAL_ARTIFACT_DIR,name+'.png') });
 };
 
+// DEC-059. Use the installed extension with an intercepted medical chart and native React-style actions.
+export async function verifyChartPrinter(context, origin) {
+  const page = await context.newPage();
+  try {
+    await page.goto(origin + '/dashboard/encounter-list/141121');
+    await page.locator('main').evaluate((main, html) => {
+      main.innerHTML = html;
+      const header = main.querySelector('#medicationEntrySection .MuiCardHeader-root');
+      header.insertAdjacentHTML('beforeend', '<div class="MuiCardHeader-action"><div class="MuiStack-root">' +
+        '<button id="validate">Validar tratamiento</button><button class="MuiIconButton-root" aria-label="Imprimir recetón">' +
+        '<svg data-testid="LocalPrintshopRoundedIcon" width="20" height="20"></svg></button></div></div>');
+      header.addEventListener('click', event => { header.dataset.action = event.target.id || 'native'; });
+    }, fixture);
+    const meds = page.locator('#medicationEntrySection');
+    const printer = meds.getByRole('button', { name:'Impresora', exact:true });
+    await printer.waitFor({ timeout:6000 });
+    const count = context.pages().length;
+    await meds.locator('#validate').click();
+    await printer.click();
+    const modal = page.locator('#hhr-prescription-print-modal');
+    await modal.locator('[data-rx-module="recipes"][aria-selected="true"]').waitFor({ timeout:6000 });
+    assert.equal(await modal.getAttribute('data-encounter-id'), '141121');
+    assert.equal(await modal.locator('#hhr-rx-tab-current').getAttribute('aria-selected'), 'true');
+    assert.equal(await meds.locator('.MuiCardHeader-root').getAttribute('data-action'), 'validate');
+    assert.equal(context.pages().length, count);
+    await modal.locator('.hhr-rx-cancel').click();
+    await modal.waitFor({ state:'detached', timeout:3000 });
+    await printer.press('Enter');
+    await modal.locator('#hhr-rx-tab-current[aria-selected="true"]').waitFor({ timeout:3000 });
+  } finally {
+    await page.close();
+  }
+}
+
 export const verifyNativeFicha = async (page, worker) => {
   const original = await page.locator('main').innerHTML();
   const viewport = page.viewportSize();

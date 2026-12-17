@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.875
+
+- En Fármacos de la ficha médica, «Impresora» abre el modal de Recetas de la extensión con «Paciente actual» seleccionado, sin abrir otra pestaña ni iniciar la impresión.
+
 ## 0.48.874
 
 - Al guardar una evolución, el editor conserva su posición y el panel lateral mientras Eloísa bloquea el campo. Los iconos de enmienda permanecen en el menú ⋮ mientras se reconstruye la nota.
