@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mockSavedChecklistScores } from './smoke-checklist-scores.mjs';
 
 const actionsButton = scope => scope.getByRole('button', { name: 'Escalas HHR' });
-const openChecklistAction = async (scope, name = 'Pautas de HHR') => {
+const openChecklistAction = async (scope, name = 'Braden') => {
   await actionsButton(scope).click();
   await scope.getByRole('menuitem', { name, exact: true }).click();
 };
@@ -116,7 +116,7 @@ async function verifyCompactBraden(page, modal) {
   }
 }
 
-async function verifyTemplateDialogs(page, evolution, portal) {
+async function verifyTemplateDialogs(page, evolution) {
   await evolution.evaluate(editor => {
     const draft = document.createElement('textarea');
     draft.rows = 14;
@@ -161,94 +161,42 @@ async function verifyTemplateDialogs(page, evolution, portal) {
   });
   const actions = actionsButton(evolution);
   await actions.press('ArrowDown');
-  const menu = evolution.getByRole('menu', { name: 'Acciones de evolución' });
-  const pautas = menu.getByRole('menuitem', { name: 'Pautas' });
-  await pautas.waitFor();
-  assert.equal(await pautas.evaluate(el => el === document.activeElement), true);
+  const menu = evolution.getByRole('menu', { name: 'Escalas HHR' });
+  const braden = menu.getByRole('menuitem', { name: 'Braden' });
+  await braden.waitFor();
+  assert.equal(await braden.evaluate(el => el === document.activeElement), true);
+  // DEC-171. No remote checklist, saved favorite or cloud template in the menu.
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(),['Braden','Caídas en adultos','Caídas pediátricas']);
   const anchorBox = await actions.boundingBox();
   const menuBox = await menu.boundingBox();
-  assert.ok(Math.abs(anchorBox.x - menuBox.x) < 2 && Math.abs(anchorBox.y + anchorBox.height - menuBox.y) <= 6,
-    'El menú debe quedar junto al botón que lo abre');
-  await pautas.press('ArrowDown');
-  const braden = menu.getByRole('menuitem', { name: 'Braden' });
-  assert.equal(await braden.evaluate(el => el === document.activeElement), true);
-  await braden.press('Escape');
+  assert.ok(Math.abs(anchorBox.x - menuBox.x) < 2 && Math.abs(anchorBox.y + anchorBox.height - menuBox.y) <= 6);
+  await braden.press('ArrowDown');
+  const adult = menu.getByRole('menuitem', { name:'Caídas en adultos' });
+  assert.equal(await adult.evaluate(el => el === document.activeElement), true);
+  await adult.press('Escape');
   assert.equal(await actions.evaluate(el => el === document.activeElement), true);
-  assert.equal(await evolution.evaluate(el => el.open), true);
   await actions.click();
   await evolution.locator('textarea').click();
   await menu.waitFor({ state: 'hidden' });
   await openChecklistAction(evolution);
-  const checklist = page.getByRole('dialog', { name: 'Aplicar pauta' });
-  const topBefore = await checklist.evaluate(el => el.getBoundingClientRect().top);
-  await portal.evaluate(() => setTimeout(() => document.documentElement.setAttribute('data-hhr-checklists-ready', ''), 650));
-  await checklist.getByLabel('Observación').fill('Selección de prueba');
-  assert.equal(await evolution.getAttribute('data-focus-escapes'), '0', 'El foco salió del ámbito de la evolución');
-  const topAfter = await checklist.evaluate(el => el.getBoundingClientRect().top);
-  assert.ok(Math.abs(topAfter - topBefore) <= 1, 'La cabecera saltó al terminar la carga');
-  await checklist.getByLabel('Observación').press('Escape');
+  const checklist = page.locator('dialog.hhr-checklist-dialog');
+  await checklist.getByLabel('Fecha de valoración').waitFor();
+  assert.equal(await checklist.locator('#hhr-checklist-template').count(),0);
+  assert.equal(await evolution.getAttribute('data-focus-escapes'), '0');
+  await checklist.getByLabel('Fecha de valoración').press('Escape');
   await checklist.waitFor({ state: 'detached' });
   assert.equal(await evolution.evaluate(el => el.open), true);
   assert.equal(await evolution.locator('textarea').inputValue(), 'Borrador nativo de prueba');
   await evolution.evaluate(editor => { editor.stopTestListeners(); editor.querySelector('textarea').remove(); });
 }
 
-async function verifyOtherProfessional(context, url) {
-  const other = await context.newPage();
-  try {
-    await other.route('**/api/auth/session*', route => route.fulfill({
-      json: { ok: true, session: { token: 'fixture-other', facilityId: '1', healthCarePractitionerId: '82',
-        healthCarePractitionerRoleId: '3', role: 'Enfermera', fullName: 'Profesional B', user: 'test-b' } },
-    }));
-    await other.goto(url);
-    await other.evaluate(() => {
-      const section = document.createElement('section');
-      section.id = 'observationEntrySection';
-      section.innerHTML = '<h2>Evolución</h2><textarea></textarea>';
-      document.querySelector('main').append(section);
-    });
-    await openChecklistAction(other);
-    const modal = other.getByRole('dialog', { name: 'Aplicar pauta' });
-    await modal.getByLabel('Plantilla', { exact: true }).selectOption('otro-control');
-    await modal.getByRole('button', { name: 'Fijar pauta favorita' }).waitFor();
-    assert.equal(await modal.getByLabel('Detalle').inputValue(), '');
-  } finally {
-    await other.close();
-  }
-}
-
 export async function verifyClinicalChecklists(context, original, worker) {
   // Each step says when it starts: in CI this phase took 48 s against 6 s on a desk (27-11-2026).
   const started = Date.now();
   const mark = name => console.info(`[pautas] ${((Date.now() - started) / 1000).toFixed(1)} s · ${name}`);
-  // The ficha is the page under test: opened before the portal, it went behind it, and a page in the
-  // background draws its frames slowly (the 24 frames of the pencil took 21 s in CI). Each step brings it
-  // to the front, as the person using it would have it.
   const ficha = await context.newPage();
   await ficha.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/661733');
   await ficha.waitForFunction(() => document.documentElement.dataset.hhrPrescriptionPrintState === 'ready');
-  const origin = 'https://hhr-hospitalizados.app';
-  const portal = await context.newPage();
-  const portalRoute = route => route.fulfill({ contentType: 'text/html', body: '<main>HHR de prueba</main>' });
-  await portal.route(origin + '/**', portalRoute);
-  await portal.goto(origin + '/');
-  await portal.evaluate(() => {
-    // The already-open portal is still restoring its authenticated view.
-    window.addEventListener('message', e => {
-      if (e.source !== window || e.origin !== location.origin || e.data?.type !== 'HHR_CHECKLIST_REQUEST') return;
-      const { request, requestId } = e.data;
-      const data = request.action === 'templates' ? { uid: 'test-nurse', authorName: 'Profesional de prueba', templates: [
-        ...['vigilancia-cirugias', 'supervision-tacto', 'p-9470a3d4-a989-4199-b822-eef1e78fe60b'].map(id => ({
-          id, title: 'Pauta retirada', version: 1, fields: [{ id: 'test', label: 'asdasdasd', type: 'text' }],
-        })), { id: 'seguimiento', title: 'Seguimiento sintético', version: 1,
-        fields: [{ id: 'control', type: 'text', label: 'Observación', required: true }] },
-        { id: 'otro-control', title: 'Otra pauta sintética', version: 1,
-          fields: [{ id: 'control', type: 'text', label: 'Detalle', required: true }] }] } :
-        { record: { code: request.code, authorUid: request.uid, patient: { episode: request.episode },
-          evolution: 'Aplicación pauta IAAS\n' + request.answers.control + '\nCódigo de verificación: ' + request.code } };
-      window.postMessage({ type: 'HHR_CHECKLIST_RESPONSE', requestId, data }, location.origin);
-    });
-  });
   try {
     await ficha.evaluate(() => {
       const section = document.createElement('section'); section.id = 'observationEntrySection';
@@ -314,81 +262,22 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await actionsButton(native.locator('.hhr-writing-actions')).waitFor();
     assert.equal(await actionsButton(native).count(), 1);
     await ficha.bringToFront(); mark('ventanas de pautas');
-    await verifyTemplateDialogs(ficha, native, portal);
-    await native.evaluate(dialog => dialog.close());
-    await ficha.bringToFront(); mark('continuar pauta y guardar');
-    await openChecklistAction(ficha.locator('#observationEntrySection'), 'Continuar pauta');
-    const modal = ficha.getByRole('dialog', { name: 'Aplicar pauta' });
-    assert.equal(await modal.getByLabel('Observación').inputValue(), 'Selección de prueba');
-    assert.equal(await modal.locator('#hhr-checklist-template option').count(), 2);
-    await modal.getByLabel('Observación').fill('Control sintético');
-    assert.match(await modal.locator('.identity').innerText(), /Persona Sintética/);
-    const save = modal.getByRole('button', { name: 'Guardar', exact: true });
-    await save.evaluate(el => el.click());
-    assert.equal(await save.isEnabled(), true);
-    await save.focus();
-    await save.press('Enter');
-    await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
-    assert.match(await ficha.locator('#observationEntrySection textarea').inputValue(),
-      /^Texto previo\n\nAplicación pauta IAAS\nControl sintético\nCódigo de verificación: PT-[0-9A-F-]{36}$/);
-    const editor = ficha.locator('#observationEntrySection textarea');
-    assert.ok(await editor.evaluate(el => document.activeElement === el &&
-      el.selectionStart === el.value.length && el.selectionEnd === el.value.length));
-    await ficha.keyboard.type(' fin');
-    assert.ok((await editor.inputValue()).endsWith(' fin'));
-    await ficha.bringToFront(); mark('pauta insertada');
-    await actionsButton(ficha).click();
-    await ficha.getByText('Pauta insertada · guardar en Eloísa', { exact: true }).waitFor();
-    await ficha.getByRole('menuitem', { name: 'Pautas' }).press('Escape');
-    const noteBeforeCopy = await ficha.locator('#observationEntrySection textarea').inputValue();
+    await verifyTemplateDialogs(ficha, native);
+    const modal = ficha.locator('dialog.hhr-checklist-dialog');
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(ficha.url()).origin });
-    await openChecklistAction(ficha);
-    await modal.getByRole('combobox', { name: 'Plantilla', exact: true }).selectOption('otro-control');
-    await modal.getByRole('button', { name: 'Fijar pauta favorita' }).click();
-    await modal.getByRole('button', { name: 'Quitar pauta favorita' }).waitFor();
-    await modal.getByRole('button', { name: 'Cerrar' }).click();
-    await verifyOtherProfessional(context, ficha.url());
-    await ficha.bringToFront();
-    await openChecklistAction(ficha, 'Otra pauta sintética');
-    assert.equal(await modal.locator('#hhr-checklist-template').inputValue(), 'otro-control');
-    await modal.getByLabel('Detalle').fill('Prueba de copia');
-    await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
-    await modal.getByRole('status').filter({ hasText: 'texto copiado' }).waitFor();
-    assert.match(await ficha.evaluate(() => navigator.clipboard.readText()), /Prueba de copia\nCódigo de verificación: PT-/);
-    assert.equal(await ficha.locator('#observationEntrySection textarea').inputValue(), noteBeforeCopy);
-    await modal.getByRole('button', { name: 'Cerrar' }).click();
+    await native.evaluate(dialog => dialog.close());
     await ficha.evaluate(() => {
       history.pushState({}, '', '/dashboard/encounter-list-nurse/661734');
-      document.querySelector('#observationEntrySection textarea').value = '';
-      document.getElementById('observationEntrySection').append(document.createElement('span'));
+      document.querySelector('#observationEntrySection textarea').remove();
     });
-    await actionsButton(ficha).click();
-    assert.equal(await ficha.getByText('Pauta insertada · guardar en Eloísa', { exact: true }).count(), 0);
-    await ficha.getByRole('menuitem', { name: 'Pautas' }).press('Escape');
-    await ficha.locator('#observationEntrySection textarea').evaluate(el => el.remove());
     await actionsButton(ficha).waitFor({ state: 'detached' });
-    assert.equal(await actionsButton(ficha).count(), 0, 'La tarjeta Evolución en lectura no monta el disparador de pautas (DEC-133)');
-    await native.evaluate(dialog => dialog.showModal());
-    await openChecklistAction(native);
-    try {
-      await modal.getByLabel('Observación').fill('Seguimiento diferido de prueba', { timeout: 12000 });
-    } catch (error) {
-      throw new Error('La segunda ficha no abrió su pauta: ' + await modal.innerText({ timeout: 1500 }), { cause: error });
-    }
-    await modal.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await modal.getByRole('button', { name: 'Insertar en evolución' }).waitFor();
-    await modal.getByRole('button', { name: 'Cerrar' }).click();
-    await portal.close();
-    await ficha.evaluate(() => {
-      const dialog = document.getElementById('test-evolution-dialog');
+    assert.equal(await actionsButton(ficha).count(), 0, 'La tarjeta en lectura no monta escalas (DEC-133)');
+    await native.evaluate(dialog => {
       const note = document.createElement('textarea');
+      note.value = 'Seguimiento diferido de prueba';
       dialog.append(note);
+      dialog.showModal();
     });
-    await openChecklistAction(native, 'Insertar pauta guardada');
-    await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
-    assert.match(await native.locator('textarea').inputValue(), /Seguimiento diferido de prueba\nCódigo de verificación: PT-/);
-    assert.equal(await native.evaluate(dialog => dialog.open), true);
-
     await ficha.bringToFront(); mark('escala Braden');
     const scores = await mockSavedChecklistScores(ficha, worker);
     const assessmentDate = async () => {
@@ -411,7 +300,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
     assert.match(await native.locator('textarea').inputValue(), /Seguimiento diferido de prueba/);
     await native.locator('textarea').fill('');
-    await openChecklistAction(native, 'Continuar pauta');
+    await openChecklistAction(native, 'Braden');
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const bradenText = await ficha.evaluate(() => navigator.clipboard.readText());
@@ -545,7 +434,6 @@ export async function verifyClinicalChecklists(context, original, worker) {
       await chrome.storage.local.remove('hhr-clinical-checklists-enabled');
     });
     await ficha.evaluate(() => document.getElementById('observationEntrySection')?.remove());
-    if (!portal.isClosed()) await portal.close();
     await ficha.close();
     await original.bringToFront();
   }

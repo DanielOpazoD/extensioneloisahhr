@@ -155,7 +155,7 @@
   }
 
   function create({ readNotes, currentEpisode = () => episodeOf(location),
-    openInstrument = (id, encounter) => globalThis.HhrChecklistDialog?.openInstrument(id, encounter) ?? 'La pauta no está disponible.',
+    openInstrument = (id, encounter) => globalThis.HhrChecklistDialog?.openInstrument(id, encounter) ?? 'La escala no está disponible.',
   }) {
     const panel = document.createElement('section');
     let actions, jumped = false;
@@ -187,13 +187,13 @@
       feedback.textContent = message;
       feedback.toggleAttribute('hidden', !message);
       if (message && globalThis.HhrChecklistDialog?.enabled === false) {
-        const enable = button('Activar pautas clínicas');
+        const enable = button('Activar escalas');
         enable.addEventListener('click', async event => {
           if (!event.isTrusted || !isCurrent() || !enable.isConnected) return;
           enable.disabled = true;
           try {
             await chrome.storage.local.set({ 'hhr-clinical-checklists-enabled':true });
-            if (enable.isConnected) feedback.textContent = 'Pautas activadas. Selecciona la escala.';
+            if (enable.isConnected) feedback.textContent = 'Selecciona la escala.';
           } catch { enable.disabled = false; }
         });
         feedback.append(' ', enable);

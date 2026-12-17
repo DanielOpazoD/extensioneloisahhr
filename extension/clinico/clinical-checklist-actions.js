@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  function create({ button, open, hasBraden, fallsTemplates, readMenu }) {
+  function create({ button, open, hasBraden, fallsTemplates }) {
     const root = document.createElement('span');
     root.className = 'hhr-checklist-launcher';
     root.dataset.hhrChecklist = chrome.runtime.id;
@@ -11,7 +11,7 @@
     menu.className = 'hhr-checklist-action-menu';
     menu.popover = 'auto';
     menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', 'Acciones de evolución');
+    menu.setAttribute('aria-label', 'Escalas HHR');
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'hhr-checklist-trigger';
@@ -26,28 +26,17 @@
       const item = button(label, () => {
         menu.hidePopover();
         trigger.focus({ preventScroll: true });
-        void open(typeof mode === 'function' ? mode() : mode);
+        void open(mode);
       });
       item.setAttribute('role', 'menuitem');
       item.tabIndex = -1;
       menu.append(item);
       return item;
     };
-    const pautas = addItem('Pautas de HHR', null);
-    pautas.autofocus = true;
-    const braden = addItem('Braden', 'braden');
-    const falls = (fallsTemplates || []).map(template => addItem(template.title, template.id));
-    let favoriteMode;
-    const shortcut = addItem('', () => favoriteMode);
-    const showMenu = ({ saved, draft, favorite } = {}) => {
-      pautas.textContent = saved ? 'Insertar pauta guardada' : draft ? 'Continuar pauta' : 'Pautas de HHR';
-      braden.hidden = Boolean(saved || draft || !hasBraden);
-      for (const assessment of falls) assessment.hidden = Boolean(saved || draft);
-      favoriteMode = favorite ? { templateId: favorite.id } : null;
-      shortcut.textContent = favorite?.title || '';
-      shortcut.hidden = Boolean(saved || draft || !favorite);
-    };
-    let menuRevision = 0;
+    if (hasBraden) addItem('Braden', 'braden');
+    for (const template of fallsTemplates || []) addItem(template.title, template.id);
+    const first = menu.firstElementChild;
+    if (first) first.autofocus = true;
     const status = document.createElement('span');
     status.className = 'hhr-checklist-action-status';
     status.hidden = true;
@@ -56,19 +45,12 @@
     menu.addEventListener('beforetoggle', event => {
       const opening = event.newState === 'open';
       trigger.setAttribute('aria-expanded', String(opening));
-      const revision = ++menuRevision;
-      if (opening) {
-        showMenu();
-        void readMenu().then(info => {
-          if (revision === menuRevision) showMenu(info);
-        }).catch(() => {});
-      }
     });
     trigger.addEventListener('keydown', event => {
       if (event.key !== 'ArrowDown') return;
       event.preventDefault();
       if (!menu.matches(':popover-open')) trigger.click();
-      pautas.focus({ preventScroll: true });
+      first?.focus({ preventScroll: true });
     });
     menu.addEventListener('keydown', event => {
       const items = Array.from(menu.querySelectorAll('[role=menuitem]:not([hidden])'));
@@ -96,7 +78,7 @@
     return {
       root, trigger,
       update(inserted) {
-        const message = inserted ? 'Pauta insertada · guardar en Eloísa' : '';
+        const message = inserted ? 'Escala insertada · guardar en Eloísa' : '';
         if (status.textContent !== message) {
           status.textContent = message;
           status.hidden = !message;
@@ -104,17 +86,5 @@
       },
     };
   }
-  function loadFailure(form, retry, button) {
-    const actions = document.createElement('div');
-    actions.className = 'hhr-checklist-actions';
-    const link = document.createElement('a');
-    link.textContent = 'Abrir HHR';
-    link.href = 'https://hhr-hospitalizados.app/';
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    actions.append(link, button('Reintentar', retry));
-    form.replaceChildren(actions);
-  }
-
-  globalThis.HhrChecklistActions = Object.freeze({ create, loadFailure });
+  globalThis.HhrChecklistActions = Object.freeze({ create });
 })();

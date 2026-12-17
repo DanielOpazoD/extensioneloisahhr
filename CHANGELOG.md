@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.870
+
+- Escalas HHR muestra solo los instrumentos incluidos en la extensión. Se retiran el catálogo de pautas de HHR y sus favoritos.
+- En Evolución, las escalas se completan en el panel de consulta. Volver recupera la vista anterior sin reemplazar el texto de la evolución.
+
 ## 0.48.869
 
 - Mis plantillas solicita acceso al servicio de autenticación de HHR en Santiago y distingue errores de conexión y de cuenta.

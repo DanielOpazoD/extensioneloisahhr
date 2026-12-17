@@ -524,6 +524,8 @@
     };
     function escape(event) {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      const back = active?.rail.querySelector(':scope > .hhr-checklist-dialog[open] header button');
+      if (back) { event.stopPropagation(); event.preventDefault(); return back.click(); }
       // Native lab dialogs (including the PDF viewer) handle Escape themselves.
       if (event.target.closest('dialog[open]')) { event.stopPropagation(); return; }
       if (active?.rail.hidden || !active?.rail.querySelector('section.hhr-labs-dialog')) return;

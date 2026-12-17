@@ -95,7 +95,7 @@
             <small class="hhr-setting-status" role="status" data-handoff-status></small>
             <div class="hhr-setting-row hhr-setting-toggle">
               <div class="hhr-setting-copy">
-                <label for="hhr-setting-checklist">Pautas clínicas en Evolución</label>
+                <label for="hhr-setting-checklist">Escalas en Evolución</label>
                 <small id="hhr-setting-checklist-hint" class="hhr-setting-hint">Escalas Braden, Braden Q y riesgo de caídas.</small>
               </div>
               <input id="hhr-setting-checklist" class="hhr-switch" type="checkbox" data-checklist-enabled
@@ -283,11 +283,11 @@
     chrome.storage.local.get(checklistKey).then(stored => {
       checklist.checked = stored[checklistKey] === true;
       checklist.disabled = false;
-    }).catch(() => { checklistStatus.textContent = 'No se pudo leer el ajuste de pautas.'; });
+    }).catch(() => { checklistStatus.textContent = 'No se pudo leer el ajuste de escalas.'; });
     checklist.addEventListener('change', async () => {
       checklist.disabled = true;
       try { await chrome.storage.local.set({ [checklistKey]: checklist.checked }); checklistStatus.textContent = ''; }
-      catch { checklist.checked = !checklist.checked; checklistStatus.textContent = 'No se pudo guardar el ajuste de pautas.'; }
+      catch { checklist.checked = !checklist.checked; checklistStatus.textContent = 'No se pudo guardar el ajuste de escalas.'; }
       finally { checklist.disabled = false; }
     });
     const handoff = globalThis.HhrNursingHandoffPreference;

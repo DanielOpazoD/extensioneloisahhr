@@ -90,6 +90,7 @@
       display:flex; flex-direction:column; background:var(--hhr-ficha-surface);
       border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
       overflow:auto; scrollbar-width:thin;
+      &[data-hhr-scale] > :not(dialog.hhr-checklist-dialog[open]) { display:none; }
       .hhr-episode-labs {
         flex:none; border:0; padding-block:var(--hhr-ficha-card-pad);
         .hhr-labs-head {
