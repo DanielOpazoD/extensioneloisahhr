@@ -118,6 +118,11 @@
       const person = await personOf(sender);
       if (['keep','draft','forget'].includes(message.action) && message.owner && message.owner !== person)
         throw userError('La sesión de este borrador cambió.');
+      // Never accept a tab identity from the page. Legacy single-slot drafts remain recoverable.
+      const slot = Number.isInteger(sender.tab?.id) ? encId + ':' + sender.tab.id : encId;
+      const versions = entry => Object.entries(entry.drafts)
+        .filter(([key]) => key === encId || key.startsWith(encId + ':'))
+        .sort((a,b) => b[1].at - a[1].at);
       switch (message.action) {
         // What the last visit saw, without changing it: the page marks what it shows now and is not among it.
         case 'peek': return readOnly(person, entry => {
@@ -130,15 +135,22 @@
           entry.visits[encId] = { at, prints };
           return {};
         });
-        case 'draft': return readOnly(person, entry => ({ draft: entry.drafts[encId] || null, ...(message.bind && { owner:person }) }));
+        case 'draft': return readOnly(person, entry => {
+          const candidates = versions(entry);
+          const draft = entry.drafts[slot] || candidates[0]?.[1] || null;
+          const other = candidates.some(([key,item]) => key !== slot && key !== encId && item.text !== entry.drafts[slot]?.text);
+          return { draft, ...(message.bind && {owner:person, other}) };
+        });
         case 'keep': return change(person, (entry, at) => {
           const text = String(message.text || '').slice(0, MAX_TEXT);
           const id = typeof message.id === 'string' && /^[a-f\d-]{36}$/.test(message.id) ? message.id : undefined;
-          if (text.trim()) entry.drafts[encId] = { at, text, ...(id && { id }) }; else delete entry.drafts[encId];
+          if (text.trim()) entry.drafts[slot] = { at, text, ...(id && { id }) }; else delete entry.drafts[slot];
           return {};
         });
         case 'forget': return change(person, entry => {
-          if (message.id === undefined || entry.drafts[encId]?.id === message.id) delete entry.drafts[encId];
+          const target = entry.drafts[slot] ? slot : versions(entry)[0]?.[0];
+          if (target && (message.id === undefined ? !entry.drafts[target].id : entry.drafts[target].id === message.id))
+            delete entry.drafts[target];
           return {};
         });
         case 'dischargeDraft': return readOnly(person, entry => ({ draft: entry.dischargeDrafts[encId] || null }));

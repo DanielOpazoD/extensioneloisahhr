@@ -15,6 +15,21 @@ function runtime({ person = 'P1', now = () => Date.parse('2026-11-29T15:00:00Z')
 }
 afterEach(() => { vi.unstubAllGlobals(); globalThis.HhrFichaNews.reset(); document.body.innerHTML = ''; });
 
+it('separa los borradores simultáneos del mismo profesional por pestaña y recupera el último tras cerrar', async () => {
+  const {memory} = runtime();
+  const from = (id,action,extra={}) => memory.handle({action, encId:'101', ...extra}, {tab:{...tab('101').tab,id}});
+  const a = crypto.randomUUID(), b = crypto.randomUUID();
+  await Promise.all([from(1,'keep',{id:a,text:'Primera'}),from(2,'keep',{id:b,text:'Segunda'})]);
+  expect(await from(1,'draft',{bind:true})).toMatchObject({other:true,draft:{id:a,text:'Primera'}});
+  expect((await from(2,'draft')).draft.text).toBe('Segunda');
+  await from(1,'forget',{id:a});
+  expect((await from(3,'draft')).draft.id).toBe(b);
+  await from(1,'forget',{id:a});
+  expect((await from(2,'draft')).draft.text).toBe('Segunda');
+  await from(3,'forget',{id:b});
+  expect((await from(2,'draft')).draft).toBeNull();
+});
+
 // DEC-013 (docs/decisiones.md)
 it('recuerda la última visita y el borrador solo para quien los dejó, y solo para la ficha abierta en esa pestaña', async () => {
   const { memory, saved, as } = runtime();

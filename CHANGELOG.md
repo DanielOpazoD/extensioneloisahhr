@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.877
+
+- Cada pestaña conserva su propio borrador de evolución por profesional y episodio. Al recuperar se prioriza el de la pestaña y se advierte si existe otro.
+
 ## 0.48.876
 
 - Si se interrumpe la firma de una evolución, se contrasta el evento publicado y el texto íntegro con el borrador del episodio. Si falta evidencia, se conserva el respaldo y se pide revisar el historial. Nunca se repite la escritura.
