@@ -15,7 +15,7 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
-    readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    hasVitalsGrid, replacingVitals, readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
@@ -41,8 +41,8 @@
     host.style.display = 'contents';
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
-    let priorFrame = null, progressGap = false;
-    let sawNativeLoader = false, arrivingFrame = null, fromRouteChange = false;
+    let priorFrame = null, progressGap = false, arrivingFrame = null, sawGrid = false;
+    let sawNativeLoader = false, fromRouteChange = false;
     let latestHint = null, graceTimer = 0, capTimer = 0, tabTimer = 0, styleTimer = 0, fadeTimer = 0, syncRaf = 0, syncTimer = 0;
     let observer = null, stageNode = null, loadedViewer = null, markedSplashes = new Set();
     const requestedBundles = new Set();
@@ -196,7 +196,7 @@
       routeKind = '';
       sawNativeLoader = false;
       arrivingFrame = null;
-      fromRouteChange = false;
+      sawGrid = fromRouteChange = false;
       priorFrame = null;
       progressGap = false;
       roundSeenAt = 0;
@@ -296,23 +296,23 @@
     };
 
     const needsCover = (main, saved) => saved ? ['loading', 'gap'].includes(readReload(main, false, loadedViewer)) : tabPending(main, loadedViewer);
-
-    // Same-route replacements are independent of any particular button or server response.
-    // Keep the same fixed surface across header replacement, an empty main and the arriving round.
     const reloadRoute = () => {
       const route = currentRoute();
       if (route) return isThemeAllowed(route.kind) ? route : null;
       return root.hasAttribute(DASHBOARD) ? { kind: 'dashboard', key: win.location.pathname } : null;
     };
-    // A slow header may finish after the layout has removed its arrival marker.
+    // Keep only the presence of a grid within this arrival, never its values.
     const trackArrival = main => {
-      const next = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]');
-      if (next || !main?.contains(arrivingFrame)) arrivingFrame = next;
+      const next = main?.querySelector('[data-hhr-round="frame"][data-hhr-round-arriving]') ||
+        (main?.contains(arrivingFrame) ? arrivingFrame : null);
+      sawGrid = (next === arrivingFrame && sawGrid) || hasVitalsGrid(next);
+      arrivingFrame = next;
     };
-    const settledSummary = (main, checkPanel = false) => arrivingFrame && main &&
+    const desktopRow = main => arrivingFrame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') &&
+      main?.contains(arrivingFrame) && win.matchMedia?.('(min-width:1100px)').matches;
+    const settledSummary = (main, checkPanel = false) => desktopRow(main) &&
       arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
       findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
-      win.matchMedia?.('(min-width:1100px)').matches && main.contains(arrivingFrame) &&
       !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
       main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
       (checkPanel || !hasVisibleProgress(main)) && readingRow(arrivingFrame, main, checkPanel);
@@ -322,7 +322,8 @@
       const worklist = route.kind === 'worklist';
       const ficha = route.kind === 'ficha';
       const main = doc.querySelector('main');
-      const state = initialState || readReload(main, worklist, loadedViewer);
+      let state = initialState || readReload(main, worklist, loadedViewer);
+      if (state === 'ready' && ficha && desktopRow(main) && replacingVitals(arrivingFrame, sawGrid)) state = 'loading';
       if (state === 'alert') { finish({ remember: false }); return; }
       const header = findTopBar(doc, map);
       const realTab = ficha && findRealTab(doc);
@@ -397,9 +398,7 @@
         finish({ remember: false });
         return;
       }
-      const verifyRow = arrivingFrame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') &&
-        main?.contains(arrivingFrame) && win.matchMedia?.('(min-width:1100px)').matches;
-      if (pending || (verifyRow ? tabPending(main, loadedViewer, true) : needsCover(main, afterSave))) {
+      if (pending || (desktopRow(main) ? tabPending(main, loadedViewer, arrivingFrame, sawGrid) : needsCover(main, afterSave))) {
         const tabsBar = realTab?.closest?.('.MuiAppBar-root') || main?.querySelector('header.MuiAppBar-root') || null;
         if (tabStageKind === 'ficha') trackArrival(main);
         if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
@@ -606,7 +605,7 @@
         attributes: true,
         attributeFilter: [
           'data-hhr-ficha-theme', 'data-hhr-round', 'data-hhr-round-arriving', 'data-hhr-round-columns', 'aria-selected', 'aria-busy', 'hidden',
-          'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
+          'aria-hidden', 'data-hhr-reading', 'data-hhr-patient-header', 'data-hhr-ops-header', 'data-hhr-ficha-primary',
         ],
       });
     };
