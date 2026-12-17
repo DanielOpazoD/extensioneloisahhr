@@ -5,12 +5,14 @@
   const titles = /^(?:(?:nueva|agregar|registrar|editar|enmendar) )?(?:evolucion|valoracion)(?: clinica| medica| de enfermeria)?$/;
   const episodes = new WeakMap();
 
-  function editor(paper, episode) {
+  function editor(paper, episode, currentField) {
     if (!paper.parentElement?.matches('.MuiDialog-container') || paper.querySelector('[aria-label="minimize-form"]:disabled') ||
         paper.matches('.MuiDialog-paperFullScreen,[data-hhr-plan-dialog],[data-hhr-discharge]') ||
         paper.closest('[hidden],.MuiModal-hidden,[data-hhr-templates-ui]')) return;
     if (!titles.test(globalThis.HhrChecklistEvolution.dialogTitle(paper))) return;
-    const fields = paper.querySelectorAll(select.dialogText + ':not([readonly]):not(:disabled)');
+    // Only the existing editor keeps its layout while Eloísa locks it during a save.
+    const fields = [...paper.querySelectorAll(select.dialogText)].filter(field =>
+      field === currentField || !field.matches('[readonly],:disabled'));
     // Eloísa first mounts a fixed frame with a skeleton. Claim its position before the field arrives.
     const loading = !fields.length && paper.matches('.custom-dialog-paper') &&
       paper.querySelector('.MuiDialogContent-root .MuiSkeleton-root');
@@ -654,16 +656,14 @@
     }
     function templates(field) {
       const entry = globalThis.HhrNurseTemplatesEntry;
-      const trigger = document.createElement('button');
-      trigger.type = 'button';
-      trigger.className = 'hhr-writing-templates';
-      trigger.textContent = 'Mis plantillas';
-      trigger.title = 'Usar o administrar plantillas · También puedes escribir /';
+      const trigger = Object.assign(document.createElement('button'), {
+        type:'button', className:'hhr-writing-templates', textContent:'Mis plantillas', title:'Usar o administrar plantillas · También puedes escribir /',
+      });
       trigger.setAttribute('aria-haspopup','listbox');
       trigger.setAttribute('aria-expanded','false');
       trigger.onmousedown = event => event.preventDefault();
       trigger.onclick = async () => {
-        if (!current() || active?.field !== field) return;
+        if (activeField() !== field) return;
         const ok = await entry.open(field);
         if (ok !== undefined) trigger.textContent = ok ? 'Mis plantillas' : 'Reintentar plantillas';
       };
@@ -708,7 +708,7 @@
       const anchor = globalThis.HhrEloisaMap.evolutionCardOf(main);
       if (!anchor?.getClientRects().length || anchor.closest('[hidden]')) return release();
       for (const paper of papers) {
-        const target = editor(paper, episode);
+        const target = editor(paper, episode, active?.paper === paper ? active.field : null);
         if (!target) continue;
         if (globalThis.HhrFichaDialogs.referenceReady?.() === false) return release();
         const { field } = target;

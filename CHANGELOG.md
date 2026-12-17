@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.874
+
+- Al guardar una evolución, el editor conserva su posición y el panel lateral mientras Eloísa bloquea el campo. Los iconos de enmienda permanecen en el menú ⋮ mientras se reconstruye la nota.
+
 ## 0.48.873
 
 - Escalas HHR ofrece cuatro opciones con el nombre completo de cada pauta. Braden y Braden Q conservan sus respuestas por separado y avisan si la fecha de valoración corresponde a otra edad. Se mantienen los títulos de las evoluciones y la lectura de registros previos.
