@@ -330,9 +330,7 @@
     const groups = [...content.querySelectorAll(select.signatureGroup)].map(readSignatureGroup).filter(Boolean);
     return { title, date, content, actions, groups };
   }
-
   const sectionNames = groups => Object.fromEntries(groups.map(({ modified, items }) => [modified ? 'modified' : 'unchanged', items.map(words)]));
-
   function signature(paper) {
     if (paper.closest('.MuiModal-hidden,[hidden]')) { reviews.delete(paper); return; }
     if (!paper.matches('[role="dialog"]') || paper.closest('[aria-hidden="true"]')) return;
@@ -434,15 +432,18 @@
     waitingNotice = null;
     lastReceipt = null;
   }
-
   function beginWrite(operation, episode, snapshot = null) {
     clearNotice();
     const hasEvolution = snapshot?.names.modified?.some(name => /^(?:evoluci[oó]n|valoraci[oó]n)$/i.test(name));
     const draft = (operation === 'discard' || hasEvolution) ? globalThis.HhrFichaDrafts?.stagedFor?.(episode) : null;
-    intents.set(operation, { id: crypto.randomUUID(), episode, path: location.pathname, draft, snapshot, hasEvolution });
+    const single = snapshot?.names.modified?.length === 1;
+    const order = single && /^(?:indicaciones?|fármacos|medicamentos)\b/i.test(snapshot.names.modified[0]);
+    const kind = single && hasEvolution ? 'note' : order ? 'orders' : 'sign';
+    intents.get(operation)?.measure?.('interrupted');
+    const measure = operation === 'sign' ? globalThis.HhrFichaExperience?.start(kind) : null;
+    intents.set(operation, { id: crypto.randomUUID(), episode, path: location.pathname, draft, snapshot, hasEvolution, measure });
     markIntents();
   }
-
   function stageDraft(draft) {
     intents.set('stage', { id: draft.id, episode: draft.encId, path: location.pathname, draft });
     markIntents();
@@ -485,7 +486,6 @@
     markIntents();
     archiveTimer = setTimeout(() => endArchive(false), 30000);
   }
-
   function onFlowClick(event) {
     if (!event.isTrusted || !owned()) return;
     const theme = document.documentElement.dataset.hhrFichaTheme, episode = episodeOf(location);
@@ -516,7 +516,6 @@
     if (review) review.submitted = snapshot;
     beginWrite('sign', episode, snapshot);
   }
-
   function announceReceipt() {
     if (!waitingNotice || signatureOpen() || notice.getAttribute('aria-hidden') === 'true') return;
     notice.dataset.kind = waitingNotice.kind;
@@ -524,7 +523,6 @@
     waitingNotice = null;
     noticeTimer = setTimeout(clearNotice, 8500);
   }
-
   async function onReceipt(event) {
     const data = event.data;
     if (event.source !== window || event.origin !== location.origin || data?.type !== SIGNATURE_RESULT || !owned()) return;
@@ -532,6 +530,7 @@
     if (!intent || intent.id !== data.attempt || intent.episode !== data.episode || intent.path !== location.pathname ||
         typeof data.accepted !== 'boolean') return;
     if (data.operation === 'handoff') { endArchive(data.accepted); return; }
+    intent.measure?.(data.accepted ? 'complete' : 'rejected');
     intents.delete(data.operation);
     markIntents();
     if (data.accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
@@ -541,7 +540,6 @@
     }
     if (data.accepted && (!intent.draft?.event || intent.draft.event === data.event)) globalThis.HhrFichaDrafts?.finish?.(intent.draft);
     if (data.operation !== 'sign' || !compact()) return;
-
     lastReceipt = intent.id;
     const backup = data.accepted ? null : await intent.draft?.ready;
     if (lastReceipt !== intent.id || intent.path !== location.pathname || !owned() || !compact()) return;
@@ -702,6 +700,7 @@
       currentPath = location.pathname;
       clearTimeout(archiveTimer);
       archived = new WeakMap();
+      intents.get('sign')?.measure?.('interrupted');
       intents.clear();
       markIntents();
       Object.assign(focusReturn, { episode: '', button: null, requested: false });
@@ -792,7 +791,6 @@
     scan();
   }
   if (document.body) start(); else addEventListener('DOMContentLoaded', start, { once: true });
-
   globalThis.HhrFichaDialogs = Object.freeze({ mark, scan, count, dispose, stageDraft, pendingChanges, archivedHandoff, observeForms,
     referenceReady, setReferenceLoader,
     clearPending: pendingMarks.clear });

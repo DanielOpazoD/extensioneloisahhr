@@ -40,6 +40,7 @@
     const host = doc.getElementById(HOST_ID) || doc.createElement('div');
     host.id = HOST_ID;
     host.style.display = 'contents';
+    let measure;
     let active = false, disposed = false, afterSave = false, routeKind = '', tabStageKind = 'tab', episodeKey = '', completedEpisode = '';
     let startedAt = 0, roundSeenAt = 0, headerSeenAt = 0, tabsSeenAt = 0;
     let priorFrame = null, progressGap = false, arrivingFrame = null, sawGrid = false;
@@ -170,19 +171,18 @@
       for (const el of markedSplashes) el.removeAttribute(SPLASH_ATTR);
       markedSplashes.clear();
     };
-
     const stopObserver = () => {
       cancelScheduledSync();
       if (observer) { observer.disconnect(); observer = null; }
     };
-
     const clearFade = () => {
       if (fadeTimer) { win.clearTimeout(fadeTimer); fadeTimer = 0; }
       const existing = doc.getElementById(STAGE_ID);
       if (existing?.hasAttribute(FADE_ATTR)) existing.remove();
     };
-
-    const finish = ({ remember = true, fade = false, freshRound = false } = {}) => {
+    const finish = ({ remember = true, fade = false, freshRound = false, outcome } = {}) => {
+      measure?.(outcome || (remember || fade ? 'complete' : 'interrupted'));
+      measure = null;
       clearTimers();
       stopObserver();
       clearSplashes();
@@ -330,8 +330,7 @@
       const tabsReady = realTab && areTabsStyled(realTab);
       if (ficha && state !== 'ready') trackArrival(main);
       if (state === 'ready' && !splash && topbarReady && tabsReady && settledSummary(main)) {
-        // The same desktop row has already settled behind the cover.
-        finish({ remember: false });
+        finish({ remember: false, outcome: 'complete' });
         return;
       }
       const full = ficha ? 'full' : 'worklist';
@@ -343,7 +342,7 @@
         if (graceTimer) return;
         const row = ficha && topbarReady && tabsReady && win.matchMedia?.('(min-width:1100px)').matches
           ? summaryRow(main, main.querySelector('[data-hhr-round="frame"]'), true) : null;
-        if (previousRow !== undefined) { finish({ remember: false, fade: !sameReadingRow(previousRow, row) }); return; }
+        if (previousRow !== undefined) { finish({ remember: false, fade: !sameReadingRow(previousRow, row), outcome: 'complete' }); return; }
         graceTimer = win.setTimeout(() => {
           graceTimer = 0;
           if (active && routeKind === 'reload') syncReload(undefined, row);
@@ -369,15 +368,15 @@
       const secondary = route.kind === 'dashboard' || (tab && tab.getAttribute('aria-selected') === 'false');
       tabStageKind = worklist ? 'worklist' : secondary ? 'tab' : 'ficha';
       episodeKey = route.key;
+      if (route.kind === 'ficha') measure ||= globalThis.HhrFichaExperience?.start('refresh');
       routeKind = 'reload';
       startedAt = now();
       active = true;
       sawNativeLoader = true;
       attachObserver();
-      capTimer = win.setTimeout(() => finish({ remember: false, fade: true }), MAX_TAB_MS);
+      capTimer = win.setTimeout(() => finish({ remember: false, fade: true, outcome: 'limit' }), MAX_TAB_MS);
       syncReload(state);
     };
-
     const syncTabBody = (pending = false) => {
       const route = currentRoute();
       if (!route || route.kind !== 'ficha' || route.key !== episodeKey || !isThemeAllowed('ficha')) {
@@ -385,7 +384,7 @@
         return;
       }
       if (now() - startedAt >= MAX_TAB_MS) {
-        finish({ remember: false, fade: true });
+        finish({ remember: false, fade: true, outcome: 'limit' });
         return;
       }
       const main = doc.querySelector('main');
@@ -394,7 +393,7 @@
       // Same measured row as a same-route reload. A secondary card keeps its own placeholder.
       if (!pending && tabStageKind === 'ficha' && header && !header.querySelector('.MuiSkeleton-root') &&
           realTab && areTabsStyled(realTab) && settledSummary(main, true)) {
-        finish({ remember: false });
+        finish({ remember: false, outcome: 'complete' });
         return;
       }
       if (pending || (desktopRow(main) ? tabPending(main, loadedViewer, arrivingFrame, sawGrid) : needsCover(main, afterSave))) {
@@ -471,7 +470,7 @@
 
       const elapsed = now() - startedAt;
       if (elapsed >= MAX_TOTAL_MS || (roundSeenAt && now() - roundSeenAt >= MAX_ROUND_MS)) {
-        finish({ remember: true, fade: true });
+        finish({ remember: true, fade: true, outcome: 'limit' });
         return;
       }
 
@@ -623,6 +622,7 @@
         return active;
       }
       finish({ remember: false });
+      if (route.kind === 'ficha') measure = globalThis.HhrFichaExperience?.start(routeChange && episodeKey ? 'switch' : 'open');
       routeKind = route.kind;
       episodeKey = route.key;
       startedAt = now();
@@ -639,12 +639,11 @@
       }
       attachObserver();
       capTimer = win.setTimeout(() => {
-        if (!disposed && active) finish({ remember: true, fade: true });
+        if (!disposed && active) finish({ remember: true, fade: true, outcome: 'limit' });
       }, MAX_TOTAL_MS);
       sync();
       return active;
     };
-
     const startTabBody = (key, isSummary, saved) => {
       if (disposed || active) return false;
       const route = currentRoute();
@@ -659,12 +658,11 @@
       active = true;
       attachObserver();
       capTimer = win.setTimeout(() => {
-        if (!disposed && active) finish({ remember: false, fade: true });
+        if (!disposed && active) finish({ remember: false, fade: true, outcome: 'limit' });
       }, MAX_TAB_MS);
       syncTabBody(true);
       return active;
     };
-
     const onRouteChange = () => {
       syncDashboard();
       if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; loadedViewer = null; }
@@ -694,27 +692,26 @@
       if (map?.chartDestination?.(href)) warmFichaBundle();
       else if (map?.isWorklist?.(href)) warmWorklistBundle();
     };
-
     const queueBody = (key, isSummary, saved = false) => {
       if (tabTimer) win.clearTimeout(tabTimer);
       clearFade();
       loadedViewer = null;
+      measure?.('interrupted');
+      measure = globalThis.HhrFichaExperience?.start(saved ? 'refresh' : isSummary ? 'summary' : 'tab');
       root.setAttribute(TAB_PENDING_ATTR, '');
       tabTimer = win.setTimeout(() => {
         tabTimer = 0;
         root.removeAttribute(TAB_PENDING_ATTR);
         startTabBody(key, isSummary, saved);
-        if (!active) loadedViewer = null;
+        if (!active) { measure?.(); measure = null; loadedViewer = null; }
       }, TAB_DEBOUNCE_MS);
     };
-
     const afterWrite = () => {
       if (active || disposed || tabTimer || !isThemeAllowed('ficha')) return;
       const route = currentRoute();
       if (route?.kind !== 'ficha') return;
       queueBody(route.key, findSummaryTab(doc)?.getAttribute('aria-selected') === 'true', true);
     };
-
     const onTabClick = event => {
       if (disposed || (active && routeKind !== 'tab' && routeKind !== 'reload')) return;
       if (event?.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
