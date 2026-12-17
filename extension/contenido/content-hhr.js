@@ -74,7 +74,7 @@
           bridgeVersion: version,
           bridgeGeneration: runtimeContext && runtimeContext.runtimeGeneration,
           message: current
-            ? 'HHR está enlazado con la extensión vigente.'
+            ? 'Pestaña HHR enlazada. Mis plantillas requiere vinculación personal.'
             : 'La pestaña HHR pertenece a una generación anterior de la extensión.',
         });
       });

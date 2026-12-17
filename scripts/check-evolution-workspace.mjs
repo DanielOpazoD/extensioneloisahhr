@@ -43,6 +43,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       .fixture-writing .MuiDialogContent-root { display:flex; flex-direction:column }
       .fixture-writing form.MuiStack-root { display:flex; flex-direction:column; flex:1; justify-content:space-between }
       .fixture-writing .MuiSkeleton-root { display:block; height:80%; background:#eee }
+      .fixture-writing .MuiFormControl-root:focus-within > label { position:relative; z-index:1; pointer-events:auto; width:100%; box-sizing:border-box }
       .fixture-writing .fixture-tools { display:flex; flex-direction:row; align-items:center; justify-content:flex-end; height:42px; gap:12px }
       .fixture-writing .fixture-minimized .MuiDialogContent-root { display:none }
       .fixture-writing .fixture-minimized.custom-dialog-paper { height:60px }
@@ -557,6 +558,12 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.ok(await page.evaluate(() => !window.saved && document.activeElement === originalNote));
     const trigger = paper.getByRole('button',{name:'Mis plantillas'});
     const actions = paper.locator('.hhr-writing-actions');
+    await note.focus();
+    if (await actions.count()) assert.ok(await actions.evaluate(row =>
+      [...row.querySelectorAll('button')].every(button => {
+        const r = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      })), 'La etiqueta enfocada deja pulsar ambos botones al primer clic');
     const chip = await (await actions.count() ? actions : trigger).boundingBox();
     assert.equal(await page.locator('.chip:visible').count(),0);
     const inputBounds = await paper.locator('.MuiInputBase-root').boundingBox();

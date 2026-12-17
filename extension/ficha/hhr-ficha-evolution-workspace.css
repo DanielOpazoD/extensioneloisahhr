@@ -24,6 +24,8 @@
         [data-hhr-form-footer] { padding-block:5px; margin-block:0; }
         [data-hhr-templates-control] { position:relative; }
         .hhr-writing-actions {
+          /* La etiqueta de MUI ocupa toda la fila al enfocar el campo. */
+          z-index:calc(var(--hhr-layer-content) + 1);
           position:absolute; inset-block-start:0; inset-inline-end:0; display:flex; gap:5px; margin:0;
         }
         .hhr-reference-toggle {

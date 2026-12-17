@@ -77,7 +77,7 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
   });
   it('no desempata por una hora inventada ni usa fechas imposibles', async () => {
     for (const crdDateTime of ['2026-01-07','2026-02-30','fecha inválida']) {
-      expect(await fixture({row:{crdValue:'A1',crdDateTime}}).read()).toEqual({status:'unavailable'});
+      expect(await fixture({row:{crdValue:'A1',crdDateTime}}).read()).toEqual({status:'unavailable',reason:'history'});
     }
     expect(await fixture({row:{crdValue:'A1',crdDateTime:'2026-01-08'}}).read())
       .toMatchObject({status:'found', source:'ficha_medico', recordedAt:'08-01-2026', author:''});
@@ -97,49 +97,54 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     for (const beds of [[], [ended], [bed(91,501,[{...entry,formId:30}])],
       [bed(91,501,[entry,{...entry, id:42, value:'A1'}])], [bed(91,502,[entry])], [bed(91,501,[entry]),bed(91,501,[])],
       [bed(91,501,[entry,{...entry,isDeleted:true}])]]) {
-      expect(await fixture({beds}).read()).toEqual({status:'unavailable'});
+      expect(await fixture({beds}).read()).toMatchObject({status:'unavailable',reason:expect.stringMatching(/^(episode|history)$/)});
     }
   });
   it('verifica origen, autorización, episodio y persona antes de consultar Camas', async () => {
     const origin = fixture();
-    expect(await origin.read({...sender, frameId:1})).toEqual({status:'unavailable'});
-    expect(await origin.read({...sender,url:'https://example.invalid/dashboard/encounter-list-nurse'})).toEqual({status:'unavailable'});
+    expect(await origin.read({...sender, frameId:1})).toEqual({status:'unavailable',reason:'ficha'});
+    expect(await origin.read({...sender,url:'https://example.invalid/dashboard/encounter-list-nurse'})).toEqual({status:'unavailable',reason:'ficha'});
     expect(origin.getFichaFetchInfo).not.toHaveBeenCalled();
     for (const changes of [{hasFichaClaim:()=>false}, {verifyEncounterStillHospitalized:async()=>({error:'alta'})},
       {getClinicalReportContext:async()=>({patientId:'502'})},
       {resolveGestionCamasSession:async()=>({record:{facId:'3',fichaScope:'3:11:2'}})}]) {
       const {read,fetchWithTimeout} = fixture({changes});
-      expect(await read()).toEqual({status:'unavailable'});
+      expect(await read()).toEqual({status:'unavailable',reason:changes.resolveGestionCamasSession ? 'session' : 'ficha'});
       expect(fetchWithTimeout).not.toHaveBeenCalled();
     }
   });
   it('rechaza contextos parciales y una sesión que pierde su verificación', async () => {
     for (const context of [null, {patientId:'501',error:'incomplete'}, {patientId:'501',ok:false}]) {
       const {read,fetchWithTimeout} = fixture({changes:{getClinicalReportContext:async()=>context}});
-      expect(await read()).toEqual({status:'unavailable'});
+      expect(await read()).toEqual({status:'unavailable',reason:'ficha'});
       expect(fetchWithTimeout).not.toHaveBeenCalled();
     }
     const {read,getFichaFetchInfo} = fixture();
     getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,identityVerified:false}});
-    expect(await read()).toEqual({status:'unavailable'});
+    expect(await read()).toEqual({status:'unavailable',reason:'ficha'});
   });
   it('revalida desde la misma pestaña y admite el identificador alternativo solo si es inequívoco', async () => {
     const record = { facId:'3', fichaScope:'3:42:2', apiBase:'https://example.invalid' };
     const resolveGestionCamasSession = vi.fn().mockResolvedValueOnce({}).mockResolvedValue({record});
     const {read} = fixture({row:{id:undefined, encounterId:91},changes:{resolveGestionCamasSession}});
-    expect(await read()).toEqual({status:'unavailable'});
+    expect(await read()).toEqual({status:'unavailable',reason:'session'});
     expect(await read(sender,true)).toMatchObject({status:'found',category:'B2'});
     expect(resolveGestionCamasSession).toHaveBeenLastCalledWith({
       requireFichaScope:true, fichaSender:sender, refreshScope:'3:42:2',
     });
     const conflict = fixture({row:{id:91,encounterId:92}});
-    expect(await conflict.read(sender,true)).toEqual({status:'unavailable'});
+    expect(await conflict.read(sender,true)).toEqual({status:'unavailable',reason:'ficha'});
     expect(conflict.fetchWithTimeout).not.toHaveBeenCalled();
+  });
+  it('distingue una lectura interrumpida de una sesión ausente sin exponer errores internos', async () => {
+    const fetchWithTimeout = async () => { throw new Error('detalle interno'); };
+    expect(await fixture({changes:{fetchWithTimeout}}).read(sender,true)).toEqual({status:'unavailable',reason:'read'});
+    expect(await fixture({beds:[]}).read(sender,true)).toEqual({status:'unavailable',reason:'episode'});
   });
   it('descarta la respuesta al cambiar de sesión', async () => {
     const {read, getFichaFetchInfo} = fixture();
     getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,practitionerId:23}});
-    expect(await read()).toEqual({status:'unavailable'});
+    expect(await read()).toEqual({status:'unavailable',reason:'ficha'});
   });
 });
 

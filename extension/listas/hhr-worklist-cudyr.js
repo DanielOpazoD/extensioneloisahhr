@@ -156,6 +156,13 @@
     node.textContent = text;
     return node;
   };
+  const unavailableText = new Map([
+    ['ficha', 'Eloísa no confirmó el acceso a esta hospitalización.'],
+    ['session', 'Comprueba la sesión de Gestión de Camas para esta ficha.'],
+    ['read', 'No se pudo leer Gestión de Camas.'],
+    ['episode', 'Camas no confirmó un historial para este episodio.'],
+    ['history', 'No se pudo determinar cuál es el último registro.'],
+  ]);
   function showResult(panel, result, retry) {
     const title = element('strong', 'Último CUDYR');
     panel.replaceChildren(title);
@@ -166,7 +173,7 @@
         element('span', result.author || 'Autor no informado'), element('small', source));
     } else {
       const text = result?.status === 'empty' ? 'Sin registros en este episodio' :
-        result?.status === 'loading' ? 'Consultando…' : 'No se pudo verificar el último registro';
+        result?.status === 'loading' ? 'Consultando…' : unavailableText.get(result?.reason) || 'No se pudo verificar el último registro';
       panel.append(element('span', text));
       if (result?.status === 'empty' || result?.status === 'loading') return;
       const actions = element('div', '');
@@ -179,7 +186,8 @@
       const button = element('button', 'Reintentar');
       button.type = 'button';
       button.addEventListener('click', event => { if (event.isTrusted) retry(); });
-      actions.append(link, button);
+      if (!unavailableText.has(result?.reason) || ['session','read'].includes(result.reason)) actions.append(link);
+      actions.append(button);
       panel.append(actions);
     }
   }
@@ -267,12 +275,11 @@
       // reading is retried. The native form and its selections stay in place.
       let waiting = false, reading = false, readyDuringRead = false;
       const recover = () => {
-        if (waiting && !document.hidden) void load(true);
-      };
-      current.camasReady = () => {
+        if (document.hidden) return;
         if (reading) readyDuringRead = true;
-        else recover();
+        else if (waiting) void load(true);
       };
+      current.camasReady = recover;
       const events = new AbortController();
       current.stopRecovery = () => events.abort();
       window.addEventListener('focus', recover, { signal:events.signal });

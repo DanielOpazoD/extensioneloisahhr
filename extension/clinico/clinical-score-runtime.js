@@ -576,22 +576,24 @@
     };
 
     const worklistCudyrLast = async ({ encId, refresh }, sender) => {
-      const unavailable = { status: 'unavailable' };
       const context = await worklistContext(encId, sender);
-      if (!context) return unavailable;
+      if (!context) return { status:'unavailable', reason:'ficha' };
       const { info, row, patientId, scope } = context;
-      let official;
+      let official, reason = 'session';
       try {
         const { record } = await resolveGestionCamasSession({
           requireFichaScope: true, fichaSender: sender, refreshScope: refresh === true ? scope : '',
         });
         if (record?.fichaScope === scope && String(record.facId) === String(info.facId)) {
+          reason = 'read';
           const result = await fetchOfficialCudyrAttempt(record, false, { encId, patientId });
           official = result.items?.find(item => item.encId === String(encId));
+          if (result.items) reason = official ? 'history' : 'episode';
         }
       } catch { /* A verified nursing list may still supply the latest category and date. */ }
-      if (!await stillCurrent(sender, context)) return unavailable;
-      return gestionCamasCudyr.latestForWorklist(row, official);
+      if (!await stillCurrent(sender, context)) return { status:'unavailable', reason:'ficha' };
+      const latest = gestionCamasCudyr.latestForWorklist(row, official);
+      return latest.status === 'unavailable' ? { ...latest, reason } : latest;
     };
 
     const handleScoresOptionsRequest = async ({ currentEncId, sender }) => {

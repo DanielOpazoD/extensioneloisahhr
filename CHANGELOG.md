@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.866
+
+- En Evolución, «Mis plantillas» y el botón del panel responden al primer clic con el editor enfocado. Se aclara que la vinculación personal es independiente de la conexión de la pestaña HHR.
+- Último CUDYR conserva el reintento al volver durante la primera lectura e indica qué comprobación falló. Mantiene los controles de acceso y de episodio.
+
 ## 0.48.865
 
 - Evolución permite ocultar y recuperar el panel de consulta junto a «Mis plantillas». Balance de 24 h se agrupa con Historial y Promedios en Signos vitales. El selector personal omite el menú adicional. Una respuesta interrumpida de Firebase conserva las plantillas locales.
