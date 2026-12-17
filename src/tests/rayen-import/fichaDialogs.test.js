@@ -568,6 +568,19 @@ describe('diálogos de Eloísa', () => {
     }
     expect(document.querySelector('.hhr-signature-result')?.textContent).toBe('Evolución firmada.');
 
+    const old = document.getElementById('evolution');
+    const replacement = document.createElement('section');
+    replacement.id = 'evolution';
+    old.after(replacement);
+    dialogs().scan();
+    expect(document.querySelector('[data-hhr-just-saved]')).toBeNull();
+    old.remove();
+    vi.advanceTimersByTime(600);
+    dialogs().scan();
+    expect(replacement.hasAttribute('data-hhr-just-saved')).toBe(true);
+    vi.advanceTimersByTime(360);
+    expect(replacement.hasAttribute('data-hhr-just-saved')).toBe(false);
+
     // Un toast verde genérico de Eloísa queda marcado como superseded; un toast de error se mantiene visible.
     document.body.insertAdjacentHTML('beforeend',
       '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Guardado</div></div>' +
