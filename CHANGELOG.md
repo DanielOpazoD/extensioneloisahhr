@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.859
+
+- En Gestión de cuidados, «Escalas» abre una columna de reevaluación para Caídas y LPP (Braden). Resalta las pautas que tocan hoy y las vencidas, sin confundir una lectura fallida con ausencia de registros.
+
 ## 0.48.858
 
 - Evolución reúne el acceso a «Mis plantillas» de HHR y oculta la barra de plantillas nativa reconocida. Distingue el guardado local de la sincronización personal y cancela inserciones si cambia la ficha o el borrador.
