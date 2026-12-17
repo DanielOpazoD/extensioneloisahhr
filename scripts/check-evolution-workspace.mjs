@@ -220,6 +220,22 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const [loaded,controls,submit] = await paper.evaluate(node =>
       [node,node.querySelector('.fixture-tools'),node.querySelector('button[type=submit]')].map(el => el.getBoundingClientRect().toJSON()));
     assert.equal(controls.width,0,'Oculta las plantillas nativas');
+    if (await paper.locator('.hhr-writing-templates[aria-expanded]').count()) {
+      const tools = paper.locator('.fixture-tools');
+      await tools.evaluate(node => {
+        const next = node.cloneNode(true);
+        next.lastElementChild.setAttribute('aria-label','Escalas');
+        node.replaceWith(next);
+      });
+      await tools.getByLabel('Escalas').waitFor();
+      assert.equal(await tools.locator('button:visible').count(),1,'Un redibujo conserva las acciones ajenas a plantillas');
+      await tools.evaluate(node => {
+        node.lastElementChild.setAttribute('aria-label','Eliminar');
+        node.firstElementChild.removeAttribute('aria-label');
+        node.firstElementChild.innerHTML = '<svg><path d="M19 3h-4.18"/></svg>';
+      });
+      await tools.waitFor({state:'hidden'});
+    }
     assert.ok(submit.width > 0 && submit.x > loaded.x+loaded.width/2);
     assert.equal(await paper.locator('.hhr-writing-templates').count(),1);
     assert.ok(box.text > 425, 'El espacio recuperado debe quedar disponible para escribir');
@@ -529,6 +545,11 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.screenshot({path:path.join(directory,'plantillas-lista.png')});
     await page.getByRole('button',{name:'Administrar',exact:true}).click();
     const manager = page.locator('[data-hhr-templates-ui="manager"]');
+    if (await trigger.getAttribute('aria-expanded') !== null) {
+      await manager.locator('.templates button[aria-current="true"]').waitFor();
+      assert.equal(await manager.locator('.text').innerText(),'Texto de prueba');
+      await page.screenshot({path:path.join(directory,'plantillas-personal.png')});
+    }
     await manager.locator('.new').click();
     assert.equal(await manager.locator('.text').innerText(),'');
     assert.equal(await manager.locator('.toolbar:visible,.preview:visible,.own:visible').count(),0);
@@ -536,6 +557,13 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await manager.locator('.close').click();
     await trigger.click();
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
+    if (await trigger.getAttribute('aria-expanded') !== null) {
+      assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+      await trigger.click();
+      assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+      await trigger.click();
+      await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
+    }
     await note.press('Escape');
     assert.equal(await note.inputValue(),draft);
     await (await import('./check-evolution-references.mjs')).deviceActions(page,rail,note,settle,directory);

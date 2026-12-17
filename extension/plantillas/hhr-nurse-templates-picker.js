@@ -102,6 +102,7 @@
     // Only the list (owner, 29-11-2026): the rest behind ⋯, and a word on the state only when something needs her.
     shadow.innerHTML = `<style>${globalThis.HhrNurseTemplatesStyles?.picker || ''}</style>
       <div class="panel" role="listbox" aria-label="Plantillas" hidden><div class="head">
+        <button type="button" data-act="new" hidden>Nueva plantilla</button>
         <button type="button" data-act="manage">Mis plantillas</button><span class="status"></span>
         <button type="button" class="more" aria-label="Más opciones" aria-haspopup="menu">⋯</button></div><ul></ul>
         <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-act="save">Guardar este texto como plantilla</button>
@@ -120,9 +121,15 @@
 
     function load(force = false) {
       if (!force && view && Date.now() - loadedAt < FRESH_MS) return Promise.resolve(view);
-      loading ||= ask(view ? 'list' : 'status').then(result => {
+      const cached = !view && !force;
+      loading ||= ask(cached ? 'status' : 'list').then(result => {
         view = result; loadedAt = Date.now(); loading = null;
-        if (result && !force && loadedAt) void ask('list').then(fresh => { view = fresh; loadedAt = Date.now(); if (state) render(); }).catch(() => {});
+        if (cached && result?.linked) void ask('list').then(fresh => {
+          if (view !== result) return;
+          view = fresh;
+          loadedAt = Date.now();
+          if (state) render();
+        }).catch(() => {});
         return view;
       }, error => { loading = null; throw error; });
       return loading;
@@ -167,7 +174,10 @@
       if (!state || state.stage === 'reading') return;
       if (state.stage === 'time') return renderTimes();
       const items = (view?.items || []).filter(item => !clinical.ownField(item));
-      shadow.querySelector('[data-act="manage"]').textContent = state.simple ? (items.length ? 'Administrar' : 'Nueva plantilla') : 'Mis plantillas';
+      const manage = shadow.querySelector('[data-act="manage"]');
+      manage.hidden = state.simple && !items.length;
+      manage.textContent = state.simple ? 'Administrar' : 'Mis plantillas';
+      shadow.querySelector('[data-act="new"]').hidden = !state.simple;
       state.matches = model.search(items, state.query, view?.usage).slice(0, state.simple ? items.length : MAX_SHOWN);
       state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
       head.textContent = status();
@@ -177,6 +187,7 @@
         row.setAttribute('aria-selected', String(index === state.selected));
         const title = documentRef.createElement('strong'), preview = documentRef.createElement('span');
         title.textContent = item.title;
+        if (state.simple) row.title = 'Insertar «' + item.title + '»';
         // In words, as the editor shows it: «Signos vitales», not {signos}.
         preview.textContent = (item.body.split('\n').find(line => line.trim()) || '')
           .replace(/\{([^{}\n]{1,40})\}/g, (whole, code) => globalThis.HhrNurseTemplatesTokens?.label(code) || whole);
@@ -213,11 +224,18 @@
         moreMenu.hidden = true;
       }
       panel.classList.toggle('simple', simple);
-      state = { field, range, simple, query: range?.query || '', matches: [], selected: 0 };
+      const button = field.closest('.MuiFormControl-root')?.querySelector('.hhr-writing-templates');
+      button?.setAttribute('aria-expanded', String(simple));
+      state = { field, range, simple, button, query: range?.query || '', matches: [], selected: 0 };
       render();
       load().then(render, error => { view = { items: [], error: error.message }; render(); });
     }
-    function close() { state = null; panel.hidden = true; moreMenu.hidden = true; }
+    function close() {
+      state?.button?.setAttribute('aria-expanded', 'false');
+      state = null;
+      panel.hidden = true;
+      moreMenu.hidden = true;
+    }
 
     function choose(index) {
       if (state?.stage === 'time') return finish(state.pending, state.matches[index]?.order || null);
@@ -253,10 +271,10 @@
       void ask('used', { id: item.id }).catch(() => {});
     }
 
-    function openManager(body, pane = 'templates') {
-      const simple = state?.simple;
+    function openManager(body, pane = 'templates', selectedId = null) {
+      const simple = state?.simple, anchor = state?.field || chipField || documentRef.activeElement;
       close();
-      globalThis.HhrNurseTemplatesManager?.open({ body, simple, view: pane, anchor: chipField || documentRef.activeElement,
+      globalThis.HhrNurseTemplatesManager?.open({ body, simple, view: pane, anchor, selectedId,
         onChange: next => { view = next; loadedAt = Date.now(); },
         // A value changed for this patient in «Campos de este paciente» goes in with the next template.
         onClose: () => { patient = null; } });
@@ -268,7 +286,11 @@
       const range = state?.range;
       openManager(range && isText(field) ? text.slice(0, range.start) + text.slice(range.end) : text);
     });
-    shadow.querySelector('[data-act="manage"]').addEventListener('mousedown', event => { event.preventDefault(); openManager(''); });
+    shadow.querySelector('[data-act="new"]').addEventListener('mousedown', event => { event.preventDefault(); openManager(''); });
+    shadow.querySelector('[data-act="manage"]').addEventListener('mousedown', event => {
+      event.preventDefault();
+      openManager('', 'templates', state?.simple && !state.stage ? state.matches[state.selected]?.id : null);
+    });
     shadow.querySelector('[data-act="patient"]').addEventListener('mousedown', event => { event.preventDefault(); openManager('', 'patient'); });
     // The field keeps the focus: ⋯ answers the press, not a click.
     shadow.querySelector('.more').addEventListener('mousedown', event => {
@@ -301,12 +323,15 @@
       else return;
       event.preventDefault();
       event.stopPropagation();
-      if (state) render();
+      if (state && !state.stage && state.matches.length) {
+        for (const [index, row] of [...list.children].entries()) row.setAttribute('aria-selected', String(index === state.selected));
+        list.children[state.selected]?.scrollIntoView({ block: 'nearest' });
+      } else if (state) render();
     };
     const onFocus = event => {
       if (!owned()) return dispose();
       const field = event.target;
-      if (state && field !== state.field) close();
+      if (state && field !== state.field && !(state.simple && field === state.button)) close();
       if (!writable(field) || (isText(field) && field.offsetHeight < 30)) { chip.hidden = true; chipField = null; return; }
       chipObserver?.disconnect();
       chipField = field;

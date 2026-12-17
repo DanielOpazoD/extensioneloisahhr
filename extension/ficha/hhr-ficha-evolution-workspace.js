@@ -38,27 +38,59 @@
     };
   }
 
-  // Suppress only the length hints. Leave the native validity, save state and all other errors alone.
-  function quietLengthHints(field) {
+  // Eloísa can redraw the tools without replacing the textarea. Reuse the form observer and
+  // leave unrelated actions (including submit, scales and validation errors) in place.
+  function quietTemplateTools(host) {
+    if (!host.querySelector('.hhr-writing-templates')) return;
+    const label = node => (node.getAttribute('aria-label') || node.title || node.textContent).trim();
+    const buttons = host.querySelectorAll('button:not([type="submit"],.hhr-writing-templates)');
+    const hide = node => {
+      node.setAttribute('data-hhr-native-templates', '');
+    };
+    const named = node => /\bplantillas?\b/i.test(label(node));
+    const seen = new Set();
+    for (const button of buttons) {
+      const group = button.closest('.MuiStack-root,[role="toolbar"]');
+      if (named(button)) hide(button);
+      if (!group || group === host || seen.has(group) || group.querySelector('input,textarea,select,[type="submit"],.hhr-writing-templates')) continue;
+      seen.add(group);
+      const icons = [...group.querySelectorAll('button')];
+      if (icons.length > 3 || !icons.every(node => node.matches('.MuiIconButton-root'))) continue;
+      const opener = icons[0];
+      // Production MUI may strip both data-testid and the tooltip (Assignment icon).
+      if (!named(opener) && (label(opener) || !opener.querySelector(
+        '[data-testid^="Assignment"],[data-testid^="ContentPaste"],path[d^="M19 3h-4.18"]'))) continue;
+      for (const icon of icons) {
+        if (icon === opener || named(icon) || /^(editar|eliminar|borrar)$/i.test(label(icon)) ||
+            (!label(icon) && icons.length === 3)) hide(icon);
+      }
+      if (icons.every(icon => icon.hasAttribute('data-hhr-native-templates')) &&
+          !group.querySelector('a,[role="button"],[role="switch"],[role="alert"],p')) hide(group);
+    }
+  }
+
+  function quietWritingExtras(field) {
     const host = field.closest('form') || field.closest('.MuiDialogContent-root');
     if (!host) return;
-    const marked = new Set();
     const clear = () => {
-      for (const node of marked) node.removeAttribute('data-hhr-length-hint');
-      marked.clear();
+      for (const node of host.querySelectorAll('[data-hhr-length-hint],[data-hhr-native-templates]')) {
+        node.removeAttribute('data-hhr-length-hint');
+        node.removeAttribute('data-hhr-native-templates');
+      }
     };
     function update() {
       clear();
+      quietTemplateTools(host);
       for (const node of host.querySelectorAll('.MuiFormHelperText-root, p, span, div')) {
         if ((node.childElementCount && !node.matches('p,.MuiFormHelperText-root')) || node.closest('button,[role="button"]')) continue;
         const text = node.textContent.trim().replace(/\s+/g,' ');
         if (!/^(?:\d[\d. ,]*\/\s*8[. ,]?000|Debe tener al menos 5 caracteres\.?)$/i.test(text)) continue;
         node.setAttribute('data-hhr-length-hint','');
-        marked.add(node);
       }
     }
     const observer = new MutationObserver(update);
-    observer.observe(host, { childList:true, characterData:true, subtree:true });
+    observer.observe(host, { childList:true, characterData:true, subtree:true,
+      attributes:true, attributeFilter:['aria-label','title','data-testid'] });
     update();
     return () => { observer.disconnect(); clear(); };
   }
@@ -560,7 +592,7 @@
       reset();
       return {control,reset};
     }
-    function templates(field, tools) {
+    function templates(field) {
       const control = field.closest('.MuiFormControl-root');
       const entry = globalThis.HhrNurseTemplatesEntry;
       if (!control || !entry) return;
@@ -570,6 +602,8 @@
       trigger.textContent = 'Mis plantillas';
       trigger.title = 'Usar o administrar plantillas · También puedes escribir /';
       trigger.setAttribute('aria-haspopup','listbox');
+      trigger.setAttribute('aria-expanded','false');
+      trigger.onmousedown = event => event.preventDefault();
       trigger.onclick = async () => {
         if (!current() || active?.field !== field) return;
         const ok = await entry.open(field);
@@ -577,15 +611,6 @@
       };
       marks.set(control,'data-hhr-templates-control','');
       control.append(trigger);
-      // Only Eloísa’s template toolbar. Leave unknown actions and the submit area alone.
-      const buttons = tools?.querySelectorAll('button');
-      if (buttons?.length && buttons.length <= 3 &&
-          tools.querySelector('[aria-label*="plantilla" i],[title*="plantilla" i],[data-testid*="Assignment"]') &&
-          !tools.querySelector('input,textarea,select,[type="submit"]') &&
-          [...buttons].every(b => b.matches('.MuiIconButton-root') &&
-            (!b.getAttribute('aria-label') || /plantilla|editar|eliminar|borrar/i.test(b.getAttribute('aria-label'))))) {
-        marks.set(tools, 'data-hhr-native-templates', '');
-      }
       return trigger;
     }
     function release() {
@@ -643,7 +668,6 @@
         if (active.field && active.field !== field) close();
         active.restoreScroll?.();
         active.restoreHints?.();
-        active.restoreHints = field && quietLengthHints(field);
         if (field && !active.field) void active.scans.refresh();
         active.trigger?.remove();
         active.field = field;
@@ -657,7 +681,8 @@
           const form = field.closest('form');
           const controls = form?.firstElementChild;
           const tools = controls?.lastElementChild;
-          active.trigger = templates(field, tools && !tools.contains(field) ? tools : null);
+          active.trigger = templates(field);
+          active.restoreHints = quietWritingExtras(field);
           if (form?.childElementCount === 2 && controls.contains(field) && !tools.contains(field) &&
               tools.querySelector('.MuiIconButton-root') && form.lastElementChild.querySelector('.MuiButton-root')) {
             marks.set(form, 'data-hhr-writing-tools', '');

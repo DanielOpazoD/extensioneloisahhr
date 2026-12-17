@@ -28,9 +28,12 @@
           padding:0 8px; min-block-size:var(--hhr-ficha-button); border:0; border-radius:var(--hhr-ficha-button-radius);
           font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action); background:var(--hhr-ficha-band); cursor:pointer;
           &::before { content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-notes) center / contain no-repeat; }
-          &:hover { background:var(--hhr-ficha-action-hover); }
+          &::after { content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-chevron-down) center / contain no-repeat; }
+          &:hover, &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
+          &[aria-expanded="true"]::after { transform:rotate(180deg); }
           &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
         }
+        form [data-hhr-native-templates] { display:none; }
         form[data-hhr-writing-tools] {
           display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px;
           > :first-child {
@@ -40,7 +43,7 @@
             > :last-child {
               grid-column:1; display:flex; align-items:center; justify-content:flex-end; gap:3px;
               block-size:auto; min-block-size:var(--hhr-ficha-control); padding:0;
-              .MuiIconButton-root {
+              .MuiIconButton-root:not([data-hhr-native-templates]) {
                 display:inline-grid; place-items:center; padding:0; margin:0;
                 inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control);
                 color:var(--hhr-ficha-action); border-radius:var(--hhr-ficha-button-radius);
