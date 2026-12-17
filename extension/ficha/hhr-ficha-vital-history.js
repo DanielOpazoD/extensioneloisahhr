@@ -347,6 +347,7 @@
 
   function open(rail,controls,field,current) {
     const dialog = el('dialog','','hhr-vh-reader');
+    if (!field) dialog.dataset.hhrSummaryReader = '';
     dialog.setAttribute('aria-label','Historial de signos vitales');
     const head = el('div','','hhr-vh-ui vh-tools');
     head.append(el('strong','Historial de signos vitales'),button('',() => dialog.close(),'Cerrar historial'));
@@ -380,11 +381,11 @@
     dialog.append(head,holder);
     rail.append(dialog);
     const source = model(table,entries.map(e => e.control));
-    const write = globalThis.HhrFichaEvolutionWorkspace.prepareDraft(field,current);
+    const write = field && globalThis.HhrFichaEvolutionWorkspace.prepareDraft(field,current);
     const insert = value => dialog.open ? write(value, () => dialog.close()) : 'Vuelve a abrir el historial.';
     dialog.showModal();
     if (source) {
-      const dispose = mount(table,source,insert);
+      const dispose = mount(table,source,write ? insert : undefined);
       dialog.addEventListener('close',dispose,{once:true});
     } else holder.textContent = 'No hay controles con fecha verificable.';
     dialog.addEventListener('close',() => dialog.remove(),{once:true});

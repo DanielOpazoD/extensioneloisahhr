@@ -48,9 +48,7 @@
     });
     const readEvolutionNotes = (encId, lookbackDays, options) =>
       sendMessage({ type: runtimeMessages.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, ...(options || {}) });
-    // Ejecución de cuidados as Eloísa lays it out, in the type of the view: ficha/hhr-care-execution.js.
     const careExecution = globalThis.HhrCareExecution.create();
-    // «Eloísa original» (interruptor ON/OFF en la barra principal) leaves the lists as Eloísa draws them.
     const createWorklistPresentation = () => globalThis.HhrNativeWorklistPresentation?.create({
       returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
       fetchWeather: () => chrome.runtime.sendMessage({ type: runtimeMessages.RAPA_NUI_WEATHER }),
@@ -267,6 +265,10 @@
 
     let handoffReceipt = 0;
     const onRuntimeMessage = (message, _sender, sendResponse) => {
+      if (message?.type === 'HHR_PRINT_IN_FICHA') {
+        sendResponse({ok:active && uiLifecycle.owns() && globalThis.HhrPrescriptionContentRuntime.receivePrint(message, _sender)});
+        return;
+      }
       if (message?.type === 'RAYEN_NURSING_HANDOFF_CONFIRMED' && _sender.id === chrome.runtime.id &&
           /^[1-9]\d*$/.test(message.episode) && /^\d{4}-\d{2}-\d{2}$/.test(message.date) &&
           ['day', 'night'].includes(message.shift)) {
@@ -335,7 +337,7 @@
     const initFichaView = () => {
       if (fichaView || !centerBundleContract.getBundle('ficha-view')?.isLoaded(globalThis)) return fichaView;
       fichaView = {
-        evolutions: globalThis.HhrFichaInstruments?.createPresentation(readEvolutionNotes),
+        evolutions: globalThis.HhrFichaInstruments?.createPresentation(readEvolutionNotes, () => ensureTabBundle('ficha-reference')),
         nativePresentation: globalThis.HhrNativeFichaPresentation?.create(uiLifecycle.takeOverview()),
         patientSwitcher: globalThis.HhrFichaPatientSwitcher?.create({
           readRoster: () => sendMessage({ type: runtimeMessages.HOSPITALIZED_ROSTER_REQUEST }),
@@ -365,7 +367,6 @@
         return bundle.isLoaded(globalThis);
       });
     };
-    // Warm the tools on intent and rescan the current dialogs only after both JS and CSS arrived.
     let referenceReady = false, referencePending = false;
     const prepareReference = () => {
       if (referenceReady) return true;

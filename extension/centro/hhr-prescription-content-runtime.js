@@ -138,5 +138,15 @@
       document.addEventListener(type, onTab, { capture:true, passive:true, signal });
     }
   };
-  root.HhrPrescriptionContentRuntime = Object.freeze({ createSendMessage, createTabResolver, createRouteLoader, bindTabPreload });
+  const receivePrint = (message, sender) => {
+    if (sender?.id !== chrome.runtime.id || sender.tab || location.pathname !== message.path) return false;
+    try {
+      const binary = atob(message.base64);
+      if (!binary.slice(0,1024).includes('%PDF-')) return false;
+      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      root.HhrSharedUtils.openDocument(new Blob([bytes],{type:'application/pdf'}));
+      return true;
+    } catch { return false; }
+  };
+  root.HhrPrescriptionContentRuntime = Object.freeze({ receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload });
 })(typeof self !== 'undefined' ? self : globalThis);

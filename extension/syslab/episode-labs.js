@@ -156,7 +156,7 @@
       }
       if (!matchesOrder(result, exam) || typeof result.pdfBase64 !== 'string' || !result.pdfBase64.startsWith('JVBERi0')) return viewError();
       const pdf = { pdfBase64: result.pdfBase64 };
-      return center ? syslab.showPdf({ ...pdf, exams: [{ ...exam, patientName: patient.name }], rutDisplay: rutBody }) : pdf;
+      return center ? syslab.showPdf({ ...pdf, exams: [{ ...exam, patientName: patient.name }], rutDisplay: rutBody }, sender) : pdf;
     };
     if (!local) return viaBridge();
     // When the LAN returns, only a fresh local match can supply a local link.
@@ -174,7 +174,7 @@
       (batchRun, date) => batchRun === rutBody && date === exam.date && reportDay(date) >= since);
     if (!await sameUser()) return unverified();
     if (result.error) return result.localUnavailable === true ? viaBridge() : fail(result.error);
-    return center ? syslab.showPdf(result) : { pdfBase64: result.pdfBase64 };
+    return center ? syslab.showPdf(result, sender) : { pdfBase64: result.pdfBase64 };
   }
 
   const batchSize = 24, capacity = 48;

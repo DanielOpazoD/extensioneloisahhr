@@ -129,7 +129,88 @@
     return '';
   };
 
+  // Only the original Eloísa document may receive its PDF. Never target the active tab.
+  const sendPrint = async (api, sender, base64) => {
+    const target = sender.tab?.id;
+    if (!Number.isInteger(target) || sender.frameId !== 0 || !root.HhrEloisaMap.isFichaMedico(sender.tab.url)) {
+      return {error:'Abre la impresión desde la ficha original.'};
+    }
+    const options = sender.documentId ? {documentId:sender.documentId} : {frameId:0};
+    try {
+      const response = await api.tabs.sendMessage(target, {type:'HHR_PRINT_IN_FICHA', base64,
+        path:new URL(sender.url).pathname}, options);
+      if (response?.ok) return {ok:true, printTabId:target, viewerTabId:target};
+    } catch { /* Closed or replaced document. */ }
+    return {error:'No se pudo mostrar el documento en la ficha original. Vuelve a solicitarlo.'};
+  };
+  const createUrl = root.URL?.createObjectURL?.bind(root.URL);
+  const openDocument = blob => {
+    const viewer = document.createElement('dialog');
+    viewer.setAttribute('aria-label','Documento para imprimir');
+    viewer.style.cssText = 'width:min(64rem,95vw);height:90vh;padding:0;border:0;border-radius:10px;background:white';
+    const head = document.createElement('div');
+    head.style.cssText = 'height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;' +
+      'font:var(--hhr-ficha-font-heading);color:var(--hhr-ficha-action)';
+    const title = document.createElement('strong');
+    title.style.marginRight = 'auto';
+    title.textContent = 'Vista de impresión';
+    const frame = document.createElement('iframe');
+    frame.title = 'Documento PDF';
+    frame.style.cssText = 'width:100%;height:calc(100% - 46px);display:block;border:0';
+    const action = (name, handler) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = 'font:inherit;color:inherit;background:var(--hhr-ficha-band);border:0;padding:7px 12px;border-radius:6px;cursor:pointer';
+      b.textContent = name;
+      b.addEventListener('click', handler);
+      head.append(b);
+      return b;
+    };
+    head.append(title);
+    const print = action('Imprimir', () => {
+      try { frame.contentWindow.print(); } catch { title.textContent = 'Usa la impresora del visor PDF'; }
+    });
+    print.disabled = true;
+    frame.addEventListener('load', () => { print.disabled = false; }, {once:true});
+    action('Cerrar', () => viewer.close());
+    const url = createUrl(blob), path = location.pathname;
+    const changed = () => { if (location.pathname !== path) viewer.close(); };
+    const leave = () => viewer.close();
+    const dispose = () => {
+      window.navigation?.removeEventListener('currententrychange', changed);
+      window.removeEventListener('pagehide', leave);
+      viewer.remove();
+      URL.revokeObjectURL(url);
+    };
+    viewer.addEventListener('close', dispose, {once:true});
+    window.navigation?.addEventListener('currententrychange', changed);
+    window.addEventListener('pagehide', leave, {once:true});
+    try {
+      frame.src = url;
+      viewer.append(head,frame);
+      document.body.append(viewer);
+      viewer.showModal();
+    } catch (error) { dispose(); throw error; }
+  };
+  const printHtml = html => new Promise((resolve,reject) => {
+    const frame = document.createElement('iframe');
+    frame.title = 'Impresión';
+    frame.setAttribute('sandbox','allow-same-origin allow-modals');
+    frame.style.cssText = 'position:fixed;left:-100vw;width:1px;height:1px;border:none';
+    frame.addEventListener('load', () => {
+      try {
+        frame.contentWindow.addEventListener('afterprint', () => frame.remove(), {once:true});
+        frame.contentWindow.print();
+        resolve();
+        setTimeout(() => frame.remove(), 60000);
+      } catch (error) { frame.remove(); reject(error); }
+    },{once:true});
+    frame.srcdoc = html;
+    document.body.append(frame);
+  });
+
   root.HhrSharedUtils = Object.freeze({
+    sendPrint, openDocument, printHtml,
     stripAccents,
     collapseSpace,
     plain,

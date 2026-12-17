@@ -775,5 +775,5 @@
       clear() { stop(); release(); },
     };
   }
-  globalThis.HhrFichaEvolutionWorkspace = Object.freeze({ create, prepareDraft });
+  globalThis.HhrFichaEvolutionWorkspace = Object.freeze({ create, prepareDraft, verifiedControls });
 })();

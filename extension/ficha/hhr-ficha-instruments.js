@@ -496,7 +496,63 @@
     return { refresh, reload, clear: () => refresh(null, null) };
   }
 
-  function createPresentation(readNotes) {
+  function createHistoryAccess(readNotes, prepare) {
+    const trigger = button('Ver historial completo');
+    trigger.dataset.hhrSummaryHistory = '';
+    trigger.title = 'Ver historial completo';
+    const notice = document.createElement('p');
+    notice.setAttribute('role','status');
+    let episode, card, revision = 0, close;
+    const clear = () => {
+      revision++;
+      close?.();
+      close = null;
+      trigger.remove();
+      trigger.disabled = false;
+      notice.remove();
+      card = episode = null;
+    };
+    trigger.addEventListener('click', async () => {
+      if (trigger.disabled || !trigger.isConnected || episodeOf(location) !== episode) return;
+      const ticket = ++revision;
+      const live = () => ticket === revision && trigger.isConnected && episodeOf(location) === episode;
+      trigger.disabled = true;
+      notice.remove();
+      try {
+        const [ready, result] = await Promise.all([prepare(),readNotes(episode,DAYS,{vitalControls:true})]);
+        if (!live() || document.hidden) return;
+        if (!ready || !globalThis.HhrFichaEvolutionWorkspace.verifiedControls(result,episode)) throw new Error();
+        if (result.controls.length) {
+          close = globalThis.HhrFichaVitalHistory?.open(document.body,result.controls,null,live);
+          if (!close) throw new Error();
+          return;
+        }
+        notice.textContent = 'Sin controles en los últimos 14 días.';
+      } catch {
+        notice.textContent = 'No se pudo consultar el historial. Vuelve a intentarlo.';
+      } finally {
+        if (ticket === revision) trigger.disabled = false;
+      }
+      if (live()) card.append(notice);
+    });
+    function refresh(encounter, main) {
+      const target = encounter && main && globalThis.HhrEloisaMap.vitalCardOf(main);
+      const heading = target && target.querySelector(':scope > .MuiCardHeader-root');
+      const native = heading && [...target.querySelectorAll('button')].some(b => b !== trigger &&
+        /^(ver )?historial( completo)?$/i.test((b.getAttribute('aria-label') || b.textContent).trim()));
+      if (!heading || native || target.querySelector('.MuiSkeleton-root') || !prepare) {
+        if (card) clear();
+        return;
+      }
+      if (target !== card || String(encounter) !== episode) clear();
+      card = target;
+      episode = String(encounter);
+      if (trigger.parentElement !== heading) heading.append(trigger);
+    }
+    return { refresh, clear };
+  }
+
+  function createPresentation(readNotes, prepare) {
     const { SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
     const shared = shareReads(readNotes);
     // Only isolate presentation work. Never replay an action or a clinical write.
@@ -511,6 +567,7 @@
     const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared));
     const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
     const instruments = isolate(null, () => create({ readNotes: shared }));
+    const historyAccess = createHistoryAccess(readNotes, prepare);
     const vitalsRescue = isolate(null, () => createVitalsRescue({ readNotes: shared }));
     const FOCUS_COOLDOWN_MS = 8_000;
     let lastEpisode = null, reconnect = false;
@@ -574,6 +631,7 @@
         let prepared;
         isolate(stack, () => layoutSummary?.(() => { prepared = stack?.prepareColumns(compact); }));
         isolate(vitalsRescue, () => vitalsRescue?.refresh(theme && theme !== 'off' ? encounter : null, main));
+        isolate(historyAccess, () => historyAccess.refresh(compact, main));
         isolate(authors, () => authors?.refresh(compact));
         isolate(stack, () => stack?.refresh(compact, prepared));
         isolate(labs, () => labs?.refresh(compact, main));
@@ -587,13 +645,13 @@
         window.removeEventListener('message', onSignature);
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
-        for (const view of [instruments, vitalsRescue, labs, stack]) isolate(null, () => view?.clear());
+        for (const view of [instruments, vitalsRescue, historyAccess, labs, stack]) isolate(null, () => view?.clear());
         isolate(null, () => authors?.dispose(superseded));
       },
     };
   }
 
   globalThis.HhrFichaInstruments = Object.freeze({
-    create, createVitalsRescue, createPresentation, markSummary: main => decorators.get(main)?.(),
+    create, createVitalsRescue, createHistoryAccess, createPresentation, markSummary: main => decorators.get(main)?.(),
   });
 })();

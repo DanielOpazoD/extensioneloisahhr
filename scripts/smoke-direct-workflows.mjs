@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { selectPanelView } from './smoke-center-workspace.mjs';
+import { printedLabPage, selectPanelView } from './smoke-center-workspace.mjs';
 
 const imageAnnotation = { text: 'MARCA DE PRUEBA', x: 0.27, y: 0.33 };
 
@@ -206,9 +206,7 @@ async function verifyLocalOrders(page, worker, root, nav) {
         }
         const expected = blank ? 1 : 3;
         await copies.fill(String(expected));
-        const popup = page.waitForEvent('popup');
-        await root.locator('.hhr-labreq-print').click();
-        const order = await popup;
+        const order = await printedLabPage(page, root.locator('.hhr-labreq-print'));
         await order.locator('h1').first().waitFor();
         const pages = await readPdfPages(await order.pdf({ preferCSSPageSize: true }));
         assert.equal(pages.length, expected);
@@ -218,23 +216,24 @@ async function verifyLocalOrders(page, worker, root, nav) {
         printed = pages[0];
         await order.close();
       } else {
-        // Capture exactly the bytes passed to Chrome's print tab, before the job is consumed.
+        const count = page.context().pages().length;
         await worker.evaluate(() => {
-          self.__localOrder = new Promise(resolve => {
-            const listener = (changes, area) => {
-              if (area !== 'session') return;
-              const job = Object.entries(changes).find(([key, change]) => key.startsWith('hhr-pdf-print-') && change.newValue?.base64);
-              if (!job) return;
-              chrome.storage.onChanged.removeListener(listener);
-              resolve(job[1].newValue.base64);
-            };
-            chrome.storage.onChanged.addListener(listener);
-          });
+          const send = chrome.tabs.sendMessage;
+          self.__order = null;
+          chrome.tabs.sendMessage = function(tab, message, ...rest) {
+            if (message.type === 'HHR_PRINT_IN_FICHA') {
+              self.__order = message.base64;
+              chrome.tabs.sendMessage = send;
+            }
+            return send.call(chrome.tabs, tab, message, ...rest);
+          };
         });
-        const popup = page.context().waitForEvent('page', {timeout:15000});
         await root.locator('.hhr-imaging-print').click();
-        const order = await popup;
-        const b64 = await worker.evaluate(() => self.__localOrder);
+        const order = page.getByRole('dialog', {name:'Documento para imprimir'});
+        await order.locator('button:enabled').filter({hasText:'Imprimir'}).waitFor({timeout:15000});
+        assert.equal(page.context().pages().length,count);
+        assert.match(await order.locator('iframe').getAttribute('src'), /^blob:/);
+        const b64 = await worker.evaluate(() => { const pdf = self.__order; delete self.__order; return pdf; });
         const pages = await readPdfPages(Buffer.from(b64, 'base64'), blank ? null : imageAnnotation);
         assert.equal(pages.length, 1);
         [printed] = pages;
@@ -245,10 +244,8 @@ async function verifyLocalOrders(page, worker, root, nav) {
           }
           assert.match(printed, /Firma Paciente/);
         }
-        // Wait for the extension print tab to finish replacing itself with the PDF.
-        // Closing during the plugin handoff can stall headless Chromium indefinitely.
-        await order.waitForURL(url => url.protocol === 'blob:', { waitUntil:'load', timeout:15000 });
-        await order.close();
+        await order.getByRole('button', {name:'Cerrar'}).click();
+        await order.waitFor({state:'detached'});
         if (!blank) {
           const undo = root.getByRole('button', { name: 'Deshacer', exact: true });
           await undo.click(); await undo.click();
@@ -367,9 +364,7 @@ export const verifyDirectWorkflows = async (page, worker) => {
     assert.equal(await root.locator('.hhr-imaging-mark').count(), 0);
     await nav('lab'); await labReady();
     assert.equal(await root.getByRole('textbox', { name: 'Otros exámenes' }).inputValue(), '');
-    const openedOrder = page.waitForEvent('popup');
-    await root.locator('.hhr-labreq-print').click();
-    const order = await openedOrder;
+    const order = await printedLabPage(page, root.locator('.hhr-labreq-print'));
     const printed = await order.locator('body').innerText();
     assert.match(printed, /Paciente sintético 141122/i);
     assert.match(printed, /PAS-PRUEBA-B/i);

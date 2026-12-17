@@ -179,6 +179,10 @@
           if (typeof prepareDocumentPreview !== 'function') return { error: 'La vista previa no quedó disponible. Recarga la extensión.' };
           return await prepareDocumentPreview({ buffer, filename, sender });
         }
+        // A PDF OpenAction can race removal of an embedded viewer. Print from its explicit button.
+        if (sender && root.HhrEloisaMap.isFichaMedico(sender.url)) {
+          return root.HhrSharedUtils.sendPrint(chromeApi, sender, bufferToBase64(buffer));
+        }
         extensionRuntime.ensurePdf();
         const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
         const jobId = cryptoApi.randomUUID();
@@ -219,13 +223,13 @@
         ? await fetchIndicationsReportBuffer(request)
         : await fetchPrescriptionReportBuffer(request);
       if (report.error) return report;
-      return openPdfPrintDialog({
+      return openPdfPrintDialog({ sender,
         buffer: report.buffer,
         filename: documentKind === 'indications' ? `Indicaciones_${encId}.pdf` : prescriptionPrint.buildPrescriptionFilename(encId),
       });
     };
 
-    const handleCorrectedEpicrisisPrintRequest = async ({ pdfBase64, patientRun }) => {
+    const handleCorrectedEpicrisisPrintRequest = async ({ pdfBase64, patientRun, sender }) => {
       try {
         const normalizedPatientRun = String(patientRun || '')
           .toUpperCase()
@@ -248,7 +252,7 @@
           pdfLib,
           { expectedPatientRun: normalizedPatientRun }
         );
-        return openPdfPrintDialog({
+        return openPdfPrintDialog({ sender,
           buffer: corrected,
           filename: 'Alta_medica_receta_separada.pdf',
         });
@@ -414,7 +418,7 @@
             pdfLib,
             { expectedPatientRun: normalizedPatientRun }
           );
-          return openPdfPrintDialog({
+          return openPdfPrintDialog({ sender,
             buffer: corrected,
             filename: 'Epicrisis_medica_corregida_' + String(resolvedEncounterId) + '.pdf',
           });

@@ -7,23 +7,7 @@
     globalThis.pdfjsWorker = await import(chrome.runtime.getURL('vendor/pdf.worker.min.mjs'));
     return import(chrome.runtime.getURL('vendor/pdf.min.mjs'));
   })().catch(error => { library = null; throw error; }));
-  const printHtml = html => new Promise((resolve, reject) => {
-    const popup = window.open('', '_blank');
-    if (!popup) { reject(new Error('Chrome bloqueó la impresión. Permite las ventanas emergentes y reintenta.')); return; }
-    popup.opener = null;
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      try {
-        if (popup.closed) throw new Error('Se cerró la pestaña de impresión.');
-        popup.focus(); popup.print(); resolve();
-      } catch (error) { reject(error); }
-    };
-    popup.addEventListener('load', start, { once: true });
-    popup.document.open(); popup.document.write(html); popup.document.close();
-    window.setTimeout(start, 300);
-  });
+  const printHtml = html => globalThis.HhrSharedUtils.printHtml(html);
   const renderFormats = ({ host, name, checkedFormat = globalThis.HhrCenterPreferences?.get().printFormat || 'standard' }) => {
     const formatTitle = document.createElement('div');
     formatTitle.className = 'hhr-rx-format-title';

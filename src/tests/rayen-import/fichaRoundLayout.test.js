@@ -501,6 +501,7 @@ it('docks the print icon on Fármacos also when Eloísa wraps its card in a seco
   section.innerHTML = '<section class="MuiBox-root" id="dilutionEntrySection">' + section.innerHTML + '</section>';
   layout.refresh(main);
   expect([role('#medicationEntrySection'), document.getElementById('print-line').dataset.hhrRound]).toEqual(['peer', 'print']);
+  expect(section.parentElement.hasAttribute('data-hhr-round-medication')).toBe(true);
   // Anything else beside the card in that section is not the shape that was read.
   document.getElementById('dilutionEntrySection').after(document.createElement('div'));
   layout.refresh(main);

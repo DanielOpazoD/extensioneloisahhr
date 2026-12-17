@@ -11,7 +11,7 @@
  */
 (() => {
   'use strict';
-  const INJECT_VERSION = '0.48.867';
+  const INJECT_VERSION = '0.48.868';
   // Install the bridge probe separately so an older, compatible MAIN reader can keep its
   // captured session when this script is re-injected after an extension update.
   const bridgeRuntime = globalThis.HhrBridgeGeneration.createMain({ version: INJECT_VERSION });
@@ -159,6 +159,15 @@
     publishEpicrisisCapture(candidate.capture, candidate.value);
     return true;
   };
+  const nativePdfs = new Map();
+  const showNativePdf = url => {
+    const key = String(url || '').split('#')[0];
+    const entry = nativePdfs.get(key);
+    if (!entry || document.documentElement?.dataset?.hhrFichaTheme !== 'compact') return false;
+    nativePdfs.delete(key);
+    if (entry.path === location.pathname) globalThis.HhrSharedUtils.openDocument(entry.blob);
+    return true;
+  };
   URL.createObjectURL = function (value) {
     if (!originalCreateObjectURL) {
       throw new TypeError('URL.createObjectURL no está disponible en este entorno.');
@@ -177,15 +186,20 @@
       }, 10_100);
       return url;
     }
-    return originalCreateObjectURL(value);
+    const url = originalCreateObjectURL(value);
+    if (value instanceof Blob && /^application\/pdf(?:;|$)/i.test(value.type) && globalThis.HhrSharedUtils?.openDocument) {
+      nativePdfs.set(url, {blob:value, path:location.pathname});
+      window.setTimeout(() => nativePdfs.delete(url), 30000);
+    }
+    return url;
   };
   window.open = function (url) {
-    if (consumeEpicrisisCandidate(url)) return null;
+    if (consumeEpicrisisCandidate(url) || showNativePdf(url)) return null;
     return originalWindowOpen ? originalWindowOpen.apply(window, arguments) : null;
   };
   if (anchorPrototype) {
     anchorPrototype.click = function () {
-      if (consumeEpicrisisCandidate(this.href)) return;
+      if (consumeEpicrisisCandidate(this.href) || (!this.hasAttribute('download') && this.target === '_blank' && showNativePdf(this.href))) return;
       if (originalAnchorClick) return originalAnchorClick.apply(this, arguments);
     };
   }

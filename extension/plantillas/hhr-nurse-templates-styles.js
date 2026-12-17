@@ -125,13 +125,15 @@
       .message:empty { display:none; }
       .save { min-block-size:32px; }
       .save:disabled { opacity:.65; cursor:wait; }
-      &.linking {
-        inline-size:min(30rem,94vw); block-size:min(30rem,88dvh);
-        .body { grid-template-columns:minmax(0,1fr); }
-        aside, .link-account, .unlink-account, .sync { display:none; }
-        header .close { margin-inline-start:auto; }
-      }
-      .login-pane { padding:12px; }
+    }
+    dialog[open].linking {
+      inline-size:min(27rem,94vw); block-size:fit-content; max-block-size:88dvh;
+      .frame { block-size:auto; grid-template-rows:auto auto; }
+      .body { grid-template-columns:minmax(0,1fr); }
+      aside, .link-account, .unlink-account, .sync { display:none; }
+      header .close { margin-inline-start:auto; }
+      .login-pane { padding:16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+      .login-pane p { margin:0 0 4px; width:100%; line-height:1.5; }
     }
     dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
     .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%;
@@ -221,7 +223,6 @@
     .message { color: var(--hhr-ficha-action, #285f59); font-size: var(--hhr-ficha-text-meta, .75rem); }
     .message[data-tone="error"] { color: var(--hhr-ficha-alarm, #c62828); }
     .login-pane, .patient-pane { display: block; overflow: auto; }
-    .login { inline-size: 100%; block-size: 100%; border: 0; }
     .empty { padding: 8px 10px; color: var(--hhr-ficha-muted, #666); font-size: var(--hhr-ficha-text-meta, .75rem); }
     .insert-menu { position: fixed; z-index: 3; inline-size: min(20rem, calc(100vw - 16px)); max-block-size: 24rem; overflow: auto; padding: 4px;
       border: 1px solid var(--hhr-ficha-line, #dce5e2); border-radius: var(--hhr-ficha-radius, 8px);

@@ -248,7 +248,7 @@ describe('DEC-149: Plan de tratamiento Única↔Libre swap, shared free-plan pre
     };
     const joined = globalThis.HhrNursingWorklist.joinTables(jsx, [null, table, null], false);
     const activityCol = joined.columns.find(col => col.id === 'activity');
-    expect(activityCol?.label).toBe('Actividad');
+    expect(activityCol?.label).toBe('Fecha ingreso');
     expect(activityCol?.style).toEqual({ width: '1%', whiteSpace: 'nowrap' });
 
     const presentation = globalThis.HhrNativeWorklistPresentation.create();

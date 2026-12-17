@@ -210,14 +210,9 @@ describe('Centro HHR Laboratorio runtime', () => {
       action();
       return true;
     });
-    const fakePrintWindow = {
-      closed: false,
-      focus: vi.fn(),
-      print: vi.fn(),
-      addEventListener: vi.fn((_event: string, handler: () => void) => handler()),
-      document: { open: vi.fn(), write: vi.fn(), close: vi.fn() },
-    };
-    vi.spyOn(window, 'open').mockReturnValue(fakePrintWindow as unknown as Window);
+    const printHtml = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('HhrSharedUtils', { printHtml });
+    vi.spyOn(window, 'open').mockReturnValue(null);
     const runtime = runtimeOwner().create(makeDependencies(sendMessage, transition));
     const root = makeRoot();
 
@@ -239,6 +234,7 @@ describe('Centro HHR Laboratorio runtime', () => {
     for (const invalid of ['', '0', '100', '1.5']) {
       copies.value = invalid;
       print.click();
+      expect(printHtml).not.toHaveBeenCalled();
       expect(window.open).not.toHaveBeenCalled();
     }
     copies.value = '3';
@@ -260,7 +256,8 @@ describe('Centro HHR Laboratorio runtime', () => {
         logoUrl: 'chrome-extension://test/icons/hhr-logo.svg',
       })
     );
-    expect(fakePrintWindow.print).toHaveBeenCalledTimes(1);
+    expect(window.open).not.toHaveBeenCalled();
+    expect(printHtml).toHaveBeenCalledExactlyOnceWith('<!doctype html><title>Solicitud</title>');
 
     root.querySelector<HTMLButtonElement>('[data-flow="results"]')?.click();
     await vi.waitFor(() => {
@@ -293,14 +290,9 @@ describe('Centro HHR Laboratorio runtime', () => {
     vi.stubGlobal('chrome', {
       runtime: { getURL: (value: string) => `chrome-extension://test/${value}` },
     });
-    const fakePrintWindow = {
-      closed: false,
-      focus: vi.fn(),
-      print: vi.fn(),
-      addEventListener: vi.fn((_event: string, handler: () => void) => handler()),
-      document: { open: vi.fn(), write: vi.fn(), close: vi.fn() },
-    };
-    vi.spyOn(window, 'open').mockReturnValue(fakePrintWindow as unknown as Window);
+    const printHtml = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('HhrSharedUtils', { printHtml });
+    vi.spyOn(window, 'open').mockReturnValue(null);
     const runtime = runtimeOwner().create(makeDependencies(vi.fn(async () => ({ ok: true }))));
     const root = makeRoot();
 
@@ -334,21 +326,17 @@ describe('Centro HHR Laboratorio runtime', () => {
         selected: [],
       })
     );
-    expect(fakePrintWindow.print).toHaveBeenCalledTimes(1);
+    expect(window.open).not.toHaveBeenCalled();
+    expect(printHtml).toHaveBeenCalledExactlyOnceWith('<!doctype html><title>Solicitud</title>');
   });
 
   it('permite modificar el diagnóstico por defecto del episodio directamente en pantalla al solicitar sangre (DEC-116)', async () => {
     vi.stubGlobal('chrome', {
       runtime: { getURL: (value: string) => `chrome-extension://test/${value}` },
     });
-    const fakePrintWindow = {
-      closed: false,
-      focus: vi.fn(),
-      print: vi.fn(),
-      addEventListener: vi.fn((_event: string, handler: () => void) => handler()),
-      document: { open: vi.fn(), write: vi.fn(), close: vi.fn() },
-    };
-    vi.spyOn(window, 'open').mockReturnValue(fakePrintWindow as unknown as Window);
+    const printHtml = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('HhrSharedUtils', { printHtml });
+    vi.spyOn(window, 'open').mockReturnValue(null);
     const runtime = runtimeOwner().create(makeDependencies(vi.fn(async () => ({ ok: true }))));
     const root = makeRoot();
 

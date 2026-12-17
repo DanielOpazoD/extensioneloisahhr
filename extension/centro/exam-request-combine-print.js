@@ -116,7 +116,7 @@
         return { error: 'No se pudo generar la solicitud integrada: ' + String((error && error.message) || error) };
       }
       const opened = await openPdfPrintDialog({
-        buffer: compactBuffer,
+        buffer: compactBuffer, sender,
         filename: `Solicitud_Examenes_${encId}_${selected.join('-')}.pdf`,
       });
       return opened.error ? opened : { ...opened, count: selected.length };

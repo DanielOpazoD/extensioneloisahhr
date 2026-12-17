@@ -65,9 +65,8 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
       const { index } = props;
       const columns = ['location','patient','ges','diagnosisAdmission',...(index === 0 ? ['stay'] : ['crd', index === 1 ? 'lastNovelty' : '"lastNursePublishDatetime"']), 'assignesDoctor', 'isolated', 'actions','link'].map(id=>({id,label:id}));
       if (ready === 'unknown-table') columns[0].id = 'native-location';
-      const visible = props[keys[index]].map(row => row.id ?? row).filter(id=>!filter || String(id).includes(filter)).slice(0,10);
-      return localJsx.jsx(NativeTable, { columns, listLenght:visible.length, children:visible.map(id =>
-        jsx('tr', {children: columns.map(({id: column})=>jsx('td', {children: column === 'actions' ? jsx('button', {
+      const visible = props[keys[index]].filter(row=>!filter || String(row.id ?? row).includes(filter)).slice(0,10);
+      return localJsx.jsx(NativeTable, { columns, listLenght:visible.length, children:visible.map(entry => { const id = entry.id ?? entry; return jsx('tr', {children: columns.map(({id: column})=>jsx('td', {children: column === 'actions' ? jsx('button', {
           onClick:()=>action(index,id), children:'Acción '+id
         }) : column === 'location' ? ['AMQI', jsx('br', {}, 'a'), 'Sala', jsx('br', {}, 'b'), beds[id]]
           : column === 'lastNovelty' ? ['Hace 0 horas ', ' por Profesional de prueba']
@@ -75,12 +74,12 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
           : column === 'patient' ? jsx('a', {href:path+'/'+id, children:[jsx('strong', {children:'Paciente '+id},'name'),
           jsx(Chip,{size:'small',label:id === 20 ? 'Nuevo' : 'Pendiente'},'status'), jsx(Chip,{size:'small',label:'Alta médica'},'discharge'),
           jsx('span', {children:id === 23 ? 'RUN Materno/progenitor(a): 12345678-9' : 'Número de Identificación: DEMO'+id}, 'id')]})
-          : column === 'link' ? jsx(NativeChart, { LinkComponent: 'a', href: path+'/'+id, children: '>' }) : column},column))},1000 * (index + 1) + id)) });
+          : column === 'link' ? jsx(NativeChart, { LinkComponent: 'a', href: path+'/'+id, children: '>' }) : column},column))},1000 * (index + 1) + id); }) });
     }
     function Chip({label, ...props}) {return jsx('span', {...props, children:label});}
     function Loader({index}) {
       const entries = index === 1 ? lists[index].slice(0, ready === 'novelty-only' ? 1 : undefined)
-        .map(id => ({ id, lastPhysicianPublishDatetime: publication })) : lists[index];
+        .map(id => ({ id, startDatetime:'2026-12-17T02:30:00Z', lastPhysicianPublishDatetime: publication })) : lists[index];
       if (!ready || (ready === 'novelty-only' && index !== 1)) return localJsx.jsx(NativeSkeleton, { columns: [], isLoading: true });
       if (ready === 'error') return localJsx.jsx('div', { children: 'Error al cargar los datos' });
       return jsx('article', { style:{paddingBlock:12}, children:localJsx.jsx(Rows, {index,[keys[index]]:entries}) });
@@ -246,7 +245,9 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   await act(() => document.documentElement.removeAttribute('data-hhr-handoff-enabled'));
   expect(document.querySelector('[data-hhr-handoff-toggle]')).toBeNull();
   expect(document.querySelector('[data-hhr-handoff-inline]')).toBeNull();
-  expect(headings()).toContain('Actividad');
+  expect(headings()).toContain('Fecha ingreso');
+  expect([...document.querySelectorAll('.hhr-worklist-activity [data-hhr-stay]')].map(el=>[el.textContent,el.title]))
+    .toContainEqual(['16-12-2026','Hora de ingreso: 21:30']);
   await act(() => document.documentElement.setAttribute('data-hhr-handoff-enabled', ''));
   expect(document.querySelector('[data-hhr-handoff-toggle]').getAttribute('aria-expanded')).toBe('false');
   const click = text => [...document.querySelectorAll('button')].find(b=>b.textContent===text).click();
@@ -522,7 +523,7 @@ it('no lanza TypeError cuando la lista médica con Estadía renderiza cargando o
   expect(sharedLoading.classList.contains('hhr-worklist-loading')).toBe(true);
   expect(sharedLoading.classList.contains('hhr-care-loading')).toBe(true);
   expect(host.querySelector('table')?.getAttribute('data-loading')).toBe('0');
-  expect([...host.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['location', 'patient', 'Imprimir', 'Estadía']);
+  expect([...host.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['location', 'patient', 'Imprimir', 'Fecha ingreso']);
   expect(host.querySelectorAll('tbody tr')).toHaveLength(5);
   expect(host.querySelectorAll('.hhr-worklist-placeholder.hhr-care-placeholder').length).toBe(20);
   expect(host.querySelector('[data-hhr-sort]')).toBeNull();

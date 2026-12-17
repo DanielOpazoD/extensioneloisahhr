@@ -35,10 +35,33 @@ function setup() {
   const runtime = globalThis.HhrNurseTemplatesRuntime.create({ chrome, client, crypto: webcrypto,
     resolveSession: async () => user ? { info: { practitionerId: user } } : { error: 'sin sesión' } });
   const ask = (action, extra = {}, url = 'https://fichamedico.rayensalud.cl/dashboard') => runtime.handle({ action, ...extra }, { tab: { id: 1 }, url });
-  return { chrome, client, ask, as: next => { user = next; } };
+  return { chrome, client, runtime, ask, as: next => { user = next; } };
 }
 
 describe('plantillas de enfermería: almacenamiento y cuentas', () => {
+  it('vincula la ventana de acceso al profesional que abrió la ficha, incluso al cambiar de usuario', async () => {
+    const {chrome,client,runtime,as,ask} = setup();
+    const url = 'https://fichamedico.rayensalud.cl/dashboard';
+    const source = {tab:{id:12,url},frameId:0,url};
+    chrome.windows = {create:async () => ({id:40})};
+    chrome.storage.session = fakeChrome().storage.local;
+    chrome.tabs = {get:async id => id === 12 && source.tab};
+    await runtime.handle({action:'openLogin'}, source);
+    const login = windowId => runtime.handle({action:'signIn',rut:'11111111-1',password:'clave-de-prueba'},
+      {url:LOGIN,frameId:0,tab:{id:50,windowId}});
+    await expect(login(41)).rejects.toThrow(/Vincular/);
+    as('otra');
+    await expect(login(40)).rejects.toThrow(/Vincular/);
+    expect(client.signIns).toHaveLength(0);
+    as('enfermera-a');
+    await expect(login(40)).resolves.toEqual({linked:true});
+    await expect(login(40)).rejects.toThrow(/Vincular/);
+    expect(client.signIns).toHaveLength(1);
+    expect((await ask('status')).linked).toBe(true);
+    as('otra');
+    expect((await ask('status')).linked).toBe(false);
+  });
+
   it('sin cuenta, guarda en este equipo y cada usuario de Eloísa ve solo las suyas', async () => {
     const { ask, as } = setup();
     const saved = await ask('save', { item: { title: 'Ingreso', body: 'Paciente ingresa {hora}' } });

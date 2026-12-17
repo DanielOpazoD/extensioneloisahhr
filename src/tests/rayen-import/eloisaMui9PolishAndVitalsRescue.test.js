@@ -241,6 +241,28 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     return { main, rescue };
   }
 
+  it('mantiene un acceso al historial al rescatar la tarjeta y cede al botón nativo', () => {
+    const { main, rescue } = emptyRescue(async () => ({ok:true, encId:'777', vitals:[]}));
+    const card = main.querySelector('.MuiCard-root');
+    card.insertAdjacentHTML('afterbegin','<div class="MuiCardHeader-root"></div>');
+    const access = globalThis.HhrFichaInstruments.createHistoryAccess(vi.fn(), () => true);
+    const count = () => card.querySelectorAll('[data-hhr-summary-history]').length;
+    access.refresh('777',main);
+    access.refresh('777',main);
+    expect(count()).toBe(1);
+    const native = document.createElement('button');
+    native.textContent = 'Historial';
+    card.firstElementChild.append(native);
+    access.refresh('777',main);
+    expect(count()).toBe(0);
+    native.remove();
+    access.refresh('777',main);
+    expect(count()).toBe(1);
+    access.clear();
+    expect(count()).toBe(0);
+    rescue.clear();
+  });
+
   it.each([undefined, [null], [{label:'PA'}], [{value:'0'}]])('permite reintentar signos incompletos %j', async vitals => {
     const read = vi.fn().mockResolvedValueOnce({ ok:true, encId:'777', vitals }).mockResolvedValue({ ok:true, encId:'777', vitals:[] });
     const { main, rescue } = emptyRescue(read);

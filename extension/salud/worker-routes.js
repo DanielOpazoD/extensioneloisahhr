@@ -238,7 +238,7 @@
         'No se pudo generar la receta.'
       ),
       [M.EPICRISIS_CORRECTED_PRINT_REQUEST]: runtimeRoute(
-        message => ctx.handleCorrectedEpicrisisPrintRequest({ pdfBase64: message.pdfBase64, patientRun: message.patientRun }),
+        (message, sender) => ctx.handleCorrectedEpicrisisPrintRequest({ sender, pdfBase64: message.pdfBase64, patientRun: message.patientRun }),
         'No se pudo preparar el alta médica corregida.'
       ),
       [M.NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST]: runtimeRoute(
@@ -290,7 +290,7 @@
         'No se pudieron revisar los regímenes hospitalizados.'
       ),
       [M.HOSPITALIZED_REGIMEN_PRINT_REQUEST]: runtimeRoute(
-        () => ctx.handleHospitalizedRegimenPrintRequest(),
+        (_message, sender) => ctx.handleHospitalizedRegimenPrintRequest(sender),
         'No se pudo generar el reporte de regímenes.'
       ),
 
@@ -304,7 +304,7 @@
         'No se pudo completar el guardado de la entrega de turno.'
       ),
       [M.HANDOFF_REPORT_REQUEST]: runtimeRoute(
-        message => ctx.handleHandoffReportRequest({ nurseStationId: message.nurseStationId }),
+        (message, sender) => ctx.handleHandoffReportRequest({ sender, nurseStationId: message.nurseStationId }),
         'No se pudo preparar el reporte de turno.'
       ),
       [M.SCORES_OPTIONS_REQUEST]: runtimeRoute(

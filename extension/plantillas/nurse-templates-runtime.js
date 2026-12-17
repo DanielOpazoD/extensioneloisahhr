@@ -129,8 +129,9 @@
     }
 
     // Sign in once on this computer. What this nurse kept here without an account goes up to it.
-    async function signIn(person, { rut, password }) {
+    async function signIn(person, { rut, password }, verify) {
       const session = await client.signIn({ rut, password });
+      if (verify) await verify();
       tokens.set(person, { uid: session.uid, token: session.idToken, expires: Date.now() + session.expiresIn * 1000 });
       await update(person, entry => {
         const sameAccount = entry.account?.uid === session.uid;
@@ -306,14 +307,44 @@
       });
     }
 
-    const fromLoginPage = sender => {
-      try { return new URL(sender?.url || '').href.startsWith(chrome.runtime.getURL(loginPage)); } catch (_error) { return false; }
+    // Only the extension window created by this worker may link the originating professional.
+    // Session storage survives worker suspension. A second request invalidates the previous window.
+    const pendingLogin = 'hhr-template-login';
+    const isFicha = url => {
+      try { return new URL(url).origin === 'https://fichamedico.rayensalud.cl'; } catch { return false; }
     };
+    async function openLogin(sender, person) {
+      if (!isFicha(sender.url) || !isFicha(sender.tab?.url) || sender.frameId !== 0 ||
+          !Number.isInteger(sender.tab?.id)) throw userError('Abre Mis plantillas desde la ficha.');
+      const popup = await chrome.windows.create({ type:'popup', url:chrome.runtime.getURL(loginPage),
+        width:490, height:550, focused:true });
+      const windowId = popup?.id;
+      if (!Number.isInteger(windowId)) throw userError('No se pudo abrir el acceso a HHR.');
+      await chrome.storage.session.set({[pendingLogin]:{windowId, source:sender.tab.id, person, at:Date.now()}});
+      return { opened:true };
+    }
+    async function loginOwner(sender, consume = false) {
+      const pending = (await chrome.storage.session.get(pendingLogin))[pendingLogin];
+      const expired = userError('Vuelve a abrir Vincular HHR desde tu ficha.');
+      if (!pending || pending.windowId !== sender.tab?.windowId || Date.now() - pending.at > 300000) throw expired;
+      const tab = await chrome.tabs.get(pending.source).catch(() => null);
+      if (!isFicha(tab?.url) || pending.person !== await personOf({tab, url:tab.url, frameId:0})) throw expired;
+      if (consume) await chrome.storage.session.set({ [pendingLogin]: null });
+      return pending.person;
+    }
 
     async function handle(message, sender) {
       if (message.action === 'freePlanList') return syncSharedWithin(await optionalPersonOf(sender));
       if (message.action === 'freePlanSave') return saveSharedFreePlan(sender, message.item);
       if (message.action === 'freePlanRemove') return removeSharedFreePlan(sender, String(message.id || ''));
+      if (message.action === 'signIn') {
+        if (sender?.url !== chrome.runtime.getURL(loginPage)) throw userError('El ingreso a HHR se hace en la ventana de la extensión.');
+        const popup = sender.frameId === 0;
+        const owner = popup ? await loginOwner(sender) : await personOf(sender);
+        const linked = await signIn(owner, { rut:message.rut, password:message.password }, popup ? () => loginOwner(sender,true) : null);
+        if (popup) return { linked:linked.linked };
+        return linked;
+      }
       const person = await personOf(sender);
       switch (message.action) {
         case 'status': return view(await entryOf(person));
@@ -328,9 +359,7 @@
             entry.usage[id] = { count: (entry.usage[id]?.count || 0) + 1, last: now().toISOString() };
             return {};
           });
-        case 'signIn':
-          if (!fromLoginPage(sender)) throw userError('El ingreso a HHR se hace en la ventana de la extensión.');
-          return signIn(person, { rut: message.rut, password: message.password });
+        case 'openLogin': return openLogin(sender, person);
         case 'signOut': return signOut(person);
         case 'fields': return fields(person, String(message.encId || ''), sender);
         case 'override': return override(person, String(message.encId || ''), message.field, message.value);

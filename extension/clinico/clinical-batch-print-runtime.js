@@ -406,7 +406,7 @@
       };
     };
 
-    const handleHospitalizedRegimenPrintRequest = async () => {
+    const handleHospitalizedRegimenPrintRequest = async (sender) => {
       extensionRuntime.ensurePdf();
       const infoResult = await getFichaFetchInfo();
       if (infoResult.error) return infoResult;
@@ -456,7 +456,7 @@
         };
       }
       const opened = await openPdfPrintDialog({
-        buffer: integrated,
+        buffer: integrated, sender,
         filename: prescriptionPrint.buildRegimenFilename(new Date().toISOString()),
       });
       if (opened.error) return opened;

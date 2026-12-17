@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.868
+
+- «Mis plantillas» abre el ingreso personal en una ventana segura de la extensión y verifica al profesional al volver a la ficha.
+- Gestión de cuidados y Lista de trabajo médico muestran Fecha ingreso con la hora disponible al pasar el puntero. Entrega de turno conserva su propio editor.
+- Recetas y documentos PDF se muestran en la pestaña de origen. La impresión HTML tampoco abre pestañas nuevas.
+- Resumen conserva Historial cuando faltan los controles nativos y mantiene Fármacos fuera de las tarjetas plegadas durante la validación.
+
 ## 0.48.867
 
 - Último CUDYR conserva la categoría y la fecha mientras verifica al profesional. Si falta la firma, explica el motivo y permite repetir la consulta. Al reconectar Gestión de Camas vuelve a comprobar el episodio sin tocar las respuestas del formulario.

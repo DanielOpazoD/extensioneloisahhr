@@ -158,11 +158,11 @@ try {
     await page.setContent(html);
     await mount(page, '/dashboard/encounter-list');
     const shown = await read(page);
-    // «Estadía» in one line, its date on hover (owner): «3 días», never «03 días» over a date.
+    // Native fallback has a day but no admission time.
     const stay = await page.evaluate(() => [...document.querySelectorAll('[data-hhr-stay]')].map(cell => [cell.firstChild.textContent, cell.title,
         cell.getClientRects().length]));
-    assert.deepEqual(stay.map(([words]) => words), ['0 días', '1 día', '2 días', '3 días', '4 días']);
-    assert.ok(stay.every(([, title, lines]) => title === 'Ingreso: 26-11-2026' && lines === 1), 'Una línea, con la fecha al pasar el mouse: ' + JSON.stringify(stay));
+    assert.deepEqual(stay.map(([words]) => words), Array(5).fill('26-11-2026'));
+    assert.ok(stay.every(([, title, lines]) => title === 'Hora de ingreso no informada' && lines === 1), 'Una línea, con la fecha al pasar el mouse: ' + JSON.stringify(stay));
     console.info('Lista médica sintética', revision, width, JSON.stringify({paciente:shown.patient, filas:shown.rows, lineasDelNombre:shown.nameLines, nuevo:shown.chips[0]?.surface}));
     await page.screenshot({path:path.join(directory, width + '-lista-medica.png')});
     if (revision === 'WORKTREE') {

@@ -42,6 +42,9 @@ export interface HhrClinicalReadErrorsApi {
 }
 
 export interface HhrSharedUtilsApi {
+  sendPrint(api: unknown, sender: unknown, base64: string): Promise<{ok?: boolean; error?: string; printTabId?: number; viewerTabId?: number}>;
+  openDocument(blob: Blob): void;
+  printHtml(html: string): Promise<void>;
   stripAccents(value: unknown): string;
   collapseSpace(value: unknown): string;
   plain(value: unknown): string;
