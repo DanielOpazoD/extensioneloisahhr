@@ -19,6 +19,11 @@
   const episodeOf = location => globalThis.HhrEloisaMap?.episodeOf(location);
   const errors = globalThis.HhrClinicalReadErrors;
 
+  // No payload, listener or retained request in MAIN. Diagnostics cannot veto a read.
+  function signalCount(name) {
+    try { globalThis.document?.dispatchEvent(new Event('hhr:summary-' + name)); } catch { /* optional */ }
+  }
+
   function untilOnline(signal, remaining) {
     return new Promise(resolve => {
       function finish() {
@@ -102,11 +107,15 @@
           let result;
           try { result = await attempt(); } finally { delete entry.recovery; }
           if (!valid()) throw new DOMException('Lectura sustituida', 'AbortError');
-          if (result.ok) metrics.recovered++;
+          if (result.ok) {
+            metrics.recovered++;
+            signalCount('recovered');
+          }
           return result;
         }
       }
       if (signal.aborted) throw signal.reason;
+      if (!entry.warmOnly && valid() && globalThis.navigator?.onLine === false) signalCount('expired');
       if (failure) throw failure;
       return response;
     })().finally(() => nav?.removeEventListener?.('currententrychange', onEntry));
