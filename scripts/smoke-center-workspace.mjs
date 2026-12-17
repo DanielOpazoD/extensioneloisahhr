@@ -2,6 +2,32 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
+// Capture the exact srcdoc handed to print(), even if afterprint immediately removes it.
+// Playwright can print a page, not just one iframe, so replay that document in the test harness.
+export async function printedLabPage(page, button) {
+  const before = page.context().pages().length;
+  await page.evaluate(() => {
+    window.__labPrint = new Promise(resolve => {
+      const observer = new MutationObserver(records => {
+        for (const record of records) for (const frame of record.addedNodes) {
+          if (frame.matches?.('iframe[title="Impresión"][srcdoc]')) {
+            observer.disconnect();
+            resolve(frame.srcdoc);
+          }
+        }
+      });
+      observer.observe(document.body, {childList:true});
+    });
+  });
+  await button.click();
+  const html = await page.evaluate(() => Promise.race([window.__labPrint, new Promise(resolve => setTimeout(() => resolve(null),5000))]));
+  assert.ok(html);
+  assert.equal(page.context().pages().length,before);
+  const copy = await page.context().newPage();
+  await copy.setContent(html);
+  return copy;
+}
+
 const capture = async (page, name) => {
   if (!process.env.HHR_VISUAL_ARTIFACT_DIR) return;
   await mkdir(process.env.HHR_VISUAL_ARTIFACT_DIR, { recursive: true });
@@ -481,9 +507,7 @@ export const verifyLabWorkspace = async (page, worker) => {
   assert.equal(await root.locator('.hhr-labreq-selected button').count(), 2);
   await search.fill('');
   await capture(page, 'workspace-laboratorio');
-  const printedPage = page.waitForEvent('popup');
-  await root.getByRole('button', { name: 'Imprimir', exact: true }).click();
-  const popup = await printedPage;
+  const popup = await printedLabPage(page, root.getByRole('button', { name: 'Imprimir', exact: true }));
   await popup.getByText('Paciente de prueba', { exact: false }).first().waitFor();
   for (const exam of ['CREATININA', 'PROTEINA C REACTIVA']) {
     assert.equal(await popup.locator('.exam').filter({ hasText: exam }).locator('.box.on').count(), 1);

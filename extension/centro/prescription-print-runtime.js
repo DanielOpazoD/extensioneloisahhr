@@ -71,7 +71,7 @@
       };
     };
 
-    // Every resulting PDF is opened with the standard /Print OpenAction. The native report accepts encounter,
+    // In the ficha, the PDF viewer offers printing. The native report accepts encounter,
     // practitioner and patient identifiers; it has no historical date parameter, so the extension does not
     // claim to produce past versions.
     var handlePrescriptionPrintRequest = async function (request) {

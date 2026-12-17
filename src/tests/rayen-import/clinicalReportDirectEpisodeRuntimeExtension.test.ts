@@ -121,6 +121,7 @@ describe('clinical report runtime direct episodes and history', () => {
     const runtime = loadFactory().create(dependencies);
     const request = {sender:{...sender, documentId:'d'},buffer:new ArrayBuffer(8),filename:'test.pdf'};
     expect(await runtime.openPdfPrintDialog(request)).toMatchObject({ok:true,printTabId:10});
+    expect(dependencies.pdfPrint.preparePdfForBrowserPrint).not.toHaveBeenCalled();
     expect(dependencies.chrome.tabs.sendMessage).toHaveBeenCalledWith(10,
       {type:'HHR_PRINT_IN_FICHA',base64:'UERG',path:'/dashboard/encounter-list'}, {documentId:'d'});
     dependencies.chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('disconnected'));

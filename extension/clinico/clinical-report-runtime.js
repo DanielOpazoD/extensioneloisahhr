@@ -179,11 +179,12 @@
           if (typeof prepareDocumentPreview !== 'function') return { error: 'La vista previa no quedó disponible. Recarga la extensión.' };
           return await prepareDocumentPreview({ buffer, filename, sender });
         }
+        // A PDF OpenAction can race removal of an embedded viewer. Print from its explicit button.
+        if (sender && root.HhrEloisaMap.isFichaMedico(sender.url)) {
+          return root.HhrSharedUtils.sendPrint(chromeApi, sender, bufferToBase64(buffer));
+        }
         extensionRuntime.ensurePdf();
         const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
-        if (sender && root.HhrEloisaMap.isFichaMedico(sender.url)) {
-          return root.HhrSharedUtils.sendPrint(chromeApi, sender, bufferToBase64(printableBuffer));
-        }
         const jobId = cryptoApi.randomUUID();
         const storageKey = `hhr-pdf-print-${jobId}`;
         await chromeApi.storage.session.set({

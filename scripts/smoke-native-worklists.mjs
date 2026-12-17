@@ -315,14 +315,15 @@ export const verifyNativeWorklists = async (context, origin, worker) => {
 };
 
 async function printAndCheck(context, worker, button, filename, encId) {
-  const opening = context.waitForEvent('page', { timeout:15000 }).catch(async error => {
-    const notes = await button.page().locator('.hhr-page-notice').allTextContents();
-    throw new Error('Worklist print did not open: ' + notes.join(' | '), { cause:error });
-  });
-  const [printed] = await Promise.all([opening, button.click()]);
-  try {
-    assert.deepEqual(await worker.evaluate(() => self.__worklistReports.at(-1)), [filename, String(encId), String(encId + 1000)]);
-  } finally { await printed.close(); }
+  const tabs = context.pages().length;
+  const dialog = button.page().getByRole('dialog', {name:'Documento para imprimir'});
+  await button.click();
+  await dialog.locator('iframe[src^="blob:"]').waitFor({timeout:15000});
+  await dialog.locator('button:enabled').filter({hasText:'Imprimir'}).waitFor({timeout:15000});
+  assert.equal(context.pages().length,tabs);
+  assert.deepEqual(await worker.evaluate(() => self.__worklistReports.at(-1)), [filename, String(encId), String(encId + 1000)]);
+  await dialog.getByRole('button',{name:'Cerrar'}).click();
+  await dialog.waitFor({state:'detached'});
 }
 
 // DEC-164. The native select portals its options to body, outside the table and its font rules.
