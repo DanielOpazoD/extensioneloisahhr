@@ -125,12 +125,13 @@
       .message:empty { display:none; }
       .save { min-block-size:32px; }
       .save:disabled { opacity:.65; cursor:wait; }
-      &.linking {
-        inline-size:min(27rem,94vw); block-size:auto; max-block-size:88dvh;
-        .body { grid-template-columns:minmax(0,1fr); }
-        aside, .link-account, .unlink-account, .sync { display:none; }
-        header .close { margin-inline-start:auto; }
-      }
+    }
+    dialog[open].linking {
+      inline-size:min(27rem,94vw); block-size:fit-content; max-block-size:88dvh;
+      .frame { block-size:auto; grid-template-rows:auto auto; }
+      .body { grid-template-columns:minmax(0,1fr); }
+      aside, .link-account, .unlink-account, .sync { display:none; }
+      header .close { margin-inline-start:auto; }
       .login-pane { padding:16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
       .login-pane p { margin:0 0 4px; width:100%; line-height:1.5; }
     }
