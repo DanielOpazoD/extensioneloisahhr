@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.893
+
+- El realce breve de una firma confirmada sigue a la tarjeta reemplazada por Eloísa. Si coinciden dos tarjetas se omite el realce hasta resolver la ambigüedad. Se respeta el plazo original y el cambio de ruta lo cancela.
+
 ## 0.48.892
 
 - La visibilidad de los controles de Evolución se mide junto a la tarjeta, antes de cambiar sus estilos. Evita forzar otro cálculo de la ficha y conserva el plegado manual y los controles ocultos.

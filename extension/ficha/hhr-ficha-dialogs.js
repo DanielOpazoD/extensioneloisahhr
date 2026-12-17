@@ -401,7 +401,7 @@
     intentMarks.end();
   }
 
-  const { clearSavedPulse, pulseSavedSections } = globalThis.HhrFichaDialogParts.savedSections(compact, SAVED_SELECTORS, SAVED_ATTR);
+  const { clearSavedPulse, pulseSavedSections, refreshSavedPulse } = globalThis.HhrFichaDialogParts.savedSections(compact, SAVED_SELECTORS, SAVED_ATTR);
   function clearNotice() {
     clearTimeout(noticeTimer);
     notice.textContent = '';
@@ -660,6 +660,7 @@
     if (!histories.length || referenceReady()) globalThis.HhrFichaVitalHistory?.sync(histories);
     for (const fn of formObservers) fn(papers);
     if (theme === 'compact') {
+      refreshSavedPulse();
       pendingChanges(document.querySelector('main'));
       announceReceipt();
     } else {

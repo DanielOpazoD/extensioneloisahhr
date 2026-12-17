@@ -177,32 +177,49 @@
   }
 
   function savedSections(compact, SAVED_SELECTORS, SAVED_ATTR) {
-    let savedTimer = 0, savedNodes = [];
+    let savedTimer = 0, path = '';
+    const sections = new Set();
+    const nodes = new Set();
     function clearSavedPulse() {
       clearTimeout(savedTimer);
       savedTimer = 0;
-      for (const node of savedNodes) node.removeAttribute(SAVED_ATTR);
-      savedNodes = [];
+      for (const node of nodes) node.removeAttribute(SAVED_ATTR);
+      nodes.clear();
+      sections.clear();
+    }
+    // React may replace the signed card while the confirmation closes. Keep the original deadline.
+    function refreshSavedPulse() {
+      if (!savedTimer) return;
+      if (path !== location.pathname || !compact()) return clearSavedPulse();
+      const current = new Set();
+      for (const selector of sections) {
+        const matches = document.querySelectorAll(selector);
+        if (matches.length === 1 && !matches[0].closest('[hidden],dialog,[role=dialog]')) current.add(matches[0]);
+      }
+      for (const node of nodes) if (!current.has(node)) {
+        node.removeAttribute(SAVED_ATTR);
+        nodes.delete(node);
+      }
+      for (const node of current) if (!nodes.has(node)) {
+        nodes.add(node);
+        node.setAttribute(SAVED_ATTR,'');
+      }
     }
 
     function pulseSavedSections(names = []) {
       clearSavedPulse();
       if (!compact() || !Array.isArray(names) || !names.length) return;
-      const found = new Set();
       for (const raw of names) {
         const label = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        for (const [pattern, selector] of SAVED_SELECTORS) {
-          if (!pattern.test(label)) continue;
-          const target = document.querySelector(selector);
-          if (target) found.add(target);
-        }
+        for (const [pattern, selector] of SAVED_SELECTORS) if (pattern.test(label)) sections.add(selector);
       }
-      savedNodes = [...found];
-      for (const node of savedNodes) node.setAttribute(SAVED_ATTR, '');
-      if (savedNodes.length) savedTimer = setTimeout(clearSavedPulse, 950);
+      if (!sections.size) return;
+      path = location.pathname;
+      savedTimer = setTimeout(clearSavedPulse, 950);
+      refreshSavedPulse();
     }
 
-    return { clearSavedPulse, pulseSavedSections };
+    return { clearSavedPulse, pulseSavedSections, refreshSavedPulse };
   }
 
   async function verifySignature(intent, event) {
