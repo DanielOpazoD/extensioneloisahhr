@@ -154,6 +154,16 @@ it('ofrece al reabrir el texto de Evolución y conserva el borrador al cerrar el
   document.body.innerHTML = paper();
   drafts.scan();
   const field = document.querySelector('textarea');
+  vi.useFakeTimers();
+  try {
+    for (let i = 0; i < 10; i++) {
+      field.value += 'a';
+      field.dispatchEvent(new Event('input', { bubbles:true }));
+      await vi.advanceTimersByTimeAsync(200);
+    }
+    expect(sent.filter(action => action === 'keep')).toHaveLength(1);
+    expect(store['101']?.text).toBe('aaaaaaaaaa');
+  } finally { vi.useRealTimers(); }
   field.value = 'Paciente de prueba, sin cambios.';
   field.dispatchEvent(new Event('input', { bubbles: true }));
   window.dispatchEvent(new Event('pagehide'));
