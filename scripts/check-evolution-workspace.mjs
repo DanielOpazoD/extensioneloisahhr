@@ -762,6 +762,23 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await picker.selectOption('2');
     await revisit();
     assert.equal(await picker.inputValue(),'2');
+    // Force only the reference timeout. A late reply cannot displace the successful retry.
+    await page.evaluate(() => {
+      window.delayNext = true;
+      const original = window.setTimeout;
+      window.setTimeout = (fn,ms,...args) => {
+        if (ms === 20000) window.setTimeout = original;
+        return original(fn,ms === 20000 ? 5 : ms,...args);
+      };
+    });
+    await revisit();
+    await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor();
+    await signs.getByRole('button',{name:'Reintentar'}).click();
+    await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor({state:'detached'});
+    await page.evaluate(() => { window.resolveOldControl(); delete window.resolveOldControl; });
+    await settle(page);
+    assert.equal(await picker.inputValue(),'2');
+    assert.equal(await note.inputValue(),draft);
     await page.evaluate(() => { window.brokenControl = true; });
     await revisit();
     await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor();

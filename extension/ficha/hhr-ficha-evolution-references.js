@@ -76,6 +76,15 @@
     if (bar.childElementCount) status.before(bar);
   }
 
+  // Reference panels must give control back to the editor even if the worker never replies.
+  async function boundedRead(request) {
+    let timer;
+    try {
+      const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(null),20_000); });
+      return await Promise.race([request(),deadline]);
+    } catch { return null; }
+    finally { clearTimeout(timer); }
+  }
   const interrupted = new WeakMap();
   function reconnect(panel) { interrupted.get(panel)?.(); }
 
@@ -98,13 +107,9 @@
       if (!current()) return;
       interrupted.delete(panel);
       status.textContent = 'Consultando…';
-      let reply, timer;
-      try {
-        const read = send({type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_REFERENCE,encId:encounter,section:key});
-        const timeout = new Promise(resolve=>{ timer = setTimeout(()=>resolve(null),20_000); });
-        reply = await Promise.race([read,timeout]);
-      } catch { reply = null; }
-      finally { clearTimeout(timer); }
+      const reply = await boundedRead(() => send({
+        type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_REFERENCE,encId:encounter,section:key,
+      }));
       if (!current()) return;
       if (!reply?.ok || reply.section !== key || String(reply.encId) !== encounter || !Array.isArray(reply.data?.rows)) {
         if (!retrying && navigator.onLine === false) interrupted.set(panel,() => load(true));
@@ -201,5 +206,5 @@
     showDetail(panel);
     return toggle;
   }
-  globalThis.HhrFichaEvolutionReferences = Object.freeze({shortcuts,open,reconnect});
+  globalThis.HhrFichaEvolutionReferences = Object.freeze({shortcuts,open,reconnect,boundedRead});
 })();

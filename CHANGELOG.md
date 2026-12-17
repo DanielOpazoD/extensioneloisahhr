@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.891
+
+- Signos vitales ofrece Reintentar si la consulta supera 20 segundos y descarta respuestas tardías. Al mostrar el panel tras recuperar la conexión reanuda una lectura interrumpida sin tocar el borrador ni reenviar acciones.
+
 ## 0.48.890
 
 - Al cambiar de episodio, firmar o cerrar el lector se liberan las esperas invalidadas sin aguardar al vencimiento de cada consulta. Una prueba reproduce 40 lecturas bloqueadas y comprueba que se limpian sus temporizadores.
