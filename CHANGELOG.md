@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.884
+
+- Cuando la comprobación de firma tarda, se informa en el mismo aviso y se espera hasta ocho segundos. Si no hay confirmación se conserva el respaldo. Los avisos repetidos de la misma operación no generan comprobaciones duplicadas.
+
 ## 0.48.883
 
 - Al regresar a la lista médica o de enfermería, las flechas arriba y abajo recorren los enlaces de pacientes visibles en la lista filtrada. Enter abre la ficha elegida.

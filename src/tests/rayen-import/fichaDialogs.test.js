@@ -497,7 +497,12 @@ describe('diálogos de Eloísa', () => {
     }
   });
 
-  it.each([true, false])('resalta la evolución y prepara la transición solo con firma aceptada=%s (DEC-118)', async accepted => {
+  it.each(['aceptada','rechazada','verificada','agotada'])('resalta la evolución solo tras confirmación %s (DEC-118)', async result => {
+    const accepted = result === 'aceptada';
+    const checking = result === 'verificada' || result === 'agotada';
+    let resolve;
+    if (checking) vi.stubGlobal('HhrFichaDialogParts',{...globalThis.HhrFichaDialogParts,
+      verifySignature:vi.fn(() => new Promise(done => { resolve = done; }))});
     vi.useFakeTimers();
     const afterWrite = vi.fn();
     vi.stubGlobal('HhrFichaLoadingStage', { live: { afterWrite } });
@@ -538,9 +543,20 @@ describe('diálogos de Eloísa', () => {
         episode: '141121',
         attempt,
         accepted,
-        http: accepted ? 200 : 400,
+        http: checking ? 504 : accepted ? 200 : 400,
       },
     }));
+    if (checking) {
+      await vi.advanceTimersByTimeAsync(700);
+      expect(document.querySelector('.hhr-signature-result').textContent).toContain('Verificando la firma');
+      expect(afterWrite).not.toHaveBeenCalled();
+      if (result === 'verificada') resolve(true);
+      await vi.advanceTimersByTimeAsync(result === 'agotada' ? 7400 : 1);
+      expect(document.querySelector('.hhr-signature-result').textContent).toContain(
+        result === 'verificada' ? 'Firma verificada' : 'Firma sin verificar');
+      expect(afterWrite).toHaveBeenCalledTimes(result === 'verificada' ? 1 : 0);
+      return;
+    }
     await Promise.resolve();
     await Promise.resolve();
 

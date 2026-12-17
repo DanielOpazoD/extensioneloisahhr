@@ -43,6 +43,7 @@
     [/evoluci|valoraci/, '#evolution'], [/farmac|medicament/, '#medicationEntrySection .MuiCard-root'],
     [/alerta/, '#alertEntrySection > .MuiCard-root'], [/entrega de turno|observacion/, '#shiftChangeObservation'],
     [/diagnostic/, '#diagnosisEntrySection .MuiCard-root'],
+    [/indicaciones? libres?/, '#freeIndicationEntrySection .MuiCard-root'],
     [/signos vitales/, '#vitalSignsEntry > .MuiCard-root, section#vitalSignEntryForm > .MuiCard-root'],
     [/procedimiento/, '#procedureEntrySection .MuiCard-root'], [/reposo/, '#restEntrySection > .MuiCard-root, #rest'],
     [/regimen|nutrici/, '#nutritionOrderEntrySection > .MuiCard-root, #nutritionOrder'],
@@ -498,6 +499,7 @@
     notice.dataset.kind = waitingNotice.kind;
     notice.textContent = waitingNotice.text;
     waitingNotice = null;
+    clearTimeout(noticeTimer);
     noticeTimer = setTimeout(clearNotice, 8500);
   }
   async function onReceipt(event) {
@@ -507,12 +509,26 @@
     if (!intent || intent.id !== data.attempt || intent.episode !== data.episode || intent.path !== location.pathname ||
         typeof data.accepted !== 'boolean') return;
     if (data.operation === 'handoff') { endArchive(data.accepted); return; }
-    intent.measure?.(data.accepted ? 'complete' : 'rejected');
+    if (intent.verifying) return;
     const uncertain = !data.accepted && data.operation === 'sign' && intent.hasEvolution && intent.snapshot.names.modified.length === 1 &&
       (data.http === 0 || data.http === 408 || data.http >= 500 || (data.http >= 200 && data.http < 300));
-    const verified = uncertain && compact() && await globalThis.HhrFichaDialogParts.verifySignature(intent, data.event);
+    let verified = false, expired = false;
+    if (uncertain && compact()) {
+      intent.verifying = true;
+      const waiting = setTimeout(() => {
+        if (!owned() || intents.get('sign') !== intent || intent.path !== location.pathname || !compact()) return;
+        waitingNotice = {kind:'checking', text:'Verificando la firma en Eloísa… Espera antes de repetir.'};
+        announceReceipt();
+      }, 650);
+      let deadline;
+      try {
+        const limit = new Promise(resolve => { deadline = setTimeout(() => { expired = true; resolve(false); },8000); });
+        verified = await Promise.race([globalThis.HhrFichaDialogParts.verifySignature(intent,data.event),limit]);
+      } finally { clearTimeout(waiting); clearTimeout(deadline); }
+    }
     if (!owned() || intents.get(data.operation) !== intent || intent.path !== location.pathname) return;
     const accepted = data.accepted || verified;
+    intent.measure?.(accepted ? 'complete' : uncertain ? 'interrupted' : 'rejected');
     intents.delete(data.operation);
     markIntents();
     if (accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
@@ -523,7 +539,7 @@
     if (accepted && intent.draft?.event && intent.draft.event === data.event) globalThis.HhrFichaDrafts?.finish?.(intent.draft);
     if (data.operation !== 'sign' || !compact()) return;
     lastReceipt = intent.id;
-    const backup = accepted ? null : await intent.draft?.ready;
+    const backup = accepted || expired ? null : await intent.draft?.ready;
     if (lastReceipt !== intent.id || intent.path !== location.pathname || !owned() || !compact()) return;
     if (accepted) {
       const section = intent.snapshot.names.modified?.filter(Boolean);
