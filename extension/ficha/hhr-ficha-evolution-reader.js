@@ -448,7 +448,135 @@
       refresh(encounter) { if (dialog && encounter !== episode) close(); },
     };
   }
+  // The right pane stays inside the native focus boundary. No access to the draft or to save.
+  function references({ panel, encounter, current, readNotes, groupOf, nursing, copy, resume }) {
+    panel.classList.add('hhr-note-library');
+    panel.parentElement.setAttribute('data-hhr-reading-notes','');
+    const tabs = el('div','hhr-note-tabs');
+    const list = el('div','hhr-note-list');
+    const status = el('div','hhr-note-message','Consultando evoluciones…');
+    status.setAttribute('role','status');
+    panel.append(tabs, status, list);
+    let group = nursing ? 'nursing' : 'medical';
+    let notes, turn = 0;
+    const groups = {nursing:'Enfermería',medical:'Medicina',other:'Otros'};
+    const meta = note => [note.day,note.time,note.role,note.author,note.amended && 'Enmendada'].filter(Boolean).join(' · ');
+    const action = (label, style, click) => {
+      const control = button(label,style);
+      control.addEventListener('click', click);
+      return control;
+    };
+    function open(note, trigger) {
+      if (!current()) return;
+      const view = el('div','hhr-note-view');
+      const head = el('div','hhr-note-source');
+      const home = panel.querySelector('.hhr-rail-back');
+      const top = list.scrollTop;
+      const back = action('Lista', 'hhr-rail-back', () => {
+        if (!current()) return;
+        view.remove();
+        back.replaceWith(home);
+        tabs.hidden = list.hidden = false;
+        list.scrollTop = top;
+        trigger.focus({preventScroll:true});
+      });
+      back.setAttribute('aria-label','Volver a la lista de evoluciones');
+      back.classList.add('hhr-note-return');
+      home.replaceWith(back);
+      head.append(el('strong','',note.author || note.role || 'Sin autor'),
+        el('span','',[note.author && note.role,note.day,note.time,note.amended && 'Enmendada'].filter(Boolean).join(' · ')));
+      const body = noteBody(note.text);
+      body.tabIndex = 0;
+      const foot = el('div','hhr-note-foot');
+      const feedback = el('span');
+      feedback.setAttribute('role','status');
+      const valid = () => current() && view.isConnected;
+      const selection = () => {
+        const range = window.getSelection();
+        return range && body.contains(range.anchorNode) && body.contains(range.focusNode) ? range.toString() : '';
+      };
+      const copyNote = action('Copiar evolución','hhr-note-copy', async () => {
+        if (!valid()) return;
+        const part = selection();
+        if (copyNote.textContent === 'Copiar selección' && !part.trim()) {
+          updateSelection();
+          feedback.textContent = 'Vuelve a seleccionar el fragmento.';
+          return;
+        }
+        copyNote.disabled = true;
+        try {
+          await copy([meta(note),part.trim() ? part : note.text].filter(Boolean).join('\n'));
+          if (!valid()) return;
+          feedback.textContent = part.trim() ? 'Selección copiada' : 'Evolución copiada';
+          if (view.contains(document.activeElement) || document.activeElement === document.body) resume?.();
+          copyNote.textContent = 'Copiar evolución';
+        } catch {
+          if (valid()) feedback.textContent = 'Selecciona el texto y usa Ctrl+C o ⌘C.';
+        } finally { copyNote.disabled = false; }
+      });
+      // A mouse press on the button must not collapse the selection before the click.
+      copyNote.addEventListener('mousedown', event => event.preventDefault());
+      function updateSelection() {
+        feedback.textContent = '';
+        copyNote.textContent = selection().trim() ? 'Copiar selección' : 'Copiar evolución';
+      }
+      body.addEventListener('pointerup',updateSelection);
+      body.addEventListener('keyup',updateSelection);
+      foot.append(feedback,copyNote);
+      view.append(head,body,foot);
+      tabs.hidden = list.hidden = true;
+      panel.append(view);
+      body.focus({preventScroll:true});
+    }
+    function render() {
+      list.replaceChildren();
+      list.scrollTop = 0;
+      for (const control of tabs.children) control.setAttribute('aria-pressed',String(control.value === group));
+      let day;
+      for (const note of notes) {
+        if (groupOf(note) !== group) continue;
+        if (day !== note.day) {
+          day = note.day;
+          list.append(el('div','hhr-note-day',day || 'Sin fecha'));
+        }
+        const row = action('','hhr-note-row',() => open(note,row));
+        const line = el('span','hhr-note-byline');
+        line.append(el('time','',note.time),el('strong','',note.author || note.role || 'Sin autor'));
+        if (group === 'other' && note.role && note.author) line.append(el('span','',note.role));
+        if (note.amended) line.append(el('span','','Enmendada'));
+        row.append(line,el('span','hhr-note-snippet',note.text.slice(0,180)));
+        list.append(row);
+      }
+      status.textContent = list.childElementCount ? '' : 'Sin evoluciones de este grupo en los últimos 14 días.';
+    }
+    async function load() {
+      if (!current()) return;
+      const token = ++turn;
+      status.textContent = 'Consultando evoluciones…';
+      let result;
+      try { result = await readNotes(encounter,14); } catch { result = null; }
+      if (!current() || turn !== token) return;
+      if (!result?.ok || result.error || String(result.encId) !== String(encounter) || !Array.isArray(result.notes)) {
+        status.replaceChildren('No se pudieron consultar las evoluciones. ',action('Reintentar','',load));
+        return;
+      }
+      notes = partition(result.notes).evolutions.filter(note => !note.crossedOut && note.text);
+      if (notes.length && !notes.some(note => groupOf(note) === group)) group = groupOf(notes[0]);
+      for (const [key,label] of Object.entries(groups)) {
+        const control = action(label,'',() => {
+          if (!current() || group === key) return;
+          group = key;
+          render();
+        });
+        control.value = key;
+        tabs.append(control);
+      }
+      render();
+    }
+    void load();
+  }
+
   globalThis.HhrFichaEvolutionReader = Object.freeze({
-    create, readable, noteBody, comparable, comparePlain, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
+    create, references, readable, noteBody, comparable, comparePlain, previewOf, partition, scoresTable, scoreRow, hospitalDay, dayLabels, datedRows,
   });
 })();

@@ -432,7 +432,7 @@
       }
     };
     const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
-    const labs = isolate(null, () => globalThis.HhrFichaLabs?.create());
+    const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared));
     const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
     const instruments = isolate(null, () => create({ readNotes: shared }));
     const vitalsRescue = isolate(null, () => createVitalsRescue({ readNotes: shared }));

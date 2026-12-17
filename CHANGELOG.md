@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.853
+
+- Agrega un lector lateral de evoluciones por profesión con regreso al resumen, copia de la nota completa o de una selección y controles de episodio. La consulta se activa a petición, conserva el borrador y usa el lector existente.
+
 ## 0.48.852
 
 - Integra los tiempos y el diagnóstico de espera en Velocidad de Eloísa. Distingue esperas, respuestas y problemas de contexto sin exponer información de pacientes.

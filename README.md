@@ -10,6 +10,12 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 ## Lectura de la ficha
 
+Al escribir una evolución, **Evoluciones** abre a la derecha las notas de los últimos 14 días del episodio.
+Elige una profesión y una nota. Puedes copiar el texto completo o seleccionar un fragmento antes de copiar.
+La copia incluye la fecha, la hora, la profesión y el autor disponibles. Pega y revisa el texto en el borrador.
+«Lista» conserva tu lugar y «Resumen» devuelve los controles de laboratorio, signos vitales y TAC.
+
+
 En **Centro HHR → Ajustes → Velocidad de Eloísa**, «Experiencia de esta pestaña» muestra una foto al abrir el panel.
 La navegación mide hasta liberar la transición y las firmas hasta la respuesta. Ninguna mide la carga de todas las secciones.
 Cada acción conserva en memoria hasta 100 muestras cerradas y muestra la espera activa por separado.
