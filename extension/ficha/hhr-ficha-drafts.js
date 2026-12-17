@@ -544,10 +544,17 @@
   const ERROR_ALERT_RE = /(?:error|fall[oó]|no se pudo|sin conexi[oó]n|502|503|504|tiempo de espera|sesi[oó]n|intente nuevamente)/i;
   const RECENT_SUBMIT_MS = 15_000;
   let lastSubmitted = null;
-  function showProtectedNotice(container, textToCopy, saved = true) {
+  async function protectContext({encId,scope,container,fields,text}) {
+    if (encId !== encIdOf()) return;
+    const answer = await ask({action:'keepContext',encId,scope,fields,text});
+    if (!owned() || !container?.isConnected || encIdOf() !== encId) return;
+    const copy = text || Object.values(fields).map(f => f.text).join('\n');
+    showProtectedNotice(container,copy,Boolean(answer));
+  }
+  function showProtectedNotice(container, textToCopy, saved) {
     if (!container || !viewOn()) return;
     const existing = container.querySelector('.hhr-draft-offer[data-hhr-draft-protected="true"]');
-    if (existing) return;
+    existing?.remove();
     const bar = document.createElement('div');
     bar.className = 'hhr-draft-offer';
     bar.dataset.hhrDraftProtected = 'true';
@@ -571,8 +578,8 @@
   function protectActiveDraftsOnFailure() {
     if (!viewOn()) return;
     for (const [paper, state] of open) {
-      const value = fieldOf(paper)?.value || state.text || '';
-      if (!paper.isConnected || !value.trim()) continue;
+      const value = fieldOf(paper)?.value ?? state.text ?? '';
+      if (!paper.isConnected || state.encId !== encIdOf() || !value.trim()) continue;
       clearTimeout(state.timer); state.timer = 0;
       const saved = keep(state, value);
       void saved?.ready.then(answer => {
@@ -585,22 +592,12 @@
       const entries = collectEntries(paper, state.scope, f => isDialogTextField(f, paper), state.name);
       const fields = {};
       entries.forEach(e => { if (e.field.value.trim()) fields[e.key] = { step: e.step, label: e.label, text: e.field.value }; });
-      const combined = Object.values(fields).map(f => f.text).join('\n');
-      if (!combined.trim()) continue;
-      void ask({ action: 'keepContext', encId: state.encId, scope: state.scope, fields });
-      showProtectedNotice(paper, combined);
+      if (!Object.keys(fields).length) continue;
+      if (lastSubmitted?.container === paper) lastSubmitted = null;
+      void protectContext({encId:state.encId,scope:state.scope,container:paper,fields});
     }
-    if (lastSubmitted && Date.now() - lastSubmitted.at <= RECENT_SUBMIT_MS) {
-      const snap = lastSubmitted;
-      if (snap.kind === 'context' && snap.fields && Object.keys(snap.fields).length) {
-        void ask({ action: 'keepContext', encId: snap.encId, scope: snap.scope, fields: snap.fields });
-        const text = Object.values(snap.fields).map(f => f.text).join('\n');
-        if (snap.container?.isConnected) showProtectedNotice(snap.container, text);
-      } else if (snap.kind === 'inline' && snap.text?.trim()) {
-        void ask({ action: 'keepContext', encId: snap.encId, scope: snap.scope, text: snap.text });
-        if (snap.container?.isConnected) showProtectedNotice(snap.container, snap.text);
-      }
-    }
+    const snap = lastSubmitted;
+    if (snap && Date.now() - snap.at <= RECENT_SUBMIT_MS) void protectContext(snap);
   }
   function hasSaveFailureAlert(node) {
     if (!node || node.nodeType !== 1) return false;

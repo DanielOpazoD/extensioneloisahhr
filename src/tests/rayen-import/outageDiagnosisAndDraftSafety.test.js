@@ -59,7 +59,7 @@ describe('DEC-144: Eloísa outage diagnosis (5xx/offline vs session_expired) and
       .toContain('revisar la conexión de red local');
   });
 
-  it('re-persists submitted context draft and offers Copy button when an error alert or offline event occurs', async () => {
+  it.each([true,false])('solo anuncia el respaldo de la interconsulta si fue confirmado (%s)', async confirmed => {
     window.history.replaceState(null, '', '/dashboard/encounter-list/202');
     document.documentElement.setAttribute('data-hhr-ficha-theme', 'compact');
     const store = {};
@@ -69,6 +69,7 @@ describe('DEC-144: Eloísa outage diagnosis (5xx/offline vs session_expired) and
         sendMessage: (msg, reply) => {
           const key = `${msg.encId}::${msg.scope}`;
           if (msg.action === 'keepContext') {
+            if (!confirmed) return reply({ok:false});
             store[key] = msg.fields || { main: { text: msg.text } };
             reply({ ok: true });
           } else if (msg.action === 'forgetContext') {
@@ -106,6 +107,11 @@ describe('DEC-144: Eloísa outage diagnosis (5xx/offline vs session_expired) and
 
     // Simulate network drop / save failure while dialog is still on screen.
     window.dispatchEvent(new Event('offline'));
+    await vi.waitFor(() => expect(document.querySelector('[data-hhr-draft-protected]')).toBeTruthy());
+    if (!confirmed) {
+      expect(document.querySelector('[data-hhr-draft-protected]').textContent).toContain('No se confirmó el respaldo');
+      return;
+    }
     await vi.waitFor(() => {
       expect(store['202::referral']?.['referral::motivo']?.text)
         .toBe('Evaluación cardiológica ficticia por arritmia.');

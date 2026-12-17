@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.886
+
+- Al perder conexión, los formularios solo anuncian el respaldo local si se confirma. Si falla, ofrecen copiar el texto. El contenido vigente de la interconsulta tiene prioridad sobre un envío anterior.
+
 ## 0.48.885
 
 - El índice agrupa la sección y sus novedades en una fila con acceso y fijación. Tras firmar se omiten solo confirmaciones genéricas duplicadas y permanecen visibles los avisos de otras acciones.
