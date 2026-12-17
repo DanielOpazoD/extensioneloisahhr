@@ -758,4 +758,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   acknowledgeClinicalWrite, handleClinicalWriteRecoveryRequest,
 });
 
-chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes));
+chrome.runtime.onMessage.addListener(messageContract.createRuntimeRouter(runtimeMessageRoutes, {
+  isHhrUrl: self.HhrAppOrigins.matchesUrl,
+  isFichaMedico: self.HhrEloisaMap.isFichaMedico,
+}));

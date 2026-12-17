@@ -42,6 +42,7 @@ La extensión mantiene las siguientes reglas.
 - La identidad es la persona más su episodio; la cama es una ubicación. Madre y recién nacido son personas distintas. Un pasaporte nunca se convierte en RUT ni se compara como RUT.
 - Los días, horas y turnos clínicos se interpretan en `Pacific/Easter`. No cortar un instante ISO para inferir su día ni descartar su desfase.
 - Una captura parcial, una fuente fallida o un paciente ausente no demuestran un egreso ni autorizan borrar información. Conservar el último dato conocido y el fallo por su canal.
+- La página HHR solo consulta Eloísa. Nunca puede iniciar ni delegar escrituras en la ficha. Solo Eloísa con su extensión inicia esos registros (DEC-170).
 - Una escritura rechazada no es un guardado. Conservar los controles de autorización, identidad, episodio, confirmación y recuperación existentes. No sustituir una lectura clínica fresca por una caché aparentemente sana.
 - Las sesiones de los profesionales y sus credenciales permanecen en sus límites actuales. Nunca incorporarlas a mensajes para la página, pruebas, logs, repositorio o releases.
 

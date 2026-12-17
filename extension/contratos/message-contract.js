@@ -331,7 +331,36 @@
     return true;
   };
 
-  const createRuntimeRouter = routes => (message, sender, sendResponse) => {
+  // DEC-170. The browser supplies the sender. Never trust an origin in the payload.
+  const hhrReads = new Set([
+    types.HHR_SESSION_CHANGED, types.EXTENSION_HEALTH_REQUEST, types.EXTENSION_RUNTIME_CONTEXT_REQUEST,
+    types.GC_CONNECT_REQUEST, types.CONNECTION_REPAIR_REQUEST, types.OPEN_ENCOUNTER_REQUEST,
+    types.SNAPSHOT_REQUEST, types.SYNC_BUNDLE_REQUEST, types.SYNC_BUNDLE_CANCEL,
+    types.EGRESO_LOOKUP_REQUEST, types.EGRESO_REPORT_REQUEST, types.MONTHLY_CUDYR_REPORT_REQUEST,
+    types.STATISTICAL_DISCHARGE_REPORT_REQUEST, types.STATISTICAL_DISCHARGE_EVIDENCE_REQUEST,
+    types.PATIENT_FLOW_REPORT_REQUEST, types.DEVICE_REPORT_REQUEST, types.SCALES_REPORT_REQUEST,
+    types.HISTORY_SCALES_REQUEST, types.CUDYR_CATEGORIES_REQUEST, types.PATIENT_CLINICAL_BUNDLE_REQUEST,
+    types.CLINICAL_PANEL_REQUEST, types.PRESCRIPTION_PRINT_REQUEST, types.AUDIT_DOCUMENTS_REQUEST,
+    types.AUDIT_DOCUMENTS_CANCEL, types.SYSLAB_STATUS_REQUEST, types.SYSLAB_LOGIN_OPEN_REQUEST,
+    types.LAB_SEARCH_REQUEST, types.LAB_DETAILS_REQUEST, types.LAB_PDF_OPEN_REQUEST, types.LAB_PDF_BUNDLE_DOWNLOAD_REQUEST,
+  ]);
+  function permittedSource(type, { action, operation }, sender, sources) {
+    const fromHhr = [sender?.url, sender?.origin, sender?.tab?.url, sender?.tab?.pendingUrl]
+      .some(url => sources?.isHhrUrl(url));
+    if (type === types.HANDOFF_SAVE_REQUEST || type === types.SCORE_SAVE_REQUEST) {
+      return !fromHhr && sender?.frameId === 0 && sources?.isFichaMedico(sender.url) &&
+        sources.isFichaMedico(sender.tab?.url);
+    }
+    if (!fromHhr) return true;
+    if (type === types.NURSING_HANDOFF_EDITOR) return action === 'hosted-result';
+    if (action !== undefined) return false;
+    if (type === types.CLINICAL_ANTECEDENTS_REQUEST) return ['list', 'detail', 'attachment', 'urgency', 'dau'].includes(operation);
+    if (type === types.PATIENT_DOCUMENT_MANAGER_REQUEST) return operation === 'open-document';
+    if (type === types.NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST) return ['list', 'download'].includes(operation);
+    return operation === undefined && hhrReads.has(type);
+  }
+
+  const createRuntimeRouter = (routes, sources) => (message, sender, sendResponse) => {
     const validation = validateRuntimeMessage(message);
     if (!validation.known) return undefined;
     const route = routes && routes[validation.type];
@@ -342,6 +371,10 @@
         sendResponse,
         'El mensaje de la extensión no es válido.'
       );
+    }
+    if (!permittedSource(validation.type, message, sender, sources)) {
+      const error = 'Esta operación no está disponible desde fuera de Eloísa.';
+      return respondAsync(responses.error(error, 'SOURCE_NOT_ALLOWED'), sendResponse, error);
     }
     let operation;
     try {
