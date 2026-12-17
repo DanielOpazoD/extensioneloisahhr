@@ -112,6 +112,7 @@
     const date = /\b(\d{2})[-/](\d{2})[-/](\d{4}|\d{2})\b/.exec(source);
     const day = date && [date[1], date[2], date[3].padStart(4,'20')].join('-');
     const format = (day, clock) => day.replaceAll('/','-') + ', ' + clock;
+    if (day && !globalThis.HhrFichaLabModel.validVitalDay(day)) return 'Fecha y hora sin confirmar';
     if (time && day) return format(day,time);
     const older = age?.hasAttribute('data-hhr-vital-older');
     const current = update && format(update.date,update.time);
@@ -245,7 +246,7 @@
     const text = value => typeof value === 'string' && value.trim();
     for (const row of result.controls) {
       if (!Number.isSafeInteger(row?.instant) || row.instant >= previous ||
-          !/^\d{2}-\d{2}-\d{4}$/.test(row.day) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.time) ||
+          !globalThis.HhrFichaLabModel.validVitalDay(row.day) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(row.time) ||
           !Array.isArray(row.values) || !row.values.length) return false;
       previous = row.instant;
       const seen = new Set();
@@ -381,7 +382,7 @@
       selectAll.title = selectAll.textContent;
       selectAll.setAttribute('aria-label', selectAll.title);
       copy.disabled = !selected.length || loading;
-      status.textContent = loading ? 'Verificando fechas…' : selected.length + ' de ' + rows.length;
+      status.textContent = loading ? 'Verificando fechas…' : globalThis.HhrFichaLabModel.vitalSelection(selected,rows.length);
     }
     function render() {
       foot.hidden = details.hidden = !rows.length;

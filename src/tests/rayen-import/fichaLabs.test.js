@@ -17,6 +17,17 @@ const reports = [
   { at: 2, label: '02/01/2026', values: [[...sodium,'136'], ['Sangre','Troponina I','ng/L','< 5']] },
 ];
 
+it('distingue días inexistentes y avisa solo cuando la selección combina controles o falta fecha', () => {
+  const {validVitalDay, vitalSelection} = globalThis.HhrFichaLabModel;
+  expect(validVitalDay('29-02-2024')).toBe(true);
+  expect(validVitalDay('29-02-2026')).toBe(false);
+  expect(validVitalDay('31-04-2026')).toBe(false);
+  const a = {meta:'14-12-2026, 08:00'};
+  expect(vitalSelection([a,a],2)).toBe('2 de 2');
+  expect(vitalSelection([a,{meta:'15-12-2026, 08:00'}],2)).toBe('Varios horarios · 2');
+  expect(vitalSelection([a,{meta:'Fecha sin confirmar, 08:00'}],2)).toContain('sin confirmar');
+});
+
 it('separates units, orders dates and keeps limits out of numerical trends', () => {
   const { visible, all } = seriesOf({ reports });
   expect(all).toHaveLength(3);
