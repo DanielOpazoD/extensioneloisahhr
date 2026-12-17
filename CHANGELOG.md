@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.876
+
+- Si se interrumpe la firma de una evolución, se contrasta el evento publicado y el texto íntegro con el borrador del episodio. Si falta evidencia, se conserva el respaldo y se pide revisar el historial. Nunca se repite la escritura.
+
 ## 0.48.875
 
 - En Fármacos de la ficha médica, «Impresora» abre el modal de Recetas de la extensión con «Paciente actual» seleccionado, sin abrir otra pestaña ni iniciar la impresión.

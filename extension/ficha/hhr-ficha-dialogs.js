@@ -47,7 +47,7 @@
     [/procedimiento/, '#procedureEntrySection .MuiCard-root'], [/reposo/, '#restEntrySection > .MuiCard-root, #rest'],
     [/regimen|nutrici/, '#nutritionOrderEntrySection > .MuiCard-root, #nutritionOrder'],
   ];
-  let noticeTimer = 0, savedTimer = 0, savedNodes = [], signatureConfirmedUntil = 0, waitingNotice = null, lastReceipt = null;
+  let noticeTimer = 0, signatureConfirmedUntil = 0, waitingNotice = null, lastReceipt = null;
   let currentPath = location.pathname;
   let nextId = 0;
 
@@ -400,30 +400,7 @@
     intentMarks.end();
   }
 
-  function clearSavedPulse() {
-    clearTimeout(savedTimer);
-    savedTimer = 0;
-    for (const node of savedNodes) node.removeAttribute(SAVED_ATTR);
-    savedNodes = [];
-  }
-
-  function pulseSavedSections(names = []) {
-    clearSavedPulse();
-    if (!compact() || !Array.isArray(names) || !names.length) return;
-    const found = new Set();
-    for (const raw of names) {
-      const label = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-      for (const [pattern, selector] of SAVED_SELECTORS) {
-        if (!pattern.test(label)) continue;
-        const target = document.querySelector(selector);
-        if (target) found.add(target);
-      }
-    }
-    savedNodes = [...found];
-    for (const node of savedNodes) node.setAttribute(SAVED_ATTR, '');
-    if (savedNodes.length) savedTimer = setTimeout(clearSavedPulse, 950);
-  }
-
+  const { clearSavedPulse, pulseSavedSections } = globalThis.HhrFichaDialogParts.savedSections(compact, SAVED_SELECTORS, SAVED_ATTR);
   function clearNotice() {
     clearTimeout(noticeTimer);
     notice.textContent = '';
@@ -531,28 +508,34 @@
         typeof data.accepted !== 'boolean') return;
     if (data.operation === 'handoff') { endArchive(data.accepted); return; }
     intent.measure?.(data.accepted ? 'complete' : 'rejected');
+    const uncertain = !data.accepted && data.operation === 'sign' && intent.hasEvolution && intent.snapshot.names.modified.length === 1 &&
+      (data.http === 0 || data.http === 408 || data.http >= 500 || (data.http >= 200 && data.http < 300));
+    const verified = uncertain && compact() && await globalThis.HhrFichaDialogParts.verifySignature(intent, data.event);
+    if (!owned() || intents.get(data.operation) !== intent || intent.path !== location.pathname) return;
+    const accepted = data.accepted || verified;
     intents.delete(data.operation);
     markIntents();
-    if (data.accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
+    if (accepted && compact()) globalThis.HhrFichaLoadingStage?.live?.afterWrite?.();
     if (data.operation === 'stage') {
       if (data.accepted) globalThis.HhrFichaDrafts?.staged?.(intent.draft, data.event);
       return;
     }
-    if (data.accepted && (!intent.draft?.event || intent.draft.event === data.event)) globalThis.HhrFichaDrafts?.finish?.(intent.draft);
+    if (accepted && intent.draft?.event && intent.draft.event === data.event) globalThis.HhrFichaDrafts?.finish?.(intent.draft);
     if (data.operation !== 'sign' || !compact()) return;
     lastReceipt = intent.id;
-    const backup = data.accepted ? null : await intent.draft?.ready;
+    const backup = accepted ? null : await intent.draft?.ready;
     if (lastReceipt !== intent.id || intent.path !== location.pathname || !owned() || !compact()) return;
-    if (data.accepted) {
+    if (accepted) {
       const section = intent.snapshot.names.modified?.filter(Boolean);
       const singleNote = section?.length === 1 && intent.hasEvolution;
       signatureConfirmedUntil = Date.now() + 4500;
       pulseSavedSections(section);
-      waitingNotice = { kind: 'accepted', text: singleNote ? `${section[0]} firmada.` : 'Firma confirmada.' };
+      waitingNotice = { kind: 'accepted', text: verified ? 'Firma verificada en el historial.' : singleNote ? `${section[0]} firmada.` : 'Firma confirmada.' };
     } else {
       const http = Number.isInteger(data.http) && data.http >= 400 && data.http <= 599 ? ` Eloísa respondió con el código ${data.http}.` : '';
       const kept = backup ? ` Puedes recuperar el borrador al abrir ${intent.draft.label}.` : '';
-      waitingNotice = { kind: 'failed', text: 'No se pudo confirmar la firma.' + http + kept };
+      waitingNotice = { kind: 'failed',
+        text: (uncertain ? 'Firma sin verificar. Revisa el historial antes de repetir.' : 'No se pudo confirmar la firma.') + http + kept };
     }
     announceReceipt();
   }

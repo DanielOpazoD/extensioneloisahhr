@@ -13,10 +13,13 @@
     try {
       const response = await pending;
       http = response.status;
-      if (response.ok) {
+      if (response.ok && !response.redirected) {
         // Eloísa also requires a readable JSON response. Keep an explicit error as a failure.
         const value = await response.clone().json();
-        accepted = value !== false && value?.status !== 'error' && value?.success !== false;
+        accepted = value === true || (value && typeof value === 'object' && !Array.isArray(value) &&
+          value.status !== 'error' && value.success !== false && !value.error &&
+          (value.success === true || value.status === 'success' || (event && String(value.encounterEventId) === event) ||
+            (request.operation === 'stage' && /^[1-9]\d{0,15}$/.test(value.encounterEventId)))) || false;
         if (accepted && request.operation === 'stage' && !event && /^[1-9]\d{0,15}$/.test(value?.encounterEventId)) {
           event = String(value.encounterEventId);
         }

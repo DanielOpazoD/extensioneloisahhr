@@ -376,6 +376,24 @@
       const days = WINDOWS.includes(message.lookbackDays) ? message.lookbackDays : WINDOWS[0];
       const session = await resolveSession({ sender });
       if (session.error) return { error: session.error, errorCode: 'session_required' };
+      // One fresh read on an ambiguous signature. Never infer success from a different note.
+      if (message.verifyEvent != null) {
+        const event = text(message.verifyEvent);
+        const unknown = { verified:false };
+        if (!/^[1-9]\d{0,15}$/.test(event)) return unknown;
+        try {
+          const result = await readJson({
+            info: session.info, path: '/api/encounter/' + encId + '/getPatientEncounterHistoryReportServer/false/0/0/-2',
+            cache:'no-store', dedupe:false, timeoutMs:Math.min(6000, timeoutMs), timeoutMessage:'Firma pendiente de verificación.',
+          });
+          if (result.status !== 200 || !belongsToEpisode(result.data,encId,['evolutionResume'])) return unknown;
+          const rows = result.data.filter(row => text(row.encounterEventId) === event);
+          if (rows.length !== 1 || rows[0].evolutionResume?.length !== 1) return unknown;
+          const [note] = project(rows);
+          if (!note || note.instant == null || note.archived || note.amended || note.crossedOut) return unknown;
+          return { verified:true, encId, event, note:note.note };
+        } catch { return unknown; }
+      }
       const analysis = message.vitalAnalysis === true;
       const controls = !analysis && message.vitalControls === true;
       const wantVitals = Boolean(message && message.includeVitals);

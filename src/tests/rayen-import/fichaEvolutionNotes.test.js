@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readExtensionAsset } from '../support/extensionAssets.js';
 
+import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 Function(readExtensionAsset('ficha/ficha-evolution-notes.js'))();
 const { create, project, windows } = globalThis.HhrFichaEvolutionNotes;
 
@@ -54,6 +55,21 @@ describe('lectura de evoluciones para la tarjeta Evolución', () => {
     };
     return { ...dependencies, handle: create(dependencies).handle };
   };
+
+  it('verifica solo la publicación inequívoca del evento firmado sin reutilizar caché', async () => {
+    const event = {...history[0], encounterEventId:54};
+    const msg = {encId:'77',verifyEvent:'54'};
+    const readJson = vi.fn(async () => ({status:200, data:[event]}));
+    const {handle} = reader({readJson});
+    expect(await handle(msg,sender('77'))).toEqual({verified:true, encId:'77', event:'54',note:'Nota médica ficticia'});
+    expect(readJson.mock.calls[0][0]).toMatchObject({cache:'no-store',dedupe:false});
+    for (const data of [[event,event], [{...event,encounterEventId:55}], [{...event,encounterId:99}],
+      [{...event,evolutionResume:[{...history[0].evolutionResume[0],IS_CROSSED_OUT:true}]}], []]) {
+      readJson.mockResolvedValueOnce({status:200,data});
+      expect(await handle(msg,sender('77'))).toEqual({verified:false});
+    }
+    expect((await handle(msg,sender('88'))).errorCode).toBe('episode_not_authorized');
+  });
 
   it('lee solo el episodio que la pestaña tiene abierto, en su marco principal y con su autorización', async () => {
     const denied = { error: 'Las evoluciones no fueron autorizadas para el episodio de esta pestaña.', errorCode: 'episode_not_authorized' };

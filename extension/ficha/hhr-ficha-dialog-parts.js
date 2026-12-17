@@ -176,5 +176,46 @@
     return Object.freeze({ surface, buttons, syncCharCount });
   }
 
-  globalThis.HhrFichaDialogParts = Object.freeze({ create, DANGER, PICKER_NODES, FORM_FIELDS, fieldName, count });
+  function savedSections(compact, SAVED_SELECTORS, SAVED_ATTR) {
+    let savedTimer = 0, savedNodes = [];
+    function clearSavedPulse() {
+      clearTimeout(savedTimer);
+      savedTimer = 0;
+      for (const node of savedNodes) node.removeAttribute(SAVED_ATTR);
+      savedNodes = [];
+    }
+
+    function pulseSavedSections(names = []) {
+      clearSavedPulse();
+      if (!compact() || !Array.isArray(names) || !names.length) return;
+      const found = new Set();
+      for (const raw of names) {
+        const label = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        for (const [pattern, selector] of SAVED_SELECTORS) {
+          if (!pattern.test(label)) continue;
+          const target = document.querySelector(selector);
+          if (target) found.add(target);
+        }
+      }
+      savedNodes = [...found];
+      for (const node of savedNodes) node.setAttribute(SAVED_ATTR, '');
+      if (savedNodes.length) savedTimer = setTimeout(clearSavedPulse, 950);
+    }
+
+    return { clearSavedPulse, pulseSavedSections };
+  }
+
+  async function verifySignature(intent, event) {
+    const {draft, episode} = intent;
+    try {
+      if (!draft?.event || draft.event !== event || !(await draft.ready)) return false;
+      const types = globalThis.HhrRayenMessageContract.types;
+      const backup = await chrome.runtime.sendMessage({type:types.FICHA_MEMORY,action:'draft',encId:episode,owner:draft.owner});
+      if (!backup?.ok || backup.draft?.id !== draft.id || !backup.draft.text.trim()) return false;
+      const answer = await chrome.runtime.sendMessage({type:types.EVOLUTION_NOTES_REQUEST,encId:episode,verifyEvent:event});
+      return answer?.verified === true && answer.encId === episode && answer.event === event &&
+        answer.note === backup.draft.text.trim();
+    } catch { return false; }
+  }
+  globalThis.HhrFichaDialogParts = Object.freeze({ savedSections, verifySignature, create, DANGER, PICKER_NODES, FORM_FIELDS, fieldName, count });
 })();

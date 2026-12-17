@@ -62,7 +62,7 @@
     state.id = crypto.randomUUID();
     const { encId, id, label } = state;
     const ready = ask(() => state.bound ? request({ action:'keep', encId, id, text, owner:state.owner }) : null);
-    return { encId, id, label, ready };
+    return { encId, id, label, ready, get owner() { return state.owner; } };
   }
   function flushNote(state) {
     if (!state?.timer) return;
@@ -74,7 +74,7 @@
   function finish(draft) {
     if (!draft) return;
     if (staged === draft) staged = null;
-    void ask({ action: 'forget', encId: draft.encId, id: draft.id });
+    void ask({ action: 'forget', encId: draft.encId, id: draft.id, owner:draft.owner });
   }
   function write(field, text) {
     field.dataset.hhrDraftApplying = '1';
