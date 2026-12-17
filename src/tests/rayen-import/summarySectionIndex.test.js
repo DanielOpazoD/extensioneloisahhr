@@ -37,6 +37,16 @@ it('navigates only current, visible sections and rechecks the first unread row',
     field.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
     expect(b.scrollIntoView).toHaveBeenCalledOnce();
     expect(panel()).toBeNull();
+    const lab = document.createElement('div');
+    lab.className = 'hhr-labs-grid';
+    lab.getClientRects = () => [{}];
+    lab.scrollIntoView = vi.fn();
+    page.append(lab);
+    vi.stubGlobal('HhrFichaNews',{recent:() => [lab]});
+    slash();
+    const result = Array.from(panel().querySelectorAll('button')).find(el => el.textContent === 'Laboratorio · Desde tu última visita');
+    result.click();
+    expect(lab.scrollIntoView).toHaveBeenCalledOnce();
     slash();
     expect(panel().querySelector('.hhr-index-pin').getAttribute('aria-pressed')).toBe('true');
     setIndex(page, '13');
@@ -44,6 +54,7 @@ it('navigates only current, visible sections and rechecks the first unread row',
     slash();
     expect(panel()).toBeNull();
   } finally {
+    vi.unstubAllGlobals();
     setIndex(null);
     expect(page.hasAttribute('data-hhr-round-reading')).toBe(false);
     page.remove();

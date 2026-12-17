@@ -2,6 +2,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import '../../../extension/ficha/ficha-memory-runtime.js';
+import '../../../extension/contratos/clinical-formatters.js';
+import '../../../extension/ficha/hhr-ficha-lab-model.js';
 import '../../../extension/ficha/hhr-ficha-news.js';
 
 const tab = encId => ({ tab: { id: 1, url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list/' + encId } });
@@ -84,6 +86,17 @@ it('marca lo nuevo desde la última visita, nada en la primera, y la marca se va
   main.querySelector('tbody tr td').textContent = '5 d';
   news.read(main);
   await vi.waitFor(() => expect(main.querySelectorAll('[data-hhr-new]')).toHaveLength(1));
+  const article = document.createElement('article');
+  article.setAttribute('data-hhr-evo-stack-note','');
+  main.append(article);
+  news.register(article,'101',Date.now()-5000);
+  expect(news.recent(main,'101')).toEqual([article]);
+  expect(news.recent(main,'102')).toEqual([]);
+  expect(news.since('101','01/05/2025 12:00',Date.UTC(2025,4,2))).toBe(true);
+  expect(news.since('101','01/05/2025',Date.UTC(2025,4,2))).toBe(false);
+  expect(news.since('101','31/04/2025 08:00')).toBe(false);
+  expect(news.since('101',Date.now()+10000)).toBe(false);
+  article.remove();
   const fresh = main.querySelectorAll('tbody tr')[1];
   expect(fresh.hasAttribute('data-hhr-new')).toBe(true);
   fresh.cells[1].dispatchEvent(new Event('pointerover', { bubbles: true }));

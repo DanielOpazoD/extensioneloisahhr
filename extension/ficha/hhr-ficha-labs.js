@@ -223,8 +223,7 @@
       modal?.querySelector('dialog[open]')?.close();
       modal?.close?.();
       if (modal) workspace?.detail(false);
-      modal?.remove();
-      modal = null;
+      modal?.remove(); modal = null;
     };
     const invalidate = () => {
       generation++;
@@ -320,8 +319,7 @@
       return send({ type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, vitalControls:true });
     }
     function radiology() {
-      const id = episode;
-      const owner = box;
+      const id = episode, owner = box;
       const current = () => owner === box && !document.hidden && id === episode && onEpisode(id);
       const consult = (action, examId) => current() && send({ type:globalThis.HhrRayenMessageContract?.types.EPISODE_LABS_REQUEST, action, examId, encId:id });
       const done = () => { close(); workspace?.resume(); };
@@ -333,7 +331,7 @@
         globalThis.HhrFichaRadiology.open({d,current:valid,done,consult,el,button,previewPdf,result,index,draftAction});
         showDetail(d);
       };
-      return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => current() && request('connect')});
+      return globalThis.HhrFichaRadiology.history({encounter:id,current,consult,el,button,open,link:() => current() && request('connect')});
     }
     function reference(key) {
       if (!workspace?.rail || !onEpisode(episode) || document.hidden) return;
@@ -683,6 +681,8 @@
       while (grid.host.previousSibling) grid.host.previousSibling.remove();
       box.prepend(...header);
       grid.render(visible);
+      const latest = visible.reduce((a,s) => a.at > s.points[0].at ? a : s.points[0],visible[0].points[0]);
+      globalThis.HhrFichaNews?.register?.(grid.host,id,error || pending ? null : latest.label);
     }
     async function request(action, selected, background = false) {
       if (pending) return;
