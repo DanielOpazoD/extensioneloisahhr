@@ -53,7 +53,7 @@ function fixture({ beds, row = {}, changes = {}, authors = [{ id:7, fullName:'Au
     prescriptionPrint:{ deriveScaleHistory:unused }, gestionCamasCudyr:globalThis.HhrGestionCamasCudyr,
     ...changes,
   });
-  return { scales:(origin = sender)=>api.worklistScales({encId:'91'},origin), read:(origin = sender)=>api.worklistCudyrLast({encId:'91'},origin), fetchWithTimeout, getFichaFetchInfo };
+  return { scales:(origin = sender)=>api.worklistScales({encId:'91'},origin), read:(origin = sender,refresh = false)=>api.worklistCudyrLast({encId:'91',refresh},origin), fetchWithTimeout, getFichaFetchInfo };
 }
 
 describe('Último CUDYR de la fila de Gestión de cuidados', () => {
@@ -122,6 +122,19 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     const {read,getFichaFetchInfo} = fixture();
     getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,identityVerified:false}});
     expect(await read()).toEqual({status:'unavailable'});
+  });
+  it('revalida desde la misma pestaña y admite el identificador alternativo solo si es inequívoco', async () => {
+    const record = { facId:'3', fichaScope:'3:42:2', apiBase:'https://example.invalid' };
+    const resolveGestionCamasSession = vi.fn().mockResolvedValueOnce({}).mockResolvedValue({record});
+    const {read} = fixture({row:{id:undefined, encounterId:91},changes:{resolveGestionCamasSession}});
+    expect(await read()).toEqual({status:'unavailable'});
+    expect(await read(sender,true)).toMatchObject({status:'found',category:'B2'});
+    expect(resolveGestionCamasSession).toHaveBeenLastCalledWith({
+      requireFichaScope:true, fichaSender:sender, refreshScope:'3:42:2',
+    });
+    const conflict = fixture({row:{id:91,encounterId:92}});
+    expect(await conflict.read(sender,true)).toEqual({status:'unavailable'});
+    expect(conflict.fetchWithTimeout).not.toHaveBeenCalled();
   });
   it('descarta la respuesta al cambiar de sesión', async () => {
     const {read, getFichaFetchInfo} = fixture();

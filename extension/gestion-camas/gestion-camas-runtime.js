@@ -255,7 +255,7 @@
 
     const requestLiveGestionCamasSession = async ({
       verificationTimeoutMs = backendRequestTimeoutMs,
-      tabTimeoutMs = tabMessageTimeoutMs, targetTabIds, confirmedTabIds,
+      tabTimeoutMs = tabMessageTimeoutMs, targetTabIds, confirmedTabIds, refreshScope,
     } = {}) => {
       let tabs = extensionHealth.orderTabs(
         await extensionHealth.resolveTabs(chromeApi.tabs, MATCH_PATTERN, targetTabIds)
@@ -289,9 +289,11 @@
             'La pestaña de Gestión de Camas no respondió dentro del tiempo esperado.'
           );
           if (response && response.info) {
+            if (refreshScope && !refreshScope.startsWith(String(response.info.facId) + ':')) continue;
             const candidate = await persistGestionCamasSession(response.info, {
               sourceTabId: tab.id,
             });
+            if (refreshScope && session.isVerificationFresh(candidate)) return { record: candidate };
             const verified = await verifyGestionCamasSession(candidate, verificationTimeoutMs);
             if (verified.record) return { record: verified.record };
             await clearGestionCamasSession(candidate);
@@ -307,12 +309,20 @@
       return { error: lastError, reason: lastReason };
     };
 
-    const readVerifiedGestionCamasSession = async ({ allowLive = true } = {}) => {
+    const readVerifiedGestionCamasSession = async ({ allowLive = true, refreshScope } = {}) => {
       let record = await readGestionCamasSession();
+      // On explicit recovery consult the open tab even if the cached credential looks fresh.
+      // Preserve the normal pairing rules and the verified fallback when the tab is closed.
+      if (allowLive && refreshScope && session.isUsable(record) && (!record.fichaScope || record.fichaScope === refreshScope)) {
+        const live = await requestLiveGestionCamasSession({ refreshScope });
+        if (live.record) return live;
+        record = await readGestionCamasSession();
+        if (!session.isUsable(record)) return live;
+      }
       if (!session.isUsable(record)) {
         if (record) await clearGestionCamasSession(record);
         if (!allowLive) return { error: 'Gestión de Camas no está conectada.' };
-        const live = await requestLiveGestionCamasSession();
+        const live = await requestLiveGestionCamasSession({ refreshScope });
         if (!live.record) return live;
         record = live.record;
       }
@@ -321,7 +331,7 @@
       if (verified.record) return verified;
       if (verified.changed) return { error: 'La sesión cambió durante la comprobación.' };
       if (verified.reason === 'session_expired' && allowLive) {
-        const live = await requestLiveGestionCamasSession();
+        const live = await requestLiveGestionCamasSession({ refreshScope });
         if (live.record) return live;
       }
       return { error: verified.error || 'No se pudo comprobar la sesión de Gestión de Camas.' };
@@ -343,9 +353,9 @@
     };
 
     const RECONNECT_MESSAGE = 'Vuelve a conectar Gestión de Camas con el acceso actual de Ficha Médico.';
-    const readFichaScope = async (timeoutMs = tabMessageTimeoutMs) => {
+    const readFichaScope = async (timeoutMs = tabMessageTimeoutMs, sender) => {
       try {
-        const result = await withTimeout(readFichaFetchInfo(), timeoutMs,
+        const result = await withTimeout(readFichaFetchInfo(sender), timeoutMs,
           'Ficha Médico no confirmó su acceso a tiempo.');
         return session.fichaScopeOf(result?.info);
       } catch {
@@ -367,12 +377,12 @@
       return bound?.fichaScope === scope ? { record: bound } : { error: RECONNECT_MESSAGE };
     };
 
-    const resolveGestionCamasSession = async ({ requireFichaScope = false, ...options } = {}) => {
+    const resolveGestionCamasSession = async ({ requireFichaScope = false, fichaSender, ...options } = {}) => {
       const result = await readVerifiedGestionCamasSession(options);
       const { record } = result;
       if (!record) return result;
       const [sourceAlive, scope] = await Promise.all([
-        isGestionCamasTabOpen(record.sourceTabId), readFichaScope(),
+        isGestionCamasTabOpen(record.sourceTabId), readFichaScope(tabMessageTimeoutMs, fichaSender),
       ]);
       const current = await readGestionCamasSession();
       if (!sameGestionCamasSession(current, record) || !session.isUsable(current)) {

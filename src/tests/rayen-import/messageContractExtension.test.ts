@@ -87,6 +87,9 @@ describe('shared Rayen runtime-message contract', () => {
     expect(contract.validateRuntimeMessage({ type: contract.types.EPISODE_LABS_REQUEST, encId: '1', action: 'read' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES, encId: '42' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES }).ok).toBe(false);
+    const retry = {type:contract.types.WORKLIST_CUDYR_LAST, encId:'42', refresh:true};
+    expect(contract.validateRuntimeMessage(retry).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({...retry,refresh:'yes'}).ok).toBe(false);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_CUDYR_LAST, encId: '42' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_CUDYR_LAST }).ok).toBe(false);
     expect(contract.types.CARE_USAGE_AUDIT_REQUEST).toBe('RAYEN_CARE_USAGE_AUDIT_REQUEST');

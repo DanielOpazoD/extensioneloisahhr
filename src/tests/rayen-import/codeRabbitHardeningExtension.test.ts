@@ -114,6 +114,28 @@ describe('CodeRabbit clinical integration hardening (behavioral)', () => {
     expect(verifySession).toHaveBeenCalledWith(record, healthProbeTimeoutMs);
   });
 
+  it('CUDYR refreshes the open Camas tab even with a fresh cache and pairs only with the requesting Ficha', async () => {
+    const g = globalThis as Record<string, any>;
+    const info = { token:'Bearer fresh', apiBase:'https://hospbackend.rayensalud.cl', facId:'1' };
+    const record = { ...info, token:'Bearer old', sourceTabId:4, lastVerifiedAt:Date.now(), fichaScope:'1:42:2' };
+    const storage = createMemorySessionStorage({ [g.HhrGestionCamasSession.SESSION_STORAGE_KEY]:record });
+    const sender = { tab:{id:5} };
+    const readFichaFetchInfo = vi.fn(async () => ({info:{facId:'1', practitionerId:'42', practitionerRoleId:'2', identityVerified:true}}));
+    const sendMessage = vi.fn(async (_id, message) => message.type === 'RAYEN_GC_GET_FETCH_INFO' ? { info } : {ready:true});
+    const gc = g.HhrGestionCamasRuntime.create({
+      chrome: {storage:{session:storage}, tabs:{query:async()=>[{id:4}],sendMessage}, windows:{create:vi.fn(),remove:vi.fn()}},
+      session:g.HhrGestionCamasSession, extensionHealth:g.HhrExtensionHealth, readFichaFetchInfo,
+      withTimeout:<T>(p: Promise<T>) => p, fetchWithTimeout:async()=>({ok:true}),
+      backendRequestTimeoutMs:10000, tabMessageTimeoutMs:5000, healthProbeTimeoutMs:2000,
+    });
+    const options = {requireFichaScope:true, fichaSender:sender};
+    expect((await gc.resolveSession(options)).record.token).toBe(record.token);
+    expect(sendMessage).not.toHaveBeenCalled();
+    const latest = await gc.resolveSession({...options, refreshScope:record.fichaScope});
+    expect(latest.record).toMatchObject({token:info.token, fichaScope:record.fichaScope});
+    expect(readFichaFetchInfo).toHaveBeenLastCalledWith(sender);
+  });
+
   it('separates expired (401) and forbidden (403) sessions and forwards only approved egreso metadata', async () => {
     const g = globalThis as Record<string, any>;
     const record = {

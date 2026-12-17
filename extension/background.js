@@ -234,7 +234,7 @@ const handleManualPatientCodeRequest = self.HhrFichaMedicoManualPatientCodeRunti
 const gestionCamasRuntime = self.HhrGestionCamasRuntime.create({
   chrome,
   session: self.HhrGestionCamasSession,
-  readFichaFetchInfo: () => getFichaFetchInfo(),
+  readFichaFetchInfo: getFichaFetchInfo,
   extensionHealth: self.HhrExtensionHealth,
   withTimeout,
   fetchWithTimeout,

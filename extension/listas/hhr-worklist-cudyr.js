@@ -203,6 +203,7 @@
     }
     function reset() {
       current?.menu?.dispose();
+      current?.stopRecovery?.();
       current?.panel?.remove();
       current = null;
       marks.clear();
@@ -251,7 +252,7 @@
       marks.end();
       const { context } = current;
       if (!host || !valid(context) || !readLast || (current.panel && current.panel.parentElement !== host)) {
-        if (current.panel) { current.panel.remove(); current.context = null; }
+        if (current.panel) { current.stopRecovery?.(); current.panel.remove(); current.context = null; }
         return;
       }
       if (current.panel) return;
@@ -262,18 +263,39 @@
       current.panel = panel;
       host.prepend(panel);
       const attached = () => current?.panel === panel && panel.isConnected && valid(context) && current.context === context;
-      const load = async () => {
-        if (!attached()) return;
+      // A return to the tab and a Camas connection can arrive together. Only a failed
+      // reading is retried. The native form and its selections stay in place.
+      let waiting = false, reading = false, readyDuringRead = false;
+      const recover = () => {
+        if (waiting && !document.hidden) void load(true);
+      };
+      current.camasReady = () => {
+        if (reading) readyDuringRead = true;
+        else recover();
+      };
+      const events = new AbortController();
+      current.stopRecovery = () => events.abort();
+      window.addEventListener('focus', recover, { signal:events.signal });
+      document.addEventListener('visibilitychange', recover, { signal:events.signal });
+      const load = async (refresh = false) => {
+        if (!attached() || reading) return;
+        reading = true;
+        waiting = false;
+        readyDuringRead = false;
         if (panel.contains(document.activeElement)) panel.focus({ preventScroll:true });
         showResult(panel, { status:'loading' });
         let result;
-        try { result = await readLast(context.encId); } catch { /* Keep the native questions usable. */ }
-        if (attached()) showResult(panel, result, load);
+        try { result = await readLast(context.encId, refresh); } catch { /* Keep the native questions usable. */ }
+        reading = false;
+        if (!attached()) return;
+        waiting = result?.status !== 'found' && result?.status !== 'empty';
+        if (waiting && readyDuringRead && !refresh && !document.hidden) return load(true);
+        showResult(panel, result, () => load(true));
       };
       panel.tabIndex = -1;
       void load();
     };
-    return { refresh, dispose };
+    return { refresh, dispose, camasReady: () => current?.camasReady?.() };
   }
   globalThis.HhrWorklistCudyr = Object.freeze({ create });
 })();

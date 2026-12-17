@@ -549,8 +549,9 @@
       const scope = root.HhrGestionCamasSession.fichaScopeOf(info);
       if (!scope) return null;
       const active = await verifyEncounterStillHospitalized(encId, { ...info, listSource: 'nursing' });
-      if (!active.ok || String(active.encounter?.id) !== String(encId)) return null;
-      const row = active.encounter;
+      const row = active?.encounter;
+      if (!active?.ok || String(row?.id ?? row?.encounterId) !== String(encId) ||
+          (row.encounterId != null && String(row.encounterId) !== String(encId))) return null;
       const context = await dependencies.getClinicalReportContext(encId, info);
       if (!context || context.error || context.ok === false) return null;
       const patientId = String(context.patientId || '');
@@ -574,14 +575,16 @@
       return { status:'verified', ...result };
     };
 
-    const worklistCudyrLast = async ({ encId }, sender) => {
+    const worklistCudyrLast = async ({ encId, refresh }, sender) => {
       const unavailable = { status: 'unavailable' };
       const context = await worklistContext(encId, sender);
       if (!context) return unavailable;
       const { info, row, patientId, scope } = context;
       let official;
       try {
-        const { record } = await resolveGestionCamasSession({ requireFichaScope: true });
+        const { record } = await resolveGestionCamasSession({
+          requireFichaScope: true, fichaSender: sender, refreshScope: refresh === true ? scope : '',
+        });
         if (record?.fichaScope === scope && String(record.facId) === String(info.facId)) {
           const result = await fetchOfficialCudyrAttempt(record, false, { encId, patientId });
           official = result.items?.find(item => item.encId === String(encId));

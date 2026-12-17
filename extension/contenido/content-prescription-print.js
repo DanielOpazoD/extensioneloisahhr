@@ -55,7 +55,7 @@
       returnContext: message => chrome.runtime.sendMessage({ ...message, type: runtimeMessages.WORKLIST_RETURN_CONTEXT }),
       fetchWeather: () => chrome.runtime.sendMessage({ type: runtimeMessages.RAPA_NUI_WEATHER }),
       readScales: encId => chrome.runtime.sendMessage({ type: runtimeMessages.WORKLIST_SCALES, encId }),
-      readLastCudyr: encId => chrome.runtime.sendMessage({ type: runtimeMessages.WORKLIST_CUDYR_LAST, encId }),
+      readLastCudyr: (encId, refresh) => chrome.runtime.sendMessage({ type: runtimeMessages.WORKLIST_CUDYR_LAST, encId, refresh }),
       fetchDailyBirths: () => chrome.runtime.sendMessage({ type: runtimeMessages.DAILY_BIRTHS }),
     });
     let worklistPresentation = createWorklistPresentation();
@@ -295,6 +295,9 @@
       }
       if (!message || message.type !== 'RAYEN_EXTENSION_HEALTH_PUSH' || !message.report ||
           !healthPushOrdering.accept(message)) return;
+      if (message.report.gestionCamas?.status === 'ready' && latestHealthPushReport?.gestionCamas?.status !== 'ready') {
+        worklistPresentation?.camasReady?.();
+      }
       latestHealthPushReport = message.report;
       const bar = document.getElementById(OPERATIONS_BAR_ID);
       if (bar) void refreshOperationsConnectionBadge(bar, true, message.report);
