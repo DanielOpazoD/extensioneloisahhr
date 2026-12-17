@@ -10,6 +10,16 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 ## Lectura de la ficha
 
+En **Centro HHR → Ajustes → Velocidad de Eloísa**, «Experiencia de esta pestaña» muestra una foto al abrir el panel.
+La navegación mide hasta liberar la transición y las firmas hasta la respuesta. Ninguna mide la carga de todas las secciones.
+Cada acción conserva en memoria hasta 100 muestras cerradas y muestra la espera activa por separado.
+Solo las completas entran en la mediana y el percentil 95 (P95, desde 20 completas).
+Una completa es inusual si dura al menos un segundo y supera el P95 previo de su grupo por más de 500 ms o la mitad del P95, lo que sea mayor.
+Un retorno tardío indica que al menos una lectura agotó la espera sin red antes de reconectar.
+Los avisos despejados cuentan secciones que ya no muestran la espera y no confirman un guardado.
+Los contadores se reinician al recargar y no se incluyen en los informes para copiar. No hay recargas ni intentos extra por estas señales.
+
+
 La vista Compacto usa un fondo gris verdoso y bordes finos en el Resumen. Las tablas de tratamiento comparten una banda de encabezados y separadores. Los formularios de Evolución y Alta siguen los márgenes y el pie de acciones de «Confirmar firma».
 
 En escritorio, la ronda de Evolución clínica, Signos vitales, Entrega de turno y Alertas comparte un marco cuando hay espacio. Las notas largas se leen en una columna acotada y los encabezados de Fármacos y Procedimientos acompañan el desplazamiento bajo las pestañas. Una sombra indica contenido pendiente en Evolución, Alertas y el detalle de «Confirmar firma». «Tratamiento sin validar» se sitúa junto a su botón cuando hay espacio.

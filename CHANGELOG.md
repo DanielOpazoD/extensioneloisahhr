@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.852
+
+- Integra los tiempos y el diagnóstico de espera en Velocidad de Eloísa. Distingue esperas, respuestas y problemas de contexto sin exponer información de pacientes.
+
 ## 0.48.851
 
 - Observa las lecturas que agotan la espera sin conexión y el retorno de la red. Conserva los plazos, el número de intentos y las protecciones de sesión.

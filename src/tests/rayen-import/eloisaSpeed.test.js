@@ -1,5 +1,5 @@
 // Eloísa's speed in Centro HHR settings: which answers count, the median, the colour and the words.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/centro/hhr-eloisa-speed.js';
 
 const speed = globalThis.HhrEloisaSpeed;
@@ -156,4 +156,26 @@ describe('velocidad de Eloísa', () => {
     expect(report).not.toContain('141336');
     timing.stop();
   });
+});
+
+it('separa esperas y percentiles por acción sin añadir estos datos a los informes', async () => {
+  const panel = document.createElement('div'), now = Date.now(), copies=[];
+  const timing = { recent:()=>speed.summarize([],now),hour:()=>speed.hour(new Map([[Math.floor(now/60000),[120]]]),now) };
+  const fill = speed.mountPanel(panel,timing,null,text=>copies.push(text));
+  const counts={cuts:1,offlineMs:15000,expired:1,lateReturns:1,recovered:2};
+  const note = Array.from({length:20},(_,i)=>({state:'complete',ms:100+i*10}));
+  const orders = [{state:'limit',ms:8000},{state:'pending',ms:1300}];
+  vi.stubGlobal('HhrFichaExperience',{snapshot:()=>({note,orders,ignored:'oculto'}),counters:()=>counts});
+  try {
+    fill();
+    fill();
+    const el=panel.querySelector('.speed-experience');
+    expect(el.querySelectorAll('table')).toHaveLength(1);
+    expect(Array.from(el.querySelector('tbody tr').cells,c=>c.textContent)).toEqual(['Firma de evolución','20','195 ms','280 ms']);
+    expect(el.textContent).toContain('Al límite 1 · En curso 1,3 s');
+    expect(el.textContent).toContain('Retornos tardíos 1');
+    expect(el.textContent).not.toContain('oculto');
+    panel.querySelector('.speed-copy').click();
+    expect(copies).toEqual([speed.hourReport(timing.hour()).report]);
+  } finally { vi.unstubAllGlobals(); }
 });

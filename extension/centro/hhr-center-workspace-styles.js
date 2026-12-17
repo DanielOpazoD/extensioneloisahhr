@@ -174,6 +174,18 @@
       border-radius:var(--hhr-radius); background:var(--hhr-surface); color:var(--hhr-ink-700);
       font-size:var(--hhr-ficha-text-body, .8125rem); line-height:1.45;
     }
+    #hhr-prescription-print-modal .speed-experience {
+      padding:10px 0; border-block:1px solid var(--hhr-line-200); font-size:var(--hhr-ficha-text-meta, .75rem);
+    }
+    #hhr-prescription-print-modal .speed-experience table {
+      margin:6px 0; width:100%; border-collapse:collapse; font:inherit; font-variant-numeric:tabular-nums;
+    }
+    #hhr-prescription-print-modal .speed-experience :is(th,td) {
+      padding:4px 3px; text-align:right; border-bottom:1px solid var(--hhr-line-200); font-weight:500;
+    }
+    #hhr-prescription-print-modal .speed-experience thead th { color:var(--hhr-teal-ink); font-weight:600; }
+    #hhr-prescription-print-modal .speed-experience :is(th,td):first-child { text-align:left; }
+    #hhr-prescription-print-modal .speed-experience td[colspan] { color:var(--hhr-ink-500); font-size:.95em; }
     #hhr-prescription-print-modal .speed-head {
       display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 8px;
     }
