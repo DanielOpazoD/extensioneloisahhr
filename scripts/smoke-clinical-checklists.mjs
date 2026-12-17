@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { mockSavedChecklistScores } from './smoke-checklist-scores.mjs';
 
 const actionsButton = scope => scope.getByRole('button', { name: 'Escalas HHR' });
-const openChecklistAction = async (scope, name = 'Braden') => {
+const scaleNames = [
+  'Escala de lesiones por presión en Adultos (Braden)',
+  'Escala de lesiones por presión en Pediatría (Braden Q)',
+  'Escala de caídas en Adultos (Downton)',
+  'Escala de caídas en Pediatría',
+];
+const openChecklistAction = async (scope, name = scaleNames[0]) => {
   await actionsButton(scope).click();
   await scope.getByRole('menuitem', { name, exact: true }).click();
 };
@@ -162,21 +168,30 @@ async function verifyTemplateDialogs(page, evolution) {
   const actions = actionsButton(evolution);
   await actions.press('ArrowDown');
   const menu = evolution.getByRole('menu', { name: 'Escalas HHR' });
-  const braden = menu.getByRole('menuitem', { name: 'Braden' });
+  const braden = menu.getByRole('menuitem', { name: scaleNames[0], exact:true });
   await braden.waitFor();
   assert.equal(await braden.evaluate(el => el === document.activeElement), true);
-  // DEC-171. No remote checklist, saved favorite or cloud template in the menu.
-  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(),['Braden','Caídas en adultos','Caídas pediátricas']);
+  // DEC-171, DEC-174. No remote checklist, saved favorite or cloud template in the menu.
+  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(),scaleNames);
+  assert.deepEqual(await menu.locator('strong').allTextContents(), scaleNames.map(label => label.split(' (')[0]));
+  assert.ok(await menu.locator('strong').evaluateAll(nodes => nodes.every(node =>
+    Number(getComputedStyle(node).fontWeight) > Number(getComputedStyle(node.parentElement).fontWeight))));
   const anchorBox = await actions.boundingBox();
   const menuBox = await menu.boundingBox();
   assert.ok(Math.abs(anchorBox.x - menuBox.x) < 2 && Math.abs(anchorBox.y + anchorBox.height - menuBox.y) <= 6);
   await braden.press('ArrowDown');
-  const adult = menu.getByRole('menuitem', { name:'Caídas en adultos' });
+  const pediatric = menu.getByRole('menuitem', { name:scaleNames[1], exact:true });
+  assert.equal(await pediatric.evaluate(el => el === document.activeElement), true);
+  await pediatric.press('ArrowDown');
+  const adult = menu.getByRole('menuitem', { name:scaleNames[2], exact:true });
   assert.equal(await adult.evaluate(el => el === document.activeElement), true);
   await adult.press('Escape');
   assert.equal(await actions.evaluate(el => el === document.activeElement), true);
   await actions.click();
-  await evolution.locator('textarea').click();
+  // Click below the taller four-item menu to verify native outside dismissal.
+  const draft = evolution.locator('textarea');
+  const draftBox = await draft.boundingBox();
+  await draft.click({position:{x:12, y:draftBox.height - 12}});
   await menu.waitFor({ state: 'hidden' });
   await openChecklistAction(evolution);
   const checklist = page.locator('dialog.hhr-checklist-dialog');
@@ -286,7 +301,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     };
     await worker.evaluate(() => { globalThis.__checklistBirthDate = '1950-01-01'; });
     // The bundled scale works with only Eloísa open, and never uses a narrative draft as its destination.
-    await openChecklistAction(native, 'Braden');
+    await openChecklistAction(native);
     await modal.getByRole('heading', { name: 'Braden adulto', exact: true }).waitFor();
     await assessmentDate();
     const insert = modal.getByRole('button', { name: 'Insertar en evolución', exact: true });
@@ -300,7 +315,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
     assert.match(await native.locator('textarea').inputValue(), /Seguimiento diferido de prueba/);
     await native.locator('textarea').fill('');
-    await openChecklistAction(native, 'Braden');
+    await openChecklistAction(native);
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const bradenText = await ficha.evaluate(() => navigator.clipboard.readText());
@@ -312,7 +327,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     assert.equal(await native.locator('textarea').inputValue(), bradenText);
     await scores.save(native);
 
-    await openChecklistAction(native, 'Braden');
+    await openChecklistAction(native);
     await modal.getByRole('heading', { name: 'Braden adulto', exact: true }).waitFor();
     for (const option of await modal.locator('button[data-points="1"]').all()) await option.click();
     await modal.getByLabel('Observaciones de piel e intervenciones').fill('Otro borrador sintético');
@@ -321,7 +336,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('status').filter({ hasText: 'Reabre la ficha del mismo paciente' }).waitFor();
     assert.equal(await ficha.evaluate(() => navigator.clipboard.readText()), bradenText);
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
-    await openChecklistAction(native, 'Braden');
+    await openChecklistAction(native);
     await modal.locator('.identity').filter({ hasText: 'TEST-Y' }).waitFor();
     await modal.getByText('0 de 6 dimensiones completas', { exact: true }).waitFor();
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
@@ -375,7 +390,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
       document.querySelector('#observationEntrySection').append(document.createElement('span'));
     });
     await native.locator('textarea').fill('');
-    await openChecklistAction(native, 'Braden');
+    await openChecklistAction(native, scaleNames[1]);
     await modal.getByRole('heading', { name: 'Braden Q', exact: true }).waitFor();
     await assessmentDate();
     for (const option of await modal.locator('button[data-points="1"]').all()) await option.click();
@@ -387,7 +402,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await scores.save(native);
 
     await native.locator('textarea').fill('');
-    await openChecklistAction(native, 'Caídas pediátricas');
+    await openChecklistAction(native, scaleNames[3]);
     await ficha.bringToFront(); mark('caídas pediátricas');
     await modal.getByRole('heading', { name: 'Caídas pediátricas', exact: true }).waitFor();
     await assessmentDate();

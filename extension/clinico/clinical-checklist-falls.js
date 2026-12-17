@@ -20,6 +20,7 @@
   const yesNo = [['si', 'Sí', 1], ['no', 'No', 0]];
   const templates = [
     { id: ADULT, title: 'Caídas en adultos',
+      menuTitle: 'Escala de caídas en Adultos (Downton)',
       evolutionHeading: 'Escala riesgo de caídas en Adultos (Downton)',
       previousHeadings: ['#Escala-Caídas-en-adultos', 'Escala caídas en adultos'], groups: [
       group('edad', 'Edad', [
@@ -51,6 +52,7 @@
       ], true),
     ] },
     { id: PEDIATRIC, title: 'Caídas pediátricas',
+      menuTitle: 'Escala de caídas en Pediatría',
       evolutionHeading: 'Escala riesgo de caídas en Pediatría',
       previousHeadings: ['#Escala-Caídas-pediátricas'], groups: [
       group('edad', 'Edad', [

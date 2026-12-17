@@ -11,18 +11,38 @@
 }
 .hhr-checklist-action-menu {
   position:fixed; inset:auto; position-anchor:--hhr-evolution-actions; position-area:bottom span-right;
-  justify-self:start; align-self:start; position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;
-  margin:4px 0; padding:4px; min-width:142px; max-width:calc(100vw - 16px); box-sizing:border-box;
+  justify-self:start; align-self:start; position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline,--hhr-scales-center;
+  margin:4px 0; padding:5px; width:max-content; max-width:calc(100vw - 16px); box-sizing:border-box;
+  max-height:calc(100dvh - 16px); overflow:auto; overscroll-behavior:contain;
   border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);
   color:var(--hhr-ficha-ink, #212121); background:var(--hhr-ficha-surface, #fff);
   box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
 }
+[data-hhr-writing] .hhr-checklist-action-menu {
+  position-area:bottom span-left; justify-self:end;
+}
+@position-try --hhr-scales-center {
+  position-area:bottom span-all;
+  justify-self:center;
+}
 .hhr-checklist-action-menu:popover-open { display:grid; }
 .hhr-checklist-action-menu button {
-  text-align:start;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  text-align:start; white-space:normal; text-wrap:balance; min-width:0;
   font:400 var(--hhr-ficha-text-body, .8125rem)/1.35 var(--hhr-ficha-sans, Inter,"Inter Fallback",system-ui,sans-serif);
   color:inherit; background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius, 6px);
-  padding:6px 10px; cursor:pointer;
+  padding:9px 11px; cursor:pointer;
+}
+.hhr-checklist-action-menu button strong { font-weight:var(--hhr-ficha-weight-strong, 600); }
+.hhr-checklist-action-menu button::after {
+  content:""; flex:none; width:5px; height:5px; transform:rotate(45deg); opacity:.65;
+  border-block-start:1.5px solid; border-inline-end:1.5px solid;
+}
+.hhr-checklist-action-menu button.is-braden + button:not(.is-braden) {
+  margin-top:9px; position:relative;
+}
+.hhr-checklist-action-menu button.is-braden + button:not(.is-braden)::before {
+  content:""; position:absolute; inset:-5px 10px auto; border-top:1px solid var(--hhr-ficha-line, #dce5e2);
 }
 .hhr-checklist-action-menu button:is(:hover,:focus-visible) {
   background:var(--hhr-ficha-action-hover, #e8f2ef); color:var(--hhr-ficha-action, #285f59);

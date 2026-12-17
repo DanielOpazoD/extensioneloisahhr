@@ -270,6 +270,7 @@
     resultHost,
     template,
     bradenTemplates,
+    identity,
     suggestedId,
     suggestedReason,
     answers,
@@ -303,7 +304,17 @@
     }
 
     const summaryHost = make('div', '', 'hhr-braden-summary-host');
-    const refreshSummary = () => renderSummaryPanel(summaryHost, template, answers, authorName, onCopyText, resultHost);
+    const refreshSummary = () => {
+      const eligible = identity && eligibleTemplate(identity, answers.fecha);
+      if (eligible && eligible.templateId !== template.id) {
+        const name = eligible.templateId === ADULT_ID ? 'Braden adulto' : 'Braden Q';
+        const reason = eligible.reason || 'Para esta fecha corresponde ' + name + '.';
+        summaryHost.replaceChildren();
+        (resultHost || summaryHost).replaceChildren(make('p', reason, 'hhr-braden-pending'));
+        return;
+      }
+      renderSummaryPanel(summaryHost, template, answers, authorName, onCopyText, resultHost);
+    };
 
     const tableWrap = make('div', '', 'hhr-braden-table-wrap');
     const table = make('table', '', 'hhr-braden-table');

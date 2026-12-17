@@ -10,7 +10,7 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 ## Lectura de la ficha
 
-**Escalas HHR** abre Braden (adulto o Q según corresponda) y las escalas de caídas en el panel lateral de Evolución.
+**Escalas HHR** permite elegir directamente las escalas de lesiones por presión y de caídas para adultos o pediatría en el panel lateral de Evolución. Cada formulario conserva su propio borrador y verifica la edad en la fecha de valoración.
 Los formularios vienen en la extensión. Volver conserva las respuestas durante la consulta del mismo episodio.
 Puedes copiar el resultado o insertarlo en una evolución nueva y vacía. Revisa y guarda en Eloísa.
 
