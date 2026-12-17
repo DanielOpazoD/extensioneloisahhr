@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.889
+
+- El banco local de rendimiento admite --compare para alternar ON y OFF con la misma ficha sintética. Mide por separado el trabajo hasta calcular la disposición y el siguiente fotograma, sin atribuir tiempos del servidor a la extensión.
+
 ## 0.48.888
 
 - El lector descarta respuestas de otro episodio y lecturas sustituidas incluso al volver a la misma ficha. Una firma invalida también el historial ampliado en curso.
