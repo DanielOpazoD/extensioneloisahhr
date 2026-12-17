@@ -6,6 +6,7 @@ import { fichaAssets, mountFicha, settle } from './ficha-capture-harness.mjs';
 import { summaryPage } from './summary-visual-fixture.mjs';
 
 // node scripts/bench-ficha.mjs WORKTREE 500 --replace
+// Añade --compare para contrastar sustituciones completas de la misma ficha sintética con y sin extensión.
 const changes = Number(process.argv[3] ?? 30);
 assert.ok(Number.isInteger(changes) && changes >= 10 && changes <= 1000, 'Usa entre 10 y 1000 cambios');
 const budget = process.env.HHR_FICHA_P95_MS;
@@ -16,7 +17,8 @@ if (frameBudget !== undefined) assert.ok(Number.isFinite(+frameBudget) && +frame
 const assets = await fichaAssets(process.argv[2] || 'WORKTREE');
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({viewport:{width:1488, height:833}, timezoneId:'Pacific/Easter'});
+  const viewport = {viewport:{width:1488, height:833}, timezoneId:'Pacific/Easter'};
+  const page = await browser.newPage(viewport);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', route => route.fulfill({body:''}));
@@ -166,7 +168,6 @@ try {
     else if (replace && step % 50 === 0 && step !== changes) checkpoints.push({step,...await sample()});
   }
   const after = await sample();
-  await freshFrame.dispose();
   const observers = await page.evaluate(() => window.HhrDomObserverHub.perf());
   const mean = values => +(values.reduce((a,b) => a+b,0) / values.length).toFixed(2);
   const blocks = { first10:mean(durations.slice(0,10)), last10:mean(durations.slice(-10)) };
@@ -195,6 +196,42 @@ try {
     const sections = Object.fromEntries([...new Set(rows.flatMap(Object.keys))].map(key => [key, segment(rows.map(row => row[key] ?? 0))]));
     scenarios.push({action:replaced ? 'Reemplazo' : 'Actualización', samples:times.length, sections,
       refresh:segment(times), frame:segment(frames.filter(include))});
+  }
+  // Both pages start from identical, undecorated DOM. Include replacement and a layout read in both.
+  // The frame interval is a rendering opportunity, not a measurement of Eloísa's network or React.
+  async function compare() {
+    const off = await browser.newPage(viewport);
+    off.on('pageerror', error => errors.push(error.message));
+    await off.route('**/*', route => route.fulfill({body:''}));
+    await off.goto('https://fichamedico.rayensalud.cl/dashboard/encounter-list/1');
+    await off.setContent(summaryPage());
+    const original = await off.locator('main .frame').evaluateHandle(frame => frame.cloneNode(true));
+    const rows = {ON:[], OFF:[]};
+    for (let i = -4; i < changes; i++) {
+      for (const mode of i % 2 ? ['ON','OFF'] : ['OFF','ON']) {
+        const on = mode === 'ON';
+        const timing = await (on ? page : off).evaluate(async ({id,on,frame}) => {
+          const next = () => new Promise(resolve => requestAnimationFrame(resolve));
+          const copy = frame.cloneNode(true);
+          const old = document.querySelector('main .frame');
+          await next();
+          const start = performance.now();
+          history.replaceState(null,'','/dashboard/encounter-list/' + id);
+          old.replaceWith(copy);
+          if (on) window.fichaFixture.changeEncounter(String(id));
+          if (!copy.offsetHeight) throw Error('Resumen no visible');
+          const layout = performance.now() - start;
+          await next();
+          if (!!document.querySelector('[data-hhr-round="frame"]') !== on) throw Error('Modo inesperado');
+          return {layout, frame:performance.now() - start};
+        }, {id:changes + i + 20, on, frame:on ? freshFrame : original});
+        if (i >= 0) rows[mode].push(timing);
+      }
+    }
+    await off.close();
+    return Object.fromEntries(Object.entries(rows).map(([mode,list]) => [mode,{
+      samples:list.length, layoutMs:segment(list.map(r => r.layout)), nextFrameMs:segment(list.map(r => r.frame)),
+    }]));
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const lines = ['### Resumen sintético ' + assets.version + ' · milisegundos', '',
@@ -225,7 +262,9 @@ try {
   const ms = (p, values = durations) => +values[Math.ceil(p * values.length) - 1].toFixed(2);
   const refreshMs = {blocks, p50:ms(.5), p95:ms(.95), p99:ms(.99), max:ms(1), over50:durations.filter(t => t >= 50).length};
   const nextFrameMs = {p50:ms(.5,frames), p95:ms(.95,frames)};
-  console.log(JSON.stringify({version:assets.version, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
+  const comparison = process.argv.includes('--compare') ? await compare() : undefined;
+  await freshFrame.dispose();
+  console.log(JSON.stringify({version:assets.version, comparison, changes:durations.length, replacements:replace ? Math.floor(changes/5) : 0, checkpoints,
     refreshMs, nextFrameMs, opening, scenarios, byHalf, rendering, writes:trackWrites ? writes : undefined, before, midpoint, after, observers}, null, 2));
   for (const check of [midpoint, ...checkpoints, after]) {
     if (replace) assert.ok(check.nodes <= before.nodes, 'Nodos acumulados al reemplazar el Resumen');
