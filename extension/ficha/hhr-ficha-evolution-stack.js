@@ -74,6 +74,9 @@
     return [...host.querySelectorAll('button')].some(btn => /^(?:leer|ver)\s+m[aá]s$/i.test(btn.textContent.trim()));
   }
 
+  // Only the complete native message is a placeholder. A longer note is clinical text.
+  const emptyPreview = /^no (?:se )?presenta una (?:evolucion|valoracion) registrada para este paciente[.]?$/;
+
   function currentNote(preview, byline, notes) {
     if (!preview) return null;
     const { rendered, plain: literal, prefix } = reader.previewOf(preview);
@@ -234,6 +237,7 @@
     const desktop = globalThis.matchMedia?.('(min-width:1100px)');
     let episode = null, key = '', request = 0, notes = null, drawn = [], drawnDay = '';
 
+    let failed = false, drawnMessage = '';
     let stopDayWatch = null;
     const updateDay = () => {
       if (episode && stack.isConnected && drawnDay !== reader.hospitalDay()) refresh(episode);
@@ -258,7 +262,7 @@
       detach();
       request++;
       stack.removeAttribute('data-hhr-evo-refreshing');
-      episode = next; key = ''; notes = null;
+      episode = next; key = ''; notes = null; failed = false;
     }
     function clear() {
       resetEpisode(null);
@@ -279,6 +283,7 @@
           { ...note, comparable: reader.comparePlain(note.text) }
         ));
       }
+      failed = notes === null;
       refresh(encounter);
     }
 
@@ -310,14 +315,24 @@
       const byline = summary.querySelector(select.cardByline);
       const wanted = JSON.stringify([byline?.textContent, preview?.innerHTML]);
       if (wanted !== key) { key = wanted; void read(encounter); }
-      if (!notes?.length) { detach(); return; }
-
       const editing = content.querySelector('form,input,textarea,[contenteditable],[role="textbox"]');
-      const primary = editing || summary.hasAttribute('data-hhr-instrument-current') ? null : currentNote(preview, byline, notes);
       const header = summary.querySelector(':scope > .MuiCardHeader-root');
+      const nativeHead = summary.querySelector(':scope > [data-hhr-evo-native-head]');
+      const readable = preview && !editing && !summary.hasAttribute('data-hhr-instrument-current');
+      const placeholder = readable && !preview.querySelector('button,a,[role="button"]') && emptyPreview.test(plain(preview.textContent));
+      // Never replace a real native note with an empty state or a failed projection.
+      if (!notes && !failed) { detach(); return; }
+      if (!notes?.length && (!placeholder || !header)) { detach(); return; }
+      const history = notes || [];
+      const primary = readable && !placeholder ? currentNote(preview, byline, history) : null;
+      const nativeRole = readable && !placeholder && !primary && nativeHead?.querySelector('header strong')?.textContent;
+      const nativeGroup = nativeRole && profession({role:nativeRole});
       if (header && !filter) {
         const preferred = isNursingFicha(location) ? 'nursing' : 'medical';
-        filter = primary ? profession(primary) : notes.some(note => profession(note) === preferred) ? preferred : profession(notes[0]);
+        filter = primary ? profession(primary) : nativeGroup || preferred;
+        if (!primary && !nativeGroup && history.length && !history.some(note => profession(note) === preferred)) {
+          filter = profession(history[0]);
+        }
       }
       if (header && tabs.bar.parentElement !== header) {
         header.append(tabs.bar);
@@ -330,11 +345,16 @@
         filter = '';
       }
       // A headerless card has no profession controls. Keep the other groups accessible there.
-      const chosen = !filter ? choose(notes, { nursing: isNursingFicha(location), primary })
-        : notes.filter(note => profession(note) === filter);
+      const chosen = !filter ? choose(history, { nursing: isNursingFicha(location), primary })
+        : history.filter(note => profession(note) === filter);
+      const hideNative = primary || placeholder || (nativeGroup && filter && filter !== nativeGroup);
+      const showNative = readable && !hideNative;
+      const message = chosen.length || showNative ? '' : failed
+        ? 'No se pudo consultar el historial.' : 'Sin evoluciones en los últimos ' + DAYS + ' días.';
       const today = reader.hospitalDay();
       let anchor;
-      if (drawnFilter !== filter || drawnDay !== today || chosen.length !== drawn.length || chosen.some((note, index) => !sameRow(note, drawn[index]))) {
+      if (drawnMessage !== message || drawnFilter !== filter || drawnDay !== today ||
+          chosen.length !== drawn.length || chosen.some((note, index) => !sameRow(note, drawn[index]))) {
         if (header && drawnFilter && drawnFilter !== filter) tabs.update(filter);
         anchor = readingAnchor(summary, header);
         const prior = new Map();
@@ -350,12 +370,13 @@
           articles.set(note, row);
           return row;
         }, today));
-        else {
+        else if (message) {
           const empty = document.createElement('p');
           empty.className = 'hhr-evo-empty';
-          empty.textContent = 'Sin evoluciones de este grupo en los últimos ' + DAYS + ' días.';
+          empty.textContent = message;
           stack.replaceChildren(empty);
-        }
+        } else stack.replaceChildren();
+        drawnMessage = message;
         drawnDay = today;
         drawn = chosen;
       }
@@ -373,10 +394,9 @@
 
       marks.begin();
       marks.set(summary, 'data-hhr-evo-stacked', '');
-      // A fresh, unmatched native note must stay visible without being attributed to the selected profession.
-      if (!primary && preview && !editing && filter) marks.set(content, 'data-hhr-evo-unfiltered', '');
-      const nativeHead = summary.querySelector(':scope > [data-hhr-evo-native-head]');
-      if (primary) {
+      // A signed note may reach the card before the history. Keep it only in its own group.
+      if (showNative && !nativeGroup && filter) marks.set(content, 'data-hhr-evo-unfiltered', '');
+      if (hideNative) {
         const duplicate = 'data-hhr-evo-duplicate';
         marks.set(content, 'data-hhr-evo-current-content', '');
         marks.set(caption ? caption.parentElement : preview, duplicate, '');

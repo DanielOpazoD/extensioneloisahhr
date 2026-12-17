@@ -137,7 +137,7 @@
       color:var(--hhr-ficha-muted); padding-block:8px;
       font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
     }
-    > [data-hhr-evo-unfiltered]::before { content:'Nota actual de Rayen · fuera del filtro'; display:block; }
+    > [data-hhr-evo-unfiltered]::before { content:'Nota sin clasificar'; display:block; }
     [data-hhr-evo-duplicate] { display:none; }
     > [data-hhr-evo-current-content]:not([data-hhr-instrument-note]),
     > [data-hhr-evo-current-content] > .MuiStack-root { display:contents; }

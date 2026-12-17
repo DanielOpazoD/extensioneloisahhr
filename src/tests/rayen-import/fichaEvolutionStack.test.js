@@ -91,6 +91,63 @@ it('presenta la nota de Eloísa en la primera fila y recupera la fuente al salir
   expect(preview.hasAttribute('data-hhr-evo-duplicate')).toBe(false);
 });
 
+it.each(['Evolución', 'Valoración'])('aísla el aviso de %s de cada profesión y de los errores (DEC-163)', async title => {
+  const medical = title === 'Evolución';
+  history.replaceState(null, '', '/dashboard/encounter-list' + (medical ? '' : '-nurse') + '/7');
+  const placeholder = 'No se presenta una ' + title + ' registrada para este paciente';
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution" class="MuiCard-root">' +
+    '<div class="MuiCardHeader-root"><span class="MuiCardHeader-title">' + title + '</span></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">' + placeholder + '</p></div></div></div></main>';
+  const source = document.querySelector('.MuiCardContent-root p');
+  const tabs = () => document.querySelectorAll('[role=tab]');
+  const panel = () => document.querySelector('[role=tabpanel]');
+  const current = medical ? notes[0] : notes[2];
+  const readNotes = vi.fn().mockResolvedValueOnce({ok:true, encId:'7', notes:[current]})
+    .mockResolvedValueOnce({ok:true, encId:'7', notes:[]}).mockRejectedValueOnce(Error('offline'));
+  const view = stack.create({readNotes});
+  try {
+    view.refresh('7');
+    await vi.waitFor(() => expect(panel()?.textContent).toContain(current.note));
+    expect(source.closest('[data-hhr-evo-duplicate]')).not.toBeNull();
+    expect(document.querySelector('[data-hhr-evo-unfiltered],.hhr-evo-empty')).toBeNull();
+    tabs()[medical ? 1 : 0].click();
+    expect(panel().textContent).toBe('Sin evoluciones en los últimos 14 días.');
+    tabs()[medical ? 0 : 1].click();
+    expect(panel().textContent).toContain(current.note);
+    expect(readNotes).toHaveBeenCalledTimes(1);
+    view.reload();
+    await vi.waitFor(() => expect(panel()?.textContent).toBe('Sin evoluciones en los últimos 14 días.'));
+    view.reload();
+    await vi.waitFor(() => expect(panel()?.textContent).toBe('No se pudo consultar el historial.'));
+    source.textContent = placeholder + '. Se agrega una nota de prueba.';
+    view.refresh('7');
+    expect(source.closest('[data-hhr-evo-duplicate]')).toBeNull();
+  } finally { view.clear(); }
+  expect(source.isConnected).toBe(true);
+  expect(document.querySelector('[data-hhr-evo-duplicate]')).toBeNull();
+});
+
+it('separa la nota recién firmada aunque todavía no figure en el historial (DEC-163)', async () => {
+  history.replaceState(null, '', '/dashboard/encounter-list/7');
+  document.body.innerHTML = '<main><div data-hhr-round="note"><div id="evolution">' +
+    '<div class="MuiCardHeader-root"></div><div data-hhr-evo-native-head><header><strong>Médico</strong></header></div>' +
+    '<div class="MuiCardContent-root"><p class="MuiTypography-root">Recién firmada</p></div></div></div></main>';
+  const view = stack.create({readNotes:async () => ({ok:true, encId:'7', notes:[notes[0]]})});
+  try {
+    view.refresh('7');
+    await vi.waitFor(() => expect(document.querySelector('[aria-selected=true]')?.textContent).toBe('Medicina'));
+    const native = document.querySelector('.MuiCardContent-root p');
+    const tabs = document.querySelectorAll('[role=tab]');
+    expect(document.querySelector('[data-hhr-evo-duplicate],.hhr-evo-empty')).toBeNull();
+    tabs[0].click();
+    expect(native.hasAttribute('data-hhr-evo-duplicate')).toBe(true);
+    expect(document.querySelector('[role=tabpanel]').textContent).toContain(notes[0].note);
+    tabs[1].click();
+    expect(native.hasAttribute('data-hhr-evo-duplicate')).toBe(false);
+    expect(document.querySelector('.hhr-evo-empty')).toBeNull();
+  } finally { view.clear(); }
+});
+
 it('filtra sin releer, encuentra notas antiguas y limpia la selección al cambiar de episodio (DEC-163)', async () => {
   const card = document.createElement('div');
   card.innerHTML = '<div data-hhr-round="frame"><div data-hhr-round="note"><div id="evolution">' +
@@ -142,7 +199,7 @@ it('filtra sin releer, encuentra notas antiguas y limpia la selección al cambia
     expect(panel()).toBeNull();
     await vi.waitFor(() => expect(active()?.textContent).toBe('Enfermería'));
     key('End');
-    expect(content()).toContain('Sin evoluciones de este grupo');
+    expect(content()).toBe('Sin evoluciones en los últimos 14 días.');
     expect(content()).not.toContain('Kinesioterapia');
   } finally { view.clear(); }
   expect(card.querySelector('[role="tablist"],[role="tabpanel"],[data-hhr-round-clinical]')).toBeNull();
