@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.880
+
+- El resumen identifica resultados de días anteriores al último informe disponible. En Historial se pueden elegir dos valores de la misma serie para comparar su diferencia cronológica, excluyendo límites y mediciones simultáneas.
+
 ## 0.48.879
 
 - El panel lateral y el resumen reutilizan la misma lectura verificada del episodio durante un máximo de diez segundos desde la solicitud. Los errores y respuestas de otro episodio quedan excluidos.

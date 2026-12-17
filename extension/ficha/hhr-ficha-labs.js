@@ -38,6 +38,7 @@
           border-block-start:1px solid var(--hhr-ficha-line-soft);
           padding:2px; min-block-size:var(--hhr-ficha-control-small);
           font:600 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+          > span[data-day]::after { content:attr(data-day); display:block; font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-muted); }
           &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
           &:enabled:hover, &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
           &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
@@ -90,6 +91,10 @@
         // The earlier points can change even when the current number and arrow are identical.
         cell.series = s;
         const { btn, name, number } = cell;
+        if (s.earlier !== name.dataset.day) {
+          if (s.earlier) name.dataset.day = s.earlier;
+          else name.removeAttribute('data-day');
+        }
         cell.title = title;
         if (btn.title !== title) btn.setAttribute('aria-label',btn.title = title);
         if (name.textContent !== s.short) name.textContent = s.short;
@@ -198,9 +203,7 @@
   function create(send = payload => chrome.runtime.sendMessage(payload), readNotes) {
     let toggleResult, episode, grid, box, modal, data, pending, workspace, generation = 0;
     let cancelRead, disconnectTrend, retryTimer, lastRead = 0, recovery = '';
-    function cancelRecovery() {
-      clearTimeout(retryTimer); recovery = '';
-    }
+    function cancelRecovery() { clearTimeout(retryTimer); recovery = ''; }
     function recover(event) {
       if (!box?.isConnected || !onEpisode(episode) || document.hidden || navigator.onLine === false) return;
       if (event?.type === 'online') {
@@ -211,9 +214,7 @@
       if (recovery === 'online' && event?.type !== 'online') return;
       if (recovery || (data && lastRead && Date.now() - lastRead >= 180_000)) void request('read', undefined, true);
     }
-    const releaseTrend = () => {
-      disconnectTrend?.(); disconnectTrend = null;
-    };
+    const releaseTrend = () => { disconnectTrend?.(); disconnectTrend = null; };
     const close = () => {
       releaseTrend();
       if (toggleResult) box?.querySelector('.hhr-labs-quick')?.removeAttribute('aria-pressed');
@@ -314,7 +315,6 @@
       disconnectTrend = globalThis.HhrFichaLabTrend.render(d, s, el);
       showDetail(d);
     }
-
     function readVitals(encId, lookbackDays) {
       if (!onEpisode(encId) || document.hidden) return;
       return send({ type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_NOTES_REQUEST, encId, lookbackDays, vitalControls:true });

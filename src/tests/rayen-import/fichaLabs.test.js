@@ -557,6 +557,24 @@ it('protects both endpoints and the peak when horizontal space runs out', () => 
   expect(root.querySelectorAll('path[stroke]')).toHaveLength(29);
 });
 
+it('fecha los resultados anteriores y compara solo mediciones numéricas de una serie en orden cronológico', async () => {
+  const {visible} = seriesOf({reports:[reports[0],{...reports[1],values:[reports[1].values[1]]}]});
+  expect(visible.find(s => s.short === 'Na').earlier).toBe('01-01');
+  expect(visible.find(s => s.short === 'Trop').earlier).toBeUndefined();
+  const root = trend([['10/12/2026',2.3],['11/12/2026',null],['12/12/2026',2.1],['14/12/2026',2.6]]);
+  root.querySelector('details').open = true;
+  await vi.waitFor(() => expect(root.querySelectorAll('button.hhr-labs-row')).toHaveLength(3));
+  const [last,middle,first] = root.querySelectorAll('button.hhr-labs-row');
+  last.click();
+  first.click();
+  const hint = root.querySelector('.hhr-labs-compare');
+  expect(hint.textContent).toBe('10/12/2026 → 14/12/2026 · Δ +0,3 mg/L');
+  middle.click();
+  expect(last.getAttribute('aria-pressed')).toBe('false');
+  first.click();
+  expect(hint.textContent).toContain('Δ -0,2 mg/L');
+});
+
 it('matches rows by sample instead of repeated date labels and skips limits', async () => {
   const root = trend([['08:00',1],['08:00',null],['08:00',2]]);
   root.querySelector('details').open = true;

@@ -97,6 +97,12 @@
     }
     const visible = selected ? [...new Set(selected.map(resolve).filter(Boolean))]
       : presets.map(([name]) => all.find(s => s.short === name)).filter(Boolean);
+    const newest = all[0]?.points[0];
+    const latestDay = newest && stamp(newest.label)?.day;
+    if (latestDay) for (const s of visible) {
+      const day = stamp(s.points[0].label)?.day;
+      if (day && day !== latestDay) s.earlier = day.endsWith(latestDay.slice(-4)) ? day.slice(0,5) : day;
+    }
     return { all, visible };
   }
   function change({ points: [a, b], unit }) {

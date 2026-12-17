@@ -255,6 +255,12 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     .hhr-labs-scroll { max-height:35dvh; }
   }
   .hhr-labs-scroll { max-height:50dvh; overflow:auto; overscroll-behavior:contain; }
+  .hhr-labs-compare { color:var(--hhr-ficha-ink-soft); padding:5px 8px; font:var(--hhr-ficha-font-caption); }
+  button.hhr-labs-row {
+    width:100%; font:inherit; color:inherit; background:transparent; border:0; cursor:pointer; text-align:start;
+    &[aria-pressed="true"] { background:var(--hhr-ficha-action-hover); box-shadow:inset 2px 0 var(--hhr-ficha-action); }
+    &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
+  }
   .hhr-labs-row {
     display:flex; justify-content:space-between; gap:10px; padding:6px 8px; border-block-start:1px solid var(--hhr-ficha-line-soft);
     time { color:var(--hhr-ficha-ink-soft); }
