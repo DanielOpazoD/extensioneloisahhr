@@ -612,7 +612,7 @@ it('cada ícono dice su nombre al pasar el mouse: el de Eloísa, «Más opciones
   }
 });
 
-it('dice qué imprime el icono de la fila diaria y el del recetón, sin cambiar su nombre', () => {
+it('distingue Impresora en la ficha médica del recetón nativo de Enfermería y de otros apartados (DEC-059)', () => {
   const printer = name => `<button class="MuiIconButton-root"><svg data-testid="LocalPrintshopRoundedIcon" aria-label="${name}"></svg></button>`;
   const main = document.createElement('main');
   main.innerHTML = '<div class="MuiGrid-item"><p class="MuiTypography-body2">Última actualización: 15-04-2026, 09:12 - Tomás Ejemplo</p>' +
@@ -627,6 +627,23 @@ it('dice qué imprime el icono de la fila diaria y el del recetón, sin cambiar 
     expect(buttons.map(button => button.getAttribute('data-hhr-print-caption'))).toEqual(['Evolución', 'Imprimir recetón', null]);
     // The two with their words keep no tooltip; the third, an icon alone, says its name on hover.
     expect(buttons.map(button => button.hasAttribute('aria-label') || button.title)).toEqual(['', '', 'Imprimir recetón']);
+    const original = location.href;
+    try {
+      history.replaceState({}, '', '/dashboard/encounter-list/26');
+      labels.refresh(main, '26');
+      labels.refresh(main, '26');
+      expect(buttons.map(button => button.dataset.hhrPrintCaption)).toEqual(['Evolución', 'Impresora', undefined]);
+      expect(buttons[1].getAttribute('aria-label')).toBe('Impresora');
+      expect(buttons[1].dataset.hhrRxEpisode).toBe('26');
+      history.replaceState({}, '', '/dashboard/encounter-list-nurse/26');
+      labels.refresh(main, '26');
+      expect(buttons[1].dataset.hhrPrintCaption).toBe('Imprimir recetón');
+      expect(buttons[1].hasAttribute('aria-label')).toBe(false);
+      expect(buttons[1].hasAttribute('aria-haspopup')).toBe(false);
+      expect(buttons[1].dataset.hhrRxEpisode).toBeUndefined();
+    } finally {
+      history.replaceState({}, '', original);
+    }
     labels.clear();
     expect(main.querySelectorAll('[data-hhr-print-caption]')).toHaveLength(0);
   } finally {

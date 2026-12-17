@@ -461,6 +461,7 @@
       void ensureCenterBundle()
         .then(bundle => {
           if (!active || !uiLifecycle.owns() || seq !== pendingOpenSeq) return;
+          if (module === 'recipes' && encId && encId !== currentRouteEncounterId()) return;
           bundle.centerShellRuntime.openCenterModule(module, encId, trigger, flow);
         })
         .catch(error => {
@@ -468,7 +469,7 @@
           showPageNotice(error?.message || 'No se pudo cargar Centro HHR.', { title: 'Centro HHR', error: true });
         });
     };
-
+    globalThis.HhrPrescriptionContentRuntime.bindChartPrinter({ signal, uiLifecycle, openCenterModule });
     const operationsBarRuntime = operationsBarOwner.create({
       documentRef: document,
       windowRef: window,
