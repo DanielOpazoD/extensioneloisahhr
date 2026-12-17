@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.879
+
+- El panel lateral y el resumen reutilizan la misma lectura verificada del episodio durante un máximo de diez segundos desde la solicitud. Los errores y respuestas de otro episodio quedan excluidos.
+
 ## 0.48.878
 
 - Al recuperar la conexión se reintenta una sola vez el historial de signos, balance o dispositivos si falló sin red y sigue abierto en el mismo episodio. Se mantiene el reintento manual.
