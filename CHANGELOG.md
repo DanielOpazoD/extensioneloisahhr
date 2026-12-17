@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.888
+
+- El lector descarta respuestas de otro episodio y lecturas sustituidas incluso al volver a la misma ficha. Una firma invalida también el historial ampliado en curso.
+
 ## 0.48.887
 
 - Durante la escritura continua en Evolución se solicita un respaldo local cada dos segundos como máximo. Se conserva el guardado tras una pausa breve y al salir del editor.

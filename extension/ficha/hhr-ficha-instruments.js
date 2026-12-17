@@ -46,8 +46,12 @@
           if (pending.get(key) !== request) return {error:'Consulta sustituida.'};
           return callRead(encounter, days);
         }).then(result => {
+          if (pending.get(key) !== request) return {error:'Consulta sustituida.'};
+          if (result?.ok && result.encId != null && String(result.encId) !== String(encounter)) {
+            return {error:'El historial recibido no corresponde a la ficha abierta.'};
+          }
           // A normal open and a preload share one slot. Never extend its original deadline.
-          if (days === DAYS && pending.get(key) === request && result?.ok && !result.error &&
+          if (days === DAYS && result?.ok && !result.error &&
               String(result.encId) === String(encounter) && Array.isArray(result.notes)) {
             warmed = {key, at, promise:request};
           }
@@ -65,8 +69,9 @@
     };
     read.invalidate = (signedEpisode, keepPending = false) => {
       warmed = null;
-      if (signedEpisode) pending.delete(signedEpisode + ':' + DAYS);
-      else if (!keepPending) pending.clear();
+      if (signedEpisode) {
+        for (const key of pending.keys()) if (key.startsWith(signedEpisode + ':')) pending.delete(key);
+      } else if (!keepPending) pending.clear();
     };
     return read;
   }
