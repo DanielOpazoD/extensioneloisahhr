@@ -814,7 +814,7 @@ it('skips full-frame geometry while waiting for unknown sections and stops on de
   }
 });
 
-it('espera si los signos se desplazan y libera la fila sin medir la altura del resto (DEC-022)', () => {
+it.each(['mediciones', 'error de recuperación'])('espera si los signos se desplazan y libera la fila con %s (DEC-022)', scenario => {
   vi.useFakeTimers();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('matchMedia', () => ({matches:true, addEventListener() {}, removeEventListener() {}}));
@@ -823,7 +823,8 @@ it('espera si los signos se desplazan y libera la fila sin medir la altura del r
     document.body.innerHTML = '<main><div class="MuiGrid-container">' +
       slot('observationEntrySection','<div data-hhr-ficha-summary-card="wide">Nota</div>') +
       slot('shiftChangeEntrySection','<textarea></textarea>') +
-      slot('vitalSignsEntry','<div data-hhr-reading="vital-grid">FC</div>') +
+      slot('vitalSignsEntry',scenario === 'mediciones' ? '<div data-hhr-reading="vital-grid"><span>FC</span></div>' :
+        '<section data-hhr-vitals-rescued><div data-hhr-reading="vital-grid"></div><p data-hhr-vitals-rescue-meta role="alert">Error</p><button>Reintentar</button></section>') +
       slot('diagnosisEntrySection','<div data-hhr-diagnosis-empty>Sin registro</div>') +
       slot('waiting','<div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div>') +
       '</div></main>';
@@ -831,7 +832,8 @@ it('espera si los signos se desplazan y libera la fila sin medir la altura del r
     frame.setAttribute('data-hhr-round-clinical','');
     const rect = {left:20, top:120, width:250, height:200};
     vi.spyOn(main.querySelector('[data-hhr-ficha-summary-card]'), 'getBoundingClientRect').mockReturnValue(rect);
-    const vital = vi.spyOn(main.querySelector('[data-hhr-reading]'), 'getBoundingClientRect').mockReturnValue(rect);
+    const surface = main.querySelector('[data-hhr-vitals-rescued]') || main.querySelector('[data-hhr-reading]');
+    const vital = vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(rect);
     const height = vi.spyOn(frame, 'getBoundingClientRect');
     desktop.refresh(main);
     expect(vital).toHaveBeenCalled();

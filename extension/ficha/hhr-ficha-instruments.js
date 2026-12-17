@@ -249,6 +249,7 @@
     grid.setAttribute('data-hhr-reading', 'vital-grid');
     const meta = document.createElement('p');
     meta.setAttribute('data-hhr-vitals-rescue-meta', '');
+    meta.setAttribute('role', 'alert');
     const retryBtn = document.createElement('button');
     retryBtn.type = 'button';
     retryBtn.className = 'hhr-score-apply';

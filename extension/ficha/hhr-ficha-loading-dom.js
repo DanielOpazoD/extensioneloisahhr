@@ -20,11 +20,19 @@
   const hasVisibleAlert = scope => hasVisible(scope, '[role="alert"], .MuiAlert-root');
 
   const GRID = '[data-hhr-round="vitals"] [data-hhr-reading="vital-grid"]';
-  const hasVitalsGrid = frame => !!frame?.querySelector(GRID);
+  const hasVitalsGrid = frame => !!frame?.querySelector(GRID)?.firstElementChild;
+  // During remount the native grid may survive its tiles. An empty rescue instead
+  // has a visible warning and retry action: measure that panel, not its zero-height grid.
+  function vitalSurface(frame) {
+    const grid = frame.querySelector(GRID);
+    if (grid?.firstElementChild) return grid;
+    const panel = grid?.closest('[data-hhr-vitals-rescued]');
+    return panel?.querySelector('[data-hhr-vitals-rescue-meta]') ? panel : null;
+  }
   // A native card can lose its content between renders without showing a loader.
   function replacingVitals(frame, sawGrid) {
     if (!sawGrid || frame.hasAttribute('data-hhr-round-arriving')) return false;
-    const grid = frame.querySelector(GRID);
+    const grid = vitalSurface(frame);
     return !grid || !!grid.closest('[hidden],[aria-hidden="true"],[aria-busy="true"]');
   }
 
@@ -35,7 +43,7 @@
     const diagnosis = frame.querySelector('[data-hhr-round="diagnosis"]');
     if (!diagnosis || diagnosis.closest('[hidden],[aria-hidden="true"]')) return null;
     const note = frame.querySelector('[data-hhr-round="note"] [data-hhr-ficha-summary-card]');
-    const vitals = frame.querySelector(GRID);
+    const vitals = vitalSurface(frame);
     if (!note || !vitals || note.closest('[hidden],[aria-hidden="true"]') ||
         vitals.closest('[hidden],[aria-hidden="true"]')) return null;
     // Every pending card must already have a known slot below the clinical row.
