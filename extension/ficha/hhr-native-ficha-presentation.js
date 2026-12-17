@@ -593,6 +593,9 @@
       // Read visibility alongside the selected tab, before changing the page styles.
       const noteCard = page && globalThis.HhrEloisaMap.evolutionCardOf(page);
       const visibleNote = noteCard?.getClientRects().length ? noteCard : null;
+      // Measure with the card. Reading geometry after marking labels forces a second style pass.
+      const visibleToggles = theme === 'compact' && visibleNote &&
+        [...visibleNote.querySelectorAll('.MuiBox-root > button:only-child')].filter(button => button.getClientRects().length);
       const nextPrimary = tab.closest('.MuiTabs-root');
       // The stylesheet is independent of the episode. Drop only the old DOM bindings.
       if (primary && primary !== nextPrimary) reset({ keepBar: true, keepStyle: true });
@@ -631,7 +634,7 @@
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
       if (operations) resizeTargets.add(operations);
       const disclosure = compact && visibleNote?.querySelector('[data-hhr-evolution-block] > .MuiBox-root > button[data-hhr-note-disclosure]:only-child');
-      const readableDisclosure = disclosure?.getClientRects().length &&
+      const readableDisclosure = disclosure && visibleToggles.includes(disclosure) &&
         !disclosure.closest('form,dialog,[role=dialog],main [inert],[hidden],main [aria-hidden=true]') &&
         !disclosure.matches(':disabled,[aria-disabled=true]') ? disclosure : null;
       if (setNoteDisclosure(readableDisclosure, encounterId)) labels.refresh(compact, encounterId);
