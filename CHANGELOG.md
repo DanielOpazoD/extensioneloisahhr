@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.895
+
+- Las flechas de las listas médica y de cuidados mantienen el acceso enfocado debajo de la cabecera fija. Se reutiliza el ajuste de posición del regreso desde la ficha sin abrir episodios ni alterar la búsqueda.
+
 ## 0.48.894
 
 - Al comparar dos resultados, el historial muestra las fechas, ambos valores en orden cronológico y la diferencia con su unidad. Una marca distingue las filas seleccionadas de la que señala el gráfico.
