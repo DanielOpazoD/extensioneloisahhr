@@ -57,6 +57,8 @@
     section: '[id$="EntrySection"]',
     cardTitle: '.MuiCardHeader-title',
     cardByline: '.MuiCardHeader-subheader',
+    evolutionByline: ':scope > .MuiCardHeader-root .MuiCardHeader-subheader',
+    orderSections: '#medicationEntrySection,#freeIndicationEntrySection,#procedureOrderEntrySection',
     historyRange: '#mui-component-select-addDays',
     evaluationInstruments: '#encounterFormEntry',
     evolutionCard: '#evolution',

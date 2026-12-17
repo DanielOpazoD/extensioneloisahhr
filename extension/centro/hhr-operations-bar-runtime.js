@@ -680,10 +680,18 @@
           : null;
         viewToggle.addEventListener('click', async () => {
           if (togglingVisuals || typeof fichaThemes?.setOriginal !== 'function') return;
+          if (windowRef.navigator?.onLine === false) {
+            onAccountActionError?.('Sin conexión. Vuelve a cambiar la vista cuando tengas red.');
+            return;
+          }
           togglingVisuals = true;
           viewToggle.disabled = true;
           try {
             await fichaThemes.setOriginal(currentVisualTheme !== 'off');
+            if (windowRef.navigator?.onLine === false) {
+              onAccountActionError?.('Vista guardada. Recarga la página cuando recuperes la conexión.');
+              return;
+            }
             reloadPage?.();
           } catch (_error) {
             onAccountActionError?.('No se pudo cambiar la vista de la extensión. Recarga la página e intenta de nuevo.');

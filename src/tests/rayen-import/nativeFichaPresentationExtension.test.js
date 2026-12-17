@@ -342,6 +342,28 @@ describe('Native ficha presentation', () => {
     expect(sheet.isConnected).toBe(false);
   });
 
+  it('mide las firmas antes de marcar la ficha y vuelve a comprobarlas al cambiar de paciente', () => {
+    const card = id => `<section id="${id}"><div class="MuiCard-root"><div class="MuiCardHeader-root">
+      <span class="MuiCardHeader-subheader">Última actualización: 15-04-2026, 09:12 - Profesional Ejemplo</span>
+      </div></div></section>`;
+    document.body.innerHTML = `<main><div class="MuiTabs-root"><button id="encounter-event-tab-summary"
+      role="tab" aria-selected="true">Resumen</button></div>
+      ${card('medicationEntrySection')}${card('freeIndicationEntrySection')}</main>`;
+    const [first, second] = document.querySelectorAll('.MuiCardHeader-subheader');
+    const seen = [];
+    first.checkVisibility = () => {
+      seen.push(first.hasAttribute('data-hhr-update-label'));
+      return seen.length === 1;
+    };
+    presentation = globalThis.HhrNativeFichaPresentation.create();
+    presentation.refresh('1');
+    expect(seen).toEqual([false]);
+    expect(second.dataset.hhrUpdateRepeat).toBe('above');
+    presentation.refresh('2');
+    expect(seen).toHaveLength(2);
+    expect(second.dataset.hhrUpdateRepeat).toBeUndefined();
+  });
+
   it.each(['Evolución','Valoración'])('reconoce %s con una envoltura neutra y no toca formularios ni diálogos', title => {
     document.body.innerHTML = `<main><div class="MuiTabs-root"><button id="encounter-event-tab-summary"
       role="tab" aria-selected="true">Resumen</button></div>

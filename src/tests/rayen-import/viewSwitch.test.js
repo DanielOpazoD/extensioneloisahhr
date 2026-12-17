@@ -58,7 +58,7 @@ function mountNativeHeader() {
   return { header, trigger };
 }
 
-function createBarRuntime(chrome, themes, reloadPage = vi.fn()) {
+function createBarRuntime(chrome, themes, reloadPage = vi.fn(), onAccountActionError = vi.fn()) {
   const runtime = globalThis.HhrOperationsBarRuntime.create({
     documentRef: document,
     windowRef: window,
@@ -72,6 +72,7 @@ function createBarRuntime(chrome, themes, reloadPage = vi.fn()) {
     isHeaderReplacementEnabled: () => true,
     fichaThemes: themes,
     reloadPage,
+    onAccountActionError,
   });
   return { runtime, reloadPage };
 }
@@ -201,6 +202,35 @@ describe('modo Eloísa original e interruptor único en barra principal (DEC-151
     expect(chrome.storage.onChanged.size()).toBe(1);
     runtime.dispose();
     expect(chrome.storage.onChanged.size()).toBe(0);
+  });
+
+  it.each([false, true])('conserva la página si se pierde la red al cambiar de vista, durante el guardado=%s (DEC-152)', async during => {
+    mountNativeHeader();
+    const chrome = fakeChrome({});
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(during);
+    const themes = loadThemes(chrome);
+    const notice = vi.fn();
+    const { runtime, reloadPage } = createBarRuntime(chrome, themes, undefined, notice);
+    try {
+      const toggle = runtime.ensureOperationsBar('141121').shadowRoot.querySelector('.hhr-ops-view-toggle');
+      await flush();
+      toggle.click();
+      online.mockReturnValue(false);
+      await flush();
+      await flush();
+      expect(reloadPage).not.toHaveBeenCalled();
+      expect(notice).toHaveBeenCalledWith(expect.stringContaining(during ? 'Vista guardada' : 'Sin conexión'));
+      expect(chrome.data['hhr-ficha-theme-v1']).toBe(during ? 'off' : undefined);
+      expect(toggle.disabled).toBe(false);
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+      await flush();
+      expect(reloadPage).not.toHaveBeenCalled();
+      toggle.click();
+      await flush();
+      await flush();
+      expect(reloadPage).toHaveBeenCalledOnce();
+    } finally { runtime.dispose(); online.mockRestore(); }
   });
 
   it('save() refleja localStorage de inmediato sin depender de onChanged y no recarga si falla el guardado (DEC-152)', async () => {

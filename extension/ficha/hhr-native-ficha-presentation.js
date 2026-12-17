@@ -271,6 +271,25 @@
         !element.closest('dialog,[role="dialog"],[hidden],[inert]') && element.getClientRects().length);
   }
 
+  // Read only this pass's native labels alongside the tabs, before decorating a new summary.
+  function measureLabels(main, noteCard) {
+    const { select } = globalThis.HhrEloisaMap;
+    const visible = new Map();
+    const measure = el => {
+      if (el) visible.set(el, el.checkVisibility?.({visibilityProperty:true}) ?? (el.getClientRects().length > 0));
+    };
+    measure(noteCard);
+    measure(noteCard?.querySelector(select.evolutionByline));
+    for (const section of main.querySelectorAll(select.orderSections)) {
+      measure(section);
+      measure(section.querySelector(select.cardByline));
+      for (const button of section.querySelectorAll('.MuiCardHeader-action button')) {
+        visible.set(button, button.getClientRects().length > 0);
+      }
+    }
+    return visible;
+  }
+
   function sectionRail(main, row) {
     const caption = main && [...main.querySelectorAll('.MuiGrid-container .MuiTypography-caption')].find(element =>
       // The line this view already holds counts while the round keeps it out of sight, and so does the
@@ -605,6 +624,7 @@
       const isSummary = tab.id === tabIds.summary || normalize(tab.textContent) === 'resumen';
       const main = isSummary ? page : null;
       const compact = theme === 'compact' ? main : null;
+      const labelVisibility = compact ? measureLabels(compact, noteCard) : null;
       // Resolve native button visibility before decorating the page invalidates its layout.
       const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
@@ -628,7 +648,7 @@
       sectionReport.schedule(main);
       actions?.setIndex?.(compact, encounterId);
       enhanceEvolution(visibleNote);
-      labels.refresh(compact, encounterId, compact ? noteCard : null);
+      labels.refresh(compact, encounterId, compact ? noteCard : null, labelVisibility);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
       const operations = compact && document.getElementById('hhr-clinical-operations-bar');
