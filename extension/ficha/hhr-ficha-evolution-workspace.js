@@ -438,8 +438,7 @@
       loading = true; failure = interrupted = signature = null;
       picker.disabled = true;
       update();
-      let result;
-      try { result = await readVitals(episode,days); } catch { result = null; }
+      const result = await globalThis.HhrFichaEvolutionReferences.boundedRead(() => readVitals(episode,days));
       if (ticket !== revision || !live()) return;
       records.clear(); controls = []; older = null;
       if (verifiedControls(result, episode)) {
@@ -627,6 +626,7 @@
         if (!current() || active?.field !== field) return;
         rail.hidden = !rail.hidden;
         root.toggleAttribute('data-hhr-writing-solo',rail.hidden);
+        if (!rail.hidden && navigator.onLine !== false) active.signs.reconnect();
         label();
         place();
         resume();
