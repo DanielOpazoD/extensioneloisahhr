@@ -302,6 +302,24 @@ try {
     await page.keyboard.type('Sin novedades. ');
     await manage('.save').click();
     await manage('.sync[data-state="pending"]').waitFor();
+    if (revision === 'WORKTREE') {
+      // The template is saved locally. Only a further change should ask for confirmation.
+      await manage('.new').click();
+      assert.equal(await confirmDialog.count(), 0);
+      assert.equal(await manage('[name="title"]').inputValue(), '');
+      await manage('[name="title"]').fill('Sin guardar');
+      await manage('.close').click();
+      assert.equal((await asked()).name, '¿Descartar los cambios sin guardar?');
+      await manage('dialog.confirm .confirm-go').click();
+      await manage('dialog').waitFor({ state: 'detached' });
+      await editor.fill('');
+      await editor.pressSequentially('/');
+      await panel.waitFor();
+      await press('.more');
+      await press('[data-act="manage"]');
+      await manage('.sync[data-state="pending"]').waitFor();
+      await manage('.templates li button').filter({ hasText: 'Ingreso de turno' }).click();
+    }
     await manage('.unlink-account').click();
     await confirmDialog.waitFor();
     const waiting = await asked();

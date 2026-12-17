@@ -66,7 +66,6 @@
     let view = null, current = null, kind = 'template', range = null, patientData = null, busy = false;
     let savedSnapshot = { title: '', body: '' };
     const currentSnapshot = () => ({ title: title.value, body: tokens.serialize(text) });
-    const markClean = () => { savedSnapshot = currentSnapshot(); };
     const isDirty = () => {
       const now = currentSnapshot();
       return now.title !== savedSnapshot.title || now.body !== savedSnapshot.body;
@@ -184,7 +183,7 @@
       range = null;
       $('.remove').hidden = !current;
       say('');
-      markClean();
+      savedSnapshot = currentSnapshot();
       showEditor();
       render();
       refreshPreview();
@@ -226,10 +225,14 @@
       setBusy(true);
       say('Guardando…');
       try {
-        const next = await ask('save', { item: { id: current || undefined, title: kind === 'field' ? '{' + name + '}' : title.value,
-          body: tokens.serialize(text) } });
-        current = next.saved;
-        if (!next.error) markClean();
+        const submitted = currentSnapshot();
+        const next = await ask('save', { item: { id: current || undefined, title: kind === 'field' ? '{' + name + '}' : submitted.title,
+          body: submitted.body } });
+        // The local save can succeed before HHR sync. Edits during the request are still unsaved.
+        if (next.saved) {
+          current = next.saved;
+          savedSnapshot = submitted;
+        }
         apply(next);
         $('.remove').hidden = false;
         const saved = !next.linked ? 'Guardada. Solo en este equipo.' :

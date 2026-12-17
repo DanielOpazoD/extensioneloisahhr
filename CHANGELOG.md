@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.861
+
+- Mis plantillas permite cerrar una plantilla guardada en el equipo aunque HHR esté sin conexión. Si sigues escribiendo durante el guardado, conserva el aviso de cambios pendientes.
+
 ## 0.48.860
 
 - En Dispositivos, «Agregar dispositivo» abre el formulario nativo y «Editar o retirar» lleva a las acciones de la tabla de Eloísa cuando están disponibles. Minimiza Evolución sin enviarla.
