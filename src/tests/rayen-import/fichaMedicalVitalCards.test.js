@@ -51,8 +51,14 @@ it('dice una vez la antigüedad común de las mediciones y conserva la de la med
   expect(times()[7].hasAttribute('data-hhr-vital-older')).toBe(true);
   expect(times().map(el => el.textContent)).toEqual(['2 horas','2 horas','2 horas','2 horas','2 horas','2 horas','2 horas','4 horas','2 horas']);
 
-  // A measurement without a readable age leaves every age on its own tile.
   const first = times()[0];
+  for (const age of ['ahora', 'hace 2 d']) {
+    first.textContent = age;
+    readings.refresh(main,true);
+    expect(first.closest('[data-hhr-vital-cell]').dataset.hhrVitalCell.split(' ')).toContain('whole');
+    expect(first.hasAttribute('data-hhr-vital-older')).toBe(age === 'hace 2 d');
+  }
+  // A measurement without a readable age leaves every age on its own tile.
   first.textContent = 'Hora no disponible';
   readings.refresh(main,true);
   expect(heading.hasAttribute('data-hhr-vital-shared')).toBe(false);

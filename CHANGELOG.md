@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.845
+
+- Signos vitales vuelve a ocupar menos espacio en el Resumen. La fecha, hora y autoría de los signos recuperados se consultan al pasar el cursor. Se alinean PA y PAM con las demás mediciones y se conservan los avisos de actualización fallida.
+
 ## 0.48.844
 
 - En escritorio, cuando Eloísa vuelve a montar el Resumen completo de una vez, se evita una animación adicional de 160 ms si Diagnóstico, Evolución y Signos vitales siguen siendo los mismos al terminar la espera. Se mantienen los controles de carga, cambio de ficha y errores.

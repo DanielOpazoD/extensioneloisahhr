@@ -355,7 +355,6 @@
         if (source) sources.set(shell, source);
       }
     }
-    if (sources.size) setMeta(meta, grid, 'data-hhr-vital-has-source', '');
     const complete = compact && ages.length === measured && measured === tiles.length - excluded;
     groupTimes(card, ages, complete, elapsed, older, shared);
     if (complete && ages.length) return { card, details:ages.map(age => age.detail) };

@@ -38,6 +38,8 @@ export async function verifyNursingSummary(page, worker) {
   await glucoseTime.evaluate(node => { node.title = '08:15 · Profesional de prueba'; });
   const glucoseSource = grid.locator('[data-hhr-vital-source="08:15 · Profesional de prueba"]');
   await glucoseSource.waitFor();
+  assert.equal(await glucoseSource.evaluate(el => getComputedStyle(el, '::after').content), 'none');
+  assert.equal((await grid.boundingBox()).height, rects[0].height, 'Source details must not add a visible row');
   assert.ok(await alignedReadings(), 'An individual measurement timestamp must keep the numbers aligned');
   await glucoseTime.evaluate(node => node.removeAttribute('title'));
   await glucoseSource.waitFor({state:'detached'});
