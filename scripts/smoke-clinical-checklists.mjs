@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { mockSavedChecklistScores } from './smoke-checklist-scores.mjs';
 
-const actionsButton = scope => scope.getByRole('button', { name: 'Acciones de evolución' });
-const openChecklistAction = async (scope, name = 'Pautas') => {
+const actionsButton = scope => scope.getByRole('button', { name: 'Escalas HHR' });
+const openChecklistAction = async (scope, name = 'Pautas de HHR') => {
   await actionsButton(scope).click();
   await scope.getByRole('menuitem', { name, exact: true }).click();
 };
@@ -119,6 +119,8 @@ async function verifyCompactBraden(page, modal) {
 async function verifyTemplateDialogs(page, evolution, portal) {
   await evolution.evaluate(editor => {
     const draft = document.createElement('textarea');
+    draft.rows = 14;
+    draft.cols = 56;
     draft.value = 'Borrador nativo de prueba';
     const templates = document.createElement('button');
     templates.textContent = 'Plantillas';
@@ -307,6 +309,10 @@ export async function verifyClinicalChecklists(context, original, worker) {
     assert.ok(samples.every(count => count === 1), 'Acceso inestable al abrir con el lápiz: ' + samples.join(''));
     await ficha.locator('#observationEntrySection [aria-label="Editar evolución"]').evaluate(el => el.remove());
     await actionsButton(native).waitFor();
+    await native.evaluate(dialog => dialog.insertAdjacentHTML('beforeend',
+      '<div class="hhr-writing-actions"><button type="button">Mis plantillas</button></div>'));
+    await actionsButton(native.locator('.hhr-writing-actions')).waitFor();
+    assert.equal(await actionsButton(native).count(), 1);
     await ficha.bringToFront(); mark('ventanas de pautas');
     await verifyTemplateDialogs(ficha, native, portal);
     await native.evaluate(dialog => dialog.close());

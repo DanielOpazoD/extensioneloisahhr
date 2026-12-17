@@ -153,22 +153,22 @@
       }
     };
     document.addEventListener('click', onWorklistCopyRun, { capture:true, signal });
-
     const pendingWorklistPrints = new Set();
     const onWorklistPrint = async event => {
-      const button = event.target.closest?.('button[data-hhr-print-document]');
-      if (!event.isTrusted || !button || button.disabled || !uiLifecycle.owns() ||
-          !globalThis.HhrEloisaMap.isWorklist(location) ||
-          !button.closest('table[data-hhr-compact-worklist]')) return;
-      const cell = button.closest('td.hhr-worklist-documents');
-      const encId = cell?.dataset.hhrWorklistEpisode;
-      const documentKind = button.dataset.hhrPrintDocument;
+      if (!event.isTrusted || !uiLifecycle.owns() || !globalThis.HhrEloisaMap.isWorklist(location) ||
+          !event.target.closest?.('table[data-hhr-compact-worklist] td.hhr-worklist-documents')) return;
+      const button = event.target.closest('button[data-hhr-print-document]');
+      if (!button) return globalThis.HhrPrescriptionContentRuntime.printMenu(event,signal);
+      if (button.disabled || !button.parentElement.validTarget?.()) return;
+      const cell = button.closest('td.hhr-worklist-documents'), printer = cell.querySelector('[data-hhr-print-menu]');
+      button.parentElement.hidePopover(); printer.focus({preventScroll:true});
+      const encId = cell.dataset.hhrWorklistEpisode, documentKind = button.dataset.hhrPrintDocument;
       if (!/^[1-9]\d*$/.test(encId) || !['indications', 'prescription'].includes(documentKind)) return;
       event.stopPropagation();
       const key = encId + '/' + documentKind;
       if (pendingWorklistPrints.has(key)) return;
       pendingWorklistPrints.add(key);
-      button.setAttribute('aria-busy', 'true');
+      printer.setAttribute('aria-busy', 'true');
       try {
         const result = await sendMessage({
           type: runtimeMessages.WORKLIST_DOCUMENT_PRINT_REQUEST,
@@ -181,7 +181,7 @@
         }
       } finally {
         pendingWorklistPrints.delete(key);
-        button.removeAttribute('aria-busy');
+        printer.removeAttribute('aria-busy');
       }
     };
     document.addEventListener('click', onWorklistPrint, { capture:true, signal });

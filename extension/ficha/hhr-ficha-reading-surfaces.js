@@ -12,6 +12,8 @@
     ['signos vitales', 'signos vitales registrados'],
     // Without an order Eloísa draws Reposo as its card alone, with this sentence: it reads with the empty sections.
     ['reposo', 'un reposo registrado'],
+    ['indicaciones libres', 'indicaciones libres registradas'],
+    ['indicaciones (indicación libre)', 'indicaciones libres registradas'],
     ['examen físico', 'exámenes físicos registrados'],
     ['exámenes físicos', 'exámenes físicos registrados'],
     ['examen físico enfermera', 'exámenes físicos registrados'],

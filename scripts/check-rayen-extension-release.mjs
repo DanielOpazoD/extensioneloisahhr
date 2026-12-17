@@ -362,6 +362,7 @@ const allowedHosts = new Set([
       (_, index) => `http://${host}:${3000 + index}/*`,
     ),
   ),
+  "https://southamerica-west1-hhr-pruebas.cloudfunctions.net/*",
   "https://hhr-hospitalizados.app/*",
   "https://*.netlify.app/*",
   "https://testinghhr.netlify.app/*",

@@ -1,10 +1,6 @@
 /** Render the document column with the same React rows and keys as Eloísa. */
 (() => {
   'use strict';
-  const documents = [
-    ['indications', 'Imprimir indicaciones vigentes de hoy', 'M8 5H5v15h14V5h-3 M9 3h6v4H9z M8 11h8 M8 15h6'],
-    ['prescription', 'Imprimir última receta completa', 'M6 17V4h4a4 4 0 0 1 0 8H6 M9 12l9 9 M19 12l-7 9'],
-  ];
   const chartDestination = href => globalThis.HhrEloisaMap.chartDestination(href);
 
   function encounterForRow(cells, discharge, route) {
@@ -448,15 +444,15 @@
         const cell = cells[doctor];
         cells[doctor] = jsx(cell.type, { ...cell.props, width: '136px', 'data-hhr-worklist-doctor': '' }, cell.key ?? undefined);
       }
-      const buttons = documents.map(([kind, label, path]) => jsx('button', {
-        type: 'button', 'data-hhr-print-document': kind, disabled: !encId,
-        'aria-label': label, title: encId ? label : 'Episodio sin acceso verificable',
-        children: jsx('svg', { viewBox: '0 0 24 24', width: 17, height: 17, fill: 'none',
-          stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': true, children: jsx('path', { d: path }) }),
-      }, kind));
+      const printer = jsx('button', {
+        type:'button', 'data-hhr-print-menu':'', 'aria-haspopup':'menu', 'aria-expanded':'false', disabled:!encId,
+        'aria-label':'Imprimir documentos', title:encId ? 'Imprimir receta o indicaciones' : 'Episodio sin acceso verificable',
+        children:jsx('svg', {viewBox:'0 0 24 24', width:17, height:17, fill:'none', stroke:'currentColor',
+          strokeWidth:1.8, strokeLinecap:'round', strokeLinejoin:'round', 'aria-hidden':true,
+          children:jsx('path', {d:'M6 9V3h12v6 M6 17H3V9h18v8h-3 M6 14h12v7H6z M17 11.5h1'})}),
+      }, 'print-' + encId);
       project(cells, jsx('td', { className: 'hhr-worklist-documents',
-        'data-hhr-worklist-episode': encId, 'data-hhr-worklist-patient': patientId, children: buttons }, 'hhrPrint'));
+        'data-hhr-worklist-episode': encId, 'data-hhr-worklist-patient': patientId, children: printer }, 'hhrPrint'));
       return jsx(row.type, { ...row.props, children: cells }, row.key ?? undefined);
     });
     return { ...props, columns: nextColumns, children: orderRows(adaptedRows) };
