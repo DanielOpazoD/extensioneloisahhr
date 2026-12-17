@@ -105,7 +105,8 @@
     $('.insert').addEventListener('click', event => insertMenu.toggle(event.currentTarget));
 
     function render() {
-      const state = !view ? 'local' : view.expired ? 'expired' : view.linked ? (view.pending ? 'pending' : 'synced') : 'local';
+      const waiting = view?.pending || view?.slow || view?.error || !view?.syncedAt || view?.checking;
+      const state = view?.expired ? 'expired' : !view?.linked ? 'local' : waiting ? 'pending' : 'synced';
       const words = { local: 'Guardadas solo en este equipo', expired: 'Tu sesión venció: vuelve a ingresar',
         pending: 'Sincronizando con HHR…', synced: 'Sincronizadas con HHR' + (view?.name ? ' · ' + view.name : '') }[state];
       $('.sync').dataset.state = state;
@@ -171,6 +172,7 @@
     }
     function showEditor() {
       editor.hidden = false; loginPane.hidden = true; patientPane.hidden = true;
+      dialog.classList.remove('linking');
       loginPane.replaceChildren();
       $('#title').textContent = 'Mis plantillas';
     }
@@ -256,16 +258,18 @@
       setBusy(true);
       try { apply(await ask('signOut')); edit(null); } catch (error) { fail(error); } finally { setBusy(false); }
     });
-    $('.link-account').addEventListener('click', () => {
+    $('.link-account').addEventListener('click', showLogin);
+    function showLogin() {
       editor.hidden = true;
       patientPane.hidden = true;
+      dialog.classList.add('linking');
       loginPane.hidden = false;
       const frame = documentRef.createElement('iframe');
       frame.className = 'login';
       frame.title = 'Ingresar con tu cuenta HHR';
       frame.src = chrome.runtime.getURL(LOGIN);
       loginPane.replaceChildren(frame);
-    });
+    }
     // The sign-in page says only that it finished; the list is read again from the service worker.
     const onFrame = async event => {
       if (event.origin !== new URL(chrome.runtime.getURL('')).origin || event.source !== loginPane.querySelector('iframe')?.contentWindow) return;
@@ -304,12 +308,14 @@
     if (start === 'patient' && encId) showPatient();
     ask('status').then(async next => {
       if (!host.isConnected || busy || view) return;
-      apply(next);
+      apply(next.linked && !next.expired ? { ...next, checking: true } : next);
+      if (start === 'login' && (!next.linked || next.expired)) showLogin();
+      const cached = view;
       const selected = selectedId && next.items.find(item => item.id === selectedId && !isOwn(item));
       if (selected && !current && !isDirty() && !editor.hidden) edit(selected);
-      if (!next.linked) return;
+      if (!next.linked || next.expired) return;
       const fresh = await ask('list');
-      if (!host.isConnected || view !== next || busy) return;
+      if (!host.isConnected || view !== cached || busy) return;
       apply(fresh);
       const updated = current && fresh.items.find(item => item.id === current);
       if (updated && kind === 'template' && !editor.hidden && !isDirty() &&

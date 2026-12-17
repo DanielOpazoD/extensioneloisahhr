@@ -42,7 +42,12 @@
   // leave unrelated actions (including submit, scales and validation errors) in place.
   function quietTemplateTools(host) {
     if (!host.querySelector('.hhr-writing-templates')) return;
-    const label = node => (node.getAttribute('aria-label') || node.title || node.textContent).trim();
+    // MUI labels the tooltip wrapper, even when the button itself says only "more".
+    const label = node => {
+      const own = node.getAttribute('aria-label') || node.title || node.textContent.trim();
+      const tooltip = node.parentElement?.matches('span[aria-label]') && node.parentElement.getAttribute('aria-label');
+      return (tooltip && (!own || own === 'more') ? tooltip : own).trim();
+    };
     const buttons = host.querySelectorAll('button:not([type="submit"],.hhr-writing-templates)');
     const hide = node => {
       node.setAttribute('data-hhr-native-templates', '');
@@ -57,11 +62,12 @@
       const icons = [...group.querySelectorAll('button')];
       if (icons.length > 3 || !icons.every(node => node.matches('.MuiIconButton-root'))) continue;
       const opener = icons[0];
+      const templateActions = icons.map(label).join('|').toLowerCase() === 'ver plantillas|crear plantilla|descartar cambios';
       // Production MUI may strip both data-testid and the tooltip (Assignment icon).
       if (!named(opener) && (label(opener) || !opener.querySelector(
         '[data-testid^="Assignment"],[data-testid^="ContentPaste"],path[d^="M19 3h-4.18"]'))) continue;
       for (const icon of icons) {
-        if (icon === opener || named(icon) || /^(editar|eliminar|borrar)$/i.test(label(icon)) ||
+        if (templateActions || icon === opener || named(icon) || /^(editar|eliminar|borrar)$/i.test(label(icon)) ||
             (!label(icon) && icons.length === 3)) hide(icon);
       }
       if (icons.every(icon => icon.hasAttribute('data-hhr-native-templates')) &&

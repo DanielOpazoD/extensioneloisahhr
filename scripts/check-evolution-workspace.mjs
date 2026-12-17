@@ -26,6 +26,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await mountFicha(page, assets);
     await page.evaluate(() => {
       window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
+      window.chrome.runtime.getURL = () => 'about:blank';
       window.HhrNurseTemplatesChannel = {ask:async () => ({items:[{title:'Control',body:'Texto de prueba',id:'abc123456'}]})};
     });
     for (const part of ['nurse-templates-model','nurse-templates-clinical','hhr-nurse-templates-fields',
@@ -234,6 +235,26 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         node.firstElementChild.removeAttribute('aria-label');
         node.firstElementChild.innerHTML = '<svg><path d="M19 3h-4.18"/></svg>';
       });
+      await tools.waitFor({state:'hidden'});
+      await tools.evaluate(node => {
+        const next = node.cloneNode(true);
+        [...next.children].forEach((button,i) => {
+          const tip = document.createElement('span');
+          tip.setAttribute('aria-label',['Ver plantillas','Crear plantilla','Descartar cambios'][i]);
+          button.replaceWith(tip);
+          tip.append(button);
+          button.innerHTML = '<svg></svg>';
+          button.removeAttribute('aria-label');
+          if (!i) button.setAttribute('aria-label','more');
+        });
+        node.replaceWith(next);
+      });
+      await settle(page);
+      assert.equal(await tools.isVisible(),false,'Reconoce los tres tooltips de Eloísa');
+      await tools.locator('span').last().evaluate(node => node.setAttribute('aria-label','Escalas'));
+      await tools.locator('button').last().waitFor();
+      assert.equal(await tools.locator('button:visible').count(),1);
+      await tools.locator('span').last().evaluate(node => node.setAttribute('aria-label','Descartar cambios'));
       await tools.waitFor({state:'hidden'});
     }
     assert.ok(submit.width > 0 && submit.x > loaded.x+loaded.width/2);
@@ -543,8 +564,17 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await trigger.click();
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
     await page.screenshot({path:path.join(directory,'plantillas-lista.png')});
-    await page.getByRole('button',{name:'Administrar',exact:true}).click();
     const manager = page.locator('[data-hhr-templates-ui="manager"]');
+    if (await page.locator('[data-act="link"]').count()) {
+      await page.getByText('Solo en este equipo',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Vincular HHR'}).click();
+      await manager.locator('iframe.login').waitFor();
+      assert.equal(await manager.locator('aside:visible,.link-account:visible').count(),0);
+      await manager.locator('.close').click();
+      assert.equal(await note.inputValue(),draft);
+      await trigger.click();
+    }
+    await page.getByRole('button',{name:'Administrar',exact:true}).click();
     if (await trigger.getAttribute('aria-expanded') !== null) {
       await manager.locator('.templates button[aria-current="true"]').waitFor();
       assert.equal(await manager.locator('.text').innerText(),'Texto de prueba');
