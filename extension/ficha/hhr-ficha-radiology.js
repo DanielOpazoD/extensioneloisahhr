@@ -39,7 +39,7 @@
   }
 
   // Fetch only the index when writing starts. Resolve a report only on explicit selection.
-  function history({current,consult,el,button,open,link}) {
+  function history({encounter,current,consult,el,button,open,link}) {
     const panel = el('div','','hhr-scan-history');
     const heading = el('div','','hhr-scan-head');
     const count = el('span');
@@ -110,10 +110,11 @@
         }
         item.index = index;
         const {row,label,stamp} = item;
-        if (label.textContent !== name || stamp.textContent !== date) {
+        const display = globalThis.HhrFichaNews?.since?.(encounter,date) ? date + ' · Nuevo' : date;
+        if (label.textContent !== name || stamp.textContent !== display) {
           label.textContent = name;
-          stamp.textContent = date;
-          row.title = name + ' · ' + date;
+          stamp.textContent = display;
+          row.title = name + ' · ' + display;
           row.setAttribute('aria-label',row.title);
         }
         if (body.children[index] !== row) body.insertBefore(row,body.children[index] || null);

@@ -140,9 +140,10 @@
       a.role === b.role && a.author === b.author && a.text === b.text);
   }
 
-  function noteRow(note) {
+  function noteRow(note,episode) {
     const item = document.createElement('article');
     item.setAttribute('data-hhr-evo-stack-note', profession(note));
+    globalThis.HhrFichaNews?.register?.(item,episode,note.instant);
     const head = document.createElement('header');
     const role = document.createElement('strong');
     role.textContent = roleWord(note.role);
@@ -365,7 +366,7 @@
         articles.clear();
         if (chosen.length) renderRows(reader.datedRows(chosen, note => {
           const previous = prior.get(note.id);
-          const row = previous && sameRow(note, previous.note) ? previous.row : noteRow(note);
+          const row = previous && sameRow(note, previous.note) ? previous.row : noteRow(note,episode);
           prior.delete(note.id);
           articles.set(note, row);
           return row;

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.882
+
+- El índice del Resumen (/) lleva a evoluciones visibles y al laboratorio cuando hay registros posteriores a la visita previa. Los TAC posteriores se distinguen al consultar Evolución. Se usan las lecturas disponibles sin guardar contenido adicional.
+
 ## 0.48.881
 
 - Al seleccionar signos para la evolución se indica si hay varios horarios o falta confirmar alguna fecha. El panel descarta fechas inexistentes y mantiene cada grupo separado al copiar.

@@ -54,6 +54,34 @@
   });
 
   let visit = null, lastMain = null, disposed = false;
+  // Read dates only on demand. Keep neither clinical text nor values in the visit history.
+  const dated = new WeakMap();
+  function register(node, encId, instant) {
+    dated.set(node,{encId:String(encId),instant});
+  }
+  function since(encId, stamp, now = Date.now()) {
+    const at = visit?.previous?.at;
+    if (!Number.isSafeInteger(at) || at < 1 || String(encId) !== visit.encId || at >= now) return false;
+    if (Number.isFinite(stamp)) return stamp > at && stamp <= now;
+    // Syslab and TAC show Rapa Nui wall time. Ignore missing times and ambiguous day-only reports.
+    const key = value => {
+      const m = /^(\d{2})[-/](\d{2})[-/](\d{4})[ ,]+([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+      if (!m || !globalThis.HhrFichaLabModel?.validVitalDay([m[1],m[2],m[3]].join('-'))) return '';
+      return m[3]+m[2]+m[1]+m[4]+m[5];
+    };
+    const value = key(stamp);
+    if (!value) return false;
+    const local = t => key(globalThis.HhrClinicalFormatters?.formatDateTimeLabel?.(new Date(t).toISOString()));
+    const start = local(at);
+    return !!start && value > start && value <= local(now);
+  }
+  function recent(main,encId) {
+    if (!visit?.previous || lastMain !== main || visit.encId !== String(encId)) return [];
+    return [...main.querySelectorAll('[data-hhr-evo-stack-note],.hhr-labs-grid')].filter(node => {
+      const item = dated.get(node);
+      return item?.encId === visit.encId && since(encId,item.instant);
+    });
+  }
   const OWNER = 'hhrNewsOwner';
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);
   const hadRuntimeId = Boolean(globalThis.chrome?.runtime?.id);
@@ -72,7 +100,7 @@
   // The fingerprints of what this visit shows are written once the page settles, when it is left and when another
   // ficha is opened: what was written while you looked at it is not new the next time.
   function remember(current = visit) {
-    if (!current?.shown?.size) return;
+    if (!current?.shown?.size && !current?.hasDated) return;
     clearTimeout(current.timer);
     void ask({ action: 'seen', encId: current.encId, prints: [...current.shown] });
   }
@@ -117,7 +145,9 @@
     const found = items(main);
     const before = visit.shown.size;
     for (const [, fingerprint] of found) visit.shown.add(fingerprint);
-    if (visit.shown.size !== before) {
+    const firstDated = !visit.hasDated && !!main.querySelector('[data-hhr-evo-stack-note],.hhr-labs-grid');
+    if (firstDated) visit.hasDated = true;
+    if (firstDated || visit.shown.size !== before) {
       clearTimeout(visit.timer);
       const current = visit;
       visit.timer = setTimeout(() => remember(current), SETTLE_MS);
@@ -131,6 +161,6 @@
   // Leaving the view gives every mark back; the visit is still remembered when the page is left.
   const clear = () => { draw([]); lastMain = null; };
 
-  globalThis.HhrFichaNews = Object.freeze({ read, clear, items, print, dispose, reset: () => { clear(); visit = null; } });
+  globalThis.HhrFichaNews = Object.freeze({ read, clear, items, print, dispose, register, recent, since, reset: () => { clear(); visit = null; } });
   globalThis.HhrFichaMarks.pass('news', main => read(main), clear);
 })();
