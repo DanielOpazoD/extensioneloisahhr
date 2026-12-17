@@ -45,7 +45,6 @@
   const { select } = globalThis.HhrEloisaMap;
   const fieldOf = paper => paper.querySelector(select.dialogText);
   const isNote = paper => NOTE.test(words(paper.querySelector(select.dialogTitle))) && Boolean(fieldOf(paper));
-  // How long ago, in the words of the ficha.
   const ago = at => {
     const minutes = Math.max(1, Math.round((Date.now() - at) / 60000));
     return minutes < 60 ? 'hace ' + minutes + ' min' : 'hace ' + Math.round(minutes / 60) + ' h';
@@ -91,14 +90,15 @@
       delete field.dataset.hhrDraftApplying;
     }
   }
-  function offer(paper, encId, draft) {
+  function offer(paper, encId, draft, other) {
     const field = fieldOf(paper);
     if (!field || field.value.trim() || paper.querySelector('.hhr-draft-offer')) return;
     const bar = document.createElement('div');
     bar.className = 'hhr-draft-offer';
     bar.setAttribute('role', 'status');
     const said = document.createElement('span');
-    said.textContent = 'Tienes un borrador sin guardar, ' + ago(draft.at) + '.';
+    said.textContent = 'Tienes un borrador sin guardar, ' + ago(draft.at) + '.' +
+      (other ? ' Hay un borrador de otra pestaña. Revisa antes de firmar.' : '');
     const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
     const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
     take.addEventListener('click', async () => {
@@ -134,7 +134,7 @@
       const answer = await request({action:'draft',encId,bind:true});
       state.bound = !!answer;
       state.owner = answer?.owner;
-      if (answer?.draft && owned() && paper.isConnected && encIdOf() === encId && viewOn()) offer(paper,encId,answer.draft);
+      if (answer?.draft && owned() && paper.isConnected && encIdOf() === encId && viewOn()) offer(paper,encId,answer.draft,answer.other);
     });
   }
   function leave() {
