@@ -19,7 +19,65 @@
     return nav;
   }
 
-  function consult({key,send,panel,encounter,current,el,button}) {
+  // Use Eloísa's own add form and row actions. Never replay a write or infer a device from its position.
+  function deviceActions({workspace,current,el,button},rows,status) {
+    const map = globalThis.HhrEloisaMap;
+    const context = workspace.deviceContext();
+    if (!context) return;
+    const {main} = context;
+    const single = nodes => nodes.length === 1 ? nodes[0] : null;
+    const enabled = 'button:not(:disabled):not([aria-disabled="true"]):not([type="submit"])';
+    function addForm() {
+      const menu = single(main.querySelectorAll(map.select.summaryActionsMenu));
+      if (!menu) return;
+      const label = single([...menu.querySelectorAll(map.select.summaryFormLabels)]
+        .filter(node => /^dispositivos invasivos$/i.test(node.textContent.trim())));
+      const action = label && single(label.parentElement.querySelectorAll(enabled));
+      return action?.getAttribute('aria-labelledby') === label?.id ? action : null;
+    }
+    function tableSection() {
+      const section = map.deviceSectionOf(main);
+      if (!section) return;
+      const controls = section.querySelectorAll('tbody tr button:enabled:not([aria-disabled="true"])');
+      if ([...controls].some(control => control.matches('[aria-haspopup="menu"],[aria-haspopup="true"]') ||
+          control.querySelector('[data-testid^="MoreVert"],[data-testid^="Edit"]') ||
+          /editar|modificar|retirar|acciones|opciones/i.test(control.getAttribute('aria-label') || control.title || control.textContent))) return section;
+    }
+    const bar = el('div','','hhr-device-actions');
+    function link(text,resolve,open) {
+      const target = resolve();
+      if (!target) return;
+      const go = button(text,event => {
+        if (!event.isTrusted || !current() || go.disabled) return;
+        const fresh = workspace.deviceContext();
+        if (!fresh || fresh.main !== main || resolve() !== target) {
+          go.disabled = true;
+          bar.append(el('span','Vuelve a consultar Dispositivos.','hhr-labs-caption'));
+          return;
+        }
+        go.disabled = true;
+        fresh.minimize.click();
+        // Continue only if Eloísa actually minimized this same editor in the same episode.
+        requestAnimationFrame(() => {
+          if (fresh.minimized() && resolve() === target) open(target);
+          else if (current()) go.disabled = false;
+        });
+      });
+      go.title = 'Minimizar Evolución y abrir en Eloísa';
+      bar.append(go);
+    }
+    link('Agregar dispositivo',addForm,action => action.click());
+    if (rows.length) link('Editar o retirar',tableSection,section => {
+      if (section.hasAttribute('data-hhr-folded')) section.querySelector('[data-hhr-fold-title]')?.click();
+      section.scrollIntoView({block:'center'});
+      // The user chooses the row and confirms the action in the native table, even with duplicate devices.
+      section.querySelector('[data-hhr-fold-title]')?.focus({preventScroll:true});
+    });
+    if (bar.childElementCount) status.before(bar);
+  }
+
+  function consult(options) {
+    const {key,send,panel,encounter,current,el,button} = options;
     panel.classList.add('hhr-reference-detail');
     panel.parentElement.setAttribute('data-hhr-reading-notes','');
     const status = el('div','','hhr-labs-caption');
@@ -50,6 +108,7 @@
       }
       const {rows,intake,output,net,start,end} = reply.data;
       if (key === 'devices') {
+        deviceActions(options,rows,status);
         if (!rows.length) {
           status.textContent = 'Sin dispositivos instalados en la ficha.';
           return;
