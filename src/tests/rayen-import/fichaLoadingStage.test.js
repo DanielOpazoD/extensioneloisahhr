@@ -163,13 +163,13 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
       <div data-hhr-round="frame" data-hhr-round-columns data-hhr-round-clinical>
         <div data-hhr-round="diagnosis">Diagnóstico</div>
         <div data-hhr-round="note"><section data-hhr-ficha-summary-card="wide" class="MuiCard-root"><div class="MuiCardContent-root">Nota</div></section></div>
-        <div data-hhr-round="vitals"><div data-hhr-reading="vital-grid">FC</div></div>
+        <div data-hhr-round="vitals"><div data-hhr-reading="vital-grid"><span>FC</span></div></div>
         <div data-hhr-round="peer"><div class="MuiCard-root"><div class="MuiCardContent-root"><span class="MuiSkeleton-root"></span></div></div></div>
       </div></main>`;
   }
 
   const states = ['lista', 'doble', 'otra ficha', 'ocupada', 'progreso', 'cabecera', 'sin zona', 'alertas',
-    'vitales ocultos', 'diagnóstico oculto', 'estrecha', 'botón', 'error', 'cabecera tardía', 'solo cabecera'];
+    'vitales ocultos', 'cuadrícula vacía', 'diagnóstico oculto', 'estrecha', 'botón', 'error', 'cabecera tardía', 'solo cabecera'];
   it.each(states.flatMap(state => [['volver', state], ['guardar', state]]))(
     'al %s respeta el estado de la fila frente a tarjetas secundarias pendientes, caso %s (DEC-118)', async (action, scenario) => {
       vi.useFakeTimers();
@@ -200,6 +200,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         if (scenario === 'cabecera') tab.after(Object.assign(document.createElement('span'), {className:'MuiSkeleton-root'}));
         if (scenario === 'sin zona') peer.removeAttribute('data-hhr-round');
         if (scenario === 'alertas') peer.dataset.hhrRound='alerts';
+        if (scenario === 'cuadrícula vacía') frame.querySelector('[data-hhr-reading="vital-grid"]').replaceChildren();
         if (scenario === 'vitales ocultos') frame.querySelector('[data-hhr-round="vitals"]').hidden=true;
         if (scenario === 'diagnóstico oculto') frame.querySelector('[data-hhr-round="diagnosis"]').setAttribute('aria-hidden','true');
         if (scenario === 'botón') frame.insertAdjacentHTML('beforeend','<button aria-busy="true"><i class="MuiCircularProgress-root"></i></button>');
@@ -232,7 +233,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     }
   );
 
-  it.each(['guardar', 'volver', 'recarga', 'error', 'límite', 'sin mediciones', 'otra fila', 'oculta', 'ocupada'])(
+  it.each(['guardar', 'volver', 'recarga', 'error', 'límite', 'sin mediciones', 'vacía de inicio', 'vacía al guardar', 'vacía al volver', 'otra fila', 'oculta', 'ocupada'])(
     'protege la fila durante el recambio sin marcadores de carga, caso %s (DEC-118)', async scenario => {
       vi.useFakeTimers();
       vi.stubGlobal('matchMedia', query => ({ matches:query.includes('min-width') }));
@@ -244,10 +245,11 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         const grid = frame.querySelector('[data-hhr-reading="vital-grid"]');
         const card = grid.parentElement;
         if (scenario === 'sin mediciones') grid.remove();
+        if (scenario === 'vacía de inicio') grid.replaceChildren();
         stage = globalThis.HhrFichaLoadingStage.create({themes:{cached:() => 'compact'}});
         frame.setAttribute('data-hhr-round-arriving', '');
         if (scenario === 'recarga') stage.onMutations([{type:'childList', addedNodes:[frame]}]);
-        else if (scenario === 'volver') {
+        else if (scenario === 'volver' || scenario === 'vacía al volver') {
           const tab = document.querySelector('[role=tab]');
           tab.setAttribute('aria-selected','false');
           tab.click();
@@ -258,6 +260,7 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         expect(stage.isActive()).toBe(true);
         if (scenario === 'oculta') card.setAttribute('aria-hidden', 'true');
         else if (scenario === 'ocupada') card.setAttribute('aria-busy', 'true');
+        else if (scenario.startsWith('vacía')) grid.replaceChildren();
         else grid.remove();
         if (scenario === 'otra fila') {
           const next = frame.cloneNode(true);
@@ -267,12 +270,13 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
         } else frame.removeAttribute('data-hhr-round-arriving');
         await Promise.resolve();
         vi.advanceTimersByTime(400);
-        if (scenario === 'sin mediciones' || scenario === 'otra fila') return expect(cover.isConnected).toBe(false);
+        if (['sin mediciones','vacía de inicio','otra fila'].includes(scenario)) return expect(cover.isConnected).toBe(false);
         expect(cover.isConnected).toBe(true);
         if (scenario === 'límite') vi.advanceTimersByTime(2600);
         else if (scenario === 'error') frame.insertAdjacentHTML('beforeend', '<div role="alert">Error</div>');
         else if (scenario === 'oculta') card.removeAttribute('aria-hidden');
         else if (scenario === 'ocupada') card.removeAttribute('aria-busy');
+        else if (scenario.startsWith('vacía')) grid.append(document.createElement('span'));
         else card.append(grid);
         await Promise.resolve();
         vi.advanceTimersByTime(scenario === 'error' ? 220 : 32);

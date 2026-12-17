@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.846
+
+- Al guardar o volver al Resumen, la transición protege Signos vitales si Eloísa retira por un momento sus mediciones pero deja la cuadrícula. Si falla la recuperación se muestra el aviso con Reintentar. Se mantienen los límites de espera y no se repiten los guardados.
+
 ## 0.48.845
 
 - Signos vitales vuelve a ocupar menos espacio en el Resumen. La fecha, hora y autoría de los signos recuperados se consultan al pasar el cursor. Se alinean PA y PAM con las demás mediciones y se conservan los avisos de actualización fallida.

@@ -261,7 +261,7 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     await Promise.resolve();
     const panel = main.querySelector('[data-hhr-vitals-rescued]');
     expect(panel.textContent).toContain('EVA0');
-    expect(panel.textContent).toContain('sin actualizar');
+    expect(panel.querySelector('[role="alert"]')?.textContent).toContain('sin actualizar');
     const mutations = new MutationObserver(() => {});
     mutations.observe(panel,{subtree:true, attributes:true, childList:true});
     for (let i=0;i<30;i++) rescue.refresh('777',main);
