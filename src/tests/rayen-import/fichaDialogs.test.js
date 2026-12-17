@@ -571,9 +571,11 @@ describe('diálogos de Eloísa', () => {
     // Un toast verde genérico de Eloísa queda marcado como superseded; un toast de error se mantiene visible.
     document.body.insertAdjacentHTML('beforeend',
       '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardSuccess" role="alert">Guardado</div></div>' +
-      '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardError" role="alert">Error de red</div></div>');
+      '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-standardError" role="alert">Error de red</div></div>' +
+      '<div class="MuiSnackbar-root"><div class="MuiAlert-root MuiAlert-filledSuccess" role="alert">Informe listo</div></div>');
     dialogs().scan();
     expect(document.querySelector('.MuiAlert-standardSuccess')?.getAttribute('data-hhr-ficha-toast')).toBe('superseded');
+    expect(document.querySelector('.MuiAlert-filledSuccess')?.getAttribute('data-hhr-ficha-toast')).toBe('');
     expect(document.querySelector('.MuiAlert-standardError')?.getAttribute('data-hhr-ficha-toast')).toBe('');
 
     vi.advanceTimersByTime(1000);

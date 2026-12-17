@@ -132,7 +132,11 @@
       &[aria-pressed=true] { background:var(--hhr-ficha-action-hover); }
       &[aria-pressed=true]::after { content:"Desactivar"; }
     }
-    button.hhr-index-news { font-weight:var(--hhr-ficha-weight-strong); border-inline-start:3px solid var(--hhr-ficha-accent); }
+    button.hhr-index-news {
+      font-weight:var(--hhr-ficha-weight-strong); background:var(--hhr-ficha-band);
+      span { font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-ink-soft); }
+      &:hover { background:var(--hhr-ficha-action-hover); }
+    }
     > div > div { display:flex; align-items:center; }
     div button:first-child { flex:1; min-inline-size:0; overflow-wrap:anywhere; }
     button.hhr-index-pin {
