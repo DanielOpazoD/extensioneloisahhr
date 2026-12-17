@@ -46,7 +46,19 @@
       const slot = marker.closest('[data-hhr-round="peer"],[data-hhr-round="care"]');
       if (slot?.parentElement !== frame) return null;
     }
-    return { note, vitals };
+    return { frame, diagnosis, note, vitals };
+  }
+
+  // A populated replacement may arrive without a layout marker. Compare node
+  // identities across the existing grace period without forcing a layout read.
+  const sameReadingRow = (a, b) => !!a && !!b && a.frame === b.frame && a.diagnosis === b.diagnosis &&
+    a.note === b.note && a.vitals === b.vitals;
+
+  function summaryRow(main, frame, checkPanel) {
+    if (!frame?.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') || !main?.contains(frame) ||
+        frame.closest('[hidden],[aria-hidden="true"]') || findSummaryTab(main.ownerDocument)?.getAttribute('aria-selected') !== 'true' ||
+        main.querySelectorAll('[data-hhr-round="frame"]').length !== 1 || (!checkPanel && hasVisibleProgress(main))) return null;
+    return readingRow(frame, main, checkPanel);
   }
 
   function hasRealWorklistRow(scope, excluded = DIALOG_OR_HIDDEN) {
@@ -294,7 +306,8 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON, TAB_LOADER,
-    hasVitalsGrid, replacingVitals, readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
+    hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   });
 })();

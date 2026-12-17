@@ -15,7 +15,8 @@
     SPLASH_SELECTOR, ACCOUNT_TRIGGER, SUMMARY_CONTENT, findRealTab, findSummaryTab, isSummaryTabNode, isKnownChartTab,
     hasNativeAccountBtn, findTopBar, findSplashContainer, isOnlyStageMutation,
     STAGE_ID, HOST_ID, CARD_SKELETON, COMPACT_WORKLIST_LOADING, WORKLIST_SKELETON,
-    hasVitalsGrid, replacingVitals, readingRow, hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
+    hasVitalsGrid, replacingVitals, readingRow, summaryRow, sameReadingRow,
+    hasVisibleProgress, hasVisibleLoader, hasCompactWorklistLoader, hasVisibleAlert, hasRealWorklistRow,
     hasVisibleText, hasNonScriptBodyContent, createStageElement, mayReload, readReload, tabPending,
   } = globalThis.HhrFichaLoadingDom;
   const MAX_TOTAL_MS = 3500;
@@ -310,13 +311,8 @@
     };
     const desktopRow = main => arrivingFrame?.matches('[data-hhr-round-columns][data-hhr-round-clinical]') &&
       main?.contains(arrivingFrame) && win.matchMedia?.('(min-width:1100px)').matches;
-    const settledSummary = (main, checkPanel = false) => desktopRow(main) &&
-      arrivingFrame.matches('[data-hhr-round="frame"]:not([data-hhr-round-arriving])') &&
-      findSummaryTab(doc)?.getAttribute('aria-selected') === 'true' &&
-      !arrivingFrame.closest('[hidden],[aria-hidden="true"]') &&
-      main.querySelectorAll('[data-hhr-round="frame"]').length === 1 &&
-      (checkPanel || !hasVisibleProgress(main)) && readingRow(arrivingFrame, main, checkPanel);
-    const syncReload = (settled = false, initialState) => {
+    const settledSummary = (main, checkPanel = false) => desktopRow(main) && summaryRow(main, arrivingFrame, checkPanel);
+    const syncReload = (initialState, previousRow) => {
       const route = reloadRoute();
       if (route?.key !== episodeKey) { finish({ remember: false }); return; }
       const worklist = route.kind === 'worklist';
@@ -344,10 +340,13 @@
       ensureStageMounted(tabStageKind);
       stageNode?.toggleAttribute('data-hhr-reload', true);
       if (!splash && state === 'ready' && (!header || topbarReady) && (!realTab || tabsReady)) {
-        if (settled) { finish({ remember: false, fade: true }); return; }
-        if (!graceTimer) graceTimer = win.setTimeout(() => {
+        if (graceTimer) return;
+        const row = ficha && topbarReady && tabsReady && win.matchMedia?.('(min-width:1100px)').matches
+          ? summaryRow(main, main.querySelector('[data-hhr-round="frame"]'), true) : null;
+        if (previousRow !== undefined) { finish({ remember: false, fade: !sameReadingRow(previousRow, row) }); return; }
+        graceTimer = win.setTimeout(() => {
           graceTimer = 0;
-          if (active && routeKind === 'reload') syncReload(true);
+          if (active && routeKind === 'reload') syncReload(undefined, row);
         }, GRACE_MS);
       } else if (graceTimer) { win.clearTimeout(graceTimer); graceTimer = 0; }
     };
@@ -376,7 +375,7 @@
       sawNativeLoader = true;
       attachObserver();
       capTimer = win.setTimeout(() => finish({ remember: false, fade: true }), MAX_TAB_MS);
-      syncReload(false, state);
+      syncReload(state);
     };
 
     const syncTabBody = (pending = false) => {
