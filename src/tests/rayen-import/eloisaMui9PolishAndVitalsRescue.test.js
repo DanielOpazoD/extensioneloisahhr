@@ -383,6 +383,10 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
 
     const lookup = vi.spyOn(card, 'querySelectorAll');
     const tile = card.querySelector('[data-hhr-reading="vital-tile"]');
+    expect(tile.title).toBe('09-12-2026 · 14:20 · Enf. Demo');
+    expect(tile.dataset.hhrVitalCell.split(' ')).toEqual(expect.arrayContaining(['whole','pam']));
+    expect(tile.textContent).not.toContain('Enf. Demo');
+    expect(card.querySelector('[data-hhr-vitals-rescue-meta]')).toBeNull();
     rescue.refresh('777',main);
     expect(lookup.mock.calls.filter(([selector]) => selector === ':scope > .MuiCardContent-root')).toHaveLength(1);
     expect(card.querySelector('[data-hhr-reading="vital-tile"]')).toBe(tile);

@@ -272,10 +272,12 @@
     }
     return {refresh, clear() { clearStrip(); markNativeTimes([]); }};
   }
-  const elapsedUnits = { minuto:'min',min:'min',hora:'h',h:'h',día:'d',dia:'d' };
+  const elapsedUnits = { minuto:'min',min:'min',hora:'h',h:'h',día:'d',dia:'d',d:'d' };
   const minutesPerUnit = {min:1, h:60, d:1440};
   function readAge(detail, elapsed, compact) {
-    const time = /^(?:hace\s+)?(\d+)\s*(minuto|min|hora|h|d[ií]a)s?\.?$/i.exec(detail.textContent.trim());
+    const text = detail.textContent.trim();
+    if (text === 'ahora') return { detail, minutes:0, precision:2 };
+    const time = /^(?:hace\s+)?(\d+)\s*(minuto|min|hora|h|d[ií]a|d)s?\.?$/i.exec(text);
     if (!time) return null;
     const unit = elapsedUnits[time[2].toLowerCase()];
     if (compact && !detail.childElementCount) elapsed.set(detail, 'hace ' + Number(time[1]) + ' ' + unit);
@@ -298,7 +300,7 @@
     const text = elapsed.get(recent[0]?.detail);
     if (complete && heading && text && recent.length > 1 &&
         recent.every(age => elapsed.get(age.detail) === text)) {
-      // The heading says it once, «· hace 2 h», in the words of every age of the ficha.
+      // The heading says it once, «hace 2 h», in the words of every age of the ficha.
       shared.set(heading, text.replace(/^hace /, ''));
       for (const age of recent) shared.set(age.detail, '');
     }

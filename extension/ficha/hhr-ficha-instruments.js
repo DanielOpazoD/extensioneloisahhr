@@ -260,7 +260,7 @@
       readNotes.invalidate?.(episode);
       void load(episode);
     });
-    panel.append(grid, meta, retryBtn);
+    panel.append(grid, retryBtn);
     const marks = globalThis.HhrFichaMarks.owner('vitals-rescue');
     let main = null, card = null, episode = null, loadedEpisode = null, turn = 0;
     let vitals = [], painted, paintedMinute, loadFailed = false;
@@ -295,6 +295,7 @@
         const warning = vitals.length ? 'Mediciones previas sin actualizar.' : 'No se pudieron rescatar los signos vitales desde Eloísa.';
         if (!vitals.length && grid.childElementCount) grid.replaceChildren();
         if (meta.textContent !== warning) meta.textContent = warning;
+        if (!meta.parentNode) retryBtn.before(meta);
         if (retryBtn.hidden) retryBtn.hidden = false;
         if (panel.previousElementSibling !== content) content.after(panel);
         return;
@@ -330,14 +331,15 @@
           if (Number.isFinite(item.pam)) {
             const pamEl = document.createElement('span');
             pamEl.setAttribute('data-hhr-reading', 'vital-pam');
-            pamEl.textContent = 'PAM ' + item.pam;
+            pamEl.textContent = 'PAM: ' + item.pam;
             tile.append(pamEl);
           }
           if (age) {
             const timeEl = document.createElement('span');
             timeEl.setAttribute('data-hhr-reading', 'vital-time');
             timeEl.textContent = age;
-            timeEl.title = [item.day, item.time, item.author].filter(Boolean).join(' · ');
+            // The shared age may be visually folded into the heading. Keep the source on hover.
+            tile.title = timeEl.title = [item.day, item.time, item.author].filter(Boolean).join(' · ');
             if (older) {
               timeEl.setAttribute('data-hhr-vital-older', '');
             }
@@ -348,10 +350,7 @@
           else grid.append(tile);
         });
         while (grid.childElementCount > vitals.length) grid.lastElementChild.remove();
-        const latest = vitals.find(item => item.instant === newest) || vitals[0];
-        const stamp = [latest.day, latest.time].filter(Boolean).join(' ');
-        const caption = stamp ? `Rescatados desde Eloísa · último registro ${stamp}` : 'Rescatados desde Eloísa';
-        if (meta.textContent !== caption) meta.textContent = caption;
+        meta.remove();
         painted = vitals;
         paintedMinute = minute;
       }
