@@ -593,13 +593,21 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const scale = rail.locator('dialog.hhr-checklist-dialog');
     const openScale = async name => {
       await scaleMenu.click();
-      await actions.getByRole('menuitem',{name}).click();
+      const menu = actions.getByRole('menu',{name:'Escalas HHR'});
+      await menu.waitFor();
+      assert.ok(await menu.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+        el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth + 1));
+      await menu.getByRole('menuitem',{name,exact:true}).click();
       await scale.getByLabel('Fecha de valoración').waitFor();
       assert.ok(await scale.evaluate(el => !el.matches(':modal') && el.scrollWidth <= el.clientWidth + 1 &&
         Math.abs(el.offsetHeight - el.parentElement.offsetHeight) <= 2));
       assert.equal(await signs.isVisible(),false);
     };
-    await openScale('Braden');
+    await scaleMenu.click();
+    await actions.getByRole('menu',{name:'Escalas HHR'}).waitFor();
+    await page.screenshot({path:path.join(directory,'evolucion-selector-escalas.png')});
+    await page.keyboard.press('Escape');
+    await openScale('Escala de lesiones por presión en Adultos (Braden)');
     const selected = scale.locator('[data-points="2"]').first();
     await selected.click();
     await selected.hover();
@@ -612,14 +620,18 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await note.press('Escape');
     await signs.waitFor();
     await actions.getByRole('button',{name:'Ocultar panel de consulta'}).click();
-    await openScale('Caídas en adultos');
+    await openScale('Escala de caídas en Adultos (Downton)');
     await page.screenshot({path:path.join(directory,'evolucion-caidas.png')});
     await scale.getByLabel('Fecha de valoración').press('Escape');
     await signs.waitFor();
     await rail.getByRole('button',{name:/Sodio/}).click();
     const trend = rail.locator('.hhr-labs-chart');
     await trend.waitFor();
-    await openScale('Braden');
+    await openScale('Escala de lesiones por presión en Pediatría (Braden Q)');
+    await scale.getByText('Para esta fecha corresponde Braden adulto.',{exact:true}).waitFor();
+    assert.equal(await scale.locator('[aria-pressed=true][data-points]').count(),0);
+    await scale.getByRole('button',{name:'Volver'}).click();
+    await openScale('Escala de lesiones por presión en Adultos (Braden)');
     assert.equal(await trend.isVisible(),false);
     assert.equal(await scale.locator('[aria-pressed=true][data-points="2"]').count(),1);
     await scale.getByRole('button',{name:'Volver'}).click();
@@ -628,7 +640,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await note.press('Escape');
     await signs.waitFor();
     await page.evaluate(() => { window.fixtureBirthDate = '2020-01-01'; });
-    await openScale('Caídas pediátricas');
+    await openScale('Escala de caídas en Pediatría');
     await scale.getByRole('radio',{name:/^Escolar/}).check();
     await scale.getByRole('checkbox',{name:/^Sin antecedentes/}).check();
     for (const option of await scale.getByRole('radio',{name:/^No /}).all()) await option.check();
@@ -640,7 +652,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await scale.getByRole('button',{name:'Volver'}).click();
     assert.equal(await note.inputValue(), draft);
     await signs.waitFor();
-    assert.deepEqual(await page.evaluate(() => scaleRequests),Array(4).fill('assessmentIdentity'));
+    assert.deepEqual(await page.evaluate(() => scaleRequests),Array(5).fill('assessmentIdentity'));
 
     await trigger.click();
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();

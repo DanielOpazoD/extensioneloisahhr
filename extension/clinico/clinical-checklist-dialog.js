@@ -110,7 +110,7 @@
     }
     if (!inserted) return false;
     insertedReceipt = { episode: state.episode, heading: standalone.heading };
-    drafts.delete(state.assessment);
+    drafts.delete(state.templateId);
     session = null;
     close(false);
     refresh();
@@ -130,7 +130,7 @@
     const eligible = braden.eligibleTemplate(identity, state.answers.fecha);
     if (eligible.reason) throw new Error(eligible.reason);
     if (eligible.templateId !== state.templateId) {
-      throw new Error('La fecha de valoración corresponde a otra escala. Revisa la fecha y vuelve a abrir Braden.');
+      throw new Error('La fecha de valoración corresponde a otra escala. Revisa la fecha y elige la pauta correspondiente.');
     }
   }
 
@@ -198,11 +198,13 @@
       return;
     }
     state.templateId = template.id;
+    state.answers = drafts.get(template.id)?.answers || state.answers;
+    drafts.set(template.id, state);
     const docked = dialog.closest('#hhr-evolution-reference');
     const { fields, resultHost, copy } = globalThis.HhrChecklistAssessmentView.mount(form, docked ? '' : template.title,
       (group, copyOnly) => submitLocalAssessment(state, template, form, group, copyOnly));
     const fieldsContext = { container: fields, resultHost, template, answers: state.answers, onAnswerChange: () => status('') };
-    if (isBraden) braden.renderMatrix({ ...fieldsContext, bradenTemplates: [template], onCopyText: copy });
+    if (isBraden) braden.renderMatrix({ ...fieldsContext, identity: state.catalog, bradenTemplates: [template], onCopyText: copy });
     else fallsView.render({ ...fieldsContext, identity: state.catalog });
     if (docked) {
       dialog.querySelector('#hhr-checklist-heading').textContent = template.title;
@@ -279,20 +281,13 @@
     try {
       const identity = await identityFor(state);
       if (dialog !== surface || !surface.isConnected || !current(state)) return;
-      if (assessment === 'falls') state.assessment = falls.eligibleTemplate(identity)?.id || assessment;
       for (const draft of drafts.values()) {
         if (draft.episode !== episode || draft.catalog.actor !== identity.actor || draft.catalog.document !== identity.document) {
           drafts.clear();
           break;
         }
       }
-      const previous = drafts.get(state.assessment);
-      if (previous && (!bradenId || bradenId === previous.templateId)) {
-        state.answers = previous.answers;
-        state.templateId = previous.templateId;
-      }
       state.catalog = identity;
-      drafts.set(state.assessment, state);
       status('');
       renderLocalAssessment(state, form);
     } catch (error) {
@@ -328,8 +323,9 @@
     if (!launcher) {
       launcherEpisode = episode;
       launcher = globalThis.HhrChecklistActions.create({
-        button, hasBraden: Boolean(braden && globalThis.HhrBradenTemplates?.length),
-        fallsTemplates: fallsView ? falls?.templates : null, open: mode => {
+        button,
+        templates: [...(globalThis.HhrBradenTemplates || []), ...(fallsView ? falls?.templates || [] : [])],
+        open: mode => {
           if (route() === episode) return open(mode);
         },
       });

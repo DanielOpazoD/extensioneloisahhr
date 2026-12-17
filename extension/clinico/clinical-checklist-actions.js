@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  function create({ button, open, hasBraden, fallsTemplates }) {
+  function create({ button, open, templates }) {
     const root = document.createElement('span');
     root.className = 'hhr-checklist-launcher';
     root.dataset.hhrChecklist = chrome.runtime.id;
@@ -22,19 +22,21 @@
     trigger.setAttribute('aria-expanded', 'false');
     trigger.popoverTargetElement = menu;
 
-    const addItem = (label, mode) => {
-      const item = button(label, () => {
+    for (const template of templates) {
+      const item = button('', () => {
         menu.hidePopover();
         trigger.focus({ preventScroll: true });
-        void open(mode);
+        void open(template.id);
       });
+      const caption = document.createElement('span');
+      const [title, suffix = ''] = template.menuTitle.split(/(?= \()/);
+      caption.append(Object.assign(document.createElement('strong'), { textContent: title }), suffix);
+      item.append(caption);
       item.setAttribute('role', 'menuitem');
       item.tabIndex = -1;
+      if (template.scaleGroup === 'braden') item.className = 'is-braden';
       menu.append(item);
-      return item;
-    };
-    if (hasBraden) addItem('Braden', 'braden');
-    for (const template of fallsTemplates || []) addItem(template.title, template.id);
+    }
     const first = menu.firstElementChild;
     if (first) first.autofocus = true;
     const status = document.createElement('span');

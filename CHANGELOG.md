@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.873
+
+- Escalas HHR ofrece cuatro opciones con el nombre completo de cada pauta. Braden y Braden Q conservan sus respuestas por separado y avisan si la fecha de valoración corresponde a otra edad. Se mantienen los títulos de las evoluciones y la lectura de registros previos.
+
 ## 0.48.872
 
 - Gestión de cuidados consulta Caídas y LPP para Medicina y Enfermería con el permiso de lectura de instrumentos de Eloísa. Distingue falta de permiso, sesión, conexión y ausencia de registros.
