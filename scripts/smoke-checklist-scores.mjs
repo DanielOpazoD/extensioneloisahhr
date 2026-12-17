@@ -71,7 +71,7 @@ export async function mockSavedChecklistScores(page, worker) {
     assert.deepEqual((await instrumentsTable.locator('tbody tr td:nth-child(6)').allTextContents()).sort(),
       history[episode].slice(1).map(note => `${note.HCP_FGN} ${note.HCP_FFN}`).sort());
     assert.equal(await instruments.getByRole('button', { name: 'Ver Scores', exact: true }).count(), 0);
-    const application = page.getByRole('dialog', { name: 'Aplicar pauta', exact: true });
+    const application = page.getByRole('dialog', { name: 'Escalas HHR', exact: true });
     for (const [scale] of expected) {
       const apply = instrumentsTable.getByRole('button', { name: 'Aplicar ' + scale, exact: true });
       await apply.press('Enter');

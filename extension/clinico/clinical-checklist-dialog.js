@@ -10,6 +10,8 @@
   const braden = globalThis.HhrChecklistBraden;
   const falls = globalThis.HhrChecklistFalls;
   const fallsView = globalThis.HhrChecklistFallsView;
+  // In memory only. Revalidate the patient and author before restoring any answers.
+  const drafts = new Map();
   let enabled = false,
     launcher,
     launcherEpisode,
@@ -38,17 +40,15 @@
       ? new Promise(resolve => requestAnimationFrame(() => resolve()))
       : Promise.resolve();
 
-  async function call(state, request) {
+  async function identityFor(state) {
     const result = await chrome.runtime.sendMessage({
-      type: 'RAYEN_CLINICAL_CHECKLIST',
-      encId: state.episode,
-      request,
-      ...(state.catalog
-        ? { actor: state.catalog.actor, document: state.catalog.document, hhrTabId: state.catalog.hhrTabId }
-        : {}),
+      type: 'RAYEN_CLINICAL_CHECKLIST', encId: state.episode, request: { action: 'assessmentIdentity' },
     });
     if (!current(state)) throw new Error('Cambió la ficha.');
-    if (!result || result.error) throw new Error(result?.error || 'HHR no confirmó la operación.');
+    if (result?.error) throw new Error(result.error);
+    if (result?.episode !== state.episode || !result.actor || !result.document) {
+      throw new Error('Eloísa no pudo confirmar el paciente y el episodio.');
+    }
     return result;
   }
 
@@ -58,6 +58,8 @@
     const target = opener;
     dialog = null;
     opener = null;
+    const rail = old.closest('#hhr-evolution-reference');
+    rail?.removeAttribute('data-hhr-scale');
     old.close();
     old.remove();
     if (restoreFocus && target?.isConnected) target.focus?.();
@@ -69,14 +71,14 @@
   }
 
   async function verifyChart(state) {
-    const header = await call(state, { action: state.assessment ? 'assessmentIdentity' : 'verify' });
+    const header = await identityFor(state);
     if (
       !current(state) ||
       header.episode !== state.episode ||
       header.actor !== state.catalog.actor ||
       header.document !== state.catalog.document
     ) {
-      throw new Error('Reabre la ficha del mismo paciente con la sesión que aplicó la pauta.');
+      throw new Error('Reabre la ficha del mismo paciente con la sesión que aplicó la escala.');
     }
     return header;
   }
@@ -86,31 +88,29 @@
     const active = () => current(state) && dialog === previousDialog && previousDialog?.isConnected;
     const verify = async () => {
       const identity = await verifyChart(state);
-      standalone?.validate(identity);
+      standalone.validate(identity);
     };
     await verify();
     if (!active()) return false;
-    previousDialog.close();
+    const docked = previousDialog.closest('#hhr-evolution-reference');
+    if (!docked) previousDialog.close();
     await nextFrame();
     let inserted = false;
     try {
-      const destination = { standalone: Boolean(standalone) };
+      const destination = { standalone: true };
       if (!evo.editor(destination)) {
-        if (!(await evo.openEditor(active, destination))) return false;
+        if (docked || !(await evo.openEditor(active, destination))) return false;
         await verify();
       }
       if (active()) {
-        inserted = standalone
-          ? evo.insertStandalone(standalone.text, standalone.heading)
-          : evo.insert(state.record);
+        inserted = evo.insertStandalone(standalone.text, standalone.heading);
       }
     } finally {
       if (!inserted && active() && !previousDialog.open) previousDialog.showModal();
     }
     if (!inserted) return false;
-    insertedReceipt = standalone
-      ? { episode: state.episode, heading: standalone.heading }
-      : { episode: state.episode, code: state.record.code };
+    insertedReceipt = { episode: state.episode, heading: standalone.heading };
+    drafts.delete(state.assessment);
     session = null;
     close(false);
     refresh();
@@ -118,140 +118,12 @@
   }
 
   const copyEvolutionText = text => globalThis.HhrChecklistAssessmentView.copyEvolutionText(text);
-  const showReceipt = (state, options = {}) => globalThis.HhrChecklistAssessmentView.showReceipt({
-    dialog,
-    state,
-    options,
-    isCurrent: current,
-    status,
-    transcribe,
-  });
-  const fieldsFor = (state, template, container) =>
-    globalThis.HhrChecklistAssessmentView.fieldsFor(state, template, container);
-  const showVersionChanged = (state, previous, form) =>
-    globalThis.HhrChecklistAssessmentView.showVersionChanged({
-      state,
-      previous,
-      form,
-      status,
-      onRestart: () => {
-        session = null;
-        close(false);
-        void open();
-      },
-    });
-
-  function hasDraft(state) {
-    return Object.entries(state.answers).some(([id, answer]) =>
-      (answer || '') !== (state.initialAnswers?.[id] || '')
-    );
-  }
-
-  const favoriteKey = actor => 'hhr-checklist-favorite:' + actor;
-  const readFavorite = async actor => {
-    const key = favoriteKey(actor);
-    return (await chrome.storage.local.get(key))[key];
-  };
-
-  async function readMenu(episode) {
-    const identity = await chrome.runtime.sendMessage({
-      type: 'RAYEN_CLINICAL_CHECKLIST', encId: episode, request: { action: 'verify' },
-    });
-    if (identity?.episode !== episode || !identity.actor || route() !== episode) return {};
-    const storedFavorite = await readFavorite(identity.actor);
-    const favorite = braden?.isBundledBraden(storedFavorite?.id) ? null : storedFavorite;
-    const own = session?.episode === episode && session.catalog?.actor === identity.actor &&
-      session.catalog.document === identity.document;
-    return { favorite, saved: own && session.record, draft: own && hasDraft(session) };
-  }
-
-  function availableTemplate(template) {
-    if (!template?.title?.trim() || !template.fields?.length) return false;
-    if (['vigilancia-cirugias', 'supervision-tacto'].includes(template.id)) return false;
-    // This editable placeholder can return once the hospital replaces its test field.
-    return !(template.id === 'p-9470a3d4-a989-4199-b822-eef1e78fe60b' &&
-      template.fields.some(field => field.label === 'asdasdasd'));
-  }
-
-  async function syncCatalog(state, surface) {
-    status('Sincronizando plantillas desde HHR…');
-    const catalog = await call(state, { action: 'templates' });
-    if (dialog !== surface) return false;
-    catalog.templates = catalog.templates.filter(item => availableTemplate(item) && !braden?.isBundledBraden(item.id));
-    const favorite = await readFavorite(catalog.actor);
-    if (dialog !== surface || !current(state)) return false;
-    state.favorite = catalog.templates.find(t => t.id === favorite?.id);
-    const previous = state.catalog;
-    if (previous && (previous.uid !== catalog.uid || previous.actor !== catalog.actor || previous.document !== catalog.document)) {
-      session = null;
-      insertedReceipt = null;
-      close(false);
-      refresh();
-      await open(state.preferredMode);
-      return false;
-    }
-    if (state.templateId && previous) {
-      const revision = list => list.templates.find(t => t.id === state.templateId)?.version;
-      if (revision(previous) !== revision(catalog)) {
-        showVersionChanged(state, previous, dialog.querySelector('form'));
-        return false;
-      }
-    }
-    state.catalog = catalog;
-    render(state);
-    return true;
-  }
-
   function missingRequiredDimension(template, answers) {
     if (!braden?.isBradenTemplate(template)) return null;
     for (const field of template.fields || []) {
       if (field.required && !String(answers[field.id] || '').trim()) return field.label;
     }
     return null;
-  }
-
-  function initialTemplateId(state) {
-    const list = state.catalog.templates;
-    if (state.templateId && list.some(t => t.id === state.templateId)) return state.templateId;
-    if (state.preferredMode?.templateId && state.favorite?.id === state.preferredMode.templateId) return state.favorite.id;
-    if (state.preferredMode === 'braden' && braden) {
-      const suggested = braden.suggestBradenTemplate(list, state.catalog);
-      if (suggested.templateId) return suggested.templateId;
-    }
-    return list[0].id;
-  }
-
-  async function submitApplication(state, group, form, { copyOnly }) {
-    const template = state.catalog.templates.find(item => item.id === state.templateId);
-    const missing = missingRequiredDimension(template, state.answers);
-    if (missing) {
-      status('Completa primero: ' + missing + '.');
-      return;
-    }
-    if (!form.reportValidity()) return;
-    state.busy = true;
-    group.disabled = true;
-    status('Guardando en HHR…');
-    try {
-      const { record } = await call(state, {
-        action: 'apply',
-        code: state.code,
-        uid: state.catalog.uid,
-        templateId: template.id,
-        version: template.version,
-        answers: state.answers,
-      });
-      if (record?.code !== state.code || record.patient?.episode !== state.episode || record.authorUid !== state.catalog.uid || !record.evolution) {
-        throw new Error('No se pudo comprobar el recibo de HHR.');
-      }
-      state.record = record;
-      await showReceipt(state, { copyOnly });
-    } catch (error) {
-      if (current(state)) status(error.message + '\nCódigo de esta aplicación: ' + state.code);
-    } finally {
-      state.busy = false;
-      group.disabled = false;
-    }
   }
 
   function validateBradenAge(state, identity) {
@@ -266,7 +138,7 @@
     const eligible = falls.eligibility(template, identity, state.answers.fecha);
     if (eligible.reason) throw new Error(eligible.reason);
     if (eligible.adultAge && eligible.adultAge !== state.answers.edad) {
-      throw new Error('Cambió la edad de la ficha. Reabre la pauta para confirmar el puntaje por edad.');
+      throw new Error('Cambió la edad de la ficha. Reabre la escala para confirmar el puntaje por edad.');
     }
   }
 
@@ -300,7 +172,7 @@
       } else {
         status('Comprobando el episodio en Eloísa…');
         if (!(await transcribe(state, {text, heading: template.evolutionHeading, validate})) && current(state)) {
-          status('Abre una evolución nueva y vacía para insertar la pauta. También puedes copiar el texto.');
+          status('Abre una evolución nueva y vacía para insertar la escala. También puedes copiar el texto.');
         }
       }
     } catch (error) {
@@ -322,297 +194,109 @@
         ? falls.eligibleTemplate(state.catalog, state.answers.fecha)
         : falls.templateFor(state.assessment);
     if (!template) {
-      status(eligible?.reason || 'Verifica la edad del paciente en Eloísa antes de aplicar la pauta.');
+      status(eligible?.reason || 'Verifica la edad del paciente en Eloísa antes de aplicar la escala.');
       return;
     }
     state.templateId = template.id;
-    const { fields, resultHost, copy } = globalThis.HhrChecklistAssessmentView.mount(form, template.title,
+    const docked = dialog.closest('#hhr-evolution-reference');
+    const { fields, resultHost, copy } = globalThis.HhrChecklistAssessmentView.mount(form, docked ? '' : template.title,
       (group, copyOnly) => submitLocalAssessment(state, template, form, group, copyOnly));
     const fieldsContext = { container: fields, resultHost, template, answers: state.answers, onAnswerChange: () => status('') };
     if (isBraden) braden.renderMatrix({ ...fieldsContext, bradenTemplates: [template], onCopyText: copy });
     else fallsView.render({ ...fieldsContext, identity: state.catalog });
-    state.initialAnswers ??= { ...state.answers };
-  }
-
-  function render(state) {
-    if (!dialog || !current(state)) return;
-    if (state.record) {
-      void showReceipt(state);
-      return;
+    if (docked) {
+      dialog.querySelector('#hhr-checklist-heading').textContent = template.title;
     }
-    const form = dialog.querySelector('form');
-    const label = make('label', 'Plantilla');
-    const select = make('select');
-    select.id = 'hhr-checklist-template';
-    label.htmlFor = select.id;
-    for (const item of state.catalog.templates) select.add(new Option(item.title, item.id));
-    if (!select.options.length) {
-      form.replaceChildren();
-      status('HHR no tiene plantillas disponibles.');
-      return;
-    }
-    select.value = initialTemplateId(state);
-
-    const templateRow = make('div');
-    templateRow.className = 'hhr-checklist-template-row';
-    const versionBadge = make('span');
-    versionBadge.className = 'hhr-checklist-version';
-    const syncBtn = button('', async () => {
-      if (state.busy || !current(state)) return;
-      syncBtn.disabled = true;
-      const surface = dialog;
-      try {
-        await syncCatalog(state, surface);
-      } catch (error) {
-        if (dialog === surface && current(state)) status(error.message);
-      } finally {
-        syncBtn.disabled = false;
-      }
-    }, 'hhr-checklist-sync');
-    syncBtn.title = 'Actualizar plantillas';
-    syncBtn.setAttribute('aria-label', syncBtn.title);
-    // The icon comes from the set, not a character (DEC-128): `refresh`, and `star` for the pin below.
-    syncBtn.dataset.hhrChecklistTool = 'refresh';
-    const caption = make('div');
-    caption.className = 'hhr-checklist-template-caption';
-    caption.append(label, versionBadge);
-    const pin = button('', async () => {
-      if (!current(state) || state.busy) return;
-      const template = state.catalog.templates.find(t => t.id === select.value);
-      const next = state.favorite?.id === template.id ? null : { id: template.id, title: template.title };
-      pin.disabled = true;
-      try {
-        await verifyChart(state);
-        if (!current(state) || !pin.isConnected) return;
-        const key = favoriteKey(state.catalog.actor);
-        if (next) await chrome.storage.local.set({ [key]: next });
-        else await chrome.storage.local.remove(key);
-        state.favorite = next;
-        updatePin();
-      } catch (error) {
-        if (current(state)) status(error.message);
-      } finally {
-        pin.disabled = false;
-      }
-    }, 'hhr-checklist-sync');
-    pin.dataset.hhrChecklistTool = 'star';
-    const updatePin = () => {
-      const pinned = select.value === state.favorite?.id;
-      pin.title = pinned ? 'Quitar pauta favorita' : 'Fijar pauta favorita';
-      pin.setAttribute('aria-label', pin.title);
-      pin.setAttribute('aria-pressed', String(pinned));
-    };
-    templateRow.append(caption, select, pin, syncBtn);
-
-    const fields = make('div');
-    fields.className = 'fields';
-    const actions = make('div');
-    actions.className = 'hhr-checklist-actions';
-    const save = make('button', 'Guardar');
-    save.type = 'submit';
-    save.title = 'Guarda en HHR e inserta el texto en Evolución';
-    const saveAndCopy = button('Copiar texto', async event => {
-      if (!event.isTrusted || !navigator.userActivation.isActive || state.busy || !current(state)) return;
-      await submitApplication(state, group, form, { copyOnly: true });
-    }, 'hhr-checklist-copy');
-    saveAndCopy.title = 'Guarda en HHR y copia el texto';
-    actions.append(save, saveAndCopy);
-
-    const group = make('fieldset');
-    group.style.cssText = 'margin:0;padding:0;border:0;display:grid;gap:10px';
-    group.append(templateRow, fields, actions);
-    form.replaceChildren(group);
-
-    const bradenList = braden ? state.catalog.templates.filter(braden.isBradenTemplate) : [];
-    const suggestion = braden ? braden.suggestBradenTemplate(state.catalog.templates, state.catalog) : { templateId: null, reason: '' };
-
-    const handleInlineCopy = async text => {
-      try {
-        if (await copyEvolutionText(text)) {
-          status('Borrador copiado. Pendiente de guardar en HHR.');
-        } else {
-          status('Selecciona el texto de la vista previa para copiarlo.');
-        }
-      } catch {
-        status('Selecciona el texto de la vista previa para copiarlo.');
-      }
-    };
-
-    const selectTemplate = () => {
-      if (state.templateId !== select.value) {
-        state.templateId = select.value;
-        state.answers = {};
-        state.initialAnswers = null;
-      }
-      updatePin();
-      const chosen = state.catalog.templates.find(t => t.id === state.templateId);
-      const isMatrix = Boolean(braden?.isBradenTemplate(chosen));
-      dialog?.classList.toggle('is-matrix', isMatrix);
-      versionBadge.textContent = chosen
-        ? (chosen.ageRangeLabel ? chosen.ageRangeLabel + ' · ' : '') + 'v' + chosen.version
-        : '';
-      if (isMatrix) {
-        braden.renderMatrix({
-          container: fields,
-          template: chosen,
-          bradenTemplates: bradenList,
-          suggestedId: suggestion.templateId,
-          suggestedReason: suggestion.reason,
-          answers: state.answers,
-          authorName: state.catalog.authorName,
-          onSwitchTemplate: nextId => {
-            select.value = nextId;
-            selectTemplate();
-          },
-          onAnswerChange: () => status(''),
-          onCopyText: handleInlineCopy,
-        });
-      } else {
-        fieldsFor(state, chosen, fields);
-      }
-      state.initialAnswers ??= { ...state.answers };
-    };
-    // Changing the template with answers asks first, inside this window and in its words: the browser's
-    // own box spoke for the page and could not be styled. Until it is answered, the template stays.
-    select.addEventListener('change', () => {
-      if (!hasDraft(state)) { selectTemplate(); return; }
-      const wanted = select.value;
-      select.value = state.templateId;
-      dialog?.querySelector('.hhr-checklist-confirm')?.remove();
-      const ask = make('div');
-      ask.className = 'hhr-checklist-confirm';
-      ask.setAttribute('role', 'alertdialog');
-      ask.setAttribute('aria-labelledby', 'hhr-checklist-confirm-question');
-      const question = make('p', '¿Descartar las respuestas de esta plantilla?');
-      question.id = 'hhr-checklist-confirm-question';
-      const answer = discard => () => {
-        ask.remove();
-        if (!discard) { select.focus(); return; }
-        select.value = wanted;
-        selectTemplate();
-      };
-      const back = button('Volver', answer(false));
-      ask.append(question, back, button('Descartar', answer(true), 'is-confirm'));
-      select.closest('label,div')?.after(ask);
-      back.focus();
-    });
-    selectTemplate();
-    const ageLabel = state.catalog.patientAge ? ' · ' + state.catalog.patientAge : '';
-    dialog.querySelector('.identity').textContent =
-      state.catalog.patientName + ' · ' + state.catalog.document + ageLabel + ' · Registra en HHR: ' + state.catalog.authorName;
-    status('');
-    form.onsubmit = event => event.preventDefault();
-    save.addEventListener('click', async event => {
-      event.preventDefault();
-      if (!event.isTrusted || !navigator.userActivation.isActive || state.busy || !current(state)) return;
-      await submitApplication(state, group, form, { copyOnly: false });
-    });
   }
 
   function openInstrument(templateId, encounter) {
     if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
-    if (!enabled) return 'Activa Pautas clínicas en Centro HHR para aplicar el instrumento.';
+    if (!enabled) return 'Activa Escalas en Centro HHR para aplicar el instrumento.';
     if (!['braden', 'falls'].includes(templateId) && !falls?.templateFor(templateId) && !braden?.isBundledBraden(templateId)) {
-      return 'La pauta no está disponible.';
+      return 'La escala no está disponible.';
     }
-    const same = session?.templateId === templateId || session?.assessment === templateId ||
-      (templateId === 'falls' && falls?.templateFor(session?.assessment));
-    if (session?.episode === encounter && (session.record || (hasDraft(session) && !same))) {
-      return 'Hay otra pauta en curso. Puedes retomarla desde «Acciones de evolución».';
-    }
-    if (dialog?.open || evo.dialogs().some(evo.templateDialog)) return 'Cierra la pauta abierta para continuar.';
+    if (dialog?.open || evo.dialogs().some(evo.templateDialog)) return 'Cierra la escala abierta para continuar.';
     void open(templateId);
     return '';
   }
 
   async function open(preferredMode = null) {
     const episode = route();
-    if (!enabled || !episode || dialog?.open) return;
+    if (!enabled || !episode || session?.busy) return;
     const nativeDialogs = evo.dialogs();
     if (nativeDialogs.some(evo.templateDialog)) return;
     const nativeEditor = nativeDialogs.find(evo.evolutionDialog);
     const bradenId = braden?.isBundledBraden(preferredMode) ? preferredMode : null;
     const assessment = bradenId ? 'braden' : ['braden', 'falls'].includes(preferredMode)
       ? preferredMode : falls?.templateFor(preferredMode)?.id || null;
-    if (!session || session.episode !== episode ||
-      (!session.record && !hasDraft(session) && session.assessment !== assessment)) {
-      session = { episode, code: 'PT-' + crypto.randomUUID().toUpperCase(), answers: {}, preferredMode, assessment, templateId: bradenId };
-    } else if (!session.record && preferredMode) {
-      session.preferredMode = preferredMode;
-      if (!hasDraft(session)) session.templateId = bradenId;
+    if (!assessment) return;
+    const rail = nativeEditor?.parentElement?.querySelector(':scope > #hhr-evolution-reference');
+    if (dialog?.open) {
+      if (!rail?.contains(dialog)) return;
+      close(false);
     }
-    const state = session;
+    if (rail?.hidden) nativeEditor.querySelector('.hhr-reference-toggle')?.click();
+    const docked = rail && !rail.hidden;
+
+    const state = session = { episode, answers: {}, assessment, templateId: bradenId };
     opener = document.activeElement;
     dialog = make('dialog');
     dialog.className = 'hhr-checklist-dialog';
-    dialog.classList.toggle('is-assessment', Boolean(state.assessment));
+    dialog.classList.add('is-assessment');
     dialog.classList.toggle('is-matrix', state.assessment === 'braden');
-    dialog.classList.toggle('is-falls', state.assessment === 'falls' || Boolean(falls?.templateFor(state.assessment)));
+    dialog.classList.toggle('is-falls', assessment !== 'braden');
     dialog.dataset.hhrChecklist = chrome.runtime.id;
     dialog.setAttribute('aria-labelledby', 'hhr-checklist-heading');
     const header = make('header');
-    const heading = make('h2', 'Aplicar pauta');
+    const heading = make('h2', 'Escalas HHR');
     heading.id = 'hhr-checklist-heading';
-    header.append(heading, button('Cerrar', () => close(true)));
+    const back = button(docked ? 'Volver' : 'Cerrar', () => close(true));
+    if (docked) header.append(back, heading);
+    else header.append(heading, back);
     const who = make('p');
     who.className = 'identity';
     const feedback = make('p');
     feedback.setAttribute('role', 'status');
     const form = make('form');
     dialog.append(header, who, form, feedback);
-    // Keep keyboard focus inside the native editor's modal boundary.
-    (nativeEditor || document.body).append(dialog);
-    dialog.addEventListener('keydown', event => {
-      if (event.key === 'Escape') event.stopPropagation();
-    });
-    dialog.addEventListener('cancel', e => {
-      e.preventDefault();
+    const surface = dialog;
+    surface.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.stopPropagation();
+      event.preventDefault();
       close();
     });
-    dialog.showModal();
-    const surface = dialog;
-    if (state.assessment) {
-      status('Comprobando la ficha en Eloísa…');
-      try {
-        const identity = await call(state, { action: 'assessmentIdentity' });
-        if (identity.episode !== episode || !identity.actor || !identity.document) {
-          throw new Error('Eloísa no pudo confirmar el paciente y el episodio.');
-        }
-        if (dialog !== surface || !current(state)) return;
-        if (state.catalog && (identity.actor !== state.catalog.actor || identity.document !== state.catalog.document)) {
-          session = null;
-          insertedReceipt = null;
-          close();
-          refresh();
-          await open(state.preferredMode);
-          return;
-        }
-        state.catalog = identity;
-        status('');
-        renderLocalAssessment(state, form);
-      } catch (error) {
-        if (dialog === surface && current(state)) status(error.message);
-      }
-      return;
+    surface.addEventListener('cancel', e => { e.preventDefault(); close(); });
+    if (docked) {
+      rail.setAttribute('data-hhr-scale', '');
+      rail.append(surface);
+      surface.show();
+    } else {
+      (nativeEditor || document.body).append(surface);
+      surface.showModal();
     }
-    if (state.record) {
-      try {
-        await verifyChart(state);
-        if (dialog === surface) await showReceipt(state);
-      } catch (error) {
-        if (dialog === surface) status(error.message);
-      }
-      return;
-    }
+    status('Comprobando la ficha en Eloísa…');
     try {
-      await syncCatalog(state, surface);
+      const identity = await identityFor(state);
+      if (dialog !== surface || !surface.isConnected || !current(state)) return;
+      if (assessment === 'falls') state.assessment = falls.eligibleTemplate(identity)?.id || assessment;
+      for (const draft of drafts.values()) {
+        if (draft.episode !== episode || draft.catalog.actor !== identity.actor || draft.catalog.document !== identity.document) {
+          drafts.clear();
+          break;
+        }
+      }
+      const previous = drafts.get(state.assessment);
+      if (previous && (!bradenId || bradenId === previous.templateId)) {
+        state.answers = previous.answers;
+        state.templateId = previous.templateId;
+      }
+      state.catalog = identity;
+      drafts.set(state.assessment, state);
+      status('');
+      renderLocalAssessment(state, form);
     } catch (error) {
-      if (dialog !== surface || !current(state)) return;
-      status(error.message);
-      globalThis.HhrChecklistActions.loadFailure(form, () => {
-        close(false);
-        void open(session?.preferredMode);
-      }, button);
+      if (dialog === surface && current(state)) status(error.message);
     }
   }
 
@@ -622,12 +306,13 @@
       launcher.root.remove();
       launcher = null;
     }
-    if (!enabled || (session && session.episode !== episode)) {
+    if (!enabled || (session && session.episode !== episode) || (insertedReceipt && insertedReceipt.episode !== episode)) {
+      drafts.clear();
       session = null;
       close(false);
     }
     if (!enabled || insertedReceipt?.episode !== episode) insertedReceipt = null;
-    if (dialog && !dialog.isConnected) close(false);
+    if (dialog && (!dialog.isConnected || dialog.closest('#hhr-evolution-reference[hidden]'))) close(false);
     if (dialog?.open) return;
     const nativeDialogs = evo.dialogs();
     // A portal such as Plantillas can temporarily hide Evolución with aria-hidden.
@@ -644,7 +329,7 @@
       launcherEpisode = episode;
       launcher = globalThis.HhrChecklistActions.create({
         button, hasBraden: Boolean(braden && globalThis.HhrBradenTemplates?.length),
-        fallsTemplates: fallsView ? falls?.templates : null, readMenu: () => readMenu(episode), open: mode => {
+        fallsTemplates: fallsView ? falls?.templates : null, open: mode => {
           if (route() === episode) return open(mode);
         },
       });
@@ -655,9 +340,7 @@
     }
     const activeEditor = insertedReceipt && evo.editor();
     const activeText = String(activeEditor?.value ?? activeEditor?.innerText ?? '');
-    const inserted = Boolean(activeEditor && (insertedReceipt.heading
-      ? activeText.split(/\r?\n/, 1)[0] === insertedReceipt.heading
-      : activeText.includes(insertedReceipt.code)));
+    const inserted = Boolean(activeEditor && activeText.split(/\r?\n/, 1)[0] === insertedReceipt.heading);
     launcher.update(inserted);
   }
 

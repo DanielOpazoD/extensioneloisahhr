@@ -1,6 +1,4 @@
-// The small controls that used to draw a character as their icon, each with the sheets of a revision: the pauta's
-// pin and refresh, «Un día como hoy»'s close, the worklist's saved handoff and the handoff editor's close. On the
-// change, each one draws the set's icon from the ficha's tokens and keeps its accessible name (DEC-128).
+// Scale back button and handoff controls use the shared icon set (DEC-128).
 // node scripts/capture-glyph-icons.mjs <ref|WORKTREE> <directory>
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -14,8 +12,7 @@ await mkdir(directory, { recursive: true });
 const source = async name => String(await extensionSource(revision)(name));
 
 // Each control's words as the revision's script writes them: the character, or nothing when CSS draws the icon.
-const [checklistJs, drawerJs, presentationJs] = await Promise.all(['clinico/clinical-checklist-dialog.js',
-  'listas/hhr-worklist-drawer.js', 'listas/hhr-native-worklist-presentation.js'].map(source));
+const [drawerJs, presentationJs] = await Promise.all(['listas/hhr-worklist-drawer.js', 'listas/hhr-native-worklist-presentation.js'].map(source));
 const glyph = (script, character) => script.includes(`'${character}'`) ? character : '';
 // The worklist writes its rules in a script; the saved handoff's are the ones between these two rules.
 const handoffCss = presentationJs.slice(presentationJs.indexOf('.hhr-worklist-handoff { text-align:center; }'),
@@ -36,19 +33,9 @@ const html = `<!doctype html><html lang="es" data-hhr-ficha-theme="compacto"><me
   table { border-collapse:collapse; background:#fff; } td { padding:6px 12px; border-bottom:1px solid #e0e0e0; }
   iframe { inline-size:420px; block-size:64px; border:1px solid #dce5e2; background:#fff; }
 </style>
-<h1>Pauta: fijar, fijada y actualizar</h1>
-<dialog open class="hhr-checklist-dialog" aria-label="Aplicar pauta"><div class="hhr-checklist-template-row">
-  <div class="hhr-checklist-template-caption"><label for="template">Plantilla</label><span class="hhr-checklist-version">v1</span></div>
-  <select id="template"><option>Control de prueba</option></select>
-  <button type="button" class="hhr-checklist-sync" data-hhr-checklist-tool="star" aria-pressed="false"
-    aria-label="Fijar pauta favorita">${glyph(checklistJs, '☆')}</button>
-  <button type="button" class="hhr-checklist-sync" data-hhr-checklist-tool="refresh"
-    aria-label="Actualizar plantillas">${glyph(checklistJs, '↻')}</button>
-</div><div class="hhr-checklist-template-row">
-  <div class="hhr-checklist-template-caption"></div><select aria-label="Plantilla fijada"><option>Control de prueba</option></select>
-  <button type="button" class="hhr-checklist-sync" data-hhr-checklist-tool="star" aria-pressed="true"
-    aria-label="Quitar pauta favorita">${glyph(checklistJs, '★')}</button>
-</div></dialog>
+<aside id="hhr-evolution-reference" data-hhr-scale>
+  <dialog open class="hhr-checklist-dialog"><header><button aria-label="Volver">Volver</button><h2>Braden</h2></header></dialog>
+</aside>
 <div class="sheet-row">
   <dialog open data-hhr-daily-births-dialog aria-label="Un día como hoy"><header><h2>Un día como hoy</h2>
     <button type="button" aria-label="Cerrar">${glyph(drawerJs, '×')}</button></header>
@@ -86,9 +73,7 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: path.join(directory, 'iconos.png'), fullPage: true });
   const shown = {
-    pin: await page.locator('[aria-label="Fijar pauta favorita"]').evaluate(look, '::before'),
-    pinned: await page.locator('[aria-label="Quitar pauta favorita"]').evaluate(look, '::before'),
-    refresh: await page.locator('[aria-label="Actualizar plantillas"]').evaluate(look, '::before'),
+    back: await page.locator('[aria-label="Volver"]').evaluate(look, '::before'),
     births: await page.locator('[data-hhr-daily-births-dialog] header button').evaluate(look, '::before'),
     saved: await page.locator('[data-hhr-handoff-confirmed]').evaluate(look, '::after'),
     editor: await editor.evaluate(look, '::before'),
@@ -104,11 +89,9 @@ try {
       assert.equal(control.mask, 'url("data:image/svg+xml,', key + ' dibuja un ícono del set: ' + JSON.stringify(control));
       assert.deepEqual([control.width, control.height], ['16px', '16px'], key + ' mide lo que mide un ícono de la ficha');
     }
-    assert.deepEqual(['pin', 'refresh', 'births', 'editor'].map(key => shown[key].words), ['', '', '', '']);
+    assert.deepEqual(['back', 'births', 'editor'].map(key => shown[key].words), ['Volver', '', '']);
     // The saved handoff hides its words behind the check, as it hid them behind the character.
     assert.equal(shown.saved.words, 'Entrega');
-    assert.notEqual(shown.pin.icon, shown.pinned.icon, 'Una pauta fijada rellena su estrella');
-    assert.notEqual(shown.pin.icon, shown.refresh.icon, 'Fijar y actualizar no comparten ícono');
     assert.equal(shown.births.icon, shown.editor.icon, 'Cerrar es el mismo ícono en ambas ventanas');
   }
   console.info('Íconos de controles', revision, 'ok');

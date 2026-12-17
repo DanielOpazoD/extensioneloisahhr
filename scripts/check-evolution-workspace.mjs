@@ -28,17 +28,17 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.evaluate(() => {
       window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
       window.chrome.runtime.getURL = () => 'about:blank';
-      window.chrome.storage = {local:{set:async data => { window.scalesEnabled = data['hhr-clinical-checklists-enabled']; }}};
-      window.HhrChecklistDialog = {prepare: async () => {
-        if (!window.scalesEnabled) return false;
-        const host = HhrChecklistEvolution.resolveTriggerHost(originalNote.closest('[role=dialog],.MuiDialog-paper'));
-        const launcher = HhrChecklistActions.create({
-          button: label => Object.assign(document.createElement('button'), {type:'button',textContent:label}),
-          readMenu:async () => ({}),
-        });
-        host.prepend(launcher.root);
-        return true;
-      }};
+      window.chrome.storage = {
+        onChanged:{addListener(){}},
+        local:{get:async key => ({[key]:window.scalesEnabled}), set:async data => { window.scalesEnabled = data['hhr-clinical-checklists-enabled']; }},
+      };
+      window.scaleRequests = [];
+      window.chrome.runtime.sendMessage = async ({request,encId,type}) => {
+        if (type !== 'RAYEN_CLINICAL_CHECKLIST') return;
+        window.scaleRequests.push(request.action);
+        return {episode:encId,actor:'test',document:'TEST-X',patientName:'Persona de prueba',patientBirthDate:'1950-01-01'};
+      };
+      window.HhrChecklistDialog = {};
       window.HhrNurseTemplatesChannel = {ask:async () => ({items:[{title:'Control',body:'Texto de prueba',id:'abc123456'}]})};
     });
     for (const part of ['nurse-templates-model','nurse-templates-clinical','hhr-nurse-templates-fields',
@@ -572,6 +572,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const actions = paper.locator('.hhr-writing-actions');
     const activate = actions.getByRole('button',{name:'Activar escalas'});
     await activate.click();
+    for (const part of ['assessment-view','falls-view','dialog']) {
+      await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-'+part+'.js')});
+    }
     await actions.getByRole('button',{name:'Escalas HHR'}).waitFor();
     assert.equal(await activate.count(),0);
     assert.equal(await note.inputValue(),draft);
@@ -586,6 +589,46 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     const inputBounds = await paper.locator('.MuiInputBase-root').boundingBox();
     assert.ok(chip && chip.y+chip.height <= inputBounds.y+1 && Math.abs(chip.x+chip.width-inputBounds.x-inputBounds.width)<1,JSON.stringify({chip,inputBounds}));
     await page.screenshot({path:path.join(directory,'evolucion-plantillas.png')});
+    const scaleMenu = actions.getByRole('button',{name:'Escalas HHR'});
+    const scale = rail.locator('dialog.hhr-checklist-dialog');
+    const openScale = async name => {
+      await scaleMenu.click();
+      await actions.getByRole('menuitem',{name}).click();
+      await scale.getByLabel('Fecha de valoración').waitFor();
+      assert.ok(await scale.evaluate(el => !el.matches(':modal') && el.scrollWidth <= el.clientWidth + 1 &&
+        Math.abs(el.offsetHeight - el.parentElement.offsetHeight) <= 2));
+      assert.equal(await signs.isVisible(),false);
+    };
+    await openScale('Braden');
+    const selected = scale.locator('[data-points="2"]').first();
+    await selected.click();
+    await selected.hover();
+    await selected.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+    assert.ok(await selected.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor));
+    assert.equal(await selected.getAttribute('aria-pressed'),'true');
+    await page.screenshot({path:path.join(directory,'evolucion-braden.png')});
+    await note.focus();
+    assert.ok(await note.evaluate(el => el === document.activeElement));
+    await note.press('Escape');
+    await signs.waitFor();
+    await actions.getByRole('button',{name:'Ocultar panel de consulta'}).click();
+    await openScale('Caídas en adultos');
+    await page.screenshot({path:path.join(directory,'evolucion-caidas.png')});
+    await scale.getByLabel('Fecha de valoración').press('Escape');
+    await signs.waitFor();
+    await rail.getByRole('button',{name:/Sodio/}).click();
+    const trend = rail.locator('.hhr-labs-chart');
+    await trend.waitFor();
+    await openScale('Braden');
+    assert.equal(await trend.isVisible(),false);
+    assert.equal(await scale.locator('[aria-pressed=true][data-points="2"]').count(),1);
+    await scale.getByRole('button',{name:'Volver'}).click();
+    assert.equal(await note.inputValue(),draft);
+    await trend.waitFor();
+    await note.press('Escape');
+    await signs.waitFor();
+    assert.deepEqual(await page.evaluate(() => scaleRequests),Array(3).fill('assessmentIdentity'));
+
     await trigger.click();
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
     assert.equal(await page.locator('.panel.simple .more:visible').count(),0);

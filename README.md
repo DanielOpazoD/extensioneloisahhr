@@ -10,6 +10,10 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 
 ## Lectura de la ficha
 
+**Escalas HHR** abre Braden (adulto o Q según corresponda) y las escalas de caídas en el panel lateral de Evolución.
+Los formularios vienen en la extensión. Volver conserva las respuestas durante la consulta del mismo episodio.
+Puedes copiar el resultado o insertarlo en una evolución nueva y vacía. Revisa y guarda en Eloísa.
+
 Al escribir una evolución, **Evoluciones** abre a la derecha las notas de los últimos 14 días del episodio.
 Elige una profesión y una nota. Puedes copiar el texto completo o seleccionar un fragmento antes de copiar.
 La copia incluye la fecha, la hora, la profesión y el autor disponibles. Pega y revisa el texto en el borrador.

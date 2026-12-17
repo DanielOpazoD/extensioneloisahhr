@@ -93,7 +93,7 @@
     get enabled() { return enabled; },
     openInstrument(templateId, encounter) {
       if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
-      if (!enabled) return 'Activa Pautas clínicas en Centro HHR para aplicar el instrumento.';
+      if (!enabled) return 'Activa Escalas en Centro HHR para aplicar el instrumento.';
       void ensureLoaded().then(ok => {
         if (ok && globalThis.HhrChecklistDialog && globalThis.HhrChecklistDialog !== proxy) {
           globalThis.HhrChecklistDialog?.openInstrument?.(templateId, encounter);
