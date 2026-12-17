@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.860
+
+- En Dispositivos, «Agregar dispositivo» abre el formulario nativo y «Editar o retirar» lleva a las acciones de la tabla de Eloísa cuando están disponibles. Minimiza Evolución sin enviarla.
+
 ## 0.48.859
 
 - En Gestión de cuidados, «Escalas» abre una columna de reevaluación para Caídas y LPP (Braden). Resalta las pautas que tocan hoy y las vencidas, sin confundir una lectura fallida con ausencia de registros.

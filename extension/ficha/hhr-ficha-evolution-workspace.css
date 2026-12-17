@@ -104,6 +104,15 @@
       .hhr-note-arrows button { min-width:var(--hhr-ficha-control-large); font:var(--hhr-ficha-font-heading); }
       > section.hhr-reference-detail.hhr-labs-dialog {
         display:flex; flex-direction:column; flex:auto; gap:10px; max-block-size:none;
+        .hhr-device-actions {
+          display:flex; flex-wrap:wrap; align-items:center; gap:6px;
+          button {
+            padding:4px 9px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-button-radius);
+            font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action); background:var(--hhr-ficha-surface); cursor:pointer;
+            &:hover:enabled { background:var(--hhr-ficha-action-hover); }
+            &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
+          }
+        }
         .hhr-device-head { display:flex; justify-content:space-between; padding-inline:2px; }
         > .hhr-labs-caption, .hhr-volume-summary { flex:none; }
         .hhr-reference-feed { min-block-size:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }

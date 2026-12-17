@@ -25,6 +25,7 @@ antes de pulsar «Insertar». Puedes deshacer la inserción mientras el texto pe
 «Balance · 24 h» muestra los movimientos registrados en las 24 horas anteriores a la consulta.
 Si faltan ingresos o egresos, el saldo queda sin calcular. «Dispositivos» muestra la fecha de instalación
 de los dispositivos sin retiro registrado. Ambas consultas se hacen al abrirlas.
+Cuando Eloísa ofrece las acciones, «Agregar dispositivo» abre su formulario y «Editar o retirar» muestra la tabla nativa para elegir la fila. Se minimiza la evolución. Confirma cada cambio en Eloísa y restaura la evolución para continuar. Al volver a abrir Dispositivos se consulta de nuevo el episodio.
 
 La extensión intenta conservar el borrador local de la evolución durante 24 horas para el mismo profesional
 y episodio. Si al volver abres el editor vacío, elige «Recuperar borrador» y revisa el texto antes de guardar.

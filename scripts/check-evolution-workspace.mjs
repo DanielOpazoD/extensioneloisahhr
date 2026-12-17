@@ -538,6 +538,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
     await note.press('Escape');
     assert.equal(await note.inputValue(),draft);
+    await (await import('./check-evolution-references.mjs')).deviceActions(page,rail,note,settle,directory);
     await paper.getByRole('button',{name:'minimize-form'}).click();
     await rail.waitFor({state:'detached'});
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();

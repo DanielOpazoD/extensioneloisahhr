@@ -688,6 +688,14 @@
         if (!open) active?.rail.removeAttribute('data-hhr-reading-notes');
         if (open) active?.signs.update();
       },
+      // Keep the native form mounted. Never dismiss, save or replace it to reach a device.
+      deviceContext() {
+        const field = activeField();
+        const minimize = active?.paper.querySelector('button[aria-label="minimize-form"]:enabled');
+        if (!field || !minimize || minimize.getAttribute('aria-disabled') === 'true') return;
+        return { main, minimize, minimized:() => current() && !document.hidden && field.isConnected &&
+          minimize.isConnected && minimize.disabled && !main.closest('[inert]') };
+      },
       draftAction, resume, get rail() { return active?.rail; },
       // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
       retain(nextMain, nextCard) {

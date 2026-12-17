@@ -121,3 +121,48 @@ async function checkLateRead(page,rail,back) {
   assert.equal(await rail.locator('.hhr-reference-line').count(),2);
   await back.click();
 }
+
+// Only the synthetic Eloísa controls below handle writes. This test must never click them for the user.
+export async function deviceActions(page,rail,note,settle,directory) {
+  const open = async () => {
+    await rail.getByRole('button',{name:'Dispositivos'}).click();
+    await rail.getByText('Brazo',{exact:true}).waitFor();
+  };
+  const draft = await note.inputValue();
+  await open();
+  assert.equal(await rail.locator('.hhr-device-actions').count(),0);
+  await rail.getByRole('button',{name:'Volver al resumen'}).click();
+  await page.evaluate(()=>{
+    const fixture = document.createElement('div');
+    fixture.id = 'device-fixture';
+    fixture.innerHTML = `<div id="summarybuttonform-actions" role="menu"><span>
+      <span id="summarybuttonform-action-2-label">Dispositivos invasivos</span>
+      <button type="button" role="menuitem" aria-labelledby="summarybuttonform-action-2-label">DI</button></span></div>
+      <section id="invasiveDeviceEntrySection"><table><tbody><tr><td>VVP</td><td>
+        <button type="button" aria-haspopup="menu">Acciones</button><button type="button">Retirar</button>
+      </td></tr></tbody></table></section>`;
+    document.querySelector('main').append(fixture);
+    window.deviceEvents = [];
+    fixture.querySelector('section').scrollIntoView = ()=>deviceEvents.push('tabla');
+    fixture.addEventListener('click',e=>deviceEvents.push(e.target.textContent));
+  });
+  for (const action of ['Agregar dispositivo','Editar o retirar']) {
+    await open();
+    if (action === 'Agregar dispositivo') await page.screenshot({path:path.join(directory,'dispositivos-acciones.png')});
+    await rail.getByRole('button',{name:action,exact:true}).click();
+    await rail.waitFor({state:'detached'});
+    await settle(page);
+    await page.getByRole('button',{name:'maximize-form'}).click();
+    await rail.waitFor();
+    assert.equal(await note.inputValue(),draft);
+  }
+  assert.deepEqual(await page.evaluate(()=>[deviceEvents,!!window.saved]),[['DI','tabla'],false]);
+  await open();
+  await page.evaluate(()=>{document.querySelector('#device-fixture [role=menuitem]').disabled = true;});
+  await rail.getByRole('button',{name:'Agregar dispositivo',exact:true}).click();
+  await rail.getByText('Vuelve a consultar Dispositivos.').waitFor();
+  assert.deepEqual(await page.evaluate(()=>deviceEvents),['DI','tabla']);
+  await page.evaluate(()=>{document.querySelector('#device-fixture [role=menuitem]').disabled = false;});
+  await rail.getByRole('button',{name:'Volver al resumen'}).click();
+  await page.evaluate(()=>document.getElementById('device-fixture').remove());
+}
