@@ -14,6 +14,7 @@ importScripts(
   'clinico/clinical-history-coverage.js', 'censo/census-sync-horizon-runtime.js', 'censo/hospitalized-roster-runtime.js', 'censo/capture-read-recovery.js',
   'censo/rayen-sync-bundle-runtime.js', 'censo/sync-bundle-cancellation-runtime.js', 'salud/connection-relay-recovery.js',
   'fichamedico/fichamedico-clinical-source.js',
+  'fichamedico/fichamedico-fluid-balance-runtime.js',
   'fichamedico/fichamedico-transport-runtime.js', 'fichamedico/fichamedico-history-read-model.js', 'fichamedico/fichamedico-device-evidence-runtime.js',
   'fichamedico/fichamedico-clinical-client.js', 'clinico/tab-encounter-authorization.js', 'fichamedico/fichamedico-patient-flow-runtime.js',
   'fichamedico/fichamedico-patient-context.js', 'documentos/patient-document-manager-runtime.js', 'gestion-camas/gestion-camas-session.js',
@@ -709,6 +710,9 @@ const handleLoadCenterBundle = self.HhrExtensionRuntime.createDeferredBundleLoad
 });
 const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   messages: RUNTIME_MESSAGES, healthHeartbeat, clinicalHandlers, evolutionNotes, clinicalChecklists,
+  evolutionReference: self.HhrFichaMedicoFluidBalanceRuntime.references({
+    ...episodeReadOptions, fetchDeviceEvidence, calendarDayAt:self.HhrClinicalDayRuntime.calendarDayAt,
+  }),
   episodeLabs: self.HhrEpisodeLabs.create({
     chrome, authorize: authorizeEpisode, encounterOf: self.HhrPrescriptionPrint.resolveEncounterId,
     resolveSession: resolveFichaClinicalSession, getContext: getClinicalReportContext, syslab: syslabRuntime,

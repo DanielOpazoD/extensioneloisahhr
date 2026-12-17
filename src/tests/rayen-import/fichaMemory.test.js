@@ -128,7 +128,8 @@ it('ofrece al reabrir el texto de Evolución y conserva el borrador al cerrar el
   const field = document.querySelector('textarea');
   field.value = 'Paciente de prueba, sin cambios.';
   field.dispatchEvent(new Event('input', { bubbles: true }));
-  await vi.waitFor(() => expect(store['101']?.text).toBe('Paciente de prueba, sin cambios.'));
+  window.dispatchEvent(new Event('pagehide'));
+  await vi.waitFor(() => expect(store['101']?.text).toBe('Paciente de prueba, sin cambios.'),{timeout:250});
   // The page reloads: the window opens empty and offers the draft.
   document.body.innerHTML = '';
   drafts.scan();
@@ -137,7 +138,7 @@ it('ofrece al reabrir el texto de Evolución y conserva el borrador al cerrar el
   await vi.waitFor(() => expect(document.querySelector('.hhr-draft-offer')?.textContent).toMatch(/^Tienes un borrador sin guardar, hace 12 min\./));
   expect(document.querySelector('.hhr-draft-offer').previousElementSibling.matches('hr')).toBe(true);
   [...document.querySelectorAll('.hhr-draft-offer button')].find(button => button.textContent === 'Recuperar borrador').click();
-  expect(document.querySelector('textarea').value).toBe('Paciente de prueba, sin cambios.');
+  await vi.waitFor(() => expect(document.querySelector('textarea').value).toBe('Paciente de prueba, sin cambios.'));
   // Closing the editor, including after a rejected request, does not confirm a signature.
   document.querySelector('textarea').value = 'Última línea antes de firmar.';
   document.querySelector('.MuiDialog-paper > button').click();
@@ -698,4 +699,15 @@ it('lista todos los recordatorios pendientes del turno (0-PHI, sin escritura) y 
     document.documentElement.removeAttribute('data-hhr-ficha-theme');
     window.history.replaceState(null, '', '/');
   }
+});
+
+it('no permite recuperar ni guardar en otra sesión desde un editor anterior (DEC-013)',async () => {
+  const {memory,as}=runtime();
+  const {owner}=await memory.handle({action:'draft',encId:'101',bind:true},tab('101'));
+  expect(owner).toBeTruthy();
+  as('P2');
+  for (const action of ['draft','keep','forget']) {
+    await expect(memory.handle({action,encId:'101',owner,text:'Texto'},tab('101'))).rejects.toThrow('sesión');
+  }
+  expect((await memory.handle({action:'draft',encId:'101'},tab('101'))).draft).toBeNull();
 });

@@ -116,6 +116,8 @@
         throw userError('Esta pestaña no tiene abierta la ficha de ese paciente.');
       }
       const person = await personOf(sender);
+      if (['keep','draft','forget'].includes(message.action) && message.owner && message.owner !== person)
+        throw userError('La sesión de este borrador cambió.');
       switch (message.action) {
         // What the last visit saw, without changing it: the page marks what it shows now and is not among it.
         case 'peek': return readOnly(person, entry => {
@@ -128,7 +130,7 @@
           entry.visits[encId] = { at, prints };
           return {};
         });
-        case 'draft': return readOnly(person, entry => ({ draft: entry.drafts[encId] || null }));
+        case 'draft': return readOnly(person, entry => ({ draft: entry.drafts[encId] || null, ...(message.bind && { owner:person }) }));
         case 'keep': return change(person, (entry, at) => {
           const text = String(message.text || '').slice(0, MAX_TEXT);
           const id = typeof message.id === 'string' && /^[a-f\d-]{36}$/.test(message.id) ? message.id : undefined;

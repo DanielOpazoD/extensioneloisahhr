@@ -12,7 +12,7 @@
   'use strict';
   if (globalThis.HhrFichaDrafts) return;
   const TYPE = globalThis.HhrRayenMessageContract?.types?.FICHA_MEMORY || 'RAYEN_FICHA_MEMORY';
-  const NOTE = /^(?:evoluci[oó]n|valoraci[oó]n)$/i;
+  const NOTE = /^(?:(?:nueva|agregar|registrar|editar) )?(?:evoluci[oó]n|valoraci[oó]n)(?: cl[ií]nica| m[eé]dica| de enfermer[ií]a)?$/i;
   const CONTEXT_DIALOGS = [
     { match: /^enmendar\b/i, scope: 'amend', name: 'Enmienda' },
     { match: /\binterconsulta\b/i, scope: 'referral', name: 'Interconsulta' },
@@ -29,7 +29,7 @@
   const DISCHARGE_PANEL = 'main[data-hhr-ficha-view="discharge"] [data-hhr-discharge="panel"]';
   const DISCHARGE_TEXT = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]):not([type="checkbox"])' +
     ':not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not(.MuiSelect-nativeInput)';
-  const KEEP_MS = 700;
+  const KEEP_MS = 350;
   const DISCHARGE_KEEP_MS = 250;
   const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
   const foldKey = text => globalThis.HhrSharedUtils.plain(String(text || '').replace(/\*/g, ''));
@@ -40,7 +40,7 @@
   });
   // Keep the last input ahead of a signature receipt, even if the worker takes time to authorize it.
   let requests = Promise.resolve();
-  const ask = message => (requests = requests.then(() => request(message)));
+  const ask = message => (requests = requests.then(() => typeof message === 'function' ? message() : request(message)));
   const encIdOf = (place = location) => globalThis.HhrEloisaMap.episodeOf(place);
   const { select } = globalThis.HhrEloisaMap;
   const fieldOf = paper => paper.querySelector(select.dialogText);
@@ -56,12 +56,19 @@
 
   function keep(state, text) {
     if (!text.trim()) {
-      if (state.id) void ask({ action: 'forget', encId: state.encId, id: state.id });
+      if (state.id) void ask({ action: 'forget', encId: state.encId, id: state.id, owner:state.owner });
       return null;
     }
     state.id = crypto.randomUUID();
     const { encId, id, label } = state;
-    return { encId, id, label, ready: ask({ action: 'keep', encId, id, text }) };
+    const ready = ask(() => state.bound ? request({ action:'keep', encId, id, text, owner:state.owner }) : null);
+    return { encId, id, label, ready };
+  }
+  function flushNote(state) {
+    if (!state?.timer) return;
+    clearTimeout(state.timer);
+    state.timer = 0;
+    keep(state, state.text);
   }
 
   function finish(draft) {
@@ -94,8 +101,23 @@
     said.textContent = 'Tienes un borrador sin guardar, ' + ago(draft.at) + '.';
     const take = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Recuperar borrador' });
     const drop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Descartar' });
-    take.addEventListener('click', () => { bar.remove(); write(field, draft.text); });
-    drop.addEventListener('click', () => { bar.remove(); void ask({ action: 'forget', encId, id: draft.id }); field.focus(); });
+    take.addEventListener('click', async () => {
+      take.disabled = true;
+      const current = await ask({action:'draft', encId, owner:open.get(paper)?.owner});
+      if (!bar.isConnected || !viewOn() || !owned() || encIdOf() !== encId || fieldOf(paper) !== field || field.value.trim()) return bar.remove();
+      if (!current?.draft || current.draft.id !== draft.id || current.draft.text !== draft.text) {
+        bar.replaceChildren('El borrador cambió o no se pudo verificar la sesión. Vuelve a abrir el editor.');
+        return;
+      }
+      bar.remove();
+      write(field, current.draft.text);
+    });
+    drop.addEventListener('click', () => {
+      if (encIdOf() !== encId || !owned() || !viewOn()) return;
+      bar.remove();
+      void ask({action:'forget', encId, id:draft.id, owner:open.get(paper)?.owner});
+      field.focus();
+    });
     bar.append(said, take, drop);
     const heading = paper.querySelector(':scope > .MuiDivider-root') || paper.firstElementChild;
     heading?.after(bar);
@@ -108,15 +130,17 @@
     if (!encId || open.has(paper) || !isNote(paper)) return;
     const state = { encId, label: words(paper.querySelector(select.dialogTitle)), timer: 0 };
     open.set(paper, state);
-    ask({ action: 'draft', encId }).then(answer => { if (answer?.draft && paper.isConnected) offer(paper, encId, answer.draft); });
+    ask(async () => {
+      const answer = await request({action:'draft',encId,bind:true});
+      state.bound = !!answer;
+      state.owner = answer?.owner;
+      if (answer?.draft && owned() && paper.isConnected && encIdOf() === encId && viewOn()) offer(paper,encId,answer.draft);
+    });
   }
   function leave() {
     for (const [paper, state] of open) {
       if (paper.isConnected) continue;
-      if (state.timer) {
-        clearTimeout(state.timer);
-        keep(state, state.text);
-      }
+      flushNote(state);
       open.delete(paper);
     }
   }
@@ -520,7 +544,7 @@
   const ERROR_ALERT_RE = /(?:error|fall[oó]|no se pudo|sin conexi[oó]n|502|503|504|tiempo de espera|sesi[oó]n|intente nuevamente)/i;
   const RECENT_SUBMIT_MS = 15_000;
   let lastSubmitted = null;
-  function showProtectedNotice(container, textToCopy) {
+  function showProtectedNotice(container, textToCopy, saved = true) {
     if (!container || !viewOn()) return;
     const existing = container.querySelector('.hhr-draft-offer[data-hhr-draft-protected="true"]');
     if (existing) return;
@@ -529,7 +553,8 @@
     bar.dataset.hhrDraftProtected = 'true';
     bar.setAttribute('role', 'status');
     const said = document.createElement('span');
-    said.textContent = 'Eloísa no pudo guardar ahora. Tu texto quedó resguardado en este equipo.';
+    said.textContent = !saved ? 'No se confirmó el respaldo. Copia tu texto antes de cerrar.' :
+      'Eloísa no pudo guardar ahora. Tu texto quedó resguardado en este equipo.';
     const copyBtn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copiar texto' });
     copyBtn.addEventListener('click', () => {
       void globalThis.HhrSharedUtils?.copyText?.(textToCopy).then(() => {
@@ -549,8 +574,11 @@
       const value = fieldOf(paper)?.value || state.text || '';
       if (!paper.isConnected || !value.trim()) continue;
       clearTimeout(state.timer); state.timer = 0;
-      keep(state, value);
-      showProtectedNotice(paper, value);
+      const saved = keep(state, value);
+      void saved?.ready.then(answer => {
+        if (owned() && paper.isConnected && state.id === saved.id && fieldOf(paper)?.value === value && encIdOf() === state.encId)
+          showProtectedNotice(paper, value, Boolean(answer));
+      });
     }
     for (const [paper, state] of openContexts) {
       if (!paper.isConnected) continue;
@@ -665,7 +693,7 @@
       }
     }
     const state = paper && open.get(paper);
-    if (!state || target !== fieldOf(paper)) return;
+    if (!state || state.encId !== encIdOf() || target !== fieldOf(paper)) return;
     paper.querySelector('.hhr-draft-offer')?.remove();
     clearTimeout(state.timer);
     state.text = target.value;
@@ -699,15 +727,16 @@
     if (inline) flushInlineState(inlineStates.get(inline.scope));
     const paper = event.target?.closest?.('.MuiDialog-paper');
     if (paper && openContexts.has(paper)) flushContextState(openContexts.get(paper));
+    if (paper && event.target === fieldOf(paper)) flushNote(open.get(paper));
   }, sig(true));
   document.addEventListener('visibilitychange', () => {
     if (!owned()) { dispose(); return; }
-    if (document.hidden) { flushDischarge(); flushAllContexts(); }
+    if (document.hidden) { open.forEach(flushNote); flushDischarge(); flushAllContexts(); }
   }, sig(false));
   for (const type of ['pagehide', 'beforeunload']) {
     window.addEventListener(type, () => {
       if (!owned()) { dispose(); return; }
-      flushDischarge(); flushAllContexts();
+      open.forEach(flushNote); flushDischarge(); flushAllContexts();
     }, sig(false));
   }
   window.addEventListener('offline', () => {

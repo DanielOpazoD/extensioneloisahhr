@@ -578,12 +578,7 @@
       active = { anchor, root, paper, rail, observer };
       active.signs = vitalPanel(options, episode, () => card, current, resume, activeField);
       active.scans = options.radiology();
-      if (options.evolutions) {
-        const notes = options.button('Evoluciones', options.evolutions, 'Consultar evoluciones');
-        notes.className = 'hhr-rail-notes';
-        notes.append(options.el('span','Últimos 14 días'));
-        rail.append(notes);
-      }
+      if (options.reference) rail.append(globalThis.HhrFichaEvolutionReferences.shortcuts(options));
       rail.append(box,active.signs.panel,active.scans.panel);
       root.append(rail);
       void active.signs.load();

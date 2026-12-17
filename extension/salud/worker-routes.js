@@ -14,6 +14,7 @@
         'No se pudo cargar el paquete solicitado.'
       ),
       [M.HOSPITALIZED_ROSTER_REQUEST]: runtimeRoute(ctx.hospitalizedRoster, 'No se pudo leer la lista de hospitalizados.'),
+      [M.EVOLUTION_REFERENCE]: runtimeRoute(ctx.evolutionReference, 'No se pudo consultar la ficha.'),
       [M.EVOLUTION_NOTES_REQUEST]: runtimeRoute(ctx.evolutionNotes.handle, 'No se pudieron leer las evoluciones.'),
       [M.CLINICAL_CHECKLIST]: runtimeRoute(ctx.clinicalChecklists.handle, 'No se pudo conectar la pauta con HHR.'),
       [M.TREATMENT_VALIDATION]: runtimeRoute(ctx.treatmentValidator.handle, 'No se pudo leer la validación.'),

@@ -13,7 +13,19 @@ una revisión comprobada; su copia de la extensión es una dependencia, no otra 
 Al escribir una evolución, **Evoluciones** abre a la derecha las notas de los últimos 14 días del episodio.
 Elige una profesión y una nota. Puedes copiar el texto completo o seleccionar un fragmento antes de copiar.
 La copia incluye la fecha, la hora, la profesión y el autor disponibles. Pega y revisa el texto en el borrador.
+Al leer una nota, ← va a la más reciente y → a la más antigua dentro del grupo, de una en una.
+En el editor las flechas siguen moviendo el cursor.
 «Lista» conserva tu lugar y «Resumen» devuelve los controles de laboratorio, signos vitales y TAC.
+
+En Laboratorio, «Seleccionar» permite marcar varios resultados del resumen. Revisa las fechas y los valores
+antes de pulsar «Insertar». Puedes deshacer la inserción mientras el texto permanezca intacto.
+«Balance · 24 h» muestra los movimientos registrados en las 24 horas anteriores a la consulta.
+Si faltan ingresos o egresos, el saldo queda sin calcular. «Dispositivos» muestra la fecha de instalación
+de los dispositivos sin retiro registrado. Ambas consultas se hacen al abrirlas.
+
+La extensión intenta conservar el borrador local de la evolución durante 24 horas para el mismo profesional
+y episodio. Si al volver abres el editor vacío, elige «Recuperar borrador» y revisa el texto antes de guardar.
+Un cierre brusco puede impedir que se respalden los últimos cambios.
 
 
 En **Centro HHR → Ajustes → Velocidad de Eloísa**, «Experiencia de esta pestaña» muestra una foto al abrir el panel.

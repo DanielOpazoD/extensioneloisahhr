@@ -115,6 +115,7 @@
     'ficha/hhr-ficha-evolution-stack.js',
     'ficha/hhr-ficha-evolution-authors.js',
     'ficha/hhr-ficha-vital-analysis.js',
+    'ficha/hhr-ficha-evolution-references.js',
     'ficha/hhr-ficha-evolution-workspace.js',
     'ficha/hhr-ficha-lab-model.js',
     'ficha/hhr-ficha-lab-trend.js',

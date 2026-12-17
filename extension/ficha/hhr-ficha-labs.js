@@ -54,6 +54,7 @@
               position:relative; padding-inline-end:20px; font:var(--hhr-ficha-font-heading);
               font-variant-numeric:tabular-nums; text-align:end;
             }
+            &[aria-pressed="true"] { background:var(--hhr-ficha-action-hover); box-shadow:inset 0 -2px var(--hhr-ficha-action); }
             .hhr-lab-direction {
               position:absolute; inset-inline-end:0; inset-block:0; display:grid; place-items:center;
               inline-size:16px; font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action);
@@ -106,7 +107,13 @@
     return {
       host, render,
       disable() { for (const {btn} of cells.values()) btn.disabled = true; },
-      collapse() { body.querySelector('[aria-expanded="true"]')?.removeAttribute('aria-expanded'); }
+      mark(picked) { for (const [id,{btn}] of cells) btn.setAttribute('aria-pressed',String(picked.has(id))); },
+      collapse() {
+        for (const {btn} of cells.values()) {
+          btn.removeAttribute('aria-pressed');
+          btn.removeAttribute('aria-expanded');
+        }
+      }
     };
   }
 
@@ -190,7 +197,7 @@
   }
 
   function create(send = payload => chrome.runtime.sendMessage(payload), readNotes) {
-    let episode, grid, box, modal, data, pending, workspace, generation = 0;
+    let toggleResult, episode, grid, box, modal, data, pending, workspace, generation = 0;
     let cancelRead, disconnectTrend, retryTimer, lastRead = 0, recovery = '';
     function cancelRecovery() {
       clearTimeout(retryTimer);
@@ -207,6 +214,7 @@
     };
     const close = () => {
       releaseTrend();
+      toggleResult = null;
       grid?.collapse();
       modal?.querySelector('dialog[open]')?.close();
       modal?.close?.();
@@ -327,17 +335,13 @@
       };
       return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => current() && request('connect')});
     }
-    function evolutions() {
-      if (!workspace?.rail || !readNotes || !onEpisode(episode) || document.hidden) return;
+    function reference(key) {
+      if (!workspace?.rail || !onEpisode(episode) || document.hidden) return;
       const encounter = episode;
-      const panel = dialog('Evoluciones', true);
-      const current = () => modal === panel && panel.isConnected && !document.hidden && !panel.closest('[inert],[aria-hidden="true"]') &&
-        encounter === episode && onEpisode(encounter);
-      globalThis.HhrFichaEvolutionReader.references({
-        panel, encounter, current, readNotes, resume:workspace.resume, groupOf:globalThis.HhrFichaEvolutionStack.profession,
-        nursing:globalThis.HhrEloisaMap.isNursingFicha(location), copy:text => globalThis.HhrSharedUtils.copyText(text),
+      toggleResult = globalThis.HhrFichaEvolutionReferences.open({
+        key,encounter,send,readNotes,el,button,workspace,dialog,showDetail,data,grid,
+        live:panel => modal === panel && encounter === episode && onEpisode(encounter),
       });
-      showDetail(panel);
     }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
@@ -646,6 +650,8 @@
           sync:'Sincronizar' }[name];
         head.append(btn);
       };
+      if (visible.length) head.append(Object.assign(button('',live(()=>reference('labs')),
+        'Seleccionar resultados visibles'),{className:'hhr-labs-quick'}));
       if (all.length) icon('copy', 'Copiar o insertar resultados', () => copyResults(all));
       icon('list', 'Ver exámenes realizados y abrir PDF', examList);
       if (all.length) icon('configure', 'Configurar exámenes visibles', () => configure(all, visible));
@@ -667,7 +673,8 @@
       if (grid?.host.parentNode !== box) {
         const current = resultGrid((series, btn) => {
           if (pending || document.hidden || grid !== current || !current.host.isConnected) return;
-          if (box?.contains(current.host) && onEpisode(id)) history(series, btn);
+          if (!box?.contains(current.host) || !onEpisode(id)) return;
+          if (toggleResult) toggleResult(series); else history(series,btn);
         });
         grid = current;
         box.replaceChildren(grid.host);
@@ -679,7 +686,7 @@
     async function request(action, selected, background = false) {
       if (pending) return;
       cancelRecovery();
-      if (!background && workspace?.rail) close();
+      if ((!background || toggleResult) && workspace?.rail) close();
       const ticket = ++generation;
       pending = action;
       if (action === 'read') {
@@ -779,7 +786,7 @@
       if (!workspace?.retain(main, card)) {
         workspace?.clear();
         workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, {
-          readVitals, analysis, radiology, el, button, evolutions:readNotes && evolutions,
+          readVitals, analysis, radiology, el, button, reference:readNotes && reference,
         });
       }
       const host = workspace?.rail || card;
