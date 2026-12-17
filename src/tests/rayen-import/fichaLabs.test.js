@@ -579,9 +579,12 @@ it('fecha los resultados anteriores y compara solo mediciones numéricas de una 
   last.click();
   first.click();
   const hint = root.querySelector('.hhr-labs-compare');
-  expect(hint.textContent).toBe('10/12/2026 → 14/12/2026 · Δ +0,3 mg/L');
+  expect([...hint.children].map(node => node.textContent)).toEqual([
+    '10/12/2026 → 14/12/2026','2,3 → 2,6 mg/L','Δ +0,3 mg/L',
+  ]);
   middle.click();
   expect(last.getAttribute('aria-pressed')).toBe('false');
+  expect(hint.textContent).toBe('12/12/2026 · 2,1 mg/L · Elige otra fecha');
   first.click();
   expect(hint.textContent).toContain('Δ -0,2 mg/L');
 });

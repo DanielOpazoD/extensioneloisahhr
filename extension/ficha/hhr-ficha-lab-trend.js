@@ -225,12 +225,16 @@
       row.setAttribute('aria-pressed',String(selected.has(point)));
       const [a,b] = [...selected.keys()].sort((left,right) => left.at - right.at);
       if (!b) {
-        hint.textContent = a ? a.label + ' · Elige otra fecha' : 'Elige dos resultados para comparar';
+        hint.textContent = a ? a.label + ' · ' + detail(a) + ' ' + series.unit + ' · Elige otra fecha' : 'Elige dos resultados para comparar';
         return;
       }
       const delta = Number((b.n - a.n).toPrecision(12));
       const difference = (delta > 0 ? '+' : '') + globalThis.HhrFichaLabModel.decimal(delta, series.platelets, false);
-      hint.textContent = a.label + ' → ' + b.label + ' · Δ ' + difference + ' ' + series.unit;
+      hint.replaceChildren(
+        el('span',a.label + ' → ' + b.label),
+        el('strong',detail(a) + ' → ' + detail(b) + ' ' + series.unit),
+        el('span','Δ ' + difference + ' ' + series.unit),
+      );
     }
     return point => {
       if (!eligible(point)) return null;
