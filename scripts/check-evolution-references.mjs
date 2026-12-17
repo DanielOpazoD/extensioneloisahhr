@@ -52,6 +52,13 @@ export async function checkReferences({page,rail,note,directory,settle}) {
     await rail.getByRole('button',{name:'Balance · 24 h'}).click();
     await rail.getByText('Diuresis').waitFor();
     assert.match(await rail.locator('.hhr-volume-summary').innerText(),/Saldo\s*125 mL/);
+    const hide = page.getByRole('button',{name:'Ocultar panel de consulta'});
+    if (await hide.count()) {
+      await hide.click();
+      await rail.waitFor({state:'hidden'});
+      await page.getByRole('button',{name:'Mostrar panel de consulta'}).click();
+      await rail.getByText('Diuresis').waitFor();
+    }
     await page.screenshot({path:path.join(directory,'evolucion-balance.png')});
     await back.click();
     await rail.getByRole('button',{name:'Dispositivos'}).click();

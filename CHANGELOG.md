@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.865
+
+- Evolución permite ocultar y recuperar el panel de consulta junto a «Mis plantillas». Balance de 24 h se agrupa con Historial y Promedios en Signos vitales. El selector personal omite el menú adicional. Una respuesta interrumpida de Firebase conserva las plantillas locales.
+
 ## 0.48.864
 
 - «Último CUDYR» reintenta la lectura al recuperar la conexión o volver a la pestaña. Consulta la sesión abierta de Gestión de Camas y comprueba el episodio y el acceso de la ficha de origen sin modificar el formulario.

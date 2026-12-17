@@ -104,7 +104,10 @@
           ...init, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...init.headers },
         });
       } catch (_error) { throw fail('offline', { user: false }); }
-      if (response.ok || (init.method === 'DELETE' && response.status === 404)) return response.status === 204 ? {} : response.json().catch(() => ({}));
+      if (init.method === 'DELETE' && response.status === 404) return {};
+      // A truncated list must not replace the local copy with an empty library.
+      if (response.ok && !init.method) return response.json();
+      if (response.ok) return response.status === 204 ? {} : response.json().catch(() => ({}));
       // 401: the session is no longer valid. 403: HHR's rules did not allow it (the session may be fine).
       throw fail('firestore ' + response.status, { user: false, auth: response.status === 401, denied: response.status === 403 });
     }
@@ -115,6 +118,8 @@
       let page = '';
       do {
         const body = await firestore(items(uid) + '?pageSize=300' + (page ? '&pageToken=' + encodeURIComponent(page) : ''), token);
+        if (!body || typeof body !== 'object' || Array.isArray(body) ||
+            ('documents' in body && !Array.isArray(body.documents))) throw fail('invalid list', { user: false });
         for (const doc of body.documents || []) { const item = model.fromFirestore(doc); if (item) found.push(item); }
         page = body.nextPageToken || '';
       } while (page && found.length < model.LIMITS.count);

@@ -22,7 +22,8 @@ La barra de plantillas de Eloísa queda oculta en el editor compacto cuando se r
 
 En Laboratorio, «Seleccionar» permite marcar varios resultados del resumen. Revisa las fechas y los valores
 antes de pulsar «Insertar». Puedes deshacer la inserción mientras el texto permanezca intacto.
-«Balance · 24 h» muestra los movimientos registrados en las 24 horas anteriores a la consulta.
+El botón junto a «Mis plantillas» oculta o muestra el panel de consulta sin cerrar el borrador.
+En Signos vitales, «Balance · 24 h» muestra los movimientos registrados en las 24 horas anteriores a la consulta.
 Si faltan ingresos o egresos, el saldo queda sin calcular. «Dispositivos» muestra la fecha de instalación
 de los dispositivos sin retiro registrado. Ambas consultas se hacen al abrirlas.
 Cuando Eloísa ofrece las acciones, «Agregar dispositivo» abre su formulario y «Editar o retirar» muestra la tabla nativa para elegir la fila. Se minimiza la evolución. Confirma cada cambio en Eloísa y restaura la evolución para continuar. Al volver a abrir Dispositivos se consulta de nuevo el episodio.

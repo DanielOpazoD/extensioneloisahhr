@@ -56,6 +56,13 @@ describe('plantillas de enfermería: Firebase de HHR', () => {
     await expect(offline.client.refresh('r')).rejects.not.toMatchObject({ auth: true });
   });
 
+  it('distingue una lista vacía de una respuesta interrumpida', async () => {
+    const list = reply => harness([config, ['firestore.googleapis.com', reply]]).client.list('hhrn_1', 'id');
+    expect(await list(json(200, {}))).toEqual([]);
+    await expect(list(json(200, {documents:null}))).rejects.toThrow();
+    await expect(list({ok:true, status:200, json:async () => { throw new SyntaxError(); }})).rejects.toThrow();
+  });
+
   it('lee y escribe en nurse_templates/{uid}/items; un 403 de las reglas no es una sesión vencida', async () => {
     const doc = { name: 'projects/hhr-pruebas/databases/(default)/documents/nurse_templates/hhrn_1/items/abcDEF1234',
       fields: { title: { stringValue: 'Alta' }, body: { stringValue: 'Texto' }, createdAt: { timestampValue: '2026-11-28T10:00:00Z' },

@@ -556,13 +556,15 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await note.inputValue(),draft);
     assert.ok(await page.evaluate(() => !window.saved && document.activeElement === originalNote));
     const trigger = paper.getByRole('button',{name:'Mis plantillas'});
-    const chip = await trigger.boundingBox();
+    const actions = paper.locator('.hhr-writing-actions');
+    const chip = await (await actions.count() ? actions : trigger).boundingBox();
     assert.equal(await page.locator('.chip:visible').count(),0);
     const inputBounds = await paper.locator('.MuiInputBase-root').boundingBox();
     assert.ok(chip && chip.y+chip.height <= inputBounds.y+1 && Math.abs(chip.x+chip.width-inputBounds.x-inputBounds.width)<1,JSON.stringify({chip,inputBounds}));
     await page.screenshot({path:path.join(directory,'evolucion-plantillas.png')});
     await trigger.click();
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
+    assert.equal(await page.locator('.panel.simple .more:visible').count(),0);
     await page.screenshot({path:path.join(directory,'plantillas-lista.png')});
     const manager = page.locator('[data-hhr-templates-ui="manager"]');
     if (await page.locator('[data-act="link"]').count()) {
@@ -688,6 +690,24 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       if (width >= 820) assert.ok(Math.abs((await rail.boundingBox()).height-m.height)<1);
       assert.ok(await rail.evaluate(node => node.scrollWidth <= node.clientWidth));
       await page.screenshot({path:path.join(directory,'evolucion-'+width+'.png')});
+      const hide = paper.getByRole('button',{name:'Ocultar panel de consulta'});
+      if (await hide.count()) {
+        const draft = await note.inputValue(), before = await note.boundingBox();
+        await note.evaluate(el => el.setSelectionRange(4,7));
+        await hide.click();
+        await rail.waitFor({state:'hidden'});
+        await settle(page);
+        const after = await note.boundingBox();
+        assert.ok(width >= 820 ? after.width > before.width + 200 : after.height > before.height + 80);
+        assert.ok(after.x >= 0 && after.x + after.width <= width);
+        if (width === 1152) await page.screenshot({path:path.join(directory,'evolucion-solo.png')});
+        await paper.getByRole('button',{name:'Mostrar panel de consulta'}).click();
+        await rail.waitFor();
+        await settle(page);
+        assert.deepEqual(await note.evaluate(el => [el.selectionStart,el.selectionEnd,el === document.activeElement]),[4,7,true]);
+        assert.equal(await note.inputValue(),draft);
+        assert.ok(Math.abs((await note.boundingBox()).width - before.width) < 1);
+      }
     }
     await rail.locator('.hhr-labs-copy').click();
     await rail.locator('.hhr-labs-copy-dialog').getByText('Na',{exact:true}).click();

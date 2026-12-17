@@ -256,7 +256,7 @@
     return true;
   }
 
-  function vitalPanel({ readVitals, analysis, el, button }, episode, getCard, current, resume, getField) {
+  function vitalPanel({ readVitals, analysis, el, button, reference }, episode, getCard, current, resume, getField) {
     const panel = el('div', '', 'hhr-vitals-copy');
     const heading = el('div', '', 'hhr-sv-head');
     const picker = el('select');
@@ -288,13 +288,17 @@
       closeReader = globalThis.HhrFichaVitalHistory?.open(panel.parentElement,controls,field,
         () => live() && ticket === revision && field === getField() && !loading && !failure);
     },'Historial de signos vitales');
-    heading.append(el('strong','Signos vitales'), history, button('Promedios', analysis));
+    heading.append(el('strong','Signos vitales'));
+    const links = el('nav', '', 'hhr-sv-links');
+    links.setAttribute('aria-label','Consultas de signos vitales');
+    links.append(history, button('Promedios', analysis));
+    if (reference) links.append(button('Balance · 24 h', () => reference('balance')));
     const foot = el('div', '', 'hhr-sv-actions');
     const copy = button('Copiar', copySelection, 'Copiar signos vitales');
     copy.className = 'hhr-copy-signs';
     heading.append(copy);
     foot.append(status,selectAll);
-    panel.append(heading,picker,notice,grid.host,foot,details);
+    panel.append(heading,picker,notice,grid.host,foot,details,links);
     const live = () => current() && panel.isConnected && !document.hidden;
     let rows = [], signature, loading = true, summary = [], controls = [], selectedId = '', older, failure;
     let automatic = true, horizon = 14, revision = 0;
@@ -522,7 +526,7 @@
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
       // Native lab dialogs (including the PDF viewer) handle Escape themselves.
       if (event.target.closest('dialog[open]')) { event.stopPropagation(); return; }
-      if (!active?.rail.querySelector('section.hhr-labs-dialog')) return;
+      if (active?.rail.hidden || !active?.rail.querySelector('section.hhr-labs-dialog')) return;
       event.stopPropagation();
       event.preventDefault();
       const list = active.rail.querySelector('.hhr-note-return');
@@ -598,10 +602,39 @@
       reset();
       return {control,reset};
     }
-    function templates(field) {
+    function writingTools(field) {
+      const { root, rail } = active;
       const control = field.closest('.MuiFormControl-root');
+      if (!control) return;
+      const tools = document.createElement('div');
+      tools.className = 'hhr-writing-actions';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'hhr-reference-toggle';
+      toggle.setAttribute('aria-controls',rail.id);
+      const label = () => {
+        toggle.title = rail.hidden ? 'Mostrar panel de consulta' : 'Ocultar panel de consulta';
+        toggle.setAttribute('aria-label',toggle.title);
+        toggle.setAttribute('aria-expanded',String(!rail.hidden));
+      };
+      label();
+      toggle.onmousedown = event => event.preventDefault();
+      toggle.onclick = () => {
+        if (!current() || active?.field !== field) return;
+        rail.hidden = !rail.hidden;
+        root.toggleAttribute('data-hhr-writing-solo',rail.hidden);
+        label();
+        place();
+        resume();
+      };
+      if (globalThis.HhrNurseTemplatesEntry) tools.append(templates(field));
+      tools.append(toggle);
+      marks.set(control,'data-hhr-templates-control','');
+      control.append(tools);
+      return tools;
+    }
+    function templates(field) {
       const entry = globalThis.HhrNurseTemplatesEntry;
-      if (!control || !entry) return;
       const trigger = document.createElement('button');
       trigger.type = 'button';
       trigger.className = 'hhr-writing-templates';
@@ -615,13 +648,11 @@
         const ok = await entry.open(field);
         if (ok !== undefined) trigger.textContent = ok ? 'Mis plantillas' : 'Reintentar plantillas';
       };
-      marks.set(control,'data-hhr-templates-control','');
-      control.append(trigger);
       return trigger;
     }
     function release() {
       if (!active) return;
-      active.trigger?.remove();
+      active.tools?.remove();
       active.unwatch?.();
       const { rail, root, observer, restoreScroll, restoreHints } = active;
       restoreHints?.();
@@ -634,6 +665,7 @@
       for (const key of ['x','y','width','text']) root.style.removeProperty('--hhr-write-' + key);
       marks.clear();
       if (card.isConnected) card.append(box);
+      root.removeAttribute('data-hhr-writing-solo');
       rail.remove();
     }
     function attach(anchor, paper) {
@@ -675,7 +707,7 @@
         active.restoreScroll?.();
         active.restoreHints?.();
         if (field && !active.field) void active.scans.refresh();
-        active.trigger?.remove();
+        active.tools?.remove();
         active.field = field;
         active.restoreScroll = field && keepScrollable(field);
         marks.begin();
@@ -687,7 +719,7 @@
           const form = field.closest('form');
           const controls = form?.firstElementChild;
           const tools = controls?.lastElementChild;
-          active.trigger = templates(field);
+          active.tools = writingTools(field);
           active.restoreHints = quietWritingExtras(field);
           if (form?.childElementCount === 2 && controls.contains(field) && !tools.contains(field) &&
               tools.querySelector('.MuiIconButton-root') && form.lastElementChild.querySelector('.MuiButton-root')) {
