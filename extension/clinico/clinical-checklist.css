@@ -253,6 +253,12 @@
 .hhr-falls-weight { white-space:nowrap; font-size:var(--hhr-ficha-text-meta, .75rem); color:var(--hhr-ficha-muted, #666); font-variant-numeric:tabular-nums; }
 .hhr-falls-preview summary { cursor:pointer; font-weight:var(--hhr-ficha-weight-strong, 600); color:var(--hhr-ficha-ink-soft, #4a4a4a); }
 .hhr-falls-preview[open] summary { margin-block-end:6px; }
+.hhr-falls-prevention[open] {
+  padding:8px 10px; border-radius:var(--hhr-ficha-radius, 8px); background:var(--hhr-ficha-band, #f2f6f4);
+}
+.hhr-falls-prevention dl { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin:6px 0; }
+.hhr-falls-prevention dd { margin:0; text-align:end; font-weight:600; }
+.hhr-falls-prevention small { font-size:var(--hhr-ficha-text-meta, .75rem); color:var(--hhr-ficha-muted, #666); }
 @media (max-width:560px) { .hhr-falls-sections { grid-template-columns:minmax(0,1fr); } }
 
 .hhr-checklist-action-menu [hidden] { display:none; }

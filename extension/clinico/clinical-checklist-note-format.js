@@ -10,12 +10,12 @@
   }
 
   function readHeader(text, templates, legacyHeading) {
-    if (typeof text !== 'string' || !text.startsWith('#Escala')) return null;
+    if (typeof text !== 'string' || !/^#?Escala/.test(text)) return null;
     const lineEnd = text.search(/[\r\n]/);
     if (lineEnd < 0) return null;
-    const heading = text.slice(0, lineEnd).trimEnd().normalize('NFC');
+    const heading = text.slice(0, lineEnd).trimEnd().normalize('NFC').replace(/\s+/g, ' ');
     const legacy = heading === legacyHeading;
-    const template = templates.find(item => item.evolutionHeading === heading);
+    const template = templates.find(item => item.evolutionHeading === heading || item.previousHeadings?.includes(heading));
     if (!template && !legacy) return null;
 
     const lines = text.slice(lineEnd).normalize('NFC').split(/\r\n?|\n/)

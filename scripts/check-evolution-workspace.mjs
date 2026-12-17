@@ -36,7 +36,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       window.chrome.runtime.sendMessage = async ({request,encId,type}) => {
         if (type !== 'RAYEN_CLINICAL_CHECKLIST') return;
         window.scaleRequests.push(request.action);
-        return {episode:encId,actor:'test',document:'TEST-X',patientName:'Persona de prueba',patientBirthDate:'1950-01-01'};
+        return {episode:encId,actor:'test',document:'TEST-X',patientName:'Persona de prueba',patientBirthDate:window.fixtureBirthDate || '1950-01-01'};
       };
       window.HhrChecklistDialog = {};
       window.HhrNurseTemplatesChannel = {ask:async () => ({items:[{title:'Control',body:'Texto de prueba',id:'abc123456'}]})};
@@ -627,7 +627,20 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await trend.waitFor();
     await note.press('Escape');
     await signs.waitFor();
-    assert.deepEqual(await page.evaluate(() => scaleRequests),Array(3).fill('assessmentIdentity'));
+    await page.evaluate(() => { window.fixtureBirthDate = '2020-01-01'; });
+    await openScale('Caídas pediátricas');
+    await scale.getByRole('radio',{name:/^Escolar/}).check();
+    await scale.getByRole('checkbox',{name:/^Sin antecedentes/}).check();
+    for (const option of await scale.getByRole('radio',{name:/^No /}).all()) await option.check();
+    const reference = scale.locator('.hhr-falls-prevention');
+    await reference.locator('summary').click();
+    await reference.evaluate(el => el.scrollIntoView({block:'center'}));
+    assert.ok(await scale.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.screenshot({path:path.join(directory,'evolucion-caidas-pediatria.png')});
+    await scale.getByRole('button',{name:'Volver'}).click();
+    assert.equal(await note.inputValue(), draft);
+    await signs.waitFor();
+    assert.deepEqual(await page.evaluate(() => scaleRequests),Array(4).fill('assessmentIdentity'));
 
     await trigger.click();
     await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();

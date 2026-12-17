@@ -96,7 +96,7 @@ describe('pautas de caídas de HHR', () => {
       text.replace('según escala: Bajo', 'según escala: Alto'),
       text.replace('Fecha: 27-11-2026', 'Fecha: 30-02-2026'),
       text.replace('Fecha: 27-11-2026', 'Fecha: 27-11-2026\nHora: 24:00'),
-      text.replace('#Escala-Caídas-en-adultos', '#Escala-Caídas-pediátricas'),
+      text.replace(adult.evolutionHeading, pediatric.evolutionHeading),
       text.replace('Reevaluar: Cada 7 días', 'Reevaluar: Cada día'),
       text.replace('Ningún factor de esta lista (0)', 'Alteración de conciencia (2)'),
       text.replace('Ningún tratamiento de esta lista (0)', 'Hipotensores (1) · Hipotensores (1)'),
@@ -105,7 +105,7 @@ describe('pautas de caídas de HHR', () => {
 
   it('genera el ejemplo con solo la fecha, incluso si quedan respuestas con hora (DEC-024, DEC-028)', () => {
     const example = [
-      '#Escala-Caídas-en-adultos',
+      'Escala riesgo de caídas en Adultos (Downton)',
       'Fecha: 29-11-2026',
       'Edad: Sin puntaje por edad (0)',
       'Factores de riesgo: Alteración del aparato locomotor (2) · Trastornos psíquicos o mentales (3) · Alteración de conciencia (1) · ' +

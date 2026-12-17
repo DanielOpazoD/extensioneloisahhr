@@ -19,7 +19,9 @@
   });
   const yesNo = [['si', 'Sí', 1], ['no', 'No', 0]];
   const templates = [
-    { id: ADULT, title: 'Caídas en adultos', evolutionHeading: '#Escala-Caídas-en-adultos', groups: [
+    { id: ADULT, title: 'Caídas en adultos',
+      evolutionHeading: 'Escala riesgo de caídas en Adultos (Downton)',
+      previousHeadings: ['#Escala-Caídas-en-adultos', 'Escala caídas en adultos'], groups: [
       group('edad', 'Edad', [
         ['menor-5', 'Menor de 5 años', 3],
         ['mayor-75', 'Mayor de 75 años', 3],
@@ -48,7 +50,9 @@
         ['ninguno', 'Ningún tratamiento de esta lista', 0],
       ], true),
     ] },
-    { id: PEDIATRIC, title: 'Caídas pediátricas', evolutionHeading: '#Escala-Caídas-pediátricas', groups: [
+    { id: PEDIATRIC, title: 'Caídas pediátricas',
+      evolutionHeading: 'Escala riesgo de caídas en Pediatría',
+      previousHeadings: ['#Escala-Caídas-pediátricas'], groups: [
       group('edad', 'Edad', [
         ['recien-nacido-lactante-menor', 'Recién nacido o lactante menor', 2],
         ['lactante-mayor-preescolar', 'Lactante mayor o preescolar', 3],

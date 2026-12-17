@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.871
+
+- Las cuatro escalas se identifican por su título en la primera línea de la evolución. El historial y las próximas valoraciones siguen reconociendo los formatos anteriores con #.
+- Caídas en Pediatría permite consultar las medidas preventivas del formulario institucional según el riesgo. La referencia no se transcribe a la ficha.
+
 ## 0.48.870
 
 - Escalas HHR muestra solo los instrumentos incluidos en la extensión. Se retiran el catálogo de pautas de HHR y sus favoritos.
