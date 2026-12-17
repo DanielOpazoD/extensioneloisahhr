@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.851
+
+- Observa las lecturas que agotan la espera sin conexión y el retorno de la red. Conserva los plazos, el número de intentos y las protecciones de sesión.
+
 ## 0.48.850
 
 - Contiene los fallos síncronos y asíncronos del contexto anterior. Protege el texto escrito y deja una señal local para diagnóstico.

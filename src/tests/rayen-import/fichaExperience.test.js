@@ -74,3 +74,30 @@ it('muestra la firma sin respuesta sin marcarla como guardada ni iniciar un temp
   finish('rejected');
   expect(watch.snapshot().note).toEqual([{ ms:15000, state:'rejected' }]);
 });
+
+it('cuenta una sola vuelta por corte prolongado sin conservar las consultas ni repetirlas', () => {
+  let t=0;
+  const watch=create(()=>t);
+  watch.offline();
+  t=6000;
+  watch.offline();
+  t=12000;
+  watch.count('expired');
+  watch.count('expired');
+  expect(watch.counters().offline).toBe(true);
+  t=14000;
+  watch.online();
+  watch.online();
+  watch.offline();
+  t=15000;
+  watch.online();
+  expect(watch.counters()).toMatchObject({cuts:2,lateReturns:1,offlineMs:15000,expired:2,offline:false});
+});
+
+it('las señales de la página solo incrementan contadores cerrados, sin aceptar contenido', () => {
+  const page=globalThis.HhrFichaExperience;
+  const before=page.counters().recovered;
+  document.dispatchEvent(new CustomEvent('hhr:summary-recovered',{detail:'ignorar'}));
+  expect(page.counters().recovered).toBe(before+1);
+  expect(JSON.stringify(page.counters())).not.toContain('ignorar');
+});

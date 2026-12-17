@@ -481,3 +481,21 @@ it.each([401,403])('a late %s cannot detach the next session’s readers',async 
   await Promise.all([a,b]);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it('informa una espera vencida por lectura compartida, sin otro intento al volver la red', async () => {
+  const {fetch,opt}=setup(), reconnect=networkEvents(false);
+  const seen=[];
+  const collect=event=>seen.push(event.detail);
+  document.addEventListener('hhr:summary-expired',collect);
+  try {
+    fetch.mockResolvedValueOnce(fail());
+    const both=Promise.all([opt.fetch(url,init),opt.fetch(url,init)]);
+    await vi.advanceTimersByTimeAsync(14000);
+    reconnect();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await both).map(r=>r.status)).toEqual([503,503]);
+    expect(seen).toEqual([undefined]);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { document.removeEventListener('hhr:summary-expired',collect); }
+});
