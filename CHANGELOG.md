@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.890
+
+- Al cambiar de episodio, firmar o cerrar el lector se liberan las esperas invalidadas sin aguardar al vencimiento de cada consulta. Una prueba reproduce 40 lecturas bloqueadas y comprueba que se limpian sus temporizadores.
+
 ## 0.48.889
 
 - El banco local de rendimiento admite --compare para alternar ON y OFF con la misma ficha sintética. Mide por separado el trabajo hasta calcular la disposición y el siguiente fotograma, sin atribuir tiempos del servidor a la extensión.
