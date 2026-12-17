@@ -10,7 +10,7 @@
   function shortcuts({el,button,reference}) {
     const nav = el('nav','','hhr-rail-links');
     nav.setAttribute('aria-label','Consultar el episodio');
-    for (const key of ['notes','balance','devices']) {
+    for (const key of ['notes','devices']) {
       const text = headings[key];
       const link = button(text,()=>reference(key),key === 'notes' ? 'Consultar evoluciones' : text);
       link.className = 'hhr-rail-' + key;

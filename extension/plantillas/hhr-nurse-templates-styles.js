@@ -27,7 +27,7 @@
     .panel.simple {
       inline-size:min(21rem, calc(100vw - 16px)); max-block-size:min(24rem, 70dvh);
       .head { flex-wrap:wrap; padding:8px 10px; gap:5px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
-      .head button:not([hidden]) { border:none; display:inline-flex; gap:5px; align-items:center; min-block-size:28px;
+      .head button[data-act]:not([hidden]) { border:none; display:inline-flex; gap:5px; align-items:center; min-block-size:28px;
         padding:4px 8px; border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-action);
         font-weight:600; background:none; text-decoration:none; }
       .head button:hover { background:var(--hhr-ficha-action-hover); }

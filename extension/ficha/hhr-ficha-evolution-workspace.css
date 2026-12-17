@@ -23,8 +23,22 @@
         .MuiFormHelperText-root { margin-block:2px 0; line-height:1.25; }
         [data-hhr-form-footer] { padding-block:5px; margin-block:0; }
         [data-hhr-templates-control] { position:relative; }
+        .hhr-writing-actions {
+          position:absolute; inset-block-start:0; inset-inline-end:0; display:flex; gap:5px; margin:0;
+        }
+        .hhr-reference-toggle {
+          display:grid; place-items:center; min-inline-size:30px; min-block-size:var(--hhr-ficha-button); padding:0;
+          color:var(--hhr-ficha-action); background:transparent; border:0; border-radius:var(--hhr-ficha-button-radius); cursor:pointer;
+          &::before {
+            content:""; box-sizing:border-box; inline-size:17px; block-size:14px; border:1.5px solid currentColor; border-radius:2px;
+            background:linear-gradient(currentColor,currentColor) 65% center / 1px 100% no-repeat;
+          }
+          &[aria-expanded="true"]::before { box-shadow:inset -5px 0 currentColor; }
+          &:hover { background:var(--hhr-ficha-action-hover); }
+          &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
+        }
         .hhr-writing-templates {
-          position:absolute; inset-block-start:0; inset-inline-end:0; display:flex; align-items:center; gap:5px;
+          display:flex; align-items:center; gap:5px;
           padding:0 8px; min-block-size:var(--hhr-ficha-button); border:0; border-radius:var(--hhr-ficha-button-radius);
           font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action); background:var(--hhr-ficha-band); cursor:pointer;
           &::before { content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-notes) center / contain no-repeat; }
@@ -94,7 +108,7 @@
         display:flex; flex-wrap:wrap; align-items:center; flex:none; padding:5px 8px; gap:2px;
         background:var(--hhr-ficha-band); border-block-end:1px solid var(--hhr-ficha-line);
         button {
-          flex:auto; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:4px;
+          flex:1; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:4px;
           min-block-size:var(--hhr-ficha-control-large);
           padding:4px; border:0; background:transparent; border-radius:var(--hhr-ficha-radius-small);
           font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-action);
@@ -215,6 +229,12 @@
           &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
         }
         .hhr-sv-head button { padding-inline:4px; }
+        .hhr-sv-links {
+          clear:both; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+          border-block-start:1px solid var(--hhr-ficha-line-soft); margin-block-start:4px; padding-block-start:3px;
+          button { padding:4px; font:var(--hhr-ficha-font-caption); border-radius:var(--hhr-ficha-button-radius); }
+          button:hover:enabled { background:var(--hhr-ficha-band); }
+        }
         .hhr-copy-signs::before { content:""; width:15px; height:15px; background:currentColor; mask:var(--hhr-icon-copy) center / contain no-repeat; }
         select {
           display:block; width:100%; min-block-size:var(--hhr-ficha-control);
@@ -280,6 +300,11 @@
         .hhr-labs-grid { max-block-size:13dvh; }
         > section.hhr-labs-dialog { flex:none; }
       }
+    }
+    &[data-hhr-writing-solo] {
+      grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:0;
+      @media (min-width:820px) { grid-template-columns:minmax(0,calc(var(--write-width) + 472px)); }
+      > #hhr-evolution-reference { display:none; }
     }
     @media (max-height:560px) {
       padding-block:6px;
