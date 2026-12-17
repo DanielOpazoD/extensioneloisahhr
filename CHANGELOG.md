@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.892
+
+- La visibilidad de los controles de Evolución se mide junto a la tarjeta, antes de cambiar sus estilos. Evita forzar otro cálculo de la ficha y conserva el plegado manual y los controles ocultos.
+
 ## 0.48.891
 
 - Signos vitales ofrece Reintentar si la consulta supera 20 segundos y descarta respuestas tardías. Al mostrar el panel tras recuperar la conexión reanuda una lectura interrumpida sin tocar el borrador ni reenviar acciones.

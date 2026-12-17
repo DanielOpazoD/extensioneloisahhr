@@ -298,6 +298,10 @@ describe('Native ficha presentation', () => {
     const first = mount();
     for (const mode of ['off','balanced','reading']) presentation.refresh('1', mode);
     expect(first.click).not.toHaveBeenCalled();
+    const measure = vi.spyOn(first.button,'getClientRects').mockReturnValue([]);
+    presentation.refresh('1');
+    expect(first.click).not.toHaveBeenCalled();
+    measure.mockReturnValue([{}]);
     presentation.refresh('1'); presentation.refresh('1');
     expect(first.button.textContent).toBe('LEER MENOS');
     expect(first.click).toHaveBeenCalledTimes(1);
