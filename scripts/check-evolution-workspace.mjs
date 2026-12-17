@@ -766,11 +766,14 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await signs.getByRole('button',{name:'Reintentar'}).click();
     await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor({state:'detached'});
     assert.equal(await picker.inputValue(),'2');
+    await page.context().setOffline(true);
     await revisit(true);
     assert.doesNotMatch(await picker.textContent(),/Más reciente/);
     await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor();
     assert.equal(await preview.inputValue(),'');
-    await revisit();
+    await page.evaluate(() => { window.failVitals = false; });
+    await page.context().setOffline(false);
+    await signs.getByText('No se pudo verificar el historial.',{exact:true}).waitFor({state:'detached'});
     assert.equal(await picker.inputValue(),'2');
     assert.doesNotMatch(await preview.inputValue(),/HGT/);
     await page.screenshot({path:path.join(directory,'evolucion-control.png')});

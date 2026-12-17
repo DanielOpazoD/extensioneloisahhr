@@ -76,6 +76,9 @@
     if (bar.childElementCount) status.before(bar);
   }
 
+  const interrupted = new WeakMap();
+  function reconnect(panel) { interrupted.get(panel)?.(); }
+
   function consult(options) {
     const {key,send,panel,encounter,current,el,button} = options;
     panel.classList.add('hhr-reference-detail');
@@ -91,8 +94,9 @@
       if (caption) row.append(el('span',caption,'hhr-labs-caption'));
       feed.append(row);
     }
-    async function load() {
+    async function load(retrying = false) {
       if (!current()) return;
+      interrupted.delete(panel);
       status.textContent = 'Consultando…';
       let reply, timer;
       try {
@@ -103,7 +107,8 @@
       finally { clearTimeout(timer); }
       if (!current()) return;
       if (!reply?.ok || reply.section !== key || String(reply.encId) !== encounter || !Array.isArray(reply.data?.rows)) {
-        status.replaceChildren('No se pudo verificar la información. ',button('Reintentar',load));
+        if (!retrying && navigator.onLine === false) interrupted.set(panel,() => load(true));
+        status.replaceChildren('No se pudo verificar la información. ',button('Reintentar',() => load()));
         return;
       }
       const {rows,intake,output,net,start,end} = reply.data;
@@ -196,5 +201,5 @@
     showDetail(panel);
     return toggle;
   }
-  globalThis.HhrFichaEvolutionReferences = Object.freeze({shortcuts,open});
+  globalThis.HhrFichaEvolutionReferences = Object.freeze({shortcuts,open,reconnect});
 })();

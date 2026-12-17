@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.878
+
+- Al recuperar la conexión se reintenta una sola vez el historial de signos, balance o dispositivos si falló sin red y sigue abierto en el mismo episodio. Se mantiene el reintento manual.
+
 ## 0.48.877
 
 - Cada pestaña conserva su propio borrador de evolución por profesional y episodio. Al recuperar se prioriza el de la pestaña y se advierte si existe otro.
