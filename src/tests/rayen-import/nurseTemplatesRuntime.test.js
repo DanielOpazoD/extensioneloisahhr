@@ -76,6 +76,27 @@ describe('plantillas de enfermería: almacenamiento y cuentas', () => {
     expect((await ask('list')).items.map(item => item.title)).toEqual(['Alta', 'Curación']);
   });
 
+  it('edita la misma plantilla en Firebase, incluso tras reconectar, y no la recrea en otra sesión', async () => {
+    const { ask, client, as } = setup();
+    await ask('signIn', { rut: '11111111-1', password: 'clave-de-prueba' }, LOGIN);
+    expect((await ask('list')).items).toEqual([]);
+    const { saved: id } = await ask('save', { item: { title: 'Mi texto', body: 'Texto inicial' } });
+    const { createdAt } = client.docs.get(id);
+    client.offline = true;
+    const item = { id, title: 'Renombrada', body: 'Mi revisión' };
+    expect(await ask('save', { item })).toMatchObject({ saved: id, pending: 1, items: [item] });
+    client.offline = false;
+    expect((await ask('list')).items).toMatchObject([item]);
+    expect([...client.docs.values()]).toMatchObject([{ ...item, createdAt }]);
+    as('enfermera-b');
+    await expect(ask('save', { item })).rejects.toThrow('ya no está en tu lista');
+    expect((await ask('list')).items).toEqual([]);
+    as('enfermera-a');
+    await ask('remove', { id });
+    await expect(ask('save', { item })).rejects.toThrow('ya no está en tu lista');
+    expect(client.docs.size).toBe(0);
+  });
+
   it('sin red, la escritura espera aquí y sale con la próxima lectura', async () => {
     const { ask, client } = setup();
     await ask('signIn', { rut: '11111111-1', password: 'clave-de-prueba' }, LOGIN);

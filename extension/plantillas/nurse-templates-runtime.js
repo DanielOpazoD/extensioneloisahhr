@@ -106,15 +106,17 @@
       new Promise(resolve => setTimeout(() => entryOf(person).then(entry => resolve(view(entry, { slow: true }))), SYNC_WAIT_MS))]);
 
     async function save(person, input) {
-      const existing = (await entryOf(person)).items.find(item => item.id === input?.id);
-      const item = model.normalize({ ...input, id: input?.id || model.newId(crypto), createdAt: existing?.createdAt, updatedAt: now().toISOString() });
-      if (!item) throw userError('La plantilla necesita un nombre y un texto (hasta ' + model.LIMITS.body + ' caracteres).');
-      await update(person, entry => {
+      const saved = await update(person, entry => {
+        const existing = entry.items.find(item => item.id === input?.id);
+        if (input?.id && !existing) throw userError('Esta plantilla ya no está en tu lista. Vuelve a abrir Mis plantillas.');
+        const item = model.normalize({ ...input, id: existing?.id || model.newId(crypto), createdAt: existing?.createdAt, updatedAt: now().toISOString() });
+        if (!item) throw userError('La plantilla necesita un nombre y un texto (hasta ' + model.LIMITS.body + ' caracteres).');
         if (!existing && entry.items.length >= model.LIMITS.count) throw userError('Llegaste al máximo de ' + model.LIMITS.count + ' plantillas.');
         entry.items = entry.items.filter(other => other.id !== item.id).concat(item);
         if (entry.account) entry.pending = entry.pending.filter(op => op.key !== item.id).concat({ type: 'put', key: item.id, seq: model.newId(crypto), item });
+        return item.id;
       });
-      return { ...(await syncWithin(person)), saved: item.id };
+      return { ...(await syncWithin(person)), saved };
     }
 
     async function remove(person, id) {

@@ -100,7 +100,7 @@ try {
   await editor.click();
   assert.equal(await picker('.chip').isVisible(), true, 'Un campo vacío muestra el ícono de plantillas');
 
-  // First time: only the list, empty, and ⋯ with the rest. «Mis plantillas» welcomes with examples.
+  // First time: only the list, empty, and ⋯ with the rest. Only the professional’s own templates are listed.
   await editor.pressSequentially('/');
   await panel.waitFor();
   assert.equal(await picker('.status').textContent(), '', 'Sin problemas, el «/» no dice nada del estado');
@@ -128,14 +128,19 @@ try {
     assert.deepEqual(drawn, [['', '""', svg, '16px'], ['Insertar dato', '""', svg, '14px'], ['Mis campos', '""', svg, '14px']],
       'Cerrar y las flechas de «Mis plantillas» son íconos del set, sin caracteres de la fuente (DEC-128): ' + JSON.stringify(drawn));
   }
-  await manage('.welcome .example').first().waitFor();
-  assert.deepEqual(await manage('.welcome .example').allTextContents(), ['Ingreso de turno', 'Control antibiótico', 'Entrega de turno']);
+  await manage('.sync[data-state="local"]').waitFor();
+  if (revision === 'WORKTREE') {
+    assert.equal(await manage('.templates button').count(), 0);
+    assert.equal(await manage('.text').innerText(), '');
+  }
   assert.equal(await manage('.sync').getAttribute('data-state'), 'local');
   assert.equal(await manage('.sync .state').textContent(), '', 'El punto dice el estado; las palabras, solo si algo la necesita');
   await page.screenshot({ path: path.join(directory, 'bienvenida.png') });
 
-  // An example opens in the editor with its pills; saved, it keeps the codes.
-  await manage('.welcome .example').filter({ hasText: 'Ingreso de turno' }).click();
+  // A user-created template with two fields. Leaving the text converts the codes to pills.
+  await manage('[name="title"]').fill('Ingreso de turno');
+  await manage('.text').fill('Recibo paciente vigil y orientado. Signos: {signos}. Dolor EVA {EVA}.');
+  await manage('[name="title"]').focus();
   assert.deepEqual(await manage('.text .pill').allTextContents(), ['Signos vitales', 'Dolor (EVA)']);
   await manage('.save').click();
   await manage('.message').filter({ hasText: 'Guardada.' }).waitFor();

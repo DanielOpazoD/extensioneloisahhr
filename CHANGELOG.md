@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.862
+
+- «Mis plantillas» muestra solo textos personales, sin ejemplos. El editor distingue crear y editar, permite guardar con ⌘S o Ctrl+S y evita recrear plantillas que ya no pertenecen a la lista activa. Evolución mantiene ocultas las herramientas de plantillas reconocidas aunque Eloísa las vuelva a dibujar.
+
 ## 0.48.861
 
 - Mis plantillas permite cerrar una plantilla guardada en el equipo aunque HHR esté sin conexión. Si sigues escribiendo durante el guardado, conserva el aviso de cambios pendientes.

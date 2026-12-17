@@ -14,14 +14,9 @@
   const LOGIN = 'plantillas-login.html';
   const clinical = globalThis.HhrNurseTemplatesClinical, fields = globalThis.HhrNurseTemplatesFields;
   const episode = () => globalThis.HhrEloisaMap.episodeOf(location) || null;
-  // Shown to a nurse without templates: copied into the editor, saved only if she saves them.
-  const EXAMPLES = [
-    ['Ingreso de turno', 'Recibo paciente vigil y orientado. Signos: {signos}. Dolor EVA {EVA}.'],
-    ['Control antibiótico', 'Día {dias-atb} de tratamiento antibiótico: {ATB}. Sin reacciones adversas.'],
-    ['Entrega de turno', 'Paciente con {diagnostico}. Signos de las {hora-signos}: {signos}. Pendiente: '],
-  ];
 
-  function open({ body = '', simple = false, anchor = null, view: start = 'templates', onChange = () => {}, onClose = () => {}, documentRef = document } = {}) {
+  function open({ body = '', simple = false, selectedId = null, anchor = null, view: start = 'templates',
+    onChange = () => {}, onClose = () => {}, documentRef = document } = {}) {
     documentRef.querySelectorAll('[data-hhr-templates-ui="manager"]').forEach(node => node.remove());
     const host = documentRef.createElement('div');
     host.setAttribute('data-hhr-templates-ui', 'manager');
@@ -61,6 +56,10 @@
       dialog.classList.add('simple');
       text.dataset.placeholder = 'Texto reutilizable, sin datos personales';
       $('.new').textContent = 'Nueva plantilla';
+      $('.unlink-account').textContent = 'Desvincular HHR';
+      $('.close').before($('.unlink-account'));
+      $('.unlink-account').title = 'Desvincular plantillas en este equipo';
+      $('.remove').title = 'Eliminar plantilla';
     }
     const encId = episode();
     let view = null, current = null, kind = 'template', range = null, patientData = null, busy = false;
@@ -122,10 +121,10 @@
       if (simple) {
         search.hidden = templates.length < 6 && !search.value;
         dialog.classList.toggle('first', !templates.length);
+        $('.new').classList.toggle('active', !current);
         $('.link-account').textContent = view?.expired ? 'Reconectar' : 'Vincular HHR';
       }
-      if (!templates.length && !simple) list.append(welcome());
-      else if (templates.length && !shown.length) list.append(note('Ninguna coincide.'));
+      if (!shown.length) list.append(note(templates.length ? 'Ninguna coincide.' : 'Aún no tienes plantillas.'));
       const own = (view?.items || []).filter(isOwn);
       $('.own .count').textContent = own.length ? '(' + own.length + ')' : '';
       const create = documentRef.createElement('button');
@@ -142,6 +141,7 @@
       const li = documentRef.createElement('li'), button = documentRef.createElement('button');
       button.type = 'button';
       button.textContent = words;
+      button.title = words;
       if (item.id === current) button.setAttribute('aria-current', 'true');
       button.addEventListener('click', async () => {
         if (busy) return;
@@ -149,27 +149,6 @@
         if (await confirmDiscard()) edit(item);
       });
       li.append(button);
-      return li;
-    }
-    // A nurse without templates sees how they are used, and three to start from.
-    function welcome() {
-      const li = documentRef.createElement('li');
-      li.className = 'welcome';
-      li.innerHTML = '<p>Escribe <kbd>/</kbd> en cualquier campo de Eloísa para usar tus plantillas.</p><p>Empieza con un ejemplo:</p>';
-      for (const [name, example] of EXAMPLES) {
-        const button = documentRef.createElement('button');
-        button.type = 'button';
-        button.className = 'example';
-        button.textContent = name;
-        button.addEventListener('click', async () => {
-          if (busy || !(await confirmDiscard())) return;
-          edit(null);
-          title.value = name;
-          tokens.render(text, example, documentRef);
-          refreshPreview();
-        });
-        li.append(button);
-      }
       return li;
     }
 
@@ -182,6 +161,7 @@
       tokens.render(text, item?.body ?? '', documentRef);
       range = null;
       $('.remove').hidden = !current;
+      if (simple) $('.save').textContent = current ? 'Guardar cambios' : 'Guardar';
       say('');
       savedSnapshot = currentSnapshot();
       showEditor();
@@ -234,10 +214,13 @@
           savedSnapshot = submitted;
         }
         apply(next);
-        $('.remove').hidden = false;
+        $('.remove').hidden = !current;
+        if (simple && current) $('.save').textContent = 'Guardar cambios';
         const saved = !next.linked ? 'Guardada. Solo en este equipo.' :
           next.pending || next.expired || next.slow ? 'Guardada. Pendiente de sincronización.' : 'Guardada. Sincronizada con HHR.';
-        say(next.error || saved, next.error ? 'error' : 'ok');
+        // Sync issues already appear in the header. Keep the editor feedback about this save.
+        say(next.error && !next.saved ? next.error : isDirty() ? 'Hay cambios sin guardar.' :
+          next.error ? 'Guardada en este equipo.' : saved, next.error && !next.saved ? 'error' : 'ok');
       } catch (error) { fail(error); } finally { setBusy(false); }
     });
     $('.remove').addEventListener('click', async () => {
@@ -249,7 +232,18 @@
       setBusy(true);
       try { apply(await ask('remove', { id })); edit(null); } catch (error) { fail(error); } finally { setBusy(false); }
     });
-    $('.new').addEventListener('click', async () => { if (!busy && await confirmDiscard()) edit(null); });
+    $('.new').addEventListener('click', async () => {
+      if (busy || !await confirmDiscard()) return;
+      search.value = '';
+      edit(null);
+    });
+    for (const node of [title, text]) node.addEventListener('input', () => { if (!busy) say(''); });
+    editor.addEventListener('keydown', event => {
+      if (event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && !busy) $('.save').click();
+    });
     search.addEventListener('input', render);
     // Signing out drops here what has not reached her account yet: only then is it said, in red.
     $('.unlink-account').addEventListener('click', async () => {
@@ -311,8 +305,15 @@
     ask('status').then(async next => {
       if (!host.isConnected || busy || view) return;
       apply(next);
+      const selected = selectedId && next.items.find(item => item.id === selectedId && !isOwn(item));
+      if (selected && !current && !isDirty() && !editor.hidden) edit(selected);
+      if (!next.linked) return;
       const fresh = await ask('list');
-      if (host.isConnected && view === next && !busy) apply(fresh);
+      if (!host.isConnected || view !== next || busy) return;
+      apply(fresh);
+      const updated = current && fresh.items.find(item => item.id === current);
+      if (updated && kind === 'template' && !editor.hidden && !isDirty() &&
+          (updated.title !== savedSnapshot.title || updated.body !== savedSnapshot.body)) edit(updated);
     }).catch(fail);
     return { close };
   }
