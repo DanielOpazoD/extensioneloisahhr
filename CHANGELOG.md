@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.848
+
+- Se miden por separado las transiciones de ficha y la espera hasta la respuesta de firma. Solo se conservan tiempos y estados en la memoria de la pestaña.
+
 ## 0.48.847
 
 - Evolución presenta un solo aviso cuando la pestaña está vacía y distingue los fallos de consulta. Enfermería, Medicina y Otros conservan por separado las notas con profesión identificada, incluso mientras se actualiza el historial.
