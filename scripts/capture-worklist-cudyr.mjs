@@ -242,6 +242,22 @@ export async function captureCudyr(browser, source, directory, current) {
     await page.evaluate(record => window.reads.at(-1).resolve(record),result);
     assert.equal(await panel.count(),0);
     assert.equal((await page.evaluate(wake)).length,9);
+    await buttons.last().click();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.reads.at(-1).resolve({status:'unavailable',reason:'session'});
+    });
+    assert.deepEqual(await page.evaluate(() => window.reads.slice(9).map(r => r.refresh)),[false,true]);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      window.reads.at(-1).resolve({status:'unavailable',reason:'episode'});
+    });
+    await retry.waitFor();
+    assert.match(await panel.innerText(),/este episodio/);
+    assert.equal(await recovery.count(),0);
+    assert.equal(await page.evaluate(() => window.reads.length),11);
+    await close.click();
   }
   await page.evaluate(()=>{ window.fixtureObserver.disconnect(); window.presentation.dispose(); });
   assert.equal(await page.locator('[data-hhr-cudyr], [data-hhr-crd], .hhr-crd-last').count(),0);
