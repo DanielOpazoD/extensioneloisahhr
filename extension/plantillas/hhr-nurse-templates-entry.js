@@ -16,7 +16,7 @@
   };
 
   let mounted = null;
-  let loading = null;
+  let loading = false;
   let pendingField = null;
   let pendingInput = false;
 
@@ -50,18 +50,29 @@
     }
     if (loading) return;
     const type = globalThis.HhrRayenMessageContract?.types?.LOAD_CENTER_BUNDLE || 'RAYEN_LOAD_CENTER_BUNDLE';
-    loading = chrome.runtime
-      .sendMessage({ type, bundle: 'templates' })
-      .then(result => {
-        if (!result?.ok || !globalThis.HhrNurseTemplatesPicker) return;
-        detach();
-        mountNow(pendingField, pendingInput);
-      })
-      .catch(() => {})
-      .finally(() => {
-        loading = null;
-      });
+    loading = true;
+    void loadPicker(type);
   };
+
+  async function loadPicker(type) {
+    try {
+      // sendMessage can throw synchronously when an update invalidates the old world.
+      const result = await chrome.runtime.sendMessage({ type, bundle: 'templates' });
+      if (!result?.ok || !globalThis.HhrNurseTemplatesPicker) return;
+      detach();
+      mountNow(pendingField, pendingInput);
+    } catch (error) {
+      // Temporary worker failures must still allow the next user event to load templates.
+      if (/extension context invalidated/i.test(error?.message || String(error))) {
+        detach();
+        globalThis.HhrFichaExperience?.count('invalidated');
+      }
+    } finally {
+      loading = false;
+      pendingField = null;
+      pendingInput = false;
+    }
+  }
 
   function onFieldEvent(event) {
     const field = event.target;

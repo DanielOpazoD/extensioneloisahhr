@@ -14,7 +14,7 @@
 
   function create(clock = () => performance.now()) {
     const samples = new Map(actions.map(action => [action, []]));
-    const counts = { stalls:0, cleared:0 };
+    const counts = { stalls:0, cleared:0, invalidated:0 };
     const count = key => {
       if (Object.hasOwn(counts, key)) counts[key]++;
     };

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.850
+
+- Contiene los fallos síncronos y asíncronos del contexto anterior. Protege el texto escrito y deja una señal local para diagnóstico.
+
 ## 0.48.849
 
 - Compara cada acción con sus propias duraciones anteriores y separa los límites, las interrupciones y las esperas de sección. Reutiliza el aviso existente sin sondear la ficha.
