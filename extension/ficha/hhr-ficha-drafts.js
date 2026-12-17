@@ -30,6 +30,7 @@
   const DISCHARGE_TEXT = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]):not([type="checkbox"])' +
     ':not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not(.MuiSelect-nativeInput)';
   const KEEP_MS = 350;
+  const MAX_KEEP_MS = 2000;
   const DISCHARGE_KEEP_MS = 250;
   const words = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
   const foldKey = text => globalThis.HhrSharedUtils.plain(String(text || '').replace(/\*/g, ''));
@@ -694,7 +695,9 @@
     paper.querySelector('.hhr-draft-offer')?.remove();
     clearTimeout(state.timer);
     state.text = target.value;
-    state.timer = setTimeout(() => { state.timer = 0; keep(state, state.text); }, KEEP_MS);
+    const now = performance.now();
+    if (!state.timer) state.deadline = now + MAX_KEEP_MS;
+    state.timer = setTimeout(() => flushNote(state), Math.min(KEEP_MS, Math.max(0, state.deadline - now)));
   }, sig(true));
   document.addEventListener('change', event => {
     if (!owned()) { dispose(); return; }

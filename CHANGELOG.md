@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.887
+
+- Durante la escritura continua en Evolución se solicita un respaldo local cada dos segundos como máximo. Se conserva el guardado tras una pausa breve y al salir del editor.
+
 ## 0.48.886
 
 - Al perder conexión, los formularios solo anuncian el respaldo local si se confirma. Si falla, ofrecen copiar el texto. El contenido vigente de la interconsulta tiene prioridad sobre un envío anterior.
