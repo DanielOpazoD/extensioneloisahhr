@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.857
+
+- Limita los mensajes de la web HHR a operaciones autorizadas de consulta, navegación y conexión. Bloquea las solicitudes de escritura en Eloísa desde HHR antes de ejecutarlas.
+
 ## 0.48.856
 
 - Mantiene estable el editor de Evolución cuando se redibuja el resumen del mismo episodio. Marca los resultados seleccionados, aclara las fechas de instalación y permite reintentar consultas lentas de balance y dispositivos.

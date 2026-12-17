@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import manifest from '../../../extension/manifest.json';
 import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/contratos/hhr-origin-policy.js';
+import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/message-contract.js';
 import '../../../extension/gestion-camas/gestion-camas-statistical-report-fetcher.js';
 
@@ -29,7 +31,8 @@ interface MessageContract {
         handle: (message: Record<string, unknown>, sender: unknown) => unknown;
         fallback: string;
       }
-    >
+    >,
+    sources?: { isHhrUrl:(url:unknown)=>boolean; isFichaMedico:(url:unknown)=>boolean }
   ) => (message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => unknown;
 }
 
@@ -37,6 +40,46 @@ const contract = (globalThis as typeof globalThis & { HhrRayenMessageContract: M
   .HhrRayenMessageContract;
 
 describe('shared Rayen runtime-message contract', () => {
+  it('DEC-170 rejects writes from HHR before dispatch, keeping native Ficha actions and reads', async () => {
+    const worker = loadWorker();
+    await expect(worker.send({type:worker.types.WORKLIST_SCALES, encId:'123'},
+      {url:'https://hhr-hospitalizados.app/census'})).resolves.toMatchObject({code:'SOURCE_NOT_ALLOWED'});
+    const M = contract.types;
+    const ficha = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/123';
+    const hhr = 'https://hhr-hospitalizados.app/census';
+    const web = { url:hhr, tab:{ url:hhr }, frameId:0 };
+    const native = { url:ficha, tab:{ url:ficha }, frameId:0 };
+    const handle = vi.fn(() => ({ ok:true }));
+    const router = contract.createRuntimeRouter(Object.fromEntries(
+      Object.values(M).map(type => [type, { handle, fallback:'failed' }])
+    ), {
+      isHhrUrl: (globalThis as any).HhrAppOrigins.matchesUrl,
+      isFichaMedico: (globalThis as any).HhrEloisaMap.isFichaMedico,
+    });
+    const send = (message: Record<string, unknown>, sender: unknown) =>
+      new Promise(resolve => { expect(router(message, sender, resolve)).toBe(true); });
+    const score = { type:M.SCORE_SAVE_REQUEST, encId:'123', batchId:'batch', instrument:'CUDYR', answers:{} };
+    for (const sender of [web, {}, { ...native, origin:'https://testinghhr.netlify.app' },
+      { ...native, tab:{url:hhr} }, { ...native, frameId:1 }]) {
+      await expect(send(score, sender)).resolves.toMatchObject({ code:'SOURCE_NOT_ALLOWED' });
+    }
+    for (const message of [
+      { type:M.HANDOFF_SAVE_REQUEST, encId:'123', batchId:'batch', observation:'test' },
+      { type:M.WORKLIST_SCALES, encId:'123' },
+      { type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'save', date:'2026-12-17', shift:'day', version:'v', text:'test' },
+      { type:M.CLINICAL_ANTECEDENTS_REQUEST, encId:'123', operation:'save' },
+      { type:M.PATIENT_DOCUMENT_MANAGER_REQUEST, encId:'123', operation:'edit' },
+      { type:M.SCALES_REPORT_REQUEST, encId:'123', action:'save' },
+    ]) {
+      await expect(send({ ...message, origin:ficha }, web)).resolves.toMatchObject({code:'SOURCE_NOT_ALLOWED'});
+    }
+    expect(handle).not.toHaveBeenCalled();
+    await expect(send(score, native)).resolves.toEqual({ok:true});
+    await expect(send({type:M.SCALES_REPORT_REQUEST, encId:'123'}, web)).resolves.toEqual({ok:true});
+    await expect(send({type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'hosted-result'}, web)).resolves.toEqual({ok:true});
+    expect(handle).toHaveBeenCalledTimes(3);
+  });
+
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
@@ -459,9 +502,9 @@ describe('shared Rayen runtime-message contract', () => {
           const orig = ctx.HhrRayenMessageContract.createRuntimeRouter;
           ctx.HhrRayenMessageContract = {
             ...ctx.HhrRayenMessageContract,
-            createRuntimeRouter: (routes: Record<string, unknown>) => {
+            createRuntimeRouter: (routes: Record<string, unknown>, sources: unknown) => {
               routerRegistered = true;
-              return orig(routes);
+              return orig(routes, sources);
             },
           };
         }
