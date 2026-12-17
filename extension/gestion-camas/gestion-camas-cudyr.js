@@ -167,7 +167,8 @@
     });
     if (candidates.length !== 1) return [];
     const encounter = candidates[0].bedEncounterMapping.encounterMapping.encounter;
-    return !encounter.isDeleted && String(encounter.patientId) === patientId &&
+    const ids = [encounter.patientId, encounter.patient?.id, encounter.patient?.patID].filter(id => id != null);
+    return !encounter.isDeleted && ids.length && ids.every(id => String(id) === patientId) &&
       Array.isArray(encounter.formRegistrationSummaryList) ? candidates : [];
   };
 

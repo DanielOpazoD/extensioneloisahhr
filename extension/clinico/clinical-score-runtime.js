@@ -273,13 +273,16 @@
       };
     };
 
-    const retryWithRenewedSession = async (info, attempt) => {
+    const retryWithRenewedSession = async (info, attempt, target, sender) => {
       if (!attempt.rejected || attempt.rejection !== 'expired') return attempt;
-      const renewed = await resolveGestionCamasSession();
-      const freshRecord = renewed && renewed.record;
-      return isRenewedGestionCamasRecord(freshRecord, info)
-        ? fetchOfficialCudyrAttempt(freshRecord, false)
-        : attempt;
+      const renewed = target ? await resolveGestionCamasSession({
+        requireFichaScope: true, fichaSender: sender, refreshScope: info.fichaScope,
+      }) : await resolveGestionCamasSession();
+      const freshRecord = renewed?.record;
+      if (!isRenewedGestionCamasRecord(freshRecord, info)) return attempt;
+      if (target && (freshRecord.fichaScope !== info.fichaScope || freshRecord.apiBase !== info.apiBase ||
+          String(freshRecord.facId) !== String(info.facId))) return attempt;
+      return fetchOfficialCudyrAttempt(freshRecord, false, target);
     };
 
     const fetchGestionCamasCudyrCategories = async ({ allowBedsCache = false } = {}) => {
@@ -586,13 +589,22 @@
         });
         if (record?.fichaScope === scope && String(record.facId) === String(info.facId)) {
           reason = 'read';
-          const result = await fetchOfficialCudyrAttempt(record, false, { encId, patientId });
+          const target = { encId, patientId };
+          const initial = await fetchOfficialCudyrAttempt(record, false, target);
+          const result = await retryWithRenewedSession(record, initial, target, sender);
           official = result.items?.find(item => item.encId === String(encId));
           if (result.items) reason = official ? 'history' : 'episode';
+          if (result.rejection === 'expired') reason = 'session';
+          if (result.rejection === 'forbidden') reason = 'forbidden';
         }
       } catch { /* A verified nursing list may still supply the latest category and date. */ }
       if (!await stillCurrent(sender, context)) return { status:'unavailable', reason:'ficha' };
       const latest = gestionCamasCudyr.latestForWorklist(row, official);
+      if (latest.status === 'found' && !latest.author) {
+        if (latest.source === 'gestion_camas') reason = 'practitioner';
+        else if (official) reason = official.history.length ? 'newer' : 'episode';
+        return { ...latest, reason };
+      }
       return latest.status === 'unavailable' ? { ...latest, reason } : latest;
     };
 

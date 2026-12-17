@@ -68,12 +68,55 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     expect(await fixture({authors:[]}).read()).toMatchObject({status:'found', author:''});
     const {read, fetchWithTimeout} = fixture({ row:{crdValue:'C2',crdDateTime:'2026-01-07'},
       changes:{resolveGestionCamasSession:async()=>({error:'Sin sesión'})} });
-    expect(await read()).toEqual({status:'found', source:'ficha_medico', category:'C2', recordedAt:'07-01-2026', author:''});
+    expect(await read()).toEqual({status:'found', source:'ficha_medico', category:'C2', recordedAt:'07-01-2026', author:'', reason:'session'});
     expect(fetchWithTimeout).not.toHaveBeenCalled();
   });
   it('no asocia la autora anterior con una categoría más reciente de la ficha', async () => {
     const {read} = fixture({row:{crdValue:'A1',crdDateTime:'2026-01-09T05:30:00Z'}});
-    expect(await read()).toMatchObject({status:'found', category:'A1', recordedAt:'09-01-2026 00:30', author:'', source:'ficha_medico'});
+    expect(await read()).toMatchObject({status:'found', category:'A1', recordedAt:'09-01-2026 00:30', author:'', source:'ficha_medico', reason:'newer'});
+  });
+  it('recupera la firma al reconectar Camas con la misma categoría y hora de la ficha', async () => {
+    const record = { facId:'3', fichaScope:'3:42:2', apiBase:'https://example.invalid' };
+    const resolveGestionCamasSession = vi.fn().mockResolvedValueOnce({}).mockResolvedValue({record});
+    const {read} = fixture({ row:{crdValue:'B2',crdDateTime:date}, changes:{resolveGestionCamasSession} });
+    expect(await read()).toMatchObject({status:'found', reason:'session', source:'ficha_medico', author:''});
+    expect(await read(sender,true)).toMatchObject({status:'found', source:'gestion_camas', author:'Autora de prueba'});
+  });
+  it('contrasta también el paciente anidado y descarta identificadores contradictorios o ausentes', async () => {
+    const nested = bed(91, undefined, [entry]);
+    const encounter = nested.bedEncounterMapping.encounterMapping.encounter;
+    const {read} = fixture({ beds:[nested], row:{crdValue:'B2',crdDateTime:date} });
+    expect(await read()).toMatchObject({source:'ficha_medico',author:'',reason:'episode'});
+    encounter.patient = {id:501};
+    expect(await read()).toMatchObject({source:'gestion_camas',author:'Autora de prueba'});
+    encounter.patientId = 502;
+    expect(await read()).toMatchObject({source:'ficha_medico',author:'',reason:'episode'});
+  });
+  it.each(['3:42:2','3:60:2'])('renueva una vez tras 401 y conserva el alcance al verificar %s', async fichaScope => {
+    const record = { facId:'3', fichaScope:'3:42:2', apiBase:'https://example.invalid', token:'anterior' };
+    const resolveGestionCamasSession = vi.fn().mockResolvedValueOnce({record})
+      .mockResolvedValue({record:{...record,fichaScope,token:'nueva'}});
+    const fetchWithTimeout = vi.fn(async (url,options) => {
+      if (url.endsWith('/beds') && options.headers.Authorization === 'anterior') return {ok:false,status:401};
+      return {ok:true,json:async()=>url.endsWith('/beds') ? [bed(91,501,[entry])] : [{id:7,fullName:'Autora de prueba'}]};
+    });
+    const {read} = fixture({ row:{crdValue:'B2',crdDateTime:date}, changes:{resolveGestionCamasSession,
+      fetchWithTimeout, classifyGestionCamasRejection: async ()=>'expired'} });
+    const result = await read();
+    const same = fichaScope === record.fichaScope;
+    expect(result.author).toBe(same ? 'Autora de prueba' : '');
+    expect(resolveGestionCamasSession).toHaveBeenCalledTimes(2);
+    expect(resolveGestionCamasSession).toHaveBeenLastCalledWith({
+      requireFichaScope:true, fichaSender:sender, refreshScope:record.fichaScope,
+    });
+    expect(fetchWithTimeout.mock.calls.filter(([url])=>url.endsWith('/beds'))).toHaveLength(same ? 2 : 1);
+  });
+  it('no intenta renovar credenciales si Camas deniega la consulta', async () => {
+    const resolveGestionCamasSession = vi.fn(async()=>({record:{facId:'3', fichaScope:'3:42:2', apiBase:'https://example.invalid'}}));
+    const {read} = fixture({row:{crdValue:'B2',crdDateTime:date},changes:{resolveGestionCamasSession,
+      fetchWithTimeout:async()=>({ok:false,status:403}),classifyGestionCamasRejection:async()=>'forbidden'}});
+    expect(await read()).toMatchObject({status:'found',reason:'forbidden',author:''});
+    expect(resolveGestionCamasSession).toHaveBeenCalledTimes(1);
   });
   it('no desempata por una hora inventada ni usa fechas imposibles', async () => {
     for (const crdDateTime of ['2026-01-07','2026-02-30','fecha inválida']) {
