@@ -15,7 +15,7 @@
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'hhr-checklist-trigger';
-    trigger.title = 'Acciones de evolución';
+    trigger.textContent = trigger.title = 'Escalas HHR';
     trigger.setAttribute('aria-label', trigger.title);
     trigger.setAttribute('aria-haspopup', 'menu');
     trigger.setAttribute('aria-controls', menu.id);
@@ -33,14 +33,14 @@
       menu.append(item);
       return item;
     };
-    const pautas = addItem('Pautas', null);
+    const pautas = addItem('Pautas de HHR', null);
     pautas.autofocus = true;
     const braden = addItem('Braden', 'braden');
     const falls = (fallsTemplates || []).map(template => addItem(template.title, template.id));
     let favoriteMode;
     const shortcut = addItem('', () => favoriteMode);
     const showMenu = ({ saved, draft, favorite } = {}) => {
-      pautas.textContent = saved ? 'Insertar pauta guardada' : draft ? 'Continuar pauta' : 'Pautas';
+      pautas.textContent = saved ? 'Insertar pauta guardada' : draft ? 'Continuar pauta' : 'Pautas de HHR';
       braden.hidden = Boolean(saved || draft || !hasBraden);
       for (const assessment of falls) assessment.hidden = Boolean(saved || draft);
       favoriteMode = favorite ? { templateId: favorite.id } : null;

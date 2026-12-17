@@ -125,6 +125,8 @@
   // read-only Evolución summary card (owner, 09-12-2026, DEC-133).
   function resolveTriggerHost(nativeDialog) {
     if (nativeDialog && visible(nativeDialog)) {
+      const tools = nativeDialog.querySelector('.hhr-writing-actions');
+      if (tools) return tools;
       const titleBar = nativeDialog.querySelector('.MuiDialogTitle-root');
       return titleBar && visible(titleBar) ? titleBar : nativeDialog;
     }

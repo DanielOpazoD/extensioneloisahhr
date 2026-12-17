@@ -314,10 +314,16 @@ export const verifyNativeWorklists = async (context, origin, worker) => {
   }
 };
 
-async function printAndCheck(context, worker, button, filename, encId) {
+async function printAndCheck(context, worker, row, name, filename, encId) {
+  const trigger = row.getByRole('button',{name:'Imprimir documentos'});
+  await trigger.click();
+  const button = row.getByRole('menuitem',{name});
+  assert.equal(await row.getByRole('menuitem').count(),2);
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true');
   const tabs = context.pages().length;
   const dialog = button.page().getByRole('dialog', {name:'Documento para imprimir'});
   await button.click();
+  assert.equal(await trigger.getAttribute('aria-expanded'),'false');
   await dialog.locator('iframe[src^="blob:"]').waitFor({timeout:15000});
   await dialog.locator('button:enabled').filter({hasText:'Imprimir'}).waitFor({timeout:15000});
   assert.equal(context.pages().length,tabs);
@@ -1041,13 +1047,19 @@ const verifyLists = async (context, origin, worker) => {
         await verifyWorklistOverlays(page, total);
         assert.equal(await table.getByRole('columnheader', {name:'GES', exact:true}).count(), 0);
         assert.equal(await table.getByRole('columnheader', {name:'Imprimir', exact:true}).count(), 1);
-        for (const kind of ['indications', 'prescription']) {
-          const buttons = rows.locator('button[data-hhr-print-document="' + kind + '"]');
-          assert.equal(await buttons.count(), total);
-          assert.equal(await buttons.last().isEnabled(), true);
-          assert.equal(await buttons.last().evaluate(b => b.closest('td').dataset.hhrWorklistEpisode), String(2000 + total));
-        }
-        await printAndCheck(context, worker, rows.last().getByRole('button', {name:'Imprimir indicaciones vigentes de hoy'}), 'Reporte_Indicaciones_Paciente.pdf', 2000 + total);
+        const printers = rows.locator('button[data-hhr-print-menu]');
+        assert.equal(await printers.count(), total);
+        assert.equal(await printers.last().isEnabled(), true);
+        assert.equal(await printers.last().evaluate(b => b.closest('td').dataset.hhrWorklistEpisode), String(2000 + total));
+        await printers.last().click();
+        await printers.last().click();
+        assert.equal(await printers.last().getAttribute('aria-expanded'), 'false');
+        await printers.last().press('Enter');
+        const firstPrintOption = rows.last().getByRole('menuitem',{name:'Última receta'});
+        await firstPrintOption.press('ArrowDown');
+        await rows.last().getByRole('menuitem',{name:'Indicaciones de hoy'}).press('Escape');
+        await firstPrintOption.waitFor({state:'hidden'});
+        await printAndCheck(context, worker, rows.last(), 'Indicaciones de hoy', 'Reporte_Indicaciones_Paciente.pdf', 2000 + total);
         const identities = await rows.locator('td:nth-child(2) strong').allTextContents();
         const nursing = route.pathname.endsWith('-nurse'), discharge = name === 'Pacientes egresados de alta';
         assert.deepEqual(identities, Array.from({ length: total }, (_, i) => fixturePatientName(i + 1, nursing, discharge)));
@@ -1069,7 +1081,7 @@ const verifyLists = async (context, origin, worker) => {
         await page.locator('#filters select').selectOption('1');
         assert.equal(await rows.count(), Math.ceil(total / 2));
         assert.equal(await rows.nth(1).locator('td:nth-child(2) strong').textContent(), 'Paciente sintético 3');
-        await printAndCheck(context, worker, rows.nth(1).getByRole('button', {name:'Imprimir última receta completa'}), 'Reporte_Receta_Medica.pdf', 2003);
+        await printAndCheck(context, worker, rows.nth(1), 'Última receta', 'Reporte_Receta_Medica.pdf', 2003);
         await page.locator('#filters select').selectOption('');
         await rows.last().evaluate(tr => tr.remove());
         await pager.waitFor({ state: 'visible' }); // partial source: native pages remain reachable

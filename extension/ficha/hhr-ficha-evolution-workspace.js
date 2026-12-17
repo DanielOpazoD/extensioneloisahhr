@@ -627,6 +627,23 @@
         place();
         resume();
       };
+      if (globalThis.HhrChecklistDialog) {
+        const enable = document.createElement('button');
+        enable.type = 'button';
+        enable.className = 'hhr-writing-scales';
+        enable.textContent = 'Activar escalas';
+        enable.title = 'Activar escalas de HHR en este navegador';
+        enable.onclick = async event => {
+          if (!event.isTrusted || !current() || active?.field !== field) return;
+          enable.disabled = true;
+          try {
+            await chrome.storage.local.set({'hhr-clinical-checklists-enabled':true});
+            if (await globalThis.HhrChecklistDialog.prepare?.() === false) enable.textContent = 'Reintentar escalas';
+          } catch { enable.textContent = 'Reintentar escalas'; }
+          finally { enable.disabled = false; }
+        };
+        tools.append(enable);
+      }
       if (globalThis.HhrNurseTemplatesEntry) tools.append(templates(field));
       tools.append(toggle);
       marks.set(control,'data-hhr-templates-control','');

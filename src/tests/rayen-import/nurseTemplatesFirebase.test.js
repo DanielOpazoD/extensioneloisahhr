@@ -31,10 +31,13 @@ describe('plantillas de enfermería: Firebase de HHR', () => {
     expect(JSON.parse(calls[2].body)).toMatchObject({ email: 'hhrn_1@accounts.hhr.invalid', password: 'Clave1', returnSecureToken: true });
   });
 
-  it('si Santiago no responde, lo intenta una vez en US; una clave rechazada no se reintenta', async () => {
-    const fallback = harness([config, ['signInWithRutSantiago', json(503, { error: { status: 'UNAVAILABLE' } })],
-      ['us-central1-hhr-pruebas.cloudfunctions.net/signInWithRut', json(200, { result: { credentialEmail: 'e', uid: 'hhrn_1' } })], signedIn]);
-    await expect(fallback.client.signIn({ rut: '1-9', password: 'Clave1' })).resolves.toMatchObject({ uid: 'hhrn_1' });
+  it('autoriza únicamente el servicio regional vigente y no reenvía la clave ante un error', async () => {
+    const manifest = (await import('../../../extension/manifest.json')).default;
+    expect(manifest.host_permissions.filter(host => host.includes('cloudfunctions.net')))
+      .toEqual(['https://southamerica-west1-hhr-pruebas.cloudfunctions.net/*']);
+    const unavailable = harness([config, ['signInWithRutSantiago', json(503, { error: { status: 'UNAVAILABLE' } })]]);
+    await expect(unavailable.client.signIn({ rut: '1-9', password: 'Clave1' })).rejects.toThrow('No se pudo contactar');
+    expect(unavailable.calls.filter(call => call.method === 'POST')).toHaveLength(1);
     const denied = harness([config, ['signInWithRutSantiago', json(403, { error: { status: 'PERMISSION_DENIED' } })]]);
     await expect(denied.client.signIn({ rut: '1-9', password: 'mala' })).rejects.toThrow('RUT o clave HHR incorrectos');
     expect(denied.calls.some(call => call.url.includes('us-central1'))).toBe(false);

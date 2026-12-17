@@ -2,9 +2,9 @@
  * HHR's Firebase for the nursing templates, over REST from the service worker (no SDK). Read 28-11-2026 in
  * HHR-entornodeprueba: the production project is «hhr-pruebas»; its web config is what HHR serves at
  * /.netlify/functions/firebase-config; the individual account signs in in two steps, like HHR's own client
- * (src/services/auth/nursingAccountService.ts): signInWithRut (Santiago first, then US on a regional failure) checks
+ * (src/services/auth/nursingAccountService.ts): signInWithRut (Santiago) checks
  * RUT and password and returns the account's credential email, and Firebase signs in with that email and the same
- * password. Every endpoint answers the extension's origin (CORS), so no host permission is added.
+ * password. Only Santiago needs an explicit worker host permission.
  *
  * The password is used for those two requests and forgotten. A pending account (requiresSetup) is told to set its
  * password in HHR: this client never activates or changes credentials.
@@ -13,7 +13,7 @@
   'use strict';
   const CONFIG_URL = 'https://hhr-hospitalizados.app/.netlify/functions/firebase-config';
   const PROJECT = 'hhr-pruebas';
-  const FALLBACK_STATUSES = new Set(['INTERNAL', 'UNAVAILABLE', 'DEADLINE_EXCEEDED']);
+  const UNAVAILABLE_STATUSES = new Set(['INTERNAL', 'UNAVAILABLE', 'DEADLINE_EXCEEDED']);
   const TIMEOUT_MS = 20_000;
 
   function create({
@@ -51,23 +51,28 @@
     async function callable(url, data) {
       let response;
       try {
-        response = await request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }) });
-      } catch (_error) { return { retry: true }; }
+        response = await request(url, {
+          method: 'POST', credentials: 'omit', redirect: 'error',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }),
+        });
+      } catch (_error) { return { unavailable: true }; }
       const body = await response.json().catch(() => ({}));
       if (response.ok && body.result) return { result: body.result };
-      return { retry: response.status >= 500 || FALLBACK_STATUSES.has(body.error?.status), error: body.error };
+      return { unavailable: response.status >= 500 || UNAVAILABLE_STATUSES.has(body.error?.status), error: body.error };
     }
 
     async function signIn({ rut, password }) {
       if (typeof rut !== 'string' || !rut.trim() || typeof password !== 'string' || !password) throw fail('Escribe tu RUT y tu clave HHR.');
       const { apiKey, projectId } = await settings();
       const data = { rut: rut.trim(), password, apiKey };
-      let answer = await callable(`https://southamerica-west1-${projectId}.cloudfunctions.net/signInWithRutSantiago`, data);
-      if (answer.retry) answer = await callable(`https://us-central1-${projectId}.cloudfunctions.net/signInWithRut`, data);
+      const answer = await callable(`https://southamerica-west1-${projectId}.cloudfunctions.net/signInWithRutSantiago`, data);
       if (answer.result?.requiresSetup) throw fail('Tu cuenta HHR aún no tiene clave propia. Créala primero en HHR y vuelve aquí.');
       if (answer.error?.status === 'RESOURCE_EXHAUSTED') throw fail('Demasiados intentos. Espera unos minutos y vuelve a intentarlo.');
-      if (!answer.result?.credentialEmail) {
-        throw fail(answer.retry ? 'HHR no respondió. Inténtalo de nuevo en un momento.' : 'RUT o clave HHR incorrectos, o la cuenta no está activa.');
+      if (answer.result?.registrationPending) throw fail('Tu cuenta está pendiente de aprobación en HHR.');
+      if (!answer.result?.credentialEmail || !answer.result.uid) {
+        throw fail(answer.unavailable || !answer.error?.status
+          ? 'No se pudo contactar al servicio de acceso de HHR. Revisa el permiso de la extensión e inténtalo de nuevo.'
+          : 'RUT o clave HHR incorrectos, o la cuenta no está activa.');
       }
       const response = await request(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

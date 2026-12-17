@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.869
+
+- Mis plantillas solicita acceso al servicio de autenticación de HHR en Santiago y distingue errores de conexión y de cuenta.
+- Evolución incorpora Escalas HHR junto a Mis plantillas para elegir una pauta y guardar la evaluación del paciente.
+- Indicaciones libres se agrupa en Sin registros cuando Eloísa confirma que está vacía.
+- Una impresora por paciente reúne la última receta y las indicaciones de hoy en ambas listas de trabajo.
+
 ## 0.48.868
 
 - «Mis plantillas» abre el ingreso personal en una ventana segura de la extensión y verifica al profesional al volver a la ficha.

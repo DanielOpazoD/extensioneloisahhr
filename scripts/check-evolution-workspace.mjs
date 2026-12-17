@@ -24,9 +24,21 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       grid.append(insulin);
     });
     await mountFicha(page, assets);
+    await page.addScriptTag({content:await assets.source('clinico/clinical-checklist-actions.js')});
     await page.evaluate(() => {
       window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
       window.chrome.runtime.getURL = () => 'about:blank';
+      window.chrome.storage = {local:{set:async data => { window.scalesEnabled = data['hhr-clinical-checklists-enabled']; }}};
+      window.HhrChecklistDialog = {prepare: async () => {
+        if (!window.scalesEnabled) return false;
+        const host = HhrChecklistEvolution.resolveTriggerHost(originalNote.closest('[role=dialog],.MuiDialog-paper'));
+        const launcher = HhrChecklistActions.create({
+          button: label => Object.assign(document.createElement('button'), {type:'button',textContent:label}),
+          readMenu:async () => ({}),
+        });
+        host.prepend(launcher.root);
+        return true;
+      }};
       window.HhrNurseTemplatesChannel = {ask:async () => ({items:[{title:'Control',body:'Texto de prueba',id:'abc123456'}]})};
     });
     for (const part of ['nurse-templates-model','nurse-templates-clinical','hhr-nurse-templates-fields',
@@ -558,9 +570,14 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.ok(await page.evaluate(() => !window.saved && document.activeElement === originalNote));
     const trigger = paper.getByRole('button',{name:'Mis plantillas'});
     const actions = paper.locator('.hhr-writing-actions');
+    const activate = actions.getByRole('button',{name:'Activar escalas'});
+    await activate.click();
+    await actions.getByRole('button',{name:'Escalas HHR'}).waitFor();
+    assert.equal(await activate.count(),0);
+    assert.equal(await note.inputValue(),draft);
     await note.focus();
     if (await actions.count()) assert.ok(await actions.evaluate(row =>
-      [...row.querySelectorAll('button')].every(button => {
+      [...row.querySelectorAll('button')].filter(b => b.getClientRects().length).every(button => {
         const r = button.getBoundingClientRect();
         return button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
       })), 'La etiqueta enfocada deja pulsar ambos botones al primer clic');

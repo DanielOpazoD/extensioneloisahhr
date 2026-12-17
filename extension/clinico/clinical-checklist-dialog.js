@@ -649,7 +649,10 @@
         },
       });
     }
-    if (launcher.root.parentElement !== host) host.append(launcher.root);
+    if (launcher.root.parentElement !== host) {
+      if (host.classList.contains('hhr-writing-actions')) host.prepend(launcher.root);
+      else host.append(launcher.root);
+    }
     const activeEditor = insertedReceipt && evo.editor();
     const activeText = String(activeEditor?.value ?? activeEditor?.innerText ?? '');
     const inserted = Boolean(activeEditor && (insertedReceipt.heading

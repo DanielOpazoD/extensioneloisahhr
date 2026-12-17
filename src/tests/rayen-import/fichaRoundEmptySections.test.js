@@ -13,6 +13,23 @@ const makeCard = (id,title,body,action='') => `<div class="MuiGrid-item"><div cl
 
 afterEach(() => document.body.replaceChildren());
 
+it('agrupa solo indicaciones libres vacías y las recupera al llegar una orden', () => {
+  const empty = 'No presenta indicaciones libres registradas';
+  const filter = '<label title="Mostrar suspendidos"><input type="checkbox">Mostrar suspendidos</label>';
+  document.body.innerHTML = '<main>' +
+    makeCard('freeIndicationEntrySection','Indicaciones libres',empty,filter) +
+    makeCard('editing','Indicaciones libres',empty,filter+'<button>Agregar</button>') +
+    makeCard('loading','Indicaciones libres',empty,'<i class="MuiSkeleton-root"></i>') + '</main>';
+  const reader = globalThis.HhrFichaReadingSurfaces.create();
+  const main = document.querySelector('main'), free = main.querySelector('#freeIndicationEntrySection');
+  reader.refresh(main,true);
+  expect([...main.querySelectorAll('[data-hhr-reading="status-card"]')]).toEqual([free]);
+  free.querySelector('p').textContent = 'Indicación de prueba';
+  reader.refresh(main,true);
+  expect(free.dataset.hhrReading).toBe('orders');
+  reader.clear();
+});
+
 it('deja a la vista los estados nativos de solo lectura: ninguno se pliega ni hay botón para verlos', () => {
   document.body.innerHTML = '<main><nav><span data-hhr-ficha-link="exam"></span></nav>'+
     makeCard('encounterFormEntry','Instrumentos de evaluación','No presentan instrumentos de evaluación registrados')+

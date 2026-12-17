@@ -246,6 +246,16 @@
     .hhr-worklist-documents button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     .hhr-worklist-documents button:disabled { opacity:.45; cursor:default; }
     .hhr-worklist-documents svg, [data-hhr-edit-episode] svg { width:16px; height:16px; }
+    .hhr-worklist-documents [data-hhr-print-options] {
+      position:fixed; inset:auto; margin:0; padding:4px; border:1px solid var(--hhr-ficha-line, #dce5e2);
+      background:var(--hhr-ficha-surface, #fff); border-radius:var(--hhr-ficha-radius, 8px);
+      box-shadow:var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%));
+    }
+    .hhr-worklist-documents [data-hhr-print-options] button {
+      display:block; text-align:start; width:100%; height:auto; padding:8px 12px;
+      font:var(--hhr-ficha-font-action, 600 12px/1.35 system-ui); color:var(--hhr-ficha-action, #285f59);
+    }
+    .hhr-worklist-documents button[aria-expanded="true"] { background:var(--hhr-ficha-action-hover, #e8f2ef); }
     .hhr-novelty-preview {
       position:fixed; inset:auto; margin:0; box-sizing:border-box; width:min(330px, calc(100vw - 16px));
       max-height:50dvh; overflow:auto; padding:12px; border:1px solid var(--hhr-ficha-line, #dce5e2); border-radius:var(--hhr-ficha-radius, 8px);

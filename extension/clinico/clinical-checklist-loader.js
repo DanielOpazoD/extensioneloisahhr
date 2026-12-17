@@ -89,6 +89,7 @@
   };
 
   const proxy = Object.freeze({
+    prepare: ensureLoaded,
     get enabled() { return enabled; },
     openInstrument(templateId, encounter) {
       if (route() !== encounter) return 'Cambió el episodio en Eloísa.';

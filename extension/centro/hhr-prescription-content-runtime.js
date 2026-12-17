@@ -138,6 +138,71 @@
       document.addEventListener(type, onTab, { capture:true, passive:true, signal });
     }
   };
+  function printMenu(event, signal) {
+    const trigger = event.target.closest('button[data-hhr-print-menu]');
+    if (!trigger || trigger.disabled) return;
+    const cell = trigger.closest('td.hhr-worklist-documents');
+    if (!cell) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const previous = cell.querySelector('[data-hhr-print-options]');
+    if (previous) { previous.hidePopover(); return; }
+    const menu = document.createElement('div');
+    menu.dataset.hhrPrintOptions = '';
+    menu.popover = 'auto';
+    menu.setAttribute('role','menu');
+    menu.setAttribute('aria-label','Imprimir documentos');
+    const close = () => menu.hidePopover();
+    const items = ['prescription','indications'].map((kind,i) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role','menuitem');
+      item.dataset.hhrPrintDocument = kind;
+      item.textContent = i ? 'Indicaciones de hoy' : 'Última receta';
+      item.tabIndex = -1;
+      menu.append(item);
+      return item;
+    });
+    menu.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); close(); trigger.focus(); }
+      if (['ArrowUp','ArrowDown','Home','End'].includes(e.key)) {
+        e.preventDefault();
+        const last = e.key === 'End' || (e.key !== 'Home' && e.target === items[0]);
+        items[Number(last)].focus({preventScroll:true});
+      }
+    });
+    menu.addEventListener('focusout', e => {
+      if (e.relatedTarget && !cell.contains(e.relatedTarget)) close();
+    });
+    cell.append(menu);
+    trigger.popoverTargetElement = menu;
+    menu.showPopover();
+    const {right,top,bottom} = trigger.getBoundingClientRect();
+    menu.style.left = Math.max(4,Math.min(right - menu.offsetWidth,innerWidth - menu.offsetWidth - 4)) + 'px';
+    menu.style.top = (bottom + menu.offsetHeight + 8 <= innerHeight ? bottom + 4 : Math.max(4,top - menu.offsetHeight - 4)) + 'px';
+    trigger.setAttribute('aria-expanded','true');
+    const cleanup = new AbortController();
+    const episode = cell.dataset.hhrWorklistEpisode;
+    const patient = cell.dataset.hhrWorklistPatient;
+    menu.validTarget = () => trigger.parentElement === cell && episode === cell.dataset.hhrWorklistEpisode &&
+      patient === cell.dataset.hhrWorklistPatient && menu.matches(':popover-open');
+    menu.addEventListener('beforetoggle', () => {
+      cleanup.abort();
+      signal.removeEventListener('abort',close);
+      trigger.setAttribute('aria-expanded','false');
+      trigger.popoverTargetElement = null;
+      menu.remove();
+    }, {once:true});
+    signal.addEventListener('abort',close,{once:true});
+    window.addEventListener('scroll',() => {
+      const rect = trigger.getBoundingClientRect();
+      if (rect.top !== top || rect.right !== right) close();
+    },{capture:true,signal:cleanup.signal});
+    window.addEventListener('resize',close,{signal:cleanup.signal});
+    items[0].focus({preventScroll:true});
+  }
+
   const receivePrint = (message, sender) => {
     if (sender?.id !== chrome.runtime.id || sender.tab || location.pathname !== message.path) return false;
     try {
@@ -148,5 +213,5 @@
       return true;
     } catch { return false; }
   };
-  root.HhrPrescriptionContentRuntime = Object.freeze({ receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload });
+  root.HhrPrescriptionContentRuntime = Object.freeze({ printMenu, receivePrint, createSendMessage, createTabResolver, createRouteLoader, bindTabPreload });
 })(typeof self !== 'undefined' ? self : globalThis);

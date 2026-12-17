@@ -39,12 +39,17 @@
           &:hover { background:var(--hhr-ficha-action-hover); }
           &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
         }
-        .hhr-writing-templates {
+        .hhr-checklist-launcher ~ .hhr-writing-scales { display:none; }
+        .hhr-writing-actions .hhr-checklist-launcher { margin:0; }
+        .hhr-writing-actions .hhr-checklist-trigger { height:var(--hhr-ficha-button); }
+        :is(.hhr-writing-templates,.hhr-writing-scales,.hhr-checklist-trigger) {
           display:flex; align-items:center; gap:5px;
           padding:0 8px; min-block-size:var(--hhr-ficha-button); border:0; border-radius:var(--hhr-ficha-button-radius);
           font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action); background:var(--hhr-ficha-band); cursor:pointer;
-          &::before { content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-notes) center / contain no-repeat; }
-          &::after { content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-chevron-down) center / contain no-repeat; }
+          &.hhr-writing-templates::before {
+            content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-notes) center / contain no-repeat; }
+          &[aria-haspopup]::after {
+            content:""; inline-size:14px; block-size:14px; background:currentColor; mask:var(--hhr-icon-chevron-down) center / contain no-repeat; }
           &:hover, &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
           &[aria-expanded="true"]::after { transform:rotate(180deg); }
           &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }

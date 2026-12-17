@@ -1,13 +1,10 @@
 .hhr-checklist-launcher { display:inline-flex; flex:none; margin-inline:5px; vertical-align:middle; }
 .hhr-checklist-trigger {
   anchor-name:--hhr-evolution-actions; display:inline-grid; place-items:center; box-sizing:border-box;
-  width:var(--hhr-ficha-control, 28px); height:var(--hhr-ficha-control, 28px); padding:0;
+  height:var(--hhr-ficha-control, 28px); padding:0 8px; white-space:nowrap;
+  font:var(--hhr-ficha-font-action, 600 12px/1.2 system-ui);
   border:1px solid var(--hhr-ficha-button-line, #c4d8d1); border-radius:var(--hhr-ficha-radius-pill, 999px);
   background:var(--hhr-ficha-band, #f2f6f4); color:var(--hhr-ficha-action, #285f59); cursor:pointer;
-}
-.hhr-checklist-trigger::before {
-  content:""; width:3px; height:3px; border-radius:var(--hhr-ficha-radius-pill, 999px); background:currentColor;
-  box-shadow:-5px 0 currentColor,5px 0 currentColor;
 }
 .hhr-checklist-trigger:hover,.hhr-checklist-trigger[aria-expanded="true"] {
   background:var(--hhr-ficha-action-hover, #e8f2ef); border-color:var(--hhr-ficha-action, #285f59);
