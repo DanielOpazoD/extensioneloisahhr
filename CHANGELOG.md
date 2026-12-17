@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.847
+
+- Evolución presenta un solo aviso cuando la pestaña está vacía y distingue los fallos de consulta. Enfermería, Medicina y Otros conservan por separado las notas con profesión identificada, incluso mientras se actualiza el historial.
+
 ## 0.48.846
 
 - Al guardar o volver al Resumen, la transición protege Signos vitales si Eloísa retira por un momento sus mediciones pero deja la cuadrícula. Si falla la recuperación se muestra el aviso con Reintentar. Se mantienen los límites de espera y no se repiten los guardados.
