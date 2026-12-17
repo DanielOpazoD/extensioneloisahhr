@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.881
+
+- Al seleccionar signos para la evolución se indica si hay varios horarios o falta confirmar alguna fecha. El panel descarta fechas inexistentes y mantiene cada grupo separado al copiar.
+
 ## 0.48.880
 
 - El resumen identifica resultados de días anteriores al último informe disponible. En Historial se pueden elegir dos valores de la misma serie para comparar su diferencia cronológica, excluyendo límites y mediciones simultáneas.

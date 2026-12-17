@@ -462,6 +462,7 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.equal(await page.evaluate(() => window.copied),'SV (15-03-2026, 12:00): FC 70');
     await picker.selectOption('summary');
     assert.equal(await signs.locator('input:checked').count(),9);
+    await signs.getByText('Varios horarios · 2',{exact:true}).waitFor();
     const firstControl = await signs.getByRole('checkbox').first().elementHandle();
     await signs.getByRole('button',{name:'Limpiar'}).click();
     assert.equal(await firstControl.evaluate(n => n.isConnected && !n.checked),true);
@@ -486,6 +487,10 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.locator('[data-hhr-reading="vital-value"]').nth(1).evaluate(node => { node.textContent = '82'; });
     await signs.getByRole('button',{name:'Copiar signos vitales'}).click();
     await signs.getByText(/Cambió el resumen/).waitFor();
+    const changedControl = signs.getByRole('checkbox').first();
+    await changedControl.click();
+    await changedControl.click();
+    await signs.getByText('Hay horarios sin confirmar',{exact:true}).waitFor();
     assert.match(await preview.inputValue(), /SV \(Fecha y hora sin confirmar\): FC 82 · HGT 112/);
     assert.equal(await page.evaluate(() => window.copied),sv);
     assert.equal(await note.inputValue(),savedNote);

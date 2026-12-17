@@ -253,6 +253,19 @@
     return { variables, days };
   }
 
+  function validVitalDay(day) {
+    if (!/^\d{2}-\d{2}-\d{4}$/.test(day)) return false;
+    const [d,m,y] = day.split('-').map(Number);
+    const date = new Date(Date.UTC(y,m-1,d));
+    return date.getUTCFullYear() === y && date.getUTCMonth() === m-1 && date.getUTCDate() === d;
+  }
+
+  function vitalSelection(rows, total) {
+    const stamps = new Set(rows.map(row => row.meta));
+    if (rows.some(row => !row.meta || row.meta.includes('sin confirmar'))) return 'Hay horarios sin confirmar';
+    return stamps.size > 1 ? 'Varios horarios · ' + stamps.size : rows.length + ' de ' + total;
+  }
+
   function vitalText(rows) {
     if (!rows.length) return '';
     const groups = new Map();
@@ -264,6 +277,6 @@
   }
 
   globalThis.HhrFichaLabModel = Object.freeze({
-    prepare, vitalText, seriesOf, change, decimal, token, minute, reportLabel, selectionLimit:presets.length,
+    prepare, vitalText, validVitalDay, vitalSelection, seriesOf, change, decimal, token, minute, reportLabel, selectionLimit:presets.length,
   });
 })();
