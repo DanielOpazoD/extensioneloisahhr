@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.894
+
+- Al comparar dos resultados, el historial muestra las fechas, ambos valores en orden cronológico y la diferencia con su unidad. Una marca distingue las filas seleccionadas de la que señala el gráfico.
+
 ## 0.48.893
 
 - El realce breve de una firma confirmada sigue a la tarjeta reemplazada por Eloísa. Si coinciden dos tarjetas se omite el realce hasta resolver la ambigüedad. Se respeta el plazo original y el cambio de ruta lo cancela.
