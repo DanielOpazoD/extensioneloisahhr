@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.844
+
+- En escritorio, cuando Eloísa vuelve a montar el Resumen completo de una vez, se evita una animación adicional de 160 ms si Diagnóstico, Evolución y Signos vitales siguen siendo los mismos al terminar la espera. Se mantienen los controles de carga, cambio de ficha y errores.
+
 ## 0.48.843
 
 - Al volver al Resumen o tras guardar, la vista de escritorio mantiene la transición si Eloísa retira temporalmente una tabla de signos vitales que ya había mostrado. La espera conserva su límite y deja pasar los errores.

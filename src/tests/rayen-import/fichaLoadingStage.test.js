@@ -375,6 +375,55 @@ describe('estado único de carga en ficha Compacta (DEC-061)', () => {
     }
   });
 
+  it.each(['lista', 'enfermería', 'secundaria', 'otra fila', 'doble', 'otra pestaña', 'diagnosis', 'note', 'vitals',
+    'oculta', 'ocupada', 'progreso', 'estrecha', 'sin cabecera', 'error', 'interrumpida'])(
+    'al recargar sin marca de llegada comprueba la misma fila antes de omitir la animación, caso %s (DEC-118)', scenario => {
+      vi.useFakeTimers();
+      vi.stubGlobal('matchMedia', query => ({ matches:scenario !== 'estrecha' && query.includes('min-width') }));
+      try {
+        if (scenario === 'enfermería') setPath('/dashboard/encounter-list-nurse/42');
+        document.documentElement.dataset.hhrFichaTheme = 'compact';
+        mountReadingRow();
+        const frame = document.querySelector('[data-hhr-round="frame"]');
+        const placeholder = document.createElement('div');
+        placeholder.className = 'MuiSkeleton-root';
+        frame.replaceWith(placeholder);
+        const { create, GRACE_MS, FADE_MS } = globalThis.HhrFichaLoadingStage;
+        stage = create();
+        stage.onMutations([{type:'childList', addedNodes:[placeholder]}]);
+        const cover = document.getElementById('hhr-ficha-loading-stage');
+        expect(cover?.hasAttribute('data-hhr-reload')).toBe(true);
+        if (scenario !== 'secundaria') frame.lastElementChild.remove();
+        placeholder.replaceWith(frame);
+        stage.sync();
+        vi.advanceTimersByTime(GRACE_MS - 1);
+        expect(cover.isConnected).toBe(true);
+        if (scenario === 'otra fila') frame.replaceWith(frame.cloneNode(true));
+        if (scenario === 'doble') frame.after(frame.cloneNode(true));
+        if (scenario === 'otra pestaña') document.querySelector('[role=tab]').setAttribute('aria-selected','false');
+        if (['diagnosis','note','vitals'].includes(scenario)) {
+          const part = frame.querySelector('[data-hhr-round="' + scenario + '"]');
+          part.replaceWith(part.cloneNode(true));
+        }
+        if (scenario === 'oculta') frame.setAttribute('aria-hidden','true');
+        if (scenario === 'ocupada') frame.firstElementChild.setAttribute('aria-busy','true');
+        if (scenario === 'progreso') frame.insertAdjacentHTML('beforeend','<div class="MuiLinearProgress-root"></div>');
+        if (scenario === 'sin cabecera') document.getElementById('menu-app-bar-element').remove();
+        if (scenario === 'error') frame.insertAdjacentHTML('beforeend','<div role="alert">Error</div>');
+        if (scenario === 'interrumpida') {
+          frame.replaceWith(placeholder);
+          stage.sync();
+          placeholder.replaceWith(frame);
+          stage.sync();
+        }
+        vi.advanceTimersByTime(1);
+        expect(cover.isConnected).toBe(!['lista','enfermería','secundaria','error'].includes(scenario));
+        vi.advanceTimersByTime(GRACE_MS + FADE_MS + 1);
+        expect(cover.isConnected).toBe(false);
+      } finally { vi.unstubAllGlobals(); }
+    }
+  );
+
   it.each(['estable', 'reemplazo', 'ocupada', 'doble', 'progreso', 'otra pestaña', 'estrecha', 'sin diagnóstico', 'oculta'])(
     'solo acorta la recarga del mismo Resumen al terminar su llegada, caso %s (DEC-061)', scenario => {
       vi.useFakeTimers();
