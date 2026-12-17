@@ -49,8 +49,18 @@ export async function checkReferences({page,rail,note,directory,settle}) {
     await library.locator('.hhr-note-view').getByText(/Continuar seguimiento/).waitFor();
     await page.keyboard.press('Escape');
     await back.click();
+    await page.context().setOffline(true);
+    await page.evaluate(() => {
+      const read = window.fixture;
+      window.balanceAttempts = 0;
+      window.fixture = m => ++window.balanceAttempts === 1 ? null : read(m);
+    });
     await rail.getByRole('button',{name:'Balance · 24 h'}).click();
+    await rail.getByText('Reintentar',{exact:true}).waitFor();
+    await page.context().setOffline(false);
     await rail.getByText('Diuresis').waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    assert.equal(await page.evaluate(() => window.balanceAttempts),2);
     assert.match(await rail.locator('.hhr-volume-summary').innerText(),/Saldo\s*125 mL/);
     const hide = page.getByRole('button',{name:'Ocultar panel de consulta'});
     if (await hide.count()) {

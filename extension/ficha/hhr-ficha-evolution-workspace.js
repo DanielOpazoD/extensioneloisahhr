@@ -429,21 +429,18 @@
         if (live()) copy.disabled = !preview.value;
       }
     }
-    async function load(days = horizon) {
+    let interrupted;
+    async function load(days = horizon, retrying = false) {
       closeReader?.();
       history.disabled = true;
       const ticket = ++revision;
-      loading = true;
-      failure = null;
-      signature = null;
+      loading = true; failure = interrupted = signature = null;
       picker.disabled = true;
       update();
       let result;
       try { result = await readVitals(episode,days); } catch { result = null; }
       if (ticket !== revision || !live()) return;
-      records.clear();
-      controls = [];
-      older = null;
+      records.clear(); controls = []; older = null;
       if (verifiedControls(result, episode)) {
         horizon = days;
         controls = result.controls;
@@ -451,25 +448,27 @@
         for (const { day, time, values } of controls) {
           for (const { key, value } of values) if (!records.has(key)) records.set(key,{value,day,time});
         }
-      } else failure = days;
+      } else {
+        failure = days;
+        if (!retrying && navigator.onLine === false) interrupted = days;
+      }
       loading = false;
       refresh();
     }
     function revalidate(visible) {
+      interrupted = null;
       if (visible) return load();
       closeReader?.();
       history.disabled = true;
       revision++;
       loading = true;
-      records.clear();
-      controls = [];
-      options.clear();
+      records.clear(); controls = []; options.clear();
       rows = [];
       picker.replaceChildren();
       grid.clear();
       update();
     }
-    return { panel, load, revalidate, refresh, update };
+    return { panel, load, revalidate, refresh, update, reconnect:() => interrupted && live() && load(interrupted,true) };
   }
 
   // Bind the preview to the exact draft. Never replace a selection or submit the form.
@@ -757,6 +756,7 @@
     const stop = globalThis.HhrFichaDialogs.observeForms(sync);
     sync(document.querySelectorAll(select.dialogPaper));
     return {
+      reconnect() { if (active && !active.rail.hidden) active.signs.reconnect(); },
       refreshVitals() { active?.signs.revalidate(true); },
       refreshReferences(load) {
         active?.signs.revalidate(load);

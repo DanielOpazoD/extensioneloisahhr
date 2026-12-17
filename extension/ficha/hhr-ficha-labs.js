@@ -199,17 +199,20 @@
     let toggleResult, episode, grid, box, modal, data, pending, workspace, generation = 0;
     let cancelRead, disconnectTrend, retryTimer, lastRead = 0, recovery = '';
     function cancelRecovery() {
-      clearTimeout(retryTimer);
-      recovery = '';
+      clearTimeout(retryTimer); recovery = '';
     }
     function recover(event) {
-      if (!box?.isConnected || !onEpisode(episode) || document.hidden || modal || pending || navigator.onLine === false) return;
+      if (!box?.isConnected || !onEpisode(episode) || document.hidden || navigator.onLine === false) return;
+      if (event?.type === 'online') {
+        if (modal) return globalThis.HhrFichaEvolutionReferences?.reconnect?.(modal);
+        workspace?.reconnect?.();
+      }
+      if (modal || pending) return;
       if (recovery === 'online' && event?.type !== 'online') return;
       if (recovery || (data && lastRead && Date.now() - lastRead >= 180_000)) void request('read', undefined, true);
     }
     const releaseTrend = () => {
-      disconnectTrend?.();
-      disconnectTrend = null;
+      disconnectTrend?.(); disconnectTrend = null;
     };
     const close = () => {
       releaseTrend();
@@ -224,18 +227,15 @@
     };
     const invalidate = () => {
       generation++;
-      cancelRead?.();
-      cancelRead = null;
+      cancelRead?.(); cancelRead = null;
       cancelRecovery();
-      lastRead = 0;
-      data = pending = null;
+      lastRead = 0; data = pending = null;
       close();
       grid = null;
     };
     // A route change can precede the next DOM refresh by a frame.
     const canResume = () => {
-      if (!box) return false;
-      if (onEpisode(episode)) return true;
+      if (!box || onEpisode(episode)) return !!box;
       clear();
       return false;
     };
