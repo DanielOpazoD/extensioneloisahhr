@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.849
+
+- Compara cada acción con sus propias duraciones anteriores y separa los límites, las interrupciones y las esperas de sección. Reutiliza el aviso existente sin sondear la ficha.
+
 ## 0.48.848
 
 - Se miden por separado las transiciones de ficha y la espera hasta la respuesta de firma. Solo se conservan tiempos y estados en la memoria de la pestaña.

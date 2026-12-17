@@ -49,15 +49,15 @@
     const gap = trigger.height / 2 + 5;
     return { placements, panel:{ width, height, offset:above ? -gap - height : gap } };
   }
-  // The clinical row can be ready while other sections are still loading.
   // Reuse the round refresh cycle. No polling, no automatic page reload or replay of a command.
   function pendingSections() {
-    let timer, notice, watched, path, due, deadlines = new Map();
-    const reset = () => {
+    let timer, notice, watched, path, due, stalled, deadlines = new Map();
+    const reset = (cleared = false) => {
+      if (stalled && cleared && current()) globalThis.HhrFichaExperience?.count('cleared');
+      stalled = false;
       clearTimeout(timer);
       notice?.remove();
-      deadlines.clear();
-      watched = notice = timer = path = due = null;
+      deadlines.clear(); watched = notice = timer = path = due = null;
     };
     const tab = () => globalThis.HhrFichaLoadingDom?.findSummaryTab(document) ||
       document.getElementById(globalThis.HhrEloisaMap.tabIds.summary);
@@ -68,6 +68,8 @@
       due = null;
       if (!current()) { reset(); return; }
       if (!check(watched) || notice) return;
+      if (!stalled) globalThis.HhrFichaExperience?.count('stalls');
+      stalled = true;
       notice = document.createElement('div');
       notice.className = 'hhr-round-wait';
       const status = document.createElement('span');
@@ -99,10 +101,9 @@
       notice.append(status, reload, close);
       document.body.append(notice);
     }
-    // Keep one timer for the oldest pending card. A new section cannot inherit another card's wait.
     function check(round, dismiss = false) {
       if (watched && (watched !== round || path !== location.pathname)) reset();
-      if (!round?.getElementsByClassName('MuiSkeleton-root')[0]) { if (watched) reset(); return false; }
+      if (!round?.getElementsByClassName('MuiSkeleton-root')[0]) { if (watched) reset(true); return false; }
       const next = new Map(), now = performance.now();
       for (const bar of round.querySelectorAll(LOADING)) {
         const card = bar.parentElement;
@@ -110,7 +111,7 @@
         const deadline = deadlines.get(card) ?? now + 12_000;
         next.set(card, dismiss && deadline <= now ? Infinity : deadline);
       }
-      if (!next.size || !globalThis.HhrEloisaMap.episodeOf(location)) { reset(); return false; }
+      if (!next.size || !globalThis.HhrEloisaMap.episodeOf(location)) { reset(!next.size); return false; }
       deadlines = next;
       watched = round;
       path = location.pathname;

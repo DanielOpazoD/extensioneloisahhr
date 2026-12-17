@@ -3,26 +3,50 @@
   'use strict';
   if (globalThis.HhrFichaExperience) return;
   const actions = ['open', 'switch', 'summary', 'tab', 'refresh', 'note', 'orders', 'sign'];
+  // Retrospective signal only. Never shorten a timeout or start a request from a percentile.
+  function unusual(rows, ms) {
+    if (ms < 1000) return false;
+    const times = rows.filter(row => row.state === 'complete').map(row => row.ms);
+    if (times.length < 20) return false;
+    const p95 = times.sort((a,b) => a-b)[Math.ceil(times.length * .95)-1];
+    return ms > p95 + Math.max(500, p95 / 2);
+  }
+
   function create(clock = () => performance.now()) {
     const samples = new Map(actions.map(action => [action, []]));
+    const counts = { stalls:0, cleared:0 };
+    const count = key => {
+      if (Object.hasOwn(counts, key)) counts[key]++;
+    };
+    const pending = new Map();
+    let generation = 0;
+    function interrupt() { generation++; }
     function start(action) {
       const rows = samples.get(action);
       if (!rows || document.hidden) return;
-      const at = clock();
+      const at = clock(), initial = generation;
+      const token = { at };
+      pending.set(action, token);
       let done = false;
       return (outcome = 'complete') => {
         if (done) return;
         done = true;
+        if (pending.get(action) === token) pending.delete(action);
         const ms = Math.max(0, Math.round(clock() - at));
-        const state = !document.hidden && ['complete', 'limit', 'rejected'].includes(outcome) ? outcome : 'interrupted';
+        const state = initial === generation && !document.hidden && ['complete', 'limit', 'rejected'].includes(outcome) ? outcome : 'interrupted';
+        const slow = state === 'complete' && unusual(rows, ms);
         if (rows.length === 100) rows.shift();
-        rows.push({ ms, state });
+        rows.push(slow ? { ms, state, slow } : { ms, state });
       };
     }
     function snapshot() {
-      return Object.fromEntries(Array.from(samples, ([key, rows]) => [key, rows.map(row => ({ ...row }))]));
+      const result = Object.fromEntries(Array.from(samples, ([key, rows]) => [key, rows.map(row => ({ ...row }))]));
+      for (const [key, {at}] of pending) result[key].push({ ms:Math.round(clock() - at), state:'pending' });
+      return result;
     }
-    return { start, snapshot };
+    return { start, snapshot, count, interrupt, counters: () => ({ ...counts }) };
   }
-  globalThis.HhrFichaExperience = Object.freeze({ create, ...create() });
+  const page = create();
+  document.addEventListener('visibilitychange', page.interrupt);
+  globalThis.HhrFichaExperience = Object.freeze({ create, ...page });
 })();
