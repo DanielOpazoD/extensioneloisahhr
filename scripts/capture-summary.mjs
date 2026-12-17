@@ -537,6 +537,38 @@ async function verifyShapes(browser, assets, directory) {
     const after = await measure();
     return {before, during, after, connected:alerts.isConnected && note.isConnected && handoff.isConnected};
   });
+  // On save React may mount the action strip before the refreshed note. Sample before the next full pass.
+  const saveFrames = await page.evaluate(async () => {
+    const card = document.querySelector('#evolution');
+    const stack = card.querySelector('.MuiCardContent-root > .MuiStack-root');
+    const caption = stack.firstElementChild.firstElementChild;
+    const actions = stack.lastElementChild;
+    const fresh = actions.cloneNode(true);
+    for (const el of [fresh, ...fresh.querySelectorAll('*')]) {
+      for (const name of el.getAttributeNames()) if (name.startsWith('data-hhr-')) el.removeAttribute(name);
+      el.style.removeProperty('display');
+    }
+    const sample = async () => {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      return [...fresh.querySelectorAll('button')].filter(el => el.getClientRects().length).length;
+    };
+    const pending = document.createElement('span');
+    pending.className = 'MuiSkeleton-root';
+    caption.remove();
+    actions.replaceWith(fresh);
+    const frames = [await sample()];
+    stack.firstElementChild.append(pending);
+    window.fichaFixture.refresh();
+    frames.push(await sample());
+    pending.replaceWith(caption);
+    frames.push(await sample());
+    window.fichaFixture.refresh();
+    frames.push(await sample());
+    card.querySelector('[data-hhr-evo-action="more"]').remove();
+    window.fichaFixture.refresh();
+    return {frames, withoutMenu:await sample()};
+  });
+  assert.deepEqual(saveFrames,{frames:[0,0,0,0],withoutMenu:2},'Sin iconos de enmienda fugaces al guardar. Sin ⋮ quedan accesibles.');
   assert.ok(resize.connected && resize.during.top > resize.before.top && Math.abs(resize.after.top - resize.before.top) <= 1 &&
     [resize.before, resize.during, resize.after].every(box => Math.abs(box.end) <= 1), JSON.stringify(resize));
   await page.close();

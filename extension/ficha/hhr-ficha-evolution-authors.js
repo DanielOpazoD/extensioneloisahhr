@@ -55,7 +55,8 @@
     const stack = named ? rest[0] : rest.length ? null : label;
     if (!stack?.matches('div.MuiStack-root') || stack.children.length !== 2 ||
         !stack.firstElementChild.matches('div.MuiStack-root') ||
-        !stack.firstElementChild.querySelector(':scope > .MuiBox-root > .MuiTypography-caption') ||
+        (!stack.firstElementChild.matches(':empty') &&
+          !stack.firstElementChild.querySelector(':scope > .MuiBox-root > .MuiTypography-caption, .MuiSkeleton-root')) ||
         stack.querySelector('form,input,textarea,[contenteditable],[role="textbox"]')) return false;
     const tools = stack.lastElementChild.querySelector(':scope > div.MuiStack-root:only-child');
     if (!stack.lastElementChild.matches('div.MuiStack-root') || !tools?.querySelector(':scope > button')) return false;
@@ -149,6 +150,7 @@
     let previous = new Map();
     let authorButtons = new Map();
     let toolbarCard = null;
+    let watchedSection, stopWatching;
     let headerGrid = null;
     let toolMarks = new Map();
     let hiddenTools = [];
@@ -164,6 +166,20 @@
       if (hint === null) return;
       if (button.title === hint) button.removeAttribute('title');
       button.removeAttribute('data-hhr-evo-hint');
+    }
+    // React can replace the native icon strip within a frame, before the full summary pass.
+    // Only reconcile the controls in this section. Never rerun history reads from here.
+    function watchToolbar(card) {
+      const section = card?.closest('section');
+      if (watchedSection === section) return;
+      stopWatching?.();
+      watchedSection = section;
+      stopWatching = section && globalThis.HhrDomObserverHub?.watchElement(section, records => {
+        if (!section.isConnected || watchedSection !== section || document.documentElement.dataset.hhrFichaTheme !== 'compact') return;
+        if (!records.some(({target}) => target === section ||
+            target.matches?.('.MuiCard-root,.MuiCardHeader-root,.MuiCardHeader-action,.MuiCardContent-root,.MuiStack-root'))) return;
+        markToolbar(globalThis.HhrEloisaMap.evolutionCardOf(section));
+      }, { childList:true, subtree:true });
     }
     function markToolbar(card) {
       const next = hasNoteToolbar(card) ? card : null;
@@ -287,6 +303,7 @@
     document.addEventListener('click', onMore, true);
     function clear() {
       resetEpisode();
+      watchToolbar(null);
       markToolbar(null);
       entry.parentElement?.removeAttribute('data-hhr-evo-entry-host');
       entry.remove();
@@ -311,6 +328,7 @@
         text(el) === 'Historial' && el.getClientRects().length);
       const inHistory = historyTab?.getAttribute('aria-selected') === 'true';
       const summary = inHistory ? null : globalThis.HhrEloisaMap.evolutionCardOf(document);
+      watchToolbar(summary);
       markToolbar(summary);
       if (wasHistory && !inHistory) {
         viewing = false;
@@ -438,7 +456,8 @@
     });
     const dispose = (superseded = false) => {
       document.removeEventListener('click', onMore, true);
-      if (!superseded) clear();
+      if (superseded) watchToolbar(null);
+      else clear();
     };
     return { refresh, clear, dispose };
   }

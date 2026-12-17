@@ -270,6 +270,24 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       await tools.locator('span').last().evaluate(node => node.setAttribute('aria-label','Descartar cambios'));
       await tools.waitFor({state:'hidden'});
     }
+    // MUI can lock the textarea while a save resolves, then unlock it after a rejection.
+    const beforeSaving = await note.inputValue();
+    const saving = await page.evaluate(async () => {
+      const field = window.originalNote, rail = document.querySelector('#hhr-evolution-reference');
+      const observed = [];
+      for (const state of ['disabled','readOnly','ready']) {
+        field.disabled = state === 'disabled';
+        field.readOnly = state === 'readOnly';
+        HhrFichaDialogs.scan();
+        for (let i = 0; i < 2; i++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          observed.push([document.querySelector('.fixture-tools').getClientRects().length, rail.isConnected, field.value]);
+        }
+      }
+      field.focus();
+      return observed;
+    });
+    assert.deepEqual(saving, Array(6).fill([0,true,beforeSaving]),'Guardar conserva el editor y mantiene ocultas las plantillas nativas');
     assert.ok(submit.width > 0 && submit.x > loaded.x+loaded.width/2);
     assert.equal(await paper.locator('.hhr-writing-templates').count(),1);
     assert.ok(box.text > 425, 'El espacio recuperado debe quedar disponible para escribir');
