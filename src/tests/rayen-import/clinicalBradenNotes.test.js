@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/clinico/clinical-assessment-clock.js';
 import '../../../extension/clinico/clinical-checklist-note-format.js';
 import '../../../extension/clinico/clinical-checklist-braden-templates.js';
 import '../../../extension/clinico/clinical-checklist-braden.js';
 import '../../../extension/clinico/clinical-braden-notes.js';
+import '../../../extension/clinico/clinical-checklist-falls.js';
+import '../../../extension/clinico/clinical-scale-history.js';
 import '../../../extension/ficha/hhr-ficha-evolution-reader.js';
 
 const { parse } = globalThis.HhrClinicalBradenNotes;
@@ -95,4 +97,30 @@ describe('Scores de las evoluciones Braden', () => {
     expect(parse(note(1, 7, '2026-04-04')).nextDate).toBe('2026-04-05');
     expect(parse(note(1, 22, '2026-08-29')).nextDate).toBe('2026-09-05');
   });
+});
+
+it('comparte el plazo local, respeta los cambios de escala y nunca entrega el texto al listado', () => {
+  vi.useFakeTimers();
+  try {
+    const {summary, current, partition} = globalThis.HhrScaleHistory;
+    const patient = {birthDate:'2011-11-28'};
+    const notes = [
+      {note:note(0, 18, '2026-11-28'),crossedOut:true},
+      {note:note(0, 17, '2026-11-28'),archived:true},
+      {note:note(0, 12, '2026-11-28', 'Detalle reservado'),author:'Autor de prueba'},
+      {note:note(1, 20, '2026-11-27')},
+    ];
+    vi.setSystemTime(new Date('2026-11-28T04:59:00Z'));
+    expect(summary(notes,patient).braden.date).toBe('2026-11-27');
+    vi.setSystemTime(new Date('2026-11-28T05:01:00Z'));
+    const checked = summary(notes,patient);
+    expect(checked.braden).toEqual({status:'current', date:'2026-11-28', next:'2026-11-29'});
+    expect(JSON.stringify(checked)).not.toMatch(/reservado|Autor|Puntaje/);
+    expect(current(partition(notes).scores,globalThis.HhrBradenTemplates[0].id,checked.date)).toHaveLength(1);
+    expect(summary([], {birthDate:'2026-10-30'}).braden.status).toBe('na');
+    expect(summary([], {birthDate:'2026-10-29'}).braden.status).toBe('empty');
+    vi.setSystemTime(new Date('2026-11-29T05:01:00Z'));
+    expect(summary(notes,patient).braden.status).toBe('due');
+    expect(summary(notes,{}).braden.status).toBe('unknown');
+  } finally { vi.useRealTimers(); }
 });

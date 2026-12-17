@@ -60,7 +60,7 @@ export async function fichaAssets(revision) {
     scripts:allJs.filter(name => {
       const base = fileName(name);
       return !/^hhr-ficha-loading-(?:stage|dom)\.js$/.test(base) && base !== 'hhr-ficha-text-size.js' &&
-        /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
+        /^(shared-text-dom\.js$|eloisa-map\.js$|clinical-formatters\.js$|hhr-dom-observer-hub\.js$|hhr-ficha-|hhr-(history-date-navigation|native-ficha-presentation|eloisa-sections)\.js$|clinical-(assessment-clock|scale-history|braden-notes|checklist-(evolution|note-format|falls|braden(?:-templates)?))\.js$)/
           .test(base);
     }),
   };

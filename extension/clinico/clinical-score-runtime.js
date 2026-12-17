@@ -537,26 +537,48 @@
       return { info, clinicalRoleKind, claimsResult };
     };
 
-    // A CRD click gets one verified episode, never the census, form answers or a write batch.
-    const worklistCudyrLast = async ({ encId }, sender) => {
-      const unavailable = { status: 'unavailable' };
+    // Authorize one active episode before reading, then verify the same session before delivery.
+    const worklistContext = async (encId, sender, nursingOnly = false) => {
       const fromList = url => root.HhrEloisaMap.isFichaMedico(url) && root.HhrEloisaMap.isWorklist(url) &&
         root.HhrClinicalFormatters.isNursingRouteUrl(url);
       if (sender?.frameId !== 0 || !fromList(sender.url) || !fromList(sender.tab?.url) ||
-          !/^[1-9]\d{0,15}$/.test(String(encId))) return unavailable;
+          !/^[1-9]\d{0,15}$/.test(String(encId))) return null;
       const access = await readScoresAccess(sender);
-      if (access.error) return unavailable;
+      if (access.error || (nursingOnly && access.clinicalRoleKind !== 'nursing')) return null;
       const { info } = access;
       const scope = root.HhrGestionCamasSession.fichaScopeOf(info);
-      if (!scope) return unavailable;
+      if (!scope) return null;
       const active = await verifyEncounterStillHospitalized(encId, { ...info, listSource: 'nursing' });
-      if (!active.ok || String(active.encounter?.id) !== String(encId)) return unavailable;
+      if (!active.ok || String(active.encounter?.id) !== String(encId)) return null;
       const row = active.encounter;
       const context = await dependencies.getClinicalReportContext(encId, info);
-      if (!context || context.error || context.ok === false) return unavailable;
+      if (!context || context.error || context.ok === false) return null;
       const patientId = String(context.patientId || '');
       if (!/^[1-9]\d*$/.test(patientId) ||
-          [row.patientId, row.patient?.patID, row.patient?.patientId].some(id => id != null && String(id) !== patientId)) return unavailable;
+          [row.patientId, row.patient?.patID, row.patient?.patientId].some(id => id != null && String(id) !== patientId)) return null;
+      return { info, row, patientId, scope, patient:context.patient };
+    };
+    const stillCurrent = async (sender, { info, scope }) => {
+      const session = await getFichaFetchInfo(sender);
+      const current = session?.info;
+      if (session?.error || !current?.identityVerified || current.token !== info.token ||
+          root.HhrGestionCamasSession.fichaScopeOf(current) !== scope) return false;
+      return true;
+    };
+
+    const worklistScales = async ({ encId }, sender) => {
+      const context = await worklistContext(encId, sender, true);
+      if (!context?.patient) return { status:'unavailable' };
+      const result = await dependencies.readScaleSummary(encId, context.info, context.patient);
+      if (!result || !await stillCurrent(sender, context)) return { status:'unavailable' };
+      return { status:'verified', ...result };
+    };
+
+    const worklistCudyrLast = async ({ encId }, sender) => {
+      const unavailable = { status: 'unavailable' };
+      const context = await worklistContext(encId, sender);
+      if (!context) return unavailable;
+      const { info, row, patientId, scope } = context;
       let official;
       try {
         const { record } = await resolveGestionCamasSession({ requireFichaScope: true });
@@ -565,10 +587,7 @@
           official = result.items?.find(item => item.encId === String(encId));
         }
       } catch { /* A verified nursing list may still supply the latest category and date. */ }
-      const session = await getFichaFetchInfo(sender);
-      const current = session?.info;
-      if (session?.error || !current?.identityVerified || current.token !== info.token ||
-          root.HhrGestionCamasSession.fichaScopeOf(current) !== scope) return unavailable;
+      if (!await stillCurrent(sender, context)) return unavailable;
       return gestionCamasCudyr.latestForWorklist(row, official);
     };
 
@@ -747,7 +766,7 @@
       getScaleDefinition,
       resolveCudyrFormId,
       readScoresBatch,
-      worklistCudyrLast,
+      worklistCudyrLast, worklistScales,
       handleOptionsRequest: handleScoresOptionsRequest,
       handleFormRequest: handleScoreFormRequest,
       handleCudyrCategoriesRequest,

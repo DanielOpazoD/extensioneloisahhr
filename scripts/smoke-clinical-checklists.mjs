@@ -435,14 +435,15 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await mockNewEvolutionMenu(native);
     await actionsButton(ficha).waitFor({ state: 'detached' });
     assert.equal(await actionsButton(ficha).count(), 0, 'La tarjeta con ⋮ tampoco muestra el botón de pautas en lectura (DEC-133)');
-    await worker.evaluate(async () => {
+    const openScale = id => worker.evaluate(async id => {
       const [tab] = await chrome.tabs.query({ url: 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse/661734' });
       const [{ result }] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: () => globalThis.HhrChecklistDialog.openInstrument('hhr-caidas-adulto', '661734'),
+        func: key => globalThis.HhrChecklistDialog.openInstrument(key, '661734'), args:[id],
       });
       if (result) throw new Error(result);
-    });
+    }, id);
+    await openScale('hhr-caidas-adulto');
     await ficha.bringToFront(); mark('caídas en adultos');
     await modal.getByRole('heading', { name: 'Caídas en adultos', exact: true }).waitFor();
     await assessmentDate();
@@ -453,6 +454,10 @@ export async function verifyClinicalChecklists(context, original, worker) {
     const noFactors = modal.getByRole('checkbox', { name: /^Ningún factor/ });
     await noFactors.check();
     await modal.getByText('Total: 3 / 30', { exact: true }).waitFor();
+    await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await openScale('falls');
+    await modal.getByText('Total: 3 / 30', { exact: true }).waitFor();
+    assert.ok(await noFactors.isChecked(), 'Caídas retoma la pauta iniciada desde el historial');
     await modal.getByRole('checkbox', { name: /^Historia de caídas anteriores/ }).check();
     assert.equal(await noFactors.isChecked(), false);
     await modal.getByText('Total: 4 / 30', { exact: true }).waitFor();

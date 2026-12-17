@@ -429,3 +429,26 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
   background:var(--hhr-ficha-surface);
   &:hover { background:var(--hhr-ficha-action-hover); }
 }
+
+.hhr-nursing-scales {
+  display:flex; flex-wrap:wrap; gap:5px 8px; align-items:center; padding-block:6px;
+  button {
+    font:inherit; color:var(--hhr-ficha-action); cursor:pointer; background:var(--hhr-ficha-surface);
+    border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small); padding:3px 8px;
+  }
+  button:hover { background:var(--hhr-ficha-action-hover); }
+  details { flex-basis:100%; min-inline-size:0; }
+  summary { cursor:pointer; color:var(--hhr-ficha-action); }
+}
+.hhr-scale-plot {
+  display:flex; align-items:end; flex-wrap:wrap; gap:4px; padding-block:6px;
+  button {
+    display:grid; grid-template-rows:auto 44px auto; border:none; padding:3px 5px;
+    font-variant-numeric:tabular-nums; color:var(--hhr-ficha-ink);
+  }
+  button::before {
+    content:""; grid-row:2; align-self:end; justify-self:center;
+    background:var(--hhr-ficha-action); inline-size:10px; height:var(--level); min-height:1px;
+  }
+  span { font-size:var(--hhr-ficha-text-meta); color:var(--hhr-ficha-muted); }
+}

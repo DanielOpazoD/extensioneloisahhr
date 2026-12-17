@@ -89,6 +89,7 @@
   };
 
   const proxy = Object.freeze({
+    get enabled() { return enabled; },
     openInstrument(templateId, encounter) {
       if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
       if (!enabled) return 'Activa Pautas clínicas en Centro HHR para aplicar el instrumento.';

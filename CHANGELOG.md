@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.854
+
+- Agrega «Escalas» a Gestión de cuidados para revisar Braden y Caídas por episodio a petición. Diferencia las próximas reevaluaciones, la ausencia de registros recientes y las lecturas sin verificar.
+- En la ficha de enfermería permite iniciar la pauta sin una aplicación previa, consultar el gráfico de cada instrumento y abrir la evolución original. El guardado sigue en Eloísa.
+
 ## 0.48.853
 
 - Agrega un lector lateral de evoluciones por profesión con regreso al resumen, copia de la nota completa o de una selección y controles de episodio. La consulta se activa a petición, conserva el borrador y usa el lector existente.

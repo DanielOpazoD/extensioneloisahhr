@@ -423,6 +423,7 @@
     };
     document.addEventListener('keydown', focusSearch);
     const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext);
+    const scales = globalThis.HhrWorklistScales?.create(options?.readScales);
     const cudyr = globalThis.HhrWorklistCudyr?.create(options?.readLastCudyr);
     const drawerTools = globalThis.HhrWorklistDrawer?.create(options);
     const renamedLabels = new Map();
@@ -676,11 +677,13 @@
         const updateRows = full || (onWorklist && affects(records, rowScope, overlay));
         if (updateRows || (onWorklist && affects(records, toolbarScope, overlay))) {
           refreshTables(pathname, updateRows);
+          scales?.refresh();
           round?.refresh();
         }
       },
       dispose({ keepMarks = false } = {}) {
         document.removeEventListener('keydown', focusSearch);
+        scales?.dispose();
         cudyr?.dispose();
         noveltyTooltip.dispose();
         round?.dispose();

@@ -98,6 +98,12 @@ Las notas nuevas llevan la fecha de valoración de Rapa Nui en una línea `Fecha
 
 En «Instrumentos de evaluación» aparecen las valoraciones válidas de Braden y Caídas encontradas en las evoluciones médicas y de enfermería del episodio de los últimos 14 días. La tabla ordena las filas por fecha de valoración y muestra el nombre y apellido del profesional. Los formularios de nutrición quedan ocultos en esta sección. Una evolución que contiene una escala reconocida se omite por completo de «Evoluciones», incluso si incluye texto clínico. La última columna tiene un botón «Aplicar» que abre la pauta de esa fila para el episodio activo. El nombre de la escala abre la nota original con sus observaciones. Desde ese detalle, «Volver a Scores» abre la lista paginada de valoraciones. Para calcular la próxima valoración se suman los días que corresponden al riesgo a la fecha de Rapa Nui registrada en la nota. «Reevaluar hoy» identifica las valoraciones programadas para el día de Rapa Nui. Para Caídas se aplica la frecuencia del protocolo HHR GCL 2.2, página 5 (cada día, cada 3 días o cada 7 días).
 
+## Escalas en Gestión de cuidados
+
+En «Pacientes hospitalizados», pulsa «Escalas» para revisar las filas visibles. Cada episodio cuenta una vez por escala. «Registradas hoy» indica cuántas tienen una valoración válida de hoy en Rapa Nui. «Al día» incluye las que siguen vigentes desde días anteriores. Es una revisión del listado visible. «Sin registro (14 d)» indica que no se encontró una aplicación válida en ese período. Si aparece «Verificar», abre la ficha o pulsa «Actualizar». La revisión se borra al ocultar la pestaña o cinco minutos después de completarla.
+
+Pulsa el estado para ir a «Escalas» en la ficha de enfermería. Elige «Braden» o «Caídas» incluso si es la primera aplicación. Si se solicita, activa las pautas clínicas. Completa la pauta, insértala en la evolución y revisa y guarda en Eloísa. Despliega el resultado para ver la evolución del puntaje por instrumento y pulsa una barra para abrir la nota original. «Dispositivos» lleva a la sección de la ficha cuando está disponible.
+
 ## Preparar un cambio
 
 Usa Node 22.22 y `npm ci`. Crea una rama desde `main`, realiza el cambio y guarda un commit.

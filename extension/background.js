@@ -27,6 +27,8 @@ importScripts(
   'salud/runtime-generation.js', 'salud/connection-repair-runtime.js', 'salud/health-request-runtime.js',
   'salud/health-push-ordering-runtime.js', 'salud/health-worker-runtime.js', 'salud/relay-reinjection-runtime.js',
   'clinico/clinical-panel-fetch.js',
+  'clinico/clinical-assessment-clock.js', 'clinico/clinical-checklist-note-format.js', 'clinico/clinical-checklist-braden-templates.js',
+  'clinico/clinical-checklist-braden.js', 'clinico/clinical-braden-notes.js', 'clinico/clinical-checklist-falls.js', 'clinico/clinical-scale-history.js',
   'clinico/clinical-panel-history.js', 'clinico/clinical-panel-runtime.js', 'ficha/ficha-evolution-notes.js', 'clinico/clinical-antecedents-attachment.js',
   'clinico/clinical-antecedents-fields.js', 'clinico/clinical-antecedents-cache.js', 'clinico/clinical-antecedents-detail.js',
   'plantillas/nurse-templates-model.js', 'plantillas/nurse-templates-clinical.js', 'ficha/hhr-ficha-free-plan-presets.js',
@@ -543,6 +545,8 @@ const {
 } = clinicalHandoffRuntime;
 
 const clinicalScoreRuntime = self.HhrClinicalScoreRuntime.create({
+  readScaleSummary: (encId, info, patient) => self.HhrFichaEvolutionNotes.readScaleSummary(
+    encId, info, patient, fichaMedicoClinicalClient.readJson),
   chrome,
   crypto,
   fetchWithTimeout,
@@ -735,6 +739,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   }),
   handleStatisticalDischargeReportDownload, handleStatisticalDischargeEvidenceRead,
   worklistCudyrLast: clinicalScoreRuntime.worklistCudyrLast,
+  worklistScales: clinicalScoreRuntime.worklistScales,
   handleCudyrCategoriesRequest, patientDocumentManagerRuntime, handlePatientHeaderRequest,
   handleManualPatientCodeRequest, handleCensusListRequest, handleVitalsCensusRequest,
   handlePatientClinicalBundleRequest, handleClinicalPanelRequest, clinicalAntecedentsRuntime,

@@ -552,3 +552,21 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
     }
   }
 }
+
+.hhr-scale-tools, .hhr-scale-pair {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px;
+  color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+}
+.hhr-scale-tools { margin-block-end:6px; }
+.hhr-scale-tools button, .hhr-scale-pair a {
+  font:inherit; color:var(--hhr-ficha-action); cursor:pointer; text-decoration:none; font-weight:600;
+}
+.hhr-scale-tools button {
+  border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small);
+  background:var(--hhr-ficha-surface); padding:4px 10px;
+}
+.hhr-scale-tools button[aria-expanded="true"] { background:var(--hhr-ficha-band); }
+.hhr-scale-tools button:disabled { opacity:.55; cursor:default; }
+.hhr-scale-pair { margin-block-start:3px; white-space:normal; }
+.hhr-scale-pair a[data-status="due"] { color:var(--hhr-ficha-attention-ink); }
+.hhr-scale-pair a:is(:hover,:focus-visible) { text-decoration:underline; }

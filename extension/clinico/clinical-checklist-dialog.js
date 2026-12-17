@@ -318,9 +318,11 @@
     const eligible = isBraden ? braden.eligibleTemplate(state.catalog, state.answers.fecha) : null;
     const template = isBraden
       ? globalThis.HhrBradenTemplates.find(item => item.id === (state.templateId || eligible.templateId))
-      : falls.templateFor(state.assessment);
+      : state.assessment === 'falls'
+        ? falls.eligibleTemplate(state.catalog, state.answers.fecha)
+        : falls.templateFor(state.assessment);
     if (!template) {
-      status(eligible?.reason || 'No se pudo abrir la pauta.');
+      status(eligible?.reason || 'Verifica la edad del paciente en Eloísa antes de aplicar la pauta.');
       return;
     }
     state.templateId = template.id;
@@ -510,8 +512,12 @@
   function openInstrument(templateId, encounter) {
     if (route() !== encounter) return 'Cambió el episodio en Eloísa.';
     if (!enabled) return 'Activa Pautas clínicas en Centro HHR para aplicar el instrumento.';
-    if (!falls?.templateFor(templateId) && !braden?.isBundledBraden(templateId)) return 'La pauta no está disponible.';
-    if (session?.episode === encounter && (session.record || (hasDraft(session) && session.templateId !== templateId))) {
+    if (!['braden', 'falls'].includes(templateId) && !falls?.templateFor(templateId) && !braden?.isBundledBraden(templateId)) {
+      return 'La pauta no está disponible.';
+    }
+    const same = session?.templateId === templateId || session?.assessment === templateId ||
+      (templateId === 'falls' && falls?.templateFor(session?.assessment));
+    if (session?.episode === encounter && (session.record || (hasDraft(session) && !same))) {
       return 'Hay otra pauta en curso. Puedes retomarla desde «Acciones de evolución».';
     }
     if (dialog?.open || evo.dialogs().some(evo.templateDialog)) return 'Cierra la pauta abierta para continuar.';
@@ -526,7 +532,8 @@
     if (nativeDialogs.some(evo.templateDialog)) return;
     const nativeEditor = nativeDialogs.find(evo.evolutionDialog);
     const bradenId = braden?.isBundledBraden(preferredMode) ? preferredMode : null;
-    const assessment = preferredMode === 'braden' || bradenId ? 'braden' : falls?.templateFor(preferredMode)?.id || null;
+    const assessment = bradenId ? 'braden' : ['braden', 'falls'].includes(preferredMode)
+      ? preferredMode : falls?.templateFor(preferredMode)?.id || null;
     if (!session || session.episode !== episode ||
       (!session.record && !hasDraft(session) && session.assessment !== assessment)) {
       session = { episode, code: 'PT-' + crypto.randomUUID().toUpperCase(), answers: {}, preferredMode, assessment, templateId: bradenId };
@@ -540,7 +547,7 @@
     dialog.className = 'hhr-checklist-dialog';
     dialog.classList.toggle('is-assessment', Boolean(state.assessment));
     dialog.classList.toggle('is-matrix', state.assessment === 'braden');
-    dialog.classList.toggle('is-falls', Boolean(falls?.templateFor(state.assessment)));
+    dialog.classList.toggle('is-falls', state.assessment === 'falls' || Boolean(falls?.templateFor(state.assessment)));
     dialog.dataset.hhrChecklist = chrome.runtime.id;
     dialog.setAttribute('aria-labelledby', 'hhr-checklist-heading');
     const header = make('header');
@@ -679,5 +686,5 @@
     .catch(() => {});
   window.addEventListener('popstate', refresh);
   window.addEventListener('hhr:fichamedico-locationchange', refresh);
-  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument });
+  globalThis.HhrChecklistDialog = Object.freeze({ openInstrument, get enabled() { return enabled; } });
 })();

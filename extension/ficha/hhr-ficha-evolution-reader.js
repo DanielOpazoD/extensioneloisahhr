@@ -10,17 +10,7 @@
     return node;
   };
   const button = (label, className) => Object.assign(el('button', className, label), { type: 'button' });
-  // Eloísa may keep a note with the marks of its editor. Only those marks are removed: a «<» the
-  // author wrote, as in «PAM <65», is text and stays.
-  const MARKUP = /<\/?(?:p|div|span|br|strong|b|em|i|u|ul|ol|li|h[1-6]|font|table|tbody|tr|td)(?:\s[^<>]*)?\/?>/gi;
-  const ENTITIES = {
-    '&nbsp;': ' ', '&#160;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&apos;': "'",
-  };
-  const readable = note => String(note || '')
-    .replace(/<br(?:\s[^<>]*)?\/?>|<\/(?:p|div|li|h[1-6]|tr)>/gi, '\n').replace(MARKUP, '')
-    .replace(/&(?:nbsp|#160|amp|lt|gt|quot|#39|#x27|apos);/gi, entity => ENTITIES[entity.toLowerCase()] ?? entity)
-    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  const comparePlain = text => text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const { readable, comparePlain, partition } = globalThis.HhrScaleHistory;
   const comparable = text => comparePlain(readable(text));
   // Match whole heading lines only. Keep all text, punctuation and whitespace selectable.
   function noteBody(text) {
@@ -74,33 +64,6 @@
     if (time) node.append(el('span', 'hhr-score-time-separator', ' · '), el('span', 'hhr-score-hour', time));
     return node;
   };
-
-  function assessments(text, note) {
-    if (!text.includes('#Escala')) return [];
-    return text.split(/(?:\r\n?|\n)(?=[^\S\r\n]*#Escala)/).map(section => {
-      const block = section.trimStart();
-      return globalThis.HhrClinicalBradenNotes?.readBlock(block, note) || globalThis.HhrChecklistFalls?.readBlock(block, note);
-    }).filter(Boolean);
-  }
-
-  function partition(notes, sources) {
-    const evolutions = [], scores = [];
-    const dateOnly = new Set();
-    for (const note of notes) {
-      const text = readable(note.note);
-      const blocks = assessments(text, note);
-      sources?.set(comparePlain(text), blocks.length > 0);
-      if (!blocks.length) evolutions.push({ ...note, text });
-      for (const block of blocks) {
-        scores.push({ ...block, note, text });
-        if (!block.valuation.time) dateOnly.add(block.valuation.date);
-      }
-    }
-    // When a day includes a date-only assessment, keep Eloísa's publication order for that day.
-    scores.sort((a, b) => b.valuation.date.localeCompare(a.valuation.date) ||
-      (dateOnly.has(a.valuation.date) ? 0 : b.valuation.time.localeCompare(a.valuation.time)));
-    return { evolutions, scores };
-  }
 
   function scoresTable({ instruments = false } = {}) {
     const table = el('table', 'hhr-scores-table');

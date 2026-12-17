@@ -9,6 +9,15 @@ import '../../../extension/gestion-camas/gestion-camas-clinical-cribs.js';
 import '../../../extension/gestion-camas/cudyr-capture-support.js';
 import '../../../extension/gestion-camas/cudyr-placement-support.js';
 import '../../../extension/gestion-camas/gestion-camas-cudyr.js';
+import '../../../extension/fichamedico/fichamedico-clinical-source.js';
+import '../../../extension/ficha/ficha-evolution-notes.js';
+import '../../../extension/clinico/clinical-assessment-clock.js';
+import '../../../extension/clinico/clinical-checklist-note-format.js';
+import '../../../extension/clinico/clinical-checklist-braden-templates.js';
+import '../../../extension/clinico/clinical-checklist-braden.js';
+import '../../../extension/clinico/clinical-braden-notes.js';
+import '../../../extension/clinico/clinical-checklist-falls.js';
+import '../../../extension/clinico/clinical-scale-history.js';
 import '../../../extension/clinico/clinical-score-runtime.js';
 
 const url = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list-nurse';
@@ -44,7 +53,7 @@ function fixture({ beds, row = {}, changes = {}, authors = [{ id:7, fullName:'Au
     prescriptionPrint:{ deriveScaleHistory:unused }, gestionCamasCudyr:globalThis.HhrGestionCamasCudyr,
     ...changes,
   });
-  return { read:(origin = sender)=>api.worklistCudyrLast({encId:'91'},origin), fetchWithTimeout, getFichaFetchInfo };
+  return { scales:(origin = sender)=>api.worklistScales({encId:'91'},origin), read:(origin = sender)=>api.worklistCudyrLast({encId:'91'},origin), fetchWithTimeout, getFichaFetchInfo };
 }
 
 describe('Último CUDYR de la fila de Gestión de cuidados', () => {
@@ -118,5 +127,33 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
     const {read, getFichaFetchInfo} = fixture();
     getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,practitionerId:23}});
     expect(await read()).toEqual({status:'unavailable'});
+  });
+});
+
+describe('Escalas desde Gestión de cuidados', () => {
+  const patient = {birthDate:'1980-02-01'};
+  const getClinicalReportContext = async () => ({patientId:'501', patient});
+  it('limita la lectura a enfermería, al episodio activo y a una única sesión', async () => {
+    const readScaleSummary = vi.fn(async () => ({date:'2026-01-07'}));
+    const run = changes => fixture({changes:{getClinicalReportContext,readScaleSummary,...changes}});
+    const denied = {status:'unavailable'};
+    expect(await run().scales({...sender,frameId:1})).toEqual(denied);
+    expect(await run({resolveSessionHandoffKind:()=>'medical'}).scales()).toEqual(denied);
+    expect(await run({hasFichaClaim:()=>false}).scales()).toEqual(denied);
+    expect(await run({getClinicalReportContext:async()=>({patientId:'503',patient})}).scales()).toEqual(denied);
+    expect(readScaleSummary).not.toHaveBeenCalled();
+    const changed = run();
+    changed.getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,token:'otro'}});
+    expect(await changed.scales()).toEqual(denied);
+    expect(await run().scales()).toEqual({status:'verified',date:'2026-01-07'});
+  });
+
+  it('separa un historial vacío de un fallo o una respuesta de otro episodio', async () => {
+    const check = (data,status = 200) => globalThis.HhrFichaEvolutionNotes.readScaleSummary('91',info,patient,async()=>({status,data}));
+    expect(await check([],503)).toBeNull();
+    expect(await check([{encId:91,evolutionResume:[{encounterId:92}]}])).toBeNull();
+    expect(await check([{encounterId:92}])).toBeNull();
+    expect(await check([{encId:91,evolutionResume:'incompleto'}])).toBeNull();
+    expect(await check([],204)).toMatchObject({braden:{status:'empty'},falls:{status:'empty'}});
   });
 });
