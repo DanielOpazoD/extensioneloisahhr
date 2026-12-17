@@ -207,6 +207,41 @@
     return { figure, range, linkHistory, disconnect:() => { cancel(); observer?.disconnect(); } };
   }
 
+  function comparison(details, series, el) {
+    const eligible = p => Number.isFinite(p.n) && !p.simultaneous;
+    if (!series.unit || series.points.filter(eligible).length < 2) return () => null;
+    const selected = new Map();
+    const hint = el('div','Elige dos resultados para comparar','hhr-labs-compare');
+    hint.setAttribute('role','status');
+    details.append(hint);
+    function toggle(point,row) {
+      if (!selected.delete(point)) {
+        if (selected.size === 2) {
+          for (const button of selected.values()) button.setAttribute('aria-pressed','false');
+          selected.clear();
+        }
+        selected.set(point,row);
+      }
+      row.setAttribute('aria-pressed',String(selected.has(point)));
+      const [a,b] = [...selected.keys()].sort((left,right) => left.at - right.at);
+      if (!b) {
+        hint.textContent = a ? a.label + ' · Elige otra fecha' : 'Elige dos resultados para comparar';
+        return;
+      }
+      const delta = Number((b.n - a.n).toPrecision(12));
+      const difference = (delta > 0 ? '+' : '') + globalThis.HhrFichaLabModel.decimal(delta, series.platelets, false);
+      hint.textContent = a.label + ' → ' + b.label + ' · Δ ' + difference + ' ' + series.unit;
+    }
+    return point => {
+      if (!eligible(point)) return null;
+      const row = el('button','','hhr-labs-row');
+      row.type = 'button';
+      row.setAttribute('aria-pressed','false');
+      row.addEventListener('click',() => toggle(point,row));
+      return row;
+    };
+  }
+
   function render(d, s, el) {
     const plot = graph(s, el), latest = s.points[0];
     const result = el('div', '', 'hhr-labs-stats');
@@ -219,9 +254,9 @@
       const details = el('details'), list = el('div', '', 'hhr-labs-scroll');
       details.append(el('summary', 'Historial · ' + s.points.length + ' resultados'));
       function populate() {
-        const rows = new Map();
+        const rows = new Map(), choice = comparison(details,s,el);
         for (const p of s.points) {
-          const row = el('div', '', 'hhr-labs-row');
+          const row = choice(p) || el('div', '', 'hhr-labs-row');
           row.append(el('time', p.label + (p.simultaneous && p.source ? ' · ' + p.source : '')), el('strong', detail(p) + ' ' + s.unit));
           list.append(row);
           rows.set(p,row);
