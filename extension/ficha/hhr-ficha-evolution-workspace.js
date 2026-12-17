@@ -495,14 +495,21 @@
     function place() {
       if (!active || !current() || !active.paper.isConnected) return;
       const { anchor, root, paper, field } = active;
-      const rect = anchor.getBoundingClientRect();
       const set = (key, value) => {
         const px = Math.round(value) + 'px';
         if (root.style.getPropertyValue(key) !== px) root.style.setProperty(key, px);
       };
-      set('--hhr-write-x', rect.left);
-      set('--hhr-write-y', rect.top);
-      set('--hhr-write-width', rect.width);
+      // Pin both columns while the underlying summary reflows. Only a real viewport resize repositions them.
+      if (active.width !== innerWidth || active.height !== innerHeight) {
+        const rect = anchor.getBoundingClientRect();
+        if (rect.width) {
+          active.width = innerWidth;
+          active.height = innerHeight;
+          set('--hhr-write-x', rect.left);
+          set('--hhr-write-y', rect.top);
+          set('--hhr-write-width', rect.width);
+        }
+      }
       if (!field?.isConnected) return;
       // Reserve the actual header, native actions and any extra fields (including a draft offer).
       const content = field.closest('.MuiDialogContent-root') || paper;
@@ -573,7 +580,7 @@
       const root = paper.parentElement;
       const rail = document.createElement('aside');
       rail.id = 'hhr-evolution-reference';
-      rail.setAttribute('aria-label', 'Evoluciones, laboratorio, signos vitales y TAC');
+      rail.setAttribute('aria-label', 'Evoluciones, balance, dispositivos, laboratorio, signos vitales y TAC');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
       active.signs = vitalPanel(options, episode, () => card, current, resume, activeField);
@@ -594,10 +601,13 @@
         if (!target) continue;
         if (globalThis.HhrFichaDialogs.referenceReady?.() === false) return release();
         const { field } = target;
-        if (active?.paper !== paper || active.anchor !== anchor || !active.rail.isConnected) {
+        if (active?.paper !== paper || !active.rail.isConnected || active.root !== paper.parentElement) {
           release();
           attach(anchor, paper);
-        } else if (active.field === field) return;
+        } else {
+          active.anchor = anchor;
+          if (active.field === field) return;
+        }
         // The skeleton and the form share the same rail, including any open trend.
         const { root, rail, observer } = active;
         observer?.disconnect();
@@ -623,7 +633,7 @@
           }
         }
         marks.end();
-        for (const node of [anchor, paper, field?.closest('.MuiDialogContent-root'), field?.closest('form')]) {
+        for (const node of [paper, field?.closest('.MuiDialogContent-root'), field?.closest('form')]) {
           if (node) observer?.observe(node);
         }
         place();

@@ -68,6 +68,7 @@
           .hhr-labs-list::after { content:"PDF"; }
           button.hhr-labs-copy[data-label] { order:1; margin-inline-start:3px; padding-inline:9px; }
           .hhr-labs-copy::after { content:"Series y días"; }
+          .hhr-labs-quick[aria-pressed="true"] { box-shadow:inset 0 -2px currentColor; }
           .hhr-labs-quick::after { content:"Seleccionar"; }
           .hhr-labs-quick { display:inline-flex; align-items:center; padding:4px 7px; background:var(--hhr-ficha-action-hover); }
         }
@@ -93,17 +94,23 @@
       .hhr-note-arrows button { min-width:var(--hhr-ficha-control-large); font:var(--hhr-ficha-font-heading); }
       > section.hhr-reference-detail.hhr-labs-dialog {
         display:flex; flex-direction:column; flex:auto; gap:10px; max-block-size:none;
-        .hhr-reference-feed { overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+        .hhr-device-head { display:flex; justify-content:space-between; padding-inline:2px; }
+        > .hhr-labs-caption, .hhr-volume-summary { flex:none; }
+        .hhr-reference-feed { min-block-size:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+        .hhr-reference-feed p { margin:0; padding-block:5px; color:var(--hhr-ficha-muted); }
         .hhr-reference-line {
           display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; padding:9px 2px;
           border-block-end:1px solid var(--hhr-ficha-line-soft);
-          strong { color:var(--hhr-ficha-action); }
+          overflow-wrap:anywhere;
+          strong { color:var(--hhr-ficha-action); font-variant-numeric:tabular-nums; }
           .hhr-labs-caption { grid-column:1 / -1; }
         }
         .hhr-volume-summary {
           display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:9px;
           background:var(--hhr-ficha-band); border-radius:var(--hhr-ficha-radius-small);
           strong { display:block; font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action); }
+          > div { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+          > div:last-child { padding-inline-start:8px; border-inline-start:1px solid var(--hhr-ficha-line); }
         }
         @media (max-width:819px) { flex:none; block-size:44dvh; }
       }
@@ -231,6 +238,10 @@
         &.hhr-labs-copy-dialog .hhr-labs-scroll { grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr)); }
         &:not(.hhr-radiology) textarea { height:clamp(4rem,10dvh,7rem); }
         &[data-by-day] textarea { height:clamp(6rem,19dvh,12rem); }
+        &.hhr-labs-selection {
+          textarea { margin-block:6px; }
+          .hhr-labs-foot button:not(.hhr-insert-draft) { background:transparent; color:var(--hhr-ficha-muted); }
+        }
         .hhr-labs-foot { position:sticky; inset-block-end:0; background:var(--hhr-ficha-surface); }
       }
     }

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.856
+
+- Mantiene estable el editor de Evolución cuando se redibuja el resumen del mismo episodio. Marca los resultados seleccionados, aclara las fechas de instalación y permite reintentar consultas lentas de balance y dispositivos.
+
 ## 0.48.855
 
 - Refuerza la recuperación de borradores por profesional y episodio. En Evolución permite recorrer notas con flechas, seleccionar resultados visibles e insertar tras revisarlos, consultar el balance de las últimas 24 horas y ver dispositivos con su instalación.

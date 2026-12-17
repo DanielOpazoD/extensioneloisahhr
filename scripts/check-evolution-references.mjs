@@ -56,14 +56,34 @@ export async function checkReferences({page,rail,note,directory,settle}) {
     await back.click();
     await rail.getByRole('button',{name:'Dispositivos'}).click();
     await rail.getByText('Brazo',{exact:true}).waitFor();
+    await rail.getByText('Instalación',{exact:true}).waitFor();
+    await page.screenshot({path:path.join(directory,'evolucion-dispositivos.png')});
     await back.click();
+    await checkLateRead(page,rail,back);
     const before = await note.inputValue();
     await rail.getByRole('button',{name:'Seleccionar resultados visibles'}).click();
     for (const name of [/Sodio/,/Creatinina/]) {
       const cell = rail.getByRole('button',{name});
       await cell.click();
       assert.equal(await cell.getAttribute('aria-pressed'),'true');
+      assert.match(await cell.getAttribute('title'),/Quitar de la selección$/);
     }
+    // A background redraw must not move a target under the pointer or reset the selection.
+    const anchor = page.locator('#evolution');
+    const initial = await rail.boundingBox();
+    const original = await anchor.elementHandle();
+    const size = await anchor.evaluate(node=>node.getBoundingClientRect().width);
+    const resize = await page.addStyleTag({content:'#evolution { min-width:'+(size+116)+'px !important; }'});
+    await settle(page);
+    assert.ok(await anchor.evaluate(node=>node.getBoundingClientRect().width) > size+100);
+    const offset = (await rail.boundingBox()).x - initial.x;
+    await resize.evaluate(node=>node.remove());
+    await anchor.evaluate(node=>{ node.replaceWith(node.cloneNode(true)); HhrFichaDialogs.scan(); });
+    await settle(page);
+    const selected = await rail.locator('.hhr-labs-grid button[aria-pressed="true"]').count();
+    await original.evaluate(node=>{ document.querySelector('#evolution').replaceWith(node); HhrFichaDialogs.scan(); });
+    await settle(page);
+    assert.deepEqual({offset,selected},{offset:0,selected:2});
     const preview = await rail.getByLabel('Vista previa de resultados').inputValue();
     assert.match(preview,/Na 140/);
     assert.match(preview,/Creat 1,0/);
@@ -74,5 +94,30 @@ export async function checkReferences({page,rail,note,directory,settle}) {
     await rail.getByRole('button',{name:'Deshacer inserción'}).click();
     await back.click();
     assert.equal(await note.inputValue(),before);
+    assert.match(await rail.getByRole('button',{name:/Sodio/}).getAttribute('title'),/Ver tendencia$/);
+    assert.equal(await rail.locator('.hhr-labs-grid [aria-pressed]').count(),0);
     assert.deepEqual(await page.evaluate(()=>[originalNote.selectionStart,!!window.saved]),[21,false]);
+}
+
+// Drive only the read deadline. A late result must not overwrite a retry or change the draft.
+async function checkLateRead(page,rail,back) {
+  await page.evaluate(()=>{
+    const original = window.fixture;
+    const timer = window.setTimeout;
+    window.setTimeout = (fn,ms,...args)=>{
+      if (ms !== 20_000) return timer(fn,ms,...args);
+      window.setTimeout = timer;
+      return timer(fn,0,...args);
+    };
+    window.fixture = m => {
+      window.fixture = original;
+      return new Promise(resolve=>{ window.finishSlowRead = ()=>resolve({...original(m),data:{rows:[]}}); });
+    };
+  });
+  await rail.getByRole('button',{name:'Balance · 24 h'}).click();
+  await rail.getByRole('button',{name:'Reintentar'}).click();
+  await rail.getByText('Diuresis').waitFor();
+  await page.evaluate(()=>window.finishSlowRead());
+  assert.equal(await rail.locator('.hhr-reference-line').count(),2);
+  await back.click();
 }

@@ -1,7 +1,7 @@
 // One read per explicit visit. The workspace owns focus, lifetime and the native draft.
 (() => {
   'use strict';
-  const headings = {notes:'Evoluciones',balance:'Balance · 24 h',devices:'Dispositivos',labs:'Últimos resultados'};
+  const headings = {notes:'Evoluciones',balance:'Balance · 24 h',devices:'Dispositivos',labs:'Resultados seleccionados'};
   const date = at => new Date(at).toLocaleString('es-CL',{
     timeZone:'Pacific/Easter',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',
   });
@@ -36,10 +36,13 @@
     async function load() {
       if (!current()) return;
       status.textContent = 'Consultando…';
-      let reply;
+      let reply, timer;
       try {
-        reply = await send({type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_REFERENCE,encId:encounter,section:key});
+        const read = send({type:globalThis.HhrRayenMessageContract?.types.EVOLUTION_REFERENCE,encId:encounter,section:key});
+        const timeout = new Promise(resolve=>{ timer = setTimeout(()=>resolve(null),20_000); });
+        reply = await Promise.race([read,timeout]);
       } catch { reply = null; }
+      finally { clearTimeout(timer); }
       if (!current()) return;
       if (!reply?.ok || reply.section !== key || String(reply.encId) !== encounter || !Array.isArray(reply.data?.rows)) {
         status.replaceChildren('No se pudo verificar la información. ',button('Reintentar',load));
@@ -47,7 +50,13 @@
       }
       const {rows,intake,output,net,start,end} = reply.data;
       if (key === 'devices') {
-        status.textContent = rows.length ? 'Instalación · Sin retiro registrado' : 'Sin dispositivos vigentes registrados.';
+        if (!rows.length) {
+          status.textContent = 'Sin dispositivos instalados en la ficha.';
+          return;
+        }
+        const header = el('div','','hhr-device-head');
+        header.append(el('span','Sin retiro registrado'),el('span','Instalación'));
+        status.replaceChildren(header);
         for (const row of rows) line(row.name,date(row.at),row.location);
         return;
       }
@@ -66,19 +75,19 @@
       if (net === null) feed.append(el('p','Faltan ingresos o egresos. Saldo sin calcular.'));
       for (const row of rows) {
         const type = row.type === 'IN' ? 'Ingreso' : 'Egreso';
-        line(row.name || type,volume(row.ml),type + ' · ' + date(row.at));
+        line(row.name || type,volume(row.ml),(row.name ? type + ' · ' : '') + date(row.at));
       }
     }
     void load();
   }
 
   function selectLabs({panel,current,el,button,workspace,data,grid}) {
-    panel.classList.add('hhr-labs-copy-dialog');
+    panel.classList.add('hhr-labs-copy-dialog','hhr-labs-selection');
     const picked = new Map();
     const preview = el('textarea');
     preview.readOnly = true;
     preview.setAttribute('aria-label','Vista previa de resultados');
-    preview.placeholder = 'Elige resultados en el cuadro de arriba.';
+    preview.placeholder = 'Marca uno o más resultados arriba para revisarlos aquí.';
     const status = el('span');
     status.setAttribute('role','status');
     const foot = el('div','','hhr-labs-foot');

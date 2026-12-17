@@ -16,9 +16,7 @@
     return node;
   }
   function button(label, click, title = label) {
-    const btn = el('button', label);
-    btn.type = 'button';
-    btn.title = title;
+    const btn = Object.assign(el('button', label), {type:'button',title});
     btn.setAttribute('aria-label', title);
     btn.addEventListener('click', click);
     return btn;
@@ -54,7 +52,9 @@
               position:relative; padding-inline-end:20px; font:var(--hhr-ficha-font-heading);
               font-variant-numeric:tabular-nums; text-align:end;
             }
-            &[aria-pressed="true"] { background:var(--hhr-ficha-action-hover); box-shadow:inset 0 -2px var(--hhr-ficha-action); }
+            &[aria-pressed] > span::before { content:""; display:inline-block; inline-size:1.2em; block-size:1em; vertical-align:-.15em; }
+            &[aria-pressed="true"] { background:var(--hhr-ficha-action-hover); }
+            &[aria-pressed="true"] > span::before { background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat; }
             .hhr-lab-direction {
               position:absolute; inset-inline-end:0; inset-block:0; display:grid; place-items:center;
               inline-size:16px; font:var(--hhr-ficha-font-action); color:var(--hhr-ficha-action);
@@ -90,10 +90,8 @@
         // The earlier points can change even when the current number and arrow are identical.
         cell.series = s;
         const { btn, name, number } = cell;
-        if (btn.title !== title) {
-          btn.title = title;
-          btn.setAttribute('aria-label', title);
-        }
+        cell.title = title;
+        if (btn.title !== title) btn.setAttribute('aria-label',btn.title = title);
         if (name.textContent !== s.short) name.textContent = s.short;
         if (cell.value !== value || cell.trend !== trend) {
           number.textContent = cell.value = value;
@@ -107,10 +105,11 @@
     return {
       host, render,
       disable() { for (const {btn} of cells.values()) btn.disabled = true; },
-      mark(picked) { for (const [id,{btn}] of cells) btn.setAttribute('aria-pressed',String(picked.has(id))); },
-      collapse() {
-        for (const {btn} of cells.values()) {
-          btn.removeAttribute('aria-pressed');
+      mark(picked) {
+        for (const [id,{btn,title}] of cells) {
+          const label = picked ? title.replace(/Ver tendencia$/,picked.has(id) ? 'Quitar de la selección' : 'Seleccionar') : title;
+          if (btn.title !== label) btn.setAttribute('aria-label',btn.title = label);
+          if (picked) btn.setAttribute('aria-pressed',String(picked.has(id))); else btn.removeAttribute('aria-pressed');
           btn.removeAttribute('aria-expanded');
         }
       }
@@ -214,8 +213,9 @@
     };
     const close = () => {
       releaseTrend();
+      if (toggleResult) box?.querySelector('.hhr-labs-quick')?.removeAttribute('aria-pressed');
       toggleResult = null;
-      grid?.collapse();
+      grid?.mark();
       modal?.querySelector('dialog[open]')?.close();
       modal?.close?.();
       if (modal) workspace?.detail(false);
@@ -342,6 +342,7 @@
         key,encounter,send,readNotes,el,button,workspace,dialog,showDetail,data,grid,
         live:panel => modal === panel && encounter === episode && onEpisode(encounter),
       });
+      if (toggleResult) box.querySelector('.hhr-labs-quick')?.setAttribute('aria-pressed','true');
     }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
@@ -650,7 +651,7 @@
           sync:'Sincronizar' }[name];
         head.append(btn);
       };
-      if (visible.length) head.append(Object.assign(button('',live(()=>reference('labs')),
+      if (visible.length) head.append(Object.assign(button('',live(()=>toggleResult ? close() : reference('labs')),
         'Seleccionar resultados visibles'),{className:'hhr-labs-quick'}));
       if (all.length) icon('copy', 'Copiar o insertar resultados', () => copyResults(all));
       icon('list', 'Ver exámenes realizados y abrir PDF', examList);
