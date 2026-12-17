@@ -760,13 +760,34 @@ it('matches the native preview without decoding literal markup or entities a sec
   expect(sources.get(key)).toBe(false);
 });
 
+it('descarta el historial anterior al volver a la misma ficha y tras invalidar una firma', async () => {
+  let open, finish;
+  vi.stubGlobal('HhrFichaLabs',{create:(_,reader) => { open = reader; return {clear:vi.fn()}; }});
+  const read = vi.fn((encId,days) => days === 60 ? new Promise(done => { finish=done; }) : {ok:true,encId,notes:[]});
+  const view = globalThis.HhrFichaInstruments.createPresentation(read);
+  try {
+    view.warm('7');
+    const old = open('7',60);
+    await Promise.resolve();
+    view.warm('8');
+    view.warm('7');
+    finish({ok:true,encId:'7',notes});
+    expect(await old).toEqual({error:'Consulta sustituida.'});
+    const unsigned = open('7',60);
+    await Promise.resolve();
+    open.invalidate('7');
+    finish({ok:true,encId:'7',notes});
+    expect(await unsigned).toEqual({error:'Consulta sustituida.'});
+  } finally { view.dispose(false); vi.unstubAllGlobals(); }
+});
+
 it('reutiliza la apertura normal al volver al lector y descarta respuestas de otro episodio', async () => {
   let open;
   vi.stubGlobal('HhrFichaLabs',{create:(_,reader) => { open = reader; return {clear:vi.fn()}; }});
   const read = vi.fn().mockResolvedValueOnce({ok:true,encId:'8',notes}).mockResolvedValue({ok:true,encId:'7',notes});
   const view = globalThis.HhrFichaInstruments.createPresentation(read);
   try {
-    await open('7',14);
+    expect(await open('7',14)).toEqual({error:expect.stringContaining('no corresponde')});
     await open('7',14);
     view.warm('7');
     await open('7',14);
