@@ -760,6 +760,22 @@ it('matches the native preview without decoding literal markup or entities a sec
   expect(sources.get(key)).toBe(false);
 });
 
+it('reutiliza la apertura normal al volver al lector y descarta respuestas de otro episodio', async () => {
+  let open;
+  vi.stubGlobal('HhrFichaLabs',{create:(_,reader) => { open = reader; return {clear:vi.fn()}; }});
+  const read = vi.fn().mockResolvedValueOnce({ok:true,encId:'8',notes}).mockResolvedValue({ok:true,encId:'7',notes});
+  const view = globalThis.HhrFichaInstruments.createPresentation(read);
+  try {
+    await open('7',14);
+    await open('7',14);
+    view.warm('7');
+    await open('7',14);
+    expect(read).toHaveBeenCalledTimes(2);
+    await open('7',60);
+    expect(read).toHaveBeenCalledTimes(3);
+  } finally { view.dispose(false); vi.unstubAllGlobals(); }
+});
+
 it('al vencer los diez segundos comparte la lectura pendiente, sin ampliar la vigencia después de resolver', async () => {
   vi.useFakeTimers({now:0,toFake:['Date']});
   history.replaceState(null,'','/dashboard/encounter-list/7');

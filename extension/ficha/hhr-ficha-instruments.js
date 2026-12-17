@@ -36,13 +36,22 @@
     };
     const read = (encounter, days) => {
       const key = encounter + ':' + days;
-      if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) {
+      const age = warmed ? Date.now() - warmed.at : -1;
+      if (warmed?.key === key && age >= 0 && age < WARM_NOTES_TTL_MS) {
         return warmed.promise;
       }
       if (!pending.has(key)) {
+        const at = Date.now();
         const request = Promise.resolve().then(() => {
           if (pending.get(key) !== request) return {error:'Consulta sustituida.'};
           return callRead(encounter, days);
+        }).then(result => {
+          // A normal open and a preload share one slot. Never extend its original deadline.
+          if (days === DAYS && pending.get(key) === request && result?.ok && !result.error &&
+              String(result.encId) === String(encounter) && Array.isArray(result.notes)) {
+            warmed = {key, at, promise:request};
+          }
+          return result;
         }).finally(() => {
           if (pending.get(key) === request) pending.delete(key);
         });
@@ -52,22 +61,7 @@
     };
     read.warm = (encounter, days = DAYS) => {
       if (!encounter || typeof readNotes !== 'function') return;
-      const key = encounter + ':' + days;
-      if (warmed && warmed.key === key && Date.now() - warmed.at < WARM_NOTES_TTL_MS) return;
-      if (pending.has(key)) return;
-      const promise = read(encounter, days)
-        .then(result => {
-          if (!result || result.error || result.ok === false) {
-            if (warmed?.promise === promise) warmed = null;
-          }
-          return result;
-        })
-        .catch(error => {
-          if (warmed?.promise === promise) warmed = null;
-          throw error;
-        });
-      warmed = { key, at: Date.now(), promise };
-      void promise.catch(() => {});
+      void read(encounter, days).catch(() => {});
     };
     read.invalidate = (signedEpisode, keepPending = false) => {
       warmed = null;
