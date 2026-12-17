@@ -288,7 +288,7 @@
       const peerPlans = [];
       let leadingRows = 0, used = 0;
       for (const [peer, role] of peers) {
-        const span = gridSpan(peer);
+        const span = peer.hasAttribute('data-hhr-round-medication') ? 12 : gridSpan(peer);
         peerPlans.push([peer, span]);
         // A leading row docked on the section links takes no line of the round.
         if (role === 'before' && peer.getClientRects().length) {
@@ -324,7 +324,7 @@
         !getComputedStyle(signs).getPropertyValue('--hhr-signs-beside');
       const hasCare = stacks[2].some(el => (heights.get(el) ?? 0) > 0);
       const candidateTiles = [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
-        el.querySelector(EMPTY_CARD))];
+        !el.hasAttribute('data-hhr-round-medication') && el.querySelector(EMPTY_CARD))];
       const tiles = candidateTiles
         .filter(el => el.getBoundingClientRect().height > 0)
         .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
@@ -516,7 +516,7 @@
               child.querySelector(':scope > [data-hhr-update-label]') && child.querySelector('form :is(input,.MuiPickersTextField-root)')) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
           }
-          if ((role === 'peer' || role === 'empty-request') && child.querySelector(EMPTY_CARD)) {
+          if ((role === 'peer' || role === 'empty-request') && !child.querySelector('#medicationEntrySection') && child.querySelector(EMPTY_CARD)) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
           }
           if (role === 'note') {

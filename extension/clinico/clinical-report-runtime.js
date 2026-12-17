@@ -181,6 +181,9 @@
         }
         extensionRuntime.ensurePdf();
         const printableBuffer = await pdfPrint.preparePdfForBrowserPrint(buffer, filename);
+        if (sender && root.HhrEloisaMap.isFichaMedico(sender.url)) {
+          return root.HhrSharedUtils.sendPrint(chromeApi, sender, bufferToBase64(printableBuffer));
+        }
         const jobId = cryptoApi.randomUUID();
         const storageKey = `hhr-pdf-print-${jobId}`;
         await chromeApi.storage.session.set({
@@ -219,13 +222,13 @@
         ? await fetchIndicationsReportBuffer(request)
         : await fetchPrescriptionReportBuffer(request);
       if (report.error) return report;
-      return openPdfPrintDialog({
+      return openPdfPrintDialog({ sender,
         buffer: report.buffer,
         filename: documentKind === 'indications' ? `Indicaciones_${encId}.pdf` : prescriptionPrint.buildPrescriptionFilename(encId),
       });
     };
 
-    const handleCorrectedEpicrisisPrintRequest = async ({ pdfBase64, patientRun }) => {
+    const handleCorrectedEpicrisisPrintRequest = async ({ pdfBase64, patientRun, sender }) => {
       try {
         const normalizedPatientRun = String(patientRun || '')
           .toUpperCase()
@@ -248,7 +251,7 @@
           pdfLib,
           { expectedPatientRun: normalizedPatientRun }
         );
-        return openPdfPrintDialog({
+        return openPdfPrintDialog({ sender,
           buffer: corrected,
           filename: 'Alta_medica_receta_separada.pdf',
         });
@@ -414,7 +417,7 @@
             pdfLib,
             { expectedPatientRun: normalizedPatientRun }
           );
-          return openPdfPrintDialog({
+          return openPdfPrintDialog({ sender,
             buffer: corrected,
             filename: 'Epicrisis_medica_corregida_' + String(resolvedEncounterId) + '.pdf',
           });

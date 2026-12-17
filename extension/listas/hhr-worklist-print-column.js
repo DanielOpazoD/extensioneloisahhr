@@ -134,22 +134,24 @@
     return withChildren(jsx, cell, elapsed.replace(/(\d+)\s+horas?\b/gi, '$1 h'));
   }
 
-  // «Estadía» in one line (owner): «3 días» or «5 horas», the admission date on hover. Eloísa draws the length,
-  // a line break and the date (read on the saved medical worklist, 28-11-2026).
-  function compactStay(jsx, cell) {
+  // Tie the instant to this particular render, never to a bed, index or previous list.
+  const admissions = new WeakMap();
+  const trackAdmission = (row, item) => admissions.set(row, { id:String(item.id), start:item.startDatetime });
+  function admissionCell(jsx, row, cell, encId) {
+    const item = admissions.get(row);
+    const raw = encId && item?.id === encId ? item.start : '';
+    const minute = globalThis.HhrNursingNovelty?.admissionMinute(raw) || '';
     const parts = cell?.props?.children;
-    if (!Array.isArray(parts) || parts.length !== 3 || parts[1]?.type !== 'br') return cell;
-    const length = /^\s*0*(\d+)\s+(horas?|d[ií]as?)\s*$/i.exec(String(parts[0] ?? ''));
-    const since = /^\s*(\d{2}-\d{2}-\d{4})\s*$/.exec(String(parts[2] ?? ''));
-    if (!length || !since) return cell;
-    const amount = Number(length[1]), hours = /^h/i.test(length[2]);
-    const words = amount + ' ' + (hours ? (amount === 1 ? 'hora' : 'horas') : (amount === 1 ? 'día' : 'días'));
-    // The date stays for a screen reader, out of sight.
-    const hidden = { position: 'absolute', width: '1px', height: '1px', margin: '-1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
-    // The hours of stay ride on the cell, for the order by days (sortedTable).
-    return jsx(cell.type, { ...cell.props, 'data-hhr-stay-hours': hours ? amount : amount * 24,
-      children: jsx('span', { 'data-hhr-stay': '', title: 'Ingreso: ' + since[1], style: { whiteSpace: 'nowrap' },
-        children: [words, jsx('span', { style: hidden, children: ', desde el ' + since[1] }, 'since')] }, 'stay') }, cell.key ?? undefined);
+    const native = Array.isArray(parts) && parts[1]?.type === 'br' ? parts[2] : parts;
+    const day = minute || (/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '');
+    const date = day ? day.split('T')[0].split('-').reverse().join('-')
+      : /^\d{2}-\d{2}-\d{4}$/.test(native) ? native : '—';
+    const title = minute ? 'Hora de ingreso: ' + minute.split('T')[1] : 'Hora de ingreso no informada';
+    const length = Array.isArray(parts) && /^\s*(\d+)\s+(horas?|d[ií]as?)\s*$/i.exec(parts[0]);
+    const hours = length ? Number(length[1]) * (/^h/i.test(length[2]) ? 1 : 24) : undefined;
+    return jsx(cell?.type || 'td', { ...cell?.props, 'data-hhr-stay-hours':hours,
+      children:jsx('span', { 'data-hhr-stay':'', title, tabIndex:0, 'aria-label':date + ', ' + title,
+        style:{whiteSpace:'nowrap'}, children:date }) }, cell?.key ?? undefined);
   }
 
   // The order of a list with «Estadía» (owner, 29-11-2026): by bed, as it always was, or by days of stay, the longest
@@ -352,6 +354,7 @@
     };
     const doctor = columns.findIndex(column => ['assignment', 'assignesDoctor'].includes(column.id));
     const nextColumns = columns.map(column => {
+      if (column.id === 'stay') return { ...column, label:'Fecha ingreso' };
       if (column.id === 'diagnosisAdmission') return { ...column, width:'auto', style:{ ...column.style, width:'auto' } };
       if (column.id === 'actions' || column.id === 'link') {
         return { ...column, label:column.label === 'Acciones' ? '' : column.label, width:'1%', style:{ ...column.style, width:'1%' } };
@@ -439,7 +442,8 @@
       cells[1] = patientCell(jsx, cells[1], nursing, discharge, encId, noveltyTitle, publications?.get(encId), NoveltyLink);
       if (diagnosis >= 0) cells[diagnosis] = compactDiagnosis(jsx, cells[diagnosis]);
       if (age >= 0) cells[age] = compactAge(jsx, cells[age]);
-      if (stay >= 0) cells[stay] = compactStay(jsx, cells[stay]);
+      if (stay >= 0) cells[stay] = admissionCell(jsx, row, cells[stay], encId);
+      if (nursing && activity >= 0) cells[activity] = admissionCell(jsx, row, null, encId);
       if (cells[doctor]?.props) {
         const cell = cells[doctor];
         cells[doctor] = jsx(cell.type, { ...cell.props, width: '136px', 'data-hhr-worklist-doctor': '' }, cell.key ?? undefined);
@@ -458,6 +462,6 @@
     return { ...props, columns: nextColumns, children: orderRows(adaptedRows) };
   };
   globalThis.HhrWorklistPrintColumn = Object.freeze({
-    adapt, adaptColumns, loadingTable, orderRows, sectorRows, renderNovelty, sortedTable, order, byStay, reportDegradation,
+    trackAdmission, adapt, adaptColumns, loadingTable, orderRows, sectorRows, renderNovelty, sortedTable, order, byStay, reportDegradation,
   });
 })();

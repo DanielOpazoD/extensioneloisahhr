@@ -23,6 +23,7 @@ const loadFactory = () => {
     TextDecoder,
     encodeURIComponent,
   });
+  vm.runInContext(extensionSource('contratos/shared-text-dom.js'), context);
   vm.runInContext(eloisaMapSource, context, { filename: 'contratos/eloisa-map.js' });
   vm.runInContext(hospitalizationReportSearchSource, context, {
     filename: 'documentos/hospitalization-report-search-runtime.js',
@@ -83,7 +84,7 @@ const createDependencies = (overrides: RuntimeDependencies = {}) => ({
   chrome: {
     downloads: { download: vi.fn(async () => 71) },
     storage: { session: { set: vi.fn(async () => undefined) } },
-    tabs: { create: vi.fn(async () => ({ id: 81 })) },
+    tabs: { sendMessage: vi.fn(async () => ({ok:true})), create: vi.fn(async () => ({ id: 81 })) },
     runtime: { getURL: vi.fn((value: string) => `chrome-extension://hhr/${value}`) },
   },
   crypto: { randomUUID: vi.fn(() => 'report-job-id') },
@@ -114,6 +115,18 @@ const createDependencies = (overrides: RuntimeDependencies = {}) => ({
 describe('clinical report runtime direct episodes and history', () => {
   const worklist = 'https://fichamedico.rayensalud.cl/dashboard/encounter-list';
   const sender = { tab: { id: 10, url: worklist }, frameId: 0, url: worklist };
+
+  it('prints in the requesting document only, without spawning a tab or falling back after navigation', async () => {
+    const dependencies = createDependencies();
+    const runtime = loadFactory().create(dependencies);
+    const request = {sender:{...sender, documentId:'d'},buffer:new ArrayBuffer(8),filename:'test.pdf'};
+    expect(await runtime.openPdfPrintDialog(request)).toMatchObject({ok:true,printTabId:10});
+    expect(dependencies.chrome.tabs.sendMessage).toHaveBeenCalledWith(10,
+      {type:'HHR_PRINT_IN_FICHA',base64:'UERG',path:'/dashboard/encounter-list'}, {documentId:'d'});
+    dependencies.chrome.tabs.sendMessage.mockRejectedValueOnce(new Error('disconnected'));
+    expect((await runtime.openPdfPrintDialog(request)).error).toBeTruthy();
+    expect(dependencies.chrome.tabs.create).not.toHaveBeenCalled();
+  });
 
   it('requires a top-level worklist sender before reading a session', async () => {
     const dependencies = createDependencies();

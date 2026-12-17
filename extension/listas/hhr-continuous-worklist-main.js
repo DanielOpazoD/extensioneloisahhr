@@ -30,9 +30,16 @@
   // slice and maps it into native rows. Keep filtering, order and row objects.
   // Array.filter preserves the subclass on its result via Symbol.species.
   class WorklistRows extends Array {
+    map(render, context) {
+      return super.map((item, index, rows) => {
+        const row = render.call(context, item, index, rows);
+        if (row?.props && item?.startDatetime) globalThis.HhrWorklistPrintColumn?.trackAdmission?.(row, item);
+        return row;
+      });
+    }
     slice(start, end) {
       if (Number.isSafeInteger(start) && start >= 0 && start % 10 === 0 && end === start + 10) {
-        return Array.from(this);
+        return super.slice();
       }
       return super.slice(...arguments);
     }

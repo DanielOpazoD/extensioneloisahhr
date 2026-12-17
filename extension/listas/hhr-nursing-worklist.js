@@ -3,16 +3,16 @@
 (() => {
   'use strict';
   const sources = ['Ingresos', 'Con novedad', 'Sin novedad'];
-  const activity = ['Estadía', 'Última novedad', 'Última atención'];
-  const columnIds = ['location', 'patient', 'age', 'hhrPrint', 'diagnosisAdmission', 'crd', 'assignesDoctor', 'isolated', 'activity', 'actions', 'link'];
-  const handoffColumns = new Set(['location', 'patient', 'hhrPrint', 'diagnosisAdmission', 'activity']);
+  const columnIds = ['location', 'patient', 'age', 'hhrPrint', 'diagnosisAdmission', 'crd',
+    'assignesDoctor', 'isolated', 'activity', 'handoff', 'actions', 'link'];
+  const handoffColumns = new Set(['location', 'patient', 'hhrPrint', 'diagnosisAdmission', 'handoff']);
   const loadingColumns = [
     ['location', 'Ubicación', '8%'], ['patient', 'Paciente', '20%'], ['hhrPrint', 'Imprimir', '1%'],
     ['diagnosisAdmission', 'Diagnóstico Ingreso', 'auto'], ['crd', 'CRD', '5%'],
     ['assignesDoctor', 'Médico tratante', '136px'], ['isolated', 'Aislado', '6%'],
-    ['activity', 'Entrega de turno', '10%'], ['actions', '', '1%'], ['link', '', '1%'],
+    ['activity', 'Fecha ingreso', '1%'], ['handoff', 'Entrega de turno', '10%'], ['actions', '', '1%'], ['link', '', '1%'],
   ].map(([id, label, width]) => ({ id, label, style: { width } }));
-  const loadingVisibleColumns = loadingColumns.filter(column => column.id !== 'activity');
+  const loadingVisibleColumns = loadingColumns.filter(column => column.id !== 'handoff');
   const emptySource = { columns: [], children: [] };
   const unsupportedTable = Symbol('unsupported nursing table');
 
@@ -26,8 +26,8 @@
       const table = tables[source];
       if (!table) continue;
       for (const col of table.columns) headers.set(col.id, col);
-      headers.set('activity', { id: 'activity', label: handoff ? 'Entrega de turno' : 'Actividad',
-        style: handoff ? { width: '10%' } : { width: '1%', whiteSpace: 'nowrap' } });
+      headers.set('activity', { id:'activity', label:'Fecha ingreso', style:{ width:'1%', whiteSpace:'nowrap' } });
+      if (handoff) headers.set('handoff', { id:'handoff', label:'Entrega de turno', style:{width:'10%'} });
       for (const [position, row] of table.children.entries()) {
         const cells = new Map();
         const native = row.props.children;
@@ -42,12 +42,11 @@
           cells.set('link', native.at(-1));
         }
         const detail = cells.get(['stay', 'lastNovelty', '"lastNursePublishDatetime"'][source]);
+        const value = detail?.props?.children;
+        cells.set('activity', jsx('td', { className:'hhr-worklist-activity',
+          children:value?.props?.['data-hhr-stay'] === '' ? value : '—' }));
         if (handoff && episode) {
-          cells.set('activity', jsx('td', { className: 'hhr-worklist-handoff', 'data-hhr-handoff-episode': episode }));
-        } else if (!handoff && detail?.props) {
-          const value = detail.props.children;
-          const children = typeof value === 'string' && value.startsWith('Sin registro') ? value : [activity[source], ' ', value];
-          cells.set('activity', jsx(detail.type, { ...detail.props, className: 'hhr-worklist-activity', children }));
+          cells.set('handoff', jsx('td', { className:'hhr-worklist-handoff', 'data-hhr-handoff-episode':episode }));
         }
         children.push({ row, cells, key: episode ? 'episode-' + episode : source + '-' + position + '-' + (row.key ?? '') });
       }
@@ -329,14 +328,14 @@
       const settled = loading ? lastSettled.current : tables;
       const result = joinTables(jsx, settled || [], enabled);
       const columns = !enabled ? result.columns : expanded ? result.columns.filter(column => handoffColumns.has(column.id)).map(column =>
-        column.id === 'activity' ? { ...column, style: { ...column.style, width: '52%' } } : column
+        column.id === 'handoff' ? { ...column, style: { ...column.style, width: '52%' } } : column
       ) : (result.columns.length ? result.columns : loadingColumns).map(column =>
-        column.id === 'activity' ? { ...column, style: { ...column.style, display: 'none' } } : column);
+        column.id === 'handoff' ? { ...column, style: { ...column.style, display: 'none' } } : column);
       const rows = !enabled ? result.children : result.children.map(row => React.cloneElement(row, { children:
         result.columns.flatMap(({ id }, index) => {
           if (expanded && !handoffColumns.has(id)) return [];
           const cell = row.props.children[index];
-          if (id !== 'activity') return [cell];
+          if (id !== 'handoff') return [cell];
           const episode = cell.props['data-hhr-handoff-episode'];
           return [React.cloneElement(cell, { hidden: !expanded, children:
             visited && episode

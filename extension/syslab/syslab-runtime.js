@@ -359,13 +359,16 @@
       return { pdfBase64: validation.pdfBase64, exams, rutDisplay: batchResult.batch.rutDisplay };
     };
 
-    // Centro HHR still opens a separate viewer. Ficha receives the verified document directly.
+    // The chart and its center keep the verified document in the originating tab.
     const openPdf = async request => {
       const result = await readPdf(request);
       if (result.error) return result;
-      return showPdf(result);
+      return showPdf(result, request.sender);
     };
-    const showPdf = async result => {
+    const showPdf = async (result, sender) => {
+      if (sender && root.HhrEloisaMap?.isFichaMedico(sender.url)) {
+        return root.HhrSharedUtils.sendPrint(chromeApi, sender, result.pdfBase64);
+      }
       const jobId = crypto.randomUUID();
       await chromeApi.storage.session.set({
         [`hhr-pdf-print-${jobId}`]: {

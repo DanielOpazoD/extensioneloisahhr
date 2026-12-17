@@ -117,5 +117,10 @@
     };
   }
 
-  globalThis.HhrNursingNovelty = Object.freeze({ classify, createReader });
+  globalThis.HhrNursingNovelty = Object.freeze({ classify, createReader,
+    admissionMinute(value) {
+      const key = publicationKey(value);
+      return key ? localMinute(value, key) : '';
+    },
+  });
 })();

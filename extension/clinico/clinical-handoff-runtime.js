@@ -517,7 +517,7 @@
       };
     };
 
-    const handleReportRequest = async ({ nurseStationId }) => {
+    const handleReportRequest = async ({ nurseStationId, sender }) => {
       const infoResult = await getFichaFetchInfo();
       if (infoResult.error) return infoResult;
       const info = infoResult.info;
@@ -547,7 +547,7 @@
         label: 'la entrega de turno',
       });
       if (report.error) return report;
-      return openPdfPrintDialog({
+      return openPdfPrintDialog({ sender,
         buffer: report.buffer,
         filename: 'Entrega_turno_enfermeria_' +
           new Date(now()).toISOString().slice(0, 10) + '.pdf',

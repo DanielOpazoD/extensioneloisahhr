@@ -1,7 +1,7 @@
 :root { --hhr-reference-ready:1; }
 /* Shared between the existing history and a transient reader inside the active editor. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper[data-hhr-vital-history],#hhr-evolution-reference dialog.hhr-vh-reader) {
+  html[data-hhr-ficha-theme="compact"] :is(.MuiDialog-paper[data-hhr-vital-history],:is(#hhr-evolution-reference,body) dialog.hhr-vh-reader) {
     --vh-small:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
     --vh-accent:var(--hhr-ficha-action);
     --vh-edge:1px solid var(--hhr-ficha-line);
@@ -113,7 +113,7 @@
     [data-vh-closed],.hhr-vh-ui[hidden] { display:none; }
     :is(button,.vh-track,input):focus-visible { outline:2px solid var(--vh-accent); outline-offset:1px; }
   }
-  html[data-hhr-ficha-theme="compact"] #hhr-evolution-reference dialog.hhr-vh-reader {
+  html[data-hhr-ficha-theme="compact"] :is(#hhr-evolution-reference,body) dialog.hhr-vh-reader {
     box-sizing:border-box; width:min(72rem,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto;
     border:var(--vh-edge); border-radius:var(--hhr-ficha-radius); margin:auto; padding:12px var(--hhr-ficha-inset);
     background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);

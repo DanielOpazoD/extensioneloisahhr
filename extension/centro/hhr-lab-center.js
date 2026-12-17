@@ -528,27 +528,9 @@
           medico: main.querySelector('.hhr-labreq-medico').value.trim(),
           logoUrl,
         });
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-          setLiveRegion(feedback, 'El navegador bloqueó la pestaña de impresión. Permite ventanas emergentes.', 'error');
-          return;
-        }
-        printWindow.opener = null;
-        let printStarted = false;
-        const openPrintDialog = () => {
-          if (printStarted || printWindow.closed) return;
-          printStarted = true;
-          printWindow.focus();
-          printWindow.print();
-        };
-        printWindow.addEventListener('load', openPrintDialog, { once: true });
-        printWindow.document.open();
-        printWindow.document.write(html);
-        printWindow.document.close();
-        // document.write() does not fire `load` consistently in every supported Chrome build.
-        // Keep a guarded fallback so the native dialog still opens exactly once.
-        window.setTimeout(openPrintDialog, 300);
-        setLiveRegion(feedback, 'Se abrió la solicitud con el diálogo de impresión.');
+        globalThis.HhrSharedUtils.printHtml(html).then(
+          () => setLiveRegion(feedback, 'Se abrió la solicitud con el diálogo de impresión.'),
+          () => setLiveRegion(feedback, 'No se pudo abrir la impresión. Vuelve a intentarlo.', 'error'));
       });
       patientSection.refresh();
       if (!/^\d+$/.test(String(encId || ''))) {

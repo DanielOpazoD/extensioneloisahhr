@@ -4,14 +4,13 @@
  * are pills in words; the fields come from «Insertar dato»; her own fields fold under the list; the sync state is
  * a dot unless something needs her; a preview and the patient's data are there when looked for.
  *
- * The RUT and password are typed in the extension's own page (plantillas-login.html), framed here: Eloísa's page
+ * The RUT and password are typed in the extension's own page (plantillas-login.html), in its own window: Eloísa's page
  * cannot read that frame, and the password goes from it straight to the service worker.
  */
 (() => {
   'use strict';
   const model = globalThis.HhrNurseTemplatesModel, tokens = globalThis.HhrNurseTemplatesTokens;
   const ask = (...args) => globalThis.HhrNurseTemplatesChannel.ask(...args);
-  const LOGIN = 'plantillas-login.html';
   const clinical = globalThis.HhrNurseTemplatesClinical, fields = globalThis.HhrNurseTemplatesFields;
   const episode = () => globalThis.HhrEloisaMap.episodeOf(location) || null;
 
@@ -173,6 +172,7 @@
     function showEditor() {
       editor.hidden = false; loginPane.hidden = true; patientPane.hidden = true;
       dialog.classList.remove('linking');
+      removeEventListener('focus', checkLogin);
       loginPane.replaceChildren();
       $('#title').textContent = 'Mis plantillas';
     }
@@ -259,24 +259,45 @@
       try { apply(await ask('signOut')); edit(null); } catch (error) { fail(error); } finally { setBusy(false); }
     });
     $('.link-account').addEventListener('click', showLogin);
-    function showLogin() {
+    async function checkLogin() {
+      if (!host.isConnected || loginPane.hidden || !documentRef.hasFocus()) return;
+      try {
+        const next = await ask('status');
+        if (!host.isConnected || loginPane.hidden || !next.linked || next.expired) return;
+        showEditor();
+        apply(next);
+        say(next.pending || next.error || !next.syncedAt ? 'Cuenta vinculada. Sincronización pendiente.' : 'Cuenta vinculada.');
+        const fresh = await ask('list');
+        if (host.isConnected && view === next) apply(fresh);
+      } catch (error) { if (host.isConnected) { showEditor(); fail(error); } }
+    }
+    async function showLogin() {
       editor.hidden = true;
       patientPane.hidden = true;
       dialog.classList.add('linking');
       loginPane.hidden = false;
-      const frame = documentRef.createElement('iframe');
-      frame.className = 'login';
-      frame.title = 'Ingresar con tu cuenta HHR';
-      frame.src = chrome.runtime.getURL(LOGIN);
-      loginPane.replaceChildren(frame);
+      const info = documentRef.createElement('p');
+      info.setAttribute('role','status');
+      info.textContent = 'Abriendo el acceso seguro a HHR…';
+      const back = documentRef.createElement('button');
+      back.type = 'button';
+      back.className = 'link';
+      back.textContent = 'Volver a Mis plantillas';
+      back.addEventListener('click', showEditor);
+      const again = documentRef.createElement('button');
+      again.type = 'button';
+      again.className = 'secondary';
+      again.textContent = 'Volver a abrir';
+      again.disabled = true;
+      again.addEventListener('click', showLogin);
+      loginPane.replaceChildren(info, back, again);
+      addEventListener('focus', checkLogin);
+      try {
+        await ask('openLogin');
+        info.textContent = 'Ingresa en la ventana de HHR. Al volver, tus plantillas se actualizarán aquí.';
+      } catch (error) { info.textContent = error.message; }
+      finally { again.disabled = false; }
     }
-    // The sign-in page says only that it finished; the list is read again from the service worker.
-    const onFrame = async event => {
-      if (event.origin !== new URL(chrome.runtime.getURL('')).origin || event.source !== loginPane.querySelector('iframe')?.contentWindow) return;
-      if (event.data?.hhrTemplates === 'signed-in') { showEditor(); apply(await ask('list').catch(error => ({ ...view, error: error.message }))); }
-      if (event.data?.hhrTemplates === 'cancel') showEditor();
-    };
-    addEventListener('message', onFrame);
     function showPatient() {
       editor.hidden = true;
       loginPane.hidden = true;
@@ -291,7 +312,7 @@
       patientPane.replaceChildren(back, inner);
       void globalThis.HhrNurseTemplatesPatient?.render(inner, { ask, encId, documentRef });
     }
-    const close = () => { removeEventListener('message', onFrame); dialog.close(); host.remove(); onClose(); anchor?.focus?.(); };
+    const close = () => { removeEventListener('focus', checkLogin); dialog.close(); host.remove(); onClose(); anchor?.focus?.(); };
     const requestClose = async () => {
       if (busy || shadow.querySelector('dialog.confirm')) return;
       if (await confirmDiscard()) close();

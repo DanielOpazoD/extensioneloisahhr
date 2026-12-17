@@ -577,7 +577,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     if (await page.locator('[data-act="link"]').count()) {
       await page.getByText('Solo en este equipo',{exact:true}).waitFor();
       await page.getByRole('button',{name:'Vincular HHR'}).click();
-      await manager.locator('iframe.login').waitFor();
+      await manager.getByText('Volver a Mis plantillas').waitFor();
+      assert.equal(await manager.locator('iframe.login').count(),0);
+      await manager.getByText('Volver a abrir').waitFor();
       assert.equal(await manager.locator('aside:visible,.link-account:visible').count(),0);
       await manager.locator('.close').click();
       assert.equal(await note.inputValue(),draft);

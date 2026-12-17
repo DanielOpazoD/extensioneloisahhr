@@ -354,7 +354,7 @@
             return;
           }
           showPrintFeedback(
-            'La receta se abrió en una pestaña nueva con el diálogo de impresión. Puedes imprimir otra sin cerrar este panel.',
+            'La receta está en el visor de esta ficha.',
             updateSubmitText
           );
         };

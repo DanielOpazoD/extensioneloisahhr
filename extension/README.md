@@ -46,8 +46,8 @@ Cada enfermero guarda sus plantillas de texto y las inserta en cualquier campo d
   (`nurse_templates/{uid}/items`), con copia local y escrituras pendientes si falla la red. Al
   vincular la cuenta se suben las plantillas del equipo. Una sesión que HHR ya no acepta (clave
   cambiada, cuenta suspendida) conserva la copia y pide ingresar de nuevo; nunca borra.
-- **Clave:** se escribe en la página propia de la extensión (`plantillas-login.html`), enmarcada en
-  la ficha. Eloísa no puede leerla. Va al service worker, a `signInWithRut` de HHR (Santiago y, si
+- **Clave:** se escribe en la página propia de la extensión (`plantillas-login.html`), en una ventana
+  independiente para Mis plantillas y en la ficha para Plan libre. Eloísa no puede leerla. Va al service worker, a `signInWithRut` de HHR (Santiago y, si
   falla, US) y a Firebase, y no se guarda. Se conserva solo el token de renovación de Firebase.
 - **Sin permisos nuevos:** la configuración web se lee de HHR (`/.netlify/functions/firebase-config`),
   y Firebase y las funciones de HHR aceptan el origen de la extensión (CORS).

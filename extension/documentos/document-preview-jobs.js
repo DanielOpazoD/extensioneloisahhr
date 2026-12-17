@@ -54,7 +54,7 @@
           return { error: 'La vista previa venció o cambió el episodio. Vuelve al documento y prepárala de nuevo.' };
         }
         await chromeApi.storage.session.remove(key);
-        return openPdfPrintDialog({ buffer: base64ToArrayBuffer(job.base64), filename: job.filename });
+        return openPdfPrintDialog({ sender, buffer: base64ToArrayBuffer(job.base64), filename: job.filename });
       } finally { busy.delete(jobId); }
     };
     return Object.freeze({ prepare, handle });
