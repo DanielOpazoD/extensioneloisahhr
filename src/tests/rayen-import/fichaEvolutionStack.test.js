@@ -781,6 +781,23 @@ it('descarta el historial anterior al volver a la misma ficha y tras invalidar u
   } finally { view.dispose(false); vi.unstubAllGlobals(); }
 });
 
+it('libera al cerrar los plazos de historiales bloqueados sin esperar los 30 segundos', async () => {
+  vi.useFakeTimers();
+  let open;
+  vi.stubGlobal('HhrFichaLabs',{create:(_,reader) => { open = reader; return {clear:vi.fn()}; }});
+  const view = globalThis.HhrFichaInstruments.createPresentation(() => new Promise(() => {}));
+  try {
+    const before = vi.getTimerCount();
+    const all = Array.from({length:40},(_,index) => open(String(100 + index),14));
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBe(before + 40);
+    view.dispose(false);
+    const results = await Promise.all(all);
+    expect(results.every(item => item.error === 'Consulta sustituida.')).toBe(true);
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(before);
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
 it('reutiliza la apertura normal al volver al lector y descarta respuestas de otro episodio', async () => {
   let open;
   vi.stubGlobal('HhrFichaLabs',{create:(_,reader) => { open = reader; return {clear:vi.fn()}; }});

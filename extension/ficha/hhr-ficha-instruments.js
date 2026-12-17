@@ -25,11 +25,12 @@
   function shareReads(readNotes) {
     const pending = new Map();
     let warmed = null;
-    const callRead = async (encounter, days) => {
+    const callRead = async (encounter, days, slot) => {
       let timer;
       try {
         const answer = days === DAYS ? readNotes(encounter, days, { includeVitals:true }) : readNotes(encounter, days);
         return await Promise.race([answer, new Promise(resolve => {
+          slot.cancel = () => resolve({error:'Consulta sustituida.'});
           timer = setTimeout(() => resolve({error:'Eloísa tardó en responder. Vuelve a consultar el historial.'}), 30_000);
         })]);
       } finally { clearTimeout(timer); }
@@ -42,26 +43,27 @@
       }
       if (!pending.has(key)) {
         const at = Date.now();
-        const request = Promise.resolve().then(() => {
-          if (pending.get(key) !== request) return {error:'Consulta sustituida.'};
-          return callRead(encounter, days);
+        const slot = {};
+        slot.promise = Promise.resolve().then(() => {
+          if (pending.get(key) !== slot) return {error:'Consulta sustituida.'};
+          return callRead(encounter, days, slot);
         }).then(result => {
-          if (pending.get(key) !== request) return {error:'Consulta sustituida.'};
+          if (pending.get(key) !== slot) return {error:'Consulta sustituida.'};
           if (result?.ok && result.encId != null && String(result.encId) !== String(encounter)) {
             return {error:'El historial recibido no corresponde a la ficha abierta.'};
           }
           // A normal open and a preload share one slot. Never extend its original deadline.
           if (days === DAYS && result?.ok && !result.error &&
               String(result.encId) === String(encounter) && Array.isArray(result.notes)) {
-            warmed = {key, at, promise:request};
+            warmed = {key, at, promise:slot.promise};
           }
           return result;
         }).finally(() => {
-          if (pending.get(key) === request) pending.delete(key);
+          if (pending.get(key) === slot) pending.delete(key);
         });
-        pending.set(key, request);
+        pending.set(key, slot);
       }
-      return pending.get(key);
+      return pending.get(key).promise;
     };
     read.warm = (encounter, days = DAYS) => {
       if (!encounter || typeof readNotes !== 'function') return;
@@ -69,9 +71,12 @@
     };
     read.invalidate = (signedEpisode, keepPending = false) => {
       warmed = null;
-      if (signedEpisode) {
-        for (const key of pending.keys()) if (key.startsWith(signedEpisode + ':')) pending.delete(key);
-      } else if (!keepPending) pending.clear();
+      if (!signedEpisode && keepPending) return;
+      for (const [key,slot] of pending) {
+        if (signedEpisode && !key.startsWith(signedEpisode + ':')) continue;
+        pending.delete(key);
+        slot.cancel?.();
+      }
     };
     return read;
   }
