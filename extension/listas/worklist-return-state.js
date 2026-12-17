@@ -25,7 +25,9 @@
           typeof s.referral !== 'string' || s.referral.length > 128 ||
           ![s.windowY, s.scrollTop, s.rowTop].every(Number.isFinite)) return {};
       const { entryKey, episode, query, tab, referral, windowY, scrollTop, rowTop } = s;
-      await chrome.storage.session.set({ [key]: { receipt: crypto.randomUUID(), path, entryKey, episode, query, tab, referral, windowY, scrollTop, rowTop } });
+      await chrome.storage.session.set({ [key]: {
+        receipt: crypto.randomUUID(), path, entryKey, episode, query, tab, referral, windowY, scrollTop, rowTop, scales: s.scales === true,
+      } });
       return {};
     }
     if (message.action === 'finish') {

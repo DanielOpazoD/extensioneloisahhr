@@ -4,6 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadWorker } from '../support/workerHarness.js';
+import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
 import '../../../extension/clinico/clinical-scales-derivation.js';
@@ -229,7 +230,7 @@ describe('Ficha Médico patient-context owner', () => {
       })
     );
     await expect(context.getClinicalReportContext('903', session)).resolves.toEqual({
-      error: 'Eloísa respondió HTTP 403 al identificar al paciente.',
+      error: 'Eloísa respondió HTTP 403 al identificar al paciente.', errorCode: 'permission_denied',
     });
   });
 

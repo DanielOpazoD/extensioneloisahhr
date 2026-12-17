@@ -166,6 +166,22 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
     expect(read).toHaveBeenCalledTimes(5);
     expect(document.querySelector('.hhr-scale-pair')).toBeNull();
     expect(document.querySelector('.hhr-scale-column')).toBeNull();
+    const revisit = document.querySelectorAll('td.hhr-worklist-documents')[2].closest('tr');
+    expect(scales.isOpen(revisit)).toBe(false);
+    read.mockResolvedValueOnce({status:'permission_denied'}).mockResolvedValueOnce({status:'source_unavailable'})
+      .mockResolvedValueOnce({status:'source_timeout'}).mockResolvedValueOnce({status:'verified',date:'2026-12-16',time:'10:25',
+        falls:{status:'empty'},braden:{status:'current',next:'2026-12-19'}});
+    scales.resume(revisit);
+    scales.resume(revisit);
+    await vi.waitFor(()=>expect(document.querySelectorAll('.hhr-scale-pair a')).toHaveLength(8));
+    expect(scales.isOpen(revisit)).toBe(true);
+    expect(read.mock.calls.slice(5).map(call=>call[0])).toEqual(['22','20','23','21']);
+    expect(rows()).toEqual(['20','23','22','21']);
+    expect(revisit.querySelector('.hhr-scale-pair span').textContent).toBe('Sin permiso');
+    expect(tools.textContent).toContain('4 con error de conexión');
+    expect(tools.textContent).toContain('1 sin registro en 14 días');
+    expect(document.querySelector('.hhr-scale-pair [data-status="current"] span').textContent).toBe('19/12');
+    tools.querySelector('button').onclick({isTrusted:true});
     const cell = document.querySelector('td.hhr-worklist-documents');
     const episode = cell.dataset.hhrWorklistEpisode;
     cell.dataset.hhrWorklistEpisode = '999';

@@ -16,10 +16,14 @@
           credentials: 'omit',
           cache: 'no-store',
         });
-        if (!response.ok) return { error: 'Eloísa respondió HTTP ' + response.status + ' al consultar permisos.' };
+        if (!response.ok) return {
+          error: 'Eloísa respondió HTTP ' + response.status + ' al consultar permisos.',
+          errorCode: root.HhrClinicalReadErrors.classify({kind:'http', status:response.status}),
+        };
         const rows = await response.json();
+        if (!Array.isArray(rows)) return {error:'Respuesta de permisos inválida.', errorCode:'invalid_response'};
         return {
-          claims: (Array.isArray(rows) ? rows : [])
+          claims: rows
             .map(row => ({
               claim: String(row && (row.claim || row.name) || '').trim(),
               moduleId: Number(row && row.moduleId),
@@ -27,7 +31,10 @@
             .filter(row => row.claim && Number.isFinite(row.moduleId)),
         };
       } catch (error) {
-        return { error: 'No se pudieron verificar los permisos: ' + String((error && error.message) || error) };
+        return {
+          error: 'No se pudieron verificar los permisos: ' + String((error && error.message) || error),
+          errorCode: error instanceof SyntaxError ? 'invalid_response' : 'source_unavailable',
+        };
       }
     };
 

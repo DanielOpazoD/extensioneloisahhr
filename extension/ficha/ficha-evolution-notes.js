@@ -350,7 +350,7 @@
   async function readScaleSummary(encId, info, patient, readJson) {
     const { status, data } = await readJson({
       info, path: '/api/encounter/' + encodeURIComponent(encId) + '/getPatientEncounterHistoryReportServer/false/0/0/-14',
-      timeoutMs: 15000, timeoutMessage: 'No se pudo verificar el historial.',
+      cache: 'no-store', dedupe: false, timeoutMs: 15000, timeoutMessage: 'No se pudo verificar el historial.',
     });
     if (status === 204) return root.HhrScaleHistory.summary([], patient);
     if (status !== 200 || !belongsToEpisode(data, encId, ['evolutionResume'])) return null;

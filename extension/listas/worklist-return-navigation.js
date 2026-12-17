@@ -17,7 +17,7 @@
   const tabsFor = () => [...document.querySelectorAll('[data-hhr-worklist-rail] [role="tab"]')];
   const tablesFor = () => [...document.querySelectorAll('table[data-hhr-compact-worklist]')].filter(t => t.getClientRects().length);
 
-  const create = send => {
+  const create = (send, scales) => {
     const nav = window.navigation;
     if (!nav || !send) return;
     let pending, frame, expiry, marked, departure;
@@ -66,6 +66,7 @@
       if (!tab || !search || !nav.currentEntry?.key) return;
       const snapshot = {
         entryKey: nav.currentEntry.key, episode, referral: new URL(link.href).searchParams.get('referralGuid') || '',
+        scales: scales?.isOpen(row) === true,
         query: search.value, tab: tabName(tab), rowTop: row.getBoundingClientRect().top,
         windowY: window.scrollY, scrollTop: portFor(row)?.scrollTop || 0,
       };
@@ -167,6 +168,7 @@
       clearTimeout(expiry);
       marked = row;
       row.setAttribute('data-hhr-returned-row', '');
+      if (snapshot.scales) scales?.resume(row);
       // Native focus and scroll anchoring may run after this frame even if
       // the table does not resize. Check once more without stealing focus.
       refresh();

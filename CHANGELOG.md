@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.48.872
+
+- Gestión de cuidados consulta Caídas y LPP para Medicina y Enfermería con el permiso de lectura de instrumentos de Eloísa. Distingue falta de permiso, sesión, conexión y ausencia de registros.
+- Si abriste Escalas, al regresar en la misma pestaña se vuelven a consultar las fechas de las filas visibles, empezando por el episodio visitado.
+
 ## 0.48.871
 
 - Las cuatro escalas se identifican por su título en la primera línea de la evolución. El historial y las próximas valoraciones siguen reconociendo los formatos anteriores con #.
