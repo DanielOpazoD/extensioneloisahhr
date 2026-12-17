@@ -31,11 +31,12 @@
       if (typeof dependency !== 'function') throw new Error(`Falta la dependencia ${name}.`);
     }
 
-    const fetchDeviceEvidence = async ({ encId, fecha, info, acceptEntries }) => {
+    const fetchDeviceEvidence = async ({ encId, fecha, info, acceptEntries, directOnly = false }) => {
       if (!encId || !fecha) {
         return { error: 'Faltan enc_id o fecha para consultar dispositivos.' };
       }
       if (clinicalDayAt(new Date()) !== fecha || acceptEntries !== true) {
+        if (directOnly) return {error:'Fecha de dispositivos no verificable.'};
         const historicalReport = await fetchDeviceReportBuffer({ encId, fecha, info });
         return historicalReport.error ? historicalReport : { buffer: historicalReport.buffer, source: 'pdf' };
       }
@@ -48,6 +49,7 @@
       if (!session.error) {
         const role = String(session.info.role || '');
         const eventTypeId = /enfermer/i.test(role) ? '2' : /^m[eé]dic/i.test(role) ? '1' : null;
+        if (!eventTypeId && directOnly) return {error:'Perfil no disponible.'};
         if (!eventTypeId) return fetchDeviceReportBuffer({ encId, fecha, info }).then(
           fallback => fallback.error ? fallback : { buffer: fallback.buffer, source: 'pdf' });
         try {
@@ -58,6 +60,11 @@
               `${eventTypeId}/${encodeURIComponent(session.info.practitionerId)}`,
           });
           const receivedAt = new Date();
+          if (directOnly && (result.status !== 200 || !Array.isArray(result.data) || result.data.some(row =>
+            !row || [row.encId,row.encounterId].some(id => id !== undefined && String(id) !== String(encId)) ||
+            (!row.archived && !row.deleted && !row.deletedDateTime && !validTimeline(row,receivedAt.getTime()))))) {
+            return {error:'Datos de dispositivos no verificables.'};
+          }
           if (clinicalSource && clinicalDayAt(receivedAt) !== fecha) {
             return { error: 'Cambió el día del censo durante la lectura.', errorCode: 'invalid_request' };
           }
@@ -71,7 +78,7 @@
           if (clinicalSource && !result.data.every(entry => validTimeline(entry, receivedAt.getTime()))) {
             return { error: 'No se pudo verificar la instalación o el retiro.', errorCode: 'invalid_response' };
           }
-          const entries = result.data
+          const entries = result.data.filter(entry => !directOnly || !entry.deletedDateTime)
             .map(entry => ({
               name: String(entry.name || ''),
               location: entry.location == null ? null : String(entry.location),
@@ -93,6 +100,7 @@
           // Current builds expose JSON, but PDF remains the compatibility fallback during rollout.
         }
       }
+      if (directOnly) return {error:'Dispositivos no disponibles.'};
       const fallback = await fetchDeviceReportBuffer({ encId, fecha, info });
       return fallback.error ? fallback : { buffer: fallback.buffer, source: 'pdf' };
     };
@@ -100,5 +108,5 @@
     return Object.freeze({ fetchDeviceEvidence });
   };
 
-  root.HhrFichaMedicoDeviceEvidenceRuntime = Object.freeze({ create });
+  root.HhrFichaMedicoDeviceEvidenceRuntime = Object.freeze({ create, instant });
 })(typeof self !== 'undefined' ? self : globalThis);

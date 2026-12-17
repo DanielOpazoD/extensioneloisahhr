@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.855
+
+- Refuerza la recuperación de borradores por profesional y episodio. En Evolución permite recorrer notas con flechas, seleccionar resultados visibles e insertar tras revisarlos, consultar el balance de las últimas 24 horas y ver dispositivos con su instalación.
+
 ## 0.48.854
 
 - Agrega «Escalas» a Gestión de cuidados para revisar Braden y Caídas por episodio a petición. Diferencia las próximas reevaluaciones, la ausencia de registros recientes y las lecturas sin verificar.

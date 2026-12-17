@@ -93,6 +93,7 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   grid-column:1/-1; min-inline-size:0;
   padding:3px var(--hhr-ficha-inset) 5px;
   border-block-start:1px solid var(--hhr-ficha-line-soft);
+  .hhr-labs-quick { display:none; }
   .hhr-labs-head {
     gap:2px;
     .hhr-labs-copy, .hhr-labs-list, .hhr-labs-configure, .hhr-labs-sync {

@@ -450,6 +450,29 @@
         el('span','',[note.author && note.role,note.day,note.time,note.amended && 'Enmendada'].filter(Boolean).join(' · ')));
       const body = noteBody(note.text);
       body.tabIndex = 0;
+      const rows = [...list.querySelectorAll('.hhr-note-row')], index = rows.indexOf(trigger);
+      const arrows = el('div','hhr-note-arrows');
+      function move(direction) {
+        const target = rows[index+direction];
+        if (!current() || !target) return;
+        back.click();
+        target.scrollIntoView?.({block:'nearest'});
+        target.click();
+      }
+      for (const [offset,label,name] of [[-1,'←','Más reciente'],[1,'→','Más antigua']]) {
+        const control = action(label,'',()=>move(offset));
+        control.setAttribute('aria-label',control.title = name);
+        control.disabled = !rows[index+offset];
+        arrows.append(control);
+      }
+      if (rows.length > 1) head.append(arrows);
+      body.addEventListener('keydown',event=>{
+        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+            !['ArrowLeft','ArrowRight'].includes(event.key) || !window.getSelection()?.isCollapsed) return;
+        event.preventDefault();
+        event.stopPropagation();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      });
       const foot = el('div','hhr-note-foot');
       const feedback = el('span');
       feedback.setAttribute('role','status');

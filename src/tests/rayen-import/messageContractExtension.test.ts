@@ -40,7 +40,7 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(93);
+    expect(values).toHaveLength(94);
     expect(contract.validateRuntimeMessage({ type: contract.types.EPISODE_LABS_REQUEST, encId: '1', action: 'read' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES, encId: '42' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES }).ok).toBe(false);
