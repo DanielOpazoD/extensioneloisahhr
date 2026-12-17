@@ -9,14 +9,17 @@
     const bar = document.createElement('div');
     bar.className = 'hhr-scale-tools';
     const start = button('Escalas');
+    start.title = 'Mostrar fechas de reevaluación de Caídas y LPP (Braden)';
     const again = button('Actualizar');
     const summary = document.createElement('span');
     summary.setAttribute('role', 'status');
     bar.append(start, again, summary);
-    let host, active, expiry;
+    let host, active, expiry, heading;
     function reset() {
       clearTimeout(expiry);
-      active?.forEach(item => item.line.remove());
+      heading?.remove();
+      heading = null;
+      active?.forEach(item => item.column.remove());
       active = null;
       start.setAttribute('aria-expanded', 'false');
       if (start.textContent !== 'Escalas') start.textContent = 'Escalas';
@@ -40,7 +43,8 @@
       return { encId, href, row };
     }
     const visible = () => [...host.querySelectorAll('td.hhr-worklist-documents')].filter(cell => cell.getClientRects().length);
-    const valid = item => item.line.isConnected && item.cell.isConnected && item.cell.getClientRects().length &&
+    const valid = item => heading?.isConnected && item.cell.nextElementSibling === item.column &&
+      item.line.parentElement === item.column && item.cell.getClientRects().length &&
       target(item.cell)?.href === item.href && host?.contains(item.cell);
     function count(items) {
       const states = items.flatMap(item => item.states || []);
@@ -57,13 +61,19 @@
     }
     function link(item, name, scale) {
       const action = document.createElement('a');
+      const next = scale?.next;
+      const day = next?.split('-').reverse().slice(0, 2).join('/');
       const status = scale?.status || 'unknown';
-      const day = scale?.next?.split('-').reverse().slice(0, 2).join('/');
-      const label = { current:'Próxima ' + day, due:'Reevaluar · ' + day, na:'No aplica', empty:'Sin registro (14 d)', unknown:'Verificar' };
-      action.textContent = name + ' · ' + label[status];
+      const due = next === item.date ? 'Hoy' : 'Venció ' + day;
+      const label = { current:day, due, na:'No aplica', empty:'Sin registro', unknown:'Verificar' };
+      const detail = { current:'Próxima evaluación', due:'Reevaluar', empty:'Sin registro en 14 días',
+        na:'No aplica', unknown:'Lectura sin verificar' };
+      action.append(name, Object.assign(document.createElement('span'), {textContent:label[status]}));
       action.dataset.status = status;
       action.href = item.href + '#hhr-escalas';
-      action.title = 'Abrir Escalas en la ficha' + (day ? ' · Próxima evaluación ' + day : '');
+      action.title = (name === 'LPP' ? 'LPP (Braden)' : name) + ' · ' + detail[status] +
+        (day ? ' ' + next.split('-').reverse().join('-') : '') + ' · Abrir Escalas';
+      action.setAttribute('aria-label', action.title);
       action.addEventListener('click', event => { if (!valid(item)) event.preventDefault(); });
       return action;
     }
@@ -71,18 +81,32 @@
       reset();
       const items = active = [];
       let day;
-      for (const cell of visible()) {
+      const cells = visible();
+      const table = cells[0]?.closest('table');
+      const head = table?.tHead?.rows[0];
+      const index = cells[0]?.cellIndex;
+      if (!head?.cells[index] || table.tHead.rows.length !== 1 ||
+          cells.some(cell => cell.closest('table') !== table || cell.cellIndex !== index ||
+            cell.closest('tr').cells.length !== head.cells.length)) {
+        reset();
+        summary.textContent = 'No se pudo verificar la tabla.';
+        return;
+      }
+      heading = document.createElement('th');
+      heading.scope = 'col';
+      heading.className = 'hhr-scale-column';
+      heading.textContent = 'Reevaluación';
+      head.cells[index].after(heading);
+      for (const cell of cells) {
         const context = target(cell);
         const line = document.createElement('span');
         line.className = 'hhr-scale-pair';
         line.textContent = context ? 'Sin revisar' : 'Sin acceso verificable';
-        cell.closest('tr').cells[1].append(line);
-        items.push({ ...context, cell, line, states:context ? null : ['unknown', 'unknown'] });
-      }
-      if (!items.length) {
-        reset();
-        summary.textContent = 'Sin fichas con acceso verificable.';
-        return;
+        const column = document.createElement('td');
+        column.className = 'hhr-scale-column';
+        column.append(line);
+        cell.after(column);
+        items.push({ ...context, cell, line, column, states:context ? null : ['unknown', 'unknown'] });
       }
       document.addEventListener('visibilitychange', reset);
       window.addEventListener('pagehide', reset);
@@ -105,9 +129,10 @@
           day = result.date;
         }
         item.states = [result?.braden?.status || 'unknown', result?.falls?.status || 'unknown'];
+        item.date = result?.date;
         item.time = result?.time;
         if (result) item.today = [result.braden, result.falls].filter(scale => scale?.date === result.date).length;
-        item.line.replaceChildren(link(item, 'Braden', result?.braden), link(item, 'Caídas', result?.falls));
+        item.line.replaceChildren(link(item, 'Caídas', result?.falls), link(item, 'LPP', result?.braden));
         count(items);
       }
       again.disabled = false;

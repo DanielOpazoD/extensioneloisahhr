@@ -134,7 +134,8 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
   const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}]);
   const read = vi.fn(async id => id === '22' ? {status:'unavailable'} : {
     status:'verified', date:'2026-12-16', time:'10:20',
-    braden:{status:'current',date:'2026-12-16',next:'2026-12-17'}, falls:{status:'empty'},
+    braden:{status:'current',date:'2026-12-16',next:'2026-12-17'},
+    falls:id === '20' ? {status:'due',next:'2026-12-16'} : id === '21' ? {status:'due',next:'2026-12-15'} : {status:'empty'},
   });
   const scales = globalThis.HhrWorklistScales.create(read);
   try {
@@ -149,6 +150,14 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
     expect(read.mock.calls.map(call=>call[0])).toEqual(rows());
     expect(tools.textContent).toContain('2 sin verificar');
     expect(document.querySelector('.hhr-scale-pair a').getAttribute('href')).toBe(path+'/20#hhr-escalas');
+    const head = document.querySelector('th.hhr-scale-column');
+    expect(head.textContent).toBe('Reevaluación');
+    expect(document.querySelectorAll('td.hhr-scale-column')).toHaveLength(4);
+    expect(document.querySelectorAll('td:nth-child(2) .hhr-scale-pair')).toHaveLength(0);
+    expect([...document.querySelectorAll('tbody tr')].every(row => row.cells[head.cellIndex].matches('.hhr-scale-column'))).toBe(true);
+    expect([...document.querySelectorAll('.hhr-scale-pair [data-status="due"] span')].map(el=>el.textContent)).toEqual(['Hoy','Venció 15/12']);
+    expect(document.querySelector('.hhr-scale-pair [data-status="current"]').title).toContain('LPP (Braden) · Próxima evaluación 17-12-2026');
+    expect(document.querySelectorAll('.hhr-scale-pair [data-status="unknown"]')).toHaveLength(2);
     let release;
     read.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
     tools.querySelectorAll('button')[1].onclick({isTrusted:true});
@@ -157,6 +166,7 @@ it('combina las tres fuentes por episodio, filtra, conserva acciones y abre Egre
     await Promise.resolve();
     expect(read).toHaveBeenCalledTimes(5);
     expect(document.querySelector('.hhr-scale-pair')).toBeNull();
+    expect(document.querySelector('.hhr-scale-column')).toBeNull();
     const cell = document.querySelector('td.hhr-worklist-documents');
     const episode = cell.dataset.hhrWorklistEpisode;
     cell.dataset.hhrWorklistEpisode = '999';
