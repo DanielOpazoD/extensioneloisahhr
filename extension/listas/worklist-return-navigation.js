@@ -52,6 +52,34 @@
       cancel();
     };
 
+    // Move focus only. Native activation still opens the selected chart and records its return point.
+    const move = event => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          !['ArrowDown','ArrowUp'].includes(event.key)) return;
+      const link = event.target.closest?.('a[href]');
+      const row = link?.closest('table[data-hhr-compact-worklist] > tbody > tr');
+      const list = pathOf(location.href);
+      if (!row || !listPattern.test(list) || link.closest('[aria-haspopup],[contenteditable],[role=menu]')) return;
+      const route = tr => {
+        const id = tr.querySelector('[data-hhr-worklist-episode]')?.dataset.hhrWorklistEpisode;
+        return /^[1-9]\d{0,15}$/.test(id) ? list + '/' + id : '';
+      };
+      if (!route(row) || pathOf(link.href) !== route(row)) return;
+      const step = event.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling';
+      for (let tr = row[step]; tr; tr = tr[step]) {
+        const path = route(tr);
+        if (!path || !tr.getClientRects().length || tr.closest('[hidden],[inert],[aria-hidden=true]')) continue;
+        const links = [...tr.querySelectorAll('a[href]:not([aria-haspopup],[download],[aria-disabled=true])')].filter(a =>
+          pathOf(a.href) === path && a.getClientRects().length && getComputedStyle(a).visibility === 'visible');
+        const target = links.find(a => a.hasAttribute('data-hhr-rongorongo-link')) || links[0];
+        if (!target) continue;
+        event.preventDefault();
+        target.focus({ preventScroll:true });
+        target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        return;
+      }
+    };
+
     const remember = event => {
       if (event.type === 'keydown' && event.key !== 'Enter') return;
       if (!event.isTrusted || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -213,6 +241,7 @@
     for (const type of inputs) document.addEventListener(type, userAction, true);
     const activations = ['pointerdown', 'keydown', 'click'];
     for (const type of activations) document.addEventListener(type, remember, true);
+    document.addEventListener('keydown', move);
     window.addEventListener('click', followHardNavigation);
     nav.addEventListener('currententrychange', onEntry);
     window.addEventListener('pageshow', onPageShow);
@@ -225,6 +254,7 @@
         cancel();
         for (const type of inputs) document.removeEventListener(type, userAction, true);
         for (const type of activations) document.removeEventListener(type, remember, true);
+        document.removeEventListener('keydown', move);
         window.removeEventListener('click', followHardNavigation);
         nav.removeEventListener('currententrychange', onEntry);
         window.removeEventListener('pageshow', onPageShow);
