@@ -37,7 +37,11 @@
         mask:var(--hhr-icon-note-add) center / contain no-repeat; }
       .head [data-act="manage"]::before { mask-image:var(--hhr-icon-edit); }
       .head .more { display:none; }
-      .status { flex-basis:100%; padding-inline:6px; }
+      .account:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:8px;
+        border-block-start:1px solid var(--hhr-ficha-line-soft); padding:6px 14px; font-size:var(--hhr-ficha-text-meta,.75rem);
+        color:var(--hhr-ficha-muted); }
+      .account button { border:0; background:none; padding:4px; font-weight:600; color:var(--hhr-ficha-action); white-space:nowrap; }
+      .account button:hover { text-decoration:underline; }
       .status:empty { display:none; }
       ul { padding:5px; overscroll-behavior:contain; }
       li { padding:8px 10px; border-radius:var(--hhr-ficha-button-radius); gap:3px 6px; }
@@ -121,6 +125,12 @@
       .message:empty { display:none; }
       .save { min-block-size:32px; }
       .save:disabled { opacity:.65; cursor:wait; }
+      &.linking {
+        inline-size:min(30rem,94vw); block-size:min(30rem,88dvh);
+        .body { grid-template-columns:minmax(0,1fr); }
+        aside, .link-account, .unlink-account, .sync { display:none; }
+        header .close { margin-inline-start:auto; }
+      }
       .login-pane { padding:12px; }
     }
     dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }

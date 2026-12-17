@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.863
+
+- Evolución reconoce los tres controles antiguos aunque Eloísa rotule sus contenedores. «Mis plantillas» muestra el estado de la cuenta y permite vincular HHR directamente desde el selector.
+
 ## 0.48.862
 
 - «Mis plantillas» muestra solo textos personales, sin ejemplos. El editor distingue crear y editar, permite guardar con ⌘S o Ctrl+S y evita recrear plantillas que ya no pertenecen a la lista activa. Evolución mantiene ocultas las herramientas de plantillas reconocidas aunque Eloísa las vuelva a dibujar.

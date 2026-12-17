@@ -24,7 +24,7 @@
         form.elements.password.focus();
         return;
       }
-      status.textContent = 'Listo: tus plantillas se sincronizan con HHR.';
+      status.textContent = 'Cuenta vinculada. Comprobando sincronización…';
       tell('signed-in');
     });
   });

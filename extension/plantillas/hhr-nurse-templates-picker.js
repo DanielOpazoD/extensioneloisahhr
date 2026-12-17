@@ -105,6 +105,7 @@
         <button type="button" data-act="new" hidden>Nueva plantilla</button>
         <button type="button" data-act="manage">Mis plantillas</button><span class="status"></span>
         <button type="button" class="more" aria-label="Más opciones" aria-haspopup="menu">⋯</button></div><ul></ul>
+        <div class="account" hidden><span role="status"></span><button type="button" data-act="link" hidden>Vincular HHR</button></div>
         <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-act="save">Guardar este texto como plantilla</button>
           <button type="button" role="menuitem" data-act="patient">Datos de este paciente</button></div></div>
       <button class="chip" type="button" title="Plantillas (o escribe «/»)" aria-label="Plantillas" hidden>
@@ -124,12 +125,16 @@
       const cached = !view && !force;
       loading ||= ask(cached ? 'status' : 'list').then(result => {
         view = result; loadedAt = Date.now(); loading = null;
-        if (cached && result?.linked) void ask('list').then(fresh => {
-          if (view !== result) return;
-          view = fresh;
-          loadedAt = Date.now();
-          if (state) render();
-        }).catch(() => {});
+        if (cached && result?.linked && !result.expired) {
+          view = { ...result, checking: true };
+          const checking = view;
+          void ask('list').catch(() => ({ ...result, error: 'No se pudo comprobar la sincronización.' })).then(fresh => {
+            if (view !== checking) return;
+            view = fresh;
+            loadedAt = Date.now();
+            if (state) render();
+          });
+        }
         return view;
       }, error => { loading = null; throw error; });
       return loading;
@@ -138,6 +143,13 @@
     function status() {
       if (!view) return 'Cargando…';
       if (view.error) return view.error;
+      if (state.simple) {
+        if (view.expired) return 'Sesión vencida';
+        if (!view.linked) return 'Solo en este equipo';
+        if (view.pending) return 'Cambios pendientes';
+        if (view.slow) return 'HHR tarda en responder';
+        return view.checking || !view.syncedAt ? 'Comprobando HHR…' : 'Sincronizadas con HHR';
+      }
       if (view.expired) return 'Tu sesión de plantillas venció: vuelve a ingresar en Mis plantillas.';
       return view.pending ? view.pending + ' por enviar a HHR' : '';
     }
@@ -180,7 +192,12 @@
       shadow.querySelector('[data-act="new"]').hidden = !state.simple;
       state.matches = model.search(items, state.query, view?.usage).slice(0, state.simple ? items.length : MAX_SHOWN);
       state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
-      head.textContent = status();
+      const account = shadow.querySelector('.account'), link = account.querySelector('button');
+      account.hidden = !state.simple;
+      account.querySelector('span').textContent = state.simple ? status() : '';
+      link.hidden = !view || !Array.isArray(view.items) || (view.linked && !view.expired);
+      link.textContent = view?.expired ? 'Reconectar' : 'Vincular HHR';
+      head.textContent = state.simple ? '' : status();
       list.replaceChildren(...state.matches.map((item, index) => {
         const row = documentRef.createElement('li');
         row.setAttribute('role', 'option');
@@ -286,6 +303,7 @@
       const range = state?.range;
       openManager(range && isText(field) ? text.slice(0, range.start) + text.slice(range.end) : text);
     });
+    shadow.querySelector('[data-act="link"]').addEventListener('mousedown', event => { event.preventDefault(); openManager('', 'login'); });
     shadow.querySelector('[data-act="new"]').addEventListener('mousedown', event => { event.preventDefault(); openManager(''); });
     shadow.querySelector('[data-act="manage"]').addEventListener('mousedown', event => {
       event.preventDefault();
