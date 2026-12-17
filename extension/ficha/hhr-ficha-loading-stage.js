@@ -665,7 +665,10 @@
     };
     const onRouteChange = () => {
       syncDashboard();
-      if (tabTimer) { win.clearTimeout(tabTimer); tabTimer = 0; loadedViewer = null; }
+      if (tabTimer) {
+        win.clearTimeout(tabTimer); tabTimer = 0; loadedViewer = null;
+        measure?.('interrupted'); measure = null;
+      }
       root.removeAttribute(TAB_PENDING_ATTR);
       const route = currentRoute();
       if (!route) {

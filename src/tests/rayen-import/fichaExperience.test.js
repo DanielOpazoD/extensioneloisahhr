@@ -36,3 +36,41 @@ it('limita las muestras por acción, aísla las copias y omite inicios sin visib
     expect(watch.snapshot().tab.map(row=>row.state)).toEqual(['interrupted']);
   } finally { hidden.mockRestore(); }
 });
+
+it('compara con el P95 previo de la misma acción, sin contaminar la referencia con topes o interrupciones', () => {
+  let t = 0;
+  const watch = create(() => t);
+  const sample = (kind, ms, outcome) => {
+    const finish = watch.start(kind);
+    t += ms;
+    finish(outcome);
+  };
+  for (let i=0;i<19;i++) sample('open',500);
+  for (let i=0;i<10;i++) sample('open',9000,'limit');
+  sample('open',4000);
+  sample('open',1600);
+  sample('tab',3000);
+  expect(watch.snapshot().open.filter(r=>r.slow).map(r=>r.ms)).toEqual([1600]);
+  expect(watch.snapshot().tab[0].slow).toBeUndefined();
+});
+
+it('ignora intervalos en segundo plano y conserva solo contadores permitidos', () => {
+  const watch = create();
+  const finish = watch.start('sign');
+  watch.interrupt();
+  finish();
+  expect(watch.snapshot().sign[0].state).toBe('interrupted');
+  for (const key of ['stalls','cleared','__proto__','dato']) watch.count(key);
+  expect(watch.counters()).toMatchObject({stalls:1,cleared:1});
+  expect(Object.hasOwn(watch.counters(),'dato')).toBe(false);
+});
+
+it('muestra la firma sin respuesta sin marcarla como guardada ni iniciar un temporizador', () => {
+  let t = 0;
+  const watch = create(() => t);
+  const finish = watch.start('note');
+  t = 15000;
+  expect(watch.snapshot().note).toEqual([{ ms:15000, state:'pending' }]);
+  finish('rejected');
+  expect(watch.snapshot().note).toEqual([{ ms:15000, state:'rejected' }]);
+});
