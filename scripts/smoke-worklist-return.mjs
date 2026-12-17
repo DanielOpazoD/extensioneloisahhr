@@ -86,6 +86,19 @@ export async function verifyRoundReturn(context, origin) {
       assert.equal(await focused(),previous);
       await page.keyboard.press('ArrowDown');
       assert.equal(await focused(),'2013');
+      // Going up past the viewport must not put focus behind the sticky table header.
+      for (let i = 0; i < 10; i++) {
+        const prior = await focused();
+        await page.keyboard.press('ArrowUp');
+        if (await focused() === prior) break;
+        const visible = await page.evaluate(() => {
+          const tr = document.activeElement.closest('tr');
+          const head = tr.closest('table').tHead.rows[0].cells[0].getBoundingClientRect();
+          const rect = document.activeElement.getBoundingClientRect();
+          return rect.top + 1 >= Math.max(0,head.bottom) && rect.bottom <= innerHeight + 1;
+        });
+        assert.ok(visible,'El acceso con foco debe quedar a la vista al subir');
+      }
       assert.equal(new URL(page.url()).pathname,route);
       assert.equal(await search.inputValue(),'sintético 1');
       console.info('[ronda] ' + tab + ': búsqueda, fila, foco y cambio de cama verificados');

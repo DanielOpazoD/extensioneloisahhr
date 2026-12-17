@@ -52,6 +52,25 @@
       cancel();
     };
 
+    // Native nearest scrolling doesn't account for sticky headers inside the worklist.
+    function revealRow(row,port,preferredTop) {
+      const header = row.closest('table').tHead;
+      const top = Math.max(0, port?.getBoundingClientRect().top || 0, header?.rows[0]?.cells[0]?.getBoundingClientRect().bottom || 0);
+      const bottom = Math.min(innerHeight, port?.getBoundingClientRect().bottom ?? innerHeight);
+      const rect = row.getBoundingClientRect();
+      const desired = Math.max(top, Math.min(preferredTop ?? rect.top, bottom - rect.height));
+      const delta = rect.top - desired;
+      if (Math.abs(delta) >= 1) {
+        (port || window).scrollBy({ top: delta, behavior: 'instant' });
+        if (port) {
+          // A nested scrollport can already be at its end while the window still clips the row.
+          const remaining = row.getBoundingClientRect();
+          const extra = remaining.bottom > innerHeight ? remaining.bottom - innerHeight : Math.min(0, remaining.top);
+          if (Math.abs(extra) >= 1) window.scrollBy({ top: extra, behavior: 'instant' });
+        }
+      }
+    }
+
     // Move focus only. Native activation still opens the selected chart and records its return point.
     const move = event => {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -76,6 +95,7 @@
         event.preventDefault();
         target.focus({ preventScroll:true });
         target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        revealRow(tr,portFor(tr));
         return;
       }
     };
@@ -174,21 +194,7 @@
         resize.observe(row);
         if (port) resize.observe(port);
       }
-      const header = table.tHead;
-      const top = Math.max(0, port?.getBoundingClientRect().top || 0, header?.rows[0]?.cells[0]?.getBoundingClientRect().bottom || 0);
-      const bottom = Math.min(innerHeight, port?.getBoundingClientRect().bottom ?? innerHeight);
-      const rect = row.getBoundingClientRect();
-      const desired = Math.max(top, Math.min(snapshot.rowTop, bottom - rect.height));
-      const delta = rect.top - desired;
-      if (Math.abs(delta) >= 1) {
-        (port || window).scrollBy({ top: delta, behavior: 'instant' });
-        if (port) {
-          // A nested scrollport can already be at its end while the window still clips the row.
-          const remaining = row.getBoundingClientRect();
-          const extra = remaining.bottom > innerHeight ? remaining.bottom - innerHeight : Math.min(0, remaining.top);
-          if (Math.abs(extra) >= 1) window.scrollBy({ top: extra, behavior: 'instant' });
-        }
-      }
+      revealRow(row,port,snapshot.rowTop);
       if (sameTarget) return;
       pending.target = target;
       target.focus({ preventScroll: true });
