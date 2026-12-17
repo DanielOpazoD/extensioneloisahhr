@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.885
+
+- El índice agrupa la sección y sus novedades en una fila con acceso y fijación. Tras firmar se omiten solo confirmaciones genéricas duplicadas y permanecen visibles los avisos de otras acciones.
+
 ## 0.48.884
 
 - Cuando la comprobación de firma tarda, se informa en el mismo aviso y se espera hasta ocho segundos. Si no hay confirmación se conserva el respaldo. Los avisos repetidos de la misma operación no generan comprobaciones duplicadas.

@@ -602,7 +602,9 @@
           /(?:observaci[oó]n|entrega de turno)/i.test(message) && /\barchivad[ao]\b|\bse archiv[oó](?:\s|$)/i.test(message) &&
           !/\b(no|error|deshacer)\b/i.test(message)) endArchive(true);
       }
-      const duplicateSuccess = activeSignReceipt &&
+      // A signature can coincide with a different action. Only suppress generic save confirmations.
+      const duplicateSuccess = activeSignReceipt && !toast.querySelector('button,a[href]') &&
+        /^(?:guardado|firma confirmada|firmad[oa]|cambios guardados|evoluci[oó]n firmada)[.!]?$/i.test(words(toast)) &&
         toast.matches('.MuiAlert-standardSuccess, .MuiAlert-filledSuccess, .MuiAlert-outlinedSuccess');
       formMarks.set(toast, 'data-hhr-ficha-toast', duplicateSuccess ? 'superseded' : '');
     }

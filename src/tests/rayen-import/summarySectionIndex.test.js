@@ -25,6 +25,7 @@ it('navigates only current, visible sections and rechecks the first unread row',
     setIndex(page, '12');
     slash();
     expect(panel().textContent).toContain('Fármacos · Novedades (2)');
+    expect(panel().textContent.match(/Fármacos/g)).toHaveLength(1);
     expect(panel().textContent).not.toMatch(/demo|Diagnóstico/);
     panel().querySelector('.hhr-index-pin').click();
     expect(panel().querySelector('.hhr-index-pin').getAttribute('aria-pressed')).toBe('true');

@@ -30,10 +30,10 @@
       const news = [];
       const changes = section => [...section.querySelectorAll('tr[data-hhr-new]')]
         .filter(row => row.closest(select.section) === section && visible(row));
-      for (const {node, name} of sections) {
+      for (const {node, name, links} of sections) {
         const rows = changes(node);
         if (!rows.length) continue;
-        news.push({node, name:name + ' · Novedades (' + rows.length + ')', links:['nuevas'], changed:true});
+        news.push({node, name, suffix:' · Novedades (' + rows.length + ')', links:[...links,'nuevas'], changed:true});
       }
 
       const recent = () => (globalThis.HhrFichaNews?.recent?.(page,episode) || []).filter(visible);
@@ -41,9 +41,10 @@
       for (const [selector,name] of [['[data-hhr-evo-stack-note]','Evoluciones'],['.hhr-labs-grid','Laboratorio']]) {
         const node = entries.find(item => item.matches(selector));
         if (node) news.push({
-          node, name:name + ' · Desde tu última visita', links:['nuevas','novedades'], changed:true, dated:true,
+          node, name, suffix:' · Desde tu última visita', links:['nuevas','novedades'], changed:true, dated:true,
         });
       }
+      const remaining = sections.filter(section => !news.some(item => item.node === section.node));
       event.preventDefault();
       dialog = document.createElement('dialog');
       const box = dialog;
@@ -78,17 +79,22 @@
       function filter() {
         const query = plain(input.value);
         list.replaceChildren();
-        const sorted = [...sections].sort((a,b) => Number(pins.has(b.name)) - Number(pins.has(a.name)));
-        for (const {node,name,links,changed,dated} of [...news,...sorted]) {
-          if (!plain([name,...links].join(' ')).includes(query)) continue;
+        const sorted = [...remaining].sort((a,b) => Number(pins.has(b.name)) - Number(pins.has(a.name)));
+        for (const {node,name,links,changed,dated,suffix} of [...news,...sorted]) {
+          if (!plain([name,suffix,...links].join(' ')).includes(query)) continue;
           const button = document.createElement('button');
           button.type = 'button';
           button.textContent = name;
-          if (changed) button.className = 'hhr-index-news';
+          if (changed) {
+            button.className = 'hhr-index-news';
+            const detail = document.createElement('span');
+            detail.textContent = suffix;
+            button.append(detail);
+          }
           button.onclick = () => {
             close();
             if (!valid() || !visible(node)) return;
-            const target = dated ? recent().find(item => item === node) : changed ? changes(node)[0] : node;
+            const target = dated ? recent().find(item => item === node) : changed ? changes(node)[0] || node : node;
             if (!target) return;
             const temporary = !target.hasAttribute('tabindex');
             if (temporary) target.tabIndex = -1;
@@ -99,7 +105,7 @@
           };
           const row = document.createElement('div');
           row.append(button);
-          if (!changed) {
+          if (!dated) {
             const pin = document.createElement('button');
             pin.type = 'button';
             pin.className = 'hhr-index-pin';
