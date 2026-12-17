@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.864
+
+- «Último CUDYR» reintenta la lectura al recuperar la conexión o volver a la pestaña. Consulta la sesión abierta de Gestión de Camas y comprueba el episodio y el acceso de la ficha de origen sin modificar el formulario.
+
 ## 0.48.863
 
 - Evolución reconoce los tres controles antiguos aunque Eloísa rotule sus contenedores. «Mis plantillas» muestra el estado de la cuenta y permite vincular HHR directamente desde el selector.

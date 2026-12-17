@@ -179,7 +179,7 @@
     [types.NURSING_HANDOFF_OPEN]: { encId: 'id', inline: 'boolean?' },
     [types.NURSING_HANDOFF_EDITOR]: { id: 'string', action: 'string', date: 'string?', shift: 'string?', since: 'string?', version: 'string?', text: 'string?', expiresAt: 'number?' },
     [types.WORKLIST_RETURN_CONTEXT]: { action: 'string', snapshot: 'object?', entryKeys: 'array?', fromEpisode: 'string?', receipt: 'string?' },
-    [types.WORKLIST_CUDYR_LAST]: { encId: 'id' },
+    [types.WORKLIST_CUDYR_LAST]: { encId: 'id', refresh: 'boolean?' },
     [types.WORKLIST_SCALES]: { encId: 'id' },
     [types.WORKLIST_PATIENT_EDIT]: { encId: 'id' },
     [types.WORKLIST_DOCUMENT_PRINT_REQUEST]: { encId: 'id', documentKind: 'string', expectedPatientId: 'id?' },

@@ -666,6 +666,7 @@
       return false;
     };
     return Object.freeze({
+      camasReady: () => cudyr?.camasReady(),
       isWorklist: pathname => Object.hasOwn(headings, pathname.replace(/\/$/, '')),
       refresh(pathname, records) {
         const full = pathname !== currentPath || !records;

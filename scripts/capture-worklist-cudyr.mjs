@@ -79,7 +79,7 @@ export async function captureCudyr(browser, source, directory, current) {
     const path = '/dashboard/encounter-list-nurse';
     window.reads = [];
     const presentation = window.presentation = HhrNativeWorklistPresentation.create({
-      readLastCudyr:encId=>new Promise(resolve=>window.reads.push({encId,resolve})),
+      readLastCudyr:(encId,refresh)=>new Promise(resolve=>window.reads.push({encId,refresh,resolve})),
     });
     presentation.refresh(path);
     document.documentElement.dataset.hhrWorklistPage='layout';
@@ -214,6 +214,35 @@ export async function captureCudyr(browser, source, directory, current) {
   assert.equal(await page.locator('[data-hhr-crd="field"]').count(), 14);
   await page.evaluate(()=>document.querySelector('td[data-hhr-worklist-episode]').closest('tr').remove());
   assert.equal(await panel.count(), 0);
+  if (await page.evaluate(() => !!window.presentation.camasReady)) {
+    assert.equal(await page.evaluate(() => window.reads[3].refresh),true);
+    await close.click();
+    await buttons.last().click();
+    await page.evaluate(() => window.reads.at(-1).resolve({status:'unavailable'}));
+    await retry.waitFor();
+    const wake = () => {
+      window.presentation.camasReady();
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      return window.reads.map(r => [r.encId,r.refresh]);
+    };
+    const reads = await page.evaluate(wake);
+    assert.equal(reads.length,7);
+    assert.deepEqual(reads.slice(-2),[['92',false],['92',true]]);
+    await page.evaluate(record => window.reads.at(-1).resolve(record),result);
+    assert.match(await panel.innerText(),/Profesional de prueba/);
+    assert.deepEqual(await page.evaluate(wake),reads,'Una lectura resuelta no dispara otras');
+    await close.click();
+    await buttons.last().click();
+    await page.evaluate(() => window.reads.at(-1).resolve({status:'unavailable'}));
+    await retry.waitFor();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    assert.equal(await page.evaluate(() => window.reads.length),9);
+    await close.click();
+    await page.evaluate(record => window.reads.at(-1).resolve(record),result);
+    assert.equal(await panel.count(),0);
+    assert.equal((await page.evaluate(wake)).length,9);
+  }
   await page.evaluate(()=>{ window.fixtureObserver.disconnect(); window.presentation.dispose(); });
   assert.equal(await page.locator('[data-hhr-cudyr], [data-hhr-crd], .hhr-crd-last').count(),0);
   assert.deepEqual(errors,[]);
