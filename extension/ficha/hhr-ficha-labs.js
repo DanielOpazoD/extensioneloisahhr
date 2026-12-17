@@ -189,7 +189,7 @@
     finally { writes.delete(id); }
   }
 
-  function create(send = payload => chrome.runtime.sendMessage(payload)) {
+  function create(send = payload => chrome.runtime.sendMessage(payload), readNotes) {
     let episode, grid, box, modal, data, pending, workspace, generation = 0;
     let cancelRead, disconnectTrend, retryTimer, lastRead = 0, recovery = '';
     function cancelRecovery() {
@@ -274,6 +274,11 @@
       const d = modal = el(inline ? 'section' : 'dialog', '', 'hhr-labs-dialog');
       d.setAttribute('aria-label', heading);
       const head = el('div', '', 'hhr-labs-head');
+      if (inline) {
+        const back = button('Resumen', () => { close(); workspace?.resume(); }, 'Volver al resumen');
+        back.className = 'hhr-rail-back';
+        head.append(back);
+      }
       head.append(el('strong', heading), button('', () => {
         close();
         if (inline) workspace?.resume();
@@ -321,6 +326,18 @@
         showDetail(d);
       };
       return globalThis.HhrFichaRadiology.history({current,consult,el,button,open,link:() => current() && request('connect')});
+    }
+    function evolutions() {
+      if (!workspace?.rail || !readNotes || !onEpisode(episode) || document.hidden) return;
+      const encounter = episode;
+      const panel = dialog('Evoluciones', true);
+      const current = () => modal === panel && panel.isConnected && !document.hidden && !panel.closest('[inert],[aria-hidden="true"]') &&
+        encounter === episode && onEpisode(encounter);
+      globalThis.HhrFichaEvolutionReader.references({
+        panel, encounter, current, readNotes, resume:workspace.resume, groupOf:globalThis.HhrFichaEvolutionStack.profession,
+        nursing:globalThis.HhrEloisaMap.isNursingFicha(location), copy:text => globalThis.HhrSharedUtils.copyText(text),
+      });
+      showDetail(panel);
     }
     function analysis() {
       if (!workspace?.rail || !onEpisode(episode)) return;
@@ -761,7 +778,9 @@
       }
       if (!workspace?.retain(main, card)) {
         workspace?.clear();
-        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, { readVitals, analysis, radiology, el, button });
+        workspace = globalThis.HhrFichaEvolutionWorkspace?.create(card, box, episode, close, {
+          readVitals, analysis, radiology, el, button, evolutions:readNotes && evolutions,
+        });
       }
       const host = workspace?.rail || card;
       if (box.parentElement !== host) host.append(box);

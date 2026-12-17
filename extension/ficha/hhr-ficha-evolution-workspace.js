@@ -487,6 +487,8 @@
       if (!active?.rail.querySelector('section.hhr-labs-dialog')) return;
       event.stopPropagation();
       event.preventDefault();
+      const list = active.rail.querySelector('.hhr-note-return');
+      if (list) return list.click();
       close();
       resume();
     }
@@ -571,11 +573,17 @@
       const root = paper.parentElement;
       const rail = document.createElement('aside');
       rail.id = 'hhr-evolution-reference';
-      rail.setAttribute('aria-label', 'Laboratorio, radiología y signos vitales');
+      rail.setAttribute('aria-label', 'Evoluciones, laboratorio, signos vitales y TAC');
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       active = { anchor, root, paper, rail, observer };
       active.signs = vitalPanel(options, episode, () => card, current, resume, activeField);
       active.scans = options.radiology();
+      if (options.evolutions) {
+        const notes = options.button('Evoluciones', options.evolutions, 'Consultar evoluciones');
+        notes.className = 'hhr-rail-notes';
+        notes.append(options.el('span','Últimos 14 días'));
+        rail.append(notes);
+      }
       rail.append(box,active.signs.panel,active.scans.panel);
       root.append(rail);
       void active.signs.load();
@@ -641,6 +649,7 @@
         if (active) active.unwatch = null;
         active?.rail.toggleAttribute('data-hhr-detail',open);
         if (!open) active?.rail.removeAttribute('data-hhr-reading-scan');
+        if (!open) active?.rail.removeAttribute('data-hhr-reading-notes');
         if (open) active?.signs.update();
       },
       draftAction, resume, get rail() { return active?.rail; },

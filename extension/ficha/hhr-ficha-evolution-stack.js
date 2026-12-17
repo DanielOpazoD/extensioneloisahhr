@@ -420,5 +420,5 @@
     return { refresh, prepareColumns, reload, clear };
   }
 
-  globalThis.HhrFichaEvolutionStack = Object.freeze({ create, choose });
+  globalThis.HhrFichaEvolutionStack = Object.freeze({ create, choose, profession });
 })();

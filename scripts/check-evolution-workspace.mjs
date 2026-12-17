@@ -94,6 +94,15 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
         window.labCalls.push(m.action);
         if (m.action === 'search') return {patient:{name:'Prueba',run:'TEST'},exams:[],batchId:'test'};
         return {reports};
+      },async (encId,days) => {
+        window.notesOpened = (window.notesOpened || 0) + 1;
+        const base = {day:'15-04-2026',time:'09:20'};
+        return {ok:true,encId,days,notes:[
+          {...base,role:'Médico',author:'Andrea Prado',note:'Evolución de prueba<br>Plan<br>Continuar seguimiento.'},
+          {...base,role:'Médico',author:'Tachada',note:'Excluir',crossedOut:true},
+          {...base,role:'Enfermería',author:'Pablo Soto',note:'Ingreso de prueba',amended:true},
+          {...base,role:'Kinesiólogo',author:'Alex Ríos',note:'Control de prueba'},
+        ]};
       });
       window.labs = window.makeLabs();
       window.labs.refresh('1', document.querySelector('main'));
@@ -221,6 +230,35 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await page.keyboard.press('Escape');
     assert.equal(await rail.locator('.hhr-labs-chart').count(),0);
     await signs.waitFor();
+    assert.equal(await page.evaluate(() => window.notesOpened),undefined);
+    await page.screenshot({path:path.join(directory,'evolucion-escritorio.png')});
+    await rail.getByRole('button',{name:'Consultar evoluciones'}).click();
+    const library = rail.locator('.hhr-note-library');
+    await library.getByText('Andrea Prado').waitFor();
+    assert.equal(await library.locator('.hhr-note-row').count(),1);
+    await settle(page);
+    await page.screenshot({path:path.join(directory,'evolucion-lista.png')});
+    await library.getByText('Enfermería',{exact:true}).click();
+    await library.getByText('Pablo Soto').click();
+    await library.getByText('Copiar evolución').click();
+    assert.match(await page.evaluate(() => window.copied),/Pablo Soto · Enmendada\nIngreso de prueba$/);
+    assert.equal(await page.evaluate(()=>document.activeElement === originalNote),true);
+    await library.getByRole('button',{name:'Volver a la lista de evoluciones'}).click();
+    await library.getByText('Medicina',{exact:true}).click();
+    await library.getByText('Andrea Prado').click();
+    await settle(page);
+    await page.screenshot({path:path.join(directory,'evolucion-anterior.png')});
+    const text = library.locator('.hhr-note-view > p');
+    await text.evaluate(node => {
+      getSelection().setBaseAndExtent(node.firstChild,0,node.firstChild,9);
+      node.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));
+    });
+    await library.getByText('Copiar selección').click();
+    assert.match(await page.evaluate(() => window.copied),/Andrea Prado\nEvolución$/);
+    await page.keyboard.press('Escape');
+    await library.getByText('Andrea Prado').waitFor();
+    await library.getByRole('button',{name:'Volver al resumen'}).click();
+    assert.deepEqual(await page.evaluate(()=>[window.notesOpened,originalNote.selectionStart,!!window.saved]),[1,21,false]);
     await rail.locator('.hhr-labs-copy').click();
     await rail.locator('.hhr-labs-copy-dialog').getByText('Na',{exact:true}).click();
     await rail.locator('.hhr-labs-copy-dialog').getByText('Creat',{exact:true}).click();
