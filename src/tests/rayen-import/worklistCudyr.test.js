@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
+import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/contratos/eloisa-map.js';
 import '../../../extension/contratos/clinical-formatters.js';
 import '../../../extension/gestion-camas/gestion-camas-session.js';
@@ -194,19 +195,46 @@ describe('Último CUDYR de la fila de Gestión de cuidados', () => {
 describe('Escalas desde Gestión de cuidados', () => {
   const patient = {birthDate:'1980-02-01'};
   const getClinicalReportContext = async () => ({patientId:'501', patient});
-  it('limita la lectura a enfermería, al episodio activo y a una única sesión', async () => {
+  it('exige permiso de instrumentos, episodio activo y una única sesión (DEC-173)', async () => {
     const readScaleSummary = vi.fn(async () => ({date:'2026-01-07'}));
     const run = changes => fixture({changes:{getClinicalReportContext,readScaleSummary,...changes}});
     const denied = {status:'unavailable'};
     expect(await run().scales({...sender,frameId:1})).toEqual(denied);
-    expect(await run({resolveSessionHandoffKind:()=>'medical'}).scales()).toEqual(denied);
-    expect(await run({hasFichaClaim:()=>false}).scales()).toEqual(denied);
+    expect(await run({resolveSessionHandoffKind:()=>'other'}).scales()).toEqual(denied);
+    for (const role of ['medical','nursing']) {
+      const blocked = run({resolveSessionHandoffKind:()=>role,hasFichaClaim:()=>false});
+      expect(await blocked.scales()).toEqual({status:'permission_denied'});
+    }
     expect(await run({getClinicalReportContext:async()=>({patientId:'503',patient})}).scales()).toEqual(denied);
     expect(readScaleSummary).not.toHaveBeenCalled();
     const changed = run();
     changed.getFichaFetchInfo.mockResolvedValueOnce({info}).mockResolvedValueOnce({info:{...info,token:'otro'}});
     expect(await changed.scales()).toEqual(denied);
     expect(await run().scales()).toEqual({status:'verified',date:'2026-01-07'});
+  });
+
+  it('acepta la sesión médica solo después de comprobar el permiso y el paciente', async () => {
+    const medical = {...info, practitionerRoleId:'1'};
+    const fetchFichaClaims = vi.fn(async()=>({claims:['Ver_Instrumento_Evaluacion']}));
+    const readScaleSummary = vi.fn(async()=>({date:'2026-12-17'}));
+    const {scales} = fixture({changes:{getClinicalReportContext,readScaleSummary,fetchFichaClaims,
+      getFichaFetchInfo:async()=>({info:medical}),resolveSessionHandoffKind:()=>'medical',
+      hasFichaClaim:({claims},name)=>claims.includes(name)}});
+    expect(await scales()).toEqual({status:'verified',date:'2026-12-17'});
+    expect(fetchFichaClaims).toHaveBeenCalledWith(medical);
+    expect(readScaleSummary).toHaveBeenCalledWith('91',medical,patient);
+  });
+
+  it('distingue permiso, sesión y conexión sin revelar datos ni indicar ausencia de registros', async () => {
+    const run = changes => fixture({changes:{getClinicalReportContext,...changes}}).scales();
+    for (const [status,code] of [[401,'session_required'],[403,'permission_denied'],[503,'source_unavailable']]) {
+      const error = {error:'detalle interno',errorCode:code};
+      expect(await run({fetchFichaClaims:async()=>error})).toEqual({status:code});
+      expect(await run({verifyEncounterStillHospitalized:async()=>error})).toEqual({status:code});
+      expect(await run({getClinicalReportContext:async()=>error})).toEqual({status:code});
+      const readScaleSummary = async()=>{throw Object.assign(new Error('detalle interno'),{kind:'http',status});};
+      expect(await run({readScaleSummary})).toEqual({status:code});
+    }
   });
 
   it('separa un historial vacío de un fallo o una respuesta de otro episodio', async () => {

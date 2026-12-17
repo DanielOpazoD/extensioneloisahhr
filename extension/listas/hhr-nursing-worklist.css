@@ -575,6 +575,9 @@ html[data-hhr-worklist-page] .hhr-worklist-sort[aria-pressed="true"]::after {
   border-radius:var(--hhr-ficha-radius-small); color:var(--hhr-ficha-ink-soft);
   &[data-status="current"] span { color:var(--hhr-ficha-action); }
   &[data-status="due"] { color:var(--hhr-ficha-attention-ink); background:var(--hhr-ficha-attention-band); }
+  &:is([data-status="permission_denied"],[data-status="session_required"],[data-status="source_unavailable"]) span {
+    color:var(--hhr-ficha-attention-ink);
+  }
   &:is([data-status="unknown"],[data-status="empty"],[data-status="na"]) span { font-weight:400; color:var(--hhr-ficha-muted); }
 }
 .hhr-scale-pair a:is(:hover,:focus-visible) { text-decoration:underline; }

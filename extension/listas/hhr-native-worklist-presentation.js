@@ -432,8 +432,8 @@
       if (document.activeElement === input) event.preventDefault();
     };
     document.addEventListener('keydown', focusSearch);
-    const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext);
     const scales = globalThis.HhrWorklistScales?.create(options?.readScales);
+    const round = globalThis.HhrWorklistReturnNavigation?.create(options?.returnContext, scales);
     const cudyr = globalThis.HhrWorklistCudyr?.create(options?.readLastCudyr);
     const drawerTools = globalThis.HhrWorklistDrawer?.create(options);
     const renamedLabels = new Map();

@@ -216,9 +216,9 @@
         };
       } catch (error) {
         if (error && error.kind === 'http') {
-          return { error: 'Eloísa respondió HTTP ' + error.status + ' al identificar al paciente.' };
+          return { error: 'Eloísa respondió HTTP ' + error.status + ' al identificar al paciente.', errorCode: root.HhrClinicalReadErrors.classify(error) };
         }
-        return { error: 'No se pudo identificar al paciente: ' + errorMessage(error) };
+        return { error: 'No se pudo identificar al paciente: ' + errorMessage(error), errorCode: root.HhrClinicalReadErrors.classify(error) };
       }
     };
 

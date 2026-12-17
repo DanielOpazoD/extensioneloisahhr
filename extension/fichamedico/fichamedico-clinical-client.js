@@ -510,7 +510,7 @@
             return { list, rows: Array.isArray(result.data) ? result.data : [] };
           } catch (error) {
             return {
-              list,
+              list, errorCode: readErrors.classify(error),
               error: error.kind === 'http' ? 'HTTP ' + error.status : errorMessage(error),
             };
           }
@@ -519,6 +519,7 @@
       const failures = results.filter(result => result.error);
       if (failures.length) {
         return {
+          errorCode: failures[0].errorCode,
           error:
             'Eloísa no permitió verificar las tres listas de hospitalizados: ' +
             failures.map(result => result.list + ' (' + result.error + ')').join(', ') +

@@ -3,6 +3,12 @@
 (() => {
   'use strict';
   const button = textContent => Object.assign(document.createElement('button'), { type:'button', textContent });
+  const failures = {
+    permission_denied:'Sin permiso',
+    session_required:'Revisar sesión',
+    source_unavailable:'Error de conexión',
+    source_timeout:'Error de conexión',
+  };
   function create(read) {
     if (!read) return;
     const map = globalThis.HhrEloisaMap;
@@ -55,29 +61,31 @@
       summary.textContent = [
         last && (today === 1 ? '1 registrada hoy' : today + ' registradas hoy'), n('current') && n('current') + ' al día',
         n('due') && n('due') + ' por reevaluar', n('empty') && n('empty') + ' sin registro en 14 días',
+        n('permission_denied') && n('permission_denied') + ' sin permiso',
+        n('session_required') && 'Revisar sesión',
+        n('source_unavailable') && n('source_unavailable') + ' con error de conexión',
         n('unknown') && n('unknown') + ' sin verificar', left && 'Revisando ' + (items.length - left + 1) + ' de ' + items.length,
         last && 'Revisión ' + last.time,
       ].filter(Boolean).join(' · ');
     }
-    function link(item, name, scale) {
+    function link(item, name, scale, status) {
       const action = document.createElement('a');
       const next = scale?.next;
       const day = next?.split('-').reverse().slice(0, 2).join('/');
-      const status = scale?.status || 'unknown';
       const due = next === item.date ? 'Hoy' : 'Venció ' + day;
       const label = { current:day, due, na:'No aplica', empty:'Sin registro', unknown:'Verificar' };
       const detail = { current:'Próxima evaluación', due:'Reevaluar', empty:'Sin registro en 14 días',
         na:'No aplica', unknown:'Lectura sin verificar' };
-      action.append(name, Object.assign(document.createElement('span'), {textContent:label[status]}));
+      action.append(name, Object.assign(document.createElement('span'), {textContent:label[status] || failures[status]}));
       action.dataset.status = status;
       action.href = item.href + '#hhr-escalas';
-      action.title = (name === 'LPP' ? 'LPP (Braden)' : name) + ' · ' + detail[status] +
+      action.title = (name === 'LPP' ? 'LPP (Braden)' : name) + ' · ' + (detail[status] || failures[status]) +
         (day ? ' ' + next.split('-').reverse().join('-') : '') + ' · Abrir Escalas';
       action.setAttribute('aria-label', action.title);
       action.addEventListener('click', event => { if (!valid(item)) event.preventDefault(); });
       return action;
     }
-    async function scan() {
+    async function scan(priorityRow) {
       reset();
       const items = active = [];
       let day;
@@ -97,6 +105,9 @@
       heading.className = 'hhr-scale-column';
       heading.textContent = 'Reevaluación';
       head.cells[index].after(heading);
+      // Refresh the returned episode first, without moving the native row.
+      const priority = cells.findIndex(cell => cell.closest('tr') === priorityRow);
+      if (priority > 0) cells.unshift(...cells.splice(priority, 1));
       for (const cell of cells) {
         const context = target(cell);
         const line = document.createElement('span');
@@ -120,7 +131,7 @@
         if (active !== items) return;
         if (!valid(item)) return reset();
         let answer;
-        try { answer = await read(item.encId); } catch { /* A failed read stays unverified. */ }
+        try { answer = await read(item.encId); } catch { answer = { status:'source_unavailable' }; }
         if (active !== items) return;
         if (!valid(item)) return reset();
         const result = answer?.status === 'verified' ? answer : null;
@@ -128,11 +139,13 @@
           if (day && day !== result.date) return reset();
           day = result.date;
         }
-        item.states = [result?.braden?.status || 'unknown', result?.falls?.status || 'unknown'];
+        const reason = answer?.status === 'source_timeout' ? 'source_unavailable' : answer?.status;
+        const fallback = Object.hasOwn(failures, reason) ? reason : 'unknown';
+        item.states = [result?.falls?.status || fallback, result?.braden?.status || fallback];
         item.date = result?.date;
         item.time = result?.time;
         if (result) item.today = [result.braden, result.falls].filter(scale => scale?.date === result.date).length;
-        item.line.replaceChildren(link(item, 'Caídas', result?.falls), link(item, 'LPP', result?.braden));
+        item.line.replaceChildren(link(item, 'Caídas', result?.falls, item.states[0]), link(item, 'LPP', result?.braden, item.states[1]));
         count(items);
       }
       again.disabled = false;
@@ -140,7 +153,10 @@
     }
     start.onclick = event => { if (event.isTrusted) active ? reset() : void scan(); };
     again.onclick = event => { if (event.isTrusted) void scan(); };
-    return { dispose, refresh() {
+    function resume(row) {
+      if (!active && !document.hidden && host?.contains(row) && host.getClientRects().length) void scan(row);
+    }
+    return { dispose, resume, isOpen: row => active?.some(item => item.row === row && valid(item)) === true, refresh() {
       const next = map.isWorklist(location) && document.querySelector('.hhr-care-results:not([hidden])');
       if (!next || next.closest('[hidden]') || !next.getClientRects().length ||
           document.querySelector('[data-hhr-handoff-toggle][aria-expanded="true"]')) return dispose();
