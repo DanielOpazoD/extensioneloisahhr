@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.896
+
+- Al cambiar de paciente, el resumen comprueba la visibilidad de las firmas y las acciones junto con la pestaña activa, antes de ajustar la presentación. Cada pasada vuelve a medir la ficha actual. Si Chrome detecta una desconexión antes o durante el cambio ON/OFF, el interruptor conserva la página y avisa cómo continuar.
+
 ## 0.48.895
 
 - Las flechas de las listas médica y de cuidados mantienen el acceso enfocado debajo de la cabecera fija. Se reutiliza el ajuste de posición del regreso desde la ficha sin abrir episodios ni alterar la búsqueda.

@@ -416,7 +416,7 @@
       queued = flush;
       queueMicrotask(flush);
     };
-    const refresh = (main, encounter, currentCard) => {
+    const refresh = (main, encounter, currentCard, visible) => {
       queued = null;
       const desktop = main && globalThis.matchMedia?.('(min-width:1100px)').matches;
       if (!desktop && sectionWatches.size) clearSectionWatches();
@@ -641,14 +641,14 @@
         }
         // Suppress repeated bylines only across cards that are actually visible.
         const shown = el => Boolean(el) && !el.closest('[hidden],main [aria-hidden=true],dialog,[role=dialog]') &&
-          (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true}) : el.getClientRects().length > 0);
+          (visible?.get(el) ?? el.checkVisibility?.({visibilityProperty:true}) ?? (el.getClientRects().length > 0));
         const daily = [...candidates].find(el => !el.matches('.MuiCardHeader-subheader') && marks.value(el, 'data-hhr-update-label') !== undefined &&
           el.parentElement.querySelector('form input'));
         const labelOf = el => marks.value(el, 'data-hhr-update-label');
         const { select } = globalThis.HhrEloisaMap;
         // A missing argument means this call came from a section observer. Null is a checked, ambiguous or absent card.
         const noteCard = currentCard === undefined ? globalThis.HhrEloisaMap.evolutionCardOf(main) : currentCard;
-        const note = noteCard?.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-subheader');
+        const note = noteCard?.querySelector(select.evolutionByline);
         const heading = globalThis.HhrEloisaMap.evolutionHeadingOf(noteCard);
         const noteContent = noteCard?.querySelector(':scope > .MuiCardContent-root');
         const noteBody = noteCard && (noteCard.querySelector(select.evolutionCaption) || noteCard.querySelector(select.evolutionStandaloneText));
@@ -677,14 +677,14 @@
           clearNativeEvoHead();
         }
         // Read all boxes together. Marking even one adjacent label can invalidate layout.
-        const adjacent = validators.filter(({validate}) => validate.getClientRects().length);
+        const adjacent = validators.filter(({validate}) => visible?.get(validate) ?? validate.getClientRects().length);
         const noteMovedVisible = Boolean(daily && note && shown(noteCard) &&
           (marks.value(note, 'data-hhr-evo-header-stamp') !== undefined || note.hasAttribute('data-hhr-evo-duplicate')));
         const repeatNote = daily && (shown(note) || noteMovedVisible) && labelOf(daily) && labelOf(daily) === labelOf(note);
         const visibleBylines = [];
-        for (const section of main.querySelectorAll('#medicationEntrySection,#freeIndicationEntrySection,#procedureOrderEntrySection')) {
+        for (const section of main.querySelectorAll(select.orderSections)) {
           if (!shown(section)) continue;
-          const bylines = section.querySelectorAll('.MuiCardHeader-subheader');
+          const bylines = section.querySelectorAll(select.cardByline);
           visibleBylines.push(bylines.length === 1 && labelOf(bylines[0]) && shown(bylines[0]) ? bylines[0] : null);
         }
         for (const {line} of adjacent) label(line, 'data-hhr-validator-adjacent', '');
