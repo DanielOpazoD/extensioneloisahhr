@@ -560,8 +560,37 @@
       reset();
       return {control,reset};
     }
+    function templates(field, tools) {
+      const control = field.closest('.MuiFormControl-root');
+      const entry = globalThis.HhrNurseTemplatesEntry;
+      if (!control || !entry) return;
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'hhr-writing-templates';
+      trigger.textContent = 'Mis plantillas';
+      trigger.title = 'Usar o administrar plantillas · También puedes escribir /';
+      trigger.setAttribute('aria-haspopup','listbox');
+      trigger.onclick = async () => {
+        if (!current() || active?.field !== field) return;
+        const ok = await entry.open(field);
+        if (ok !== undefined) trigger.textContent = ok ? 'Mis plantillas' : 'Reintentar plantillas';
+      };
+      marks.set(control,'data-hhr-templates-control','');
+      control.append(trigger);
+      // Only Eloísa’s template toolbar. Leave unknown actions and the submit area alone.
+      const buttons = tools?.querySelectorAll('button');
+      if (buttons?.length && buttons.length <= 3 &&
+          tools.querySelector('[aria-label*="plantilla" i],[title*="plantilla" i],[data-testid*="Assignment"]') &&
+          !tools.querySelector('input,textarea,select,[type="submit"]') &&
+          [...buttons].every(b => b.matches('.MuiIconButton-root') &&
+            (!b.getAttribute('aria-label') || /plantilla|editar|eliminar|borrar/i.test(b.getAttribute('aria-label'))))) {
+        marks.set(tools, 'data-hhr-native-templates', '');
+      }
+      return trigger;
+    }
     function release() {
       if (!active) return;
+      active.trigger?.remove();
       active.unwatch?.();
       const { rail, root, observer, restoreScroll, restoreHints } = active;
       restoreHints?.();
@@ -616,6 +645,7 @@
         active.restoreHints?.();
         active.restoreHints = field && quietLengthHints(field);
         if (field && !active.field) void active.scans.refresh();
+        active.trigger?.remove();
         active.field = field;
         active.restoreScroll = field && keepScrollable(field);
         marks.begin();
@@ -627,6 +657,7 @@
           const form = field.closest('form');
           const controls = form?.firstElementChild;
           const tools = controls?.lastElementChild;
+          active.trigger = templates(field, tools && !tools.contains(field) ? tools : null);
           if (form?.childElementCount === 2 && controls.contains(field) && !tools.contains(field) &&
               tools.querySelector('.MuiIconButton-root') && form.lastElementChild.querySelector('.MuiButton-root')) {
             marks.set(form, 'data-hhr-writing-tools', '');

@@ -17,6 +17,9 @@ Al leer una nota, ← va a la más reciente y → a la más antigua dentro del g
 En el editor las flechas siguen moviendo el cursor.
 «Lista» conserva tu lugar y «Resumen» devuelve los controles de laboratorio, signos vitales y TAC.
 
+En Evolución abre «Mis plantillas» sobre el editor o escribe `/`. En el selector puedes insertar un texto o abrir «Nueva plantilla» o «Administrar». Vincula tu cuenta individual con «Vincular HHR» para guardarlos en Firebase. Sin vinculación se conservan únicamente en este equipo. Usa textos reutilizables sin información identificable.
+La barra de plantillas de Eloísa queda oculta en el editor compacto cuando se reconoce. Las acciones de escalas y el guardado de Eloísa siguen disponibles.
+
 En Laboratorio, «Seleccionar» permite marcar varios resultados del resumen. Revisa las fechas y los valores
 antes de pulsar «Insertar». Puedes deshacer la inserción mientras el texto permanezca intacto.
 «Balance · 24 h» muestra los movimientos registrados en las 24 horas anteriores a la consulta.

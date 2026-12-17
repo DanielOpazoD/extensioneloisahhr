@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.858
+
+- Evolución reúne el acceso a «Mis plantillas» de HHR y oculta la barra de plantillas nativa reconocida. Distingue el guardado local de la sincronización personal y cancela inserciones si cambia la ficha o el borrador.
+
 ## 0.48.857
 
 - Limita los mensajes de la web HHR a operaciones autorizadas de consulta, navegación y conexión. Bloquea las solicitudes de escritura en Eloísa desde HHR antes de ejecutarlas.

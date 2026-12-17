@@ -21,6 +21,13 @@
     .panel[hidden], .chip[hidden] { display: none; }
     .head { display: flex; align-items: center; gap: 8px; min-block-size: 26px; padding: 2px 4px 0 12px;
       color: var(--hhr-ficha-ink-soft, #4a4a4a); font-size: var(--hhr-ficha-text-meta, .75rem); }
+    .head [data-act="manage"] { background:none; border:0; color:var(--hhr-ficha-action); font-weight:600;
+      padding:4px 0; white-space:nowrap; }
+    .head [data-act="manage"]:hover { text-decoration:underline; }
+    .panel.simple { inline-size:min(20rem, calc(100vw - 16px)); max-block-size:min(22rem, 70dvh); }
+    .simple .head { padding:6px 12px; border-block-end:1px solid var(--hhr-ficha-line-soft); }
+    .simple .more { display:none; }
+    .simple li { padding:9px 12px; }
     .status { flex: 1; min-inline-size: 0; }
     .more { border: 0; background: none; color: var(--hhr-ficha-ink-soft, #4a4a4a); font-size: var(--hhr-ficha-text-lead, 1rem);
       line-height: 1; padding: 2px 8px 4px; border-radius: var(--hhr-ficha-button-radius, 6px); }
@@ -52,6 +59,25 @@
       border: 1px solid var(--hhr-ficha-line, #dce5e2); border-radius: var(--hhr-ficha-radius, 8px);
       color: var(--hhr-ficha-ink, #212121);
       box-shadow: var(--hhr-ficha-floating-shadow, 0 12px 36px rgb(17 38 34 / 18%)); }
+    dialog.simple {
+      inline-size:min(40rem, 94vw); block-size:min(22rem, 88dvh);
+      &.first { inline-size:min(29rem, 94vw); }
+      .body { grid-template-columns:min(12rem, 32vw) minmax(0,1fr); }
+      .editor { grid-template-rows:auto minmax(0,1fr) auto; }
+      .own, .toolbar, .preview { display:none; }
+      aside { grid-template-rows:auto minmax(0,1fr) auto auto; }
+      .templates { grid-row:2; }
+      .templates button { overflow-wrap:anywhere; }
+      header { flex-wrap:wrap; gap:6px; }
+      .sync { flex:1; }
+      .state { overflow-wrap:anywhere; }
+      .text { min-block-size:0; }
+    }
+    dialog.simple.first .body { display:block; }
+    dialog.simple.first :is(.editor,.login-pane) { block-size:100%; padding-inline:14px; }
+    dialog.simple.first aside { display:contents; }
+    dialog.simple.first aside > :not(.unlink-account) { display:none; }
+    dialog.simple.first .unlink-account { position:absolute; inset-block-end:15px; inset-inline-start:12px; }
     dialog::backdrop { background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
     .frame { position: relative; display: grid; grid-template-rows: auto 1fr; block-size: 100%;
       font-size: var(--hhr-ficha-text-body, .8125rem); }

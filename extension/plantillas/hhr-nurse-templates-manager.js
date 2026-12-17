@@ -21,7 +21,7 @@
     ['Entrega de turno', 'Paciente con {diagnostico}. Signos de las {hora-signos}: {signos}. Pendiente: '],
   ];
 
-  function open({ body = '', anchor = null, view: start = 'templates', onChange = () => {}, onClose = () => {}, documentRef = document } = {}) {
+  function open({ body = '', simple = false, anchor = null, view: start = 'templates', onChange = () => {}, onClose = () => {}, documentRef = document } = {}) {
     documentRef.querySelectorAll('[data-hhr-templates-ui="manager"]').forEach(node => node.remove());
     const host = documentRef.createElement('div');
     host.setAttribute('data-hhr-templates-ui', 'manager');
@@ -57,6 +57,11 @@
     const $ = selector => shadow.querySelector(selector);
     const dialog = $('dialog'), list = $('.templates'), search = $('aside input'), title = $('[name="title"]'), text = $('.text');
     const message = $('.message'), editor = $('.editor'), loginPane = $('.login-pane'), patientPane = $('.patient-pane');
+    if (simple) {
+      dialog.classList.add('simple');
+      text.dataset.placeholder = 'Texto reutilizable, sin datos personales';
+      $('.new').textContent = 'Nueva plantilla';
+    }
     const encId = episode();
     let view = null, current = null, kind = 'template', range = null, patientData = null, busy = false;
     let savedSnapshot = { title: '', body: '' };
@@ -115,8 +120,13 @@
       const templates = (view?.items || []).filter(item => !isOwn(item));
       const shown = search.value.trim() ? model.search(templates, search.value, view?.usage) : templates;
       list.replaceChildren(...shown.map(item => row(item, item.title)));
-      if (!templates.length) list.append(welcome());
-      else if (!shown.length) list.append(note('Ninguna coincide.'));
+      if (simple) {
+        search.hidden = templates.length < 6 && !search.value;
+        dialog.classList.toggle('first', !templates.length);
+        $('.link-account').textContent = view?.expired ? 'Reconectar' : 'Vincular HHR';
+      }
+      if (!templates.length && !simple) list.append(welcome());
+      else if (templates.length && !shown.length) list.append(note('Ninguna coincide.'));
       const own = (view?.items || []).filter(isOwn);
       $('.own .count').textContent = own.length ? '(' + own.length + ')' : '';
       const create = documentRef.createElement('button');
@@ -211,6 +221,7 @@
     $('.save').addEventListener('click', async () => {
       if (busy) return;
       const name = title.value.trim().replace(/^\{|\}$/g, '');
+      if (simple && /^\{.+\}$/.test(title.value.trim())) { say('Escribe un nombre sin llaves.', 'error'); return; }
       if (kind === 'field' && !/^[\p{L}\p{N}_-]{1,24}$/u.test(name)) { say('El nombre del campo: una palabra, sin espacios.', 'error'); return; }
       setBusy(true);
       say('Guardando…');
@@ -221,7 +232,9 @@
         if (!next.error) markClean();
         apply(next);
         $('.remove').hidden = false;
-        say(next.error || 'Guardada.', next.error ? 'error' : 'ok');
+        const saved = !next.linked ? 'Guardada. Solo en este equipo.' :
+          next.pending || next.expired || next.slow ? 'Guardada. Pendiente de sincronización.' : 'Guardada. Sincronizada con HHR.';
+        say(next.error || saved, next.error ? 'error' : 'ok');
       } catch (error) { fail(error); } finally { setBusy(false); }
     });
     $('.remove').addEventListener('click', async () => {
@@ -292,7 +305,12 @@
     edit(body ? { title: '', body } : null);
     if (body) { current = null; $('.remove').hidden = true; title.focus(); }
     if (start === 'patient' && encId) showPatient();
-    ask('status').then(next => { apply(next); return ask('list'); }).then(apply, fail);
+    ask('status').then(async next => {
+      if (!host.isConnected || busy || view) return;
+      apply(next);
+      const fresh = await ask('list');
+      if (host.isConnected && view === next && !busy) apply(fresh);
+    }).catch(fail);
     return { close };
   }
 

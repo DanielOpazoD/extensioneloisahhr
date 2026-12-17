@@ -16,7 +16,7 @@
   };
 
   let mounted = null;
-  let loading = false;
+  let loading;
   let pendingField = null;
   let pendingInput = false;
 
@@ -27,6 +27,17 @@
     if (field && document.activeElement === field) mounted?.syncField?.(field, hadInput);
     return mounted;
   };
+
+  // One picker for the persistent writing button, focused fields and slash commands.
+  globalThis.HhrNurseTemplatesEntry = { async open(field) {
+    if (!field?.isConnected || !isWritable(field)) return;
+    field.focus({ preventScroll:true });
+    if (!mounted) await ensureLoaded(field, false);
+    if (!field.isConnected || document.activeElement !== field) return;
+    if (!mounted) return false;
+    mounted.open(field, null, true);
+    return true;
+  } };
 
   if (globalThis.HhrNurseTemplatesPicker) {
     if (document.body) mountNow(null, false);
@@ -48,10 +59,9 @@
       mountNow(pendingField, pendingInput);
       return;
     }
-    if (loading) return;
+    if (loading) return loading;
     const type = globalThis.HhrRayenMessageContract?.types?.LOAD_CENTER_BUNDLE || 'RAYEN_LOAD_CENTER_BUNDLE';
-    loading = true;
-    void loadPicker(type);
+    return loading = loadPicker(type);
   };
 
   async function loadPicker(type) {
@@ -68,7 +78,7 @@
         globalThis.HhrFichaExperience?.count('invalidated');
       }
     } finally {
-      loading = false;
+      loading = null;
       pendingField = null;
       pendingInput = false;
     }

@@ -24,6 +24,15 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
       grid.append(insulin);
     });
     await mountFicha(page, assets);
+    await page.evaluate(() => {
+      window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
+      window.HhrNurseTemplatesChannel = {ask:async () => ({items:[{title:'Control',body:'Texto de prueba',id:'abc123456'}]})};
+    });
+    for (const part of ['nurse-templates-model','nurse-templates-clinical','hhr-nurse-templates-fields',
+      'hhr-nurse-templates-styles','hhr-nurse-templates-tokens','hhr-nurse-templates-insert',
+      'hhr-nurse-templates-confirm','hhr-nurse-templates-manager','hhr-nurse-templates-picker','hhr-nurse-templates-entry']) {
+      await page.addScriptTag({content:await assets.source('plantillas/'+part+'.js')});
+    }
     await page.addStyleTag({content:`
       .fixture-writing { position:fixed; inset:0; z-index:1300; pointer-events:none }
       .fixture-writing .MuiBackdrop-root { position:fixed; inset:0 }
@@ -210,7 +219,9 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await conflict.evaluate(node => node.remove());
     const [loaded,controls,submit] = await paper.evaluate(node =>
       [node,node.querySelector('.fixture-tools'),node.querySelector('button[type=submit]')].map(el => el.getBoundingClientRect().toJSON()));
-    assert.ok(controls.x + controls.width <= submit.x && Math.abs(controls.y - submit.y) <= 6, JSON.stringify({controls,submit}));
+    assert.equal(controls.width,0,'Oculta las plantillas nativas');
+    assert.ok(submit.width > 0 && submit.x > loaded.x+loaded.width/2);
+    assert.equal(await paper.locator('.hhr-writing-templates').count(),1);
     assert.ok(box.text > 425, 'El espacio recuperado debe quedar disponible para escribir');
     assert.ok(Math.abs(initial.x-loaded.x) < 1 && Math.abs(initial.y-loaded.y) < 1 && Math.abs(initial.width-loaded.width) < 1);
     assert.ok(box.clickable && Math.abs(box.dx) <= 1 && Math.abs(box.dw) <= 1 && box.gap > 0 && box.height > box.old && box.text > 310 &&
@@ -507,20 +518,26 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     assert.match(await page.evaluate(() => window.copied),/TAC de tórax.*Técnica.*Hallazgos.*Conclusión de prueba\./s);
     assert.equal(await note.inputValue(),draft);
     assert.ok(await page.evaluate(() => !window.saved && document.activeElement === originalNote));
-    for (const part of ['styles','picker']) {
-      await page.addScriptTag({content:await assets.source('plantillas/hhr-nurse-templates-'+part+'.js')});
-    }
-    await page.evaluate(() => {
-      window.chrome ||= {}; window.chrome.runtime ||= {id:'test'};
-      window.picker = HhrNurseTemplatesPicker.create();
-      window.picker.syncField(originalNote);
-    });
-    await settle(page);
-    const chip = await paper.locator('.chip').boundingBox();
+    const trigger = paper.getByRole('button',{name:'Mis plantillas'});
+    const chip = await trigger.boundingBox();
+    assert.equal(await page.locator('.chip:visible').count(),0);
     const inputBounds = await paper.locator('.MuiInputBase-root').boundingBox();
-    assert.ok(chip && chip.y+chip.height <= inputBounds.y && Math.abs(chip.x+chip.width-inputBounds.x-inputBounds.width)<1,JSON.stringify({chip,inputBounds}));
+    assert.ok(chip && chip.y+chip.height <= inputBounds.y+1 && Math.abs(chip.x+chip.width-inputBounds.x-inputBounds.width)<1,JSON.stringify({chip,inputBounds}));
     await page.screenshot({path:path.join(directory,'evolucion-plantillas.png')});
-    await page.evaluate(() => window.picker.dispose());
+    await trigger.click();
+    await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
+    await page.screenshot({path:path.join(directory,'plantillas-lista.png')});
+    await page.getByRole('button',{name:'Administrar',exact:true}).click();
+    const manager = page.locator('[data-hhr-templates-ui="manager"]');
+    await manager.locator('.new').click();
+    assert.equal(await manager.locator('.text').innerText(),'');
+    assert.equal(await manager.locator('.toolbar:visible,.preview:visible,.own:visible').count(),0);
+    await page.screenshot({path:path.join(directory,'plantillas-editar.png')});
+    await manager.locator('.close').click();
+    await trigger.click();
+    await page.getByRole('option',{name:/Control Texto de prueba/}).waitFor();
+    await note.press('Escape');
+    assert.equal(await note.inputValue(),draft);
     await paper.getByRole('button',{name:'minimize-form'}).click();
     await rail.waitFor({state:'detached'});
     await page.locator('#vitalSignsEntry .hhr-episode-labs').waitFor();

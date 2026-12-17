@@ -50,9 +50,11 @@
     el.focus();
     if (isText(el)) {
       el.setSelectionRange(range.start, range.end);
-      const typed = document.execCommand?.('insertText', false, filled.text);
-      if (!typed || !el.value.includes(filled.text)) {
-        const next = el.value.slice(0, range.start) + filled.text + el.value.slice(range.end);
+      const before = el.value;
+      const next = before.slice(0, range.start) + filled.text + before.slice(range.end);
+      if (el.maxLength >= 0 && next.length > el.maxLength) return;
+      document.execCommand?.('insertText', false, filled.text);
+      if (el.value === before && before !== next) {
         Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, next);
         el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: filled.text }));
       }
@@ -99,10 +101,10 @@
     const shadow = host.attachShadow({ mode: 'open' });
     // Only the list (owner, 29-11-2026): the rest behind ⋯, and a word on the state only when something needs her.
     shadow.innerHTML = `<style>${globalThis.HhrNurseTemplatesStyles?.picker || ''}</style>
-      <div class="panel" role="listbox" aria-label="Plantillas" hidden><div class="head"><span class="status"></span>
+      <div class="panel" role="listbox" aria-label="Plantillas" hidden><div class="head">
+        <button type="button" data-act="manage">Mis plantillas</button><span class="status"></span>
         <button type="button" class="more" aria-label="Más opciones" aria-haspopup="menu">⋯</button></div><ul></ul>
         <div class="more-menu" role="menu" hidden><button type="button" role="menuitem" data-act="save">Guardar este texto como plantilla</button>
-          <button type="button" role="menuitem" data-act="manage">Mis plantillas</button>
           <button type="button" role="menuitem" data-act="patient">Datos de este paciente</button></div></div>
       <button class="chip" type="button" title="Plantillas (o escribe «/»)" aria-label="Plantillas" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h7l4 4v12H7z M14 4v4h4 M10 12h5 M10 16h3"/></svg></button>`;
@@ -162,10 +164,11 @@
     }
 
     function render() {
-      if (!state) return;
+      if (!state || state.stage === 'reading') return;
       if (state.stage === 'time') return renderTimes();
-      const items = view?.items || [];
-      state.matches = model.search(items, state.query, view?.usage).slice(0, MAX_SHOWN);
+      const items = (view?.items || []).filter(item => !clinical.ownField(item));
+      shadow.querySelector('[data-act="manage"]').textContent = state.simple ? (items.length ? 'Administrar' : 'Nueva plantilla') : 'Mis plantillas';
+      state.matches = model.search(items, state.query, view?.usage).slice(0, state.simple ? items.length : MAX_SHOWN);
       state.selected = Math.min(state.selected, Math.max(0, state.matches.length - 1));
       head.textContent = status();
       list.replaceChildren(...state.matches.map((item, index) => {
@@ -181,28 +184,36 @@
         row.addEventListener('mousedown', event => { event.preventDefault(); choose(index); });
         return row;
       }));
-      if (!state.matches.length) {
+      if (view && !state.matches.length && !view.error) {
         const empty = documentRef.createElement('li');
         empty.className = 'empty';
-        empty.textContent = items.length ? 'Ninguna plantilla coincide.' : 'Aún no tienes plantillas: créalas en ⋯ › Mis plantillas.';
+        empty.textContent = items.length ? 'Ninguna plantilla coincide.' :
+          state.simple ? 'Aún no tienes plantillas.' : 'Crea tu primera plantilla en «Mis plantillas».';
         list.append(empty);
       }
       place();
     }
 
     function place() {
-      const point = caretPoint(state.field, state.range?.start ?? state.field.selectionStart ?? 0);
+      const anchor = state.simple && state.field.closest('.MuiFormControl-root')?.querySelector('.hhr-writing-templates')?.getBoundingClientRect();
+      const point = anchor ? { x:anchor.right, y:anchor.bottom + 4 } : caretPoint(state.field, state.range?.start ?? state.field.selectionStart ?? 0);
       panel.hidden = false;
       const width = panel.offsetWidth, height = panel.offsetHeight;
-      const x = Math.max(8, Math.min(point.x, innerWidth - width - 8));
+      const x = Math.max(8, Math.min(anchor ? point.x - width : point.x, innerWidth - width - 8));
       const y = point.y + height + 8 > innerHeight ? Math.max(8, point.y - height - 28) : point.y;
       panel.style.left = x + 'px';
       panel.style.top = y + 'px';
     }
 
-    function open(field, range) {
+    function open(field, range, simple = false) {
+      if (simple && state?.simple && state.field === field) return close();
       mount(field);
-      state = { field, range, query: range?.query || '', matches: [], selected: 0 };
+      if (simple) {
+        view = null;
+        moreMenu.hidden = true;
+      }
+      panel.classList.toggle('simple', simple);
+      state = { field, range, simple, query: range?.query || '', matches: [], selected: 0 };
       render();
       load().then(render, error => { view = { items: [], error: error.message }; render(); });
     }
@@ -216,12 +227,17 @@
       const range = state.range || (isText(field) ? { start: field.selectionStart, end: field.selectionEnd } : null);
       // The nurse's own fields first ({firma}); then the ficha fills the rest.
       const body = clinical.expandOwn(item.body, clinical.ownFields(view?.items || []));
-      const current = state;
+      const current = state, encId = episode();
+      const original = isText(field) ? field.value : field.innerText;
+      const valid = () => field.isConnected && writable(field) && episode() === encId &&
+        (isText(field) ? field.value : field.innerText) === original &&
+        (!isText(field) || (field.selectionStart === (current.range ? range.end : range.start) && field.selectionEnd === range.end));
       state.stage = 'reading';
       head.textContent = 'Leyendo la ficha de este paciente…';
-      dataFor(episode()).then(data => {
+      (body.includes('{') ? dataFor(encId) : Promise.resolve({})).then(data => {
         if (state !== current) return;
-        const pending = { item, body, data, field, range: range || {} };
+        if (!valid()) return close();
+        const pending = { item, body, data, field, valid, range: range || {} };
         const today = model.clock().fecha, rows = (data.vitals || []).filter(row => row.date === today);
         if (clinical.asksForTime(body) && rows.length > 1) {
           Object.assign(state, { stage: 'time', matches: rows, selected: 0, pending });
@@ -229,16 +245,18 @@
         } else finish(pending, null);
       });
     }
-    function finish({ item, body, data, field, range }, chosen) {
+    function finish({ item, body, data, field, valid, range }, chosen) {
       close();
-      const values = clinical.resolver({ data, page: fields.read(documentRef), overrides: data.overrides || {}, chosen });
+      if (!valid()) return;
+      const values = body.includes('{') ? clinical.resolver({ data, page: fields.read(documentRef), overrides: data.overrides || {}, chosen }) : {};
       insert(field, range, model.fill(body, values));
       void ask('used', { id: item.id }).catch(() => {});
     }
 
     function openManager(body, pane = 'templates') {
+      const simple = state?.simple;
       close();
-      globalThis.HhrNurseTemplatesManager?.open({ body, view: pane, anchor: chipField || documentRef.activeElement,
+      globalThis.HhrNurseTemplatesManager?.open({ body, simple, view: pane, anchor: chipField || documentRef.activeElement,
         onChange: next => { view = next; loadedAt = Date.now(); },
         // A value changed for this patient in «Campos de este paciente» goes in with the next template.
         onClose: () => { patient = null; } });
@@ -299,7 +317,7 @@
     // The icon of the field only while it is empty or under the pointer: not at every click in a note.
     let hovering = false;
     function showChip() {
-      if (!chipField) { chip.hidden = true; return; }
+      if (!chipField || chipField.closest('.MuiFormControl-root')?.querySelector('.hhr-writing-templates')) { chip.hidden = true; return; }
       const empty = !(isText(chipField) ? chipField.value : chipField.innerText || '').trim();
       const writing = chipField.hasAttribute('data-hhr-writing-field');
       chip.hidden = !(writing || empty || hovering);
@@ -327,6 +345,10 @@
         if (documentRef.activeElement !== chipField) { chip.hidden = true; chipField = null; close(); }
       }, 150);
     };
+    const outside = event => {
+      if (state?.simple && event.target !== host && !event.target.closest?.('.hhr-writing-templates')) close();
+    };
+    documentRef.addEventListener('pointerdown', outside, true);
     const onScroll = () => { if (state) place(); else showChip(); };
 
     documentRef.documentElement.dataset[OWNER] = token;
@@ -338,6 +360,7 @@
     addEventListener('scroll', onScroll, true);
     addEventListener('resize', onScroll);
     function dispose() {
+      documentRef.removeEventListener('pointerdown', outside, true);
       documentRef.removeEventListener('input', onInput, true);
       documentRef.removeEventListener('keydown', onKey, true);
       documentRef.removeEventListener('focusin', onFocus, true);
