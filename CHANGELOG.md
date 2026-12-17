@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.883
+
+- Al regresar a la lista médica o de enfermería, las flechas arriba y abajo recorren los enlaces de pacientes visibles en la lista filtrada. Enter abre la ficha elegida.
+
 ## 0.48.882
 
 - El índice del Resumen (/) lleva a evoluciones visibles y al laboratorio cuando hay registros posteriores a la visita previa. Los TAC posteriores se distinguen al consultar Evolución. Se usan las lecturas disponibles sin guardar contenido adicional.

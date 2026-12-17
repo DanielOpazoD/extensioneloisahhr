@@ -79,6 +79,15 @@ export async function verifyRoundReturn(context, origin) {
         assert.ok((await action.boundingBox()).height >= 32);
         assert.equal(await action.locator('.hhr-rongorongo-icon').evaluate(icon => icon.offsetWidth), 24);
       }
+      const focused = () => page.evaluate(() => document.activeElement.closest('tr')?.querySelector('[data-hhr-worklist-episode]')?.dataset.hhrWorklistEpisode);
+      // A changed bed may sort this patient to the very end. Follow the current order, never the identifier.
+      const previous = await row.evaluate(tr => tr.previousElementSibling.querySelector('[data-hhr-worklist-episode]').dataset.hhrWorklistEpisode);
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await focused(),previous);
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await focused(),'2013');
+      assert.equal(new URL(page.url()).pathname,route);
+      assert.equal(await search.inputValue(),'sintético 1');
       console.info('[ronda] ' + tab + ': búsqueda, fila, foco y cambio de cama verificados');
     } finally {
       await page.close();
