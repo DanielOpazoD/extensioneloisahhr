@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.867
+
+- Último CUDYR conserva la categoría y la fecha mientras verifica al profesional. Si falta la firma, explica el motivo y permite repetir la consulta. Al reconectar Gestión de Camas vuelve a comprobar el episodio sin tocar las respuestas del formulario.
+
 ## 0.48.866
 
 - En Evolución, «Mis plantillas» y el botón del panel responden al primer clic con el editor enfocado. Se aclara que la vinculación personal es independiente de la conexión de la pestaña HHR.

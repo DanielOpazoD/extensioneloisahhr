@@ -160,36 +160,47 @@
     ['ficha', 'Eloísa no confirmó el acceso a esta hospitalización.'],
     ['session', 'Comprueba la sesión de Gestión de Camas para esta ficha.'],
     ['read', 'No se pudo leer Gestión de Camas.'],
+    ['forbidden', 'Gestión de Camas no autorizó esta lectura.'],
     ['episode', 'Camas no confirmó un historial para este episodio.'],
     ['history', 'No se pudo determinar cuál es el último registro.'],
   ]);
+  const authorPending = result => result?.status === 'found' && !result.author;
   function showResult(panel, result, retry) {
     const title = element('strong', 'Último CUDYR');
     panel.replaceChildren(title);
     if (result?.status === 'found') {
       const source = result.source === 'gestion_camas' ? 'Gestión de Camas' : 'Ficha Médica';
       title.append(element('b', result.category));
-      panel.append(element('span', result.recordedAt || 'Fecha no informada'),
-        element('span', result.author || 'Autor no informado'), element('small', source));
+      panel.append(element('span', result.recordedAt || 'Fecha no informada'));
+      if (result.author) {
+        panel.append(element('span', result.author), element('small', source));
+        return;
+      }
+      const detail = result.reason === 'newer' ? 'La ficha tiene un registro más reciente.' :
+        result.reason === 'practitioner' ? 'Profesional sin confirmar en Camas.' :
+        unavailableText.get(result.reason) || 'Profesional sin confirmar.';
+      panel.append(element('small', source + ' · ' + detail));
     } else {
       const text = result?.status === 'empty' ? 'Sin registros en este episodio' :
         result?.status === 'loading' ? 'Consultando…' : unavailableText.get(result?.reason) || 'No se pudo verificar el último registro';
       panel.append(element('span', text));
       if (result?.status === 'empty' || result?.status === 'loading') return;
-      const actions = element('div', '');
-      actions.className = 'hhr-crd-recovery';
+    }
+    const actions = element('div', '');
+    actions.className = 'hhr-crd-recovery';
+    if (!result?.reason || ['session','read'].includes(result.reason)) {
       const link = element('a', 'Gestión de Camas');
       link.href = globalThis.HhrEloisaMap.bedListUrl;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.setAttribute('aria-label', 'Abrir Gestión de Camas en otra pestaña');
-      const button = element('button', 'Reintentar');
-      button.type = 'button';
-      button.addEventListener('click', event => { if (event.isTrusted) retry(); });
-      if (!unavailableText.has(result?.reason) || ['session','read'].includes(result.reason)) actions.append(link);
-      actions.append(button);
-      panel.append(actions);
+      actions.append(link);
     }
+    const button = element('button', authorPending(result) ? 'Verificar profesional' : 'Reintentar');
+    button.type = 'button';
+    button.addEventListener('click', event => { if (event.isTrusted) retry(); });
+    actions.append(button);
+    panel.append(actions);
   }
 
   function create(readLast) {
@@ -290,14 +301,20 @@
         waiting = false;
         readyDuringRead = false;
         if (panel.contains(document.activeElement)) panel.focus({ preventScroll:true });
-        showResult(panel, { status:'loading' });
+        const verify = panel.querySelector('button');
+        if (verify && panel.querySelector('strong b')) {
+          verify.disabled = true;
+          verify.textContent = 'Verificando…';
+        } else showResult(panel, { status:'loading' });
         let result;
         try { result = await readLast(context.encId, refresh); } catch { /* Keep the native questions usable. */ }
         reading = false;
         if (!attached()) return;
-        waiting = result?.status !== 'found' && result?.status !== 'empty';
-        if (waiting && readyDuringRead && !refresh && !document.hidden) return load(true);
+        waiting = result?.reason !== 'forbidden' && (authorPending(result) || !['found','empty'].includes(result?.status));
         showResult(panel, result, () => load(true));
+        // Ficha can supply a category while Camas is still reconnecting. Recheck once, never poll.
+        if (!refresh && !document.hidden && waiting && (readyDuringRead ||
+            (authorPending(result) && ['session', 'read'].includes(result.reason)))) return load(true);
       };
       panel.tabIndex = -1;
       void load();
