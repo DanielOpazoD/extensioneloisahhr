@@ -9,9 +9,35 @@
     return node;
   };
 
+  // Consult the pediatric form without adding any interventions to the clinical record.
+  function pediatricReference() {
+    const details = make('details', '', 'hhr-falls-preview hhr-falls-prevention');
+    const title = make('summary');
+    const list = make('dl');
+    details.append(title, list, make('small', 'Guía HHR. Solo se copian las medidas que escribas.'));
+    function update(risk) {
+      details.hidden = !risk;
+      if (!risk || details.dataset.risk === risk) return;
+      details.dataset.risk = risk;
+      const range = { bajo: '0–3', medio: '4–7', alto: '≥ 8' }[risk];
+      title.textContent = 'Medidas de prevención · Riesgo ' + risk + ' (' + range + ' pts)';
+      const rows = [
+        ['Barandas en alto', '24 h'],
+        ['Métodos de contención', risk === 'alto' ? 'Sí' : 'No'],
+        ['Altura de la cama', 'Baja'],
+        ['Acompañante', risk === 'bajo' ? 'No' : 'Sí'],
+        ['Vigilancia al levantar', 'Sí'],
+        ['Timbre de llamado', 'Al alcance del paciente'],
+      ];
+      list.replaceChildren(...rows.flatMap(([key, value]) => [make('dt', key), make('dd', value)]));
+    }
+    return { details, update };
+  }
+
   function render({ container, resultHost, template, answers, identity, onAnswerChange }) {
     answers.fecha ??= globalThis.HhrClinicalAssessmentClock.hospitalDateTimeNow().date;
     const adult = template.id === 'hhr-caidas-adulto';
+    const reference = adult ? null : pediatricReference();
     const dates = make('div', '', 'hhr-braden-meta');
     const sections = make('div', '', 'hhr-falls-sections');
     const summary = make('div', '', 'hhr-braden-summary');
@@ -31,6 +57,7 @@
         age.textContent = option ? `${option.description} (${option.points} pts)` : 'Edad pendiente de confirmar.';
       }
       const score = model.evaluate(template, answers);
+      reference?.update(eligible.reason ? null : score.risk);
       preview.hidden = true;
       summary.className = 'hhr-braden-summary';
       if (eligible.reason || !score.risk) {
@@ -105,6 +132,7 @@
     label.append(observations);
     container.classList.add('fields');
     container.replaceChildren(dates, sections, label, preview);
+    if (reference) label.before(reference.details);
     resultHost.replaceChildren(summary);
     refresh();
   }

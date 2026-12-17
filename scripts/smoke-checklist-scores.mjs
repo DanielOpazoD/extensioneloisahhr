@@ -18,7 +18,14 @@ export async function mockSavedChecklistScores(page, worker) {
     assert.equal(request.method(), 'POST');
     const { episode, note } = request.postDataJSON();
     assert.match(episode, /^\d+$/);
-    assert.match(note, /^#Escala-(?:Braden-(?:adulto|Q)|Caídas-(?:en-adultos|pediátricas))\nFecha: \d{2}-\d{2}-\d{4}\n/);
+    const [heading, date] = note.split('\n');
+    assert.ok([
+      'Escala riesgo de lesiones por presión en Adultos (Braden)',
+      'Escala riesgo de lesiones por presión en Pediatría (Braden Q)',
+      'Escala riesgo de caídas en Adultos (Downton)',
+      'Escala riesgo de caídas en Pediatría',
+    ].includes(heading));
+    assert.match(date, /^Fecha: \d{2}-\d{2}-\d{4}$/);
     assert.doesNotMatch(note, /^Hora:/m, 'La evolución guardada lleva solo la fecha de valoración (DEC-028)');
     const notes = history[episode] ??= [entry(1, narrative)];
     notes.push(entry(notes.length + 1, note));

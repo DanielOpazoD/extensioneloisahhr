@@ -42,6 +42,28 @@ describe('Scores de las evoluciones Braden', () => {
     });
   });
 
+  it('combina los cuatro títulos con registros históricos en la misma evolución (DEC-172)', () => {
+    const { partition } = globalThis.HhrScaleHistory;
+    const { templates, buildEvolutionText } = globalThis.HhrChecklistFalls;
+    const fecha = '2026-11-27';
+    const forms = [
+      [note(0, 12, fecha), '#Escala-Braden-adulto'],
+      [note(1, 16, fecha), '#Escala-Braden-Q'],
+      [buildEvolutionText(templates[0], { fecha, edad:'sin-puntos', factores:['ninguno'], farmacos:['ninguno'] }), '#Escala-Caídas-en-adultos'],
+      [buildEvolutionText(templates[1], { fecha, edad:'escolar', caidas:'no', antecedentes:['ninguno'], conciencia:'no' }), '#Escala-Caídas-pediátricas'],
+    ];
+    for (const [text, old] of forms) {
+      const title = text.split('\n')[0];
+      expect(title).toMatch(/^Escala riesgo de /);
+      const prior = text.replace(title, old);
+      const formatted = text.replaceAll(' ', '&nbsp; ').normalize('NFD');
+      const { scores } = partition([{ note: ['Evolución', prior, formatted].join('<br>') }]);
+      expect(scores).toHaveLength(2);
+      expect(scores[0]).toEqual(scores[1]);
+      expect(partition([{ note: title }, { note: 'Se revisó ' + text }]).evolutions).toHaveLength(2);
+    }
+  });
+
   it('lee la nota formateada por el editor y conserva los caracteres clínicos', () => {
     const original = note(1, 7, '2026-11-27', 'Control de prueba\nPAM <65 durante la simulación.');
     const formatted = original.split('\n').map(line => '<p>' + line.replaceAll('<', '&lt;') + '</p>').join('\r\n');
@@ -52,7 +74,7 @@ describe('Scores de las evoluciones Braden', () => {
     const valid = note(0, 6, '2026-11-27');
     for (const invalid of [
       'Evolución clínica\n' + valid,
-      valid.replace('#Escala-Braden-adulto', '#Escala-Braden-adulto v1'),
+      valid.replace('(Braden)', '(Braden) v1'),
       valid.replace('27-11-2026', '30-02-2026'),
       datedWithTime(valid, '24:00'),
       valid.replace('F 1', 'F 4'),

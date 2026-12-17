@@ -13,8 +13,8 @@
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const comparePlain = text => text.normalize('NFC').replace(/\s+/g, ' ').trim();
   function assessments(text, note) {
-    if (!text.includes('#Escala')) return [];
-    return text.split(/(?:\r\n?|\n)(?=[^\S\r\n]*#Escala)/).map(section => {
+    if (!text.includes('Escala')) return [];
+    return text.split(/(?:\r\n?|\n)(?=[^\S\r\n]*#?Escala)/).map(section => {
       const block = section.trimStart();
       return globalThis.HhrClinicalBradenNotes?.readBlock(block, note) || globalThis.HhrChecklistFalls?.readBlock(block, note);
     }).filter(Boolean);

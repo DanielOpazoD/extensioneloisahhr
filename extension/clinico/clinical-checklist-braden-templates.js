@@ -26,7 +26,8 @@
     scaleGroup: 'braden',
     ageRangeLabel: '≥15 años | Total: 6-23',
     title: 'Braden adulto',
-    evolutionHeading: '#Escala-Braden-adulto',
+    evolutionHeading: 'Escala riesgo de lesiones por presión en Adultos (Braden)',
+    previousHeadings: ['#Escala-Braden-adulto', 'Escala LPP (Braden)'],
     riskBands: { highMax: 12, moderateMax: 15 },
     fields: [
       scored('percepcion', 'PS', 'PS · Percepción sensorial', [
@@ -73,7 +74,8 @@
     scaleGroup: 'braden',
     ageRangeLabel: '30 días a <15 años | Total: 7-28',
     title: 'Braden Q',
-    evolutionHeading: '#Escala-Braden-Q',
+    evolutionHeading: 'Escala riesgo de lesiones por presión en Pediatría (Braden Q)',
+    previousHeadings: ['#Escala-Braden-Q'],
     riskBands: { highMax: 16, moderateMax: 21 },
     fields: [
       scored('percepcion', 'PS', 'PS · Percepción sensorial', [

@@ -304,7 +304,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const bradenText = await ficha.evaluate(() => navigator.clipboard.readText());
-    assert.match(bradenText, /^#Escala-Braden-adulto\nFecha: 27-11-2026\nSubpuntajes:/);
+    assert.match(bradenText, /^Escala riesgo de lesiones por presión en Adultos \(Braden\)\nFecha: 27-11-2026\nSubpuntajes:/);
     assert.match(bradenText, /PS 1 · H 1 · A 1 · M 1 · N 1 · F 1/);
     assert.match(bradenText, /Puntaje: 6 \/ 23/);
     await insert.press('Enter');
@@ -352,6 +352,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await modal.getByRole('button', { name: 'Cerrar', exact: true }).click();
     await openScale('falls');
     await modal.getByText('Total: 3 / 30', { exact: true }).waitFor();
+    assert.equal(await modal.locator('.hhr-falls-prevention').count(), 0);
     assert.ok(await noFactors.isChecked(), 'Caídas retoma la pauta iniciada desde el historial');
     await modal.getByRole('checkbox', { name: /^Historia de caídas anteriores/ }).check();
     assert.equal(await noFactors.isChecked(), false);
@@ -365,7 +366,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await research.waitFor({ state: 'hidden' });
     assert.equal(await research.isChecked(), true, 'La casilla oculta conserva el valor nativo (DEC-027)');
     const adultFalls = await native.locator('textarea').inputValue();
-    assert.match(adultFalls, /^#Escala-Caídas-en-adultos\nFecha: 27-11-2026\nEdad:/);
+    assert.match(adultFalls, /^Escala riesgo de caídas en Adultos \(Downton\)\nFecha: 27-11-2026\nEdad:/);
     assert.match(adultFalls, /\n\nPuntaje: 4 \/ 30\nRiesgo de caídas según escala: Medio\n\nReevaluar: Cada 3 días/);
     await scores.save(native);
 
@@ -382,7 +383,7 @@ export async function verifyClinicalChecklists(context, original, worker) {
     await verifyCompactBraden(ficha, modal);
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });
-    assert.match(await native.locator('textarea').inputValue(), /^#Escala-Braden-Q\nFecha: 27-11-2026\nSubpuntajes:/);
+    assert.match(await native.locator('textarea').inputValue(), /^Escala riesgo de lesiones por presión en Pediatría \(Braden Q\)\nFecha: 27-11-2026\nSubpuntajes:/);
     await scores.save(native);
 
     await native.locator('textarea').fill('');
@@ -394,21 +395,30 @@ export async function verifyClinicalChecklists(context, original, worker) {
     for (const label of ['Antecedentes de caídas previas', 'Compromiso de conciencia']) {
       await modal.getByRole('group', { name: label, exact: true }).getByRole('radio', { name: /^Sí/ }).check();
     }
+    const prevention = modal.locator('.hhr-falls-prevention');
+    assert.equal(await prevention.isVisible(), false);
     const history = modal.getByRole('group', { name: 'Antecedentes', exact: true });
     const none = history.getByRole('checkbox', { name: /^Sin antecedentes/ });
     const present = await history.getByRole('checkbox', { name: /^(?!Sin antecedentes)/ }).all();
     for (const box of present) await box.check();
     await modal.getByText('Total: 10 / 10', { exact: true }).waitFor();
+    await prevention.getByText('Medidas de prevención · Riesgo alto (≥ 8 pts)').click();
+    assert.deepEqual(await prevention.locator('dd').allTextContents(), ['24 h', 'Sí', 'Baja', 'Sí', 'Sí', 'Al alcance del paciente']);
     await none.check();
     assert.ok((await Promise.all(present.map(box => box.isChecked()))).every(selected => !selected));
     await modal.getByText('Total: 5 / 10', { exact: true }).waitFor();
+    assert.deepEqual(await prevention.locator('dd').allTextContents(), ['24 h', 'No', 'Baja', 'Sí', 'Sí', 'Al alcance del paciente']);
+    await modal.getByRole('radio', { name: /^Escolar/ }).check();
+    assert.deepEqual(await prevention.locator('dd').allTextContents(), ['24 h', 'No', 'Baja', 'No', 'Sí', 'Al alcance del paciente']);
+    await modal.getByRole('radio', { name: /^Lactante mayor o preescolar/ }).check();
     for (const box of present) await box.check();
     assert.equal(await none.isChecked(), false);
     await modal.getByLabel('Observaciones y medidas preventivas aplicadas').fill('Observación ficticia de la prueba.');
     await modal.getByRole('button', { name: 'Copiar texto', exact: true }).click();
     await modal.getByRole('status').filter({ hasText: 'Texto copiado' }).waitFor();
     const pediatricFalls = await ficha.evaluate(() => navigator.clipboard.readText());
-    assert.match(pediatricFalls, /^#Escala-Caídas-pediátricas\nFecha: 27-11-2026\nEdad:/);
+    assert.doesNotMatch(pediatricFalls, /Barandas|contención|Timbre de llamado/);
+    assert.match(pediatricFalls, /^Escala riesgo de caídas en Pediatría\nFecha: 27-11-2026\nEdad:/);
     assert.match(pediatricFalls, /\n\nPuntaje: 10 \/ 10\nRiesgo de caídas según escala: Alto\n\nReevaluar: Cada día/);
     await insert.press('Enter');
     await ficha.locator('dialog.hhr-checklist-dialog').waitFor({ state: 'detached' });

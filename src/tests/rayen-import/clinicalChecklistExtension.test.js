@@ -79,8 +79,8 @@ it('elige Braden Q recién a los 30 días y Braden adulto desde el cumpleaños 1
 });
 
 it.each([
-  { index: 0, title: 'Braden adulto', heading: '#Escala-Braden-adulto', minimum: 6, maximum: 23, high: 12, moderate: 15 },
-  { index: 1, title: 'Braden Q', heading: '#Escala-Braden-Q', minimum: 7, maximum: 28, high: 16, moderate: 21 },
+  { index: 0, title: 'Braden adulto', heading: 'Escala riesgo de lesiones por presión en Adultos (Braden)', minimum: 6, maximum: 23, high: 12, moderate: 15 },
+  { index: 1, title: 'Braden Q', heading: 'Escala riesgo de lesiones por presión en Pediatría (Braden Q)', minimum: 7, maximum: 28, high: 16, moderate: 21 },
 ])('calcula y genera la nota legible para $title', ({ index, heading, minimum, maximum, high, moderate }) => {
   const { evaluateDraft, buildDraftEvolutionText } = globalThis.HhrChecklistBraden;
   const template = globalThis.HhrBradenTemplates[index];
