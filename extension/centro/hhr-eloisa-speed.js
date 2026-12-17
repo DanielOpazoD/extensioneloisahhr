@@ -287,9 +287,59 @@
     };
   }
 
+  // Render only on demand. Do not include these page-local observations in either export.
+  function experience(section, page) {
+    section.hidden = !page;
+    if (!page) return;
+    section.replaceChildren();
+    const add = (parent, tag, text = '') => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    };
+    add(section, 'h3', 'Experiencia de esta pestaña');
+    const labels = {open:'Apertura', switch:'Cambio de ficha', summary:'Volver al resumen', tab:'Otra pestaña',
+      refresh:'Actualización', note:'Firma de evolución', orders:'Firma de indicaciones', sign:'Otras firmas'};
+    const samples = page.snapshot(), counts = page.counters();
+    const table = add(section,'table'), head = table.createTHead().insertRow();
+    for (const label of ['Acción','Completas','Mediana','P95']) add(head,'th',label).scope = 'col';
+    const body = table.createTBody();
+    for (const [key, label] of Object.entries(labels)) {
+      const rows = samples[key];
+      if (!rows?.length) continue;
+      const times = rows.filter(r => r.state === 'complete').map(r => r.ms).sort((a,b) => a-b);
+      const row = body.insertRow();
+      add(row,'th',label).scope = 'row';
+      add(row,'td',times.length);
+      add(row,'td',times.length ? fmtMs(median(times)) : '—');
+      add(row,'td',times.length >= 20 ? fmtMs(times[Math.ceil(times.length * .95)-1]) : '—');
+      const stats = [];
+      for (const [state, name] of Object.entries({slow:'Inusuales', limit:'Al límite', interrupted:'Interrumpidas', rejected:'Rechazadas'})) {
+        const total = rows.filter(r => state === 'slow' ? r.slow : r.state === state).length;
+        if (total) stats.push(name + ' ' + total);
+      }
+      const waiting = rows.find(r => r.state === 'pending');
+      if (waiting) stats.push('En curso ' + fmtMs(waiting.ms));
+      if (stats.length) add(body.insertRow(),'td',stats.join(' · ')).colSpan = 4;
+    }
+    if (!body.rows.length) {
+      table.remove();
+      add(section,'p','Todavía no hay acciones medidas en esta página.');
+    }
+    const {cuts,offline,offlineMs,lateReturns,recovered,expired,stalls,cleared,invalidated} = counts;
+    if (offline) add(section,'p','Sin conexión en este momento.');
+    if (cuts) add(section,'p','Cortes ' + cuts + ' · Sin red (cortes finalizados) ' + fmtMs(offlineMs) + ' · Retornos tardíos ' + lateReturns);
+    if (expired || recovered) add(section,'p','Lecturas recuperadas ' + recovered + ' · Esperas vencidas sin red ' + expired);
+    if (stalls) add(section,'p','Avisos de carga ' + stalls + ' · Despejados ' + cleared);
+    if (invalidated) add(section,'p','Plantillas desconectadas. Recarga la página cuando hayas terminado de editar.');
+    add(section,'small','Solo observación · Hasta 100 acciones por tipo desde la última carga. P95 desde 20 completas.');
+  }
+
   /** Every visit to the settings tab reads the accumulated timings from the current page. */
   function mountPanel(panel, timing, cost, copy = text => globalThis.HhrSharedUtils.copyText(text)) {
     panel.innerHTML = '<div class="speed-panel"><p class="speed-recent"></p>' +
+      '<section class="speed-experience" hidden></section>' +
       '<div class="speed-head"><h3>Última hora</h3>' +
       '<div class="speed-legend" aria-hidden="true">' +
       '<span class="speed-legend-item"><i data-level="fast"></i>&lt; 1 s</span>' +
@@ -304,6 +354,7 @@
       '<small>Medición de esta pestaña. Verde bajo 1 s, ámbar de 1 a menos de 3 s y rojo desde 3 s.</small></div>';
     let report = '', routeText = '';
     const fill = () => {
+      experience(panel.querySelector('.speed-experience'), globalThis.HhrFichaExperience);
       const bars = timing.hour(), text = hourReport(bars);
       panel.querySelector('.speed-recent').textContent = describe(timing.recent()).note;
       panel.querySelector('.speed-chart').innerHTML = chart(bars);
