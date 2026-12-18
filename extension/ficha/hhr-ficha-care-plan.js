@@ -335,6 +335,25 @@
       if (element.getAttribute(name) !== value) element.setAttribute(name, value);
       next.set(element, (next.get(element) || new Set()).add(name));
     };
+    // A page may end inside the shift. Point to the existing pager without assuming
+    // that an unseen page has entries or moving the nurse away from the current rows.
+    function shiftBoundary(columns, start, pager, next) {
+      const [page, pages] = pager[1].nextElementSibling.textContent.split('/').map(Number);
+      if (page < 1 || page > pages || !columns.every((c, i) => !i || c.at > columns[i - 1].at)) return '';
+      const targets = [];
+      const suggest = (button, number) => {
+        if (button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+        set(next, button, attribute + '-shift-page');
+        targets.push(number);
+      };
+      if (page > 1 && columns[0].at > start) suggest(pager[1], page - 1);
+      if (page < pages && columns.at(-1).at < start + 11) suggest(pager[2], page + 1);
+      if (!targets.length) return '';
+      const count = columns.filter(c => c.at >= start && c.at < start + 12).length;
+      const visible = count === 1 ? '1 horario' : count + ' horarios';
+      return visible + ' del turno · Revisa ' + (targets.length > 1 ? 'págs. ' : 'pág. ') + targets.join(' y ');
+    }
+
     const markButtons = (next, scope) => {
       for (const button of scope.querySelectorAll('.MuiButton-root')) {
         if (button.closest('[data-hhr-free-plan-ui]')) continue;
@@ -491,7 +510,10 @@
             else if (!columns.some(c => inShift(c.at))) {
               note = paginated && (!pager[1].disabled || !pager[2].disabled)
                 ? 'Turno no visible · Revisa otras páginas' : 'Sin horas del turno en esta página';
-            } else if (total) note = (hours.length - total) + ' de ' + hours.length + ' horarios';
+            } else {
+              if (paginated) note = shiftBoundary(columns, start, pager, next);
+              if (!note && total) note = (hours.length - total) + ' de ' + hours.length + ' horarios';
+            }
             const title = note && card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
             if (title) set(next, title, attribute + '-range-note', note);
           }
