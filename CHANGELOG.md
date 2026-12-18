@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.897
+
+- La programación de tratamientos, medicamentos y cuidados muestra por defecto hasta mañana y destaca el turno de 08 a 20 o de 20 a 08 de Rapa Nui. Se puede elegir solo el turno o la página completa sin alterar las indicaciones. Laboratorio muestra la última fecha y distingue resultados anteriores. Signos vitales integra los avisos del historial en su sección.
+
 ## 0.48.896
 
 - Al cambiar de paciente, el resumen comprueba la visibilidad de las firmas y las acciones junto con la pestaña activa, antes de ajustar la presentación. Cada pasada vuelve a medir la ficha actual. Si Chrome detecta una desconexión antes o durante el cambio ON/OFF, el interruptor conserva la página y avisa cómo continuar.

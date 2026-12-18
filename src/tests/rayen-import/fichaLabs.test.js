@@ -90,7 +90,8 @@ it('keeps a compact grid and identifies the unit only for mixed units', async ()
   view.refresh('2', document);
   await vi.waitFor(() => expect(grid()?.querySelector('button')).toBeTruthy());
   const panel = document.querySelector('.hhr-episode-labs');
-  expect(panel.textContent + readings()).toBe('LaboratorioNa136 mmol/L ↑Trop< 5');
+  expect(panel.querySelector('.hhr-lab-date').textContent).toBe('02-01-2026');
+  expect(panel.textContent + readings()).toBe('Laboratorio02-01-2026Na136 mmol/L ↑Trop< 5');
   expect(panel.querySelector('.hhr-labs-configure').getAttribute('aria-label')).toMatch(/Configurar/);
   expect(panel.querySelector('.hhr-labs-sync').getAttribute('aria-label')).toMatch(/Sincronizar/);
   expect(grid().querySelector('button').title).toContain('mmol/L');
@@ -566,6 +567,18 @@ it('protects both endpoints and the peak when horizontal space runs out', () => 
   expect(numbers).toContain('490');
   expect(numbers.length).toBeLessThan(30);
   expect(root.querySelectorAll('path[stroke]')).toHaveLength(29);
+});
+
+it('fecha los informes por día local, mantiene el año anterior y no atribuye una fecha imposible', () => {
+  const results = label => seriesOf({reports:[
+    {...reports[0], label},
+    {...reports[1], label:'02/01/2026 00:15', values:[reports[1].values[1]]},
+  ]});
+  expect(results('31/12/2025 22:00').latestDay).toBe('02-01-2026');
+  expect(results('31/12/2025 22:00').visible[0].earlier).toBe('31-12-2025');
+  expect(results('02/01/2026 00:04').visible[0].earlier).toBeUndefined();
+  expect(results('31/11/2025').visible[0].earlier).toBe('Sin fecha');
+  expect(seriesOf({reports:[]}).latestDay).toBe('');
 });
 
 it('fecha los resultados anteriores y compara solo mediciones numéricas de una serie en orden cronológico', async () => {

@@ -2,12 +2,36 @@
    tools on one line, and each indication on a row as tall as its text. The hours keep the
    width Eloísa gives them, so a mark stays under its hour. Status icons keep their native
    drawing and colour. */
+.hhr-shift-bar { display:none; }
 @media screen {
   html[data-hhr-ficha-theme="compact"] [data-hhr-plan="view"] {
     /* The reader marks the view only when all it holds is recognized: the cards and their switch. */
     /* The cards of the plan keep the distance of the cards of the summary. */
     gap:12px;
     > * { margin-block:0; }
+  }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-plan="view"] {
+    &[data-hhr-plan-with-filter] {
+      @media (min-width:900px) {
+        display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+        > [data-hhr-plan="card"] { grid-column:1/-1; min-width:0; }
+      }
+    }
+    .hhr-shift-bar {
+      display:flex; align-items:center; flex-wrap:wrap; gap:6px 20px; font:var(--hhr-ficha-font-action);
+      strong { color:var(--hhr-ficha-ink); font:inherit; font-variant-numeric:tabular-nums; }
+      [role="group"] {
+        display:flex; flex-wrap:wrap; gap:2px; padding:2px; border:1px solid var(--hhr-ficha-line);
+        background:var(--hhr-ficha-surface); border-radius:var(--hhr-ficha-radius);
+      }
+      button {
+        background:transparent; border:0; cursor:pointer; color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-font-caption);
+        min-block-size:var(--hhr-ficha-button); border-radius:var(--hhr-ficha-button-radius); padding:4px 10px;
+        &:hover { background:var(--hhr-ficha-band); }
+        &[aria-pressed="true"] { background:var(--hhr-ficha-action-pressed); color:var(--hhr-ficha-action); }
+        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
+      }
+    }
   }
   /* The switch above the cards reads as a note, at three quarters of its size, whatever shape the view has. */
   html[data-hhr-ficha-theme="compact"] label[data-hhr-plan-filter="all"] {
@@ -222,6 +246,18 @@
       /* Eloísa's 49 px box set the height of every row: it is as tall as its mark, the row as its text. */
       :is([data-hhr-plan-slot], [data-hhr-plan-slot] > .MuiBox-root) { block-size:auto; min-block-size:0; }
     }
+    [data-hhr-plan-range-note]::after {
+      content:attr(data-hhr-plan-range-note); color:var(--hhr-ficha-muted); margin-inline-start:10px;
+      display:inline-block; font:400 var(--hhr-ficha-text-tag)/1.25 var(--hhr-ficha-sans);
+    }
+    &[style*="--hhr-plan-hours"] :is([data-hhr-plan-day],[data-hhr-plan-slot],[data-hhr-plan-hour])[data-hhr-plan-outside] { display:none; }
+    [data-hhr-plan-hour][data-hhr-plan-shift] {
+      background:var(--hhr-ficha-action-hover); box-shadow:inset 0 -2px var(--hhr-ficha-button-line);
+      [data-hhr-plan-hour-24] { color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong); }
+    }
+    [data-hhr-plan-slot][data-hhr-plan-shift] > [data-hhr-plan-mark] { border-radius:var(--hhr-ficha-radius-small); }
+    [data-hhr-plan-slots] { align-items:stretch; }
+    [data-hhr-plan-day-label]::after, [data-hhr-plan-hour-24]::after { font-variant-numeric:tabular-nums; }
     /* The hour reads «20:00» the same way: Eloísa's «08:00 p. m.» stays, at no size, for a screen reader. The
        heading of days and hours is quiet; what is indicated is read first. */
     [data-hhr-plan-hour] [data-hhr-plan-hour-24] {

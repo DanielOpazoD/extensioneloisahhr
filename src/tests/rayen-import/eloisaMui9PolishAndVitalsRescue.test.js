@@ -241,6 +241,38 @@ describe('DEC-136 — Rescate de Signos vitales (worker + UI + plantillas)', () 
     return { main, rescue };
   }
 
+  it('mantiene el aviso de historial junto a Signos vitales y lo retira al llegar datos (DEC-136)', async () => {
+    const { main, rescue } = emptyRescue(async () => ({ok:true, encId:'777', vitals:[]}));
+    const card = main.querySelector('.MuiCard-root');
+    card.insertAdjacentHTML('afterbegin','<div class="MuiCardHeader-root"></div>');
+    card.insertAdjacentHTML('beforeend','<div class="hhr-episode-labs">Laboratorio</div>');
+    const original = location.href;
+    history.replaceState(null,'','/dashboard/encounter-list/777');
+    vi.stubGlobal('HhrFichaEvolutionWorkspace', {verifiedControls: () => true});
+    const read = vi.fn().mockResolvedValueOnce({controls:[]}).mockRejectedValueOnce(new Error());
+    const access = globalThis.HhrFichaInstruments.createHistoryAccess(read, () => true);
+    try {
+      access.refresh('777',main);
+      const button = card.querySelector('[data-hhr-summary-history]');
+      button.click();
+      await vi.waitFor(() => expect(card.querySelector('.hhr-vital-history-status')?.textContent).toContain('14 días'));
+      expect(card.querySelector('[data-empty] + [data-hhr-vitals-idle]')).toBeTruthy();
+      expect(card.lastElementChild.className).toBe('hhr-episode-labs');
+      card.querySelector('.MuiCardContent-root').innerHTML = '<p>FC 70</p>';
+      rescue.refresh('777',main);
+      access.refresh('777',main);
+      expect(card.querySelector('.hhr-vital-history-status')).toBeNull();
+      button.click();
+      await vi.waitFor(() => expect(card.querySelector('.hhr-vital-history-status')?.textContent).toContain('No se pudo'));
+      expect(card.querySelector('.hhr-vital-history-status[data-empty]')).toBeNull();
+    } finally {
+      access.clear();
+      rescue.clear();
+      history.replaceState(null,'',original);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('mantiene un acceso al historial al rescatar la tarjeta y cede al botón nativo', () => {
     const { main, rescue } = emptyRescue(async () => ({ok:true, encId:'777', vitals:[]}));
     const card = main.querySelector('.MuiCard-root');

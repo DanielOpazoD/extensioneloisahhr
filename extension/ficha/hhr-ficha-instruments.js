@@ -359,6 +359,7 @@
 
     function markVitals(content = emptyContent(card)) {
       marks.begin();
+      if (content && !vitals.length) marks.set(content, 'data-hhr-vitals-idle', '');
       if (content && vitals.length) {
         marks.set(content, 'data-hhr-vitals-empty', '');
         marks.set(card, 'data-hhr-vitals-has-rescue', '');
@@ -503,8 +504,10 @@
   function createHistoryAccess(readNotes, prepare) {
     const trigger = button('Ver historial completo');
     trigger.dataset.hhrSummaryHistory = '';
+    trigger.dataset.hhrReading = 'vital-history';
     trigger.title = 'Ver historial completo';
     const notice = document.createElement('p');
+    notice.className = 'hhr-vital-history-status';
     notice.setAttribute('role','status');
     let episode, card, revision = 0, close;
     const clear = () => {
@@ -522,6 +525,7 @@
       const live = () => ticket === revision && trigger.isConnected && episodeOf(location) === episode;
       trigger.disabled = true;
       notice.remove();
+      notice.removeAttribute('data-empty');
       try {
         const [ready, result] = await Promise.all([prepare(),readNotes(episode,DAYS,{vitalControls:true})]);
         if (!live() || document.hidden) return;
@@ -531,13 +535,14 @@
           if (!close) throw new Error();
           return;
         }
+        notice.dataset.empty = '';
         notice.textContent = 'Sin controles en los últimos 14 días.';
       } catch {
         notice.textContent = 'No se pudo consultar el historial. Vuelve a intentarlo.';
       } finally {
         if (ticket === revision) trigger.disabled = false;
       }
-      if (live()) card.append(notice);
+      if (live()) trigger.parentElement.after(notice);
     });
     function refresh(encounter, main) {
       const target = encounter && main && globalThis.HhrEloisaMap.vitalCardOf(main);
@@ -551,6 +556,7 @@
       if (target !== card || String(encounter) !== episode) clear();
       card = target;
       episode = String(encounter);
+      if (notice.isConnected && notice.hasAttribute('data-empty') && !target.querySelector(':scope > [data-hhr-vitals-idle]')) notice.remove();
       if (trigger.parentElement !== heading) heading.append(trigger);
     }
     return { refresh, clear };
