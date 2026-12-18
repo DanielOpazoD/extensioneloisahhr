@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.899
+
+- Si la página inicial de Cuidados termina antes del turno, la extensión consulta una vez la página indicada por Eloísa. Solo usa la respuesta completa si incluye horarios del turno y coinciden episodio, plan, filas y paginación. Ante demoras o diferencias conserva la vista original y la navegación manual.
+
 ## 0.48.898
 
 - El selector de turno queda visible al bajar en escritorio. El plan distingue las indicaciones sin horas visibles de una tabla vacía, muestra cuántos horarios se ven y orienta cuando la página no incluye el turno. Las flechas de paginación incorporan nombres sin sustituir los controles de Eloísa.

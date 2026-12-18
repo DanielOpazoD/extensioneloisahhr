@@ -108,7 +108,7 @@
   }
 
   root.HhrEloisaMap = Object.freeze({
-    ORIGIN, EPISODE_PATH, SIGNATURE_RESULT, select, tabIds, tabPrefix, formActionRows,
+    ORIGIN, BACKEND, EPISODE_PATH, SIGNATURE_RESULT, select, tabIds, tabPrefix, formActionRows,
     // During a route change two copies may coexist. Wait for a single native
     // target. An open dialog may hide the entire app from assistive technology.
     evolutionCardOf(scope) { return uniqueCard(scope, select.evolutionCard); },
