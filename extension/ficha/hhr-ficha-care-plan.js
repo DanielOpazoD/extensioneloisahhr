@@ -200,7 +200,13 @@
       const [name, again] = [...cell.children];
       return name && again && cell.children.length === 2 && again.textContent.trim() && again.textContent.trim() === name.textContent.trim() ? again : null;
     }).filter(Boolean);
-    return {table, select, grid, indicationHead, indicationCells, repeats, tools:onlyButtons && card.children.length === 3 ? tools : null,
+    // A real indication can be present with no hour columns on this page. Never infer an empty plan.
+    const blankHours = !grid && rows.length && !empty && hourCell.matches('th') &&
+      hourCell.querySelector(':scope > .MuiStack-root:only-child:empty') && !hourCell.textContent.trim() &&
+      rows.every(row => row.cells.length === cells.length &&
+        row.lastElementChild.querySelector(':scope > .MuiBox-root:only-child:empty') && !row.lastElementChild.textContent.trim());
+    return {table, select, grid, blankHours:blankHours ? hourCell : null, indicationHead, indicationCells, repeats,
+      tools:onlyButtons && card.children.length === 3 ? tools : null,
       buttons:onlyButtons ? buttons : [], selection:onlyButtons && count.length ? {count:count[0], cancel:cancel[0]} : null, empty};
   }
 
@@ -438,7 +444,19 @@
           activeRondaNodes.add(headerBtn);
         }
         if (plan.empty) set(next, plan.table, attribute + '-empty');
-        if (plan.indicationHead) set(next, plan.indicationHead, attribute + '-indication', 'head');
+        set(next, plan.indicationHead, attribute + '-indication', 'head');
+        if (plan.blankHours) set(next, plan.blankHours, attribute + '-no-hours');
+        const pager = plan.indicationHead.querySelectorAll('button');
+        const paginated = pager.length === 3 && plain(pager[0].textContent) === 'ir a hoy' &&
+            /^\d+\s*\/\s*\d+$/.test(pager[1].nextElementSibling?.textContent.trim()) &&
+            pager[1].nextElementSibling.nextElementSibling === pager[2];
+        if (paginated) {
+          for (const [button, label] of [[pager[1], 'Página anterior'], [pager[2], 'Página siguiente']]) {
+            if (button.textContent.trim() || !button.querySelector('svg') || nativeName(button, hints.has(button))) continue;
+            if (button.title !== label) button.title = label;
+            named.add(button);
+          }
+        }
         let activeOtherIdx = 0, finalizedOtherIdx = 0;
         for (const cell of plan.indicationCells) {
           set(next, cell, attribute + '-indication', 'cell');
@@ -466,10 +484,15 @@
             !slotRows.some(list => list[i].contains(document.activeElement));
           const hidden = columns.map(hide);
           const total = hidden.filter(Boolean).length;
-          if (rangeEnabled && range !== 'all' && (total || !matches)) {
-            const note = total ? (total === 1 ? '1 horario oculto' : total + ' horarios ocultos') :
-              known ? 'Página fuera del rango' : 'Página sin filtrar';
-            const title = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
+          if (rangeEnabled && range !== 'all') {
+            let note = '';
+            if (!known) note = 'Página sin filtrar';
+            else if (!matches) note = range === 'shift' ? 'Fuera del turno · Página completa' : 'Página fuera del rango';
+            else if (!columns.some(c => inShift(c.at))) {
+              note = paginated && (!pager[1].disabled || !pager[2].disabled)
+                ? 'Turno no visible · Revisa otras páginas' : 'Sin horas del turno en esta página';
+            } else if (total) note = (hours.length - total) + ' de ' + hours.length + ' horarios';
+            const title = note && card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
             if (title) set(next, title, attribute + '-range-note', note);
           }
           const size = String(hours.length - total);

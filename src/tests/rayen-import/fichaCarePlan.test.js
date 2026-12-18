@@ -352,3 +352,44 @@ it('no recorta fechas ilegibles, páginas fuera de turno ni una grilla incomplet
   plan.refresh(main);
   expect(main.querySelector('.hhr-shift-bar,[data-hhr-plan-outside]')).toBeNull();
 });
+
+it('distingue una indicación sin horas de una página vacía o incompleta en ambas fichas', () => {
+  const single = card({body:'<tr><td>Prueba</td><td><div class="MuiBox-root"></div></td></tr>'})
+    .replace('<th></th>', '<th><div class="MuiStack-root"></div></th>');
+  const nurse = single.replace('<tr><th>', '<tr><th><input type="checkbox"></th><th>')
+    .replace('<tr><td>', '<tr><td><input type="checkbox"></td><td>');
+  const main = mount(single + nurse + card({body:emptyBody}) + single.replace('MuiBox-root"></div>', 'MuiBox-root"><button></button></div>'));
+  plan.refresh(main);
+  expect(main.querySelectorAll('[data-hhr-plan-no-hours]')).toHaveLength(2);
+  expect(main.querySelectorAll('[data-hhr-plan-empty]')).toHaveLength(1);
+  main.querySelector('[data-hhr-plan-no-hours] > div').append(document.createElement('span'));
+  plan.refresh(main);
+  expect(main.querySelectorAll('[data-hhr-plan-no-hours]')).toHaveLength(1);
+  plan.clear();
+  expect(main.querySelector('[data-hhr-plan-no-hours]')).toBeNull();
+});
+
+it('orienta al cambiar la cobertura de una misma página de cuidados sin activar sus controles', () => {
+  vi.useFakeTimers({now:Date.parse('2027-01-01T13:00:00Z')});
+  const main = mount(shiftGrid().replace('19:59','07:15')
+    .replace('08:00</span>', '06:00</span>').replace('</button></th>',
+      '</button><button><svg></svg></button><div>7 / 14</div><button title="Avanzar"><svg></svg></button></th>'));
+  const arrows = main.querySelectorAll('thead button');
+  const note = () => main.querySelector('.MuiCardHeader-title').dataset.hhrPlanRangeNote;
+  plan.refresh(main);
+  plan.refresh(main);
+  expect(arrows[1].title).toBe('Página anterior');
+  expect(arrows[2].title).toBe('Avanzar');
+  expect(note()).toBe('Turno no visible · Revisa otras páginas');
+  main.querySelector('[data-range="shift"]').click();
+  expect(note()).toBe('Fuera del turno · Página completa');
+  expect(main.querySelector('[data-hhr-plan-outside]')).toBeNull();
+  const hour = [...main.querySelectorAll('[data-hhr-plan-hour] span')].find(e => e.textContent === '07:15');
+  hour.textContent = '19:00';
+  plan.refresh(main);
+  expect(note()).toBe('1 de 11 horarios');
+  expect(main.querySelectorAll('[data-hhr-plan-slot][data-hhr-plan-shift]')).toHaveLength(2);
+  plan.clear();
+  expect(arrows[1].title).toBe('');
+  expect(arrows[2].title).toBe('Avanzar');
+});

@@ -9,8 +9,19 @@
     /* The cards of the plan keep the distance of the cards of the summary. */
     gap:12px;
     > * { margin-block:0; }
-  }
-  html[data-hhr-ficha-theme="compact"] [data-hhr-plan="view"] {
+    /* Keep the range next to the original switch below the two fixed desktop bars. */
+    @media (min-width:1000px) and (min-height:560px) {
+      > .hhr-shift-bar, &[data-hhr-plan-with-filter] > [data-hhr-plan="filter"] {
+        position:sticky; inset-block-start:calc(65px + var(--hhr-ficha-control-large));
+        z-index:var(--hhr-layer-sticky); background:var(--hhr-ficha-page);
+        min-block-size:40px; box-shadow:0 1px var(--hhr-ficha-line);
+      }
+      &[data-hhr-plan-with-filter] {
+        column-gap:0;
+        > [data-hhr-plan="filter"] { display:flex; align-items:center; justify-content:flex-end; }
+      }
+      > [data-hhr-plan="card"] { scroll-margin-block-start:150px; }
+    }
     &[data-hhr-plan-with-filter] {
       @media (min-width:900px) {
         display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
@@ -245,6 +256,10 @@
       [data-hhr-plan-slot] > [data-hhr-plan-mark] { inline-size:100%; }
       /* Eloísa's 49 px box set the height of every row: it is as tall as its mark, the row as its text. */
       :is([data-hhr-plan-slot], [data-hhr-plan-slot] > .MuiBox-root) { block-size:auto; min-block-size:0; }
+    }
+    th[data-hhr-plan-no-hours]::after {
+      content:"Sin horarios visibles en esta página"; display:block; color:var(--hhr-ficha-muted);
+      font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); text-align:center;
     }
     [data-hhr-plan-range-note]::after {
       content:attr(data-hhr-plan-range-note); color:var(--hhr-ficha-muted); margin-inline-start:10px;

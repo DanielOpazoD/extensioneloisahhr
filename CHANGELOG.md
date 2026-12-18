@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.898
+
+- El selector de turno queda visible al bajar en escritorio. El plan distingue las indicaciones sin horas visibles de una tabla vacía, muestra cuántos horarios se ven y orienta cuando la página no incluye el turno. Las flechas de paginación incorporan nombres sin sustituir los controles de Eloísa.
+
 ## 0.48.897
 
 - La programación de tratamientos, medicamentos y cuidados muestra por defecto hasta mañana y destaca el turno de 08 a 20 o de 20 a 08 de Rapa Nui. Se puede elegir solo el turno o la página completa sin alterar las indicaciones. Laboratorio muestra la última fecha y distingue resultados anteriores. Signos vitales integra los avisos del historial en su sección.

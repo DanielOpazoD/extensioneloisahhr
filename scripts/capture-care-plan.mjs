@@ -327,6 +327,24 @@ try {
       assert.ok(medContainment && medContainment.cellWidth >= 256 && medContainment.maxOverflow <= 1,
         'El texto de Programación de medicamentos calza dentro de su columna sin desbordar (DEC-141): ' + JSON.stringify(medContainment));
       await page.screenshot({path:path.join(directory, '1440-plan-14-horas.png')});
+      // Desktop hospital view has two fixed bars above the plan. Check both sticky controls after scrolling.
+      await page.setViewportSize({width:1152, height:630});
+      await page.addStyleTag({content:'.banner,body > .MuiAppBar-root{position:fixed;inset-inline:0;top:0;height:65px;z-index:20}body > .MuiAppBar-root{top:65px;height:32px}main{padding-top:135px}'});
+      await page.evaluate(() => window.scrollTo(0, 420));
+      await settle(page);
+      const pinned = await page.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const range = rect('.hhr-shift-bar'), toggle = rect('[data-hhr-plan="filter"]');
+        const tabs = rect('body > .MuiAppBar-root');
+        const buttons = document.querySelectorAll('.hhr-shift-bar button');
+        return window.scrollY > 120 && Math.abs(tabs.bottom - range.top) < 2 &&
+          Math.abs(toggle.top - range.top) < 2 && range.right <= toggle.left + 1 &&
+          [...buttons].every(b => {
+            const r = b.getBoundingClientRect();
+            return b.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+          });
+      });
+      assert.ok(pinned, 'El selector y el interruptor quedan bajo las pestañas y se pueden usar al bajar a Cuidados');
       await page.close();
     }
     const medical = await read(planCards), care = await read(careFichaPlanCards);
