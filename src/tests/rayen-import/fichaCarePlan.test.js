@@ -13,13 +13,12 @@ const emptyBody = '<tr><td colspan="3"><p>No se registra un plan de tratamiento.
 const mount = html => { document.body.innerHTML = `<main><div class="MuiStack-root" id="view">${html}</div></main>`; return document.querySelector('main'); };
 const marks = selector => [...document.querySelectorAll(selector)].map(element => element.getAttribute('data-hhr-plan'));
 const titles = () => [...document.querySelectorAll('.MuiCard-root')].map(element => [...element.querySelectorAll('.MuiBox-root button')].map(button => button.getAttribute('title')));
-const shiftGrid = () => {
-  const days = [
+const shiftGrid = (days = [
     ['Ayer (31/12/2026)', ['19:00','08:00 p. m.','23:00']],
     ['Hoy (1/1/2027)', ['12:00 a. m.','07:59','08:00','19:59','20:00']],
     ['Mañana (2/1/2027)', ['07:00','20:00']],
     ['Dom (3/1/2027)', ['08:00']],
-  ];
+]) => {
   const head = days.map(([label, hours]) => `<div class="MuiBox-root"><div><span>${label}</span></div>
     <div class="MuiStack-root">${hours.map(t => `<div><span>${t}</span></div>`).join('')}</div></div>`).join('');
   const slots = days.flatMap(([,hours]) => hours).map((_,i) => `<div class="MuiStack-root"><button>${i}</button></div>`).join('');
@@ -392,4 +391,53 @@ it('orienta al cambiar la cobertura de una misma página de cuidados sin activar
   plan.clear();
   expect(arrows[1].title).toBe('');
   expect(arrows[2].title).toBe('Avanzar');
+});
+
+const pagedGrid = (days, page) => shiftGrid(days).replace('</button></th>',
+  '</button><button><svg></svg></button><p>' + page + '</p><button><svg></svg></button></th>');
+
+it('señala el borde del turno nocturno en las flechas nativas, sin adelantar la página ni mezclar horarios', () => {
+  vi.useFakeTimers({now:Date.parse('2027-01-01T02:00:00Z')});
+  const day = 'Jue (31/12/2026)', next = 'Vie (1/1/2027)';
+  const main = mount(pagedGrid([[day,['19:00','09:00 p. m.','22:00','23:00']],[next,['01:00','03:00','05:00']]], '3 / 6')
+    + pagedGrid([[next,['07:00','09:00','10:00']]], '4 / 6'));
+  const [a,b] = main.querySelectorAll('.MuiCard-root');
+  const note = el => el.querySelector('.MuiCardHeader-title').dataset.hhrPlanRangeNote;
+  const arrows = el => [...el.querySelectorAll('thead button')].slice(1);
+  const marked = el => [...el.querySelectorAll('[data-hhr-plan-shift-page]')];
+  const onClick = vi.fn();
+  for (const arrow of [...arrows(a), ...arrows(b)]) arrow.addEventListener('click', onClick);
+  plan.refresh(main);
+  expect(note(a)).toBe('6 horarios del turno · Revisa pág. 4');
+  expect(note(b)).toBe('1 horario del turno · Revisa pág. 3');
+  expect(marked(a)).toEqual([arrows(a)[1]]);
+  expect(marked(b)).toEqual([arrows(b)[0]]);
+  vi.setSystemTime(new Date('2027-01-01T07:00:00Z'));
+  main.querySelector('[data-range="shift"]').click();
+  expect(note(a)).toBe('6 horarios del turno · Revisa pág. 4');
+  expect(a.querySelectorAll('[data-hhr-plan-hour][data-hhr-plan-shift]')).toHaveLength(6);
+  expect(b.querySelectorAll('[data-hhr-plan-hour][data-hhr-plan-shift]')).toHaveLength(1);
+  main.querySelector('[data-range="all"]').click();
+  expect(marked(main)).toHaveLength(0);
+  expect(note(a)).toBeUndefined();
+  main.querySelector('[data-range="shift"]').click();
+  arrows(a)[1].disabled = true;
+  arrows(b)[0].setAttribute('aria-disabled','true');
+  plan.refresh(main);
+  expect(marked(main)).toHaveLength(0);
+  expect(onClick).not.toHaveBeenCalled();
+  expect(note(a)).toBe('6 de 7 horarios');
+  expect(note(b)).toBe('1 de 3 horarios');
+});
+
+it('solo orienta hacia páginas disponibles con horas inequívocas y restituye las flechas al salir', () => {
+  vi.useFakeTimers({now:Date.parse('2027-01-01T14:00:00Z')});
+  const grid = (hours, page) => pagedGrid([['Hoy (1/1/2027)',hours]], page);
+  const main = mount(grid(['10:00','12:00'],'2 / 3') + grid(['10:00','12:00'],'1 / 1')
+    + grid(['08:00','19:00'],'2 / 3') + grid(['12:00','09:00'],'2 / 3') + grid(['13:00'],'4 / 3'));
+  plan.refresh(main);
+  expect(main.querySelectorAll('[data-hhr-plan-shift-page]')).toHaveLength(2);
+  expect(main.querySelector('[data-hhr-plan-range-note]').dataset.hhrPlanRangeNote).toBe('2 horarios del turno · Revisa págs. 1 y 3');
+  plan.clear();
+  expect(main.querySelector('[data-hhr-plan-shift-page],[data-hhr-plan-range-note]')).toBeNull();
 });

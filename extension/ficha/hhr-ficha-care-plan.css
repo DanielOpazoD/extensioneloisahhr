@@ -168,6 +168,10 @@
         inline-size:22px; block-size:22px; padding:0; border-radius:var(--hhr-ficha-radius); color:var(--hhr-ficha-action);
         > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       }
+      button[data-hhr-plan-shift-page] {
+        background:var(--hhr-ficha-action-pressed); box-shadow:inset 0 0 0 1px var(--hhr-ficha-button-line);
+        &:hover { background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); }
+      }
       :is(.MuiButton-root,.MuiIconButton-root):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
       /* «3 / 5» is one figure: it does not break between its arrows. */
       .MuiStack-root > p { white-space:nowrap; }

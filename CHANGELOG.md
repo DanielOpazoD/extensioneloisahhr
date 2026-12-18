@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.900
+
+- Cuando los horarios visibles empiezan o terminan dentro de un turno, la programación de enfermería indica qué página vecina conviene revisar y destaca la flecha de Eloísa. No cambia de página, mezcla registros ni realiza consultas adicionales.
+
 ## 0.48.899
 
 - Si la página inicial de Cuidados termina antes del turno, la extensión consulta una vez la página indicada por Eloísa. Solo usa la respuesta completa si incluye horarios del turno y coinciden episodio, plan, filas y paginación. Ante demoras o diferencias conserva la vista original y la navegación manual.
