@@ -69,6 +69,15 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 @media screen {
   html[data-hhr-ficha-theme="compact"] main [data-hhr-reading="vital-ear"],
   main .hhr-episode-labs .hhr-labs-head button.hhr-labs-copy { display:none; }
+  html[data-hhr-ficha-theme="compact"] main {
+    .hhr-vital-history-status, [data-hhr-vitals-idle] > p:only-child {
+      margin:0; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+    }
+    .hhr-vital-history-status { padding:0 var(--hhr-ficha-inset) 6px; }
+    .hhr-vital-history-status[data-empty] + [data-hhr-vitals-idle] > p:only-child { display:none; }
+    [data-hhr-summary-history] { margin-inline-start:auto; cursor:pointer; }
+    [data-hhr-summary-history]:disabled { cursor:progress; color:var(--hhr-ficha-muted); }
+  }
 }
 .hhr-episode-labs, :is(dialog,section).hhr-labs-dialog {
   box-sizing:border-box;
@@ -94,6 +103,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   padding:3px var(--hhr-ficha-inset) 5px;
   border-block-start:1px solid var(--hhr-ficha-line-soft);
   .hhr-labs-quick { display:none; }
+  .hhr-lab-date {
+    display:inline-block; margin-inline-start:6px; white-space:nowrap; color:var(--hhr-ficha-muted);
+    font:400 var(--hhr-ficha-text-tag)/1.3 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
+  }
   .hhr-labs-head {
     gap:2px;
     .hhr-labs-copy, .hhr-labs-list, .hhr-labs-configure, .hhr-labs-sync {

@@ -12,7 +12,7 @@
   // «08:00 p. m.» reads «20:00»: shorter, unambiguous, and how Chile writes the hour (owner, 28-11-2026).
   const hour24 = text => {
     const match = /^(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?$/i.exec(text.replace(/\s+/g, ' ').trim());
-    if (!match) return '';
+    if (!match || +match[1] < 1 || +match[1] > 12 || +match[2] > 59) return '';
     const hour = Number(match[1]) % 12 + (match[3].toLowerCase() === 'p' ? 12 : 0);
     return String(hour).padStart(2, '0') + ':' + match[2];
   };
@@ -32,6 +32,23 @@
     const parts = Object.fromEntries(hospitalClockFmt.formatToParts(now).map(part => [part.type, part.value]));
     return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
   };
+  // Rapa Nui civil hours, not elapsed hours: the overnight shift also spans clock changes.
+  function scheduleDays(days, now) {
+    return days.map(day => {
+      const label = [...day.querySelectorAll(':scope > :first-child, :scope > :first-child *')].find(
+        el => !el.children.length && /\(\d{1,2}\/\d{1,2}\/\d{4}\)$/.test(el.textContent.trim()));
+      const match = label && /^(.+?)\s*\((\d{1,2})\/(\d{1,2})\/(\d{4})\)$/.exec(label.textContent.trim());
+      const iso = match && [match[4], match[3].padStart(2,'0'), match[2].padStart(2,'0')].join('-');
+      const ms = iso ? Date.parse(iso) : NaN;
+      const offset = Number.isFinite(ms) && new Date(ms).toISOString().startsWith(iso) ? (ms - Date.parse(now.date)) / 3600000 : NaN;
+      const caption = match && match[1] + ' ' + match[2].padStart(2,'0') + '/' + match[3].padStart(2,'0');
+      const columns = [...day.querySelectorAll(':scope > .MuiStack-root > *')].map(hour => {
+        const leaf = [hour, ...hour.querySelectorAll('*')].find(el => !el.children.length && hourOf(el.textContent));
+        return {hour, leaf, at:leaf ? offset + Number(hourOf(leaf.textContent)) : NaN};
+      });
+      return {day, label, caption, columns};
+    });
+  }
   // The two plannings read «Estándar» and «Única» under one «Planificar» (owner, 28-11-2026).
   const shortCaption = name => {
     const kind = /^planificaci[oó]n\s+(est[aá]ndar|[uú]nica)$/i.exec(name);
@@ -324,7 +341,26 @@
       }
     };
     let sizedBefore = new Set(), sizedDaysBefore = new Set();
-    let activeMain = null, hourTimer = 0;
+    let activeMain = null, hourTimer = 0, range = 'tomorrow';
+    const bar = document.createElement('div');
+    bar.className = 'hhr-shift-bar';
+    const shift = document.createElement('strong');
+    const choices = document.createElement('div');
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Horarios de la página actual');
+    bar.append(shift, choices);
+    for (const [key, caption] of [['shift','Turno actual'], ['tomorrow','Hasta mañana'], ['all','Toda la página']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.range = key;
+      button.textContent = caption;
+      button.addEventListener('click', () => {
+        if (range === key || !activeMain?.contains(bar)) return;
+        range = key;
+        refresh(activeMain);
+      });
+      choices.append(button);
+    }
     const ronda = globalThis.HhrFichaCarePlanRonda?.create({
       openFreePlan: (card, signal) => clickNativeFreePlanItem(card, signal, true),
       onRefresh: () => { if (activeMain?.isConnected) refresh(activeMain); },
@@ -344,7 +380,9 @@
     function refresh(main) {
       const next = new Map(), named = new Set(), sized = new Set(), sizedDays = new Set();
       const now = hospitalNow();
-      const nowHour = now.time.slice(0, 2);
+      const nowHour = Number(now.time.slice(0, 2));
+      const start = nowHour < 8 ? -4 : nowHour < 20 ? 8 : 20;
+      if (!main) range = 'tomorrow';
       const cards = main
         ? [...main.querySelectorAll('.MuiCard-root')].filter(card => !card.closest('dialog,[role="dialog"],[hidden],main [aria-hidden="true"]'))
         : [];
@@ -355,15 +393,25 @@
       // The view is the stack that holds the scheduling cards and, at most, the switch above them.
       // With anything else in it, each card is still compacted and the stack keeps Eloísa's spacing.
       const view = found[0]?.[0].parentElement;
-      const rest = view ? [...view.children].filter(child => !found.some(([card]) => card === child)) : [];
+      const rest = view ? [...view.children].filter(child => child !== bar && !found.some(([card]) => card === child)) : [];
+      let rangeEnabled = false;
       if (view && found.every(([card]) => card.parentElement === view) && rest.every(isFilter)) {
         set(next, view, attribute, 'view');
+        rangeEnabled = found.some(([, plan]) => plan.grid);
+        if (rangeEnabled) {
+          if (bar.parentElement !== view) view.prepend(bar);
+          if (rest.length === 1) set(next, view, attribute + '-with-filter');
+          const caption = start === 8 ? 'Turno día · 08:00–20:00' : 'Turno noche · 20:00–08:00';
+          if (shift.textContent !== caption) shift.textContent = caption;
+          for (const button of choices.children) set(next, button, 'aria-pressed', String(button.dataset.range === range));
+        }
         rest.forEach(filter => {
           set(next, filter, attribute, 'filter');
           const label = filter.querySelector('label');
           if (label) set(next, label, attribute + '-filter', 'all');
         });
       }
+      if (!rangeEnabled) bar.remove();
       // A switch that shows what a card hides is drawn as an icon, as in the Resumen; its words stay its name.
       const filterOf = label => {
         const words = label.textContent.replace(/\s+/g, ' ').trim();
@@ -406,36 +454,49 @@
         // share of the grid matching its hour count, keeping every hour and slot aligned (owner, 02-12-2026).
         if (plan.grid) {
           const {row, days, hours, slotContainers, slotRows, slots} = plan.grid;
-          if (card.style.getPropertyValue('--hhr-plan-hours') !== String(hours.length)) card.style.setProperty('--hhr-plan-hours', String(hours.length));
+          const groups = scheduleDays(days, now);
+          const columns = groups.flatMap(group => group.columns);
+          const inShift = at => at >= start && at < start + 12;
+          const inRange = at => range === 'shift' ? inShift(at) : at >= Math.min(0, start) && at < 48;
+          // Never blank an entire page, hide a focused control or crop a partially recognized grid.
+          const known = groups.every(g => g.columns.length) && columns.every(c => Number.isFinite(c.at));
+          const matches = known && columns.some(c => inRange(c.at));
+          const filtering = rangeEnabled && range !== 'all' && matches;
+          const hide = (c, i) => filtering && !inRange(c.at) && !c.hour.contains(document.activeElement) &&
+            !slotRows.some(list => list[i].contains(document.activeElement));
+          const hidden = columns.map(hide);
+          const total = hidden.filter(Boolean).length;
+          if (rangeEnabled && range !== 'all' && (total || !matches)) {
+            const note = total ? (total === 1 ? '1 horario oculto' : total + ' horarios ocultos') :
+              known ? 'Página fuera del rango' : 'Página sin filtrar';
+            const title = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
+            if (title) set(next, title, attribute + '-range-note', note);
+          }
+          const size = String(hours.length - total);
+          if (card.style.getPropertyValue('--hhr-plan-hours') !== size) card.style.setProperty('--hhr-plan-hours', size);
           sized.add(card);
           set(next, row, attribute + '-days');
           for (const container of slotContainers) set(next, container, attribute + '-slots');
-          let colOffset = 0, nowCol = -1;
-          for (const day of days) {
-            const dayHours = [...day.querySelectorAll(':scope > .MuiStack-root > *')];
-            const count = String(dayHours.length);
+          let i = 0, nowCol = -1;
+          for (const {day, label, caption, columns:items} of groups) {
+            const count = String(items.length - hidden.slice(i,i+items.length).filter(Boolean).length);
             set(next, day, attribute + '-day', count);
+            if (count === '0') set(next, day, attribute + '-outside');
             if (day.style.getPropertyValue('--hhr-plan-day-hours') !== count) day.style.setProperty('--hhr-plan-day-hours', count);
             sizedDays.add(day);
-            // «Sáb (28/11/2026)» or «Ayer (1/12/2026)» reads «Sáb 28/11» / «Ayer 01/12»: Eloísa's text stays for SR.
-            const label = [...day.querySelectorAll(':scope > :first-child, :scope > :first-child *')].find(
-              el => !el.children.length && /\(\d{1,2}\/\d{1,2}\/\d{4}\)$/.test(el.textContent.trim()));
-            const short = label && /^(.+?)\s*\((\d{1,2})\/(\d{1,2})\/(\d{4})\)$/.exec(label.textContent.trim());
-            const dayIso = short ? `${short[4]}-${short[3].padStart(2, '0')}-${short[2].padStart(2, '0')}` : '';
-            if (short) set(next, label, attribute + '-day-label', short[1] + ' ' + short[2].padStart(2, '0') + '/' + short[3].padStart(2, '0'));
-            if (dayIso === now.date && nowCol < 0) {
-              dayHours.forEach((hourEl, offset) => {
-                if (nowCol >= 0) return;
-                const leaf = [hourEl, ...hourEl.querySelectorAll('*')].find(el => !el.children.length && hourOf(el.textContent));
-                if (leaf && hourOf(leaf.textContent) === nowHour) nowCol = colOffset + offset;
-              });
+            if (caption) set(next, label, attribute + '-day-label', caption);
+            for (const {hour, leaf, at} of items) {
+              set(next, hour, attribute + '-hour');
+              const converted = leaf && hour24(leaf.textContent);
+              if (converted) set(next, leaf, attribute + '-hour-24', converted);
+              if (at === nowHour && nowCol < 0) nowCol = i;
+              const flag = hidden[i] ? '-outside' : inShift(at) ? '-shift' : '';
+              if (flag) {
+                set(next, hour, attribute + flag);
+                for (const list of slotRows) set(next, list[i], attribute + flag);
+              }
+              i++;
             }
-            colOffset += dayHours.length;
-          }
-          for (const hour of hours) {
-            set(next, hour, attribute + '-hour');
-            const leaf = [hour, ...hour.querySelectorAll('*')].find(el => !el.children.length && hour24(el.textContent));
-            if (leaf) set(next, leaf, attribute + '-hour-24', hour24(leaf.textContent));
           }
           // Read computed background for all schedule cells in one pass before mutating attributes (DEC-155).
           const paintedMarks = [];

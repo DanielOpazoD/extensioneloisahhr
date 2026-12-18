@@ -98,12 +98,14 @@
     const visible = selected ? [...new Set(selected.map(resolve).filter(Boolean))]
       : presets.map(([name]) => all.find(s => s.short === name)).filter(Boolean);
     const newest = all[0]?.points[0];
-    const latestDay = newest && stamp(newest.label)?.day;
+    const newestDay = newest && stamp(newest.label)?.day;
+    const latestDay = validVitalDay(newestDay) ? newestDay : '';
     if (latestDay) for (const s of visible) {
       const day = stamp(s.points[0].label)?.day;
-      if (day && day !== latestDay) s.earlier = day.endsWith(latestDay.slice(-4)) ? day.slice(0,5) : day;
+      if (!validVitalDay(day)) s.earlier = 'Sin fecha';
+      else if (day !== latestDay) s.earlier = day.endsWith(latestDay.slice(-4)) ? day.slice(0,5) : day;
     }
-    return { all, visible };
+    return { all, visible, latestDay };
   }
   function change({ points: [a, b], unit }) {
     if (!unit || !b || a.n == null || b.n == null || a.at === b.at || b.simultaneous || (a.result === b.result && a.n !== b.n)) return '';

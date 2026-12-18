@@ -13,6 +13,19 @@ const emptyBody = '<tr><td colspan="3"><p>No se registra un plan de tratamiento.
 const mount = html => { document.body.innerHTML = `<main><div class="MuiStack-root" id="view">${html}</div></main>`; return document.querySelector('main'); };
 const marks = selector => [...document.querySelectorAll(selector)].map(element => element.getAttribute('data-hhr-plan'));
 const titles = () => [...document.querySelectorAll('.MuiCard-root')].map(element => [...element.querySelectorAll('.MuiBox-root button')].map(button => button.getAttribute('title')));
+const shiftGrid = () => {
+  const days = [
+    ['Ayer (31/12/2026)', ['19:00','08:00 p. m.','23:00']],
+    ['Hoy (1/1/2027)', ['12:00 a. m.','07:59','08:00','19:59','20:00']],
+    ['Mañana (2/1/2027)', ['07:00','20:00']],
+    ['Dom (3/1/2027)', ['08:00']],
+  ];
+  const head = days.map(([label, hours]) => `<div class="MuiBox-root"><div><span>${label}</span></div>
+    <div class="MuiStack-root">${hours.map(t => `<div><span>${t}</span></div>`).join('')}</div></div>`).join('');
+  const slots = days.flatMap(([,hours]) => hours).map((_,i) => `<div class="MuiStack-root"><button>${i}</button></div>`).join('');
+  const row = `<tr><td>Prueba</td><td><div class="MuiBox-root">${slots}</div></td></tr>`;
+  return card({body:row + row}).replace('<th></th>', `<th><div class="MuiStack-root">${head}</div></th>`);
+};
 let plan;
 beforeEach(() => { plan = globalThis.HhrFichaCarePlan.create(); });
 afterEach(() => { plan?.clear(); vi.useRealTimers(); });
@@ -290,4 +303,52 @@ it('resalta la columna de la hora actual en Pacific/Easter, avanza al cambio de 
   // Al apagar (Eloísa original) se retiran todas las marcas.
   plan.clear();
   expect(main.querySelectorAll('[data-hhr-plan-now]')).toHaveLength(0);
+});
+
+it('conserva la noche al cruzar el año, alinea dos grillas y cambia el turno a las 08 y 20 de Rapa Nui', () => {
+  vi.useFakeTimers({now:Date.parse('2027-01-01T12:59:30Z')});
+  const main = mount(shiftGrid() + shiftGrid().replace('de prueba','de medicamentos'));
+  const original = main.innerHTML;
+  const check = expected => {
+    for (const grid of main.querySelectorAll('table')) {
+      expect(grid.querySelectorAll('[data-hhr-plan-hour]:not([data-hhr-plan-outside])')).toHaveLength(expected.length);
+      for (const row of grid.tBodies[0].rows) {
+        const slots = [...row.querySelectorAll('[data-hhr-plan-slot]:not([data-hhr-plan-outside])')];
+        expect(slots.map(el => Number(el.textContent))).toEqual(expected);
+      }
+    }
+  };
+  plan.refresh(main);
+  plan.refresh(main);
+  expect(main.querySelectorAll('.hhr-shift-bar')).toHaveLength(1);
+  expect(main.querySelector('[data-range="tomorrow"]').getAttribute('aria-pressed')).toBe('true');
+  check([1,2,3,4,5,6,7,8,9]);
+  main.querySelector('[data-range="shift"]').click();
+  check([1,2,3,4]);
+  vi.advanceTimersByTime(32000);
+  expect(main.querySelector('.hhr-shift-bar strong').textContent).toContain('08:00–20:00');
+  check([5,6]);
+  vi.setSystemTime(new Date('2027-01-02T01:00:00Z'));
+  plan.refresh(main);
+  check([7,8]);
+  main.querySelector('[data-range="all"]').click();
+  check([0,1,2,3,4,5,6,7,8,9,10]);
+  plan.clear();
+  expect(main.querySelector('.hhr-shift-bar,[data-hhr-plan-shift],[data-hhr-plan-outside]')).toBeNull();
+  expect(main.textContent).toBe(new DOMParser().parseFromString(original,'text/html').body.textContent);
+});
+
+it('no recorta fechas ilegibles, páginas fuera de turno ni una grilla incompleta', () => {
+  vi.useFakeTimers({now:Date.parse('2027-01-01T13:00:00Z')});
+  const main = mount(shiftGrid().replace('31/12/2026','31/11/2026'));
+  plan.refresh(main);
+  expect(main.querySelector('[data-hhr-plan-outside]')).toBeNull();
+  main.firstChild.innerHTML = shiftGrid();
+  vi.setSystemTime(new Date('2027-01-15T13:00:00Z'));
+  plan.refresh(main);
+  expect(main.querySelector('[data-hhr-plan-range-note]').dataset.hhrPlanRangeNote).toBe('Página fuera del rango');
+  expect(main.querySelector('[data-hhr-plan-outside]')).toBeNull();
+  main.querySelector('tbody button').parentElement.remove();
+  plan.refresh(main);
+  expect(main.querySelector('.hhr-shift-bar,[data-hhr-plan-outside]')).toBeNull();
 });

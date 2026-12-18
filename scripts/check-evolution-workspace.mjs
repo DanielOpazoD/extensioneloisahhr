@@ -546,6 +546,8 @@ export async function checkEvolutionWorkspace(browser, assets, directory) {
     await scan.click();
     const tac = rail.locator('section.hhr-radiology');
     await tac.getByRole('button',{name:'Copiar informe'}).waitFor();
+    // The scan row can be replaced under the pointer. Compare all buttons at rest.
+    await page.mouse.move(120,300);
     await settle(page);
     assert.equal(await tac.locator('.hhr-scan-conclusion p').textContent(),'Conclusión de prueba.');
     assert.deepEqual(await tac.locator('.hhr-copy-report').evaluateAll(buttons =>

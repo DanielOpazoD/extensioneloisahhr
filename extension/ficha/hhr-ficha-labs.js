@@ -38,7 +38,7 @@
           border-block-start:1px solid var(--hhr-ficha-line-soft);
           padding:2px; min-block-size:var(--hhr-ficha-control-small);
           font:600 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
-          > span[data-day]::after { content:attr(data-day); display:block; font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-muted); }
+          > span[data-day]::after { content:attr(data-day); display:block; font:400 .8em/1.15 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted); }
           &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
           &:enabled:hover, &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
           &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
@@ -88,7 +88,6 @@
           btn.append(cell.name, cell.number);
           cells.set(s.id, cell);
         }
-        // The earlier points can change even when the current number and arrow are identical.
         cell.series = s;
         const { btn, name, number } = cell;
         if (s.earlier !== name.dataset.day) {
@@ -629,7 +628,7 @@
     }
 
     function paint(error, link = false) {
-      const { all, visible } = seriesOf(data || { reports: [] });
+      const { all, visible, latestDay } = seriesOf(data || { reports: [] });
       const head = labHeader();
       const id = episode;
       const live = run => () => {
@@ -669,6 +668,7 @@
         box.replaceChildren(...header);
         return;
       }
+      if (latestDay) head.firstChild.append(el('small', latestDay, 'hhr-lab-date'));
       if (grid?.host.parentNode !== box) {
         const current = resultGrid((series, btn) => {
           if (pending || document.hidden || grid !== current || !current.host.isConnected) return;
