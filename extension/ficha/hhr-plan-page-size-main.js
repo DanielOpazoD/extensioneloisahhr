@@ -67,29 +67,96 @@
       },
     }));
   };
-  const observeAssignedCare = (rawUrl, method, responsePromise) => {
-    if (method && !/^GET$/i.test(method)) return;
-    let parsed;
-    try { parsed = new URL(String(rawUrl), page.location.href); } catch { return; }
-    const match = ASSIGNED_CARE_PATH.exec(parsed.pathname);
-    if (!match) return;
+  // scheduledDate is a local wall time without an offset. Compare civil coordinates, not instants.
+  const SHIFT_MS = 12 * 60 * 60 * 1000;
+  function shiftStart() {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+    });
+    const { year, month, day, hour } = Object.fromEntries(formatter.formatToParts(new Date()).map(p => [p.type, Number(p.value)]));
+    return Date.UTC(year, month - 1, day, hour < 8 ? -4 : hour < 20 ? 8 : 20);
+  }
+
+  function scheduleTimes(data, encId, limit) {
+    const p = data?.pagination;
+    const headers = data?.carePlanHeader;
+    if (data?.operationResult?.code !== 0 || String(data.carePlan?.encounterId) !== encId || !data.carePlan.id
+        || !Array.isArray(data.AssignedCare) || !data.AssignedCare.length || !data.AssignedCare.every(row => row?.id)
+        || !Number.isSafeInteger(p?.currentPage) || p.currentPage < 2 || p.currentPage > p.totalPages
+        || !Number.isSafeInteger(p.totalItems) || p.totalPages !== Math.ceil(p.totalItems / limit)
+        || p.itemsPerPage !== limit || !Array.isArray(headers) || headers.length !== p.itemCount
+        || headers.length !== Math.min(limit, p.totalItems - (p.currentPage - 1) * limit)) return null;
+    const times = [];
+    for (const header of headers) {
+      const local = header?.scheduledDate;
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(local)) return null;
+      const time = Date.parse(local + 'Z');
+      if (!Number.isFinite(time) || new Date(time).toISOString() !== local + '.000Z' || (times.length && time <= times.at(-1))) return null;
+      times.push(time);
+    }
+    return times;
+  }
+
+  // The automatic page (0) can claim page N but return the previous slice. Ask once for N,
+  // exactly as the native pager does. Never merge schedules or advance to another page.
+  async function recoverShift(url, encId, data, input, init, fetchBefore, active) {
+    const limit = Number(url.searchParams.get('limit'));
+    if (!Number.isInteger(limit) || limit < 7 || limit > 14 || !active()) return;
+    const times = scheduleTimes(data, encId, limit);
+    if (!times) return;
+    const start = shiftStart();
+    const last = times.at(-1);
+    if (last >= start || last < start - 2 * SHIFT_MS) return;
+    const { currentPage, totalItems } = data.pagination;
+    url.searchParams.set('page', String(currentPage));
+    const original = new page.Request(input, init);
+    if (original.signal.aborted) return;
+    const signal = AbortSignal.any([original.signal, AbortSignal.timeout(2500)]);
+    const request = new page.Request(url.href, original);
+    const response = await fetchBefore.call(page, request, { method: 'GET', redirect: 'error', signal });
+    if (!response.ok || signal.aborted || !active()) return;
+    const payload = await response.clone().json();
+    const next = scheduleTimes(payload, encId, limit);
+    if (!next || next[0] <= last || !next.some(t => t >= start && t < start + SHIFT_MS)
+        || payload.pagination.currentPage !== currentPage || payload.pagination.totalItems !== totalItems
+        || payload.carePlan.id !== data.carePlan.id || payload.AssignedCare.length !== data.AssignedCare.length
+        || !payload.AssignedCare.every((r, i) => r.id === data.AssignedCare[i].id && r.careId === data.AssignedCare[i].careId)
+        || signal.aborted || !active() || shiftStart() !== start) return;
+    return { response, payload };
+  }
+
+  let careRead = 0;
+  function observeAssignedCare(rawUrl, input, init, result, fetchBefore) {
+    let url;
+    try { url = new URL(String(rawUrl), page.location.href); } catch { return result; }
+    const match = ASSIGNED_CARE_PATH.exec(url.pathname);
+    const map = globalThis.HhrEloisaMap;
+    if (!match || url.origin !== map?.BACKEND) return result;
     const encId = match[1];
-    const showAll = parsed.searchParams.get('showAll') === 'true';
-    Promise.resolve(responsePromise).then(response => {
-      if (!response?.ok || typeof response.clone !== 'function') return;
-      return response.clone().json().then(payload => {
-        const extracted = extractOtherCareLabels(payload);
-        if (!extracted) return;
+    const showAll = url.searchParams.get('showAll') === 'true';
+    const read = ++careRead;
+    const active = () => read === careRead && map.episodeOf(page.location) === encId
+      && page.document.documentElement.dataset.hhrFichaTheme === 'compact'
+      && page.document.getElementById(map.tabIds.plan)?.getAttribute('aria-selected') === 'true';
+    const automatic = url.searchParams.size === 3 && url.searchParams.get('page') === '0'
+      && url.searchParams.get('showAll') === 'false' && active();
+    const observed = result.then(async response => {
+      if (!response?.ok || typeof response.clone !== 'function') return response;
+      let payload = await response.clone().json();
+      if (automatic) {
+        const recovered = await recoverShift(url, encId, payload, input, init, fetchBefore, active).catch(() => null);
+        if (recovered) ({ response, payload } = recovered);
+      }
+      const extracted = extractOtherCareLabels(payload);
+      if (extracted && read === careRead) {
         const prev = latestOtherCares?.encId === encId ? latestOtherCares : { encId, active: [], finalized: [] };
-        latestOtherCares = {
-          encId,
-          active: extracted.active,
-          finalized: showAll ? extracted.finalized : prev.finalized,
-        };
+        latestOtherCares = { encId, active: extracted.active, finalized: showAll ? extracted.finalized : prev.finalized };
         emitOtherCares();
-      });
-    }).catch(() => {});
-  };
+      }
+      return response;
+    }).catch(() => automatic ? result : undefined);
+    return automatic ? observed : result;
+  }
 
   if (page?.addEventListener) {
     page.addEventListener(OTHER_CARE_REQUEST, () => emitOtherCares());
@@ -97,6 +164,8 @@
   if (page?.fetch && page.XMLHttpRequest) {
     const fetchBefore = page.fetch;
     page.fetch = function (input, init) {
+      const method = init?.method || (input instanceof page.Request ? input.method : 'GET');
+      if (!/^GET$/i.test(method)) return fetchBefore.call(this, input, init);
       const hours = chosen();
       let requestUrl = typeof input === 'string' || input instanceof URL ? String(input) : (input?.url || '');
       if (hours) {
@@ -109,14 +178,12 @@
           requestUrl = next;
         }
       }
-      const method = init?.method || (input instanceof page.Request ? input.method : 'GET');
       const result = fetchBefore.call(this, input, init);
-      observeAssignedCare(requestUrl, method, result);
-      return result;
+      return observeAssignedCare(requestUrl, input, init, result, fetchBefore);
     };
     const openBefore = page.XMLHttpRequest.prototype.open;
     page.XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-      return openBefore.call(this, method, rewrite(url, chosen(), page.location.href), ...rest);
+      return openBefore.call(this, method, /^GET$/i.test(method) ? rewrite(url, chosen(), page.location.href) : url, ...rest);
     };
   }
   globalThis.HhrPlanPageSize = Object.freeze({ chosen, rewrite, extractOtherCareLabels });
