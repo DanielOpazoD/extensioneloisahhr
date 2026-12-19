@@ -205,7 +205,7 @@
       background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
       color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans);
       &:not(.MuiDialog-paperFullScreen) {
-        inline-size:min(46rem,calc(100% - 32px)); max-inline-size:calc(100vw - 32px);
+        inline-size:min(42rem,calc(100% - 32px)); max-inline-size:calc(100vw - 32px);
         max-block-size:calc(100dvh - 32px); margin:16px;
       }
       &[data-hhr-discharge="dialog"]:not(.MuiDialog-paperWidthLg,.MuiDialog-paperFullScreen) {

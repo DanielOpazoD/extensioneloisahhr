@@ -677,6 +677,8 @@
     if (papers.length > 0 || hadDialogPapers || document.querySelector('[data-hhr-discharge-backdrop], [data-hhr-discharge*="dialog"]')) {
       globalThis.HhrFichaDischarge?.refreshDialogs();
     }
+    if (theme === 'compact') globalThis.HhrFichaPrescriptionDialog?.syncAll?.(papers);
+    else globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
     hadDialogPapers = papers.length > 0;
   }
   let pending = false;
@@ -691,7 +693,7 @@
   // own content (a field or a button may arrive a moment later). Typing changes no node; the counter follows input.
   const inside = new MutationObserver(records => {
     const external = records.filter(({target}) =>
-      !(target.closest ? target : target.parentElement)?.closest('#hhr-evolution-reference,.hhr-vh-ui'));
+      !(target.closest ? target : target.parentElement)?.closest('#hhr-evolution-reference,.hhr-vh-ui,[data-hhr-rx-bar]'));
     const popup = '.MuiMenu-paper,.MuiAutocomplete-paper,.MuiPopover-paper,[role=menuitem],[role=listbox],[role=option]';
     if (owned() && external.some(r => [...r.addedNodes].some(n => n.matches?.(popup) || n.querySelector?.(popup)))) return scan();
     if (external.length) later();
@@ -716,7 +718,7 @@
     later();
   }
   const WATCHED_PORTAL = '.MuiModal-root, .MuiPopper-root:not(.MuiTooltip-popper), .MuiSnackbar-root, .MuiDialog-paper, dialog, [role="dialog"]';
-  const IGNORED_PORTAL = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result';
+  const IGNORED_PORTAL = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result, #hhr-rx-reopen-veil';
   const isWatchedPortal = node => Boolean(
     node?.nodeType === 1 && !node.matches(IGNORED_PORTAL) &&
     (node.matches(WATCHED_PORTAL) || (node.childElementCount > 0 && node.querySelector(WATCHED_PORTAL)))
@@ -767,6 +769,7 @@
       signatureMarks.clear(); researchMarks.clear(); formMarks.clear(); pendingMarks.clear(); intentMarks.clear();
     }
     clearPatientDetailsActions(); globalThis.HhrFichaCarePicker?.clearAll(new Set());
+    globalThis.HhrFichaPrescriptionDialog?.clearAll?.();
     clearSavedPulse(); clearNotice(); notice.remove();
     document.removeEventListener('input', onInput, true);
     document.removeEventListener('click', onFlowClick, true);

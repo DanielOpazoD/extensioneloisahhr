@@ -133,6 +133,7 @@
     'ficha/hhr-native-ficha-presentation.js',
     'clinico/clinical-checklist-evolution.js',
     'ficha/hhr-ficha-care-picker.js',
+    'ficha/hhr-ficha-prescription-dialog.js',
     'ficha/hhr-ficha-dialog-parts.js',
     'ficha/hhr-ficha-dialogs.js',
     'ficha/hhr-ficha-drafts.js',

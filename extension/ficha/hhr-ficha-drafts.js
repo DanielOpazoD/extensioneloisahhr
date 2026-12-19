@@ -491,7 +491,7 @@
     scanDischarge();
     scanInline();
   };
-  const IGNORED_BODY_CHILD = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result';
+  const IGNORED_BODY_CHILD = '.MuiTooltip-popper, [role="tooltip"], .MuiTouchRipple-root, .hhr-signature-result, #hhr-rx-reopen-veil';
   const isRelevantBodyNode = node => node?.nodeType === 1 && !node.matches(IGNORED_BODY_CHILD);
   const OWNER = 'hhrDraftsOwner';
   const token = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 8);

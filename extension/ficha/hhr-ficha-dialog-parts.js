@@ -5,8 +5,10 @@
   const DANGER = /^(?:s[ií],?\s+)?(?:eliminar|borrar|descartar|anular|suspender|quitar|archivar|rechazar|salir sin guardar)\b/i;
   const PICKER_NODES = '.MuiPickersLayout-root,.MuiDateCalendar-root,.MuiTimeClock-root,.MuiMultiSectionDigitalClock-root,.MuiYearCalendar-root';
   const FORM_FIELDS = 'textarea:not([aria-hidden="true"]),input:not([type="hidden"]),select,[role="combobox"]';
-  const SKIPPED_CHILD =
-    'script,style,hr,.MuiDivider-root,.MuiTouchRipple-root,[data-testid="sentinelStart"],[data-testid="sentinelEnd"],[data-hhr-care-picker-ui]';
+  const SKIPPED_CHILD = [
+    'script', 'style', 'hr', '.MuiDivider-root', '.MuiTouchRipple-root',
+    '[data-testid="sentinelStart"]', '[data-testid="sentinelEnd"]', '[data-hhr-care-picker-ui]', '[data-hhr-rx-bar]',
+  ].join(',');
   const normalized = text => text.normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
   const fieldName = el => normalized(el?.textContent || '');
   const intFmt = new Intl.NumberFormat('es-CL');
