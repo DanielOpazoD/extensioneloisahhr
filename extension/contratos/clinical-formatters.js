@@ -86,21 +86,21 @@
     return parts[2] + '-' + parts[1] + '-' + parts[0];
   };
 
+  var easterDateTimeFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: EASTER_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  var easterIsoDateFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: EASTER_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+
   var formatDateTimeLabel = function (value) {
     var normalized = toDateTime(value);
     if (!normalized) return formatDateLabel(value);
     if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) {
       var instant = new Date(normalized);
       if (!Number.isNaN(instant.getTime())) {
-        var parts = new Intl.DateTimeFormat('en-GB', {
-          timeZone: EASTER_TIME_ZONE,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          hourCycle: 'h23',
-        }).formatToParts(instant);
+        var parts = easterDateTimeFmt.formatToParts(instant);
         var part = function (type) {
           var found = parts.find(function (item) { return item.type === type; });
           return found ? found.value : '';
@@ -142,9 +142,7 @@
     if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) return toIsoDate(normalized);
     var instant = new Date(normalized);
     if (Number.isNaN(instant.getTime())) return '';
-    var parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: EASTER_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(instant);
+    var parts = easterIsoDateFmt.formatToParts(instant);
     return ['year', 'month', 'day'].map(function (type) {
       return parts.find(function (part) { return part.type === type; }).value;
     }).join('-');
@@ -173,10 +171,7 @@
         ? referenceValue
         : referenceText ? new Date(referenceText) : new Date();
       if (Number.isNaN(referenceDate.getTime())) return '';
-      var dateParts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: EASTER_TIME_ZONE,
-        year: 'numeric', month: '2-digit', day: '2-digit',
-      }).formatToParts(referenceDate);
+      var dateParts = easterIsoDateFmt.formatToParts(referenceDate);
       var datePart = function (type) {
         var found = dateParts.find(function (item) { return item.type === type; });
         return found ? Number(found.value) : 0;

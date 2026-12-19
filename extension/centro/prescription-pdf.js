@@ -21,6 +21,11 @@
     return match ? match[3] + '-' + match[2] + '-' + match[1] : '';
   };
 
+  var hospitalDateTimeFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+
   var dateTimeLabel = function (value) {
     var normalized = text(value);
     var displayMatch = normalized.match(/^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}:\d{2})/);
@@ -30,11 +35,7 @@
     if (isoMatch && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) {
       var instant = new Date(normalized);
       if (!Number.isNaN(instant.getTime())) {
-        var parts = new Intl.DateTimeFormat('en-GB', {
-          timeZone: 'Pacific/Easter',
-          year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-        }).formatToParts(instant);
+        var parts = hospitalDateTimeFmt.formatToParts(instant);
         var part = function (type) {
           var found = parts.find(function (item) { return item.type === type; });
           return found ? found.value : '';

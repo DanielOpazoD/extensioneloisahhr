@@ -27,6 +27,10 @@
 
   // A wall-clock time on Rapa Nui: «dd-mm-aaaa hh:mm» as written, or an instant with its offset converted there.
   const pad = value => String(value).padStart(2, '0');
+  const wallFmt = new Intl.DateTimeFormat('es-CL', {
+    timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
   function wall(text) {
     const typed = /^(\d{2})-(\d{2})-(\d{4})\s+(\d{1,2}):(\d{2})$/.exec(String(text ?? '').trim());
     if (typed) {
@@ -35,8 +39,7 @@
     }
     const instant = instantOf(text);
     if (!instant) return null;
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('es-CL', { timeZone: ZONE, day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant).map(part => [part.type, part.value]));
+    const parts = Object.fromEntries(wallFmt.formatToParts(instant).map(part => [part.type, part.value]));
     return { date: `${parts.day}-${parts.month}-${parts.year}`, time: `${parts.hour}:${parts.minute}`,
       order: `${parts.year}${parts.month}${parts.day}${parts.hour}${parts.minute}` };
   }

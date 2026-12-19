@@ -32,19 +32,27 @@
     const parts = Object.fromEntries(hospitalClockFmt.formatToParts(now).map(part => [part.type, part.value]));
     return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
   };
+  const findLeaf = (root, test) => {
+    if (!root) return null;
+    const walker = (root.ownerDocument || document).createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    for (let el = root; el; el = walker.nextNode()) {
+      if (!el.children.length && test(el)) return el;
+    }
+    return null;
+  };
   // Rapa Nui civil hours, not elapsed hours: the overnight shift also spans clock changes.
   function scheduleDays(days, now) {
     return days.map(day => {
-      const label = [...day.querySelectorAll(':scope > :first-child, :scope > :first-child *')].find(
-        el => !el.children.length && /\(\d{1,2}\/\d{1,2}\/\d{4}\)$/.test(el.textContent.trim()));
+      const label = findLeaf(day.firstElementChild, el => /\(\d{1,2}\/\d{1,2}\/\d{4}\)$/.test(el.textContent.trim()));
       const match = label && /^(.+?)\s*\((\d{1,2})\/(\d{1,2})\/(\d{4})\)$/.exec(label.textContent.trim());
       const iso = match && [match[4], match[3].padStart(2,'0'), match[2].padStart(2,'0')].join('-');
       const ms = iso ? Date.parse(iso) : NaN;
       const offset = Number.isFinite(ms) && new Date(ms).toISOString().startsWith(iso) ? (ms - Date.parse(now.date)) / 3600000 : NaN;
       const caption = match && match[1] + ' ' + match[2].padStart(2,'0') + '/' + match[3].padStart(2,'0');
       const columns = [...day.querySelectorAll(':scope > .MuiStack-root > *')].map(hour => {
-        const leaf = [hour, ...hour.querySelectorAll('*')].find(el => !el.children.length && hourOf(el.textContent));
-        return {hour, leaf, at:leaf ? offset + Number(hourOf(leaf.textContent)) : NaN};
+        let value = '';
+        const leaf = findLeaf(hour, el => Boolean(value = hourOf(el.textContent)));
+        return {hour, leaf, at: leaf ? offset + Number(value) : NaN};
       });
       return {day, label, caption, columns};
     });
@@ -62,15 +70,18 @@
   // The switch above the cards: one checkbox with its label and nothing else.
   const isFilter = element => !element.matches('.MuiCard-root') && !element.querySelector('.MuiCard-root,table') &&
     element.querySelectorAll(controls).length === 1 && Boolean(element.querySelector('input[type="checkbox"]'));
-  const directText = el => [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim());
   const textLeaves = (root, exclude = 'button,svg') => {
     const out = [];
-    const consider = el => {
-      if (exclude && el.closest(exclude)) return;
-      if (directText(el)) out.push(el);
-    };
-    consider(root);
-    for (const el of root.querySelectorAll('*')) consider(el);
+    const seen = new Set();
+    const walker = (root.ownerDocument || document).createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue.trim()) continue;
+      const el = node.parentElement;
+      if (!el || seen.has(el) || (exclude && el.closest(exclude))) continue;
+      seen.add(el);
+      out.push(el);
+    }
     return out;
   };
   const isForeignPaper = paper => {

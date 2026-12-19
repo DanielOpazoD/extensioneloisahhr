@@ -28,7 +28,8 @@
   }
 
   // The day in Rapa Nui, as YYYY-MM-DD.
-  const today = now => new Intl.DateTimeFormat('en-CA', {timeZone:'Pacific/Easter'}).format(new Date(now()));
+  const todayFmt = new Intl.DateTimeFormat('en-CA', {timeZone:'Pacific/Easter'});
+  const today = now => todayFmt.format(new Date(now()));
 
   function create({storage = globalThis.chrome?.storage?.local, catalog = globalThis.HhrEloisaSections, now = () => Date.now()} = {}) {
     const noted = new Set();

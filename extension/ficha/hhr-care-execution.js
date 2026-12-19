@@ -12,12 +12,14 @@
 
   function create({documentRef = document} = {}) {
     let main = null;
+    let cleaned = false;
     // What an older copy of the extension added: its marks and its floating «Ir a ahora».
     const forget = () => {
-      documentRef.querySelectorAll('[data-hhr-care-jump]').forEach(node => node.remove());
-      documentRef.querySelectorAll('[data-hhr-care-slots],[data-hhr-care-slot],[data-hhr-care-count]').forEach(node => {
+      const legacy = '[data-hhr-care-jump],[data-hhr-care-slots],[data-hhr-care-slot],[data-hhr-care-count]';
+      for (const node of documentRef.querySelectorAll(legacy)) {
+        if (node.hasAttribute('data-hhr-care-jump')) { node.remove(); continue; }
         for (const name of ['data-hhr-care-slots', 'data-hhr-care-slot', 'data-hhr-care-count']) node.removeAttribute(name);
-      });
+      }
     };
     const clear = () => {
       if (main) {
@@ -33,7 +35,7 @@
 
     /** `page` is the page's main; `pathname` its route; `compact` whether the compact theme is on. */
     function refresh(page, {pathname = '', compact = false} = {}) {
-      forget();
+      if (!cleaned) { cleaned = true; forget(); }
       if (!compact || !page || globalThis.HhrEloisaMap?.dashboardView(pathname) !== 'care-execution') { clear(); return; }
       if (main && main !== page) clear();
       main = page;

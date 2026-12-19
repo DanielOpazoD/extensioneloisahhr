@@ -1,6 +1,9 @@
 /** Read-only HCC history. Patient identity and access URLs never come from the HHR DOM. */
 (function (root) {
   'use strict';
+  const hospitalTimeFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
   const list = value => Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : [];
   const text = value => (typeof value === 'string' ? value : '');
   const run = value => String(value || '').replace(/[^0-9k]/gi, '').toUpperCase();
@@ -60,12 +63,7 @@
         throw new Error('El visor de antecedentes no corresponde al paciente seleccionado.');
       const readHistoryJson = await authorize(parts[4]);
       // The viewer accepts bounded windows, including older ones requested on demand.
-      const time = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Pacific/Easter',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).format(end);
+      const time = hospitalTimeFmt.format(end);
       const base = {
         CodigoEstablecimientoConsulta: '99-991',
         FechaHoraMensaje: `${root.HhrClinicalAntecedentsWindow.localDay(end)} ${time}`,

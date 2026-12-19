@@ -1,13 +1,13 @@
 /* Only the native risk/dependency dialog opened from the nursing worklist. */
 @media screen {
   html[data-hhr-worklist-page] {
-    :is([data-hhr-cudyr], [data-hhr-crd="options"]) {
+    [data-hhr-cudyr], [data-hhr-crd="options"] {
       --crd-height:var(--hhr-ficha-control);
       @media (pointer:coarse) { --crd-height:var(--hhr-ficha-form-control); }
     }
     [data-hhr-crd-cell] {
       text-align:center; font-variant-numeric:tabular-nums;
-      :is(button,[role="button"]):not(:disabled,.Mui-disabled) {
+      button:not(:disabled,.Mui-disabled), [role="button"]:not(:disabled,.Mui-disabled) {
         min-inline-size:var(--hhr-ficha-control); min-block-size:var(--hhr-ficha-control-small);
         padding:2px 6px; border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-action);
         font-weight:var(--hhr-ficha-weight-strong); background:var(--hhr-ficha-band);
@@ -52,7 +52,7 @@
         }
         @media (max-width:660px) { --crd-two:minmax(0,1fr); }
       }
-      :is([data-hhr-crd="dependency"],[data-hhr-crd="risk"]) {
+      [data-hhr-crd="dependency"], [data-hhr-crd="risk"] {
         display:grid; grid-template-columns:minmax(0,1fr); gap:9px; align-content:start;
         min-width:0; width:100%; margin:0; padding:0;
         &::before {
@@ -65,7 +65,10 @@
       [data-hhr-crd="field"] {
         box-sizing:border-box; width:100%; max-width:100%; min-width:0; margin:0; padding:0; gap:3px;
         color:var(--hhr-ficha-ink-soft); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
-        :is(p,label,legend,.MuiTypography-root):not(.Mui-error,.MuiInputLabel-root,.MuiFormHelperText-root,.MuiInputBase-root *) {
+        p:not(.Mui-error,.MuiInputLabel-root,.MuiFormHelperText-root,.MuiInputBase-root *),
+        label:not(.Mui-error,.MuiInputLabel-root,.MuiFormHelperText-root,.MuiInputBase-root *),
+        legend:not(.Mui-error,.MuiInputLabel-root,.MuiFormHelperText-root,.MuiInputBase-root *),
+        .MuiTypography-root:not(.Mui-error,.MuiInputLabel-root,.MuiFormHelperText-root,.MuiInputBase-root *) {
           margin:0; color:inherit; font:inherit; white-space:normal; overflow-wrap:anywhere;
         }
         .MuiFormControl-root { margin-block:0; width:100%; min-width:0; }
@@ -81,19 +84,19 @@
           inset-block-start:0;
           legend { display:none; }
         }
-        :is(.MuiInputBase-root,select) {
+        .MuiInputBase-root, select {
           min-height:var(--crd-height); height:auto; font-size:var(--hhr-ficha-text-meta);
         }
       }
-      :is(.MuiInputBase-root,select) {
+      .MuiInputBase-root, select {
         margin:0; min-width:0; font:400 var(--hhr-ficha-text-body)/1.35 var(--hhr-ficha-sans);
         min-height:var(--hhr-ficha-form-control);
       }
-      [data-hhr-crd="field"] :is(.MuiSelect-select,[role="combobox"]:not(input)) {
+      [data-hhr-crd="field"] .MuiSelect-select, [data-hhr-crd="field"] [role="combobox"]:not(input) {
         font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
         box-sizing:border-box; min-height:var(--crd-height); height:auto; padding:5px 28px 5px 10px;
         display:flex; align-items:center; white-space:normal; overflow-wrap:anywhere;
-        :is(p,span,em,.MuiTypography-root) { margin:0; font:inherit; white-space:normal; }
+        p, span, em, .MuiTypography-root { margin:0; font:inherit; white-space:normal; }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
       }
       .MuiSelect-icon { width:18px; height:18px; top:calc(50% - 9px); }
@@ -101,21 +104,21 @@
         box-sizing:border-box; min-width:0; padding:12px; border-radius:var(--hhr-ficha-radius);
         background:var(--hhr-ficha-rail); border:1px solid var(--hhr-ficha-line-soft);
         color:var(--hhr-ficha-ink-soft); gap:0;
-        > :is(.MuiStack-root,.MuiGrid-root,.MuiBox-root) { background:transparent; }
-        :is(.MuiFormControl-root,.MuiStack-root,.MuiGrid-root,.MuiBox-root) {
+        > .MuiStack-root, > .MuiGrid-root, > .MuiBox-root { background:transparent; }
+        .MuiFormControl-root, .MuiStack-root, .MuiGrid-root, .MuiBox-root {
           width:100%; min-width:0; max-width:100%; margin:0; padding:0; gap:3px;
         }
         > :not(.hhr-crd-last,style) + :not(style) { margin-block-start:9px; }
-        :is(.MuiTypography-root,.MuiFormLabel-root,label) {
+        .MuiTypography-root, .MuiFormLabel-root, label {
           margin:0; font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); color:var(--hhr-ficha-muted);
         }
       }
-      :is([data-hhr-crd="patient"],.MuiDialogActions-root) {
+      [data-hhr-crd="patient"], .MuiDialogActions-root {
         .MuiInputBase-root.Mui-disabled, .MuiInputBase-root.Mui-readOnly {
           min-block-size:0; margin:0;
           &::before, &::after { border:0; }
         }
-        :is(input,textarea):is(:disabled,[readonly]), .MuiInputBase-input.Mui-disabled {
+        input:disabled, input[readonly], textarea:disabled, textarea[readonly], .MuiInputBase-input.Mui-disabled {
           font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
           color:var(--hhr-ficha-ink); -webkit-text-fill-color:currentColor; opacity:1; padding-block:1px;
         }
@@ -131,7 +134,7 @@
       }
       .hhr-crd-recovery {
         display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; margin-top:2px;
-        :is(a,button) {
+        a, button {
           display:inline-flex; align-items:center; min-height:var(--hhr-ficha-control-small); color:var(--hhr-ficha-action);
           font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
           &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
@@ -147,8 +150,8 @@
       .MuiDialogActions-root {
         position:relative; inset:auto; flex:none; flex-wrap:wrap; padding:9px var(--hhr-ficha-inset);
         background:var(--hhr-ficha-rail); gap:8px 14px; font-variant-numeric:tabular-nums;
-        :is(.MuiGrid-root,.MuiStack-root,.MuiFormControl-root) { min-width:0; margin:0; padding:0; }
-        :is(.MuiFormLabel-root,.MuiTypography-root,label) {
+        .MuiGrid-root, .MuiStack-root, .MuiFormControl-root { min-width:0; margin:0; padding:0; }
+        .MuiFormLabel-root, .MuiTypography-root, label {
           color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
         }
         > .MuiFormControl-root {
@@ -161,7 +164,7 @@
       @media (max-height:690px) {
         .MuiDialogTitle-root, .MuiDialogActions-root { padding-block:6px; }
         .MuiDialogContent-root { padding-block:9px; }
-        :is([data-hhr-crd="dependency"],[data-hhr-crd="risk"]) { gap:6px; }
+        [data-hhr-crd="dependency"], [data-hhr-crd="risk"] { gap:6px; }
       }
       @media (max-width:660px) {
         .MuiDialogActions-root { gap:5px; padding:7px 10px; }
@@ -186,7 +189,7 @@
         + [role="option"]::before {
           content:""; position:absolute; inset:0 9px auto; border-top:1px solid var(--hhr-ficha-line-soft);
         }
-        :is(span,p,.MuiTypography-root) { font:inherit; white-space:normal; overflow-wrap:anywhere; }
+        span, p, .MuiTypography-root { font:inherit; white-space:normal; overflow-wrap:anywhere; }
         &:hover { background:var(--hhr-ficha-action-hover); }
         &[aria-selected="true"] { background:var(--hhr-ficha-action-pressed); color:var(--hhr-ficha-action); }
         &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }

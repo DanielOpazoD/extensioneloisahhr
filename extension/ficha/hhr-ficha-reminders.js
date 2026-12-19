@@ -30,7 +30,8 @@
   });
   const viewOn = () => document.documentElement.hasAttribute('data-hhr-ficha-theme') || document.documentElement.hasAttribute('data-hhr-worklist-page');
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
-  const clock = at => new Intl.DateTimeFormat('es-CL', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+  const clockFmt = new Intl.DateTimeFormat('es-CL', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const clock = at => clockFmt.format(at);
   const bedOfPage = () => document.querySelector('[data-hhr-bar-field="location"] > span:last-child')?.textContent.replace(/^\s*:\s*/, '').trim() || '';
 
   // When: in some hours, tomorrow at eight, or at an hour of today (tomorrow if it has passed).

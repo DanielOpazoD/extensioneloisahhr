@@ -69,13 +69,14 @@
   const isIsoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
   const isEncounter = value => /^\d+$/.test(String(value == null ? '' : value));
 
+  const hospitalPartsFmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Pacific/Easter', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
   const hospitalParts = instant => {
     const parts = {};
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Pacific/Easter', hourCycle: 'h23',
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-    }).formatToParts(instant).forEach(part => { parts[part.type] = part.value; });
+    hospitalPartsFmt.formatToParts(instant).forEach(part => { parts[part.type] = part.value; });
     return {
       year: Number(parts.year), month: Number(parts.month), day: Number(parts.day),
       hour: Number(parts.hour), minute: Number(parts.minute), second: Number(parts.second),

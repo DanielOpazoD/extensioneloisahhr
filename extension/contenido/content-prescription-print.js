@@ -506,6 +506,10 @@
       watched = null;
       present();
     }) : null;
+    const leftDrawerLists = globalThis.HhrEloisaMap.select.leftDrawer.split(',')
+      .map(s => document.getElementsByClassName(s.trim().slice(1)));
+    const needsWorklist = pathname => !worklistPresentation && fichaTheme !== 'off' &&
+      (globalThis.HhrEloisaMap.isWorklist(pathname) || leftDrawerLists.some(list => list.length > 0));
     const present = () => globalThis.HhrExtensionCost.page.measure(presentView);
     const presentView = () => {
       watchText();
@@ -537,11 +541,7 @@
         (fichaView.historyNavigation || ensureHistoryNavigation())?.refresh(encId);
         fichaView.patientSwitcher?.refresh(encId, fichaTheme === 'compact' && Boolean(encId));
       }
-      const onWorklist = globalThis.HhrEloisaMap.isWorklist(window.location.pathname);
-      const hasLeftDrawer = Boolean(document.querySelector(globalThis.HhrEloisaMap.select.leftDrawer));
-      if ((onWorklist || hasLeftDrawer) && fichaTheme !== 'off' && !worklistPresentation) {
-        void ensureWorklistBundle();
-      }
+      if (needsWorklist(window.location.pathname)) void ensureWorklistBundle();
       worklistPresentation?.refresh(window.location.pathname, resized ? undefined : []);
       careExecution.refresh(page, { pathname: window.location.pathname, compact: fichaTheme === 'compact' });
       resized = false;
@@ -652,7 +652,9 @@
       if (!active || !uiLifecycle.owns() || isAuthRoute()) return;
       const pathname = window.location.pathname;
       const bar = document.getElementById(OPERATIONS_BAR_ID);
-      if (!bar && hasAccountTrigger()) { ensureOperationsBar(currentRouteEncounterId()); return; }
+      if (!bar && (hasAccountTrigger() || document.querySelector('[data-hhr-worklist-layout]'))) {
+        ensureOperationsBar(currentRouteEncounterId()); return;
+      }
       if (bar && (globalThis.HhrEloisaMap.isWorklist(pathname) || bar.hasAttribute('data-hhr-ops-awaiting-layout') ||
         (bar.dataset.hhrOpsSlot !== 'appbar' && hasAccountTrigger()))) {
         updateOperationsBarPosition(bar);
@@ -701,10 +703,7 @@
         if (document.querySelector('[data-hhr-ficha-sections]')) scheduleEnsureButton();
         return;
       }
-      if (!worklistPresentation && fichaTheme !== 'off' && (globalThis.HhrEloisaMap.isWorklist(pathname) ||
-          document.querySelector(globalThis.HhrEloisaMap.select.leftDrawer))) {
-        void ensureWorklistBundle();
-      }
+      if (needsWorklist(pathname)) void ensureWorklistBundle();
       worklistPresentation?.refresh(pathname, relevant);
       if (!barPosFrame && !document.hidden) barPosFrame = requestAnimationFrame(flushOperationsBarPosition);
       if (relevant.some(record => {

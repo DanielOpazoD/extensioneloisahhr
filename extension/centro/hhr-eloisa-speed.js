@@ -102,10 +102,10 @@
     });
   }
 
-  const clock = minute => new Intl.DateTimeFormat('es-CL', {timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit',
-    hourCycle: 'h23'}).format(new Date(minute * MINUTE_MS));
-  const date = minute => new Intl.DateTimeFormat('es-CL', {timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit',
-    year: 'numeric'}).format(new Date(minute * MINUTE_MS));
+  const clockFmt = new Intl.DateTimeFormat('es-CL', {timeZone: 'Pacific/Easter', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+  const dateFmt = new Intl.DateTimeFormat('es-CL', {timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric'});
+  const clock = minute => clockFmt.format(new Date(minute * MINUTE_MS));
+  const date = minute => dateFmt.format(new Date(minute * MINUTE_MS));
 
   /** What the hour says, in a sentence for the panel and in one to paste in a report to Rayen. */
   function hourReport(bars) {

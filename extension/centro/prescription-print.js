@@ -480,17 +480,19 @@
       (printFormat === 'compact' ? '_compactas' : '') + '.pdf';
   };
 
+  var hospitalStampFmt = null;
   var formatHospitalDateTimeStamp = function (date) {
     var dateOnly = typeof date === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
     var instant = !date || dateOnly ? new Date() : (date instanceof Date ? date : new Date(date));
     if (Number.isNaN(instant.getTime())) instant = new Date();
     var parts = {};
     try {
-      new Intl.DateTimeFormat('en-GB', {
+      hospitalStampFmt = hospitalStampFmt || new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Pacific/Easter',
         year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-      }).formatToParts(instant).forEach(function (part) {
+      });
+      hospitalStampFmt.formatToParts(instant).forEach(function (part) {
         if (part.type !== 'literal') parts[part.type] = part.value;
       });
     } catch (_error) {}
