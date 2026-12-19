@@ -141,15 +141,22 @@
     }
   };
   const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
-  function markStatus(title, name, next, requests, meta) {
+  function markStatus(title, name, next, requests, meta, statusEligible) {
     const expected = optionalStates.get(name) || retainedStates.get(name);
     if (title.closest('dialog,[role=dialog],[role=alert],[aria-busy=true],nav')) return;
     const card = title.closest('section,.MuiPaper-root,.MuiCard-root') || title.closest(GRID_ITEM);
-    if (!card || card.matches(statusGuard) || card.querySelector(':scope > :is([data-hhr-instrument-empty],[data-hhr-vitals-empty])')) return;
-    const labels = card.querySelectorAll('label');
-    const filter = labels.length === 1 && /^mostrar suspendidos$/i.test(labels[0].textContent.trim()) &&
-      labels[0].querySelector('input[type="checkbox"]') ? labels[0] : null;
-    if ([...card.querySelectorAll(statusGuard)].some(el => !filter?.contains(el))) return;
+    if (!card) return;
+    let filter = statusEligible?.get(card);
+    if (filter === undefined) {
+      const labels = card.querySelectorAll('label');
+      const found = labels.length === 1 && /^mostrar suspendidos$/i.test(labels[0].textContent.trim()) &&
+        labels[0].querySelector('input[type="checkbox"]') ? labels[0] : null;
+      filter = card.matches(statusGuard) ||
+        card.querySelector(':scope > :is([data-hhr-instrument-empty],[data-hhr-vitals-empty])') ||
+        [...card.querySelectorAll(statusGuard)].some(el => !found?.contains(el)) ? false : found;
+      statusEligible?.set(card, filter);
+    }
+    if (filter === false) return;
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     // React writes a sentence that quotes a value as several text nodes of one element:
     // «No se presentan», «Solicitudes de intervención quirúrgica», «registradas para este paciente».
@@ -462,7 +469,7 @@
       let grids = 0;
       const next = new Map(), cards = new Map(), elapsed = new Map(), meta = new Map();
       const older = new Set(), sources = new Map(), requests = new Map(), labelsToShorten = new Map(), flagged = new Set();
-      const orderCells = new Map(), shared = new Map(), actions = new Set(), nursingExams = new Set();
+      const orderCells = new Map(), shared = new Map(), actions = new Set(), nursingExams = new Set(), statusEligible = new Map();
       if (main) {
         for (const [id,kind] of Object.entries(anchors)) {
           const el = document.getElementById(id);
@@ -471,7 +478,7 @@
         for (const title of main.querySelectorAll('h2,h3,h4,h5,h6,[role=heading],.MuiCardHeader-title,.MuiTypography-h6,p.MuiTypography-root')) {
           if (title.closest('dialog,[role=dialog],table,nav,[role=menu],[role=tablist],main [hidden],main [inert],main [aria-hidden=true]')) continue;
           const name = label(title);
-          if (compact) markStatus(title,name,next,requests,meta);
+          if (compact) markStatus(title,name,next,requests,meta,statusEligible);
           const kind = compact && name === 'órdenes de atención' ? 'care-orders'
             : compact && isPhysicalExamHeading(name) ? 'physical-exam'
             : names.get(name);

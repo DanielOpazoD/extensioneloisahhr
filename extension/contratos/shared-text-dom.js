@@ -118,7 +118,7 @@
       const hit = MATERIAL_ICON_TESTIDS.find(([, re]) => re.test(testId));
       if (hit) return hit[0];
     }
-    const paths = svg.querySelectorAll?.('path');
+    const paths = svg.getElementsByTagName?.('path') || svg.querySelectorAll?.('path');
     if (paths) {
       for (const path of paths) {
         const d = path.getAttribute('d') || '';

@@ -659,6 +659,8 @@
       // Resolve native button visibility before decorating the page invalidates its layout.
       const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
+      // Read vital-sign colors and order clipping before injecting the stylesheet or framing attributes.
+      surfaces.refresh(main, theme === 'compact');
       if (!style?.isConnected) { style = document.createElement('style'); style.textContent = css; document.head.append(style); }
       if (primary) {
         mark(primary, 'data-hhr-ficha-primary');
@@ -675,7 +677,6 @@
         }
       }
       setView(theme === 'compact' ? page : null, views[tab.id]);
-      surfaces.refresh(main, theme === 'compact');
       sectionReport.schedule(main);
       actions?.setIndex?.(compact, encounterId);
       enhanceEvolution(visibleNote, visibleEvolutionBodies);

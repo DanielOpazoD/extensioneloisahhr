@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.907
+
+- Acelera el refresco del Resumen y elimina reflujos y escaneos redundantes del DOM sin cambiar el diseño ni el comportamiento clínico: conserva los accesos de entrada rápida de Entrega y Alertas al cambiar de episodio sobre el mismo DOM (reduciendo las mutaciones por actualización de 444 a 108 y las llamadas de observadores de 108 a 12), agrupa los clics y mediciones de recortes («Leer más») en Fármacos e Indicaciones Libres, lee colores de signos vitales antes de inyectar estilos y reemplaza recorridos completos de árbol por accesos directos por `id` en la ronda, etiquetas, pliegues y novedades. Reduce los layouts por cambio de ficha de 2,6 a 1,0 (-61,5 %) y el refresco de actualización p50 de 5,1 ms a 4,1 ms (p95 de 5,9 ms a 4,4 ms).
+
 ## 0.48.906
 
 - Simplifica la estructura y acelera el recálculo de estilos de la ficha: elimina la hoja CSS vacía `ficha/hhr-care-execution.css` del arranque de Eloísa, unifica copias repetidas de normalización de texto sobre `HhrSharedUtils` y reemplaza selectores universales (`> *`, `:first-child` / `:last-child` sin etiqueta y `:is(...)` sin ancla) en las hojas de la ficha, reduciendo las comprobaciones de selectores del Resumen en un 31,5 % (113.746 → 77.934) y acelerando tanto la actualización como el reemplazo completo de ficha, manteniendo intactos el diseño, los controles nativos y «Eloísa original».

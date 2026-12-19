@@ -1,6 +1,10 @@
 // Visual aliases for native labels. Preserve the DOM text used by Eloísa, assistive tech and print.
 (() => {
   'use strict';
+  const byId = (root, id) => {
+    const el = root.isConnected ? document.getElementById(id) : null;
+    return el && root.contains(el) ? el : (el || !root.isConnected ? root.querySelector('#' + id) : null);
+  };
   const stampPattern = /^Última actualización:\s*(\d{2}[-/]\d{2}[-/]\d{4})(?:,\s*|\s+)(\d{1,2}:\d{2})(?::\d{2})?\s*(?:,|[-–·])\s*(.+)$/i;
   const { role, short:shortName, evoRoleLabel, shortenPerson } = globalThis.HhrFichaProfessionalName;
   // The name keeps the spaces Eloísa wrote: they say which of its fields are empty.
@@ -179,7 +183,7 @@
     let wanted = !arriving && row.contains(document.activeElement);
     const form = field.form;
     const visitControl = () => entry.id === 'alertEntrySection' && form?.querySelector(visitSelector);
-    const born = performance.now();
+    let born = performance.now();
     const update = () => {
       const inside = row.contains(document.activeElement);
       if (!inside) wanted = false;
@@ -210,25 +214,18 @@
       update();
     };
     function open(event) {
-      event.preventDefault();
-      event.stopPropagation();
-      wanted = true;
-      row.removeAttribute('data-hhr-entry-folded');
-      field.focus();
-      update();
+      event.preventDefault(); event.stopPropagation();
+      wanted = true; row.removeAttribute('data-hhr-entry-folded'); field.focus(); update();
     }
     opener.addEventListener('click', open);
     row.addEventListener('focusin', enter);
     row.addEventListener('focusout', afterBlur);
     row.addEventListener('input', typed);
     function refresh() {
-      if (!row.id && !document.getElementById(generatedId)) {
-        row.id = generatedId;
-        createdId = true;
-      }
+      if (!row.id && !document.getElementById(generatedId)) { row.id = generatedId; createdId = true; }
       if (row.id && opener.getAttribute('aria-controls') !== row.id) opener.setAttribute('aria-controls', row.id);
-      if (opener.nextElementSibling !== row) row.before(opener);
       update();
+      if (opener.nextElementSibling !== row) row.before(opener);
     }
     function clear(restoreFocus) {
       opener.removeEventListener('click', open);
@@ -240,12 +237,14 @@
       if (restoreFocus && opener === document.activeElement && field.isConnected) field.focus();
       opener.remove();
     }
-    return { field, action, refresh, clear };
+    const isIdle = () => !wanted && row.hasAttribute('data-hhr-entry-folded') && !field.value && !row.contains(document.activeElement);
+    const resetArrival = () => { wanted = false; born = performance.now(); };
+    return { field, action, isIdle, resetArrival, refresh, clear };
   }
 
   function entryFields(main, mark, source, editors) {
     for (const destination of entrySections) {
-      const section = main.querySelector('#' + destination.id);
+      const section = byId(main, destination.id);
       if (!section) continue;
       const fields = [...section.querySelectorAll('textarea,input:not([type]),input[type=text]')]
         .filter(el => !el.closest(outsideSummary));
@@ -337,7 +336,7 @@
   function labelActions(main, label, source, encounter) {
     const iconName = button => (source(button, 'aria-label') ||
       button.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label') || '').trim();
-    for (const button of main.querySelectorAll('#diagnosisTestEntrySection .MuiCardContent-root button')) {
+    for (const button of byId(main, 'diagnosisTestEntrySection')?.querySelectorAll('.MuiCardContent-root button') || []) {
       const printsSelection = /^imprimir selecci[oó]n\b/i.test(button.textContent.trim());
       if (!button.closest('table,dialog,[role=dialog]') && printsSelection) {
         label(button, 'data-hhr-print-selection', '');
@@ -351,7 +350,7 @@
       label(dailyPrint, 'data-hhr-print-caption', 'Evolución');
       label(dailyPrint.previousElementSibling, 'data-hhr-print-caption-sep', 'Evolución');
     }
-    for (const button of main.querySelectorAll('#medicationEntrySection .MuiCardHeader-action > .MuiStack-root > button')) {
+    for (const button of byId(main, 'medicationEntrySection')?.querySelectorAll('.MuiCardHeader-action > .MuiStack-root > button') || []) {
       if (!printed(button) || !/^imprimir recet[oó]n$/i.test(iconName(button))) continue;
       const direct = encounter && !globalThis.HhrEloisaMap.isNursingFicha(location);
       label(button, 'data-hhr-print-caption', direct ? 'Impresora' : 'Imprimir recetón');
@@ -362,8 +361,8 @@
     }
     for (const button of main.querySelectorAll('button.MuiIconButton-root:not([data-hhr-print-caption])')) {
       const apart = 'dialog,[role=dialog],#hhr-prescription-print-modal,[data-hhr-evo-toolbar],[data-hhr-round="print"]';
-      if (button.closest(apart) || button.textContent.trim() ||
-          button.hasAttribute('aria-label') || (source(button, 'title') ?? '') !== '') continue;
+      if (button.hasAttribute('aria-label') || (source(button, 'title') ?? '') !== '' ||
+          button.textContent.trim() || button.closest(apart)) continue;
       const svg = button.querySelector(':scope > svg');
       const name = (svg?.getAttribute('aria-label') || (isMoreVertSvg(svg) ? 'Más opciones' : '')).trim();
       if (name) label(button, 'title', name);
@@ -373,10 +372,7 @@
   function create() {
     const opened = new Map();
     let editors = new Map(), episode, watchedMain, arrived = new Set(), fold = null, nativeEvoHead = null;
-    const clearNativeEvoHead = () => {
-      nativeEvoHead?.remove();
-      nativeEvoHead = null;
-    };
+    const clearNativeEvoHead = () => { nativeEvoHead?.remove(); nativeEvoHead = null; };
     const marks = globalThis.HhrFichaMarks.owner('reading-labels');
     const resuscitationMarks = globalThis.HhrFichaMarks.owner('resuscitation-state');
     let openedAt = performance.now(), seenFields = new WeakSet();
@@ -397,7 +393,9 @@
     }
     const sectionWatches = new Map();
     const clearSectionWatches = () => { for (const stop of sectionWatches.values()) stop(); sectionWatches.clear(); };
-    const isOwnEntryRecord = r => (r.type === 'attributes' ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(r.attributeName || '')
+    const isOwnEntryRecord = r => (r.type === 'attributes'
+      ? /^data-hhr-(?:entry-|resuscitation-state$)/.test(r.attributeName || '') ||
+        (r.attributeName === 'aria-expanded' && r.target?.hasAttribute?.('data-hhr-entry-open'))
       : r.type === 'childList' && (r.addedNodes.length + r.removedNodes.length) > 0 &&
         [...r.addedNodes, ...r.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-hhr-entry-open')));
     let queued = null;
@@ -468,7 +466,7 @@
             label(content, 'data-hhr-alert-split', '');
           }
         }
-        for (const box of main.querySelectorAll('#alertEntrySection .MuiCardContent-root > .MuiBox-root')) {
+        for (const box of byId(main, 'alertEntrySection')?.querySelectorAll('.MuiCardContent-root > .MuiBox-root') || []) {
           if (box.querySelector(':scope > .MuiStack-root .MuiIconButton-sizeSmall')) label(box, 'data-hhr-alert-list', '');
         }
         entryFields(main, label, source, desktop ? nextEditors : null);
@@ -495,8 +493,8 @@
           if (!vitals && (diagnosis || day !== read.date) && !source(el, 'title')) label(el, 'title', read.date + ' ' + read.time);
         }
         // Give native labels and selects the same state colours.
-        for (const table of main.querySelectorAll('[id$="EntrySection"] table')) {
-          if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
+        for (const table of main.querySelectorAll('table')) {
+          if (table.closest('dialog,[role=dialog],#hhr-prescription-print-modal') || !table.closest('[id$="EntrySection"]')) continue;
           const procedures = table.closest('#procedureEntrySection'), diagnosis = table.closest('#diagnosisEntrySection');
           const heads = [...(table.tHead?.rows[0]?.cells || [])];
           const columns = heads.flatMap((cell, at) => /^estado(?: orden)?$/i.test(cell.textContent.trim()) ? [at] : []);
@@ -562,8 +560,6 @@
         for (const [sel, attr, pick] of [
           ['td .MuiInputBase-root .MuiSelect-select', 'data-hhr-select-input', el => el.closest('.MuiInputBase-root')],
           ['td .MuiInputBase-root [role="combobox"]', 'data-hhr-combo-input', el => el.closest('.MuiInputBase-root')],
-          ['#invasiveDeviceEntrySection td', 'data-hhr-caption-cell',
-            el => (el.childElementCount === 1 && el.firstElementChild.matches('.MuiTypography-caption') ? el : null)],
           ['.MuiFormControl-root', 'data-hhr-daily-field',
             el => (!el.closest('dialog,[role=dialog]') && el.querySelector(':scope > .MuiInputLabel-root') ? el : null)],
           [`.MuiCardHeader-action :is(.MuiButton-contained,.MuiButton-outlined), :is(${GRID_ITEM}) form .MuiButton-root`,
@@ -571,20 +567,24 @@
         ]) {
           for (const node of main.querySelectorAll(sel)) { const target = pick(node); if (target) label(target, attr, ''); }
         }
+        for (const td of byId(main, 'invasiveDeviceEntrySection')?.querySelectorAll('td') || []) {
+          if (td.childElementCount === 1 && td.firstElementChild.matches('.MuiTypography-caption')) label(td, 'data-hhr-caption-cell', '');
+        }
+        const hasDialog = Boolean(main.querySelector('dialog,[role=dialog]'));
         const iconKind = globalThis.HhrSharedUtils?.materialIconKind;
-        for (const svg of iconKind ? main.querySelectorAll('svg') : []) {
-          if (svg.closest('dialog,[role=dialog]')) continue;
+        for (const svg of iconKind ? main.getElementsByTagName('svg') : []) {
+          if (hasDialog && svg.closest('dialog,[role=dialog]')) continue;
           const kind = iconKind(svg);
           if (kind === 'print' || kind === 'archive' || kind === 'cancel' || kind === 'notes' || kind === 'note-add') label(svg, 'data-hhr-icon-kind', kind);
           if (kind === 'notes' && svg.parentElement?.matches('td button')) label(svg.parentElement, 'data-hhr-note-icon-btn', '');
         }
-        const handoff = main.querySelector('#shiftChangeObservation');
+        const handoff = byId(main, 'shiftChangeObservation');
         const list = handoff?.querySelector(':scope > .MuiCardContent-root > .MuiBox-root:first-child');
         const authors = [];
         const archivedRows = new Set();
         // Find the two columns by their contents. Rayen can wrap the new rows together or change the icon size.
-        const captions = ':is(#alertEntrySection,#shiftChangeEntrySection) .MuiCardContent-root > .MuiBox-root .MuiTypography-caption';
-        for (const caption of main.querySelectorAll(captions)) {
+        const entrySecs = ['alertEntrySection', 'shiftChangeEntrySection'].map(id => byId(main, id)).filter(Boolean);
+        for (const caption of entrySecs.flatMap(s => [...s.querySelectorAll('.MuiCardContent-root > .MuiBox-root .MuiTypography-caption')])) {
           const entry = globalThis.HhrEloisaMap.entryRowOf(caption, list);
           if (!entry) continue;
           const { row, said, observation } = entry;
@@ -626,7 +626,8 @@
           label(value, 'data-hhr-vital-rounded', /^\s*pam/i.test(value.textContent) ? 'PAM: ' + whole : whole);
         }
         // Balance Hídrico without records says so in two words. Its filter stays for another period.
-        const idle = main.querySelector('#inputOutputHydricBalanceEntrySection > .MuiCard-root > .MuiCardContent-root > p.MuiTypography-root:last-child');
+        const idle = byId(main, 'inputOutputHydricBalanceEntrySection')
+          ?.querySelector(':scope > .MuiCard-root > .MuiCardContent-root > p.MuiTypography-root:last-child');
         if (idle && !idle.children.length && /^no se presentan registros de balance h[ií]drico\b/i.test(idle.textContent.trim())) {
           label(idle, 'data-hhr-balance', 'empty');
           const balanceCard = idle.parentElement?.parentElement;
@@ -715,36 +716,32 @@
           if (note && paper.querySelector('textarea')) label(paper, 'data-hhr-note-dialog', '');
         }
         for (const button of main.querySelectorAll('.MuiCardContent-root button')) {
-          if (button.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
           const text = button.textContent.trim().toLowerCase();
-          if (text === 'leer más' || text === 'leer menos') {
-            // Expand native previews once per distinct text.
-            const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
-              '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection');
-            const cut = button.parentElement?.parentElement?.textContent.trim();
-            if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut &&
-                button.dataset.hhrReading !== 'order-preview') {
-              opened.set(button, cut);
-              button.click();
-            }
-            // Once open, should Eloísa cut it again (a new read of the list), it is opened again.
-            if (whole && text === 'leer menos' && opened.has(button)) opened.set(button, null);
-            const disclosureKind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
-            label(button, 'data-hhr-note-disclosure', disclosureKind);
-            if (button.closest(
-              '#procedureEntrySection td,#diagnosisTestEntrySection td,#procedureOrderEntrySection td,' +
-              '#referralRequestEntrySection td,#operationTheaterRequestEntrySection td,' +
-              '#invasiveDeviceEntrySection td,#allergyEntrySection td,#ramEntrySection td'
-            ) && !source(button, 'title')) {
-              label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
-            }
-            const box = button.parentElement;
-            if (box?.matches('.MuiBox-root') && box.childElementCount === 1) {
-              label(box, 'data-hhr-disclosure-box', disclosureKind);
-              if (box.parentElement?.matches('.MuiBox-root')) {
-                label(box.parentElement, 'data-hhr-disclosure-host', disclosureKind);
-              }
-            }
+          if ((text !== 'leer más' && text !== 'leer menos') || button.closest('dialog,[role=dialog],#hhr-prescription-print-modal')) continue;
+          // Expand native previews once per distinct text.
+          const whole = button.closest('#alertEntrySection,#shiftChangeEntrySection,#diagnosisEntrySection,' +
+            '#freeIndicationEntrySection,#medicationEntrySection,#dilutionEntrySection');
+          const cut = button.parentElement?.parentElement?.textContent.trim();
+          if (whole && text === 'leer más' && !button.disabled && opened.get(button) !== cut &&
+              button.dataset.hhrReading !== 'order-preview') {
+            opened.set(button, cut);
+            button.click();
+          }
+          // Once open, should Eloísa cut it again (a new read of the list), it is opened again.
+          if (whole && text === 'leer menos' && opened.has(button)) opened.set(button, null);
+          const disclosureKind = text === 'leer más' ? 'more' : whole ? 'whole' : 'less';
+          label(button, 'data-hhr-note-disclosure', disclosureKind);
+          if (button.closest(
+            '#procedureEntrySection td,#diagnosisTestEntrySection td,#procedureOrderEntrySection td,' +
+            '#referralRequestEntrySection td,#operationTheaterRequestEntrySection td,' +
+            '#invasiveDeviceEntrySection td,#allergyEntrySection td,#ramEntrySection td'
+          ) && !source(button, 'title')) {
+            label(button, 'title', disclosureKind === 'more' ? 'Ver más' : 'Ver menos');
+          }
+          const box = button.parentElement;
+          if (box?.matches('.MuiBox-root') && box.childElementCount === 1) {
+            label(box, 'data-hhr-disclosure-box', disclosureKind);
+            if (box.parentElement?.matches('.MuiBox-root')) label(box.parentElement, 'data-hhr-disclosure-host', disclosureKind);
           }
         }
       }
@@ -755,24 +752,25 @@
       if (nextFold) { fold ||= createFold(nextFold.stack); fold.refresh(nextFold.sentence); }
       for (const [row, editor] of editors) {
         const nextEditor = nextEditors.get(row);
-        if (episode === encounter && editor.field === nextEditor?.field && editor.action === nextEditor.action) continue;
-        editor.clear(!main || episode === encounter);
-        editors.delete(row);
+        if (editor.field === nextEditor?.field && editor.action === nextEditor.action && (episode === encounter || editor.isIdle())) {
+          if (episode !== encounter) editor.resetArrival();
+          continue;
+        }
+        editor.clear(!main || episode === encounter); editors.delete(row);
       }
       if (episode !== encounter) { arrived = new Set(); openedAt = performance.now(); seenFields = new WeakSet(); }
       // Rayen autofocuses new alert fields even on a return to Resumen. Respect subsequent input and drafts.
-      const entryInputs = ':is(#alertEntrySection,#shiftChangeEntrySection) :is(textarea,input:not([type="checkbox"]))';
-      for (const field of main?.querySelectorAll(entryInputs) || []) {
-        const first = !seenFields.has(field);
-        seenFields.add(field);
+      const focusSecs = main ? ['alertEntrySection', 'shiftChangeEntrySection'].map(id => byId(main, id)).filter(Boolean) : [];
+      for (const field of focusSecs.flatMap(s => [...s.querySelectorAll('textarea,input:not([type="checkbox"])')])) {
+        const first = !seenFields.has(field); seenFields.add(field);
         if (!first || field !== document.activeElement || lastInput >= Math.max(openedAt, summaryReturn) || field.value) continue;
         field.blur();
         const scroller = pageScroller(field);
         if (scroller?.scrollTop) scroller.scrollTop = 0;
       }
       for (const [row, {field, action, entry}] of nextEditors) {
-        if (!editors.has(row)) { editors.set(row, createEntry(row, field, action, entry, !arrived.has(entry.id))); arrived.add(entry.id); }
-        editors.get(row).refresh();
+        if (!editors.has(row)) editors.set(row, createEntry(row, field, action, entry, !arrived.has(entry.id)));
+        arrived.add(entry.id); editors.get(row).refresh();
       }
       episode = encounter;
       if (watchedMain !== main) {
@@ -783,7 +781,7 @@
         main?.addEventListener('hhr:handoff-archived', onSectionMutation);
       }
       const nextSections = new Set();
-      if (desktop) for (const {id} of entrySections) { const s = main.querySelector('#' + id); if (s) nextSections.add(s); }
+      if (desktop) for (const {id} of entrySections) { const s = byId(main, id); if (s) nextSections.add(s); }
       for (const [s, stop] of sectionWatches) if (!nextSections.has(s)) { stop(); sectionWatches.delete(s); }
       const filter = ['hidden', 'aria-hidden', 'aria-expanded', 'aria-checked', 'aria-invalid', 'aria-busy',
         'aria-label', 'aria-labelledby', 'disabled', 'readonly', 'placeholder', 'role'];
