@@ -13,7 +13,7 @@ Estados: **transformada** (la vista tiene un lector y su presentación propia), 
 | Lista de trabajo médico (no asignados, asignados, con alta, interconsultas) | `/dashboard/encounter-list` | Transformada: tabla compacta, columna «Imprimir», orden por cama | `listas/hhr-continuous-worklist-main.js`, `listas/hhr-native-worklist-presentation.js`, `listas/hhr-worklist-print-column.js`; [capturas](visual/listas-de-trabajo/README.md) |
 | Gestión de cuidados (lista de enfermería) | `/dashboard/encounter-list-nurse` | Transformada: une tres fuentes, muestra la novedad y agrega un lápiz que abre Camas. La columna CRD conserva el formulario nativo y comprueba el antecedente por episodio | `listas/hhr-worklist-cudyr.js`, `listas/hhr-nursing-worklist.js`, `listas/hhr-nursing-novelty.js`, `gestion-camas/worklist-patient-editor.js` |
 | Lista de otros profesionales | `/dashboard/encounter-list-allied` | **Sin tocar**: ningún archivo la nombra. Se leyó: ver 1.1 | — |
-| Ejecución de cuidados | `/dashboard/care-plan-execute` y la pestaña de la ficha | Presentación y controles de ejecución | `ficha/hhr-care-execution.*`, `ficha/hhr-ficha-views.css` |
+| Ejecución de cuidados | `/dashboard/care-plan-execute` y la pestaña de la ficha | Presentación y controles de ejecución | `ficha/hhr-care-execution.js`, `ficha/hhr-ficha-views.css` |
 | Episodios cerrados | `/dashboard/past-encounter` | **Sin tocar**. Se leyó: ver 1.1 | — |
 | Informes | `/dashboard/reports` | Descarga de PDF y estilos de pestañas en Compacto | `ficha/hhr-ficha-chrome.css`, `documentos/hospitalization-reports-runtime.js`, `documentos/epicrisis-*.js` |
 | Solicitudes de farmacia | `/dashboard/pharmacy-request` | **Sin tocar**. Se leyó: ver 1.1 | — |

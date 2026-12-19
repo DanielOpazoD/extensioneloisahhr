@@ -32,8 +32,8 @@
       :is([data-hhr-exam-heading],[data-hhr-fold-title="diagnosisTestEntrySection"])[data-hhr-fold-count]::after {
         font:var(--hhr-ficha-font-caption); font-size:var(--hhr-ficha-text-tag); vertical-align:middle;
       }
-      &:is(.MuiCard-root) > :is(.MuiCardContent-root, .MuiCardActions-root),
-      .MuiCard-root > :is(.MuiCardContent-root, .MuiCardActions-root), table { display:none; }
+      &.MuiCard-root > .MuiCardContent-root, &.MuiCard-root > .MuiCardActions-root,
+      .MuiCard-root > .MuiCardContent-root, .MuiCard-root > .MuiCardActions-root, table { display:none; }
     }
     @media (forced-colors:active) { [data-hhr-fold-title]::after { forced-color-adjust:none; color:CanvasText; } }
   }

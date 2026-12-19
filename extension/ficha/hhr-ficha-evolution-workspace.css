@@ -63,11 +63,11 @@
         form [data-hhr-native-templates] { display:none; }
         form[data-hhr-writing-tools] {
           display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px;
-          > :first-child {
+          > div:first-child {
             display:contents;
-            > * { grid-column:1 / -1; min-inline-size:0; margin-block:0; }
-            > :last-child[data-hhr-native-templates] { display:none; }
-            > :last-child {
+            > div, > p, > label, > section { grid-column:1 / -1; min-inline-size:0; margin-block:0; }
+            > div:last-child[data-hhr-native-templates] { display:none; }
+            > div:last-child {
               grid-column:1; display:flex; align-items:center; justify-content:flex-end; gap:3px;
               block-size:auto; min-block-size:var(--hhr-ficha-control); padding:0;
               .MuiIconButton-root:not([data-hhr-native-templates]) {
@@ -97,7 +97,8 @@
       display:flex; flex-direction:column; background:var(--hhr-ficha-surface);
       border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
       overflow:auto; scrollbar-width:thin;
-      &[data-hhr-scale] > :not(dialog.hhr-checklist-dialog[open]) { display:none; }
+      &[data-hhr-scale] > div, &[data-hhr-scale] > section, &[data-hhr-scale] > header,
+      &[data-hhr-scale] > footer, &[data-hhr-scale] > nav { display:none; }
       .hhr-episode-labs {
         flex:none; border:0; padding-block:var(--hhr-ficha-card-pad);
         .hhr-labs-head {

@@ -66,17 +66,7 @@
     ['permeabilzar sng/sog', 'permeabilizar sonda nasogastrica'],
   ]);
 
-  const plain = value => {
-    if (globalThis.HhrSharedUtils && typeof globalThis.HhrSharedUtils.plain === 'function') {
-      return globalThis.HhrSharedUtils.plain(value);
-    }
-    return String(value ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
-  };
+  const plain = globalThis.HhrSharedUtils.plain;
 
   const cleanText = value => String(value ?? '').replace(/\s+/g, ' ').trim();
   const setText = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };

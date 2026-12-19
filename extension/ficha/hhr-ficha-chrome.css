@@ -85,14 +85,14 @@
         min-block-size:var(--hhr-ficha-form-control); padding:6px 10px;
         border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
         font:var(--hhr-ficha-font-option);
-        > :is(p, .MuiTypography-root) { margin:0; color:inherit; font:inherit; }
+        > p, > .MuiTypography-root { margin:0; color:inherit; font:inherit; }
         > svg {
           flex:none; margin:0; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
           font-size:1rem; color:var(--hhr-ficha-ink-soft);
         }
         > svg:is([data-testid="PersonAddRoundedIcon"], [data-testid="LogoutRoundedIcon"], [data-hhr-icon-kind="person-add"], [data-hhr-icon-kind="logout"]) {
           background:currentColor; mask:var(--hhr-account-icon) center / contain no-repeat;
-          > * { visibility:hidden; }
+          > path, > circle, > rect, > line, > polygon, > polyline, > g { visibility:hidden; }
           &:is([data-testid="PersonAddRoundedIcon"], [data-hhr-icon-kind="person-add"]) { --hhr-account-icon:var(--hhr-icon-user-add); }
           &:is([data-testid="LogoutRoundedIcon"], [data-hhr-icon-kind="logout"]) { --hhr-account-icon:var(--hhr-icon-logout); }
           @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
@@ -150,7 +150,9 @@
 
   /* MUI Date & Time pickers across compact ficha, worklists and care execution (DEC-117). */
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view])
-    :is([data-hhr-ficha-picker],.MuiPickerPopper-paper):not(#hhr-prescription-print-modal *,[data-hhr-templates-ui] *) {
+    [data-hhr-ficha-picker]:not(#hhr-prescription-print-modal *,[data-hhr-templates-ui] *),
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view])
+    .MuiPickerPopper-paper:not(#hhr-prescription-print-modal *,[data-hhr-templates-ui] *) {
     border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
     background:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
     color:var(--hhr-ficha-ink); font-family:var(--hhr-ficha-sans); font-variant-numeric:tabular-nums;
@@ -258,7 +260,7 @@
       .MuiDialogActions-root {
         flex-wrap:wrap; gap:8px; padding:var(--hhr-ficha-form-footer-pad) var(--hhr-ficha-inset);
         border-block-start:1px solid var(--hhr-ficha-line-soft);
-        > :not(:first-child) { margin-inline-start:0; }
+        > button:not(:first-child), > a:not(:first-child), > div:not(:first-child) { margin-inline-start:0; }
         .MuiButton-root { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
       }
       .MuiButton-root {
@@ -424,7 +426,7 @@
     [data-hhr-compact-worklist], .hhr-worklist-loading *, .hhr-care-loading *
   ) {
     > thead > tr > th { background:#eaf1ee; }
-    > tbody > tr > :is(th, td) { color:var(--hhr-ficha-ink); }
+    > tbody > tr > th, > tbody > tr > td { color:var(--hhr-ficha-ink); }
   }
 
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {

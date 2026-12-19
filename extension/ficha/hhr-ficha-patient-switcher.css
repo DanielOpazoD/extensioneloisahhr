@@ -10,7 +10,7 @@
   }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-round-nav-host] {
     display:flex; flex-direction:row; align-items:center; gap:8px; min-inline-size:0; margin:0; padding:0;
-    > * { margin:0; }
+    > p, > span, > div, > button { margin:0; }
     @media (max-width:600px) { flex-wrap:wrap; row-gap:4px; }
   }
   /* Compact unsigned-changes indicator and 1-step patient-switch guard (DEC-079). */

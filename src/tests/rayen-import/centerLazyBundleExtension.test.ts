@@ -105,7 +105,6 @@ describe('Centro HHR lazy bundle, primitives, and operations bar', () => {
       'ficha/hhr-ficha-loading.css',
       'ficha/hhr-ficha-chrome.css',
       'ficha/hhr-ficha-views.css',
-      'ficha/hhr-care-execution.css',
       'ficha/hhr-ficha-notices.css',
       'ficha/hhr-ficha-reminders.css',
     ]);

@@ -100,8 +100,7 @@
     const marked = bar.querySelector('[data-hhr-bar-tool="trace"]');
     if (marked) return marked;
     for (const button of bar.querySelectorAll('button[aria-label]')) {
-      const label = String(button.getAttribute('aria-label') || '')
-        .normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+      const label = globalThis.HhrSharedUtils.foldLower(button.getAttribute('aria-label') || '').replace(/\*/g, '').trim();
       if (label === 'trazabilidad del paciente') return button;
     }
     return null;

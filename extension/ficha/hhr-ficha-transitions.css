@@ -5,10 +5,16 @@
 @media screen {
   /* Without view transitions: the content under the tabs waits, veiled, for the view of the new module.
      The veil lifts by itself after 300 ms, should the script that removes it stop. */
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-settling] main > :not(.MuiAppBar-root) {
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-settling] main > div:not(.MuiAppBar-root),
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-settling] main > section,
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-settling] main > form,
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-settling] main > p {
     opacity:0; animation:hhr-ficha-reveal var(--hhr-motion-standard) var(--hhr-motion-ease) var(--hhr-motion-veil) forwards;
   }
-  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-revealing] main > :not(.MuiAppBar-root) {
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-revealing] main > div:not(.MuiAppBar-root),
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-revealing] main > section,
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-revealing] main > form,
+  html[data-hhr-ficha-theme="compact"][data-hhr-ficha-revealing] main > p {
     animation:hhr-ficha-reveal var(--hhr-motion-standard) var(--hhr-motion-ease) both;
   }
 
@@ -33,7 +39,10 @@
   html[data-hhr-ficha-switching][data-hhr-ficha-loading="tab-body"]::view-transition-new(*) { animation:none; }
 
   @media (prefers-reduced-motion:reduce) {
-    html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > :not(.MuiAppBar-root) { animation-duration:1ms; }
+    html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > div:not(.MuiAppBar-root),
+    html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > section,
+    html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > form,
+    html[data-hhr-ficha-theme="compact"]:is([data-hhr-ficha-settling],[data-hhr-ficha-revealing]) main > p { animation-duration:1ms; }
     html::view-transition-old(*), html::view-transition-new(*), html::view-transition-group(*) { animation:none !important; }
   }
 }

@@ -55,8 +55,9 @@
       > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root { padding:6px var(--hhr-ficha-inset); margin:0; }
       .MuiTextField-root, .MuiInputBase-root, input, textarea { min-width:0; max-width:100%; }
     }
-    :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root),
-    :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root) > .MuiCardContent-root > .MuiBox-root:first-child {
+    #shiftChangeObservation, #alertEntrySection > .MuiCard-root,
+    #shiftChangeObservation > .MuiCardContent-root > .MuiBox-root:first-child,
+    #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child {
       scrollbar-width:none;
       @supports not (scrollbar-width:none) { &::-webkit-scrollbar { display:none; } }
     }
@@ -231,7 +232,7 @@
          of its item: here it takes its own, so that it can be centred, also through a wrapper that
          only lends its children to the line. */
       [data-hhr-round="care"], [data-hhr-round="empty-request"] { display:flex; align-items:center; }
-      [data-hhr-round="care"] > *,
+      [data-hhr-round="care"] > div, [data-hhr-round="care"] > section,
       [data-hhr-round="empty-request"] [data-hhr-empty-request],
       [data-hhr-round="empty-request"][data-hhr-empty-request] > .MuiCard-root {
         flex:1 1 auto; align-self:center; min-inline-size:0; block-size:auto;
@@ -243,7 +244,9 @@
         > :where(.MuiGrid-item), > :where(.MuiGrid-root:not(.MuiGrid-container)) {
           display:flex; align-items:stretch; align-self:stretch;
         }
-        > :where(.MuiGrid-item) > *, > :where(.MuiGrid-root:not(.MuiGrid-container)) > * { flex:1 1 auto; min-inline-size:0; }
+        > :where(.MuiGrid-item) > div, > :where(.MuiGrid-item) > section,
+        > :where(.MuiGrid-root:not(.MuiGrid-container)) > div,
+        > :where(.MuiGrid-root:not(.MuiGrid-container)) > section { flex:1 1 auto; min-inline-size:0; }
         > :where(.MuiGrid-item) > #restEntrySection, > :where(.MuiGrid-item) > #nutritionOrderEntrySection,
         > :where(.MuiGrid-root:not(.MuiGrid-container)) > #restEntrySection,
         > :where(.MuiGrid-root:not(.MuiGrid-container)) > #nutritionOrderEntrySection { display:grid; grid-template-columns:minmax(0,1fr); }
@@ -319,10 +322,10 @@
           position:var(--hhr-tile-position,relative); overflow:visible;
           inline-size:max-content; max-inline-size:100%; min-inline-size:0;
           margin:calc(var(--hhr-round-tile,1.25rem) + var(--hhr-round-empty-lead,0px)) 0 0 var(--hhr-round-tile-x,0px) !important;
-          border-radius:0; background:transparent;
+          padding:0; border-radius:0; background:transparent; box-shadow:none; border-color:transparent;
           /* Every name of the group stands on the page, whatever box Eloísa draws it in: a white card behind
              Examen físico and its state was seen on the page (27-11-2026). */
-          &, section, .MuiPaper-root, .MuiCard-root, .MuiCardHeader-root, .MuiCardContent-root, [data-hhr-reading="status-card"] {
+          section, .MuiPaper-root, .MuiCard-root, .MuiCardHeader-root, .MuiCardContent-root, [data-hhr-reading="status-card"] {
             margin:0; padding:0; background:transparent; box-shadow:none; border-color:transparent;
           }
           /* Beside the signs they belong to the round: the Tab key reaches them before the cards under it. */
@@ -481,11 +484,13 @@
           /* Its tools end on the edge of every table of the summary (ficha/hhr-ficha-table-axes.css). */
           /* Its cells keep the 7 px of the view; the tools step in to the reading edge the other tables give theirs. */
           th:last-child, td:last-child { inline-size:5.5rem; text-align:end; }
-          th:last-child > *, td:last-child > * { margin-inline-end:calc(var(--hhr-round-inset, 16px) - 7px); }
+          th:last-child > div, th:last-child > span, th:last-child > p, th:last-child > button,
+          td:last-child > div, td:last-child > span, td:last-child > p, td:last-child > button,
+          td:last-child > svg { margin-inline-end:calc(var(--hhr-round-inset, 16px) - 7px); }
           td .MuiFormControl-root, td .MuiInputBase-root { min-inline-size:0; }
           td [role="combobox"]:not([data-hhr-state]) { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
-          thead th:nth-child(2) > * { font-size:0; }
+          thead th:nth-child(2) > p, thead th:nth-child(2) > span, thead th:nth-child(2) > div { font-size:0; }
           td:first-child [data-testid="StarRoundedIcon"], td:first-child [data-testid="StarIcon"] {
             color:var(--hhr-ficha-action);
           }
@@ -497,7 +502,8 @@
             display:flex; flex-flow:row wrap; align-items:baseline; gap:0 6px;
             > .MuiBox-root, > .MuiTypography-root { inline-size:auto; max-inline-size:100%; flex:0 1 auto; line-height:1.25; }
             > .MuiBox-root { display:inline-flex; align-items:baseline; }
-            &[data-hhr-round-diag-stack="pair"] > :first-child::after {
+            &[data-hhr-round-diag-stack="pair"] > .MuiBox-root:first-child::after,
+            &[data-hhr-round-diag-stack="pair"] > .MuiTypography-root:first-child::after {
               content:'·' / ''; margin-inline-start:6px; color:var(--hhr-ficha-muted);
             }
           }
@@ -546,9 +552,8 @@
         form, > .MuiStack-root[data-hhr-round-alert-toggle] { margin-block:3px 0; }
       }
     }
-    &:not([data-hhr-round-columns]) > :is([data-hhr-round="care"],[data-hhr-round="care-card"]):is(
-      [data-hhr-round="care-card"], [data-hhr-round-care="rows"]
-    ) {
+    &:not([data-hhr-round-columns]) > [data-hhr-round="care-card"],
+    &:not([data-hhr-round-columns]) > [data-hhr-round="care"][data-hhr-round-care="rows"] {
       margin-block-start:calc(-1 * var(--hhr-round-row-gap));
     }
     [data-hhr-round="care"], [data-hhr-round="care-card"] {
@@ -568,7 +573,7 @@
 
       /* Recognized native cards use a compact row. Their titles form a short left column;
          the value, observation and provenance share the reading edge on the right. */
-      &:is([data-hhr-round="care-card"],[data-hhr-round-care="rows"]) {
+      &[data-hhr-round="care-card"], &[data-hhr-round-care="rows"] {
         container: hhr-care-pair / inline-size;
         /* Two short instructions share a line. Either one takes its own line as soon as
            its value, observation and byline need the whole width. */
@@ -588,9 +593,6 @@
         &[data-hhr-round="care-card"], [data-hhr-round="care-row"] {
           display:grid; grid-template-columns:4.1rem minmax(0,1fr); align-items:baseline;
           column-gap:8px; padding:6px var(--hhr-ficha-inset); border-radius:0;
-          &:is(:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):last-child > section > *) {
-            border-end-start-radius:var(--hhr-ficha-radius); border-end-end-radius:var(--hhr-ficha-radius);
-          }
           > .MuiCardHeader-root, .MuiCardHeader-content { display:contents; }
           .MuiCardHeader-action { display:none; }
           .MuiCardHeader-title { grid-area:1 / 1; color:var(--hhr-ficha-ink-soft); font-size:.75rem; font-weight:400; }
@@ -641,6 +643,12 @@
           [data-hhr-round="care-observation"]::before { content:' · ' / ''; color:var(--hhr-ficha-muted); }
         }
         [data-hhr-round="care-row"], [data-hhr-round="care-card"] { border-block-start:1px solid var(--hhr-ficha-line); }
+        .MuiGrid-item:last-child > section > [data-hhr-round="care-row"],
+        .MuiGrid-root:not(.MuiGrid-container):last-child > section > [data-hhr-round="care-row"],
+        .MuiGrid-item:last-child > section > [data-hhr-round="care-card"],
+        .MuiGrid-root:not(.MuiGrid-container):last-child > section > [data-hhr-round="care-card"] {
+          border-end-start-radius:var(--hhr-ficha-radius); border-end-end-radius:var(--hhr-ficha-radius);
+        }
       }
     }
   }
@@ -658,7 +666,9 @@
     }
     .MuiGrid-container[data-hhr-round-care-grid~="hidden"] {
       &[data-hhr-round-care-grid][data-hhr-round-care-grid][data-hhr-round-care-grid][data-hhr-round-care-grid]
-        > :not([data-hhr-round="care-hidden"]) {
+        > div:not([data-hhr-round="care-hidden"]),
+      &[data-hhr-round-care-grid][data-hhr-round-care-grid][data-hhr-round-care-grid][data-hhr-round-care-grid]
+        > section:not([data-hhr-round="care-hidden"]) {
         flex:1 1 100% !important; max-inline-size:100% !important; inline-size:100% !important;
       }
     }

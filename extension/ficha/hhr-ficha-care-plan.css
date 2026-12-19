@@ -8,7 +8,7 @@
     /* The reader marks the view only when all it holds is recognized: the cards and their switch. */
     /* The cards of the plan keep the distance of the cards of the summary. */
     gap:12px;
-    > * { margin-block:0; }
+    > div, > section, > label { margin-block:0; }
     /* Keep the range next to the original switch below the two fixed desktop bars. */
     @media (min-width:1000px) and (min-height:560px) {
       > .hhr-shift-bar, &[data-hhr-plan-with-filter] > [data-hhr-plan="filter"] {
@@ -231,7 +231,9 @@
     }
     table[data-hhr-plan-empty] td { padding-block:5px; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
     /* Without rows, the hours of the heading have nothing to situate: the heading keeps «Indicación» and its pages. */
-    table[data-hhr-plan-empty] thead th:last-child > * { display:none; }
+    table[data-hhr-plan-empty] thead th:last-child > div,
+    table[data-hhr-plan-empty] thead th:last-child > span,
+    table[data-hhr-plan-empty] thead th:last-child > p { display:none; }
     /* Narrow first column, expanded schedule grid (owner, 02-12-2026): fixed table layout bounds the indication
        column to 14–16 rem (16–21 rem on medications so full drug posology fits cleanly without overflow, DEC-141),
        keeping 0 px alignment between every day/hour heading and every slot (min 3.75 rem per hour before scroll). */
@@ -252,7 +254,7 @@
       [data-hhr-plan-days] { display:flex; inline-size:100%; justify-content:flex-start; }
       [data-hhr-plan-day] {
         flex:var(--hhr-plan-day-hours, 1) 1 0%; inline-size:auto; min-inline-size:0;
-        > :first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:2px; }
+        > p:first-child, > span:first-child, > div:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:2px; }
         > .MuiStack-root { display:flex; inline-size:100%; }
       }
       [data-hhr-plan-slots] { display:flex; inline-size:100%; }
@@ -391,7 +393,7 @@
       > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-testid^="Delete"],[data-testid^="MoreVert"],[data-hhr-icon-kind]) {
         background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
-        > * { visibility:hidden; }
+        > path, > circle, > rect, > line, > polygon, > polyline, > g { visibility:hidden; }
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
       > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-hhr-icon-kind="edit"]) { --hhr-family-icon:var(--hhr-icon-edit); }
@@ -419,7 +421,7 @@
       margin-block-start:2px; color:var(--hhr-ficha-tool);
       &:is([data-testid^="Person"],[data-testid^="AccountCircle"],[data-hhr-icon-kind="person"]) {
         background:currentColor; mask:var(--hhr-icon-person) center / contain no-repeat;
-        > * { visibility:hidden; }
+        > path, > circle, > rect, > line, > polygon, > polyline, > g { visibility:hidden; }
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
     }
@@ -478,7 +480,7 @@
       background:var(--hhr-ficha-surface);
     }
     form { gap:12px; }
-    form > * { margin:0; }
+    form > div, form > section, form > p, form > label, form > fieldset, form > hr { margin:0; }
     form > .MuiBox-root[data-hhr-plan-submit] {
       display:flex; justify-content:flex-end; align-items:center; gap:8px;
       margin-block-start:4px; padding-block-start:10px; border-block-start:1px solid var(--hhr-ficha-line-soft);
@@ -552,7 +554,7 @@
       &[data-hhr-plan-words] {
         font-size:0;
         &::after { content:attr(data-hhr-plan-words) / ''; font-size:var(--hhr-ficha-text-body); }
-        :is(.MuiButton-startIcon,.MuiButton-endIcon) { font-size:1.125rem; margin-inline-end:6px; }
+        .MuiButton-startIcon, .MuiButton-endIcon { font-size:1.125rem; margin-inline-end:6px; }
       }
     }
     .MuiButton-contained {

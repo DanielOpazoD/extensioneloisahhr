@@ -13,9 +13,10 @@
         > svg { inline-size:20px; block-size:20px; }
         &:hover { background:color-mix(in srgb, currentColor 16%, transparent); }
       }
-      > :is([data-hhr-ops-account-slot], .MuiStack-root:last-child:not([data-hhr-bar="patient"])) {
+      > [data-hhr-ops-account-slot],
+      > .MuiStack-root:last-child:not([data-hhr-bar="patient"]) {
         display:flex; flex-direction:row; align-items:center; flex:0 0 auto; gap:16px; margin:0; padding:0;
-        > * { margin:0; }
+        > div, > button, > span, > a, > p, > form { margin:0; }
       }
     }
   }
@@ -24,13 +25,13 @@
     grid-template-columns:repeat(var(--hhr-bar-cols, 4), max-content) minmax(8px, 1fr);
     grid-auto-columns:auto; align-items:center; align-content:center; justify-content:start;
     gap:3px 6px; min-inline-size:0; margin:0; padding-block:2px;
-    > * { margin:0; }
+    > div, > button, > form, > span, > p { margin:0; }
     > .MuiStack-root:first-child {
       grid-row:1; grid-column:1 / calc(var(--hhr-bar-cols, 4) + 2); min-inline-size:0;
       display:flex; flex-direction:row; align-items:center; justify-content:flex-start; padding:0;
       > .MuiStack-root:not([data-hhr-bar-social-name],[data-hhr-bar-native-dnr]) {
         display:flex; flex-direction:row; align-items:center; gap:6px; min-inline-size:0; margin:0; padding:0;
-        > * { margin:0; }
+        > div, > p, > span, > svg, > button { margin:0; }
       }
       svg.MuiSvgIcon-root {
         flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
@@ -44,11 +45,12 @@
     }
     /* Only genuine metadata stacks lend their items to the second line (DEC-131). */
     > [data-hhr-bar-meta] { display:contents; }
-    > [data-hhr-bar-meta] > * { grid-row:2; margin:0; align-self:center; justify-self:start; }
+    > [data-hhr-bar-meta] > div, > [data-hhr-bar-meta] > span, > [data-hhr-bar-meta] > p,
+    > [data-hhr-bar-meta] > label, > [data-hhr-bar-meta] > button { grid-row:2; margin:0; align-self:center; justify-self:start; }
     > [data-hhr-bar-meta] > .MuiStack-root:not([data-hhr-bar-diagnosis],[data-hhr-bar-social-name],[data-hhr-bar-native-dnr]) {
       display:inline-flex; flex-direction:row; align-items:baseline;
     }
-    > :is(button:not([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]), form) {
+    > button:not([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]), > form {
       grid-row:1 / span 2; align-self:center; margin:0;
     }
     > [data-hhr-bar-tools-start] { grid-column:calc(var(--hhr-bar-cols, 4) + 2); }
@@ -57,10 +59,10 @@
       font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
       > span { font:inherit; white-space:nowrap; }
       > span:first-child { opacity:.94; }
-      > :is(span[data-hhr-bar-label], span[data-hhr-bar-text]) {
+      > span[data-hhr-bar-label], > span[data-hhr-bar-text] {
         display:inline-flex; align-items:baseline; font-size:0; letter-spacing:0; line-height:0;
-        &::before { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
       }
+      > span[data-hhr-bar-label]::before, > span[data-hhr-bar-text]::before { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); }
       > span[data-hhr-bar-label]::before { content:attr(data-hhr-bar-label) / ''; }
       > span[data-hhr-bar-text]::before { content:attr(data-hhr-bar-text) / ''; }
     }
@@ -96,17 +98,25 @@
       font:400 var(--hhr-ficha-text-meta)/1.25 var(--hhr-ficha-sans); color:#e5f7f2;
       text-decoration:none; white-space:nowrap;
     }
-    :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
+    [data-hhr-bar-allergy], [data-hhr-bar-dnr], [data-hhr-bar-unvalidated] {
       grid-row:2; align-self:center; display:inline-flex; align-items:center; gap:5px;
       box-sizing:border-box; block-size:22px; margin:0; padding:0 8px;
       border:1px solid rgb(255 255 255 / 55%); border-radius:var(--hhr-ficha-radius-pill);
       cursor:pointer; white-space:nowrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1 var(--hhr-ficha-sans);
       @media (prefers-reduced-motion:no-preference) { animation:hhr-bar-pill-in var(--hhr-motion-fade) var(--hhr-motion-ease); }
-      &:focus-visible { outline:2px solid #fff; outline-offset:1px; }
-      @media (forced-colors:active) { border-color:ButtonText; &::before { forced-color-adjust:none; background:ButtonText; } }
     }
-    > [data-hhr-bar-meta] + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) {
+    [data-hhr-bar-allergy]:focus-visible, [data-hhr-bar-dnr]:focus-visible,
+    [data-hhr-bar-unvalidated]:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+    @media (forced-colors:active) {
+      [data-hhr-bar-allergy], [data-hhr-bar-dnr], [data-hhr-bar-unvalidated] { border-color:ButtonText; }
+      [data-hhr-bar-allergy]::before, [data-hhr-bar-dnr]::before, [data-hhr-bar-unvalidated]::before {
+        forced-color-adjust:none; background:ButtonText;
+      }
+    }
+    > [data-hhr-bar-meta] + [data-hhr-bar-allergy],
+    > [data-hhr-bar-meta] + [data-hhr-bar-dnr],
+    > [data-hhr-bar-meta] + [data-hhr-bar-unvalidated] {
       margin-inline-start:6px;
     }
     [data-hhr-bar-allergy] {
@@ -135,22 +145,26 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap
       &:hover { background:#fff; }
     }
   }
-  html[data-hhr-ficha-theme="compact"] :is([data-hhr-allergy-flash],[data-hhr-bar-flash="alarm"]) > .MuiCard-root {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-allergy-flash] > .MuiCard-root,
+  html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="alarm"] > .MuiCard-root {
     outline:2px solid var(--hhr-ficha-alarm); outline-offset:2px;
   }
   html[data-hhr-ficha-theme="compact"] [data-hhr-bar-flash="attention"] > .MuiCard-root {
     outline:2px solid #b45309; outline-offset:2px;
   }
   /* Hide duplicated native DNR icon, social name in the green bar (DEC-119, DEC-140), and relocate traceability. */
-  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element :is(
-    [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
-  ),
-  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > :is(
-    [data-hhr-bar-native-dnr], [data-hhr-bar-social-name], [data-hhr-bar-tool="trace"], [data-hhr-bar-tool-host="trace"]
-  ),
-  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > .MuiStack-root:first-child > :is(
-    [data-hhr-bar-native-dnr], [data-hhr-bar-social-name]
-  ) { display:none; }
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-native-dnr],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-social-name],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool="trace"],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool-host="trace"],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > [data-hhr-bar-native-dnr],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > [data-hhr-bar-social-name],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > [data-hhr-bar-tool="trace"],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > [data-hhr-bar-tool-host="trace"],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > .MuiStack-root:first-child > [data-hhr-bar-native-dnr],
+  html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > .MuiStack-root:first-child > [data-hhr-bar-social-name] {
+    display:none;
+  }
   /* The tools of the bar: one family of line icons, white as Eloísa's, in a square that answers the pointer. Eloísa's
      icon keeps its place, unseen; its badge (the isolations) matches the compact pill of the document count (DEC-078). */
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool] {
@@ -213,12 +227,14 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header] > .MuiToolbar-root {
     gap:4px; padding-inline:12px;
     > button:first-child { margin:0 4px 0 -4px; }
-    > :is([data-hhr-ops-account-slot], .MuiStack-root:last-child:not([data-hhr-bar="patient"])) { gap:14px; }
+    > [data-hhr-ops-account-slot], > .MuiStack-root:last-child:not([data-hhr-bar="patient"]) { gap:14px; }
   }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] {
     gap:3px 4px;
     [data-hhr-bar-field]:not([data-hhr-bar-field="run"],[data-hhr-bar-field="id"])::before { margin-inline-end:4px; }
-    > [data-hhr-bar-meta] + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) { margin-inline-start:4px; }
+    > [data-hhr-bar-meta] + [data-hhr-bar-allergy],
+    > [data-hhr-bar-meta] + [data-hhr-bar-dnr],
+    > [data-hhr-bar-meta] + [data-hhr-bar-unvalidated] { margin-inline-start:4px; }
   }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar-tool="alarm"]:not(:last-child)::before { inset-inline-end:-8px; }
 }
@@ -230,7 +246,9 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] {
     display:flex; flex-flow:row wrap; gap:4px 6px; padding-block:4px;
     > .MuiStack-root:first-child { flex:1 0 100%; }
-    > [data-hhr-bar-meta] + :is([data-hhr-bar-allergy],[data-hhr-bar-dnr],[data-hhr-bar-unvalidated]) { margin-inline-start:0; }
+    > [data-hhr-bar-meta] + [data-hhr-bar-allergy],
+    > [data-hhr-bar-meta] + [data-hhr-bar-dnr],
+    > [data-hhr-bar-meta] + [data-hhr-bar-unvalidated] { margin-inline-start:0; }
     > [data-hhr-bar-tools-start] { margin-inline-start:auto; }
   }
 }
@@ -239,7 +257,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element[data-hhr-patient-header] > .MuiToolbar-root {
     display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 8px; padding-block:6px; padding-inline:12px;
     > button:first-child { align-self:start; margin-block-start:0; }
-    > :last-child:not([data-hhr-bar="patient"]) { grid-column:1 / -1; justify-self:end; min-inline-size:0; }
+    > div:last-child:not([data-hhr-bar="patient"]), > button:last-child { grid-column:1 / -1; justify-self:end; min-inline-size:0; }
   }
   html[data-hhr-ficha-theme="compact"] #menu-app-bar-element [data-hhr-bar="patient"] > .MuiStack-root:first-child svg.MuiSvgIcon-root {
     align-self:flex-start; margin-block-start:4px;
@@ -271,7 +289,7 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
         font-size:0;
         &::after { content:attr(data-hhr-detail-title) / ''; font-size:.8125rem; }
       }
-      > * { grid-column:1 / -1; min-inline-size:0; }
+      > [data-hhr-detail-group], > h6, > div, > p { grid-column:1 / -1; min-inline-size:0; }
       [data-hhr-detail-group="stay"] { order:4; }
       [data-hhr-detail-group="general"] { order:6; }
       [data-hhr-detail-group="contact"] { order:8; }
@@ -280,13 +298,16 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
       [data-hhr-detail-row="diagnosis"] { order:2; }
       [data-hhr-detail-row="name"] {
         order:-2; display:block; padding:0 32px 3px 0;
-        > :first-child { display:none; }
-        > :last-child { font-size:1.125rem; line-height:1.3; font-weight:650; text-wrap:balance; }
+        > p:first-child, > span:first-child, > div:first-child { display:none; }
+        > p:last-child, > span:last-child, > div:last-child { font-size:1.125rem; line-height:1.3; font-weight:650; text-wrap:balance; }
       }
-      :is([data-hhr-detail-row="id"],[data-hhr-detail-row="age"]) {
+      [data-hhr-detail-row="id"], [data-hhr-detail-row="age"] {
         order:-1; grid-column:auto; display:flex; flex-flow:row wrap; align-items:baseline; gap:0 4px; padding-inline-end:12px;
       }
-      [data-hhr-detail-row="hidden-phone"], [data-hhr-detail-row="empty-phones"] > * { display:none; }
+      [data-hhr-detail-row="hidden-phone"],
+      [data-hhr-detail-row="empty-phones"] > p,
+      [data-hhr-detail-row="empty-phones"] > span,
+      [data-hhr-detail-row="empty-phones"] > div { display:none; }
       [data-hhr-detail-row="empty-phones"] {
         display:block; color:var(--hhr-ficha-muted); font:.8125rem/1.4 var(--hhr-ficha-sans);
         &::before { content:'Sin teléfonos registrados'; }
@@ -294,8 +315,8 @@ viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap
     }
     [data-hhr-detail-row] {
       display:grid; grid-template-columns:minmax(6rem,35%) minmax(0,1fr); gap:8px; align-items:baseline; padding-block:2px;
-      > * { min-inline-size:0; margin:0; overflow-wrap:anywhere; color:var(--hhr-ficha-ink); font:400 .8125rem/1.4 var(--hhr-ficha-sans); }
-      > :first-child { color:var(--hhr-ficha-muted); }
+      > p, > span, > div { min-inline-size:0; margin:0; overflow-wrap:anywhere; color:var(--hhr-ficha-ink); font:400 .8125rem/1.4 var(--hhr-ficha-sans); }
+      > p:first-child, > span:first-child, > div:first-child { color:var(--hhr-ficha-muted); }
     }
     [data-hhr-detail-actions] {
       flex:none; display:flex; align-items:center; justify-content:flex-start;

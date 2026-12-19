@@ -197,7 +197,8 @@
   color:var(--hhr-ficha-muted, #666); font-size:var(--hhr-ficha-text-meta, .75rem); font-style:italic;
 }
 .hhr-braden-meta { display:grid; grid-template-columns:minmax(9rem,12rem) minmax(0,1fr); gap:6px 10px; align-items:start; margin-block:5px; }
-.hhr-checklist-dialog .hhr-braden-meta :is(input,textarea) { min-block-size:var(--hhr-braden-hit, 30px); padding-block:3px; }
+.hhr-checklist-dialog .hhr-braden-meta input,
+.hhr-checklist-dialog .hhr-braden-meta textarea { min-block-size:var(--hhr-braden-hit, 30px); padding-block:3px; }
 .hhr-braden-summary {
   padding:6px 9px; border-radius:var(--hhr-ficha-radius, 8px); border:1px solid var(--hhr-ficha-line, #dce5e2);
   background:var(--hhr-ficha-band, #f2f6f4); display:grid; gap:6px;

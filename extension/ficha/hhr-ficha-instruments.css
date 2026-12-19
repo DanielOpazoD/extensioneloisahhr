@@ -129,12 +129,12 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   }
 }
 @keyframes hhr-lab-refresh { to { transform:rotate(1turn); } }
-:is(dialog,section).hhr-labs-dialog {
+dialog.hhr-labs-dialog::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
+dialog.hhr-labs-dialog, section.hhr-labs-dialog {
   margin:auto; padding:14px 18px 10px; inline-size:min(444px,94vw); max-block-size:90dvh;
   background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line-soft);
   border-radius:var(--hhr-ficha-radius); box-shadow:var(--hhr-ficha-floating-shadow);
   overflow-wrap:anywhere; overscroll-behavior:contain;
-  &::backdrop { background:var(--hhr-ficha-veil, rgb(17 38 34 / 32%)); }
   .hhr-labs-head {
     > strong { font:var(--hhr-ficha-font-heading); }
     button:last-child {
