@@ -602,6 +602,128 @@
     }
   }
 
+  /* Compact redesign and continuous multi-drug bar for «Indicaciones - Fármacos» (DEC-175). */
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-root .MuiDialog-paper[role="dialog"][data-hhr-rx-dialog] {
+    &:not(.MuiDialog-paperFullScreen) {
+      inline-size:min(42rem,calc(100% - 32px)); max-inline-size:calc(100vw - 32px);
+      block-size:auto; min-block-size:0; max-block-size:calc(100dvh - 32px);
+    }
+    > .MuiStack-root:first-child, > .MuiDialogTitle-root,
+    [data-hhr-dialog-part="header"], [data-hhr-discharge-part="header"] {
+      padding:8px var(--hhr-ficha-inset);
+    }
+    > .MuiDialogContent-root, > form > .MuiDialogContent-root {
+      flex:0 1 auto; min-block-size:0; padding:10px var(--hhr-ficha-inset) 8px;
+      &[data-hhr-dialog-has-footer], &[data-hhr-discharge-has-footer] { padding-block-end:0; }
+    }
+    .MuiDialogContent-root > .MuiStack-root { gap:8px; min-block-size:0; > * { margin-block:0; } }
+    [data-hhr-rx-form] { gap:8px; row-gap:8px; min-block-size:0; > * { margin-block:0; } }
+    [data-hhr-dialog-part="anthropometry"], [data-hhr-discharge-part="anthropometry"] {
+      gap:2px; padding:5px 10px;
+    }
+    [data-hhr-dialog-part="anthro-row"], [data-hhr-discharge-part="anthro-row"] {
+      display:flex; flex-direction:row; flex-wrap:wrap; align-items:flex-end; gap:6px 8px; margin:0;
+    }
+    [data-hhr-rx-anthro-field="1"] {
+      flex:0 1 4.75rem; inline-size:auto; min-inline-size:4.25rem; margin:0;
+      > .MuiInputLabel-root.MuiInputLabel-outlined { margin-block-end:2px; }
+    }
+    [data-hhr-rx-anthro-editing="1"] [data-hhr-rx-anthro-field="1"] { flex:0 1 6.75rem; }
+    [data-hhr-dialog-part="anthro-imc"], [data-hhr-discharge-part="anthro-imc"] { padding-block-end:7px; }
+    [data-hhr-dialog-part="anthro-action"], [data-hhr-discharge-part="anthro-action"] { margin-inline-start:auto; }
+    .MuiTabs-root { margin-block:0 2px; }
+    .MuiTabs-scroller { overflow-x:auto; scrollbar-width:none; }
+    .MuiTabs-flexContainer { gap:2px; }
+    .MuiTab-root { white-space:nowrap; padding:4px 8px; }
+    .MuiAutocomplete-root .MuiOutlinedInput-root {
+      padding-block:0; padding-inline-start:10px; min-block-size:var(--hhr-ficha-form-control);
+    }
+    .MuiAutocomplete-root .MuiOutlinedInput-root .MuiAutocomplete-input {
+      box-sizing:border-box; min-block-size:0; block-size:auto; padding-block:5px; padding-inline:0 4px;
+    }
+    .MuiAutocomplete-endAdornment { inset-block-start:50%; transform:translateY(-50%); }
+    .MuiAutocomplete-popupIndicator, .MuiAutocomplete-clearIndicator {
+      inline-size:var(--hhr-ficha-control-small); block-size:var(--hhr-ficha-control-small); padding:2px;
+    }
+    [data-hhr-rx-row="field-switch"] {
+      display:flex; flex-direction:row; flex-wrap:wrap; align-items:flex-start; gap:6px 12px; margin:0;
+    }
+    [data-hhr-rx-row-field="1"] {
+      flex:1 1 9.5rem; inline-size:auto; min-inline-size:0; max-inline-size:none; padding:0; margin:0;
+    }
+    [data-hhr-rx-row-switch="1"] {
+      flex:0 0 auto; inline-size:auto; max-inline-size:none; padding:0;
+      margin:calc(var(--hhr-ficha-text-meta) * 1.3 + 4px) 0 0;
+      min-block-size:var(--hhr-ficha-form-control); display:inline-flex; align-items:center;
+    }
+    @media (max-width:340px) {
+      [data-hhr-rx-row-switch="1"] { margin-block-start:0; }
+    }
+    .MuiFormControlLabel-root { flex:0 0 auto; white-space:nowrap; }
+    .MuiFormControlLabel-label { white-space:nowrap; }
+    [data-hhr-rx-standalone-switch="1"] {
+      display:flex; align-items:center; min-block-size:var(--hhr-ficha-control); margin:0; padding:0;
+    }
+    .MuiDialogContent-root [data-hhr-form-footer] { padding-block:var(--hhr-ficha-form-footer-pad) 8px; }
+    textarea.MuiInputBase-input:not([aria-hidden="true"]) { min-block-size:2lh; }
+  }
+  html[data-hhr-ficha-theme="compact"] [data-hhr-rx-bar].hhr-rx-bar {
+    flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px;
+    padding:6px var(--hhr-ficha-inset);
+    border-block-start:1px solid var(--hhr-ficha-line-soft);
+    background:var(--hhr-ficha-band); color:var(--hhr-ficha-ink-soft);
+    font:400 var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
+    .hhr-rx-keep {
+      display:inline-flex; align-items:center; gap:6px; margin:0; cursor:pointer;
+      color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); white-space:nowrap;
+    }
+    .hhr-rx-keep-input {
+      inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word);
+      margin:0; accent-color:var(--hhr-ficha-action); cursor:pointer;
+    }
+    .hhr-rx-keep-input:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    .hhr-rx-status {
+      flex:1 1 10rem; min-inline-size:0; color:var(--hhr-ficha-muted);
+      font-size:var(--hhr-ficha-text-tag); font-variant-numeric:tabular-nums;
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .hhr-rx-status[data-hhr-rx-added="1"] {
+      flex:0 1 auto; display:inline-flex; align-items:center; gap:5px;
+      padding:2px 8px; border-radius:var(--hhr-ficha-radius-small);
+      background:var(--hhr-ficha-complete-band); color:var(--hhr-ficha-complete-ink);
+      font-weight:var(--hhr-ficha-weight-strong);
+    }
+    .hhr-rx-status[data-hhr-rx-added="1"]::before {
+      content:""; flex:none; inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word);
+      background:currentColor; mask:var(--hhr-icon-check) center / contain no-repeat;
+      @media (forced-colors:active) { forced-color-adjust:none; background:CanvasText; }
+    }
+    .hhr-rx-done {
+      margin-inline-start:auto; flex:none; box-sizing:border-box;
+      min-block-size:var(--hhr-ficha-button); padding:0 10px;
+      border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
+      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action);
+      font:var(--hhr-ficha-font-caption); cursor:pointer;
+      &[hidden] { display:none; }
+      &:hover { border-color:var(--hhr-ficha-button-line-hover); background:var(--hhr-ficha-action-hover); }
+      &:active { background:var(--hhr-ficha-action-pressed); }
+      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    }
+  }
+  html[data-hhr-ficha-theme="compact"] #hhr-rx-reopen-veil.hhr-rx-reopen-veil {
+    position:fixed; inset:0; z-index:var(--hhr-layer-notice);
+    display:grid; place-items:center; background:var(--hhr-ficha-veil); pointer-events:none;
+    .hhr-rx-reopen-pill {
+      padding:8px 14px; border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
+      background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
+      box-shadow:var(--hhr-ficha-floating-shadow); font:var(--hhr-ficha-font-action);
+      @media (prefers-reduced-motion:no-preference) {
+        opacity:0;
+        animation:hhr-chrome-fade var(--hhr-motion-fade) var(--hhr-motion-ease) var(--hhr-motion-standard) forwards;
+      }
+    }
+  }
+
   /* Brief non-shifting halo confirming where a signed change landed in Resumen (DEC-118). */
   @media (prefers-reduced-motion:no-preference) {
     html[data-hhr-ficha-theme="compact"] [data-hhr-just-saved] {

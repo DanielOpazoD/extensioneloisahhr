@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.904
+
+- Rediseña el cuadro «Indicaciones - Fármacos» en Resumen y Alta para hacerlo más compacto, limpio e intuitivo: elimina el espacio vacío sobre «Agregar», compacta la franja de peso/talla/IMC, alinea los interruptores («Todos», «Permanente») junto a sus campos sin cortar etiquetas y unifica la altura del selector de medicamento. Incorpora el modo «Seguir agregando» (activo por defecto, desactivable en un clic), que permite cargar varios medicamentos seguidos manteniendo la pestaña activa, confirmando el último fármaco agregado, devolviendo el foco al siguiente medicamento y ofreciendo el botón «Listo» para cerrar sin alterar los controles nativos ni «Eloísa original».
+
 ## 0.48.903
 
 - Corrige el falso aviso «Firma sin verificar» al validar una firma en Eloísa: reconoce el identificador real del evento devuelto al confirmar (`id` / `enceId` / `confirmed` / HTTP 204) y al verificar en el historial (`enceId`), manteniendo intactos el resguardo de borradores y el rechazo ante errores o discrepancias de episodio.
