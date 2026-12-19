@@ -40,6 +40,11 @@
     ['ram','ram registradas'], ['alergias','alergias registradas'], ['eventos adversos','eventos adversos registrados'],
     ['diagnóstico','diagnósticos registrados'], ['órdenes de atención','orden de atención solicitada'],
   ]);
+  const SECONDARY_TABLE_IDS = [
+    'inputOutputHydricBalanceEntrySection', 'procedureOrderEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
+    'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
+  ];
+  const isTopTable = table => !table.parentElement?.closest('dialog,[role=dialog],table');
   const plain = globalThis.HhrSharedUtils.stripAccents;
   const hospitalDayFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric' });
   const DEVICE_DATE_RE = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[,\s]+(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/;
@@ -500,7 +505,8 @@
           next.set(card,kind);
           if (kind === 'physical-exam') {
             for (const table of card.querySelectorAll('table')) {
-              if (table.closest('dialog,[role=dialog],td')) continue;
+              if (!isTopTable(table)) continue;
+              setMeta(meta, table, 'data-hhr-exam-table', '');
               const bodyRows = globalThis.HhrEloisaMap.alignedExamRows(table);
               if (!bodyRows) continue;
               const head = [...table.tHead.rows[0].cells];
@@ -582,6 +588,7 @@
             void globalThis.HhrFichaValidator?.check(validator);
           }
           for (const table of card.querySelectorAll('table')) {
+            if (compact && kind === 'care-orders' && isTopTable(table)) setMeta(meta, table, 'data-hhr-secondary-table', '');
             if (table.tHead?.rows.length !== 1) continue;
             const head = [...table.tHead.rows[0].cells], rows = [...table.rows];
             if (rows.some(row => row.cells.length !== head.length || [...row.cells].some(c => c.colSpan !== 1 || c.rowSpan !== 1))) continue;
@@ -679,9 +686,15 @@
             });
           }
         }
-        if (compact) markDevices(main,meta);
-        // Populated Allergies / RAM cards: quiet clinical red marker and active/severe tag highlight (DEC-078).
         if (compact) {
+          markDevices(main, meta);
+          for (const id of SECONDARY_TABLE_IDS) {
+            const sec = document.getElementById(id);
+            if (sec && main.contains(sec)) for (const t of sec.querySelectorAll('table')) {
+              if (isTopTable(t)) setMeta(meta, t, 'data-hhr-secondary-table', '');
+            }
+          }
+          // Populated Allergies / RAM cards: quiet clinical red marker and active/severe tag highlight (DEC-078).
           for (const id of ['allergyEntrySection', 'ramEntrySection']) {
             const sec = document.getElementById(id);
             const card = sec && main.contains(sec) ? sec.querySelector(':scope > .MuiCard-root') : null;
@@ -704,19 +717,11 @@
       }
       orderDetails.refresh(orderCells, next);
       const atbRows = new Set();
-      for (const [el, kind] of next) {
-        if (kind === 'order-marker-antimicrobial') {
-          const row = el.closest('tr');
-          if (row) atbRows.add(row);
-        }
-      }
-      if (atbRows.size) {
-        for (const [el, kind] of next) {
-          if (kind !== 'time-symbol') continue;
-          const days = Number(el.textContent.trim());
-          if (days >= 7 && atbRows.has(el.closest('tr'))) {
-            setMeta(meta, el, 'data-hhr-atb-days', 'prolonged');
-          }
+      for (const [el, kind] of next) if (kind === 'order-marker-antimicrobial') atbRows.add(el.closest('tr'));
+      atbRows.delete(null);
+      if (atbRows.size) for (const [el, kind] of next) {
+        if (kind === 'time-symbol' && Number(el.textContent.trim()) >= 7 && atbRows.has(el.closest('tr'))) {
+          setMeta(meta, el, 'data-hhr-atb-days', 'prolonged');
         }
       }
       for (const [el,kind] of previous) {
