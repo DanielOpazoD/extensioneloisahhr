@@ -257,9 +257,7 @@
       if (!dismiss && !overview.parentNode && !frame?.hasAttribute('data-hhr-round-overview')) return;
       if (dismiss) closeOverview();
       frame?.removeAttribute('data-hhr-round-overview');
-      frame?.style.removeProperty('--hhr-detail-top');
-      frame?.style.removeProperty('--hhr-detail-height');
-      frame?.style.removeProperty('--hhr-detail-width');
+      for (const name of ['--hhr-detail-top', '--hhr-detail-height', '--hhr-detail-width']) frame?.style.removeProperty(name);
       overview.removeEventListener('click', toggleOverview, true);
       overview.remove();
     }
@@ -279,6 +277,29 @@
       }
       return !open;
     }
+    const attr = (el, name, value) => {
+      if (value === null) { if (!el.hasAttribute(name)) return false; el.removeAttribute(name); return true; }
+      if (el.getAttribute(name) === value) return false;
+      el.setAttribute(name, value); return true;
+    };
+    const collectTiles = () => [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
+      !el.hasAttribute('data-hhr-round-medication') && el.querySelector(EMPTY_CARD))]
+      .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    const orderTiles = list => {
+      const deniedSet = new Set();
+      for (const tile of list) if (tile.querySelector('[data-hhr-reading="status-denied"]')) deniedSet.add(tile);
+      const ordered = [...list.filter(t => !deniedSet.has(t)), ...list.filter(t => deniedSet.has(t))];
+      const tileRoles = ordered.map((tile, at) => (!at || deniedSet.has(ordered[at - 1]) !== deniedSet.has(tile) ? 'lead' : 'item'));
+      return { ordered, deniedSet, tileRoles };
+    };
+    const applyTileRoles = (ordered, deniedSet, tileRoles) => {
+      let changed = false;
+      ordered.forEach((tile, at) => {
+        if (attr(tile, 'data-hhr-round-tile', tileRoles[at])) changed = true;
+        if (attr(tile, 'data-hhr-round-state', deniedSet.has(tile) ? 'denied' : 'none')) changed = true;
+      });
+      return changed;
+    };
     const release = tile => {
       for (const name of ['data-hhr-round-tile', 'data-hhr-round-state', 'data-hhr-round-wrap']) tile.removeAttribute(name);
       for (const name of ['--hhr-round-tile', '--hhr-round-tile-x']) tile.style.removeProperty(name);
@@ -301,8 +322,7 @@
           used = (used + span) % 12;
         }
       }
-      const heights = new Map();
-      const offsets = new Map();
+      const heights = new Map(), offsets = new Map();
       for (const stack of stacks) {
         let top = 0;
         for (const item of stack) {
@@ -313,12 +333,8 @@
         }
       }
       const list = fill?.querySelector('#alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child');
-      const listed = list && list.childElementCount
-        ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top
-        : 0;
-      const nextNeed = list
-        ? Math.ceil(heights.get(fill) - list.getBoundingClientRect().height + listed) + 'px'
-        : null;
+      const listed = list?.childElementCount ? list.lastElementChild.getBoundingClientRect().bottom - list.firstElementChild.getBoundingClientRect().top : 0;
+      const nextNeed = list ? Math.ceil(heights.get(fill) - list.getBoundingClientRect().height + listed) + 'px' : null;
       // Alerts are last in the handoff stack. Their offset already includes every preceding item.
       const beside = fill ? offsets.get(fill) : heights.get(stacks[1][0]);
       const leadHeight = heights.get(lead);
@@ -326,87 +342,81 @@
       const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
       // Only the traditional second row reserves space below the vital signs for the care orders.
       const signsBox = signs ? signs.getBoundingClientRect() : null;
-      const hasSigns = Boolean(signsBox && signsBox.height > 0 &&
-        !getComputedStyle(signs).getPropertyValue('--hhr-signs-beside'));
+      const hasSigns = Boolean(signsBox && signsBox.height > 0 && !getComputedStyle(signs).getPropertyValue('--hhr-signs-beside'));
       const hasCare = stacks[2].some(el => (heights.get(el) ?? 0) > 0);
-      const candidateTiles = [...requests, ...peers.filter(([, role]) => role === 'peer').map(([el]) => el).filter(el =>
-        !el.hasAttribute('data-hhr-round-medication') && el.querySelector(EMPTY_CARD))];
-      const tileRects = new Map();
-      const tiles = candidateTiles
-        .filter(el => { const rect = el.getBoundingClientRect(); return rect.height > 0 && (tileRects.set(el, rect), true); })
-        .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+      const tileRects = new Map(), leadOffsets = new Map();
+      const tiles = collectTiles().filter(el => { const r = el.getBoundingClientRect(); return r.height > 0 && (tileRects.set(el, r), true); });
       const fullTiles = !hasSigns && !hasCare && tiles.length > 0;
-      const care = hasCare && (hasSigns || tiles.length > 0) ? 1 : 0;
-      const side = [care && 'care', tiles.length && 'tiles', fullTiles && 'full'].filter(Boolean).join(' ');
-      const deniedSet = new Set();
-      for (const tile of tiles) if (tile.querySelector('[data-hhr-reading="status-denied"]')) deniedSet.add(tile);
-      const ordered = [...tiles.filter(t => !deniedSet.has(t)), ...tiles.filter(t => deniedSet.has(t))];
+      const side = [hasCare && (hasSigns || tiles.length > 0) && 'care', tiles.length && 'tiles', fullTiles && 'full'].filter(Boolean).join(' ');
+      const { ordered, deniedSet, tileRoles } = orderTiles(tiles);
+      const compact = hasCare && !hasSigns && tiles.length > 0 && frame.hasAttribute('data-hhr-round-clinical');
+      let gap = 0, colGap = 0, inset = 16, frameBox = null, beforeHeight = 10;
+      if (ordered.length) {
+        const frameStyle = getComputedStyle(frame);
+        gap = parseFloat(frameStyle.rowGap) || 0;
+        colGap = parseFloat(frameStyle.columnGap) || 0;
+        inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
+        if (!compact || overview.getAttribute('aria-expanded') === 'true') {
+          frameBox = frame.getBoundingClientRect();
+          if (!compact) beforeHeight = parseFloat(getComputedStyle(frame, '::before').height) || 20;
+          ordered.forEach((tile, at) => {
+            if (tileRoles[at] !== 'lead') return;
+            const label = tile.querySelector('[data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]');
+            if (label) leadOffsets.set(tile, label.getBoundingClientRect().right - tileRects.get(tile).left + 10);
+          });
+        }
+      }
 
       // Phase 1 (batched writes): apply grid spans, offsets, alert need, side & tile role attributes together.
-      let mutated = false;
-      const attr = (el, name, value) => {
-        if (value === null) { if (!el.hasAttribute(name)) return false; el.removeAttribute(name); return true; }
-        if (el.getAttribute(name) === value) return false;
-        el.setAttribute(name, value); return true;
-      };
-      for (const [peer, span] of peerPlans) if (set(peer, '--hhr-round-span', span === 12 ? '' : String(span))) mutated = true;
+      // Track only mutations that can invalidate frameBox, signsBox, ::before, or tile dimensions.
+      let tilesMutated = false;
+      for (const [peer, span] of peerPlans) set(peer, '--hhr-round-span', span === 12 ? '' : String(span));
       // Leave CSS defaults alone. Empty values clear a previous override without
       // propagating a redundant inherited property through the entire summary.
-      if (set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1))) mutated = true;
-      for (const [el, top] of offsets) if (set(el, '--hhr-round-offset', top ? top + 'px' : '')) mutated = true;
+      if (set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1))) tilesMutated = true;
+      for (const [el, top] of offsets) set(el, '--hhr-round-offset', top ? top + 'px' : '');
       // Share the measured list demand only between its two consumers.
-      if (fill && set(fill, '--hhr-round-need', nextNeed || '')) mutated = true;
+      if (fill) set(fill, '--hhr-round-need', nextNeed || '');
       if (lead) {
-        if (set(lead, '--hhr-round-need', nextNeed || '')) mutated = true;
+        set(lead, '--hhr-round-need', nextNeed || '');
         const extra = beside - around;
-        if (set(lead, '--hhr-round-floor', fill ? 'max(0px, var(--hhr-alert-min) + ' + extra + 'px)' : Math.max(0, extra) + 'px')) mutated = true;
+        set(lead, '--hhr-round-floor', fill ? 'max(0px, var(--hhr-alert-min) + ' + extra + 'px)' : Math.max(0, extra) + 'px');
       }
-      const compact = hasCare && !hasSigns && tiles.length > 0 && frame.hasAttribute('data-hhr-round-clinical');
       const overviewState = () => overview.parentElement === frame && frame.getAttribute('data-hhr-round-overview') + ':' + overview.textContent;
       const prevOverview = overviewState();
       if (!compact) clearOverview();
       const folded = compact && showOverview(tiles.length - deniedSet.size, deniedSet.size);
-      if (overviewState() !== prevOverview) mutated = true;
+      if (overviewState() !== prevOverview) tilesMutated = true;
       const tileSet = new Set(tiles);
-      for (const tile of placed) if (!tileSet.has(tile)) { release(tile); mutated = true; }
+      for (const tile of placed) if (!tileSet.has(tile)) { release(tile); tilesMutated = true; }
       placed = tiles;
-      if (attr(frame, 'data-hhr-round-side', side || null)) mutated = true;
-      const tileRoles = [];
-      ordered.forEach((tile, at) => {
-        const isDenied = deniedSet.has(tile);
-        const role = !at || deniedSet.has(ordered[at - 1]) !== isDenied ? 'lead' : 'item';
-        tileRoles.push(role);
-        if (attr(tile, 'data-hhr-round-tile', role)) mutated = true;
-        if (attr(tile, 'data-hhr-round-state', isDenied ? 'denied' : 'none')) mutated = true;
-      });
-
+      if (attr(frame, 'data-hhr-round-side', side || null)) tilesMutated = true;
+      if (applyTileRoles(ordered, deniedSet, tileRoles)) tilesMutated = true;
       // Only the care items below signs consume this offset. Never invalidate the entire frame.
       const belowSigns = hasSigns && tiles.length && !frame.matches('[data-hhr-round-holds~="exam"]');
-      if (!belowSigns) for (const item of stacks[2]) if (set(item, '--hhr-round-under', '')) mutated = true;
+      if (!belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', '');
 
       // A folded detail has no visible tiles or signs underneath. Keep the column sizing below.
       if (ordered.length && !folded) {
-        const frameStyle = getComputedStyle(frame);
-        const gap = parseFloat(frameStyle.rowGap) || 0;
-        const colGap = parseFloat(frameStyle.columnGap) || 0;
-        const inset = parseFloat(frameStyle.getPropertyValue('--hhr-round-inset')) || 16;
-        const frameBox = frame.getBoundingClientRect();
-        const signsRect = hasSigns ? (mutated ? signs.getBoundingClientRect() : signsBox) : null;
+        const fresh = tilesMutated || compact || !frameBox;
+        const fBox = fresh ? frame.getBoundingClientRect() : frameBox;
+        const signsRect = hasSigns ? (fresh ? signs.getBoundingClientRect() : signsBox) : null;
         const trigger = compact ? overview.getBoundingClientRect() : null;
-        const beforeHeight = compact ? 10 : parseFloat(getComputedStyle(frame, '::before').height) || 20;
+        const padTop = compact ? 10 : (fresh ? parseFloat(getComputedStyle(frame, '::before').height) || 20 : beforeHeight);
         const tileBoxes = ordered.map((tile, at) => {
-          const box = mutated ? tile.getBoundingClientRect() : tileRects.get(tile);
+          const box = fresh ? tile.getBoundingClientRect() : tileRects.get(tile);
           let labelOffset = 0;
           if (tileRoles[at] === 'lead') {
-            const label = tile.querySelector(':is([data-hhr-reading="status-message"],[data-hhr-reading="status-denied"])');
-            if (label) labelOffset = label.getBoundingClientRect().right - box.left + 10;
+            if (!fresh) labelOffset = leadOffsets.get(tile) || 0;
+            else {
+              const label = tile.querySelector('[data-hhr-reading="status-message"],[data-hhr-reading="status-denied"]');
+              if (label) labelOffset = label.getBoundingClientRect().right - box.left + 10;
+            }
           }
           return { width:box.width, height:box.height, lead:tileRoles[at] === 'lead', labelOffset };
         });
-        const start = hasSigns
-          ? signsRect.right + colGap
-          : (fullTiles ? frameBox.left : frameBox.left + (frameBox.width + colGap) / 2);
-        const { placements, panel } = planTiles(tileBoxes, frameBox.right - start, inset, beforeHeight, trigger, innerHeight);
+        const start = hasSigns ? signsRect.right + colGap : (fullTiles ? fBox.left : fBox.left + (fBox.width + colGap) / 2);
+        const { placements, panel } = planTiles(tileBoxes, fBox.right - start, inset, padTop, trigger, innerHeight);
         placements.forEach(({ top, x, wrap }, at) => {
           const tile = ordered[at];
           attr(tile, 'data-hhr-round-wrap', wrap ? '' : null);
@@ -414,8 +424,7 @@
           set(tile, '--hhr-round-tile-x', x + 'px');
         });
         if (panel) {
-          set(frame, '--hhr-detail-top', panel.offset + 'px');
-          set(frame, '--hhr-detail-height', panel.height + 'px');
+          set(frame, '--hhr-detail-top', panel.offset + 'px'); set(frame, '--hhr-detail-height', panel.height + 'px');
           set(frame, '--hhr-detail-width', panel.width + 'px');
         }
         if (belowSigns) for (const item of stacks[2]) set(item, '--hhr-round-under', signsRect.height + gap + 'px');
@@ -424,10 +433,8 @@
     }
     function stopWatching() {
       lastContentFrame = null;
-      if (pending) cancelAnimationFrame(pending);
-      pending = 0;
-      resize?.disconnect();
-      clearContentWatches();
+      if (pending) { cancelAnimationFrame(pending); pending = 0; }
+      resize?.disconnect(); clearContentWatches();
       if (frame) desktop?.removeEventListener('change', schedule);
     }
     function resetColumns(nextFrame) {
@@ -435,18 +442,15 @@
       stopWatching();
       // A surviving desktop frame is repacked synchronously. Keep inherited styles until then.
       if (frame && (nextFrame !== frame || !desktop.matches)) {
-        frame.removeAttribute('data-hhr-round-columns');
-        frame.removeAttribute('data-hhr-round-side');
+        frame.removeAttribute('data-hhr-round-columns'); frame.removeAttribute('data-hhr-round-side');
         frame.style.removeProperty('--hhr-round-line');
         for (const item of stacks[2] || []) item.style.removeProperty('--hhr-round-under');
       }
       for (const tile of placed) release(tile);
       placed = [];
       for (const item of stacks.flat()) item.style.removeProperty('--hhr-round-offset');
-      lead?.style.removeProperty('--hhr-round-floor');
-      lead?.style.removeProperty('--hhr-round-need');
-      fill?.removeAttribute('data-hhr-alert-fill');
-      fill?.style.removeProperty('--hhr-round-need');
+      lead?.style.removeProperty('--hhr-round-floor'); lead?.style.removeProperty('--hhr-round-need');
+      fill?.removeAttribute('data-hhr-alert-fill'); fill?.style.removeProperty('--hhr-round-need');
       for (const item of halves) item.removeAttribute('data-hhr-round-half');
       for (const [peer] of peers) peer.style.removeProperty('--hhr-round-span');
       stacks = []; halves = []; peers = []; requests = []; signs = lead = fill = frame = null;
@@ -461,36 +465,23 @@
       '<span class="MuiCardHeader-title">Reposo</span><p data-hhr-reading="status-message"></p></div>';
     const GRID_ITEM = '.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)';
     const ROUND_SECTION_IDS = new Set([
-      'vitalSignsEntry', 'vitalSignEntryForm', 'alertEntrySection', 'medicationEntrySection',
-      'freeIndicationEntrySection', 'diagnosisEntrySection', 'procedureOrderEntrySection',
+      'vitalSignsEntry', 'vitalSignEntryForm', 'alertEntrySection', 'medicationEntrySection', 'freeIndicationEntrySection',
+      'diagnosisEntrySection', 'procedureOrderEntrySection', 'inputOutputHydricBalanceEntrySection', 'procedureEntrySection',
+      'referralRequestEntrySection', 'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
+    ]);
+    const ALL_SECTION_IDS = [...ROUND_SECTION_IDS, 'dilutionEntrySection'];
+    const ORDER_BLEED_IDS = new Set(['medicationEntrySection', 'dilutionEntrySection', 'freeIndicationEntrySection', 'procedureOrderEntrySection']);
+    const TABLE_BLEED_IDS = new Set([
       'inputOutputHydricBalanceEntrySection', 'procedureEntrySection', 'referralRequestEntrySection',
       'diagnosisTestEntrySection', 'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
     ]);
-    const ALL_SECTION_IDS = [...ROUND_SECTION_IDS, 'dilutionEntrySection'];
-    const ORDER_BLEED_IDS = new Set([
-      'medicationEntrySection', 'dilutionEntrySection',
-      'freeIndicationEntrySection', 'procedureOrderEntrySection',
-    ]);
-    const TABLE_BLEED_IDS = new Set([
-      'inputOutputHydricBalanceEntrySection',
-      'procedureEntrySection', 'referralRequestEntrySection', 'diagnosisTestEntrySection',
-      'operationTheaterRequestEntrySection', 'invasiveDeviceEntrySection',
-    ]);
-    const isTableNode = el => Boolean(
-      el && (
-        el.matches('table,.MuiTableContainer-root') ||
-        (el.matches('.MuiPaper-root') && el.childElementCount === 1 &&
-          el.firstElementChild.matches('.MuiTableContainer-root') &&
-          el.firstElementChild.querySelector(':scope > table'))
-      )
-    );
+    const isTableNode = el => Boolean(el && (el.matches('table,.MuiTableContainer-root') || (el.matches('.MuiPaper-root') &&
+      el.childElementCount === 1 && el.firstElementChild.matches('.MuiTableContainer-root') && el.firstElementChild.querySelector(':scope > table'))));
     const isOrderBleedBody = body => {
       const kids = body ? [...body.children] : [];
       if (!kids.length) return false;
-      let start = 0;
-      let end = kids.length;
-      if (kids[start].matches('[data-hhr-reading="order-validator"]')) start += 1;
-      if (end - start > 1 && kids[end - 1].matches('form')) end -= 1;
+      const start = kids[0].matches('[data-hhr-reading="order-validator"]') ? 1 : 0;
+      const end = kids.length - start > 1 && kids.at(-1).matches('form') ? kids.length - 1 : kids.length;
       return end - start === 1 && isTableNode(kids[start]);
     };
     const setSurfaceAttr = (map, el, name, value) => {
@@ -511,16 +502,20 @@
           const child = directChildren[i];
           const role = child.getAttribute(attribute);
           if (i < leadStop && role !== 'peer') setSurfaceAttr(attrs, child, 'data-hhr-round-lead-before', '');
-          if (child.matches(GRID_ITEM) && child.childElementCount === 1 &&
-              ROUND_SECTION_IDS.has(child.firstElementChild.id)) {
+          if (child.matches(GRID_ITEM) && child.childElementCount === 1 && ROUND_SECTION_IDS.has(child.firstElementChild.id)) {
             setSurfaceAttr(attrs, child, 'data-hhr-round-item', 'section');
           }
-          if (role === 'before' && child.matches(GRID_ITEM) &&
-              child.querySelector(':scope > [data-hhr-update-label]') && child.querySelector('form :is(input,.MuiPickersTextField-root)')) {
-            setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
-          }
-          if ((role === 'peer' || role === 'empty-request') && !byId(child, 'medicationEntrySection') && child.querySelector(EMPTY_CARD)) {
-            setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
+          if (role === 'before' && child.matches(GRID_ITEM) && child.querySelector(':scope > [data-hhr-update-label]') &&
+              child.querySelector('form :is(input,.MuiPickersTextField-root)')) setSurfaceAttr(attrs, child, 'data-hhr-round-before', 'daily-form');
+          if (role === 'peer') {
+            if (!byId(child, 'medicationEntrySection') && child.querySelector(EMPTY_CARD)) {
+              setSurfaceAttr(attrs, child, 'data-hhr-round-empty', child.querySelector('label') ? 'filtered' : '');
+            }
+            for (const kid of child.children) {
+              const cards = (kid.id === 'restEntrySection' || kid.id === 'nutritionOrderEntrySection')
+                ? [...kid.children] : (kid.id === 'rest' || kid.id === 'nutritionOrder') ? [kid] : [];
+              for (const c of cards) if (c.matches('.MuiCard-root')) setSurfaceAttr(attrs, c, 'data-hhr-round-care-pending', '');
+            }
           }
           if (role === 'note') {
             for (let cell = byId(child, 'observationEntrySection')?.parentElement; cell && cell !== child; cell = cell.parentElement) {
@@ -530,23 +525,26 @@
           if (role === 'note' || role === 'vitals' || role === 'alerts' || role === 'diagnosis') {
             for (const card of child.querySelectorAll('.MuiCard-root')) {
               const content = card.querySelector(':scope > .MuiCardContent-root');
-              if (content?.firstElementChild?.matches('.MuiSkeleton-root') &&
-                  !content.querySelector(':scope > :not(.MuiSkeleton-root)')) {
+              if (content?.firstElementChild?.matches('.MuiSkeleton-root') && !content.querySelector(':scope > :not(.MuiSkeleton-root)')) {
                 setSurfaceAttr(attrs, card, 'data-hhr-round-placeholder', '');
               }
             }
           }
         }
+        for (const req of round.querySelectorAll('[data-hhr-round="empty-request"]')) {
+          setSurfaceAttr(attrs, req, 'data-hhr-round-empty', req.querySelector('label') ? 'filtered' : '');
+        }
         for (const care of round.querySelectorAll(CARE)) {
-          if (care.querySelector('[data-hhr-round="care-row"]')) setSurfaceAttr(attrs, care, 'data-hhr-round-care', 'rows');
+          const careState = care.querySelector('[data-hhr-round="care-row"]')
+            ? 'rows compact' : care.getAttribute(attribute) === 'care-card' ? 'card compact' : 'plain';
+          setSurfaceAttr(attrs, care, 'data-hhr-round-care', careState);
           for (const grid of care.querySelectorAll('.MuiGrid-container')) {
             const tokens = [];
             if (grid.querySelector(`:scope > :is(${GRID_ITEM}) [data-hhr-round="care-row"]`)) {
               tokens.push('rows');
               for (const item of grid.children) {
-                if (item.matches(GRID_ITEM) && item.querySelector('[data-hhr-round="care-empty"]')) {
+                if (item.matches(GRID_ITEM) && item.querySelector('[data-hhr-round="care-empty"]'))
                   setSurfaceAttr(attrs, item, 'data-hhr-round-care-item', 'empty');
-                }
               }
             }
             if (grid.querySelector(':scope > [data-hhr-round="care-hidden"]')) tokens.push('hidden');
@@ -560,6 +558,7 @@
           }
         }
         for (const card of round.querySelectorAll('[data-hhr-round="care-card"], [data-hhr-round="care-row"]')) {
+          setSurfaceAttr(attrs, card, 'data-hhr-round-care-entry', '');
           if (card.querySelector('.MuiCardHeader-subheader[data-hhr-update-label]:not([data-hhr-round="same-stamp"])')) {
             setSurfaceAttr(attrs, card, 'data-hhr-round-care-stamp', '');
           }
@@ -567,9 +566,8 @@
             if (wrap.querySelector(':scope > [data-hhr-round="care-value"]')) setSurfaceAttr(attrs, wrap, 'data-hhr-round-care-wrap', 'value');
           }
           for (const box of card.querySelectorAll(':is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > .MuiBox-root')) {
-            if (box.childElementCount === 1 && box.firstElementChild.matches('.MuiTypography-root')) {
+            if (box.childElementCount === 1 && box.firstElementChild.matches('.MuiTypography-root'))
               setSurfaceAttr(attrs, box, 'data-hhr-round-care-wrap', 'inline-text');
-            }
           }
         }
         for (const statusCard of round.querySelectorAll('[data-hhr-reading="status-card"]')) {
@@ -748,10 +746,14 @@
       if (initial && desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]'))) {
         set(frame, '--hhr-round-line', '1');
       }
-      // Seed the side layout before the first grid read. pack() confirms which tiles are visible.
+      // Seed the side layout and tile roles before the first grid read. pack() confirms visibility.
       if (initial && desktop.matches && (signs || frame.hasAttribute('data-hhr-round-clinical')) &&
           frame.matches('[data-hhr-round-holds~="empty-peer"],[data-hhr-round-holds~="empty-request"]')) {
         frame.setAttribute('data-hhr-round-side', stacks[2].length ? 'care tiles' : signs ? 'tiles' : 'tiles full');
+      }
+      if (desktop.matches && frame.hasAttribute('data-hhr-round-side')) {
+        const { ordered, deniedSet, tileRoles } = orderTiles(collectTiles());
+        if (ordered.length) { applyTileRoles(ordered, deniedSet, tileRoles); placed = ordered; }
       }
       desktop.addEventListener('change', schedule);
       // The signs head a column of their own: what is under them follows their height.
