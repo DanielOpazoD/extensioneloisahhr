@@ -381,14 +381,26 @@
         const event = text(message.verifyEvent);
         const unknown = { verified:false };
         if (!/^[1-9]\d{0,15}$/.test(event)) return unknown;
+        const historyEventId = row => {
+          const explicit = text(row && row.encounterEventId);
+          const alias = text(row && row.enceId);
+          if (explicit && alias && explicit !== alias) return '';
+          return explicit || alias || text(row && row.id);
+        };
         try {
           const result = await readJson({
             info: session.info, path: '/api/encounter/' + encId + '/getPatientEncounterHistoryReportServer/false/0/0/-2',
             cache:'no-store', dedupe:false, timeoutMs:Math.min(6000, timeoutMs), timeoutMessage:'Firma pendiente de verificación.',
           });
           if (result.status !== 200 || !belongsToEpisode(result.data,encId,['evolutionResume'])) return unknown;
-          const rows = result.data.filter(row => text(row.encounterEventId) === event);
-          if (rows.length !== 1 || rows[0].evolutionResume?.length !== 1) return unknown;
+          const rows = result.data.filter(row => historyEventId(row) === event);
+          if (rows.length !== 1) return unknown;
+          if (message.requireNote === false) {
+            const row = rows[0];
+            if ([row.ARCHIVED, row.IS_CROSSED_OUT, row.archived, row.deleted].some(flag)) return unknown;
+            return { verified:true, encId, event, note:'' };
+          }
+          if (rows[0].evolutionResume?.length !== 1) return unknown;
           const [note] = project(rows);
           if (!note || note.instant == null || note.archived || note.amended || note.crossedOut) return unknown;
           return { verified:true, encId, event, note:note.note };

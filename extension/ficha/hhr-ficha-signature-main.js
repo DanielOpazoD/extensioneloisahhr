@@ -5,6 +5,32 @@
   if (globalThis.HhrFichaSignatureMain) return;
   const { episodeOf, pendingWrite, SIGNATURE_RESULT } = globalThis.HhrEloisaMap;
   const fetchBefore = window.fetch;
+  const POSITIVE_ID = /^[1-9]\d{0,15}$/;
+  const isObject = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  const idText = value => (value == null ? '' : String(value).trim());
+  const payloadOf = obj => (isObject(obj.data) ? obj.data : isObject(obj.result) ? obj.result : null);
+  const eventIdsOf = (obj, includeId) => {
+    const nested = payloadOf(obj);
+    const raw = [
+      obj.encounterEventId, obj.enceId,
+      nested?.encounterEventId, nested?.enceId,
+      ...(includeId ? [obj.id, nested?.id] : []),
+    ];
+    return raw.map(idText).filter(id => POSITIVE_ID.test(id));
+  };
+  const episodeConflict = (obj, episode) => {
+    const nested = payloadOf(obj);
+    return [obj.encounterId, obj.encId, nested?.encounterId, nested?.encId]
+      .some(value => value != null && idText(value) !== '' && idText(value) !== episode);
+  };
+  const explicitFailure = obj => (
+    obj.status === 'error' || obj.success === false || obj.ok === false || Boolean(obj.error) ||
+    (Number.isInteger(obj.statusCode) && obj.statusCode >= 400)
+  );
+  const positiveAck = obj => [obj, payloadOf(obj)].filter(Boolean).some(item => (
+    item.success === true || item.status === 'success' || item.ok === true ||
+    item.confirmed === true || item.isConfirmed === true || item.isSigned === true || item.signed === true
+  ));
 
   async function report(request, attempt, pending) {
     let accepted = false, http = 0;
@@ -14,14 +40,31 @@
       const response = await pending;
       http = response.status;
       if (response.ok && !response.redirected) {
-        // Eloísa also requires a readable JSON response. Keep an explicit error as a failure.
-        const value = await response.clone().json();
-        accepted = value === true || (value && typeof value === 'object' && !Array.isArray(value) &&
-          value.status !== 'error' && value.success !== false && !value.error &&
-          (value.success === true || value.status === 'success' || (event && String(value.encounterEventId) === event) ||
-            (request.operation === 'stage' && /^[1-9]\d{0,15}$/.test(value.encounterEventId)))) || false;
-        if (accepted && request.operation === 'stage' && !event && /^[1-9]\d{0,15}$/.test(value?.encounterEventId)) {
-          event = String(value.encounterEventId);
+        const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
+        if (http === 204 && request.operation !== 'stage') {
+          accepted = true;
+        } else if (!contentType.includes('text/html')) {
+          // Eloísa also requires a readable JSON response. Keep explicit errors or ID mismatches as failures.
+          const value = await response.clone().json();
+          if (value === true) {
+            accepted = true;
+          } else if ((typeof value === 'number' || typeof value === 'string') && request.operation !== 'stage' && event) {
+            accepted = idText(value) === event;
+          } else if (isObject(value) && !explicitFailure(value) && !episodeConflict(value, request.episode)) {
+            const nested = payloadOf(value);
+            if (!nested || !explicitFailure(nested)) {
+              const ids = eventIdsOf(value, request.operation !== 'stage');
+              const eventConflict = Boolean(event && request.operation !== 'stage' && ids.length && !ids.includes(event));
+              if (!eventConflict) {
+                accepted = Boolean(
+                  positiveAck(value) ||
+                  (event && ids.includes(event)) ||
+                  (request.operation === 'stage' && ids.length > 0)
+                );
+                if (accepted && request.operation === 'stage' && !event && ids.length > 0) event = ids[0];
+              }
+            }
+          }
         }
       }
     } catch { /* Without a readable response the outcome is unconfirmed. */ }

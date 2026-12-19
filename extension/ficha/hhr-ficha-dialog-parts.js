@@ -223,15 +223,29 @@
   }
 
   async function verifySignature(intent, event) {
-    const {draft, episode} = intent;
+    const { draft, episode, hasEvolution } = intent;
+    const verifyNote = hasEvolution !== false;
+    const normalize = value => String(value || '').replace(/\r\n?/g, '\n').trim();
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     try {
-      if (!draft?.event || draft.event !== event || !(await draft.ready)) return false;
+      if (!/^[1-9]\d{0,15}$/.test(String(event || ''))) return false;
       const types = globalThis.HhrRayenMessageContract.types;
-      const backup = await chrome.runtime.sendMessage({type:types.FICHA_MEMORY,action:'draft',encId:episode,owner:draft.owner});
-      if (!backup?.ok || backup.draft?.id !== draft.id || !backup.draft.text.trim()) return false;
-      const answer = await chrome.runtime.sendMessage({type:types.EVOLUTION_NOTES_REQUEST,encId:episode,verifyEvent:event});
-      return answer?.verified === true && answer.encId === episode && answer.event === event &&
-        answer.note === backup.draft.text.trim();
+      let expected = '';
+      if (verifyNote) {
+        if (!draft || (draft.event && draft.event !== event) || !(await draft.ready)) return false;
+        const backup = await chrome.runtime.sendMessage({ type:types.FICHA_MEMORY, action:'draft', encId:episode, owner:draft.owner });
+        expected = normalize(backup?.draft?.text);
+        if (!backup?.ok || backup.draft?.id !== draft.id || !expected) return false;
+      }
+      const query = { type:types.EVOLUTION_NOTES_REQUEST, encId:episode, verifyEvent:event, ...(verifyNote ? {} : { requireNote:false }) };
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const answer = await chrome.runtime.sendMessage(query);
+        if (answer?.verified === true && answer.encId === episode && answer.event === event &&
+            (!verifyNote || normalize(answer.note) === expected)) return true;
+        if (attempt === 0 && answer?.verified === false && !answer.error) await wait(850);
+        else break;
+      }
+      return false;
     } catch { return false; }
   }
   globalThis.HhrFichaDialogParts = Object.freeze({ savedSections, verifySignature, create, DANGER, PICKER_NODES, FORM_FIELDS, fieldName, count });

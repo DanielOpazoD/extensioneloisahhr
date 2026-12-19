@@ -63,7 +63,15 @@ describe('lectura de evoluciones para la tarjeta Evolución', () => {
     const {handle} = reader({readJson});
     expect(await handle(msg,sender('77'))).toEqual({verified:true, encId:'77', event:'54',note:'Nota médica ficticia'});
     expect(readJson.mock.calls[0][0]).toMatchObject({cache:'no-store',dedupe:false});
+    // Eloísa entrega el identificador del evento como `enceId` (o `id`) en getPatientEncounterHistoryReportServer.
+    readJson.mockResolvedValueOnce({status:200, data:[{...history[0], encId:77, enceId:54}]});
+    expect(await handle(msg,sender('77'))).toEqual({verified:true, encId:'77', event:'54', note:'Nota médica ficticia'});
+    readJson.mockResolvedValueOnce({status:200, data:[{...history[0], encId:77, id:54}]});
+    expect(await handle(msg,sender('77'))).toEqual({verified:true, encId:'77', event:'54', note:'Nota médica ficticia'});
+    readJson.mockResolvedValueOnce({status:200, data:[{encId:77, enceId:54, patientPharmaIndicationResume:[{id:1}]}]});
+    expect(await handle({...msg, requireNote:false}, sender('77'))).toEqual({verified:true, encId:'77', event:'54', note:''});
     for (const data of [[event,event], [{...event,encounterEventId:55}], [{...event,encounterId:99}],
+      [{...history[0], encounterEventId:54, enceId:55}],
       [{...event,evolutionResume:[{...history[0].evolutionResume[0],IS_CROSSED_OUT:true}]}], []]) {
       readJson.mockResolvedValueOnce({status:200,data});
       expect(await handle(msg,sender('77'))).toEqual({verified:false});
