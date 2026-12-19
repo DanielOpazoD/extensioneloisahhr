@@ -65,9 +65,15 @@
   // A hidden part of the summary is not a section of the round. The whole page hidden from a screen reader is
   // another matter: Eloísa's menu, or any of its windows, marks everything behind it `aria-hidden` while
   // it is open, and the round behind stays as it was. Only what is hidden inside `main` counts.
+  const SIMPLE_ID = /^#[\w-]+$/;
+  const EXCLUDED = 'dialog,[role=dialog],[hidden],main [inert],main [aria-hidden=true]';
   function surface(main, selector, visibility, root = main) {
-    const matches = [...main.querySelectorAll(selector)].filter(el => !el.closest('dialog,[role=dialog],[hidden],main [inert],main [aria-hidden=true]'));
     const state = el => (visibility?.has(el) ? visibility.get(el) : surfaceState(el, root));
+    if (SIMPLE_ID.test(selector)) {
+      const fast = document.getElementById(selector.slice(1));
+      if (fast && main.contains(fast) && !fast.closest(EXCLUDED) && state(fast) === 2) return fast;
+    }
+    const matches = [...main.querySelectorAll(selector)].filter(el => !el.closest(EXCLUDED));
     const painted = matches.find(el => state(el) === 2);
     if (painted) return painted;
     // A duplicate for printing or a hidden panel must not become visible when
@@ -80,6 +86,7 @@
   // each section then appears where it is read.
   const plain = globalThis.HhrSharedUtils.plain;
   function stand(main, visibility, ...titles) {
+    if (!main.getElementsByClassName('MuiSkeleton-root')[0]) return null;
     for (const bar of main.querySelectorAll('.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child')) {
       const body = bar.parentElement, card = body.parentElement;
       const painted = visibility?.has(card) ? visibility.get(card) === 2 : card.getClientRects().length > 0;

@@ -63,9 +63,15 @@
     // One attempt per native preview. A failed/incomplete expansion keeps its original control.
     let pending = new Map();
     function refresh(cells, marks) {
-      const next = new Map();
+      const next = new Map(), toExpand = [], toVerify = [], textCells = [], rowHidden = new Map();
+      const isRowHidden = cell => {
+        const row = cell.parentElement;
+        let hidden = rowHidden.get(row);
+        if (hidden === undefined) rowHidden.set(row, hidden = Boolean(row?.closest(unavailable)));
+        return hidden || cell.matches(unavailable);
+      };
       for (const [cell, heading] of cells) {
-        if (cell.closest(unavailable)) continue;
+        if (isRowHidden(cell)) continue;
         const markChipStack = badge => {
           const chipStack = badge.parentElement;
           const rowStack = chipStack?.parentElement;
@@ -78,18 +84,20 @@
             marks.set(chipStack, 'order-marker-inline');
           }
         };
-        for (const chip of cell.querySelectorAll('.MuiChip-root')) {
-          const label = chip.querySelector(':scope > .MuiChip-label');
-          if (!label || chip.closest('td') !== cell) continue;
-          const name = normalize(label.textContent);
-          let markedChip = false;
-          if (/^SOS$/i.test(name)) { marks.set(chip, 'order-marker-sos'); markedChip = true; }
-          if (/^(?:Antimic\.?|Antimicrobiano)$/i.test(name)) { marks.set(chip, 'order-marker-antimicrobial'); markedChip = true; }
-          if (/^Extern[oa]$/i.test(name)) { marks.set(chip, 'order-marker-external'); markedChip = true; }
-          if (markedChip) markChipStack(chip);
+        if (cell.getElementsByClassName('MuiChip-root').length) {
+          for (const chip of cell.querySelectorAll('.MuiChip-root')) {
+            const label = chip.querySelector(':scope > .MuiChip-label');
+            if (!label || chip.closest('td') !== cell) continue;
+            const name = normalize(label.textContent);
+            let markedChip = false;
+            if (/^SOS$/i.test(name)) { marks.set(chip, 'order-marker-sos'); markedChip = true; }
+            if (/^(?:Antimic\.?|Antimicrobiano)$/i.test(name)) { marks.set(chip, 'order-marker-antimicrobial'); markedChip = true; }
+            if (/^Extern[oa]$/i.test(name)) { marks.set(chip, 'order-marker-external'); markedChip = true; }
+            if (markedChip) markChipStack(chip);
+          }
         }
         // Eloísa can also draw «Externo» as a MuiBox badge next to or under the drug name.
-        const nameStack = cell.querySelector(':scope > .MuiStack-root');
+        const nameStack = [...cell.children].find(child => child.classList.contains('MuiStack-root'));
         if (nameStack?.firstElementChild?.matches('.MuiTypography-root')) {
           const trailing = nameStack.lastElementChild;
           const candidates = trailing && trailing !== nameStack.firstElementChild
@@ -107,7 +115,9 @@
           }
         }
         if (!textColumns.test(heading)) continue;
-        const buttons = [...cell.querySelectorAll('button')].filter(button => button.closest('td') === cell);
+        textCells.push(cell);
+        const buttons = cell.getElementsByTagName('button').length
+          ? [...cell.querySelectorAll('button')].filter(button => button.closest('td') === cell) : [];
         for (const button of buttons) {
           const current = disclosure(button, cell);
           if (!current) continue;
@@ -122,28 +132,38 @@
           }
           if (!current.expanded && prefix && (!attempt || attempt.prefix !== prefix || attempt.suppressed)) {
             attempt = {prefix, wasClipped:clipped(current.group, cell)};
-            button.click();
             // Subsequent native clicks belong to the user, including while React's commit is pending.
             attempt.onClick = event => {
               const target = event.target.closest?.('button');
               if (target && disclosure(target, cell)) attempt.manual = true;
             };
-            scope.addEventListener('click', attempt.onClick, true);
-          }
-          if (!attempt) continue;
-          next.set(scope, attempt);
-          attempt.suppressed = false;
-          // React may replace the text wrapper or commit the new text on a later refresh.
-          const result = currentIn(scope, cell);
-          if (!result?.expanded || !result.text.startsWith(attempt.prefix)) continue;
-          attempt.openText = result.text;
-          if (result.text === trimDots(result.text) && (result.text.length > attempt.prefix.length || attempt.wasClipped) &&
-              !clipped(result.group, cell)) {
-            marks.set(result.button, 'order-disclosure');
-            attempt.suppressed = true;
+            toExpand.push({scope, cell, button, attempt});
+          } else if (attempt) {
+            toVerify.push({scope, cell, attempt});
           }
         }
-        // Undo native CSS ellipsis on materialized text, independently of JavaScript disclosures.
+      }
+      // Batch clicks before post-expansion layout reads so multiple previews do not thrash layout.
+      for (const item of toExpand) {
+        item.button.click();
+        item.scope.addEventListener('click', item.attempt.onClick, true);
+        toVerify.push(item);
+      }
+      for (const {scope, cell, attempt} of toVerify) {
+        next.set(scope, attempt);
+        attempt.suppressed = false;
+        // React may replace the text wrapper or commit the new text on a later refresh.
+        const result = currentIn(scope, cell);
+        if (!result?.expanded || !result.text.startsWith(attempt.prefix)) continue;
+        attempt.openText = result.text;
+        if (result.text === trimDots(result.text) && (result.text.length > attempt.prefix.length || attempt.wasClipped) &&
+            !clipped(result.group, cell)) {
+          marks.set(result.button, 'order-disclosure');
+          attempt.suppressed = true;
+        }
+      }
+      // Undo native CSS ellipsis on materialized text, independently of JavaScript disclosures.
+      for (const cell of textCells) {
         for (const node of cell.querySelectorAll('.MuiTypography-root,.MuiTypography-noWrap,[style*="line-clamp"],[style*="ellipsis"]')) {
           if (!marks.has(node) && !marks.has(node.parentElement) &&
               !node.closest(controls + ',' + unavailable + ',.MuiChip-root') && !node.querySelector(controls + ',' + unavailable)) {

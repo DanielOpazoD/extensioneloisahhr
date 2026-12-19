@@ -30,11 +30,15 @@
     asked = true;
     ask({ action: 'folds' }).then(answer => { folds = new Set(answer?.folds || []); if (lastMain?.isConnected) apply(lastMain); });
   }
+  const byId = (root, id) => {
+    const el = root.isConnected ? document.getElementById(id) : null;
+    return el && root.contains(el) ? el : (el || !root.isConnected ? root.querySelector('#' + id) : null);
+  };
   // A card that can fold: its section, the title it has, and the rows of its table.
   function cards(main) {
     const found = [];
     for (const id of FOLDABLE) {
-      const section = main.querySelector('#' + id);
+      const section = byId(main, id);
       if (!section || section.parentElement?.closest('[id$="EntrySection"]')) continue;
       const title = section.querySelector('.MuiCardHeader-title');
       const rows = section.querySelectorAll('table > tbody > tr').length;

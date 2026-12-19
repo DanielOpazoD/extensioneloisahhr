@@ -28,12 +28,17 @@
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36).padStart(6, '0');
   }
 
+  const byId = (root, id) => {
+    const el = root.isConnected ? document.getElementById(id) : null;
+    return el && root.contains(el) ? el : (el || !root.isConnected ? root.querySelector('#' + id) : null);
+  };
   // What a visit shows, each with its fingerprint: the rows of Fármacos and Indicaciones libres (indication and
   // dose, not the days, which change every day).
   function items(main) {
     const found = [];
     for (const id of ['medicationEntrySection', 'freeIndicationEntrySection']) {
-      for (const table of main.querySelectorAll('#' + id + ' table')) {
+      const section = byId(main, id);
+      for (const table of section ? section.querySelectorAll('table') : []) {
         const map = globalThis.HhrEloisaMap;
         const what = map.columnIndex(table, /^indicaci[oó]n$/i);
         const how = map.columnIndex(table, /^(?:posolog[ií]a|programaci[oó]n)$/i);
