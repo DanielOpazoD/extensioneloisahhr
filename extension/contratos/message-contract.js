@@ -122,7 +122,10 @@
     [types.SCALES_REPORT_REQUEST]: { encId: 'id' },
     [types.PATIENT_HEADER_REQUEST]: { encId: 'id' }, [types.MANUAL_PATIENT_CODE_REQUEST]: { encId: 'id' },
     [types.EVOLUTION_REFERENCE]: { encId:'id', section:'string' },
-    [types.EVOLUTION_NOTES_REQUEST]: { encId: 'id', lookbackDays: 'number?', includeVitals: 'boolean?', vitalAnalysis: 'boolean?', vitalControls: 'boolean?' },
+    [types.EVOLUTION_NOTES_REQUEST]: {
+      encId: 'id', lookbackDays: 'number?', includeVitals: 'boolean?',
+      vitalAnalysis: 'boolean?', vitalControls: 'boolean?', verifyEvent: 'id?', requireNote: 'boolean?',
+    },
     [types.CENSUS_LIST_REQUEST]: { currentEncId: 'id?' },
     [types.VITALS_CENSUS_REQUEST]: { currentEncId: 'id?' },
     [types.DOCUMENT_PREVIEW_REQUEST]: { jobId: 'string', operation: 'string' },

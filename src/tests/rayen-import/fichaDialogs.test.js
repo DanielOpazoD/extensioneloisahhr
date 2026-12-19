@@ -664,3 +664,110 @@ it('themes options arriving in an existing portal without waiting for a second f
     dialogs().dispose();
   }
 });
+
+describe('confirmación y verificación de firma en respuestas reales de Eloísa', () => {
+  it('acepta respuestas 2xx reales de confirmedEncounterEvent y rechaza errores o conflictos', async () => {
+    const originalPath = location.pathname;
+    const origFetch = window.fetch;
+    const posted = [];
+    const onMessage = event => {
+      if (event.data?.type === globalThis.HhrEloisaMap.SIGNATURE_RESULT) posted.push(event.data);
+    };
+    window.addEventListener('message', onMessage);
+    const makeResponse = (body, { status = 200, redirected = false, contentType = 'application/json' } = {}) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      redirected,
+      headers: { get: name => (String(name).toLowerCase() === 'content-type' ? contentType : '') },
+      clone() {
+        return {
+          json: async () => {
+            if (typeof body === 'string') return JSON.parse(body);
+            return body;
+          },
+        };
+      },
+    });
+    let nextResponse = null;
+    window.fetch = vi.fn(async () => nextResponse);
+    delete globalThis.HhrFichaSignatureMain;
+    try {
+      await import('../../../extension/ficha/hhr-ficha-signature-main.js?sig=' + Math.random());
+      history.replaceState(null, '', '/dashboard/encounter-list/141121');
+      const signUrl = 'https://fichamedicoback.rayensalud.cl/api/encounter/141121/encounterEvent/54/confirmedEncounterEvent?healthCarePractitionerRoleId=1';
+      const stageUrl = 'https://fichamedicoback.rayensalud.cl/api/encounter/entrySummary/observationEntry/141121';
+      const runSign = async (body, opts) => {
+        posted.length = 0;
+        nextResponse = makeResponse(body, opts);
+        document.documentElement.setAttribute('data-hhr-pending-sign', 'att-1');
+        await window.fetch(signUrl, { method: 'PUT' });
+        await new Promise(resolve => setTimeout(resolve, 10));
+        return posted[0];
+      };
+
+      expect((await runSign({ id: 54, encounterId: 141121 }))?.accepted).toBe(true);
+      expect((await runSign({ enceId: 54 }))?.accepted).toBe(true);
+      expect((await runSign({ data: { id: 54 } }))?.accepted).toBe(true);
+      expect((await runSign({ confirmed: true }))?.accepted).toBe(true);
+      expect((await runSign(54))?.accepted).toBe(true);
+      expect((await runSign('', { status: 204 }))?.accepted).toBe(true);
+      expect((await runSign({ id: 55, encounterId: 141121 }))?.accepted).toBe(false);
+      expect((await runSign({ id: 54, encounterId: 999999 }))?.accepted).toBe(false);
+      expect((await runSign({ status: 'error', id: 54 }))?.accepted).toBe(false);
+      expect((await runSign({ id: 54 }, { redirected: true }))?.accepted).toBe(false);
+      expect((await runSign('<html>login</html>', { contentType: 'text/html' }))?.accepted).toBe(false);
+      expect((await runSign({}))?.accepted).toBe(false);
+
+      // Stage extrae enceId o data.encounterEventId sin confundir observationEntry.id con el evento.
+      posted.length = 0;
+      nextResponse = makeResponse({ id: 999, enceId: 54 });
+      document.documentElement.removeAttribute('data-hhr-pending-sign');
+      document.documentElement.setAttribute('data-hhr-pending-stage', 'st-1');
+      await window.fetch(stageUrl, { method: 'POST' });
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(posted[0]).toMatchObject({ operation: 'stage', accepted: true, event: '54' });
+    } finally {
+      document.documentElement.removeAttribute('data-hhr-pending-sign');
+      document.documentElement.removeAttribute('data-hhr-pending-stage');
+      window.removeEventListener('message', onMessage);
+      window.fetch = origFetch;
+      history.replaceState(null, '', originalPath);
+      delete globalThis.HhrFichaSignatureMain;
+    }
+  });
+
+  it('verifySignature normaliza saltos de línea, tolera un breve retraso y soporta eventos sin evolución', async () => {
+    await import('../../../extension/contratos/message-contract.js');
+    const types = globalThis.HhrRayenMessageContract.types;
+    vi.useFakeTimers();
+    const sendMessage = vi.fn();
+    vi.stubGlobal('chrome', { runtime: { sendMessage } });
+    onTestFinished(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+    sendMessage
+      .mockResolvedValueOnce({ ok: true, draft: { id: 'd1', text: 'Línea 1\r\nLínea 2  ' } })
+      .mockResolvedValueOnce({ verified: false })
+      .mockResolvedValueOnce({ verified: true, encId: '141121', event: '54', note: 'Línea 1\nLínea 2' });
+    const intent = {
+      episode: '141121',
+      hasEvolution: true,
+      snapshot: { names: { modified: ['Evolución'] } },
+      draft: { id: 'd1', event: '', owner: 'p1', ready: Promise.resolve({ ok: true }) },
+    };
+    const pending = globalThis.HhrFichaDialogParts.verifySignature(intent, '54');
+    await vi.advanceTimersByTimeAsync(900);
+    expect(await pending).toBe(true);
+    expect(sendMessage).toHaveBeenNthCalledWith(2, {
+      type: types.EVOLUTION_NOTES_REQUEST, encId: '141121', verifyEvent: '54',
+    });
+
+    sendMessage.mockReset();
+    sendMessage.mockResolvedValueOnce({ verified: true, encId: '141121', event: '55', note: '' });
+    expect(await globalThis.HhrFichaDialogParts.verifySignature({
+      episode: '141121', hasEvolution: false, snapshot: { names: { modified: ['Fármacos'] } }, draft: null,
+    }, '55')).toBe(true);
+    expect(sendMessage).toHaveBeenCalledWith({
+      type: types.EVOLUTION_NOTES_REQUEST, encId: '141121', verifyEvent: '55', requireNote: false,
+    });
+  });
+});

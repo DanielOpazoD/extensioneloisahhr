@@ -510,8 +510,12 @@
         typeof data.accepted !== 'boolean') return;
     if (data.operation === 'handoff') { endArchive(data.accepted); return; }
     if (intent.verifying) return;
-    const uncertain = !data.accepted && data.operation === 'sign' && intent.hasEvolution && intent.snapshot.names.modified.length === 1 &&
-      (data.http === 0 || data.http === 408 || data.http >= 500 || (data.http >= 200 && data.http < 300));
+    const okHttp = data.http >= 200 && data.http < 300;
+    const uncertain = !data.accepted && data.operation === 'sign' && (
+      (intent.hasEvolution && intent.snapshot.names.modified.length === 1 &&
+        (data.http === 0 || data.http === 408 || data.http >= 500 || okHttp)) ||
+      (okHttp && /^[1-9]\d{0,15}$/.test(String(data.event || '')))
+    );
     let verified = false, expired = false;
     if (uncertain && compact()) {
       intent.verifying = true;
@@ -536,7 +540,7 @@
       if (data.accepted) globalThis.HhrFichaDrafts?.staged?.(intent.draft, data.event);
       return;
     }
-    if (accepted && intent.draft?.event && intent.draft.event === data.event) globalThis.HhrFichaDrafts?.finish?.(intent.draft);
+    if (accepted && intent.draft && (!intent.draft.event || intent.draft.event === data.event)) globalThis.HhrFichaDrafts?.finish?.(intent.draft);
     if (data.operation !== 'sign' || !compact()) return;
     lastReceipt = intent.id;
     const backup = accepted || expired ? null : await intent.draft?.ready;
@@ -760,17 +764,10 @@
     stopThemeWatch?.();
     stopThemeWatch = null;
     if (document.documentElement.dataset[OWNER] === token) {
-      signatureMarks.clear();
-      researchMarks.clear();
-      formMarks.clear();
-      pendingMarks.clear();
-      intentMarks.clear();
+      signatureMarks.clear(); researchMarks.clear(); formMarks.clear(); pendingMarks.clear(); intentMarks.clear();
     }
-    clearPatientDetailsActions();
-    globalThis.HhrFichaCarePicker?.clearAll(new Set());
-    clearSavedPulse();
-    clearNotice();
-    notice.remove();
+    clearPatientDetailsActions(); globalThis.HhrFichaCarePicker?.clearAll(new Set());
+    clearSavedPulse(); clearNotice(); notice.remove();
     document.removeEventListener('input', onInput, true);
     document.removeEventListener('click', onFlowClick, true);
     for (const type of ['click', 'keydown', 'keyup']) document.removeEventListener(type, onDisclosure, true);

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.903
+
+- Corrige el falso aviso «Firma sin verificar» al validar una firma en Eloísa: reconoce el identificador real del evento devuelto al confirmar (`id` / `enceId` / `confirmed` / HTTP 204) y al verificar en el historial (`enceId`), manteniendo intactos el resguardo de borradores y el rechazo ante errores o discrepancias de episodio.
+
 ## 0.48.902
 
 - Las hojas de estilo de la ficha y las reglas de presentación usan selectores directos por clase, etiqueta o atributo en lugar de agrupaciones amplias, reduciendo casi a la mitad las comprobaciones de estilo al abrir o cambiar de ficha. Mantiene intactos el aspecto visual, la lectura en «Eloísa original» y todos los controles nativos.
