@@ -34,17 +34,23 @@
       border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
       background:transparent; color:var(--hhr-ficha-action); box-shadow:none;
       font:var(--hhr-ficha-font-caption); text-transform:none;
-      &:hover:not(:disabled, .Mui-disabled) { background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover); }
-      &:is(:disabled, .Mui-disabled) { border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+    }
+    .MuiButton-root:is(.MuiButton-contained,.MuiButton-outlined):not(:is(dialog,[role=dialog]) *):hover:not(:disabled, .Mui-disabled) {
+      background:var(--hhr-ficha-action-hover); border-color:var(--hhr-ficha-button-line-hover);
+    }
+    .MuiButton-root:is(.MuiButton-contained,.MuiButton-outlined):not(:is(dialog,[role=dialog]) *):is(:disabled, .Mui-disabled) {
+      border-color:var(--hhr-ficha-line-soft); color:var(--hhr-ficha-disabled);
+    }
+    .MuiButton-root:is(.MuiButton-contained,.MuiButton-outlined):not(:is(dialog,[role=dialog]) *):focus-visible {
+      outline:2px solid var(--hhr-ficha-focus); outline-offset:1px;
     }
     /* A text button only opens or clears: no line, in the ink of an action. */
     .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *) {
       min-inline-size:0; min-block-size:var(--hhr-ficha-button); padding:0 8px; border-radius:var(--hhr-ficha-button-radius);
       color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-caption); text-transform:none;
-      &:hover { background:var(--hhr-ficha-action-hover); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
+    .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *):hover { background:var(--hhr-ficha-action-hover); }
+    .MuiButton-root.MuiButton-text:not(:is(dialog,[role=dialog],td,th) *):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   }
 
   /* Ejecución de cuidados: the filters as a card of the view, as in Historial, and each hour a card
@@ -73,8 +79,8 @@
     table th, table td {
       padding:3px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
       color:var(--hhr-ficha-ink); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans); vertical-align:middle;
-      .MuiTypography-root { color:inherit; font:inherit; }
     }
+    table th .MuiTypography-root, table td .MuiTypography-root { color:inherit; font:inherit; }
     table th {
       border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
       color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
@@ -86,7 +92,8 @@
 
   /* Informes is a sibling of the lists. Keep all five tabs reachable, even when the
      labels wrap or the window is narrow. The original tab panels still own visibility. */
-  html[data-hhr-dashboard-view="reports"] :is(body,main) { background-color:var(--hhr-ficha-page); }
+  html[data-hhr-dashboard-view="reports"] body,
+  html[data-hhr-dashboard-view="reports"] main { background-color:var(--hhr-ficha-page); }
   html[data-hhr-dashboard-view="reports"] main {
     > .MuiBox-root > .MuiTabs-root {
       box-sizing:border-box; margin-block-start:8px; padding:3px;
@@ -149,7 +156,7 @@
       background:var(--hhr-ficha-surface);
       outline:1px solid var(--hhr-ficha-line); outline-offset:-1px;
     }
-    :is(h6.MuiTypography-root,.MuiCardHeader-title) {
+    h6.MuiTypography-root, .MuiCardHeader-title {
       margin:0; color:var(--hhr-ficha-ink);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-title)/1.35 var(--hhr-ficha-sans);
     }
@@ -176,8 +183,8 @@
         padding:5px 8px; border-block-end:1px solid var(--hhr-ficha-line-soft);
         color:var(--hhr-ficha-ink); vertical-align:middle;
         font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
-        .MuiTypography-root { color:inherit; font:inherit; }
       }
+      th .MuiTypography-root, td .MuiTypography-root { color:inherit; font:inherit; }
       th {
         border-block:1px solid var(--hhr-ficha-line); background:var(--hhr-ficha-band);
         color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-meta);
@@ -198,9 +205,11 @@
       inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:4px;
       border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-tool);
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
-      &:hover:not(:disabled,.Mui-disabled) { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
+    .MuiIconButton-root:not(:is(dialog,[role=dialog]) *):hover:not(:disabled,.Mui-disabled) {
+      background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
+    }
+    .MuiIconButton-root:not(:is(dialog,[role=dialog]) *):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     .MuiDivider-root { border-color:var(--hhr-ficha-line-soft); }
   }
 }

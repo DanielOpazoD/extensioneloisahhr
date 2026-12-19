@@ -6,20 +6,20 @@
       border:1px solid var(--hhr-round-edge); border-radius:var(--hhr-ficha-radius);
       z-index:calc(var(--hhr-layer-content) + 1); pointer-events:none;
     }
-    > [data-hhr-round="note"] {
-      position:relative;
-      &::before {
-        content:''; position:absolute; inset-block:0; inset-inline-end:-1px;
-        border-inline-end:1px solid var(--hhr-round-edge); pointer-events:none;
-      }
+    > [data-hhr-round="note"] { position:relative; }
+    > [data-hhr-round="note"]::before {
+      content:''; position:absolute; inset-block:0; inset-inline-end:-1px;
+      border-inline-end:1px solid var(--hhr-round-edge); pointer-events:none;
     }
-    :is(#evolution,#shiftChangeObservation,#alertEntrySection > .MuiCard-root) { --hhr-round-card-outline:0; }
+    #evolution, #shiftChangeObservation, #alertEntrySection > .MuiCard-root { --hhr-round-card-outline:0; }
     #evolution.MuiCard-root { border-inline-start-color:transparent; }
   }
 
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="note"] #evolution {
     /* Use the full available card width while keeping clearance for the corner action button (DEC-047). */
-    :is([data-hhr-note-text], [data-hhr-evo-stack-note] > p, .MuiCardContent-root > :is(p,span).MuiTypography-root:only-child) {
+    [data-hhr-note-text], [data-hhr-evo-stack-note] > p,
+    .MuiCardContent-root > p.MuiTypography-root:only-child,
+    .MuiCardContent-root > span.MuiTypography-root:only-child {
       max-inline-size:none; text-wrap:pretty;
     }
   }
@@ -30,13 +30,13 @@
     table:not(:is(table,dialog,[role="dialog"]) *) > thead {
       position:sticky; inset-block-start:var(--hhr-table-top,0px); z-index:var(--hhr-layer-sticky);
       container-name:hhr-treatment-head; container-type:scroll-state;
-      &::after {
-        content:''; position:absolute; inset:100% 0 auto; block-size:5px; pointer-events:none;
-        background:linear-gradient(rgb(17 38 34 / 14%), transparent); opacity:var(--hhr-table-shadow-visible,0);
-      }
       th { position:static; }
     }
-    tbody :is(button,a,select,[tabindex]) { scroll-margin-block-start:calc(var(--hhr-table-top,0px) + 36px); }
+    table:not(:is(table,dialog,[role="dialog"]) *) > thead::after {
+      content:''; position:absolute; inset:100% 0 auto; block-size:5px; pointer-events:none;
+      background:linear-gradient(rgb(17 38 34 / 14%), transparent); opacity:var(--hhr-table-shadow-visible,0);
+    }
+    tbody button, tbody a, tbody select, tbody [tabindex] { scroll-margin-block-start:calc(var(--hhr-table-top,0px) + 36px); }
   }
 
   @container hhr-treatment-head scroll-state(stuck: block-start) {
@@ -65,19 +65,23 @@
 @media screen and (forced-colors:none) {
   @supports (container-type:scroll-state) {
     /* Each cue is attached to its own scrollport. Its margin cancels its depth in the layout. */
-    html[data-hhr-ficha-theme="compact"] :is(
-        #evolution[data-hhr-evo-stacked], #evolution [data-hhr-note-scroll],
-        #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child,
-        [data-hhr-signature="content"]) {
+    html[data-hhr-ficha-theme="compact"] #evolution[data-hhr-evo-stacked],
+    html[data-hhr-ficha-theme="compact"] #evolution [data-hhr-note-scroll],
+    html[data-hhr-ficha-theme="compact"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child,
+    html[data-hhr-ficha-theme="compact"] [data-hhr-signature="content"] {
       container:hhr-reading-scroll / scroll-state;
-      &::after {
-        content:''; display:block; flex:none; position:sticky; inset-block-end:0; z-index:var(--hhr-layer-content);
-        block-size:var(--hhr-scroll-hint-size,8px); margin-block-start:calc(-1 * var(--hhr-scroll-hint-size,8px));
-        pointer-events:none; opacity:var(--hhr-scroll-hint-visible,0);
-        background:var(--hhr-scroll-hint-bg, linear-gradient(to top, rgb(17 38 34 / 14%), transparent));
-      }
     }
-    html[data-hhr-ficha-theme="compact"] :is(#evolution[data-hhr-evo-stacked], #evolution [data-hhr-note-scroll]) {
+    html[data-hhr-ficha-theme="compact"] #evolution[data-hhr-evo-stacked]::after,
+    html[data-hhr-ficha-theme="compact"] #evolution [data-hhr-note-scroll]::after,
+    html[data-hhr-ficha-theme="compact"] #alertEntrySection > .MuiCard-root > .MuiCardContent-root > .MuiBox-root:first-child::after,
+    html[data-hhr-ficha-theme="compact"] [data-hhr-signature="content"]::after {
+      content:''; display:block; flex:none; position:sticky; inset-block-end:0; z-index:var(--hhr-layer-content);
+      block-size:var(--hhr-scroll-hint-size,8px); margin-block-start:calc(-1 * var(--hhr-scroll-hint-size,8px));
+      pointer-events:none; opacity:var(--hhr-scroll-hint-visible,0);
+      background:var(--hhr-scroll-hint-bg, linear-gradient(to top, rgb(17 38 34 / 14%), transparent));
+    }
+    html[data-hhr-ficha-theme="compact"] #evolution[data-hhr-evo-stacked],
+    html[data-hhr-ficha-theme="compact"] #evolution [data-hhr-note-scroll] {
       --hhr-scroll-hint-size:18px;
       --hhr-scroll-hint-bg:
         linear-gradient(to top, var(--hhr-ficha-surface) 0%, rgb(255 255 255 / 82%) 42%, transparent 100%),
@@ -85,7 +89,8 @@
     }
 
     @container hhr-reading-scroll scroll-state(scrollable: block-end) {
-      :is(#evolution,[data-hhr-note-scroll],#alertEntrySection .MuiBox-root,[data-hhr-signature="content"])::after { --hhr-scroll-hint-visible:1; }
+      #evolution::after, [data-hhr-note-scroll]::after,
+      #alertEntrySection .MuiBox-root::after, [data-hhr-signature="content"]::after { --hhr-scroll-hint-visible:1; }
     }
   }
 }

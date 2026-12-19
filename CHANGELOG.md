@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.902
+
+- Las hojas de estilo de la ficha y las reglas de presentación usan selectores directos por clase, etiqueta o atributo en lugar de agrupaciones amplias, reduciendo casi a la mitad las comprobaciones de estilo al abrir o cambiar de ficha. Mantiene intactos el aspecto visual, la lectura en «Eloísa original» y todos los controles nativos.
+
 ## 0.48.901
 
 - Al abrir o cambiar de ficha, la visibilidad de las secciones del Resumen y la cabecera de Evoluciones se comprueba antes de aplicar las marcas visuales, y el desplazamiento interno de la nota se mide una vez armada la ronda. Evita recálculos y reflujos intermedios sin cambiar el aspecto ni los controles de Eloísa.

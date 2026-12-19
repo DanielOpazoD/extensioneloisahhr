@@ -32,9 +32,11 @@
       border:1px solid var(--hhr-ficha-button-line, #b6cbc5); border-radius:var(--hhr-ficha-button-radius, 6px);
       background:transparent; color:var(--hhr-ficha-action, #285f59); cursor:pointer;
       font:var(--hhr-ficha-weight-strong, 600) var(--hhr-ficha-text-meta, .75rem)/1.35 var(--hhr-ficha-sans, system-ui, sans-serif);
-      &:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     }
+    .hhr-reminder-when button:hover, .hhr-reminder-actions button:hover,
+    li button:hover { background:var(--hhr-ficha-action-hover, #e8f2ef); }
+    .hhr-reminder-when button:focus-visible, .hhr-reminder-actions button:focus-visible,
+    li button:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:1px; }
     .hhr-reminder-when button[aria-checked="true"] {
       background:var(--hhr-ficha-action-pressed, #d8eae4); border-color:var(--hhr-ficha-action, #285f59);
     }
@@ -63,7 +65,7 @@
     }
     .hhr-reminder-empty { color:var(--hhr-ficha-muted, #666666); font-size:var(--hhr-ficha-text-meta, .75rem); border-block-end:0; }
   }
-  :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page]) {
+  html:is([data-hhr-ficha-theme], [data-hhr-worklist-page]) {
     .hhr-reminder-shelf {
       position:fixed; inset-inline-start:16px; inset-block-end:calc(16px + var(--hhr-pending-room, 0px)); z-index:var(--hhr-layer-notice);
       display:grid; gap:8px; inline-size:min(20rem, calc(100vw - 32px));
@@ -79,9 +81,9 @@
         padding:2px 4px; border:0; border-radius:var(--hhr-ficha-button-radius); background:transparent; color:var(--hhr-ficha-action); cursor:pointer;
         font:var(--hhr-ficha-font-caption);
         text-decoration:underline; text-decoration-color:var(--hhr-ficha-button-line); text-underline-offset:3px;
-        &:hover { background:var(--hhr-ficha-action-hover); text-decoration-color:currentColor; }
-        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
       }
+      button:hover { background:var(--hhr-ficha-action-hover); text-decoration-color:currentColor; }
+      button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
   }
 }

@@ -10,7 +10,8 @@
    frame looked through the whole round on every change of its style. A name written twice or three times keeps
    the weight of the :has() it stands for. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] :is(body,main.MuiBox-root) { background-color:var(--hhr-ficha-page); }
+  html[data-hhr-ficha-theme="compact"] body,
+  html[data-hhr-ficha-theme="compact"] main.MuiBox-root { background-color:var(--hhr-ficha-page); }
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="date"] { display:none; }
 
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
@@ -25,8 +26,8 @@
     /* The note takes the surplus width. A wrapped handoff can use its whole line. */
     > [data-hhr-round="note"] { flex:100 1 min(100%,31rem); order:-2; }
     > [data-hhr-round="handoff"] { flex:1 1 min(100%,17rem); order:-1; }
-    :is(#observationEntrySection,#shiftChangeEntrySection),
-    :is(#observationEntrySection,#shiftChangeEntrySection) > .MuiCard-root {
+    #observationEntrySection, #shiftChangeEntrySection,
+    #observationEntrySection > .MuiCard-root, #shiftChangeEntrySection > .MuiCard-root {
       box-sizing:border-box; min-width:0; height:auto !important; min-height:var(--hhr-note-min,0px) !important; margin-block:0 !important;
     }
     :is(#shiftChangeObservation,#evolution).MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
@@ -52,7 +53,7 @@
       --hhr-round-title-size:var(--hhr-ficha-text-body);
       --hhr-entry-message-size:var(--hhr-ficha-text-meta);
       > .MuiCardHeader-root, > .MuiCardContent-root, > .MuiCardActions-root { padding:6px var(--hhr-ficha-inset); margin:0; }
-      :is(.MuiTextField-root,.MuiInputBase-root,input,textarea) { min-width:0; max-width:100%; }
+      .MuiTextField-root, .MuiInputBase-root, input, textarea { min-width:0; max-width:100%; }
     }
     :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root),
     :is(#shiftChangeObservation,#alertEntrySection > .MuiCard-root) > .MuiCardContent-root > .MuiBox-root:first-child {
@@ -109,8 +110,9 @@
       [data-hhr-round="before"], [data-hhr-round="peer"], [data-hhr-round$="-exam"] { padding-block-start:0 !important; padding-inline-start:0; }
       /* One card style under the round: Eloísa's white surface without shadow, the corners of the view
          (8 px, denser than Eloísa's 12) and the same gap. */
-      [data-hhr-round="peer"] > :is(section, .MuiCard-root),
-      :is([data-hhr-round="peer"],[data-hhr-round="diagnosis"]) > section > .MuiCard-root { margin-block:0 !important; }
+      [data-hhr-round="peer"] > section, [data-hhr-round="peer"] > .MuiCard-root,
+      [data-hhr-round="peer"] > section > .MuiCard-root,
+      [data-hhr-round="diagnosis"] > section > .MuiCard-root { margin-block:0 !important; }
       [data-hhr-round="peer"] > section > .MuiCard-root,
       [data-hhr-round="peer"] > .MuiCard-root { border-radius:var(--hhr-ficha-radius) !important; }
       /* And one title, whatever Eloísa draws inside the card. An empty section keeps the line of its status. */
@@ -120,7 +122,8 @@
       /* An instruction that waits to be confirmed keeps Eloísa's card, its tint and its tools: it is not
          a line to read yet. It takes the reading edge, the type and the rhythm of the cards around it,
          so that confirming it changes its shape and not its look. */
-      [data-hhr-round="peer"] > :is(#restEntrySection,#nutritionOrderEntrySection) { margin:0 !important; padding:0 !important; }
+      [data-hhr-round="peer"] > #restEntrySection,
+      [data-hhr-round="peer"] > #nutritionOrderEntrySection { margin:0 !important; padding:0 !important; }
       [data-hhr-round="peer"] > :is(#restEntrySection,#nutritionOrderEntrySection) > .MuiCard-root,
       [data-hhr-round="peer"] > :is(#rest,#nutritionOrder).MuiCard-root {
         margin:0 !important;
@@ -129,7 +132,9 @@
         > .MuiCardContent-root {
           padding-block-start:0 !important;
           .MuiStack-root { gap:2px 8px !important; }
-          :is(p,span,.MuiTypography-root):not(.MuiChip-label) { margin:0 !important; font-size:var(--hhr-ficha-text-body); line-height:1.4; }
+          p:not(.MuiChip-label), span:not(.MuiChip-label), .MuiTypography-root:not(.MuiChip-label) {
+            margin:0 !important; font-size:var(--hhr-ficha-text-body); line-height:1.4;
+          }
           .MuiChip-root { block-size:auto; min-block-size:20px; }
           .MuiChip-label { font-size:var(--hhr-ficha-text-body); line-height:1.4; }
         }
@@ -154,7 +159,9 @@
         }
         [data-hhr-reading="status-message"], [data-hhr-reading="status-denied"] {
           margin:0 !important; font-size:0; line-height:1;
-          &::after { color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
+        }
+        [data-hhr-reading="status-message"]::after, [data-hhr-reading="status-denied"]::after {
+          color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
         }
         [data-hhr-reading="status-message"]::after { content:'Sin registros' / ''; }
         [data-hhr-reading="status-denied"]::after { content:'Sin permiso' / ''; }
@@ -178,10 +185,8 @@
       --hhr-round-signs:calc(var(--hhr-round-top) + 1);
       --hhr-round-care:calc(var(--hhr-round-top) + 2);
       &:not([data-hhr-round-holds~="vitals"]) { --hhr-round-care:calc(var(--hhr-round-top) + 1); }
-      :is(
-        [data-hhr-round="note"], [data-hhr-round="vitals"], [data-hhr-round="handoff"], [data-hhr-round="alerts"],
-        :is([data-hhr-round="care"],[data-hhr-round="care-card"]), [data-hhr-round="empty-request"]
-      ) {
+      [data-hhr-round="note"], [data-hhr-round="vitals"], [data-hhr-round="handoff"], [data-hhr-round="alerts"],
+      [data-hhr-round="care"], [data-hhr-round="care-card"], [data-hhr-round="empty-request"] {
         grid-row:var(--hhr-round-top); order:-1; box-sizing:border-box; min-height:0;
         min-width:0; width:100%; max-width:100% !important;
         align-self:start; height:auto; padding:0 !important; margin:var(--hhr-round-offset,0px) 0 0 !important;
@@ -211,7 +216,8 @@
           width:100%; min-width:0; max-width:100%; align-self:start;
           > section { padding:0; margin:0; }
         }
-        &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        &[data-hhr-round-side~="tiles"] [data-hhr-round="care"],
+        &[data-hhr-round-side~="tiles"] [data-hhr-round="care-card"] {
           grid-column:1 / -1; grid-row:var(--hhr-round-care);
         }
       }
@@ -236,14 +242,19 @@
         border-radius:0;
         > :where(.MuiGrid-item), > :where(.MuiGrid-root:not(.MuiGrid-container)) {
           display:flex; align-items:stretch; align-self:stretch;
-          > * { flex:1 1 auto; min-inline-size:0; }
-          > #restEntrySection, > #nutritionOrderEntrySection { display:grid; grid-template-columns:minmax(0,1fr); }
-          [data-hhr-round="care-row"] { align-content:center; }
         }
+        > :where(.MuiGrid-item) > *, > :where(.MuiGrid-root:not(.MuiGrid-container)) > * { flex:1 1 auto; min-inline-size:0; }
+        > :where(.MuiGrid-item) > #restEntrySection, > :where(.MuiGrid-item) > #nutritionOrderEntrySection,
+        > :where(.MuiGrid-root:not(.MuiGrid-container)) > #restEntrySection,
+        > :where(.MuiGrid-root:not(.MuiGrid-container)) > #nutritionOrderEntrySection { display:grid; grid-template-columns:minmax(0,1fr); }
+        [data-hhr-round="care-row"] { align-content:center; }
       }
       :is([data-hhr-round="care"],[data-hhr-round="care-card"]):is(
         [data-hhr-round="care-card"], [data-hhr-round-care="rows"]
-      ) :is([data-hhr-round="care-row"],[data-hhr-round="care-card"]) {
+      ) [data-hhr-round="care-row"],
+      :is([data-hhr-round="care"],[data-hhr-round="care-card"]):is(
+        [data-hhr-round="care-card"], [data-hhr-round-care="rows"]
+      ) [data-hhr-round="care-card"] {
         border-block-start-color:transparent; border-radius:0;
       }
       &:not([data-hhr-round-side]) {
@@ -256,7 +267,8 @@
         [data-hhr-round="empty-request"]:not([data-hhr-round-half="start"]) {
           border-radius:0 var(--hhr-ficha-radius) var(--hhr-ficha-radius) 0;
         }
-        &:not([data-hhr-round-holds~="empty-request"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        &:not([data-hhr-round-holds~="empty-request"]) [data-hhr-round="care"],
+        &:not([data-hhr-round-holds~="empty-request"]) [data-hhr-round="care-card"] {
           grid-column:1 / -1; border-radius:var(--hhr-ficha-radius);
         }
         &:not([data-hhr-round-holds~="care"]) {
@@ -281,7 +293,8 @@
         [data-hhr-round="care"], [data-hhr-round="care-card"] {
           grid-row:var(--hhr-round-signs); grid-column:7 / -1; align-self:start; border-radius:var(--hhr-ficha-radius);
         }
-        &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="exam"]) :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="exam"]) [data-hhr-round="care"],
+        &[data-hhr-round-side~="tiles"]:not([data-hhr-round-holds~="exam"]) [data-hhr-round="care-card"] {
           grid-column:1 / 7; margin-block-start:calc(var(--hhr-round-under,0px) + var(--hhr-round-offset,0px)) !important;
         }
         &::before {
@@ -320,7 +333,8 @@
             .MuiCardHeader-content { display:inline-flex; align-items:center; margin:0; padding:0; }
             .MuiCardHeader-subheader:empty { display:none; }
             /* A request names itself with a short word drawn after Eloísa's title, which keeps no size. */
-            :is(.MuiCardHeader-title,h3):not([data-hhr-round="empty-request"] *) {
+            .MuiCardHeader-title:not([data-hhr-round="empty-request"] *),
+            h3:not([data-hhr-round="empty-request"] *) {
               color:var(--hhr-ficha-ink-soft); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans) !important;
             }
             /* The filter of what is suspended follows its name. */
@@ -332,9 +346,9 @@
             [data-hhr-reading="status-message"]::after, [data-hhr-reading="status-denied"]::after { content:none; }
           }
           /* A section after the first of its group is its name alone: its state, still in the page, takes no room. */
-          &[data-hhr-round-tile="item"] :is(
-            [data-hhr-reading="status-card"], [data-hhr-reading="status-card"] > :is(.MuiCardHeader-root,.MuiCardContent-root)
-          ),
+          &[data-hhr-round-tile="item"] [data-hhr-reading="status-card"],
+          &[data-hhr-round-tile="item"] [data-hhr-reading="status-card"] > .MuiCardHeader-root,
+          &[data-hhr-round-tile="item"] [data-hhr-reading="status-card"] > .MuiCardContent-root,
           &[data-hhr-round-tile="item"][data-hhr-reading="status-card"] { column-gap:0 !important; gap:0; }
           &[data-hhr-round-tile="item"] [data-hhr-reading="status-message"],
           &[data-hhr-round-tile="item"] [data-hhr-reading="status-denied"] {
@@ -348,9 +362,9 @@
             color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
           }
           /* The first section of a group reads its state first, in a column the names of the group start after. */
-          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-message"],
-          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-denied"] {
-            &::after { content:'Sin registros' / ''; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans); }
+          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-message"]::after,
+          &[data-hhr-round-tile="lead"] [data-hhr-reading="status-denied"]::after {
+            content:'Sin registros' / ''; color:var(--hhr-ficha-muted); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
           }
           /* What holds the state goes first: the state itself, or the content of the card that holds it. */
           &[data-hhr-round-tile="lead"] [data-hhr-reading="status-card"],
@@ -466,7 +480,8 @@
           th:nth-child(6), td:nth-child(6) { display:none; }
           /* Its tools end on the edge of every table of the summary (ficha/hhr-ficha-table-axes.css). */
           /* Its cells keep the 7 px of the view; the tools step in to the reading edge the other tables give theirs. */
-          th:last-child, td:last-child { inline-size:5.5rem; text-align:end; > * { margin-inline-end:calc(var(--hhr-round-inset, 16px) - 7px); } }
+          th:last-child, td:last-child { inline-size:5.5rem; text-align:end; }
+          th:last-child > *, td:last-child > * { margin-inline-end:calc(var(--hhr-round-inset, 16px) - 7px); }
           td .MuiFormControl-root, td .MuiInputBase-root { min-inline-size:0; }
           td [role="combobox"]:not([data-hhr-state]) { min-inline-size:7.5rem; box-sizing:border-box; }
           /* The card is named beside its table: the column of the same name does not repeat it. */
@@ -514,15 +529,15 @@
           > button {
             box-sizing:border-box; inline-size:auto; block-size:var(--hhr-ficha-button); margin:0; padding:0 8px 0 6px;
             border-radius:var(--hhr-ficha-radius); background:transparent; color:var(--hhr-ficha-action); white-space:nowrap;
-            &::after {
-              content:'Imprimir indicaciones' / ''; margin-inline-start:5px;
-              font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans);
-            }
-            &:hover { background:var(--hhr-ficha-action-hover); }
-            &:active { background:var(--hhr-ficha-action-pressed); }
-            &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
             > svg { inline-size:var(--hhr-ficha-icon-word); block-size:var(--hhr-ficha-icon-word); font-size:.875rem; }
           }
+          > button::after {
+            content:'Imprimir indicaciones' / ''; margin-inline-start:5px;
+            font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1 var(--hhr-ficha-sans);
+          }
+          > button:hover { background:var(--hhr-ficha-action-hover); }
+          > button:active { background:var(--hhr-ficha-action-pressed); }
+          > button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
         }
       }
       /* The alert form follows its own messages even on a wide monitor. */
@@ -539,16 +554,17 @@
     [data-hhr-round="care"], [data-hhr-round="care-card"] {
       padding-block-start:0 !important;
       .MuiGrid-container { margin:0 !important; width:100%; gap:3px; }
-      :where(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) {
+      :where(.MuiGrid-item), :where(.MuiGrid-root:not(.MuiGrid-container)) {
         width:auto; max-width:100% !important; flex:1 1 12rem; padding:0 !important;
       }
-      :is(section,.MuiCard-root) { min-height:0 !important; height:auto !important; margin:0 !important; }
+      section, .MuiCard-root { min-height:0 !important; height:auto !important; margin:0 !important; }
       .MuiCard-root { border-radius:var(--hhr-ficha-radius); box-shadow:none; }
       .MuiCardHeader-root { padding:6px var(--hhr-ficha-inset) 0 !important; }
       .MuiCardHeader-content { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 8px; }
       .MuiCardHeader-title { font-size:.8125rem; line-height:1.3; font-weight:600; }
       .MuiCardContent-root { padding:2px var(--hhr-ficha-inset) 6px !important; }
-      .MuiCardContent-root :is(p,.MuiTypography-body1,.MuiTypography-body2) { margin:0; font-size:.8125rem; line-height:1.35; }
+      .MuiCardContent-root p, .MuiCardContent-root .MuiTypography-body1,
+      .MuiCardContent-root .MuiTypography-body2 { margin:0; font-size:.8125rem; line-height:1.35; }
 
       /* Recognized native cards use a compact row. Their titles form a short left column;
          the value, observation and provenance share the reading edge on the right. */
@@ -586,18 +602,16 @@
               grid-template-columns:4.1rem minmax(0,1fr) max-content;
               .MuiCardHeader-subheader { grid-area:1 / 3; justify-self:end; text-align:end; white-space:nowrap; }
               /* One byline for both instructions closes the line of the second one. */
-              [data-hhr-round="shared-stamp"] {
-                margin-block-start:0;
-                &::before { content:'Ambas · ' / ''; }
-              }
+              [data-hhr-round="shared-stamp"] { margin-block-start:0; }
+              [data-hhr-round="shared-stamp"]::before { content:'Ambas · ' / ''; }
             }
           }
           [data-hhr-round="same-stamp"] {
             position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
           }
-          [data-hhr-round="shared-stamp"] {
-            grid-column:1 / -1; margin-block-start:3px;
-            &::before { content:'Ambas indicaciones · ' / ''; color:var(--hhr-ficha-muted); font:400 .75rem/1.35 var(--hhr-ficha-sans); }
+          [data-hhr-round="shared-stamp"] { grid-column:1 / -1; margin-block-start:3px; }
+          [data-hhr-round="shared-stamp"]::before {
+            content:'Ambas indicaciones · ' / ''; color:var(--hhr-ficha-muted); font:400 .75rem/1.35 var(--hhr-ficha-sans);
           }
           > .MuiCardContent-root { grid-area:1 / 2; min-width:0; padding:0 !important; overflow-wrap:anywhere; }
           .MuiCardContent-root :is(.MuiStack-root,.MuiBox-root)[data-hhr-round-care-wrap="value"] { display:block; }
@@ -608,12 +622,14 @@
           /* The native sentence stays in the page for screen readers, search and print. */
           [data-hhr-round="care-empty"] {
             margin:0 !important; font-size:0 !important; line-height:1 !important; color:var(--hhr-ficha-muted);
-            &::after { content:'Sin registro' / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); }
           }
+          [data-hhr-round="care-empty"]::after { content:'Sin registro' / ''; font:normal .75rem/1.35 var(--hhr-ficha-sans); }
           [data-hhr-round="care-value"] .MuiChip-root { max-width:100%; height:auto; }
           [data-hhr-round="care-value"] .MuiChip-label { white-space:normal; overflow-wrap:anywhere; }
           /* Typography children of a Stack are block elements, even for a single word. */
-          :is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > :is(.MuiTypography-root,p,span):not([data-hhr-round],.MuiChip-root) {
+          :is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > .MuiTypography-root:not([data-hhr-round],.MuiChip-root),
+          :is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > p:not([data-hhr-round],.MuiChip-root),
+          :is([data-hhr-round="care-value"],[data-hhr-round="care-observation"]) > span:not([data-hhr-round],.MuiChip-root) {
             display:inline; margin:0; padding:0; font:inherit;
           }
           /* Eloísa wraps the text of a value or of an observation in a Box. */
@@ -670,14 +686,14 @@
       min-block-size:var(--hhr-ficha-control); border:0; border-radius:var(--hhr-ficha-button-radius);
       background:transparent; color:var(--hhr-ficha-ink-soft); cursor:pointer; white-space:pre-wrap;
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
-      &::after {
-        content:''; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
-        mask:var(--hhr-icon-chevron-down) center / contain no-repeat; background:var(--hhr-ficha-action);
-      }
-      &[aria-expanded="true"]::after { transform:rotate(180deg); }
-      &:hover, &[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
     }
+    > .hhr-round-overview::after {
+      content:''; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+      mask:var(--hhr-icon-chevron-down) center / contain no-repeat; background:var(--hhr-ficha-action);
+    }
+    > .hhr-round-overview[aria-expanded="true"]::after { transform:rotate(180deg); }
+    > .hhr-round-overview:hover, > .hhr-round-overview[aria-expanded="true"] { background:var(--hhr-ficha-action-hover); }
+    > .hhr-round-overview:focus-visible { outline:2px solid var(--hhr-ficha-focus); }
     &[data-hhr-round-overview="open"][data-hhr-round-side] {
       &::before, [data-hhr-round-tile] {
         grid-row-end:calc(var(--hhr-round-signs) + 1);

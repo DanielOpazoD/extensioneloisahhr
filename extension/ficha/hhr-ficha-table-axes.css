@@ -15,28 +15,32 @@
 @media screen and (min-width:1100px) {
   /* Text starts after the time column of Fármacos. Full-width tables without it share that same reading edge. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] {
-    :is(#freeIndicationEntrySection,#inputOutputHydricBalanceEntrySection,#procedureEntrySection,
-        #procedureOrderEntrySection,#referralRequestEntrySection,#diagnosisTestEntrySection,
-        #operationTheaterRequestEntrySection,#invasiveDeviceEntrySection,[data-hhr-reading="physical-exam"]) {
+    #freeIndicationEntrySection, #inputOutputHydricBalanceEntrySection, #procedureEntrySection,
+    #procedureOrderEntrySection, #referralRequestEntrySection, #diagnosisTestEntrySection,
+    #operationTheaterRequestEntrySection, #invasiveDeviceEntrySection, [data-hhr-reading="physical-exam"] {
       --hhr-summary-cell-start:var(--hhr-ficha-table-text-axis);
-      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > :first-child { text-align:start; }
+      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > th:first-child,
+      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > td:first-child { text-align:start; }
     }
     /* These tables already have the card's inset outside the cells. Pay only the difference inside the cell. */
     :is(#noPharmaEntrySection,[data-hhr-instrument-scores])
-      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr > :first-child {
-      padding-inline-start:calc(var(--hhr-ficha-table-text-axis) - var(--hhr-ficha-inset));
-      text-align:start;
+      table:not(:is(dialog,[role=dialog],table) *) > :is(thead,tbody) > tr {
+      > th:first-child, > td:first-child {
+        padding-inline-start:calc(var(--hhr-ficha-table-text-axis) - var(--hhr-ficha-inset));
+        text-align:start;
+      }
     }
   }
   html[data-hhr-ficha-theme="compact"] :is(#medicationEntrySection, #dilutionEntrySection, #freeIndicationEntrySection,
     #inputOutputHydricBalanceEntrySection, #procedureEntrySection, #diagnosisEntrySection, #referralRequestEntrySection,
     #procedureOrderEntrySection, #diagnosisTestEntrySection, #operationTheaterRequestEntrySection,
-    [data-hhr-reading="physical-exam"]) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :is(th, td):last-child {
-    inline-size:5.5rem; text-align:end;
-    > :is(.MuiStack-root, div) { justify-content:flex-end; margin-inline-start:auto; }
+    [data-hhr-reading="physical-exam"]) table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr {
+    > th:last-child, > td:last-child { inline-size:5.5rem; text-align:end; }
+    > th:last-child > .MuiStack-root, > th:last-child > div,
+    > td:last-child > .MuiStack-root, > td:last-child > div { justify-content:flex-end; margin-inline-start:auto; }
   }
-  html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog, [role=dialog], table) *) :is(th, td):nth-child(7) {
-    inline-size:6.5rem; white-space:nowrap;
+  html[data-hhr-ficha-theme="compact"] #procedureEntrySection table:not(:is(dialog, [role=dialog], table) *) {
+    th:nth-child(7), td:nth-child(7) { inline-size:6.5rem; white-space:nowrap; }
   }
   /* Órdenes de atención in the rhythm of the other tables (owner, 29-11-2026). Eloísa gives each column 10 % and its
      long text, «Indicaciones», 20 % (read on saved pages: Profesional, Estado, Fecha solicitud, Asignado, Motivo,
@@ -45,10 +49,10 @@
      «Acciones» the 5.5 rem of every table: 92.5 % and 5.5 rem fit from 1280 px up. Seen on the structure of a real
      Resumen (scripts/capture-real-structure.mjs): an «auto» here undid the 40 % the view gives the instructions. */
   html[data-hhr-ficha-theme="compact"] #procedureOrderEntrySection table:not(:is(dialog, [role=dialog], table) *) > thead > tr {
-    > :nth-child(1) { inline-size:15.5%; }
-    > :is(:nth-child(2), :nth-child(5)) { inline-size:8.5%; }
-    > :is(:nth-child(3), :nth-child(4)) { inline-size:9.5%; }
-    > :nth-child(6) { inline-size:41%; }
+    > th:nth-child(1), > td:nth-child(1) { inline-size:15.5%; }
+    > th:nth-child(2), > th:nth-child(5), > td:nth-child(2), > td:nth-child(5) { inline-size:8.5%; }
+    > th:nth-child(3), > th:nth-child(4), > td:nth-child(3), > td:nth-child(4) { inline-size:9.5%; }
+    > th:nth-child(6), > td:nth-child(6) { inline-size:41%; }
   }
   /* Solicitud de examen: its first tool on the vertical of «suspender» of Fármacos and Indicaciones libres (owner,
      29-11-2026). Those rows hold three tools 8 px apart (suspend, comment, ⋮). In the medical ficha Eloísa gives the
@@ -87,7 +91,8 @@
   html[data-hhr-ficha-theme="compact"] :is(#freeIndicationEntrySection,#procedureEntrySection) table:not(:is(dialog,[role=dialog],table) *)
     > tbody > tr > td:first-child {
     color:var(--hhr-ficha-ink);
-    :is(.MuiTypography-root,p):not([data-hhr-date-age],[data-hhr-state]) { color:inherit; }
+    .MuiTypography-root:not([data-hhr-date-age],[data-hhr-state]),
+    p:not([data-hhr-date-age],[data-hhr-state]) { color:inherit; }
   }
   html[data-hhr-ficha-theme="compact"] [id$="EntrySection"] .MuiPaper-root:not([id]) { border-radius:var(--hhr-ficha-radius); }
 }
@@ -111,9 +116,9 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-round-bleed="orders"]
     table:not(:is(dialog,[role=dialog],table) *) > tbody > tr {
     > td:not(:last-child) { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-    > td:not(:last-child) :where(p,.MuiTypography-body2) { text-wrap:pretty; }
+    > td:not(:last-child) p, > td:not(:last-child) .MuiTypography-body2 { text-wrap:pretty; }
     &:focus-within > td:first-child { box-shadow:inset 2px 0 var(--hhr-ficha-accent); }
     &:focus-within > td:last-child { box-shadow:inset -2px 0 var(--hhr-ficha-accent); }
-    > td:last-child :is(button,a):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+    > td:last-child button:focus-visible, > td:last-child a:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
   }
 }

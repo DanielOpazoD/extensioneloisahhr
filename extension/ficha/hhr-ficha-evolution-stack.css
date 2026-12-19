@@ -37,7 +37,7 @@
       &[data-hhr-round-holds~="vitals"] {
         --hhr-round-care:var(--hhr-round-signs);
         [data-hhr-round="note"] { grid-column:1 / 7; }
-        :is([data-hhr-round="handoff"],[data-hhr-round="alerts"]) { grid-column:10 / -1; }
+        [data-hhr-round="handoff"], [data-hhr-round="alerts"] { grid-column:10 / -1; }
         [data-hhr-round="vitals"] {
           --hhr-signs-beside:1;
           grid-row:var(--hhr-round-top); grid-column:7 / 10;
@@ -82,7 +82,8 @@
           --hhr-first-exam:calc(var(--hhr-round-top) + 1);
           --hhr-round-signs:calc(var(--hhr-first-exam) + 1 + var(--hhr-extra-exam,0));
         }
-        &[data-hhr-round-side~="tiles"] :is([data-hhr-round="care"],[data-hhr-round="care-card"]) {
+        &[data-hhr-round-side~="tiles"] [data-hhr-round="care"],
+        &[data-hhr-round-side~="tiles"] [data-hhr-round="care-card"] {
           grid-column:1 / 7; grid-row:var(--hhr-round-signs);
         }
       }
@@ -118,18 +119,16 @@
         cursor:pointer; position:relative; min-block-size:var(--hhr-ficha-control-small); padding:2px 8px;
         background:transparent; color:var(--hhr-ficha-ink-soft); border:0; border-radius:var(--hhr-ficha-radius-small);
         font:var(--hhr-ficha-font-caption);
-        &:hover { background:var(--hhr-ficha-action-hover); }
-        &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
-        &[aria-selected="true"] {
-          color:var(--hhr-ficha-action);
-          &::after {
-            content:''; position:absolute; inset-inline:5px; inset-block-end:-1px;
-            border-block-end:2px solid currentColor;
-          }
-        }
         @media (prefers-reduced-motion:no-preference) {
           transition:background-color var(--hhr-motion-fast) var(--hhr-motion-ease);
         }
+      }
+      button:hover { background:var(--hhr-ficha-action-hover); }
+      button:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+      button[aria-selected="true"] { color:var(--hhr-ficha-action); }
+      button[aria-selected="true"]::after {
+        content:''; position:absolute; inset-inline:5px; inset-block-end:-1px;
+        border-block-end:2px solid currentColor;
       }
     }
     > [data-hhr-evo-stack] > .hhr-evo-empty,

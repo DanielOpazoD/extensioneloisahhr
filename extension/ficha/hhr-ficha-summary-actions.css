@@ -1,6 +1,7 @@
 @media screen {
   html[data-hhr-ficha-settling] #hhr-summary-new-evolution,
-  html[data-hhr-summary-actions-cover] :is(#hhr-clinical-operations-bar,#hhr-summary-new-evolution) {
+  html[data-hhr-summary-actions-cover] #hhr-clinical-operations-bar,
+  html[data-hhr-summary-actions-cover] #hhr-summary-new-evolution {
     visibility:hidden; pointer-events:none;
   }
 
@@ -14,9 +15,8 @@
   /* MUI staggers the native buttons and labels with inline delays. Animate only the surface. */
   html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions].MuiSpeedDial-actions {
     &[data-hhr-summary-actions="closed"] { visibility:hidden; pointer-events:none; }
-    > .MuiSpeedDialAction-staticTooltip > :is(.MuiSpeedDialAction-staticTooltipLabel,button.MuiSpeedDialAction-fab) {
-      transition:none;
-    }
+    > .MuiSpeedDialAction-staticTooltip > .MuiSpeedDialAction-staticTooltipLabel,
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab { transition:none; }
   }
 
   html[data-hhr-ficha-theme="compact"] [data-hhr-summary-actions="open"].MuiSpeedDial-actions {
@@ -40,17 +40,17 @@
       @media (prefers-reduced-motion:no-preference) {
         transition:background-color var(--hhr-motion-fast) var(--hhr-motion-ease);
       }
-      &::before {
-        content:''; position:absolute; z-index:calc(var(--hhr-layer-content) + 1); inset-inline-start:11px; inset-block-start:50%;
-        inline-size:6px; block-size:6px; box-sizing:border-box; transform:translateY(-50%);
-        border:1.5px solid var(--hhr-ficha-tool); border-radius:var(--hhr-ficha-radius-pill); background:transparent;
-        color:var(--hhr-ficha-action); pointer-events:none;
-      }
-      &:is(:hover,:focus-within)::before { border-color:currentColor; background:currentColor; }
-      &:is(:hover,:focus-within) {
-        background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
-      }
     }
+    > .MuiSpeedDialAction-staticTooltip::before {
+      content:''; position:absolute; z-index:calc(var(--hhr-layer-content) + 1); inset-inline-start:11px; inset-block-start:50%;
+      inline-size:6px; block-size:6px; box-sizing:border-box; transform:translateY(-50%);
+      border:1.5px solid var(--hhr-ficha-tool); border-radius:var(--hhr-ficha-radius-pill); background:transparent;
+      color:var(--hhr-ficha-action); pointer-events:none;
+    }
+    > .MuiSpeedDialAction-staticTooltip:hover::before,
+    > .MuiSpeedDialAction-staticTooltip:focus-within::before { border-color:currentColor; background:currentColor; }
+    > .MuiSpeedDialAction-staticTooltip:hover,
+    > .MuiSpeedDialAction-staticTooltip:focus-within { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
     .MuiSpeedDialAction-staticTooltipLabel {
       inline-size:auto; min-inline-size:0; position:relative; inset:auto; z-index:var(--hhr-layer-content); margin:0;
       padding:6px 10px 6px 24px; transform:none; border-radius:var(--hhr-ficha-button-radius);
@@ -61,10 +61,13 @@
       position:absolute; inset:0; inline-size:100%; block-size:100%; min-block-size:0; min-inline-size:0;
       max-inline-size:none; max-block-size:none;
       margin:0; padding:0; border-radius:var(--hhr-ficha-button-radius); background:transparent; box-shadow:none; transform:none;
-      &:is(:hover,:active) { background:transparent; box-shadow:none; }
-      &:is(:focus-visible,.Mui-focusVisible) { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
-      > :is(.MuiAvatar-root,.MuiTouchRipple-root) { visibility:hidden; }
     }
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab:hover,
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab:active { background:transparent; box-shadow:none; }
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab:focus-visible,
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab.Mui-focusVisible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab > .MuiAvatar-root,
+    > .MuiSpeedDialAction-staticTooltip > button.MuiSpeedDialAction-fab > .MuiTouchRipple-root { visibility:hidden; }
   }
 
   html[data-hhr-ficha-theme="compact"] {
@@ -82,21 +85,19 @@
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-pill);
       background:var(--hhr-ficha-surface); color:var(--hhr-ficha-action); cursor:pointer;
       /* Draw both arms around the same centre, independent of the font's plus glyph. */
-      > span {
-        display:grid; place-items:center; font-size:0; line-height:0;
-        &::before, &::after {
-          content:''; grid-area:1 / 1; inline-size:14px; block-size:2px; border-radius:var(--hhr-ficha-radius-pill); background:currentColor;
-          @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
-        }
-        &::after { transform:rotate(90deg); }
+      > span { display:grid; place-items:center; font-size:0; line-height:0; }
+      > span::before, > span::after {
+        content:''; grid-area:1 / 1; inline-size:14px; block-size:2px; border-radius:var(--hhr-ficha-radius-pill); background:currentColor;
+        @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
+      > span::after { transform:rotate(90deg); }
       transform:translate(-100%, calc(-100% - var(--hhr-note-lift,0px)));
       @supports (position-anchor:--hhr-note-corner) {
         position-anchor:--hhr-note-corner; left:calc(anchor(right) - var(--hhr-note-end,6px)); top:calc(anchor(bottom) - 6px);
       }
-      &:hover { background:var(--hhr-ficha-action-hover); border-color:currentColor; }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
+    #hhr-summary-new-evolution:not([hidden]):hover { background:var(--hhr-ficha-action-hover); border-color:currentColor; }
+    #hhr-summary-new-evolution:not([hidden]):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
   }
 }
 
@@ -120,35 +121,28 @@
     @media (max-height:480px) { margin-block-start:3dvh; max-block-size:94dvh; }
     font:400 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
     > div { grid-column:1/-1; max-block-size:52dvh; overflow:auto; overscroll-behavior:contain; }
-    :is(input,button) {
+    input, button {
       font:inherit; background:transparent; border:0; color:inherit; padding:4px 8px;
       border-radius:var(--hhr-ficha-button-radius); min-block-size:var(--hhr-ficha-button);
     }
     input { border:1px solid var(--hhr-ficha-button-line); min-inline-size:0; }
     button { cursor:pointer; color:var(--hhr-ficha-action); text-align:start; }
-    button.hhr-index-reading {
-      grid-column:1/-1; border:1px solid var(--hhr-ficha-line);
-      &::after { content:"Activar"; float:right; }
-      &[aria-pressed=true] { background:var(--hhr-ficha-action-hover); }
-      &[aria-pressed=true]::after { content:"Desactivar"; }
-    }
-    button.hhr-index-news {
-      font-weight:var(--hhr-ficha-weight-strong); background:var(--hhr-ficha-band);
-      span { font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-ink-soft); }
-      &:hover { background:var(--hhr-ficha-action-hover); }
-    }
+    button.hhr-index-reading { grid-column:1/-1; border:1px solid var(--hhr-ficha-line); }
+    button.hhr-index-reading::after { content:"Activar"; float:right; }
+    button.hhr-index-reading[aria-pressed=true] { background:var(--hhr-ficha-action-hover); }
+    button.hhr-index-reading[aria-pressed=true]::after { content:"Desactivar"; }
+    button.hhr-index-news { font-weight:var(--hhr-ficha-weight-strong); background:var(--hhr-ficha-band); }
+    button.hhr-index-news span { font:var(--hhr-ficha-font-caption); color:var(--hhr-ficha-ink-soft); }
+    button.hhr-index-news:hover { background:var(--hhr-ficha-action-hover); }
     > div > div { display:flex; align-items:center; }
     div button:first-child { flex:1; min-inline-size:0; overflow-wrap:anywhere; }
-    button.hhr-index-pin {
-      flex:none; display:grid; place-items:center;
-      color:var(--hhr-ficha-muted);
-      &::before {
-        content:""; display:block; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
-        mask:var(--hhr-icon-star) center/contain no-repeat; background:currentColor;
-      }
-      &[aria-pressed=true] { color:var(--hhr-ficha-action); }
-      &[aria-pressed=true]::before { mask-image:var(--hhr-icon-star-filled); }
+    button.hhr-index-pin { flex:none; display:grid; place-items:center; color:var(--hhr-ficha-muted); }
+    button.hhr-index-pin::before {
+      content:""; display:block; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon);
+      mask:var(--hhr-icon-star) center/contain no-repeat; background:currentColor;
     }
+    button.hhr-index-pin[aria-pressed=true] { color:var(--hhr-ficha-action); }
+    button.hhr-index-pin[aria-pressed=true]::before { mask-image:var(--hhr-icon-star-filled); }
     button:is(:hover,:focus-visible) { background:var(--hhr-ficha-action-hover); }
     :focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
   }
