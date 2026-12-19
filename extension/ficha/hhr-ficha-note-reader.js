@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   function create() {
-    let source = null, episode = null;
+    let source = null, episode = null, resetScroll = false;
     const attributes = {role:'region', tabindex:'0', 'aria-label':'Texto de la evolución, desplazable'};
     const owned = new Set();
     function clearScroll() {
@@ -12,11 +12,17 @@
         if (source?.getAttribute(name) === attributes[name]) source.removeAttribute(name);
       }
       owned.clear();
-      source?.removeAttribute('data-hhr-note-scroll');
-      source?.parentElement?.removeAttribute('data-hhr-note-scrollable');
+      if (source?.hasAttribute('data-hhr-note-scroll')) source.removeAttribute('data-hhr-note-scroll');
+      if (source?.parentElement?.hasAttribute('data-hhr-note-scrollable')) {
+        source.parentElement.removeAttribute('data-hhr-note-scrollable');
+      }
     }
     function measure() {
       if (!source) return;
+      if (resetScroll) {
+        resetScroll = false;
+        source.scrollTop = 0;
+      }
       if (!source.clientHeight || source.scrollHeight <= source.clientHeight + 1) { clearScroll(); return; }
       source.toggleAttribute('data-hhr-note-scroll', true);
       source.parentElement?.toggleAttribute('data-hhr-note-scrollable', true);
@@ -25,21 +31,24 @@
       }
     }
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    function refresh(next, encounter) {
-      if (next !== source || encounter !== episode) {
+    function refresh(next, encounter, options) {
+      if (next !== source) {
         resize?.disconnect();
         clearScroll();
         source?.removeAttribute('data-hhr-note-text');
-        source = next; episode = encounter;
+        source = next; episode = encounter; resetScroll = Boolean(source);
         if (source) {
           source.setAttribute('data-hhr-note-text', '');
-          source.scrollTop = 0;
           resize?.observe(source);
         }
+      } else if (encounter !== episode) {
+        clearScroll();
+        episode = encounter;
+        resetScroll = Boolean(source);
       }
-      measure();
+      if (!options?.deferMeasure) measure();
     }
-    return {refresh};
+    return {refresh, measure};
   }
   globalThis.HhrFichaNoteReader = Object.freeze({create});
 })();

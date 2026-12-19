@@ -43,31 +43,47 @@
   const isLayout = node => node.matches(':is(div,section):not(' + NON_LAYOUT + ')');
   const hasOwnText = node => [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
   const controls = 'a,button,input,select,textarea,summary,[tabindex],[contenteditable],[onclick],[role=button],[role=link]';
+  // Read-only visibility snapshot taken before summary writes to avoid forcing layout mid-refresh.
+  // 2 = painted (getClientRects > 0), 1 = collapsed only by data-hhr-round="date", 0 = hidden.
+  function surfaceState(node, main) {
+    if (node.getClientRects().length) return 2;
+    for (let el = node; el && el !== main; el = el.parentElement) {
+      if (!el.matches('[data-hhr-round="date"]') && getComputedStyle(el).display === 'none') return 0;
+    }
+    return 1;
+  }
+  function measureVisibility(main) {
+    const states = new WeakMap();
+    if (!main) return states;
+    const selector = 'section[id],.MuiCard-root,.MuiPaper-root[id],' +
+      '.MuiGrid-container > .MuiGrid-item,.MuiGrid-container > .MuiGrid-root:not(.MuiGrid-container)';
+    for (const node of main.querySelectorAll(selector)) {
+      states.set(node, surfaceState(node, main));
+    }
+    return states;
+  }
   // A hidden part of the summary is not a section of the round. The whole page hidden from a screen reader is
   // another matter: Eloísa's menu, or any of its windows, marks everything behind it `aria-hidden` while
   // it is open, and the round behind stays as it was. Only what is hidden inside `main` counts.
-  function surface(main, selector) {
+  function surface(main, selector, visibility, root = main) {
     const matches = [...main.querySelectorAll(selector)].filter(el => !el.closest('dialog,[role=dialog],[hidden],main [inert],main [aria-hidden=true]'));
-    const painted = matches.find(el => el.getClientRects().length);
+    const state = el => (visibility?.has(el) ? visibility.get(el) : surfaceState(el, root));
+    const painted = matches.find(el => state(el) === 2);
     if (painted) return painted;
     // A duplicate for printing or a hidden panel must not become visible when
     // its wrapper takes part in the grid. A folded HHR request may be reopened.
-    return matches.find(node => {
-      for (let el = node; el !== main; el = el.parentElement) {
-        if (!el.matches('[data-hhr-round="date"]') && getComputedStyle(el).display === 'none') return false;
-      }
-      return true;
-    });
+    return matches.find(node => state(node) > 0);
   }
 
   // While a section loads, Eloísa draws a card in its place: its title and grey bars (read 26-11-2026).
   // It stands for the section in the round, so the page is laid out before its data arrives and
   // each section then appears where it is read.
   const plain = globalThis.HhrSharedUtils.plain;
-  function stand(main, ...titles) {
+  function stand(main, visibility, ...titles) {
     for (const bar of main.querySelectorAll('.MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child')) {
       const body = bar.parentElement, card = body.parentElement;
-      if ([...body.children].some(el => !el.matches('.MuiSkeleton-root')) || !card.getClientRects().length ||
+      const painted = visibility?.has(card) ? visibility.get(card) === 2 : card.getClientRects().length > 0;
+      if ([...body.children].some(el => !el.matches('.MuiSkeleton-root')) || !painted ||
           card.closest('dialog,[role=dialog],[hidden],main [inert],main [aria-hidden=true]')) continue;
       const title = card.querySelector(':scope > .MuiCardHeader-root .MuiCardHeader-title');
       if (title && titles.includes(plain(title.textContent))) return card;
@@ -170,7 +186,7 @@
 
   // The line that holds nothing but the icon «Imprimir indicaciones», when the card of Fármacos is
   // the next thing drawn after it. With anything else in between, the line stays where Eloísa put it.
-  function printLine(frame, marks) {
+  function printLine(frame, marks, visibility) {
     const flow = parent => [...parent.children].flatMap(child => marks.get(child) === 'bridge' ? flow(child) : [child]);
     const items = flow(frame);
     const at = items.findIndex(item => {
@@ -182,7 +198,9 @@
     if (at < 0) return null;
     // A folded empty section is not drawn. Anything else between the line and the card is.
     // The name of an empty Reposo under «Sin datos» is the view's own and is not drawn in the flow.
-    const next = items.slice(at + 1).find(item => !marks.has(item) && !item.hasAttribute('data-hhr-round-proxy') && getComputedStyle(item).display !== 'none');
+    const next = items.slice(at + 1).find(item => !marks.has(item) && !item.hasAttribute('data-hhr-round-proxy') &&
+      item.getAttribute('data-hhr-daily-report') !== 'closed' && !item.hasAttribute('data-hhr-orders-report') &&
+      (visibility?.has(item) ? visibility.get(item) > 0 : getComputedStyle(item).display !== 'none'));
     // The button takes the room after the title. A byline there, which Eloísa does not write today, keeps it.
     // Eloísa can wrap the card in a second section of its own, #dilutionEntrySection.
     const heading = next?.querySelector(':scope > #medicationEntrySection > .MuiCard-root > .MuiCardHeader-root > .MuiCardHeader-content,' +
@@ -192,27 +210,29 @@
     return hasTitle && !hasSubheader ? items[at] : null;
   }
 
-  function layout(main) {
+  function layout(main, visibility) {
     const marks = new Map();
     if (!main) return marks;
     // The discharge card also occurs on its own or before the note finishes loading.
-    const date = surface(main, '#estimatedDischargeSection') || surface(main, '#estimatedDischarge');
+    const date = surface(main, '#estimatedDischargeSection', visibility) || surface(main, '#estimatedDischarge', visibility);
     // Without a note yet (a nursing ficha before its first Valoración, read 28-11-2026) Eloísa draws the card
     // #evolution alone, without its section.
-    const note = surface(main, '#observationEntrySection') || surface(main, '#evolution.MuiPaper-root') || stand(main, 'evolucion', 'valoracion');
+    const note = surface(main, '#observationEntrySection', visibility) || surface(main, '#evolution.MuiPaper-root', visibility) ||
+      stand(main, visibility, 'evolucion', 'valoracion');
     let hidden = date && branchOf(date, main).at(-1);
     // The discharge card shares the column of the note. Until it loads its place is an empty item.
     const vacant = !hidden && note?.closest(GRID_ITEM)?.previousElementSibling;
     if (vacant && vacant.matches(GRID_ITEM) && !vacant.childElementCount && !vacant.textContent.trim()) hidden = vacant;
     if (hidden) marks.set(hidden, 'date');
-    const handoff = surface(main, '#shiftChangeEntrySection') || stand(main, 'observaciones de entrega de turno');
+    const handoff = surface(main, '#shiftChangeEntrySection', visibility) || stand(main, visibility, 'observaciones de entrega de turno');
     if (!note || !handoff) return marks;
-    const vitals = surface(main, '#vitalSignsEntry,section#vitalSignEntryForm,#vitalSignEntryForm') || stand(main, 'signos vitales');
-    const alerts = surface(main, '#alertEntrySection') || stand(main, 'alertas');
+    const vitals = surface(main, '#vitalSignsEntry,section#vitalSignEntryForm,#vitalSignEntryForm', visibility) ||
+      stand(main, visibility, 'signos vitales');
+    const alerts = surface(main, '#alertEntrySection', visibility) || stand(main, visibility, 'alertas');
     // Without an order, Reposo is its card alone: Eloísa adds the section once there is one.
-    const rest = surface(main, '#restEntrySection') || surface(main, '#rest.MuiCard-root') || stand(main, 'reposo');
-    const diet = surface(main, '#nutritionOrderEntrySection') || stand(main, 'regimen');
-    const requests = ['exam', 'surgery'].map(kind => surface(main, '[data-hhr-empty-request="' + kind + '"]')).filter(Boolean);
+    const rest = surface(main, '#restEntrySection', visibility) || surface(main, '#rest.MuiCard-root', visibility) || stand(main, visibility, 'reposo');
+    const diet = surface(main, '#nutritionOrderEntrySection', visibility) || stand(main, visibility, 'regimen');
+    const requests = ['exam', 'surgery'].map(kind => surface(main, '[data-hhr-empty-request="' + kind + '"]', visibility)).filter(Boolean);
     const nodes = [note, handoff, vitals, alerts, rest, diet, ...requests].filter(Boolean);
     // Find the smallest shared native grid that can expose these cards. An
     // optional section inside a different view cannot invalidate a usable grid.
@@ -247,7 +267,7 @@
         ['nurse-exam', '[data-hhr-nurse-exam]'],
         ['physical-exam', '[data-hhr-reading="physical-exam"]:not([data-hhr-nurse-exam])'],
       ]) {
-        const card = surface(frame, selector);
+        const card = surface(frame, selector, visibility, main);
         if (!card?.querySelector('tbody tr')) continue;
         const exam = placement(card, frame, hidden);
         if (exam && !marks.has(exam.item)) markSlot(exam, role);
@@ -289,16 +309,16 @@
     }
     if (signs || notices) {
       // An explicit empty message keeps the diagnosis slot. Never infer it from a missing table.
-      const diagnosis = surface(main, '#diagnosisEntrySection');
+      const diagnosis = surface(main, '#diagnosisEntrySection', visibility);
       const reason = diagnosis && globalThis.HhrEloisaMap.diagnosisTableOf(diagnosis) ? diagnosis :
-        surface(main, '[data-hhr-diagnosis-empty]') || (!diagnosis && stand(main, 'diagnostico'));
+        surface(main, '[data-hhr-diagnosis-empty]', visibility) || (!diagnosis && stand(main, visibility, 'diagnostico'));
       const slot = placement(reason, frame, hidden);
       if (slot && !slot.bridges.length) markSlot(slot, 'diagnosis');
-      const printing = printLine(frame, marks);
+      const printing = printLine(frame, marks, visibility);
       if (printing) marks.set(printing, 'print');
       // These are the actual CSS grid items after display:contents. Preserve
       // unrelated MUI columns, including controls next to a promoted section.
-      const pendingInstruments = stand(frame, 'instrumentos de evaluacion');
+      const pendingInstruments = stand(frame, visibility, 'instrumentos de evaluacion');
       // Native records, late scores and a retry share one slot below the clinical block.
       const instruments = frame.querySelector(globalThis.HhrEloisaMap.select.evaluationInstruments);
       let leading = true;
@@ -333,5 +353,6 @@
     RAIL,
     PAGE,
     layout,
+    measureVisibility,
   });
 })();
