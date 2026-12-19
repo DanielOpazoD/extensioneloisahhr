@@ -52,17 +52,19 @@
     html[data-hhr-ficha-theme] [data-hhr-history-new] > .MuiChip-label { padding-inline:5px; }
     .MuiCard-root[data-hhr-history-novelty-target] { outline:2px solid #a36b23; outline-offset:-2px; }
   `;
+  const historyTodayFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const historyDayFmt = new Intl.DateTimeFormat('es-CL', {
+    timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric',
+  });
   const dateLabel = label => {
     if (/^(Hoy|Ayer)$/i.test(label)) {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-      }).formatToParts(new Date());
+      const parts = historyTodayFmt.formatToParts(new Date());
       const part = type => Number(parts.find(item => item.type === type)?.value);
       const day = new Date(Date.UTC(part('year'), part('month') - 1, part('day')));
       if (/^Ayer$/i.test(label)) day.setUTCDate(day.getUTCDate() - 1);
-      return label + ' · ' + new Intl.DateTimeFormat('es-CL', {
-        timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric',
-      }).format(day);
+      return label + ' · ' + historyDayFmt.format(day);
     }
     return /^\d{2}[-/]\d{2}[-/]\d{4}$/.test(label) ? label : '';
   };

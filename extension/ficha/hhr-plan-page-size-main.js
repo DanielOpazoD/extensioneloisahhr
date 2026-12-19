@@ -69,11 +69,11 @@
   };
   // scheduledDate is a local wall time without an offset. Compare civil coordinates, not instants.
   const SHIFT_MS = 12 * 60 * 60 * 1000;
+  const shiftFormatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  });
   function shiftStart() {
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
-    });
-    const { year, month, day, hour } = Object.fromEntries(formatter.formatToParts(new Date()).map(p => [p.type, Number(p.value)]));
+    const { year, month, day, hour } = Object.fromEntries(shiftFormatter.formatToParts(new Date()).map(p => [p.type, Number(p.value)]));
     return Date.UTC(year, month - 1, day, hour < 8 ? -4 : hour < 20 ? 8 : 20);
   }
 

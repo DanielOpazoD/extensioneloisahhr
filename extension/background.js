@@ -58,86 +58,32 @@ importScripts(
   'fichamedico/fichamedico-capture-cache.js', 'fichamedico/fichamedico-census-runtime.js', 'fichamedico/fichamedico-worker-census-runtime.js',
   'salud/runtime-loader.js',
 );
-if (!self.HhrClinicalWriteRecoveryPolicy || !self.HhrClinicalWriteRuntime || typeof self.HhrClinicalWriteRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime de escrituras clínicas.');
-}
-if (!self.HhrGestionCamasEgresoLookup || typeof self.HhrGestionCamasEgresoQueryRuntime?.create !== 'function') {
-  throw new Error('No se pudo cargar la política de verificación de egresos.');
-}
-if (!self.HhrGestionCamasEgresoReportRuntime || typeof self.HhrGestionCamasEgresoReportRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime del reporte de egresos.');
-}
-if (!self.HhrGestionCamasClinicalCribs) throw new Error('No se pudo cargar el mapeo de cunas RN.');
-if (!self.HhrGestionCamasDischargeReportRuntime || typeof self.HhrGestionCamasDischargeReportRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime del informe estadístico de egreso.');
-}
-if (!self.HhrFichaMedicoWorkerCensusRuntime || typeof self.HhrFichaMedicoWorkerCensusRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el lector de respaldo del censo de Ficha Médico.');
-}
-if (!self.HhrClinicalHandoffRuntime || typeof self.HhrClinicalHandoffRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime clínico de entrega de turno.');
-}
-if (!self.HhrClinicalPanelRuntime || typeof self.HhrClinicalPanelRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime de lectura del panel clínico.');
-}
-if (!self.HhrPatientDocumentManagerRuntime || typeof self.HhrPatientDocumentManagerRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime del Gestor documental.');
-}
-if (!self.HhrClinicalReportRuntime || typeof self.HhrClinicalReportRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime de informes clínicos.');
-}
-if (
-  !self.HhrClinicalBatchPrintRuntime ||
-  typeof self.HhrClinicalBatchPrintRuntime.create !== 'function'
-) {
-  throw new Error('No se pudo cargar el runtime batch de documentos hospitalizados.');
-}
-if (!self.HhrClinicalScoreRuntime || typeof self.HhrClinicalScoreRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar el runtime de lectura de Scores.');
-}
-if (
-  !self.HhrClinicalScoreWriteModel ||
-  !self.HhrClinicalScoreWriteRuntime ||
-  typeof self.HhrClinicalScoreWriteRuntime.create !== 'function'
-) {
-  throw new Error('No se pudo cargar el runtime de escritura de Scores.');
-}
-if (
-  !self.HhrFichaMedicoTransportRuntime ||
-  typeof self.HhrFichaMedicoTransportRuntime.create !== 'function'
-) {
-  throw new Error('No se pudo cargar el runtime de transporte de Ficha Médico.');
-}
-if (typeof self.HhrFichaMedicoHistoryReadModel?.project !== 'function' ||
-    typeof self.HhrFichaMedicoDeviceEvidenceRuntime?.create !== 'function') {
-  throw new Error('No se pudieron cargar los modelos de lectura clínica de Ficha Médico.');
-}
-if (
-  !self.HhrFichaMedicoClinicalClient ||
-  typeof self.HhrFichaMedicoClinicalClient.create !== 'function'
-) {
-  throw new Error('No se pudo cargar el cliente clínico de lectura de Ficha Médico.');
-}
-if (
-  !self.HhrFichaMedicoPatientFlowRuntime ||
-  typeof self.HhrFichaMedicoPatientFlowRuntime.create !== 'function'
-) {
-  throw new Error('No se pudo cargar el runtime de trazabilidad de pacientes.');
-}
-if (
-  !self.HhrFichaMedicoPatientContext ||
-  typeof self.HhrFichaMedicoPatientContext.create !== 'function'
-) {
-  throw new Error('No se pudo cargar el contexto clínico de pacientes de Ficha Médico.');
-}
-if (!self.HhrRayenSyncBundleRuntime || typeof self.HhrRayenSyncBundleRuntime.capture !== 'function') {
-  throw new Error('No se pudo cargar el coordinador de sincronización Rayen.');
-}
-if (!self.HhrRuntimeGeneration || typeof self.HhrRuntimeGeneration.create !== 'function') {
-  throw new Error('No se pudo cargar la generación de ejecución de la extensión.');
-}
-if (!self.HhrConnectionRepairRuntime || typeof self.HhrConnectionRepairRuntime.create !== 'function') {
-  throw new Error('No se pudo cargar la reparación limpia de conexiones.');
+const hasFn = (mod, method = 'create') => typeof mod?.[method] === 'function';
+for (const [ok, message] of [
+  [self.HhrClinicalWriteRecoveryPolicy && hasFn(self.HhrClinicalWriteRuntime), 'No se pudo cargar el runtime de escrituras clínicas.'],
+  [self.HhrGestionCamasEgresoLookup && hasFn(self.HhrGestionCamasEgresoQueryRuntime), 'No se pudo cargar la política de verificación de egresos.'],
+  [hasFn(self.HhrGestionCamasEgresoReportRuntime), 'No se pudo cargar el runtime del reporte de egresos.'],
+  [self.HhrGestionCamasClinicalCribs, 'No se pudo cargar el mapeo de cunas RN.'],
+  [hasFn(self.HhrGestionCamasDischargeReportRuntime), 'No se pudo cargar el runtime del informe estadístico de egreso.'],
+  [hasFn(self.HhrFichaMedicoWorkerCensusRuntime), 'No se pudo cargar el lector de respaldo del censo de Ficha Médico.'],
+  [hasFn(self.HhrClinicalHandoffRuntime), 'No se pudo cargar el runtime clínico de entrega de turno.'],
+  [hasFn(self.HhrClinicalPanelRuntime), 'No se pudo cargar el runtime de lectura del panel clínico.'],
+  [hasFn(self.HhrPatientDocumentManagerRuntime), 'No se pudo cargar el runtime del Gestor documental.'],
+  [hasFn(self.HhrClinicalReportRuntime), 'No se pudo cargar el runtime de informes clínicos.'],
+  [hasFn(self.HhrClinicalBatchPrintRuntime), 'No se pudo cargar el runtime batch de documentos hospitalizados.'],
+  [hasFn(self.HhrClinicalScoreRuntime), 'No se pudo cargar el runtime de lectura de Scores.'],
+  [self.HhrClinicalScoreWriteModel && hasFn(self.HhrClinicalScoreWriteRuntime), 'No se pudo cargar el runtime de escritura de Scores.'],
+  [hasFn(self.HhrFichaMedicoTransportRuntime), 'No se pudo cargar el runtime de transporte de Ficha Médico.'],
+  [hasFn(self.HhrFichaMedicoHistoryReadModel, 'project') && hasFn(self.HhrFichaMedicoDeviceEvidenceRuntime),
+    'No se pudieron cargar los modelos de lectura clínica de Ficha Médico.'],
+  [hasFn(self.HhrFichaMedicoClinicalClient), 'No se pudo cargar el cliente clínico de lectura de Ficha Médico.'],
+  [hasFn(self.HhrFichaMedicoPatientFlowRuntime), 'No se pudo cargar el runtime de trazabilidad de pacientes.'],
+  [hasFn(self.HhrFichaMedicoPatientContext), 'No se pudo cargar el contexto clínico de pacientes de Ficha Médico.'],
+  [hasFn(self.HhrRayenSyncBundleRuntime, 'capture'), 'No se pudo cargar el coordinador de sincronización Rayen.'],
+  [hasFn(self.HhrRuntimeGeneration), 'No se pudo cargar la generación de ejecución de la extensión.'],
+  [hasFn(self.HhrConnectionRepairRuntime), 'No se pudo cargar la reparación limpia de conexiones.'],
+]) {
+  if (!ok) throw new Error(message);
 }
 
 const messageContract = self.HhrRayenMessageContract;

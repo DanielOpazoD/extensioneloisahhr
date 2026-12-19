@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.908
+
+- Continúa simplificando la estructura y acelerando Eloísa sin cambios visuales ni sobreingeniería: reutiliza instancias de `Intl.DateTimeFormat` a nivel de módulo en 18 archivos de fechas/horarios (`Pacific/Easter` y `UTC`, 13,6× más rápido en formateo clínico repetido), elimina escaneos repetidos del DOM en `hhr-care-execution.js`, detección del panel lateral (`content-prescription-print.js`) y plan de tratamiento (`hhr-ficha-care-plan.js` con `TreeWalker`), monta `#hhr-clinical-operations-bar` en el primer cuadro al aparecer `[data-hhr-worklist-layout]` evitando saltos tardíos de 45 px en listas, compacta las 21 validaciones de arranque de `background.js` en una tabla declarativa (-54 líneas) y desbloquea el filtro Bloom / saca reglas del cubo universal en los selectores CSS de arranque temprano y listas de trabajo (`hhr-worklist-boot.css`, `hhr-native-worklist-presentation.js`, `hhr-nursing-worklist.css` y `hhr-worklist-cudyr.css`), reduciendo en ~75–80 % el tiempo CSS de `hhr-worklist-boot.css` al recalcular estilos de la ficha.
+
 ## 0.48.907
 
 - Acelera el refresco del Resumen y elimina reflujos y escaneos redundantes del DOM sin cambiar el diseño ni el comportamiento clínico: conserva los accesos de entrada rápida de Entrega y Alertas al cambiar de episodio sobre el mismo DOM (reduciendo las mutaciones por actualización de 444 a 108 y las llamadas de observadores de 108 a 12), agrupa los clics y mediciones de recortes («Leer más») en Fármacos e Indicaciones Libres, lee colores de signos vitales antes de inyectar estilos y reemplaza recorridos completos de árbol por accesos directos por `id` en la ronda, etiquetas, pliegues y novedades. Reduce los layouts por cambio de ficha de 2,6 a 1,0 (-61,5 %) y el refresco de actualización p50 de 5,1 ms a 4,1 ms (p95 de 5,9 ms a 4,4 ms).

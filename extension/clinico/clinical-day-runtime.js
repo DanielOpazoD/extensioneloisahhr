@@ -7,11 +7,12 @@
     '2028-01-01','2028-04-14','2028-04-15','2028-05-01','2028-05-21','2028-06-20','2028-06-26','2028-07-16','2028-08-15','2028-09-18','2028-09-19','2028-10-09','2028-10-27','2028-10-29','2028-11-01','2028-12-08','2028-12-25',
   ]);
   const previousIsoDay = iso => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const localStampFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
   const localStamp = date => {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).formatToParts(date);
+    const parts = localStampFmt.formatToParts(date);
     const value = type => parts.find(part => part.type === type)?.value || '';
     return { iso: `${value('year')}-${value('month')}-${value('day')}`, hhmm: `${value('hour')}:${value('minute')}` };
   };

@@ -3,10 +3,11 @@
   'use strict';
   const MILLISECONDS_PER_DAY = 86_400_000;
   const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const localDayFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+  });
   const localDayAt = date => {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(date);
+    const parts = localDayFmt.formatToParts(date);
     const value = type => parts.find(part => part.type === type)?.value || '';
     return `${value('year')}-${value('month')}-${value('day')}`;
   };

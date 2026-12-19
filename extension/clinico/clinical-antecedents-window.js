@@ -2,9 +2,10 @@
 (function (root) {
   'use strict';
   const EARLIEST_DAY = '19000101';
-  const localDay = instant => new Intl.DateTimeFormat('en-CA', {
+  const localDayFmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(instant).replace(/-/g, '');
+  });
+  const localDay = instant => localDayFmt.format(instant).replace(/-/g, '');
   const utcDay = instant => instant.toISOString().slice(0, 10).replace(/-/g, '');
   const parsedDay = value => {
     if (!/^\d{8}$/.test(value || '')) return null;

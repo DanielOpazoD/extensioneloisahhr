@@ -86,10 +86,11 @@
   }
 
   // Today and now on Rapa Nui: the clinical day of the hospital (contract: Pacific/Easter), not the computer's zone.
+  const clockFmt = new Intl.DateTimeFormat('es-CL', {
+    timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
   function clock(date = new Date()) {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('es-CL', {
-      timeZone: 'Pacific/Easter', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).formatToParts(date).map(part => [part.type, part.value]));
+    const parts = Object.fromEntries(clockFmt.formatToParts(date).map(part => [part.type, part.value]));
     return { fecha: `${parts.day}-${parts.month}-${parts.year}`, hora: `${parts.hour}:${parts.minute}` };
   }
 

@@ -64,8 +64,10 @@
       ${filters}:not([data-hhr-worklist-filterbar])[data-hhr-worklist-search-state~="has-panel"] { block-size:auto; min-block-size:48px; padding-block:4px; }
       [role="tabpanel"] [data-hhr-worklist-before~="results"] { display:none; }
       table[${marked}] > tbody > tr > td button[data-hhr-worklist-announcement] { display:none; }
-      table[${marked}] > tbody > tr:is(:hover,:focus-within) > :is(td,th) { background-color:var(--hhr-ficha-action-hover, #e8f2ef) !important; }
-      table[${marked}] tr[data-hhr-returned-row] > :first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
+      table[${marked}] > tbody > tr:is(:hover,:focus-within) > td,
+      table[${marked}] > tbody > tr:is(:hover,:focus-within) > th { background-color:var(--hhr-ficha-action-hover, #e8f2ef) !important; }
+      table[${marked}] tr[data-hhr-returned-row] > td:first-child,
+      table[${marked}] tr[data-hhr-returned-row] > th:first-child { box-shadow:inset 3px 0 var(--hhr-ficha-accent, #31877c); }
       .hhr-location-service,.hhr-location-bed { display:block; }
       table[${marked}] td:nth-child(2) .MuiTypography-root { overflow-wrap:anywhere; }
       /* In medical discharges Rayen caps this cell at 150px. Keep status chips
@@ -90,19 +92,22 @@
         min-width:0; overflow-wrap:break-word; word-break:normal;
       }
       td[data-hhr-worklist-doctor] { width:136px; max-width:136px; --hhr-worklist-cell-size:var(--hhr-ficha-text-tag, .6875rem); }
-      td[data-hhr-worklist-doctor] :is(select,[role="combobox"],span):not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]) {
+      td[data-hhr-worklist-doctor] select:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
+      td[data-hhr-worklist-doctor] [role="combobox"]:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
+      td[data-hhr-worklist-doctor] span:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]) {
         font-size:var(--hhr-worklist-cell-size);
       }
-      td[data-hhr-worklist-doctor] :is(.MuiFormControl-root,select) { box-sizing:border-box; width:100%; min-width:0; max-width:136px; }
+      td[data-hhr-worklist-doctor] .MuiFormControl-root,
+      td[data-hhr-worklist-doctor] select { box-sizing:border-box; width:100%; min-width:0; max-width:136px; }
       td[data-hhr-worklist-doctor] .MuiSelect-select { overflow:hidden; text-overflow:ellipsis; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name] { font-size:0; letter-spacing:0; }
       td[data-hhr-worklist-doctor] [data-hhr-doctor-name]::after { content:attr(data-hhr-doctor-name) / ''; font-size:var(--hhr-worklist-cell-size); }
-      :is(td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
-        td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select)) {
+      td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
+      td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select) {
         font-size:0; letter-spacing:0;
       }
-      :is(td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned],
-        td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select))::after {
+      td[data-hhr-worklist-doctor][data-hhr-doctor-unassigned]::after,
+      td[data-hhr-worklist-doctor] [data-hhr-doctor-unassigned]:not(select)::after {
         content:'—' / ''; color:var(--hhr-ficha-muted, #666);
         font-size:var(--hhr-ficha-text-body,.8125rem); font-weight:400;
       }
@@ -131,8 +136,10 @@
       }
       @media (hover:none) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:.5; } }
       @media (forced-colors:active) { td[data-hhr-doctor-unassigned-cell] .MuiSelect-icon { opacity:1; } }
-      table[${marked}] td :is(.MuiChip-root[data-hhr-discharge-chip],.MuiChip-root[data-hhr-new-patient-chip]),
-      table[${marked}] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) {
+      table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
+      table[${marked}] td .MuiChip-root[data-hhr-new-patient-chip],
+      table[${marked}] [data-hhr-discharge-chip],
+      table[${marked}] [data-hhr-new-patient-chip] {
         box-sizing:border-box; border:1px solid transparent; padding:0;
         background:var(--hhr-ficha-complete-band,#e8f3ee); color:var(--hhr-ficha-complete-ink,#225a45);
         border-radius:var(--hhr-ficha-radius-small,4px); min-block-size:var(--hhr-ficha-tag-height,18px);
@@ -140,7 +147,8 @@
         font:var(--hhr-ficha-weight-strong,600) var(--hhr-ficha-text-tag,.6875rem)/1.2 var(--hhr-ficha-sans,system-ui);
         .MuiChip-label { padding:0 var(--hhr-ficha-tag-inset,6px); text-box:trim-both cap alphabetic; }
       }
-      [data-hhr-patient-name-row] :is([data-hhr-discharge-chip],[data-hhr-new-patient-chip]) { align-self:center; }
+      [data-hhr-patient-name-row] [data-hhr-discharge-chip],
+      [data-hhr-patient-name-row] [data-hhr-new-patient-chip] { align-self:center; }
       table[${marked}] td .MuiChip-root[data-hhr-discharge-chip],
       table[${marked}] [data-hhr-discharge-chip] { border-color:#b9d6c8; }
       td[data-hhr-worklist-doctor] .MuiOutlinedInput-root:not(:hover,:focus-within) fieldset { border-color:transparent; }
@@ -270,12 +278,15 @@
     .hhr-novelty-preview a:focus-visible { outline:2px solid var(--hhr-ficha-focus, #086b63); outline-offset:2px; border-radius:2px; }
     /* A tab that was open during an extension update can retain the old injected button. */
     [data-hhr-patient-code-action="1"] { display:none !important; }
-    table[${marked}] > :is(thead,tbody) > tr > :is(th,td) { padding-inline:clamp(7px, .68vw, 11px) !important; }
+    table[${marked}] > :is(thead,tbody) > tr > th,
+    table[${marked}] > :is(thead,tbody) > tr > td { padding-inline:clamp(7px, .68vw, 11px) !important; }
     @media screen {
-      table[${marked}] > tbody > tr > :is(.hhr-worklist-documents,td[data-hhr-worklist-chart-cell]) {
+      table[${marked}] > tbody > tr > td.hhr-worklist-documents,
+      table[${marked}] > tbody > tr > td[data-hhr-worklist-chart-cell] {
         width:1%; padding-inline:4px !important; white-space:nowrap; }
     }
-    table[${marked}] > tbody > tr > :is(th,td) { line-height:1.15 !important; padding-block:2px !important; }
+    table[${marked}] > tbody > tr > th,
+    table[${marked}] > tbody > tr > td { line-height:1.15 !important; padding-block:2px !important; }
     table[${marked}] > tbody > tr > :is(th,td) .MuiTypography-root { line-height:1.15 !important; }
     table[${marked}] > tbody > tr > :is(th,td) .MuiStack-root { row-gap:0 !important; }
     table[${marked}] > tbody > tr > :is(th,td) .MuiStack-root > :not(style) ~ :not(style) {
@@ -284,20 +295,22 @@
     @media screen {
       :root {
         table[${marked}] > tbody > tr > td:not([data-hhr-doctor-unassigned], .hhr-worklist-activity),
-        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) :is(p,.MuiTypography-root,.MuiSelect-select):not(
-          [data-hhr-doctor-name],[data-hhr-doctor-unassigned]
-        ) {
+        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) p:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
+        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) .MuiTypography-root:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]),
+        table[${marked}] > tbody > tr > td:not(.hhr-worklist-activity) .MuiSelect-select:not([data-hhr-doctor-name],[data-hhr-doctor-unassigned]) {
           color:var(--hhr-ficha-ink); font-size:var(--hhr-worklist-cell-size,var(--hhr-ficha-text-body)) !important;
         }
         table[${marked}] > tbody > tr > td.hhr-worklist-activity,
-        table[${marked}] > tbody > tr > td.hhr-worklist-activity :is(p,span,.MuiTypography-root) {
+        table[${marked}] > tbody > tr > td.hhr-worklist-activity p,
+        table[${marked}] > tbody > tr > td.hhr-worklist-activity span,
+        table[${marked}] > tbody > tr > td.hhr-worklist-activity .MuiTypography-root {
           color:var(--hhr-ficha-ink-soft); font-size:var(--hhr-ficha-text-tag); font-variant-numeric:tabular-nums; white-space:nowrap;
         }
         table[${marked}] > tbody > tr > td.hhr-worklist-activity { width:1%; }
         .hhr-location-service { font-weight:400; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta) !important; }
         .hhr-location-bed { color:var(--hhr-ficha-ink); font-weight:var(--hhr-ficha-weight-strong); }
         [data-hhr-patient-name-row] > :nth-child(2) { color:var(--hhr-ficha-ink) !important; font-weight:var(--hhr-ficha-weight-strong) !important; }
-        :is(button[data-hhr-copy-run], [data-hhr-patient-identifier]) { color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; }
+        button[data-hhr-copy-run], [data-hhr-patient-identifier] { color:var(--hhr-ficha-ink-soft) !important; font-size:var(--hhr-ficha-text-meta) !important; }
         button[data-hhr-copy-run]:is(:hover,:focus-visible) { color:var(--hhr-ficha-action) !important; }
       }
     }

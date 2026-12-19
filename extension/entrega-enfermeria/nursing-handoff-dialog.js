@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const slotDateFmt = new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', day: 'numeric', month: 'short' });
   if (globalThis.__hhrNursingHandoffMounted) return;
   globalThis.__hhrNursingHandoffMounted = true;
   const { types } = HhrRayenMessageContract;
@@ -216,14 +217,13 @@
       shiftButtons.set(shift, button);
       shifts.append(button);
     }
-    const formatter = new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', day: 'numeric', month: 'short' });
     const acceptSlot = next => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(next?.date) || !['day', 'night'].includes(next.shift) ||
           sameShift(slot, next) || (slot && (next.date < slot.date ||
             (next.date === slot.date && slot.shift === 'night')))) return;
       for (const entry of entries.values()) entry.issue = undefined;
       slot = next;
-      dateLabel.textContent = formatter.format(new Date(slot.date + 'T00:00:00Z'));
+      dateLabel.textContent = slotDateFmt.format(new Date(slot.date + 'T00:00:00Z'));
       dateLabel.title = slot.date;
       receipt = '';
       chooseShift(slot.shift);
