@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.905
+
+- Rediseña «Indicaciones - Fármacos» con mayor densidad y sin desplazamiento vertical en escritorio (`DEC-176`): cabecera en una sola línea, antropometría (Peso/Talla/IMC) plegada por defecto en una franja discreta desplegable al hacer clic o al editar, «Tipo de prescripción + Todos» junto a «Medicamento *», «Dosis + Unidad» junto a «Cada + Unidad del tiempo» en la misma fila, los interruptores finales («Dispensación Inmediata», «SOS», «Permanente», «Repetir Receta») en una fila horizontal y contadores breves (`1/50`, `0/2`) ocultos salvo error. Además corrige el cierre instantáneo de los selectores desplegables (Tipo de prescripción, Vía, Unidad, Unidad del tiempo) al hacer clic simple (apretar y soltar) sobre MUI 9, sin afectar el arrastre ni el cierre externo.
+
 ## 0.48.904
 
 - Rediseña el cuadro «Indicaciones - Fármacos» en Resumen y Alta para hacerlo más compacto, limpio e intuitivo: elimina el espacio vacío sobre «Agregar», compacta la franja de peso/talla/IMC, alinea los interruptores («Todos», «Permanente») junto a sus campos sin cortar etiquetas y unifica la altura del selector de medicamento. Incorpora el modo «Seguir agregando» (activo por defecto, desactivable en un clic), que permite cargar varios medicamentos seguidos manteniendo la pestaña activa, confirmando el último fármaco agregado, devolviendo el foco al siguiente medicamento y ofreciendo el botón «Listo» para cerrar sin alterar los controles nativos ni «Eloísa original».

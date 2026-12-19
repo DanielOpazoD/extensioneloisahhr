@@ -67,11 +67,12 @@ async function verify(page, view) {
 
 const readDischargeDialog = dialog => dialog.evaluate(paper => {
   const rect = paper.getBoundingClientRect(), content = paper.querySelector('.MuiDialogContent-root');
+  const shown = el => el.getClientRects().length > 0;
   return { scope:paper.getAttribute('data-hhr-discharge'),
     viewport:innerWidth, bounds:[rect.left, rect.top, rect.right, rect.bottom],
     overflow:content.scrollWidth - content.clientWidth,
     fits:rect.x >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && content.scrollWidth <= content.clientWidth + 1,
-    labels:[...paper.querySelectorAll('.MuiInputLabel-root')].every(label =>
+    labels:[...paper.querySelectorAll('.MuiInputLabel-root')].filter(shown).every(label =>
       label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top) };
 });
 
@@ -79,10 +80,11 @@ const readCompactForm = dialog => dialog.evaluate(paper => {
   const style = el => getComputedStyle(el), footer = paper.querySelector('[data-hhr-form-footer]');
   const button = footer?.querySelector('.MuiButton-root');
   const metrics = el => Math.round(el.getBoundingClientRect().height);
+  const shown = el => el.getClientRects().length > 0;
   return {surface:[style(paper).borderRadius, style(paper).boxShadow, style(paper.querySelector('.MuiDialogContent-root')).paddingInlineStart],
     footer:footer && [style(footer).paddingBlockStart, style(footer).borderBlockStartWidth, style(footer).justifyContent, metrics(button)],
-    fields:[...paper.querySelectorAll('.MuiOutlinedInput-root:not(.MuiInputBase-multiline)')].map(metrics),
-    icons:[...paper.querySelectorAll('.MuiSelect-icon,.MuiInputAdornment-root .MuiIconButton-root svg')].map(metrics)};
+    fields:[...paper.querySelectorAll('.MuiOutlinedInput-root:not(.MuiInputBase-multiline)')].filter(shown).map(metrics),
+    icons:[...paper.querySelectorAll('.MuiSelect-icon,.MuiInputAdornment-root .MuiIconButton-root svg')].filter(shown).map(metrics)};
 });
 const formSurface = ['8px', 'rgba(17, 38, 34, 0.18) 0px 12px 36px 0px', '16px'];
 
@@ -253,6 +255,24 @@ async function captureDischarge(browser, assets, directory, verifyWorktree) {
         'Los interruptores dentro del cuadro son compactos y de 13 px (DEC-065): ' + JSON.stringify(rxPolish));
       assert.equal(rxPolish.duplicateChars, 0, 'No duplica el contador de caracteres cuando Eloísa ya muestra 0/4000 (DEC-065)');
       assert.ok(rxPolish.footerVisible, 'El pie con el botón Agregar cabe visible dentro de la ventana (DEC-065)');
+      const anthroState = await dialog.evaluate(paper => {
+        const anthro = paper.querySelector('[data-hhr-discharge-part="anthropometry"]');
+        const imc = paper.querySelector('[data-hhr-discharge-part="anthro-imc"]');
+        return {
+          collapsed: anthro?.getAttribute('data-hhr-rx-anthro-collapsed'),
+          height: anthro ? Math.round(anthro.getBoundingClientRect().height) : 0,
+          summary: imc?.getAttribute('data-hhr-rx-anthro-summary'),
+        };
+      });
+      assert.equal(anthroState.collapsed, '1', 'Peso y talla empiezan plegados en una franja discreta (DEC-176)');
+      assert.ok(anthroState.height <= 36 && anthroState.summary?.includes('74 kg'), 'Franja antropométrica colapsada compacta (DEC-176): ' + JSON.stringify(anthroState));
+      await dialog.locator('[data-hhr-discharge-part="anthro-imc"]').click();
+      await settle(page);
+      const expandedForm = await readCompactForm(dialog);
+      assert.ok(expandedForm.fields.length >= 5 && expandedForm.fields.every(height => height === control),
+        'Al desplegar antropometría, Peso y Talla conservan el tamaño uniforme (DEC-176): ' + JSON.stringify(expandedForm));
+      await dialog.locator('[data-hhr-discharge-part="anthro-imc"]').click();
+      await settle(page);
       if (width === 390) {
         await dialog.evaluate(paper => paper.style.setProperty('--hhr-ficha-sans', 'monospace'));
         const wide = await readDischargeDialog(dialog);

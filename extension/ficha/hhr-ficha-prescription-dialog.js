@@ -21,6 +21,11 @@
   const TITLE_RE = /^indicaciones\s*[-–—]\s*f[aá]rmacos$/;
   const AGREGAR_RE = /^agregar$/;
   const CLOSE_RE = /^(?:cerrar|minimizar|cancelar|volver|salir)$/;
+  const BARE_COUNT_RE = /^\d+\s*\/\s*\d+$/;
+  const PAIR_NUM_RE = /^(?:dosis|cada|por|cantidad|volumen)\b/;
+  const PAIR_UNIT_RE = /^(?:unidad|frecuencia|tiempo|via)\b/;
+  const SELECT_LISTBOX_SEL = '.MuiPopover-root [role="listbox"], .MuiMenu-paper [role="listbox"],' +
+    ' .MuiPopover-root [role="menu"], .MuiMenu-paper [role="menu"]';
   const { select, words, episodeOf } = globalThis.HhrEloisaMap;
   const marks = globalThis.HhrFichaMarks.owner('prescription-dialog');
   const plain = value => globalThis.HhrSharedUtils?.plain
@@ -28,6 +33,11 @@
     : String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const visible = el => Boolean(el && el.isConnected && !el.closest(FOREIGN) && (!el.getClientRects || el.getClientRects().length));
+  const isMenuVisible = el => {
+    if (!el || !el.isConnected || el.closest(FOREIGN)) return false;
+    const style = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+    return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+  };
   const waitFrame = () => new Promise(resolve => (
     typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(resolve, 0)) : setTimeout(resolve, 0)
   ));
@@ -52,7 +62,10 @@
   let reopenSeq = 0;
   let veilTimer = 0;
   let lastTrigger = null;
+  let pendingSelect = null;
+  let replayingSelectUp = false;
   const trackedPapers = new Set();
+  const expandedAnthro = new WeakSet();
 
   function isPrescriptionDialog(paper) {
     if (!paper || !paper.isConnected || paper.closest(FOREIGN)) return false;
@@ -175,6 +188,7 @@
 
   function disarm() {
     armed = null;
+    pendingSelect = null;
     reopenSeq += 1;
     reopening = false;
     removeVeil();
@@ -377,48 +391,182 @@
     }
   }
 
+  const firstLabelOf = el => plain(el?.querySelector?.('label, .MuiInputLabel-root')?.textContent);
+
+  const countControls = el => (el?.matches?.('.MuiFormControl-root') ? 1 : 0) + (el?.querySelectorAll?.('.MuiFormControl-root').length || 0);
+
+  const isStandaloneSwitch = el => {
+    if (!el || el.matches('[data-hhr-form-footer]')) return false;
+    if (el.matches('.MuiFormControlLabel-root')) return true;
+    const labels = el.querySelectorAll('.MuiFormControlLabel-root');
+    return labels.length === 1 && countControls(el) === 0 && !el.querySelector('button.MuiButton-root, [data-hhr-form-footer]');
+  };
+
+  function markAnthropometry(paper, anthro) {
+    const inputs = [...anthro.querySelectorAll('input:not([type="hidden"])')];
+    const editing = inputs.some(el => !el.disabled && !el.readOnly);
+    const open = editing || expandedAnthro.has(paper);
+    for (const ctrl of anthro.querySelectorAll('.MuiFormControl-root')) marks.set(ctrl, 'data-hhr-rx-anthro-field', '1');
+    if (editing) marks.set(anthro, 'data-hhr-rx-anthro-editing', '1');
+    else if (!open) marks.set(anthro, 'data-hhr-rx-anthro-collapsed', '1');
+    const imc = anthro.querySelector('[data-hhr-dialog-part="anthro-imc"], [data-hhr-discharge-part="anthro-imc"]');
+    if (!imc) return;
+    if (!editing) {
+      marks.set(imc, 'role', 'button');
+      marks.set(imc, 'tabindex', '0');
+      marks.set(imc, 'aria-expanded', open ? 'true' : 'false');
+      marks.set(imc, 'title', open ? 'Ocultar peso y talla' : 'Mostrar peso y talla');
+    }
+    if (!open) {
+      const readAnthro = re => {
+        const ctrl = [...anthro.querySelectorAll('.MuiFormControl-root')].find(c => re.test(firstLabelOf(c)));
+        const raw = String(ctrl?.querySelector('input:not([type="hidden"])')?.value || '').trim();
+        return !raw || /^[-–—]$/.test(raw) ? '-' : raw;
+      };
+      const weight = readAnthro(/^peso\b/);
+      const height = readAnthro(/^talla\b/);
+      const wText = weight === '-' ? '-' : `${weight} kg`;
+      const hText = height === '-' ? '-' : `${height} cm`;
+      marks.set(imc, 'data-hhr-rx-anthro-summary', `Peso ${wText} · Talla ${hText} · `);
+    }
+  }
+
+  function markFormStructure(form) {
+    marks.set(form, 'data-hhr-rx-form', '1');
+    const nonFooter = [...form.children].filter(el => !el.matches('[data-hhr-form-footer]') && !el.querySelector('[data-hhr-form-footer]'));
+    const gridHost = nonFooter.length === 1 && nonFooter[0].matches('.MuiStack-root, .MuiGrid-container') &&
+      nonFooter[0].children.length >= 3 ? nonFooter[0] : form;
+    if (gridHost !== form) marks.set(gridHost, 'data-hhr-rx-form', '1');
+
+    for (const container of form.querySelectorAll('.MuiStack-root, .MuiGrid-container, .MuiBox-root, .MuiFormGroup-root')) {
+      if (container === gridHost || container.matches('[data-hhr-form-footer]') || container.closest('[data-hhr-form-footer]')) continue;
+      const kids = [...container.children];
+      if (kids.length < 2) continue;
+      const formControls = container.querySelectorAll('.MuiFormControl-root');
+      const switchLabels = container.querySelectorAll('.MuiFormControlLabel-root');
+      if (formControls.length === 0 && switchLabels.length >= 2 && !container.querySelector('button.MuiButton-root')) {
+        marks.set(container, 'data-hhr-rx-switch-group', '1');
+        continue;
+      }
+      if (kids.length <= 4 && formControls.length === 1 && switchLabels.length === 1 &&
+          container.matches('.MuiStack-root, .MuiGrid-container')) {
+        const fieldChild = kids.find(c => c.matches('.MuiFormControl-root') || c.querySelector('.MuiFormControl-root'));
+        const switchChild = kids.find(c => c !== fieldChild &&
+          (c.matches('.MuiFormControlLabel-root') || c.querySelector('.MuiFormControlLabel-root')) &&
+          !c.querySelector('.MuiFormControl-root'));
+        if (fieldChild && switchChild) {
+          marks.set(container, 'data-hhr-rx-row', 'field-switch');
+          marks.set(fieldChild, 'data-hhr-rx-row-field', '1');
+          marks.set(switchChild, 'data-hhr-rx-row-switch', '1');
+        }
+        continue;
+      }
+      if (kids.length === 2 && formControls.length === 2 && switchLabels.length === 0 &&
+          !container.querySelector('textarea, button.MuiButton-root')) {
+        const l0 = firstLabelOf(kids[0]);
+        const l1 = firstLabelOf(kids[1]);
+        if (PAIR_NUM_RE.test(l0) && PAIR_UNIT_RE.test(l1)) {
+          marks.set(container, 'data-hhr-rx-pair', '1');
+          marks.set(kids[0], 'data-hhr-rx-pair-num', '1');
+          marks.set(kids[1], 'data-hhr-rx-pair-unit', '1');
+        }
+        continue;
+      }
+      if (kids.length >= 4 && container.matches('.MuiGrid-container') && switchLabels.length === 0 &&
+          !container.querySelector('textarea, button.MuiButton-root')) {
+        const matched = [];
+        for (let i = 0; i + 1 < kids.length; i += 1) {
+          if (PAIR_NUM_RE.test(firstLabelOf(kids[i])) && PAIR_UNIT_RE.test(firstLabelOf(kids[i + 1]))) {
+            matched.push([kids[i], kids[i + 1]]);
+            i += 1;
+          }
+        }
+        if (matched.length >= 2) {
+          marks.set(container, 'data-hhr-rx-quad-grid', '1');
+          for (const [numEl, unitEl] of matched) {
+            marks.set(numEl, 'data-hhr-rx-quad-num', '1');
+            marks.set(unitEl, 'data-hhr-rx-quad-unit', '1');
+          }
+        }
+      }
+    }
+
+    const hostKids = [...gridHost.children];
+    const pairedSwitches = new WeakSet();
+    for (let i = 0; i < hostKids.length; i += 1) {
+      const child = hostKids[i];
+      marks.set(child, 'data-hhr-rx-item', '1');
+      if (isStandaloneSwitch(child)) marks.set(child, 'data-hhr-rx-standalone-switch', '1');
+      const next = hostKids[i + 1];
+      if (!next) continue;
+      if (countControls(child) === 1 && countControls(next) === 1 &&
+          /^tipo de prescripcion\b/.test(firstLabelOf(child)) && /^medicamento\b/.test(firstLabelOf(next))) {
+        marks.set(child, 'data-hhr-rx-slot', 'type');
+        marks.set(next, 'data-hhr-rx-slot', 'drug');
+        marks.set(next, 'data-hhr-rx-item', '1');
+        const drugCtrl = next.matches('.MuiFormControl-root') ? next : next.querySelector('.MuiFormControl-root');
+        if (drugCtrl) marks.set(drugCtrl, 'data-hhr-rx-drug-ctrl', '1');
+        i += 1;
+        continue;
+      }
+      if (marks.value(child, 'data-hhr-rx-pair') === '1' && marks.value(next, 'data-hhr-rx-pair') === '1') {
+        marks.set(child, 'data-hhr-rx-slot', 'pair-left');
+        marks.set(next, 'data-hhr-rx-slot', 'pair-right');
+        marks.set(next, 'data-hhr-rx-item', '1');
+        i += 1;
+        continue;
+      }
+      if (marks.value(child, 'data-hhr-rx-row') === 'field-switch' && /^por\b/.test(firstLabelOf(child)) &&
+          isStandaloneSwitch(next) && !(hostKids[i + 2] && isStandaloneSwitch(hostKids[i + 2]))) {
+        marks.set(child, 'data-hhr-rx-slot', 'pair-left');
+        marks.set(next, 'data-hhr-rx-slot', 'switch-right');
+        marks.set(next, 'data-hhr-rx-item', '1');
+        marks.set(next, 'data-hhr-rx-standalone-switch', '1');
+        pairedSwitches.add(next);
+        i += 1;
+      }
+    }
+
+    for (let i = 0; i < hostKids.length;) {
+      if (!isStandaloneSwitch(hostKids[i]) || pairedSwitches.has(hostKids[i])) { i += 1; continue; }
+      let end = i + 1;
+      while (end < hostKids.length && isStandaloneSwitch(hostKids[end]) && !pairedSwitches.has(hostKids[end])) end += 1;
+      if (end - i >= 2) {
+        for (let j = i; j < end; j += 1) {
+          const text = words(hostKids[j].querySelector('.MuiFormControlLabel-label') || hostKids[j]);
+          const col = text.length <= 6 ? 'narrow' : text.length > 16 ? 'wide' : 'med';
+          marks.set(hostKids[j], 'data-hhr-rx-switch-run', col);
+        }
+      }
+      i = end;
+    }
+
+    for (const el of form.querySelectorAll('.MuiFormControl-root > .MuiInputLabel-root.MuiInputLabel-outlined')) marks.set(el, 'data-hhr-rx-label', '1');
+    for (const el of form.querySelectorAll('.MuiInputBase-root.MuiInputBase-multiline')) marks.set(el, 'data-hhr-rx-multiline', '1');
+    for (const el of form.querySelectorAll('textarea.MuiInputBase-input:not([aria-hidden="true"])')) marks.set(el, 'data-hhr-rx-textarea', '1');
+    for (const helper of form.querySelectorAll('.MuiFormHelperText-root')) {
+      marks.set(helper, 'data-hhr-rx-helper', '1');
+      if (helper.classList.contains('Mui-error')) continue;
+      const ctrl = helper.closest('.MuiFormControl-root');
+      if (!ctrl || ctrl.querySelector('.MuiInputBase-multiline, textarea')) continue;
+      if (BARE_COUNT_RE.test(words(helper))) marks.set(helper, 'data-hhr-rx-quiet-count', '1');
+    }
+  }
+
   function markDialogStructure(paper) {
     const onDischarge = Boolean(document.querySelector('main[data-hhr-ficha-view="discharge"]'));
     marks.set(paper, 'data-hhr-rx-dialog', onDischarge ? 'discharge' : 'summary');
     const content = paper.querySelector(':scope > .MuiDialogContent-root, :scope > form > .MuiDialogContent-root');
     if (!content) return;
     const anthro = content.querySelector('[data-hhr-dialog-part="anthropometry"], [data-hhr-discharge-part="anthropometry"]');
-    if (anthro) {
-      const inputs = [...anthro.querySelectorAll('input:not([type="hidden"])')];
-      if (inputs.some(el => !el.disabled && !el.readOnly)) marks.set(anthro, 'data-hhr-rx-anthro-editing', '1');
-      for (const ctrl of anthro.querySelectorAll('.MuiFormControl-root')) marks.set(ctrl, 'data-hhr-rx-anthro-field', '1');
-    }
-    const forms = [...content.querySelectorAll('form')].filter(f => !anthro || !anthro.contains(f));
-    for (const form of forms) {
-      marks.set(form, 'data-hhr-rx-form', '1');
-      for (const container of form.querySelectorAll('.MuiStack-root, .MuiGrid-container')) {
-        const kids = [...container.children];
-        if (kids.length < 2 || kids.length > 4) continue;
-        const fieldChild = kids.find(child => child.matches('.MuiFormControl-root') || child.querySelector('.MuiFormControl-root'));
-        const switchChild = kids.find(child => child !== fieldChild &&
-          (child.matches('.MuiFormControlLabel-root') || child.querySelector('.MuiFormControlLabel-root')) &&
-          !child.querySelector('.MuiFormControl-root'));
-        if (fieldChild && switchChild) {
-          marks.set(container, 'data-hhr-rx-row', 'field-switch');
-          marks.set(fieldChild, 'data-hhr-rx-row-field', '1');
-          marks.set(switchChild, 'data-hhr-rx-row-switch', '1');
-        }
-      }
-      for (const child of form.children) {
-        if (child.matches('.MuiFormControlLabel-root') ||
-            (child.querySelector('.MuiFormControlLabel-root') && !child.querySelector('.MuiFormControl-root, button.MuiButton-root'))) {
-          marks.set(child, 'data-hhr-rx-standalone-switch', '1');
-        }
-      }
-    }
+    if (anthro) markAnthropometry(paper, anthro);
+    for (const form of [...content.querySelectorAll('form')].filter(f => !anthro || !anthro.contains(f))) markFormStructure(form);
   }
 
   function checkArmedClose(activePapers) {
     if (!armed) return;
-    if (Date.now() - armed.at > 10_000 || !compact() ||
-        episodeOf(location) !== armed.episode || location.pathname !== armed.path) {
-      armed = null;
-      return;
+    if (Date.now() - armed.at > 10_000 || !compact() || episodeOf(location) !== armed.episode || location.pathname !== armed.path) {
+      armed = null; return;
     }
     if (activePapers.has(armed.paper) && armed.paper.isConnected && !armed.paper.closest(FOREIGN)) return;
     const state = armed;
@@ -432,28 +580,19 @@
     if (compact()) {
       for (const paper of papers || []) {
         if (!isPrescriptionDialog(paper)) continue;
-        active.add(paper);
-        trackedPapers.add(paper);
-        markDialogStructure(paper);
-        ensureBar(paper);
+        active.add(paper); trackedPapers.add(paper);
+        markDialogStructure(paper); ensureBar(paper);
       }
     }
-    for (const bar of document.querySelectorAll(`[${BAR_ATTR}]`)) {
-      if (!active.has(bar.parentElement)) bar.remove();
-    }
-    for (const paper of [...trackedPapers]) {
-      if (!active.has(paper)) trackedPapers.delete(paper);
-    }
+    for (const bar of document.querySelectorAll(`[${BAR_ATTR}]`)) if (!active.has(bar.parentElement)) bar.remove();
+    for (const paper of [...trackedPapers]) if (!active.has(paper)) trackedPapers.delete(paper);
     marks.end();
     checkArmedClose(active);
     if (!active.size && !armed && !reopening) resetSession();
   }
 
   function clearAll() {
-    disarm();
-    resetSession();
-    trackedPapers.clear();
-    marks.clear();
+    disarm(); resetSession(); trackedPapers.clear(); marks.clear();
     for (const bar of document.querySelectorAll(`[${BAR_ATTR}]`)) bar.remove();
   }
 
@@ -478,16 +617,109 @@
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const sig = capture => (controller ? { capture, signal: controller.signal } : capture);
 
+  const findVisibleSelectListbox = () => [...document.querySelectorAll(SELECT_LISTBOX_SEL)].find(isMenuVisible) || null;
+
+  function findRxSelectCombo(target) {
+    const paper = target?.closest?.(select.dialogPaper);
+    if (!paper || !isPrescriptionDialog(paper)) return null;
+    const direct = target.closest('.MuiSelect-select, [role="combobox"]:not(input):not(textarea)');
+    const base = !direct && target.closest('.MuiInputBase-root');
+    const combo = direct || base?.querySelector(':scope > .MuiSelect-select, :scope > [role="combobox"]:not(input):not(textarea)') || null;
+    if (!combo || combo.matches('input,textarea,.Mui-disabled') || combo.getAttribute('aria-disabled') === 'true') return null;
+    return combo;
+  }
+
+  // Stabilize MUI 9 Select menus inside «Indicaciones - Fármacos» so a single click (press + release)
+  // never closes the menu when mouseup/click lands on the newly mounted backdrop or selected option (DEC-176).
+  window.addEventListener('mousedown', event => {
+    if (replayingSelectUp || !compact() || event.button !== 0) return;
+    if (findVisibleSelectListbox()) { pendingSelect = null; return; }
+    const combo = findRxSelectCombo(event.target);
+    if (!combo) { pendingSelect = null; return; }
+    pendingSelect = { combo, x: event.clientX, y: event.clientY, at: Date.now(), suppressClickUntil: 0 };
+  }, sig(true));
+
+  window.addEventListener('pointerup', event => {
+    if (replayingSelectUp || !pendingSelect || !compact()) return;
+    const listbox = findVisibleSelectListbox();
+    if (!listbox) return;
+    const dt = Date.now() - pendingSelect.at;
+    const moved = Math.hypot(event.clientX - pendingSelect.x, event.clientY - pendingSelect.y);
+    const inListbox = Boolean(listbox.contains(event.target));
+    const stationary = (!inListbox && moved <= 8 && dt <= 900) || (inListbox && moved <= 6 && dt <= 450);
+    if (stationary && !pendingSelect.combo.contains(event.target)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, sig(true));
+
+  window.addEventListener('mouseup', event => {
+    if (replayingSelectUp || !pendingSelect || !compact()) return;
+    const listbox = findVisibleSelectListbox();
+    if (!listbox) { pendingSelect = null; return; }
+    const dt = Date.now() - pendingSelect.at;
+    const moved = Math.hypot(event.clientX - pendingSelect.x, event.clientY - pendingSelect.y);
+    const inListbox = Boolean(listbox.contains(event.target));
+    const onCombo = Boolean(pendingSelect.combo.contains(event.target));
+    const stationary = (!inListbox && moved <= 8 && dt <= 900) || (inListbox && moved <= 6 && dt <= 450);
+    if (!stationary) { pendingSelect = null; return; }
+    pendingSelect.suppressClickUntil = Date.now() + 180;
+    if (!onCombo) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      replayingSelectUp = true;
+      try {
+        pendingSelect.combo.dispatchEvent(new MouseEvent('mouseup', {
+          bubbles: true, cancelable: true, composed: true, button: 0,
+          clientX: event.clientX, clientY: event.clientY,
+        }));
+      } finally {
+        replayingSelectUp = false;
+      }
+    }
+  }, sig(true));
+
+  window.addEventListener('click', event => {
+    if (!pendingSelect || !compact()) return;
+    const within = Date.now() <= pendingSelect.suppressClickUntil;
+    const moved = Math.hypot(event.clientX - pendingSelect.x, event.clientY - pendingSelect.y);
+    pendingSelect = null;
+    if (within && moved <= 8 && findVisibleSelectListbox()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, sig(true));
+
+  function toggleAnthropometry(paper) {
+    if (expandedAnthro.has(paper)) expandedAnthro.delete(paper);
+    else expandedAnthro.add(paper);
+    globalThis.HhrFichaDialogs?.scan?.();
+  }
+
   document.addEventListener('click', event => {
-    if (!event.isTrusted || !compact()) return;
+    if (!compact()) return;
     const target = event.target;
+    const paper = target?.closest?.(select.dialogPaper);
+    if (paper && isPrescriptionDialog(paper)) {
+      const anthro = target?.closest?.('[data-hhr-dialog-part="anthropometry"], [data-hhr-discharge-part="anthropometry"]');
+      if (anthro && !anthro.hasAttribute('data-hhr-rx-anthro-editing')) {
+        const hitAction = target?.closest?.('[data-hhr-dialog-part="anthro-action"], [data-hhr-discharge-part="anthro-action"], button');
+        const hitImc = target?.closest?.('[data-hhr-dialog-part="anthro-imc"], [data-hhr-discharge-part="anthro-imc"]');
+        if (!hitAction && (hitImc || anthro.hasAttribute('data-hhr-rx-anthro-collapsed'))) {
+          toggleAnthropometry(paper);
+          return;
+        }
+      }
+    }
+    if (!event.isTrusted) return;
     const btn = target?.closest?.('button');
     if (btn && !btn.disabled && btn.closest('main[data-hhr-ficha-view="discharge"]')) {
       if (/^generar receta de alta$/.test(plain(btn.textContent))) lastTrigger = btn;
     }
-    const paper = target?.closest?.(select.dialogPaper);
     if (!paper) {
-      if (target?.matches?.('.MuiBackdrop-root, .MuiDialog-container') && findOpenRxDialog()) {
+      const onDialogBackdrop = target?.matches?.('.MuiBackdrop-root, .MuiDialog-container') &&
+        Boolean(target.closest('.MuiDialog-root')) && !target.closest('.MuiPopover-root, .MuiMenu-root');
+      if (onDialogBackdrop && findOpenRxDialog()) {
         disarm();
         resetSession();
       }
@@ -517,7 +749,18 @@
   }, sig(true));
 
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !compact()) return;
+    if (!compact()) return;
+    pendingSelect = null;
+    if (event.key === 'Enter' || event.key === ' ') {
+      const imc = event.target?.closest?.('[data-hhr-dialog-part="anthro-imc"], [data-hhr-discharge-part="anthro-imc"]');
+      const paper = imc?.closest?.(select.dialogPaper);
+      if (paper && isPrescriptionDialog(paper)) {
+        event.preventDefault();
+        toggleAnthropometry(paper);
+        return;
+      }
+    }
+    if (event.key !== 'Escape') return;
     if (!findOpenRxDialog()) return;
     if (document.querySelector('.MuiAutocomplete-popper, [role="listbox"]')) return;
     disarm();

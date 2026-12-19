@@ -42,7 +42,7 @@ const buildRxModal = ({ drug = '', disabledAdd = false, tab = 0 } = {}) => `
             <div class="MuiStack-root">
               <form class="MuiStack-root">
                 <div class="MuiStack-root" id="type-row">
-                  <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Tipo de prescripción</label><div role="combobox">Estándar</div></div>
+                  <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Tipo de prescripción</label><div class="MuiSelect-select" role="combobox">Estándar</div></div>
                   <label class="MuiFormControlLabel-root"><span class="MuiSwitch-root"><input type="checkbox"></span><span class="MuiFormControlLabel-label">Todos</span></label>
                 </div>
                 <div class="MuiFormControl-root"><label class="MuiInputLabel-root">Medicamento *</label><div class="MuiOutlinedInput-root"><input id="rx-drug-input" value="${drug}"></div></div>
@@ -200,5 +200,183 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     globalThis.HhrFichaDialogs.scan();
     await vi.advanceTimersByTimeAsync(200);
     expect(reopenSpy).not.toHaveBeenCalled();
+  });
+
+  it('estabiliza clics simples en Select MUI 9 para que el menú no se cierre al soltar sobre el telón ni sobre una opción (DEC-176)', () => {
+    document.body.insertAdjacentHTML('beforeend', buildRxModal({ drug: 'Paracetamol 500 mg' }));
+    globalThis.HhrFichaDialogs.scan();
+    const combo = document.querySelector('.MuiSelect-select[role="combobox"]');
+    expect(combo).not.toBeNull();
+
+    // Escenario A: menú MUI 9 que registra un listener global mouseup en document y monta un telón sobre el combo.
+    let openMenu = null;
+    let docUpClosed = 0;
+    let backdropClicks = 0;
+    let chosenOption = '';
+    const mountMenu = () => {
+      openMenu?.remove();
+      const pop = document.createElement('div');
+      pop.className = 'MuiPopover-root MuiMenu-root MuiModal-root';
+      pop.innerHTML = '<div class="MuiBackdrop-root MuiBackdrop-invisible"></div>' +
+        '<div class="MuiPaper-root MuiPopover-paper MuiMenu-paper"><ul class="MuiMenu-list" role="listbox">' +
+        '<li class="MuiMenuItem-root Mui-selected" role="option" data-val="estandar">Estándar</li>' +
+        '<li class="MuiMenuItem-root" role="option" data-val="libre">Libre</li></ul></div>';
+      pop.querySelector('.MuiBackdrop-root').addEventListener('click', () => { backdropClicks += 1; pop.remove(); openMenu = null; });
+      for (const li of pop.querySelectorAll('[role="option"]')) {
+        li.addEventListener('mouseup', () => { chosenOption = li.dataset.val; pop.remove(); openMenu = null; });
+        li.addEventListener('click', () => { chosenOption = li.dataset.val; pop.remove(); openMenu = null; });
+      }
+      document.body.append(pop);
+      openMenu = pop;
+    };
+    combo.addEventListener('mousedown', () => {
+      mountMenu();
+      const onDocUp = ev => {
+        if (!combo.contains(ev.target) && !openMenu?.querySelector('[role="listbox"]')?.contains(ev.target)) {
+          docUpClosed += 1;
+          openMenu?.remove();
+          openMenu = null;
+        }
+      };
+      document.addEventListener('mouseup', onDocUp, { capture: true, once: true });
+    });
+
+    // Clic simple (apretar en combo, soltar en el telón recién montado en el mismo punto): el menú queda abierto.
+    combo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 120, clientY: 220 }));
+    expect(openMenu?.isConnected).toBe(true);
+    const backdrop = openMenu.querySelector('.MuiBackdrop-root');
+    backdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 121, clientY: 221 }));
+    backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 121, clientY: 221 }));
+    expect(docUpClosed).toBe(0);
+    expect(backdropClicks).toBe(0);
+    expect(openMenu?.isConnected).toBe(true);
+
+    // Segundo clic sobre la opción «Libre»: selecciona normalmente y cierra el menú.
+    const libreOpt = openMenu.querySelector('[data-val="libre"]');
+    libreOpt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 125, clientY: 260 }));
+    libreOpt.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 125, clientY: 260 }));
+    expect(chosenOption).toBe('libre');
+    expect(openMenu).toBeNull();
+
+    // Escenario B: menú abierto justo encima del combo donde el soltar estacionario cae sobre la opción ya seleccionada.
+    chosenOption = '';
+    combo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 120, clientY: 220 }));
+    const selectedOpt = openMenu.querySelector('[data-val="estandar"]');
+    selectedOpt.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 121, clientY: 220 }));
+    selectedOpt.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 121, clientY: 220 }));
+    expect(chosenOption).toBe('');
+    expect(openMenu?.isConnected).toBe(true);
+
+    // Un clic externo posterior sobre el telón del Popover cierra el menú normalmente.
+    const nextBackdrop = openMenu.querySelector('.MuiBackdrop-root');
+    nextBackdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
+    nextBackdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
+    nextBackdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: 10 }));
+    expect(openMenu).toBeNull();
+  });
+
+  it('pliega antropometría por defecto y marca la grilla densa completa sin scroll para dosis, frecuencia e interruptores (DEC-176)', () => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="MuiDialog-root MuiModal-root"><div class="MuiDialog-container">
+        <div class="MuiPaper-root MuiDialog-paper" role="dialog" aria-labelledby="form-dialog-title">
+          <div class="MuiStack-root"><h2 class="MuiDialogTitle-root" id="form-dialog-title">Indicaciones - Fármacos</h2>
+            <div class="MuiStack-root"><button type="button" class="MuiIconButton-root" aria-label="Cerrar">x</button></div>
+          </div>
+          <div class="MuiDialogContent-root"><div class="MuiStack-root">
+            <div class="MuiStack-root">
+              <p class="MuiTypography-root">Última actualización 02/12/2026</p>
+              <form class="MuiStack-root">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Peso[kg]</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root Mui-disabled"><input value="74" disabled></div></div>
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Talla[cms]</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root Mui-disabled"><input value="168" disabled></div></div>
+                <p class="MuiTypography-root">IMC: 26,2</p>
+                <button type="button" class="MuiIconButton-root" aria-label="Editar antropometría"></button>
+              </form>
+            </div>
+            <div class="MuiTabs-root"><div class="MuiTabs-flexContainer" role="tablist">
+              <button class="MuiTab-root Mui-selected" role="tab" aria-selected="true">Medicamento</button>
+              <button class="MuiTab-root" role="tab" aria-selected="false">Dilución</button>
+              <button class="MuiTab-root" role="tab" aria-selected="false">Indicaciones Libres</button>
+            </div></div>
+            <div class="MuiStack-root"><form class="MuiStack-root" id="rx-full-form">
+              <div class="MuiStack-root" id="row-type">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Tipo de prescripción</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><div class="MuiSelect-select" role="combobox">Estándar</div></div></div>
+                <label class="MuiFormControlLabel-root"><span class="MuiSwitch-root"><input type="checkbox"></span>
+                  <span class="MuiFormControlLabel-label">Todos</span></label>
+              </div>
+              <div class="MuiAutocomplete-root" id="row-drug">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Medicamento *</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><input value="Goserelina 10,8 mg"></div></div>
+              </div>
+              <div class="MuiStack-root" id="row-route">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Seleccionar vía de administración *</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><div class="MuiSelect-select" role="combobox">Subcutánea</div></div></div>
+                <label class="MuiFormControlLabel-root"><span class="MuiCheckbox-root"><input type="checkbox"></span>
+                  <span class="MuiFormControlLabel-label">Otra</span></label>
+              </div>
+              <div class="MuiStack-root" id="row-dose">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Dosis *</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><input value="1"></div>
+                  <p class="MuiFormHelperText-root" id="h-dose">1/50</p></div>
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Unidad</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><div class="MuiSelect-select" role="combobox">Jeringa prellenada</div></div></div>
+              </div>
+              <div class="MuiStack-root" id="row-freq">
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Cada *</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><input value="24"></div>
+                  <p class="MuiFormHelperText-root" id="h-freq">0/2</p></div>
+                <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Unidad del tiempo</label>
+                  <div class="MuiInputBase-root MuiOutlinedInput-root"><div class="MuiSelect-select" role="combobox">Horas</div></div></div>
+              </div>
+              <label class="MuiFormControlLabel-root" id="sw-ext"><span class="MuiSwitch-root"><input type="checkbox"></span>
+                <span class="MuiFormControlLabel-label">Medicamento externo al hospital</span></label>
+              <div class="MuiFormControl-root"><label class="MuiInputLabel-root MuiInputLabel-outlined">Indicaciones específicas</label>
+                <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-multiline"><textarea></textarea></div>
+                <p class="MuiFormHelperText-root" id="h-notes">0/4000</p></div>
+              <label class="MuiFormControlLabel-root" id="sw-disp"><span class="MuiSwitch-root"><input type="checkbox"></span>
+                <span class="MuiFormControlLabel-label">Dispensación Inmediata</span></label>
+              <label class="MuiFormControlLabel-root" id="sw-sos"><span class="MuiSwitch-root"><input type="checkbox"></span>
+                <span class="MuiFormControlLabel-label">SOS</span></label>
+              <label class="MuiFormControlLabel-root" id="sw-perm"><span class="MuiSwitch-root"><input type="checkbox"></span>
+                <span class="MuiFormControlLabel-label">Permanente</span></label>
+              <label class="MuiFormControlLabel-root" id="sw-rep"><span class="MuiSwitch-root"><input type="checkbox"></span>
+                <span class="MuiFormControlLabel-label">Repetir Receta</span></label>
+              <div class="MuiBox-root"><button type="submit" class="MuiButton-root MuiButton-contained">Agregar</button></div>
+            </form></div>
+          </div></div>
+        </div>
+      </div></div>`);
+    globalThis.HhrFichaDialogs.scan();
+
+    // Antropometría colapsada por defecto, desplegable por clic y automática al editar.
+    const anthro = document.querySelector('[data-hhr-dialog-part="anthropometry"]');
+    const imc = document.querySelector('[data-hhr-dialog-part="anthro-imc"]');
+    expect(anthro.getAttribute('data-hhr-rx-anthro-collapsed')).toBe('1');
+    expect(imc.getAttribute('data-hhr-rx-anthro-summary')).toBe('Peso 74 kg · Talla 168 cm · ');
+    imc.click();
+    expect(anthro.hasAttribute('data-hhr-rx-anthro-collapsed')).toBe(false);
+    imc.click();
+    expect(anthro.getAttribute('data-hhr-rx-anthro-collapsed')).toBe('1');
+    anthro.querySelector('input').disabled = false;
+    globalThis.HhrFichaDialogs.scan();
+    expect(anthro.getAttribute('data-hhr-rx-anthro-editing')).toBe('1');
+    expect(anthro.hasAttribute('data-hhr-rx-anthro-collapsed')).toBe(false);
+
+    // Grilla densa: Tipo+Medicamento, Dosis+Unidad junto a Cada+Unidad del tiempo, 4 interruptores en fila y contadores silenciosos.
+    expect(document.getElementById('row-type').getAttribute('data-hhr-rx-slot')).toBe('type');
+    expect(document.getElementById('row-drug').getAttribute('data-hhr-rx-slot')).toBe('drug');
+    expect(document.getElementById('row-route').getAttribute('data-hhr-rx-row')).toBe('field-switch');
+    expect(document.getElementById('row-dose').getAttribute('data-hhr-rx-slot')).toBe('pair-left');
+    expect(document.getElementById('row-freq').getAttribute('data-hhr-rx-slot')).toBe('pair-right');
+    expect(document.getElementById('sw-ext').hasAttribute('data-hhr-rx-switch-run')).toBe(false);
+    expect(document.getElementById('sw-disp').getAttribute('data-hhr-rx-switch-run')).toBe('wide');
+    expect(document.getElementById('sw-sos').getAttribute('data-hhr-rx-switch-run')).toBe('narrow');
+    expect(document.getElementById('sw-perm').getAttribute('data-hhr-rx-switch-run')).toBe('med');
+    expect(document.getElementById('sw-rep').getAttribute('data-hhr-rx-switch-run')).toBe('med');
+    expect(document.getElementById('h-dose').getAttribute('data-hhr-rx-quiet-count')).toBe('1');
+    expect(document.getElementById('h-freq').getAttribute('data-hhr-rx-quiet-count')).toBe('1');
+    expect(document.getElementById('h-notes').hasAttribute('data-hhr-rx-quiet-count')).toBe(false);
   });
 });
