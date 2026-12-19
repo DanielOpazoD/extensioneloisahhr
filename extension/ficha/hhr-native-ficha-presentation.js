@@ -483,6 +483,7 @@
       actions?.placeNewEvolution(tabsBottom);
       round.placeTableHeads(tabsBottom);
       reports?.place();
+      noteReader.measure?.();
       if (!rail) return;
       const boundary = row.getBoundingClientRect().bottom + 14;
       // With shorter cards the final section may be visible before it can reach the top rail.
@@ -541,7 +542,7 @@
       scroller.scrollBy({ top: target.getBoundingClientRect().top - row.getBoundingClientRect().bottom - 12, behavior: 'instant' });
       schedule();
     };
-    const enhanceEvolution = summary => {
+    const enhanceEvolution = (summary, visibleBodies) => {
       const next = new Set();
       const add = (element, attribute, value = '') => { mark(element, attribute, value); next.add(element); };
       // The ficha opened from Gestión de cuidados titles the same card «Valoración» (read 26-11-2026).
@@ -567,12 +568,14 @@
           if (obsCardSet.has(card.nextElementSibling)) add(card, 'data-hhr-obs-card-prev');
         }
       }
-      const bodies = new Set();
-      for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
-        if (normalize(title.textContent) === 'evolucion') bodies.add(title.parentElement);
+      const bodies = visibleBodies || new Set();
+      if (!visibleBodies) {
+        for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
+          if (normalize(title.textContent) === 'evolucion') bodies.add(title.parentElement);
+        }
       }
       bodies.forEach(body => {
-        if (body.closest('#hhr-prescription-print-modal') || !body.parentElement.getClientRects().length) return;
+        if (body.closest('#hhr-prescription-print-modal') || (!visibleBodies && !body.parentElement.getClientRects().length)) return;
         body.querySelectorAll(':scope > .MuiStack-root > .MuiStack-root').forEach(stack => {
           const text = stack.firstElementChild;
           if (text?.matches('p.MuiTypography-root') && !stack.querySelector('input,textarea,[contenteditable="true"],[role="textbox"]')) {
@@ -625,6 +628,13 @@
       const main = isSummary ? page : null;
       const compact = theme === 'compact' ? main : null;
       const labelVisibility = compact ? measureLabels(compact, noteCard) : null;
+      const roundVisibility = compact ? globalThis.HhrFichaRoundMap.measureVisibility?.(compact) : null;
+      const visibleEvolutionBodies = new Set();
+      for (const title of document.querySelectorAll('.MuiCard-root > .MuiCardContent-root > p.MuiTypography-root')) {
+        if (normalize(title.textContent) === 'evolucion' && title.parentElement.parentElement?.getClientRects().length) {
+          visibleEvolutionBodies.add(title.parentElement);
+        }
+      }
       // Resolve native button visibility before decorating the page invalidates its layout.
       const noteWithShortcut = actions?.setNewEvolution(compact && visibleNote, encounterId);
       if (noteWithShortcut) resizeTargets.add(noteWithShortcut);
@@ -647,7 +657,7 @@
       surfaces.refresh(main, theme === 'compact');
       sectionReport.schedule(main);
       actions?.setIndex?.(compact, encounterId);
-      enhanceEvolution(visibleNote);
+      enhanceEvolution(visibleNote, visibleEvolutionBodies);
       labels.refresh(compact, encounterId, compact ? noteCard : null, labelVisibility);
       setBarDiagnosis(theme === 'compact');
       reports?.refresh(compact, primary, encounterId);
@@ -659,7 +669,7 @@
         !disclosure.matches(':disabled,[aria-disabled=true]') ? disclosure : null;
       if (setNoteDisclosure(readableDisclosure, encounterId)) labels.refresh(compact, encounterId);
       const paragraph = readableDisclosure?.parentElement.previousElementSibling;
-      noteReader.refresh(paragraph?.matches('.MuiTypography-caption') ? paragraph : null, encounterId);
+      noteReader.refresh(paragraph?.matches('.MuiTypography-caption') ? paragraph : null, encounterId, { deferMeasure: true });
       const disclosureBlock = disclosure?.closest('[data-hhr-evolution-block]');
       const disclosureHost = disclosureBlock && disclosureBlock.parentElement?.childElementCount === 1 &&
         disclosureBlock.querySelector(':scope > [data-hhr-note-text]') ? disclosureBlock.parentElement : null;
@@ -702,7 +712,7 @@
           element.addEventListener('click', item.click); element.addEventListener('keydown', item.keydown); links.set(element, item);
         });
         summaryDensity.refresh(encounterId, row);
-      });
+      }, roundVisibility);
       const planMain = theme === 'compact' && tab.id === tabIds.plan ? page : null;
       if (planMain && !carePlan) carePlan = globalThis.HhrFichaCarePlan?.create() || null;
       carePlan?.refresh(planMain);

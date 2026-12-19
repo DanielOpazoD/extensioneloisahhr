@@ -328,30 +328,33 @@
         text(el) === 'Historial' && el.getClientRects().length);
       const inHistory = historyTab?.getAttribute('aria-selected') === 'true';
       const summary = inHistory ? null : globalThis.HhrEloisaMap.evolutionCardOf(document);
-      watchToolbar(summary);
-      markToolbar(summary);
       if (wasHistory && !inHistory) {
         viewing = false;
         focusOnOpen = false;
       }
       wasHistory = inHistory;
       const timeline = document.querySelector('[data-hhr-history-timeline]');
+      const entryHost = (!viewing || !inHistory)
+        ? (inHistory ? timeline : summary?.querySelector('.MuiCardHeader-action') || summary?.querySelector('.MuiCardHeader-content'))
+        : null;
+      // Measure before markToolbar writes data-hhr-evo-* attributes to avoid an extra style pass.
+      const hostRendered = Boolean(entryHost && historyTab && !historyTab.matches(':disabled,[aria-disabled="true"]') && rendered(entryHost));
+      watchToolbar(summary);
+      markToolbar(summary);
       if (!viewing || !inHistory) {
         if (bar.isConnected || previous.size) unfilter();
-        const host = inHistory ? timeline : summary?.querySelector('.MuiCardHeader-action') ||
-          summary?.querySelector('.MuiCardHeader-content');
-        if (host && historyTab && !historyTab.matches(':disabled,[aria-disabled="true"]') && rendered(host)) {
-          if (entry.parentElement !== host) {
+        if (hostRendered) {
+          if (entry.parentElement !== entryHost) {
             if (entry.parentElement?.hasAttribute('data-hhr-evo-entry-host')) {
               entry.parentElement.removeAttribute('data-hhr-evo-entry-host');
             }
-            host.prepend(entry);
+            entryHost.prepend(entry);
           }
-          if (host.matches('.MuiCardHeader-action') && !host.hasAttribute('data-hhr-evo-entry-host')) {
-            host.setAttribute('data-hhr-evo-entry-host', '');
+          if (entryHost.matches('.MuiCardHeader-action') && !entryHost.hasAttribute('data-hhr-evo-entry-host')) {
+            entryHost.setAttribute('data-hhr-evo-entry-host', '');
           }
           const native = inHistory ? null : dailyPrint();
-          if (native && host.matches('.MuiCardHeader-action')) { if (print.previousElementSibling !== entry) entry.after(print); }
+          if (native && entryHost.matches('.MuiCardHeader-action')) { if (print.previousElementSibling !== entry) entry.after(print); }
           else print.remove();
         } else {
           if (entry.parentElement?.hasAttribute('data-hhr-evo-entry-host')) {

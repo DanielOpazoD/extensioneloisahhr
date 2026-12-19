@@ -698,8 +698,8 @@
       if (round.getAttribute(HOLDS) !== names) round.setAttribute(HOLDS, names);
     }
     const packedRoles = new Set(['frame','note','handoff','alerts','vitals','care','care-card','empty-request','peer','before']);
-    function refresh(main, prepareColumns) {
-      const next = layout(main);
+    function refresh(main, prepareColumns, visibility) {
+      const next = layout(main, visibility);
       const empty = [...next].find(([, role]) => role === 'care-hidden')?.[0];
       const holder = empty && [...next].find(([el, role]) => (role === 'care' || role === 'care-card') && el.contains(empty))?.[0];
       if (holder?.parentElement && next.get(holder.parentElement) === 'frame') {

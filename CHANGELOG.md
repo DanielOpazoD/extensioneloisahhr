@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.901
+
+- Al abrir o cambiar de ficha, la visibilidad de las secciones del Resumen y la cabecera de Evoluciones se comprueba antes de aplicar las marcas visuales, y el desplazamiento interno de la nota se mide una vez armada la ronda. Evita recálculos y reflujos intermedios sin cambiar el aspecto ni los controles de Eloísa.
+
 ## 0.48.900
 
 - Cuando los horarios visibles empiezan o terminan dentro de un turno, la programación de enfermería indica qué página vecina conviene revisar y destaca la flecha de Eloísa. No cambia de página, mezcla registros ni realiza consultas adicionales.

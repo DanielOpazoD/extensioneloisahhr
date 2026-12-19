@@ -272,6 +272,42 @@ describe('Native ficha presentation', () => {
     expect(source.hasAttribute('data-hhr-note-scroll')).toBe(false);
   });
 
+  it('defers note scroll measurements until measure() and avoids rewriting data-hhr-note-text on the same node', () => {
+    document.body.innerHTML = '<div><span>Nota de prueba</span></div>';
+    const source = document.querySelector('span');
+    let scrollReads = 0, scrollWrites = 0, scrollValue = 42;
+    Object.defineProperties(source, {
+      scrollHeight: { get() { scrollReads += 1; return 480; } },
+      clientHeight: { get() { scrollReads += 1; return 180; } },
+      scrollTop: { get() { return scrollValue; }, set(value) { scrollWrites += 1; scrollValue = value; } },
+    });
+    const reader = globalThis.HhrFichaNoteReader.create();
+    reader.refresh(source, 'uno', { deferMeasure: true });
+    expect(source.hasAttribute('data-hhr-note-text')).toBe(true);
+    expect(scrollReads).toBe(0);
+    expect(scrollWrites).toBe(0);
+    expect(source.hasAttribute('data-hhr-note-scroll')).toBe(false);
+
+    reader.measure();
+    expect(scrollWrites).toBe(1);
+    expect(scrollValue).toBe(0);
+    expect(scrollReads).toBeGreaterThan(0);
+    expect(source.hasAttribute('data-hhr-note-scroll')).toBe(true);
+
+    scrollValue = 30;
+    const observer = new MutationObserver(() => {});
+    observer.observe(source, { attributes: true, attributeFilter: ['data-hhr-note-text'] });
+    reader.refresh(source, 'dos', { deferMeasure: true });
+    expect(observer.takeRecords()).toEqual([]);
+    observer.disconnect();
+    expect(scrollWrites).toBe(1);
+    reader.measure();
+    expect(scrollWrites).toBe(2);
+    expect(scrollValue).toBe(0);
+    expect(source.hasAttribute('data-hhr-note-scroll')).toBe(true);
+    reader.refresh(null, null);
+  });
+
   it('opens the native summary note once and respects manual folding across refreshes and remounts', () => {
     document.body.innerHTML = `<main><div class="MuiTabs-root"><button role="tab" aria-selected="true">Resumen</button></div>
       <section id="evolution"><span class="MuiCardHeader-title">Evolución</span>

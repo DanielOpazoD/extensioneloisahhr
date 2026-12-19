@@ -1256,3 +1256,26 @@ it.each(['overlap','swap','same card','hidden','late click','dismiss','dismiss o
     }
   }
 );
+
+it('reuses pre-measured section visibility without extra layout queries during round mapping', () => {
+  const main = realSummary();
+  const realNote = main.querySelector('#observationEntrySection');
+  const hiddenClone = realNote.cloneNode(true);
+  hiddenClone.style.display = 'none';
+  main.querySelector('.MuiGrid-container').prepend(hiddenClone);
+  const visibility = globalThis.HhrFichaRoundMap.measureVisibility(main);
+  const rectSpy = vi.spyOn(Element.prototype, 'getClientRects');
+  const styleSpy = vi.spyOn(globalThis, 'getComputedStyle');
+  try {
+    const marks = globalThis.HhrFichaRoundMap.layout(main, visibility);
+    expect(rectSpy).not.toHaveBeenCalled();
+    expect(styleSpy).not.toHaveBeenCalled();
+    expect(marks.get(main.querySelector('.MuiGrid-container'))).toBe('frame');
+    const noteSlot = [...marks].find(([, role]) => role === 'note')?.[0];
+    expect(noteSlot?.contains(realNote)).toBe(true);
+    expect(noteSlot?.contains(hiddenClone)).toBe(false);
+  } finally {
+    rectSpy.mockRestore();
+    styleSpy.mockRestore();
+  }
+});
