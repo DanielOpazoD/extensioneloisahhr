@@ -9,7 +9,8 @@
     'script', 'style', 'hr', '.MuiDivider-root', '.MuiTouchRipple-root',
     '[data-testid="sentinelStart"]', '[data-testid="sentinelEnd"]', '[data-hhr-care-picker-ui]', '[data-hhr-rx-bar]',
   ].join(',');
-  const normalized = text => text.normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim().toLowerCase();
+  const { stripAccents, foldLower } = globalThis.HhrSharedUtils;
+  const normalized = text => foldLower(text).replace(/\*/g, '').trim();
   const fieldName = el => normalized(el?.textContent || '');
   const intFmt = new Intl.NumberFormat('es-CL');
   const count = field => {
@@ -212,7 +213,7 @@
       clearSavedPulse();
       if (!compact() || !Array.isArray(names) || !names.length) return;
       for (const raw of names) {
-        const label = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const label = stripAccents(raw || '').toLowerCase();
         for (const [pattern, selector] of SAVED_SELECTORS) if (pattern.test(label)) sections.add(selector);
       }
       if (!sections.size) return;

@@ -95,16 +95,16 @@
      drawn where Eloísa puts it, from where it would be seen to jump or to vanish. The wait ends by
      itself: if what it waits for never comes, each is drawn where Eloísa put it, with its controls. */
   html[data-hhr-ficha-theme="compact"] main .MuiGrid-container
-    > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):first-child:has(> .MuiStack-root > form):is(
+    > div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):first-child:has(> .MuiStack-root > form):is(
       :has(> .MuiSkeleton-root),
       .MuiGrid-container:not([data-hhr-round]) > :has(
         ~ :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child)),
-  html[data-hhr-ficha-theme="compact"] main :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> .MuiGrid-container:only-child):has(
+  html[data-hhr-ficha-theme="compact"] main div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> .MuiGrid-container:only-child):has(
       + .MuiGrid-container:not([data-hhr-round]) > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container))
         .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child),
   /* The icon that prints the orders rides beside the title of Fármacos. Alone on its line, it waits for that card. */
-  html[data-hhr-ficha-theme="compact"] main .MuiGrid-container
-    > :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> button.MuiIconButton-root:only-child):has(
+  html[data-hhr-ficha-theme="compact"] main .MuiGrid-container:not([data-hhr-round])
+    > div:is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)):has(> button.MuiIconButton-root:only-child):has(
       + :is(.MuiGrid-item,.MuiGrid-root:not(.MuiGrid-container)) > .MuiCard-root > .MuiCardContent-root > .MuiSkeleton-root:first-child) {
     animation:hhr-ficha-arrival 1.2s step-end;
   }
@@ -118,7 +118,7 @@
    containing block as its loaded card at both desktop column breakpoints. */
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"][data-hhr-round-arriving] {
-    > *, &::before, &::after { visibility:hidden; }
+    > div, > section, > button, &::before, &::after { visibility:hidden; }
     [data-hhr-round="diagnosis"], [data-hhr-round="note"], [data-hhr-round="handoff"],
     [data-hhr-round="alerts"], [data-hhr-round="vitals"], [data-hhr-round="care"], [data-hhr-round="care-card"] {
       position:relative;
@@ -171,7 +171,7 @@
     }
     /* The drawer can outlive its list. Reserve the icon slot (16px + 9px gap)
        until each new row is decorated, including when only a submenu remounts. */
-    :is(.MuiDrawer-paperAnchorLeft,.MuiDrawer-anchorLeft .MuiDrawer-paper) {
+    .MuiDrawer-paperAnchorLeft, .MuiDrawer-anchorLeft .MuiDrawer-paper {
       .MuiList-root:not([data-hhr-menu-list]), .MuiBox-root[role="presentation"] > ul:not([data-hhr-menu-list]) {
         margin-block:6px 0; padding-inline:0; list-style:none;
       }

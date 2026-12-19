@@ -64,8 +64,11 @@
   }
   /* Diagnóstico ends its row where every other table ends it: its tools on the same vertical line. Its cells keep the
      padding the view gives them; their content steps in. */
-  html[data-hhr-ficha-theme="compact"] #diagnosisEntrySection table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr > :last-child > * {
-    margin-inline-end:calc(var(--hhr-ficha-inset) - 7px);
+  html[data-hhr-ficha-theme="compact"] #diagnosisEntrySection table:not(:is(dialog, [role=dialog], table) *) > :is(thead, tbody) > tr {
+    > th:last-child > .MuiStack-root, > th:last-child > button, > th:last-child > div, > th:last-child > span,
+    > td:last-child > .MuiStack-root, > td:last-child > button, > td:last-child > div, > td:last-child > svg {
+      margin-inline-end:calc(var(--hhr-ficha-inset) - 7px);
+    }
   }
 }
 

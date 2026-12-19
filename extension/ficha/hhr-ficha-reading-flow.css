@@ -24,7 +24,8 @@
     }
   }
 
-  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] :is(#medicationEntrySection,#procedureEntrySection) {
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] #medicationEntrySection,
+  html[data-hhr-ficha-theme="compact"] [data-hhr-round="frame"] #procedureEntrySection {
     /* The page scrolls these tables on desktop. Clip the rounded edges without creating a nearer scrollport. */
     .MuiCard-root, .MuiCardContent-root, .MuiPaper-root, .MuiTableContainer-root { overflow:clip; }
     table:not(:is(table,dialog,[role="dialog"]) *) > thead {

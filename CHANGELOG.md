@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.906
+
+- Simplifica la estructura y acelera el recálculo de estilos de la ficha: elimina la hoja CSS vacía `ficha/hhr-care-execution.css` del arranque de Eloísa, unifica copias repetidas de normalización de texto sobre `HhrSharedUtils` y reemplaza selectores universales (`> *`, `:first-child` / `:last-child` sin etiqueta y `:is(...)` sin ancla) en las hojas de la ficha, reduciendo las comprobaciones de selectores del Resumen en un 31,5 % (113.746 → 77.934) y acelerando tanto la actualización como el reemplazo completo de ficha, manteniendo intactos el diseño, los controles nativos y «Eloísa original».
+
 ## 0.48.905
 
 - Rediseña «Indicaciones - Fármacos» con mayor densidad y sin desplazamiento vertical en escritorio (`DEC-176`): cabecera en una sola línea, antropometría (Peso/Talla/IMC) plegada por defecto en una franja discreta desplegable al hacer clic o al editar, «Tipo de prescripción + Todos» junto a «Medicamento *», «Dosis + Unidad» junto a «Cada + Unidad del tiempo» en la misma fila, los interruptores finales («Dispensación Inmediata», «SOS», «Permanente», «Repetir Receta») en una fila horizontal y contadores breves (`1/50`, `0/2`) ocultos salvo error. Además corrige el cierre instantáneo de los selectores desplegables (Tipo de prescripción, Vía, Unidad, Unidad del tiempo) al hacer clic simple (apretar y soltar) sobre MUI 9, sin afectar el arrastre ni el cierre externo.

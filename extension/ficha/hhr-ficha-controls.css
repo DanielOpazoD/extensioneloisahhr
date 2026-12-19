@@ -8,7 +8,8 @@
     > [data-hhr-update-label] {
       position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
     }
-    > [data-hhr-update-label] + * { margin-inline-start:auto; }
+    > [data-hhr-update-label] + div, > [data-hhr-update-label] + form,
+    > [data-hhr-update-label] + button { margin-inline-start:auto; }
     .MuiFormControl-root[data-hhr-daily-field] {
       display:inline-flex; flex:none; flex-direction:row; align-items:center; gap:6px;
       inline-size:auto; min-inline-size:0; max-inline-size:none;
@@ -141,7 +142,9 @@
           > .MuiCardContent-root[data-hhr-round-bleed="table"] > .MuiStack-root[data-hhr-round-inset] {
             grid-column:2; grid-row:1; margin:0; padding:8px 0 4px; min-inline-size:0;
           }
-          > .MuiCardContent-root[data-hhr-round-bleed="table"] > :not(.MuiStack-root[data-hhr-round-inset]),
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > div:not(.MuiStack-root[data-hhr-round-inset]),
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > table,
+          > .MuiCardContent-root[data-hhr-round-bleed="table"] > p,
           > .MuiCardContent-root:not([data-hhr-round-bleed="table"]) { grid-column:1 / -1; min-inline-size:0; }
         }
       }
@@ -345,7 +348,7 @@
     [aria-label="Ver notas" i], [aria-label="Agregar notas" i]
   ):not(:is(dialog,[role=dialog]) *) {
     background:currentColor; mask:var(--hhr-family-icon) center / contain no-repeat;
-    > * { visibility:hidden; }
+    > path, > circle, > rect, > line, > polygon, > polyline, > g { visibility:hidden; }
     @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
   }
   html[data-hhr-ficha-theme="compact"] main svg:is(

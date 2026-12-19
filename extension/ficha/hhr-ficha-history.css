@@ -79,8 +79,10 @@
       /* A name drawn short keeps the separator before it and the size of its line. */
       [data-hhr-author] { font-size:0; }
       [data-hhr-author]::before, [data-hhr-author]::after { font-size:var(--hhr-ficha-text-meta); line-height:1.45; }
-      > .MuiCardContent-root > :not(:first-child),
-      [data-hhr-history-flat] > :not(:first-child) {
+      > .MuiCardContent-root > div:not(:first-child), > .MuiCardContent-root > p:not(:first-child),
+      > .MuiCardContent-root > span:not(:first-child), > .MuiCardContent-root > ul:not(:first-child),
+      [data-hhr-history-flat] > div:not(:first-child), [data-hhr-history-flat] > p:not(:first-child),
+      [data-hhr-history-flat] > span:not(:first-child), [data-hhr-history-flat] > ul:not(:first-child) {
         font-size:var(--hhr-ficha-text-body); line-height:1.45;
       }
       > .MuiCardContent-root > :not(:first-child) p,

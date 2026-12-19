@@ -693,7 +693,7 @@
       }
       const roleTab = target.closest('[role="tab"]');
       if (!roleTab || roleTab.getAttribute('aria-selected') === 'true') return null;
-      const text = String(roleTab.textContent || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const text = globalThis.HhrSharedUtils.plain(roleTab.textContent || '');
       const spec = TAB_SPECS.find(([, label]) => label === text);
       return spec ? { tab: roleTab, kind: spec[2] } : null;
     };

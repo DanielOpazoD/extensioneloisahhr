@@ -126,7 +126,7 @@
           > .MuiCardHeader-content { grid-area:1 / 1; }
           > .MuiCardHeader-action {
             display:contents;
-            > * { grid-row:1; order:4; }
+            > div, > button, > span { grid-row:1; order:4; }
             > .hhr-evo-entry { order:1; }
             /* Eloísa's ⋮, which holds the card's other tools, on the card's right edge. */
             > [data-hhr-evo-more-box] { grid-column:-2 / -1; justify-self:end; }
@@ -134,11 +134,11 @@
         }
         > .MuiCardContent-root:not([data-hhr-instrument-note]), > .MuiCardContent-root > .MuiStack-root { display:contents; }
         > .MuiCardContent-root > .MuiStack-root {
-          > :first-child { grid-column:1 / -1; min-width:0; margin:0 !important; }
+          > div:first-child, > p:first-child { grid-column:1 / -1; min-width:0; margin:0 !important; }
           /* One note with Eloísa's «Leer más / Leer menos»: the text takes the lines under the heading and
              nothing is drawn under it. A note still cut shows «Leer más» with the other actions, after the
              writing tools, in its place of Eloísa's tree and with its handler. */
-          > :first-child[data-hhr-evo-inline-disclosure] {
+          > div:first-child[data-hhr-evo-inline-disclosure] {
             display:contents;
             > [data-hhr-evolution-block] {
               display:contents !important;
@@ -157,7 +157,7 @@
               }
             }
           }
-          > :last-child {
+          > div:last-child {
             grid-row:1; order:2; align-self:center; margin:0 0 0 2px !important;
             > .MuiStack-root { display:flex; flex-flow:row nowrap; align-items:center; gap:2px; }
           }
@@ -183,7 +183,7 @@
       &[data-hhr-evo-action] {
         display:inline-flex; align-items:center; justify-content:center; gap:0;
         border:1px solid transparent; color:var(--hhr-ficha-action); font-size:0; white-space:nowrap;
-        > :not(.MuiTouchRipple-root) { display:none; }
+        > svg, > span:not(.MuiTouchRipple-root) { display:none; }
         &::before {
           content:''; flex:none; inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); border-radius:0;
           box-shadow:none; background:currentColor; mask:var(--hhr-evo-icon) center / contain no-repeat;

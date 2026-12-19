@@ -28,9 +28,7 @@
     ' .MuiPopover-root [role="menu"], .MuiMenu-paper [role="menu"]';
   const { select, words, episodeOf } = globalThis.HhrEloisaMap;
   const marks = globalThis.HhrFichaMarks.owner('prescription-dialog');
-  const plain = value => globalThis.HhrSharedUtils?.plain
-    ? globalThis.HhrSharedUtils.plain(value)
-    : String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f*]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const plain = globalThis.HhrSharedUtils.plain;
   const compact = () => document.documentElement.dataset.hhrFichaTheme === 'compact';
   const visible = el => Boolean(el && el.isConnected && !el.closest(FOREIGN) && (!el.getClientRects || el.getClientRects().length));
   const isMenuVisible = el => {

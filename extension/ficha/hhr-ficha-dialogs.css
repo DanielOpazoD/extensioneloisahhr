@@ -139,7 +139,7 @@
       > svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       > svg:is([data-testid^="Edit"],[data-testid^="ModeEdit"],[data-testid^="Create"],[data-hhr-icon-kind="edit"]) {
         background:currentColor; mask:var(--hhr-icon-edit) center / contain no-repeat;
-        > * { visibility:hidden; }
+        > path, > circle, > rect, > line, > polygon, > polyline, > g { visibility:hidden; }
         @media (forced-colors:active) { forced-color-adjust:none; background:ButtonText; }
       }
     }
@@ -269,7 +269,9 @@
         }
         td { white-space:nowrap; }
         td[data-hhr-control-day] { background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink-soft); font-size:0; }
-        td[data-hhr-control-day] > * { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
+        td[data-hhr-control-day] > span, td[data-hhr-control-day] > p, td[data-hhr-control-day] > div {
+          position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%);
+        }
         td[data-hhr-control-day]::before,
         td[data-hhr-control-day]::after { font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); font-variant-numeric:tabular-nums; }
         td[data-hhr-control-day]::before { content:attr(data-hhr-control-day) / ''; }
@@ -323,11 +325,9 @@
   html[data-hhr-ficha-theme="compact"] [data-hhr-ficha-toast="superseded"]:is(
     .MuiAlert-standardSuccess,.MuiAlert-filledSuccess,.MuiAlert-outlinedSuccess
   ) { display:none; }
-  html[data-hhr-ficha-theme="compact"] :is(
-    .MuiDialog-paper[data-hhr-form-dialog],
-    .MuiDialog-paper[data-hhr-discharge],
-    main[data-hhr-ficha-view="discharge"]
-  ) {
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-form-dialog],
+  html[data-hhr-ficha-theme="compact"] .MuiDialog-paper[data-hhr-discharge],
+  html[data-hhr-ficha-theme="compact"] main[data-hhr-ficha-view="discharge"] {
     .MuiInputAdornment-root .MuiIconButton-root {
       box-sizing:border-box; display:inline-grid; place-items:center; padding:4px;
       inline-size:var(--hhr-ficha-form-control); block-size:var(--hhr-ficha-form-control);
@@ -648,7 +648,9 @@
       }
       [data-hhr-dialog-part="anthro-imc"], [data-hhr-discharge-part="anthro-imc"] {
         padding:0; color:var(--hhr-ficha-ink-soft); font-weight:400;
-        &::before { content:attr(data-hhr-rx-anthro-summary) / ""; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta); }
+      }
+      [data-hhr-dialog-part="anthro-imc"]::before, [data-hhr-discharge-part="anthro-imc"]::before {
+        content:attr(data-hhr-rx-anthro-summary) / ""; color:var(--hhr-ficha-muted); font-size:var(--hhr-ficha-text-meta);
       }
       [data-hhr-dialog-part="anthro-action"], [data-hhr-discharge-part="anthro-action"] { margin-block:0; }
     }

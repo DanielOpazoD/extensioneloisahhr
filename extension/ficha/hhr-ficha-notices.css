@@ -3,7 +3,7 @@
    ink of what asks for attention, after a small mark, and «Reintentar» as a word in the green of what can be pressed.
    Marked with data-hhr-notice and data-hhr-notice-action by the modules that say them. */
 @media screen {
-  :is(html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-owns-view]) {
+  html[data-hhr-ficha-theme], html[data-hhr-worklist-page], html[data-hhr-care-owns-view] {
     [data-hhr-notice] {
       color:var(--hhr-ficha-attention-ink); font:400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
       &::before {
