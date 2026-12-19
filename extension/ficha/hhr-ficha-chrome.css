@@ -3,15 +3,20 @@
    inside the deferred ficha-view bundle. */
 @media screen {
   /* Single clean focus ring on MUI outlined inputs across all compact views (DEC-078). */
-  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view], [data-hhr-dashboard-view]:not([data-hhr-dashboard-view="worklist"]))
-    main :is(.MuiOutlinedInput-root,.MuiPickersOutlinedInput-root) {
-    > :is(input, textarea).MuiOutlinedInput-input:focus-visible,
-    > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
-    &:not(.Mui-error):focus-within {
-      border-color:var(--hhr-ficha-focus);
-      > .MuiOutlinedInput-notchedOutline, > .MuiPickersOutlinedInput-notchedOutline {
-        border-color:var(--hhr-ficha-focus); border-width:1.5px;
-      }
+  html:is([data-hhr-ficha-theme="compact"], [data-hhr-care-owns-view], [data-hhr-dashboard-view]:not([data-hhr-dashboard-view="worklist"])) main {
+    .MuiOutlinedInput-root > input.MuiOutlinedInput-input:focus-visible,
+    .MuiOutlinedInput-root > textarea.MuiOutlinedInput-input:focus-visible,
+    .MuiPickersOutlinedInput-root > input.MuiOutlinedInput-input:focus-visible,
+    .MuiPickersOutlinedInput-root > textarea.MuiOutlinedInput-input:focus-visible,
+    .MuiOutlinedInput-root > .MuiPickersInputBase-sectionsContainer:focus-visible,
+    .MuiPickersOutlinedInput-root > .MuiPickersInputBase-sectionsContainer:focus-visible { outline:none; }
+    .MuiOutlinedInput-root:not(.Mui-error):focus-within,
+    .MuiPickersOutlinedInput-root:not(.Mui-error):focus-within { border-color:var(--hhr-ficha-focus); }
+    .MuiOutlinedInput-root:not(.Mui-error):focus-within > .MuiOutlinedInput-notchedOutline,
+    .MuiOutlinedInput-root:not(.Mui-error):focus-within > .MuiPickersOutlinedInput-notchedOutline,
+    .MuiPickersOutlinedInput-root:not(.Mui-error):focus-within > .MuiOutlinedInput-notchedOutline,
+    .MuiPickersOutlinedInput-root:not(.Mui-error):focus-within > .MuiPickersOutlinedInput-notchedOutline {
+      border-color:var(--hhr-ficha-focus); border-width:1.5px;
     }
   }
 
@@ -156,7 +161,9 @@
       inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
       border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
       svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
-      &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+    }
+    .MuiPickersCalendarHeader-root .MuiIconButton-root:not(.Mui-disabled,:disabled):hover {
+      background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action);
     }
     .MuiDayCalendar-weekDayLabel {
       color:var(--hhr-ficha-muted); font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-meta)/1.3 var(--hhr-ficha-sans);
@@ -164,12 +171,31 @@
     .MuiPickerDay-root:not(.Mui-disabled,:disabled), .MuiPickersDay-root:not(.Mui-disabled,:disabled),
     .MuiPickersYear-yearButton:not(.Mui-disabled,:disabled), .MuiPickersMonth-monthButton:not(.Mui-disabled,:disabled),
     .MuiMultiSectionDigitalClockSection-item:not(.Mui-disabled,:disabled) {
-      &:is(.MuiPickerDay-today,.MuiPickersDay-today) { border-color:var(--hhr-ficha-action); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
       border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink);
       font:400 var(--hhr-ficha-text-body)/1.3 var(--hhr-ficha-sans);
-      &:hover { background:var(--hhr-ficha-action-hover); }
-      &.Mui-selected { background-color:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); font-weight:var(--hhr-ficha-weight-strong); }
+    }
+    .MuiPickerDay-root.MuiPickerDay-today:not(.Mui-disabled,:disabled),
+    .MuiPickerDay-root.MuiPickersDay-today:not(.Mui-disabled,:disabled),
+    .MuiPickersDay-root.MuiPickerDay-today:not(.Mui-disabled,:disabled),
+    .MuiPickersDay-root.MuiPickersDay-today:not(.Mui-disabled,:disabled) { border-color:var(--hhr-ficha-action); }
+    .MuiPickerDay-root:not(.Mui-disabled,:disabled):focus-visible,
+    .MuiPickersDay-root:not(.Mui-disabled,:disabled):focus-visible,
+    .MuiPickersYear-yearButton:not(.Mui-disabled,:disabled):focus-visible,
+    .MuiPickersMonth-monthButton:not(.Mui-disabled,:disabled):focus-visible,
+    .MuiMultiSectionDigitalClockSection-item:not(.Mui-disabled,:disabled):focus-visible {
+      outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px;
+    }
+    .MuiPickerDay-root:not(.Mui-disabled,:disabled):hover,
+    .MuiPickersDay-root:not(.Mui-disabled,:disabled):hover,
+    .MuiPickersYear-yearButton:not(.Mui-disabled,:disabled):hover,
+    .MuiPickersMonth-monthButton:not(.Mui-disabled,:disabled):hover,
+    .MuiMultiSectionDigitalClockSection-item:not(.Mui-disabled,:disabled):hover { background:var(--hhr-ficha-action-hover); }
+    .MuiPickerDay-root.Mui-selected:not(.Mui-disabled,:disabled),
+    .MuiPickersDay-root.Mui-selected:not(.Mui-disabled,:disabled),
+    .MuiPickersYear-yearButton.Mui-selected:not(.Mui-disabled,:disabled),
+    .MuiPickersMonth-monthButton.Mui-selected:not(.Mui-disabled,:disabled),
+    .MuiMultiSectionDigitalClockSection-item.Mui-selected:not(.Mui-disabled,:disabled) {
+      background-color:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); font-weight:var(--hhr-ficha-weight-strong);
     }
     .MuiPickersToolbar-root { border-block-end:1px solid var(--hhr-ficha-line-soft); background:var(--hhr-ficha-surface); }
     .MuiPickersLayout-actionBar {
@@ -178,8 +204,10 @@
         min-block-size:var(--hhr-ficha-button); padding:0 10px; border-radius:var(--hhr-ficha-button-radius);
         color:var(--hhr-ficha-action); text-transform:none;
         font:var(--hhr-ficha-font-caption);
-        &:hover { background:var(--hhr-ficha-action-hover); }
-        &.MuiButton-contained { color:var(--hhr-ficha-surface); background:var(--hhr-ficha-action); }
+      }
+      .MuiButton-root:not(.Mui-disabled,:disabled):hover { background:var(--hhr-ficha-action-hover); }
+      .MuiButton-root.MuiButton-contained:not(.Mui-disabled,:disabled) {
+        color:var(--hhr-ficha-surface); background:var(--hhr-ficha-action);
       }
     }
   }
@@ -210,16 +238,20 @@
       @media (max-width:599px) {
         &:not(.MuiDialog-paperFullScreen) { max-inline-size:calc(100vw - 24px); margin:12px; }
       }
-      > :is(.MuiDialogTitle-root, .MuiStack-root:first-child), > form > .MuiDialogTitle-root {
+      > .MuiDialogTitle-root, > .MuiStack-root:first-child, > form > .MuiDialogTitle-root {
         margin:0; padding:10px var(--hhr-ficha-inset); color:var(--hhr-ficha-ink);
         background:transparent;
         font:var(--hhr-ficha-font-heading);
-        > :is(.MuiDialogTitle-root,h6) { margin:0; padding:0; color:inherit; font:inherit; }
+      }
+      > .MuiDialogTitle-root > .MuiDialogTitle-root, > .MuiDialogTitle-root > h6,
+      > .MuiStack-root:first-child > .MuiDialogTitle-root, > .MuiStack-root:first-child > h6,
+      > form > .MuiDialogTitle-root > .MuiDialogTitle-root, > form > .MuiDialogTitle-root > h6 {
+        margin:0; padding:0; color:inherit; font:inherit;
       }
       .MuiDialogContent-root {
         min-inline-size:0; padding:12px var(--hhr-ficha-inset); overscroll-behavior:contain;
         scroll-padding-block:var(--hhr-ficha-inset);
-        :is(input,textarea,[role="combobox"]) { scroll-margin-block:5px; }
+        input, textarea, [role="combobox"] { scroll-margin-block:5px; }
         font:400 var(--hhr-ficha-text-body)/1.45 var(--hhr-ficha-sans);
       }
       .MuiDialogContentText-root { margin:0; font:inherit; color:var(--hhr-ficha-ink-soft); }
@@ -236,19 +268,31 @@
       }
       :where(.MuiDialogActions-root) .MuiButton-root:where(:not(.Mui-disabled,:disabled,.MuiButton-colorError)) {
         color:var(--hhr-ficha-action);
-        &:where(.MuiButton-contained) { background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); }
       }
-      :is(.MuiButton-root,.MuiIconButton-root):focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
+      :where(.MuiDialogActions-root) .MuiButton-root:where(.MuiButton-contained:not(.Mui-disabled,:disabled,.MuiButton-colorError)) {
+        background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface);
+      }
+      .MuiButton-root:focus-visible, .MuiIconButton-root:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
     }
     #discharge-action-button .MuiMenu-paper {
       box-sizing:border-box; max-inline-size:min(270px, calc(100vw - 32px));
       .MuiMenuItem-root { white-space:normal; overflow-wrap:anywhere; }
     }
     /* A cascading menu can be portalled to its own Popper instead of a Popover. */
-    :is(.MuiMenu-paper, .MuiPopover-paper, .MuiAutocomplete-paper,
-      .MuiPopper-root > .MuiPaper-root:not(:where(.MuiAutocomplete-paper,.MuiMenu-paper,.MuiPopover-paper)) > :is([role="menu"],[role="listbox"])):not(
-      #menu-appbar *, #hhr-prescription-print-modal *,
-      [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
+    .MuiMenu-paper:not(
+      #menu-appbar *, #hhr-prescription-print-modal *, [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
+    ),
+    .MuiPopover-paper:not(
+      #menu-appbar *, #hhr-prescription-print-modal *, [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
+    ),
+    .MuiAutocomplete-paper:not(
+      #menu-appbar *, #hhr-prescription-print-modal *, [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
+    ),
+    .MuiPopper-root > .MuiPaper-root:not(:where(.MuiAutocomplete-paper,.MuiMenu-paper,.MuiPopover-paper)) > [role="menu"]:not(
+      #menu-appbar *, #hhr-prescription-print-modal *, [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
+    ),
+    .MuiPopper-root > .MuiPaper-root:not(:where(.MuiAutocomplete-paper,.MuiMenu-paper,.MuiPopover-paper)) > [role="listbox"]:not(
+      #menu-appbar *, #hhr-prescription-print-modal *, [data-hhr-templates-ui] *, [data-hhr-patient-switcher] *, [data-hhr-daily-reports-menu] *
     ) {
       border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius);
       background-color:var(--hhr-ficha-surface); box-shadow:var(--hhr-ficha-floating-shadow);
@@ -259,24 +303,29 @@
       }
       .MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox, &[role="menu"], &[role="listbox"] {
         padding-inline:4px;
-        &[role="menu"], &[role="listbox"] { padding-block:4px; }
-        > [role="menuitem"], > [role="option"] {
-          box-sizing:border-box; border-radius:var(--hhr-ficha-button-radius); padding:5px 9px;
-          &:is([aria-selected="true"],.Mui-selected) { box-shadow:inset 3px 0 var(--hhr-ficha-accent); }
-        }
+      }
+      &[role="menu"], &[role="listbox"] { padding-block:4px; }
+      :is(.MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox) > [role="menuitem"],
+      :is(.MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox) > [role="option"],
+      &[role="menu"] > [role="menuitem"], &[role="menu"] > [role="option"],
+      &[role="listbox"] > [role="menuitem"], &[role="listbox"] > [role="option"] {
+        box-sizing:border-box; border-radius:var(--hhr-ficha-button-radius); padding:5px 9px;
+      }
+      :is(.MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox) > [role="menuitem"]:is([aria-selected="true"],.Mui-selected),
+      :is(.MuiMenu-list, [role="menu"], [role="listbox"], .MuiAutocomplete-listbox) > [role="option"]:is([aria-selected="true"],.Mui-selected),
+      &[role="menu"] > [role="menuitem"]:is([aria-selected="true"],.Mui-selected),
+      &[role="menu"] > [role="option"]:is([aria-selected="true"],.Mui-selected),
+      &[role="listbox"] > [role="menuitem"]:is([aria-selected="true"],.Mui-selected),
+      &[role="listbox"] > [role="option"]:is([aria-selected="true"],.Mui-selected) {
+        box-shadow:inset 3px 0 var(--hhr-ficha-accent);
       }
       [role="menuitem"], [role="option"], .MuiAutocomplete-option {
         min-block-size:var(--hhr-ficha-form-control); padding:4px 12px; gap:8px; color:var(--hhr-ficha-ink);
-        font:var(--hhr-ficha-font-option);
-        &:is(:hover,.Mui-focused):not(.Mui-disabled,[aria-disabled="true"]) { background:var(--hhr-ficha-action-hover); }
-        &:is(:focus-visible,.Mui-focusVisible) { outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px; }
-        &[aria-selected="true"], &.Mui-selected {
-          background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
-        }
-        white-space:normal; overflow-wrap:anywhere;
+        font:var(--hhr-ficha-font-option); white-space:normal; overflow-wrap:anywhere;
         .MuiListItemText-root { min-inline-size:0; margin-block:0; }
-        .MuiListItemText-primary, > :is(.MuiTypography-body1,.MuiTypography-body2),
-        :is(.MuiBox-root,.MuiStack-root) > :is(.MuiTypography-body1,.MuiTypography-body2):not(.MuiListItemText-secondary) {
+        .MuiListItemText-primary, > .MuiTypography-body1, > .MuiTypography-body2,
+        :is(.MuiBox-root,.MuiStack-root) > .MuiTypography-body1:not(.MuiListItemText-secondary),
+        :is(.MuiBox-root,.MuiStack-root) > .MuiTypography-body2:not(.MuiListItemText-secondary) {
           margin:0; min-inline-size:0; font:inherit; letter-spacing:inherit;
           white-space:normal; overflow-wrap:anywhere;
         }
@@ -284,50 +333,77 @@
         .MuiListItemText-secondary, .MuiTypography-caption {
           font:400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans); white-space:normal; overflow-wrap:anywhere;
         }
-        @media (forced-colors:active) {
-          &:is([aria-selected="true"],.Mui-selected) { text-decoration:underline; text-underline-offset:.2em; }
-          &:is(:focus-visible,.Mui-focusVisible) { outline-color:Highlight; }
-        }
         .MuiListItemIcon-root { flex-shrink:0; min-inline-size:20px; color:var(--hhr-ficha-ink-soft); }
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); font-size:1rem; }
       }
+      [role="menuitem"]:hover:not(.Mui-disabled,[aria-disabled="true"]),
+      [role="menuitem"].Mui-focused:not(.Mui-disabled,[aria-disabled="true"]),
+      [role="option"]:hover:not(.Mui-disabled,[aria-disabled="true"]),
+      [role="option"].Mui-focused:not(.Mui-disabled,[aria-disabled="true"]),
+      .MuiAutocomplete-option:hover:not(.Mui-disabled,[aria-disabled="true"]),
+      .MuiAutocomplete-option.Mui-focused:not(.Mui-disabled,[aria-disabled="true"]) { background:var(--hhr-ficha-action-hover); }
+      [role="menuitem"]:focus-visible, [role="menuitem"].Mui-focusVisible,
+      [role="option"]:focus-visible, [role="option"].Mui-focusVisible,
+      .MuiAutocomplete-option:focus-visible, .MuiAutocomplete-option.Mui-focusVisible {
+        outline:2px solid var(--hhr-ficha-focus); outline-offset:-2px;
+      }
+      [role="menuitem"][aria-selected="true"], [role="menuitem"].Mui-selected,
+      [role="option"][aria-selected="true"], [role="option"].Mui-selected,
+      .MuiAutocomplete-option[aria-selected="true"], .MuiAutocomplete-option.Mui-selected {
+        background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); font-weight:var(--hhr-ficha-weight-strong);
+      }
+      @media (forced-colors:active) {
+        [role="menuitem"][aria-selected="true"], [role="menuitem"].Mui-selected,
+        [role="option"][aria-selected="true"], [role="option"].Mui-selected,
+        .MuiAutocomplete-option[aria-selected="true"], .MuiAutocomplete-option.Mui-selected {
+          text-decoration:underline; text-underline-offset:.2em;
+        }
+        [role="menuitem"]:focus-visible, [role="menuitem"].Mui-focusVisible,
+        [role="option"]:focus-visible, [role="option"].Mui-focusVisible,
+        .MuiAutocomplete-option:focus-visible, .MuiAutocomplete-option.Mui-focusVisible { outline-color:Highlight; }
+      }
     }
-    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > :is(.MuiAlert-root, .MuiSnackbarContent-root):not(
-      [data-hhr-pending-changes]
-    ) {
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-root:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiSnackbarContent-root:not([data-hhr-pending-changes]) {
       border:1px solid var(--hhr-ficha-line); border-inline-start:3px solid var(--hhr-ficha-accent);
       border-radius:var(--hhr-ficha-radius); background:var(--hhr-ficha-surface); color:var(--hhr-ficha-ink);
       box-shadow:var(--hhr-ficha-floating-shadow); font:500 var(--hhr-ficha-text-body)/1.4 var(--hhr-ficha-sans);
       overflow-wrap:anywhere;
-      .MuiAlert-message, .MuiSnackbarContent-message {
-        min-inline-size:0;
-        > .MuiTypography-body1, > .MuiTypography-body2 { margin:0; font:inherit; overflow-wrap:anywhere; }
+      .MuiAlert-message, .MuiSnackbarContent-message { min-inline-size:0; }
+      .MuiAlert-message > .MuiTypography-body1, .MuiAlert-message > .MuiTypography-body2,
+      .MuiSnackbarContent-message > .MuiTypography-body1, .MuiSnackbarContent-message > .MuiTypography-body2 {
+        margin:0; font:inherit; overflow-wrap:anywhere;
       }
       .MuiAlert-icon { color:var(--hhr-ficha-accent); }
       .MuiAlert-action .MuiIconButton-root {
         inline-size:var(--hhr-ficha-control); block-size:var(--hhr-ficha-control); padding:0;
         border-radius:var(--hhr-ficha-button-radius); color:var(--hhr-ficha-ink-soft);
         svg { inline-size:var(--hhr-ficha-icon); block-size:var(--hhr-ficha-icon); }
-        &:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
       }
-
-      &:is(.MuiAlert-standardError, .MuiAlert-filledError, .MuiAlert-outlinedError) {
-        border-inline-start-color:var(--hhr-ficha-alarm);
-        .MuiAlert-icon { color:var(--hhr-ficha-alarm); }
-      }
-      &:is(.MuiAlert-standardWarning, .MuiAlert-filledWarning, .MuiAlert-outlinedWarning) {
-        border-inline-start-color:var(--hhr-ficha-flag);
-        .MuiAlert-icon { color:var(--hhr-ficha-flag); }
-      }
-      &:is(.MuiAlert-standardInfo, .MuiAlert-filledInfo, .MuiAlert-outlinedInfo) {
-        border-inline-start-color:var(--hhr-ficha-handoff-flag);
-        .MuiAlert-icon { color:var(--hhr-ficha-handoff-flag); }
-      }
+      .MuiAlert-action .MuiIconButton-root:hover { background:var(--hhr-ficha-action-hover); color:var(--hhr-ficha-action); }
+    }
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-standardError:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-filledError:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-outlinedError:not([data-hhr-pending-changes]) {
+      border-inline-start-color:var(--hhr-ficha-alarm);
+      .MuiAlert-icon { color:var(--hhr-ficha-alarm); }
+    }
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-standardWarning:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-filledWarning:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-outlinedWarning:not([data-hhr-pending-changes]) {
+      border-inline-start-color:var(--hhr-ficha-flag);
+      .MuiAlert-icon { color:var(--hhr-ficha-flag); }
+    }
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-standardInfo:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-filledInfo:not([data-hhr-pending-changes]),
+    .MuiSnackbar-root:not([data-hhr-pending-changes="host"]) > .MuiAlert-outlinedInfo:not([data-hhr-pending-changes]) {
+      border-inline-start-color:var(--hhr-ficha-handoff-flag);
+      .MuiAlert-icon { color:var(--hhr-ficha-handoff-flag); }
     }
     .MuiTooltip-popper .MuiTooltip-tooltip {
       max-inline-size:min(18rem, calc(100vw - 24px)); overflow-wrap:anywhere;
       white-space:normal;
-      :is(.MuiTypography-root,p,.MuiBox-root,.MuiStack-root) {
+      .MuiTypography-root, p, .MuiBox-root, .MuiStack-root {
         min-inline-size:0; max-inline-size:100%; font:inherit; color:inherit; margin:0; white-space:normal;
       }
       padding:4px 8px; border-radius:var(--hhr-ficha-radius-small); background-color:var(--hhr-ficha-tip); color:var(--hhr-ficha-tip-ink);
@@ -353,8 +429,9 @@
 
   html:is([data-hhr-ficha-theme="compact"], [data-hhr-worklist-page], [data-hhr-care-owns-view], [data-hhr-dashboard-view]) {
     :is([data-hhr-worklist-rail],[data-hhr-ficha-primary]) [role="tab"],
-    [data-hhr-worklist-filterbar] :is(#long-button,.MuiOutlinedInput-notchedOutline),
-    [data-hhr-drawer-enhanced] :is([data-hhr-menu-icon],.hhr-drawer-shortcut,.hhr-favorite-links a),
+    [data-hhr-worklist-filterbar] #long-button, [data-hhr-worklist-filterbar] .MuiOutlinedInput-notchedOutline,
+    [data-hhr-drawer-enhanced] [data-hhr-menu-icon], [data-hhr-drawer-enhanced] .hhr-drawer-shortcut,
+    [data-hhr-drawer-enhanced] .hhr-favorite-links a,
     &[data-hhr-dashboard-view="reports"] main .MuiTabs-root [role="tab"],
     :is(.MuiMenu-list,[role="menu"]) > [role="menuitem"],
     :is(.MuiMenu-list,[role="menu"]) > [role="option"],
@@ -373,7 +450,16 @@
          let MUI own portals that already have an inline transition. */
       :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper):not(
         [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
-      ) > :is(.MuiMenu-list, .MuiAutocomplete-listbox, [role="menu"], [role="listbox"]),
+      ) > .MuiMenu-list,
+      :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper):not(
+        [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+      ) > .MuiAutocomplete-listbox,
+      :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper):not(
+        [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+      ) > [role="menu"],
+      :is(.MuiMenu-paper,.MuiPopover-paper,.MuiAutocomplete-paper):not(
+        [style*="transition"], #hhr-prescription-print-modal *, [data-hhr-templates-ui] *
+      ) > [role="listbox"],
       #hhr-daily-reports-menu:popover-open > [role="menu"],
       .MuiSnackbar-root > .MuiAlert-root, .MuiSnackbar-root > .MuiSnackbarContent-root,
       .MuiTooltip-popper .MuiTooltip-tooltip:not([style*="transition"]) {

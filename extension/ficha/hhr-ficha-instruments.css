@@ -42,8 +42,8 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     min-block-size:var(--hhr-ficha-button); padding-inline:10px;
     border:1px solid var(--hhr-ficha-button-line); border-radius:var(--hhr-ficha-button-radius);
     color:var(--hhr-ficha-action); background:transparent; font:inherit; font-weight:600; cursor:pointer;
-    &:hover { background:var(--hhr-ficha-action-hover); }
   }
+  > button:hover, .hhr-score-apply:hover { background:var(--hhr-ficha-action-hover); }
   > button { margin-block-start:8px; }
   > p { margin:0; padding-block-start:8px; color:var(--hhr-ficha-attention-ink); }
 }
@@ -92,10 +92,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     cursor:pointer; color:var(--hhr-ficha-action);
     font:inherit; font-weight:600; border:0; border-radius:var(--hhr-ficha-radius-small);
     background:transparent; padding:4px 5px; min-block-size:var(--hhr-ficha-button);
-    &:disabled { cursor:default; color:var(--hhr-ficha-muted); }
-    &:enabled:hover { background:var(--hhr-ficha-action-hover); }
-    &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
   }
+  button:disabled { cursor:default; color:var(--hhr-ficha-muted); }
+  button:enabled:hover { background:var(--hhr-ficha-action-hover); }
+  button:focus-visible { outline:2px solid var(--hhr-ficha-action); }
   .hhr-labs-caption { color:var(--hhr-ficha-muted); }
 }
 .hhr-episode-labs {
@@ -111,10 +111,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     gap:2px;
     .hhr-labs-copy, .hhr-labs-list, .hhr-labs-configure, .hhr-labs-sync {
       display:grid; place-items:center; padding:0; min-inline-size:var(--hhr-ficha-control-small); min-block-size:var(--hhr-ficha-control-small);
-      &::before {
-        content:""; inline-size:16px; block-size:16px; background:currentColor;
-        mask:var(--hhr-icon-refresh) center / contain no-repeat;
-      }
+    }
+    .hhr-labs-copy::before, .hhr-labs-list::before, .hhr-labs-configure::before, .hhr-labs-sync::before {
+      content:""; inline-size:16px; block-size:16px; background:currentColor;
+      mask:var(--hhr-icon-refresh) center / contain no-repeat;
     }
     .hhr-labs-copy::before { mask-image:var(--hhr-icon-copy); }
     .hhr-labs-list::before { mask-image:var(--hhr-icon-guide); }
@@ -139,10 +139,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     > strong { font:var(--hhr-ficha-font-heading); }
     button:last-child {
       display:grid; place-items:center; min-width:var(--hhr-ficha-control); color:var(--hhr-ficha-ink-soft);
-      &::before {
-        content:""; display:block; width:16px; height:16px;
-        background:currentColor; mask:var(--hhr-icon-close) center / contain no-repeat;
-      }
+    }
+    button:last-child::before {
+      content:""; display:block; width:16px; height:16px;
+      background:currentColor; mask:var(--hhr-icon-close) center / contain no-repeat;
     }
   }
   &.hhr-labs-copy-dialog {
@@ -201,10 +201,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     .hhr-labs-report button, .hhr-labs-print {
       display:inline-flex; align-items:center; justify-content:center; gap:5px;
       border:1px solid var(--hhr-ficha-button-line); padding-inline:8px; min-height:var(--hhr-ficha-control);
-      &::before {
-        content:""; width:15px; height:15px; background:currentColor;
-        mask:var(--hhr-icon-print) center / contain no-repeat;
-      }
+    }
+    .hhr-labs-report button::before, .hhr-labs-print::before {
+      content:""; width:15px; height:15px; background:currentColor;
+      mask:var(--hhr-icon-print) center / contain no-repeat;
     }
   }
   &.hhr-labs-pdf[open] {
@@ -248,7 +248,8 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     .hhr-labs-halo { fill:currentColor; stroke:none; opacity:.14; }
     .hhr-labs-guide { stroke:var(--hhr-ficha-accent); stroke-dasharray:3 4; }
     &:not([data-active]) .hhr-labs-guide,
-    &.hhr-labs-last-limit:not([data-active]) :is(.hhr-labs-halo,.hhr-labs-cursor) { display:none; }
+    &.hhr-labs-last-limit:not([data-active]) .hhr-labs-halo,
+    &.hhr-labs-last-limit:not([data-active]) .hhr-labs-cursor { display:none; }
     &[data-active] ~ .hhr-labs-days, &:not([data-active]) ~ .hhr-labs-tip { visibility:hidden; }
   }
   .hhr-labs-tip {
@@ -262,8 +263,8 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     summary {
       display:flex; align-items:center; justify-content:space-between; padding-block-start:5px;
       min-block-size:var(--hhr-ficha-control); cursor:pointer; color:var(--hhr-ficha-action); font:var(--hhr-ficha-font-caption);
-      &::after { content:""; width:16px; height:16px; background:currentColor; mask:var(--hhr-icon-chevron-down) center / contain no-repeat; }
     }
+    summary::after { content:""; width:16px; height:16px; background:currentColor; mask:var(--hhr-icon-chevron-down) center / contain no-repeat; }
     &[open] summary::after { transform:rotate(180deg); }
     .hhr-labs-scroll { max-height:35dvh; }
   }
@@ -319,12 +320,10 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
   .hhr-labs-foot {
     display:flex; align-items:center; justify-content:space-between; margin-block-start:6px;
     padding-block-start:10px; border-top:1px solid var(--hhr-ficha-line-soft); color:var(--hhr-ficha-ink-soft);
-    button {
-      padding-inline:16px; min-height:var(--hhr-ficha-control-large); border-radius:var(--hhr-ficha-button-radius);
-      &:enabled { background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); }
-      &:enabled:hover { background:var(--hhr-ficha-action-fill-hover); }
-      &:disabled { background:var(--hhr-ficha-band); }
-    }
+    button { padding-inline:16px; min-height:var(--hhr-ficha-control-large); border-radius:var(--hhr-ficha-button-radius); }
+    button:enabled { background:var(--hhr-ficha-action); color:var(--hhr-ficha-surface); }
+    button:enabled:hover { background:var(--hhr-ficha-action-fill-hover); }
+    button:disabled { background:var(--hhr-ficha-band); }
   }
 }
 
@@ -336,8 +335,8 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
     input {
       min-inline-size:0; inline-size:100%; box-sizing:border-box; padding:3px 4px; color:var(--hhr-ficha-ink); font:inherit;
       background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line); border-radius:var(--hhr-ficha-radius-small);
-      &:focus-visible { outline:1px solid var(--hhr-ficha-focus); }
     }
+    input:focus-visible { outline:1px solid var(--hhr-ficha-focus); }
   }
   .hhr-sv-slots { grid-template-columns:repeat(3,minmax(0,1fr)); }
   table {
@@ -375,8 +374,8 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
       width:100%; box-sizing:border-box; padding:8px 10px; color:var(--hhr-ficha-ink);
       background:var(--hhr-ficha-surface); border:1px solid var(--hhr-ficha-line);
       border-radius:var(--hhr-ficha-radius-small); font:inherit;
-      &:focus-visible { outline:2px solid var(--hhr-ficha-action); }
     }
+    select:focus-visible, textarea:focus-visible { outline:2px solid var(--hhr-ficha-action); }
     select { font-weight:600; color:var(--hhr-ficha-action); background:var(--hhr-ficha-band); }
     textarea { height:100%; min-height:0; resize:none; font-size:var(--hhr-ficha-text-body); line-height:1.5; }
   }
@@ -390,13 +389,13 @@ html[data-hhr-ficha-theme] main [data-hhr-instrument-card] {
 }
 /* Three stable landmarks, even when a section has no information yet. */
 #hhr-evolution-reference {
-  :is(.hhr-episode-labs .hhr-labs-head,.hhr-sv-head,.hhr-scan-head) > strong {
+  .hhr-episode-labs .hhr-labs-head > strong, .hhr-sv-head > strong, .hhr-scan-head > strong {
     display:inline-flex; align-items:center; gap:7px; color:var(--hhr-ficha-ink);
     font:var(--hhr-ficha-font-action);
-    &::before {
-      content:""; inline-size:17px; block-size:17px; background:var(--hhr-ficha-action);
-      mask:var(--reference-symbol) center / contain no-repeat;
-    }
+  }
+  .hhr-episode-labs .hhr-labs-head > strong::before, .hhr-sv-head > strong::before, .hhr-scan-head > strong::before {
+    content:""; inline-size:17px; block-size:17px; background:var(--hhr-ficha-action);
+    mask:var(--reference-symbol) center / contain no-repeat;
   }
   .hhr-episode-labs {
     --reference-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath \
@@ -421,9 +420,9 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     button {
       background:transparent; border:none; color:var(--hhr-ficha-action); font:inherit; cursor:pointer;
       border-radius:var(--hhr-ficha-radius-small);
-      &:hover:enabled { background:var(--hhr-ficha-action-hover); }
-      &:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
     }
+    button:hover:enabled { background:var(--hhr-ficha-action-hover); }
+    button:focus-visible { outline:2px solid var(--hhr-ficha-action); outline-offset:-2px; }
   }
   .hhr-scan-head {
     display:flex; align-items:center; gap:7px; padding-block-end:6px;
@@ -434,8 +433,8 @@ m4-3a5 5 0 1 0 10 0 5 5 0 1 0-10 0'/%3E%3C/svg%3E");
     button {
       display:grid; place-items:center; margin-inline-start:auto;
       inline-size:var(--hhr-ficha-button); block-size:var(--hhr-ficha-button);
-      &::before { content:""; inline-size:15px; block-size:15px; background:currentColor; mask:var(--hhr-icon-refresh) center / contain no-repeat; }
     }
+    button::before { content:""; inline-size:15px; block-size:15px; background:currentColor; mask:var(--hhr-icon-refresh) center / contain no-repeat; }
   }
   .hhr-scan-list { flex:auto; min-height:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
 }

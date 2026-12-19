@@ -14,7 +14,7 @@
       box-sizing:border-box; box-shadow:none; margin:0 0 0 6px; padding:0 var(--hhr-ficha-tag-inset);
       height:auto; min-height:var(--hhr-ficha-tag-height);
       font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
-      > :is(.MuiChip-label,.MuiTypography-root,span,p) {
+      > .MuiChip-label, > .MuiTypography-root, > span, > p {
         margin:0; padding:0; color:inherit; font:inherit; text-box:trim-both cap alphabetic;
       }
       &:focus-visible { outline:2px solid var(--hhr-ficha-focus); outline-offset:1px; }
@@ -23,7 +23,7 @@
        beside the name it took the room of the name and broke a long one into one more line. */
     td > .MuiStack-root[data-hhr-reading="order-marker-stack"] {
       display:block;
-      > :is(.MuiStack-root,.MuiBox-root) { display:inline-flex; flex-wrap:wrap; vertical-align:middle; gap:4px; }
+      > .MuiStack-root, > .MuiBox-root { display:inline-flex; flex-wrap:wrap; vertical-align:middle; gap:4px; }
     }
     td > .MuiStack-root[data-hhr-reading="order-marker-inline"] {
       display:flex; flex-flow:row wrap; align-items:center; gap:4px 6px;
@@ -36,20 +36,18 @@
       --hhr-marker-border:color-mix(in srgb, #2b6cb0 30%, transparent);
     }
     /* «Antimic» reads «ATB», as the team writes it (owner, 28-11-2026); Eloísa's word stays for a screen reader. */
-    .MuiChip-root[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label {
-      display:block; font-size:0; line-height:0; text-box:normal;
-      &::after {
-        content:'ATB' / ''; display:inline-block; color:inherit;
-        font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
-      }
+    .MuiChip-root[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label { display:block; font-size:0; line-height:0; text-box:normal; }
+    .MuiChip-root[data-hhr-reading="order-marker-antimicrobial"] > .MuiChip-label::after {
+      content:'ATB' / ''; display:inline-block; color:inherit;
+      font:var(--hhr-ficha-weight-strong) var(--hhr-ficha-text-tag)/1.2 var(--hhr-ficha-sans);
     }
     /* Stewardship: antimicrobial courses >= 7 d get a quiet warm highlight while keeping optical column alignment. */
     [data-hhr-reading="time-symbol"][data-hhr-atb-days="prolonged"] {
       width:fit-content; margin-inline-start:auto; margin-inline-end:-6px; padding:1px 5px;
       border:1px solid color-mix(in srgb, var(--hhr-ficha-attention-ink) 28%, transparent); border-radius:var(--hhr-ficha-radius-small);
       background:var(--hhr-ficha-attention-band); color:var(--hhr-ficha-attention-ink); font-weight:var(--hhr-ficha-weight-strong);
-      &::after { color:inherit; font-weight:400; }
     }
+    [data-hhr-reading="time-symbol"][data-hhr-atb-days="prolonged"]::after { color:inherit; font-weight:400; }
   }
 }
 
@@ -57,17 +55,18 @@
    gutter while keeping its short names on one line. The repeated Estado stays out of the layout. */
 @media screen and (min-width:1100px) {
   html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection table:not(:is(dialog,[role=dialog],table) *) > thead > tr {
-    > :nth-child(1)[width="33%"] { inline-size:36%; }
-    > :is(:nth-child(2), :nth-child(3))[width="33%"] { inline-size:31%; }
+    > th:nth-child(1)[width="33%"], > td:nth-child(1)[width="33%"] { inline-size:36%; }
+    > th:is(:nth-child(2), :nth-child(3))[width="33%"],
+    > td:is(:nth-child(2), :nth-child(3))[width="33%"] { inline-size:31%; }
   }
   html[data-hhr-ficha-theme="compact"] #diagnosisTestEntrySection table:not(:is(dialog,[role=dialog],table) *) {
     > thead > tr {
-      > :nth-child(1) { inline-size:14%; }
-      > :nth-child(2) { inline-size:5.5%; }
-      > :nth-child(3) { inline-size:8%; }
-      > :nth-child(4) { inline-size:7%; }
-      > :is(:nth-child(5), :nth-child(6)) { inline-size:33%; }
-      > :not(:last-child) { text-align:start; }
+      > th:nth-child(1), > td:nth-child(1) { inline-size:14%; }
+      > th:nth-child(2), > td:nth-child(2) { inline-size:5.5%; }
+      > th:nth-child(3), > td:nth-child(3) { inline-size:8%; }
+      > th:nth-child(4), > td:nth-child(4) { inline-size:7%; }
+      > th:nth-child(5), > th:nth-child(6), > td:nth-child(5), > td:nth-child(6) { inline-size:33%; }
+      > th:not(:last-child), > td:not(:last-child) { text-align:start; }
     }
     th:is(:nth-child(2), :nth-child(3), :nth-child(4)),
     td:is(:nth-child(2), :nth-child(3), :nth-child(4)) { white-space:nowrap; }
@@ -125,10 +124,8 @@
 /* An indication of Indicaciones libres starts with a capital, as written or not (owner, 29-11-2026; DEC-019). Only
    what is drawn changes: Eloísa's text stays as written. A first letter needs a block of its own. */
 @media screen {
-  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection td:first-child [data-hhr-reading="order-text"] {
-    display:inline-block;
-    &::first-letter { text-transform:uppercase; }
-  }
+  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection td:first-child [data-hhr-reading="order-text"] { display:inline-block; }
+  html[data-hhr-ficha-theme="compact"] #freeIndicationEntrySection td:first-child [data-hhr-reading="order-text"]::first-letter { text-transform:uppercase; }
 }
 
 @media screen {
