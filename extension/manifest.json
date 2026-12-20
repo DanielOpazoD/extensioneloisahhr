@@ -3,7 +3,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAncImmu0x2QiJOf+QNSte1Dw62bPfcnduiqRrlNmwKfJmFJSltSKi/pkDr05/YcfyabnVsN0qLXTAg22kUYTmoz7ohm6Ki4/zHVVQ9/IBB7SUEZsYQ3VHzMulnXMoxy+dv9ePTpbKPBBP6ieUGGa8vrnCsVcsbvHIYv5WfyiDyMwkJNjlp6PEeuljl8JmWD5WeB0eahSvs5PhMHW7/AYFH7riHsrccfk6JZ3fDvwTI0jDcZkRZ4f4xVcoBxx2k6VPPWcNqUnkgmgmemkjaUJi7VVZ++HN5x74X+HEyrcvqyqJ6nOa0kdMYoIZT5OCKXgPYTKdxur/Tu2mVvHNlLr4zQIDAQAB",
   "minimum_chrome_version": "118",
   "name": "Rayen → HHR · Puente de censo",
-  "version": "0.48.909",
+  "version": "0.48.910",
   "description": "Conecta Eloísa con HHR y ofrece herramientas de recetas y exámenes.",
   "permissions": [
     "tabs",
@@ -19,6 +19,8 @@
     "https://api.open-meteo.com/*",
     "https://www.efemerides.cl/*",
     "https://fichamedico.rayensalud.cl/*",
+    "https://gestionquirurgica.eloisa.cl/*",
+    "https://gestionquirurgicaback.eloisa.cl/*",
     "https://urgencia.saludenred.cl/*",
     "https://api.saludenred.cl/*",
     "https://fichamedicoback.rayensalud.cl/*",
@@ -105,7 +107,10 @@
         "icons/shortcut-mmrad.png",
         "icons/shortcut-gmail.png",
         "plantillas-login.html",
-        "plantillas/plantillas-login.css"
+        "plantillas/plantillas-login.css",
+        "pabellon-login.html",
+        "pabellon/pabellon-login.css",
+        "pabellon/pabellon-login.js"
       ],
       "matches": [
         "https://fichamedico.rayensalud.cl/*"
@@ -126,6 +131,8 @@
       ],
       "matches": [
         "https://fichamedico.rayensalud.cl/*",
+        "https://gestionquirurgica.eloisa.cl/*",
+        "https://gestionquirurgicaback.eloisa.cl/*",
         "https://hospitalizado.rayensalud.cl/*"
       ]
     },

@@ -39,7 +39,9 @@ importScripts(
   'clinico/clinical-antecedents-window.js', 'clinico/clinical-antecedents-transport.js', 'clinico/clinical-antecedents-sources.js',
   'clinico/clinical-antecedents-runtime.js', 'urgencia/urgency-dau-page.js', 'urgencia/urgency-dau-source.js', 'urgencia/urgency-session-page.js',
   'urgencia/urgency-dau-runtime.js', 'urgencia/urgency-api.js', 'urgencia/urgency-auth-model.js', 'urgencia/urgency-auth-state.js',
-  'urgencia/urgency-dau-api.js', 'urgencia/urgency-auth-runtime.js', 'clinico/clinical-write-recovery-policy.js', 'clinico/clinical-write-runtime.js',
+  'urgencia/urgency-dau-api.js', 'urgencia/urgency-auth-runtime.js',
+  'pabellon/pabellon-protocol-parser.js', 'pabellon/pabellon-auth.js', 'pabellon/pabellon-client.js',
+  'clinico/clinical-write-recovery-policy.js', 'clinico/clinical-write-runtime.js',
   'clinico/clinical-handoff-runtime.js', 'clinico/clinical-checklist-broker.js', 'clinico/clinical-score-runtime.js', 'clinico/clinical-score-write-model.js',
   'clinico/care-usage-audit-runtime.js',
   'clinico/clinical-score-write-runtime.js', 'documentos/hospitalization-report-search-runtime.js', 'documentos/hospitalization-reports-runtime.js',
@@ -597,6 +599,9 @@ const clinicalAuthorizationKey = async sender => {
 const urgencyAuth = self.HhrUrgencyAuth.register({
   chrome, fetchImpl: fetch, getAuthorizationKey: clinicalAuthorizationKey, normalizeRun: self.HhrHospitalizationReportsRuntime.normalizeRun,
 });
+const pabellonAuth = self.HhrPabellonAuth.create({
+  chrome, fetchImpl: fetch, resolveFichaSession: resolveFichaClinicalSession,
+});
 const urgencyDauRuntime = self.HhrUrgencyDau.create({ chrome, downloadPdfBuffer, native: urgencyAuth });
 const clinicalAntecedentsRuntime = self.HhrClinicalAntecedents.create({
   getContext: getClinicalReportContext, readJson: options => fichaMedicoClinicalClient.readJson(options),
@@ -611,6 +616,9 @@ const authorizeEpisode = async (sender, encId) => {
   await patientFlowRuntime.authorizationReady;
   return patientFlowRuntime.canRequestClinicalEpisode(sender, encId);
 };
+const pabellonClient = self.HhrPabellonClient.create({
+  pabellonAuth, authorizeEpisode, getClinicalReportContext, fetchImpl: fetch,
+});
 // What the per-episode clinical reads share: who may read, the session, the reader and the clinical day.
 const episodeReadOptions = Object.freeze({
   clinicalSource: readerPilot?.source ?? clinicalSource,
@@ -681,7 +689,7 @@ const runtimeMessageRoutes = self.HhrWorkerRoutes.create({
   getRuntimeContextForSender: sender => runtimeGenerationRuntime.getContextForSender(chrome.runtime.getManifest().version, sender),
   connectionRepairRuntime, captureGestionCamasSession, handleGestionCamasDocumentReady,
   handleConnectGestionCamas, handleDisconnectGestionCamas, recentBedsSlot, auditDocumentsRuntime,
-  patientFlowRuntime, urgencyAuth, readAuthorizedSnapshot, handleSyncBundleRequest,
+  patientFlowRuntime, urgencyAuth, pabellonAuth, pabellonClient, readAuthorizedSnapshot, handleSyncBundleRequest,
   syncBundleCancellation, handleOpenEncounter, handleEgresoLookup,
   monthlyCudyrRoutes: route => self.HhrGestionCamasMonthlyCudyrRuntime.routes({
     types: RUNTIME_MESSAGES, route, monthly: monthlyCudyrReports,

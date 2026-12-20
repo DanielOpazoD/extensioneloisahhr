@@ -1,0 +1,228 @@
+/* Compact operative protocol strip inside Ficha Clinica summary (Option A). */
+.hhr-surgical-protocols {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  padding: 4px var(--hhr-ficha-inset) 6px;
+  border-block-start: 1px solid var(--hhr-ficha-line-soft);
+  color: var(--hhr-ficha-ink);
+  font: 400 var(--hhr-ficha-text-meta)/1.35 var(--hhr-ficha-sans);
+  font-variant-numeric: tabular-nums;
+}
+.hhr-surgical-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-inline-size: 0;
+}
+.hhr-surgical-title {
+  margin-inline-end: auto;
+  font-size: var(--hhr-ficha-text-body);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+  color: var(--hhr-ficha-ink);
+}
+.hhr-surgical-count {
+  display: inline-block;
+  margin-inline-start: 5px;
+  padding: 0 5px;
+  border-radius: var(--hhr-ficha-radius-small);
+  background: var(--hhr-ficha-band);
+  color: var(--hhr-ficha-ink-soft);
+  font-size: var(--hhr-ficha-text-tag);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+}
+.hhr-surgical-caption {
+  color: var(--hhr-ficha-muted);
+  font-size: var(--hhr-ficha-text-tag);
+}
+.hhr-surgical-error {
+  margin-block-start: 2px;
+  color: var(--hhr-ficha-attention-ink);
+  font-size: var(--hhr-ficha-text-tag);
+}
+.hhr-surgical-btn {
+  cursor: pointer;
+  color: var(--hhr-ficha-action);
+  font: inherit;
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+  border: 1px solid var(--hhr-ficha-button-line);
+  border-radius: var(--hhr-ficha-radius-small);
+  background: transparent;
+  padding: 2px 7px;
+  min-block-size: var(--hhr-ficha-control-small);
+  white-space: nowrap;
+}
+.hhr-surgical-btn:enabled:hover {
+  background: var(--hhr-ficha-action-hover);
+}
+.hhr-surgical-btn:disabled {
+  cursor: default;
+  opacity: .55;
+}
+.hhr-surgical-btn:focus-visible {
+  outline: 2px solid var(--hhr-ficha-action);
+  outline-offset: 1px;
+}
+.hhr-surgical-btn-ghost {
+  border-color: transparent;
+  padding-inline: 5px;
+  color: var(--hhr-ficha-muted);
+  font-weight: 500;
+}
+.hhr-surgical-btn-ghost:enabled:hover {
+  color: var(--hhr-ficha-action);
+}
+.hhr-surgical-list {
+  display: grid;
+  gap: 3px;
+  margin-block-start: 4px;
+}
+.hhr-surgical-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-inline-size: 0;
+  padding: 3px 0;
+  border-block-start: 1px solid var(--hhr-ficha-line-soft);
+}
+.hhr-surgical-date {
+  flex: none;
+  color: var(--hhr-ficha-ink-soft);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+  white-space: nowrap;
+}
+.hhr-surgical-summary {
+  flex: 1 1 140px;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hhr-ficha-ink);
+}
+.hhr-surgical-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.hhr-surgical-pending {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--hhr-ficha-radius-small);
+  background: var(--hhr-ficha-attention-band);
+  color: var(--hhr-ficha-attention-ink);
+  font-size: var(--hhr-ficha-text-tag);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+  white-space: nowrap;
+}
+.hhr-surgical-history {
+  margin-block-start: 4px;
+}
+.hhr-surgical-history > summary {
+  cursor: pointer;
+  color: var(--hhr-ficha-action);
+  font-size: var(--hhr-ficha-text-tag);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+  list-style-position: inside;
+  padding-block: 2px;
+}
+.hhr-surgical-history > summary:hover {
+  text-decoration: underline;
+}
+dialog.hhr-surgical-dialog::backdrop {
+  background: var(--hhr-ficha-veil, rgb(17 38 34 / 32%));
+}
+dialog.hhr-surgical-dialog {
+  margin: auto;
+  padding: 0;
+  inline-size: min(420px, 94vw);
+  max-block-size: 92dvh;
+  background: var(--hhr-ficha-surface);
+  color: var(--hhr-ficha-ink);
+  border: 1px solid var(--hhr-ficha-line-soft);
+  border-radius: var(--hhr-ficha-radius);
+  box-shadow: var(--hhr-ficha-floating-shadow);
+  font: 400 var(--hhr-ficha-text-meta)/1.4 var(--hhr-ficha-sans);
+  overflow: hidden;
+}
+dialog.hhr-surgical-viewer {
+  inline-size: min(920px, 94vw);
+  block-size: min(88dvh, 820px);
+}
+.hhr-surgical-viewer-body {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}
+.hhr-surgical-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--hhr-ficha-line-soft);
+  background: var(--hhr-ficha-rail);
+}
+.hhr-surgical-dialog-title {
+  margin-inline-end: auto;
+  font-size: var(--hhr-ficha-text-body);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+  color: var(--hhr-ficha-ink);
+}
+.hhr-surgical-login-frame {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 270px;
+  border: 0;
+}
+.hhr-surgical-structured {
+  padding: 8px 14px;
+  border-block-end: 1px solid var(--hhr-ficha-line-soft);
+  background: var(--hhr-ficha-surface);
+  max-block-size: 36%;
+  overflow: auto;
+}
+.hhr-surgical-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+}
+.hhr-surgical-field {
+  min-inline-size: 0;
+}
+.hhr-surgical-field-label {
+  color: var(--hhr-ficha-muted);
+  font-size: var(--hhr-ficha-text-tag);
+  font-weight: var(--hhr-ficha-weight-strong, 600);
+}
+.hhr-surgical-field-value {
+  color: var(--hhr-ficha-ink);
+  overflow-wrap: anywhere;
+}
+.hhr-surgical-narrative {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--hhr-ficha-line-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hhr-surgical-pdf {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 280px;
+  border: 0;
+  background: var(--hhr-ficha-rail);
+}
+@media print {
+  .hhr-surgical-protocols,
+  dialog.hhr-surgical-dialog {
+    display: none;
+  }
+}

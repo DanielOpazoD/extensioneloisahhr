@@ -109,10 +109,10 @@ describe('deferred Ficha Médico bundles in service worker', () => {
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
       worker.send({ type: worker.types.LOAD_CENTER_BUNDLE, bundle: 'ficha-view' }, sender),
     ]);
-    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 47 });
+    expect(fichaA).toEqual({ ok: true, bundle: 'ficha-view', count: 48 });
     expect(fichaB).toEqual(fichaA);
     expect(cssCalls).toHaveLength(4);
-    expect((cssCalls[3].files as string[])).toHaveLength(17);
+    expect((cssCalls[3].files as string[])).toHaveLength(18);
     expect(cssCalls[3].files).not.toContain('ficha/hhr-ficha-evolution-workspace.css');
     expect(cssCalls[3].files).not.toContain('ficha/hhr-ficha-vital-history.css');
     expect((cssCalls[3].files as string[]).slice(0, 2)).toEqual([
@@ -223,8 +223,8 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(events).toEqual(['css:start', 'js:start']);
     resolveCss();
     const result = await loadPromise;
-    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 47 });
-    expect(scriptFiles[0]).toHaveLength(47);
+    expect(result).toEqual({ ok: true, bundle: 'ficha-view', count: 48 });
+    expect(scriptFiles[0]).toHaveLength(48);
     const labs = scriptFiles[0].indexOf('ficha/hhr-ficha-labs.js');
     expect(labs).toBeGreaterThan(1);
     expect(scriptFiles[0]).not.toContain('ficha/hhr-ficha-vital-history.js');
@@ -234,7 +234,8 @@ describe('deferred Ficha Médico bundles in service worker', () => {
     expect(scriptFiles[0][labs - 3]).toBe('ficha/hhr-ficha-lab-model.js');
     expect(scriptFiles[0][labs - 2]).toBe('ficha/hhr-ficha-lab-trend.js');
     expect(scriptFiles[0][labs - 1]).toBe('ficha/hhr-ficha-radiology.js');
-    expect(labs).toBeLessThan(scriptFiles[0].indexOf('ficha/hhr-ficha-instruments.js'));
+    expect(scriptFiles[0][labs + 1]).toBe('ficha/hhr-ficha-surgical-protocol.js');
+    expect(labs + 1).toBeLessThan(scriptFiles[0].indexOf('ficha/hhr-ficha-instruments.js'));
     const parts = scriptFiles[0].indexOf('ficha/hhr-ficha-dialog-parts.js');
     expect(parts).toBeGreaterThan(-1);
     expect(scriptFiles[0][parts + 1]).toBe('ficha/hhr-ficha-dialogs.js');

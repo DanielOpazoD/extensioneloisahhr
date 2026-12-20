@@ -87,7 +87,12 @@
       ),
       [M.HHR_SESSION_CHANGED]: runtimeRoute(async (_message, sender) => {
         ctx.auditDocumentsRuntime.cancelAll();
-        try { return await ctx.patientFlowRuntime.revokeAuthorization(sender); } finally { await ctx.urgencyAuth.revoke(sender); }
+        try { return await ctx.patientFlowRuntime.revokeAuthorization(sender); }
+        finally {
+          await ctx.urgencyAuth.revoke(sender);
+          await ctx.pabellonAuth?.revoke?.();
+          ctx.pabellonClient?.clearCaches?.();
+        }
       }, ''),
 
       // --- Census sync, Gestão de Camas & discharge reports ---
@@ -178,6 +183,16 @@
       [M.CLINICAL_ANTECEDENTS_REQUEST]: runtimeRoute(
         (message, sender) => ctx.clinicalAntecedentsRuntime.handleRequest({ ...message, sender }),
         'No se pudieron consultar los antecedentes.'
+      ),
+
+      // --- Surgical operative protocols (Gestion Quirurgica / Pabellon) ---
+      [M.SURGICAL_PROTOCOL_REQUEST]: runtimeRoute(
+        (message, sender) => ctx.pabellonClient.handleRequest(message, sender),
+        'No se pudo consultar el protocolo operatorio.'
+      ),
+      [M.PABELLON_AUTH_REQUEST]: runtimeRoute(
+        (message, sender) => ctx.pabellonAuth.handle(message, sender),
+        'No se pudo completar el acceso a Gestión Quirúrgica.'
       ),
 
       // --- Syslab external integration ---

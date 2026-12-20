@@ -575,6 +575,7 @@
     };
     const authors = isolate(null, () => globalThis.HhrFichaEvolutionAuthors.create({ readNotes: shared }));
     const labs = isolate(null, () => globalThis.HhrFichaLabs?.create(undefined, shared));
+    const surgical = isolate(null, () => globalThis.HhrFichaSurgicalProtocol?.create());
     const stack = isolate(null, () => globalThis.HhrFichaEvolutionStack.create({ readNotes: shared }));
     const instruments = isolate(null, () => create({ readNotes: shared }));
     const historyAccess = createHistoryAccess(readNotes, prepare);
@@ -645,6 +646,7 @@
         isolate(authors, () => authors?.refresh(compact));
         isolate(stack, () => stack?.refresh(compact, prepared));
         isolate(labs, () => labs?.refresh(compact, main));
+        isolate(surgical, () => surgical?.refresh(compact, main));
       },
       dispose(superseded) {
         lastEpisode = null;
@@ -655,7 +657,7 @@
         window.removeEventListener('message', onSignature);
         document.removeEventListener('visibilitychange', onVisible);
         shared.invalidate();
-        for (const view of [instruments, vitalsRescue, historyAccess, labs, stack]) isolate(null, () => view?.clear());
+        for (const view of [instruments, vitalsRescue, historyAccess, labs, surgical, stack]) isolate(null, () => view?.clear());
         isolate(null, () => authors?.dispose(superseded));
       },
     };
