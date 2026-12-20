@@ -78,12 +78,16 @@ function harness(file: string, origin: string) {
   const window = {
     location: { origin },
     removeEventListener: () => undefined,
-    addEventListener: (_type: string, listener: (event: object) => void) =>
-      listeners.push(listener),
+    addEventListener: (type: string, listener: (event: object) => void) => {
+      if (type === 'message') listeners.push(listener);
+    },
     postMessage,
   };
   const context = vm.createContext({
     window,
+    setTimeout,
+    clearTimeout,
+    HhrBridgeGeneration: { createRelay: () => ({ getContext: async () => null }) },
     chrome: {
       runtime: {
         id: 'fixture',
@@ -95,7 +99,6 @@ function harness(file: string, origin: string) {
   });
   vm.runInContext(read('contratos/hhr-origin-policy.js'), context);
   vm.runInContext(read('contratos/message-contract.js'), context);
-  vm.runInContext(read('salud/bridge-generation.js'), context);
   vm.runInContext(read(file), context);
   const dispatch = (type: string, eventOrigin = origin, source: object = window) =>
     listeners.forEach(listener =>
