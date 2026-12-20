@@ -65,7 +65,12 @@ const quick = await Promise.all(checks.map(([label, command, commandArgs]) => ru
 for (const [label, command, commandArgs] of builds) quick.push(await run(label, command, commandArgs));
 const slow = await pool([...captures].map(([label, [script, ...rest]]) => () =>
   run(label, 'node', [path.join('scripts', script + '.mjs'), 'WORKTREE', path.join(out, label.replace(/\s+/g, '-')), ...rest])), 3);
-const runtime = flag('runtime') ? [await run('smoke runtime', 'node', ['scripts/smoke-rayen-extension-runtime.mjs'])] : [];
+const runtime = flag('runtime')
+  ? [
+      await run('smoke runtime', 'node', ['scripts/smoke-rayen-extension-runtime.mjs']),
+      await run('smoke exalab', 'node', ['scripts/smoke-exalab-connect-runtime.mjs']),
+    ]
+  : [];
 const failed = [...quick, ...slow, ...runtime].filter(ok => !ok).length;
 console.log(failed ? `${failed} con fallas. Imágenes de las capturas en ${out}` : `Todo en verde. Imágenes de las capturas en ${out}`);
 process.exit(failed ? 1 : 0);

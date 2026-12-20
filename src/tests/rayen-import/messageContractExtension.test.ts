@@ -78,6 +78,12 @@ describe('shared Rayen runtime-message contract', () => {
     await expect(send({type:M.SCALES_REPORT_REQUEST, encId:'123'}, web)).resolves.toEqual({ok:true});
     await expect(send({type:M.NURSING_HANDOFF_EDITOR, id:'id', action:'hosted-result'}, web)).resolves.toEqual({ok:true});
     expect(handle).toHaveBeenCalledTimes(3);
+
+    // Un origen externo ajeno a HHR y Eloísa queda rechazado en el enrutador central.
+    await expect(worker.send(
+      { type: M.SURGICAL_PROTOCOL_REQUEST, encId: '123', action: 'list' },
+      { url: 'https://evil.example/phish', origin: 'https://evil.example', tab: { id: 9, url: 'https://evil.example/phish' } }
+    )).resolves.toMatchObject({ code: 'SOURCE_NOT_ALLOWED' });
   });
 
   it('registers every service-worker request type once', () => {
