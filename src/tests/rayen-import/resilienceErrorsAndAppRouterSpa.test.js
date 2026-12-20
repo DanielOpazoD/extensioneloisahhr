@@ -63,10 +63,9 @@ describe('resiliencia de red, errores visibles y navegación SPA en App Router (
     }
   });
 
-  it('RELAYS de HHR incluye los scripts de ExaLab para reinyección sin recargar pestañas', () => {
+  it('RELAYS de HHR incluye el script unificado de ExaLab para reinyección sin recargar pestañas', () => {
     const hhrIsolated = globalThis.HhrRelayReinjectionRuntime.RELAYS['contenido/content-hhr.js'].isolated;
     expect(hhrIsolated).toContain('contenido/content-hhr-exalab.js');
-    expect(hhrIsolated).toContain('contenido/content-hhr-exalab-auto.js');
   });
 
   it('signos vitales rescatados muestra aviso con botón Reintentar ante error y recupera al reintentar', async () => {

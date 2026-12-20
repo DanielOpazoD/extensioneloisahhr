@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/clinical-read-error-contract.js';
 import '../../../extension/clinico/clinical-day-runtime.js';
-import '../../../extension/clinico/clinical-history-coverage.js';
 import '../../../extension/fichamedico/fichamedico-history-read-model.js';
 import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 import '../../../extension/fichamedico/fichamedico-device-evidence-runtime.js';

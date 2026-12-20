@@ -3,7 +3,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAncImmu0x2QiJOf+QNSte1Dw62bPfcnduiqRrlNmwKfJmFJSltSKi/pkDr05/YcfyabnVsN0qLXTAg22kUYTmoz7ohm6Ki4/zHVVQ9/IBB7SUEZsYQ3VHzMulnXMoxy+dv9ePTpbKPBBP6ieUGGa8vrnCsVcsbvHIYv5WfyiDyMwkJNjlp6PEeuljl8JmWD5WeB0eahSvs5PhMHW7/AYFH7riHsrccfk6JZ3fDvwTI0jDcZkRZ4f4xVcoBxx2k6VPPWcNqUnkgmgmemkjaUJi7VVZ++HN5x74X+HEyrcvqyqJ6nOa0kdMYoIZT5OCKXgPYTKdxur/Tu2mVvHNlLr4zQIDAQAB",
   "minimum_chrome_version": "118",
   "name": "Rayen → HHR · Puente de censo",
-  "version": "0.48.920",
+  "version": "0.48.921",
   "description": "Conecta Eloísa con HHR y ofrece herramientas de recetas y exámenes.",
   "permissions": [
     "tabs",
@@ -395,18 +395,11 @@
         "salud/bridge-generation.js",
         "salud/health-push-ordering-runtime.js",
         "contenido/content-hhr-sync-bundle.js",
-        "contenido/content-hhr-connection-repair.js",
         "salud/health-request-runtime.js",
         "contenido/content-hhr.js",
-        "contenido/content-hhr-patient-flow.js",
-        "contenido/content-hhr-epicrisis.js",
         "contenido/content-hhr-audit-documents.js",
-        "contenido/content-hhr-patient-documents.js",
-        "contenido/content-hhr-statistical-discharge.js",
-        "contenido/content-hhr-statistical-evidence.js",
         "contenido/content-hhr-syslab.js",
         "contenido/content-hhr-exalab.js",
-        "contenido/content-hhr-exalab-auto.js",
         "clinico/clinical-checklist-hhr.js"
       ],
       "run_at": "document_idle"

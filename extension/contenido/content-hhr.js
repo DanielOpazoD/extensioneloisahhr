@@ -116,7 +116,64 @@
         return { ok, rows: ok ? response.rows : [] };
       },
     },
+    HHR_RAYEN_PATIENT_FLOW_REQUEST: {
+      reply: 'HHR_RAYEN_PATIENT_FLOW_RESULT',
+      request: data => ({ type: runtimeMessages.PATIENT_FLOW_REPORT_REQUEST, encId: data.encId }),
+      result: response => ({ base64: (response && response.base64) || '', error: response && response.error }),
+      onError: error => ({ base64: '', error: String(error) }),
+    },
+    HHR_RAYEN_EPICRISIS_DOWNLOAD_REQUEST: {
+      reply: 'HHR_RAYEN_EPICRISIS_DOWNLOAD_RESULT',
+      request: data => ({
+        type: runtimeMessages.NURSING_MEDICAL_EPICRISIS_PRINT_REQUEST,
+        encId: data.encId,
+        patientRun: data.patientRun,
+        patientDocument: data.patientDocument,
+        patientDocumentType: data.patientDocumentType,
+        admissionDate: data.admissionDate,
+        censusDate: data.censusDate,
+        delivery: 'download',
+        operation: data.operation,
+        documentType: data.documentType,
+      }),
+      result: response => ({
+        ok: response && response.ok === true,
+        episodes: response && Array.isArray(response.episodes) ? response.episodes : undefined,
+        opened: response && response.opened === true,
+        error: response && response.error,
+      }),
+      onError: error => {
+        console.warn('[Rayen→HHR] Epicrisis download error:', error);
+        return { ok: false, error: String(error) };
+      },
+    },
+    HHR_RAYEN_STATISTICAL_DISCHARGE_DOWNLOAD_REQUEST: {
+      reply: 'HHR_RAYEN_STATISTICAL_DISCHARGE_DOWNLOAD_RESULT',
+      request: data => ({ type: runtimeMessages.STATISTICAL_DISCHARGE_REPORT_REQUEST, encId: data.encId }),
+      result: response => ({ ok: response && response.ok === true, error: response && response.error }),
+      onError: error => ({ ok: false, error: String(error && error.message ? error.message : error || '') }),
+    },
+    HHR_RAYEN_STATISTICAL_DISCHARGE_EVIDENCE_REQUEST: {
+      reply: 'HHR_RAYEN_STATISTICAL_DISCHARGE_EVIDENCE_RESULT',
+      request: data => ({ type: runtimeMessages.STATISTICAL_DISCHARGE_EVIDENCE_REQUEST, encId: data.encId }),
+      result: response => ({ ok: response?.ok === true, base64: response?.base64, error: response?.error }),
+      onError: error => ({ ok: false, error: String(error?.message || error || '') }),
+    },
+    HHR_RAYEN_PATIENT_DOCUMENT_OPEN_REQUEST: {
+      reply: 'HHR_RAYEN_PATIENT_DOCUMENT_OPEN_RESULT',
+      request: data => ({
+        type: runtimeMessages.PATIENT_DOCUMENT_MANAGER_REQUEST,
+        encId: data.encId,
+        operation: 'open-document',
+        documentId: data.documentId,
+      }),
+      result: response => ({ ok: response?.ok === true, opened: response?.opened === true, error: response?.error }),
+      onError: () => ({ ok: false, opened: false, error: 'No se pudo conectar con la extensión Eloísa.' }),
+    },
   }));
+  const MIN_REPAIR_INTERVAL_MS = 2_000;
+  let repairInFlight = false;
+  let lastRepairAt = 0;
   const onPageMessage = event => {
     if (!acceptPageMessage(event)) return;
     const data = event.data;
@@ -211,9 +268,81 @@
     const reportRoute = reportRoutes.get(data.type);
     if (reportRoute) {
       const reqId = data.reqId;
-      chrome.runtime.sendMessage(reportRoute.request(data))
+      Promise.resolve()
+        .then(() => chrome.runtime.sendMessage(reportRoute.request(data)))
         .then(response => post({ ...reportRoute.result(response), type: reportRoute.reply, reqId }))
-        .catch(() => post({ ...reportRoute.result(null), type: reportRoute.reply, reqId, error: 'Extensión no disponible.' }));
+        .catch(error => {
+          const fallback = reportRoute.onError
+            ? reportRoute.onError(error)
+            : { ...reportRoute.result(null), error: 'Extensión no disponible.' };
+          post({ ...fallback, type: reportRoute.reply, reqId });
+        });
+      return;
+    }
+
+    if (data.type === 'HHR_RAYEN_CLINICAL_ACTION_REQUEST') {
+      const request = data.operation === 'prescription'
+        ? { type: runtimeMessages.PRESCRIPTION_PRINT_REQUEST, encId: data.encId, selectionKey: 'complete' }
+        : ['list', 'detail', 'attachment', 'urgency', 'dau'].includes(data.operation)
+          ? {
+              type: runtimeMessages.CLINICAL_ANTECEDENTS_REQUEST,
+              encId: data.encId,
+              operation: data.operation,
+              entryId: data.entryId,
+              beforeDate: data.beforeDate,
+            }
+          : null;
+      if (!request) return;
+      chrome.runtime.sendMessage(request).then(response => {
+        const opened = response?.opened === true ||
+          (data.operation === 'prescription' && response?.ok === true && Number.isInteger(response.printTabId));
+        post({ ...response, opened, type: 'HHR_RAYEN_CLINICAL_ACTION_RESULT', reqId: data.reqId });
+      }).catch(() => {
+        post({
+          type: 'HHR_RAYEN_CLINICAL_ACTION_RESULT',
+          reqId: data.reqId,
+          ok: false,
+          error: 'No se pudo conectar con la extensión Eloísa. Recárgala y vuelve a intentar.',
+        });
+      });
+      return;
+    }
+
+    if (data.type === 'HHR_RAYEN_CONNECTION_REPAIR_REQUEST') {
+      const reqId = data.reqId;
+      if (typeof reqId !== 'string' || reqId.length > 160) return;
+      const postRepair = payload => post({ type: 'HHR_RAYEN_CONNECTION_REPAIR_RESULT', reqId, ...payload });
+      const now = Date.now();
+      if (globalThis.navigator?.userActivation?.isActive !== true) {
+        postRepair({ ok: false, error: 'La reparación requiere una acción del usuario.' });
+        return;
+      }
+      if (repairInFlight || now - lastRepairAt < MIN_REPAIR_INTERVAL_MS) {
+        postRepair({ ok: false, error: 'Ya hay una reparación en curso.' });
+        return;
+      }
+      repairInFlight = true;
+      lastRepairAt = now;
+      Promise.resolve()
+        .then(() => chrome.runtime.sendMessage({ type: runtimeMessages.CONNECTION_REPAIR_REQUEST }))
+        .then(response => {
+          postRepair({
+            ok: Boolean(response?.ok),
+            state: response?.state,
+            message: response?.message,
+            error: response?.error,
+            requiresLogin: response?.requiresLogin === true,
+            report: response?.report,
+          });
+        })
+        .catch(error => {
+          if (!chrome.runtime?.id) return;
+          console.warn('[Rayen→HHR] Connection repair error:', error);
+          postRepair({ ok: false, error: String(error) });
+        })
+        .finally(() => {
+          repairInFlight = false;
+        });
       return;
     }
 

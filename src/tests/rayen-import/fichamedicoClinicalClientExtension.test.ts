@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readExtensionAsset } from '../support/extensionAssets.js';
 
 import '../../../extension/clinico/clinical-day-runtime.js';
-import '../../../extension/clinico/clinical-history-coverage.js';
 import '../../../extension/fichamedico/fichamedico-history-read-model.js';
 import '../../../extension/fichamedico/fichamedico-clinical-source.js';
 import '../../../extension/fichamedico/fichamedico-device-evidence-runtime.js';
