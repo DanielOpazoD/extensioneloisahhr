@@ -72,33 +72,78 @@
       }
     };
 
-    const readJsonEndpoint = async (path, session) => {
+    const readJsonEndpointWithStatus = async (path, session) => {
       const response = await fetchWithAbort(`${BACKEND_ORIGIN}${path}`, pabellonHeaders(session), false);
       if (response.status === 401 || response.status === 403) {
         const err = new Error('SESSION_EXPIRED');
         err.authExpired = true;
         throw err;
       }
-      if (response.status === 204 || response.status === 404) return [];
+      if (response.status === 204 || response.status === 404) return { status: response.status, rows: [] };
       if (!response.ok) {
         const err = new Error(`HTTP ${response.status}`);
         err.status = response.status;
         throw err;
       }
       const data = await response.json();
-      return Array.isArray(data) ? data : [];
+      return { status: response.status, rows: Array.isArray(data) ? data : [] };
     };
 
-    const readDischargeHistory = async (facId, runQuery, session) => {
-      // Rayen defaults hasta=desde (single day) when hasta is omitted; always pass an explicit upper bound.
-      const hastaIso = isoDayOffset(now(), 1);
-      const base = `/api/InterventionDischarge/Facilty/${facId}?hasta=${hastaIso}&busqueda=${runQuery}`;
+    const readJsonEndpoint = async (path, session) => (await readJsonEndpointWithStatus(path, session)).rows;
+
+    const tryDischargeQuery = async (path, session, trace) => {
       try {
-        return await readJsonEndpoint(`${base}&desde=${HISTORY_SINCE}`, session);
+        const { status, rows } = await readJsonEndpointWithStatus(path, session);
+        trace.push(status);
+        return rows;
       } catch (error) {
-        if (error?.status !== 400) throw error;
-        return readJsonEndpoint(`${base}&desde=${isoDayOffset(now(), -365)}`, session);
+        if (error?.authExpired) throw error;
+        trace.push(error?.status || 'err');
+        return [];
       }
+    };
+
+    const readDischargeHistory = async (facId, runQuery, admissionDateIso, session) => {
+      // Exact parameter order from gestionquirurgica.eloisa.cl: ?desde=...&hasta=...&busqueda=...
+      // Try full history first; narrow gracefully if Rayen returns 204/400 on wide date ranges or hasta.
+      const todayIso = isoDayOffset(now(), 0);
+      const yesterdayIso = isoDayOffset(now(), -1);
+      const twoDaysAgoIso = isoDayOffset(now(), -2);
+      const yearAgoIso = isoDayOffset(now(), -365);
+      const monthAgoIso = isoDayOffset(now(), -30);
+      const trace = [];
+      const endpoint = `/api/InterventionDischarge/Facilty/${facId}`;
+
+      const full = await tryDischargeQuery(`${endpoint}?desde=${HISTORY_SINCE}&hasta=${todayIso}&busqueda=${runQuery}`, session, trace);
+      if (full.length) return { rows: full, tier: 'full', trace };
+
+      const yearly = await tryDischargeQuery(`${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${runQuery}`, session, trace);
+      if (yearly.length) return { rows: yearly, tier: '365d', trace };
+
+      const recentDesde = admissionDateIso && admissionDateIso < monthAgoIso && admissionDateIso >= yearAgoIso
+        ? admissionDateIso
+        : monthAgoIso;
+      const recent = await tryDischargeQuery(`${endpoint}?desde=${recentDesde}&hasta=${todayIso}&busqueda=${runQuery}`, session, trace);
+      if (recent.length) return { rows: recent, tier: 'recent', trace };
+
+      // Last-resort single-day queries without &hasta= (exact format used by Lista de Intervenciones).
+      const singleDays = [...new Set([admissionDateIso, todayIso, yesterdayIso, twoDaysAgoIso].filter(Boolean))];
+      if (singleDays.length) {
+        const batches = await Promise.all(
+          singleDays.map(day => tryDischargeQuery(`${endpoint}?desde=${day}&busqueda=${runQuery}`, session, trace))
+        );
+        const flat = batches.flat();
+        if (flat.length) return { rows: flat, tier: 'single-day', trace };
+      }
+
+      // If RUN is stored with a dash in Pabellon, body without check-digit matches both formats.
+      const bodyOnly = runQuery.length >= 7 ? runQuery.slice(0, -1) : '';
+      if (bodyOnly && bodyOnly !== runQuery) {
+        const byBody = await tryDischargeQuery(`${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${bodyOnly}`, session, trace);
+        if (byBody.length) return { rows: byBody, tier: '365d-body', trace };
+      }
+
+      return { rows: [], tier: 'empty', trace };
     };
 
     const readActiveStageList = async (stage, path, session, bypassCache) => {
@@ -132,6 +177,7 @@
         patientRun,
         patientId: String(context.patientId || ''),
         patientName: String(context.patient?.name || ''),
+        admissionDateIso: parser.normalizeDateIso(context.admissionDatetime),
       };
     };
 
@@ -154,14 +200,20 @@
       const recoveryPath = `/api/InterventionInRecovery/Facilty/${facId}`;
 
       try {
-        const [discharge, pabellon, recovery] = await Promise.all([
-          readDischargeHistory(facId, runQuery, session),
+        const [dischargeResult, pabellon, recovery] = await Promise.all([
+          readDischargeHistory(facId, runQuery, patient.admissionDateIso, session),
           readActiveStageList('pabellon', pabellonPath, session, refresh),
           readActiveStageList('recovery', recoveryPath, session, refresh),
         ]);
+        const discharge = dischargeResult.rows;
         const surgeries = parser.mergeSurgeries(
           { discharge, recovery, pabellon },
-          { patientRun: patient.patientRun, patientId: patient.patientId, currentEncId: encId }
+          {
+            patientRun: patient.patientRun,
+            patientId: patient.patientId,
+            currentEncId: encId,
+            admissionDateIso: patient.admissionDateIso,
+          }
         );
         const tabId = sender?.tab?.id ?? 'none';
         const byOpre = new Map();
@@ -177,6 +229,13 @@
           connected: true,
           facilityName: session.facilityName || '',
           surgeries,
+          diag: {
+            facId: session.facilityId,
+            source: session.source || '',
+            tier: dischargeResult.tier,
+            statuses: dischargeResult.trace,
+            raw: discharge.length + pabellon.length + recovery.length,
+          },
           fetchedAt: now(),
         };
       } catch (error) {

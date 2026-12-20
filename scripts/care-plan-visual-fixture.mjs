@@ -137,7 +137,7 @@ export const planFreeDialog = `<div class="MuiDialog-root" role="presentation"><
       <div class="MuiStack-root free-plan-rows">
         <div class="MuiStack-root free-plan-row">
           <div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-shrink">Fecha</label>
-            <div class="MuiInputBase-root MuiOutlinedInput-root"><input class="MuiInputBase-input MuiOutlinedInput-input" type="text" placeholder="DD/MM/YYYY" value="20/12/2026">
+            <div class="MuiInputBase-root MuiOutlinedInput-root"><input class="MuiInputBase-input MuiOutlinedInput-input" type="text" placeholder="DD/MM/YYYY" value="20/12/2030">
               <div class="MuiInputAdornment-root"><button type="button" class="MuiButtonBase-root MuiIconButton-root" aria-label="Elegir fecha">${icon('CalendarIcon')}</button></div>
               <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline"><legend><span>Fecha</span></legend></fieldset></div></div>
           <div class="MuiFormControl-root MuiTextField-root"><label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-shrink">Hora</label>

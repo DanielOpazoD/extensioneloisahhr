@@ -151,7 +151,7 @@ describe('HhrPabellonProtocolParser', () => {
     expect(unrelated.ok).toBe(false);
   });
 
-  it('filters strictly by patient RUN/patientId, deduplicates across stages, and prioritizes current episode', () => {
+  it('filters strictly by patient RUN, allows cross-service patientId differences, deduplicates, and matches current episode by ID or admission date', () => {
     const merged = parser.mergeSurgeries(
       {
         discharge: [
@@ -189,12 +189,15 @@ describe('HhrPabellonProtocolParser', () => {
             intervencion: 'Otro paciente',
           },
           {
-            // Same RUN but contradictory patientId must also be excluded fail-closed.
+            // Same RUN with different cross-service patientId and surgical encounterId
+            // on or after admissionDateIso must be retained and treated as current episode.
             patientPreferredIdentifierCode: '111111111',
             patientId: 777,
-            encounterId: 2001,
+            encounterId: 8888,
             operativeProtocolEntryId: 998,
-            intervencion: 'ID contradictorio',
+            interventionDateOperativeProtocol: '2026-12-18T11:00:00',
+            startTime: '11:00:00',
+            intervencion: 'Osteosintesis BI',
           },
         ],
         recovery: [
@@ -223,24 +226,28 @@ describe('HhrPabellonProtocolParser', () => {
           },
         ],
       },
-      { patientRun: '11.111.111-1', patientId: '500', currentEncId: '2001' }
+      { patientRun: '11.111.111-1', patientId: '500', currentEncId: '2001', admissionDateIso: '2026-12-18' }
     );
 
-    expect(merged).toHaveLength(3);
-    // Current episode surgeries come first, descending by date.
+    expect(merged).toHaveLength(4);
+    // Current episode surgeries come first, descending by date/time.
     expect(merged[0].isCurrentEpisode).toBe(true);
     expect(merged[0].opreId).toBeNull();
     expect(merged[0].intervention).toBe('Aseo quirurgico');
     expect(merged[0].dateDisplay).toBe('19-12-2026');
 
     expect(merged[1].isCurrentEpisode).toBe(true);
-    expect(merged[1].opreId).toBe('901');
-    expect(merged[1].stage).toBe('discharge');
-    expect(merged[1].intervention).toBe('Apendicectomia');
+    expect(merged[1].opreId).toBe('998');
+    expect(merged[1].intervention).toBe('Osteosintesis BI');
+
+    expect(merged[2].isCurrentEpisode).toBe(true);
+    expect(merged[2].opreId).toBe('901');
+    expect(merged[2].stage).toBe('discharge');
+    expect(merged[2].intervention).toBe('Apendicectomia');
 
     // Historical episode appears after current episode.
-    expect(merged[2].isCurrentEpisode).toBe(false);
-    expect(merged[2].opreId).toBe('400');
-    expect(merged[2].dateDisplay).toBe('10-05-2024');
+    expect(merged[3].isCurrentEpisode).toBe(false);
+    expect(merged[3].opreId).toBe('400');
+    expect(merged[3].dateDisplay).toBe('10-05-2024');
   });
 });

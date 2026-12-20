@@ -167,6 +167,22 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-protocol');
   });
 
+  it('attaches non-PHI diagnostic tooltip on empty caption when connected with no surgeries', async () => {
+    const send = vi.fn(async () => ({
+      ok: true,
+      connected: true,
+      surgeries: [],
+      diag: { facId: 1342, source: 'tab', tier: 'empty', statuses: [204, 204], raw: 0 },
+    }));
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.refresh('555', main);
+    await flush();
+
+    const caption = card.querySelector('.hhr-surgical-caption');
+    expect(caption?.textContent).toBe('Sin cirugías registradas');
+    expect(caption?.title).toBe('Pabellón fac:1342 · tab · empty · HTTP 204,204 · raw:0');
+  });
+
   it('keeps disconnected state and omits empty caption when an error omits connected flag', async () => {
     const send = vi.fn(async () => ({ ok: false, error: 'Error de prueba.' }));
     const view = globalThis.HhrFichaSurgicalProtocol.create({ send });

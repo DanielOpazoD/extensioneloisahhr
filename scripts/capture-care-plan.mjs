@@ -529,9 +529,9 @@ try {
       });
       assert.equal(afterFill.count, 40, 'Rellena las 40 filas (10 días × 4 horarios): ' + JSON.stringify(afterFill));
       assert.deepEqual(afterFill.first4, [
-        ['20/12/2026', '10:00'], ['20/12/2026', '17:00'], ['21/12/2026', '01:00'], ['21/12/2026', '03:00'],
+        ['20/12/2030', '10:00'], ['20/12/2030', '17:00'], ['21/12/2030', '01:00'], ['21/12/2030', '03:00'],
       ]);
-      assert.deepEqual(afterFill.last, ['30/12/2026', '03:00']);
+      assert.deepEqual(afterFill.last, ['30/12/2030', '03:00']);
       assert.equal(afterFill.obs, 'RONDA DE ENFERMERÍA');
       assert.equal(afterFill.doneDisabled, false);
       assert.equal(afterFill.stopHidden, true, 'El botón Detener se oculta al terminar');

@@ -175,6 +175,7 @@
         connected: true,
         expired: false,
         surgeries: Array.isArray(response.surgeries) ? response.surgeries : [],
+        diag: response.diag || null,
         error: '',
       };
       paint();
@@ -421,7 +422,12 @@
         }));
       } else {
         if (!state.surgeries.length && !state.error) {
-          head.append(el('span', 'Sin cirugías registradas', 'hhr-surgical-caption'));
+          const empty = el('span', 'Sin cirugías registradas', 'hhr-surgical-caption');
+          if (state.diag) {
+            const statuses = Array.isArray(state.diag.statuses) ? state.diag.statuses.join(',') : '';
+            empty.title = `Pabellón fac:${state.diag.facId} · ${state.diag.source || '-'} · ${state.diag.tier} · HTTP ${statuses} · raw:${state.diag.raw ?? 0}`;
+          }
+          head.append(empty);
         }
         head.append(button('Actualizar', () => void loadList(true), {
           title: 'Actualizar protocolos operatorios',
