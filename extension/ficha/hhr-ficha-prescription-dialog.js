@@ -631,9 +631,10 @@
   // never closes the menu when mouseup/click lands on the newly mounted backdrop or selected option (DEC-176).
   window.addEventListener('mousedown', event => {
     if (replayingSelectUp || !compact() || event.button !== 0) return;
-    if (findVisibleSelectListbox()) { pendingSelect = null; return; }
+    if (!trackedPapers.size && !pendingSelect && !event.target?.closest?.(select.dialogPaper)) return;
     const combo = findRxSelectCombo(event.target);
     if (!combo) { pendingSelect = null; return; }
+    if (findVisibleSelectListbox()) { pendingSelect = null; return; }
     pendingSelect = { combo, x: event.clientX, y: event.clientY, at: Date.now(), suppressClickUntil: 0 };
   }, sig(true));
 

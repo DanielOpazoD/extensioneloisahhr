@@ -130,6 +130,7 @@
     };
     let selected = -1;
     let frame = 0;
+    let selectEl = null, prevButton = null, nextButton = null, lastTopInset = '';
     let novelty;
     let noveltyTimeout, visibilityTimer;
     let highlighted;
@@ -171,6 +172,8 @@
       tab?.removeAttribute('data-hhr-history-tab');
       horizontalScroll?.removeAttribute('data-hhr-history-scroll');
       host = null;
+      selectEl = prevButton = nextButton = null;
+      lastTopInset = '';
       rail = null;
       horizontalScroll = null;
       inlineEvents.forEach(card => {
@@ -200,18 +203,19 @@
       groups = [];
       selected = -1;
     };
-    const visibleTop = () => {
-      const scrollTop = scroller === window ? 0 : scroller.getBoundingClientRect().top;
+    const visibleTop = (scrollerRect = null) => {
+      const scrollTop = scroller === window ? 0 : (scrollerRect || scroller.getBoundingClientRect()).top;
       // The bar that holds the tabs can be taller than the list of tabs: a day must stop below all of it.
       const bar = rail.closest('.MuiAppBar-root') || rail;
-      return Math.max(scrollTop, rail.getBoundingClientRect().bottom, bar.getBoundingClientRect().bottom);
+      return Math.max(scrollTop, rail.getBoundingClientRect().bottom, bar === rail ? 0 : bar.getBoundingClientRect().bottom);
     };
     const update = () => {
       frame = 0;
       if (!host?.isConnected || !groups.length) return;
-      const top = visibleTop();
-      const inset = Math.max(0, top - (scroller === window ? 0 : scroller.getBoundingClientRect().top));
-      timelineRoot.style.setProperty('--hhr-history-top', inset + 'px');
+      // Read phase: gather all layout metrics before mutating --hhr-history-top or controls.
+      const scrollerRect = scroller === window ? null : scroller.getBoundingClientRect();
+      const top = visibleTop(scrollerRect);
+      const insetValue = Math.max(0, top - (scrollerRect ? scrollerRect.top : 0)) + 'px';
       const boundary = top + 16;
       let index = 0;
       groups.forEach((group, candidate) => {
@@ -220,19 +224,24 @@
       const scrollElement = scroller === window ? document.scrollingElement : scroller;
       const viewportHeight = scroller === window ? innerHeight : scrollElement.clientHeight;
       const offset = scroller === window ? window.scrollY : scrollElement.scrollTop;
-      const bottom = scroller === window ? innerHeight : scrollElement.getBoundingClientRect().top + scrollElement.clientTop + viewportHeight;
+      const bottom = scroller === window ? innerHeight : scrollerRect.top + scrollElement.clientTop + viewportHeight;
       const last = groups[groups.length - 1].element.getBoundingClientRect();
       if (scrollElement?.scrollHeight > viewportHeight + 2 && offset + viewportHeight >= scrollElement.scrollHeight - 2 &&
           last.top < bottom && last.bottom > boundary) index = groups.length - 1;
+      // Write phase: avoid redundant CSS custom property invalidations.
+      if (lastTopInset !== insetValue) {
+        lastTopInset = insetValue;
+        timelineRoot.style.setProperty('--hhr-history-top', insetValue);
+      }
       if (selected !== index) {
         selected = index;
-        host.shadowRoot.querySelector('select').value = String(index);
+        if (selectEl) selectEl.value = String(index);
       }
-      host.shadowRoot.querySelector('[data-step="-1"]').disabled = index === 0;
-      host.shadowRoot.querySelector('[data-step="1"]').disabled = index === groups.length - 1;
+      if (prevButton) prevButton.disabled = index === 0;
+      if (nextButton) nextButton.disabled = index === groups.length - 1;
     };
     const scheduleUpdate = () => {
-      if (!disposed && !frame) frame = window.requestAnimationFrame(update);
+      if (!disposed && !frame && host?.isConnected && groups.length) frame = window.requestAnimationFrame(update);
     };
     const jumpTo = element => {
       if (!host?.isConnected || !element?.isConnected) return;
@@ -302,10 +311,13 @@
             <select aria-label="Fecha del historial" title="Fechas cargadas en el historial"></select>
             <button type="button" data-step="1" aria-label="Fecha anterior">›</button>
         </nav>`;
+      selectEl = shadow.querySelector('select');
+      prevButton = shadow.querySelector('[data-step="-1"]');
+      nextButton = shadow.querySelector('[data-step="1"]');
       shadow.querySelectorAll('button').forEach(button => {
         button.addEventListener('click', () => jump(selected + Number(button.dataset.step)));
       });
-      shadow.querySelector('select').addEventListener('change', event => jump(Number(event.target.value)));
+      selectEl.addEventListener('change', event => jump(Number(event.target.value)));
       // Append after the native tabs in the DOM so MUI retains its tab indices.
       rail.append(host);
       scroller = window;
@@ -593,7 +605,7 @@
       }
       scheduleUpdate();
     };
-    window.addEventListener('scroll', scheduleUpdate, true);
+    window.addEventListener('scroll', scheduleUpdate, { capture: true, passive: true });
     window.addEventListener('resize', resize);
     return Object.freeze({
       refresh,

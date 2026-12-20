@@ -69,15 +69,17 @@
 
     const hasVisibleNursingRole = () => {
       const roleLabels = documentRef.querySelectorAll('span,p,small,div');
-      return Array.from(roleLabels).some(element => {
-        const text = normalizedText(element.textContent);
-        return (
-          text === 'enfermera(o)' ||
-          text === 'enfermero(a)' ||
-          text === 'enfermera' ||
-          text === 'enfermero'
-        );
-      });
+      for (let i = 0; i < roleLabels.length; i += 1) {
+        const element = roleLabels[i];
+        if (element.childElementCount > 0) continue;
+        const raw = element.textContent || '';
+        if (raw.length > 40) continue;
+        const text = normalizedText(raw);
+        if (text === 'enfermera(o)' || text === 'enfermero(a)' || text === 'enfermera' || text === 'enfermero') {
+          return true;
+        }
+      }
+      return false;
     };
 
     const findToolbarAnchor = heading => {

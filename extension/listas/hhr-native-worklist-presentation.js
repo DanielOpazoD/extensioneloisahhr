@@ -11,6 +11,7 @@
     '/dashboard/encounter-list-nurse': /^(?:Pacientes hospitalizados|Resultados de b[uú]squeda (?:ingresos|con novedad|sin novedad|alta))\s*\((\d+)\)$/i,
   };
   const overlay = 'dialog,[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],.MuiDrawer-root,.MuiPopover-root';
+  const worklistIgnored = overlay + ',.hhr-scale-pair,.hhr-scale-tools';
   const tableSelector = '.MuiTableContainer-root > table';
   const markedSelector = `table[${marked}],table[${complete}]`;
   // Keep the search rule local to its marked Paper without scanning every card.
@@ -698,8 +699,8 @@
         if (full || affects(records, drawers + ', .MuiDrawer-anchorLeft') || drawerNeedsActiveSync(pathname)) {
           refreshDrawer(pathname);
         }
-        const updateRows = full || (onWorklist && affects(records, rowScope, overlay));
-        if (updateRows || (onWorklist && affects(records, toolbarScope, overlay))) {
+        const updateRows = full || (onWorklist && affects(records, rowScope, worklistIgnored));
+        if (updateRows || (onWorklist && affects(records, toolbarScope, worklistIgnored))) {
           refreshTables(pathname, updateRows);
           scales?.refresh();
           round?.refresh();

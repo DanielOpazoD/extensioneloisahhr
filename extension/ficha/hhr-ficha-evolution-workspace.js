@@ -42,7 +42,7 @@
 
   // Eloísa can redraw the tools without replacing the textarea. Reuse the form observer and
   // leave unrelated actions (including submit, scales and validation errors) in place.
-  function quietTemplateTools(host) {
+  function quietTemplateTools(host, next) {
     if (!host.querySelector('.hhr-writing-templates')) return;
     // MUI labels the tooltip wrapper, even when the button itself says only "more".
     const label = node => {
@@ -51,9 +51,7 @@
       return (tooltip && (!own || own === 'more') ? tooltip : own).trim();
     };
     const buttons = host.querySelectorAll('button:not([type="submit"],.hhr-writing-templates)');
-    const hide = node => {
-      node.setAttribute('data-hhr-native-templates', '');
-    };
+    const hide = node => { next.add(node); };
     const named = node => /\bplantillas?\b/i.test(label(node));
     const seen = new Set();
     for (const button of buttons) {
@@ -72,35 +70,46 @@
         if (templateActions || icon === opener || named(icon) || /^(editar|eliminar|borrar)$/i.test(label(icon)) ||
             (!label(icon) && icons.length === 3)) hide(icon);
       }
-      if (icons.every(icon => icon.hasAttribute('data-hhr-native-templates')) &&
+      if (icons.every(icon => next.has(icon)) &&
           !group.querySelector('a,[role="button"],[role="switch"],[role="alert"],p')) hide(group);
     }
   }
 
+  const LENGTH_HINT_RE = /^(?:\d[\d. ,]*\/\s*8[. ,]?000|Debe tener al menos 5 caracteres\.?)$/i;
   function quietWritingExtras(field) {
     const host = field.closest('form') || field.closest('.MuiDialogContent-root');
     if (!host) return;
+    let raf = 0;
+    const syncAttr = (next, attr) => {
+      for (const n of host.querySelectorAll(`[${attr}]`)) if (!next.has(n)) n.removeAttribute(attr);
+      for (const n of next) if (!n.hasAttribute(attr)) n.setAttribute(attr, '');
+    };
     const clear = () => {
-      for (const node of host.querySelectorAll('[data-hhr-length-hint],[data-hhr-native-templates]')) {
-        node.removeAttribute('data-hhr-length-hint');
-        node.removeAttribute('data-hhr-native-templates');
+      for (const n of host.querySelectorAll('[data-hhr-length-hint],[data-hhr-native-templates]')) {
+        n.removeAttribute('data-hhr-length-hint');
+        n.removeAttribute('data-hhr-native-templates');
       }
     };
     function update() {
-      clear();
-      quietTemplateTools(host);
+      raf = 0;
+      const nextTemplates = new Set(), nextHints = new Set();
+      quietTemplateTools(host, nextTemplates);
       for (const node of host.querySelectorAll('.MuiFormHelperText-root, p, span, div')) {
         if ((node.childElementCount && !node.matches('p,.MuiFormHelperText-root')) || node.closest('button,[role="button"]')) continue;
-        const text = node.textContent.trim().replace(/\s+/g,' ');
-        if (!/^(?:\d[\d. ,]*\/\s*8[. ,]?000|Debe tener al menos 5 caracteres\.?)$/i.test(text)) continue;
-        node.setAttribute('data-hhr-length-hint','');
+        if (LENGTH_HINT_RE.test(node.textContent.trim().replace(/\s+/g, ' '))) nextHints.add(node);
       }
+      syncAttr(nextTemplates, 'data-hhr-native-templates');
+      syncAttr(nextHints, 'data-hhr-length-hint');
     }
-    const observer = new MutationObserver(update);
+    const observer = new MutationObserver(records => {
+      const onlyKnown = records.every(r => r.type === 'characterData' && r.target.parentElement?.hasAttribute('data-hhr-length-hint') &&
+        LENGTH_HINT_RE.test(r.target.parentElement.textContent.trim().replace(/\s+/g, ' ')));
+      if (!onlyKnown && !raf) raf = window.requestAnimationFrame(update);
+    });
     observer.observe(host, { childList:true, characterData:true, subtree:true,
       attributes:true, attributeFilter:['aria-label','title','data-testid'] });
     update();
-    return () => { observer.disconnect(); clear(); };
+    return () => { window.cancelAnimationFrame(raf); observer.disconnect(); clear(); };
   }
 
   const keys = new Map([['SatO₂','SatO2'], ['T° ax.','Tax'], ['T°','T'], ['Sup. Oxígeno','O2'], ['Suplemento de oxígeno','O2']]);
@@ -759,22 +768,16 @@
     return {
       reconnect() { if (active && !active.rail.hidden) active.signs.reconnect(); },
       refreshVitals() { active?.signs.revalidate(true); },
-      refreshReferences(load) {
-        active?.signs.revalidate(load);
-        if (active?.field) void active.scans.refresh(load);
-      },
+      refreshReferences(load) { active?.signs.revalidate(load); if (active?.field) void active.scans.refresh(load); },
       detail(open) {
-        active?.unwatch?.();
-        if (active) active.unwatch = null;
-        active?.rail.toggleAttribute('data-hhr-detail',open);
-        if (!open) active?.rail.removeAttribute('data-hhr-reading-scan');
-        if (!open) active?.rail.removeAttribute('data-hhr-reading-notes');
-        if (open) active?.signs.update();
+        active?.unwatch?.(); if (active) active.unwatch = null;
+        active?.rail.toggleAttribute('data-hhr-detail', open);
+        if (!open) { active?.rail.removeAttribute('data-hhr-reading-scan'); active?.rail.removeAttribute('data-hhr-reading-notes'); }
+        else active?.signs.update();
       },
       // Keep the native form mounted. Never dismiss, save or replace it to reach a device.
       deviceContext() {
-        const field = activeField();
-        const minimize = active?.paper.querySelector('button[aria-label="minimize-form"]:enabled');
+        const field = activeField(), minimize = active?.paper.querySelector('button[aria-label="minimize-form"]:enabled');
         if (!field || !minimize || minimize.getAttribute('aria-disabled') === 'true') return;
         return { main, minimize, minimized:() => current() && !document.hidden && field.isConnected &&
           minimize.isConnected && minimize.disabled && !main.closest('[inert]') };
@@ -783,11 +786,7 @@
       // On opening the editor, Eloísa can unmount Signos vitales while reloading the same summary.
       retain(nextMain, nextCard) {
         if (!current() || nextMain !== main) return false;
-        if (nextCard) {
-          card = nextCard;
-          active?.signs.refresh();
-          return true;
-        }
+        if (nextCard) { card = nextCard; active?.signs.refresh(); return true; }
         if (!active) sync(document.querySelectorAll(select.dialogPaper));
         active?.signs.refresh();
         return !!(active?.paper.isConnected && active.anchor.isConnected && active.rail.isConnected);

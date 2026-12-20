@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/ficha/hhr-dom-observer-hub.js';
+import '../../../extension/centro/exam-request-dom.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
 import '../../../extension/ficha/hhr-ficha-free-plan-presets.js';
 import '../../../extension/ficha/hhr-ficha-free-plan-bar.js';
@@ -151,5 +153,49 @@ describe('eficiencia en turnos largos y cierre de fugas (DEC-155)', () => {
     presentation.dispose();
     delete globalThis.HhrFichaEvolutionAuthors;
     delete globalThis.HhrFichaEvolutionStack;
+  });
+
+  it('content-exam-request-print ignora mutaciones ajenas a exámenes y reutiliza la tabla enlazada sin barrer todo el DOM', async () => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, '', '/dashboard/encounter-list/4242');
+    document.body.innerHTML =
+      '<main><section id="diagnosisTestEntrySection"><table><thead><tr>' +
+      '<th>Grupo de exámenes</th><th>Nro. Orden</th><th>Examen(es)</th><th>Acciones</th>' +
+      '</tr></thead><tbody>' +
+      '<tr><td>Química</td><td>1001</td><td>Perfil</td><td><button>Ver</button></td></tr>' +
+      '<tr><td>Hematología</td><td>1002</td><td>Hemograma</td><td><button>Ver</button></td></tr>' +
+      '</tbody></table></section><div id="unrelated"></div></main>';
+
+    const origUi = globalThis.HhrExamRequestPrintUi;
+    const origContract = globalThis.HhrRayenMessageContract;
+    const findSpy = vi.fn(doc => origUi.findExamRequestTable(doc));
+    globalThis.HhrExamRequestPrintUi = { ...origUi, resolveEncounterId: () => '4242', findExamRequestTable: findSpy };
+    globalThis.HhrRayenMessageContract = { types: { printExamBatch: 'HHR_PRINT_EXAM_BATCH' } };
+    try {
+      await import('../../../extension/contenido/content-exam-request-print.js');
+      await vi.advanceTimersByTimeAsync(120);
+
+      const control = document.getElementById('hhr-exam-request-print-control');
+      expect(control).not.toBeNull();
+      expect(control.querySelector('button').disabled).toBe(false);
+      expect(findSpy).toHaveBeenCalledTimes(1);
+
+      // Mutación ajena al bloque de exámenes no vuelve a barrer tablas.
+      document.getElementById('unrelated').append(document.createElement('span'));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(findSpy).toHaveBeenCalledTimes(1);
+
+      // Mutación dentro de la tabla reutiliza la tabla enlazada sin invocar findExamRequestTable.
+      document.querySelector('tbody').lastElementChild.remove();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(findSpy).toHaveBeenCalledTimes(1);
+      expect(control.querySelector('button').disabled).toBe(true);
+    } finally {
+      globalThis.HhrExamRequestPrint?.dispose?.();
+      delete window.__hhrExamRequestPrintInjected;
+      globalThis.HhrExamRequestPrintUi = origUi;
+      if (origContract === undefined) delete globalThis.HhrRayenMessageContract;
+      else globalThis.HhrRayenMessageContract = origContract;
+    }
   });
 });

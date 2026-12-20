@@ -379,4 +379,20 @@ describe('rediseño compacto y modo continuo de «Indicaciones - Fármacos» (DE
     expect(document.getElementById('h-freq').getAttribute('data-hhr-rx-quiet-count')).toBe('1');
     expect(document.getElementById('h-notes').hasAttribute('data-hhr-rx-quiet-count')).toBe(false);
   });
+
+  it('omite consultar listboxes o getComputedStyle en clics fuera del modal de fármacos', () => {
+    const plainButton = document.createElement('button');
+    plainButton.textContent = 'Resumen';
+    document.body.append(plainButton);
+    globalThis.HhrFichaDialogs.scan();
+
+    const styleSpy = vi.spyOn(globalThis, 'getComputedStyle');
+    const qsaSpy = vi.spyOn(document, 'querySelectorAll');
+    plainButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: 20 }));
+    plainButton.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: 20 }));
+    plainButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientX: 20, clientY: 20 }));
+
+    expect(styleSpy).not.toHaveBeenCalled();
+    expect(qsaSpy).not.toHaveBeenCalled();
+  });
 });

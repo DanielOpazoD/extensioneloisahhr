@@ -426,6 +426,27 @@
       activeMain = found.length ? main : null;
       if (activeMain) scheduleHourRollover();
       else clearHourRollover();
+      const otherLabels = ronda?.labelsForCurrentEpisode() || null;
+      // Read native computed styles for all cards in one pass before mutating DOM/attributes (DEC-155).
+      const struckCells = new Set();
+      const paintedMarksByCard = new Map();
+      for (const [card, plan] of found) {
+        if (otherLabels && ronda?.isCareScheduleCard(card)) {
+          for (const cell of plan.indicationCells) {
+            if (/^otro$/.test(plain(cell.textContent)) && ronda.isStruckCell(cell)) struckCells.add(cell);
+          }
+        }
+        if (plan.grid) {
+          const paintedMarks = [];
+          for (const slot of plan.grid.slots) {
+            const mark = slot.querySelector(':scope > .MuiBox-root');
+            if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
+              paintedMarks.push(mark);
+            }
+          }
+          paintedMarksByCard.set(card, paintedMarks);
+        }
+      }
       // The view is the stack that holds the scheduling cards and, at most, the switch above them.
       // With anything else in it, each card is still compacted and the stack keeps Eloísa's spacing.
       const view = found[0]?.[0].parentElement;
@@ -456,7 +477,6 @@
         named.add(label);
       };
       const activeRondaNodes = new Set(), activePlanUiNodes = new Set(), activeUniqueButtons = [];
-      const otherLabels = ronda?.labelsForCurrentEpisode() || null;
       for (const [card, plan] of found) {
         set(next, card, attribute, 'card');
         if (isMedicationScheduleCard(card)) set(next, card, attribute + '-kind', 'medication');
@@ -491,7 +511,7 @@
         for (const cell of plan.indicationCells) {
           set(next, cell, attribute + '-indication', 'cell');
           if (careCard && otherLabels && /^otro$/.test(plain(cell.textContent))) {
-            const struck = ronda.isStruckCell(cell);
+            const struck = struckCells.has(cell);
             const rawLabel = struck ? otherLabels.finalized[finalizedOtherIdx++] : otherLabels.active[activeOtherIdx++];
             const formatted = ronda.formatOtherCareLabel(rawLabel);
             const target = cell.querySelector('p, span') || cell;
@@ -554,16 +574,8 @@
               i++;
             }
           }
-          // Read computed background for all schedule cells in one pass before mutating attributes (DEC-155).
-          const paintedMarks = [];
-          for (const slot of slots) {
-            const mark = slot.querySelector(':scope > .MuiBox-root');
-            if (mark && (mark.hasAttribute(attribute + '-mark') || getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')) {
-              paintedMarks.push(mark);
-            }
-          }
           for (const slot of slots) set(next, slot, attribute + '-slot');
-          for (const mark of paintedMarks) set(next, mark, attribute + '-mark');
+          for (const mark of paintedMarksByCard.get(card) || []) set(next, mark, attribute + '-mark');
           if (nowCol >= 0) {
             set(next, hours[nowCol], attribute + '-now', 'head');
             for (const rowSlots of slotRows) {
