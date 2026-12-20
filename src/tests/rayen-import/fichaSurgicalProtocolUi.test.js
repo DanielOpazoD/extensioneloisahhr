@@ -166,4 +166,16 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     expect(card.querySelector('.hhr-surgical-protocols')).toBeNull();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-protocol');
   });
+
+  it('keeps disconnected state and omits empty caption when an error omits connected flag', async () => {
+    const send = vi.fn(async () => ({ ok: false, error: 'Error de prueba.' }));
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.refresh('555', main);
+    await flush();
+
+    const text = card.querySelector('.hhr-surgical-protocols').textContent;
+    expect(text).toContain('Conectar Pabellón');
+    expect(text).toContain('Error de prueba.');
+    expect(text).not.toContain('Sin cirugías registradas');
+  });
 });

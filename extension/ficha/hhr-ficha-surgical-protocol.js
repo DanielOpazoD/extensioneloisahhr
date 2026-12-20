@@ -159,11 +159,12 @@
         return;
       }
       if (!response.ok) {
+        const nextConnected = typeof response.connected === 'boolean' ? response.connected : state.connected;
         state = {
           status: 'ready',
-          connected: response.connected !== false,
+          connected: nextConnected,
           expired: false,
-          surgeries: state.surgeries,
+          surgeries: nextConnected ? state.surgeries : [],
           error: response.error || 'No se pudieron consultar los protocolos operatorios.',
         };
         paint();
@@ -419,15 +420,15 @@
           title: 'Conectar con Gestión Quirúrgica por 12 horas',
         }));
       } else {
-        if (!state.surgeries.length) {
+        if (!state.surgeries.length && !state.error) {
           head.append(el('span', 'Sin cirugías registradas', 'hhr-surgical-caption'));
         }
         head.append(button('Actualizar', () => void loadList(true), {
           title: 'Actualizar protocolos operatorios',
           ghost: true,
         }));
-        head.append(button('Desconectar', () => void disconnect(), {
-          title: 'Cerrar sesión temporal de Gestión Quirúrgica',
+        head.append(button('Salir', () => void disconnect(), {
+          title: 'Desconectar sesión temporal de Gestión Quirúrgica',
           ghost: true,
         }));
       }
