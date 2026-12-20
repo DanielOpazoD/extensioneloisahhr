@@ -135,8 +135,8 @@
 
   function create(previousOverview) {
     const checkPending = pendingSections();
-    let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [], signs = null, lead = null, fill = null, pending = 0;
-    let arrival = null;
+    let previous = new Map(), frame, stacks = [], halves = [], peers = [], requests = [], placed = [];
+    let signs = null, lead = null, leadCard = null, fill = null, pending = 0, arrival = null;
     function settleArrival() {
       if (!arrival || arrival.done) return;
       if (arrival.timer) { clearTimeout(arrival.timer); arrival.timer = 0; }
@@ -338,7 +338,8 @@
       // Alerts are last in the handoff stack. Their offset already includes every preceding item.
       const beside = fill ? offsets.get(fill) : heights.get(stacks[1][0]);
       const leadHeight = heights.get(lead);
-      const card = lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length);
+      const evoCard = lead ? byId(lead, 'evolution') : null;
+      const card = evoCard?.getClientRects().length ? evoCard : (lead && [...lead.querySelectorAll('.MuiCard-root')].find(el => el.getClientRects().length));
       const around = card ? leadHeight - card.getBoundingClientRect().height : 0;
       // Only the traditional second row reserves space below the vital signs for the care orders.
       const signsBox = signs ? signs.getBoundingClientRect() : null;
@@ -375,13 +376,11 @@
       // propagating a redundant inherited property through the entire summary.
       if (set(frame, '--hhr-round-line', leadingRows === 1 ? '' : String(leadingRows + 1))) tilesMutated = true;
       for (const [el, top] of offsets) set(el, '--hhr-round-offset', top ? top + 'px' : '');
-      // Share the measured list demand only between its two consumers.
       if (fill) set(fill, '--hhr-round-need', nextNeed || '');
-      if (lead) {
-        set(lead, '--hhr-round-need', nextNeed || '');
-        const extra = beside - around;
-        set(lead, '--hhr-round-floor', fill ? 'max(0px, var(--hhr-alert-min) + ' + extra + 'px)' : Math.max(0, extra) + 'px');
-      }
+      if (leadCard && leadCard !== evoCard) leadCard.style.removeProperty('--hhr-round-floor');
+      leadCard = evoCard || null;
+      if (leadCard) set(leadCard, '--hhr-round-floor',
+        fill ? 'max(0px, clamp(9rem, ' + (nextNeed || '9rem') + ', 21rem) + ' + (beside - around) + 'px)' : Math.max(0, beside - around) + 'px');
       const overviewState = () => overview.parentElement === frame && frame.getAttribute('data-hhr-round-overview') + ':' + overview.textContent;
       const prevOverview = overviewState();
       if (!compact) clearOverview();
@@ -449,11 +448,11 @@
       for (const tile of placed) release(tile);
       placed = [];
       for (const item of stacks.flat()) item.style.removeProperty('--hhr-round-offset');
-      lead?.style.removeProperty('--hhr-round-floor'); lead?.style.removeProperty('--hhr-round-need');
+      leadCard?.style.removeProperty('--hhr-round-floor');
       fill?.removeAttribute('data-hhr-alert-fill'); fill?.style.removeProperty('--hhr-round-need');
       for (const item of halves) item.removeAttribute('data-hhr-round-half');
       for (const [peer] of peers) peer.style.removeProperty('--hhr-round-span');
-      stacks = []; halves = []; peers = []; requests = []; signs = lead = fill = frame = null;
+      stacks = []; halves = []; peers = []; requests = []; signs = lead = leadCard = fill = frame = null;
     }
     // The name of an empty Reposo under «Sin datos»: a tile of the view, hidden from a screen reader, which
     // reads Eloísa's own sentence where it stays. It follows the block of Reposo and Régimen in the page.
@@ -743,17 +742,18 @@
       const initial = !frame.hasAttribute('data-hhr-round-columns');
       if (initial) frame.setAttribute('data-hhr-round-columns','');
       // Seed the common desktop case before measuring. pack() still checks actual visibility.
-      if (initial && desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]'))) {
+      if (initial && desktop.matches && !peers.some(([item, role]) => role === 'before' && !item.matches('[data-hhr-daily-report=closed]')))
         set(frame, '--hhr-round-line', '1');
-      }
-      // Seed the side layout and tile roles before the first grid read. pack() confirms visibility.
+      // Seed the side layout, tile roles and closed overview before the first grid read. pack() confirms visibility.
       if (initial && desktop.matches && (signs || frame.hasAttribute('data-hhr-round-clinical')) &&
-          frame.matches('[data-hhr-round-holds~="empty-peer"],[data-hhr-round-holds~="empty-request"]')) {
+          frame.matches('[data-hhr-round-holds~="empty-peer"],[data-hhr-round-holds~="empty-request"]'))
         frame.setAttribute('data-hhr-round-side', stacks[2].length ? 'care tiles' : signs ? 'tiles' : 'tiles full');
-      }
       if (desktop.matches && frame.hasAttribute('data-hhr-round-side')) {
         const { ordered, deniedSet, tileRoles } = orderTiles(collectTiles());
-        if (ordered.length) { applyTileRoles(ordered, deniedSet, tileRoles); placed = ordered; }
+        if (ordered.length) {
+          applyTileRoles(ordered, deniedSet, tileRoles); placed = ordered;
+          if (initial && stacks[2].length && frame.hasAttribute('data-hhr-round-clinical')) showOverview(ordered.length - deniedSet.size, deniedSet.size);
+        }
       }
       desktop.addEventListener('change', schedule);
       // The signs head a column of their own: what is under them follows their height.

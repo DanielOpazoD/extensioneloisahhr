@@ -1279,3 +1279,34 @@ it('reuses pre-measured section visibility without extra layout queries during r
     styleSpy.mockRestore();
   }
 });
+
+it('scopes --hhr-round-floor directly to #evolution without inheriting on the note wrapper and clears it on exit', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{ width: 10, height: 10 }]);
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 400, bottom: 120, width: 400, height: 120 });
+  const layout = globalThis.HhrFichaRoundLayout.create();
+  try {
+    document.body.innerHTML = '<main><div class="MuiGrid-container">' +
+      slot('observationEntrySection', '<div class="MuiCard-root" id="evolution"><div class="MuiCardContent-root">Nota</div></div>') +
+      slot('shiftChangeEntrySection', '<div class="MuiCard-root" id="shiftChangeObservation"><div class="MuiCardContent-root">Turno</div></div>') +
+      slot('alertEntrySection', '<div class="MuiCard-root"><div class="MuiCardContent-root"><div class="MuiBox-root"><div>A</div></div></div></div>') +
+      slot('vitalSignsEntry', '<div class="MuiCard-root">Signos</div>') + '</div></main>';
+    const main = document.querySelector('main');
+    const noteSlot = main.querySelector('#observationEntrySection').parentElement;
+    const evoCard = main.querySelector('#evolution');
+    const alertSlot = main.querySelector('#alertEntrySection').parentElement;
+    layout.refresh(main);
+    expect(noteSlot.style.getPropertyValue('--hhr-round-floor')).toBe('');
+    expect(noteSlot.style.getPropertyValue('--hhr-round-need')).toBe('');
+    expect(evoCard.style.getPropertyValue('--hhr-round-floor')).toContain('clamp(9rem');
+    expect(alertSlot.style.getPropertyValue('--hhr-round-need')).not.toBe('');
+    layout.clear();
+    expect(evoCard.style.getPropertyValue('--hhr-round-floor')).toBe('');
+    expect(alertSlot.style.getPropertyValue('--hhr-round-need')).toBe('');
+  } finally {
+    layout.clear();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+});

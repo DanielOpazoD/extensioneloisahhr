@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.923
+
+- Bloque 5 de fluidez en reemplazo completo de ficha, afinamiento de filtro Bloom CSS y compresión de plantillas PNG (sin cambios visuales):
+  - **Menos cascadas de estilo y reflujos en reemplazo de ficha (`hhr-ficha-round-layout.css`, `hhr-ficha-round-layout.js`, `hhr-ficha-reading-labels.js`, `hhr-native-ficha-presentation.js`):** declara `@property` no heredables (`inherits: false`) para `--hhr-round-need`, `--hhr-alert-min`, `--hhr-round-floor` y `--hhr-stack-size`, acota `--hhr-round-floor` directo a `#evolution` y pre-siembra `data-hhr-round-overview="closed"` antes del primer `pack()` (reduciendo en ~71 % los elementos re-estilizados antes de `update()`: 263 → 77); añade `refreshDisclosure()` quirúrgico para evitar un segundo barrido completo de etiquetas al expandir «Leer más», acota consultas al `<main>` activo y evita reflujo innecesario en `positionRow()` cuando no cambia el ancho.
+  - **Desbloqueo de rechazo rápido Bloom en CSS (`hhr-ficha-vital-history.css`, `hhr-ficha-patient-bar.css`, `hhr-ficha-reading-labels.css`, `hhr-ficha-table-axes.css`, `hhr-ficha-instruments.css`, `hhr-ficha-chrome.css`):** separa o factoriza selectores anidados multirrama que impedían el filtro Bloom de Blink, reduciendo en 1.032 los recorridos lentos de ancestros por recálculo del Resumen (18.674 → 17.642, -5,5 %; `hhr-ficha-vital-history.css` -88 % y `hhr-ficha-patient-bar.css` -74 %).
+  - **Compresión de formularios PNG (`extension/forms/*.png`):** re-codifica `consentimiento.png`, `encuesta_imagenologia.png` y `solicitud_imagenologia.png` en PNG-8 indexado/escala de grises sin metadatos conservando dimensiones exactas y nitidez de impresión (495 KB → 123 KB, -75 %).
+
 ## 0.48.922
 
 - Bloque 4 de recorte de JS eager, eliminación de temporizadores ociosos y persistencia de pestañas fuente en el Service Worker (sin cambios visuales):
