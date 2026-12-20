@@ -83,7 +83,10 @@ describe('shared Rayen runtime-message contract', () => {
   it('registers every service-worker request type once', () => {
     const values = Object.values(contract.types);
 
-    expect(values).toHaveLength(94);
+    expect(values).toHaveLength(96);
+    expect(contract.validateRuntimeMessage({ type: contract.types.SURGICAL_PROTOCOL_REQUEST, encId: '1', action: 'list' }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.SURGICAL_PROTOCOL_REQUEST, encId: '1', action: 'read', opreId: '42' }).ok).toBe(true);
+    expect(contract.validateRuntimeMessage({ type: contract.types.PABELLON_AUTH_REQUEST, flowId: 'f1', operation: 'status' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.EPISODE_LABS_REQUEST, encId: '1', action: 'read' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES, encId: '42' }).ok).toBe(true);
     expect(contract.validateRuntimeMessage({ type: contract.types.WORKLIST_SCALES }).ok).toBe(false);

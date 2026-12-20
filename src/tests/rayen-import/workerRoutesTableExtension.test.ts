@@ -75,6 +75,8 @@ const buildMockContext = () => {
       route: routesApi().runtimeRoute(vi.fn(async () => ({ ok: true })), 'fallback-flow'),
     },
     urgencyAuth: { revoke: vi.fn(async () => undefined) },
+    pabellonAuth: { handle: vi.fn(async () => ({ ok: true })), revoke: vi.fn(async () => undefined) },
+    pabellonClient: { handleRequest: vi.fn(async () => ({ ok: true })), clearCaches: vi.fn() },
     readAuthorizedSnapshot: vi.fn(async () => ({ ok: true })),
     handleSyncBundleRequest: vi.fn(async () => ({ ok: true })),
     syncBundleCancellation: { cancel: vi.fn(() => ({ ok: true })) },

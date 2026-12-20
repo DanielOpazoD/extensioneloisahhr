@@ -345,6 +345,9 @@ const allowedHosts = new Set([
   // Public Chilean calendar month, fetched only from the daily-history dialog.
   "https://www.efemerides.cl/*",
   "https://fichamedico.rayensalud.cl/*",
+  // Read-only Gestion Quirurgica operative protocols (open tab reuse + Protocolo_Operatorio.pdf).
+  "https://gestionquirurgica.eloisa.cl/*",
+  "https://gestionquirurgicaback.eloisa.cl/*",
   // User-requested official DAU: native authenticated GETs, without copying credentials.
   "https://urgencia.saludenred.cl/*",
   // Inline native login/MFA and read-only DAU; restricted API paths live in urgency-api.js.

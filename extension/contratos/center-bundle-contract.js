@@ -121,6 +121,7 @@
     'ficha/hhr-ficha-lab-trend.js',
     'ficha/hhr-ficha-radiology.js',
     'ficha/hhr-ficha-labs.js',
+    'ficha/hhr-ficha-surgical-protocol.js',
     'ficha/hhr-ficha-instruments.js',
     'ficha/hhr-ficha-note-reader.js',
     'ficha/hhr-ficha-patient-switcher.js',
@@ -163,6 +164,7 @@
     'ficha/hhr-ficha-evolution-stack.css',
     'ficha/hhr-ficha-reading-flow.css',
     'ficha/hhr-ficha-instruments.css',
+    'ficha/hhr-ficha-surgical-protocol.css',
     'ficha/hhr-ficha-folds.css',
     'ficha/hhr-ficha-transitions.css',
   ]);

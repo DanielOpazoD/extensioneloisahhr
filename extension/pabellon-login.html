@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es" data-hhr-ficha-theme="compact">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="form-action 'none'; base-uri 'none'">
+    <title>Acceso a Gestión Quirúrgica</title>
+    <link rel="stylesheet" href="ficha/hhr-ficha-tokens.css">
+    <link rel="stylesheet" href="pabellon/pabellon-login.css">
+  </head>
+  <body>
+    <h1>Conectar Gestión Quirúrgica</h1>
+    <p class="hint">Inicia sesión una vez por turno (12 h) para consultar protocolos operatorios.</p>
+    <form id="login-form" method="post">
+      <label>Usuario<input name="username" autocomplete="username" maxlength="128" required></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+      <button type="submit">Conectar Pabellón</button>
+    </form>
+    <form id="profile-form" method="post" hidden>
+      <label>Establecimiento y perfil<select name="choiceId" required></select></label>
+      <button type="submit">Continuar</button>
+    </form>
+    <output id="status" role="status" aria-live="polite">Preparando acceso…</output>
+    <button id="cancel" type="button" class="cancel">Cancelar</button>
+    <p class="hint privacy">Tu contraseña se envía solo a Rayen y nunca se guarda en la extensión.</p>
+    <script src="contratos/message-contract.js"></script>
+    <script src="pabellon/pabellon-login.js"></script>
+  </body>
+</html>

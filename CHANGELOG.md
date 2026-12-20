@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.910
+
+- Integra la consulta de protocolos operatorios desde Gestión Quirúrgica (`gestionquirurgica.eloisa.cl`) directo en el Resumen de Ficha Clínica: muestra en una franja compacta las cirugías del episodio actual y el historial quirúrgico previo plegable (fecha, intervención, diagnóstico postoperatorio y 1° cirujano) con acceso en un clic a «Ver protocolo» (resumen estructurado extraído del PDF oficial más vista previa, impresión y descarga de `Protocolo_Operatorio.pdf`) y «Copiar resumen» para Evolución o Epicrisis. Reutiliza automáticamente una sesión ya abierta en `gestionquirurgica.eloisa.cl` o permite conectar una vez por turno (12 h) mediante un diálogo aislado propio (`pabellon-login.html`) con usuario prellenado y autocompletado del navegador, sin almacenar contraseñas y con verificación estricta por RUN y episodio.
+
 ## 0.48.909
 
 - Cierra la optimización de apertura y cambio de ficha atacando los dos cuellos de botella restantes en Chromium sin cambios visuales ni sobreingeniería: desbloquea el filtro Bloom de Blink en las dos hojas CSS más costosas del Resumen (`hhr-ficha-themes.css` con `[data-hhr-vital-cell]`, `[data-hhr-time-cell]`, `[data-hhr-exam-table]` y `[data-hhr-secondary-table]`, reduciendo su tiempo CSS en 47 %; `hhr-ficha-round-layout.css` con `[data-hhr-round-care]`, `[data-hhr-round-care-entry]`, `[data-hhr-round-care-pending]` y `[data-hhr-round-empty]`, reduciendo su tiempo CSS en 22 % y el total del Resumen de 77.934 a 77.296 comprobaciones) y elimina el layout sincrónico redundante en `pack()` al presembrar roles de mosaicos en `refresh()` y leer la geometría del marco en Fase 1 antes de escribir. Reduce el reemplazo completo de ficha de 27,4 ms a 22,7 ms p50 (-17,2 %, `RoundLayout.refresh` de 13,2 ms a 10,8 ms), el tiempo de recálculo de estilos por cambio en 20,5 % y la duración de layout en 16,1 %, conservando intactos el diseño, los controles nativos y «Eloísa original».

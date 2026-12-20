@@ -1,0 +1,246 @@
+// @vitest-environment node
+import zlib from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+
+import '../../../extension/pabellon/pabellon-protocol-parser.js';
+
+const parser = globalThis.HhrPabellonProtocolParser;
+
+const escapePdf = text => String(text).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+
+const buildSyntheticPdf = pageStreams => {
+  const chunks = [Buffer.from('%PDF-1.5\n', 'latin1')];
+  pageStreams.forEach((content, index) => {
+    const compressed = zlib.deflateSync(Buffer.from(content, 'latin1'));
+    chunks.push(Buffer.from(`${index + 1} 0 obj\n<< /Length ${compressed.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'));
+    chunks.push(compressed);
+    chunks.push(Buffer.from('\nendstream\nendobj\n', 'latin1'));
+  });
+  chunks.push(Buffer.from('%%EOF\n', 'latin1'));
+  return Buffer.concat(chunks);
+};
+
+const drawItem = (x, y, text) => `BT\n1 0 0 1 ${x} ${y} Tm\n(${escapePdf(text)}) Tj\nET`;
+
+describe('HhrPabellonProtocolParser', () => {
+  it('extracts structured fields, team columns, and narratives from synthetic Jasper Protocolo_Operatorio.pdf', async () => {
+    const page1 = [
+      drawItem(340, 1088, 'Protocolo Operatorio'),
+      drawItem(19, 955, 'N\xB0 Solicitud:'),
+      drawItem(129, 955, '99123'),
+      drawItem(429, 955, 'Tipo solicitud:'),
+      drawItem(539, 955, 'Urgencia'),
+      drawItem(20, 813, 'RUN:'),
+      drawItem(130, 813, '11111111-1'),
+      drawItem(21, 745, 'Pabell\xF3n:'),
+      drawItem(131, 745, 'PABELLON 1'),
+      drawItem(561, 745, 'Fecha:'),
+      drawItem(671, 745, '18-12-2026'),
+      drawItem(21, 725, 'Hora inicio:'),
+      drawItem(131, 725, '08:30'),
+      drawItem(291, 725, 'Hora t\xE9rmino:'),
+      drawItem(401, 725, '09:45'),
+      drawItem(561, 725, 'Duraci\xF3n:'),
+      drawItem(671, 725, '01:15'),
+      drawItem(21, 699, 'Diagn\xF3stico'),
+      drawItem(21, 684, 'Preoperatorio:'),
+      drawItem(131, 684, 'Apendicitis aguda no especificada'),
+      drawItem(21, 664, 'Post operatorio:'),
+      drawItem(131, 664, 'Apendicitis aguda flemonosa'),
+      drawItem(21, 637, 'Equipo m\xE9dico'),
+      drawItem(21, 622, '1\xB0 Cirujano:'),
+      drawItem(151, 622, 'Dra. Prueba Uno'),
+      drawItem(431, 622, 'Aux. Anestesista:'),
+      drawItem(541, 622, 'Aux. Prueba'),
+      drawItem(21, 601, '2\xB0 Cirujano:'),
+      drawItem(151, 601, 'Dr. Prueba Dos'),
+      drawItem(431, 580, '1\xB0 Ayudante:'),
+      drawItem(541, 580, 'Dr. Ayudante Uno'),
+      drawItem(431, 560, '2\xB0 Ayudante:'), // intentionally empty right-column field
+      drawItem(21, 560, 'Arsenalero(a):'),
+      drawItem(151, 560, 'Tec. Arsenalera'),
+      drawItem(21, 540, 'Anestesista:'),
+      drawItem(151, 540, 'Dr. Anestesista Uno'),
+      drawItem(21, 489, 'Datos Operaci\xF3n'),
+      drawItem(21, 475, 'Anestesia:'),
+      drawItem(131, 475, 'General'),
+      drawItem(291, 475, 'Tipo herida:'),
+      drawItem(401, 475, 'Limpia contaminada'),
+      drawItem(561, 475, 'Riesgo operatorio:'),
+      drawItem(671, 475, 'ASA II'),
+      drawItem(21, 455, 'Reintervenci\xF3n:'),
+      drawItem(131, 455, 'No'),
+      drawItem(291, 455, 'Biopsia:'),
+      drawItem(401, 455, 'Si'),
+      drawItem(561, 455, 'Destino:'),
+      drawItem(671, 455, 'Recuperacion'),
+      // Deliberately emit intervention row before heading to match Jasper band order.
+      drawItem(21, 405, 'Apendicectomia laparoscopica'),
+      drawItem(21, 429, 'Intervenciones'),
+      drawItem(21, 340, 'Detalle Operatorio'),
+      drawItem(21, 313, 'Se realiza neumoperitoneo abierto y trocars habituales.'),
+      drawItem(21, 300, 'Se identifica apendice flemonoso, ligadura y extraccion sin incidentes.'),
+      drawItem(20, 266, 'Indicaciones'),
+      drawItem(20, 241, 'Regimen cero 6 horas, analgesia EV.'),
+      drawItem(367, 41, 'Firma Cirujano'),
+    ].join('\n');
+
+    const pdf = buildSyntheticPdf([page1]);
+    const result = await parser.parsePdfBuffer(pdf);
+
+    expect(result.ok).toBe(true);
+    expect(result.parsed.solicitudId).toBe('99123');
+    expect(result.parsed.tipoSolicitud).toBe('Urgencia');
+    expect(result.parsed.run).toBe('111111111');
+    expect(result.parsed.pabellon).toBe('PABELLON 1');
+    expect(result.parsed.fecha).toBe('18-12-2026');
+    expect(result.parsed.horaInicio).toBe('08:30');
+    expect(result.parsed.horaTermino).toBe('09:45');
+    expect(result.parsed.duracion).toBe('01:15');
+    expect(result.parsed.diagnosticoPreop).toBe('Apendicitis aguda no especificada');
+    expect(result.parsed.diagnosticoPostop).toBe('Apendicitis aguda flemonosa');
+    expect(result.parsed.equipo.cirujano1).toBe('Dra. Prueba Uno');
+    expect(result.parsed.equipo.cirujano2).toBe('Dr. Prueba Dos');
+    expect(result.parsed.equipo.ayudante1).toBe('Dr. Ayudante Uno');
+    expect(result.parsed.equipo.ayudante2).toBe('');
+    expect(result.parsed.equipo.arsenalero).toBe('Tec. Arsenalera');
+    expect(result.parsed.equipo.anestesista).toBe('Dr. Anestesista Uno');
+    expect(result.parsed.anestesia).toBe('General');
+    expect(result.parsed.tipoHerida).toBe('Limpia contaminada');
+    expect(result.parsed.riesgoOperatorio).toBe('ASA II');
+    expect(result.parsed.biopsia).toBe('Si');
+    expect(result.parsed.destino).toBe('Recuperacion');
+    expect(result.parsed.intervenciones).toBe('Apendicectomia laparoscopica');
+    expect(result.parsed.detalleOperatorio).toContain('neumoperitoneo abierto');
+    expect(result.parsed.detalleOperatorio).toContain('extraccion sin incidentes');
+    expect(result.parsed.indicaciones).toBe('Regimen cero 6 horas, analgesia EV.');
+
+    const summary = parser.formatClinicalSummary(null, result.parsed);
+    expect(summary).toContain('Protocolo operatorio (18-12-2026 · 08:30-09:45 · PABELLON 1):');
+    expect(summary).toContain('Apendicectomia laparoscopica');
+    expect(summary).toContain('1° Cirujano: Dra. Prueba Uno');
+    expect(summary).toContain('Anestesia: General | Herida: Limpia contaminada | Riesgo: ASA II | Biopsia: Si | Destino: Recuperacion');
+  });
+
+  it('collects operative narrative spanning across a second PDF page', async () => {
+    const page1 = [
+      drawItem(340, 1088, 'Protocolo Operatorio'),
+      drawItem(21, 340, 'Detalle Operatorio'),
+      drawItem(21, 310, 'Parte uno del detalle en pagina 1.'),
+    ].join('\n');
+    const page2 = [
+      drawItem(21, 780, 'Parte dos del detalle en pagina 2.'),
+      drawItem(21, 700, 'Indicaciones'),
+      drawItem(21, 670, 'Control postoperatorio en sala.'),
+      drawItem(367, 41, 'Firma Cirujano'),
+    ].join('\n');
+
+    const result = await parser.parsePdfBuffer(buildSyntheticPdf([page1, page2]));
+    expect(result.ok).toBe(true);
+    expect(result.parsed.detalleOperatorio).toBe('Parte uno del detalle en pagina 1.\nParte dos del detalle en pagina 2.');
+    expect(result.parsed.indicaciones).toBe('Control postoperatorio en sala.');
+  });
+
+  it('fails closed on non-PDF input and unrelated PDF documents', async () => {
+    const invalid = await parser.parsePdfBuffer(Buffer.from('<html>error</html>', 'utf8'));
+    expect(invalid.ok).toBe(false);
+
+    const unrelated = await parser.parsePdfBuffer(buildSyntheticPdf([
+      drawItem(20, 700, 'Informe de otro modulo sin encabezados quirurgicos'),
+    ]));
+    expect(unrelated.ok).toBe(false);
+  });
+
+  it('filters strictly by patient RUN/patientId, deduplicates across stages, and prioritizes current episode', () => {
+    const merged = parser.mergeSurgeries(
+      {
+        discharge: [
+          {
+            patientPreferredIdentifierCode: '111111111',
+            patientId: 500,
+            encounterId: 2001,
+            operativeProtocolEntryId: 901,
+            operationTheaterRequestEntryId: 801,
+            interventionDateOperativeProtocol: '2026-12-18T08:30:00',
+            startTime: '08:30:00',
+            endTimeOperativeProtocol: '09:40:00',
+            intervencion: 'Apendicectomia',
+            postDiagnosisName: 'Apendicitis aguda',
+            healthCarePractitionerSurgeonName: 'Dra. Prueba Uno',
+            operationTheaterName: 'Pabellon 1',
+          },
+          {
+            patientPreferredIdentifierCode: '111111111',
+            patientId: 500,
+            encounterId: 1005,
+            operativeProtocolEntryId: 400,
+            operationTheaterRequestEntryId: 300,
+            interventionDate: '2024-05-10',
+            intervencion: 'Colecistectomia',
+            postDiagnosisName: 'Colelitiasis',
+            healthCarePractitionerSurgeonName: 'Dr. Anterior',
+          },
+          {
+            // Foreign patient must be excluded even if returned by endpoint.
+            patientPreferredIdentifierCode: '222222222',
+            patientId: 999,
+            encounterId: 2001,
+            operativeProtocolEntryId: 999,
+            intervencion: 'Otro paciente',
+          },
+          {
+            // Same RUN but contradictory patientId must also be excluded fail-closed.
+            patientPreferredIdentifierCode: '111111111',
+            patientId: 777,
+            encounterId: 2001,
+            operativeProtocolEntryId: 998,
+            intervencion: 'ID contradictorio',
+          },
+        ],
+        recovery: [
+          {
+            // Duplicate of opreId 901; discharge should win.
+            patientPreferredIdentifierCode: '11.111.111-1',
+            patientId: 500,
+            encounterId: 2001,
+            operativeProtocolEntryId: 901,
+            operationTheaterRequestEntryId: 801,
+            interventionName: 'Duplicado recovery',
+          },
+        ],
+        pabellon: [
+          {
+            // Active surgery in pabellon without operative protocol signed yet.
+            patientPreferredIdentifierCode: '11111111-1',
+            patientId: 500,
+            inInpatientId: 2001,
+            operativeProtocolEntryId: null,
+            operationTheaterRequestEntryId: 850,
+            assignationDate: '2026-12-19',
+            interventionName: 'Aseo quirurgico',
+            diagnosisName: 'Herida operatoria',
+            surgeonName: 'Dra. Guardia',
+          },
+        ],
+      },
+      { patientRun: '11.111.111-1', patientId: '500', currentEncId: '2001' }
+    );
+
+    expect(merged).toHaveLength(3);
+    // Current episode surgeries come first, descending by date.
+    expect(merged[0].isCurrentEpisode).toBe(true);
+    expect(merged[0].opreId).toBeNull();
+    expect(merged[0].intervention).toBe('Aseo quirurgico');
+    expect(merged[0].dateDisplay).toBe('19-12-2026');
+
+    expect(merged[1].isCurrentEpisode).toBe(true);
+    expect(merged[1].opreId).toBe('901');
+    expect(merged[1].stage).toBe('discharge');
+    expect(merged[1].intervention).toBe('Apendicectomia');
+
+    // Historical episode appears after current episode.
+    expect(merged[2].isCurrentEpisode).toBe(false);
+    expect(merged[2].opreId).toBe('400');
+    expect(merged[2].dateDisplay).toBe('10-05-2024');
+  });
+});
