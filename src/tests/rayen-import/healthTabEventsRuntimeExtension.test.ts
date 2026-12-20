@@ -89,6 +89,13 @@ describe('health tab events runtime (extension)', () => {
       fixture.removed[0]?.(404);
       await vi.advanceTimersByTimeAsync(21);
       expect(fixture.pushHealth).toHaveBeenLastCalledWith('source-tab-removed');
+
+      // Cerrar una pestaña ya observada con URL ajena no dispara un push innecesario.
+      fixture.pushHealth.mockClear();
+      fixture.updated[0]?.(91, { url: 'https://example.com/news' }, { url: 'https://example.com/news' });
+      fixture.removed[0]?.(91);
+      await vi.advanceTimersByTimeAsync(21);
+      expect(fixture.pushHealth).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

@@ -70,7 +70,14 @@
     }
     var timeout = setTimeout(function () { controller.abort(); }, ms);
     try {
-      return await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+      var res = await fetch(url, Object.assign({}, options || {}, { signal: controller.signal }));
+      // Keep the AbortController attached so body-read timeouts abort the live transport even on locked streams.
+      try {
+        if (res && typeof res === 'object') {
+          Object.defineProperty(res, '__hhrAbortController', { value: controller, configurable: true });
+        }
+      } catch (_e) {}
+      return res;
     } catch (error) {
       if (controller.signal.aborted && !(callerSignal && callerSignal.aborted)) {
         throw Object.assign(new Error(msg), { code: 'source_timeout' });
@@ -82,6 +89,33 @@
         callerSignal.removeEventListener('abort', onCallerAbort);
       }
     }
+  };
+
+  var readBodyTimed = function (response, mode, remainingMs, timeoutMessage) {
+    var msg = timeoutMessage || 'Tiempo de espera agotado consultando Eloísa. Reintenta la operación.';
+    var abortCtrl = response && response.__hhrAbortController;
+    var abortBody = function () {
+      if (abortCtrl && typeof abortCtrl.abort === 'function') {
+        try { abortCtrl.abort(); } catch (_e) {}
+      } else {
+        try { if (response && response.body && typeof response.body.cancel === 'function') response.body.cancel(); } catch (_e) {}
+      }
+    };
+    if (remainingMs <= 0) {
+      abortBody();
+      return Promise.reject(Object.assign(new Error(msg), { code: 'source_timeout' }));
+    }
+    var reading = mode === 'arrayBuffer' ? response.arrayBuffer() : mode === 'text' ? response.text() : response.json();
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        abortBody();
+        reject(Object.assign(new Error(msg), { code: 'source_timeout' }));
+      }, remainingMs);
+      Promise.resolve(reading).then(
+        function (val) { clearTimeout(timer); resolve(val); },
+        function (err) { clearTimeout(timer); reject(err); }
+      );
+    });
   };
 
   // Base64-encode an ArrayBuffer in chunks (btoa chokes on huge apply() arg lists).
@@ -166,6 +200,7 @@
     ensureSpreadsheet: ensureSpreadsheet,
     withTimeout: withTimeout,
     fetchWithTimeout: fetchWithTimeout,
+    readBodyTimed: readBodyTimed,
     bufferToBase64: bufferToBase64,
     base64ToArrayBuffer: base64ToArrayBuffer,
     createDeferredBundleLoader: createDeferredBundleLoader,

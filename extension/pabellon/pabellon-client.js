@@ -114,14 +114,20 @@
           const buffer = await response.arrayBuffer();
           return { status: response.status, ok: true, buffer };
         }
-        if (response.status === 204 || response.status === 404) return { status: response.status, rows: [] };
+        if (response.status === 204) return { status: 204, rows: [] };
         if (!response.ok) {
           const err = new Error(`HTTP ${response.status}`);
           err.status = response.status;
           throw err;
         }
         const data = await response.json();
-        return { status: response.status, rows: Array.isArray(data) ? data : [] };
+        if (!Array.isArray(data)) {
+          const err = new Error('INVALID_PAYLOAD');
+          err.status = response.status;
+          err.invalidPayload = true;
+          throw err;
+        }
+        return { status: response.status, rows: data };
       } finally {
         if (timer) clearTimeout(timer);
       }
@@ -165,35 +171,41 @@
       const trace = [];
       const endpoint = `/api/InterventionDischarge/Facilty/${facId}`;
 
-      const full = await tryDischargeQuery(
+      let confirmedEmpty = false;
+      const trackConfirmed = res => {
+        if (res && (res.status === 200 || res.status === 204)) confirmedEmpty = true;
+        return res;
+      };
+
+      const full = trackConfirmed(await tryDischargeQuery(
         `${endpoint}?desde=${HISTORY_SINCE}&hasta=${todayIso}&busqueda=${runQuery}`,
         session,
         trace,
         deadlineMs
-      );
+      ));
       if (full.rows.length) return { rows: full.rows, tier: 'full', trace };
 
       // When Rayen answers HTTP 200 [], the full date range succeeded; skip narrower date retries.
       const rangeAcceptedEmpty = full.status === 200;
       if (!rangeAcceptedEmpty) {
-        const yearly = await tryDischargeQuery(
+        const yearly = trackConfirmed(await tryDischargeQuery(
           `${endpoint}?desde=${yearAgoIso}&hasta=${todayIso}&busqueda=${runQuery}`,
           session,
           trace,
           deadlineMs
-        );
+        ));
         if (yearly.rows.length) return { rows: yearly.rows, tier: '365d', trace };
 
         if (yearly.status !== 200) {
           const recentDesde = admissionDateIso && admissionDateIso < monthAgoIso && admissionDateIso >= yearAgoIso
             ? admissionDateIso
             : monthAgoIso;
-          const recent = await tryDischargeQuery(
+          const recent = trackConfirmed(await tryDischargeQuery(
             `${endpoint}?desde=${recentDesde}&hasta=${todayIso}&busqueda=${runQuery}`,
             session,
             trace,
             deadlineMs
-          );
+          ));
           if (recent.rows.length) return { rows: recent.rows, tier: 'recent', trace };
 
           // Last-resort single-day queries without &hasta= (exact format used by Lista de Intervenciones).
@@ -202,6 +214,7 @@
             const batches = await Promise.all(
               singleDays.map(day => tryDischargeQuery(`${endpoint}?desde=${day}&busqueda=${runQuery}`, session, trace, deadlineMs))
             );
+            batches.forEach(trackConfirmed);
             const flat = batches.flatMap(b => b.rows);
             if (flat.length) return { rows: flat, tier: 'single-day', trace };
           }
@@ -212,15 +225,20 @@
       const bodyOnly = runQuery.length >= 7 ? runQuery.slice(0, -1) : '';
       if (bodyOnly && bodyOnly !== runQuery) {
         const bodySince = rangeAcceptedEmpty ? HISTORY_SINCE : yearAgoIso;
-        const byBody = await tryDischargeQuery(
+        const byBody = trackConfirmed(await tryDischargeQuery(
           `${endpoint}?desde=${bodySince}&hasta=${todayIso}&busqueda=${bodyOnly}`,
           session,
           trace,
           deadlineMs
-        );
+        ));
         if (byBody.rows.length) return { rows: byBody.rows, tier: '365d-body', trace };
       }
 
+      if (!confirmedEmpty) {
+        const err = new Error('DISCHARGE_QUERY_REJECTED');
+        err.status = 400;
+        throw err;
+      }
       return { rows: [], tier: 'empty', trace };
     };
 
@@ -461,6 +479,10 @@
         }
       }
       if (action === 'disconnect') {
+        const allowed = await authorizeEpisode(sender, message.encId);
+        if (allowed !== true) {
+          return { ok: false, error: 'Este episodio no coincide con la ficha abierta.' };
+        }
         await pabellonAuth.revoke();
         resetSessionState();
         return { ok: true, connected: false };

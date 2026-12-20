@@ -69,6 +69,28 @@
     return `${prefix} en ${cleanUrl}`;
   };
 
+  const parseRetryAfterMs = response => {
+    const raw = response && response.headers && typeof response.headers.get === 'function'
+      ? response.headers.get('retry-after') : '';
+    if (!raw) return 0;
+    const seconds = Number(String(raw).trim());
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
+    const at = Date.parse(raw);
+    return Number.isFinite(at) ? Math.max(0, at - Date.now()) : 0;
+  };
+
+  const retryDelayFor = (baseMs, response = null, maxMs = 4000) => {
+    const base = Number(baseMs);
+    if (!Number.isFinite(base) || base <= 0) return 0;
+    const cap = Math.max(base, Number(maxMs) || 4000);
+    if (Number(response && response.status) === 429) {
+      const headerMs = parseRetryAfterMs(response);
+      if (headerMs > 0) return Math.min(cap, Math.max(base, headerMs));
+      return Math.min(cap, base + Math.floor(Math.random() * Math.max(1, Math.floor(base * 0.5))));
+    }
+    return Math.min(cap, base + Math.floor(Math.random() * Math.max(1, Math.floor(base * 0.35))));
+  };
+
   const waitAbortable = (ms, signal = null) => {
     if (!Number.isFinite(ms) || ms <= 0 || typeof setTimeout !== 'function') return Promise.resolve();
     if (signal && signal.aborted) return Promise.resolve();
@@ -121,6 +143,7 @@
     isTransientReadError,
     isTransientErrorMessage,
     formatHttpErrorMessage,
+    retryDelayFor,
     waitAbortable,
     retryTransient,
   });

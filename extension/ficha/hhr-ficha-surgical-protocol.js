@@ -125,7 +125,7 @@
       episode = null;
       protocolCache.clear();
       inFlightProtocols.clear();
-      state = { status: 'idle', connected: false, expired: false, surgeries: [], error: '' };
+      state = { status: 'idle', connected: false, expired: false, partial: false, surgeries: [], error: '' };
     };
 
     const requestType = () => globalThis.HhrRayenMessageContract?.types?.SURGICAL_PROTOCOL_REQUEST;
@@ -134,6 +134,10 @@
       if (!episode || !box || !hasRuntime) return;
       const type = requestType();
       if (!type) return;
+      if (refreshList) {
+        protocolCache.clear();
+        inFlightProtocols.clear();
+      }
       const ticket = ++generation;
       const currentEnc = episode;
       state = { ...state, status: 'loading', error: '' };
@@ -146,15 +150,20 @@
       }
       if (ticket !== generation || !box || episode !== currentEnc || !onEpisode(currentEnc)) return;
       if (!response) {
-        state = { status: 'ready', connected: false, expired: false, surgeries: [], error: '' };
+        protocolCache.clear();
+        inFlightProtocols.clear();
+        state = { status: 'ready', connected: false, expired: false, partial: false, surgeries: [], error: '' };
         paint();
         return;
       }
       if (response.connected === false) {
+        protocolCache.clear();
+        inFlightProtocols.clear();
         state = {
           status: 'ready',
           connected: false,
           expired: response.expired === true,
+          partial: false,
           surgeries: [],
           error: '',
         };
@@ -163,10 +172,15 @@
       }
       if (!response.ok) {
         const nextConnected = typeof response.connected === 'boolean' ? response.connected : state.connected;
+        if (!nextConnected) {
+          protocolCache.clear();
+          inFlightProtocols.clear();
+        }
         state = {
           status: 'ready',
           connected: nextConnected,
           expired: false,
+          partial: false,
           surgeries: nextConnected ? state.surgeries : [],
           error: response.error || 'No se pudieron consultar los protocolos operatorios.',
         };
@@ -177,6 +191,7 @@
         status: 'ready',
         connected: true,
         expired: false,
+        partial: response.partial === true,
         surgeries: Array.isArray(response.surgeries) ? response.surgeries : [],
         diag: response.diag || null,
         error: '',
@@ -472,6 +487,8 @@
 
       if (state.error) {
         nodes.push(el('div', state.error, 'hhr-surgical-error'));
+      } else if (state.connected && state.partial) {
+        nodes.push(el('div', 'No se pudieron verificar etapas activas en pabellón/recuperación; la lista puede estar incompleta.', 'hhr-surgical-error'));
       }
 
       if (state.connected && state.surgeries.length) {

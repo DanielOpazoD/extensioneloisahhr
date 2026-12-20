@@ -17,6 +17,7 @@
       ? reverifyChanged(timeoutMs) : { changed: true };
     const probeOnce = async (url, token, timeoutMs) => {
       const startedAt = now();
+      const delayFor = (res = null) => (readErrors.retryDelayFor ? readErrors.retryDelayFor(retryDelayMs, res) : retryDelayMs);
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const remaining = Math.max(1, timeoutMs - (now() - startedAt));
         try {
@@ -24,17 +25,19 @@
             url, { headers: { Authorization: token } }, remaining
           );
           if (attempt === 0 && !response.ok && readErrors.isTransientHttpStatus(response.status)) {
+            const delay = delayFor(response);
             const after = timeoutMs - (now() - startedAt);
-            if (after > retryDelayMs + 250) {
-              await readErrors.waitAbortable(retryDelayMs);
+            if (after > delay + 250) {
+              await readErrors.waitAbortable(delay);
               continue;
             }
           }
           return response;
         } catch (error) {
+          const delay = delayFor();
           const after = timeoutMs - (now() - startedAt);
-          if (attempt === 0 && readErrors.isTransientNetworkError(error) && after > retryDelayMs + 250) {
-            await readErrors.waitAbortable(retryDelayMs);
+          if (attempt === 0 && readErrors.isTransientNetworkError(error) && after > delay + 250) {
+            await readErrors.waitAbortable(delay);
             continue;
           }
           throw error;

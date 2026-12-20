@@ -9,14 +9,26 @@
   const create = ({ trustedOrigins, ttlMs = 5 * 60 * 1000, storage = root.chrome?.storage?.session }) => {
     const authorizedByTab = new Map();
     const generationByTab = new Map();
+    let writeChain = Promise.resolve();
     const persist = () => {
-      const nowMs = Date.now();
-      for (const [tabId, grant] of authorizedByTab) {
-        if (!grant || grant.expiresAt < nowMs) authorizedByTab.delete(tabId);
-      }
-      const stored = [...authorizedByTab].map(([tabId, { encounterIds, expiresAt }]) =>
-        [tabId, { encounterIds: [...encounterIds], expiresAt }]);
-      Promise.resolve(storage?.set({ [STORAGE_KEY]: stored })).catch(() => undefined);
+      const run = async () => {
+        const nowMs = Date.now();
+        for (const [tabId, grant] of authorizedByTab) {
+          if (!grant || grant.expiresAt < nowMs) authorizedByTab.delete(tabId);
+        }
+        if (!storage || typeof storage.set !== 'function') return true;
+        const stored = [...authorizedByTab].map(([tabId, { encounterIds, expiresAt }]) =>
+          [tabId, { encounterIds: [...encounterIds], expiresAt }]);
+        try {
+          await storage.set({ [STORAGE_KEY]: stored });
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      const queued = writeChain.then(run, run);
+      writeChain = queued.then(() => undefined, () => undefined);
+      return queued;
     };
     const restore = async () => {
       const stored = (await storage?.get(STORAGE_KEY))?.[STORAGE_KEY];
@@ -47,12 +59,12 @@
       const items = selectItems(response);
       if (!Array.isArray(items)) {
         authorizedByTab.delete(tabId);
-        persist();
+        void persist();
         return response;
       }
       const encounterIds = new Set(items.map(item => String(item?.encounterId || '')).filter(id => /^\d+$/.test(id)));
       authorizedByTab.set(tabId, { encounterIds, expiresAt: Date.now() + ttlMs });
-      persist();
+      void persist();
       return response;
     };
     const add = (sender, encId) => {
@@ -62,7 +74,7 @@
       const encounterIds = current?.expiresAt >= Date.now() ? new Set(current.encounterIds) : new Set();
       encounterIds.add(encounterId);
       authorizedByTab.set(tabId, { encounterIds, expiresAt: Date.now() + ttlMs });
-      persist();
+      void persist();
       return true;
     };
     const has = (sender, encId) => {
@@ -72,7 +84,7 @@
       if (!current) return false;
       if (current.expiresAt < Date.now()) {
         authorizedByTab.delete(tabId);
-        persist();
+        void persist();
         return false;
       }
       return current.encounterIds.has(String(encId || ''));
@@ -80,7 +92,14 @@
     const revoke = async sender => {
       const tabId = trustedTabId(sender); if (tabId === null) return false;
       generationByTab.set(tabId, (generationByTab.get(tabId) || 0) + 1);
-      authorizedByTab.delete(tabId); await ready; persist(); return true;
+      authorizedByTab.delete(tabId);
+      await ready;
+      if (await persist()) return true;
+      // Fail-closed under quota/storage write failure: purge stored grants so revocation cannot resurrect on SW restart.
+      if (typeof storage?.remove === 'function') {
+        try { await storage.remove(STORAGE_KEY); return true; } catch { /* fall through */ }
+      }
+      return false;
     };
     const capture = sender => {
       const tabId = trustedTabId(sender), generation = generationByTab.get(tabId);

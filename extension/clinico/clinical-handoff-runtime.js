@@ -10,6 +10,12 @@
 
   const HANDOFF_BATCH_PREFIX = 'hhr-handoff-batch-';
   const HANDOFF_BATCH_TTL_MS = 30 * 60 * 1000;
+  const EASTER_ISO_DATE = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
 
   const create = dependencies => {
     const {
@@ -172,6 +178,17 @@
         }),
       ]);
       const canWrite = hasFichaClaim(claimsResult, 'Ingresar_Cambio_Turno');
+      const sessionStore = chromeApi.storage && chromeApi.storage.session;
+      if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
+        try {
+          const all = await sessionStore.get(null);
+          const cutoff = now() - HANDOFF_BATCH_TTL_MS;
+          const stale = Object.entries(all || {})
+            .filter(([k, v]) => k.startsWith(HANDOFF_BATCH_PREFIX) && (!v?.createdAt || Number(v.createdAt) <= cutoff))
+            .map(([k]) => k);
+          if (stale.length) await sessionStore.remove(stale);
+        } catch { /* Non-fatal cleanup before storing handoff batch. */ }
+      }
       const batchId = cryptoApi.randomUUID();
       await chromeApi.storage.session.set({
         [`${HANDOFF_BATCH_PREFIX}${batchId}`]: {
@@ -208,6 +225,9 @@
       const stored = await chromeApi.storage.session.get(storageKey);
       const batch = stored && stored[storageKey];
       if (!batch || now() - Number(batch.createdAt || 0) > HANDOFF_BATCH_TTL_MS) {
+        if (batch && typeof chromeApi.storage?.session?.remove === 'function') {
+          try { await chromeApi.storage.session.remove(storageKey); } catch { /* ignore */ }
+        }
         return { error: 'La sesión de entrega expiró. Actualiza el módulo y vuelve a intentarlo.' };
       }
       if (!(Array.isArray(batch.allowedEncounterIds) ? batch.allowedEncounterIds : [])
@@ -550,7 +570,7 @@
       return openPdfPrintDialog({ sender,
         buffer: report.buffer,
         filename: 'Entrega_turno_enfermeria_' +
-          new Date(now()).toISOString().slice(0, 10) + '.pdf',
+          EASTER_ISO_DATE.format(new Date(now())) + '.pdf',
       });
     };
 

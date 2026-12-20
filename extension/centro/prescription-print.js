@@ -473,9 +473,30 @@
     return !(expiresAt > 0 && Number(now == null ? Date.now() : now) >= expiresAt);
   };
 
+  var hospitalIsoDateFmt = null;
+  var toHospitalIsoDate = function (date) {
+    var raw = typeof date === 'string' ? date.trim() : '';
+    if (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    var hasTz = raw && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    if (raw && !hasTz) {
+      var parsed = toIsoDate(raw);
+      if (parsed) return parsed;
+    }
+    var instant = date instanceof Date ? date : (raw ? new Date(raw) : new Date());
+    if (Number.isNaN(instant.getTime())) instant = new Date();
+    try {
+      hospitalIsoDateFmt = hospitalIsoDateFmt || new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+      });
+      return hospitalIsoDateFmt.format(instant);
+    } catch (_error) {
+      return toIsoDate(instant.toISOString()) || instant.toISOString().slice(0, 10);
+    }
+  };
+
   var buildBatchPrescriptionFilename = function (count, printFormat, date) {
     var safeCount = Math.max(1, Number(count) || 1);
-    var safeDate = toIsoDate(date) || new Date().toISOString().slice(0, 10);
+    var safeDate = toHospitalIsoDate(date);
     return 'Recetas_hospitalizados_' + safeDate + '_' + safeCount + '_pacientes' +
       (printFormat === 'compact' ? '_compactas' : '') + '.pdf';
   };
@@ -509,7 +530,7 @@
   };
 
   var buildRegimenFilename = function (date) {
-    var safeDate = toIsoDate(date) || new Date().toISOString().slice(0, 10);
+    var safeDate = toHospitalIsoDate(date);
     return 'Regimenes_hospitalizados_BRADEN_' + safeDate + '.pdf';
   };
 

@@ -81,10 +81,18 @@
   const send = (action, data = {}) => chrome.runtime.sendMessage({
     type: HhrRayenMessageContract.types.NURSING_HANDOFF_EDITOR, id, action, ...data,
   }).catch(() => ({ error: 'Se perdió la conexión con la extensión.', code: 'UNAVAILABLE' }));
+  let draftTimer = 0;
   const saveDraft = () => {
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = 0; }
     if (!inline || !base) return;
     void send('draft', { ...slot, version: draftVersion, text: dirty() ? note.value : undefined });
   };
+  const scheduleDraft = () => {
+    if (!inline || !base) return;
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => { draftTimer = 0; saveDraft(); }, 350);
+  };
+  const flushDraft = () => { if (draftTimer) saveDraft(); };
 
   const comparing = () => inline && slot && tableView?.selected && tableView.selected !== slot.shift;
   const showComparison = () => {
@@ -332,10 +340,12 @@
     }
   });
   note.addEventListener('focus', resumeRow);
+  note.addEventListener('blur', flushDraft);
+  window.addEventListener('pagehide', flushDraft);
   note.addEventListener('input', () => {
     if (!remote) showDraft();
     updateButtons();
-    saveDraft();
+    scheduleDraft();
   });
   connect.addEventListener('click', async () => {
     connect.disabled = true;
@@ -347,6 +357,7 @@
     }
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushDraft();
     if (document.visibilityState === 'visible' && inline) resumeRow();
     else if (document.visibilityState === 'visible' && available && !saving && !readInFlight && !linkRequired) {
       clearTimeout(refresh);
@@ -404,6 +415,7 @@
   function loadCurrentShift() {
     if (!slot || saving) return;
     clearTimeout(refresh);
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = 0; }
     if (dirty()) preserveText('Borrador · ' + byId('slot').textContent, note.value, false);
     currentShift.hidden = conflict.hidden = edit.hidden = true;
     byId('slot').textContent = '';
@@ -423,6 +435,7 @@
   async function submitNote(ticket) {
     if (save.disabled) return 'review';
     clearTimeout(refresh);
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = 0; }
     ++polling;
     saving = true;
     updateButtons();

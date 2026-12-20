@@ -14,6 +14,19 @@
   const INDICATIONS_BATCH_LIMIT = 24;
   const INDICATIONS_BATCH_TTL_MS = 30 * 60 * 1000;
   const MAX_SELECTED_PATIENTS = 120;
+  const EASTER_ISO_DATE = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const EASTER_DT_PARTS = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Pacific/Easter', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  const easterLocalIso = date => {
+    const p = {};
+    for (const part of EASTER_DT_PARTS.formatToParts(date)) if (part.type !== 'literal') p[part.type] = part.value;
+    const hh = p.hour === '24' ? '00' : p.hour;
+    return `${p.year}-${p.month}-${p.day}T${hh}:${p.minute}:${p.second}`;
+  };
 
   const create = dependencies => {
     const {
@@ -443,12 +456,9 @@
         };
       }
       let integrated;
+      const generatedAt = new Date(now());
       try {
-        const generatedAt = new Date();
-        const localIso = new Date(
-          generatedAt.getTime() - generatedAt.getTimezoneOffset() * 60 * 1000
-        ).toISOString().slice(0, 19);
-        integrated = await prescriptionPdf.generateIntegratedRegimenPdf({ patients, generatedAt: localIso });
+        integrated = await prescriptionPdf.generateIntegratedRegimenPdf({ patients, generatedAt: easterLocalIso(generatedAt) });
       } catch (error) {
         return {
           error: 'No se pudo generar el régimen integrado: ' +
@@ -457,7 +467,7 @@
       }
       const opened = await openPdfPrintDialog({
         buffer: integrated, sender,
-        filename: prescriptionPrint.buildRegimenFilename(new Date().toISOString()),
+        filename: prescriptionPrint.buildRegimenFilename(EASTER_ISO_DATE.format(generatedAt)),
       });
       if (opened.error) return opened;
       return {
