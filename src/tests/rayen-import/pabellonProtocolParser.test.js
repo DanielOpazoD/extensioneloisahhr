@@ -275,4 +275,47 @@ describe('HhrPabellonProtocolParser', () => {
     expect(merged[3].opreId).toBe('400');
     expect(merged[3].dateDisplay).toBe('10-05-2024');
   });
+
+  it('converts timezone-aware ISO times to Pacific/Easter jointly with dates and skips /Subtype /Image PDF streams', async () => {
+    // 2026-12-19T02:30:00Z is 2026-12-18 21:30 in Pacific/Easter (UTC-5 summer time).
+    const merged = parser.mergeSurgeries(
+      {
+        discharge: [{
+          patientPreferredIdentifierCode: '111111111',
+          operativeProtocolEntryId: 909,
+          interventionDateOperativeProtocol: '2026-12-19T02:30:00Z',
+          assignationStartTime: '2026-12-19T02:30:00Z',
+          assignationEndTime: '2026-12-19T04:05:00Z',
+          intervencion: 'Aseo quirurgico',
+        }],
+      },
+      { patientRun: '11.111.111-1', currentEncId: '2001' }
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0].dateIso).toBe('2026-12-18');
+    expect(merged[0].startTime).toBe('21:30');
+    expect(merged[0].endTime).toBe('23:05');
+
+    // Embedded /Subtype /Image FlateDecode stream must be skipped without corrupting text parsing.
+    const textStream = [
+      drawItem(340, 1088, 'Protocolo Operatorio'),
+      drawItem(20, 813, 'RUN:'),
+      drawItem(130, 813, '11111111-1'),
+      drawItem(21, 340, 'Detalle Operatorio'),
+      drawItem(21, 310, 'Sin incidentes con logo embebido.'),
+    ].join('\n');
+    const fakeImageStream = drawItem(21, 310, 'TEXTO_QUE_NO_DEBE_LEERSE_DE_IMAGEN');
+    const deflatedText = zlib.deflateSync(Buffer.from(textStream, 'latin1'));
+    const deflatedImg = zlib.deflateSync(Buffer.from(fakeImageStream, 'latin1'));
+    const pdf = Buffer.concat([
+      Buffer.from(`%PDF-1.5\n1 0 obj\n<< /Type /XObject /Subtype /Image /Length ${deflatedImg.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+      deflatedImg,
+      Buffer.from(`\nendstream\nendobj\n2 0 obj\n<< /Length ${deflatedText.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'),
+      deflatedText,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const parsed = await parser.parsePdfBuffer(pdf);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.parsed.detalleOperatorio).toBe('Sin incidentes con logo embebido.');
+  });
 });

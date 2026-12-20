@@ -94,3 +94,40 @@ it('conserva el turno nocturno, espera la confirmación y mantiene ambos textos 
   expect(id('restore-draft').hidden).toBe(true);
   expect(sendMessage.mock.calls.filter(([message]) => message.action === 'save')).toHaveLength(1);
 });
+
+it('amortigua el guardado de borradores al escribir y vacía de inmediato al perder el foco', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  document.body.innerHTML = readExtensionAsset('nursing-handoff-editor.html').split('<body>')[1].split('</body>')[0];
+  vi.stubGlobal('HhrRayenMessageContract', { types: { NURSING_HANDOFF_EDITOR:'test' } });
+  vi.stubGlobal('ResizeObserver', class { observe() {} });
+  const sendMessage = vi.fn(async message => {
+    if (message.action === 'context') return { inline:true };
+    if (message.action === 'draft') return { ok:true };
+    if (message.since) return new Promise(() => {});
+    return { date:'2026-11-19', shift:'day', version:'a'.repeat(64), text:'Base' };
+  });
+  vi.stubGlobal('chrome', { runtime:{ sendMessage } });
+  Function(readExtensionAsset('entrega-enfermeria/nursing-handoff-editor.js'))();
+  await flush();
+
+  const note = document.getElementById('note');
+  const draftCalls = () => sendMessage.mock.calls.filter(([m]) => m.action === 'draft');
+  const initialDrafts = draftCalls().length;
+  for (const text of ['Base 1', 'Base 12', 'Base 123']) {
+    note.value = text;
+    note.dispatchEvent(new Event('input', { bubbles:true }));
+  }
+  expect(draftCalls()).toHaveLength(initialDrafts);
+
+  await vi.advanceTimersByTimeAsync(360);
+  expect(draftCalls()).toHaveLength(initialDrafts + 1);
+  expect(draftCalls().at(-1)[0].text).toBe('Base 123');
+
+  note.value = 'Base 1234';
+  note.dispatchEvent(new Event('input', { bubbles:true }));
+  expect(draftCalls()).toHaveLength(initialDrafts + 1);
+  note.dispatchEvent(new FocusEvent('blur'));
+  expect(draftCalls()).toHaveLength(initialDrafts + 2);
+  expect(draftCalls().at(-1)[0].text).toBe('Base 1234');
+});

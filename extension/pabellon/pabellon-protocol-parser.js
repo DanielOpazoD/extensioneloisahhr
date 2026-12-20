@@ -22,6 +22,13 @@
     month: '2-digit',
     day: '2-digit',
   });
+  const EASTER_HM_TIME = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Pacific/Easter',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  const TZ_ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
   const MAX_DICT_LOOKBACK = 4096;
 
   const text = value => (value == null ? '' : String(value).replace(CLEAN_SPACES, ' ').trim());
@@ -45,7 +52,7 @@
     const raw = text(value);
     if (!raw) return '';
     // ISO instant with explicit timezone offset (Z or ±HH:MM): convert to Pacific/Easter calendar day.
-    if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    if (TZ_ISO_INSTANT_RE.test(raw)) {
       const ts = Date.parse(raw);
       if (Number.isFinite(ts)) return EASTER_ISO_DATE.format(new Date(ts));
     }
@@ -64,6 +71,14 @@
   const normalizeTime = value => {
     const raw = text(value);
     if (!raw) return '';
+    // ISO instant with explicit timezone offset: convert time jointly to Pacific/Easter HH:MM.
+    if (TZ_ISO_INSTANT_RE.test(raw)) {
+      const ts = Date.parse(raw);
+      if (Number.isFinite(ts)) {
+        const hm = EASTER_HM_TIME.format(new Date(ts));
+        return hm.startsWith('24:') ? `00:${hm.slice(3)}` : hm;
+      }
+    }
     const match = raw.match(/(?:^|T|\s)(\d{2}:\d{2})(?::\d{2})?/);
     return match ? match[1] : '';
   };
@@ -208,6 +223,7 @@
   };
 
   const FLATE_FILTER_RE = /\/Filter\s*(?:\/FlateDecode|\[\s*\/FlateDecode\s*\])/;
+  const IMAGE_SUBTYPE_RE = /\/Subtype\s*\/Image\b/;
 
   const inflateFlateStreams = async bytes => {
     if (typeof DecompressionStream === 'undefined') return [];
@@ -222,7 +238,7 @@
       if (end < 0) break;
       const dictStart = findMatchingDictStart(source, match.index);
       const dictSlice = dictStart >= 0 ? source.slice(dictStart, match.index + 2) : '';
-      if (dictSlice && FLATE_FILTER_RE.test(dictSlice)) {
+      if (dictSlice && FLATE_FILTER_RE.test(dictSlice) && !IMAGE_SUBTYPE_RE.test(dictSlice)) {
         let trimEnd = end;
         while (trimEnd > start && (bytes[trimEnd - 1] === 10 || bytes[trimEnd - 1] === 13)) trimEnd -= 1;
         try {

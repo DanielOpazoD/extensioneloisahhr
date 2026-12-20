@@ -59,6 +59,11 @@
     const normalizeRun = root.HhrHospitalizationReportsRuntime.normalizeRun;
 
     const fetchOfficialPdf = async ({ url, token, label }) => {
+      const startedAt = now();
+      const timeoutMsg = 'Tiempo de espera agotado descargando ' + label + '. Reintenta la operación.';
+      const readTimed = (res, mode, capMs) => (typeof extensionRuntime.readBodyTimed === 'function'
+        ? extensionRuntime.readBodyTimed(res, mode, capMs, timeoutMsg)
+        : (mode === 'arrayBuffer' ? res.arrayBuffer() : res.text()));
       try {
         const res = await fetchWithTimeout(url, {
           headers: { Authorization: token, Accept: 'application/pdf' },
@@ -77,12 +82,12 @@
           try {
             const contentType = res.headers.get('content-type') || '';
             if (/text|json/i.test(contentType)) {
-              detail = (await res.text()).replace(/\s+/g, ' ').slice(0, 180);
+              detail = (await readTimed(res, 'text', 5000)).replace(/\s+/g, ' ').slice(0, 180);
             }
           } catch (_error) {}
           return { status: res.status, error: 'HTTP ' + res.status + (detail ? ': ' + detail : '') };
         }
-        const buffer = await res.arrayBuffer();
+        const buffer = await readTimed(res, 'arrayBuffer', Math.max(1000, 45000 - (now() - startedAt)));
         const signature = String.fromCharCode.apply(null, new Uint8Array(buffer).slice(0, 4));
         if (signature !== '%PDF') {
           return { status: res.status, error: 'La respuesta no es un PDF válido.' };

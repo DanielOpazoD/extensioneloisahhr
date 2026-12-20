@@ -150,12 +150,21 @@
       }, eventDebounceMs);
     };
 
+    const knownNonRelevantTabs = new Set();
     const rememberTab = (tabId, url) => {
       if (tabId == null) return false;
       const nextUrl = String(url || '');
       const relevant = matchesSourceUrl(nextUrl);
-      if (relevant) relevantTabUrls.set(tabId, nextUrl);
-      else relevantTabUrls.delete(tabId);
+      if (relevant) {
+        knownNonRelevantTabs.delete(tabId);
+        relevantTabUrls.set(tabId, nextUrl);
+      } else {
+        relevantTabUrls.delete(tabId);
+        if (nextUrl) {
+          if (knownNonRelevantTabs.size >= 500) knownNonRelevantTabs.clear();
+          knownNonRelevantTabs.add(tabId);
+        }
+      }
       return relevant;
     };
 
@@ -194,9 +203,10 @@
         }
       });
       tabs.onRemoved?.addListener(tabId => {
-        // onRemoved puede despertar un worker nuevo: Chrome ya no entrega la URL.
-        relevantTabUrls.delete(tabId);
-        schedulePush('source-tab-removed');
+        // onRemoved puede despertar un worker nuevo sin URL; solo omitimos pestañas ya conocidas como ajenas.
+        const wasKnownUnrelated = knownNonRelevantTabs.delete(tabId);
+        const wasRelevant = relevantTabUrls.delete(tabId);
+        if (wasRelevant || !wasKnownUnrelated) schedulePush('source-tab-removed');
       });
       tabs.onActivated?.addListener(activeInfo => {
         const tabId = activeInfo && activeInfo.tabId;
@@ -282,7 +292,7 @@
         if (targets.length === 0) { await clearAlarm(); return; }
       }
       const existing = await chromeApi.alarms.get(alarmName).catch(() => null);
-      if (existing && !recreate) return;
+      if (existing && !recreate && (existing.periodInMinutes == null || existing.periodInMinutes === periodMinutes)) return;
       chromeApi.alarms.create(alarmName, { periodInMinutes: periodMinutes });
     };
 

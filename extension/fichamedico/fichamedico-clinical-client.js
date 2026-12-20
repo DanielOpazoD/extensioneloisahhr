@@ -86,19 +86,16 @@
       return url.toString();
     };
     const readBodyTimed = (response, responseType, remainingMs, timeoutMessage) => {
+      if (root.HhrExtensionRuntime?.readBodyTimed) return root.HhrExtensionRuntime.readBodyTimed(response, responseType, remainingMs, timeoutMessage);
+      const abortBody = () => { try { response?.__hhrAbortController?.abort ? response.__hhrAbortController.abort() : response.body?.cancel?.(); } catch {} };
+      if (remainingMs <= 0) { abortBody(); return Promise.reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' })); }
       const reading = responseType === 'arrayBuffer' ? response.arrayBuffer() : response.json();
-      if (remainingMs <= 0) return Promise.reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' }));
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          try { response.body?.cancel?.(); } catch {}
-          reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' }));
-        }, remainingMs);
-        Promise.resolve(reading).then(
-          val => { clearTimeout(timer); resolve(val); },
-          err => { clearTimeout(timer); reject(err); }
-        );
+        const timer = setTimeout(() => { abortBody(); reject(Object.assign(new Error(timeoutMessage), { code: 'source_timeout' })); }, remainingMs);
+        Promise.resolve(reading).then(v => { clearTimeout(timer); resolve(v); }, e => { clearTimeout(timer); reject(e); });
       });
     };
+    const delayFor = (res = null) => (readErrors.retryDelayFor ? readErrors.retryDelayFor(retryDelayMs, res) : retryDelayMs);
     const executeRequest = async ({ url, fetchOptions, responseType, timeoutMs, timeoutMessage }) => {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const step = await runScheduled(async () => {
@@ -106,7 +103,7 @@
           let response;
           try { response = await fetchWithTimeout(url, fetchOptions, timeoutMs, timeoutMessage); }
           catch (cause) { return { kind: 'net', cause }; }
-          if (!response || !response.ok) return { kind: 'http', status: Number(response && response.status) || 0 };
+          if (!response || !response.ok) return { kind: 'http', status: Number(response && response.status) || 0, response };
           if (responseType !== 'arrayBuffer' && Number(response.status) === 204) return { kind: 'ok', data: null, status: 204 };
           try {
             const data = await readBodyTimed(response, responseType, timeoutMs - (Date.now() - startedAt), timeoutMessage);
@@ -115,11 +112,11 @@
         });
         if (step.kind === 'ok') return { data: step.data, status: step.status };
         if (step.kind === 'net') {
-          if (attempt === 0 && readErrors.isTransientNetworkError(step.cause)) { await readErrors.waitAbortable(retryDelayMs); continue; }
+          if (attempt === 0 && readErrors.isTransientNetworkError(step.cause)) { await readErrors.waitAbortable(delayFor()); continue; }
           throw clinicalReadError('network', errorMessage(step.cause), { cause: step.cause });
         }
         if (step.kind === 'http') {
-          if (attempt === 0 && readErrors.isTransientHttpStatus(step.status)) { await readErrors.waitAbortable(retryDelayMs); continue; }
+          if (attempt === 0 && readErrors.isTransientHttpStatus(step.status)) { await readErrors.waitAbortable(delayFor(step.response)); continue; }
           throw clinicalReadError('http', 'HTTP ' + step.status, { status: step.status });
         }
         throw clinicalReadError(responseType === 'arrayBuffer' ? 'invalid-buffer' : 'invalid-json', errorMessage(step.cause), { cause: step.cause });

@@ -246,4 +246,49 @@ describe('HhrFichaSurgicalProtocol UI', () => {
     expect(text).toContain('Error de prueba.');
     expect(text).not.toContain('Sin cirugías registradas');
   });
+
+  it('invalidates cached protocol on Actualizar and surfaces partial active-stage warning', async () => {
+    let version = 1;
+    let partial = true;
+    const send = vi.fn(async msg => {
+      if (msg.action === 'list') {
+        return {
+          ok: true,
+          connected: true,
+          partial,
+          surgeries: [{ opreId: '4077', isCurrentEpisode: true, dateDisplay: '18-12-2026', intervention: 'Apendicectomia' }],
+        };
+      }
+      if (msg.action === 'read') {
+        return { ok: true, opreId: '4077', pdfBase64: btoa('%PDF-1.5\n%%EOF'), summaryText: `Resumen v${version}` };
+      }
+      return { ok: true, connected: false };
+    });
+
+    const view = globalThis.HhrFichaSurgicalProtocol.create({ send });
+    view.refresh('555', main);
+    await flush();
+
+    // Partial flag must be shown explicitly on the card.
+    expect(card.querySelector('.hhr-surgical-error')?.textContent).toContain('incompleta');
+
+    // First copy caches v1.
+    const copyBtn1 = [...card.querySelectorAll('button')].find(b => b.textContent === 'Copiar resumen');
+    copyBtn1.click();
+    await flush();
+    expect(copiedTexts[0]).toBe('Resumen v1');
+
+    // Backend updates protocol; clicking Actualizar clears protocolCache so next copy gets v2.
+    version = 2;
+    partial = false;
+    const refreshBtn = [...card.querySelectorAll('button')].find(b => b.textContent === 'Actualizar');
+    refreshBtn.click();
+    await flush();
+    expect(card.querySelector('.hhr-surgical-error')).toBeNull();
+
+    const copyBtn2 = [...card.querySelectorAll('button')].find(b => b.textContent === 'Copiar resumen');
+    copyBtn2.click();
+    await flush();
+    expect(copiedTexts[1]).toBe('Resumen v2');
+  });
 });

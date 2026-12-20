@@ -3,6 +3,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../extension/contratos/shared-text-dom.js';
 import '../../../extension/contratos/eloisa-map.js';
+import '../../../extension/contratos/clinical-read-error-contract.js';
+import '../../../extension/salud/runtime-loader.js';
+import '../../../extension/clinico/tab-encounter-authorization.js';
 import '../../../extension/ficha/hhr-dom-observer-hub.js';
 import '../../../extension/centro/exam-request-dom.js';
 import '../../../extension/ficha/hhr-ficha-marks.js';
@@ -197,5 +200,63 @@ describe('eficiencia en turnos largos y cierre de fugas (DEC-155)', () => {
       if (origContract === undefined) delete globalThis.HhrRayenMessageContract;
       else globalThis.HhrRayenMessageContract = origContract;
     }
+  });
+
+  it('HhrTabEncounterAuthorization purga storage.session en modo fail-closed si revoke() falla por cuota y no revive tras reinicio', async () => {
+    const store = new Map();
+    let failSet = false;
+    const storage = {
+      get: vi.fn(async key => (store.has(key) ? { [key]: store.get(key) } : {})),
+      set: vi.fn(async obj => {
+        if (failSet) throw new Error('QUOTA_BYTES quota exceeded');
+        for (const [k, v] of Object.entries(obj)) store.set(k, v);
+      }),
+      remove: vi.fn(async key => { store.delete(key); }),
+    };
+    const trustedOrigins = new Set(['https://fichamedico.rayensalud.cl']);
+    const sender = { origin: 'https://fichamedico.rayensalud.cl', tab: { id: 7 } };
+
+    const auth1 = globalThis.HhrTabEncounterAuthorization.create({ trustedOrigins, storage });
+    await auth1.ready;
+    expect(auth1.add(sender, '141336')).toBe(true);
+    await vi.waitFor(() => expect(storage.set).toHaveBeenCalledTimes(1));
+
+    // Simula cuota llena durante revoke(): debe purgar la clave persistida para evitar resurrección.
+    failSet = true;
+    await expect(auth1.revoke(sender)).resolves.toBe(true);
+    expect(storage.remove).toHaveBeenCalledWith('hhrTabEncounterAuthorization');
+
+    // Simula reinicio del Service Worker recreando el módulo desde el mismo storage.session.
+    const auth2 = globalThis.HhrTabEncounterAuthorization.create({ trustedOrigins, storage });
+    await auth2.ready;
+    expect(auth2.has(sender, '141336')).toBe(false);
+  });
+
+  it('fetchWithTimeout + readBodyTimed abortan el AbortSignal subyacente al vencer el cuerpo bloqueado y retryDelayFor respeta Retry-After', async () => {
+    vi.useFakeTimers();
+    let capturedSignal = null;
+    const stream = new ReadableStream({
+      start() { /* Never closes or enqueues chunks -> locked stream during json(). */ },
+    });
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
+      capturedSignal = init.signal;
+      return new Response(stream, { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+
+    const res = await globalThis.HhrExtensionRuntime.fetchWithTimeout('https://example.test/clinical', {}, 500);
+    expect(capturedSignal.aborted).toBe(false);
+
+    const reading = globalThis.HhrExtensionRuntime.readBodyTimed(res, 'json', 40, 'Timeout cuerpo');
+    const assertion = expect(reading).rejects.toMatchObject({ code: 'source_timeout', message: 'Timeout cuerpo' });
+    await vi.advanceTimersByTimeAsync(45);
+    await assertion;
+    expect(capturedSignal.aborted).toBe(true);
+
+    // Retry-After acotado para HTTP 429 y 0 inmediato cuando baseMs=0.
+    const res429 = { status: 429, headers: new Headers({ 'Retry-After': '2' }) };
+    expect(globalThis.HhrClinicalReadErrors.retryDelayFor(350, res429, 4000)).toBe(2000);
+    const res429Huge = { status: 429, headers: new Headers({ 'Retry-After': '999' }) };
+    expect(globalThis.HhrClinicalReadErrors.retryDelayFor(350, res429Huge, 4000)).toBe(4000);
+    expect(globalThis.HhrClinicalReadErrors.retryDelayFor(0, res429, 4000)).toBe(0);
   });
 });

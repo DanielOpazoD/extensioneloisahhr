@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.917
+
+- Ola 4 de integridad clínica y resiliencia en turnos de 12 horas (sin sobreingeniería ni cambios visuales innecesarios):
+  - **Calendario y hora insular `Pacific/Easter` (`pabellon-protocol-parser.js`, `clinical-handoff-runtime.js`, `clinical-batch-print-runtime.js`, `prescription-print.js`):** convierte también las horas ISO con desfase a `Pacific/Easter` en `normalizeTime()` (junto con la fecha), reemplaza fechas UTC y `getTimezoneOffset()` del sistema operativo por reloj insular al generar nombres de archivo y sellos de entrega de turno, régimen integrado y lotes de recetas, y omite streams PDF `/Subtype /Image` antes de descomprimir.
+  - **Integridad de revocaciones y Pabellón (`tab-encounter-authorization.js`, `pabellon-client.js`, `pabellon-auth.js`, `hhr-ficha-surgical-protocol.js`):** serializa escrituras y confirma `revoke()` en `chrome.storage.session` con purga fail-closed si falla por cuota para impedir que una autorización revocada reviva tras reiniciar el service worker; distingue vacío confirmado (`200 []` / `204`) de `404`, `400` agotado o `200` malformado (nunca enmascarados como «Sin cirugías registradas»); exige autorización de episodio en `disconnect`; mantiene la sesión de 12 h de Pabellón ante rotaciones rutinarias del JWT de Ficha Médico; invalida `protocolCache` al pulsar «Actualizar» o perder conexión; y muestra aviso explícito en la tarjeta cuando faltan etapas activas (`partial`).
+  - **Cancelación real del transporte HTTP, `Retry-After` y turno largo (`runtime-loader.js`, `fichamedico-clinical-client.js`, `clinical-report-runtime.js`, `clinical-read-error-contract.js`, `gestion-camas-session-verification.js`, `clinical-score-runtime.js`, `nursing-handoff-editor.js`, `health-worker-runtime.js`, `background.js`):** mantiene el `AbortController` de `fetchWithTimeout` conectado hasta concluir `.json()`/`.arrayBuffer()`/`.text()` (abortando realmente el transporte sobre streams bloqueados) y lo aplica también a `fetchOfficialPdf`; respeta `Retry-After` acotado con jitter ante HTTP `429`; barre lotes vencidos `hhr-scores-batch-*` y `hhr-handoff-batch-*` de `chrome.storage.session`; amortigua `saveDraft()` en Entrega de Enfermería (350 ms + volcado inmediato en `blur`/`pagehide`); ignora el cierre de pestañas ya conocidas como ajenas en el monitor de pestañas; y espacia la alarma periódica del SW de 1 a 3 minutos.
+
 ## 0.48.916
 
 - Ola 3 de rendimiento en DOM, observadores, layout y cierre de fugas (sin cambios visuales ni sobreingeniería):

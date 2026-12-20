@@ -609,4 +609,71 @@ describe('HhrPabellonClient', () => {
     expect(read.ok).toBe(true);
     expect(read.parsed.run).toBe('111111111');
   });
+
+  it('keeps Pabellon session across Ficha JWT rotation, never masks 404/all-400/malformed-200 as empty, and authorizes disconnect', async () => {
+    const nowMs = 1_750_000_000_000;
+    const pabToken = makeJwt({ aud: 'Pabellon', exp: Math.floor(nowMs / 1000) + 43200, unique_name: '12345678' });
+    let fichaToken = makeJwt({ aud: 'FichaMedico', exp: Math.floor(nowMs / 1000) + 3600, unique_name: '12345678', jti: 'tok-1' });
+    const storage = makeStorage();
+    const chrome = makeChromeMock(storage);
+    const auth = HhrPabellonAuth.create({
+      chrome,
+      fetchImpl: vi.fn(async url => {
+        if (url.endsWith('/api/loginpabellon')) {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              responseStatus: 0, token: 'first-tok', userId: 301, user: '12345678',
+              healthCarePractitioner: { id: 88 },
+              facilitiesRol: [{ facility: { id: 1342, name: 'HHR', domain: 'HHR' }, practitionerRoleList: [{ id: 10, name: 'Med', active: true }] }],
+            }),
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ mfaAuthenticator: null, token: pabToken, userId: 301, user: '12345678' }) };
+      }),
+      resolveFichaSession: async () => ({ info: { token: fichaToken, facId: 1342, practitionerId: 88 } }),
+      now: () => nowMs,
+    });
+    const begun = await auth.begin(fichaSender);
+    const dialogSender = { id: 'ext-id-test', url: begun.url, tab: { id: 42 } };
+    const login = await auth.handle({ flowId: begun.flowId, operation: 'login', username: '12345678', password: 'pw' }, dialogSender);
+    expect(login.ok).toBe(true);
+
+    // Routine Ficha JWT rotation for the same professional and facility must keep Pabellon connected.
+    fichaToken = makeJwt({ aud: 'FichaMedico', exp: Math.floor(nowMs / 1000) + 7200, unique_name: '12345678', jti: 'tok-2' });
+    expect((await auth.resolveSession(fichaSender))?.token).toBe(pabToken);
+
+    // Different professional must still evict the stored session.
+    fichaToken = makeJwt({ aud: 'FichaMedico', exp: Math.floor(nowMs / 1000) + 7200, unique_name: '99999999', jti: 'tok-3' });
+    expect(await auth.resolveSession(fichaSender)).toBeNull();
+
+    // Malformed 200 (object instead of array), HTTP 404, and all-400 must fail closed (never "empty").
+    const session = { token: pabToken, facilityId: 1342, userId: 301, practitionerId: 88 };
+    for (const badResponse of [
+      { ok: true, status: 200, json: async () => ({ unexpected: true }) },
+      { ok: false, status: 404 },
+      { ok: false, status: 400 },
+    ]) {
+      const client = HhrPabellonClient.create({
+        pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: vi.fn(), begin: vi.fn() },
+        authorizeEpisode: vi.fn(async () => true),
+        getClinicalReportContext: vi.fn(async () => ({ patientId: '500', patient: { run: '11.111.111-1' } })),
+        fetchImpl: vi.fn(async () => badResponse),
+      });
+      const res = await client.handleRequest({ action: 'list', encId: '555' }, fichaSender);
+      expect(res.ok).toBe(false);
+    }
+
+    // Disconnect requires episode authorization.
+    const revokeSpy = vi.fn();
+    const guarded = HhrPabellonClient.create({
+      pabellonAuth: { resolveSession: vi.fn(async () => session), revoke: revokeSpy, begin: vi.fn() },
+      authorizeEpisode: vi.fn(async () => false),
+      getClinicalReportContext: vi.fn(),
+      fetchImpl: vi.fn(),
+    });
+    const denied = await guarded.handleRequest({ action: 'disconnect', encId: '555' }, fichaSender);
+    expect(denied.ok).toBe(false);
+    expect(revokeSpy).not.toHaveBeenCalled();
+  });
 });

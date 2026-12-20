@@ -37,6 +37,7 @@ export interface HhrClinicalReadErrorsApi {
   isTransientReadError(error: unknown): boolean;
   isTransientErrorMessage(message: unknown): boolean;
   formatHttpErrorMessage(status: unknown, url: unknown): string;
+  retryDelayFor(baseMs: number, response?: { status?: unknown; headers?: { get?(name: string): string | null } } | null, maxMs?: number): number;
   waitAbortable(ms: number, signal?: AbortSignal | null): Promise<void>;
   retryTransient<T>(read: () => Promise<T>, options?: RetryTransientOptions): Promise<T>;
 }

@@ -665,6 +665,16 @@
       });
       const canWriteEvaluation = clinicalRoleKind === 'nursing' &&
         hasFichaClaim(claimsResult, 'Ingresar_Instrumento_Evaluacion');
+      const sessionStore = chromeApi.storage && chromeApi.storage.session;
+      if (typeof sessionStore?.get === 'function' && typeof sessionStore?.remove === 'function') {
+        try {
+          const all = await sessionStore.get(null), cutoff = now() - 30 * 60 * 1000;
+          const stale = Object.entries(all || {})
+            .filter(([k, v]) => k.startsWith('hhr-scores-batch-') && (!v?.createdAt || Number(v.createdAt) <= cutoff))
+            .map(([k]) => k);
+          if (stale.length) await sessionStore.remove(stale);
+        } catch { /* Non-fatal cleanup before storing scores batch. */ }
+      }
       const batchId = cryptoApi.randomUUID();
       await chromeApi.storage.session.set({
         [`hhr-scores-batch-${batchId}`]: {
@@ -700,6 +710,9 @@
       const key = `hhr-scores-batch-${batchId}`;
       const batch = (await chromeApi.storage.session.get(key))[key];
       if (!batch || now() - Number(batch.createdAt || 0) > 30 * 60 * 1000) {
+        if (batch && typeof chromeApi.storage?.session?.remove === 'function') {
+          try { await chromeApi.storage.session.remove(key); } catch { /* ignore */ }
+        }
         return { error: 'La sesión de Scores expiró. Actualiza el módulo.' };
       }
       const senderTabId = scoresTabId(sender);
@@ -766,31 +779,16 @@
       const infoResult = await getFichaFetchInfo();
       if (infoResult.error) {
         const official = await fetchGestionCamasCudyrCategories({ allowBedsCache: true });
-        return official.error
-          ? { error: official.error + ' ' + infoResult.error }
-          : {
-              ok: true,
-              ...official,
-              warning: [official.warning, infoResult.error].filter(Boolean).join(' '),
-            };
+        return official.error ? { error: official.error + ' ' + infoResult.error }
+          : { ok: true, ...official, warning: [official.warning, infoResult.error].filter(Boolean).join(' ') };
       }
-      const result = await resolveCudyrCategories(infoResult.info, {
-        expectedEncounterIds,
-        allowBedsCache: true,
-      });
+      const result = await resolveCudyrCategories(infoResult.info, { expectedEncounterIds, allowBedsCache: true });
       return result.error ? result : { ok: true, ...result };
     };
-
     return Object.freeze({
-      fetchCudyrCategories,
-      fetchCudyrDefinitions,
-      getScaleDefinition,
-      resolveCudyrFormId,
-      readScoresBatch,
-      worklistCudyrLast, worklistScales,
-      handleOptionsRequest: handleScoresOptionsRequest,
-      handleFormRequest: handleScoreFormRequest,
-      handleCudyrCategoriesRequest,
+      fetchCudyrCategories, fetchCudyrDefinitions, getScaleDefinition, resolveCudyrFormId, readScoresBatch,
+      worklistCudyrLast, worklistScales, handleOptionsRequest: handleScoresOptionsRequest,
+      handleFormRequest: handleScoreFormRequest, handleCudyrCategoriesRequest,
     });
   };
 
