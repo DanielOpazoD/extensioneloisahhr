@@ -85,6 +85,7 @@ describe('HhrPabellonAuth', () => {
             token: 'first-opaque-token',
             userId: 301,
             user: '12345678',
+            healthCarePractitioner: { id: 88 },
             facilitiesRol: [{
               facility: { id: 1342, name: 'Hospital Hanga Roa', domain: 'HHR' },
               practitionerRoleList: [{ id: 10, name: 'Medico', active: true, deleted: false }],
@@ -140,6 +141,7 @@ describe('HhrPabellonAuth', () => {
     expect(resolved.token).toBe(pabToken);
     expect(resolved.facilityId).toBe(1342);
     expect(resolved.userId).toBe(301);
+    expect(resolved.practitionerId).toBe(88);
   });
 
   it('reuses an open gestionquirurgica.eloisa.cl tab session with zero clicks and rejects foreign flow senders', async () => {
@@ -148,7 +150,8 @@ describe('HhrPabellonAuth', () => {
     const fichaToken = makeJwt({ aud: 'FichaMedico', exp: Math.floor(nowMs / 1000) + 3600, unique_name: '12345678' });
     const storage = makeStorage();
     const chrome = makeChromeMock(storage, {
-      openTabSession: { token: pabToken, facilityId: 1342, userId: 301, facilityName: 'Hospital Hanga Roa' },
+      // Real gestionquirurgica.eloisa.cl localStorage only stores bearer + facilityId + facilityName (no userId).
+      openTabSession: { token: pabToken, facilityId: 1342, userId: 0, facilityName: 'Hospital Hanga Roa' },
     });
 
     const auth = HhrPabellonAuth.create({
@@ -161,6 +164,7 @@ describe('HhrPabellonAuth', () => {
     const session = await auth.resolveSession(fichaSender);
     expect(session?.token).toBe(pabToken);
     expect(session?.source).toBe('tab');
+    expect(session?.practitionerId).toBe(88);
 
     const started = await auth.begin(fichaSender);
     const foreign = await auth.handle(
@@ -173,7 +177,7 @@ describe('HhrPabellonAuth', () => {
 
 describe('HhrPabellonClient', () => {
   it('lists surgeries with Facilty headers, blocks foreign opreId (IDOR), and verifies PDF RUN fail-closed', async () => {
-    const session = { token: 'jwt-pab', facilityId: 1342, userId: 301, facilityName: 'Hospital Hanga Roa' };
+    const session = { token: 'jwt-pab', facilityId: 1342, userId: 301, practitionerId: 88, facilityName: 'Hospital Hanga Roa' };
     const revoke = vi.fn(async () => {});
     const validPdf = makeSyntheticProtocolPdf('11111111-1');
     const foreignPdf = makeSyntheticProtocolPdf('99999999-9');
@@ -182,10 +186,12 @@ describe('HhrPabellonClient', () => {
     const fetchImpl = vi.fn(async (url, init) => {
       expect(init.headers.bearer).toBe('jwt-pab');
       expect(init.headers['x-fac-id']).toBe('1342');
-      expect(init.headers['x-user-id']).toBe('301');
+      expect(init.headers['x-user-id']).toBe('88');
 
       if (url.includes('/api/InterventionDischarge/Facilty/1342')) {
         expect(url).toContain('busqueda=111111111');
+        expect(url).toContain('desde=2015-01-01');
+        expect(url).toMatch(/hasta=\d{4}-\d{2}-\d{2}/);
         return {
           ok: true,
           status: 200,
@@ -349,6 +355,7 @@ describe('HhrPabellonClient', () => {
                   token: 'first-tok',
                   userId: 301,
                   user: '12345678',
+                  healthCarePractitioner: { id: 88 },
                   facilitiesRol: [{
                     facility: { id: 1342, name: 'Hospital Hanga Roa', domain: 'HHR' },
                     practitionerRoleList: [{ id: 10, name: 'Medico', active: true, deleted: false }],
@@ -369,6 +376,7 @@ describe('HhrPabellonClient', () => {
               };
             }
             if (targetUrl.includes('/api/InterventionDischarge/Facilty/1342')) {
+              if (!targetUrl.includes('hasta=')) return { ok: true, status: 204 };
               return {
                 ok: true,
                 status: 200,

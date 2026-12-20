@@ -15,10 +15,19 @@
 
   const BACKEND_ORIGIN = 'https://gestionquirurgicaback.eloisa.cl';
   const HISTORY_SINCE = '2015-01-01';
+  const DAY_MS = 86_400_000;
   const ACTIVE_CACHE_TTL_MS = 60_000;
   const VERIFIED_OPRE_TTL_MS = 900_000;
   const MAX_PDF_BYTES = 15 * 1024 * 1024;
   const REQUEST_TIMEOUT_MS = 20_000;
+  const EASTER_ISO_DATE = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Pacific/Easter',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+
+  const isoDayOffset = (nowMs, deltaDays = 0) => EASTER_ISO_DATE.format(new Date(nowMs + deltaDays * DAY_MS));
 
   const bytesToBase64 = bytes => {
     let binary = '';
@@ -32,7 +41,7 @@
   const pabellonHeaders = session => ({
     bearer: session.token,
     'x-fac-id': String(session.facilityId),
-    'x-user-id': String(session.userId),
+    'x-user-id': String(session.practitionerId || session.userId || ''),
   });
 
   const create = ({
@@ -81,12 +90,14 @@
     };
 
     const readDischargeHistory = async (facId, runQuery, session) => {
-      const base = `/api/InterventionDischarge/Facilty/${facId}?busqueda=${runQuery}`;
+      // Rayen defaults hasta=desde (single day) when hasta is omitted; always pass an explicit upper bound.
+      const hastaIso = isoDayOffset(now(), 1);
+      const base = `/api/InterventionDischarge/Facilty/${facId}?hasta=${hastaIso}&busqueda=${runQuery}`;
       try {
         return await readJsonEndpoint(`${base}&desde=${HISTORY_SINCE}`, session);
       } catch (error) {
         if (error?.status !== 400) throw error;
-        return readJsonEndpoint(`${base}&desde=2020-01-01`, session);
+        return readJsonEndpoint(`${base}&desde=${isoDayOffset(now(), -365)}`, session);
       }
     };
 

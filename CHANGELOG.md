@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.48.912
+
+- Corrige la búsqueda de cirugías de alta en Gestión Quirúrgica (`InterventionDischarge/Facilty/{facId}`): envía explícitamente el rango completo `&desde=2015-01-01&hasta={hoy+1d}` en zona `Pacific/Easter` (sin `hasta`, Rayen filtraba únicamente el día `2015-01-01`), alinea el encabezado `x-user-id` con `healthCarePractitioner.id` y habilita la reutilización en 0 clics de una pestaña abierta de `gestionquirurgica.eloisa.cl` leyendo `bearer` y `facilityId` desde `localStorage` junto al `practitionerId` de Ficha Médico.
+
 ## 0.48.911
 
 - Corrige el falso error «Este episodio no coincide con la ficha abierta» al consultar protocolos operatorios en Ficha Clínica: `pabellon-client.js` ahora evalúa correctamente el retorno booleano de `authorizeEpisode`, verifica la sesión de Pabellón antes de solicitar la cabecera del paciente cuando aún no está conectado, conserva el estado real de conexión ante errores sin mostrar «Sin cirugías registradas» y añade una prueba integrada de extremo a extremo sobre el service worker real (`background.js`).
