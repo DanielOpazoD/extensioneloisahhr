@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.48.915
+
+- Ola 2 de velocidad de navegación, red, concurrencia y sincronización (sin cambios visuales ni sobreingeniería):
+  - **Precarga y optimizador MAIN (`hhr-eloisa-net-optimizer-main.js`, `hhr-eloisa-chart-warmup-main.js`, `inject-fichamedico.js`):** separa la precarga especulativa al apuntar de la navegación efectiva para que el *hover* sobre otro paciente no aborte (`AbortError`) lecturas clínicas ya reclamadas por Eloísa; registra el enfriamiento solo cuando efectivamente se lanzan precargas (recupera la precarga tras arranque en frío); exige lista blanca de parámetros en plantillas persistidas; acota `CARE_PLAN_TAB_SELECTOR` a pestañas `[role="tab"]`; aísla el caché estático en `sessionStorage` por alcance de sesión; evita contaminar `lastBackRequest` con descargas `bypass` o lecturas `credentials: 'omit'`; y limpia el optimizador cuando `inject-fichamedico.js` detecta una sesión expirada.
+  - **Concurrencia, plazos y cero copias redundantes (`fichamedico-clinical-client.js`, `runtime-loader.js`, `fichamedico-main-census-bridge.js`):** mantiene el cupo de concurrencia y el plazo máximo durante toda la descarga del cuerpo (`json()`/`arrayBuffer()`); evita `structuredClone`/`ArrayBuffer.slice` en lecturas con un único consumidor (conservando copias aisladas cuando concurren dos o más); normaliza aborts del stream de censo en MAIN (`cache: 'no-store'`) y elimina variables de cierre compartidas entre lecturas concurrentes.
+  - **Sincronización sin estampidas (`gestion-camas-session-verification.js`, `gestion-camas-monthly-cudyr-runtime.js`, `nursing-handoff-editor.js`, `nursing-handoff-pilot.js`, `syslab-bridge.js`, `relay-reinjection-runtime.js`):** fusiona verificaciones concurrentes de la misma sesión de Gestión de Camas (evitando auto-invalidación de `verificationEpoch`) e invalida tokens ante HTTP `401` en CUDYR mensual; detiene el sondeo ciego cuando Entrega de Enfermería está desvinculada (`HHR_LINK_REQUIRED`), aplica backoff exponencial con jitter ante caídas y coalescencia en vuelo (TTL = 0 ms) en `verifySource`; reinicia `pdfModulePromise` ante fallos transitorios de carga en Syslab y deduplica reinyecciones concurrentes por pestaña.
+
 ## 0.48.914
 
 - Ola 1 de estabilidad clínica, memoria y eficiencia (sin cambios visuales ni sobreingeniería):

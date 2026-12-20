@@ -426,6 +426,47 @@ describe('optimizador de red Eloísa (Ola A)', () => {
     expect(opt.stats().warmedHits).toBe(1);
   });
 
+  it('aisla el caché estático en sessionStorage por alcance de sesión y protege lastBackRequest frente a lecturas bypass/omit', async () => {
+    const sharedStorage = createMemoryStorage();
+    const nativeFetch = vi.fn(url => Promise.resolve(jsonResponse({ source: String(url) })));
+
+    const optA = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sharedStorage,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+    const claimsUrl = `${BACK}/api/login/claim/getAllInApp`;
+    await optA.fetch(claimsUrl, { headers: { Authorization: 'HSP tok-prof-A', Accept: 'application/json' } });
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    // Nueva instancia con otro profesional no debe heredar claims desde sessionStorage.
+    const optB = optimizerApi.createOptimizer({
+      nativeFetch,
+      sessionStorageRef: sharedStorage,
+      getLocation: () => ({ origin: FRONT, pathname: '/dashboard/encounter-list/555' }),
+    });
+    const beforeB = nativeFetch.mock.calls.length;
+    await optB.fetch(claimsUrl, { headers: { Authorization: 'HSP tok-prof-B', Accept: 'application/json' } });
+    expect(nativeFetch.mock.calls.length).toBe(beforeB + 1);
+
+    // Una lectura de censo (credentials:'omit') o descarga PDF no contamina la plantilla de warm-up.
+    await optB.fetch(`${BACK}/api/encounter/patientHeaderData/555/false`, {
+      headers: { Authorization: 'HSP tok-prof-B', Accept: 'application/json' },
+    });
+    await optB.fetch(`${BACK}/api/encounter/patientHeaderData/999/false`, {
+      headers: { Authorization: 'HSP tok-prof-B', Accept: 'application/json' },
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    const warmUrl = `${BACK}/api/encounter/dischargeStatus/555`;
+    expect(optB.warm(warmUrl, { tag: '555' })).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const beforeHit = nativeFetch.mock.calls.length;
+    await optB.fetch(warmUrl, { headers: { Authorization: 'HSP tok-prof-B', Accept: 'application/json' } });
+    expect(nativeFetch.mock.calls.length).toBe(beforeHit);
+    expect(optB.stats().warmedHits).toBe(1);
+  });
+
   it('nunca cachea ni siembra warm-up con una sesión vencida en /api/auth/session (DEC-083)', async () => {
     const nowMs = Date.parse('2026-12-04T12:00:00Z');
     const nativeFetch = vi.fn(() => Promise.resolve(jsonResponse({

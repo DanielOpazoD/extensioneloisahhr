@@ -65,9 +65,14 @@
   ]);
 
   const CARE_EXECUTE_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan-execute"], #encounter-event-tab-care-plan-execute';
-  const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], #encounter-event-tab-care-plan, [id*="care-plan"]';
+  const CARE_PLAN_TAB_SELECTOR = '[data-testid="encounter-event-tab-care-plan"], #encounter-event-tab-care-plan, [role="tab"][id*="care-plan"]';
   const HISTORY_TAB_SELECTOR = '[data-testid="encounter-event-tab-history"], #encounter-event-tab-history';
   const ANTECEDENTS_TAB_SELECTOR = '[data-testid="encounter-event-tab-antecedents"], #encounter-event-tab-antecedents';
+  const SAFE_TEMPLATE_QUERY_KEYS = new Set([
+    'encId', 'facId', 'facilityId', 'hcpId', 'healthCarePractitionerId',
+    'roleId', 'healthCarePractitionerRoleId', 'healthCarePractitionerTid',
+    'isSuspended', 'days', 'limit', 'page', 'pageSize', 'size', 'status', 'type', 'active',
+  ]);
   const TAB_HOVER_DEBOUNCE_MS = 80;
   const MAX_HISTORY_TEMPLATES = 6;
   const MAX_EXTRA_TAB_TEMPLATES = 8;
@@ -94,12 +99,9 @@
     const pathTemplate = segments.join('/');
     const queryParts = [];
     for (const [key, val] of sp.entries()) {
-      if (key === 'encId' && val === encId) {
-        replaced = true;
-        queryParts.push(`${key}={encId}`);
-      } else {
-        queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
-      }
+      if (!SAFE_TEMPLATE_QUERY_KEYS.has(key)) return null;
+      if (key === 'encId' && val === encId) { replaced = true; queryParts.push(`${key}={encId}`); }
+      else queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val)}`);
     }
     if (!replaced) return null;
     const fullTemplate = BACK_ORIGIN + pathTemplate + (queryParts.length ? '?' + queryParts.join('&') : '');
@@ -427,28 +429,26 @@
       return false;
     };
 
-    const warmPreSync = (encId, { includeHeader = true } = {}) => {
+    const warmPreSync = (encId, { includeHeader = true, speculative = false } = {}) => {
       if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
       const ts = now();
-      if (activeEncId !== encId) {
+      if (speculative) {
+        // Keep active chart reads intact; clear only unrelated speculative pre-warms.
+        optimizer.clearWarm(encId, { speculativeOnly: true });
+      } else if (activeEncId !== encId) {
         activeEncId = encId;
         syncCompletedForEnc = '';
         optimizer.clearWarm(encId);
       }
       if (lastPreSyncEnc === encId && ts - lastPreSyncAt < DEDUPE_TRIGGER_MS) return 0;
-      lastPreSyncEnc = encId;
-      lastPreSyncAt = ts;
-
       const urls = new Set();
       if (includeHeader) urls.add(`${BACK_ORIGIN}/api/encounter/patientHeaderData/${encId}/false`);
       urls.add(`${BACK_ORIGIN}/api/encounter/dischargeStatus/${encId}`);
       if (ctx.tid) urls.add(`${BACK_ORIGIN}/api/encounter/${encId}/isolationEncounter/${ctx.tid}/getAll`);
       for (const tpl of preSyncTemplates) urls.add(materialize(tpl, encId));
-
       let launched = 0;
-      for (const url of urls) {
-        if (optimizer.warm(url, { tag: encId })) launched += 1;
-      }
+      for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
+      if (launched > 0) { lastPreSyncEnc = encId; lastPreSyncAt = ts; }
       return launched;
     };
 
@@ -456,18 +456,13 @@
       if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
       const ts = now();
       if (lastPostSyncEnc === encId && ts - lastPostSyncAt < DEDUPE_TRIGGER_MS) return 0;
-      lastPostSyncEnc = encId;
-      lastPostSyncAt = ts;
-
       const isNursing = Boolean(eloisaMap?.isNursingFicha?.(getLocation()));
       const urls = postSyncTemplates.size > 0
         ? [...postSyncTemplates].map(tpl => materialize(tpl, encId))
         : buildPostSyncSeed(encId, ctx, isNursing);
-
       let launched = 0;
-      for (const url of urls) {
-        if (optimizer.warm(url, { tag: encId })) launched += 1;
-      }
+      for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
+      if (launched > 0) { lastPostSyncEnc = encId; lastPostSyncAt = ts; }
       return launched;
     };
 
@@ -476,11 +471,9 @@
       const ts = now();
       const prev = getLast();
       if (prev.enc === encId && ts - prev.at < DEDUPE_TRIGGER_MS) return 0;
-      setLast(encId, ts);
       let launched = 0;
-      for (const tpl of mapRef.values()) {
-        if (optimizer.warm(materialize(tpl, encId), { tag: encId })) launched += 1;
-      }
+      for (const tpl of mapRef.values()) { if (optimizer.warm(materialize(tpl, encId), { tag: encId })) launched += 1; }
+      if (launched > 0) setLast(encId, ts);
       return launched;
     };
     const warmCarePlan = encId => warmTemplateMap(
@@ -503,9 +496,6 @@
       if (!POSITIVE_ID_RE.test(String(encId || '')) || !optimizer?.stats?.().enabled) return 0;
       const ts = now();
       if (lastHistoryEnc === encId && ts - lastHistoryAt < DEDUPE_TRIGGER_MS) return 0;
-      lastHistoryEnc = encId;
-      lastHistoryAt = ts;
-
       const urls = historyTemplates.size > 0
         ? [...historyTemplates.values()].map(tpl => materialize(tpl, encId))
         : [
@@ -513,9 +503,8 @@
             `${BACK_ORIGIN}/api/encounter/categoryEntryListHistory/${encId}/7`,
           ];
       let launched = 0;
-      for (const url of urls) {
-        if (optimizer.warm(url, { tag: encId })) launched += 1;
-      }
+      for (const url of urls) { if (optimizer.warm(url, { tag: encId })) launched += 1; }
+      if (launched > 0) { lastHistoryEnc = encId; lastHistoryAt = ts; }
       return launched;
     };
 
@@ -719,7 +708,7 @@
         if (link) {
           const dest = eloisaMap.chartDestination(link.getAttribute('href') || '');
           if (dest?.[2]) {
-            activeController.warmPreSync(dest[2], { includeHeader: true });
+            activeController.warmPreSync(dest[2], { includeHeader: true, speculative: true });
             return;
           }
         }
@@ -757,7 +746,9 @@
       if (!data) return;
       if (data.type === WARMUP_ENCOUNTER_TYPE) {
         const encId = String(data.encId || '');
-        if (POSITIVE_ID_RE.test(encId)) activeController.warmPreSync(encId, { includeHeader: true });
+        if (POSITIVE_ID_RE.test(encId)) {
+          activeController.warmPreSync(encId, { includeHeader: true, speculative: data.speculative !== false });
+        }
         return;
       }
       if (data.type === SPA_NAVIGATE_TYPE && typeof data.reqId === 'string') {

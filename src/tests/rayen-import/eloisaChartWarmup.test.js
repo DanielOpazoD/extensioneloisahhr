@@ -412,6 +412,63 @@ describe('warm-up paralelo de ficha clínica y Plan de tratamiento (Ola B)', () 
     warm2.stop();
   });
 
+  it('no pierde el precalentamiento al llegar la ruta antes de la sesión, descarta query params desconocidos y preserva lecturas activas ante hover', async () => {
+    const requested = [];
+    const headerBody = deferred();
+    const nativeFetch = vi.fn(url => {
+      const s = String(url);
+      requested.push(s);
+      if (s.includes('/api/auth/session')) {
+        return Promise.resolve(jsonResponse({
+          ok: true,
+          session: { token: 'HSP tok-cold', facilityId: 10, healthCarePractitionerId: 20, healthCarePractitionerRoleId: 2 },
+        }));
+      }
+      if (s.includes('/api/encounter/patientHeaderData/777/false')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          statusText: 'OK',
+          headers: new Headers({ 'content-type': 'application/json' }),
+          text: () => headerBody.promise,
+          json: () => headerBody.promise.then(JSON.parse),
+          clone() { return this; },
+        });
+      }
+      return Promise.resolve(jsonResponse({ ok: true }));
+    });
+
+    const pathname = '/dashboard/encounter-list/777';
+    const opt = optimizerApi.createOptimizer({
+      nativeFetch,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+    const warm = warmupApi.createWarmup({
+      optimizer: opt,
+      eloisaMap,
+      getLocation: () => ({ origin: FRONT, pathname }),
+    });
+
+    // Ruta antes de tener sesión no debe bloquear el precalentamiento cuando se hidrata /api/auth/session.
+    expect(warm.warmPreSync('777', { includeHeader: true })).toBe(0);
+    await opt.fetch('/api/auth/session');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(requested).toContain(`${BACK}/api/encounter/patientHeaderData/777/false`);
+
+    // Eloísa reclama la lectura calentada mientras su cuerpo sigue pendiente; un hover especulativo no debe abortarla.
+    const activeRead = opt.fetch(`${BACK}/api/encounter/patientHeaderData/777/false`, {
+      headers: { Authorization: 'HSP tok-cold', Accept: 'application/json' },
+    });
+    warm.warmPreSync('888', { includeHeader: true, speculative: true });
+    headerBody.resolve(JSON.stringify({ ok: true, id: 777 }));
+    const res = await activeRead;
+    expect(await res.json()).toEqual({ ok: true, id: 777 });
+
+    // Parámetros desconocidos en query string no deben persistirse como plantilla reutilizable.
+    expect(warmupApi.extractTemplate(new URL(`${BACK}/api/carePlanMedication/777?unknownToken=abc`), '777')).toBeNull();
+    warm.stop();
+  });
+
   it('siembra lecturas compartidas de Resumen en Gestión de cuidados sin pedir observationEntry médico (DEC-084)', () => {
     const nurseSeed = warmupApi.buildPostSyncSeed('888', { facId: '10', hcpId: '20', roleId: '3', tid: '1' }, true);
     expect(nurseSeed).toContain(`${BACK}/api/encounter/entrySummary/encounterFormEntry/888/3/VITAL_SIGNS/20`);

@@ -590,6 +590,45 @@ describe('Ficha Médico read-only clinical client', () => {
     ]);
   });
 
+  it('enforces concurrency cap and timeout through body read, and skips cloning for single-consumer reads', async () => {
+    const payload = { nested: { ok: true } };
+    const fetchWithTimeout = vi.fn(async () => response({ json: async () => payload }));
+    const client = factory.create({
+      resolveFetchInfo: async () => ({ info: session }),
+      fetchWithTimeout,
+      defaultTimeoutMs: 500,
+      maxConcurrent: 2,
+    });
+
+    // Single consumer receives the parsed object without an unnecessary structuredClone.
+    const single = await client.readJson({ info: session, path: '/api/encounter/single' });
+    expect(single.data).toBe(payload);
+
+    // Two concurrent consumers share one fetch and receive isolated copies.
+    let resolveJson!: (v: unknown) => void;
+    fetchWithTimeout.mockImplementationOnce(async () => response({
+      json: () => new Promise(resolve => { resolveJson = resolve; }),
+    }));
+    const p1 = client.readJson({ info: session, path: '/api/encounter/shared' });
+    const p2 = client.readJson({ info: session, path: '/api/encounter/shared' });
+    await vi.waitFor(() => expect(typeof resolveJson).toBe('function'));
+    resolveJson({ items: [1] });
+    const [r1, r2] = await Promise.all([p1, p2]);
+    (r1.data as { items: number[] }).items.push(2);
+    expect((r2.data as { items: number[] }).items).toEqual([1]);
+
+    // A stalled JSON body times out inside the concurrency slot and releases it cleanly.
+    const clientFastTimeout = factory.create({
+      resolveFetchInfo: async () => ({ info: session }),
+      fetchWithTimeout: vi.fn(async () => response({ json: () => new Promise(() => {}) })),
+      defaultTimeoutMs: 40,
+      retryDelayMs: 0,
+      maxConcurrent: 1,
+    });
+    await expect(clientFastTimeout.readJson({ info: session, path: '/api/encounter/stalled' }))
+      .rejects.toMatchObject({ kind: 'network' });
+  });
+
   it('keeps background as wiring and the read client free of writes or persistence', () => {
     const background = readExtensionAsset('background.js');
     const source = readExtensionAsset('fichamedico/fichamedico-clinical-client.js');

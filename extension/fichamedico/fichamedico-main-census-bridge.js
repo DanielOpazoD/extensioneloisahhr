@@ -24,14 +24,14 @@
     // Kept separate from clinicalReadCache: the CIE-10 lookup table is origin-static (no PHI)
     // so session refreshes and the 300-entry clinical LRU must never evict it.
     const diagnosisCatalogCache = new Map();
-    let activeCatalogSession = null;
-    let activeCaptureSignal = null;
+    let currentRead = null;
+    let readQueue = Promise.resolve();
 
     const clearCache = () => clinicalReadCache.clear();
 
-    const seedPersistedDiagnosisCatalog = (apiOrigin, now) => {
+    const seedPersistedDiagnosisCatalog = (apiOrigin, now, session) => {
       const coding = globalThis.HhrFichaMedicoDiagnosisCoding;
-      const raw = activeCatalogSession && activeCatalogSession.persisted;
+      const raw = session && session.persisted;
       if (!coding || typeof coding.parsePersistedDiagnosisCatalog !== 'function' || !raw) return null;
       const parsed = coding.parsePersistedDiagnosisCatalog(raw, apiOrigin, now, DIAGNOSIS_CATALOG_CACHE_TTL_MS);
       if (!parsed) return null;
@@ -43,16 +43,15 @@
       return entry;
     };
 
-    const readDiagnosisCatalog = (apiOrigin, fetchCatalog, forceRefresh = false) => {
+    const readDiagnosisCatalog = (session, apiOrigin, fetchCatalog, forceRefresh = false) => {
       const now = Date.now();
       const cached = forceRefresh ? null : diagnosisCatalogCache.get(apiOrigin);
       if (cached && cached.expiresAt > now) return cached.promise;
       if (cached) diagnosisCatalogCache.delete(apiOrigin);
       if (!forceRefresh) {
-        const seeded = seedPersistedDiagnosisCatalog(apiOrigin, now);
+        const seeded = seedPersistedDiagnosisCatalog(apiOrigin, now, session);
         if (seeded) return seeded.promise;
       }
-      const session = activeCatalogSession;
       const coding = globalThis.HhrFichaMedicoDiagnosisCoding;
       const promise = Promise.resolve().then(fetchCatalog).then(codes => {
         if (session && coding && typeof coding.serializeDiagnosisCatalog === 'function') {
@@ -104,25 +103,26 @@
 
     const apiGet = async (url, auth, signal) => {
       if (signal && signal.aborted) throw createCaptureAbortError();
-      let res;
       try {
         // Auth is 100% via the HSP header; credentials:'omit' avoids the CORS credential trap.
-        res = await origFetch(url, {
+        const res = await origFetch(url, {
           headers: { Authorization: auth },
           credentials: 'omit',
+          cache: 'no-store',
           ...(signal ? { signal } : {}),
         });
+        if (signal && signal.aborted) throw createCaptureAbortError();
+        if (!res.ok) {
+          const cleanUrl = url.replace(/\?.*/, '');
+          const prefix = [429, 502, 503, 504].includes(res.status) ? `HTTP ${res.status}` : String(res.status);
+          throw Object.assign(new Error(`${prefix} en ${cleanUrl}`), { status: res.status });
+        }
+        return await res.json();
       } catch (error) {
         if (isCaptureAbortError(error, signal)) throw createCaptureAbortError();
+        if (error && Number.isInteger(error.status)) throw error;
         throw resilience.isNetworkFailure(error) ? resilience.describeNetworkFailure(error, url) : error;
       }
-      if (signal && signal.aborted) throw createCaptureAbortError();
-      if (!res.ok) {
-        const cleanUrl = url.replace(/\?.*/, '');
-        const prefix = [429, 502, 503, 504].includes(res.status) ? `HTTP ${res.status}` : String(res.status);
-        throw Object.assign(new Error(`${prefix} en ${cleanUrl}`), { status: res.status });
-      }
-      return res.json();
     };
 
     const headerUrl = (base, encId) => `${base.origin}/api/encounter/patientHeaderData/${encId}/false`;
@@ -138,14 +138,16 @@
       `${base.origin}/api/encounter/${encodeURIComponent(encId)}/isolationEncounter/0/getAll`;
 
     const readCensusOnce = () => {
-      const signal = activeCaptureSignal;
+      const { session, signal } = currentRead || { session: null, signal: null };
       const scopedApiGet = (url, auth) => apiGet(url, auth, signal);
+      const scopedReadCatalog = (apiOrigin, fetchCatalog, forceRefresh) =>
+        readDiagnosisCatalog(session, apiOrigin, fetchCatalog, forceRefresh);
       return globalThis.HhrFichaMedicoCensusRuntime.read({
         getVerifiedClinicalContext,
         apiGet: scopedApiGet,
         getAuth,
         readClinicalCached,
-        readDiagnosisCatalog,
+        readDiagnosisCatalog: scopedReadCatalog,
         normalization: globalThis.HhrFichaMedicoNormalization,
         headerUrl,
         diagnosisUrl,
@@ -163,25 +165,27 @@
       rebind: rebindCaptureContext,
     });
 
-    const runCensusRead = async (persistedCatalog, deadlineMs) => {
-      const previousSession = activeCatalogSession;
-      const previousSignal = activeCaptureSignal;
-      const session = { persisted: persistedCatalog || null, update: null };
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = controller
-        ? setTimeout(() => controller.abort(), resolveCaptureDeadlineMs(deadlineMs))
-        : null;
-      activeCatalogSession = session;
-      activeCaptureSignal = controller ? controller.signal : null;
-      try {
-        const snapshot = await censusReader.read();
-        if (controller && controller.signal.aborted) throw createCaptureAbortError();
-        return { snapshot, diagnosisCatalogUpdate: session.update };
-      } finally {
-        if (timer != null) clearTimeout(timer);
-        activeCatalogSession = previousSession;
-        activeCaptureSignal = previousSignal;
-      }
+    const runCensusRead = (persistedCatalog, deadlineMs) => {
+      const execute = async () => {
+        const session = { persisted: persistedCatalog || null, update: null };
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const signal = controller ? controller.signal : null;
+        const timer = controller
+          ? setTimeout(() => controller.abort(), resolveCaptureDeadlineMs(deadlineMs))
+          : null;
+        currentRead = { session, signal };
+        try {
+          const snapshot = await censusReader.read();
+          if (signal && signal.aborted) throw createCaptureAbortError();
+          return { snapshot, diagnosisCatalogUpdate: session.update };
+        } finally {
+          if (timer != null) clearTimeout(timer);
+          currentRead = null;
+        }
+      };
+      const next = readQueue.then(execute, execute);
+      readQueue = next.catch(() => {});
+      return next;
     };
 
     const buildReadResultMessage = (reqId, bridge, result) => {

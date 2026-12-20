@@ -238,14 +238,15 @@
     const clearStorageStatic = () => {
       for (const key of storageKeys()) { try { sessionStorageRef.removeItem(key); } catch { /* ignore */ } }
     };
-    const clearWarm = (keepTag = '') => {
+    const clearWarm = (keepTag = '', opts) => {
+      const speculativeOnly = Boolean(opts?.speculativeOnly);
       for (const [key, item] of warmBuffer) {
         if (keepTag && item.tag === keepTag) continue;
         warmBuffer.delete(key);
         item.controller?.abort();
       }
       for (const [key, entry] of inFlight.entries()) {
-        if (!entry.warmOnly && !entry.pendingWarm) continue;
+        if (speculativeOnly ? !entry.warmOnly : (!entry.warmOnly && !entry.pendingWarm)) continue;
         if (keepTag && entry.tag === keepTag) continue;
         inFlight.delete(key);
         try { entry.controller?.abort(); } catch { /* ignore */ }
@@ -278,14 +279,14 @@
       emitRequestEvent({ phase: 'clear' });
     };
 
-    const readStorageStatic = urlKey => {
-      if (!sessionStorageRef) return null;
+    const readStorageStatic = (urlKey, scope) => {
+      if (!sessionStorageRef || !scope) return null;
       const fullKey = STORAGE_PREFIX + urlKey;
       try {
         const raw = sessionStorageRef.getItem(fullKey);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || parsed.v !== 1 || typeof parsed.body !== 'string' ||
+        if (!parsed || parsed.v !== 2 || parsed.scope !== scope || typeof parsed.body !== 'string' ||
             !Number.isFinite(parsed.savedAt) || now() - parsed.savedAt >= STATIC_TTL_MS) {
           sessionStorageRef.removeItem(fullKey);
           return null;
@@ -297,8 +298,8 @@
       }
     };
 
-    const writeStorageStatic = (urlKey, entry) => {
-      if (!sessionStorageRef) return;
+    const writeStorageStatic = (urlKey, scope, entry) => {
+      if (!sessionStorageRef || !scope) return;
       const fullKey = STORAGE_PREFIX + urlKey;
       try {
         const existing = storageKeys();
@@ -312,7 +313,7 @@
           }
           if (oldestKey) sessionStorageRef.removeItem(oldestKey);
         }
-        sessionStorageRef.setItem(fullKey, JSON.stringify({ v: 1, ...entry }));
+        sessionStorageRef.setItem(fullKey, JSON.stringify({ v: 2, scope, ...entry }));
       } catch { /* QuotaExceededError or disabled storage: memory cache stays active */ }
     };
 
@@ -322,13 +323,13 @@
       memoryStatic.set(memKey, entry);
     };
 
-    const getStaticHit = (memKey, urlKey) => {
+    const getStaticHit = (memKey, urlKey, scope) => {
       const mem = memoryStatic.get(memKey);
       if (mem) {
         if (now() - mem.savedAt < STATIC_TTL_MS) return mem;
         memoryStatic.delete(memKey);
       }
-      const stored = readStorageStatic(urlKey);
+      const stored = readStorageStatic(urlKey, scope);
       if (stored) { setMemoryStatic(memKey, stored); return stored; }
       return null;
     };
@@ -396,12 +397,12 @@
       }, () => { if (epoch === cacheEpoch) sessionCache = null; });
     };
 
-    const populateStaticCache = (epoch, memKey, urlKey, response) => {
+    const populateStaticCache = (epoch, memKey, urlKey, scope, response) => {
       if (epoch !== cacheEpoch) return;
       readJsonForCache(response, MAX_STATIC_BYTES, entry => {
         if (epoch !== cacheEpoch) return;
         setMemoryStatic(memKey, entry);
-        writeStorageStatic(urlKey, entry);
+        writeStorageStatic(urlKey, scope, entry);
       });
     };
 
@@ -633,7 +634,7 @@
         const nextScope = hashScope(authHeader);
         if (currentAuthScope && currentAuthScope !== nextScope) clearAll();
         currentAuthScope = nextScope;
-        if (classified.kind !== 'mutation') {
+        if (classified.kind !== 'mutation' && classified.kind !== 'bypass' && isJsonAccept(accept) && creds !== 'omit') {
           lastBackRequest = {
             scope: nextScope, headers: clonePlainHeaders(headers), accept: acceptKey, creds: credsKey, rawCreds: creds,
           };
@@ -689,14 +690,14 @@
         const canCache = Boolean(authHeader) && isJsonAccept(accept);
         const memKey = `${scope}|${classified.key}|${acceptKey}`;
         if (canCache) {
-          const hit = getStaticHit(memKey, classified.key);
+          const hit = getStaticHit(memKey, classified.key, scope);
           if (hit) {
             if (callerSignal?.aborted) return Promise.reject(abortError(callerSignal));
             metrics.staticHits += 1;
             return Promise.resolve(buildCachedResponse(hit, ResponseCtor));
           }
         }
-        const onFresh = canCache ? res => populateStaticCache(epoch, memKey, classified.key, res) : null;
+        const onFresh = canCache ? res => populateStaticCache(epoch, memKey, classified.key, scope, res) : null;
         return coalesce(`static|${memKey}|${credsKey}`, input, init, callerSignal, onFresh);
       }
 
@@ -788,7 +789,7 @@
     stats: () => (activeInstance ? activeInstance.stats() : EMPTY_STATS),
     authScope: () => (activeInstance ? activeInstance.authScope() : ''),
     clear: () => { activeInstance?.clear(); },
-    clearWarm: keepTag => { activeInstance?.clearWarm(keepTag); },
+    clearWarm: (keepTag, opts) => { activeInstance?.clearWarm(keepTag, opts); },
     warm: (url, opts) => (activeInstance ? activeInstance.warm(url, opts) : false),
     onWrite: listener => (activeInstance ? activeInstance.onWrite(listener) : () => {}),
     onRequestEvent: listener => (activeInstance ? activeInstance.onRequestEvent(listener) : () => {}),

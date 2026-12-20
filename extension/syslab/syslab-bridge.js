@@ -183,6 +183,9 @@
       pdfModulePromise = import(chrome.runtime.getURL('vendor/pdf.min.mjs')).then(module => {
         module.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('vendor/pdf.worker.min.mjs');
         return module;
+      }).catch(error => {
+        pdfModulePromise = null;
+        throw error;
       });
     }
     return pdfModulePromise;

@@ -317,7 +317,12 @@ const egresoReportRuntime = self.HhrGestionCamasEgresoReportRuntime.create({
 const { request: handleReportRequest, save: handleReportSave } = egresoReportRuntime;
 
 const monthlyCudyrReports = self.HhrGestionCamasMonthlyCudyrRuntime.create({
-  resolveSession: resolveGestionCamasSession, fetchWithTimeout, markSessionVerified: markGestionCamasSessionVerified, bufferToBase64, wait: waitMs,
+  resolveSession: resolveGestionCamasSession,
+  fetchWithTimeout,
+  markSessionVerified: markGestionCamasSessionVerified,
+  classifyRejection: classifyGestionCamasRejection,
+  bufferToBase64,
+  wait: waitMs,
 });
 
 const syncBundleCancellation = self.HhrSyncBundleCancellationRuntime.create();
